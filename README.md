@@ -1,8 +1,14 @@
-# DuoDeck 2.4 voor de Retroid Pocket Duo
+# DuoDeck 2.4.1 voor de Retroid Pocket Duo
 
-[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v2.4/DuoDeck.apk) · [Privérelease en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v2.4) · [Eén scherm](screenshots/enkel.png) · [Donker thema](screenshots/duo-donker.png)
+[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v2.4.1/DuoDeck.apk) · [Privérelease en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v2.4.1) · [Eén scherm](screenshots/enkel.png) · [Donker thema](screenshots/duo-donker.png)
 
 ![DuoDeck op twee Android-schermen](screenshots/duo.png)
+
+## Nieuw in 2.4.1
+
+TorBox geeft soms een downloadlink met je volledige accountsleutel terug. DuoDeck stuurt deze link nergens heen. Het controleert of precies één bestand bij je gekozen taak past en vraagt dat dan op bij de [officiële TorBox WebDAV-dienst](https://support.torbox.app/en/articles/14662867-torbox-webdav). Deze gebruikt dezelfde TorBox-sleutel via een beveiligde inlogheader. Als de map nog achterloopt, ververst DuoDeck één keer. Blijft het bestand afwezig, wacht dan ongeveer 15 minuten en kies in **Downloads** opnieuw opslaan. Zo ontstaat er geen tweede opdracht.
+
+**Alleen info** betekent dat die versie geen bruikbare downloadroute heeft. TorBox weigerde GitHub Raw-links in de praktijk. De app toont wel de titel en herkomst. Kies waar beschikbaar een andere versie, bijvoorbeeld een afzonderlijk bestand uit een GitHub-release. In [Homebrew Plus](HOMEBREW-PLUS.md) is Kakuro voor Game Boy een getest voorbeeld. Alles blijft via TorBox gaan.
 
 ## Beginnen
 
@@ -16,7 +22,7 @@ Een alternatief voor installatie is USB of de losse Windows-zip. Pak de hele zip
 
 ## Je spellen herkennen
 
-In de test gaven het startpakket en Homebrew Plus samen 273 unieke combinaties van titel en systeem. Bij 245 daarvan kon de emulator zonder account een echt spelbeeld openen. De overige tegels tonen de titel en het systeem. Iedere afbeelding komt uit de betreffende bron of het makerproject. Het gaat om een mix van schermafbeeldingen, titelschermen, pictogrammen en hoezen. Het aantal kan veranderen. De app bevat geen ROM's of gegenereerde spelillustraties.
+In de test gaven het startpakket en Homebrew Plus samen 274 unieke combinaties van titel en systeem, inclusief titels die alleen informatie bieden. Voor een deel kon de emulator zonder account een echt spelbeeld openen. De overige tegels tonen de titel en het systeem. Iedere afbeelding komt uit de betreffende bron of het makerproject. Het gaat om een mix van schermafbeeldingen, titelschermen, pictogrammen en hoezen. Het aantal kan veranderen. De app bevat geen ROM's of gegenereerde spelillustraties.
 
 **Start → ScreenScraper** biedt aanvullende metadata met eigen, geautoriseerde toegang. Vraag via het [ScreenScraper-forum](https://www.screenscraper.fr/webapi2.php) ontwikkelaarstoegang en toestemming voor privégebruik. Vul in de app je ontwikkelaars-ID en wachtwoord in, gevolgd door je persoonlijke gebruikersnaam en wachtwoord. Kies **Verbinding testen**. De gegevens worden versleuteld op het toestel bewaard.
 

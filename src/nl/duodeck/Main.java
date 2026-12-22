@@ -1196,7 +1196,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         "TorBox   ·   " + (vault.has(Vault.ACCOUNT) ? "gekoppeld" : "koppelen"), "ROM-mappen",
                         "Schermen", "Thema   ·   " + THEMES[themeIndex()], "Meer resultaten laden",
                         "Eigen magnet, link of .torrent", "Downloads", "Bediening en formaten",
-                        "ScreenScraper", "Updates   ·   DuoDeck 2.4"),
+                                "ScreenScraper", "Updates   ·   DuoDeck " + Updates.version(this)),
                 i -> {
                     switch (i) {
                         case 0:
@@ -1502,6 +1502,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         for (Game g : group.choices)
             variants.add((g.offline                      ? "Ververs voor beschikbaarheid"
                                          : g.ref != null ? "Kies uit Mijn TorBox"
+                                         : g.unsupported() ? "Host niet ondersteund"
                                          : g.available() ? "Verder via TorBox"
                                                          : "Alleen informatie")
                     + g.release() + "\n" + g.source
@@ -1570,6 +1571,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     "Offline informatie van " + g.source
                             + ". Controleer de bron opnieuw voor actuele bestanden en licenties.",
                     "Verversen", () -> reload(true));
+            return;
+        }
+        if (g.unsupported() && torrent == null) {
+            confirm(g.title, g.details() + "\n" + g.file
+                            + "\n\nTorBox ondersteunt deze GitHub Raw-link niet. Kies een andere versie "
+                            + "of een bestand uit Mijn TorBox. Er is niets aangevraagd.",
+                    "Sluiten", () -> {});
             return;
         }
         if (!g.available() && torrent == null) {

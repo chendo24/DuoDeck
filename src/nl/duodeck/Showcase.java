@@ -73,7 +73,7 @@ final class Showcase {
         if (!g.file.isEmpty())
             text(c, g.file + Main.size(g.bytes), x, h * .935f, 12, width, soft, bold, true);
         String state = m.local.contains(g.key()) ? "Op apparaat"
-                : g.available() && g.ref == null ? "TorBox controleren"
+                : g.available() && g.ref == null && !g.unsupported() ? "TorBox controleren"
                                                  : g.status();
         pill(c, nx - 87, h * .922f - 15, 174, 30, 16, 0xee222c44);
         icon(c, "box", nx - 70, h * .922f, 16, MINT);

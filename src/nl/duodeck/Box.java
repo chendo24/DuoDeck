@@ -188,11 +188,18 @@ final class Box {
         require(j.getLong("id") == ref.id, "Onjuist taaknummer.");
         return new State(j);
     }
+    JSONArray matches(String name) throws Exception {
+        return (JSONArray) call("downloads/search?query=" + enc(name) + "&files=true&limit=50", null, null);
+    }
     Reply open(Ref ref, Item choice) throws Exception {
         String path = ref.path() + "requestdl?" + (ref.web ? "web_id" : "torrent_id") + "=" + ref.id
                 + "&file_id=" + choice.id + "&zip_link=false&redirect=false";
         require(ref.id > 0 && choice.id >= 0, "Onbekend bestand.");
         String url = (String) call(path, null, null);
+        // The API can return the full account key in its initial CDN ticket.
+        // Discard such a ticket. Never send or edit it, including on redirects.
+        if (WebDav.privateTicket(url, key))
+            return WebDav.open(net, key, ref, choice, matches(choice.name));
         return net.download(new Ticket(url), key);
     }
 }

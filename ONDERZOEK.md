@@ -1,5 +1,11 @@
 # Onderzoek DuoDeck
 
+## Versie 2.4.1
+
+In de praktijktest bevatten zowel een gewone als een batchlink van TorBox de volledige accountsleutel in de query. De [API-documentatie](https://api-docs.torbox.app/docs/authentication) adviseert dergelijke links even vertrouwelijk te behandelen als de sleutel. Daarom blijft de CDN-blokkade actief. De [officiële WebDAV-handleiding](https://support.torbox.app/en/articles/14662867-torbox-webdav) beschrijft toegang met de API-sleutel en een cache van 15 minuten. We hebben een leesverzoek voor precies één geverifieerd bestand beproefd. Voor het verversen werkte `/refresh` met antwoord 303 naar de hoofdmap, die de app nooit volgt. De variant met een afsluitende slash gaf in deze proef HTTP 404. [Details van de controle](BRONNEN.md).
+
+[Homebrew Hub](https://github.com/gbdev/homebrewhub/blob/main/API.md) geeft soms een speelbaar bestand in `files/` op. De app herkent dit specifieke pad vanaf deze versie. GitHub Raw werd door TorBox geweigerd. De [officiële GitHub-integratie](https://api-docs.torbox.app/docs/changelog) werkte wel voor afzonderlijke makerreleases.
+
 ## Versie 2.4
 
 - [Nintendo 3DS HOME Menu, blz. 24–25](https://www.nintendo.com/eu/media/downloads/support_1/new_nintendo_3ds/NewNintendo3DS_NewNintendo3DSXL_OperationsManual_UKV.pdf#page=13) en [Cocoon 3](https://cocoon-shell.com/news/cocoon-3/) laten zien hoe een softwarekeuze op het aanraakscherm samengaat met informatie op het andere scherm. DuoDeck plaatst de informatie en de bestemming boven, de tegels en bediening onder. Bij één scherm komt het bedieningsvenster terug met dezelfde selectie.

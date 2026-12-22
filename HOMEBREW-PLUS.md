@@ -4,7 +4,7 @@
 
 `duodeck://packs/homebrew-plus`
 
-Installeer op de Retroid [DuoDeck 2.4](https://github.com/chendo24/DuoDeck/releases/tag/v2.4). Kies **DuoDeck.apk** en laat de oude installatie staan. Je hebt voor de release toegang tot de privérepo nodig. Het pakket zelf is ingebouwd en vraagt geen GitHub-account.
+Installeer op de Retroid [DuoDeck 2.4.1](https://github.com/chendo24/DuoDeck/releases/tag/v2.4.1). Kies **DuoDeck.apk** en laat de oude installatie staan. Je hebt voor de release toegang tot de privérepo nodig. Het pakket zelf is ingebouwd en vraagt geen GitHub-account.
 
 1. Open de koppeling met DuoDeck. Slikt een chat-app de koppeling in, kies dan **Start → Bronnen → Bron toevoegen → Plak een bronlink**. Je kunt in dat menu ook direct **Homebrew Plus** kiezen.
 2. Bekijk de bronnen en kies **Toevoegen**. De knop **Terug** annuleert. Dezelfde link nogmaals openen laat alle bestaande bronnen, sleutels en uitgeschakelde bronnen intact.
@@ -30,7 +30,7 @@ Meting op 22 december 2026 met de standaard bladerpagina van Homebrew Hub, zonde
 | CHIP-8 Archive | JSON-index voor CHIP-8, Super-CHIP en XO-CHIP | 55 |
 | **Totaal** | **8 bronnen, 8 systeemfilters** | **103** |
 
-DuoDeck groepeert op genormaliseerde titel plus systeem. [Alleen Plus](screenshots/plus-enkel.png) gaf 103 tegels en 90 verschillende titelnamen. Vier spellen hebben elk vier uitvoeringen. 2048 heeft een DS- en NES-versie. Flight Arcade en Archer’s Arcade tellen als één cartridge per titel. Met het startpakket ging de werkelijke lijst van 170 naar [273 tegels](screenshots/onder.png). De 103 toevoegingen bestaan uit 48 consolebestanden en 55 CHIP-8-bestanden. Een passende emulator voor de vermelde CHIP-8-variant is nodig. Niet elke emulator opent `.3dsx`.
+DuoDeck groepeert op genormaliseerde titel plus systeem. [Alleen Plus](screenshots/plus-enkel.png) gaf 103 tegels en 90 verschillende titelnamen. Vier spellen hebben elk vier uitvoeringen. 2048 heeft een DS- en NES-versie. Flight Arcade en Archer’s Arcade tellen als één cartridge per titel. Met het startpakket ging de werkelijke lijst van 171 naar 274 tegels. De 103 toevoegingen bestaan uit 48 consolebestanden en 55 CHIP-8-bestanden. Een passende emulator voor de vermelde CHIP-8-variant is nodig. Niet elke emulator opent `.3dsx`.
 
 Voor de overlap zijn de titels vergeleken met [Universal-DB](https://db.universal-team.net/data/full.json) en de padnamen in de drie databases voor [GB en GBC](https://github.com/gbdev/database), [GBA](https://github.com/gbadev-org/games) en [NES](https://github.com/nesdev-org/homebrew-db). Onder meer uCity, Big2Small, Skyland, Wyrmhole en Thwaite bleven daarom buiten Plus. Titels op een ander systeem, afwijkende namen en latere bronwijzigingen kunnen alsnog overlap geven. Dit is geen vergelijking op ROM-inhoud. De [Retrobrews-voorwaarden](https://github.com/retrobrews/gbc-games) beperken de distributie tot hun project. Die verzameling is niet opgenomen. Er waren geen betrouwbare officiële magnets nodig.
 
@@ -45,7 +45,7 @@ Bij het openen van de winkel en bij verversen leest DuoDeck voor iedere ingescha
 
 ## Waar TorBox over beslist
 
-De [TorBox-hosterlijst](https://api.torbox.app/v1/api/webdl/hosters) gaf GitHub als actief en noemt losse releasebestanden expliciet. De [wijzigingsgeschiedenis](https://api-docs.torbox.app/docs/changelog) bevestigt de GitHub-integratie. Daarom ontvangt de TorBox-API het exacte openbare releaseadres en voert DuoDeck geen HEAD of GET uit op het spelbestand. Een [gewone webdownload](https://api-docs.torbox.app/docs/web-downloads) moet direct bereikbaar zijn. De 61 paden van de twee andere indexen verwijzen naar `raw.githubusercontent.com`. Dat domein staat niet afzonderlijk in de geverifieerde hosterlijst. Deze kandidaten kunnen door TorBox geweigerd worden. Bij een weigering, fout of onbekende downloadserver stopt de app. [De volledige route](BRONNEN.md) gebruikt voor spelbytes alleen gecontroleerde TorBox-CDN-adressen, ook bij elke omleiding. De app installeert of start geen spel.
+De [TorBox-hosterlijst](https://api.torbox.app/v1/api/webdl/hosters) gaf GitHub als actief en noemt losse releasebestanden expliciet. De [wijzigingsgeschiedenis](https://api-docs.torbox.app/docs/changelog) bevestigt de GitHub-integratie. Daarom ontvangt de TorBox-API het exacte openbare releaseadres en voert DuoDeck geen HEAD of GET uit op het spelbestand. Een [gewone webdownload](https://api-docs.torbox.app/docs/web-downloads) moet direct bereikbaar zijn. De 61 paden van de twee andere indexen verwijzen naar `raw.githubusercontent.com`. Dat domein staat niet afzonderlijk in de geverifieerde hosterlijst. Bij de praktijktest weigerde TorBox deze host. Sinds 2.4.1 blijven de 61 titels in de catalogus als informatie. Bij een weigering, fout of onbekende downloadserver stopt de app. [De volledige route](BRONNEN.md) gebruikt voor spelbytes alleen geverifieerde TorBox-servers, waaronder de officiële WebDAV-dienst. De app installeert of start geen spel.
 
 ## Makers en herkomst
 

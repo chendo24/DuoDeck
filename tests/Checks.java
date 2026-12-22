@@ -55,6 +55,7 @@ public final class Checks extends Instrumentation {
             checkCatalog(c);
             checkPlus(c);
             checkBox();
+            DavChecks.run(this);
             checkNew(c);
             checkStorage(c);
             new Advanced(this).run(c);

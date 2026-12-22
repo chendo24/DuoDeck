@@ -227,9 +227,11 @@ final class Advanced {
         try (InputStream in = t.getContext().getAssets().open("upgrade.apk")) {
             byte[] apk = read(in, Updates.CAP);
             String sum = sum(apk);
-            Net net = new Net(new Fake(json(repo), json(release(apk.length, sum.length()).toString()),
+            String tag = t.opts.getString("tag", "v2.4.1");
+            Net net = new Net(new Fake(json(repo), json(release(apk.length, sum.length()).put("tag_name", tag).toString()),
                     json(repo), bytes(sum), redirect(redirectURL), data(apk)));
             Updates.Release r = Updates.latest(net, FAKE);
+            t.ok(r.newer(Updates.version(c)), "OTA is a newer patch");
             File file = Updates.stage(c, r.tag, Updates.download(net, FAKE, r));
             Main m = (Main) t.startActivitySync(
                     new Intent(c, Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));

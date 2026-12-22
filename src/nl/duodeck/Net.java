@@ -146,12 +146,17 @@ final class Net {
         c.setUseCaches(false);
         c.setConnectTimeout(12000);
         c.setReadTimeout(30000);
-        c.setRequestProperty("User-Agent", "DuoDeck/2.4 Android personal");
+        c.setRequestProperty("User-Agent", "DuoDeck/2.4.1 Android personal");
         c.setRequestProperty("Accept-Encoding", "identity");
         if (u.getHost().equals("api.github.com")
                 && u.getPath().matches("/repos/chendo24/DuoDeck/releases/assets/[0-9]+"))
             c.setRequestProperty("Accept", "application/octet-stream");
-        if (bearer != null)
+        if ("webdav.torbox.app".equalsIgnoreCase(u.getHost())) {
+            require(WebDav.origin(u) && body == null && type == null && bearer != null,
+                    "Onveilig TorBox WebDAV-verzoek.");
+            c.setRequestProperty("Authorization",
+                    "Basic " + Base64.getEncoder().encodeToString(utf("torbox:" + bearer)));
+        } else if (bearer != null)
             c.setRequestProperty("Authorization", "Bearer " + bearer);
         try {
             if (body != null) {
@@ -220,6 +225,12 @@ final class Net {
             return new String(read(r.in, 6 * MB), StandardCharsets.UTF_8);
         }
     }
+    static boolean binary(Reply r) {
+        return r.status == 200
+                && !(r.type.contains("html") || r.type.contains("json") || r.type.contains("xml")
+                        || r.type.startsWith("text/") || r.type.contains("package-archive")
+                        || r.type.contains("msdownload") || r.type.contains("executable"));
+    }
     // Only the API can issue a ticket. Never attach credentials, cookies or referrers here.
     Reply download(Box.Ticket ticket, String key) throws Exception {
         URI u = cdn(ticket.url, key);
@@ -233,10 +244,7 @@ final class Net {
                 }
                 throw new Problem("De TorBox-server is tijdelijk niet beschikbaar.");
             }
-            if (r.status == 200
-                    && !(r.type.contains("html") || r.type.contains("json") || r.type.contains("xml")
-                            || r.type.startsWith("text/") || r.type.contains("package-archive")
-                            || r.type.contains("msdownload") || r.type.contains("executable")))
+            if (binary(r))
                 return r;
             r.close();
             require(Arrays.asList(301, 302, 303, 307, 308).contains(r.status) && r.location != null,

@@ -182,6 +182,10 @@ final class Catalog {
         boolean available() {
             return !offline && (ref != null || !link.isEmpty());
         }
+        boolean unsupported() {
+            return !offline && ref == null && link.regionMatches(true, 0,
+                    "https://raw.githubusercontent.com/", 0, "https://raw.githubusercontent.com/".length());
+        }
         String key() {
             return key;
         }
@@ -196,6 +200,7 @@ final class Catalog {
         String status() {
             return offline        ? "Offline info"
                     : ref != null ? "Mijn TorBox"
+                    : unsupported() ? "Alleen info"
                     : available() ? "Nog te controleren"
                                   : "Alleen info";
         }
@@ -286,8 +291,11 @@ final class Catalog {
                 if (f == null || !f.optBoolean("playable"))
                     continue;
                 String file = f.optString("filename");
-                String sys = Files.system(file);
-                if (!Arrays.asList("GB", "GBC", "GBA", "NES").contains(sys) || file.contains("/"))
+                String filename = file.startsWith("files/") ? file.substring(6) : file;
+                String sys = Files.system(filename);
+                if (!Arrays.asList("GB", "GBC", "GBA", "NES").contains(sys)
+                        || !filename.matches("[\\p{L}\\p{N} _.,!()'&+-]{1,150}") || filename.contains("..")
+                        || filename.startsWith("."))
                     continue;
                 Game g = new Game(x.optString("title", slug), sys, label);
                 Object author = x.opt("developer");
@@ -299,12 +307,12 @@ final class Catalog {
                 g.licence = field(x, "gameLicense", field(x, "license", "Niet opgegeven"));
                 g.version = field(f, "version", "");
                 g.description = field(x, "description", "");
-                g.file = clean(file, 150);
+                g.file = clean(filename, 150);
                 String repo = sys.equals("GBA") ? "gbadev-org/games"
                         : sys.equals("NES")     ? "nesdev-org/homebrew-db"
                                                 : "gbdev/database";
                 g.candidate("https://raw.githubusercontent.com/" + repo + "/master/entries/" + enc(slug) + "/"
-                        + enc(file));
+                        + (file.startsWith("files/") ? "files/" : "") + enc(filename));
                 JSONArray shots = x.optJSONArray("screenshots");
                 if (shots != null && shots.optString(0).matches("[a-zA-Z0-9_ .-]{1,120}"))
                     g.picture = "https://raw.githubusercontent.com/" + repo + "/master/entries/" + enc(slug)
@@ -413,7 +421,8 @@ final class Catalog {
                 if (!g.link.isEmpty() && !row.links.add(g.link))
                     continue;
                 if (!row.choices.isEmpty()
-                        && (g.ref != null && row.first().ref == null || g.available() && !row.available()))
+                        && (g.ref != null && row.first().ref == null || g.available() && !row.available()
+                                || g.available() && !g.unsupported() && row.first().unsupported()))
                     row.choices.add(0, g);
                 else
                     row.choices.add(g);

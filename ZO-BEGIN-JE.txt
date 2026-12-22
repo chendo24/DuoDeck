@@ -1,6 +1,6 @@
-DuoDeck 2.4   •   Retroid Pocket Duo
+DuoDeck 2.4.1   •   Retroid Pocket Duo
 
-Open https://github.com/chendo24/DuoDeck/releases/tag/v2.4 terwijl je bent
+Open https://github.com/chendo24/DuoDeck/releases/tag/v2.4.1 terwijl je bent
 ingelogd op GitHub. Kies DuoDeck.apk en bevestig de Android-update.
 Laat de oude versie staan. Zo houd je favorieten, bronnen, sleutels en mappen.
 
@@ -23,6 +23,10 @@ bereikbaar. Of kopieer dist/DuoDeck.apk via USB naar Downloads en open hem.
    eigen beelden waarvoor geen sleutel nodig is.
 5. Start → Updates biedt GitHub-controle met een eigen alleen-lezen token
    voor DuoDeck. Of kies Handmatig bijwerken zonder token in de app.
+
+Alleen info betekent dat deze versie geen ondersteunde download heeft.
+Als de TorBox-map achterloopt, probeer na ongeveer 15 minuten via Downloads
+opnieuw op te slaan. De app gebruikt dan dezelfde taak.
 
 Spelbestanden komen uitsluitend via TorBox. Alleen voor eigen of toegestane
 spellen. De app installeert of start geen spellen en bevat geen ROM's.
