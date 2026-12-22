@@ -1,0 +1,17 @@
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): false
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=DuoDeck Personal
+Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+Signer #1 certificate SHA-1 digest: 32297f03e2280f37a6cf6606da2396f3e788a8c1
+Signer #1 certificate MD5 digest: bff5e3abb362bc8714f2fb6eb300cffb
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 3072
+Signer #1 public key SHA-256 digest: 0b5b552c3c0692cd4573c550483073c95f61e4bfbf0635ed9c3bcd302ae4bbe4
+Signer #1 public key SHA-1 digest: 85c6072c9e8a5bc84ac0b360bd857251b1710240
+Signer #1 public key MD5 digest: 3198397c6157c831209fda10c90b8a1b

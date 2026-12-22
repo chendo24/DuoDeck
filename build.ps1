@@ -1,0 +1,51 @@
+param([switch]$Tests,[string]$Sdk=$env:ANDROID_HOME)
+$ErrorActionPreference='Stop'
+Set-Location $PSScriptRoot
+if (!$Sdk) { $Sdk="$HOME/Android" }
+if (!$env:JAVA_HOME) { $env:JAVA_HOME="$Sdk/jdk17" }
+$env:Path="$env:JAVA_HOME/bin;$Sdk/build-tools/36.0.0;$env:Path"
+$android="$Sdk/platforms/android-36/android.jar"
+function Invoke-BuildStep($exe) {
+    & $exe @args
+    if ($LASTEXITCODE -ne 0) {throw "$exe gaf foutcode $LASTEXITCODE"}
+}
+$keys="$env:LOCALAPPDATA/DuoDeckSigning"
+New-Item -ItemType Directory -Force $keys,build,dist | Out-Null
+if (!(Test-Path "$keys/release.jks")) {
+    $password=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(36))
+    ConvertTo-SecureString $password -AsPlainText -Force | ConvertFrom-SecureString | Set-Content "$keys/local.dpapi"
+    $env:DECK_PASS=$password
+    Invoke-BuildStep keytool -genkeypair -keystore "$keys/release.jks" -alias duodeck "-storepass:env" DECK_PASS "-keypass:env" DECK_PASS -keyalg RSA -keysize 3072 -dname "CN=DuoDeck Personal" -validity 12000 -storetype PKCS12
+}
+$secret=Get-Content "$keys/local.dpapi" | ConvertTo-SecureString
+$env:DECK_PASS=[Net.NetworkCredential]::new('', $secret).Password
+try {
+    foreach ($id in $(if ($Tests) {'DuoDeck','Tests'} else {'DuoDeck'})) {
+        $b="build/$id"
+        if(Test-Path $b){
+            $path=(Resolve-Path $b).Path
+            if ($path -ne (Join-Path $PSScriptRoot "build\$id")) {throw "Ongeldig bouwpad"}
+            Remove-Item -LiteralPath $path -Recurse -Force
+        }
+        New-Item -ItemType Directory "$b/classes","$b/dex" -Force | Out-Null
+        $cp=$android
+        if($id -eq 'DuoDeck'){
+            Invoke-BuildStep aapt2 compile --dir res -o "$b/res.zip"
+            Invoke-BuildStep aapt2 link -I $android --manifest AndroidManifest.xml -A assets -o "$b/base.apk" "$b/res.zip"
+            $java=Get-ChildItem src -Recurse -Filter *.java
+        }else{
+            Invoke-BuildStep aapt2 link -I $android --manifest tests/AndroidManifest.xml -o "$b/base.apk"
+            $java=Get-ChildItem tests -Filter *.java
+            $cp+=";build/DuoDeck/classes"
+        }
+        Invoke-BuildStep javac -encoding UTF-8 --release 11 -classpath "$cp" -d "$b/classes" $java.FullName
+        Invoke-BuildStep jar cf "$b/code.jar" -C "$b/classes" .
+        Invoke-BuildStep d8 --release --min-api 30 --lib $android --output "$b/dex" "$b/code.jar"
+        Invoke-BuildStep jar uf "$b/base.apk" -C "$b/dex" classes.dex
+        Invoke-BuildStep zipalign -f 4 "$b/base.apk" "$b/unsigned.apk"
+        Invoke-BuildStep apksigner sign --ks "$keys/release.jks" --ks-pass env:DECK_PASS --v4-signing-enabled false --out "dist/$id.apk" "$b/unsigned.apk"
+        Invoke-BuildStep apksigner verify --verbose --print-certs "dist/$id.apk"
+        Get-FileHash "dist/$id.apk"
+    }
+} finally { Remove-Item Env:DECK_PASS -ErrorAction SilentlyContinue }
+

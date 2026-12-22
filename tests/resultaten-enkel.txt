@@ -1,0 +1,115 @@
+
+PASS 1  multi-source package
+PASS 2  unavailable source
+PASS 3  other source remains usable, no redirect
+PASS 4  case insensitive search and exact URL deduplication
+PASS 5  distinct versions retained
+PASS 6  detect universal link
+PASS 7  detect Torznab before connection
+PASS 8  detect online catalogue
+PASS 9  detect online source pack
+PASS 10  detect local catalogue
+PASS 11  system filter
+PASS 12  favorites
+PASS 13  invalid package
+PASS 14  invalid package
+PASS 15  invalid package
+PASS 16  invalid package
+PASS 17  invalid package
+PASS 18  reject ROM type from metadata endpoint
+PASS 19  private catalogue with own bearer
+PASS 20  Torznab accepts magnets only
+PASS 21  no external entities
+PASS 22  Android Keystore encrypted round trip
+PASS 23  origin and path isolation
+PASS 24  unsupported link before submission
+PASS 25  unsupported link before submission
+PASS 26  unsupported link before submission
+PASS 27  unsupported link before submission
+PASS 28  unsupported link before submission
+PASS 29  unsupported link before submission
+PASS 30  unsupported link before submission
+PASS 31  unsupported link before submission
+PASS 32  unsupported link before submission
+PASS 33  validate account only at API
+PASS 34  single selected magnet cache hit and miss
+PASS 35  multipart torrent submission
+PASS 36  uncached waiting state
+PASS 37  single safe file, excludes infected, zipped and APK
+PASS 38  two verified CDN hosts
+PASS 39  file-specific ticket
+PASS 40  no bearer or token on CDN
+PASS 41  verified suffix cx
+PASS 42  verified suffix io
+PASS 43  verified suffix pw
+PASS 44  verified suffix sh
+PASS 45  verified suffix st
+PASS 46  verified suffix to
+PASS 47  verified suffix earth
+PASS 48  redirect blocked
+PASS 49  redirect blocked
+PASS 50  redirect blocked
+PASS 51  redirect blocked
+PASS 52  redirect blocked
+PASS 53  redirect blocked
+PASS 54  redirect blocked
+PASS 55  redirect blocked
+PASS 56  untrusted first hop
+PASS 57  API redirect never followed
+PASS 58  no JSON as ROM
+PASS 59  rate limit and no fallback
+PASS 60  direct candidate submitted only to API
+PASS 61  webdownload_id to web_id
+PASS 62  local torrent upload only to API
+PASS 63  GitHub HEAD metadata only, signed link to TorBox
+PASS 64  invalid or expired asset
+PASS 65  invalid or expired asset
+PASS 66  invalid or expired asset
+PASS 67  device code flow with pending answer
+PASS 68  personal library page and file
+PASS 69  exact length
+PASS 70  unexpected ZIP
+PASS 71  HTML response
+PASS 72  wrong size
+PASS 73  short unknown-length stream
+PASS 74  low storage
+PASS 75  remote tree
+PASS 76  5 GiB disc size
+PASS 77  cancelled SAF transfer
+PASS 78  SAF write, rename and readback
+PASS 79  no overwrite
+PASS 80  live Universal-DB metadata
+PASS 81  live GitHub HEAD metadata only
+PASS 82  live Homebrew Hub search
+PASS 83  live Homebrew Hub page 2
+PASS 84  real grid measured
+PASS 85  display console on matching shortened titles
+PASS 86  right, down by number of columns
+PASS 87  up, left to first tile
+PASS 88  first page remains valid
+PASS 89  page ten reached using R2
+PASS 90  down from edge clamps to last tile in short row
+PASS 91  cannot select empty tile beyond last result
+PASS 92  entire bottom toolbar accessible from partial last row
+PASS 93  up restores previous tile
+PASS 94  B leaves toolbar
+PASS 95  L2 returns to previous page
+PASS 96  A opens game versions
+PASS 97  B closes game sheet
+PASS 98  X opens search input
+PASS 99  Select opens downloads
+PASS 100  Start opens settings
+PASS 101  Dutch size and version in game selection
+PASS 102  version prefix not duplicated
+PASS 103  touch-mode list gets visible focus before A
+PASS 104  list and controller agree on second option
+PASS 105  one A gesture with repeat activates precisely the visible row once
+PASS 106  no implicit confirmation of follow-up dialog
+PASS 107  B dismisses without confirming
+PASS 108  input retains editor focus in touch mode
+PASS 109  account linked, choice resumed without automatic submission
+PASS 110  explicit action, then create and status only
+PASS 111  no requestdl before confirming save
+PASS 112  complete flow, CDN redirect through to SAF readback
+OK 112 tests
+

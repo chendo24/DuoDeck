@@ -1,0 +1,188 @@
+package nl.duodeck;
+import static nl.duodeck.Net.*;
+
+import java.io.*;
+import java.util.*;
+import org.json.*;
+
+final class Box {
+    final Net net;
+    private final String key;
+    Box(Net net, String key) {
+        this.net = net;
+        this.key = key;
+    }
+    static final class Ticket {
+        final String url;
+        private Ticket(String url) {
+            this.url = url;
+        }
+    }
+    static class Ref {
+        final boolean web;
+        final long id;
+        Ref(boolean web, long id) {
+            this.web = web;
+            this.id = id;
+        }
+        String path() {
+            return web ? "webdl/" : "torrents/";
+        }
+    }
+    static class Item {
+        final String name;
+        final long size, id;
+        Item(JSONObject j) throws Exception {
+            id = j.getLong("id");
+            size = j.optLong("size", -1);
+            name = Files.safe(j.isNull("short_name") ? j.getString("name") : j.getString("short_name"));
+            require(!j.optBoolean("infected") && !j.optBoolean("zipped") && id >= 0 && size > 0
+                            && size <= Files.MAX,
+                    "Geen veilig los bestand met bekende grootte.");
+        }
+    }
+    static class State {
+        final boolean ready;
+        final int percent;
+        final String label;
+        final List<Item> files = new ArrayList<>();
+        State(JSONObject j) throws Exception {
+            String status = j.optString("download_state", "").toLowerCase(Locale.ROOT);
+            require(!j.optBoolean("airlocked")
+                            && !status.matches(".*(error|fail|dead|cancel|stall_timeout|deleted|expired).*"),
+                    "TorBox kan deze opdracht niet verwerken. Controleer je account en de link.");
+            ready = j.optBoolean("download_present") && j.optBoolean("download_finished");
+            percent = (int) Math.max(0, Math.min(100, j.optDouble("progress", 0) * 100));
+            label = ready ? "Beschikbaar" : status.contains("queue") ? "In de wachtrij" : "TorBox verwerkt";
+            JSONArray a = j.optJSONArray("files");
+            if (ready && a != null)
+                for (int i = 0; i < a.length(); i++) try {
+                        files.add(new Item(a.getJSONObject(i)));
+                    } catch (Problem | JSONException ignored) {
+                    }
+        }
+    }
+    private Object call(String path, String type, byte[] body) throws Exception {
+        boolean device = path.startsWith("user/auth/device/");
+        if (!device)
+            require(key != null && key.matches("[A-Za-z0-9._~-]{12,512}"),
+                    "Koppel je TorBox-account opnieuw.");
+        boolean ticket = path.contains("/requestdl?");
+        try (Reply r = net.transport.send(https(API + path + (ticket ? "&token=" + enc(key) : "")),
+                     device || ticket ? null : key, type, body)) {
+            require(r.status < 300 || r.status >= 400, "TorBox-omleiding geweigerd.");
+            require(r.status != 429, "TorBox-limiet bereikt. Wacht en probeer later opnieuw.");
+            require(r.status != 401 && r.status != 403,
+                    "TorBox weigert toegang. Controleer je sleutel en abonnement.");
+            require(r.status < 500, "TorBox is tijdelijk onbereikbaar.");
+            JSONObject j = new JSONObject(new String(read(r.in, 12 * MB), "UTF-8"));
+            String err = j.optString("error");
+            if (device && err.equals("DEVICE_CODE_NOT_USED"))
+                return null;
+            if (!j.optBoolean("success") || r.status >= 400) {
+                String msg = err.contains("HOST") || err.contains("LINK") || err.contains("URL")
+                        ? "Deze link wordt niet ondersteund."
+                        : err.contains("LIMIT")     ? "Limiet bereikt. Probeer het later opnieuw."
+                        : err.contains("DUPLICATE") ? "Al toegevoegd. Kijk in Mijn TorBox."
+                        : err.contains("DEVICE")
+                        ? "Koppelcode verlopen of gebruikt. Start opnieuw."
+                        : "TorBox weigert deze aanvraag. Controleer link, bestand en account.";
+                throw new Problem(msg);
+            }
+            return j.get("data");
+        }
+    }
+    void verify() throws Exception {
+        require(call("user/me?settings=false&download_stats=false&referral=false", null, null)
+                                instanceof JSONObject,
+                "Geen geldig account.");
+    }
+    JSONObject start() throws Exception {
+        return (JSONObject) call("user/auth/device/start?app=DuoDeck", null, null);
+    }
+    String redeem(String code) throws Exception {
+        Object d = call("user/auth/device/token", "application/json",
+                utf(new JSONObject().put("device_code", code).toString()));
+        return d == null ? null : ((JSONObject) d).getString("access_token");
+    }
+    static boolean magnet(String link) throws Exception {
+        if (link.startsWith("magnet:?")) {
+            require(link.length() <= 8192 && !link.matches("(?s).*[\\p{Cntrl} ].*")
+                            && link.matches("(?i)magnet:\\?(?:[^#]*&)?xt=urn:btih:(?:[0-9a-f]{40}|[a-z2-7]{"
+                                            + "32})(?:&[^#]*)?"),
+                    "Gebruik een magnet met een geldige btih-hash.");
+            return true;
+        }
+        java.net.URI u = https(link);
+        if (release(u))
+            return false;
+        String p = u.getPath().toLowerCase(Locale.ROOT);
+        require(!u.getHost().equalsIgnoreCase("github.com") && Files.supported(p) && !p.contains("..")
+                        && !p.contains("\\") && !u.getHost().endsWith("torbox.app") && !isCdn(u.getHost()),
+                "Gebruik een directe HTTPS-bestandslink. Geen webpagina, omleiding of .torrent-URL.");
+        return false;
+    }
+    Ref submit(String link, byte[] torrent) throws Exception {
+        boolean web = torrent == null && !magnet(link);
+        JSONObject d;
+        if (web) {
+            if (release(https(link)))
+                link = net.resolveRelease(https(link));
+            d = (JSONObject) call(
+                    "webdl/createwebdownload", "application/x-www-form-urlencoded", utf("link=" + enc(link)));
+        } else {
+            String b = "Deck" + UUID.randomUUID();
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            o.write(utf("--" + b + "\r\nContent-Disposition: form-data; name="));
+            if (torrent == null)
+                o.write(utf("\"magnet\"\r\n\r\n" + link));
+            else {
+                require(torrent.length > 8 && torrent.length <= 4 * MB && torrent[0] == 'd'
+                                && torrent[torrent.length - 1] == 'e',
+                        "Geen geldig .torrent-bestand.");
+                o.write(utf("\"file\"; filename=\"game.torrent\"\r\nContent-Type: "
+                            + "application/x-bittorrent\r\n\r\n"));
+                o.write(torrent);
+            }
+            o.write(utf("\r\n--" + b + "--\r\n"));
+            d = (JSONObject) call(
+                    "torrents/createtorrent", "multipart/form-data; boundary=" + b, o.toByteArray());
+        }
+        long id = web ? d.optLong("webdownload_id", d.optLong("web_id", -1)) : d.optLong("torrent_id", -1);
+        require(id >= 0, "Geen taaknummer ontvangen. Controleer Mijn TorBox.");
+        return new Ref(web, id);
+    }
+    Boolean cached(String magnet) throws Exception {
+        if (!magnet(magnet))
+            return null;
+        java.util.regex.Matcher m =
+                java.util.regex.Pattern.compile("(?i)[?&]xt=urn:btih:([0-9a-f]{40})(?:&|$)").matcher(magnet);
+        if (!m.find())
+            return null;
+        String hash = m.group(1).toLowerCase(Locale.ROOT);
+        Object result = call("torrents/checkcached?format=list&list_files=false&hash=" + hash, null, null);
+        if (!(result instanceof JSONArray))
+            return null;
+        JSONArray list = (JSONArray) result;
+        for (int i = 0; i < list.length(); i++)
+            if (hash.equalsIgnoreCase(list.getJSONObject(i).getString("hash")))
+                return true;
+        return false;
+    }
+    JSONArray library(boolean web, int offset) throws Exception {
+        return (JSONArray) call(
+                (web ? "webdl" : "torrents") + "/mylist?files=true&limit=100&offset=" + offset, null, null);
+    }
+    State state(Ref ref) throws Exception {
+        JSONObject j = (JSONObject) call(ref.path() + "myitem?id=" + ref.id + "&files=true", null, null);
+        require(j.getLong("id") == ref.id, "Onjuist taaknummer.");
+        return new State(j);
+    }
+    Reply open(Ref ref, Item choice) throws Exception {
+        String path = ref.path() + "requestdl?" + (ref.web ? "web_id" : "torrent_id") + "=" + ref.id
+                + "&file_id=" + choice.id + "&zip_link=false&redirect=false";
+        require(ref.id >= 0 && choice.id >= 0, "Onbekend bestand.");
+        String url = (String) call(path, null, null);
+        return net.download(new Ticket(url), key);
+    }
+}

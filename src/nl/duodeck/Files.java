@@ -1,0 +1,145 @@
+package nl.duodeck;
+import static nl.duodeck.Net.*;
+
+import android.content.*;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.DocumentsContract;
+import java.io.*;
+import java.util.*;
+
+final class Files {
+    static final long MAX = Long.MAX_VALUE / 100;
+    static final List<String> SYSTEMS = Arrays.asList(
+            "GB", "GBC", "GBA", "NES", "SNES", "N64", "DS", "3DS", "MD", "PSP", "PS1", "Overig");
+    static final String[] EXT = {"gb", "gbc", "gba", "nes", "sfc|smc", "z64|n64|v64", "nds", "3ds|3dsx|cia",
+            "md|gen", "cso|pbp", "chd|cue", "zip|7z|iso|bin|pce|sms|gg|ngp|ws|wsc|a26|rom"};
+    static String system(String name) {
+        String ext = name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+        for (int i = 0; i < EXT.length; i++)
+            if (ext.matches(EXT[i]))
+                return SYSTEMS.get(i);
+        return null;
+    }
+    static boolean supported(String name) {
+        return name.contains(".") && system(name) != null;
+    }
+    static String safe(String path) throws Problem {
+        String name = path.substring(path.lastIndexOf('/') + 1).trim();
+        require(!name.startsWith(".") && name.length() <= 150
+                        && !name.matches("(?s).*[\\\\:*?\"<>|\\p{Cntrl}\\p{Cf}].*") && supported(name),
+                "Onveilig of niet ondersteund bestandsformaat.");
+        return name;
+    }
+    static Uri directory(Uri tree) throws Exception {
+        require("content".equals(tree.getScheme())
+                        && "com.android.externalstorage.documents".equals(tree.getAuthority())
+                        && DocumentsContract.isTreeUri(tree),
+                "Kies een lokale map op het toestel of de SD-kaart.");
+        return DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+    }
+    interface Progress {
+        void update(int p) throws Exception;
+    }
+    static void validate(byte[] bytes, int n, String name) throws Exception {
+        if (n < 2)
+            return;
+        String suffix = name.toLowerCase(Locale.ROOT);
+        String header = new String(bytes, 0, Math.min(n, 256), java.nio.charset.StandardCharsets.ISO_8859_1)
+                                .trim()
+                                .toLowerCase(Locale.ROOT);
+        require(!(header.startsWith("<html") || header.startsWith("<!doctype html")
+                        || header.startsWith("<?xml") || header.startsWith("dex\n")
+                        || header.startsWith("mz")),
+                "Onverwacht bestandsformaat. Niets bewaard.");
+        boolean zip = n >= 4 && bytes[0] == 'P' && bytes[1] == 'K' && bytes[2] == 3 && bytes[3] == 4;
+        boolean seven = n >= 6 && bytes[0] == 55 && bytes[1] == 122 && bytes[2] == (byte) 188
+                && bytes[3] == (byte) 175 && bytes[4] == 39 && bytes[5] == 28;
+        require(zip == suffix.endsWith(".zip") && seven == suffix.endsWith(".7z"),
+                "Onverwacht archief of beschadigd bestand.");
+    }
+    static void copy(Reply reply, long expected, OutputStream out, Progress progress, String name)
+            throws Exception {
+        require(expected > 0 && expected <= MAX && (reply.size < 0 || reply.size == expected),
+                "Bestandsgrootte wijkt af. Opslag gestopt.");
+        byte[] buf = new byte[65536];
+        int n, last = -1;
+        long total = 0;
+        BufferedInputStream stream = new BufferedInputStream(reply.in, 65536);
+        stream.mark(256);
+        int got = 0;
+        while (got < Math.min(256, expected)) {
+            int r = stream.read(buf, got, (int) Math.min(256, expected) - got);
+            if (r < 0)
+                break;
+            got += r;
+        }
+        validate(buf, got, name);
+        stream.reset();
+        while ((n = stream.read(buf)) != -1) {
+            total += n;
+            require(total <= expected, "Bestand groter dan gemeld.");
+            out.write(buf, 0, n);
+            int pct = (int) (total * 100 / expected);
+            if (last != pct) {
+                last = pct;
+                progress.update(pct);
+            }
+        }
+        require(total == expected, "Onvolledig bestand. Probeer opnieuw via TorBox.");
+        out.flush();
+    }
+    static void space(long size, long free) throws Exception {
+        require(free < 0 || size <= free, "Te weinig vrije opslagruimte. Kies een andere map.");
+    }
+    static void checkSpace(ContentResolver cr, Uri tree, long size) throws Exception {
+        String root = DocumentsContract.getTreeDocumentId(tree).split(":")[0];
+        String[] cols = {
+                DocumentsContract.Root.COLUMN_ROOT_ID, DocumentsContract.Root.COLUMN_AVAILABLE_BYTES};
+        try (Cursor c = cr.query(
+                     DocumentsContract.buildRootsUri(tree.getAuthority()), cols, null, null, null)) {
+            if (c != null)
+                while (c.moveToNext())
+                    if (root.equalsIgnoreCase(c.getString(0)) && !c.isNull(1))
+                        space(size, c.getLong(1));
+        } catch (SecurityException | IllegalArgumentException ignored) {
+        }
+    }
+    static void save(ContentResolver cr, Uri tree, Box.Item item, Reply reply, Progress progress)
+            throws Exception {
+        Uri parent = directory(tree);
+        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(
+                tree, DocumentsContract.getTreeDocumentId(tree));
+        String[] cols = {DocumentsContract.Document.COLUMN_DISPLAY_NAME};
+        try (Cursor list = cr.query(children, cols, null, null, null)) {
+            require(list != null, "Kan map niet lezen.");
+            while (list.moveToNext())
+                require(!item.name.equalsIgnoreCase(list.getString(0)),
+                        "Bestand bestaat al. Kies een andere map.");
+        }
+        Uri part = DocumentsContract.createDocument(
+                cr, parent, "application/octet-stream", "DuoDeck-" + UUID.randomUUID() + ".part");
+        require(part != null, "Kan tijdelijk bestand niet maken.");
+        boolean done = false;
+        try {
+            try (OutputStream out = cr.openOutputStream(part, "w")) {
+                require(out != null, "Geen schrijftoegang.");
+                if (out instanceof FileOutputStream) {
+                    android.system.StructStatVfs stat =
+                            android.system.Os.fstatvfs(((FileOutputStream) out).getFD());
+                    space(item.size, stat.f_bavail * stat.f_frsize);
+                }
+                copy(reply, item.size, out, progress, item.name);
+            }
+            require(DocumentsContract.renameDocument(cr, part, item.name) != null,
+                    "De map ondersteunt hernoemen niet.");
+            done = true;
+        } finally {
+            if (!done)
+                try {
+                    DocumentsContract.deleteDocument(cr, part);
+                } catch (Exception ignored) {
+                }
+        }
+    }
+}

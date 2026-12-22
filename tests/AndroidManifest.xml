@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="nl.duodeck.tests">
+<uses-sdk android:minSdkVersion="30" android:targetSdkVersion="36"/>
+<application android:label="DuoDeck tests"/>
+<instrumentation android:name="nl.duodeck.Checks" android:targetPackage="nl.duodeck"/>
+</manifest>

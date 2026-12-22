@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "type": "inline",
+      "name": "Open Selectie",
+      "games": [
+        {
+          "title": "Pocket Dragster",
+          "author": "Jaensche",
+          "system": "GB",
+          "description": "Kies je raceklasse en wacht op groen. Schakel op het juiste moment om de kwartmijl zo snel mogelijk af te leggen.",
+          "license": "GPL-3.0-only",
+          "version": "1.1",
+          "link": "https://raw.githubusercontent.com/gbdev/database/master/entries/pocket-dragster/PocketDragster.gb",
+          "art": "speed",
+          "size": 32768
+        },
+        {
+          "title": "Annalog",
+          "author": "Matthew Steele · Jon Moran · The Retro Room",
+          "system": "NES",
+          "description": "Diep onder haar dorp vindt Anna de resten van een verdwenen beschaving. Programmeer machines om verder te komen.",
+          "license": "GPL-3.0-or-later",
+          "version": "1.0.0",
+          "link": "https://raw.githubusercontent.com/nesdev-org/homebrew-db/master/entries/annalog/annalog.nes",
+          "art": "ruins",
+          "size": 393232
+        },
+        {
+          "title": "Waternet",
+          "author": "Willems Davy",
+          "system": "GBC",
+          "description": "Draai de buizen en verbind alle stukken van het netwerk. Kies uit drie manieren om de puzzel op te lossen.",
+          "license": "MIT",
+          "version": "1.0",
+          "link": "https://raw.githubusercontent.com/gbdev/database/master/entries/waternet/waternet.gbc",
+          "art": "water",
+          "size": 32768
+        },
+        {
+          "title": "GRIMLIGHT: The Hollow Bell",
+          "author": "retroromrunner",
+          "system": "GBA",
+          "description": "Verlicht de zalen van een spookhuis. Elke stap kost lampolie en brengt de geesten dichterbij.",
+          "license": "MIT",
+          "version": "",
+          "link": "https://raw.githubusercontent.com/gbadev-org/games/master/entries/grimlight/grimlight-v14.gba",
+          "art": "moon",
+          "size": 51716
+        },
+        {
+          "title": "GBAtris",
+          "author": "John Tsiombikas · Greig Stewart",
+          "system": "GBA",
+          "description": "Draai de vallende blokken, maak volle rijen en verbeter je eigen record.",
+          "license": "GPL-3.0-or-later",
+          "version": "1.0",
+          "link": "https://raw.githubusercontent.com/gbadev-org/games/master/entries/gbatris/gbatris.gba",
+          "art": "blocks",
+          "size": 2343292
+        }
+      ]
+    },
+    {
+      "type": "homebrew",
+      "name": "Homebrew Hub"
+    },
+    {
+      "type": "universal",
+      "name": "Universal-DB"
+    }
+  ]
+}
