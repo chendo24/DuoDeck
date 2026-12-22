@@ -1,0 +1,469 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "type": "inline",
+      "name": "DS Makers",
+      "games": [
+        {
+          "title": "Delve",
+          "author": "pandymic",
+          "system": "DS",
+          "description": "Trek van kamer naar kamer en overleef steeds moeilijkere gevechten.",
+          "license": "MIT · media CC0 of publiek domein",
+          "version": "v2.5.1",
+          "link": "https://github.com/pandymic/delve-nds/releases/download/v2.5.1/delve.nds",
+          "size": 2520064
+        },
+        {
+          "title": "Missile Defender DS",
+          "author": "HenriVSL",
+          "system": "DS",
+          "description": "Verdedig de stad tegen aanvallen op twee schermen.",
+          "license": "MIT",
+          "version": "v1.0",
+          "link": "https://github.com/HenriVSL/Missile-Defender-DS/releases/download/v1.0/missiledef.nds",
+          "size": 283648
+        },
+        {
+          "title": "Traffic Escape DS",
+          "author": "Warioware64",
+          "system": "DS",
+          "description": "Schuif de voertuigen uit de weg en maak een route naar de uitgang.",
+          "license": "Apache-2.0 · lettertype OFL",
+          "version": "v1.2",
+          "link": "https://github.com/Warioware64/Traffic-Escape-DS/releases/download/v1.2/Traffic_Escape_DS.nds",
+          "size": 19252224
+        },
+        {
+          "title": "JamClown",
+          "author": "lorenzolanglois",
+          "system": "DS",
+          "description": "Vind de pinguïn tussen de kanonnen van een verlaten circus.",
+          "license": "MIT",
+          "version": "v1.0",
+          "link": "https://github.com/lorenzolanglois/JamClown/releases/download/v1.0/jamclown.nds",
+          "size": 409600
+        },
+        {
+          "title": "2048",
+          "author": "mdmrk",
+          "system": "DS",
+          "description": "Voeg gelijke getallen samen in deze DS-versie van de cijferpuzzel.",
+          "license": "MIT",
+          "version": "v1.0.2",
+          "link": "https://github.com/mdmrk/2048-nds/releases/download/v1.0.2/2048-nds.nds",
+          "size": 923648
+        },
+        {
+          "title": "SnakeDS",
+          "author": "Farmer-Markus",
+          "system": "DS",
+          "description": "Laat je slang steeds langer worden zonder je eigen staart te raken.",
+          "license": "MIT",
+          "version": "0.0.1",
+          "link": "https://github.com/Farmer-Markus/SnakeDS/releases/download/0.0.1/snake.nds",
+          "size": 158720
+        },
+        {
+          "title": "Runner",
+          "author": "Asiern",
+          "system": "DS",
+          "description": "Een kleine hardloopgame voor Nintendo DS.",
+          "license": "GPL-3.0",
+          "version": "1.0",
+          "link": "https://github.com/Asiern/Runner/releases/download/1.0/Runner.nds",
+          "size": 811584
+        }
+      ]
+    },
+    {
+      "type": "inline",
+      "name": "3DS Makers",
+      "games": [
+        {
+          "title": "Emberclutch",
+          "author": "RedLynx101",
+          "system": "3DS",
+          "description": "Verzorg je eigen draak en verken de vallei vanuit de lucht.",
+          "license": "MIT · beeld CC BY-SA 4.0 · muziek apart",
+          "version": "v1.0.2",
+          "link": "https://github.com/RedLynx101/emberclutch/releases/download/v1.0.2/emberclutch.3dsx",
+          "size": 78118296
+        },
+        {
+          "title": "Minimalist Quest",
+          "author": "Ryuzaki-MrL",
+          "system": "3DS",
+          "description": "Vind de sleutel in de kerker. Red je je vrienden voordat je ontsnapt?",
+          "license": "GPL-3.0",
+          "version": "1.0",
+          "link": "https://github.com/Ryuzaki-MrL/MinimalistQuest3DS/releases/download/1.0/MinimalistQuest.3dsx",
+          "size": 242768
+        },
+        {
+          "title": "EggStrike",
+          "author": "PrevolveCodes",
+          "system": "3DS",
+          "description": "Een arena vol blokken en rondvliegende eieren. Oefen tegen bots.",
+          "license": "MIT",
+          "version": "v1.0.0",
+          "link": "https://github.com/PrevolveCodes/EggStrike3DS/releases/download/v1.0.0/EggStrike3DS.3dsx",
+          "size": 464876
+        },
+        {
+          "title": "ChessQuest",
+          "author": "LunaSkyx",
+          "system": "3DS",
+          "description": "Schaken op de 3DS. Voor sommige online functies is een apart account nodig.",
+          "license": "GPL-3.0",
+          "version": "v0.9.1",
+          "link": "https://github.com/LunaSkyx/ChessQuest3ds/releases/download/v0.9.1/ChessQuest3DS.3dsx",
+          "size": 2294764
+        }
+      ]
+    },
+    {
+      "type": "inline",
+      "name": "Game Boy Makers",
+      "games": [
+        {
+          "title": "Moonwake",
+          "author": "sdiaoune",
+          "system": "GBC",
+          "description": "Een kleurrijk platformavontuur tussen wolken en zee.",
+          "license": "MIT · beeld en geluid CC BY 4.0",
+          "version": "v2.0.0",
+          "link": "https://github.com/sdiaoune/moonwake/releases/download/v2.0.0/moonwake.gbc",
+          "size": 524288
+        },
+        {
+          "title": "Starfall Salvage",
+          "author": "steph4n-gh",
+          "system": "GBC",
+          "description": "Verken de ruimte als berger en werk je door achttien verhaalmissies.",
+          "license": "Gratis voor persoonlijk spel",
+          "version": "v1.2",
+          "link": "https://github.com/steph4n-gh/starfall-salvage/releases/download/v1.2/Starfall-Salvage-1.2.gbc",
+          "size": 1048576
+        },
+        {
+          "title": "Kakuro",
+          "author": "ifilot",
+          "system": "GB",
+          "description": "Vul de vakjes met cijfers totdat de getallen in elke richting kloppen.",
+          "license": "GPL-3.0",
+          "version": "v1.0.0",
+          "link": "https://github.com/ifilot/kakuro-gb/releases/download/v1.0.0/kakuro.gb",
+          "size": 32768
+        },
+        {
+          "title": "Yatzy",
+          "author": "danielg0",
+          "system": "GB",
+          "description": "Gooi de dobbelstenen en kies welke combinatie je wilt bewaren.",
+          "license": "MIT",
+          "version": "v1.1",
+          "link": "https://github.com/danielg0/yatzy-gb/releases/download/v1.1/yatzy.gb",
+          "size": 32768
+        },
+        {
+          "title": "Code Breach",
+          "author": "NorbertRuff",
+          "system": "GB",
+          "description": "Spring door vijf levels van het lab. Op een Game Boy Color zie je de kleuren.",
+          "license": "MIT · media apart",
+          "version": "v1.0",
+          "link": "https://github.com/NorbertRuff/code-breach-gameboy/releases/download/v1.0/ApexLab.gb",
+          "size": 131072
+        },
+        {
+          "title": "Flight Arcade",
+          "author": "dmfenton",
+          "system": "GBC",
+          "description": "Zestien kleine spellen op één cartridge. Kies een uitdaging uit het menu.",
+          "license": "MIT",
+          "version": "v0.1.0",
+          "link": "https://github.com/dmfenton/flight-arcade/releases/download/v0.1.0/FlightArcade.gbc",
+          "size": 524288
+        },
+        {
+          "title": "Archer’s Arcade",
+          "author": "boyuchengz",
+          "system": "GBC",
+          "description": "Drie spellen in één. Kies uit Arrow Tower, Gomoku en 2048.",
+          "license": "MIT",
+          "version": "v3.2",
+          "link": "https://github.com/boyuchengz/archers-arcade/releases/download/v3.2/ArchersArcade-v3.2.gbc",
+          "size": 262144
+        }
+      ]
+    },
+    {
+      "type": "inline",
+      "name": "GBA Makers",
+      "games": [
+        {
+          "title": "Blind Jump",
+          "author": "evanbowman",
+          "system": "GBA",
+          "description": "Een actieavontuur op een gevaarlijke buitenaardse wereld.",
+          "license": "GPL · media voor privégebruik",
+          "version": "2021.11.20.0",
+          "link": "https://github.com/evanbowman/blind-jump-portable/releases/download/2021.11.20.0/BlindJump.gba",
+          "size": 16565008
+        },
+        {
+          "title": "Pentris",
+          "author": "andrewbailey",
+          "system": "GBA",
+          "description": "Probeer rijen vol te maken met steeds lastigere vallende vormen.",
+          "license": "MIT",
+          "version": "v1.0",
+          "link": "https://github.com/andrewbailey/Pentris/releases/download/v1.0/Pentris.gba",
+          "size": 1161944
+        },
+        {
+          "title": "Space Rocks",
+          "author": "ExStefenGR",
+          "system": "GBA",
+          "description": "Baan je een weg door de ruimte in een zijwaarts scrollende shooter.",
+          "license": "MIT",
+          "version": "1.2",
+          "link": "https://github.com/ExStefenGR/SpaceRocks/releases/download/1.2/SpaceRocks.gba",
+          "size": 108924
+        }
+      ]
+    },
+    {
+      "type": "inline",
+      "name": "NES Makers",
+      "games": [
+        {
+          "title": "2048",
+          "author": "G42makes",
+          "system": "NES",
+          "description": "Schuif de tegels over het bord en probeer het getal 2048 te bereiken.",
+          "license": "Gratis · credits intact houden",
+          "version": "0.1",
+          "link": "https://github.com/G42makes/nes_2048/releases/download/0.1/2048_v01.nes",
+          "size": 40976
+        },
+        {
+          "title": "Void Lancer",
+          "author": "Riyoway",
+          "system": "NES",
+          "description": "Ontwijk vijandelijk vuur en verdedig de ruimte in een verticale shooter.",
+          "license": "MIT",
+          "version": "v1.0.0",
+          "link": "https://github.com/Riyoway/void-lancer-nes/releases/download/v1.0.0/VOID-LANCER-v1.0.0.nes",
+          "size": 40976
+        },
+        {
+          "title": "Ghosts and Graves",
+          "author": "AnthonyBongers",
+          "system": "NES",
+          "description": "Combineer graven met spoken in een logische puzzel.",
+          "license": "Unlicense",
+          "version": "release_1.0.3",
+          "link": "https://github.com/AnthonyBongers/GhostsAndGraves/releases/download/release_1.0.3/Ghosts_And_Graves.nes",
+          "size": 73744
+        },
+        {
+          "title": "File Fixers",
+          "author": "wendelscardua",
+          "system": "NES",
+          "description": "Kruip een computer in voor een avontuur tussen de bestanden.",
+          "license": "MIT",
+          "version": "0.1.0",
+          "link": "https://github.com/wendelscardua/file-fixers/releases/download/0.1.0/file-fixers.nes",
+          "size": 81936
+        },
+        {
+          "title": "Stallar",
+          "author": "wendelscardua",
+          "system": "NES",
+          "description": "Stel het onvermijdelijke uit in deze game voor Ludum Dare 50.",
+          "license": "MIT",
+          "version": "0.1.0",
+          "link": "https://github.com/wendelscardua/stallar/releases/download/0.1.0/stallar.nes",
+          "size": 73744
+        }
+      ]
+    },
+    {
+      "type": "inline",
+      "name": "Willems Davy",
+      "games": [
+        {
+          "title": "Mazethingie",
+          "author": "Willems Davy",
+          "system": "3DS",
+          "description": "Zoek de weg door telkens anders opgebouwde doolhoven.",
+          "license": "MIT · zie makerscredits",
+          "version": "v1.1",
+          "link": "https://github.com/joyrider3774/mazethingie_embedded/releases/download/v1.1/3DS_Mazethingie.3dsx",
+          "size": 143244
+        },
+        {
+          "title": "Mazethingie",
+          "author": "Willems Davy",
+          "system": "GBA",
+          "description": "Zoek de weg door telkens anders opgebouwde doolhoven.",
+          "license": "MIT · zie makerscredits",
+          "version": "v1.1",
+          "link": "https://github.com/joyrider3774/mazethingie_embedded/releases/download/v1.1/GBA_Mazethingie.gba",
+          "size": 57948
+        },
+        {
+          "title": "Mazethingie",
+          "author": "Willems Davy",
+          "system": "N64",
+          "description": "Zoek de weg door telkens anders opgebouwde doolhoven.",
+          "license": "MIT · zie makerscredits",
+          "version": "v1.1",
+          "link": "https://github.com/joyrider3774/mazethingie_embedded/releases/download/v1.1/N64_Mazethingie.z64",
+          "size": 196608
+        },
+        {
+          "title": "Mazethingie",
+          "author": "Willems Davy",
+          "system": "DS",
+          "description": "Zoek de weg door telkens anders opgebouwde doolhoven.",
+          "license": "MIT · zie makerscredits",
+          "version": "v1.1",
+          "link": "https://github.com/joyrider3774/mazethingie_embedded/releases/download/v1.1/NDS_Mazethingie.nds",
+          "size": 246784
+        },
+        {
+          "title": "Rubido",
+          "author": "Willems Davy",
+          "system": "3DS",
+          "description": "Spring over pionnen tot er één overblijft. Kies uit vier moeilijkheidsgraden.",
+          "license": "MIT · zie makerscredits",
+          "version": "v1.1",
+          "link": "https://github.com/joyrider3774/rubido_embedded/releases/download/v1.1/3DS_Rubido.3dsx",
+          "size": 356848
+        },
+        {
+          "title": "Rubido",
+          "author": "Willems Davy",
+          "system": "GBA",
+          "description": "Spring over pionnen tot er één overblijft. Kies uit vier moeilijkheidsgraden.",
+          "license": "MIT · zie makerscredits",
+          "version": "v1.1",
+          "link": "https://github.com/joyrider3774/rubido_embedded/releases/download/v1.1/GBA_Rubido.gba",
+          "size": 270392
+        },
+        {
+          "title": "Rubido",
+          "author": "Willems Davy",
+          "system": "N64",
+          "description": "Spring over pionnen tot er één overblijft. Kies uit vier moeilijkheidsgraden.",
+          "license": "MIT · zie makerscredits",
+          "version": "v1.1",
+          "link": "https://github.com/joyrider3774/rubido_embedded/releases/download/v1.1/N64_Rubido.z64",
+          "size": 344064
+        },
+        {
+          "title": "Rubido",
+          "author": "Willems Davy",
+          "system": "DS",
+          "description": "Spring over pionnen tot er één overblijft. Kies uit vier moeilijkheidsgraden.",
+          "license": "MIT · zie makerscredits",
+          "version": "v1.1",
+          "link": "https://github.com/joyrider3774/rubido_embedded/releases/download/v1.1/NDS_Rubido.nds",
+          "size": 459776
+        },
+        {
+          "title": "Sokoban",
+          "author": "Willems Davy",
+          "system": "3DS",
+          "description": "Duw de kisten naar hun doel zonder de doorgang te blokkeren.",
+          "license": "MIT · aparte assetlicenties",
+          "version": "v1.1",
+          "link": "https://github.com/joyrider3774/sokoban_embedded/releases/download/v1.1/3DS_Sokoban.3dsx",
+          "size": 445160
+        },
+        {
+          "title": "Sokoban",
+          "author": "Willems Davy",
+          "system": "GBA",
+          "description": "Duw de kisten naar hun doel zonder de doorgang te blokkeren.",
+          "license": "MIT · aparte assetlicenties",
+          "version": "v1.1",
+          "link": "https://github.com/joyrider3774/sokoban_embedded/releases/download/v1.1/GBA_Sokoban.gba",
+          "size": 360400
+        },
+        {
+          "title": "Sokoban",
+          "author": "Willems Davy",
+          "system": "N64",
+          "description": "Duw de kisten naar hun doel zonder de doorgang te blokkeren.",
+          "license": "MIT · aparte assetlicenties",
+          "version": "v1.1",
+          "link": "https://github.com/joyrider3774/sokoban_embedded/releases/download/v1.1/N64_Sokoban.z64",
+          "size": 344064
+        },
+        {
+          "title": "Sokoban",
+          "author": "Willems Davy",
+          "system": "DS",
+          "description": "Duw de kisten naar hun doel zonder de doorgang te blokkeren.",
+          "license": "MIT · aparte assetlicenties",
+          "version": "v1.1",
+          "link": "https://github.com/joyrider3774/sokoban_embedded/releases/download/v1.1/NDS_Sokoban.nds",
+          "size": 548864
+        },
+        {
+          "title": "Puztrix",
+          "author": "Willems Davy",
+          "system": "3DS",
+          "description": "Laat de zwaartekracht het werk doen en breng gelijke blokken bij elkaar.",
+          "license": "MIT · zie makerscredits",
+          "version": "v1.1",
+          "link": "https://github.com/joyrider3774/puztrix_embedded/releases/download/v1.1/3DS_Puztrix.3dsx",
+          "size": 225716
+        },
+        {
+          "title": "Puztrix",
+          "author": "Willems Davy",
+          "system": "GBA",
+          "description": "Laat de zwaartekracht het werk doen en breng gelijke blokken bij elkaar.",
+          "license": "MIT · zie makerscredits",
+          "version": "v1.1",
+          "link": "https://github.com/joyrider3774/puztrix_embedded/releases/download/v1.1/GBA_Puztrix.gba",
+          "size": 134960
+        },
+        {
+          "title": "Puztrix",
+          "author": "Willems Davy",
+          "system": "N64",
+          "description": "Laat de zwaartekracht het werk doen en breng gelijke blokken bij elkaar.",
+          "license": "MIT · zie makerscredits",
+          "version": "v1.1",
+          "link": "https://github.com/joyrider3774/puztrix_embedded/releases/download/v1.1/N64_Puztrix.z64",
+          "size": 327680
+        },
+        {
+          "title": "Puztrix",
+          "author": "Willems Davy",
+          "system": "DS",
+          "description": "Laat de zwaartekracht het werk doen en breng gelijke blokken bij elkaar.",
+          "license": "MIT · zie makerscredits",
+          "version": "v1.1",
+          "link": "https://github.com/joyrider3774/puztrix_embedded/releases/download/v1.1/NDS_Puztrix.nds",
+          "size": 322560
+        }
+      ]
+    },
+    {
+      "type": "openemu",
+      "name": "OpenEmu"
+    },
+    {
+      "type": "chip8",
+      "name": "CHIP-8 Archive"
+    }
+  ]
+}

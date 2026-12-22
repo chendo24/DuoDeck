@@ -41,6 +41,7 @@ public final class Checks extends Instrumentation {
         try {
             Context c = getTargetContext();
             checkCatalog(c);
+            checkPlus(c);
             checkBox();
             checkNew(c);
             checkStorage(c);
@@ -63,10 +64,7 @@ public final class Checks extends Instrumentation {
     static final String FAKE = "test-only-placeholder", HASH = "0123456789012345678901234567890123456789",
                         MAG = "magnet:?xt=urn:btih:" + HASH;
     static final String ASSET = "https://github.com/example/game/releases/download/v1/test.nds";
-    static final String TEMP =
-            "https://release-assets.githubusercontent.com/github-production-release-asset/42/"
-            + "ab123456-abcd-abcd-abcd-abcd12345678?response-content-disposition=attachment%3B%20filename%"
-            + "3Dtest.nds&sig=dummy&spr=https&se=2099-12-01T10%3A00%3A00Z";
+
     static final String FILE = "{id:0,name:'dir/test.gb',size:4}";
     static final String READY = "{id:3,progress:1,download_present:true,download_finished:true,files:[" + FILE
             + (",{id:1,name:'bad.apk',size:34},{id:2,name:'bad.gb',infected:true,size:45},{id:3,name:'bad."
@@ -174,6 +172,84 @@ public final class Checks extends Instrumentation {
             v.remove(id);
         }
     }
+    void checkPlus(Context c) throws Exception {
+        Plus.init(c);
+        Fake empty = new Fake();
+        Net net = new Net(empty);
+        List<Source> src = detect(net, Plus.LINK, null);
+        ok(Plus.original(src) && src.size() == 8 && empty.urls.isEmpty(), "link selects signed local bundle");
+        ok(Plus.accepts(new Intent(Intent.ACTION_VIEW, Uri.parse(Plus.LINK)))
+                        && !Plus.accepts(new Intent(Intent.ACTION_SEND, Uri.parse(Plus.LINK))),
+                "only VIEW of the canonical URI");
+        for (String link : new String[] {Plus.LINK + "?key=0", Plus.LINK + "#x", Plus.LINK + "/",
+                     "duodeck://packs/other", "duodeck://packs:443/homebrew-plus",
+                     "duodeck://a@packs/homebrew-plus", "duodeck://packs/%68omebrew-plus",
+                     "duodeck://packs/homebrew-plus/../homebrew-plus"}) {
+            rejected("invalid pack link", () -> detect(net, link, null));
+            if (Plus.accepts(new Intent(Intent.ACTION_VIEW, Uri.parse(link))))
+                throw new AssertionError("invalid intent");
+        }
+        ok(empty.urls.isEmpty(), "bad links never issue a network request");
+        rejected("pack cannot change index endpoint",
+                () -> pack("{version:1,sources:[{name:'OpenEmu',type:'openemu',url:'https://x.test/a.json'}]}"));
+        List<Game> makers = new ArrayList<>();
+        for (Source s : src)
+            if (s.type.equals("inline"))
+                makers.addAll(s.fetch(net, null, ""));
+        Set<String> projects = new HashSet<>();
+        for (Game g : makers) {
+            Plus.identify(g);
+            projects.add(g.project);
+            if (!release(https(g.link)) || g.bytes <= 0 || !Files.system(g.file).equals(g.system))
+                throw new AssertionError("pinned game");
+        }
+        ok(makers.size() == 42 && projects.size() == 30 && !projects.contains(""),
+                "30 maker projects, 42 reviewed release assets, no API requests at launch");
+        Game g = makers.get(0);
+        String url = "https://github.com/" + g.project + "/releases/";
+        String latest = "{draft:false,prerelease:false,tag_name:'v99',html_url:'" + url
+                + "tag/v99',assets:[{state:'uploaded',name:'" + g.file + "',size:99,browser_download_url:'"
+                + url + "download/v99/" + g.file + "'}]}";
+        Fake versions = new Fake(json(latest));
+        Game fresh = Plus.latest(new Net(versions), g);
+        ok(fresh.version.equals("v99") && fresh.bytes == 99 && fresh.key().equals(g.key())
+                        && versions.urls.equals(Collections.singletonList(
+                                "https://api.github.com/repos/" + g.project + "/releases/latest"))
+                        && versions.bearers.get(0) == null, "one anonymous release check, version updated");
+        for (String bad : new String[] {latest.replace("github.com", "example.com"),
+                     latest.replace("v99", "../x"), latest.replace(g.file, "evil.apk"),
+                     latest.replace("prerelease:false", "prerelease:true"),
+                     latest.replace("uploaded", "new"), latest.replace("size:99", "size:0")})
+            rejected("release mismatch rejected", () -> Plus.latest(new Net(new Fake(json(bad))), g));
+        rejected("GitHub metadata redirects blocked",
+                () -> Plus.latest(new Net(new Fake(redirect("https://example.com/a"))), g));
+        Source oe = src.get(6), ch = src.get(7);
+        List<Game> approved = Plus.selection(oe);
+        Game x = approved.get(0);
+        String xml = "<games><game name=\"" + x.title + "\" system=\"openemu.system.gba\" developer=\""
+                + x.author + "\" file=\"" + x.link + "\"/></games>";
+        ok(Plus.openemu(xml, approved).size() == 1
+                        && Plus.openemu(xml.replace("raw.githubusercontent.com", "wrong.test"), approved)
+                                   .isEmpty(), "OpenEmu requires reviewed filename, origin and author");
+        rejected("OpenEmu rejects DTD", () -> Plus.openemu("<!DOCTYPE games>" + xml, approved));
+        Fake mixed = new Fake(redirect("https://x.test/games.xml"), json(
+                "{garlicscape:{title:'Into The GarlicScape',platform:'xochip',authors:['nobody']}}"));
+        rejected("index failure independent", () -> oe.fetch(new Net(mixed), null, ""));
+        rejected("changed CHIP-8 author blocked", () -> ch.fetch(new Net(mixed), null, ""));
+        ok(mixed.urls.equals(Arrays.asList(Plus.OPEN, Plus.CHIP)) && mixed.bearers.get(0) == null
+                        && mixed.bearers.get(1) == null && makers.get(0).available(),
+                "fixed public endpoints, no keys, local makers still usable");
+        Game chip = Plus.selection(ch).get(0);
+        ok("CHIP-8".equals(Files.system(chip.file)) && chip.file.endsWith(".ch8")
+                        && new Box.State(new JSONObject(READY.replace("test.gb", chip.file))).files.size() == 1,
+                "CHIP-8 system and TorBox file selection");
+        Fake failed = new Fake(json("{success:false,error:'UNSUPPORTED_SITE'}"));
+        rejected("TorBox refuses raw CHIP-8 link",
+                () -> new Box(new Net(failed), FAKE).submit(chip.link, null));
+        ok(failed.urls.size() == 1 && failed.urls.get(0).equals(API + "webdl/createwebdownload")
+                        && failed.forms.get(0).contains(enc(chip.link)), "no CHIP-8 origin request or fallback");
+        rejected("HTML is not CHIP-8", () -> Files.validate(utf("<html>"), 6, "sample.ch8"));
+    }
     void checkBox() throws Exception {
         for (String invalid :
                 new String[] {"http://x.test/a.gb", "https://x.test/", "https://github.com/x/y/file.nds",
@@ -250,20 +326,17 @@ public final class Checks extends Instrumentation {
         ok(torrent.forms.get(0).contains("name=\"file\"") && torrent.urls.size() == 1,
                 "local torrent upload only to API");
         Fake git = new Fake(result("{webdownload_id:7}"));
-        List<String> heads = new ArrayList<>();
-        new Box(new Net(git, u -> {
-            heads.add(u.toString());
-            return TEMP;
-        }), FAKE).submit(ASSET, null);
-        ok(heads.equals(Collections.singletonList(ASSET)) && git.urls.size() == 1
-                        && git.urls.get(0).startsWith(API) && git.forms.get(0).contains(enc(TEMP)),
-                "GitHub HEAD metadata only, signed link to TorBox");
-        for (String bad :
-                new String[] {TEMP.replace("githubusercontent.com", "githubusercontent.com.evil.test"),
-                        TEMP.replace("2099", "2000"), TEMP.replace("test.nds", "test.exe")}) {
-            rejected("invalid or expired asset",
-                    () -> new Box(new Net(new Fake(), u -> bad), FAKE).submit(ASSET, null));
-        }
+        new Box(new Net(git), FAKE).submit(ASSET, null);
+        ok(git.urls.size() == 1 && git.urls.get(0).equals(API + "webdl/createwebdownload")
+                        && git.forms.get(0).endsWith("link=" + enc(ASSET)),
+                "single GitHub asset URL goes only to TorBox, no source connection");
+        for (String bad : new String[] {ASSET.replace("test.nds", "test.apk"),
+                     ASSET.replace("/v1/", "/../"), ASSET + "?unsafe=1",
+                     ASSET.replace("github.com", "user@github.com")})
+            rejected("invalid release", () -> new Box(new Net(new Fake()), FAKE).submit(bad, null));
+        Fake refused = new Fake(json("{success:false,error:'UNSUPPORTED_SITE'}"));
+        rejected("GitHub hoster failure", () -> new Box(new Net(refused), FAKE).submit(ASSET, null));
+        ok(refused.urls.size() == 1 && refused.urls.get(0).startsWith(API), "no alternate release route");
         Fake auth = new Fake(result("{code:'123456'}"), json("{success:false,error:'DEVICE_CODE_NOT_USED'}"),
                 result("{access_token:'test'}"));
         Box device = new Box(new Net(auth), null);
@@ -300,6 +373,14 @@ public final class Checks extends Instrumentation {
             Box.Item item = new Box.Item(new JSONObject().put("name", name).put("size", 4).put("id", 0));
             ContentResolver cr = c.getContentResolver();
             checkRecovery(c, tree);
+            String chip = "test-" + UUID.randomUUID() + ".ch8";
+            Box.Item ch8 = new Box.Item(new JSONObject().put("name", chip).put("size", 4).put("id", 1));
+            Uri chipUri = Files.save(cr, tree, ch8, bytes("TEST"), p -> {});
+            try (InputStream in = cr.openInputStream(chipUri)) {
+                ok(Arrays.equals(read(in, 10), utf("TEST")), "CHIP-8 SAF write, rename and readback");
+            } finally {
+                android.provider.DocumentsContract.deleteDocument(cr, chipUri);
+            }
             Files.checkSpace(cr, tree, 4);
             rejected("cancelled SAF transfer",
                     () -> Files.save(cr, tree, item, bytes("TEST"), p -> { throw new IOException(); }));
@@ -733,6 +814,25 @@ public final class Checks extends Instrumentation {
         try {
             awaitUi(() -> m.pending == 0 && m.started, "catalogue ready");
             checkNavigation(m);
+            if ("yes".equals(opts.getString("plus"))) {
+                List<Source> bundled = Plus.bundle();
+                runOnMainSync(() -> {
+                    String before = pref.getString("sources", "");
+                    int gen = m.generation;
+                    ok(m.missing(bundled).isEmpty(), "plus sources installed");
+                    m.install(bundled);
+                    ok(before.equals(pref.getString("sources", "")) && m.generation == gen,
+                            "repeat install is a no-op");
+                    m.onNewIntent(new Intent(Intent.ACTION_VIEW, Uri.parse(Plus.LINK + "?token=bad")));
+                    ok(m.current == null && gen == m.generation, "invalid warm intent ignored");
+                    m.onNewIntent(new Intent(Intent.ACTION_VIEW, Uri.parse(Plus.LINK)));
+                    ok(m.current != null && m.current.isShowing()
+                                    && m.current.getButton(-1).getText().toString().equals("Sluiten")
+                                    && gen == m.generation, "known pack shows no activation action");
+                    m.current.dismiss();
+                });
+                awaitUi(() -> m.current == null, "close plus");
+            }
             checkDialogFocus(m);
             if ("yes".equals(opts.getString("dual")))
                 checkWelcome(m);
@@ -799,10 +899,35 @@ public final class Checks extends Instrumentation {
         Net net = new Net(Net.HTTPS);
         List<Game> ud = universal(new JSONArray(net.meta(UDB, null, "", false)), "DB");
         ok(ud.size() > 80, "live Universal-DB metadata");
-        ok(net.resolveRelease(https("https://github.com/0rientd/2048-port-3ds/releases/download/v1.1.1/"
-                                      + "2048-port-3ds.3dsx"))
-                        .startsWith("https://release-assets.githubusercontent.com/"),
-                "live GitHub HEAD metadata only");
+        List<Source> plus = Plus.bundle();
+        List<List<Game>> feeds = new ArrayList<>();
+        for (Source s : plus) feeds.add(s.fetch(net, null, ""));
+        ok(feeds.get(6).size() == 6 && feeds.get(6).stream().allMatch(Game::available),
+                "live OpenEmu XML, 6 reviewed games");
+        ok(feeds.get(7).size() == 55 && feeds.get(7).stream().allMatch(Game::available),
+                "live CHIP-8 Archive JSON, 55 reviewed games");
+        List<Group> groups = filter(feeds, "", "Alles", Collections.emptySet());
+        ok(groups.size() == 103 && groups.stream().allMatch(Group::available),
+                "Homebrew Plus alone, 103 games by title and system");
+        ok(groups.stream().map(group -> group.first().title).distinct().count() == 90,
+                "90 distinct title strings across 8 systems");
+        ok(filter(feeds, "Delve", "DS", Collections.emptySet()).size() == 1,
+                "search new DS titles independently");
+        List<List<Game>> initial = new ArrayList<>();
+        try (InputStream in = getTargetContext().getAssets().open("start.json")) {
+            for (Source s : pack(new String(read(in, MB), "UTF-8")))
+                initial.add(s.type.equals("universal") ? ud : s.fetch(net, null, ""));
+        }
+        int base = filter(initial, "", "Alles", Collections.emptySet()).size();
+        initial.addAll(feeds);
+        int merged = filter(initial, "", "Alles", Collections.emptySet()).size();
+        ok(merged - base == 103, "start pack " + base + ", merged " + merged + ", 103 new groups");
+        if ("yes".equals(opts.getString("github"))) {
+            Game g = feeds.get(0).get(0);
+            Plus.identify(g);
+            Game current = Plus.latest(net, g);
+            ok(current.available() && current.system.equals("DS"), "live GitHub latest release metadata");
+        }
         List<Game> hh = hub(new JSONObject(net.meta(HUB, null, "Waternet", false)), "HH");
         ok(!hh.isEmpty() && hh.get(0).available(), "live Homebrew Hub search");
         JSONObject page = new JSONObject(net.meta(HUB, null, "", false, 2));

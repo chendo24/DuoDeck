@@ -146,7 +146,7 @@ final class Net {
         c.setUseCaches(false);
         c.setConnectTimeout(12000);
         c.setReadTimeout(30000);
-        c.setRequestProperty("User-Agent", "DuoDeck/2.2 Android personal");
+        c.setRequestProperty("User-Agent", "DuoDeck/2.3 Android personal");
         c.setRequestProperty("Accept-Encoding", "identity");
         if (bearer != null)
             c.setRequestProperty("Authorization", "Bearer " + bearer);
@@ -178,57 +178,15 @@ final class Net {
             throw e;
         }
     };
-    interface Head {
-        String location(URI url) throws Exception;
-    }
-    final Head head;
-    static String githubHead(URI u) throws Exception {
-        HttpsURLConnection c = (HttpsURLConnection) u.toURL().openConnection();
-        c.setRequestMethod("HEAD");
-        c.setInstanceFollowRedirects(false);
-        c.setUseCaches(false);
-        c.setConnectTimeout(10000);
-        c.setReadTimeout(10000);
-        try {
-            require(c.getResponseCode() == 302, "Geen geldige GitHub-release gevonden.");
-            return c.getHeaderField("Location");
-        } finally {
-            c.disconnect();
-        }
-    }
+
     static boolean release(URI u) {
         return u.getRawAuthority().equals("github.com") && u.getRawQuery() == null
                 && u.getRawPath().matches("/[\\w-]+/[\\w.-]+/releases/download/[\\w.+-]+/[\\w.+-]+")
                 && !u.getRawPath().contains("..") && Files.supported(u.getPath());
     }
-    String resolveRelease(URI url) throws Exception {
-        require(release(url), "Geen ondersteunde GitHub-release.");
-        String loc = head.location(url);
-        require(loc != null, "Geen tijdelijke bestandslink.");
-        URI target = https(loc);
-        String name = Files.safe(url.getPath());
-        require(target.getRawAuthority().equals("release-assets.githubusercontent.com")
-                        && target.getRawPath().matches(
-                                "/github-production-release-asset/[0-9]+/[a-f0-9-]{36}")
-                        && target.getRawQuery() != null,
-                "Onbekende GitHub-bestemming.");
-        android.net.Uri uri = android.net.Uri.parse(loc);
-        String cd = uri.getQueryParameter("response-content-disposition");
-        require(("attachment; filename=" + name).equals(cd) && uri.getQueryParameter("sig") != null
-                        && "https".equals(uri.getQueryParameter("spr"))
-                        && uri.getQueryParameters("se").size() == 1
-                        && java.time.Instant.parse(uri.getQueryParameter("se"))
-                                   .isAfter(java.time.Instant.now().plusSeconds(30)),
-                "Bestandslink verlopen of ongeldig.");
-        return loc;
-    }
     final Transport transport;
     Net(Transport t) {
-        this(t, Net::githubHead);
-    }
-    Net(Transport t, Head h) {
         transport = t;
-        head = h;
     }
     String meta(String endpoint, String key, String query, boolean torznab) throws Exception {
         return meta(endpoint, key, query, torznab, 1);

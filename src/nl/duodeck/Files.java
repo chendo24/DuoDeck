@@ -11,9 +11,9 @@ import java.util.*;
 final class Files {
     static final long MAX = Long.MAX_VALUE / 100;
     static final List<String> SYSTEMS = Arrays.asList(
-            "GB", "GBC", "GBA", "NES", "SNES", "N64", "DS", "3DS", "MD", "PSP", "PS1", "Overig");
+            "GB", "GBC", "GBA", "NES", "SNES", "N64", "DS", "3DS", "MD", "PSP", "PS1", "CHIP-8", "Overig");
     static final String[] EXT = {"gb", "gbc", "gba", "nes", "sfc|smc", "z64|n64|v64", "nds", "3ds|3dsx|cia",
-            "md|gen", "cso|pbp", "chd|cue", "zip|7z|iso|bin|pce|sms|gg|ngp|ws|wsc|a26|rom"};
+            "md|gen", "cso|pbp", "chd|cue", "ch8", "zip|7z|iso|bin|pce|sms|gg|ngp|ws|wsc|a26|rom"};
     static String system(String name) {
         String ext = name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
         for (int i = 0; i < EXT.length; i++)

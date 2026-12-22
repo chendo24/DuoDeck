@@ -42,6 +42,9 @@ final class Catalog {
                     keys(j, "name type games");
                     games(j, this);
                     break;
+                case "chip8":
+                case "openemu":
+                    require(Plus.label(type).equals(name), "Gebruik de officiële bronnaam.");
                 case "homebrew":
                 case "universal":
                     keys(j, "type name");
@@ -57,6 +60,8 @@ final class Catalog {
             id = type + ":" + url + (url.isEmpty() && type.equals("inline") ? name : "");
         }
         String info() {
+            if (Plus.index(type))
+                return type.equals("chip8") ? "JohnEarnest/chip8Archive" : "OpenEmu/OpenEmu-Update";
             if (type.equals("inline"))
                 return data.optJSONArray("games").length() + " titels • lokaal";
             if (type.equals("universal"))
@@ -73,6 +78,9 @@ final class Catalog {
                     return hub(new JSONObject(net.meta(HUB, null, q, false)), name);
                 case "universal":
                     return universal(new JSONArray(net.meta(UDB, null, "", false)), name);
+                case "chip8":
+                case "openemu":
+                    return Plus.fetch(net, this);
                 case "torznab":
                     return torznab(net.meta(url, key, q, true), name);
                 default:
@@ -100,6 +108,10 @@ final class Catalog {
         return result;
     }
     static List<Source> detect(Net net, String link, String local) throws Exception {
+        if (Plus.LINK.equals(link))
+            return Plus.bundle();
+        if (link != null && link.regionMatches(true, 0, "duodeck:", 0, 8))
+            throw new Problem("Onbekende pakketlink. Gebruik duodeck://packs/homebrew-plus");
         if (Net.UDB.equals(link) || Net.HUB.equals(link)) {
             boolean hub = Net.HUB.equals(link);
             return Collections.singletonList(
@@ -140,6 +152,7 @@ final class Catalog {
         final String title, system, key;
         String author, description, licence, region, language, art, version, source, link = "", file = "";
         boolean offline;
+        String project = "";
         Box.Ref ref;
         long bytes;
         Game(String title, String system, String source) {

@@ -218,21 +218,36 @@ final class Scene {
     }
     static int sticker(String title, int fallback) {
         String q = title.toLowerCase(Locale.ROOT);
-        if (q.contains("dice") || q.contains("yahtzee"))
+        switch (q) {
+            case "tank!": case "t8nks": case "danm8ku": case "dodge": return 6;
+            case "eaty the alien": case "red october v": case "moonwake": return 8;
+            case "tick": return 2;
+            case "knight": case "cave explorer": case "dvn8": return 4;
+            case "fuse": case "br8kout": case "mini lights out": case "pentris": return 7;
+            case "ghost escape": case "glitch ghost": case "an evening to die for": return 5;
+            case "flutter by": case "into the garlicscape": case "ordinary idle garden": return 9;
+            case "chipcross": case "kakuro": case "octo: a chip 8 story": case "wdl": return 3;
+            case "mato8": case "snek": case "mr worm": return 11;
+            case "mastermind": case "rps": return 0;
+            case "octo rancher": case "emberclutch": case "flightrunner": return 13;
+            case "pong": case "super pong": return 10;
+            default: break;
+        }
+        if (q.contains("dice") || q.contains("yahtzee") || q.equals("yatzy"))
             return 0;
-        if (q.contains("kart") || q.contains("park") || q.contains("race") || q.contains("racing"))
+        if (q.contains("traffic") || q.contains("motocross") || q.contains("kart") || q.contains("park") || q.contains("race") || q.contains("racing"))
             return 1;
         if (q.contains("music") || q.contains("piano") || q.contains("orchestr") || q.contains("rhythm"))
             return 2;
         if (q.contains("word") || q.contains("draw") || q.contains("doodle") || q.contains("tic-tac"))
             return 3;
-        if (q.contains("zelda") || q.contains("quest") || q.contains("sword") || q.contains("dungeon"))
+        if (q.equals("delve") || q.equals("anguna") || q.contains("zelda") || q.contains("quest") || q.contains("sword") || q.contains("dungeon"))
             return 4;
         if (q.contains("love") || q.contains("th06"))
             return 5;
-        if (q.contains("strike") || q.contains("shooter") || q.contains("halo") || q.contains("doom"))
+        if (q.contains("missile") || q.contains("lancer") || q.contains("strike") || q.contains("shooter") || q.contains("halo") || q.contains("doom"))
             return q.contains("hive") ? 9 : 6;
-        if (q.contains("crate") || q.contains("box") || q.contains("block") || q.contains("craft"))
+        if (q.contains("2048") || q.contains("sokoban") || q.contains("crate") || q.contains("box") || q.contains("block") || q.contains("craft"))
             return 7;
         if (q.contains("mars") || q.contains("gravity") || q.contains("space") || q.contains("star"))
             return 8;

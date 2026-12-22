@@ -1,4 +1,10 @@
-# DuoDeck 2.2 · keuzes voor dagelijks gebruik
+# Onderzoek DuoDeck
+
+## Versie 2.3
+
+De [bronnen en controle van Homebrew Plus](HOMEBREW-PLUS.md) beschrijven de actuele indexen, persoonlijke koppeling, licenties, GitHub- en TorBox-controles en het verschil tussen de geteste versies.
+
+## Versie 2.2 · keuzes voor dagelijks gebruik
 
 Geraadpleegd op 22 december 2026. De koppelingen hieronder zijn de gebruikte referenties.
 
@@ -24,4 +30,4 @@ De proef in de emulator liet zien dat drie titels een schuine streep in de naam 
 
 ## Privé installeren
 
-[GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) zijn toegankelijk voor lezers van de repository. De twee handmatig toegevoegde releasebestanden zijn de APK en SHA-256. GitHub maakt zelf bronarchieven bij de tag. De persoonlijke ondertekeningssleutel blijft buiten de repository en de release.
+[GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) zijn toegankelijk voor lezers van de repository. Voor 2.2 zijn de APK en SHA-256 toegevoegd. Bij 2.3 staat ook het JSON-pakket. GitHub maakt zelf bronarchieven bij de tag. De persoonlijke ondertekeningssleutel blijft buiten de repository en de release.

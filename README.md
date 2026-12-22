@@ -1,6 +1,6 @@
-# DuoDeck 2.2 voor de Retroid Pocket Duo
+# DuoDeck 2.3 voor de Retroid Pocket Duo
 
-**[Installeer DuoDeck 2.2 via de privérelease](https://github.com/chendo24/DuoDeck/releases/tag/v2.2)** · [Lokale overdracht vanaf Windows](Naar-Retroid.cmd) · [Voorbeeldpakket](assets/start.json) · [Testverslag](TESTS.md)
+**[Installeer DuoDeck 2.3 via de privérelease](https://github.com/chendo24/DuoDeck/releases/tag/v2.3)** · [Lokale overdracht vanaf Windows](Naar-Retroid.cmd) · [Voorbeeldpakket](assets/start.json) · [Testverslag](TESTS.md)
 
 DuoDeck is een persoonlijke, Nederlandstalige catalogus voor eigen spellen en toegestane homebrew. Je kiest zelf de bronnen. Alleen je eigen TorBox-account verwerkt downloads. De app bevat geen ROM’s en start geen emulator.
 
@@ -8,9 +8,9 @@ DuoDeck is een persoonlijke, Nederlandstalige catalogus voor eigen spellen en to
 
 ## Installeren of bijwerken
 
-Open op de Retroid de [release van 2.2](https://github.com/chendo24/DuoDeck/releases/tag/v2.2) en meld je zo nodig aan met je eigen GitHub-account met leestoegang. Open onder **Assets** het bestand **DuoDeck.apk**. De SHA-256 staat daar apart. De bronarchieven zijn bedoeld voor ontwikkelaars.
+Open op de Retroid de [release van 2.3](https://github.com/chendo24/DuoDeck/releases/tag/v2.3) en meld je zo nodig aan met je eigen GitHub-account met leestoegang. Open onder **Assets** het bestand **DuoDeck.apk**. De SHA-256 staat daar apart. De bronarchieven zijn bedoeld voor ontwikkelaars.
 
-Heb je DuoDeck 1.0, 2.0 of 2.1 van deze pc al? Open de nieuwe APK, kies **Bijwerken** en laat de oude installatie staan. De ondertekening is gelijk en de bestaande bronnen, sleutels, mappen en favorieten blijven in de appgegevens.
+Heb je DuoDeck 1.0, 2.0, 2.1 of 2.2 van deze pc al? Open de nieuwe APK, kies **Bijwerken** en laat de oude installatie staan. De ondertekening is gelijk en de bestaande bronnen, sleutels, mappen en favorieten blijven in de appgegevens.
 
 1. **Als alternatief op dezelfde vertrouwde thuiswifi** kun je op deze pc dubbelklikken op `Naar-Retroid.cmd`. Open op de Retroid de getoonde tijdelijke link of scan de QR-code met je telefoon en geef de link privé door. Kies bij meerdere netwerkadressen het adres van de pc op je thuisnetwerk.
 2. Open `DuoDeck.apk` en kies **Installeren**. Geef zo nodig alleen de gebruikte browser of bestandsbeheerder tijdelijk toestemming voor installatie uit deze bron. Je kunt die na installatie weer intrekken.
@@ -18,7 +18,13 @@ Heb je DuoDeck 1.0, 2.0 of 2.1 van deze pc al? Open de nieuwe APK, kies **Bijwer
 
 Ook zonder wifi-overdracht kun je `DuoDeck.apk` via USB naar Downloads kopiëren en op de Retroid openen. Alleen deze APK is nodig. `Tests.apk` is uitsluitend voor de testemulator.
 
-Gebruik voor de Windows-hulp het lokaal meegeleverde zipbestand of plaats de release-APK na het klonen in `dist/DuoDeck.apk`. De Windows-hulp gebruikt de aanwezige Python 3 met Tk en een meegeleverde lokale QR-bibliotheek. Na handmatig starten deelt deze alleen de APK gedurende maximaal tien minuten via een willekeurig lokaal HTTP-adres. Er is geen upload. Sluit het venster om eerder te stoppen. Gebruik dit uitsluitend op vertrouwde privéwifi. Windows Firewall of wifi-isolatie kan de koppeling blokkeren. Gebruik dan USB. [SHA-256 bij de release](https://github.com/chendo24/DuoDeck/releases/tag/v2.2).
+Gebruik voor de Windows-hulp het lokaal meegeleverde zipbestand of plaats de release-APK na het klonen in `dist/DuoDeck.apk`. De Windows-hulp gebruikt de aanwezige Python 3 met Tk en een meegeleverde lokale QR-bibliotheek. Na handmatig starten deelt deze alleen de APK gedurende maximaal tien minuten via een willekeurig lokaal HTTP-adres. Er is geen upload. Sluit het venster om eerder te stoppen. Gebruik dit uitsluitend op vertrouwde privéwifi. Windows Firewall of wifi-isolatie kan de koppeling blokkeren. Gebruik dan USB. [SHA-256 bij de release](https://github.com/chendo24/DuoDeck/releases/tag/v2.3).
+
+## Acht bronnen in één keer
+
+Kopieer `duodeck://packs/homebrew-plus` naar **Start → Bronnen → Bron toevoegen → Plak een bronlink** en kies **Toevoegen**. Je kunt op diezelfde plek ook direct **Homebrew Plus** kiezen. Vanuit een andere Android-app kan de exacte koppeling het overzicht openen. Er wordt nooit vanzelf een bron ingeschakeld of een spel opgehaald.
+
+Bij de meting leverden zes makerselecties, OpenEmu en CHIP-8 Archive samen 103 combinaties van spel en systeem. Het startpakket groeide van 170 naar 273 tegels. Bij de makerselecties controleert **Nieuwste versie zoeken** desgewenst één GitHub-project. De twee overige indexen worden bij het verversen uitgelezen. Voor elke download is toestemming nodig en moet TorBox de link accepteren. [Bekijk de selectie en voorwaarden](HOMEBREW-PLUS.md) · [Pakketbestand](assets/homebrew-plus.json) · [QR-code](screenshots/homebrew-plus-qr.png) · [Schermen](screenshots/homebrew-plus.png)
 
 ## Een spel bewaren
 
@@ -59,7 +65,7 @@ Ga naar **Start → Bronnen → Bron toevoegen → Plak een bronlink**. Plak bij
 
 Tik in **Bronnen** op een bron om te controleren, in of uit te schakelen, te verwijderen of een aparte sleutel in te voeren. Gebruik bij een afgeschermde catalogus een eigen Bearer-sleutel. Voor Torznab voer je een eigen indexsleutel in en zoek je op een titel. Voor meer spellen kies je **Start → Meer resultaten laden**. Tik rechtsboven op een bronmelding voor details en opnieuw proberen. Met de controller kan dit ook via **Start → Bronnen → Bronmeldingen**. Na een geslaagde online verversing kun je de laatst bewaarde bladerlijst ook offline doorzoeken. Onder **Bronnen** zie je per openbare bron hoe oud de gegevens zijn. **Offline info** bevat geen downloadlink. Kies **Verversen** of tik rechtsboven op **Details → Opnieuw** als je weer verbinding hebt. Bij uitschakelen of verwijderen wordt de kopie gewist. De vijf spellen uit het startpakket staan ook zonder eerdere verversing al in de lijst.
 
-De kopie is beperkt tot Universal-DB en de geladen bladerpagina’s van Homebrew Hub. Een nieuwe geslaagde verversing van Homebrew Hub begint bij pagina één. Eigen JSON-pakketten met ingebouwde titels staan al lokaal. Andere externe catalogi, privébronnen en Mijn TorBox blijven online. [Technische keuzes en onderzoek](ONDERZOEK.md).
+De kopie is beperkt tot Universal-DB, de geladen bladerpagina’s van Homebrew Hub, OpenEmu en CHIP-8 Archive. Een nieuwe geslaagde verversing van Homebrew Hub begint bij pagina één. Eigen JSON-pakketten met ingebouwde titels staan al lokaal. Andere externe catalogi, privébronnen en Mijn TorBox blijven online. [Technische keuzes en onderzoek](ONDERZOEK.md).
 
 [Bronformaat, beperkingen, licenties en netwerkroute](BRONNEN.md) · [Broncode](src/nl/duodeck/) · [Bouwen en testen](TESTS.md)
 
@@ -75,4 +81,4 @@ De scheiding tussen spelbeeld en tegelraster is geïnspireerd op [Cocoon Shell](
 
 De lettertypen Nunito, Lilita One en Racing Sans One zijn afkomstig van [Google Fonts](https://github.com/google/fonts/tree/main/ofl). De SIL Open Font Licenses staan bij de [assets](assets/) en in de APK.
 
-DuoDeck 2.2 is onafhankelijk ontwikkeld voor persoonlijk gebruik en wordt lokaal geleverd. De fysieke Duo, een echt account, een particuliere Torznab-server en de overdracht op jouw wifi zijn nog niet getest.
+DuoDeck 2.3 is onafhankelijk ontwikkeld voor persoonlijk gebruik en wordt lokaal geleverd. De fysieke Duo, een echt account, een particuliere Torznab-server en de overdracht op jouw wifi zijn nog niet getest.

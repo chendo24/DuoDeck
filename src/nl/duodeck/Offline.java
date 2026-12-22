@@ -22,7 +22,8 @@ final class Offline {
         this.time = time;
     }
     static boolean allowed(String id) {
-        return "universal:".equals(id) || "homebrew:".equals(id);
+        return "universal:".equals(id) || "homebrew:".equals(id) || "openemu:".equals(id)
+                || "chip8:".equals(id);
     }
     static String safe(String value, int limit) {
         String s = clean(value, limit);

@@ -22,128 +22,172 @@ PASS 20  Torznab accepts magnets only
 PASS 21  no external entities
 PASS 22  Android Keystore encrypted round trip
 PASS 23  origin and path isolation
-PASS 24  unsupported link before submission
-PASS 25  unsupported link before submission
-PASS 26  unsupported link before submission
-PASS 27  unsupported link before submission
-PASS 28  unsupported link before submission
-PASS 29  unsupported link before submission
-PASS 30  unsupported link before submission
-PASS 31  unsupported link before submission
-PASS 32  unsupported link before submission
-PASS 33  validate account only at API
-PASS 34  single selected magnet cache hit and miss
-PASS 35  multipart torrent submission
-PASS 36  uncached waiting state
-PASS 37  single safe file, excludes infected, zipped and APK
-PASS 38  two verified CDN hosts
-PASS 39  file-specific ticket
-PASS 40  no bearer or token on CDN
-PASS 41  verified suffix cx
-PASS 42  verified suffix io
-PASS 43  verified suffix pw
-PASS 44  verified suffix sh
-PASS 45  verified suffix st
-PASS 46  verified suffix to
-PASS 47  verified suffix earth
-PASS 48  redirect blocked
-PASS 49  redirect blocked
-PASS 50  redirect blocked
-PASS 51  redirect blocked
-PASS 52  redirect blocked
-PASS 53  redirect blocked
-PASS 54  redirect blocked
-PASS 55  redirect blocked
-PASS 56  untrusted first hop
-PASS 57  API redirect never followed
-PASS 58  no JSON as ROM
-PASS 59  rate limit and no fallback
-PASS 60  direct candidate submitted only to API
-PASS 61  webdownload_id to web_id
-PASS 62  local torrent upload only to API
-PASS 63  GitHub HEAD metadata only, signed link to TorBox
-PASS 64  invalid or expired asset
-PASS 65  invalid or expired asset
-PASS 66  invalid or expired asset
-PASS 67  device code flow with pending answer
-PASS 68  personal library page and file
-PASS 69  cold cache retains title and update time
-PASS 70  offline search works without download candidates
-PASS 71  no URLs, magnets or credentials persisted
-PASS 72  empty response preserves last good catalogue
-PASS 73  prior snapshot readable after bad refresh
-PASS 74  removed source leaves no cache behind
-PASS 75  private feed ignored by disk cache
-PASS 76  offline record cannot initiate a transfer
-PASS 77  no credential/link text in snapshot, slash in title retained
-PASS 78  public browse feeds only
-PASS 79  exclude personal library
-PASS 80  presentation-only title cleanup
-PASS 81  night setting follows system, light stays light
-PASS 82  system day and explicit dark
-PASS 83  wait for presence, completion and file list
-PASS 84  status retry never repeats creation or downloads early
-PASS 85  wrong task status id
-PASS 86  terminal TorBox failure
-PASS 87  429 starts Retry-After
-PASS 88  second attempt blocked before network
-PASS 89  Retry-After respected
-PASS 90  expired download stays closed
-PASS 91  retry requests a fresh verified link without a create call
-PASS 92  exact length
-PASS 93  unexpected ZIP
-PASS 94  HTML response
-PASS 95  wrong size
-PASS 96  short unknown-length stream
-PASS 97  low storage
-PASS 98  remote tree
-PASS 99  5 GiB disc size
-PASS 100  process-death journal replayed
-PASS 101  journalled part removed
-PASS 102  unrelated part untouched
-PASS 103  cancelled SAF transfer
-PASS 104  SAF write, rename and readback
-PASS 105  no overwrite
-PASS 106  live Universal-DB metadata
-PASS 107  live GitHub HEAD metadata only
-PASS 108  live Homebrew Hub search
-PASS 109  live Homebrew Hub page 2
-PASS 110  real grid measured
-PASS 111  display console on matching shortened titles
-PASS 112  right, down by number of columns
-PASS 113  up, left to first tile
-PASS 114  first page remains valid
-PASS 115  page ten reached using R2
-PASS 116  down from edge clamps to last tile in short row
-PASS 117  cannot select empty tile beyond last result
-PASS 118  entire bottom toolbar accessible from partial last row
-PASS 119  up restores previous tile
-PASS 120  B leaves toolbar
-PASS 121  L2 returns to previous page
-PASS 122  A opens game versions
-PASS 123  B closes game sheet
-PASS 124  X opens search input
-PASS 125  Select opens downloads
-PASS 126  Start opens settings
-PASS 127  Dutch size and version in game selection
-PASS 128  version prefix not duplicated
-PASS 129  touch-mode list gets visible focus before A
-PASS 130  list and controller agree on second option
-PASS 131  one A gesture with repeat activates precisely the visible row once
-PASS 132  no implicit confirmation of follow-up dialog
-PASS 133  B dismisses without confirming
-PASS 134  input retains editor focus in touch mode
-PASS 135  account linked, choice resumed without automatic submission
-PASS 136  explicit action, then create and status only
-PASS 137  no requestdl before confirming save
-PASS 138  complete flow, CDN redirect through to SAF readback
-PASS 139  saved marker verified against SAF size and name
-PASS 140  missing file no longer marked as saved
-PASS 141  UIDT continues while both app windows are in the background
-PASS 142  Android UIDT service started on API 34+
-PASS 143  stale notification cannot cancel another transfer
-PASS 144  cancel never opens another download
-PASS 145  clean cancel removes part marker
-PASS 146  cancelled file never published
-OK 146 tests
+PASS 24  link selects signed local bundle
+PASS 25  only VIEW of the canonical URI
+PASS 26  invalid pack link
+PASS 27  invalid pack link
+PASS 28  invalid pack link
+PASS 29  invalid pack link
+PASS 30  invalid pack link
+PASS 31  invalid pack link
+PASS 32  invalid pack link
+PASS 33  invalid pack link
+PASS 34  bad links never issue a network request
+PASS 35  pack cannot change index endpoint
+PASS 36  30 maker projects, 42 reviewed release assets, no API requests at launch
+PASS 37  one anonymous release check, version updated
+PASS 38  release mismatch rejected
+PASS 39  release mismatch rejected
+PASS 40  release mismatch rejected
+PASS 41  release mismatch rejected
+PASS 42  release mismatch rejected
+PASS 43  release mismatch rejected
+PASS 44  GitHub metadata redirects blocked
+PASS 45  OpenEmu requires reviewed filename, origin and author
+PASS 46  OpenEmu rejects DTD
+PASS 47  index failure independent
+PASS 48  changed CHIP-8 author blocked
+PASS 49  fixed public endpoints, no keys, local makers still usable
+PASS 50  CHIP-8 system and TorBox file selection
+PASS 51  TorBox refuses raw CHIP-8 link
+PASS 52  no CHIP-8 origin request or fallback
+PASS 53  HTML is not CHIP-8
+PASS 54  unsupported link before submission
+PASS 55  unsupported link before submission
+PASS 56  unsupported link before submission
+PASS 57  unsupported link before submission
+PASS 58  unsupported link before submission
+PASS 59  unsupported link before submission
+PASS 60  unsupported link before submission
+PASS 61  unsupported link before submission
+PASS 62  unsupported link before submission
+PASS 63  validate account only at API
+PASS 64  single selected magnet cache hit and miss
+PASS 65  multipart torrent submission
+PASS 66  uncached waiting state
+PASS 67  single safe file, excludes infected, zipped and APK
+PASS 68  two verified CDN hosts
+PASS 69  file-specific ticket
+PASS 70  no bearer or token on CDN
+PASS 71  verified suffix cx
+PASS 72  verified suffix io
+PASS 73  verified suffix pw
+PASS 74  verified suffix sh
+PASS 75  verified suffix st
+PASS 76  verified suffix to
+PASS 77  verified suffix earth
+PASS 78  redirect blocked
+PASS 79  redirect blocked
+PASS 80  redirect blocked
+PASS 81  redirect blocked
+PASS 82  redirect blocked
+PASS 83  redirect blocked
+PASS 84  redirect blocked
+PASS 85  redirect blocked
+PASS 86  untrusted first hop
+PASS 87  API redirect never followed
+PASS 88  no JSON as ROM
+PASS 89  rate limit and no fallback
+PASS 90  direct candidate submitted only to API
+PASS 91  webdownload_id to web_id
+PASS 92  local torrent upload only to API
+PASS 93  single GitHub asset URL goes only to TorBox, no source connection
+PASS 94  invalid release
+PASS 95  invalid release
+PASS 96  invalid release
+PASS 97  invalid release
+PASS 98  GitHub hoster failure
+PASS 99  no alternate release route
+PASS 100  device code flow with pending answer
+PASS 101  personal library page and file
+PASS 102  cold cache retains title and update time
+PASS 103  offline search works without download candidates
+PASS 104  no URLs, magnets or credentials persisted
+PASS 105  empty response preserves last good catalogue
+PASS 106  prior snapshot readable after bad refresh
+PASS 107  removed source leaves no cache behind
+PASS 108  private feed ignored by disk cache
+PASS 109  offline record cannot initiate a transfer
+PASS 110  no credential/link text in snapshot, slash in title retained
+PASS 111  public browse feeds only
+PASS 112  exclude personal library
+PASS 113  presentation-only title cleanup
+PASS 114  night setting follows system, light stays light
+PASS 115  system day and explicit dark
+PASS 116  wait for presence, completion and file list
+PASS 117  status retry never repeats creation or downloads early
+PASS 118  wrong task status id
+PASS 119  terminal TorBox failure
+PASS 120  429 starts Retry-After
+PASS 121  second attempt blocked before network
+PASS 122  Retry-After respected
+PASS 123  expired download stays closed
+PASS 124  retry requests a fresh verified link without a create call
+PASS 125  exact length
+PASS 126  unexpected ZIP
+PASS 127  HTML response
+PASS 128  wrong size
+PASS 129  short unknown-length stream
+PASS 130  low storage
+PASS 131  remote tree
+PASS 132  5 GiB disc size
+PASS 133  process-death journal replayed
+PASS 134  journalled part removed
+PASS 135  unrelated part untouched
+PASS 136  CHIP-8 SAF write, rename and readback
+PASS 137  cancelled SAF transfer
+PASS 138  SAF write, rename and readback
+PASS 139  no overwrite
+PASS 140  live Universal-DB metadata
+PASS 141  live OpenEmu XML, 6 reviewed games
+PASS 142  live CHIP-8 Archive JSON, 55 reviewed games
+PASS 143  Homebrew Plus alone, 103 games by title and system
+PASS 144  90 distinct title strings across 8 systems
+PASS 145  search new DS titles independently
+PASS 146  start pack 170, merged 273, 103 new groups
+PASS 147  live GitHub latest release metadata
+PASS 148  live Homebrew Hub search
+PASS 149  live Homebrew Hub page 2
+PASS 150  real grid measured
+PASS 151  display console on matching shortened titles
+PASS 152  right, down by number of columns
+PASS 153  up, left to first tile
+PASS 154  first page remains valid
+PASS 155  page ten reached using R2
+PASS 156  down from edge clamps to last tile in short row
+PASS 157  cannot select empty tile beyond last result
+PASS 158  entire bottom toolbar accessible from partial last row
+PASS 159  up restores previous tile
+PASS 160  B leaves toolbar
+PASS 161  L2 returns to previous page
+PASS 162  A opens game versions
+PASS 163  B closes game sheet
+PASS 164  X opens search input
+PASS 165  Select opens downloads
+PASS 166  Start opens settings
+PASS 167  Dutch size and version in game selection
+PASS 168  version prefix not duplicated
+PASS 169  plus sources installed
+PASS 170  repeat install is a no-op
+PASS 171  invalid warm intent ignored
+PASS 172  known pack shows no activation action
+PASS 173  touch-mode list gets visible focus before A
+PASS 174  list and controller agree on second option
+PASS 175  one A gesture with repeat activates precisely the visible row once
+PASS 176  no implicit confirmation of follow-up dialog
+PASS 177  B dismisses without confirming
+PASS 178  input retains editor focus in touch mode
+PASS 179  account linked, choice resumed without automatic submission
+PASS 180  explicit action, then create and status only
+PASS 181  no requestdl before confirming save
+PASS 182  complete flow, CDN redirect through to SAF readback
+PASS 183  saved marker verified against SAF size and name
+PASS 184  missing file no longer marked as saved
+PASS 185  UIDT continues while both app windows are in the background
+PASS 186  Android UIDT service started on API 34+
+PASS 187  stale notification cannot cancel another transfer
+PASS 188  cancel never opens another download
+PASS 189  clean cancel removes part marker
+PASS 190  cancelled file never published
+OK 190 tests
 

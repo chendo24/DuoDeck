@@ -3,12 +3,13 @@ DuoDeck release-installatie op Android 16 AVD Deck36
 2.0   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 2.1   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 2.2   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
-SHA-256 van de geïnstalleerde APK en dist/DuoDeck.apk   9858174dd5746e022487c29b57eda37dc2c0bc5f2df8bb64f2160a904ffd2c85
-    versionCode=4 minSdk=30 targetSdk=36
-    versionName=2.2
-    lastUpdateTime=2026-12-22 20:49:39
+2.3   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+SHA-256 van de geïnstalleerde APK en dist/DuoDeck.apk   aca25874dea9df4ec616ab61541e0bdc9146081f505345258fe50550b3306974
+    versionCode=5 minSdk=30 targetSdk=36
+    versionName=2.3
+    lastUpdateTime=2026-12-22 21:17:39
       firstInstallTime=2026-12-22 19:02:48
     mDisplayId=0
-    mDisplayId=3
+    mDisplayId=4
 Crashbuffer na de eindtest
 Geen meldingen

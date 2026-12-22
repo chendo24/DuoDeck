@@ -87,7 +87,8 @@ final class Box {
                 return null;
             if (!j.optBoolean("success") || r.status >= 400) {
                 String msg = err.contains("HOST") || err.contains("LINK") || err.contains("URL")
-                        ? "Deze link wordt niet ondersteund."
+                                || err.equals("UNSUPPORTED_SITE")
+                        ? "TorBox ondersteunt deze link niet. Geen bestand opgehaald."
                         : err.contains("LIMIT")     ? "Limiet bereikt. Probeer het later opnieuw."
                         : err.contains("DUPLICATE") ? "Al toegevoegd. Kijk in Mijn TorBox."
                         : err.contains("DEVICE")
@@ -133,8 +134,8 @@ final class Box {
         boolean web = torrent == null && !magnet(link);
         JSONObject d;
         if (web) {
-            if (release(https(link)))
-                link = net.resolveRelease(https(link));
+            // TorBox's GitHub hoster accepts individual public release assets.
+            // Never contact the file URL here, including when TorBox refuses it.
             d = (JSONObject) call(
                     "webdl/createwebdownload", "application/x-www-form-urlencoded", utf("link=" + enc(link)));
         } else {

@@ -94,6 +94,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     @Override
     public void onCreate(Bundle b) {
         super.onCreate(b);
+        Intent incoming = getIntent();
+        boolean view = Intent.ACTION_VIEW.equals(incoming.getAction());
+        if (view && !Plus.accepts(incoming)) {
+            finish();
+            return;
+        }
         live = this;
         prefs = getSharedPreferences("deck", 0);
         net.prefs = prefs;
@@ -106,6 +112,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         query = prefs.getString("query", "");
         restore = prefs.getString("last", "");
         folderSystem = prefs.getString("picker", null);
+        try {
+            Plus.init(this);
+        } catch (Exception e) {
+            toast("Homebrew Plus kon niet worden geopend.");
+        }
         try {
             JSONArray a = new JSONArray(prefs.getString("sources", "[]"));
             for (int i = 0; i < a.length(); i++) sources.add(new Source(a.getJSONObject(i)));
@@ -122,8 +133,30 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (prefs.contains("jobId") && vault.has(Vault.ACCOUNT))
             job = new Job();
         reload(true);
-        if (sources.isEmpty() && !libraryEnabled())
+        if (view && (incoming.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
+            setIntent(new Intent(this, Main.class));
+            primary.post(this::plus);
+        } else if (sources.isEmpty() && !libraryEnabled())
             primary.post(this::welcome);
+    }
+    @Override
+    protected void onNewIntent(Intent incoming) {
+        super.onNewIntent(incoming);
+        if (!Plus.accepts(incoming))
+            return;
+        if (current != null && current.isShowing() && current != greeting) {
+            toast("Sluit het venster en open de pakketlink opnieuw.");
+            return;
+        }
+        plus();
+    }
+    AlertDialog greeting;
+    void plus() {
+        try {
+            preview(Plus.bundle());
+        } catch (Exception e) {
+            toast(message(e));
+        }
     }
     @Override
     public void onStart() {
@@ -455,7 +488,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         edit.requestFocus();
     }
     void welcome() {
-        show(dialog("Welkom bij DuoDeck")
+        greeting = show(dialog("Welkom bij DuoDeck")
                         .setMessage("Kies het startpakket voor vijf open spellen en twee online catalogi, "
                                 + "Homebrew Hub en Universal-DB. Of voeg je eigen bron toe.\n\nDownload "
                                 + "alleen spellen die je mag gebruiken. Dat gaat altijd via je eigen "
@@ -483,20 +516,57 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void addSource() {
         menu("Bron toevoegen",
                 Arrays.asList("Plak een bronlink\nPakket, catalogus, Universal-DB of Torznab",
-                        "Lokaal JSON-bestand", "Startpakket bekijken", "Universal-DB", "Homebrew Hub"),
+                        "Lokaal JSON-bestand", "Startpakket bekijken", "Universal-DB", "Homebrew Hub",
+                        "Homebrew Plus\nAcht extra bronnen · bekijk het pakket"),
                 i -> {
                     if (i == 0)
-                        input("Plak je bronlink", "", "https://…/bron.json of …/api", false,
+                        input("Plak je bronlink", "", "duodeck://packs/homebrew-plus of https://…", false,
                                 v -> doWork(() -> detect(net, v, null), this::preview));
                     if (i == 1)
                         picker(11);
                     if (i == 2)
                         starter(true);
+                    if (i == 5)
+                        plus();
                     if (i == 3 || i == 4)
                         doWork(() -> detect(net, i == 3 ? UDB : HUB, null), this::preview);
                 });
     }
+    List<Source> missing(List<Source> list) {
+        List<Source> add = new ArrayList<>();
+        for (Source s : list)
+            if (sources.stream().noneMatch(a -> a.id.equals(s.id)))
+                add.add(s);
+        return add;
+    }
     void preview(List<Source> list) {
+        List<Source> add = missing(list);
+        boolean plus = Plus.original(list);
+        if (add.isEmpty()) {
+            confirm(plus ? "Homebrew Plus staat al klaar" : "Bronnen al bekend",
+                    "Alle bronnen staan in je lijst. Uitgeschakelde bronnen blijven uit.",
+                    "Sluiten", () -> {});
+            return;
+        }
+        if (add.size() + sources.size() > 24) {
+            confirm("Te weinig plek", "Maak eerst ruimte voor " + add.size()
+                    + " bronnen. Je kunt maximaal 24 bronnen bewaren.", "Sluiten", () -> {});
+            return;
+        }
+        if (plus) {
+            StringBuilder names = new StringBuilder();
+            for (Source s : add) {
+                if (names.length() > 0) names.append("  ·  ");
+                names.append(s.name);
+            }
+            String count = add.size() == 1 ? "1 nieuwe bron" : add.size() + " nieuwe bronnen";
+            String extra = add.size() == 8 ? "   ·   8 systemen" : "";
+            confirm("Homebrew Plus", count + extra + "\n\n" + names
+                            + "\n\nHet pakket bevat zes selecties van makers en twee online indexen. "
+                            + "Bestaande keuzes blijven staan. Spellen komen alleen via TorBox, na jouw bevestiging.",
+                    "Toevoegen", () -> install(list));
+            return;
+        }
         StringBuilder text =
                 new StringBuilder("Controleer de herkomst. Reeds aanwezige bronnen worden overgeslagen.\n");
         for (Source s : list)
@@ -510,19 +580,18 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         confirm("Bronnen controleren", text.toString(), "Toevoegen", () -> install(list));
     }
     void install(List<Source> list) {
-        int n = 0;
-        for (Source s : list)
-            if (sources.stream().noneMatch(a -> a.id.equals(s.id)) && sources.size() < 24) {
-                sources.add(s);
-                n++;
-            }
+        List<Source> add = missing(list);
+        int n = add.size();
+        if (n == 0 || sources.size() + n > 24) {
+            toast(n == 0 ? "Deze bronnen zijn al bekend." : "Te weinig plek voor dit pakket.");
+            return;
+        }
+        sources.addAll(add);
         saveSources();
         filter = "Alles";
         query = "";
         reload(true);
-        toast(n == 0             ? "Deze bronnen zijn al bekend of de lijst is vol."
-                        : n == 1 ? "1 bron toegevoegd"
-                                 : n + " bronnen toegevoegd");
+        toast(n == 1 ? "1 bron toegevoegd" : n + " bronnen toegevoegd");
     }
     void saveSources() {
         JSONArray a = new JSONArray();
@@ -570,7 +639,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             if (vault.has(s.id))
                 list.add("Sleutel wissen");
         }
-        menu(s.name + "  ·  " + s.type, list, i -> {
+        menu(s.name + "  ·  " + (s.type.equals("inline") ? "Lokaal" : "Online"), list, i -> {
             if (i == 0) {
                 prefs.edit().putBoolean("on." + s.id, !enabled(s)).apply();
                 if (!enabled(s))
@@ -614,6 +683,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         String key = s.url.isEmpty() ? null : vault.get(s.id);
         require(key == null || !key.equals(vault.get(Vault.ACCOUNT)), "Gebruik een aparte bronsleutel.");
         List<Game> list = s.fetch(net, key, q);
+        if (s.type.equals("inline"))
+            for (Game game : list) Plus.identify(game);
         if (key != null)
             for (Game game : list)
                 if (Uri.decode(game.link).contains(key))
@@ -1125,7 +1196,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                             + "  Volgende of vorige "
                                             + "pagina\nStart   Menu    Select   Downloads\n\nBronnen: "
                                             + "DuoDeck JSON "
-                                            + "v1, Universal-DB, Homebrew Hub, eigen Torznab met magnets en "
+                                            + "v1, Homebrew Plus, Universal-DB, Homebrew Hub, Torznab met magnets en "
                                             + "Mijn "
                                             + "TorBox. Geen gewone websites of film-add-ons.\n\nBestanden: "
                                             + String.join(" · ", Files.EXT).replace('|', ' ')
@@ -1391,17 +1462,37 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     + g.release() + "\n" + g.source
                     + (g.ref != null || !g.available() ? "" : "   ·   " + g.status())
                     + (g.file.isEmpty() && g.bytes <= 0 ? "" : "\n" + g.file + size(g.bytes)));
+        Game release = group.choices.stream().filter(g -> !g.project.isEmpty()).findFirst().orElse(null);
+        if (release != null)
+            variants.add("Nieuwste versie zoeken\nGitHub   ·   " + release.project);
         variants.add(
                 stars.contains(first.key()) ? "★   Verwijder uit favorieten" : "☆   Bewaar als favoriet");
         show(sheets.builder(Scene.displayTitle(first), first)
                         .setAdapter(sheets.rows(variants, true),
                                 (d, i) -> {
-                                    if (i == group.choices.size())
-                                        favorite();
-                                    else
+                                    if (i < group.choices.size())
                                         candidate(group.choices.get(i), null);
+                                    else if (release != null && i == group.choices.size())
+                                        latest(release, group);
+                                    else
+                                        favorite();
                                 }),
                 false);
+    }
+    void latest(Game base, Group group) {
+        int gen = generation;
+        toast("GitHub-release controleren…");
+        doWork(() -> Plus.latest(net, base), found -> {
+            if (gen != generation || current != null || !active || rows.isEmpty()
+                    || rows.get(index) != group)
+                return;
+            if (group.links.add(found.link)) {
+                group.choices.add(0, found);
+                toast("Nieuwe versie gevonden  ·  " + found.version);
+            } else
+                toast("De nieuwste versie staat in de lijst");
+            open();
+        });
     }
     static String size(long n) {
         if (n <= 0)

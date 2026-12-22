@@ -185,7 +185,7 @@ final class Sheets {
         if (title.equals("TorBox koppelen") || title.equals("Bronnen")
                 || title.equals("Zoek in actieve bronnen") || title.equals("Plak je bronlink")) {
             String info = title.startsWith("Plak")
-                    ? "Gebruik een HTTPS-link. Je ziet eerst een voorbeeld van de bronnen."
+                    ? "Plak een HTTPS-link of een DuoDeck-pakketlink. Je ziet eerst een voorbeeld."
                     : title.startsWith("TorBox") ? "Koppel je eigen account. Je bevestigt elke download zelf."
                     : title.startsWith("Zoek")   ? "Zoek op spel, maker of systeem."
                                                  : "Kies een bron om deze te testen of te beheren.";
@@ -220,7 +220,8 @@ final class Sheets {
                 row.setMinimumHeight(dp(48));
                 String[] parts = labels.get(i).split("\n", 2);
                 String name = parts[0].replace("＋   ", "").replace("★   ", "").replace("☆   ", "");
-                String glyph = games && i < labels.size() - 1 ? "download" : name;
+                String glyph = games && i < labels.size() - 1 && !name.contains("zoeken")
+                            ? "download" : name;
                 row.addView(new Glyph(glyph, null), dp(29), dp(29));
                 LinearLayout copy = line(true);
                 copy.setPadding(dp(11), 0, dp(6), 0);
