@@ -1,7 +1,10 @@
-package: name='nl.duodeck' versionCode='3' versionName='2.1' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+package: name='nl.duodeck' versionCode='4' versionName='2.2' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
 minSdkVersion:'30'
 targetSdkVersion:'36'
 uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
+uses-permission: name='android.permission.RUN_USER_INITIATED_JOBS'
+uses-permission: name='android.permission.POST_NOTIFICATIONS'
 application-label:'DuoDeck'
 application-icon-160:'res/drawable/deck.xml'
 application: label='DuoDeck' icon='res/drawable/deck.xml'
@@ -10,6 +13,8 @@ feature-group: label=''
   uses-feature-not-required: name='android.hardware.touchscreen'
 main
 other-activities
+other-receivers
+other-services
 supports-screens: 'small' 'normal' 'large' 'xlarge'
 supports-any-density: 'true'
 locales: '--_--'

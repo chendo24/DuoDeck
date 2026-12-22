@@ -34,6 +34,8 @@ final class Sheets {
             return "search";
         if (k.contains("sleutel") || k.contains("code"))
             return "lock";
+        if (k.contains("thema"))
+            return "moon";
         if (k.contains("scherm"))
             return "screen";
         if (k.contains("toevoegen"))
@@ -81,11 +83,11 @@ final class Sheets {
     }
     StateListDrawable choices(boolean primary) {
         StateListDrawable b = new StateListDrawable();
-        int bg = primary ? SEA : 0xffeaf0f6;
+        int bg = primary ? SEA : button;
         b.addState(new int[] {android.R.attr.state_pressed},
-                shape(primary ? 0xff006455 : 0xffb3efe1, 22, 0xff22cdb0));
+                shape(primary ? 0xff006455 : (night ? 0xff1a5958 : 0xffb3efe1), 22, 0xff22cdb0));
         b.addState(new int[] {android.R.attr.state_focused},
-                shape(primary ? 0xff00564e : 0xffd0fff2, 22, 0xff14bc9a));
+                shape(primary ? 0xff00564e : (night ? 0xff154e50 : 0xffd0fff2), 22, 0xff14bc9a));
         b.addState(new int[0], shape(bg, 22, 0));
         return b;
     }
@@ -156,7 +158,7 @@ final class Sheets {
             heading.addView(new Glyph(title, g), dp(g == null ? 38 : 68), dp(g == null ? 38 : 68));
         LinearLayout labels = line(true);
         labels.setPadding(dp(13), 0, 0, 0);
-        TextView headingText = label(title, display, g == null ? 23 : 22, NAVY);
+        TextView headingText = label(title, display, g == null ? 23 : 22, ink);
         headingText.setMaxLines(2);
         headingText.setEllipsize(TextUtils.TruncateAt.END);
         labels.addView(headingText, -1, -2);
@@ -167,14 +169,14 @@ final class Sheets {
             if (!g.language.equals("—"))
                 meta += "   ·   " + g.language;
             meta += "   ·   " + (g.licence.equals("Niet opgegeven") ? "Licentie onbekend" : g.licence);
-            TextView detail = label(meta, bold, 13, MUTED);
+            TextView detail = label(meta, bold, 13, soft);
             detail.setPadding(0, dp(5), 0, 0);
             detail.setMaxLines(2);
             labels.addView(detail, -1, -2);
         }
         heading.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
         if (g != null && !g.description.isEmpty()) {
-            TextView desc = label(g.description, body, 15, MUTED);
+            TextView desc = label(g.description, body, 15, soft);
             desc.setMaxLines(3);
             desc.setEllipsize(TextUtils.TruncateAt.END);
             desc.setPadding(0, dp(13), 0, dp(2));
@@ -187,14 +189,17 @@ final class Sheets {
                     : title.startsWith("TorBox") ? "Koppel je eigen account. Je bevestigt elke download zelf."
                     : title.startsWith("Zoek")   ? "Zoek op spel, maker of systeem."
                                                  : "Kies een bron om deze te testen of te beheren.";
-            TextView sub = label(info, body, 15, MUTED);
+            TextView sub = label(info, body, 15, soft);
             sub.setPadding(0, dp(12), 0, 0);
             container.addView(sub, -1, -2);
         }
         return container;
     }
     AlertDialog.Builder builder(String title, Game game) {
-        return new AlertDialog.Builder(m, android.R.style.Theme_Material_Light_Dialog_Alert)
+        return new AlertDialog
+                .Builder(m,
+                        night ? android.R.style.Theme_Material_Dialog_Alert
+                              : android.R.style.Theme_Material_Light_Dialog_Alert)
                 .setCustomTitle(head(title, game))
                 .setNegativeButton("Terug", null);
     }
@@ -219,18 +224,18 @@ final class Sheets {
                 row.addView(new Glyph(glyph, null), dp(29), dp(29));
                 LinearLayout copy = line(true);
                 copy.setPadding(dp(11), 0, dp(6), 0);
-                TextView caption = label(name, bold, 16, NAVY);
+                TextView caption = label(name, bold, 16, ink);
                 caption.setMaxLines(3);
                 caption.setEllipsize(TextUtils.TruncateAt.END);
                 copy.addView(caption, -1, -2);
                 if (parts.length > 1) {
-                    TextView sub = label(parts[1], body, 14, MUTED);
+                    TextView sub = label(parts[1], body, 14, soft);
                     sub.setPadding(0, dp(3), 0, 0);
                     sub.setMaxLines(3);
                     copy.addView(sub, -1, -2);
                 }
                 row.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
-                row.addView(label("›", black, 22, MUTED), dp(14), -2);
+                row.addView(label("›", black, 22, soft), dp(14), -2);
                 return row;
             }
         };
@@ -245,7 +250,7 @@ final class Sheets {
     }
     void style(AlertDialog d) {
         Window w = d.getWindow();
-        w.setBackgroundDrawable(shape(0xfffafcff, 25, WHITE));
+        w.setBackgroundDrawable(shape(panel, 25, night ? 0xff334763 : WHITE));
         w.setDimAmount(.43f);
         Rect frame = m.getWindowManager().getCurrentWindowMetrics().getBounds();
         w.setLayout(Math.min(dp(504), frame.width() - dp(32)), WindowManager.LayoutParams.WRAP_CONTENT);
@@ -253,14 +258,14 @@ final class Sheets {
         if (message != null) {
             message.setTypeface(body);
             message.setTextSize(15);
-            message.setTextColor(MUTED);
+            message.setTextColor(soft);
             message.setLineSpacing(dp(2), 1);
             message.setPadding(margin, dp(3), margin, dp(8));
         }
         ListView list = d.getListView();
         if (list != null) {
             list.setDivider(null);
-            list.setSelector(shape(0xffd5fff1, 15, 0xff11b798));
+            list.setSelector(shape(night ? 0xff144c4d : 0xffd5fff1, 15, night ? 0xff45e9c1 : 0xff11b798));
             list.setDrawSelectorOnTop(false);
             list.setPadding(dp(12), dp(2), dp(12), dp(3));
             list.setVerticalScrollBarEnabled(true);
@@ -289,7 +294,7 @@ final class Sheets {
             btn.setAllCaps(false);
             btn.setTypeface(black);
             btn.setTextSize(14);
-            btn.setTextColor(i == -1 ? WHITE : NAVY);
+            btn.setTextColor(i == -1 ? WHITE : ink);
             btn.setBackground(choices(i == -1));
             btn.setPadding(dp(14), 0, dp(14), 0);
             btn.setMinimumWidth(dp(70));
@@ -305,11 +310,11 @@ final class Sheets {
         }
     }
     void styleInput(EditText edit) {
-        edit.setTextColor(NAVY);
-        edit.setHintTextColor(0xff5d7189);
+        edit.setTextColor(ink);
+        edit.setHintTextColor(night ? soft : 0xff5d7189);
         edit.setTextSize(16);
         edit.setTypeface(bold);
-        edit.setBackground(shape(0xffeef6f7, 16, 0xff11b798));
+        edit.setBackground(shape(night ? 0xff0c1726 : 0xffeef6f7, 16, 0xff11b798));
         edit.setPadding(dp(15), dp(12), dp(15), dp(12));
         edit.setMinimumHeight(dp(53));
     }

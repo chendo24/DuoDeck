@@ -51,9 +51,14 @@ final class Box {
             require(!j.optBoolean("airlocked")
                             && !status.matches(".*(error|fail|dead|cancel|stall_timeout|deleted|expired).*"),
                     "TorBox kan deze opdracht niet verwerken. Controleer je account en de link.");
-            ready = j.optBoolean("download_present") && j.optBoolean("download_finished");
+            boolean finished = Boolean.TRUE.equals(j.opt("download_finished"));
+            ready = finished && Boolean.TRUE.equals(j.opt("download_present"))
+                    && j.optJSONArray("files") != null;
             percent = (int) Math.max(0, Math.min(100, j.optDouble("progress", 0) * 100));
-            label = ready ? "Beschikbaar" : status.contains("queue") ? "In de wachtrij" : "TorBox verwerkt";
+            label = ready                      ? "Beschikbaar"
+                    : finished                 ? "Bestanden voorbereiden"
+                    : status.contains("queue") ? "In de wachtrij"
+                                               : "TorBox verwerkt";
             JSONArray a = j.optJSONArray("files");
             if (ready && a != null)
                 for (int i = 0; i < a.length(); i++) try {
@@ -63,6 +68,7 @@ final class Box {
         }
     }
     private Object call(String path, String type, byte[] body) throws Exception {
+        net.checkQuota();
         boolean device = path.startsWith("user/auth/device/");
         if (!device)
             require(key != null && key.matches("[A-Za-z0-9._~-]{12,512}"),
@@ -71,7 +77,7 @@ final class Box {
         try (Reply r = net.transport.send(https(API + path + (ticket ? "&token=" + enc(key) : "")),
                      device || ticket ? null : key, type, body)) {
             require(r.status < 300 || r.status >= 400, "TorBox-omleiding geweigerd.");
-            require(r.status != 429, "TorBox-limiet bereikt. Wacht en probeer later opnieuw.");
+            net.quota(r);
             require(r.status != 401 && r.status != 403,
                     "TorBox weigert toegang. Controleer je sleutel en abonnement.");
             require(r.status < 500, "TorBox is tijdelijk onbereikbaar.");
@@ -109,7 +115,7 @@ final class Box {
         if (link.startsWith("magnet:?")) {
             require(link.length() <= 8192 && !link.matches("(?s).*[\\p{Cntrl} ].*")
                             && link.matches("(?i)magnet:\\?(?:[^#]*&)?xt=urn:btih:(?:[0-9a-f]{40}|[a-z2-7]{"
-                                            + "32})(?:&[^#]*)?"),
+                                    + "32})(?:&[^#]*)?"),
                     "Gebruik een magnet met een geldige btih-hash.");
             return true;
         }
@@ -123,6 +129,7 @@ final class Box {
         return false;
     }
     Ref submit(String link, byte[] torrent) throws Exception {
+        net.checkQuota();
         boolean web = torrent == null && !magnet(link);
         JSONObject d;
         if (web) {
@@ -141,7 +148,7 @@ final class Box {
                                 && torrent[torrent.length - 1] == 'e',
                         "Geen geldig .torrent-bestand.");
                 o.write(utf("\"file\"; filename=\"game.torrent\"\r\nContent-Type: "
-                            + "application/x-bittorrent\r\n\r\n"));
+                        + "application/x-bittorrent\r\n\r\n"));
                 o.write(torrent);
             }
             o.write(utf("\r\n--" + b + "--\r\n"));
@@ -149,7 +156,7 @@ final class Box {
                     "torrents/createtorrent", "multipart/form-data; boundary=" + b, o.toByteArray());
         }
         long id = web ? d.optLong("webdownload_id", d.optLong("web_id", -1)) : d.optLong("torrent_id", -1);
-        require(id >= 0, "Geen taaknummer ontvangen. Controleer Mijn TorBox.");
+        require(id > 0, "Geen taaknummer ontvangen. Controleer Mijn TorBox.");
         return new Ref(web, id);
     }
     Boolean cached(String magnet) throws Exception {
@@ -174,14 +181,16 @@ final class Box {
                 (web ? "webdl" : "torrents") + "/mylist?files=true&limit=100&offset=" + offset, null, null);
     }
     State state(Ref ref) throws Exception {
-        JSONObject j = (JSONObject) call(ref.path() + "myitem?id=" + ref.id + "&files=true", null, null);
+        require(ref.id > 0, "Onjuist taaknummer.");
+        JSONObject j = (JSONObject) call(
+                ref.path() + "myitem?id=" + ref.id + "&files=true&bypass_cache=true", null, null);
         require(j.getLong("id") == ref.id, "Onjuist taaknummer.");
         return new State(j);
     }
     Reply open(Ref ref, Item choice) throws Exception {
         String path = ref.path() + "requestdl?" + (ref.web ? "web_id" : "torrent_id") + "=" + ref.id
                 + "&file_id=" + choice.id + "&zip_link=false&redirect=false";
-        require(ref.id >= 0 && choice.id >= 0, "Onbekend bestand.");
+        require(ref.id > 0 && choice.id >= 0, "Onbekend bestand.");
         String url = (String) call(path, null, null);
         return net.download(new Ticket(url), key);
     }

@@ -40,6 +40,10 @@ final class Files {
     }
     interface Progress {
         void update(int p) throws Exception;
+        default void check() throws Exception {}
+        default void prepare(Uri tree, String name) throws Exception {}
+        default void commit() throws Exception {}
+        default void complete() {}
     }
     static void validate(byte[] bytes, int n, String name) throws Exception {
         if (n < 2)
@@ -77,6 +81,7 @@ final class Files {
         validate(buf, got, name);
         stream.reset();
         while ((n = stream.read(buf)) != -1) {
+            progress.check();
             total += n;
             require(total <= expected, "Bestand groter dan gemeld.");
             out.write(buf, 0, n);
@@ -105,20 +110,36 @@ final class Files {
         } catch (SecurityException | IllegalArgumentException ignored) {
         }
     }
-    static void save(ContentResolver cr, Uri tree, Box.Item item, Reply reply, Progress progress)
-            throws Exception {
-        Uri parent = directory(tree);
+    static void checkDestination(ContentResolver cr, Uri tree, Box.Item item) throws Exception {
+        directory(tree);
+        try {
+            checkSpace(cr, tree, item.size);
+            checkDestinationName(cr, tree, item.name);
+        } catch (Problem p) {
+            throw p;
+        } catch (Exception e) {
+            throw new Problem("ROM-map niet bereikbaar. Controleer de SD-kaart of kies de map opnieuw.");
+        }
+    }
+    static void checkDestinationName(ContentResolver cr, Uri tree, String name) throws Exception {
         Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(
                 tree, DocumentsContract.getTreeDocumentId(tree));
         String[] cols = {DocumentsContract.Document.COLUMN_DISPLAY_NAME};
         try (Cursor list = cr.query(children, cols, null, null, null)) {
             require(list != null, "Kan map niet lezen.");
             while (list.moveToNext())
-                require(!item.name.equalsIgnoreCase(list.getString(0)),
+                require(!name.equalsIgnoreCase(list.getString(0)),
                         "Bestand bestaat al. Kies een andere map.");
         }
-        Uri part = DocumentsContract.createDocument(
-                cr, parent, "application/octet-stream", "DuoDeck-" + UUID.randomUUID() + ".part");
+    }
+    static Uri save(ContentResolver cr, Uri tree, Box.Item item, Reply reply, Progress progress)
+            throws Exception {
+        Uri parent = directory(tree);
+        checkDestination(cr, tree, item);
+        progress.check();
+        String name = "DuoDeck-" + UUID.randomUUID() + ".part";
+        progress.prepare(tree, name);
+        Uri part = DocumentsContract.createDocument(cr, parent, "application/octet-stream", name);
         require(part != null, "Kan tijdelijk bestand niet maken.");
         boolean done = false;
         try {
@@ -131,13 +152,18 @@ final class Files {
                 }
                 copy(reply, item.size, out, progress, item.name);
             }
-            require(DocumentsContract.renameDocument(cr, part, item.name) != null,
-                    "De map ondersteunt hernoemen niet.");
+            checkDestinationName(cr, tree, item.name);
+            progress.commit();
+            Uri saved = DocumentsContract.renameDocument(cr, part, item.name);
+            require(saved != null, "De map ondersteunt hernoemen niet.");
             done = true;
+            progress.complete();
+            return saved;
         } finally {
             if (!done)
                 try {
-                    DocumentsContract.deleteDocument(cr, part);
+                    if (DocumentsContract.deleteDocument(cr, part))
+                        progress.complete();
                 } catch (Exception ignored) {
                 }
         }

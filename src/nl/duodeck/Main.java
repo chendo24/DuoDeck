@@ -32,6 +32,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     boolean swapped, active, started;
     AlertDialog current;
     Sheets sheets;
+    static final ExecutorService catalogIO = Executors.newSingleThreadExecutor();
+    final Map<String, Offline> copies = new HashMap<>();
+    final Map<String, Long> updated = new HashMap<>();
     final List<Source> sources = new ArrayList<>();
     final Map<String, List<Game>> feeds = new LinkedHashMap<>();
     final Map<String, String> errors = new LinkedHashMap<>();
@@ -44,6 +47,39 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     String folderSystem;
     Runnable afterFolder;
     Job job;
+    Set<String> local = new HashSet<>();
+    Runnable afterNotifications;
+    void refreshLocal() {
+        Context app = getApplicationContext();
+        Transfer.io.execute(() -> {
+            Transfer.recover(app);
+            Set<String> saved = Transfer.local(app);
+            ui.post(() -> {
+                if (live == this) {
+                    local = saved;
+                    status();
+                }
+            });
+        });
+    }
+    void notificationOption(Runnable begin) {
+        if (Build.VERSION.SDK_INT >= 34 && !prefs.getBoolean("asked", false)
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != 0) {
+            afterNotifications = begin;
+            prefs.edit().putBoolean("asked", true).apply();
+            requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, 45);
+        } else
+            begin.run();
+    }
+    @Override
+    public void onRequestPermissionsResult(int code, String[] names, int[] grants) {
+        super.onRequestPermissionsResult(code, names, grants);
+        if (code == 45 && afterNotifications != null) {
+            Runnable start = afterNotifications;
+            afterNotifications = null;
+            start.run();
+        }
+    }
     String notice = "";
     int noticeId;
 
@@ -60,7 +96,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         super.onCreate(b);
         live = this;
         prefs = getSharedPreferences("deck", 0);
+        net.prefs = prefs;
         vault = new Vault(this);
+        applyTheme();
         dm = getSystemService(DisplayManager.class);
         swapped = prefs.getBoolean("swap", false);
         stars = new HashSet<>(prefs.getStringSet("stars", Collections.emptySet()));
@@ -98,6 +136,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     public void onResume() {
         super.onResume();
         active = true;
+        refreshLocal();
         blocked = -1;
         sync();
         if (job != null)
@@ -137,6 +176,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     @Override
     public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
+        applyTheme();
         ui.post(this::sync);
     }
     public void onDisplayAdded(int id) {
@@ -499,11 +539,17 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         List<String> list = new ArrayList<>(Arrays.asList("＋   Bron toevoegen",
                 errors.isEmpty() ? "Alle actieve bronnen verversen"
                                  : "Bronmeldingen bekijken en opnieuw proberen"));
-        for (Source s : sources)
-            list.add((enabled(s) ? "●  " : "○  ") + s.name + "    "
-                    + (errors.containsKey(s.id)               ? "Controle nodig"
-                                    : feeds.containsKey(s.id) ? feeds.get(s.id).size() + " resultaten"
-                                                              : ""));
+        for (Source s : sources) {
+            boolean on = enabled(s);
+            String line = !on ? "Uitgeschakeld"
+                    : errors.containsKey(s.id)
+                    ? (copies.containsKey(s.id) ? "Offline lijst" : "Controle nodig")
+                    : feeds.containsKey(s.id) ? feeds.get(s.id).size() + " resultaten"
+                                              : "Zoeken op titel";
+            if (on && updated.containsKey(s.id))
+                line += "  ·  " + Offline.age(updated.get(s.id));
+            list.add(s.name + "\n" + line);
+        }
         menu("Bronnen", list, i -> {
             if (i == 0)
                 addSource();
@@ -527,6 +573,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         menu(s.name + "  ·  " + s.type, list, i -> {
             if (i == 0) {
                 prefs.edit().putBoolean("on." + s.id, !enabled(s)).apply();
+                if (!enabled(s))
+                    forget(s);
                 reload(true);
             }
             if (i == 1) {
@@ -545,6 +593,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             if (i == 2)
                 confirm("Bron verwijderen?", s.info(), "Verwijderen", () -> {
                     sources.remove(s);
+                    forget(s);
                     saveSources();
                     prefs.edit().remove("on." + s.id).apply();
                     vault.remove(s.id);
@@ -571,14 +620,48 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     game.link = "";
         return list;
     }
+    void forget(Source s) {
+        copies.remove(s.id);
+        updated.remove(s.id);
+        Context app = getApplicationContext();
+        if (Offline.allowed(s.id))
+            catalogIO.execute(() -> Offline.forget(app, s.id));
+    }
+    void cache(Source s, List<Game> hits, long stamp) {
+        if (!Offline.allowed(s.id))
+            return;
+        Context app = getApplicationContext();
+        catalogIO.execute(() -> {
+            try {
+                Offline.put(app, s.id, hits, stamp);
+                Offline copy = new Offline(Offline.snapshot(hits), stamp);
+                ui.post(() -> {
+                    if (live == this && sources.contains(s) && enabled(s)
+                            && updated.getOrDefault(s.id, 0L) == stamp)
+                        copies.put(s.id, copy);
+                });
+            } catch (Exception e) {
+                ui.post(() -> {
+                    if (live == this && sources.contains(s) && enabled(s))
+                        toast("Offline bewaren van " + s.name + " is niet gelukt.");
+                });
+            }
+        });
+    }
     void feed(String id, int gen, Callable<List<Game>> load) {
-        feeds.put(id, Collections.emptyList());
+        Source source = sources.stream().filter(s -> s.id.equals(id)).findFirst().orElse(null);
+        boolean shared = source != null && Offline.allowed(id);
+        boolean browse = shared && (!id.equals("homebrew:") || query.isEmpty());
+        Offline local = shared ? copies.get(id) : null;
+        feeds.put(id, local != null ? local.games : Collections.emptyList());
         pending++;
-        async(() -> {
+        Runnable request = () -> async(() -> {
             List<Game> hits = new ArrayList<>();
             String failure = "";
             try {
                 hits = load.call();
+                if (browse)
+                    require(!hits.isEmpty(), "Bron gaf geen titels terug.");
             } catch (Exception e) {
                 failure = message(e);
             }
@@ -587,15 +670,41 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             ui.post(() -> {
                 if (gen != generation || live != this)
                     return;
-                feeds.put(id, result);
-                if (!msg.isEmpty())
+                if (msg.isEmpty()) {
+                    feeds.put(id, result);
+                    if (browse) {
+                        long stamp = System.currentTimeMillis();
+                        updated.put(id, stamp);
+                        cache(source, result, stamp);
+                    }
+                } else
                     errors.put(id, msg);
                 pending--;
                 render();
             });
         });
+        if (shared && local == null) {
+            Context app = getApplicationContext();
+            catalogIO.execute(() -> {
+                Offline copy = Offline.get(app, source);
+                if (copy != null)
+                    ui.post(() -> {
+                        if (gen != generation || live != this || !enabled(source)
+                                || !sources.contains(source))
+                            return;
+                        copies.put(id, copy);
+                        updated.put(id, copy.time);
+                        feeds.put(id, copy.games);
+                        render();
+                    });
+                request.run();
+            });
+        } else
+            request.run();
     }
     void reload(boolean all) {
+        if (game() != null && restore.isEmpty())
+            restore = game().key();
         int gen = ++generation;
         pending = 0;
         hubPage = 1;
@@ -610,7 +719,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 if (s.type.equals("torznab") && q.isEmpty())
                     continue;
                 if (!all && !s.type.equals("torznab") && !s.type.equals("homebrew") && old.containsKey(s.id)
-                        && !old.get(s.id).isEmpty())
+                        && !old.get(s.id).isEmpty() && !old.get(s.id).get(0).offline)
                     feeds.put(s.id, old.get(s.id));
                 else
                     feed(s.id, gen, () -> fetch(s, q));
@@ -663,6 +772,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             return "↓   " + job.status + "   ·   " + job.title;
         if (pending > 0)
             return "Catalogi laden…   " + pending + " resterend";
+        if (!errors.isEmpty() && errors.keySet().stream().anyMatch(copies::containsKey))
+            return "Offline lijst   ·   " + rows.size() + "   ·   Details";
         if (!errors.isEmpty())
             return errors.size() == 1 ? "1 bron offline   ·   Details"
                                       : "Bronmeldingen (" + errors.size() + ")   ·   Details";
@@ -683,7 +794,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         StringBuilder msg = new StringBuilder();
         errors.forEach((k, v) -> {
             String name = sources.stream().filter(s -> s.id.equals(k)).map(s -> s.name).findFirst().orElse(k);
-            msg.append(name).append("\n").append(v).append("\n\n");
+            msg.append(name).append("\n");
+            if (copies.containsKey(k))
+                msg.append("Laatst bijgewerkt ")
+                        .append(Offline.age(copies.get(k).time))
+                        .append(". Alleen informatie.\n");
+            msg.append(v).append("\n\n");
         });
         confirm("Bronmeldingen", msg.toString(), "Opnieuw", () -> reload(true));
     }
@@ -900,6 +1016,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     result.addAll(extra);
                     int before = rows.size();
                     feeds.put("homebrew:", result);
+                    if (q.isEmpty() && !errors.containsKey("homebrew:")) {
+                        long stamp = System.currentTimeMillis();
+                        updated.put("homebrew:", stamp);
+                        for (Source s : sources)
+                            if (enabled(s) && s.type.equals("homebrew"))
+                                cache(s, result, stamp);
+                    }
                     hubPage = next;
                     render();
                     toast("Pagina " + next + " geladen  ·  " + Math.max(0, rows.size() - before)
@@ -943,12 +1066,32 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         }
         menu("Meer laden", labels, i -> actions.get(i).run());
     }
+    static final String[] THEMES = {"Licht", "Donker", "Systeem"};
+    int themeIndex() {
+        return Math.max(0, Math.min(2, prefs.getInt("theme", 0)));
+    }
+    void applyTheme() {
+        Scene.theme(Scene.dark(themeIndex(), getResources().getConfiguration()));
+        if (primary != null)
+            primary.invalidate();
+        if (second != null)
+            second.invalidate();
+    }
+    void chooseTheme() {
+        List<String> names = new ArrayList<>();
+        for (int i = 0; i < THEMES.length; i++)
+            names.add(THEMES[i] + (i == themeIndex() ? "  ·  Actief" : ""));
+        menu("Thema", names, i -> {
+            prefs.edit().putInt("theme", i).apply();
+            applyTheme();
+        });
+    }
     void settings() {
         menu("DuoDeck",
                 Arrays.asList("Bronnen   ·   " + sources.size(),
                         "TorBox   ·   " + (vault.has(Vault.ACCOUNT) ? "gekoppeld" : "koppelen"), "ROM-mappen",
-                        "Schermen", "Meer resultaten laden", "Eigen magnet, link of .torrent", "Downloads",
-                        "Bediening en formaten"),
+                        "Schermen", "Thema   ·   " + THEMES[themeIndex()], "Meer resultaten laden",
+                        "Eigen magnet, link of .torrent", "Downloads", "Bediening en formaten"),
                 i -> {
                     switch (i) {
                         case 0:
@@ -964,15 +1107,18 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                             screens();
                             break;
                         case 4:
-                            more();
+                            chooseTheme();
                             break;
                         case 5:
-                            manual();
+                            more();
                             break;
                         case 6:
-                            downloads();
+                            manual();
                             break;
                         case 7:
+                            downloads();
+                            break;
+                        case 8:
                             confirm("Bediening",
                                     "D-pad   Kies een spel of ga omlaag naar de knoppen\nA   Open    B   "
                                             + "Terug    X   Zoek    Y   Favoriet\nL / R   Systeem    L2 / R2 "
@@ -1025,6 +1171,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     }
                     if (i == 2)
                         more();
+                    if (i == 3 && Transfer.current != null) {
+                        downloads();
+                        return;
+                    }
                     if (i == 3)
                         confirm("Account loskoppelen?",
                                 "De lokale sleutel en taak worden gewist. Opdrachten op TorBox zelf blijven "
@@ -1234,7 +1384,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         Game first = group.first();
         List<String> variants = new ArrayList<>();
         for (Game g : group.choices)
-            variants.add((g.ref != null                  ? "Kies uit Mijn TorBox"
+            variants.add((g.offline                      ? "Ververs voor beschikbaarheid"
+                                         : g.ref != null ? "Kies uit Mijn TorBox"
                                          : g.available() ? "Verder via TorBox"
                                                          : "Alleen informatie")
                     + g.release() + "\n" + g.source
@@ -1242,12 +1393,15 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     + (g.file.isEmpty() && g.bytes <= 0 ? "" : "\n" + g.file + size(g.bytes)));
         variants.add(
                 stars.contains(first.key()) ? "★   Verwijder uit favorieten" : "☆   Bewaar als favoriet");
-        show(sheets.builder(first.title, first).setAdapter(sheets.rows(variants, true), (d, i) -> {
-            if (i == group.choices.size())
-                favorite();
-            else
-                candidate(group.choices.get(i), null);
-        }), false);
+        show(sheets.builder(Scene.displayTitle(first), first)
+                        .setAdapter(sheets.rows(variants, true),
+                                (d, i) -> {
+                                    if (i == group.choices.size())
+                                        favorite();
+                                    else
+                                        candidate(group.choices.get(i), null);
+                                }),
+                false);
     }
     static String size(long n) {
         if (n <= 0)
@@ -1264,6 +1418,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         return "   ·   " + fmt.format(size) + " " + units[i];
     }
     void candidate(Game g, byte[] torrent) {
+        if (g.offline) {
+            confirm(g.title,
+                    "Offline informatie van " + g.source
+                            + ". Controleer de bron opnieuw voor actuele bestanden en licenties.",
+                    "Verversen", () -> reload(true));
+            return;
+        }
         if (!g.available() && torrent == null) {
             confirm(g.title,
                     g.details() + "\n" + g.licence + "\n\n" + g.description
@@ -1321,9 +1482,29 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             return;
         }
         Job j = job;
+        if (Transfer.current != null) {
+            Transfer.Task t = Transfer.current;
+            AlertDialog d = show(dialog("Download via TorBox")
+                                         .setMessage(t.file.name + size(t.file.size) + "\n\n" + j.status)
+                                         .setPositiveButton("Stoppen", (x, i) -> t.cancel()),
+                    false);
+            ui.post(new Runnable() {
+                public void run() {
+                    if (!d.isShowing())
+                        return;
+                    if (Transfer.current != t) {
+                        d.dismiss();
+                        return;
+                    }
+                    d.setMessage(t.file.name + size(t.file.size) + "\n\n" + j.status);
+                    ui.postDelayed(this, 500);
+                }
+            });
+            return;
+        }
         List<String> options = new ArrayList<>();
         if (j.ready != null && !j.running)
-            options.add("Bestand kiezen");
+            options.add(j.retry ? "Opnieuw opslaan" : "Bestand kiezen");
         else if (!j.running && j.ref != null)
             options.add("Status controleren");
         options.add("ROM-map wijzigen");
@@ -1347,14 +1528,20 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     final class Job {
         String title, system, status = "TorBox verbinden…";
         volatile boolean cancelled;
-        boolean running;
+        boolean running, retry;
         Box.Ref ref;
         Box.State ready;
+        String key;
         Job(Game g) {
+            key = g.key();
             title = g.title;
             system = g.system;
         }
         Job() {
+            key = prefs.getString("jobKey", "");
+            running = Transfer.current != null;
+            if (running)
+                status = "Opslaan  " + Transfer.current.progress + " %";
             title = prefs.getString("jobTitle", "TorBox");
             system = prefs.getString("jobSystem", "Overig");
             ref = new Box.Ref(prefs.getBoolean("jobWeb", false), prefs.getLong("jobId", -1));
@@ -1369,7 +1556,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             if (job != this)
                 return;
             job = null;
-            prefs.edit().remove("jobId").remove("jobTitle").remove("jobSystem").remove("jobWeb").apply();
+            prefs.edit()
+                    .remove("jobId")
+                    .remove("jobTitle")
+                    .remove("jobSystem")
+                    .remove("jobWeb")
+                    .remove("jobKey")
+                    .apply();
             Main.this.status();
         }
         void fail(Exception e) {
@@ -1396,6 +1589,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         running = false;
                         prefs.edit()
                                 .putLong("jobId", id.id)
+                                .putString("jobKey", key)
                                 .putBoolean("jobWeb", id.web)
                                 .putString("jobTitle", title)
                                 .putString("jobSystem", system)
@@ -1478,43 +1672,27 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     : "";
             confirm("Lokaal bewaren?",
                     file.name + size(file.size) + "\n" + system + "  →  "
-                            + DocumentsContract.getTreeDocumentId(tree) + archive,
+                            + DocumentsContract.getTreeDocumentId(tree) + archive
+                            + (Build.VERSION.SDK_INT >= 34 && !prefs.getBoolean("asked", false)
+                                                    && checkSelfPermission(
+                                                               android.Manifest.permission.POST_NOTIFICATIONS)
+                                                            != 0
+                                            ? "\n\nMeldingen zijn optioneel. Hiermee kun je voortgang zien "
+                                                    + "en stoppen buiten de app."
+                                            : ""),
                     "Opslaan", () -> {
                         if (job != this || running)
                             return;
                         running = true;
-                        update("Download voorbereiden…");
-                        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                        async(() -> {
+                        update("Wachten op verbinding…");
+                        prefs.edit().putString("jobSystem", system).apply();
+                        notificationOption(() -> {
+                            if (job != this || live != Main.this)
+                                return;
                             try {
-                                Files.checkSpace(getContentResolver(), tree, file.size);
-                                try (Reply r = accountBox().open(ref, file)) {
-                                    Files.save(getContentResolver(), tree, file, r, pct -> {
-                                        if (cancelled || Thread.currentThread().isInterrupted())
-                                            throw new InterruptedIOException();
-                                        ui.post(() -> {
-                                            if (!cancelled)
-                                                update("Opslaan  " + pct + " %");
-                                        });
-                                    });
-                                }
-                                ui.post(() -> {
-                                    if (job != this || live != Main.this)
-                                        return;
-                                    prefs.edit()
-                                            .putString("history",
-                                                    "Opgeslagen in " + system + "\n" + file.name
-                                                            + size(file.size))
-                                            .apply();
-                                    clear();
-                                    toast("Opgeslagen  ·  " + file.name);
-                                });
+                                Transfer.start(Main.this, ref, file, tree, key, system);
                             } catch (Exception e) {
                                 fail(e);
-                            } finally {
-                                ui.post(()
-                                                -> getWindow().clearFlags(
-                                                        WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
                             }
                         });
                     });

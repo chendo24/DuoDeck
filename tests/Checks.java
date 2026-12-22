@@ -42,6 +42,7 @@ public final class Checks extends Instrumentation {
             Context c = getTargetContext();
             checkCatalog(c);
             checkBox();
+            checkNew(c);
             checkStorage(c);
             if ("yes".equals(opts.getString("live")))
                 checkOnline();
@@ -298,6 +299,7 @@ public final class Checks extends Instrumentation {
             String name = "test-" + UUID.randomUUID() + ".gb";
             Box.Item item = new Box.Item(new JSONObject().put("name", name).put("size", 4).put("id", 0));
             ContentResolver cr = c.getContentResolver();
+            checkRecovery(c, tree);
             Files.checkSpace(cr, tree, 4);
             rejected("cancelled SAF transfer",
                     () -> Files.save(cr, tree, item, bytes("TEST"), p -> { throw new IOException(); }));
@@ -519,6 +521,200 @@ public final class Checks extends Instrumentation {
         });
         waitForIdleSync();
     }
+    void checkOfflineStorage(Context c) throws Exception {
+        File folder = new File(c.getCacheDir(), "test-" + UUID.randomUUID());
+        if (!folder.mkdir())
+            throw new AssertionError("cache sandbox");
+        Context isolated = new ContextWrapper(c) {
+            @Override
+            public File getNoBackupFilesDir() {
+                return folder;
+            }
+        };
+        Source publicFeed = new Source(new JSONObject("{name:'Test',type:'universal'}"));
+        Game g = new Game("A/B", "DS", "Test");
+        g.link = "https://test.example/file.nds?token=hidden";
+        g.description = "magnet:?xt=urn:btih:example";
+        g.author = "Maker";
+        long stamp = System.currentTimeMillis();
+        try {
+            Offline.put(isolated, publicFeed.id, Collections.singletonList(g), stamp);
+            Offline copy = Offline.get(isolated, publicFeed);
+            ok(copy != null && copy.time == stamp && copy.games.get(0).title.equals("A/B"),
+                    "cold cache retains title and update time");
+            ok(!copy.games.get(0).available()
+                            && filter(Collections.singletonList(copy.games), "maker", "DS",
+                                       Collections.emptySet())
+                                            .size()
+                                    == 1,
+                    "offline search works without download candidates");
+            File stored = folder.listFiles()[0];
+            try (InputStream input = new FileInputStream(stored)) {
+                String data = new String(read(input, MB), "UTF-8");
+                ok(!data.contains("magnet:") && !data.contains("test.example") && !data.contains("token"),
+                        "no URLs, magnets or credentials persisted");
+            }
+            rejected("empty response preserves last good catalogue",
+                    () -> Offline.put(isolated, publicFeed.id, Collections.emptyList(), stamp));
+            ok(Offline.get(isolated, publicFeed).games.size() == 1,
+                    "prior snapshot readable after bad refresh");
+            Offline.forget(isolated, publicFeed.id);
+            ok(Offline.get(isolated, publicFeed) == null && folder.listFiles().length == 0,
+                    "removed source leaves no cache behind");
+            Offline.put(isolated, "torznab:", Collections.singletonList(g), stamp);
+            ok(folder.listFiles().length == 0, "private feed ignored by disk cache");
+        } finally {
+            Offline.forget(isolated, publicFeed.id);
+            folder.delete();
+        }
+    }
+    void checkNew(Context c) throws Exception {
+        checkOfflineStorage(c);
+        Game g = new Game("Raptor DS/3DS", "3DS", "Public");
+        g.link = "https://example.org/a.3ds?token=hidden";
+        g.description = "https://example.org/a?apikey=hidden";
+        g.author = "magnet:?xt=urn:btih:example";
+        g.file = "game.3ds";
+        g.version = "2";
+        Game snap = Offline.snapshot(Collections.singletonList(g)).get(0);
+        ok(snap.offline && !snap.available() && snap.link.isEmpty() && snap.ref == null,
+                "offline record cannot initiate a transfer");
+        ok(snap.description.isEmpty() && snap.author.isEmpty() && snap.title.equals(g.title),
+                "no credential/link text in snapshot, slash in title retained");
+        ok(Offline.allowed("universal:") && Offline.allowed("homebrew:")
+                        && !Offline.allowed("catalog:https://test.org") && !Offline.allowed("torznab:")
+                        && !Offline.allowed("Mijn torrents"),
+                "public browse feeds only");
+        Game user = new Game("My item", "GB", "TorBox");
+        user.ref = new Box.Ref(false, 81);
+        ok(Offline.snapshot(Collections.singletonList(user)).isEmpty(), "exclude personal library");
+        Game roll = new Game("RollTheDice_3DS", "3DS", "Test");
+        ok(Scene.displayTitle(roll).equals("RollTheDice") && roll.title.endsWith("_3DS")
+                        && roll.key().endsWith("3ds"),
+                "presentation-only title cleanup");
+        android.content.res.Configuration config = new android.content.res.Configuration();
+        config.uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        ok(Scene.dark(2, config) && !Scene.dark(0, config),
+                "night setting follows system, light stays light");
+        config.uiMode = android.content.res.Configuration.UI_MODE_NIGHT_NO;
+        ok(!Scene.dark(2, config) && Scene.dark(1, config), "system day and explicit dark");
+        Fake wait = new Fake(result("{id:3,download_finished:true,download_present:false,files:null}"),
+                result("{id:3,download_finished:true,download_present:true,files:null}"), result(READY));
+        Box b = new Box(new Net(wait), FAKE);
+        Box.Ref ref = new Box.Ref(false, 3);
+        ok(!b.state(ref).ready && !b.state(ref).ready && b.state(ref).ready,
+                "wait for presence, completion and file list");
+        ok(wait.urls.stream().allMatch(url -> url.contains("myitem?id=3") && !url.contains("requestdl")),
+                "status retry never repeats creation or downloads early");
+        rejected("wrong task status id", () -> new Box(new Net(new Fake(result("{id:5}"))), FAKE).state(ref));
+        rejected("terminal TorBox failure", () -> new Box.State(new JSONObject("{download_state:'failed'}")));
+        Reply busy = new Reply(429, null, null, 0, new ByteArrayInputStream(new byte[0]));
+        busy.retryAfter = "120";
+        Fake traffic = new Fake(busy);
+        Box throttled = new Box(new Net(traffic), FAKE);
+        rejected("429 starts Retry-After", () -> throttled.state(ref));
+        rejected("second attempt blocked before network", () -> throttled.state(ref));
+        ok(traffic.urls.size() == 1, "Retry-After respected");
+        Box.Item item = new Box.Item(new JSONObject(FILE));
+        Fake retry = new Fake(result("'https://a.tb-cdn.io/expired'"),
+                new Reply(403, null, null, 0, new ByteArrayInputStream(new byte[0])),
+                result("'https://a.tb-cdn.io/fresh'"), bytes("TEST"));
+        Box ticket = new Box(new Net(retry), FAKE);
+        rejected("expired download stays closed", () -> ticket.open(ref, item));
+        try (Reply r = ticket.open(ref, item)) {
+            ok(retry.urls.size() == 4 && retry.urls.get(0).contains("requestdl")
+                            && retry.urls.get(2).contains("requestdl") && retry.urls.get(3).endsWith("fresh"),
+                    "retry requests a fresh verified link without a create call");
+        }
+    }
+    void checkRecovery(Context c, Uri tree) throws Exception {
+        SharedPreferences store = Transfer.prefs(c);
+        String partial = "DuoDeck-" + UUID.randomUUID() + ".part",
+               other = "DuoDeck-" + UUID.randomUUID() + ".part";
+        ContentResolver cr = c.getContentResolver();
+        Uri p = android.provider.DocumentsContract.createDocument(
+                cr, Files.directory(tree), "application/octet-stream", partial);
+        Uri unrelated = android.provider.DocumentsContract.createDocument(
+                cr, Files.directory(tree), "application/octet-stream", other);
+        try {
+            store.edit().putString("tmp:" + partial, tree.toString()).commit();
+            Transfer.recover(c);
+            ok(!store.contains("tmp:" + partial), "process-death journal replayed");
+            Files.checkDestinationName(cr, tree, partial);
+            ok(true, "journalled part removed");
+            try (android.database.Cursor row = cr.query(unrelated, null, null, null, null)) {
+                ok(row != null && row.moveToFirst(), "unrelated part untouched");
+            }
+        } finally {
+            if (store.contains("tmp:" + partial))
+                Transfer.recover(c);
+            android.provider.DocumentsContract.deleteDocument(cr, unrelated);
+        }
+    }
+    static class Slow extends InputStream {
+        int sent;
+        boolean closed;
+        public int read() throws IOException {
+            throw new IOException();
+        }
+        public int read(byte[] b, int off, int len) throws IOException {
+            if (closed || sent >= 4194304)
+                return -1;
+            SystemClock.sleep(120);
+            int n = Math.min(4194304 - sent, len);
+            Arrays.fill(b, off, off + n, (byte) 83);
+            sent += n;
+            return n;
+        }
+        public void close() {
+            closed = true;
+        }
+    }
+    void checkCancel(Context c, Main m, Uri tree) throws Exception {
+        String name = "part-" + UUID.randomUUID() + ".gb";
+        Box.Item file = new Box.Item(new JSONObject().put("id", 0).put("name", name).put("size", 4194304));
+        Fake f = new Fake(result("'https://a.tb-cdn.io/file'"),
+                new Reply(200, null, "application/octet-stream", file.size, new Slow()));
+        runOnMainSync(() -> {
+            m.net = new Net(f);
+            Game g = new Game("Test", "GB", "Check");
+            m.job = m.new Job(g);
+            m.job.ref = new Box.Ref(true, 3);
+            m.job.store(file);
+        });
+        waitForIdleSync();
+        runOnMainSync(() -> m.current.getButton(-1).performClick());
+        awaitUi(()
+                        -> Transfer.current != null && Transfer.current.progress > 0,
+                "real user-initiated worker progress");
+        if (Build.VERSION.SDK_INT >= 34) {
+            runOnMainSync(() -> m.moveTaskToBack(true));
+            awaitUi(() -> !m.started, "activity in the background");
+            int[] prior = {-1};
+            runOnMainSync(() -> prior[0] = Transfer.current.progress);
+            awaitUi(()
+                            -> Transfer.current != null && Transfer.current.progress > prior[0],
+                    "job kept transferring in background");
+            ok(true, "UIDT continues while both app windows are in the background");
+        }
+        boolean[] ran = {false, false};
+        runOnMainSync(() -> {
+            Transfer.Task t = Transfer.current;
+            ran[0] = Build.VERSION.SDK_INT < 34 || t.service != null;
+            new Transfer.Stop().onReceive(c, new Intent("wrong"));
+            ran[1] = !t.cancelled;
+            new Transfer.Stop().onReceive(c, new Intent(t.run));
+        });
+        ok(ran[0], "Android UIDT service started on API 34+");
+        ok(ran[1], "stale notification cannot cancel another transfer");
+        awaitUi(() -> Transfer.current == null && m.job != null && !m.job.running, "worker stopped");
+        ok(f.urls.size() == 2 && f.urls.get(0).contains("requestdl"), "cancel never opens another download");
+        ok(Transfer.prefs(c).getAll().keySet().stream().noneMatch(k -> k.startsWith("tmp:")),
+                "clean cancel removes part marker");
+        Files.checkDestination(c.getContentResolver(), tree, file);
+        ok(true, "cancelled file never published");
+        runOnMainSync(() -> m.job.clear());
+    }
     void checkFlow(Context c) throws Exception {
         if (!android.os.Build.MODEL.contains("SDK"))
             throw new AssertionError("emulator only");
@@ -583,15 +779,18 @@ public final class Checks extends Instrumentation {
             try (InputStream in = c.getContentResolver().openInputStream(saved)) {
                 ok(Arrays.equals(read(in, 10), utf("TEST")) && f.urls.size() == 6 && f.bearers.get(5) == null,
                         "complete flow, CDN redirect through to SAF readback");
+                ok(Transfer.local(c).contains(g.key()), "saved marker verified against SAF size and name");
             } finally {
                 android.provider.DocumentsContract.deleteDocument(c.getContentResolver(), saved);
             }
+            ok(!Transfer.local(c).contains(g.key()), "missing file no longer marked as saved");
+            checkCancel(c, m, tree);
         } finally {
             runOnMainSync(() -> {
                 if (m.job != null)
                     m.job.clear();
                 m.vault.remove(Vault.ACCOUNT);
-                pref.edit().putString("history", history).commit();
+                pref.edit().putString("history", history).remove("local:GB flow").commit();
                 m.finish();
             });
         }

@@ -12,6 +12,24 @@ import java.util.*;
 final class Scene {
     static final int NAVY = 0xff20314a, MUTED = 0xff53657b, SEA = 0xff00786c, MINT = 0xff29dfb2,
                      WHITE = Color.WHITE;
+    // The artwork palette stays fixed. Only surfaces, type and controls follow the theme.
+    static boolean night;
+    static int ink = NAVY, soft = MUTED, panel = 0xfffafcff, surface = WHITE, tint = SEA, button = 0xffeaf0f6;
+    static boolean dark(int mode, android.content.res.Configuration config) {
+        return mode == 1
+                || mode == 2
+                && (config.uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                        == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    }
+    static void theme(boolean dark) {
+        night = dark;
+        ink = dark ? 0xfff1f7ff : NAVY;
+        soft = dark ? 0xffb6c4df : MUTED;
+        panel = dark ? 0xff172236 : 0xfffafcff;
+        surface = dark ? 0xff1d2b42 : WHITE;
+        tint = dark ? 0xff60efce : SEA;
+        button = dark ? 0xff2b3c58 : 0xffeaf0f6;
+    }
     static final int[] colors = {0xfff4564c, 0xff16aa87, 0xff1aabe1, 0xff8953dd, 0xff396be6, 0xffff9826,
             0xff70bc42, 0xffeb4d82, 0xffff992f, 0xff5069de, 0xffb03eb9, 0xff138d9f, 0xff00c8ba, 0xfffc7751,
             0xffaa4ddf, 0xff568fd5};
@@ -228,6 +246,16 @@ final class Scene {
     }
     private static final java.util.regex.Pattern SUFFIX =
             java.util.regex.Pattern.compile("(?i)([- ](3ds|nds|ds)( port)?| portable)$");
+    static String displayTitle(Game g) {
+        String title = g.title;
+        String suffix = g.system.equals("3DS") ? "3ds" : g.system.equals("DS") ? "(?:n?ds)" : null;
+        if (suffix != null) {
+            String shortened = title.replaceFirst("(?i)[ _-]+" + suffix + "$", "");
+            if (!shortened.isEmpty())
+                return shortened;
+        }
+        return title;
+    }
     static String compactName(String title) {
         return SUFFIX.matcher(title).replaceFirst("");
     }
@@ -287,7 +315,7 @@ final class Scene {
             c.restore();
             spark(c, 13, 23, 6, WHITE);
             spark(c, 86, 57, 5, 0xffffea9a);
-            String compact = compactName(title);
+            String compact = compactName(g == null ? title : displayTitle(g));
             pill(c, 4, 75, 92, 21, 10, 0xdf17253c);
             float fs = Math.min(14, Math.max(10, 126f / Math.max(1, compact.length())));
             text(c, compact, 50, 85, fs, 81, WHITE, black, true);
@@ -310,6 +338,15 @@ final class Scene {
         p.setStyle(Paint.Style.STROKE);
         Path a = new Path();
         switch (key) {
+            case "moon":
+                a.moveTo(20, 3);
+                a.cubicTo(2, 0, 0, 26, 16, 28);
+                a.cubicTo(23, 29, 28, 23, 29, 18);
+                a.cubicTo(17, 24, 10, 9, 20, 3);
+                a.close();
+                c.drawPath(a, p);
+                spark(c, 25, 8, 4, color);
+                break;
             case "search":
                 c.drawCircle(13.5f, 13.5f, 9, p);
                 c.drawLine(20, 20, 28, 28, p);

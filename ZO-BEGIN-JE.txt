@@ -1,4 +1,4 @@
-DuoDeck 2.1 voor de Retroid Pocket Duo
+DuoDeck 2.2 voor de Retroid Pocket Duo
 
 Pak de hele map uit op je Windows-pc en dubbelklik op Naar-Retroid.cmd.
 Gebruik hetzelfde vertrouwde thuisnetwerk. Open de getoonde link op de Retroid.
@@ -7,7 +7,7 @@ De Windows-hulp gebruikt Python 3 met Tk. Geen internetserver nodig.
 
 Of kopieer dist\DuoDeck.apk via USB naar je Retroid en open de APK daar.
 Geef de gekozen browser of bestandsbeheerder zo nodig tijdelijk installatierechten.
-Heb je 1.0 of 2.0 van deze pc? Kies Bijwerken. Laat de bestaande installatie staan.
+Heb je 1.0, 2.0 of 2.1 van deze pc? Kies Bijwerken. Laat de bestaande installatie staan.
 
 Kies Startpakket voor vijf open spellen en twee online catalogi.
 Via Eigen bron kun je ook één HTTPS-link plakken of een JSON-bestand kiezen.
@@ -18,7 +18,9 @@ Bevestig de opdracht en kies één bestand en een lokale ROM-map per systeem.
 Alleen TorBox levert spelbestanden. DuoDeck bevat geen ROM's en start geen emulator.
 
 L en R kiezen een systeem. L2 en R2 wisselen van pagina. B gaat terug.
-X zoekt, Y bewaart een favoriet. Start opent instellingen. Select opent downloads.
+X zoekt, Y bewaart een favoriet. Start opent instellingen. Onder Thema kies je Licht, Donker of Systeem.
+Select toont de voortgang. Stoppen onderbreekt alleen de lokale overdracht.
+Na online verversen blijven openbare titels ook offline doorzoekbaar.
 Ga vanaf de laatste rij omlaag voor de onderste knoppen.
 Schakel het tweede scherm zo nodig in via de Retroid-snelinstellingen.
 

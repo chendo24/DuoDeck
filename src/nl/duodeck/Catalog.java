@@ -139,6 +139,7 @@ final class Catalog {
     static class Game {
         final String title, system, key;
         String author, description, licence, region, language, art, version, source, link = "", file = "";
+        boolean offline;
         Box.Ref ref;
         long bytes;
         Game(String title, String system, String source) {
@@ -162,7 +163,7 @@ final class Catalog {
             }
         }
         boolean available() {
-            return ref != null || !link.isEmpty();
+            return !offline && (ref != null || !link.isEmpty());
         }
         String key() {
             return key;
@@ -176,7 +177,10 @@ final class Catalog {
             return system + "   /   " + source + release();
         }
         String status() {
-            return ref != null ? "Mijn TorBox" : available() ? "Nog te controleren" : "Alleen info";
+            return offline        ? "Offline info"
+                    : ref != null ? "Mijn TorBox"
+                    : available() ? "Nog te controleren"
+                                  : "Alleen info";
         }
     }
     static List<Game> games(JSONObject j, Source source) throws Exception {
@@ -371,6 +375,10 @@ final class Catalog {
                                 .contains(query))
                     continue;
                 Group row = rows.computeIfAbsent(g.key(), k -> new Group());
+                if (g.offline && !row.choices.isEmpty() && row.first().available())
+                    continue;
+                if (g.available())
+                    row.choices.removeIf(x -> x.offline);
                 if (!g.link.isEmpty() && !row.links.add(g.link))
                     continue;
                 if (!row.choices.isEmpty()

@@ -64,9 +64,9 @@ final class Showcase {
             spark(c, 125, -47, 13, a);
             spark(c, -124, 49, 9, a);
         } else {
-            String name = g == null ? "Jouw winkel" : g.title;
+            String name = g == null ? "Jouw winkel" : displayTitle(g);
             TextPaint p = new TextPaint(1);
-            p.setColor(NAVY);
+            p.setColor(ink);
             p.setTypeface(display);
             float sz = Math.min(max * .2f, height * .46f);
             p.setTextSize(sz);
@@ -102,7 +102,7 @@ final class Showcase {
     }
     static void backdrop(Canvas c, Game g, float w, float h, boolean slim) {
         int n = art(g), color = accent(g);
-        int tint = mix(WHITE, color, .085f);
+        int tint = night ? mix(0xff0a1221, color, .095f) : mix(WHITE, color, .085f);
         Bitmap art = n == 0 ? racer : n > 0 && n < 5 ? worlds : null;
         float split = slim ? .50f : .39f;
         if (art != null) {
@@ -164,13 +164,13 @@ final class Showcase {
         edge.setStyle(Paint.Style.STROKE);
         edge.setStrokeWidth(22);
         c.drawPath(panel, edge);
-        edge.setColor(0xeaffffff);
+        edge.setColor(night ? 0xff26364e : 0xeaffffff);
         edge.setStrokeWidth(7);
         c.drawPath(panel, edge);
-        c.drawPath(panel, gradient(0, 0, e, h, WHITE, tint));
+        c.drawPath(panel, gradient(0, 0, e, h, night ? 0xff101b2c : WHITE, tint));
         c.save();
         c.clipPath(panel);
-        Paint dot = fill(mix(WHITE, color, .15f));
+        Paint dot = fill(night ? mix(0xff26384f, color, .19f) : mix(WHITE, color, .15f));
         for (int j = 0; j < h / 16; j++)
             for (int i = 0; i < e / 16 + 3; i++) {
                 if (j < 5 || j > h / 16 - 6 || i < 3 || i > e / 16 - 4)
@@ -189,34 +189,34 @@ final class Showcase {
         c.translate(corner, corner);
         c.scale(factor, factor);
         pill(c, 0, 0, 27, 12, 5, 0xff14b49a);
-        pill(c, 0, 14, 27, 12, 5, NAVY);
+        pill(c, 0, 14, 27, 12, 5, night ? 0xff456180 : NAVY);
         pill(c, 4, 4, 14, 4, 2, WHITE);
         c.drawCircle(20.5f, 20, 2.4f, fill(0xffffb947));
-        text(c, "DuoDeck", 34, 13, 22, 105, NAVY, display, false);
+        text(c, "DuoDeck", 34, 13, 22, 105, ink, display, false);
         c.restore();
         float ht = 26 * factor,
               tagW = Math.min(width, (g == null ? 110 : console(g.system).length() * 7.2f + 44) * factor);
         float ty = h * (slim ? .218f : .212f);
         String tag = g == null ? "Gamewinkel" : console(g.system);
-        pill(c, center - tagW / 2, ty - ht / 2, tagW, ht, ht, mix(WHITE, a, .17f));
-        icon(c, "pad", center - tagW / 2 + 15 * factor, ty, 16 * factor, mix(a, NAVY, .55f));
-        text(c, tag, center + 9 * factor, ty, 12.5f * factor, tagW - 27 * factor, mix(a, NAVY, .66f), black,
-                true);
+        pill(c, center - tagW / 2, ty - ht / 2, tagW, ht, ht, mix(night ? 0xff23354c : WHITE, a, .17f));
+        icon(c, "pad", center - tagW / 2 + 15 * factor, ty, 16 * factor, mix(a, ink, night ? .80f : .55f));
+        text(c, tag, center + 9 * factor, ty, 12.5f * factor, tagW - 27 * factor,
+                mix(a, ink, night ? .88f : .66f), black, true);
         c.save();
         float zoom = .952f + .048f * t;
         c.scale(zoom, zoom, center, h * .445f);
         logo(c, g, center, h * .445f, width, h * .325f);
         c.restore();
         if (g != null) {
-            text(c, g.author.isEmpty() ? g.source : g.author, center, h * .67f, 14 * factor, width, NAVY,
-                    bold, true);
+            text(c, g.author.isEmpty() ? g.source : g.author, center, h * .67f, 14 * factor, width, ink, bold,
+                    true);
             String meta = g.source + g.release();
             if (g.author.isEmpty())
                 meta = g.status();
-            text(c, meta, center, h * .725f, 12 * factor, width, MUTED, body, true);
+            text(c, meta, center, h * .725f, 12 * factor, width, soft, body, true);
         } else
             text(c, m.sources.isEmpty() ? "Kies je eerste bron" : "Geen selectie", center, h * .676f,
-                    15 * factor, width, NAVY, bold, true);
+                    15 * factor, width, ink, bold, true);
         float bh = 39 * factor, bw = Math.min(width, 159 * factor), by = h * .874f;
         pill(c, center - bw / 2, by - bh / 2 + 3, bw, bh, bh, 0xff0a695c);
         pill(c, center - bw / 2, by - bh / 2, bw, bh, bh, 0xff008977);
@@ -232,10 +232,12 @@ final class Showcase {
             text(c, "Y", fx + 15 * factor, header, 12 * factor, 20, NAVY, black, true);
             icon(c, star ? "liked" : "heart", fx + 38 * factor, header, 18 * factor,
                     star ? 0xffff8d98 : WHITE);
-            String state = m.job != null ? m.job.status
-                    : g.ref != null      ? "Mijn TorBox"
-                    : g.available()      ? "Via TorBox"
-                                         : "Alleen info";
+            String state = m.job != null        ? m.job.status
+                    : m.local.contains(g.key()) ? "Op apparaat"
+                    : g.offline                 ? "Offline info"
+                    : g.ref != null             ? "Mijn TorBox"
+                    : g.available()             ? "Via TorBox"
+                                                : "Alleen info";
             float sw = Math.min(w * .38f, (state.length() * 6.7f + 35) * factor);
             pill(c, w - sw - corner, h - 28 * factor - corner, sw, 28 * factor, 22, 0xe0222c44);
             icon(c, "box", w - sw - corner + 15 * factor, h - 14 * factor - corner, 15 * factor, 0xff70f4ce);

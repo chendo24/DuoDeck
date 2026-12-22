@@ -24,17 +24,17 @@ final class Remote extends FrameLayout {
         dialog = d;
         density = context.getResources().getDisplayMetrics().density;
         setClickable(true);
-        setBackgroundColor(0x8831425a);
+        setBackgroundColor(night ? 0xaf040918 : 0x8831425a);
         LinearLayout box = new LinearLayout(context);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(14), dp(15), dp(14), dp(14));
-        box.setBackground(round(0xfffafcff, 32));
+        box.setBackground(round(panel, 32));
         box.setElevation(dp(8));
         int max = context.getResources().getDisplayMetrics().widthPixels - dp(24);
         addView(box, new LayoutParams(Math.min(dp(490), max), -2, Gravity.CENTER));
         ListView list = d.getListView();
         TextView header =
-                label(list == null ? "Bekijk het andere scherm" : "Kies op het andere scherm", NAVY, 18);
+                label(list == null ? "Bekijk het andere scherm" : "Kies op het andere scherm", ink, 18);
         box.addView(header, -1, dp(34));
         LinearLayout row = new LinearLayout(context);
         row.setGravity(Gravity.CENTER);
@@ -53,7 +53,7 @@ final class Remote extends FrameLayout {
                                      .replace("＋   ", "")
                                      .replace("☆   ", "")
                                      .replace("★   ", "");
-            TextView selected = label("", NAVY, 19);
+            TextView selected = label("", ink, 19);
             selected.setMaxLines(2);
             selected.setEllipsize(android.text.TextUtils.TruncateAt.END);
             LinearLayout arrows = new LinearLayout(context);
@@ -110,9 +110,9 @@ final class Remote extends FrameLayout {
         super.onDetachedFromWindow();
     }
     void button(LinearLayout row, String title, boolean primary, Runnable action) {
-        TextView v = label(title, primary ? WHITE : NAVY, 16);
+        TextView v = label(title, primary ? WHITE : ink, 16);
         v.setMaxLines(2);
-        v.setBackground(round(primary ? SEA : 0xffe6edf5, 28));
+        v.setBackground(round(primary ? SEA : Scene.button, 28));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(56), 1);
         p.setMargins(dp(4), 0, dp(4), 0);
         row.addView(v, p);

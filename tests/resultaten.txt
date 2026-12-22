@@ -67,59 +67,93 @@ PASS 65  invalid or expired asset
 PASS 66  invalid or expired asset
 PASS 67  device code flow with pending answer
 PASS 68  personal library page and file
-PASS 69  exact length
-PASS 70  unexpected ZIP
-PASS 71  HTML response
-PASS 72  wrong size
-PASS 73  short unknown-length stream
-PASS 74  low storage
-PASS 75  remote tree
-PASS 76  5 GiB disc size
-PASS 77  cancelled SAF transfer
-PASS 78  SAF write, rename and readback
-PASS 79  no overwrite
-PASS 80  live Universal-DB metadata
-PASS 81  live GitHub HEAD metadata only
-PASS 82  live Homebrew Hub search
-PASS 83  live Homebrew Hub page 2
-PASS 84  real grid measured
-PASS 85  distinct Android displays
-PASS 86  1280 x 960 grid has 5 x 3 tiles
-PASS 87  1920 x 1080 detail screen
-PASS 88  display console on matching shortened titles
-PASS 89  right, down by number of columns
-PASS 90  up, left to first tile
-PASS 91  first page remains valid
-PASS 92  page ten reached using R2
-PASS 93  down from edge clamps to last tile in short row
-PASS 94  cannot select empty tile beyond last result
-PASS 95  entire bottom toolbar accessible from partial last row
-PASS 96  up restores previous tile
-PASS 97  B leaves toolbar
-PASS 98  L2 returns to previous page
-PASS 99  A opens game versions
-PASS 100  touch companion bound to game selection
-PASS 101  B closes game sheet
-PASS 102  X opens search input
-PASS 103  Select opens downloads
-PASS 104  Start opens settings
-PASS 105  Dutch size and version in game selection
-PASS 106  version prefix not duplicated
-PASS 107  touch-mode list gets visible focus before A
-PASS 108  companion keeps key focus
-PASS 109  list and controller agree on second option
-PASS 110  one A gesture with repeat activates precisely the visible row once
-PASS 111  no implicit confirmation of follow-up dialog
-PASS 112  B dismisses without confirming
-PASS 113  input retains editor focus in touch mode
-PASS 114  primary welcome order
-PASS 115  same welcome action on both screens #1
-PASS 116  same welcome action on both screens #2
-PASS 117  same welcome action on both screens #3
-PASS 118  Later via second screen dismisses welcome
-PASS 119  account linked, choice resumed without automatic submission
-PASS 120  explicit action, then create and status only
-PASS 121  no requestdl before confirming save
-PASS 122  complete flow, CDN redirect through to SAF readback
-OK 122 tests
+PASS 69  cold cache retains title and update time
+PASS 70  offline search works without download candidates
+PASS 71  no URLs, magnets or credentials persisted
+PASS 72  empty response preserves last good catalogue
+PASS 73  prior snapshot readable after bad refresh
+PASS 74  removed source leaves no cache behind
+PASS 75  private feed ignored by disk cache
+PASS 76  offline record cannot initiate a transfer
+PASS 77  no credential/link text in snapshot, slash in title retained
+PASS 78  public browse feeds only
+PASS 79  exclude personal library
+PASS 80  presentation-only title cleanup
+PASS 81  night setting follows system, light stays light
+PASS 82  system day and explicit dark
+PASS 83  wait for presence, completion and file list
+PASS 84  status retry never repeats creation or downloads early
+PASS 85  wrong task status id
+PASS 86  terminal TorBox failure
+PASS 87  429 starts Retry-After
+PASS 88  second attempt blocked before network
+PASS 89  Retry-After respected
+PASS 90  expired download stays closed
+PASS 91  retry requests a fresh verified link without a create call
+PASS 92  exact length
+PASS 93  unexpected ZIP
+PASS 94  HTML response
+PASS 95  wrong size
+PASS 96  short unknown-length stream
+PASS 97  low storage
+PASS 98  remote tree
+PASS 99  5 GiB disc size
+PASS 100  process-death journal replayed
+PASS 101  journalled part removed
+PASS 102  unrelated part untouched
+PASS 103  cancelled SAF transfer
+PASS 104  SAF write, rename and readback
+PASS 105  no overwrite
+PASS 106  live Universal-DB metadata
+PASS 107  live GitHub HEAD metadata only
+PASS 108  live Homebrew Hub search
+PASS 109  live Homebrew Hub page 2
+PASS 110  real grid measured
+PASS 111  distinct Android displays
+PASS 112  1280 x 960 grid has 5 x 3 tiles
+PASS 113  1920 x 1080 detail screen
+PASS 114  display console on matching shortened titles
+PASS 115  right, down by number of columns
+PASS 116  up, left to first tile
+PASS 117  first page remains valid
+PASS 118  page ten reached using R2
+PASS 119  down from edge clamps to last tile in short row
+PASS 120  cannot select empty tile beyond last result
+PASS 121  entire bottom toolbar accessible from partial last row
+PASS 122  up restores previous tile
+PASS 123  B leaves toolbar
+PASS 124  L2 returns to previous page
+PASS 125  A opens game versions
+PASS 126  touch companion bound to game selection
+PASS 127  B closes game sheet
+PASS 128  X opens search input
+PASS 129  Select opens downloads
+PASS 130  Start opens settings
+PASS 131  Dutch size and version in game selection
+PASS 132  version prefix not duplicated
+PASS 133  touch-mode list gets visible focus before A
+PASS 134  companion keeps key focus
+PASS 135  list and controller agree on second option
+PASS 136  one A gesture with repeat activates precisely the visible row once
+PASS 137  no implicit confirmation of follow-up dialog
+PASS 138  B dismisses without confirming
+PASS 139  input retains editor focus in touch mode
+PASS 140  primary welcome order
+PASS 141  same welcome action on both screens #1
+PASS 142  same welcome action on both screens #2
+PASS 143  same welcome action on both screens #3
+PASS 144  Later via second screen dismisses welcome
+PASS 145  account linked, choice resumed without automatic submission
+PASS 146  explicit action, then create and status only
+PASS 147  no requestdl before confirming save
+PASS 148  complete flow, CDN redirect through to SAF readback
+PASS 149  saved marker verified against SAF size and name
+PASS 150  missing file no longer marked as saved
+PASS 151  UIDT continues while both app windows are in the background
+PASS 152  Android UIDT service started on API 34+
+PASS 153  stale notification cannot cancel another transfer
+PASS 154  cancel never opens another download
+PASS 155  clean cancel removes part marker
+PASS 156  cancelled file never published
+OK 156 tests
 

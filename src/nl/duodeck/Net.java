@@ -87,7 +87,35 @@ final class Net {
         }
         return out.toByteArray();
     }
+    private long waitUntil;
+    android.content.SharedPreferences prefs;
+    synchronized void checkQuota() throws Problem {
+        long reset = Math.max(waitUntil, prefs == null ? 0 : prefs.getLong("boxUntil", 0));
+        long remaining = reset - System.currentTimeMillis();
+        if (remaining > 0) {
+            long seconds = 1 + (remaining - 1) / 1000;
+            throw new Problem("TorBox-limiet. Wacht "
+                    + (seconds >= 120 ? (seconds + 59) / 60 + " min" : seconds + " s")
+                    + " en probeer opnieuw.");
+        }
+    }
+    synchronized void quota(Reply r) throws Problem {
+        if (r.status != 429 && !(r.status == 503 && r.retryAfter != null))
+            return;
+        long seconds = 60;
+        try {
+            long n = Long.parseLong(r.retryAfter.trim());
+            if (n >= 0 && n <= Integer.MAX_VALUE)
+                seconds = Math.max(1, n);
+        } catch (Exception ignored) {
+        }
+        waitUntil = Math.max(waitUntil, System.currentTimeMillis() + seconds * 1000);
+        if (prefs != null)
+            prefs.edit().putLong("boxUntil", waitUntil).apply();
+        checkQuota();
+    }
     static class Reply implements AutoCloseable {
+        String retryAfter;
         final int status;
         final String location, type;
         final long size;
@@ -118,7 +146,7 @@ final class Net {
         c.setUseCaches(false);
         c.setConnectTimeout(12000);
         c.setReadTimeout(30000);
-        c.setRequestProperty("User-Agent", "DuoDeck/1.0 Android personal");
+        c.setRequestProperty("User-Agent", "DuoDeck/2.2 Android personal");
         c.setRequestProperty("Accept-Encoding", "identity");
         if (bearer != null)
             c.setRequestProperty("Authorization", "Bearer " + bearer);
@@ -136,6 +164,7 @@ final class Net {
             InputStream input = code >= 400 ? c.getErrorStream() : code >= 300 ? null : c.getInputStream();
             return new Reply(code, c.getHeaderField("Location"), c.getContentType(), c.getContentLengthLong(),
                     input == null ? new ByteArrayInputStream(new byte[0]) : input) {
+                { retryAfter = c.getHeaderField("Retry-After"); }
                 public void close() throws IOException {
                     try {
                         super.close();
@@ -233,6 +262,14 @@ final class Net {
         URI u = cdn(ticket.url, key);
         for (int hops = 0; hops <= 4; hops++) {
             Reply r = transport.send(u, null, null, null);
+            if (r.status == 429 || r.status == 503) {
+                try {
+                    quota(r);
+                } finally {
+                    r.close();
+                }
+                throw new Problem("De TorBox-server is tijdelijk niet beschikbaar.");
+            }
             if (r.status == 200
                     && !(r.type.contains("html") || r.type.contains("json") || r.type.contains("xml")
                             || r.type.startsWith("text/") || r.type.contains("package-archive")

@@ -67,49 +67,83 @@ PASS 65  invalid or expired asset
 PASS 66  invalid or expired asset
 PASS 67  device code flow with pending answer
 PASS 68  personal library page and file
-PASS 69  exact length
-PASS 70  unexpected ZIP
-PASS 71  HTML response
-PASS 72  wrong size
-PASS 73  short unknown-length stream
-PASS 74  low storage
-PASS 75  remote tree
-PASS 76  5 GiB disc size
-PASS 77  cancelled SAF transfer
-PASS 78  SAF write, rename and readback
-PASS 79  no overwrite
-PASS 80  live Universal-DB metadata
-PASS 81  live GitHub HEAD metadata only
-PASS 82  live Homebrew Hub search
-PASS 83  live Homebrew Hub page 2
-PASS 84  real grid measured
-PASS 85  display console on matching shortened titles
-PASS 86  right, down by number of columns
-PASS 87  up, left to first tile
-PASS 88  first page remains valid
-PASS 89  page ten reached using R2
-PASS 90  down from edge clamps to last tile in short row
-PASS 91  cannot select empty tile beyond last result
-PASS 92  entire bottom toolbar accessible from partial last row
-PASS 93  up restores previous tile
-PASS 94  B leaves toolbar
-PASS 95  L2 returns to previous page
-PASS 96  A opens game versions
-PASS 97  B closes game sheet
-PASS 98  X opens search input
-PASS 99  Select opens downloads
-PASS 100  Start opens settings
-PASS 101  Dutch size and version in game selection
-PASS 102  version prefix not duplicated
-PASS 103  touch-mode list gets visible focus before A
-PASS 104  list and controller agree on second option
-PASS 105  one A gesture with repeat activates precisely the visible row once
-PASS 106  no implicit confirmation of follow-up dialog
-PASS 107  B dismisses without confirming
-PASS 108  input retains editor focus in touch mode
-PASS 109  account linked, choice resumed without automatic submission
-PASS 110  explicit action, then create and status only
-PASS 111  no requestdl before confirming save
-PASS 112  complete flow, CDN redirect through to SAF readback
-OK 112 tests
+PASS 69  cold cache retains title and update time
+PASS 70  offline search works without download candidates
+PASS 71  no URLs, magnets or credentials persisted
+PASS 72  empty response preserves last good catalogue
+PASS 73  prior snapshot readable after bad refresh
+PASS 74  removed source leaves no cache behind
+PASS 75  private feed ignored by disk cache
+PASS 76  offline record cannot initiate a transfer
+PASS 77  no credential/link text in snapshot, slash in title retained
+PASS 78  public browse feeds only
+PASS 79  exclude personal library
+PASS 80  presentation-only title cleanup
+PASS 81  night setting follows system, light stays light
+PASS 82  system day and explicit dark
+PASS 83  wait for presence, completion and file list
+PASS 84  status retry never repeats creation or downloads early
+PASS 85  wrong task status id
+PASS 86  terminal TorBox failure
+PASS 87  429 starts Retry-After
+PASS 88  second attempt blocked before network
+PASS 89  Retry-After respected
+PASS 90  expired download stays closed
+PASS 91  retry requests a fresh verified link without a create call
+PASS 92  exact length
+PASS 93  unexpected ZIP
+PASS 94  HTML response
+PASS 95  wrong size
+PASS 96  short unknown-length stream
+PASS 97  low storage
+PASS 98  remote tree
+PASS 99  5 GiB disc size
+PASS 100  process-death journal replayed
+PASS 101  journalled part removed
+PASS 102  unrelated part untouched
+PASS 103  cancelled SAF transfer
+PASS 104  SAF write, rename and readback
+PASS 105  no overwrite
+PASS 106  live Universal-DB metadata
+PASS 107  live GitHub HEAD metadata only
+PASS 108  live Homebrew Hub search
+PASS 109  live Homebrew Hub page 2
+PASS 110  real grid measured
+PASS 111  display console on matching shortened titles
+PASS 112  right, down by number of columns
+PASS 113  up, left to first tile
+PASS 114  first page remains valid
+PASS 115  page ten reached using R2
+PASS 116  down from edge clamps to last tile in short row
+PASS 117  cannot select empty tile beyond last result
+PASS 118  entire bottom toolbar accessible from partial last row
+PASS 119  up restores previous tile
+PASS 120  B leaves toolbar
+PASS 121  L2 returns to previous page
+PASS 122  A opens game versions
+PASS 123  B closes game sheet
+PASS 124  X opens search input
+PASS 125  Select opens downloads
+PASS 126  Start opens settings
+PASS 127  Dutch size and version in game selection
+PASS 128  version prefix not duplicated
+PASS 129  touch-mode list gets visible focus before A
+PASS 130  list and controller agree on second option
+PASS 131  one A gesture with repeat activates precisely the visible row once
+PASS 132  no implicit confirmation of follow-up dialog
+PASS 133  B dismisses without confirming
+PASS 134  input retains editor focus in touch mode
+PASS 135  account linked, choice resumed without automatic submission
+PASS 136  explicit action, then create and status only
+PASS 137  no requestdl before confirming save
+PASS 138  complete flow, CDN redirect through to SAF readback
+PASS 139  saved marker verified against SAF size and name
+PASS 140  missing file no longer marked as saved
+PASS 141  UIDT continues while both app windows are in the background
+PASS 142  Android UIDT service started on API 34+
+PASS 143  stale notification cannot cancel another transfer
+PASS 144  cancel never opens another download
+PASS 145  clean cancel removes part marker
+PASS 146  cancelled file never published
+OK 146 tests
 
