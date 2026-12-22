@@ -24,7 +24,7 @@ public final class Transfer extends JobService {
     static final int ID = 66221;
     static final String CHANNEL = "duodeck-downloads";
     static final Handler main = new Handler(Looper.getMainLooper());
-    static Task current;
+    static volatile Task current;
 
     static SharedPreferences prefs(Context app) {
         return app.getSharedPreferences("deck", 0);
@@ -88,6 +88,11 @@ public final class Transfer extends JobService {
 
     /** Serialize with writes. Only remove the exact UUID-named temp child we recorded. */
     static void recover(Context c) {
+        File[] staged = new File(c.getCacheDir(), "zip").listFiles();
+        if (staged != null)
+            for (File f : staged)
+                if (f.getName().matches("box-[0-9-]+[.]part"))
+                    f.delete();
         SharedPreferences store = prefs(c);
         ContentResolver cr = c.getContentResolver();
         for (Map.Entry<String, ?> entry : store.getAll().entrySet()) {
@@ -100,7 +105,7 @@ public final class Transfer extends JobService {
             try {
                 Uri tree = Uri.parse((String) entry.getValue());
                 Files.directory(tree);
-                String parent = DocumentsContract.getTreeDocumentId(tree);
+                String parent = Files.parentId(tree);
                 Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parent);
                 try (Cursor rows = cr.query(
                              children, new String[] {"document_id", "_display_name"}, null, null, null)) {
@@ -131,14 +136,21 @@ public final class Transfer extends JobService {
                 continue;
             try {
                 JSONArray row = new JSONArray((String) entry.getValue());
-                Uri file = Uri.parse(row.getString(0));
-                Files.directory(file);
-                try (Cursor cur = c.getContentResolver().query(
-                             file, new String[] {"_size", "_display_name"}, null, null, null)) {
-                    if (cur != null && cur.moveToFirst() && cur.getLong(0) == row.getLong(1)
-                            && row.getString(2).equals(cur.getString(1)))
-                        found.add(entry.getKey().substring(6));
+                boolean group = row.optJSONArray(0) != null;
+                int count = group ? row.length() : 1;
+                boolean valid = count > 0;
+                for (int n = 0; n < count && valid; n++) {
+                    JSONArray item = group ? row.getJSONArray(n) : row;
+                    Uri file = Uri.parse(item.getString(0));
+                    Files.directory(file);
+                    try (Cursor cur = c.getContentResolver().query(
+                                 file, new String[] {"_size", "_display_name"}, null, null, null)) {
+                        valid = cur != null && cur.moveToFirst() && cur.getLong(0) == item.getLong(1)
+                                && item.getString(2).equals(cur.getString(1));
+                    }
                 }
+                if (valid)
+                    found.add(entry.getKey().substring(6));
             } catch (Exception ignored) {
             }
         }
@@ -149,7 +161,9 @@ public final class Transfer extends JobService {
         final Net net;
         final Box.Ref ref;
         final Box.Item file;
-        final Uri tree;
+        Uri tree;
+        volatile String phase = "Opslaan";
+        String result;
         final String key, system, run = UUID.randomUUID().toString();
         String marker;
         volatile Reply stream;
@@ -173,14 +187,25 @@ public final class Transfer extends JobService {
             io.execute(() -> {
                 try {
                     check();
-                    Files.checkDestination(app.getContentResolver(), tree, file);
+                    if (tree == null)
+                        tree = Systems.destination(app, prefs(app), system);
+                    boolean zip = Systems.ext(file.name).equals("zip");
+                    boolean keep = Systems.keep(prefs(app), system);
+                    if (!zip || keep)
+                        Files.checkDestination(app.getContentResolver(), tree, file);
+                    if (zip)
+                        require(file.size <= Archives.LIMIT, "ZIP groter dan 4 GiB.");
                     check();
                     Box box = new Box(net, new Vault(app).get(Vault.ACCOUNT));
-                    Uri saved;
+                    Archives.Saved saved;
                     try (Reply r = box.open(ref, file)) {
                         stream = r;
                         check();
-                        saved = Files.save(app.getContentResolver(), tree, file, r, this);
+                        saved = zip ? Archives.unpack(app, tree, file, r, this, system, keep)
+                                    : new Archives.Saved(
+                                              Files.save(app.getContentResolver(), tree, file, r, this),
+                                              file.name, file.size);
+                        result = saved.name;
                     } finally {
                         stream = null;
                     }
@@ -188,20 +213,16 @@ public final class Transfer extends JobService {
                             prefs(app)
                                     .edit()
                                     .putString("history",
-                                            "Opgeslagen in " + system + "\n" + file.name
-                                                    + Main.size(file.size))
+                                            "Opgeslagen in " + system + "\n" + saved.name
+                                                    + Main.size(saved.size))
                                     .remove("jobId")
                                     .remove("jobWeb")
                                     .remove("jobTitle")
+                                    .remove("jobDetail")
                                     .remove("jobSystem")
                                     .remove("jobKey");
                     if (!key.isEmpty())
-                        edit.putString("local:" + key,
-                                new JSONArray()
-                                        .put(saved.toString())
-                                        .put(file.size)
-                                        .put(file.name)
-                                        .toString());
+                        edit.putString("local:" + key, saved.record());
                     edit.commit();
                     main.post(() -> finish(null));
                 } catch (Exception e) {
@@ -227,6 +248,45 @@ public final class Transfer extends JobService {
             check();
             committing = true;
         }
+        public void phase(String s) throws Exception {
+            phase = s;
+            lastUpdate = 0;
+            update(0);
+        }
+        public int choose(List<String> games) throws Exception {
+            phase("Kies één spel");
+            CompletableFuture<Integer> answer = new CompletableFuture<>();
+            main.post(() -> {
+                Main m = Main.live;
+                if (m == null || !m.active || current != this || cancelled || m.current != null) {
+                    answer.complete(-1);
+                    return;
+                }
+                AlertDialog dialog =
+                        m.show(m.dialog("ZIP   ·   " + system)
+                                        .setAdapter(m.sheets.rows(games, false), (d, i) -> answer.complete(i))
+                                        .setNegativeButton("Annuleren", (d, i) -> answer.complete(-1)),
+                                false);
+                dialog.setOnCancelListener(d -> answer.complete(-1));
+                answer.whenComplete((v, e) -> main.post(() -> {
+                    if (dialog.isShowing())
+                        dialog.dismiss();
+                }));
+            });
+            try {
+                for (int n = 0; n < 600; n++) {
+                    check();
+                    try {
+                        return answer.get(500, TimeUnit.MILLISECONDS);
+                    } catch (TimeoutException timeout) {
+                    }
+                }
+                throw new Problem("Geen keuze gemaakt. Kies het bestand opnieuw.");
+            } finally {
+                answer.complete(-1);
+                phase("Uitpakken");
+            }
+        }
         public void update(int pct) throws Exception {
             check();
             long now = SystemClock.elapsedRealtime();
@@ -239,7 +299,7 @@ public final class Transfer extends JobService {
                 progress = pct;
                 Main m = Main.live;
                 if (m != null && m.job != null)
-                    m.job.update("Opslaan  " + pct + " %");
+                    m.job.update(phase + "  " + pct + " %");
                 if (service != null)
                     notification();
             });
@@ -282,7 +342,7 @@ public final class Transfer extends JobService {
             }
             m.job.clear();
             m.refreshLocal();
-            m.toast("Opgeslagen  ·  " + file.name);
+            m.toast("Opgeslagen  ·  " + result);
         }
         void notification() {
             if (Build.VERSION.SDK_INT < 34 || service == null)
@@ -291,19 +351,19 @@ public final class Transfer extends JobService {
                     app, ID, new Intent(app, Stop.class).setAction(run), PendingIntent.FLAG_IMMUTABLE);
             PendingIntent view = PendingIntent.getActivity(
                     app, ID, new Intent(app, Main.class), PendingIntent.FLAG_IMMUTABLE);
-            Notification n = new Notification.Builder(app, CHANNEL)
-                                     .setSmallIcon(android.R.drawable.stat_sys_download)
-                                     .setContentTitle("DuoDeck  ·  Via TorBox")
-                                     .setContentText("Opslaan  " + progress + " %")
-                                     .setContentIntent(view)
-                                     .setOnlyAlertOnce(true)
-                                     .setOngoing(true)
-                                     .setProgress(100, progress, false)
-                                     .addAction(new Notification.Action
-                                                        .Builder((android.graphics.drawable.Icon) null,
-                                                                "Stoppen", cancel)
-                                                        .build())
-                                     .build();
+            Notification n =
+                    new Notification.Builder(app, CHANNEL)
+                            .setSmallIcon(android.R.drawable.stat_sys_download)
+                            .setContentTitle("DuoDeck  ·  Via TorBox")
+                            .setContentText(phase + "  " + progress + " %")
+                            .setContentIntent(view)
+                            .setOnlyAlertOnce(true)
+                            .setOngoing(true)
+                            .setProgress(100, progress, false)
+                            .addAction(new Notification.Action
+                                            .Builder((android.graphics.drawable.Icon) null, "Stoppen", cancel)
+                                            .build())
+                            .build();
             service.setNotification(params, ID, n, JOB_END_NOTIFICATION_POLICY_REMOVE);
         }
     }

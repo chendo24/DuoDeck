@@ -1,29 +1,28 @@
-DuoDeck 2.3 voor de Retroid Pocket Duo
+DuoDeck 2.4   •   Retroid Pocket Duo
 
-Pak de hele map uit op je Windows-pc en dubbelklik op Naar-Retroid.cmd.
-Gebruik hetzelfde vertrouwde thuisnetwerk. Open de getoonde link op de Retroid.
-De koppeling deelt alleen DuoDeck.apk en vervalt na tien minuten.
-De Windows-hulp gebruikt Python 3 met Tk. Geen internetserver nodig.
+Open https://github.com/chendo24/DuoDeck/releases/tag/v2.4 terwijl je bent
+ingelogd op GitHub. Kies DuoDeck.apk en bevestig de Android-update.
+Laat de oude versie staan. Zo houd je favorieten, bronnen, sleutels en mappen.
 
-Of kopieer dist\DuoDeck.apk via USB naar je Retroid en open de APK daar.
-Geef de gekozen browser of bestandsbeheerder zo nodig tijdelijk installatierechten.
-Heb je 1.0, 2.0, 2.1 of 2.2 van deze pc? Kies Bijwerken. Laat de bestaande installatie staan.
+Zonder GitHub op de Retroid
+Pak de Windows-zip volledig uit. Start Naar-Retroid.cmd op je pc met Python 3.
+Verbind beide apparaten met dezelfde vertrouwde wifi. Open de getoonde
+tijdelijke link op de Retroid. Alleen de APK is tien minuten via lokaal HTTP
+bereikbaar. Of kopieer dist/DuoDeck.apk via USB naar Downloads en open hem.
 
-Kies Startpakket voor vijf open spellen en twee online catalogi.
-Voor acht extra bronnen kies je Start → Bronnen → Bron toevoegen → Homebrew Plus.
-Of plak duodeck://packs/homebrew-plus als bronlink en kies Toevoegen.
-Via Eigen bron kun je ook één HTTPS-link plakken of een JSON-bestand kiezen.
-Beweeg met de D-pad. A opent de versies. Tikken selecteert, nogmaals tikken opent.
-Kies Verder via TorBox. Koppel je account met een apparaatcode of je eigen sleutel.
-Controleer de licentie. Alleen voor spellen die je mag gebruiken.
-Bevestig de opdracht en kies één bestand en een lokale ROM-map per systeem.
-Alleen TorBox levert spelbestanden. DuoDeck bevat geen ROM's en start geen emulator.
+1. Kies Startpakket of houd je bestaande bronnen. Voeg desgewenst met
+   duodeck://packs/homebrew-plus de acht aanvullende bronnen tegelijk toe.
+2. Druk Start → ROM-mappen → Hoofdmap kiezen. Kies bijvoorbeeld Games.
+   Bij opslag maakt de app zelf een submap per systeem. Eigen mappen
+   krijgen voorrang. Stel onder Alle systemen ook het ZIP-gedrag in.
+3. Druk Start → TorBox. Koppel je persoonlijke account in de app.
+   Selecteer een spel, controleer bron, versie en bestand, bevestig je keuze.
+   Een ZIP met meerdere spellen vraagt om één keuze. Arcade kan ZIP houden.
+4. Via Start → ScreenScraper kun je met eigen geautoriseerde gegevens
+   aanvullende spelinformatie koppelen. De ingebouwde bronnen hebben ook
+   eigen beelden waarvoor geen sleutel nodig is.
+5. Start → Updates biedt GitHub-controle met een eigen alleen-lezen token
+   voor DuoDeck. Of kies Handmatig bijwerken zonder token in de app.
 
-L en R kiezen een systeem. L2 en R2 wisselen van pagina. B gaat terug.
-X zoekt, Y bewaart een favoriet. Start opent instellingen. Onder Thema kies je Licht, Donker of Systeem.
-Select toont de voortgang. Stoppen onderbreekt alleen de lokale overdracht.
-Na online verversen blijven openbare titels ook offline doorzoekbaar.
-Ga vanaf de laatste rij omlaag voor de onderste knoppen.
-Schakel het tweede scherm zo nodig in via de Retroid-snelinstellingen.
-
-Getest met twee schermen op een Android 16-emulator en een gesimuleerd TorBox-account.
+Spelbestanden komen uitsluitend via TorBox. Alleen voor eigen of toegestane
+spellen. De app installeert of start geen spellen en bevat geen ROM's.

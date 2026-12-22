@@ -31,6 +31,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     int screen = -1, blocked = -1, focus = -1, index;
     boolean swapped, active, started;
     AlertDialog current;
+    String currentTitle = "";
+    Game currentGame;
+    List<Game> versions;
+    int option;
     Sheets sheets;
     static final ExecutorService catalogIO = Executors.newSingleThreadExecutor();
     final Map<String, Offline> copies = new HashMap<>();
@@ -94,6 +98,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     @Override
     public void onCreate(Bundle b) {
         super.onCreate(b);
+        File[] obsolete = getCacheDir().listFiles((dir, n) -> n.matches("update-[0-9-]+[.]apk"));
+        if (obsolete != null)
+            for (File f : obsolete)
+                if (System.currentTimeMillis() - f.lastModified() > 3600000)
+                    f.delete();
         Intent incoming = getIntent();
         boolean view = Intent.ACTION_VIEW.equals(incoming.getAction());
         if (view && !Plus.accepts(incoming)) {
@@ -102,6 +111,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         }
         live = this;
         prefs = getSharedPreferences("deck", 0);
+        Systems.init(this);
         net.prefs = prefs;
         vault = new Vault(this);
         applyTheme();
@@ -414,11 +424,16 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             current.dismiss();
         AlertDialog d = b.create();
         current = d;
+        currentTitle = sheets.title;
+        currentGame = sheets.game;
+        versions = null;
+        option = 0;
         if (secure)
             d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         d.setOnDismissListener(x -> {
             if (current == d) {
                 current = null;
+                primary.refresh();
                 if (second != null)
                     second.refresh();
             }
@@ -435,6 +450,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         });
         d.show();
         sheets.style(d);
+        primary.refresh();
         if (second != null)
             second.refresh();
         return d;
@@ -452,8 +468,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             b.setNegativeButton(null, null);
         show(b, false);
     }
+    EditText editor;
     void input(String title, String initial, String hint, boolean secret, Receive<String> done) {
         EditText edit = new EditText(this);
+        editor = secret ? null : edit;
         edit.setSingleLine();
         edit.setHint(hint);
         edit.setText(initial);
@@ -486,9 +504,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             return true;
         });
         edit.requestFocus();
+        editor = null;
     }
     void welcome() {
-        greeting = show(dialog("Welkom bij DuoDeck")
+        greeting = show(
+                dialog("Welkom bij DuoDeck")
                         .setMessage("Kies het startpakket voor vijf open spellen en twee online catalogi, "
                                 + "Homebrew Hub en Universal-DB. Of voeg je eigen bron toe.\n\nDownload "
                                 + "alleen spellen die je mag gebruiken. Dat gaat altijd via je eigen "
@@ -544,26 +564,30 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         boolean plus = Plus.original(list);
         if (add.isEmpty()) {
             confirm(plus ? "Homebrew Plus staat al klaar" : "Bronnen al bekend",
-                    "Alle bronnen staan in je lijst. Uitgeschakelde bronnen blijven uit.",
-                    "Sluiten", () -> {});
+                    "Alle bronnen staan in je lijst. Uitgeschakelde bronnen blijven uit.", "Sluiten",
+                    () -> {});
             return;
         }
         if (add.size() + sources.size() > 24) {
-            confirm("Te weinig plek", "Maak eerst ruimte voor " + add.size()
-                    + " bronnen. Je kunt maximaal 24 bronnen bewaren.", "Sluiten", () -> {});
+            confirm("Te weinig plek",
+                    "Maak eerst ruimte voor " + add.size() + " bronnen. Je kunt maximaal 24 bronnen bewaren.",
+                    "Sluiten", () -> {});
             return;
         }
         if (plus) {
             StringBuilder names = new StringBuilder();
             for (Source s : add) {
-                if (names.length() > 0) names.append("  ·  ");
+                if (names.length() > 0)
+                    names.append("  ·  ");
                 names.append(s.name);
             }
             String count = add.size() == 1 ? "1 nieuwe bron" : add.size() + " nieuwe bronnen";
             String extra = add.size() == 8 ? "   ·   8 systemen" : "";
-            confirm("Homebrew Plus", count + extra + "\n\n" + names
+            confirm("Homebrew Plus",
+                    count + extra + "\n\n" + names
                             + "\n\nHet pakket bevat zes selecties van makers en twee online indexen. "
-                            + "Bestaande keuzes blijven staan. Spellen komen alleen via TorBox, na jouw bevestiging.",
+                            + ("Bestaande keuzes blijven staan. Spellen komen alleen via TorBox, na jouw "
+                               + "bevestiging."),
                     "Toevoegen", () -> install(list));
             return;
         }
@@ -812,6 +836,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         for (List<Game> l : feeds.values())
             for (Game g : l) used.add(g.system);
         filters.addAll(used);
+        if (!filters.contains(filter) && Systems.entries.containsKey(filter))
+            filters.add(filter);
         if (!filters.contains(filter) && pending == 0)
             filter = "Alles";
         rows = Catalog.filter(feeds.values(), query, filter, stars);
@@ -922,13 +948,20 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         List<String> options = new ArrayList<>(filters);
         options.set(0, "Alle spellen");
         options.set(1, "Favorieten");
-        menu("Kies een systeem", options,
-                i
-                -> changeFilter(i == 0   ? "Alles"
-                                : i == 1 ? "★"
-                                         : options.get(i)));
+        options.add(2, "Alle systemen   ·   " + Systems.all.size() + "\nZoeken, mappen en ZIP-opties");
+        menu("Kies een systeem", options, i -> {
+            if (i == 2)
+                platforms.list("", null);
+            else
+                changeFilter(i == 0 ? "Alles" : i == 1 ? "★" : options.get(i));
+        });
     }
+    final Platforms platforms = new Platforms(this);
     void emptyAction() {
+        if (Systems.entries.containsKey(filter) && query.isEmpty()) {
+            platforms.details(filter);
+            return;
+        }
         if (sources.isEmpty() && !libraryEnabled())
             addSource();
         else if (filter.equals("★"))
@@ -1162,7 +1195,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 Arrays.asList("Bronnen   ·   " + sources.size(),
                         "TorBox   ·   " + (vault.has(Vault.ACCOUNT) ? "gekoppeld" : "koppelen"), "ROM-mappen",
                         "Schermen", "Thema   ·   " + THEMES[themeIndex()], "Meer resultaten laden",
-                        "Eigen magnet, link of .torrent", "Downloads", "Bediening en formaten"),
+                        "Eigen magnet, link of .torrent", "Downloads", "Bediening en formaten",
+                        "ScreenScraper", "Updates   ·   DuoDeck 2.4"),
                 i -> {
                     switch (i) {
                         case 0:
@@ -1172,7 +1206,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                             account();
                             break;
                         case 2:
-                            systems(this::folder);
+                            platforms.home();
                             break;
                         case 3:
                             screens();
@@ -1189,6 +1223,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         case 7:
                             downloads();
                             break;
+                        case 9:
+                            Scraper.settings(this);
+                            break;
+                        case 10:
+                            Updates.menu(this);
+                            break;
                         case 8:
                             confirm("Bediening",
                                     "D-pad   Kies een spel of ga omlaag naar de knoppen\nA   Open    B   "
@@ -1196,12 +1236,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                             + "  Volgende of vorige "
                                             + "pagina\nStart   Menu    Select   Downloads\n\nBronnen: "
                                             + "DuoDeck JSON "
-                                            + "v1, Homebrew Plus, Universal-DB, Homebrew Hub, Torznab met magnets en "
+                                            + "v1, Homebrew Plus, Universal-DB, Homebrew Hub, Torznab met "
+                                              + "magnets en "
                                             + "Mijn "
                                             + "TorBox. Geen gewone websites of film-add-ons.\n\nBestanden: "
-                                            + String.join(" · ", Files.EXT).replace('|', ' ')
-                                            + ("\nArchieven worden niet uitgepakt. Installeer alleen "
-                                                    + "vertrouwde homebrew."),
+                                            + "Zie ROM-mappen → systeem → Formaten. ZIP wordt standaard "
+                                              + "veilig uitgepakt. 7z blijft een archief. DuoDeck voert "
+                                              + "niets uit.",
                                     "Sluiten", () -> {});
                             break;
                     }
@@ -1277,6 +1318,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         d.setOnDismissListener(x -> {
             if (current == d) {
                 current = null;
+                primary.refresh();
                 if (second != null)
                     second.refresh();
             }
@@ -1346,19 +1388,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 });
     }
     void systems(Receive<String> action) {
-        List<String> list = new ArrayList<>();
-        for (String s : Files.SYSTEMS) {
-            String path = prefs.getString("map." + s, null);
-            list.add(Showcase.console(s)
-                    + (path == null ? "" : "\n" + DocumentsContract.getTreeDocumentId(Uri.parse(path))));
-        }
-        menu("Kies een systeem", list, i -> {
-            try {
-                action.got(Files.SYSTEMS.get(i));
-            } catch (Exception e) {
-                toast(message(e));
-            }
-        });
+        platforms.list("", action);
     }
     void folder(String system) {
         folderSystem = system;
@@ -1397,7 +1427,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         getContentResolver().releasePersistableUriPermission(Uri.parse(old), rw);
                     } catch (Exception ignored) {
                     }
-                toast("Map voor " + folderSystem + " ingesteld");
+                toast(folderSystem.equals(Systems.ROOT) ? "Hoofdmap ingesteld"
+                                                        : "Map voor " + folderSystem + " ingesteld");
                 if (cont != null)
                     cont.run();
                 return;
@@ -1410,8 +1441,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                      null)) {
                             require(cursor != null && cursor.moveToFirst()
                                             && cursor.getString(0)
-                                                       .toLowerCase(Locale.ROOT)
-                                                       .endsWith(request == 11 ? ".json" : ".torrent"),
+                                                    .toLowerCase(Locale.ROOT)
+                                                    .endsWith(request == 11 ? ".json" : ".torrent"),
                                     "Onjuist bestandstype.");
                         }
                         try (InputStream in = getContentResolver().openInputStream(uri)) {
@@ -1421,6 +1452,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     bytes -> {
                         if (request == 11)
                             preview(detect(net, null, new String(bytes, "UTF-8")));
+                        else if (torrentSystem != null)
+                            candidate(new Game("Eigen torrent", torrentSystem, "Lokaal"), bytes);
                         else
                             systems(system -> candidate(new Game("Eigen torrent", system, "Lokaal"), bytes));
                     });
@@ -1429,20 +1462,32 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         }
     }
     void manual() {
+        manual(null);
+    }
+    String torrentSystem;
+    void manual(String preset) {
         menu("Eigen bestand",
                 Arrays.asList("Magnet of directe HTTPS-bestandslink", "Lokaal .torrent-bestand"), i -> {
                     if (i == 1) {
+                        torrentSystem = preset;
                         picker(12);
                         return;
                     }
                     input("Alleen via TorBox", "", "magnet:?xt=urn:btih:… of https://…/spel.gb", true, v -> {
                         boolean magnet = Box.magnet(v);
                         String file = magnet ? "Eigen magnet" : Files.safe(https(v).getPath());
-                        systems(system -> {
+                        Receive<String> add = system -> {
                             Game g = new Game(file, system, "Eigen link");
                             g.link = v;
+                            g.file = magnet ? "" : file;
+                            require(magnet || Systems.fits(system, file),
+                                    "Dit bestand past niet bij je systeem.");
                             candidate(g, null);
-                        });
+                        };
+                        if (preset == null)
+                            systems(add);
+                        else
+                            add.got(preset);
                     });
                 });
     }
@@ -1467,6 +1512,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             variants.add("Nieuwste versie zoeken\nGitHub   ·   " + release.project);
         variants.add(
                 stars.contains(first.key()) ? "★   Verwijder uit favorieten" : "☆   Bewaar als favoriet");
+        variants.add("ScreenScraper\nSpelgegevens koppelen of wissen");
         show(sheets.builder(Scene.displayTitle(first), first)
                         .setAdapter(sheets.rows(variants, true),
                                 (d, i) -> {
@@ -1474,17 +1520,27 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                         candidate(group.choices.get(i), null);
                                     else if (release != null && i == group.choices.size())
                                         latest(release, group);
-                                    else
+                                    else if (i == variants.size() - 1) {
+                                        if (group.choices.size() == 1)
+                                            Scraper.pick(this, first);
+                                        else {
+                                            List<String> options = new ArrayList<>();
+                                            for (Game g : group.choices)
+                                                options.add(g.source + g.release() + "\n" + g.file);
+                                            menu("Kies versie", options,
+                                                    n -> Scraper.pick(this, group.choices.get(n)));
+                                        }
+                                    } else
                                         favorite();
                                 }),
                 false);
+        versions = group.choices;
     }
     void latest(Game base, Group group) {
         int gen = generation;
         toast("GitHub-release controleren…");
         doWork(() -> Plus.latest(net, base), found -> {
-            if (gen != generation || current != null || !active || rows.isEmpty()
-                    || rows.get(index) != group)
+            if (gen != generation || current != null || !active || rows.isEmpty() || rows.get(index) != group)
                 return;
             if (group.links.add(found.link)) {
                 group.choices.add(0, found);
@@ -1548,8 +1604,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 : torrent != null              ? "Lokaal .torrent-bestand"
                 : g.link.startsWith("magnet:") ? "Magnet"
                                                : Uri.parse(g.link).getHost();
-        String text = g.details() + "\n" + origin + (g.file.isEmpty() ? "" : "\n" + g.file) + size(g.bytes)
-                + "\n" + state + "\nLicentie: " + g.licence + "\n\n"
+        String text = g.details() + g.locale() + "\n" + origin + (g.file.isEmpty() ? "" : "\n" + g.file)
+                + size(g.bytes) + "\n" + state + "\nMap   " + Systems.path(prefs, g.system) + "\nZIP   "
+                + (Systems.keep(prefs, g.system) ? "Bewaren" : "Veilig uitpakken")
+                + "\nLicentie: " + g.licence + "\n\n"
                 + "Alleen voor eigen of toegestane bestanden. "
                 + (g.ref == null ? "TorBox ontvangt de gekozen link of torrent en kan hiervoor "
                                         + "accountlimieten gebruiken. "
@@ -1617,7 +1675,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         });
     }
     final class Job {
-        String title, system, status = "TorBox verbinden…";
+        String title, system, status = "TorBox verbinden…", detail = "";
         volatile boolean cancelled;
         boolean running, retry;
         Box.Ref ref;
@@ -1627,6 +1685,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             key = g.key();
             title = g.title;
             system = g.system;
+            detail = g.source + g.release() + g.locale();
         }
         Job() {
             key = prefs.getString("jobKey", "");
@@ -1634,6 +1693,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             if (running)
                 status = "Opslaan  " + Transfer.current.progress + " %";
             title = prefs.getString("jobTitle", "TorBox");
+            detail = prefs.getString("jobDetail", "");
             system = prefs.getString("jobSystem", "Overig");
             ref = new Box.Ref(prefs.getBoolean("jobWeb", false), prefs.getLong("jobId", -1));
         }
@@ -1650,6 +1710,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             prefs.edit()
                     .remove("jobId")
                     .remove("jobTitle")
+                    .remove("jobDetail")
                     .remove("jobSystem")
                     .remove("jobWeb")
                     .remove("jobKey")
@@ -1683,6 +1744,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                 .putString("jobKey", key)
                                 .putBoolean("jobWeb", id.web)
                                 .putString("jobTitle", title)
+                                .putString("jobDetail", detail)
                                 .putString("jobSystem", system)
                                 .apply();
                         poll();
@@ -1737,10 +1799,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             menu("Eén bestand kiezen", options, i -> {
                 Box.Item item = ready.files.get(i);
                 String detected = Files.system(item.name);
-                if (!"Overig".equals(detected))
+                if (!Systems.fits(system, item.name) || system.equals("Overig"))
                     system = detected;
                 if (system.equals("Overig"))
                     systems(s -> {
+                        require(Systems.fits(s, item.name), "Bestandsformaat past niet bij dit systeem.");
                         system = s;
                         store(item);
                     });
@@ -1751,19 +1814,20 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         void store(Box.Item file) {
             if (job != this)
                 return;
-            String value = prefs.getString("map." + system, null);
-            if (value == null) {
+            if (!prefs.contains("map." + system) && !prefs.contains("map." + Systems.ROOT)) {
                 afterFolder = () -> store(file);
                 folder(system);
                 return;
             }
-            Uri tree = Uri.parse(value);
-            String archive = file.name.toLowerCase(Locale.ROOT).matches(".*\\.(zip|7z)")
-                    ? "\n\nDit is een archief. Controleer inhoud en grootte. DuoDeck pakt niets uit."
-                    : "";
+            String archive = Systems.ext(file.name).equals("zip")
+                    ? (Systems.keep(prefs, system)
+                                      ? "\nZIP bewaren voor dit systeem"
+                                      : "\nZIP automatisch uitpakken. Bij meerdere spellen kies je er één.")
+                    : Systems.ext(file.name).equals("7z") ? "\n7z blijft een archief."
+                                                          : "";
             confirm("Lokaal bewaren?",
-                    file.name + size(file.size) + "\n" + system + "  →  "
-                            + DocumentsContract.getTreeDocumentId(tree) + archive
+                    title + "   ·   " + system + "\n" + detail + "\n" + file.name + size(file.size)
+                            + "\nVia TorBox   →   " + Systems.path(prefs, system) + archive
                             + (Build.VERSION.SDK_INT >= 34 && !prefs.getBoolean("asked", false)
                                                     && checkSelfPermission(
                                                                android.Manifest.permission.POST_NOTIFICATIONS)
@@ -1781,7 +1845,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                             if (job != this || live != Main.this)
                                 return;
                             try {
-                                Transfer.start(Main.this, ref, file, tree, key, system);
+                                Transfer.start(Main.this, ref, file, null, key, system);
                             } catch (Exception e) {
                                 fail(e);
                             }

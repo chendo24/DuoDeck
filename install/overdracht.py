@@ -100,7 +100,7 @@ def window():
         w = tk.Label(app, text=value, fg=color, bg="#f2f9fb", font=("Segoe UI", size), pady=4)
         w.pack()
         return w
-    label("DuoDeck  •  2.3", 22, "#00786c").configure(font=("Segoe UI", 22, "bold"))
+    label("DuoDeck  •  2.4", 22, "#00786c").configure(font=("Segoe UI", 22, "bold"))
     label("Verbind de Retroid met hetzelfde vertrouwde thuisnetwerk.\nAlleen de APK wordt tien minuten gedeeld via lokaal HTTP.")
     chosen = tk.StringVar(value=ips[0])
     if len(ips) > 1:

@@ -122,6 +122,10 @@ final class DeckView extends FrameLayout {
             first = page() * per();
             buttons();
         }
+        Media.load(m, m.game());
+        if (grid())
+            for (int i = first; i < Math.min(first + per(), m.rows.size()); i++)
+                Media.load(m, m.rows.get(i).first());
         String key = (m.game() == null ? "_" : m.game().key()) + "_" + m.focus;
         if (!key.equals(last)) {
             last = key;
@@ -178,7 +182,18 @@ final class DeckView extends FrameLayout {
         return top + (lines - occupied) * step * .5f;
     }
     void buttons() {
-        boolean companion = secondary && m.current != null && m.current.isShowing();
+        boolean opened = m.current != null && m.current.isShowing();
+        boolean split = m.dual() && opened;
+        boolean companion = split && secondary && mode == 2;
+        if (!secondary && opened)
+            Remote.sync(m, split && mode == 1);
+        if (split && mode == 1 && (m.current.getListView() != null || secondary)) {
+            if (!(getChildAt(0) instanceof ContextCard) || ((ContextCard) getChildAt(0)).d != m.current) {
+                removeAllViews();
+                addView(new ContextCard(getContext(), m), -1, -1);
+            }
+            return;
+        }
         if (companion && getChildAt(0) instanceof Remote && ((Remote) getChildAt(0)).dialog == m.current)
             return;
         removeAllViews();
@@ -186,7 +201,7 @@ final class DeckView extends FrameLayout {
             addView(new Remote(getContext(), m.current), -1, -1);
             return;
         }
-        if (mode != 2) {
+        if (mode == 0) {
             hit(0, 0, heroW, heroH, "Bekijk spel", m::open).setTag("hero");
             hit(heroW * .805f, 0, heroW * .195f, heroH * .22f, "Favoriet aan of uit", m::favorite);
             hit(heroW * .67f, heroH * .80f, heroW * .33f, heroH * .2f, "Beschikbaarheid", () -> {
@@ -275,6 +290,12 @@ final class DeckView extends FrameLayout {
             return;
         c.save();
         c.translate(getPaddingLeft(), getPaddingTop());
+        if (m.dual() && m.current != null && m.current.isShowing()) {
+            c.drawRect(0, 0, oldW, oldH,
+                    gradient(0, 0, oldW, oldH, panel, mix(surface, 0xff13b7a3, night ? .14f : .24f)));
+            c.restore();
+            return;
+        }
         if (mode != 2) {
             c.save();
             c.clipRect(0, 0, heroW, heroH);
@@ -350,7 +371,7 @@ final class DeckView extends FrameLayout {
                         night ? 0xff5b6d84 : WHITE);
             }
             cover(c, g, dst, r);
-            if (!ambiguous.isEmpty()
+            if (Media.get(g) != null && !ambiguous.isEmpty()
                     && ambiguous.contains(compactName(displayTitle(g)).toLowerCase(Locale.ROOT))) {
                 float w = s * Math.min(.84f, .20f + .097f * g.system.length()), h = s * .233f;
                 pill(c, dst.left + 1, dst.top + 1, w, h, h / 2, WHITE);
@@ -358,12 +379,12 @@ final class DeckView extends FrameLayout {
                 text(c, g.system, dst.left + 1 + w * .5f, dst.top + 1 + h * .5f, h * .63f, w - 4, WHITE,
                         black, true);
             }
-            if (hot) {
+            if (hot && !m.stars.contains(g.key())) {
                 spark(c, dst.right + 2, dst.top + 3, 6 + phase * 2, WHITE);
                 spark(c, dst.right - 6, dst.top - 5, 3.8f, 0xffffd463);
             }
             if (m.local.contains(g.key())) {
-                float px = dst.right - 5, py = dst.bottom - 6;
+                float px = dst.right, py = dst.top + 24;
                 c.drawCircle(px, py, 9, fill(WHITE));
                 c.drawCircle(px, py, 7.6f, fill(SEA));
                 Paint stroke = fill(WHITE);
@@ -373,8 +394,8 @@ final class DeckView extends FrameLayout {
                 c.drawLine(px - .8f, py + 2.6f, px + 3.4f, py - 2.6f, stroke);
             }
             if (m.stars.contains(g.key())) {
-                c.drawCircle(dst.left + 5, dst.bottom - 6, 9, fill(WHITE));
-                icon(c, "liked", dst.left + 5, dst.bottom - 6, 12, 0xfff54e79);
+                c.drawCircle(dst.right, dst.top + 3, 9, fill(WHITE));
+                icon(c, "liked", dst.right, dst.top + 3, 12, 0xfff54e79);
             }
         }
         if (m.rows.isEmpty())
@@ -396,7 +417,9 @@ final class DeckView extends FrameLayout {
         text(c,
                 noSource       ? "Voeg je eigen bronnen toe of kies het startpakket."
                         : star ? "Markeer een spel met Y."
-                               : "Probeer een andere titel of een ander systeem.",
+                        : Systems.entries.containsKey(m.filter) && m.query.isEmpty()
+                        ? "Open systeembeheer en voeg een eigen bron toe."
+                        : "Probeer een andere titel of een ander systeem.",
                 x, y + 39, 13, width - 30, soft, bold, true);
         pill(c, x - 68, y + 57, 136, 30, 16, SEA);
         text(c,

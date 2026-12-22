@@ -114,10 +114,9 @@ final class Catalog {
             throw new Problem("Onbekende pakketlink. Gebruik duodeck://packs/homebrew-plus");
         if (Net.UDB.equals(link) || Net.HUB.equals(link)) {
             boolean hub = Net.HUB.equals(link);
-            return Collections.singletonList(
-                    new Source(new JSONObject()
-                                       .put("name", hub ? "Homebrew Hub" : "Universal-DB")
-                                       .put("type", hub ? "homebrew" : "universal")));
+            return Collections.singletonList(new Source(new JSONObject()
+                            .put("name", hub ? "Homebrew Hub" : "Universal-DB")
+                            .put("type", hub ? "homebrew" : "universal")));
         }
         JSONObject source = new JSONObject();
         String raw = local;
@@ -152,12 +151,17 @@ final class Catalog {
         final String title, system, key;
         String author, description, licence, region, language, art, version, source, link = "", file = "";
         boolean offline;
-        String project = "";
+        String project = "", picture = "", crc32 = "", md5 = "", sha1 = "", mediaId;
+        String locale() {
+            return (region.equals("—") ? "" : "  ·  " + region)
+                    + (language.equals("—") ? "" : "  ·  " + language);
+        }
         Box.Ref ref;
         long bytes;
         Game(String title, String system, String source) {
             this.title = clean(title, 100);
-            this.system = system;
+            String canonical = Systems.canonical(system);
+            this.system = system = canonical == null ? system : canonical;
             key = system + " " + this.title.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
             this.source = source;
             author = "";
@@ -202,7 +206,9 @@ final class Catalog {
         require(a.length() > 0 && a.length() <= 2000, "Gebruik 1 tot 2000 titels per catalogus.");
         for (int i = 0; i < a.length(); i++) {
             JSONObject x = a.getJSONObject(i);
-            keys(x, "title system author description license region language art version link size");
+            keys(x,
+                    "title system author description license region language art version link size crc32 md5 "
+                    + "sha1");
             Game g = new Game(required(x, "title"), required(x, "system"), source.name);
             require(Files.SYSTEMS.contains(g.system) && !g.title.isEmpty(),
                     "Onbekend systeem of geen titel.");
@@ -214,6 +220,12 @@ final class Catalog {
             g.language = field(x, "language", "—");
             g.version = field(x, "version", "");
             g.art = field(x, "art", "");
+            g.crc32 = field(x, "crc32", "");
+            g.md5 = field(x, "md5", "");
+            g.sha1 = field(x, "sha1", "");
+            require(g.crc32.matches("(?i)([a-f0-9]{8})?") && g.md5.matches("(?i)([a-f0-9]{32})?")
+                            && g.sha1.matches("(?i)([a-f0-9]{40})?"),
+                    "Ongeldige ROM-controlesom.");
             if (x.has("link")) {
                 String l = required(x, "link");
                 Box.magnet(l);
@@ -252,6 +264,7 @@ final class Catalog {
                 g.version = field(x, "version", "");
                 g.licence = field(x, "license", "Niet opgegeven");
                 g.candidate(obj.optString("url"));
+                g.picture = Media.universal(x.optString("github"), x.optString("image"));
                 list.add(g);
             }
         }
@@ -292,6 +305,10 @@ final class Catalog {
                                                 : "gbdev/database";
                 g.candidate("https://raw.githubusercontent.com/" + repo + "/master/entries/" + enc(slug) + "/"
                         + enc(file));
+                JSONArray shots = x.optJSONArray("screenshots");
+                if (shots != null && shots.optString(0).matches("[a-zA-Z0-9_ .-]{1,120}"))
+                    g.picture = "https://raw.githubusercontent.com/" + repo + "/master/entries/" + enc(slug)
+                            + "/" + enc(shots.optString(0));
                 list.add(g);
             }
         }
@@ -383,7 +400,8 @@ final class Catalog {
                 if (system.equals("★") ? !stars.contains(g.key())
                                        : !system.equals("Alles") && !system.equals(g.system))
                     continue;
-                if (!(g.title + " " + g.author + " " + g.file + " " + g.system)
+                if (!(g.title + " " + g.author + " " + g.file + " " + g.system + " "
+                            + Systems.label(g.system))
                                 .toLowerCase(Locale.ROOT)
                                 .contains(query))
                     continue;

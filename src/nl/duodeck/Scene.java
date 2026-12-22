@@ -8,7 +8,7 @@ import android.text.TextUtils;
 import java.io.*;
 import java.util.*;
 
-/** All illustrations live in the APK. No artwork URL is ever requested from a feed. */
+/** Render verified game images or text, never substitute art by title. */
 final class Scene {
     static final int NAVY = 0xff20314a, MUTED = 0xff53657b, SEA = 0xff00786c, MINT = 0xff29dfb2,
                      WHITE = Color.WHITE;
@@ -33,8 +33,8 @@ final class Scene {
     static final int[] colors = {0xfff4564c, 0xff16aa87, 0xff1aabe1, 0xff8953dd, 0xff396be6, 0xffff9826,
             0xff70bc42, 0xffeb4d82, 0xffff992f, 0xff5069de, 0xffb03eb9, 0xff138d9f, 0xff00c8ba, 0xfffc7751,
             0xffaa4ddf, 0xff568fd5};
-    static Typeface body, bold, black, display, race;
-    static Bitmap racer, worlds, tiles, stickers;
+    static Typeface body, bold, black, display;
+
     static final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     static void fonts(Context c) {
         if (body != null)
@@ -49,121 +49,57 @@ final class Scene {
                         .setFontVariationSettings("'wght' 900")
                         .build();
         display = Typeface.createFromAsset(c.getAssets(), "lilitaone.ttf");
-        race = Typeface.createFromAsset(c.getAssets(), "racing.ttf");
-    }
-    static Bitmap asset(Context c, String name) {
-        try (InputStream in = c.getAssets().open(name)) {
-            return BitmapFactory.decodeStream(in);
-        } catch (IOException e) {
-            return null;
-        }
     }
     static void load(Main m) {
         fonts(m);
-        if (tiles != null && worlds != null && racer != null)
-            return;
-        m.async(() -> {
-            Bitmap t = asset(m, "covers.png"), r = asset(m, "race.png"), w = asset(m, "worlds.png"),
-                   s = asset(m, "stickers.png");
-            m.ui.post(() -> {
-                tiles = t;
-                racer = r;
-                worlds = w;
-                stickers = s;
-                if (Main.live == m) {
-                    m.primary.refresh();
-                    if (m.dual())
-                        m.second.refresh();
-                    android.view.View welcome = m.sheets.welcomeArt.get();
-                    if (welcome != null)
-                        welcome.invalidate();
-                }
-            });
-        });
-    }
-    static int art(Game g) {
-        if (g == null)
-            return -1;
-        switch (g.art) {
-            case "speed":
-                return 0;
-            case "ruins":
-                return 1;
-            case "water":
-                return 2;
-            case "moon":
-                return 3;
-            case "blocks":
-                return 4;
-            case "orbit":
-                return 9;
-            case "isle":
-                return 15;
-            case "dusk":
-                return 14;
-        }
-        switch (g.title.toLowerCase(Locale.ROOT)) {
-            case "pocket dragster":
-                return 0;
-            case "annalog":
-                return 1;
-            case "waternet":
-                return 2;
-            case "grimlight: the hollow bell":
-                return 3;
-            case "gbatris":
-                return 4;
-            case "speed kidd":
-                return 5;
-            case "koro":
-                return 6;
-            case "dicebits":
-                return 7;
-            case "2048 - 3ds port":
-                return 8;
-            case "bullets":
-                return 9;
-            case "geometry dash 3ds":
-                return 10;
-            case "halo renewed solitude":
-                return 11;
-            case "collab doodle":
-                return 12;
-            case "microcitynds":
-                return 13;
-            case "terrariads":
-                return 14;
-            case "derailed!":
-                return 15;
-        }
-        return -1;
+        Media.init(m);
+        Scraper.init(m);
     }
     static int accent(Game g) {
-        if (g == null)
-            return 0xff30b79c;
-        int n = art(g);
-        return n < 0 ? colors[Math.floorMod(g.key().hashCode(), colors.length)] : colors[n];
+        return g == null ? 0xff00c8ba : colors[Math.floorMod(g.key.hashCode(), colors.length)];
     }
     static int mix(int from, int to, float part) {
         return Color.rgb((int) (Color.red(from) * (1 - part) + Color.red(to) * part),
                 (int) (Color.green(from) * (1 - part) + Color.green(to) * part),
                 (int) (Color.blue(from) * (1 - part) + Color.blue(to) * part));
     }
-    static void cell(Canvas c, Bitmap b, int columns, int index, RectF dst, boolean stretch) {
-        float cw = b.getWidth() / (float) columns, ch = b.getHeight() / (float) columns;
-        int x = index % columns, y = index / columns;
-        Rect from = new Rect(
-                (int) (cw * x) + 2, (int) (ch * y) + 2, (int) (cw * (x + 1)) - 2, (int) (ch * (y + 1)) - 2);
-        if (!stretch) {
-            float target = dst.width() / dst.height();
-            if (from.width() / (float) from.height() > target) {
-                int dx = (int) ((from.width() - target * from.height()) * .70f);
-                from.left += dx;
-                from.right = from.left + (int) (target * from.height());
-            } else
-                from.inset(0, (int) ((from.height() - from.width() / target) * .5));
-        }
-        c.drawBitmap(b, from, dst, bitmapPaint);
+    static void lines(Canvas c, String name, float x, float y, float max, float height, float size, int count,
+            int color, Typeface face) {
+        TextPaint t = new TextPaint(1);
+        t.setColor(color);
+        t.setTypeface(face);
+        android.text.StaticLayout block;
+        float min = size * .63f;
+        t.setTextSize(size);
+        for (String word : name.split("\\s+"))
+            if (!word.isEmpty()) {
+                float measured = t.measureText(word);
+                if (measured > max - 1)
+                    size = Math.max(min, Math.min(size, t.getTextSize() * (max - 1) / measured));
+            }
+        do {
+            t.setTextSize(size);
+            block = android.text.StaticLayout.Builder
+                            .obtain(name, 0, name.length(), t, (int) Math.max(max, 1))
+                            .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER)
+                            .setIncludePad(false)
+                            .setMaxLines(count)
+                            .setEllipsize(TextUtils.TruncateAt.END)
+                            .build();
+            if (block.getHeight() <= height && block.getEllipsisCount(block.getLineCount() - 1) == 0)
+                break;
+            size *= .92f;
+        } while (size > min);
+        c.save();
+        c.translate(x - max / 2, y - block.getHeight() / 2f);
+        block.draw(c);
+        c.restore();
+    }
+    static RectF fit(Bitmap b, RectF box) {
+        float s = Math.min(box.width() / b.getWidth(), box.height() / b.getHeight());
+        RectF r = new RectF(box.centerX(), box.centerY(), box.centerX(), box.centerY());
+        r.inset(-s * b.getWidth() / 2, -s * b.getHeight() / 2);
+        return r;
     }
     static void text(Canvas c, String label, float x, float y, float size, float width, int color,
             Typeface font, boolean center) {
@@ -206,59 +142,7 @@ final class Scene {
         s.quadTo(x - r * .16f, y - r * .14f, x, y - r);
         c.drawPath(s, fill(color));
     }
-    static String initials(String title) {
-        String[] parts = title.trim().split("[ ._:/-]+");
-        StringBuilder letters = new StringBuilder();
-        for (String word : parts)
-            if (!word.isEmpty() && letters.length() < 2)
-                letters.appendCodePoint(word.codePointAt(0));
-        if (letters.length() == 1 && title.length() >= 2)
-            letters.append(title.substring(1, 2));
-        return letters.toString().toUpperCase(Locale.ROOT);
-    }
-    static int sticker(String title, int fallback) {
-        String q = title.toLowerCase(Locale.ROOT);
-        switch (q) {
-            case "tank!": case "t8nks": case "danm8ku": case "dodge": return 6;
-            case "eaty the alien": case "red october v": case "moonwake": return 8;
-            case "tick": return 2;
-            case "knight": case "cave explorer": case "dvn8": return 4;
-            case "fuse": case "br8kout": case "mini lights out": case "pentris": return 7;
-            case "ghost escape": case "glitch ghost": case "an evening to die for": return 5;
-            case "flutter by": case "into the garlicscape": case "ordinary idle garden": return 9;
-            case "chipcross": case "kakuro": case "octo: a chip 8 story": case "wdl": return 3;
-            case "mato8": case "snek": case "mr worm": return 11;
-            case "mastermind": case "rps": return 0;
-            case "octo rancher": case "emberclutch": case "flightrunner": return 13;
-            case "pong": case "super pong": return 10;
-            default: break;
-        }
-        if (q.contains("dice") || q.contains("yahtzee") || q.equals("yatzy"))
-            return 0;
-        if (q.contains("traffic") || q.contains("motocross") || q.contains("kart") || q.contains("park") || q.contains("race") || q.contains("racing"))
-            return 1;
-        if (q.contains("music") || q.contains("piano") || q.contains("orchestr") || q.contains("rhythm"))
-            return 2;
-        if (q.contains("word") || q.contains("draw") || q.contains("doodle") || q.contains("tic-tac"))
-            return 3;
-        if (q.equals("delve") || q.equals("anguna") || q.contains("zelda") || q.contains("quest") || q.contains("sword") || q.contains("dungeon"))
-            return 4;
-        if (q.contains("love") || q.contains("th06"))
-            return 5;
-        if (q.contains("missile") || q.contains("lancer") || q.contains("strike") || q.contains("shooter") || q.contains("halo") || q.contains("doom"))
-            return q.contains("hive") ? 9 : 6;
-        if (q.contains("2048") || q.contains("sokoban") || q.contains("crate") || q.contains("box") || q.contains("block") || q.contains("craft"))
-            return 7;
-        if (q.contains("mars") || q.contains("gravity") || q.contains("space") || q.contains("star"))
-            return 8;
-        if (q.contains("bee") || q.contains("hive"))
-            return 9;
-        if (q.contains("pong"))
-            return 10;
-        if (q.contains("snake"))
-            return 11;
-        return new int[] {10, 12, 13, 14, 15}[Math.floorMod(fallback, 5)];
-    }
+
     private static final java.util.regex.Pattern SUFFIX =
             java.util.regex.Pattern.compile("(?i)([- ](3ds|nds|ds)( port)?| portable)$");
     static String displayTitle(Game g) {
@@ -275,73 +159,27 @@ final class Scene {
         return SUFFIX.matcher(title).replaceFirst("");
     }
     static void cover(Canvas c, Game g, RectF dst, float radius) {
-        int n = art(g);
-        int color = accent(g);
-        Path path = new Path();
-        path.addRoundRect(dst, radius, radius, Path.Direction.CW);
         c.save();
+        c.translate(dst.left, dst.top);
+        c.scale(dst.width() / 100, dst.height() / 100);
+        int a = accent(g);
+        Path path = new Path();
+        path.addRoundRect(0, 0, 100, 100, 20, 20, Path.Direction.CW);
         c.clipPath(path);
-        if (n >= 0 && tiles != null)
-            cell(c, tiles, 4, n, dst, true);
-        else {
-            // Generated locally for unsupplied artwork. Two titles always have independent seeds.
-            c.translate(dst.left, dst.top);
-            c.scale(dst.width() / 100f, dst.height() / 100f);
-            int hash = g == null ? 172 : g.key().hashCode();
-            Random rand = new Random(hash);
-            int dark = mix(color, NAVY, .55f), light = mix(color, WHITE, .38f);
-            c.drawRect(0, 0, 100, 100, gradient(0, 0, 78, 100, light, dark));
-            c.save();
-            c.rotate(rand.nextInt(90) - 45, 50, 50);
-            switch (Math.floorMod(hash, 4)) {
-                case 0:
-                    for (int i = -20; i < 130; i += 15)
-                        c.drawRoundRect(-50, i, 145, i + 6, 3, 3, fill(0x20ffffff));
-                    break;
-                case 1:
-                    for (int i = 0; i < 12; i++) {
-                        c.rotate(30, 50, 45);
-                        Path ray = new Path();
-                        ray.moveTo(50, 45);
-                        ray.lineTo(32, -46);
-                        ray.lineTo(62, -46);
-                        ray.close();
-                        c.drawPath(ray, fill(0x28ffffff));
-                    }
-                    break;
-                case 2:
-                    for (int j = -30; j < 140; j += 13)
-                        for (int i = -30; i < 140; i += 13) c.drawCircle(i, j, 3.8f, fill(0x36ffffff));
-                    break;
-                default:
-                    for (int j = -30; j < 140; j += 16)
-                        for (int i = -30; i < 140; i += 16)
-                            if (((j + i + 60) / 16) % 2 == 0)
-                                c.drawRect(i, j, i + 16, j + 16, fill(0x25ffffff));
-            }
-            c.restore();
-            String title = g == null ? "DuoDeck" : g.title;
-            c.save();
-            c.rotate(rand.nextInt(19) - 9, 50, 41);
-            if (stickers != null)
-                cell(c, stickers, 4, sticker(title, hash >> 5), new RectF(14, 3, 86, 75), true);
-            else
-                text(c, initials(title), 50, 45, 38, 77, WHITE, display, true);
-            c.restore();
-            spark(c, 13, 23, 6, WHITE);
-            spark(c, 86, 57, 5, 0xffffea9a);
-            String compact = compactName(g == null ? title : displayTitle(g));
-            pill(c, 4, 75, 92, 21, 10, 0xdf17253c);
-            float fs = Math.min(14, Math.max(10, 126f / Math.max(1, compact.length())));
-            text(c, compact, 50, 85, fs, 81, WHITE, black, true);
+        Bitmap b = Media.get(g);
+        c.drawRect(0, 0, 100, 100, gradient(0, 0, 65, 90, mix(surface, a, .12f), mix(surface, a, .38f)));
+        if (b != null) {
+            c.drawBitmap(b, null, fit(b, new RectF(0, 0, 100, 69)), bitmapPaint);
+            c.drawRect(0, 69, 100, 100, fill(surface));
+            lines(c, displayTitle(g), 50, 84, 86, 30, 14, 2, ink, black);
+        } else {
+            pill(c, 12, 11, 76, 20, 10, surface);
+            text(c, g.system, 50, 21, 12, 68, tint, black, true);
+            lines(c, displayTitle(g), 50, 60, 84, 49, 17, 3, ink, black);
+            pill(c, 38, 89, 24, 4, 2, mix(a, ink, .2f));
         }
         c.restore();
-        Paint edge = fill(0x65ffffff);
-        edge.setStyle(Paint.Style.STROKE);
-        edge.setStrokeWidth(dst.width() * .017f);
-        c.drawRoundRect(dst, radius, radius, edge);
     }
-    // Icon coordinate space is 32 units, independent of display density.
     static void icon(Canvas c, String key, float x, float y, float width, int color) {
         c.save();
         c.translate(x - width / 2, y - width / 2);

@@ -1,4 +1,4 @@
-param([switch]$Tests,[string]$Sdk=$env:ANDROID_HOME)
+param([switch]$Tests,[switch]$OnlyTests,[string]$OtaFixture,[string]$Sdk=$env:ANDROID_HOME)
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 if (!$Sdk) { $Sdk="$HOME/Android" }
@@ -20,7 +20,7 @@ if (!(Test-Path "$keys/release.jks")) {
 $secret=Get-Content "$keys/local.dpapi" | ConvertTo-SecureString
 $env:DECK_PASS=[Net.NetworkCredential]::new('', $secret).Password
 try {
-    foreach ($id in $(if ($Tests) {'DuoDeck','Tests'} else {'DuoDeck'})) {
+    foreach ($id in $(if ($OnlyTests) {'Tests'} elseif ($Tests) {'DuoDeck','Tests'} else {'DuoDeck'})) {
         $b="build/$id"
         if(Test-Path $b){
             $path=(Resolve-Path $b).Path
@@ -34,7 +34,13 @@ try {
             Invoke-BuildStep aapt2 link -I $android --manifest AndroidManifest.xml -A assets -o "$b/base.apk" "$b/res.zip"
             $java=Get-ChildItem src -Recurse -Filter *.java
         }else{
-            Invoke-BuildStep aapt2 link -I $android --manifest tests/AndroidManifest.xml -o "$b/base.apk"
+            if($OtaFixture){
+                New-Item -ItemType Directory "$b/fixtures" -Force|Out-Null
+                Copy-Item -LiteralPath $OtaFixture -Destination "$b/fixtures/upgrade.apk"
+                Invoke-BuildStep aapt2 link -I $android --manifest tests/AndroidManifest.xml -A "$b/fixtures" -o "$b/base.apk"
+            }else{
+                Invoke-BuildStep aapt2 link -I $android --manifest tests/AndroidManifest.xml -o "$b/base.apk"
+            }
             $java=Get-ChildItem tests -Filter *.java
             $cp+=";build/DuoDeck/classes"
         }

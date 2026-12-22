@@ -11,10 +11,9 @@ import org.json.*;
 
 /** Only anonymous, built-in public browse feeds. Never persist a raw response or candidate. */
 final class Offline {
-    private static final Pattern REJECT =
-            Pattern.compile("(?i)(://|^//"
-                            + "|www\\.|magnet:|https?%|[@?=&\\\\]|(?:token|bearer|apikey|password|signature)"
-                            + "\\b|[a-z0-9_-]{40})");
+    private static final Pattern REJECT = Pattern.compile("(?i)(://|^//"
+            + "|www\\.|magnet:|https?%|[@?=&\\\\]|(?:token|bearer|apikey|password|signature)"
+            + "\\b|[a-z0-9_-]{40})");
     final List<Game> games;
     final long time;
     Offline(List<Game> games, long time) {
@@ -47,6 +46,7 @@ final class Offline {
                 x.licence = "Niet opgegeven";
             x.description = safe(g.description, 300);
             x.offline = true;
+            x.mediaId = Media.id(g);
             result.add(x);
             if (result.size() >= 5000)
                 break;
@@ -75,7 +75,8 @@ final class Offline {
                             .put(g.version)
                             .put(g.licence)
                             .put(g.file)
-                            .put(g.description));
+                            .put(g.description)
+                            .put(g.mediaId));
         }
         require(a.length() > 0, "Lege catalogus. Vorige versie behouden.");
         byte[] bytes = utf(new JSONObject().put("v", 1).put("time", time).put("games", a).toString());
@@ -109,6 +110,8 @@ final class Offline {
                 g.licence = x.getString(4);
                 g.file = x.getString(5);
                 g.description = x.getString(6);
+                if (x.optString(7).matches("[a-f0-9]{64}"))
+                    g.mediaId = x.getString(7);
                 rows.add(g);
             }
             return new Offline(snapshot(rows), time);

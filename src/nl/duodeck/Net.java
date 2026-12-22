@@ -146,8 +146,11 @@ final class Net {
         c.setUseCaches(false);
         c.setConnectTimeout(12000);
         c.setReadTimeout(30000);
-        c.setRequestProperty("User-Agent", "DuoDeck/2.3 Android personal");
+        c.setRequestProperty("User-Agent", "DuoDeck/2.4 Android personal");
         c.setRequestProperty("Accept-Encoding", "identity");
+        if (u.getHost().equals("api.github.com")
+                && u.getPath().matches("/repos/chendo24/DuoDeck/releases/assets/[0-9]+"))
+            c.setRequestProperty("Accept", "application/octet-stream");
         if (bearer != null)
             c.setRequestProperty("Authorization", "Bearer " + bearer);
         try {
@@ -164,7 +167,9 @@ final class Net {
             InputStream input = code >= 400 ? c.getErrorStream() : code >= 300 ? null : c.getInputStream();
             return new Reply(code, c.getHeaderField("Location"), c.getContentType(), c.getContentLengthLong(),
                     input == null ? new ByteArrayInputStream(new byte[0]) : input) {
-                { retryAfter = c.getHeaderField("Retry-After"); }
+                {
+                    retryAfter = c.getHeaderField("Retry-After");
+                }
                 public void close() throws IOException {
                     try {
                         super.close();

@@ -10,19 +10,12 @@ import java.util.*;
 
 final class Files {
     static final long MAX = Long.MAX_VALUE / 100;
-    static final List<String> SYSTEMS = Arrays.asList(
-            "GB", "GBC", "GBA", "NES", "SNES", "N64", "DS", "3DS", "MD", "PSP", "PS1", "CHIP-8", "Overig");
-    static final String[] EXT = {"gb", "gbc", "gba", "nes", "sfc|smc", "z64|n64|v64", "nds", "3ds|3dsx|cia",
-            "md|gen", "cso|pbp", "chd|cue", "ch8", "zip|7z|iso|bin|pce|sms|gg|ngp|ws|wsc|a26|rom"};
+    static volatile List<String> SYSTEMS = Collections.emptyList();
     static String system(String name) {
-        String ext = name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
-        for (int i = 0; i < EXT.length; i++)
-            if (ext.matches(EXT[i]))
-                return SYSTEMS.get(i);
-        return null;
+        return Systems.formats.get(Systems.ext(name));
     }
     static boolean supported(String name) {
-        return name.contains(".") && system(name) != null;
+        return name.contains(".") && system(name) != null && !Systems.ext(name).matches("cue|gdi");
     }
     static String safe(String path) throws Problem {
         String name = path.substring(path.lastIndexOf('/') + 1).trim();
@@ -36,14 +29,30 @@ final class Files {
                         && "com.android.externalstorage.documents".equals(tree.getAuthority())
                         && DocumentsContract.isTreeUri(tree),
                 "Kies een lokale map op het toestel of de SD-kaart.");
-        return DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+        String root = DocumentsContract.getTreeDocumentId(tree), id = parentId(tree);
+        require((id.equals(root) || id.startsWith(root + "/")) && !id.contains("/../") && !id.endsWith("/.."),
+                "Onveilige map.");
+        return DocumentsContract.buildDocumentUriUsingTree(tree, id);
+    }
+    static String parentId(Uri tree) {
+        return tree.getPathSegments().size() == 4 ? DocumentsContract.getDocumentId(tree)
+                                                  : DocumentsContract.getTreeDocumentId(tree);
     }
     interface Progress {
         void update(int p) throws Exception;
-        default void check() throws Exception {}
-        default void prepare(Uri tree, String name) throws Exception {}
-        default void commit() throws Exception {}
-        default void complete() {}
+        default void check() throws Exception {
+        }
+        default int choose(List<String> games) throws Exception {
+            throw new Problem("Kies één spel.");
+        }
+        default void phase(String label) throws Exception {
+        }
+        default void prepare(Uri tree, String name) throws Exception {
+        }
+        default void commit() throws Exception {
+        }
+        default void complete() {
+        }
     }
     static void validate(byte[] bytes, int n, String name) throws Exception {
         if (n < 2)
@@ -122,8 +131,7 @@ final class Files {
         }
     }
     static void checkDestinationName(ContentResolver cr, Uri tree, String name) throws Exception {
-        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(
-                tree, DocumentsContract.getTreeDocumentId(tree));
+        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId(tree));
         String[] cols = {DocumentsContract.Document.COLUMN_DISPLAY_NAME};
         try (Cursor list = cr.query(children, cols, null, null, null)) {
             require(list != null, "Kan map niet lezen.");
@@ -134,8 +142,13 @@ final class Files {
     }
     static Uri save(ContentResolver cr, Uri tree, Box.Item item, Reply reply, Progress progress)
             throws Exception {
+        return saveAs(cr, tree, item.name, item.size, reply, progress);
+    }
+    static Uri saveAs(ContentResolver cr, Uri tree, String target, long expected, Reply reply,
+            Progress progress) throws Exception {
         Uri parent = directory(tree);
-        checkDestination(cr, tree, item);
+        checkSpace(cr, tree, expected);
+        checkDestinationName(cr, tree, target);
         progress.check();
         String name = "DuoDeck-" + UUID.randomUUID() + ".part";
         progress.prepare(tree, name);
@@ -148,13 +161,13 @@ final class Files {
                 if (out instanceof FileOutputStream) {
                     android.system.StructStatVfs stat =
                             android.system.Os.fstatvfs(((FileOutputStream) out).getFD());
-                    space(item.size, stat.f_bavail * stat.f_frsize);
+                    space(expected, stat.f_bavail * stat.f_frsize);
                 }
-                copy(reply, item.size, out, progress, item.name);
+                copy(reply, expected, out, progress, target);
             }
-            checkDestinationName(cr, tree, item.name);
+            checkDestinationName(cr, tree, target);
             progress.commit();
-            Uri saved = DocumentsContract.renameDocument(cr, part, item.name);
+            Uri saved = DocumentsContract.renameDocument(cr, part, target);
             require(saved != null, "De map ondersteunt hernoemen niet.");
             done = true;
             progress.complete();

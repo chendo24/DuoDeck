@@ -40,11 +40,24 @@ public final class Checks extends Instrumentation {
     public void onStart() {
         try {
             Context c = getTargetContext();
+            Systems.init(c);
+            Media.init(c);
+            if ("yes".equals(opts.getString("ota"))) {
+                new Advanced(this).ota(c);
+                return;
+            }
+            if (Build.MODEL.contains("SDK") && FAKE.equals(new Vault(c).get(Vault.ACCOUNT))
+                    && Transfer.prefs(c).getString("map.GB", "").contains("DuoDeckTest")) {
+                new Vault(c).remove(Vault.ACCOUNT);
+                Transfer.prefs(c).edit().remove("jobId").remove("local:GB flow").commit();
+                Transfer.recover(c);
+            }
             checkCatalog(c);
             checkPlus(c);
             checkBox();
             checkNew(c);
             checkStorage(c);
+            new Advanced(this).run(c);
             if ("yes".equals(opts.getString("live")))
                 checkOnline();
             if ("yes".equals(opts.getString("flow")))
@@ -145,7 +158,7 @@ public final class Checks extends Instrumentation {
         rejected("reject ROM type from metadata endpoint",
                 ()
                         -> new Net(new Fake(bytes("game")))
-                                   .meta("https://test.example/games.json", null, "", false));
+                                .meta("https://test.example/games.json", null, "", false));
         Fake custom = new Fake(json("{version:1,games:[{title:'test',system:'NES',link:'" + MAG + "'}]}"));
         Source customSource = pack("{version:1,sources:[{type:'catalog',name:'Private',url:'https://"
                 + "catalog.example/test.json'}]}")
@@ -191,7 +204,9 @@ public final class Checks extends Instrumentation {
         }
         ok(empty.urls.isEmpty(), "bad links never issue a network request");
         rejected("pack cannot change index endpoint",
-                () -> pack("{version:1,sources:[{name:'OpenEmu',type:'openemu',url:'https://x.test/a.json'}]}"));
+                ()
+                        -> pack("{version:1,sources:[{name:'OpenEmu',type:'openemu',url:'https://x.test/"
+                                + "a.json'}]}"));
         List<Game> makers = new ArrayList<>();
         for (Source s : src)
             if (s.type.equals("inline"))
@@ -215,11 +230,12 @@ public final class Checks extends Instrumentation {
         ok(fresh.version.equals("v99") && fresh.bytes == 99 && fresh.key().equals(g.key())
                         && versions.urls.equals(Collections.singletonList(
                                 "https://api.github.com/repos/" + g.project + "/releases/latest"))
-                        && versions.bearers.get(0) == null, "one anonymous release check, version updated");
+                        && versions.bearers.get(0) == null,
+                "one anonymous release check, version updated");
         for (String bad : new String[] {latest.replace("github.com", "example.com"),
                      latest.replace("v99", "../x"), latest.replace(g.file, "evil.apk"),
-                     latest.replace("prerelease:false", "prerelease:true"),
-                     latest.replace("uploaded", "new"), latest.replace("size:99", "size:0")})
+                     latest.replace("prerelease:false", "prerelease:true"), latest.replace("uploaded", "new"),
+                     latest.replace("size:99", "size:0")})
             rejected("release mismatch rejected", () -> Plus.latest(new Net(new Fake(json(bad))), g));
         rejected("GitHub metadata redirects blocked",
                 () -> Plus.latest(new Net(new Fake(redirect("https://example.com/a"))), g));
@@ -230,10 +246,11 @@ public final class Checks extends Instrumentation {
                 + x.author + "\" file=\"" + x.link + "\"/></games>";
         ok(Plus.openemu(xml, approved).size() == 1
                         && Plus.openemu(xml.replace("raw.githubusercontent.com", "wrong.test"), approved)
-                                   .isEmpty(), "OpenEmu requires reviewed filename, origin and author");
+                                .isEmpty(),
+                "OpenEmu requires reviewed filename, origin and author");
         rejected("OpenEmu rejects DTD", () -> Plus.openemu("<!DOCTYPE games>" + xml, approved));
-        Fake mixed = new Fake(redirect("https://x.test/games.xml"), json(
-                "{garlicscape:{title:'Into The GarlicScape',platform:'xochip',authors:['nobody']}}"));
+        Fake mixed = new Fake(redirect("https://x.test/games.xml"),
+                json("{garlicscape:{title:'Into The GarlicScape',platform:'xochip',authors:['nobody']}}"));
         rejected("index failure independent", () -> oe.fetch(new Net(mixed), null, ""));
         rejected("changed CHIP-8 author blocked", () -> ch.fetch(new Net(mixed), null, ""));
         ok(mixed.urls.equals(Arrays.asList(Plus.OPEN, Plus.CHIP)) && mixed.bearers.get(0) == null
@@ -241,13 +258,15 @@ public final class Checks extends Instrumentation {
                 "fixed public endpoints, no keys, local makers still usable");
         Game chip = Plus.selection(ch).get(0);
         ok("CHIP-8".equals(Files.system(chip.file)) && chip.file.endsWith(".ch8")
-                        && new Box.State(new JSONObject(READY.replace("test.gb", chip.file))).files.size() == 1,
+                        && new Box.State(new JSONObject(READY.replace("test.gb", chip.file))).files.size()
+                                == 1,
                 "CHIP-8 system and TorBox file selection");
         Fake failed = new Fake(json("{success:false,error:'UNSUPPORTED_SITE'}"));
         rejected("TorBox refuses raw CHIP-8 link",
                 () -> new Box(new Net(failed), FAKE).submit(chip.link, null));
         ok(failed.urls.size() == 1 && failed.urls.get(0).equals(API + "webdl/createwebdownload")
-                        && failed.forms.get(0).contains(enc(chip.link)), "no CHIP-8 origin request or fallback");
+                        && failed.forms.get(0).contains(enc(chip.link)),
+                "no CHIP-8 origin request or fallback");
         rejected("HTML is not CHIP-8", () -> Files.validate(utf("<html>"), 6, "sample.ch8"));
     }
     void checkBox() throws Exception {
@@ -330,9 +349,8 @@ public final class Checks extends Instrumentation {
         ok(git.urls.size() == 1 && git.urls.get(0).equals(API + "webdl/createwebdownload")
                         && git.forms.get(0).endsWith("link=" + enc(ASSET)),
                 "single GitHub asset URL goes only to TorBox, no source connection");
-        for (String bad : new String[] {ASSET.replace("test.nds", "test.apk"),
-                     ASSET.replace("/v1/", "/../"), ASSET + "?unsafe=1",
-                     ASSET.replace("github.com", "user@github.com")})
+        for (String bad : new String[] {ASSET.replace("test.nds", "test.apk"), ASSET.replace("/v1/", "/../"),
+                     ASSET + "?unsafe=1", ASSET.replace("github.com", "user@github.com")})
             rejected("invalid release", () -> new Box(new Net(new Fake()), FAKE).submit(bad, null));
         Fake refused = new Fake(json("{success:false,error:'UNSUPPORTED_SITE'}"));
         rejected("GitHub hoster failure", () -> new Box(new Net(refused), FAKE).submit(ASSET, null));
@@ -373,6 +391,7 @@ public final class Checks extends Instrumentation {
             Box.Item item = new Box.Item(new JSONObject().put("name", name).put("size", 4).put("id", 0));
             ContentResolver cr = c.getContentResolver();
             checkRecovery(c, tree);
+            new Advanced(this).storage(c, tree);
             String chip = "test-" + UUID.randomUUID() + ".ch8";
             Box.Item ch8 = new Box.Item(new JSONObject().put("name", chip).put("size", 4).put("id", 1));
             Uri chipUri = Files.save(cr, tree, ch8, bytes("TEST"), p -> {});
@@ -440,8 +459,7 @@ public final class Checks extends Instrumentation {
                 Remote r = (Remote) m.second.getChildAt(0);
                 ok(r.isFocusableInTouchMode() && r.isFocused(), "companion keeps key focus");
                 android.view.ViewGroup card = (android.view.ViewGroup) r.getChildAt(0);
-                android.view.ViewGroup arrows = (android.view.ViewGroup) card.getChildAt(1);
-                arrows.getChildAt(2).performClick();
+                r.choices.performItemClick(r.choices.getChildAt(1), 1, 1);
             });
         } else
             runOnMainSync(() -> press(m, 20));
@@ -828,7 +846,8 @@ public final class Checks extends Instrumentation {
                     m.onNewIntent(new Intent(Intent.ACTION_VIEW, Uri.parse(Plus.LINK)));
                     ok(m.current != null && m.current.isShowing()
                                     && m.current.getButton(-1).getText().toString().equals("Sluiten")
-                                    && gen == m.generation, "known pack shows no activation action");
+                                    && gen == m.generation,
+                            "known pack shows no activation action");
                     m.current.dismiss();
                 });
                 awaitUi(() -> m.current == null, "close plus");
@@ -884,6 +903,7 @@ public final class Checks extends Instrumentation {
                 android.provider.DocumentsContract.deleteDocument(c.getContentResolver(), saved);
             }
             ok(!Transfer.local(c).contains(g.key()), "missing file no longer marked as saved");
+            new Advanced(this).transaction(c, m, tree);
             checkCancel(c, m, tree);
         } finally {
             runOnMainSync(() -> {
@@ -918,6 +938,7 @@ public final class Checks extends Instrumentation {
             for (Source s : pack(new String(read(in, MB), "UTF-8")))
                 initial.add(s.type.equals("universal") ? ud : s.fetch(net, null, ""));
         }
+        new Advanced(this).art(initial, feeds);
         int base = filter(initial, "", "Alles", Collections.emptySet()).size();
         initial.addAll(feeds);
         int merged = filter(initial, "", "Alles", Collections.emptySet()).size();

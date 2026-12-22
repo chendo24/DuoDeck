@@ -17,7 +17,7 @@ final class Sheets {
     private final Main m;
     final float density;
     final int margin;
-    java.lang.ref.WeakReference<View> welcomeArt = new java.lang.ref.WeakReference<>(null);
+
     Sheets(Main m) {
         this.m = m;
         density = m.getResources().getDisplayMetrics().density;
@@ -28,12 +28,22 @@ final class Sheets {
     }
     static String symbol(String key) {
         String k = key.toLowerCase(Locale.ROOT);
+        if (k.equals("screenscraper"))
+            return "screen";
+        if (k.startsWith("verder via torbox") || k.startsWith("kies uit mijn torbox"))
+            return "download";
+        if (k.startsWith("ververs voor beschikbaarheid"))
+            return "search";
+        if (k.equals("alleen informatie"))
+            return "info";
         if (k.contains("favoriet"))
             return "liked";
         if (k.contains("zoek") || k.contains("controleren"))
             return "search";
-        if (k.contains("sleutel") || k.contains("code"))
+        if (k.contains("sleutel") || k.contains("code") || k.contains("token"))
             return "lock";
+        if (k.contains("update") || k.contains("bijwerken"))
+            return "download";
         if (k.contains("thema"))
             return "moon";
         if (k.contains("scherm"))
@@ -129,33 +139,13 @@ final class Sheets {
         }
     }
     View head(String title, Game g) {
-        boolean welcome = title.startsWith("Welkom");
         LinearLayout container = line(true);
         container.setPadding(margin, dp(19), margin, dp(12));
         LinearLayout heading = line(false);
         container.addView(heading, -1, -2);
-        if (welcome) {
-            View art = new View(m) {
-                @Override
-                protected void onDraw(Canvas c) {
-                    int s = getWidth();
-                    for (int i = 0; i < 3; i++) {
-                        Game game = new Game(
-                                new String[] {"Annalog", "Pocket Dragster", "Waternet"}[i], "GB", "");
-                        float x = dp(17 + i * 20), y = i == 1 ? dp(18) : dp(23);
-                        float r = dp(15);
-                        c.save();
-                        c.rotate((i - 1) * 11, x, y);
-                        pill(c, x - r - 3, y - r - 3, 2 * r + 6, 2 * r + 6, dp(7), WHITE);
-                        cover(c, game, new RectF(x - r, y - r, x + r, y + r), dp(6));
-                        c.restore();
-                    }
-                }
-            };
-            heading.addView(art, dp(76), dp(43));
-            welcomeArt = new java.lang.ref.WeakReference<>(art);
-        } else
+        {
             heading.addView(new Glyph(title, g), dp(g == null ? 38 : 68), dp(g == null ? 38 : 68));
+        }
         LinearLayout labels = line(true);
         labels.setPadding(dp(13), 0, 0, 0);
         TextView headingText = label(title, display, g == null ? 23 : 22, ink);
@@ -195,7 +185,11 @@ final class Sheets {
         }
         return container;
     }
+    String title;
+    Game game;
     AlertDialog.Builder builder(String title, Game game) {
+        this.title = title;
+        this.game = game;
         return new AlertDialog
                 .Builder(m,
                         night ? android.R.style.Theme_Material_Dialog_Alert
@@ -220,9 +214,7 @@ final class Sheets {
                 row.setMinimumHeight(dp(48));
                 String[] parts = labels.get(i).split("\n", 2);
                 String name = parts[0].replace("＋   ", "").replace("★   ", "").replace("☆   ", "");
-                String glyph = games && i < labels.size() - 1 && !name.contains("zoeken")
-                            ? "download" : name;
-                row.addView(new Glyph(glyph, null), dp(29), dp(29));
+                row.addView(new Glyph(name, null), dp(29), dp(29));
                 LinearLayout copy = line(true);
                 copy.setPadding(dp(11), 0, dp(6), 0);
                 TextView caption = label(name, bold, 16, ink);

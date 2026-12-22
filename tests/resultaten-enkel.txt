@@ -134,60 +134,130 @@ PASS 132  5 GiB disc size
 PASS 133  process-death journal replayed
 PASS 134  journalled part removed
 PASS 135  unrelated part untouched
-PASS 136  CHIP-8 SAF write, rename and readback
-PASS 137  cancelled SAF transfer
-PASS 138  SAF write, rename and readback
-PASS 139  no overwrite
-PASS 140  live Universal-DB metadata
-PASS 141  live OpenEmu XML, 6 reviewed games
-PASS 142  live CHIP-8 Archive JSON, 55 reviewed games
-PASS 143  Homebrew Plus alone, 103 games by title and system
-PASS 144  90 distinct title strings across 8 systems
-PASS 145  search new DS titles independently
-PASS 146  start pack 170, merged 273, 103 new groups
-PASS 147  live GitHub latest release metadata
-PASS 148  live Homebrew Hub search
-PASS 149  live Homebrew Hub page 2
-PASS 150  real grid measured
-PASS 151  display console on matching shortened titles
-PASS 152  right, down by number of columns
-PASS 153  up, left to first tile
-PASS 154  first page remains valid
-PASS 155  page ten reached using R2
-PASS 156  down from edge clamps to last tile in short row
-PASS 157  cannot select empty tile beyond last result
-PASS 158  entire bottom toolbar accessible from partial last row
-PASS 159  up restores previous tile
-PASS 160  B leaves toolbar
-PASS 161  L2 returns to previous page
-PASS 162  A opens game versions
-PASS 163  B closes game sheet
-PASS 164  X opens search input
-PASS 165  Select opens downloads
-PASS 166  Start opens settings
-PASS 167  Dutch size and version in game selection
-PASS 168  version prefix not duplicated
-PASS 169  plus sources installed
-PASS 170  repeat install is a no-op
-PASS 171  invalid warm intent ignored
-PASS 172  known pack shows no activation action
-PASS 173  touch-mode list gets visible focus before A
-PASS 174  list and controller agree on second option
-PASS 175  one A gesture with repeat activates precisely the visible row once
-PASS 176  no implicit confirmation of follow-up dialog
-PASS 177  B dismisses without confirming
-PASS 178  input retains editor focus in touch mode
-PASS 179  account linked, choice resumed without automatic submission
-PASS 180  explicit action, then create and status only
-PASS 181  no requestdl before confirming save
-PASS 182  complete flow, CDN redirect through to SAF readback
-PASS 183  saved marker verified against SAF size and name
-PASS 184  missing file no longer marked as saved
-PASS 185  UIDT continues while both app windows are in the background
-PASS 186  Android UIDT service started on API 34+
-PASS 187  stale notification cannot cancel another transfer
-PASS 188  cancel never opens another download
-PASS 189  clean cancel removes part marker
-PASS 190  cancelled file never published
-OK 190 tests
+PASS 136  single ZIP flattened and SAF readback
+PASS 137  no overwriting extracted ROM
+PASS 138  wrong system
+PASS 139  multi-game explicit choice required
+PASS 140  only chosen ZIP member
+PASS 141  CUE and BIN together in published directory
+PASS 142  cue escape
+PASS 143  duplicate name
+PASS 144  blocked member ../a.gb
+PASS 145  blocked member /a.gb
+PASS 146  blocked member C:/a.gb
+PASS 147  blocked member a\b.gb
+PASS 148  blocked member .hidden/a.gb
+PASS 149  blocked member game.apk
+PASS 150  blocked member game.zip
+PASS 151  blocked member a%2fb.gb
+PASS 152  compression bomb rejected
+PASS 153  CRC mismatch
+PASS 154  Unix symlink
+PASS 155  cancel during extraction
+PASS 156  cancel and corruption did not publish
+PASS 157  arcade ZIP kept intact
+PASS 158  console override before root
+PASS 159  root creates and reuses system directory
+PASS 160  custom console inherits NES formats and stores in subdirectory
+PASS 161  lost tree grant
+PASS 162  CHIP-8 SAF write, rename and readback
+PASS 163  cancelled SAF transfer
+PASS 164  SAF write, rename and readback
+PASS 165  no overwrite
+PASS 166  distinct action icons for single and dual controls
+PASS 167  88 platforms including Other, 79 verified ScreenScraper mappings
+PASS 168  canonical aliases
+PASS 169  ambiguous files and incompatible console
+PASS 170  no standalone descriptors or APK
+PASS 171  arcade default preserved
+PASS 172  real ZIP allowed, TorBox whole-pack ZIP excluded
+PASS 173  ScreenScraper ROM identification and localised metadata, remote URL ignored
+PASS 174  wrong size
+PASS 175  wrong filename
+PASS 176  wrong CRC32
+PASS 177  ambiguous selection kept, wrong platform excluded
+PASS 178  identity scoped by release and retained offline
+PASS 179  image URI cannot reach file
+PASS 180  wrong image host
+PASS 181  encoded image traversal
+PASS 182  no image redirects
+PASS 183  no fake bitmap
+PASS 184  oversized bitmap
+PASS 185  stable upgrade version order
+PASS 186  private release flow and anonymous redirected asset
+PASS 187  bad SHA256
+PASS 188  public repository
+PASS 189  different owner
+PASS 190  repo alias
+PASS 191  release prerelease
+PASS 192  release asset alias
+PASS 193  redirect different repo
+PASS 194  redirect host boundary
+PASS 195  release redirect chain
+PASS 196  wrong package
+PASS 197  wrong signing certificate
+PASS 198  wrong version code
+PASS 199  wrong version name
+PASS 200  invalid APK
+PASS 201  identical signed app refused
+PASS 202  live Universal-DB metadata
+PASS 203  live OpenEmu XML, 6 reviewed games
+PASS 204  live CHIP-8 Archive JSON, 55 reviewed games
+PASS 205  Homebrew Plus alone, 103 games by title and system
+PASS 206  90 distinct title strings across 8 systems
+PASS 207  search new DS titles independently
+PASS 208  start pack 170, merged 273, 103 new groups
+PASS 209  live Homebrew Hub search
+PASS 210  live Homebrew Hub page 2
+PASS 211  real grid measured
+PASS 212  display console on matching shortened titles
+PASS 213  right, down by number of columns
+PASS 214  up, left to first tile
+PASS 215  first page remains valid
+PASS 216  page ten reached using R2
+PASS 217  down from edge clamps to last tile in short row
+PASS 218  cannot select empty tile beyond last result
+PASS 219  entire bottom toolbar accessible from partial last row
+PASS 220  up restores previous tile
+PASS 221  B leaves toolbar
+PASS 222  L2 returns to previous page
+PASS 223  A opens game versions
+PASS 224  B closes game sheet
+PASS 225  X opens search input
+PASS 226  Select opens downloads
+PASS 227  Start opens settings
+PASS 228  Dutch size and version in game selection
+PASS 229  version prefix not duplicated
+PASS 230  plus sources installed
+PASS 231  repeat install is a no-op
+PASS 232  invalid warm intent ignored
+PASS 233  known pack shows no activation action
+PASS 234  touch-mode list gets visible focus before A
+PASS 235  list and controller agree on second option
+PASS 236  one A gesture with repeat activates precisely the visible row once
+PASS 237  no implicit confirmation of follow-up dialog
+PASS 238  B dismisses without confirming
+PASS 239  input retains editor focus in touch mode
+PASS 240  account linked, choice resumed without automatic submission
+PASS 241  explicit action, then create and status only
+PASS 242  no requestdl before confirming save
+PASS 243  complete flow, CDN redirect through to SAF readback
+PASS 244  saved marker verified against SAF size and name
+PASS 245  missing file no longer marked as saved
+PASS 246  no ZIP ticket before confirmation
+PASS 247  TorBox ZIP only, selected file ID and anonymous CDN hop
+PASS 248  background ZIP choice to SAF, readback and authentic local marker
+PASS 249  no ZIP left on storage
+PASS 250  ScreenScraper route with own synthetic credentials
+PASS 251  ScreenScraper redirect refused
+PASS 252  no third-party query or account bearer
+PASS 253  remember match per version and platform
+PASS 254  manual unlink
+PASS 255  UIDT continues while both app windows are in the background
+PASS 256  Android UIDT service started on API 34+
+PASS 257  stale notification cannot cancel another transfer
+PASS 258  cancel never opens another download
+PASS 259  clean cancel removes part marker
+PASS 260  cancelled file never published
+OK 260 tests
 

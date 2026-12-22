@@ -1,0 +1,88 @@
+GB|Game Boy|9|gb,dmg,sgb|game-boy|nintendo gameboy
+GBC|Game Boy Color|10|gbc|game-boy-color|nintendo game boy color
+GBA|Game Boy Advance|12|gba|game-boy-advance|nintendo game boy advance
+NES|Nintendo Entertainment System|3|nes,unf,unif|nes|famicom
+SNES|Super Nintendo|4|sfc,smc,fig|super-nintendo|super famicom,snes,sfc
+N64|Nintendo 64|14|z64,n64,v64|nintendo-64|n64dd
+DS|Nintendo DS|15|nds,dsi|nintendo-ds|nds,dsi
+3DS|Nintendo 3DS|17|3ds,3dsx,cia,cci,cxi|nintendo-3ds|n3ds,ctr
+GC|GameCube|13|gcm,rvz,gcz,iso|gamecube|nintendo gamecube,gcn
+Wii|Nintendo Wii|16|wbfs,rvz,gcz,wia,iso|nintendo-wii|wii
+WiiU|Wii U|18|wua,wud,wux|wii-u|nintendo wii u
+Switch|Nintendo Switch|225|nsp,xci||nx
+VB|Virtual Boy|11|vb,vboy|nintendo-virtual-boy|
+PokeMini|Pokémon Mini|211|min|nintendo-pokemon-mini|pokemini
+Satellaview|Satellaview|107|bs||
+FDS|Famicom Disk System|106|fds||
+PS1|PlayStation|57|pbp,chd,cue,iso,bin,img|playstation|psx,ps,playstation 1,sony playstation
+PS2|PlayStation 2|58|chd,cso,iso,bin,cue|playstation-2|sony playstation 2
+PS3|PlayStation 3|59|iso|ps3|
+PS4|PlayStation 4|60|iso|playstation-4|
+PSP|PlayStation Portable|61|cso,pbp,iso,zso|playstation-portable|sony psp
+Vita|PlayStation Vita|62|iso|ps-vita|psvita
+Xbox|Xbox|32|iso,xiso|xbox|microsoft xbox
+Xbox360|Xbox 360|33|iso|xbox-360|microsoft xbox 360
+XboxOne|Xbox One|34|iso||
+MD|Mega Drive|1|md,gen,smd,bin|sega-genesis|sega megadrive,genesis,gen
+SMS|Master System|2|sms|sega-master-system|
+GG|Game Gear|21|gg|sega-game-gear|
+SG1000|SG-1000|109|sg|sega-sg-1000|
+Pico|Sega Pico|250|bin|sega-pico|
+32X|Mega Drive 32X|19|32x,bin|32x|sega 32x
+MegaCD|Mega-CD|20|bin,cue,chd,iso|sega-cd|
+Saturn|Sega Saturn|22|bin,cue,chd,iso|sega-saturn|ss
+DC|Dreamcast|23|gdi,cdi,chd,bin,cue|dreamcast|sega dreamcast
+Naomi|Sega Naomi|56|dat,bin,chd|sega-naomi|!arcade
+Naomi2|Sega Naomi 2|230|dat,bin,chd||!arcade
+Lindbergh|Sega Lindbergh|0|iso|lindbergh|!arcade
+RingEdge|Sega RingEdge|0|iso|sega-ringedge|!arcade
+RingEdge2|Sega RingEdge 2|0|iso|sega-ringedge-2|!arcade
+A2600|Atari 2600|26|a26,bin|atari-2600|vcs
+A5200|Atari 5200|40|a52,bin||
+A7800|Atari 7800|41|a78,bin|atari-7800|
+Jaguar|Atari Jaguar|27|j64,jag,rom|atari-jaguar|
+Lynx|Atari Lynx|28|lnx,lyx||
+AtariST|Atari ST|42|st,msa,stx||
+PCE|PC Engine|31|pce|turbografx|tg16,turbografx16
+PCECD|PC Engine CD|114|cue,chd,bin,iso|turbografx-cd|tgcd
+PCFX|PC-FX|72|cue,chd,bin|nec-pc-fx|
+PC98|NEC PC-9801|208|d88,fdi,hdi,hdm|nec-pc-9801|pc9801
+NeoGeo|Neo Geo MVS|68|neo|neo-geo|!arcade,mvs
+AES|Neo Geo AES|142|neo|neo-geo-aes|!arcade
+NeoCD|Neo Geo CD|70|cue,chd,bin,iso|neo-geo-cd|neogeocd
+NGP|Neo Geo Pocket|25|ngp||
+NGPC|Neo Geo Pocket Color|82|ngc,ngpc|snk-neo-geo-pocket-color|
+MAME|MAME|75|chd|mame|!arcade,arcade
+FBNeo|FinalBurn Neo|0|chd||!arcade,finalburn alpha,fba
+CPS1|Capcom Play System|6|chd||!arcade
+CPS2|Capcom Play System 2|7|chd||!arcade
+CPS3|Capcom Play System 3|8|chd||!arcade
+Atomiswave|Atomiswave|53|dat,bin||!arcade
+TeknoParrot|TeknoParrot|269|iso|teknoparrot|!arcade
+3DO|3DO|29|chd,iso,bin,cue|3do|
+CDi|Philips CD-i|133|chd,cue,bin,iso|philips-cd-i|
+Amiga|Amiga|64|adf,adz,ipf,hdf|amiga|commodore amiga
+C64|Commodore 64|66|d64,t64,crt,tap||
+CPC|Amstrad CPC|65|dsk,cdt,sna||
+MSX|MSX|113|rom,mx1,dsk,cas|microsoft-msx|
+MSX2|MSX2|116|rom,mx2,dsk,cas|microsoft-msx2|
+FMTowns|FM Towns Marty|253|cue,bin,iso,chd|fujitsu-fm-towns-marty|fmtowns
+X1|Sharp X1|220|d88,2d,tap|sharp-x1|
+X68000|Sharp X68000|79|dim,xdf,hdm,d88|sharp-x68000|
+WS|WonderSwan|45|ws||
+WSC|WonderSwan Color|46|wsc||
+GP32|GamePark GP32|101|gxb|gamepark-gp32|
+NGage|Nokia N-Gage|30|n-gage|nokia-n-gage|
+J2ME|Java ME|302||j2me|!arcade
+OUYA|Ouya|0||ouya|!arcade
+Win|Windows|138|iso,bin,cue|windows|pc
+Archimedes|Acorn Archimedes|84|adf,adl||
+RPGXP|RPG Maker XP|0|||!arcade
+Win3|Windows 3.x|136|img,iso|windows-3x|
+DOS|MS-DOS|135|img,iso,cue,bin||
+OpenBOR|OpenBOR|214|pak|openbor|
+MUGEN|M.U.G.E.N|0||mugen|!arcade
+ScummVM|ScummVM|123|iso|scummvm|!arcade
+ZX|ZX Spectrum|76|tap,tzx,z80,sna||
+CHIP-8|CHIP-8|0|ch8||schip,xochip
+Overig|Overig|0|rom,bin,iso,cue,chd||other

@@ -1,84 +1,67 @@
-# DuoDeck 2.3 voor de Retroid Pocket Duo
+# DuoDeck 2.4 voor de Retroid Pocket Duo
 
-**[Installeer DuoDeck 2.3 via de privérelease](https://github.com/chendo24/DuoDeck/releases/tag/v2.3)** · [Lokale overdracht vanaf Windows](Naar-Retroid.cmd) · [Voorbeeldpakket](assets/start.json) · [Testverslag](TESTS.md)
-
-DuoDeck is een persoonlijke, Nederlandstalige catalogus voor eigen spellen en toegestane homebrew. Je kiest zelf de bronnen. Alleen je eigen TorBox-account verwerkt downloads. De app bevat geen ROM’s en start geen emulator.
+[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v2.4/DuoDeck.apk) · [Privérelease en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v2.4) · [Eén scherm](screenshots/enkel.png) · [Donker thema](screenshots/duo-donker.png)
 
 ![DuoDeck op twee Android-schermen](screenshots/duo.png)
 
-## Installeren of bijwerken
+## Beginnen
 
-Open op de Retroid de [release van 2.3](https://github.com/chendo24/DuoDeck/releases/tag/v2.3) en meld je zo nodig aan met je eigen GitHub-account met leestoegang. Open onder **Assets** het bestand **DuoDeck.apk**. De SHA-256 staat daar apart. De bronarchieven zijn bedoeld voor ontwikkelaars.
+1. Meld je met toegang tot de privérepo aan op GitHub. Kies **DuoDeck.apk** en bevestig de Android-installatie. Geef de browser of bestandsbeheerder zo nodig tijdelijk toestemming om apps te installeren. Laat je bestaande versie staan om instellingen, mappen, bronnen en favorieten te behouden.
+2. Kies bij een nieuwe installatie **Startpakket**. Voeg voor [acht extra bronnen](HOMEBREW-PLUS.md) de link `duodeck://packs/homebrew-plus` toe in **Start → Bronnen → Bron toevoegen → Plak een bronlink**. Controleer het overzicht en kies **Toevoegen**. Het keuzemenu bevat ook **Homebrew Plus**. Een herhaalde import laat bestaande keuzes staan.
+3. Kies **Start → ROM-mappen → Hoofdmap kiezen**. Maak bijvoorbeeld een lokale map Games op het apparaat of de SD-kaart. Bij het bewaren maakt DuoDeck zo nodig Games/GB, Games/DS enzovoort. Kies **Alle systemen** voor een aparte map of ZIP-voorkeur. Een eigen systeemmap krijgt altijd voorrang. Geef de map opnieuw vrij als Android de toegang verliest.
+4. Koppel je persoonlijke account via **Start → TorBox**. Kies een spel en controleer de versie en het bestand. Bevestig eerst de opdracht aan TorBox en daarna de lokale opslag. Alleen eigen of toegestane bestanden. Bij een niet-ondersteunde link of host stopt de app.
+5. Bij een onderbreking kies je in **Downloads** opnieuw een bestand. DuoDeck vraagt een nieuw ticket op voor de bestaande opdracht. Lokale overdrachten beginnen dan bij nul. Op Android 14 en hoger kan de bevestigde overdracht op de achtergrond doorgaan. Laat de app voor ZIP-keuzes open. Houd op Android 11–13 de app tijdens het opslaan open.
 
-Heb je DuoDeck 1.0, 2.0, 2.1 of 2.2 van deze pc al? Open de nieuwe APK, kies **Bijwerken** en laat de oude installatie staan. De ondertekening is gelijk en de bestaande bronnen, sleutels, mappen en favorieten blijven in de appgegevens.
+Een alternatief voor installatie is USB of de losse Windows-zip. Pak de hele zip uit en open **Naar-Retroid.cmd** met Python 3 en Tk beschikbaar. Gebruik een vertrouwd privénetwerk. Alleen de APK is maximaal tien minuten via het getoonde willekeurige lokale HTTP-adres bereikbaar. Sluit het venster om eerder te stoppen. De overdrachtshulp is alleen voor de app.
 
-1. **Als alternatief op dezelfde vertrouwde thuiswifi** kun je op deze pc dubbelklikken op `Naar-Retroid.cmd`. Open op de Retroid de getoonde tijdelijke link of scan de QR-code met je telefoon en geef de link privé door. Kies bij meerdere netwerkadressen het adres van de pc op je thuisnetwerk.
-2. Open `DuoDeck.apk` en kies **Installeren**. Geef zo nodig alleen de gebruikte browser of bestandsbeheerder tijdelijk toestemming voor installatie uit deze bron. Je kunt die na installatie weer intrekken.
-3. Start DuoDeck en kies **Startpakket**. Je krijgt vijf open games en twee online catalogi. Een TorBox-account is pas nodig als je een bestand opvraagt.
+## Je spellen herkennen
 
-Ook zonder wifi-overdracht kun je `DuoDeck.apk` via USB naar Downloads kopiëren en op de Retroid openen. Alleen deze APK is nodig. `Tests.apk` is uitsluitend voor de testemulator.
+In de test gaven het startpakket en Homebrew Plus samen 273 unieke combinaties van titel en systeem. Bij 245 daarvan kon de emulator zonder account een echt spelbeeld openen. De overige tegels tonen de titel en het systeem. Iedere afbeelding komt uit de betreffende bron of het makerproject. Het gaat om een mix van schermafbeeldingen, titelschermen, pictogrammen en hoezen. Het aantal kan veranderen. De app bevat geen ROM's of gegenereerde spelillustraties.
 
-Gebruik voor de Windows-hulp het lokaal meegeleverde zipbestand of plaats de release-APK na het klonen in `dist/DuoDeck.apk`. De Windows-hulp gebruikt de aanwezige Python 3 met Tk en een meegeleverde lokale QR-bibliotheek. Na handmatig starten deelt deze alleen de APK gedurende maximaal tien minuten via een willekeurig lokaal HTTP-adres. Er is geen upload. Sluit het venster om eerder te stoppen. Gebruik dit uitsluitend op vertrouwde privéwifi. Windows Firewall of wifi-isolatie kan de koppeling blokkeren. Gebruik dan USB. [SHA-256 bij de release](https://github.com/chendo24/DuoDeck/releases/tag/v2.3).
+**Start → ScreenScraper** biedt aanvullende metadata met eigen, geautoriseerde toegang. Vraag via het [ScreenScraper-forum](https://www.screenscraper.fr/webapi2.php) ontwikkelaarstoegang en toestemming voor privégebruik. Vul in de app je ontwikkelaars-ID en wachtwoord in, gevolgd door je persoonlijke gebruikersnaam en wachtwoord. Kies **Verbinding testen**. De gegevens worden versleuteld op het toestel bewaard.
 
-## Acht bronnen in één keer
+Kies een spel → **ScreenScraper** → de juiste versie. Zoek op naam of, bij bekende bestandsgrootte en controlesom, op bestand. Controleer de spelnaam, het systeem en de vermelde identificatie. Bevestig de gewenste match of ga terug. Met **Koppeling wissen** herstel je de bronweergave. Een koppeling hoort bij die versie. De oorspronkelijke titel, de bestandsnaam en je favorieten blijven intact. Er is geen achtergrondscan van je ROM-mappen.
 
-Kopieer `duodeck://packs/homebrew-plus` naar **Start → Bronnen → Bron toevoegen → Plak een bronlink** en kies **Toevoegen**. Je kunt op diezelfde plek ook direct **Homebrew Plus** kiezen. Vanuit een andere Android-app kan de exacte koppeling het overzicht openen. Er wordt nooit vanzelf een bron ingeschakeld of een spel opgehaald.
+## Systemen en archieven
 
-Bij de meting leverden zes makerselecties, OpenEmu en CHIP-8 Archive samen 103 combinaties van spel en systeem. Het startpakket groeide van 170 naar 273 tegels. Bij de makerselecties controleert **Nieuwste versie zoeken** desgewenst één GitHub-project. De twee overige indexen worden bij het verversen uitgelezen. Voor elke download is toestemming nodig en moet TorBox de link accepteren. [Bekijk de selectie en voorwaarden](HOMEBREW-PLUS.md) · [Pakketbestand](assets/homebrew-plus.json) · [QR-code](screenshots/homebrew-plus-qr.png) · [Schermen](screenshots/homebrew-plus.png)
+Er zijn 87 benoemde systemen en **Overig**. Alle 88 categorieën zijn doorzoekbaar, ook zonder spelbron. Je kunt zelf een systeem met de formaten van een bestaand systeem toevoegen. Bij 79 categorieën is een ScreenScraper-nummer bekend. De indeling geeft geen garantie dat er voor elk systeem spellen beschikbaar zijn of dat ze op de handheld draaien. DuoDeck voert niets uit.
 
-## Een spel bewaren
+- **ZIP uitpakken** zet een enkel spel direct in de systeemmap. Je kiest één bestand als er meerdere passende spellen zijn. Een enkele CUE met bijbehorende BIN-, ISO- of IMG-tracks uit dezelfde map blijft samen in een eigen submap. Onveilige verwijzingen en bij elkaar horende bestanden met dubbele namen worden geweigerd.
+- **ZIP bewaren** houdt de gecontroleerde ZIP intact. Dit is onder meer de standaard voor arcade. 7z blijft altijd een archief. Kies bij een onduidelijk formaat als ZIP, ISO of BIN zelf een systeem wanneer de bron dat niet opgeeft.
+- Voor ZIP is tijdelijke vrije ruimte op de interne opslag nodig. De bovengrens is net onder 4 GiB gecomprimeerd en maximaal 8 GiB aan leden. De app weigert onder meer ZIP64, versleutelde of geneste archieven, meer dan 256 vermeldingen, verdachte compressie en onbekende bestandscombinaties. Uitpakken accepteert maximaal 64 spelbestanden. Meerdere CUE's, losse CUE/GDI en complexe multidiscsets vallen buiten deze versie. Grote losse discbestanden kunnen wel rechtstreeks vanuit TorBox naar de gekozen map stromen.
+- **Op apparaat** verschijnt na succesvolle opslag. De app controleert geregistreerde bestanden op naam en omvang. Bij een fout of een bestaande naam stopt de opslag. Een vinkje is geen controle van de emuleerbaarheid.
 
-1. Selecteer een titel en open een versie. **Verder via TorBox** opent de koppeling of bevestiging. **Nog te controleren** betekent dat de bron een mogelijke link heeft. **Alleen info** betekent dat er geen bruikbare link is. **Mijn TorBox** zijn beschikbare bestanden uit je eigen bibliotheek.
-2. Kies bij de eerste download **Met apparaatcode**. Open [tor.box/link](https://tor.box/link) op je telefoon en voer de getoonde code in. Of voer je persoonlijke API-sleutel uitsluitend lokaal in DuoDeck in. Na het koppelen verschijnt de gekozen titel opnieuw.
-3. Controleer herkomst, licentie, versie en grootte. Kies **Naar TorBox** als je toestemming hebt. Een magnet met een hexadecimale btih-hash krijgt vooraf een gerichte cachecontrole. Bij een cachemisser wacht DuoDeck op TorBox. Een directe bestandslink is pas bevestigd na verwerking door TorBox.
-4. Kies **één** bestand. Kies bij de eerste keer een lokale ROM-map voor het systeem, bijvoorbeeld `ROMs/GBA` op een SD-kaart. Controleer de map en grootte en druk op **Opslaan**. Een bestaand bestand blijft behouden.
-5. Op de Duo kan een bevestigde overdracht op de achtergrond doorgaan. **Select** of de paarse downloadknop toont de voortgang. Geef optioneel toestemming voor de melding met **Stoppen**. Die knop stopt de lokale overdracht en laat de opdracht bij TorBox staan.
-6. Als de overdracht is onderbroken, open je **Downloads** en kies je opnieuw één bestand. DuoDeck gebruikt het bestaande taaknummer en vraagt na bevestiging een vers ticket aan. Lokale overdrachten beginnen dan opnieuw bij nul. Op Android 11–13 houd je de app tijdens het opslaan open.
+## Updates in de app
 
-Een groen vinkje op de tegel en **Op apparaat** betekenen dat er voor de titel een gecontroleerd bestand in de ROM-map staat. De app controleert de naam en grootte opnieuw bij terugkeer. Een andere versie van hetzelfde spel kan verschillen.
+Open **Start → Updates**. Vanaf 2.4 zijn beide routes beschikbaar, ook zonder gekoppeld TorBox-account.
 
-Bij **Start → TorBox** kun je je account controleren, je eigen bibliotheek zichtbaar maken of de koppeling wissen. In **Start → ROM-mappen** kun je een andere bestemming instellen. Gebruik in je emulator dezelfde map. Bij **+** kun je zelf een magnet, directe HTTPS-bestandslink of lokaal `.torrent`-bestand kiezen.
+- **Handmatig bijwerken** opent de [laatste privérelease](https://github.com/chendo24/DuoDeck/releases/latest) in je browser. Meld je aan bij GitHub, kies DuoDeck.apk en bevestig in Android. Een token in DuoDeck is dan overbodig.
+- **Token maken in browser** opent [de instellingen van GitHub](https://github.com/settings/personal-access-tokens/new?name=DuoDeck%20OTA&target_name=chendo24&contents=read). Kies de eigenaar chendo24 en **Only select repositories → DuoDeck**. Geef alleen **Contents → Read** plus de automatisch toegekende metadatarechten. Kies een vervaldatum en voer het token uitsluitend in via **GitHub-token instellen**.
+- Kies **Controleren op updates** om de laatste stabiele versie en release-opmerkingen te bekijken. Geef DuoDeck zo nodig installatierecht in Android en controleer opnieuw. Na **Downloaden** controleert DuoDeck de SHA-256, pakketnaam, versie en ondertekening. **Installeren** opent de bevestiging van Android. De app installeert nooit stilzwijgend. Een eigen build met een andere sleutel kan de persoonlijke ondertekende uitgave niet bijwerken.
 
-## Beide schermen
+## Schermen en bediening
 
-Kies **Start → Thema** voor **Licht**, **Donker** of **Systeem**. Standaard is de winkel licht. De keuze wordt lokaal onthouden. [Bekijk de donkere weergave](screenshots/duo-donker.png).
-
-Boven zie je de illustratie, titel, console, bron en acties. Onder blader je op de Duo door 5 × 3 spellen per pagina. Tik op een tegel om die te selecteren en nogmaals om de versies te openen. Lang indrukken opent direct. Veeg om te bladeren. Met de systeemnaam linksboven kies je een filter.
-
-Als het hoofdscherm een venster toont, kun je ook op het andere scherm met de pijltjes een optie aanwijzen en met **Kiezen** of **Terug** bedienen. Bevestigingen gebruiken dezelfde knoppen op beide schermen. Tekst en sleutels voer je op het hoofdscherm in. De secundaire bediening toont geen invoer of koppelcode. Sinds 2.1 blijft de gekozen rij in een keuzelijst ook na een tik op de pijltjes gemarkeerd. Eén druk op **A** kiest de zichtbare rij. Als er geen markering staat, wijs dan eerst met de D-pad een rij aan. Controleer het volgende venster voordat je een actie bevestigt.
-
-Schakel zo nodig het tweede scherm in de Retroid-snelinstellingen in. Ga naar **Start → Schermen** voor automatisch detecteren, handmatig kiezen, omwisselen of één scherm. Bij schermverlies blijft de app op één scherm bruikbaar. De app gebruikt Android DisplayManager en een interactieve Presentation, met een tweede activiteit als alternatief op geschikte schermen. Android en de handheldfirmware bepalen welke schermen en aanraakgebeurtenissen beschikbaar zijn.
+Activeer zo nodig het tweede scherm in de Retroid-snelinstellingen. **Start → Schermen** kiest automatisch detecteren, een display, omwisselen of één scherm. Bij schermverlies blijft het actieve venster op het overgebleven scherm beschikbaar. Android beheert de beveiligde tekstvelden en systeemkiezer. **Start → Thema** biedt licht, donker en systeem.
 
 | Knop | Functie |
-|---|---|
-| D-pad | Door het raster bewegen. Omhoog vanaf de eerste rij opent de systeemkeuze. Omlaag vanaf de onderste bezette rij bereikt de knoppen. |
-| ← → bij de knoppen | Zoeken, favorieten, eigen bestand, downloads en instellingen |
-| L1 / R1 | Systeem of favorieten kiezen |
-| L2 / R2 | Vorige of volgende pagina |
-| A / B | Openen / terug, zoekopdracht of filter wissen |
-| X / Y | Zoeken / favoriet aan- of uitzetten |
-| Start / Select | Instellingen / downloads |
+| --- | --- |
+| D-pad, A, B | Selecteren, openen en terug |
+| X, Y | Zoeken en favoriet wijzigen |
+| L/R, L2/R2 | Systeem of pagina wisselen |
+| Start, Select | Instellingen of downloads |
 
-## Eigen bronnen
+Tik in een keuzelijst op een rij om de details boven te zien. Tik op de gemarkeerde rij of kies **Bevestigen**. Met één scherm gebruik je de gewone Android-keuzelijst.
 
-Ga naar **Start → Bronnen → Bron toevoegen → Plak een bronlink**. Plak bijvoorbeeld [Universal-DB](https://db.universal-team.net/data/full.json). Hetzelfde veld herkent een DuoDeck-pakket, losse catalogus en Torznab-URL. Of kies **Lokaal JSON-bestand** en open [start.json](assets/start.json). Controleer het overzicht vóór toevoegen. Een pakket met bekende bronnen slaat die over.
+| Onderdeel | Boven | Onder |
+| --- | --- | --- |
+| Spel | [Spelbeeld](screenshots/spel-boven.png) | [Acties](screenshots/spel-onder.png) |
+| Zoeken | [Invoer](screenshots/zoeken-boven.png) | [Toetsen](screenshots/zoeken-onder.png) |
+| Systemen | [Details](screenshots/systemen-boven.png) | [Lijst](screenshots/systemen-onder.png) |
+| Opslag | [Map en formaten](screenshots/rommap-boven.png) | [Opties](screenshots/rommap-onder.png) |
+| ScreenScraper | [Gegevens](screenshots/screenscraper-boven.png) | [Instellen](screenshots/screenscraper-onder.png) |
+| Updates | [Versie](screenshots/updates-boven.png) | [Acties](screenshots/updates-onder.png) |
+| TorBox | [Account](screenshots/torbox-boven.png) | [Koppelen](screenshots/torbox-onder.png) |
 
-Tik in **Bronnen** op een bron om te controleren, in of uit te schakelen, te verwijderen of een aparte sleutel in te voeren. Gebruik bij een afgeschermde catalogus een eigen Bearer-sleutel. Voor Torznab voer je een eigen indexsleutel in en zoek je op een titel. Voor meer spellen kies je **Start → Meer resultaten laden**. Tik rechtsboven op een bronmelding voor details en opnieuw proberen. Met de controller kan dit ook via **Start → Bronnen → Bronmeldingen**. Na een geslaagde online verversing kun je de laatst bewaarde bladerlijst ook offline doorzoeken. Onder **Bronnen** zie je per openbare bron hoe oud de gegevens zijn. **Offline info** bevat geen downloadlink. Kies **Verversen** of tik rechtsboven op **Details → Opnieuw** als je weer verbinding hebt. Bij uitschakelen of verwijderen wordt de kopie gewist. De vijf spellen uit het startpakket staan ook zonder eerdere verversing al in de lijst.
+[Eigen bronnen en TorBox-route](BRONNEN.md) · [Onderzoek](ONDERZOEK.md) · [Tests en zelf bouwen](TESTS.md)
 
-De kopie is beperkt tot Universal-DB, de geladen bladerpagina’s van Homebrew Hub, OpenEmu en CHIP-8 Archive. Een nieuwe geslaagde verversing van Homebrew Hub begint bij pagina één. Eigen JSON-pakketten met ingebouwde titels staan al lokaal. Andere externe catalogi, privébronnen en Mijn TorBox blijven online. [Technische keuzes en onderzoek](ONDERZOEK.md).
-
-[Bronformaat, beperkingen, licenties en netwerkroute](BRONNEN.md) · [Broncode](src/nl/duodeck/) · [Bouwen en testen](TESTS.md)
-
-## Opnamen van de Android 16-emulator
-
-[Boven 1920×1080](screenshots/boven.png) · [Onder 1280×960](screenshots/onder.png) · [Bestandskeuze](screenshots/keuze.png) · [Menu met focus](screenshots/dialoog.png) · [Eén scherm](screenshots/enkel.png)
-
-[Welkom](screenshots/welkom.png) · [Bronimport](screenshots/import.png) · [TorBox](screenshots/torbox.png) · [Pagina 3](screenshots/pagina3.png) · [Laatste pagina](screenshots/laatste.png) · [Offline](screenshots/offline.png) · [Nachtmodus](screenshots/duo-donker.png) · [Thema kiezen](screenshots/thema.png) · [Donker op één scherm](screenshots/enkel-donker.png) · [Bronstatus](screenshots/bronfout.png)
-
-## Vormgeving
-
-De scheiding tussen spelbeeld en tegelraster is geïnspireerd op [Cocoon Shell](https://cocoon-shell.com/), [de openbare projectpagina](https://github.com/KansoMirai/CocoonFE/) en [een voorbeeld met twee schermen](https://pocketretrogamer.com/blog/cocoon-3-android-frontend-dual-screen). DuoDeck gebruikt een eigen beeldmerk en eigen, met beeldgeneratie gemaakte illustraties. Dit zijn herkenningsbeelden voor de winkel. Ze zijn geen officiële hoezen of screenshots van de spellen. Alle afbeeldingen zitten lokaal in de APK. Bij onbekende titels maakt DuoDeck een tegel met een pictogram, een eigen kleur, een patroon en de korte naam. Bij dezelfde verkorte naam op verschillende consoles verschijnt een systeemlabel.
-
-De lettertypen Nunito, Lilita One en Racing Sans One zijn afkomstig van [Google Fonts](https://github.com/google/fonts/tree/main/ofl). De SIL Open Font Licenses staan bij de [assets](assets/) en in de APK.
-
-DuoDeck 2.3 is onafhankelijk ontwikkeld voor persoonlijk gebruik en wordt lokaal geleverd. De fysieke Duo, een echt account, een particuliere Torznab-server en de overdracht op jouw wifi zijn nog niet getest.
+DuoDeck is onafhankelijk ontwikkeld voor persoonlijk gebruik. Beelden in de opnamen zijn van de betreffende makers en bronnen. De lettertypen Nunito en Lilita One komen van [Google Fonts](https://github.com/google/fonts/tree/main/ofl). De SIL Open Font Licenses staan bij de [assets](assets/) en in de APK.
