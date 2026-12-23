@@ -160,6 +160,15 @@ public final class Transfer extends JobService {
         }
         return found;
     }
+    // The catalogue can identify the extracted ROM while a maker pins the original ZIP.
+    // For a loose ROM both claims refer to the same bytes and must agree before the request.
+    static String downloadDigest(String name, String expected, String rom) throws Problem {
+        if (Systems.ext(name).matches("zip|7z") || rom.isEmpty())
+            return expected;
+        require(expected.isEmpty() || expected.equalsIgnoreCase(rom),
+                "Dit bestand wijkt af van de gekozen speluitgave. Kies een andere versie.");
+        return expected.isEmpty() ? rom : expected;
+    }
     static final class Task implements Files.Progress {
         final Context app;
         final Net net;
@@ -192,6 +201,9 @@ public final class Transfer extends JobService {
             io.execute(() -> {
                 try {
                     check();
+                    require(Systems.hasFolder(system), "Geen bekende systeemmap voor dit platform.");
+                    require(Systems.enabled(prefs(app), system),
+                            "Dit platform staat uit. Kijk bij Zichtbare platformen.");
                     if (tree == null)
                         tree = Systems.destination(app, prefs(app), system);
                     boolean zip = Systems.ext(file.name).equals("zip");
@@ -201,13 +213,12 @@ public final class Transfer extends JobService {
                     if (zip)
                         require(file.size <= Archives.LIMIT, "ZIP groter dan 4 GiB.");
                     check();
+                    String digest = downloadDigest(file.name, expectedSha1, romSha1);
                     Box box = new Box(net, new Vault(app).get(Vault.ACCOUNT));
                     Archives.Saved saved;
                     try (Reply r = box.open(ref, file)) {
                         stream = r;
-                        r.expectedSha1 = !zip && !romSha1.isEmpty() && !Systems.ext(file.name).equals("7z")
-                                ? romSha1
-                                : expectedSha1;
+                        r.expectedSha1 = digest;
                         r.romSha1 = romSha1;
                         check();
                         saved = zip ? Archives.unpack(app, tree, file, r, this, system, keep)

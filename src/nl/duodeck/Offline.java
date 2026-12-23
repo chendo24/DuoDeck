@@ -3,13 +3,14 @@ import static nl.duodeck.Catalog.*;
 import static nl.duodeck.Net.*;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.util.AtomicFile;
 import java.io.*;
 import java.util.*;
 import java.util.regex.Pattern;
 import org.json.*;
 
-/** Only anonymous, built-in public browse feeds. Never persist a raw response or candidate. */
+/** Only anonymous public browse metadata. Never persist a raw response, magnet, token or candidate. */
 final class Offline {
     private static final Pattern REJECT = Pattern.compile("(?i)(://|^//"
             + "|www\\.|magnet:|https?%|[@?=&\\\\]|(?:token|bearer|apikey|password|signature)"
@@ -21,10 +22,11 @@ final class Offline {
         this.time = time;
     }
     static boolean allowed(String id) {
-        return "universal:".equals(id) || "homebrew:".equals(id) || "openemu:".equals(id)
-                || "chip8:".equals(id) || "mojon:".equals(id);
+        return BlueRoms.ID.equals(id);
     }
     static String safe(String value, int limit) {
+        if (value == null)
+            return "";
         String s = clean(value, limit);
         return s.contains("/") || REJECT.matcher(s).find() ? "" : s;
     }
@@ -34,7 +36,8 @@ final class Offline {
             if (g.ref != null || !Files.SYSTEMS.contains(g.system))
                 continue;
             // A slash alone is meaningful in a display name such as "Raptor DS/3DS".
-            String title = REJECT.matcher(g.title).find() ? "" : g.title;
+            // A spaced ampersand in a title is typography, not a query delimiter.
+            String title = REJECT.matcher(g.title.replace(" & ", " ")).find() ? "" : g.title;
             if (title.isEmpty())
                 continue;
             Game x = new Game(title, g.system, g.source);
@@ -45,6 +48,7 @@ final class Offline {
             if (x.licence.isEmpty())
                 x.licence = "Niet opgegeven";
             x.description = safe(g.description, 300);
+            x.bytes = g.bytes > 0 && g.bytes <= Files.MAX ? g.bytes : 0;
             x.offline = true;
             x.mediaId = Media.id(g);
             result.add(x);
@@ -63,6 +67,48 @@ final class Offline {
         if (allowed(id))
             file(c, id).delete();
     }
+    /** Preserve title+system for starred items from retired sources, then delete obsolete disk caches. */
+    static synchronized void cleanupLegacy(Context c, SharedPreferences prefs, Set<String> stars) {
+        File dir = c.getNoBackupFilesDir();
+        if (dir == null)
+            return;
+        File[] files = dir.listFiles((d, name) -> name.endsWith(".catalogue-v1")
+                && !"blueroms.catalogue-v1".equals(name));
+        if (files == null)
+            return;
+        SharedPreferences.Editor ed = prefs.edit();
+        boolean changed = false;
+        for (File f : files) {
+            if (!stars.isEmpty()) {
+                try (InputStream in = new AtomicFile(f).openRead()) {
+                    JSONObject j = new JSONObject(new String(read(in, 4 * MB), "UTF-8"));
+                    JSONArray a = j.optJSONArray("games");
+                    for (int i = 0; a != null && i < a.length(); i++) {
+                        JSONArray row = a.optJSONArray(i);
+                        if (row == null || row.length() < 2)
+                            continue;
+                        String title = safe(row.optString(0), 100);
+                        String system = row.optString(1);
+                        if (title.isEmpty() || !Systems.entries.containsKey(system))
+                            continue;
+                        Game probe = new Game(title, system, "");
+                        if (stars.contains(probe.key())
+                                && !prefs.contains("guide." + probe.key())
+                                && !prefs.contains("star." + probe.key())) {
+                            ed.putString("star." + probe.key(),
+                                    new JSONObject().put("title", probe.title)
+                                            .put("system", probe.system).toString());
+                            changed = true;
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            f.delete();
+        }
+        if (changed)
+            ed.apply();
+    }
     static synchronized void put(Context c, String id, List<Game> rows, long time) throws Exception {
         if (!allowed(id))
             return;
@@ -76,7 +122,8 @@ final class Offline {
                             .put(g.licence)
                             .put(g.file)
                             .put(g.description)
-                            .put(g.mediaId));
+                            .put(g.mediaId)
+                            .put(g.bytes));
         }
         require(a.length() > 0, "Lege catalogus. Vorige versie behouden.");
         byte[] bytes = utf(new JSONObject().put("v", 1).put("time", time).put("games", a).toString());
@@ -112,6 +159,9 @@ final class Offline {
                 g.description = x.getString(6);
                 if (x.optString(7).matches("[a-f0-9]{64}"))
                     g.mediaId = x.getString(7);
+                long size = x.optLong(8, 0);
+                if (size > 0 && size <= Files.MAX)
+                    g.bytes = size;
                 rows.add(g);
             }
             return new Offline(snapshot(rows), time);

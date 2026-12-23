@@ -1,35 +1,39 @@
-DuoDeck 2.5   •   Retroid Pocket Duo
+DuoDeck 2.6.1   •   Android en Retroid Pocket Duo
 
-Open https://github.com/chendo24/DuoDeck/releases/tag/v2.5 terwijl je bent
-ingelogd op GitHub. Kies DuoDeck.apk en bevestig de Android-update.
-Laat de oude versie staan. Zo houd je favorieten, bronnen, sleutels en mappen.
+Installeer dist/DuoDeck.apk over je bestaande versie. Zo behoud je al je
+mappen, koppelingen, eigen indexers en favorieten.
 
-Zonder GitHub op de Retroid
-Pak de Windows-zip volledig uit. Start Naar-Retroid.cmd op je pc met Python 3.
-Verbind beide apparaten met dezelfde vertrouwde wifi. Open de getoonde
-tijdelijke link op de Retroid. Alleen de APK is tien minuten via lokaal HTTP
-bereikbaar. Of kopieer dist/DuoDeck.apk via USB naar Downloads en open hem.
+Overzetten vanaf Windows (zonder GitHub op de Retroid)
+Pak dist/DuoDeck-Windows.zip volledig uit. Start Naar-Retroid.cmd op je pc
+met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
+de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
+Of kopieer dist/DuoDeck.apk via USB naar Downloads en open hem.
 
-1. Kies Startpakket of houd je bestaande bronnen.
-2. Open Instellingen met Start. Koppel bij Integraties je TorBox-account.
-   Hier staan ook ScreenScraper, torrentzoekers, Prowlarr en nieuwsgroepen.
-   Nieuwsgroepen zijn beschikbaar met een geverifieerd Pro-abonnement.
-3. Kies Opslag en uitpakken, dan Hoofdmap. Selecteer de map ROMs van ES-DE.
-   De DS-map is nds, de 3DS-map n3ds en de PlayStation-map psx. Eigen
-   systeemmappen gaan voor. Een ZIP wordt standaard uitgepakt en opgeruimd.
-   Zet ZIP uitpakken uit om archieven te houden. Per systeem kun je afwijken.
-4. Kies onderin Systemen of een tegel. Bekijk de spelgegevens boven.
-   Druk op Download. Bij meerdere bestanden of onbekend systeem kies je zelf.
-   Bekijk voortgang en onderbroken taken bij Downloads.
-5. Voeg via Catalogus en bronnen, Bron toevoegen eventueel Homebrew Plus,
-   Mojon Twins of een webmap toe. Pakketlink voor acht extra bronnen
-   duodeck://packs/homebrew-plus
-6. Open Instellingen, Updates om handmatig of met een alleen-lezen GitHub-
-   token voor alleen deze privérepo naar een nieuwere versie te zoeken.
+Nieuw in 2.6.1
+- BlueRoms staat standaard klaar als hoofdwinkel (zonder API-sleutel) met
+  hoezen, scores, releasedatums en automatische /game/-spelinformatie.
+- No-Intro en Redump vullen onder Systemen ontbrekende titels aan zonder
+  duplicaten.
+- Zichtbare platformen volgt automatisch de directe ES-DE-submappen in je
+  gekozen ROMs-hoofdmap. Switch 2 en PS5 blijven informatief (Alleen info).
+- Nieuwe Nintendo eShop Classic interface met OLED-donker thema,
+  consolekleuren, pixel-badges en Fredoka + Silkscreen lettertypen.
+- Startpakket, Homebrew Plus en Magnetbronnen zijn verwijderd. Eigen
+  Torznab-, Newznab- en Prowlarr-bronnen blijven onder Integraties staan.
 
-Een titellijst geeft informatie. Beschikbaarheid hangt af van je bronnen.
-Als de online map achterloopt, probeer dan na ongeveer 15 minuten opnieuw
-via Downloads. De app gebruikt dan dezelfde taak.
+Aan de slag
+1. Koppel je account één keer bij Instellingen > Integraties > TorBox.
+2. Kies Instellingen > Opslag en uitpakken > Hoofdmap en selecteer ROMs.
+3. Pas aan welke consoles je ziet bij Zichtbare platformen.
+4. Open een spel om genre, score, grootte en bestemming te bekijken.
+   Pas met Download start een overdracht via TorBox.
 
-Spelbestanden komen uitsluitend via TorBox. Alleen voor eigen of toegestane
-spellen. De app installeert of start geen spellen en bevat geen ROM's.
+Bediening
+Veeg op een telefoon door de spellen; houd een tegel vast voor favoriet.
+Een controller wordt automatisch herkend (A open, B terug, X zoeken,
+Y favoriet, L/R systeem, L2/R2 pagina, L3 Bronnen).
+Via Instellingen > Beeld en bediening wissel je tussen Eén scherm en Duo
+en tussen Licht, Donker (OLED) en Systeem.
+
+Spelbestanden komen uitsluitend via TorBox (geen P2P, geen rechtstreekse
+downloads vanaf BlueRoms). DuoDeck bevat geen ROM's en start geen spellen.

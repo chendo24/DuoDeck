@@ -33,6 +33,10 @@ final class Browser {
         returnTo = null;
     }
     void enter(String system) {
+        if (!m.platformVisible(system)) {
+            m.toast(m.platformReason(system));
+            return;
+        }
         if (!here()) {
             previousKey = m.game() == null ? "" : m.game().key();
             previousQuery = m.query;
@@ -65,7 +69,7 @@ final class Browser {
     }
     void load(String system, boolean force) {
         Guide src = Guide.all.get(system);
-        if (src == null || !enabled() || (loading && code.equals(system)))
+        if (src == null || !enabled() || !m.platformVisible(system) || (loading && code.equals(system)))
             return;
         if (!code.equals(system)) {
             items = Collections.emptyList();
@@ -165,19 +169,31 @@ final class Browser {
         }
         if (live.isEmpty())
             return filtered;
-        // Keep working homebrew offers first. Never substitute a retail hash or cover for a namesake.
+        // BlueRoms and linked sources stay on top. Only fill in missing titles from No-Intro/Redump,
+        // without ever copying a reference DAT hash onto a live offer.
+        Set<String> present = new HashSet<>();
+        for (Group row : live)
+            if (row.available() || !row.first().offline) {
+                Game g = row.first();
+                present.add(g.system + " " + Store.normalize(g.title));
+            }
         List<Group> out = new ArrayList<>(live);
-        out.addAll(filtered);
+        for (Group row : filtered) {
+            Game g = row.first();
+            String id = g.system + " " + Store.normalize(g.title);
+            if (!present.contains(id) && m.platformVisible(g.system))
+                out.add(row);
+        }
         return out;
     }
     void catalogues() {
         List<String> options = new ArrayList<>();
         boolean on = enabled();
         options.add("Titellijsten   ·   " + (on ? "Aan" : "Uit")
-                + "\nNo-Intro en Redump leveren namen, regio’s en controlegetallen voor " + Guide.all.size()
-                + " systemen.");
-        options.add("Blader per systeem\nKies één systeem om de beschikbare titels te bekijken.");
-        if (on && Guide.all.containsKey(m.filter))
+                + "\nNo-Intro en Redump vullen titels aan die BlueRoms mist of niet voert ("
+                + Guide.all.size() + " systemen).");
+        options.add("Blader per systeem\nKies één zichtbaar systeem om alle titels te bekijken.");
+        if (on && Guide.all.containsKey(m.filter) && m.platformVisible(m.filter))
             options.add("Ververs " + m.filter + "\n"
                     + (saved == 0 ? "Download alleen de titellijst."
                                   : "Laatst bijgewerkt " + Offline.age(saved)));

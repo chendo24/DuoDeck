@@ -51,7 +51,12 @@ try {
         Invoke-BuildStep zipalign -f 4 "$b/base.apk" "$b/unsigned.apk"
         Invoke-BuildStep apksigner sign --ks "$keys/release.jks" --ks-pass env:DECK_PASS --v4-signing-enabled false --out "dist/$id.apk" "$b/unsigned.apk"
         Invoke-BuildStep apksigner verify --verbose --print-certs "dist/$id.apk"
-        Get-FileHash "dist/$id.apk"
+        $digest = Get-FileHash -Algorithm SHA256 "dist/$id.apk"
+        if ($id -eq 'DuoDeck') {
+            $line = $digest.Hash.ToLowerInvariant() + "  DuoDeck.apk" + [char]10
+            [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'dist/DuoDeck.apk.sha256'), $line, [Text.Encoding]::ASCII)
+        }
+        $digest
     }
 } finally { Remove-Item Env:DECK_PASS -ErrorAction SilentlyContinue }
 

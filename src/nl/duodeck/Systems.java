@@ -130,10 +130,19 @@ final class Systems {
                 ed.remove(name);
         ed.apply();
     }
+    static boolean hasFolder(String code) {
+        Systems s = entries.get(code);
+        return s != null && (!s.dirs.isEmpty() || s.custom);
+    }
+    static String childId(String parent, String name) {
+        return parent + (parent.endsWith(":") || parent.endsWith("/") ? "" : "/") + name;
+    }
     static String path(SharedPreferences prefs, String code) {
         String map = prefs.getString("map." + code, null), root = prefs.getString("map." + ROOT, null);
         if (map == null && root == null)
             return "Nog een map kiezen";
+        if (map == null && !hasFolder(code))
+            return "Geen bekende systeemmap";
         String raw = getTreeDocumentId(Uri.parse(map != null ? map : root))
                 + (map == null ? "/" + subfolder(prefs, code) : "");
         return location(raw);
@@ -158,52 +167,153 @@ final class Systems {
             return "Geen losse formaten bekend. Kies ZIP bewaren.";
         return "Uitpakken voor " + code + "   ·   ." + String.join("   .", new TreeSet<>(s.ext));
     }
+    static boolean follows(SharedPreferences p) {
+        return p.contains("map." + ROOT) && p.getBoolean("followRoot", true);
+    }
+    static boolean enabled(SharedPreferences p, String code) {
+        return entries.containsKey(code) && !p.getBoolean("hide." + code, false);
+    }
+    static void granted(ContentResolver cr, Uri tree) throws Exception {
+        Files.directory(tree);
+        for (UriPermission g : cr.getPersistedUriPermissions())
+            if (g.getUri().equals(tree) && g.isWritePermission() && g.isReadPermission())
+                return;
+        throw new Problem("Toegang vervallen. Kies je ROM-map opnieuw.");
+    }
+    static final class RootState {
+        final String uri, error;
+        final boolean loading, ready;
+        final Folders folders;
+        RootState(String uri, boolean loading, boolean ready, String error, Folders folders) {
+            this.uri = uri;
+            this.loading = loading;
+            this.ready = ready;
+            this.error = error == null ? "" : error;
+            this.folders = folders;
+        }
+    }
+    static boolean visible(SharedPreferences p, RootState root, String code) {
+        if (!hasFolder(code) || !enabled(p, code))
+            return false;
+        if (!follows(p))
+            return true;
+        return root != null && root.ready && Objects.equals(root.uri, p.getString("map." + ROOT, null))
+                && root.folders != null && root.folders.known.containsKey(code)
+                && !root.folders.conflicts.contains(code);
+    }
+    static List<String> visibleList(SharedPreferences p, RootState root) {
+        List<String> out = new ArrayList<>();
+        for (String code : all)
+            if (visible(p, root, code))
+                out.add(code);
+        return out;
+    }
+    static void syncChildren(SharedPreferences p, String rootUri, Folders folders) {
+        if (rootUri == null || folders == null || !rootUri.equals(p.getString("map." + ROOT, null)))
+            return;
+        SharedPreferences.Editor ed = p.edit();
+        for (String key : new ArrayList<>(p.getAll().keySet()))
+            if (key.startsWith("child.") && !folders.known.containsKey(key.substring(6)))
+                ed.remove(key);
+        for (Map.Entry<String, String> entry : folders.known.entrySet())
+            ed.putString("child." + entry.getKey(), entry.getValue());
+        ed.apply();
+    }
+    static final class Folders {
+        final Map<String, String> known = new LinkedHashMap<>();
+        final Set<String> conflicts = new HashSet<>();
+        final Map<String, String> direct = new HashMap<>();
+        final Set<String> ambiguous = new HashSet<>();
+        void accept(String id, String path, String name, boolean directory) {
+            if (name == null || name.isEmpty() || name.length() > 128)
+                return;
+            String key = name.toLowerCase(Locale.ROOT);
+            if (!directory || !childId(id, name).equals(path) || direct.putIfAbsent(key, name) != null)
+                ambiguous.add(key);
+        }
+        Folders finish() {
+            for (String code : all) {
+                Systems s = entries.get(code);
+                List<String> options = s.dirs.isEmpty() ? Collections.singletonList(code) : s.dirs;
+                for (String candidate : options) {
+                    String key = candidate.toLowerCase(Locale.ROOT);
+                    if (ambiguous.contains(key)) {
+                        conflicts.add(code);
+                        break;
+                    }
+                    String name = direct.get(key);
+                    if (name != null) {
+                        known.put(code, name);
+                        break;
+                    }
+                }
+            }
+            return this;
+        }
+    }
+    /** Only immediate children of the user's SAF tree. No ROM or other directory is opened. */
+    static Folders scan(ContentResolver cr, Uri tree) throws Exception {
+        granted(cr, tree);
+        String id = getTreeDocumentId(tree);
+        Folders result = new Folders();
+        try (Cursor list = cr.query(buildChildDocumentsUriUsingTree(tree, id),
+                     new String[] {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
+                             Document.COLUMN_MIME_TYPE}, null, null, null)) {
+            require(list != null, "De hoofdmap is nog niet beschikbaar.");
+            android.os.Bundle extras = list.getExtras();
+            require(extras == null
+                            || !extras.getBoolean(android.provider.DocumentsContract.EXTRA_LOADING)
+                                    && !extras.containsKey(android.provider.DocumentsContract.EXTRA_ERROR),
+                    "De hoofdmap is nog niet beschikbaar.");
+            int count = 0;
+            while (list.moveToNext()) {
+                require(++count <= 16384, "Kies de map met systeemmappen.");
+                result.accept(id, list.getString(0), list.getString(1),
+                        Document.MIME_TYPE_DIR.equals(list.getString(2)));
+            }
+        }
+        return result.finish();
+    }
     static Uri destination(Context c, SharedPreferences p, String code) throws Exception {
-        require(entries.containsKey(code), "Onbekend systeem.");
+        require(hasFolder(code), "Geen bekende systeemmap voor dit platform.");
+        require(enabled(p, code), "Dit platform staat uit. Kijk bij Zichtbare platformen.");
         String map = p.getString("map." + code, null), root = p.getString("map." + ROOT, null);
         require(map != null || root != null, "Kies een ROM-map.");
         ContentResolver cr = c.getContentResolver();
-        Uri tree = Uri.parse(map != null ? map : root);
-        Files.directory(tree);
-        boolean granted = false;
-        for (UriPermission g : cr.getPersistedUriPermissions())
-            if (g.getUri().equals(tree) && g.isWritePermission() && g.isReadPermission())
-                granted = true;
-        require(granted, "Toegang vervallen. Kies je ROM-map opnieuw.");
-        if (map != null)
-            return tree;
-        String id = getTreeDocumentId(tree), preferred = folder(code);
-        List<String> options = entries.get(code).dirs;
-        if (options.isEmpty())
-            options = Collections.singletonList(preferred);
+        boolean restrict = follows(p);
         String found = null;
-        int rank = Integer.MAX_VALUE;
-        boolean conflict = false;
-        try (Cursor list = cr.query(buildChildDocumentsUriUsingTree(tree, id),
-                     new String[] {"document_id", "_display_name", "mime_type"}, null, null, null)) {
-            require(list != null, "Hoofdmap niet beschikbaar.");
-            while (list.moveToNext()) {
-                String name = list.getString(1);
-                for (int i = 0; i < options.size(); i++) {
-                    if (!options.get(i).equalsIgnoreCase(name))
-                        continue;
-                    int priority = 2 * i + (options.get(i).equals(name) ? 0 : 1);
-                    if (priority >= rank)
-                        continue;
-                    rank = priority;
-                    conflict = !Document.MIME_TYPE_DIR.equals(list.getString(2))
-                            || !(id + "/" + name).equals(list.getString(0));
-                    found = name;
-                }
+        if (restrict || map == null) {
+            Folders folders = scan(cr, Uri.parse(root));
+            if (folders.conflicts.contains(code)) {
+                p.edit().remove("child." + code).apply();
+                throw new Problem("Er is een mapconflict. Controleer de hoofdmap.");
+            }
+            found = folders.known.get(code);
+            if (restrict && found == null) {
+                p.edit().remove("child." + code).apply();
+                throw new Problem("De map " + folder(code)
+                        + " ontbreekt. Controleer je hoofdmap bij Zichtbare platformen.");
             }
         }
-        require(!conflict, "De gewenste systeemmap is geen bruikbare map. Kies een eigen map.");
+        require(Objects.equals(root, p.getString("map." + ROOT, null))
+                        && Objects.equals(map, p.getString("map." + code, null))
+                        && restrict == follows(p) && enabled(p, code) && hasFolder(code),
+                "Je mapkeuze is gewijzigd. Probeer opnieuw.");
+        if (map != null) {
+            Uri tree = Uri.parse(map);
+            granted(cr, tree);
+            return tree;
+        }
+        Uri tree = Uri.parse(root);
+        String id = getTreeDocumentId(tree), preferred = folder(code);
         Uri child;
         if (found != null) {
-            child = buildDocumentUriUsingTree(tree, id + "/" + found);
+            child = buildDocumentUriUsingTree(tree, childId(id, found));
         } else {
+            // Only possible when following the root is explicitly off.
+            require(!follows(p), "Controleer je hoofdmap.");
             child = createDocument(cr, Files.directory(tree), Document.MIME_TYPE_DIR, preferred);
-            require(child != null && getDocumentId(child).equalsIgnoreCase(id + "/" + preferred),
+            require(child != null && getDocumentId(child).equalsIgnoreCase(childId(id, preferred)),
                     "Submap maken mislukt.");
             found = preferred;
         }

@@ -16,14 +16,16 @@ final class DeckView extends FrameLayout {
     final Main m;
     final boolean secondary;
     int mode = -1, oldW, oldH;
+    boolean padProfile;
     int cols = 5, lines = 3, first;
-    float scale, width, height, heroW, heroH, gridX, gridY;
+    float scale, width, height;
+    final SoloGrid solo = new SoloGrid(this);
     float step, side, top, pad, left, dockY, dockStep, dockLeft;
     List<Catalog.Group> known;
     final Set<String> ambiguous = new HashSet<>();
     final String[] tools = {"search", "liked", "pad", "download", "menu"};
     final String[] names = {"Zoeken", "Favorieten", "Systemen", "Downloads", "Instellingen"};
-    final int[] colors = {0xff478af3, 0xfffa6282, 0xff09b599, 0xff8364e5, 0xff304769};
+    final int[] colors = {0xff2563eb, 0xffe11d48, 0xff0f9d6e, 0xff6d5bd0, 0xff3b4a66};
     float downX, downY;
     boolean swiping, hasBanner;
     DeckView(Context c, Main m, boolean secondary) {
@@ -31,12 +33,30 @@ final class DeckView extends FrameLayout {
         this.m = m;
         this.secondary = secondary;
         setWillNotDraw(false);
-        setBackgroundColor(0xffeff8fc);
+        setBackgroundColor(panel);
         setOnApplyWindowInsetsListener((v, insets) -> {
-            android.graphics.Insets a = insets.getInsets(WindowInsets.Type.displayCutout());
-            setPadding(a.left, a.top, a.right, a.bottom);
+            Insets a = safe(insets, !m.dual() && !m.controls.pad);
+            if (getPaddingLeft() != a.left || getPaddingTop() != a.top
+                    || getPaddingRight() != a.right || getPaddingBottom() != a.bottom) {
+                setPadding(a.left, a.top, a.right, a.bottom);
+                post(this::rebuild);
+            }
             return insets;
         });
+    }
+    static Insets safe(WindowInsets insets, boolean touch) {
+        Insets safe = insets.getInsets(WindowInsets.Type.displayCutout());
+        if (!touch)
+            return safe;
+        Insets gestures = insets.getInsets(WindowInsets.Type.mandatorySystemGestures());
+        // The hidden three-button bar still reports a mandatory gesture area on some devices.
+        // Leave room for the bottom gesture handle only, never for a hidden side bar.
+        Insets buttons = insets.getInsetsIgnoringVisibility(WindowInsets.Type.tappableElement());
+        return Insets.of(safe.left, safe.top, safe.right,
+                Math.max(safe.bottom, buttons.bottom == 0 ? gestures.bottom : 0));
+    }
+    boolean mobile() {
+        return mode == 0 && solo.scroll;
     }
     boolean grid() {
         return mode >= 0 && mode != 1;
@@ -58,22 +78,23 @@ final class DeckView extends FrameLayout {
         if (w <= 0 || h <= 0)
             return;
         int next = !m.dual() ? 0 : m.swapped == secondary ? 1 : 2;
-        if (next == mode && w == oldW && h == oldH) {
+        if (next == mode && w == oldW && h == oldH && padProfile == m.controls.pad) {
             refresh();
             return;
         }
         oldW = w;
         oldH = h;
         mode = next;
-        boolean wide = w > h * 1.25;
-        gridX = mode == 0 && wide ? w * .525f : 0;
-        gridY = mode == 0 && !wide ? Math.min(h * .45f, w * .62f) : 0;
-        heroW = gridX > 0 ? gridX : w;
-        heroH = gridY > 0 ? gridY : h;
-        int cw = (int) (w - gridX), ch = (int) (h - gridY);
-        scale = Math.min(cw / 480f, ch / 360f);
-        width = cw / scale;
-        height = ch / scale;
+        padProfile = m.controls.pad;
+        requestApplyInsets();
+        if (mode == 0) {
+            solo.measure(w, h);
+            refresh();
+            return;
+        }
+        scale = Math.min(w / 480f, h / 360f);
+        width = w / scale;
+        height = h / scale;
         float ratio = width / height;
         cols = ratio > 1.55f ? 6 : ratio > 1.14f ? 5 : 4;
         lines = ratio < .87f ? 4 : ratio > 1.73f ? 2 : 3;
@@ -92,8 +113,11 @@ final class DeckView extends FrameLayout {
     void refresh() {
         if (mode < 0)
             return;
+        setBackgroundColor(panel);
+        if (mode == 0 && solo.narrow && solo.spacious != solo.shortShelf(oldW, oldH))
+            solo.measure(oldW, oldH);
         first = page() * per();
-        if (grid() && known != m.rows) {
+        if (mode == 2 && known != m.rows) {
             known = m.rows;
             ambiguous.clear();
             Map<String, String> platforms = new HashMap<>();
@@ -118,7 +142,17 @@ final class DeckView extends FrameLayout {
             return;
         if (first != page() * per()) {
             first = page() * per();
-            buttons();
+            if (!mobile())
+                buttons();
+        }
+        if (mobile()) {
+            if (solo.phone != null) {
+                if (scroll)
+                    solo.phone.reveal(m.index);
+                solo.phone.redraw();
+            }
+            invalidate();
+            return;
         }
         Media.load(m, m.game());
         if (grid())
@@ -128,10 +162,6 @@ final class DeckView extends FrameLayout {
             View v = getChildAt(i);
             if (v.getTag() instanceof Integer)
                 v.setSelected((int) v.getTag() == m.index && m.focus < 0);
-            else if ("hero".equals(v.getTag()))
-                v.setContentDescription(m.game() == null
-                                ? "Open DuoDeck"
-                                : m.game().title + "  " + m.game().details() + "  " + m.game().status());
         }
         invalidate();
     }
@@ -150,7 +180,7 @@ final class DeckView extends FrameLayout {
         return v;
     }
     View gridHit(float x, float y, float w, float h, String label, Runnable r) {
-        return hit(gridX + x * scale, gridY + y * scale, w * scale, h * scale, label, r);
+        return hit(x * scale, y * scale, w * scale, h * scale, label, r);
     }
     float startX() {
         return left + Math.max(0, cols - (m.rows.size() - first)) * step * .5f;
@@ -174,45 +204,41 @@ final class DeckView extends FrameLayout {
         }
         if (companion && getChildAt(0) instanceof Remote && ((Remote) getChildAt(0)).dialog == m.current)
             return;
+        if (solo.phone != null && solo.phone.getParent() == this)
+            solo.phone.snapshot();
         removeAllViews();
         if (companion) {
             addView(new Remote(getContext(), m.current), -1, -1);
             return;
         }
         if (mode == 0) {
-            hit(0, 0, heroW, heroH, "Bekijk spel", m::open).setTag("hero");
-            hit(heroW * .805f, 0, heroW * .195f, heroH * .22f, "Favoriet aan of uit", m::favorite);
-            hit(heroW * .67f, heroH * .80f, heroW * .33f, heroH * .2f, "Beschikbaarheid", () -> {
-                if (m.job != null)
-                    m.downloads();
-                else
-                    m.open();
-            });
+            solo.buttons();
+            return;
         }
         if (!grid())
             return;
         gridHit(5, 2, 47, 45, "Vorig systeem", () -> m.shift(-1));
         gridHit(52, 2, 117, 45, filterName(), m::filterMenu);
         gridHit(169, 2, 45, 45, "Volgend systeem", () -> m.shift(1));
-        gridHit(216, 2, width - 216, 45, "Zoekopdracht wijzigen", m::search);
+        hasBanner = !m.banner().isEmpty();
+        if (hasBanner)
+            gridHit(216, 2, width - 216, 45, "Status", m::statusMenu);
+        else if (m.query.isEmpty()) {
+            gridHit(216, 2, width - 323, 45, "Bladeren", m::filterMenu);
+            gridHit(width - 107, 2, 107, 45, "Bronnen beheren", m::sourcesMenu);
+        } else {
+            gridHit(216, 2, width - 260, 45, "Zoekopdracht wijzigen", m::search);
+            gridHit(width - 44, 2, 44, 45, "Zoekopdracht wissen", () -> {
+                m.query = "";
+                m.renderScope();
+            });
+        }
         if (m.rows.isEmpty()) {
             gridHit(0, top, width, height - 119, "Bronnen of zoeken", m::emptyAction);
         }
         for (int i = first; i < Math.min(first + per(), m.rows.size()); i++) {
-            final int item = i;
-            Game g = m.rows.get(i).first();
-            View slot = gridHit(startX() + (i - first) % cols * step, startY() + (i - first) / cols * step,
-                    step, step, g.title + " · " + g.system, () -> {
-                        m.focus = -1;
-                        m.pick(item, false);
-                        m.open();
-                    });
-            slot.setTag(i);
-            slot.setOnLongClickListener(v -> {
-                m.focus = -1;
-                m.pick(item, false);
-                return true;
-            });
+            tile(i, startX() + (i - first) % cols * step, startY() + (i - first) / cols * step,
+                    step, step);
         }
         for (int i = 0; i < tools.length; i++) {
             int action = i;
@@ -224,22 +250,61 @@ final class DeckView extends FrameLayout {
         gridHit(0, dockY - 28, dockLeft - dockStep * .5f, 56, "Vorige pagina", () -> m.pageBy(-1));
         gridHit(width - dockLeft + dockStep * .5f, dockY - 28, dockLeft - dockStep * .5f, 56,
                 "Volgende pagina", () -> m.pageBy(1));
-        hasBanner = !m.banner().isEmpty();
-        if (hasBanner)
-            gridHit(213, 0, width - 213, 45, "Status", m::statusMenu);
+    }
+    String label(Game g) {
+        return g.title + " · " + g.system + (m.stars.contains(g.key()) ? " · Favoriet" : "")
+                + (m.local.contains(g.key()) ? " · Opgeslagen" : "");
+    }
+    void choose(int item) {
+        m.focus = -1;
+        m.pick(item, false);
+        m.open();
+    }
+    void hold(int item) {
+        m.focus = -1;
+        m.pick(item, false);
+        if (mode == 0 && !m.controls.pad) {
+            Game game = m.game();
+            if (game != null) {
+                m.favorite(game);
+                m.toast(m.stars.contains(game.key()) ? "Bewaard als favoriet" : "Uit favorieten gehaald");
+            }
+        }
+    }
+    void tile(int item, float x, float y, float w, float h) {
+        Game g = m.rows.get(item).first();
+        View slot = gridHit(x, y, w, h, label(g), () -> choose(item));
+        slot.setTag(item);
+        slot.setOnLongClickListener(v -> {
+            hold(item);
+            return true;
+        });
+        if (mode == 0 && !m.controls.pad) {
+            android.graphics.drawable.GradientDrawable mask = m.sheets.shape(WHITE, 22, 0);
+            slot.setBackground(new android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(0x5922cda7), null, mask));
+        }
+    }
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN)
+            m.controls.touch();
+        return super.dispatchTouchEvent(event);
     }
     @Override
     public boolean onInterceptTouchEvent(MotionEvent e) {
-        if (!grid() || m.current != null)
+        if (!grid() || mobile() || m.current != null)
             return false;
         int a = e.getActionMasked();
         if (a == MotionEvent.ACTION_DOWN) {
             downX = e.getX();
             downY = e.getY();
             swiping = false;
-        } else if (a == MotionEvent.ACTION_MOVE && downX >= gridX && downY >= gridY) {
+        } else if (a == MotionEvent.ACTION_MOVE) {
+            if (mode == 0 && (downY < solo.top * scale || downY > solo.bottom * scale))
+                return false;
             float dx = Math.abs(e.getX() - downX), dy = Math.abs(e.getY() - downY);
-            if (Math.max(dx, dy) > 9 * scale) {
+            if ((mode != 0 || dx > dy) && Math.max(dx, dy) > 9 * scale) {
                 swiping = true;
                 return true;
             }
@@ -251,7 +316,8 @@ final class DeckView extends FrameLayout {
         if (e.getActionMasked() == MotionEvent.ACTION_UP && swiping) {
             swiping = false;
             float dx = e.getX() - downX, dy = e.getY() - downY;
-            if (Math.max(Math.abs(dx), Math.abs(dy)) > 24 * scale)
+            if ((mode != 0 || Math.abs(dx) > Math.abs(dy))
+                    && Math.max(Math.abs(dx), Math.abs(dy)) > 24 * scale)
                 m.pageBy((Math.abs(dx) > Math.abs(dy) ? dx : dy) < 0 ? 1 : -1);
         }
         return true;
@@ -263,6 +329,7 @@ final class DeckView extends FrameLayout {
     protected void onDraw(Canvas c) {
         if (mode < 0)
             return;
+        c.drawColor(panel);
         c.save();
         c.translate(getPaddingLeft(), getPaddingTop());
         if (m.dual() && m.current != null && m.current.isShowing()) {
@@ -271,48 +338,55 @@ final class DeckView extends FrameLayout {
             c.restore();
             return;
         }
-        if (mode != 2) {
-            c.save();
-            c.clipRect(0, 0, heroW, heroH);
-            boolean slim = heroW / heroH < 1.28f;
-            float s = Math.min(heroW / (slim ? 485f : 630f), heroH / 355f);
+        if (mode == 1) {
+            boolean slim = oldW < oldH * 1.28f;
+            float s = Math.min(oldW / (slim ? 485f : 630f), oldH / 355f);
             c.scale(s, s);
-            float w = heroW / s, h = heroH / s;
+            float w = oldW / s, h = oldH / s;
             Showcase.backdrop(c, m.game(), w, h, slim);
             Showcase.draw(c, m, m.game(), w, h, 1, slim);
-            c.restore();
-        }
-        if (grid()) {
-            c.translate(gridX, gridY);
+        } else {
             c.scale(scale, scale);
             c.clipRect(0, 0, width, height);
-            paintGrid(c);
+            if (mode == 0)
+                solo.draw(c);
+            else
+                paintGrid(c);
         }
         c.restore();
     }
     void paintGrid(Canvas c) {
         int a = accent(m.game());
         c.drawRect(0, 0, width, height,
-                gradient(0, 0, width * .6f, height, night ? mix(0xff101825, a, .089f) : mix(WHITE, a, .095f),
-                        night ? 0xff070e19 : 0xffe6f4fb));
-        Paint dots = fill(night ? 0x117599ca : 0x0e2e537c);
-        for (int y = 3; y < height; y += 10)
-            for (int x = 5; x < width; x += 10) c.drawCircle(x, y, .76f, dots);
-        Paint bubble = fill(night ? 0x06adbcff : 0x66ffffff);
+                gradient(0, 0, width * .65f, height,
+                        night ? mix(0xff0e121b, a, .09f) : mix(0xfff5f3ee, a, .05f),
+                        night ? 0xff131926 : 0xffeceae3));
+        Paint dots = fill(night ? 0x109ea9bf : 0x0d1c2434);
+        for (int y = 4; y < height; y += 11)
+            for (int x = 5; x < width; x += 11) c.drawCircle(x, y, .72f, dots);
+        Paint bubble = fill(night ? 0x06ffffff : 0x45ffffff);
         c.drawCircle(-8, height + 23, 123, bubble);
         c.drawCircle(width + 52, -50, 182, bubble);
-        c.drawCircle(width - 85, height + 84, 160, fill(night ? 0x06ffffff : 0x17ffffff));
         String banner = m.banner();
-        pill(c, 14, 9, 191, 31, 16, surface);
-        keycap(c, "L", 32, 24.5f);
-        keycap(c, "R", 187, 24.5f);
-        text(c, filterName(), 109, 24, 15, 115, ink, black, true);
+        RectF filterBox = new RectF(14, 9, 205, 40);
+        shadow(c, filterBox, 16, 1.5f, night ? 0x40000000 : 0x181c2434);
+        c.drawRoundRect(filterBox, 16, 16, fill(surface));
+        stroke(c, filterBox, 16, 1f, border);
+        if (m.controls.pad) {
+            keycap(c, "L", 32, 24.5f);
+            keycap(c, "R", 187, 24.5f);
+        } else
+            arrows(c, 32, 187, 24.5f, 16);
+        text(c, filterName(), 109, 24.5f, 14.5f, 115, ink, black, true);
         if (!banner.isEmpty()) {
             boolean err = !m.errors.isEmpty() && m.job == null && m.notice.isEmpty();
-            pill(c, 216, 8, width - 227, 33, 17, err ? (night ? 0xff4c3525 : 0xfffff4d7) : surface);
-            icon(c, m.job == null ? "info" : "download", 233, 24, 17,
-                    err ? (night ? 0xffffc471 : 0xff935126) : tint);
-            text(c, banner, 248, Transfer.current == null ? 24 : 21, 12.5f, width - 270, ink, bold, false);
+            RectF statusBox = new RectF(216, 8, width - 11, 41);
+            c.drawRoundRect(statusBox, 17, 17,
+                    fill(err ? (night ? 0xff42281a : 0xfffff4d7) : surface));
+            stroke(c, statusBox, 17, 1f, err ? (night ? 0xffb45309 : 0xfff59e0b) : border);
+            icon(c, m.job == null ? "info" : "download", 233, 24.5f, 17,
+                    err ? (night ? 0xfffcd34d : 0xff92400e) : tint);
+            text(c, banner, 248, Transfer.current == null ? 24.5f : 21, 12.5f, width - 270, ink, bold, false);
             if (Transfer.current != null) {
                 float track = width - 278;
                 pill(c, 247, 32, track, 3, 2, button);
@@ -320,17 +394,29 @@ final class DeckView extends FrameLayout {
             }
         } else {
             if (!m.query.isEmpty()) {
-                icon(c, "search", 235, 24, 15, soft);
-                text(c, m.query, 251, 24, 14, width - 357, ink, bold, false);
-                text(c, m.rows.size() + (m.rows.size() == 1 ? " spel" : " spellen"), width - 57, 24, 13, 98,
-                        soft, bold, true);
+                RectF qBox = new RectF(216, 9, width - 11, 40);
+                c.drawRoundRect(qBox, 16, 16, fill(surface));
+                stroke(c, qBox, 16, 1f, border);
+                icon(c, "search", 233, 24.5f, 15, tint);
+                text(c, m.query, 248, 24.5f, 13.5f, width - 368, ink, bold, false);
+                text(c, m.rows.size() + (m.rows.size() == 1 ? " spel" : " spellen"), width - 82, 24.5f,
+                        12, 74, soft, bold, true);
+                float cx = width - 28;
+                c.drawCircle(cx, 24.5f, 10.5f, fill(button));
+                c.save();
+                c.rotate(45, cx, 24.5f);
+                icon(c, "add", cx, 24.5f, 14, ink);
+                c.restore();
             } else {
                 int total = m.rows.size();
                 int pages = (total + per() - 1) / per();
                 String note = String.format(java.util.Locale.forLanguageTag("nl-NL"), "%,d", total)
                         + (total == 1 ? " spel" : " spellen")
-                        + (pages > 1 ? "   ·   " + (page() + 1) + " / " + pages : "");
-                text(c, note, width - 115, 24, 13, 216, soft, bold, true);
+                        + (pages > 1 ? "   ·   " + (page() + 1) + " / " + pages
+                                + (m.canLoadMoreBlue() ? " +" : "")
+                                : m.canLoadMoreBlue() ? " +" : "");
+                text(c, note, (width + 105) / 2, 24.5f, 12.6f, width - 324, soft, bold, true);
+                sourcePill(c, width - 62, 24.5f, 92);
             }
         }
         for (int i = first; i < Math.min(m.rows.size(), first + per()); i++) {
@@ -344,36 +430,27 @@ final class DeckView extends FrameLayout {
             if (hot)
                 ring(c, dst, r);
             else {
-                shadow(c, dst, r, 2.4f, 0x52273b62);
-                pill(c, dst.left - 1.6f, dst.top - 1.6f, s + 3.2f, s + 3.2f, r + 1.6f,
-                        night ? 0xff5b6d84 : WHITE);
+                shadow(c, dst, r, 2.2f, night ? 0x60000000 : 0x2a1c2434);
+                RectF frame = new RectF(dst);
+                frame.inset(-1.2f, -1.2f);
+                c.drawRoundRect(frame, r + 1.2f, r + 1.2f, fill(border));
             }
             cover(c, g, dst, r);
-            if (Media.get(g) != null && !ambiguous.isEmpty()
-                    && ambiguous.contains(compactName(displayTitle(g)).toLowerCase(Locale.ROOT))) {
-                float w = s * Math.min(.84f, .20f + .097f * g.system.length()), h = s * .233f;
-                pill(c, dst.left + 1, dst.top + 1, w, h, h / 2, WHITE);
-                pill(c, dst.left + 2, dst.top + 2, w - 2, h - 2, h / 2, NAVY);
-                text(c, g.system, dst.left + 1 + w * .5f, dst.top + 1 + h * .5f, h * .63f, w - 4, WHITE,
-                        black, true);
-            }
+            if (Media.get(g) != null)
+                consoleTag(c, g.system, dst.left + 3, dst.top + 3, s * .205f);
             if (hot && !m.stars.contains(g.key())) {
-                spark(c, dst.right + 2, dst.top + 3, 8, WHITE);
-                spark(c, dst.right - 6, dst.top - 5, 3.8f, 0xffffd463);
+                spark(c, dst.right + 2, dst.top + 3, 7.5f, night ? 0xffffd166 : GOLD);
+                spark(c, dst.right - 6, dst.top - 5, 3.6f, WHITE);
             }
             if (m.local.contains(g.key())) {
-                float px = dst.right, py = dst.top + 24;
-                c.drawCircle(px, py, 9, fill(WHITE));
-                c.drawCircle(px, py, 7.6f, fill(SEA));
-                Paint stroke = fill(WHITE);
-                stroke.setStrokeWidth(1.7f);
-                stroke.setStrokeCap(Paint.Cap.ROUND);
-                c.drawLine(px - 3.1f, py, px - .8f, py + 2.6f, stroke);
-                c.drawLine(px - .8f, py + 2.6f, px + 3.4f, py - 2.6f, stroke);
+                float px = dst.left + 10, py = dst.bottom - 10;
+                c.drawCircle(px, py, 8.6f, fill(WHITE));
+                c.drawCircle(px, py, 7.3f, fill(OK));
+                icon(c, "check", px, py, 11, WHITE);
             }
             if (m.stars.contains(g.key())) {
-                c.drawCircle(dst.right, dst.top + 3, 9, fill(WHITE));
-                icon(c, "liked", dst.right, dst.top + 3, 12, 0xfff54e79);
+                c.drawCircle(dst.right - 2, dst.top + 3, 8.8f, fill(WHITE));
+                icon(c, "liked", dst.right - 2, dst.top + 3, 11.5f, 0xffe11d48);
             }
         }
         if (m.rows.isEmpty())
@@ -382,78 +459,129 @@ final class DeckView extends FrameLayout {
     }
     void empty(Canvas c) {
         float x = width / 2, y = height * .46f;
+        boolean rootWait = Systems.follows(m.prefs) && (m.rootState == null || m.rootState.loading);
+        boolean rootIssue = Systems.follows(m.prefs) && m.rootState != null && !m.rootState.loading
+                && (!m.rootState.ready || m.visiblePlatforms().isEmpty());
         boolean noSource = m.sources.isEmpty() && !m.libraryEnabled() && !m.browser.here(),
                 star = m.filter.equals("★");
-        c.drawCircle(x, y - 38, 34, fill(WHITE));
-        icon(c, noSource ? "folder" : star ? "liked" : "search", x, y - 38, 38, star ? 0xffea6688 : SEA);
-        spark(c, x + 35, y - 65, 8, 0xffffb041);
-        spark(c, x - 37, y - 22, 6, 0xff65aaf3);
-        String label = m.pending > 0 || m.browser.here() && m.browser.loading ? "Even laden…"
-                : noSource                                                    ? "Je winkel begint hier"
-                : star                                                        ? "Nog geen favorieten"
-                                                                              : "Geen spellen gevonden";
+        c.drawCircle(x, y - 38, 34, fill(surface));
+        Paint medallion = fill(border);
+        medallion.setStyle(Paint.Style.STROKE);
+        medallion.setStrokeWidth(1.5f);
+        c.drawCircle(x, y - 38, 34, medallion);
+        icon(c, rootIssue || noSource ? "folder" : star ? "liked" : "search", x, y - 38, 38,
+                star ? 0xffe11d48 : tint);
+        spark(c, x + 35, y - 65, 8, GOLD);
+        spark(c, x - 37, y - 22, 6, 0xff1d6fe2);
+        String label = rootWait || m.pending > 0 || m.browser.here() && m.browser.loading ? "Even laden…"
+                : rootIssue                                                               ? "Geen zichtbare platformen"
+                : noSource                                                                ? "Je winkel begint hier"
+                : star                                                                    ? "Nog geen favorieten"
+                                                                                          : "Geen spellen gevonden";
         text(c, label, x, y + 14, 22, width - 36, ink, display, true);
         text(c,
-                noSource       ? "Voeg je eigen bronnen toe of kies het startpakket."
-                        : star ? "Markeer een spel met Y."
+                rootWait       ? "Je hoofdmap wordt gecontroleerd op bekende systeemmappen."
+                        : rootIssue ? m.platformEmptyReason()
+                        : noSource  ? "Voeg BlueRoms of een eigen zoekbron toe."
+                        : star ? m.controls.pad ? "Markeer een spel met Y." : "Open een spel en tik op het hartje."
                         : Systems.entries.containsKey(m.filter) && m.query.isEmpty()
-                        ? "Open systeembeheer en voeg een eigen bron toe."
+                        ? "Open systeembeheer of controleer je bronnen."
                         : "Probeer een andere titel of een ander systeem.",
                 x, y + 39, 13, width - 30, soft, bold, true);
-        pill(c, x - 68, y + 57, 136, 30, 16, SEA);
+        pill(c, x - 78, y + 57, 156, 30, 16, SEA);
         text(c,
-                noSource                                                             ? "Bronnen kiezen"
-                        : star || Main.WITH_FILE.equals(m.filter)                    ? "Alle spellen"
-                        : Systems.entries.containsKey(m.filter) && m.query.isEmpty() ? "Systeem beheren"
-                                                                                     : "Opnieuw zoeken",
-                x, y + 72, 13, 121, WHITE, black, true);
+                rootIssue                                                                    ? "Platformen kiezen"
+                        : noSource                                                           ? "Bronnen kiezen"
+                        : star || Main.WITH_FILE.equals(m.filter)                            ? "Alle spellen"
+                        : Systems.entries.containsKey(m.filter) && m.query.isEmpty()         ? "Systeem beheren"
+                                                                                             : "Opnieuw zoeken",
+                x, y + 72, 13, 140, WHITE, black, true);
+    }
+    void sourcePill(Canvas c, float mid, float y, float w) {
+        RectF r = new RectF(mid - w / 2, y - 16, mid + w / 2, y + 16);
+        c.drawRoundRect(r, 16, 16, fill(night ? 0xff3b1820 : 0xfffde8ea));
+        stroke(c, r, 16, 1f, night ? 0xff7f2330 : 0xfff6c0c5);
+        if (m.controls.pad)
+            keycap(c, "L3", mid - w * .323f, y);
+        else
+            icon(c, "add", mid - w * .318f, y, 15, tint);
+        text(c, "Bronnen", mid + w * (m.controls.pad ? .141f : .087f), y, 12.5f,
+                w * (m.controls.pad ? .62f : .67f), tint, black, true);
     }
     void keycap(Canvas c, String label, float x, float y) {
-        pill(c, x - 11, y - 8.5f, 22, 17, 5, night ? 0xff2b3b56 : 0xffdce6ee);
-        text(c, label, x, y, 11, 20, soft, black, true);
+        pill(c, x - 11.5f, y - 7f, 23, 17, 5, night ? 0xff111622 : 0xffc8c2b4);
+        pill(c, x - 11.5f, y - 9f, 23, 17, 5, night ? 0xff2b354b : 0xffebe7de);
+        text(c, label, x, y - .5f, 9.5f, 20, ink, pixel, true);
     }
     void ring(Canvas c, RectF dst, float radius) {
-        float depth = 6;
+        float depth = 5.6f;
         RectF frame = new RectF(dst);
         frame.inset(-depth, -depth);
-        shadow(c, frame, radius + depth, 3.2f, 0x7600bd99);
+        shadow(c, frame, radius + depth, 3.0f, 0x66d91e2a);
         c.drawRoundRect(frame, radius + depth, radius + depth,
-                gradient(dst.left, dst.top, dst.right, dst.bottom, 0xff58efa4, 0xff00b8b2));
-        frame.inset(4.5f, 4.5f);
-        c.drawRoundRect(frame, radius + 1.5f, radius + 1.5f, fill(WHITE));
+                gradient(dst.left, dst.top, dst.right, dst.bottom, 0xffff5c6c, 0xffd91e2a));
+        frame.inset(3.8f, 3.8f);
+        c.drawRoundRect(frame, radius + 1.8f, radius + 1.8f, fill(WHITE));
+    }
+    void arrows(Canvas c, float left, float right, float y, float side) {
+        icon(c, "next", right, y, side, tint);
+        c.save();
+        c.rotate(180, left, y);
+        icon(c, "next", left, y, side, tint);
+        c.restore();
     }
     void dock(Canvas c) {
         float y = dockY, x = dockLeft;
         float size = Math.min(28, dockStep * .51f);
         RectF box = new RectF(x - dockStep * .52f, y - 25, width - x + dockStep * .52f, y + 26);
-        shadow(c, box, 24, 2.7f, 0x372d4b68);
+        shadow(c, box, 24, 2.5f, night ? 0x55000000 : 0x221c2434);
         c.drawRoundRect(box, 24, 24, fill(surface));
+        stroke(c, box, 24, 1f, border);
         for (int i = 0; i < tools.length; i++) {
             boolean hot = m.focus == i;
+            boolean activeSection = i == 0 && !m.query.isEmpty()
+                    || i == 1 && m.filter.equals("★")
+                    || i == 2 && Systems.entries.containsKey(m.filter);
             float mid = y - 6;
             float s = size * (hot ? 1.06f : 1);
             RectF dst = new RectF(x - s / 2, mid - s / 2, x + s / 2, mid + s / 2);
             if (hot)
                 ring(c, dst, s / 2);
-            int color = night && i == 4 ? 0xff58779a : colors[i];
+            int color = night && i == 4 ? 0xff4f6282 : colors[i];
             c.drawCircle(x, mid + 1, s / 2, fill(mix(color, NAVY, .28f)));
             c.drawCircle(x, mid - 1, s / 2,
                     gradient(x, mid - s / 2, x, mid + s / 2, mix(color, WHITE, .14f), color));
             icon(c, tools[i], x, mid - 1, s * .57f, WHITE);
             if (i == 3 && m.job != null)
-                c.drawCircle(x + 12, mid - 11, 5, fill(0xffffb51c));
-            text(c, names[i], x, y + 16, 10.1f, dockStep - 3, hot ? tint : ink, hot ? black : bold, true);
+                c.drawCircle(x + 12, mid - 11, 5, fill(GOLD));
+            text(c, names[i], x, y + 16, 10.1f, dockStep - 3,
+                    hot || activeSection ? tint : ink, hot || activeSection ? black : bold, true);
+            if (activeSection)
+                pill(c, x - 11, y + 22.5f, 22, 2.5f, 2, tint);
             x += dockStep;
         }
         float room = dockLeft - dockStep * .55f, leftX = room * .50f;
         int total = Math.max(1, (m.rows.size() + per() - 1) / per());
-        if (room > 70) {
+        boolean canNext = page() + 1 < total || m.canLoadMoreBlue();
+        if (!m.controls.pad) {
+            if (total > 1 || m.canLoadMoreBlue()) {
+                c.drawCircle(leftX, y, 17, fill(surface));
+                stroke(c, new RectF(leftX - 17, y - 17, leftX + 17, y + 17), 17, 1f, border);
+                c.drawCircle(width - leftX, y, 17, fill(surface));
+                stroke(c, new RectF(width - leftX - 17, y - 17, width - leftX + 17, y + 17), 17, 1f, border);
+                icon(c, "next", width - leftX, y, 20, canNext ? tint : soft);
+                c.save();
+                c.rotate(180, leftX, y);
+                icon(c, "next", leftX, y, 20, page() > 0 ? tint : soft);
+                c.restore();
+            }
+        } else if (room > 70) {
             keycap(c, "L2", leftX - 14, y);
             keycap(c, "R2", width - leftX + 14, y);
-            icon(c, "next", width - leftX - 9, y, 15, soft);
+            icon(c, "next", width - leftX - 9, y, 15, canNext ? tint : soft);
             c.save();
             c.rotate(180, leftX + 9, y);
-            icon(c, "next", leftX + 9, y, 15, soft);
+            icon(c, "next", leftX + 9, y, 15, page() > 0 ? tint : soft);
             c.restore();
         } else {
             keycap(c, "L2", leftX, y);
@@ -463,7 +591,8 @@ final class DeckView extends FrameLayout {
             float at = width / 2 - Math.min(total, 7) * 5f + 5;
             int idx = page() - Math.max(0, Math.min(total - 7, page() - 3));
             for (int i = 0; i < Math.min(total, 7); i++, at += 10)
-                c.drawCircle(at, y - 33, i == idx ? 3.2f : 2.1f, fill(i == idx ? tint : 0xff9aaec4));
+                c.drawCircle(at, y - 33, i == idx ? 3.2f : 2.1f,
+                        fill(i == idx ? tint : night ? 0xff495670 : 0xffbdb7aa));
         }
     }
 }

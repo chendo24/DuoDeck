@@ -15,7 +15,6 @@ import org.json.*;
  * No raw response, executable data, source URL or credentials on disk.
  */
 final class Media {
-    static JSONObject pins;
     static boolean retry;
     static final ThreadPoolExecutor pool = new ThreadPoolExecutor(3, 3, 0, TimeUnit.MILLISECONDS,
             new ArrayBlockingQueue<>(64), new ThreadPoolExecutor.AbortPolicy());
@@ -25,30 +24,12 @@ final class Media {
         }
     };
     static final Map<String, Long> requests = new ConcurrentHashMap<>();
-    static void init(Context c) {
-        if (pins != null)
-            return;
-        try (InputStream in = c.getAssets().open("media.json")) {
-            pins = new JSONObject(new String(read(in, MB), "UTF-8"));
-        } catch (Exception e) {
-            pins = new JSONObject();
-        }
-    }
-    static String universal(String repo, String link) {
-        if (link.startsWith("https://db.universal-team.net/assets/images/images/")
-                || link.startsWith("https://db.universal-team.net/assets/images/icons/")
-                || repo.matches("[A-Za-z0-9._-]+/[A-Za-z0-9_.-]+")
-                        && link.startsWith("https://raw.githubusercontent.com/" + repo + "/"))
-            return link;
-        return "";
-    }
     static URI validate(String link) throws Exception {
         URI u = https(link);
-        if (link.startsWith(Makers.ART) && Makers.reviewed.containsKey(link.substring(Makers.ART.length())))
+        if (BlueRoms.picture(link))
             return u;
-        require((u.getHost().equals("raw.githubusercontent.com")
-                        || u.getHost().equals("db.universal-team.net")
-                                && u.getPath().startsWith("/assets/images/"))
+        require(u.getHost().equals("raw.githubusercontent.com")
+                        && u.getRawPath().startsWith("/libretro-thumbnails/")
                         && u.getRawQuery() == null && u.getPort() == -1 && !u.getPath().contains("..")
                         && !u.getRawPath().matches("(?i).*%(2f|5c).*")
                         && u.getPath().matches(
@@ -65,11 +46,12 @@ final class Media {
         }
     }
     static String id(Game g) {
-        if (g.mediaId == null)
-            g.mediaId = digest(utf(
-                    new JSONArray(Arrays.asList(g.system, g.title, g.source, g.version, g.file, g.crc32,
-                                          g.md5, g.sha1, g.ref == null ? g.link : g.ref.path() + g.ref.id))
-                            .toString()));
+        if (g.mediaId == null) {
+            String identity = g.blue != null ? "blue:" + g.blue.identity
+                    : g.ref == null ? g.link : g.ref.path() + g.ref.id;
+            g.mediaId = digest(utf(new JSONArray(Arrays.asList(g.system, g.title, g.source, g.version,
+                    g.file, g.crc32, g.md5, g.sha1, identity)).toString()));
+        }
         return g.mediaId;
     }
     static String key(Game g) {
@@ -88,7 +70,8 @@ final class Media {
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inJustDecodeBounds = true;
         BitmapFactory.decodeByteArray(b, 0, b.length, o);
-        require(r.type.equals(o.outMimeType) && o.outWidth > 0 && o.outHeight > 0 && o.outWidth <= 4096
+        require(o.outMimeType != null && o.outMimeType.matches("image/(png|jpeg|gif|webp)")
+                        && o.outWidth > 0 && o.outHeight > 0 && o.outWidth <= 4096
                         && o.outHeight <= 4096 && (long) o.outWidth * o.outHeight <= 6000000,
                 "Geen ondersteund spelbeeld.");
         o.inJustDecodeBounds = false;
@@ -126,6 +109,11 @@ final class Media {
         if (Main.live != m)
             return;
         m.primary.invalidate();
+        if (m.primary.mobile() && m.primary.solo.phone != null)
+            m.primary.solo.phone.redraw();
+        SoloPage page = SoloPage.get(m.current);
+        if (page != null && page.summary != null)
+            page.summary.update();
         if (m.current != null)
             m.current.getWindow().getDecorView().invalidate();
         if (m.primary.getChildAt(0) instanceof ContextCard)
@@ -140,7 +128,7 @@ final class Media {
         if (images.get(k) != null)
             return;
         String url = g.guide && Guide.all.containsKey(g.system) ? Guide.all.get(g.system).thumbnail(g.edition)
-                                                                : pins.optString(g.link, g.picture);
+                                                                : g.picture;
         boolean remote = !g.offline && !url.isEmpty() && Scraper.info(g).id == 0;
         String task = k + (remote ? "_net" : "_local");
         if (requests.getOrDefault(task, 0L) > System.currentTimeMillis())

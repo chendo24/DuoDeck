@@ -222,17 +222,18 @@ final class Advanced {
         }
     }
     void ota(Context c) throws Exception {
-        if (!Build.MODEL.contains("SDK") || !Updates.version(c).startsWith("2.4"))
-            throw new AssertionError("emulator fixture only");
+        String installed = Updates.version(c);
+        if (!Build.MODEL.contains("SDK") || (!installed.equals("2.5") && !installed.equals("2.6")))
+            throw new AssertionError("emulator fixture only, got " + installed);
         try (InputStream in = t.getContext().getAssets().open("upgrade.apk")) {
             byte[] apk = read(in, Updates.CAP);
             String sum = sum(apk);
-            String tag = t.opts.getString("tag", "v2.5");
+            String tag = t.opts.getString("tag", "v2.6.1");
             Net net = new Net(new Fake(json(repo),
                     json(release(apk.length, sum.length()).put("tag_name", tag).toString()), json(repo),
                     bytes(sum), redirect(redirectURL), data(apk)));
             Updates.Release r = Updates.latest(net, FAKE);
-            t.ok(r.newer(Updates.version(c)), "OTA is a newer patch");
+            t.ok(r.newer(installed), "OTA is a newer patch");
             File file = Updates.stage(c, r.tag, Updates.download(net, FAKE, r));
             Main m = (Main) t.startActivitySync(
                     new Intent(c, Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -240,30 +241,6 @@ final class Advanced {
             Updates.install(c, file);
             t.awaitUi(() -> !m.active, "installer displayed");
             Thread.sleep(80000);
-        }
-    }
-    void art(List<List<Game>> base, List<List<Game>> plus) throws Exception {
-        if (!"yes".equals(t.opts.getString("pictures")))
-            return;
-        for (List<List<Game>> feed : Arrays.asList(base, plus)) {
-            int total = 0, images = 0, starter = 0;
-            for (Group row : filter(feed, "", "Alles", Collections.emptySet())) {
-                Game g = row.first();
-                String link = Media.pins.optString(g.link, g.picture);
-                if (!link.isEmpty())
-                    try (Reply r = HTTPS.send(Media.validate(link), null, null, null)) {
-                        if (Media.decode(r) != null) {
-                            images++;
-                            if (total < 5)
-                                starter++;
-                        }
-                    } catch (Exception ignored) {
-                    }
-                total++;
-            }
-            t.ok(images > 0,
-                    images + " of " + total + " live verified bitmaps, " + (feed == base ? "starter" : "plus")
-                            + " first five " + starter);
         }
     }
     static byte[] zip(String... parts) throws Exception {
@@ -393,8 +370,10 @@ final class Advanced {
                 .clear()
                 .putString("map.Hoofdmap", tree.toString())
                 .putString("map.GB", tree.toString())
+                .putBoolean("followRoot", false)
                 .commit();
         t.ok(Systems.destination(c, prefs, "GB").equals(tree), "console override before root");
+        prefs.edit().putBoolean("followRoot", true).commit();
         if (!Files.parentId(tree).endsWith("/DuoDeckTest"))
             throw new AssertionError("isolated test folder");
         Files.checkDestinationName(cr, tree, "megadrive");
@@ -417,11 +396,14 @@ final class Advanced {
         }
         String code = "Test" + id.substring(4, 12);
         Systems.create(prefs, code, "NES");
+        t.rejected("missing custom folder blocked while followRoot is on",
+                () -> Systems.destination(c, prefs, code));
+        prefs.edit().putBoolean("followRoot", false).commit();
         Uri child = Systems.destination(c, prefs, code);
         try {
             t.ok(Systems.destination(c, prefs, code).equals(child)
                             && Files.parentId(child).endsWith("/" + code),
-                    "root creates and reuses system directory");
+                    "root creates and reuses system directory when followRoot is off");
             Archives.Saved nested = save(c, child, zip("game.nes", "TEST"), code, p, false);
             try (InputStream in = cr.openInputStream(uri(nested, 0))) {
                 t.ok(Arrays.equals(utf("TEST"), read(in, 10)),

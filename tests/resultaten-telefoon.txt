@@ -1,0 +1,25 @@
+﻿
+PASS 1  single touch display without gamepad
+PASS 2  BlueRoms is active as default primary source
+PASS 3  touch shelf is a native virtualised grid
+PASS 4  scroll updates the controller anchor
+PASS 5  long touch changes the favourite without opening a download
+PASS 6  repeat long touch restores the favourite
+PASS 7  tap opens matching game page with touch back button, no transfer
+PASS 8  back control within thumb reach
+PASS 9  portrait to landscape preserves game without download
+PASS 10  rotating back restores touch controls
+PASS 11  selection retained after rotation
+PASS 12  short portrait lists use bigger covers and keep six options on screen
+PASS 13  changing the scope restores the long scrolling shelf
+PASS 14  portrait More has full touch target
+PASS 15  controller X/Y cannot fall back to Delete/Space on a scrolled menu
+PASS 16  returning to first row does not hide More
+PASS 17  controller keys preserve the typed query and its focus
+PASS 18  clean test origin
+PASS 19  indexer prompt shows host, prevents screen captures and waits before saving
+PASS 20  single indexer saved, key only in vault and no query sent
+PASS 21  unkeyed source keeps removal accessible
+PASS 22  key prompt can be cancelled without a duplicate source
+PASS 23  no account access or downloads in phone flow
+OK 23 tests

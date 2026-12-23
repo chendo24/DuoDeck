@@ -15,11 +15,14 @@ import java.util.*;
 /** One family of native dialogs. System focus, touch and input methods still work. */
 final class Sheets {
     private final Main m;
-    final float density;
-    final int margin;
+    float density;
+    int margin;
 
     Sheets(Main m) {
         this.m = m;
+        metrics();
+    }
+    void metrics() {
         density = m.getResources().getDisplayMetrics().density;
         margin = dp(21);
     }
@@ -28,6 +31,13 @@ final class Sheets {
     }
     static String symbol(String key) {
         String k = key.toLowerCase(Locale.ROOT);
+        if (k.startsWith("blueroms")) return "badge:BR";
+        if (k.startsWith("zichtbare platform")) return "pad";
+        if (k.startsWith("hoofdmap volgen") || k.startsWith("hoofdmap kiezen")) return "folder";
+        if (k.contains("opnieuw scannen") || k.contains("opnieuw proberen")) return "search";
+        if (k.contains("mapconflict") || k.contains("niet beschikbaar")) return "info";
+        if (k.startsWith("magnet") || k.contains("torrent"))
+            return "link";
         if (k.startsWith("prowlarr") || k.startsWith("integraties") || k.contains("indexer")
                 || k.contains("newznab") || k.contains("nieuwsgroep"))
             return "link";
@@ -55,11 +65,11 @@ final class Sheets {
             return "download";
         if (k.contains("thema"))
             return "moon";
-        if (k.contains("scherm"))
+        if (k.contains("scherm") || k.startsWith("boven en onder"))
             return "screen";
         if (k.contains("toevoegen"))
             return "add";
-        if (k.contains("torbox") || k.contains("account") || k.contains("startpakket"))
+        if (k.contains("torbox") || k.contains("account"))
             return "box";
         if (k.contains("link") || k.contains("magnet") || k.contains("torznab"))
             return "link";
@@ -71,25 +81,37 @@ final class Sheets {
             return "pad";
         if (k.contains("duodeck"))
             return "menu";
+        String head = key.split("   ·   ", 2)[0].trim();
+        String code = Systems.canonical(head);
+        if (code != null)
+            return "sys:" + code;
         return "grid";
     }
     static int tone(String s) {
+        if (s.startsWith("sys:"))
+            return systemColor(s.substring(4));
         switch (s) {
+            case "badge:BR":
+                return 0xff1c5bd6;
+            case "check":
+                return OK;
+            case "download":
+                return SEA;
             case "search":
             case "link":
-                return 0xff417fe3;
+                return 0xff2563eb;
             case "lock":
             case "box":
-                return 0xff7060d8;
+                return 0xff6d5bd0;
             case "folder":
-                return 0xffe99124;
+                return 0xffd97706;
             case "liked":
-                return 0xffec5076;
+                return 0xffe11d48;
             case "screen":
             case "menu":
-                return 0xff3f577a;
+                return 0xff3b4a66;
             default:
-                return 0xff00a389;
+                return OK;
         }
     }
     GradientDrawable shape(int color, float radius, int border) {
@@ -97,17 +119,17 @@ final class Sheets {
         r.setColor(color);
         r.setCornerRadius(dp(radius));
         if (border != 0)
-            r.setStroke(dp(2), border);
+            r.setStroke(dp(1.5f), border);
         return r;
     }
     StateListDrawable choices(boolean primary) {
         StateListDrawable b = new StateListDrawable();
         int bg = primary ? SEA : button;
         b.addState(new int[] {android.R.attr.state_pressed},
-                shape(primary ? 0xff006455 : (night ? 0xff1a5958 : 0xffb3efe1), 22, 0xff22cdb0));
+                shape(primary ? 0xffb31620 : (night ? 0xff2e1920 : 0xfffde8ea), 22, SEA));
         b.addState(new int[] {android.R.attr.state_focused},
-                shape(primary ? 0xff00564e : (night ? 0xff154e50 : 0xffd0fff2), 22, 0xff14bc9a));
-        b.addState(new int[0], shape(bg, 22, 0));
+                shape(primary ? 0xffc41824 : (night ? 0xff29171d : 0xffffe4e6), 22, tint));
+        b.addState(new int[0], shape(bg, 22, primary ? 0 : border));
         return b;
     }
     TextView label(String name, Typeface face, int size, int color) {
@@ -149,6 +171,7 @@ final class Sheets {
     }
     View head(String title, Game g) {
         LinearLayout container = line(true);
+        container.setTag("heading");
         container.setPadding(margin, dp(19), margin, dp(12));
         Nav.Page previous = m.nav.parent();
         if (previous != null && previous.label.equals(Nav.label(title)))
@@ -242,10 +265,14 @@ final class Sheets {
                 return i;
             }
             public View getView(int i, View recycled, ViewGroup root) {
+                if (root.getParent() instanceof SoloPage)
+                    return ((SoloPage) root.getParent()).row(i, labels.get(i), isEnabled(i));
                 LinearLayout row = line(false);
                 row.setPadding(dp(12), dp(7), dp(12), dp(7));
                 row.setAlpha(isEnabled(i) ? 1f : .52f);
                 row.setMinimumHeight(dp(48));
+                if (DisplayChoice.bind(m, m.current, i, row, false))
+                    return row;
                 String[] parts = labels.get(i).split("\n", 2);
                 String name = parts[0].replace("＋   ", "").replace("★   ", "").replace("☆   ", "");
                 row.addView(new Glyph(name, null), dp(29), dp(29));
@@ -277,8 +304,8 @@ final class Sheets {
     }
     void style(AlertDialog d) {
         Window w = d.getWindow();
-        w.setBackgroundDrawable(shape(panel, 25, night ? 0xff334763 : WHITE));
-        w.setDimAmount(.43f);
+        w.setBackgroundDrawable(shape(panel, 24, border));
+        w.setDimAmount(.46f);
         Rect frame = m.getWindowManager().getCurrentWindowMetrics().getBounds();
         w.setLayout(Math.min(dp(504), frame.width() - dp(32)), WindowManager.LayoutParams.WRAP_CONTENT);
         TextView message = d.findViewById(android.R.id.message);
@@ -292,7 +319,7 @@ final class Sheets {
         ListView list = d.getListView();
         if (list != null) {
             list.setDivider(null);
-            list.setSelector(shape(night ? 0xff144c4d : 0xffd5fff1, 15, night ? 0xff45e9c1 : 0xff11b798));
+            list.setSelector(shape(night ? 0xff2b161c : 0xfffff1f2, 15, tint));
             list.setDrawSelectorOnTop(false);
             list.setPadding(dp(12), dp(2), dp(12), dp(3));
             list.setVerticalScrollBarEnabled(true);
@@ -336,12 +363,53 @@ final class Sheets {
             }
         }
     }
+    // The IME can consume over half a short landscape window. Keep the action row on screen.
+    void form(AlertDialog d, EditText edit, boolean upper) {
+        View decor = d.getWindow().getDecorView();
+        LinearLayout heading = decor.findViewWithTag("heading");
+        if (heading == null)
+            return;
+        Rect bounds = m.getWindowManager().getCurrentWindowMetrics().getBounds();
+        boolean shortForm = !upper && bounds.height() < dp(468) && bounds.width() > bounds.height();
+        TextView brief = heading.findViewWithTag("brief");
+        if (brief == null && !shortForm || brief != null && (brief.getVisibility() == View.VISIBLE) == shortForm)
+            return;
+        if (brief == null) {
+            brief = label(m.currentTitle, black, 15, ink);
+            brief.setTag("brief");
+            brief.setSingleLine(true);
+            brief.setEllipsize(TextUtils.TruncateAt.END);
+            brief.setAccessibilityHeading(true);
+            heading.addView(brief, -1, -2);
+        }
+        for (int i = 0; i < heading.getChildCount(); i++) {
+            View child = heading.getChildAt(i);
+            child.setVisibility((child == brief) == shortForm ? View.VISIBLE : View.GONE);
+        }
+        heading.setPadding(margin, dp(shortForm ? 5 : 19), margin, dp(shortForm ? 3 : 12));
+        edit.setPadding(dp(15), dp(shortForm ? 6 : 12), dp(15), dp(shortForm ? 6 : 12));
+        edit.setMinimumHeight(dp(shortForm ? 44 : 53));
+        Button button = d.getButton(-1);
+        if (button != null && button.getParent() instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) button.getParent();
+            group.setPadding(dp(9), dp(shortForm ? 2 : 7), dp(9), dp(shortForm ? 3 : 8));
+            group.setMinimumHeight(dp(shortForm ? 48 : 60));
+        }
+    }
+    static void keyboard(EditText edit) {
+        edit.post(() -> {
+            if (edit.isAttachedToWindow() && edit.hasWindowFocus() && edit.hasFocus()
+                    && edit.getShowSoftInputOnFocus())
+                edit.getContext().getSystemService(android.view.inputmethod.InputMethodManager.class)
+                        .showSoftInput(edit, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+        });
+    }
     void styleInput(EditText edit) {
         edit.setTextColor(ink);
         edit.setHintTextColor(night ? soft : 0xff5d7189);
         edit.setTextSize(16);
         edit.setTypeface(bold);
-        edit.setBackground(shape(night ? 0xff0c1726 : 0xffeef6f7, 16, 0xff11b798));
+        edit.setBackground(shape(night ? 0xff121722 : WHITE, 16, SEA));
         edit.setPadding(dp(15), dp(12), dp(15), dp(12));
         edit.setMinimumHeight(dp(53));
     }

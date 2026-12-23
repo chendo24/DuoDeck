@@ -1,0 +1,481 @@
+package nl.duodeck;
+import static nl.duodeck.Catalog.*;
+import static nl.duodeck.Checks.*;
+import static nl.duodeck.Net.*;
+import static android.provider.DocumentsContract.*;
+
+import android.content.*;
+import android.net.Uri;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import org.json.*;
+
+/** BlueRoms contracts use local fixtures. Only live() touches allowed public metadata endpoints. */
+final class BlueRomsChecks {
+    final Checks t;
+    BlueRomsChecks(Checks tests) {
+        t = tests;
+    }
+    static final String GBA_TOKEN = "/download/gAAAAABrTEST_token_1234567890%3D%3D";
+    static final String GBA_FRESH_TOKEN = "/download/gAAAAABrFRESH_token_ABCDEFGHIJ%3D%3D";
+    static final String SNES_TOKEN = "/download/gAAAAABrTEST_token_ABCDEFGHIJKLMNOP%3D%3D";
+    static final String PS5_TOKEN = "/download/gAAAAABrTEST_token_PS5_1234567890%3D%3D";
+    static final String HASH_A = "513174fd5ad43bb3619e2e87b690e0e5605acc80";
+    static final String HASH_B = "3a7e9caf3b6f11ad5ccfd4e1732384543fae5d30";
+    static final String RAW_A = "magnet:?xt=urn:btih:" + HASH_A
+            + "&xt=urn:btmh:1220b904af96f2161a3bcadf336b220b57e3d472a6d9f59a7c5745b9d2e3f9830f2c"
+            + "&dn=Pokemon Emerald (USA, Europe) [Rev 1]&tr=udp://tracker.opentrackr.org:1337/announce"
+            + "&tr=javascript:evil&ws=https://untrusted.example/seed";
+    static final String CLEAN_A = "magnet:?xt=urn:btih:" + HASH_A;
+    static final String RAW_B = "magnet:?xt=urn:btih:" + HASH_B + "&dn=Super Mario World (USA)"
+            + "&tr=udp://tracker.torrent.eu.org:451/announce";
+    static final String CLEAN_B = "magnet:?xt=urn:btih:" + HASH_B;
+    static String b64(String value) {
+        return Base64.getEncoder().encodeToString(value.getBytes(StandardCharsets.UTF_8));
+    }
+    static Reply html(String value) {
+        byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+        return new Reply(200, null, "text/html; charset=utf-8", bytes.length, new ByteArrayInputStream(bytes));
+    }
+    static String card(String platform, String slug, String title, String size, String token) {
+        return card(platform, slug, title, size, token, "/static/game/686/imgs/covers/cover1.png", "8.7");
+    }
+    static String card(String platform, String slug, String title, String size, String token,
+            String cover, String score) {
+        return "<div class=\"col-xs-12 col-sm-6\"><div class=\"card\" style=\"margin-bottom:20px\">"
+                + "<div class=\"card-image\"><a href=\"/game/" + platform + "/" + slug
+                + "\"><img src=\"" + cover + "\" alt=\"cover\"></a></div>"
+                + "<div class=\"card-body\"><h4 class=\"card-title\" style=\"font-size:16px\">"
+                + "<a href=\"/game/" + platform + "/" + slug + "\">" + title + "</a></h4>"
+                + "<p class=\"card-text\" style=\"margin:0\"><strong>Platform:</strong> <a href=\"/" + platform
+                + "\">Platform label</a><br><strong>Size:</strong> " + size
+                + "<br><strong>Release Date:</strong> 2005-05-01<br><strong>Score:</strong> " + score
+                + "</p></div>"
+                + "<div class=\"card-footer\"><a href=\"" + token
+                + "\" class=\"btn btn-sm btn-primary\" title=\"Download Now\"></a></div></div></div>";
+    }
+    static String search(boolean next, String... cards) {
+        return "<!DOCTYPE html><html><body><h2>Search results</h2>" + String.join("", cards)
+                + "<ul class=\"pagination\">"
+                + (next ? "<li><a href=\"/search?page=2&amp;q=&amp;g=0&amp;p=0&amp;ord=desc&amp;at=score\">2</a></li>" : "")
+                + "</ul></body></html>";
+    }
+    static String search(String... cards) {
+        return search(false, cards);
+    }
+    static String detailPage(String genre, String dev, String pub, String score, String date, String token) {
+        return "<!DOCTYPE html><html><body><div class=\"panel panel-default\">"
+                + "<div class=\"panel-body\">"
+                + "<strong>Platform:</strong> <br>Game Boy Advance"
+                + "<strong>Release date:</strong> <br>" + date
+                + "<strong>Genre:</strong> <br>" + genre
+                + "<strong>Publisher:</strong> <br>" + pub
+                + "<strong>Developer:</strong> <br>" + dev
+                + "<span class=\"score-value\">" + score + "</span>"
+                + "<hr><a href=\"" + token + "\" class=\"btn btn-lg btn-primary\">Download Now</a>"
+                + "</div></div><!-- <div class=\"panel-body\"><strong>Genre:</strong> Commented</div> --></body></html>";
+    }
+    static String landing(String magnet) {
+        return "<!DOCTYPE html><html><body><div class=\"magnet-box\" data-link=\"" + b64(magnet)
+                + "\"><div class=\"magnet-actions\"><button id=\"magnet-button\">Open</button></div></div></body></html>";
+    }
+    void unit(Context c) throws Exception {
+        Source blue = BlueRoms.source();
+        t.ok(blue.type.equals("blueroms") && blue.id.equals(BlueRoms.ID) && blue.url.isEmpty()
+                        && blue.searchable() && !blue.indexer()
+                        && blue.info().equals(BlueRoms.DESC),
+                "BlueRoms is a keyless, URL-less built-in search source");
+        List<Source> packed = Catalog.pack("{version:1,sources:[{type:'blueroms',name:'BlueRoms'}]}");
+        t.ok(packed.size() == 1 && packed.get(0).id.equals(blue.id), "official BlueRoms source can be stored");
+        t.rejected("BlueRoms source rejects unknown fields",
+                () -> Catalog.pack("{version:1,sources:[{type:'blueroms',name:'BlueRoms',url:'https://evil.example/'}]}"));
+        t.rejected("BlueRoms source requires the official label",
+                () -> Catalog.pack("{version:1,sources:[{type:'blueroms',name:'Other'}]}"));
+        t.ok(Offline.allowed(blue.id), "BlueRoms public browse metadata can be cached offline");
+        t.ok(BlueRoms.PLATFORMS.values().stream().allMatch(code -> Systems.entries.containsKey(code)),
+                "every BlueRoms platform maps to a known DuoDeck system");
+        Map<String, String> expected = new LinkedHashMap<>();
+        for (String pair : new String[] {"gba=GBA", "snes=SNES", "n64=N64", "nds=DS", "3ds=3DS", "gamecube=GC",
+                     "wii=Wii", "wiiu=WiiU", "switch=Switch", "switch2=Switch2", "genesis=MD", "ps1=PS1", "ps2=PS2",
+                     "ps3=PS3", "ps4=PS4", "ps5=PS5", "psp=PSP", "psvita=Vita", "saturn=Saturn", "dreamcast=DC",
+                     "neogeo=NeoGeo", "xbox=Xbox", "xbox360=Xbox360", "arcade=MAME"}) {
+            String[] bits = pair.split("=");
+            expected.put(bits[0], bits[1]);
+        }
+        t.ok(expected.equals(BlueRoms.PLATFORMS), "BlueRoms path codes map explicitly, keeping Switch 2 and PS5 separate");
+        t.ok(!BlueRoms.playable("Switch2") && !BlueRoms.playable("PS5") && BlueRoms.playable("Switch")
+                        && BlueRoms.playable("PS4"),
+                "Switch 2 and PS5 remain info-only until storage formats exist");
+        t.ok(BlueRoms.query(" Pokémon - Emerald Version (USA, Europe) ").equals("pokemon emerald version")
+                        && BlueRoms.query("The Legend of Zelda: The Minish Cap").equals("the legend of zelda the minish cap")
+                        && BlueRoms.query("Yoshi's Island [Rev 1]").equals("yoshi s island")
+                        && BlueRoms.query(" (USA) ").isEmpty(),
+                "search terms are accent-folded words without punctuation or region tags");
+        t.ok(BlueRoms.searchUrl("pokemon emerald", "GBA", 1)
+                        .equals("https://www.blueroms.ws/search?page=1&q=pokemon%20emerald&g=0&p=gba&ord=desc&at=date")
+                        && BlueRoms.searchUrl("", "GBA", 1)
+                        .equals("https://www.blueroms.ws/search?page=1&q=&g=0&p=gba&ord=desc&at=score")
+                        && BlueRoms.searchUrl("mario", "", 2).contains("page=2&q=mario&g=0&p=0&"),
+                "browse uses score order, search uses date order, pagination encoded");
+        t.ok(BlueRoms.picture("https://www.blueroms.ws/static/game/686/imgs/covers/cover1.png")
+                        && !BlueRoms.picture("https://www.blueroms.ws/static/game/686/imgs/covers/../evil.png")
+                        && Media.validate("https://www.blueroms.ws/static/game/686/imgs/covers/cover1.png") != null,
+                "only strict BlueRoms cover paths pass Media.validate");
+
+        String page = search(true,
+                card("gba", "pokemon_emerald_version", "Pok&#233;mon &amp; &#39;Emerald&#39;", "6.7MiB", GBA_TOKEN),
+                card("snes", "super_mario_world", "Super Mario World", "768.0KiB", SNES_TOKEN),
+                card("ps5", "future_title", "Future Title", "40.0GiB", PS5_TOKEN),
+                card("unknown", "future_console_game", "Future Game", "1.0GiB", GBA_TOKEN),
+                card("gba", "bad_token", "Bad Token", "1.0MiB", "/download/../evil"));
+        List<BlueRoms.Offer> offers = BlueRoms.parse(page);
+        t.ok(offers.size() == 4 && offers.get(0).title.equals("Pokémon & 'Emerald'")
+                        && offers.get(0).system.equals("GBA") && offers.get(0).score.equals("8.7")
+                        && offers.get(0).bytes > 7_000_000 && offers.get(0).bytes < 7_100_000
+                        && offers.get(0).cover.equals("https://www.blueroms.ws/static/game/686/imgs/covers/cover1.png")
+                        && offers.get(1).system.equals("SNES") && offers.get(1).bytes == 768L * 1024
+                        && offers.get(2).system.equals("PS5") && !offers.get(2).canRequest()
+                        && offers.get(3).download.isEmpty() && !offers.get(3).canRequest(),
+                "cards parse safely per card; invalid tokens and PS5 cannot request downloads");
+
+        t.ok(BlueRoms.magnet(RAW_A).equals(CLEAN_A) && Box.magnet(CLEAN_A) && Box.magnet(CLEAN_B),
+                "magnet keeps only the bare validated 40-hex btih, dropping trackers/names/webseeds");
+        t.ok(BlueRoms.hexHash("MFRGGZDFMZTWQ2LKNNWG23TPOBYXE43U").equals("6162636465666768696a6b6c6d6e6f7071727374"),
+                "Base32 btih is converted to 40-char hex");
+        for (String bad : new String[] {"magnet:?dn=NoHash&tr=udp://tracker.example:80/announce",
+                     "magnet:?xt=urn:btih:1234", "magnet:?xt=urn:btih:" + HASH_A + "&xt=urn:btih:" + HASH_B, "https://x"})
+            t.rejected("invalid BlueRoms magnet ignored", () -> BlueRoms.magnet(bad));
+        t.ok(BlueRoms.pageMagnet(landing(RAW_A)).equals(CLEAN_A)
+                        && BlueRoms.pageMagnet(landing(RAW_B).replace(b64(RAW_B), b64(RAW_B).replace("=", "")))
+                        .equals(CLEAN_B),
+                "base64 magnet read from landing page with or without padding");
+        t.rejected("multiple magnet boxes rejected",
+                () -> BlueRoms.pageMagnet(landing(RAW_A) + landing(RAW_B)));
+
+        // Detail page parsing
+        BlueRoms.Details parsed = BlueRoms.parseDetails(
+                detailPage("Racing / Driving", "Rockstar Leeds Ltd.", "Rockstar Games, Inc.",
+                        "9.4", "2009-03-17", GBA_FRESH_TOKEN));
+        t.ok("Racing · Driving".equals(parsed.genre) && "Rockstar Leeds Ltd.".equals(parsed.developer)
+                        && "Rockstar Games, Inc.".equals(parsed.publisher) && "9.4".equals(parsed.score)
+                        && "2009-03-17".equals(parsed.date) && GBA_FRESH_TOKEN.equals(parsed.download),
+                "detail page extracts genre, developer, publisher, score, date and fresh token while ignoring comments");
+
+        // Lazy browse makes zero /download/ requests
+        Checks.Fake lazyBrowse = new Checks.Fake(html(search(true,
+                card("gba", "pokemon_emerald_version", "Pokémon Emerald Version", "6.7MiB", GBA_TOKEN))));
+        BlueRoms.Page browsed = BlueRoms.browse(new Net(lazyBrowse), "", "GBA", 1);
+        Game emerald = browsed.games.get(0);
+        t.ok(browsed.games.size() == 1 && browsed.next && emerald.link.isEmpty() && emerald.blue != null
+                        && emerald.available() && lazyBrowse.urls.size() == 1
+                        && lazyBrowse.urls.get(0).contains("at=score")
+                        && emerald.description.contains("Score 8,7"),
+                "browse loads public card metadata without touching /download/");
+
+        // Auto detail enrichment applies cleanly
+        Checks.Fake detailsFetch = new Checks.Fake(html(
+                detailPage("Role-playing (RPG)", "Game Freak", "Nintendo", "9.6", "2004-09-16", GBA_FRESH_TOKEN)));
+        BlueRoms.Details d = BlueRoms.details(new Net(detailsFetch), emerald.blue);
+        BlueRoms.applyDetails(emerald, d);
+        t.ok("Game Freak".equals(emerald.author) && emerald.description.contains("Role-playing (RPG)")
+                        && emerald.description.contains("Score 9,6") && emerald.description.contains("Uitgever: Nintendo")
+                        && GBA_FRESH_TOKEN.equals(emerald.blue.freshDownload)
+                        && detailsFetch.urls.get(0).equals("https://www.blueroms.ws/game/gba/pokemon_emerald_version")
+                        && detailsFetch.bearers.get(0) == null,
+                "public game page enriches author, genre, publisher and score without credentials");
+
+        // Selected magnet resolution with single token refresh on expiry
+        Game freshCard = BlueRoms.parse(search(card("gba", "pokemon_emerald_version", "Pokémon Emerald Version",
+                "6.7MiB", GBA_TOKEN))).get(0).game();
+        Checks.Fake refresh = new Checks.Fake(
+                new Reply(404, null, "text/html", 0, new ByteArrayInputStream(new byte[0])),
+                html(detailPage("RPG", "Game Freak", "Nintendo", "9.6", "2004-09-16", GBA_FRESH_TOKEN)),
+                html(landing(RAW_A)));
+        String resolved = BlueRoms.selected(new Net(refresh), freshCard);
+        t.ok(CLEAN_A.equals(resolved) && freshCard.link.isEmpty() && refresh.urls.size() == 3
+                        && refresh.urls.get(0).endsWith(GBA_TOKEN)
+                        && refresh.urls.get(1).endsWith("/game/gba/pokemon_emerald_version")
+                        && refresh.urls.get(2).endsWith(GBA_FRESH_TOKEN)
+                        && refresh.bearers.stream().allMatch(Objects::isNull),
+                "expired download token refreshes once via /game/ page and never persists magnet on Game");
+
+        // Offline snapshot strips offer/token/magnet and preserves display metadata + mediaId
+        String beforeMediaId = Media.id(emerald);
+        Game snap = Offline.snapshot(Collections.singletonList(emerald)).get(0);
+        t.ok(snap.offline && !snap.available() && snap.blue == null && snap.link.isEmpty()
+                        && snap.bytes == emerald.bytes && Media.id(snap).equals(beforeMediaId)
+                        && snap.description.contains("Score 9,6"),
+                "offline BlueRoms snapshot removes actionable links while keeping metadata and cover ID");
+
+        // browseMany interleaves <=6 selected systems and falls back when >6 page 1 misses all selected
+        Checks.Fake multi = new Checks.Fake(
+                html(search(true, card("nds", "ds_one", "DS One", "16.0MiB", GBA_TOKEN))),
+                html(search(false, card("gba", "gba_one", "GBA One", "8.0MiB", SNES_TOKEN))));
+        BlueRoms.Page interleaved = BlueRoms.browseMany(new Net(multi), "", Arrays.asList("DS", "GBA"), 1, null);
+        t.ok(interleaved.games.size() == 2 && interleaved.next
+                        && "DS".equals(interleaved.games.get(0).system)
+                        && "GBA".equals(interleaved.games.get(1).system)
+                        && multi.urls.size() == 2,
+                "browseMany queries each selected platform and interleaves results");
+
+        // Test >6 platforms where page 1 p=0 has only hidden systems -> falls back to first 4 selected
+        List<String> seven = Arrays.asList("DS", "GBA", "PS1", "N64", "SNES", "GC", "Wii");
+        Checks.Fake fallback = new Checks.Fake(
+                html(search(true, card("ps4", "other_game", "Other Game", "20.0GiB", GBA_TOKEN))),
+                html(search(false, card("nds", "ds_two", "DS Two", "16.0MiB", GBA_TOKEN))),
+                html(search(false)),
+                html(search(false)),
+                html(search(false)));
+        BlueRoms.Page rescued = BlueRoms.browseMany(new Net(fallback), "", seven, 1, null);
+        t.ok(rescued.games.size() == 1 && "DS".equals(rescued.games.get(0).system)
+                        && fallback.urls.get(0).contains("&p=0&") && fallback.urls.size() == 5,
+                "when global page 1 has zero visible platforms, browseMany falls back to visible platforms");
+
+        // Distinct BlueRoms offers without g.link must not collapse in Catalog.filter or Store.add
+        Game altA = BlueRoms.parse(search(card("gba", "emerald_eu", "Emerald", "6.7MiB", GBA_TOKEN))).get(0).game();
+        Game altB = BlueRoms.parse(search(card("gba", "emerald_us", "Emerald", "6.8MiB", SNES_TOKEN))).get(0).game();
+        List<Group> grouped = Catalog.filter(Collections.singletonList(Arrays.asList(altA, altB)),
+                "", "GBA", Collections.emptySet());
+        t.ok(grouped.size() == 1 && grouped.get(0).choices.size() == 2,
+                "distinct BlueRoms releases stay separate choices despite empty g.link");
+
+        // Refused redirects and bad URLs
+        t.rejected("search redirects are refused",
+                () -> BlueRoms.browse(new Net(new Checks.Fake(redirect("https://evil.example/"))), "mario", "", 1));
+        t.rejected("game page outside fixed host rejected",
+                () -> BlueRoms.get(new Net(new Checks.Fake()), "https://evil.example/game/gba/x"));
+        t.rejected("non-HTML search answer refused",
+                () -> BlueRoms.browse(new Net(new Checks.Fake(new Reply(200, null, "application/json", -1,
+                        new ByteArrayInputStream(utf("{}"))))), "mario", "", 1));
+        t.rejected("source fetch rejects a key", () -> blue.fetch(new Net(new Checks.Fake()), Checks.FAKE, "mario"));
+        t.ok(Store.sameName(new Game("Pokemon - Emerald Version", "GBA", "No-Intro"), emerald),
+                "guide matching accepts BlueRoms accents and punctuation differences");
+    }
+    /** Metadata-only live check: /search, /game/... and one cover image. Never touches /download/. */
+    void live() throws Exception {
+        Net net = new Net(Net.HTTPS);
+        BlueRoms.Page page = BlueRoms.browse(net, "", "GBA", 1);
+        t.ok(!page.games.isEmpty() && page.next && page.games.stream().allMatch(g -> "GBA".equals(g.system)),
+                "LIVE BlueRoms: GBA browse returns scored list with pagination");
+        Game first = page.games.get(0);
+        BlueRoms.Details d = BlueRoms.details(net, first.blue);
+        t.ok(!d.genre.isEmpty() || !d.developer.isEmpty() || !d.publisher.isEmpty() || !d.score.isEmpty(),
+                "LIVE BlueRoms: public /game/ page exposes metadata without visiting /download/");
+        if (!first.picture.isEmpty()) {
+            try (Reply cover = Net.HTTPS.send(Media.validate(first.picture), null, null, null)) {
+                t.ok(Media.decode(cover).getWidth() > 30, "LIVE BlueRoms: public cover image decodes cleanly");
+            }
+        }
+        BlueRoms.Page zelda = BlueRoms.browse(net, "The Legend of Zelda: The Minish Cap", "GBA", 1);
+        t.ok(!zelda.games.isEmpty() && zelda.games.stream().allMatch(g -> "GBA".equals(g.system)),
+                "LIVE BlueRoms: scoped search stays within the chosen platform");
+    }
+    /** Runs against the real Main activity without touching saved sources; network is a fake transport. */
+    void navigation(Main m) throws Exception {
+        Source blue = BlueRoms.source();
+        boolean added = m.sources.stream().noneMatch(s -> s.id.equals(blue.id));
+        boolean pref = m.prefs.contains("on." + blue.id), prefValue = m.prefs.getBoolean("on." + blue.id, true);
+        String filter = m.filter, query = m.query, restore = m.restore, loaded = m.blueLoaded;
+        Systems.RootState oldRoot = m.rootState;
+        Net net = m.net;
+        boolean follow = m.followFirst;
+        Checks.Fake fake =
+                new Checks.Fake(html(search(card("gba", "pokemon_emerald_version", "Pokémon Emerald Version", "6.7MiB", GBA_TOKEN))));
+        boolean[] states = {false}, fetched = {false}, deduped = {false};
+        Throwable[] problem = {null};
+        t.runOnMainSync(() -> {
+            try {
+                if (added)
+                    m.sources.add(blue);
+                m.prefs.edit().putBoolean("on." + blue.id, true).commit();
+                m.filter = "DS";
+                m.query = "Delve";
+                String ds = m.blueState();
+                m.filter = "GBA";
+                m.query = "Pokémon Emerald Version";
+                String gba = m.blueState();
+                m.filter = "Overig";
+                m.query = "mario";
+                String other = m.blueState();
+                states[0] = ds.startsWith("delve\nDS\nDS") && gba.startsWith("pokemon emerald version\nGBA\nGBA")
+                        && other.startsWith("mario\n\n");
+                m.net = new Net(fake);
+                List<Game> hits = m.fetch(blue, "Pokémon Emerald Version (USA, Europe)", "GBA");
+                fetched[0] = hits.size() == 1 && hits.get(0).system.equals("GBA") && hits.get(0).available()
+                        && hits.get(0).link.isEmpty() && fake.urls.size() == 1
+                        && fake.urls.get(0).contains("&p=gba&") && fake.bearers.stream().allMatch(Objects::isNull);
+
+                // Verify Browser.combine suppresses No-Intro duplicates of BlueRoms titles
+                Game guideDup = Guide.all.get("GBA").entry("Pokemon Emerald Version (Europe)", "Europe");
+                Game guideMissing = Guide.all.get("GBA").entry("Unique Homebrew (Europe)", "Europe");
+                String prevCode = m.browser.code;
+                List<Group> prevItems = m.browser.items;
+                try {
+                    m.filter = "GBA";
+                    m.browser.code = "GBA";
+                    m.browser.items = Arrays.asList(StoreChecks.group(guideDup), StoreChecks.group(guideMissing));
+                    m.browser.filtered = null;
+                    List<Group> combined = m.browser.combine(Collections.singletonList(StoreChecks.group(hits.get(0))), "");
+                    deduped[0] = combined.size() == 2
+                            && combined.get(0).first().blue != null
+                            && combined.get(1).first().guide
+                            && "Unique Homebrew".equals(combined.get(1).first().title);
+                } finally {
+                    m.browser.code = prevCode;
+                    m.browser.items = prevItems;
+                    m.browser.filtered = null;
+                }
+            } catch (Throwable e) {
+                problem[0] = e;
+            } finally {
+                m.net = net;
+                m.rootState = oldRoot;
+                m.filter = filter;
+                m.query = query;
+                m.restore = restore;
+                m.blueLoaded = loaded;
+                m.followFirst = follow;
+                if (added)
+                    m.sources.removeIf(s -> s.id.equals(blue.id));
+                if (pref)
+                    m.prefs.edit().putBoolean("on." + blue.id, prefValue).commit();
+                else
+                    m.prefs.edit().remove("on." + blue.id).commit();
+            }
+        });
+        if (problem[0] != null)
+            throw new AssertionError("BlueRoms Main integration failed", problem[0]);
+        t.ok(states[0], "Main tracks BlueRoms query and visible platform scope accurately");
+        t.ok(fetched[0], "Main.fetch sends a keyless scoped BlueRoms search with zero /download/ crawl");
+        t.ok(deduped[0], "Browser.combine keeps BlueRoms on top and adds only missing No-Intro/Redump titles");
+    }
+    /** Isolates the activity's feed list, loads one scoped query through reload() and restores all state. */
+    void reload(Main m) throws Exception {
+        Source blue = BlueRoms.source();
+        Checks.Fake fake = new Checks.Fake(
+                html(search(card("gba", "pokemon_emerald_version", "Pok&#233;mon Emerald Version", "6.7MiB", GBA_TOKEN))));
+        List<Source> sources = new ArrayList<>(m.sources);
+        Map<String, List<Game>> feeds = new LinkedHashMap<>(m.feeds);
+        Map<String, String> errors = new LinkedHashMap<>(m.errors);
+        List<Group> rows = m.rows;
+        int pending = m.pending, generation = m.generation, index = m.index;
+        String filter = m.filter, query = m.query, restore = m.restore, loaded = m.blueLoaded,
+               sourceQuery = m.sourceQuery, platformsLoaded = m.bluePlatformsLoaded;
+        boolean follow = m.followFirst;
+        Net net = m.net;
+        boolean[] shown = {false};
+        t.runOnMainSync(() -> {
+            m.sources.clear();
+            m.sources.add(blue);
+            m.net = new Net(fake);
+            m.filter = "GBA";
+            m.query = "Pokémon Emerald Version";
+            m.restore = "";
+            m.followFirst = true;
+            m.reload(true);
+        });
+        t.awaitUi(() -> m.pending == 0 && !m.feeds.getOrDefault(blue.id, Collections.emptyList()).isEmpty(),
+                "scoped BlueRoms feed loaded in a system filter");
+        t.runOnMainSync(() -> {
+            List<Game> hits = m.feeds.getOrDefault(blue.id, Collections.emptyList());
+            shown[0] = hits.size() == 1 && hits.get(0).system.equals("GBA") && hits.get(0).available()
+                    && hits.get(0).link.isEmpty() && fake.urls.size() == 1
+                    && fake.urls.get(0).contains("q=pokemon%20emerald%20version&g=0&p=gba&")
+                    && m.rows.stream().anyMatch(g -> g.first().system.equals("GBA")
+                            && g.first().title.equals("Pokémon Emerald Version"));
+            m.sources.clear();
+            m.sources.addAll(sources);
+            m.feeds.clear();
+            m.feeds.putAll(feeds);
+            m.errors.clear();
+            m.errors.putAll(errors);
+            m.pending = pending;
+            m.generation = generation;
+            m.rows = rows;
+            m.index = index;
+            m.filter = filter;
+            m.query = query;
+            m.restore = restore;
+            m.blueLoaded = loaded;
+            m.bluePlatformsLoaded = platformsLoaded;
+            m.sourceQuery = sourceQuery;
+            m.followFirst = follow;
+            m.net = net;
+            m.render();
+        });
+        t.ok(shown[0], "reload feeds BlueRoms with the real query and GBA scope and shows the result in the shop");
+    }
+    /** End-to-end synthetic BlueRoms -> TorBox -> SAF download proving no key leaks and no direct game bytes. */
+    void transferFlow(Context c, Main m, Uri tree) throws Exception {
+        if (!FAKE.equals(m.vault.get(Vault.ACCOUNT)) || !Files.parentId(tree).equals("primary:Documents/DuoDeckTest"))
+            throw new AssertionError("isolated emulator profile required");
+        String title = "BlueDemo" + UUID.randomUUID().toString().substring(0, 6);
+        String filename = title + ".gb";
+        // Use GBA (supported by BlueRoms) with an isolated override folder in DuoDeckTest
+        filename = title + ".gba";
+        byte[] zip = Advanced.zip("game/" + filename, "PLAY");
+        String ready = "{id:55,progress:1,download_present:true,download_finished:true,files:["
+                + "{id:8,name:'" + title + "/" + title + ".zip',size:" + zip.length + "}]}";
+        Fake fake = new Fake(
+                html(detailPage("Platform", "Demo Dev", "Demo Pub", "9.1", "2004-01-01", GBA_TOKEN)),
+                html(landing(RAW_A)),
+                result("{torrent_id:55}"),
+                result(ready),
+                result("'https://a.tb-cdn.io/test'"),
+                redirect("https://b.tb-cdn.earth/final"),
+                Advanced.data(zip));
+        BlueRoms.Offer offer = new BlueRoms.Offer(title, "GBA", GBA_TOKEN, "gba/" + title.toLowerCase(Locale.ROOT),
+                "", "2004-01-01", "9.1", zip.length);
+        Game game = offer.game();
+        Uri saved = buildDocumentUriUsingTree(tree, Files.parentId(tree) + "/" + filename);
+        SharedPreferences p = m.prefs;
+        String oldGba = p.getString("map.GBA", null), history = p.getString("history", null);
+        boolean hadFollow = p.contains("followRoot"), oldFollow = p.getBoolean("followRoot", true);
+        try {
+            p.edit().putString("map.GBA", tree.toString()).putBoolean("followRoot", false).commit();
+            t.runOnMainSync(() -> {
+                m.net = new Net(fake);
+                new Store(m, StoreChecks.group(game)).open();
+            });
+            t.awaitUi(() -> m.store.visible() && game.blue.details != null && t.visibleRow(m, 0),
+                    "BlueRoms detail page loaded");
+            t.ok(fake.urls.size() == 1 && fake.urls.get(0).contains("/game/gba/")
+                            && fake.bearers.get(0) == null && game.author.equals("Demo Dev"),
+                    "opening BlueRoms title fetches only public /game/ metadata without credentials");
+            t.tapChoice(m, 0);
+            t.awaitUi(() -> m.job == null && m.local.contains(game.key()), "BlueRoms game saved via TorBox");
+            t.ok(fake.urls.size() == 7
+                            && fake.urls.get(1).endsWith(GBA_TOKEN)
+                            && fake.urls.get(2).endsWith("torrents/createtorrent")
+                            && fake.forms.get(2).contains(CLEAN_A)
+                            && fake.bearers.get(1) == null
+                            && FAKE.equals(fake.bearers.get(2))
+                            && fake.bearers.get(6) == null
+                            && fake.urls.get(6).equals("https://b.tb-cdn.earth/final"),
+                    "only TorBox delivers bytes; no secret goes to BlueRoms or CDN; trackers stripped");
+            try (InputStream in = c.getContentResolver().openInputStream(saved)) {
+                t.ok(Arrays.equals(read(in, 10), utf("PLAY")) && game.link.isEmpty(),
+                        "BlueRoms ZIP unpacked to SAF and magnet never persisted on Game");
+            }
+        } finally {
+            t.runOnMainSync(() -> {
+                if (m.current != null)
+                    m.current.dismiss();
+                if (m.job != null)
+                    m.job.clear();
+            });
+            deleteDocument(c.getContentResolver(), saved);
+            SharedPreferences.Editor ed = p.edit().putString("history", history).remove("local:" + game.key());
+            if (oldGba != null)
+                ed.putString("map.GBA", oldGba);
+            else
+                ed.remove("map.GBA");
+            if (hadFollow)
+                ed.putBoolean("followRoot", oldFollow);
+            else
+                ed.remove("followRoot");
+            ed.commit();
+        }
+    }
+}

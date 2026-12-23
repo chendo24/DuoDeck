@@ -1,0 +1,14 @@
+{"id":1,"command":"register","name":"DuoDeck Input Probe","vid":6354,"pid":17682,"bus":"usb","configuration":[{"type":"UI_SET_EVBIT","data":[1,3]},{"type":"UI_SET_KEYBIT","data":[103,105,106,108,304,305,307,308,310,311,312,313,314,315,317,318,544,545,546,547]},{"type":"UI_SET_ABSBIT","data":[0,1,16,17]}],"abs_info":[{"code":0,"info":{"value":0,"minimum":-32767,"maximum":32767,"fuzz":0,"flat":1000,"resolution":0}},{"code":1,"info":{"value":0,"minimum":-32767,"maximum":32767,"fuzz":0,"flat":1000,"resolution":0}},{"code":16,"info":{"value":0,"minimum":-1,"maximum":1,"fuzz":0,"flat":0,"resolution":0}},{"code":17,"info":{"value":0,"minimum":-1,"maximum":1,"fuzz":0,"flat":0,"resolution":0}}]}
+{"id":1,"command":"delay","duration":2100}
+{"id":1,"command":"inject","events":[3,17,1,0,0,0]}
+{"id":1,"command":"delay","duration":70}
+{"id":1,"command":"inject","events":[3,17,0,0,0,0]}
+{"id":1,"command":"delay","duration":1400}
+{"id":1,"command":"inject","events":[3,16,1,0,0,0]}
+{"id":1,"command":"delay","duration":70}
+{"id":1,"command":"inject","events":[3,16,0,0,0,0]}
+{"id":1,"command":"delay","duration":9500}
+{"id":1,"command":"inject","events":[1,317,1,0,0,0]}
+{"id":1,"command":"delay","duration":70}
+{"id":1,"command":"inject","events":[1,317,0,0,0,0]}
+{"id":1,"command":"delay","duration":14500}

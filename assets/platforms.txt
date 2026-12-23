@@ -10,6 +10,7 @@ GC|GameCube|13|gcm,rvz,gcz,iso|gamecube|nintendo gamecube,gcn|gc
 Wii|Nintendo Wii|16|wbfs,rvz,gcz,wia,iso|nintendo-wii|wii|wii
 WiiU|Wii U|18|wua,wud,wux|wii-u|nintendo wii u|wiiu
 Switch|Nintendo Switch|225|nsp,xci||nx|switch
+Switch2|Nintendo Switch 2|0|||switch 2,nintendo switch 2|
 VB|Virtual Boy|11|vb,vboy|nintendo-virtual-boy||virtualboy
 PokeMini|Pokémon Mini|211|min|nintendo-pokemon-mini|pokemini|pokemini
 Satellaview|Satellaview|107|bs|||satellaview
@@ -18,6 +19,7 @@ PS1|PlayStation|57|pbp,chd,cue,iso,bin,img|playstation|psx,ps,playstation 1,sony
 PS2|PlayStation 2|58|chd,cso,iso,bin,cue|playstation-2|sony playstation 2|ps2
 PS3|PlayStation 3|59|iso|ps3||ps3
 PS4|PlayStation 4|60|iso|playstation-4||ps4
+PS5|PlayStation 5|0|||ps5,ps 5|
 PSP|PlayStation Portable|61|cso,pbp,iso,zso|playstation-portable|sony psp|psp
 Vita|PlayStation Vita|62|iso|ps-vita|psvita|psvita
 Xbox|Xbox|32|iso,xiso|xbox|microsoft xbox|xbox

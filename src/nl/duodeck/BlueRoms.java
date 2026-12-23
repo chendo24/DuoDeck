@@ -1,0 +1,572 @@
+package nl.duodeck;
+import static nl.duodeck.Catalog.*;
+import static nl.duodeck.Net.*;
+
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.regex.*;
+import org.json.*;
+
+/**
+ * Live browse/search on BlueRoms, a public ROM index. Search and public game pages are untrusted HTML:
+ * follow only validated paths on the fixed host and resolve one clean infohash magnet on explicit download.
+ */
+final class BlueRoms {
+    static final String TYPE = "blueroms", ID = TYPE + ":", NAME = "BlueRoms", BASE = "https://www.blueroms.ws";
+    static final String DESC = "Blader en zoek op 24 systemen.";
+    static final int MAX_RESULTS = 60, MAX_READ = 2 * MB;
+    static final Map<String, String> PLATFORMS, SCOPES;
+    static {
+        Map<String, String> p = new LinkedHashMap<>();
+        p.put("arcade", "MAME");
+        p.put("dreamcast", "DC");
+        p.put("gba", "GBA");
+        p.put("genesis", "MD");
+        p.put("neogeo", "NeoGeo");
+        p.put("3ds", "3DS");
+        p.put("n64", "N64");
+        p.put("nds", "DS");
+        p.put("gamecube", "GC");
+        p.put("switch", "Switch");
+        p.put("switch2", "Switch2");
+        p.put("wii", "Wii");
+        p.put("wiiu", "WiiU");
+        p.put("ps1", "PS1");
+        p.put("ps2", "PS2");
+        p.put("ps3", "PS3");
+        p.put("ps4", "PS4");
+        p.put("ps5", "PS5");
+        p.put("psp", "PSP");
+        p.put("psvita", "Vita");
+        p.put("saturn", "Saturn");
+        p.put("snes", "SNES");
+        p.put("xbox", "Xbox");
+        p.put("xbox360", "Xbox360");
+        PLATFORMS = Collections.unmodifiableMap(p);
+        Map<String, String> s = new LinkedHashMap<>();
+        for (Map.Entry<String, String> e : p.entrySet()) s.putIfAbsent(e.getValue(), e.getKey());
+        SCOPES = Collections.unmodifiableMap(s);
+    }
+    static boolean is(String type) {
+        return TYPE.equals(type);
+    }
+    static boolean is(Source source) {
+        return source != null && is(source.type);
+    }
+    static int enabled(Main m) {
+        int count = 0;
+        for (Source s : m.sources)
+            if (is(s) && m.enabled(s))
+                count++;
+        return count;
+    }
+    static Source source() throws Exception {
+        return new Source(new JSONObject().put("type", TYPE).put("name", NAME));
+    }
+    static void add(Main m) {
+        try {
+            m.preview(Collections.singletonList(source()));
+        } catch (Exception e) {
+            m.toast(message(e));
+        }
+    }
+    /** Search terms are accent-folded words. Punctuation and region tags only dilute BlueRoms' search. */
+    static String query(String raw) {
+        if (raw == null)
+            return "";
+        String terms = searchText(raw.replaceAll("\\([^()]*\\)|\\[[^\\[\\]]*\\]", " "));
+        return terms.length() <= 80 ? terms : terms.substring(0, 80).trim();
+    }
+    static boolean supported(String system) {
+        return SCOPES.containsKey(system);
+    }
+    static boolean playable(String code) {
+        // These platforms have their own catalogue and no validated storage format yet.
+        return supported(code) && Systems.hasFolder(code) && !"Switch2".equals(code) && !"PS5".equals(code);
+    }
+    static String gameUrl(String identity) throws Problem {
+        require(identity != null && identity.matches("[a-z0-9]+/[a-z0-9_.-]{1,250}") && !identity.contains(".."),
+                "Onverwacht speladres.");
+        return BASE + "/game/" + identity;
+    }
+    static String searchUrl(String terms, String scope, int page) {
+        String platform = scope == null || scope.isEmpty() ? "0" : SCOPES.get(scope);
+        if (platform == null || page < 1 || page > 10000)
+            throw new IllegalArgumentException();
+        return BASE + "/search?page=" + page + "&q=" + enc(terms) + "&g=0&p=" + platform
+                + "&ord=desc&at=" + (terms.isEmpty() ? "score" : "date");
+    }
+    static final class Details {
+        final String genre, developer, publisher, score, date, download;
+        Details(String genre, String developer, String publisher, String score, String date, String download) {
+            this.genre = genre;
+            this.developer = developer;
+            this.publisher = publisher;
+            this.score = score;
+            this.date = date;
+            this.download = download;
+        }
+    }
+    static final class Offer {
+        final String title, system, download, identity, cover, date, score;
+        final long bytes;
+        volatile Details details;
+        volatile String freshDownload;
+        Offer(String title, String system, String download, String identity, String cover, String date, long bytes) {
+            this(title, system, download, identity, cover, date, "", bytes);
+        }
+        Offer(String title, String system, String download, String identity, String cover, String date,
+                String score, long bytes) {
+            this.title = title;
+            this.system = system;
+            this.download = download;
+            this.identity = identity;
+            this.cover = cover;
+            this.date = date;
+            this.score = score == null ? "" : score;
+            this.bytes = bytes;
+        }
+        String activeDownload() {
+            String fresh = freshDownload;
+            return fresh != null && !fresh.isEmpty() ? fresh : download;
+        }
+        boolean canRequest() {
+            return playable(system) && TOKEN.matcher(activeDownload()).matches();
+        }
+        Game game() {
+            Game game = new Game(title, system, NAME);
+            game.bytes = bytes;
+            game.blue = this;
+            game.picture = cover;
+            game.description = description(date, bytes, score);
+            return game;
+        }
+    }
+    static String formatScore(String score) {
+        if (score == null || score.isEmpty())
+            return "";
+        return "Score " + score.replace('.', ',');
+    }
+    static String description(String date, long bytes) {
+        return description(date, bytes, "");
+    }
+    static String formatDate(String date) {
+        if (date == null || date.isEmpty())
+            return "";
+        try {
+            return java.time.LocalDate.parse(date)
+                    .format(java.time.format.DateTimeFormatter.ofPattern("d MMM uuuu", Locale.forLanguageTag("nl")));
+        } catch (RuntimeException ignored) {
+            return "";
+        }
+    }
+    static String description(String date, long bytes, String score) {
+        List<String> parts = new ArrayList<>();
+        if (score != null && !score.isEmpty())
+            parts.add(formatScore(score));
+        String when = formatDate(date);
+        if (!when.isEmpty())
+            parts.add(when);
+        return String.join("   ·   ", parts);
+    }
+    static final Pattern HEADING = Pattern.compile(
+            "(?s)<h4\\b[^>]{0,800}\\bclass=\"card-title[^\"]*\"[^>]{0,800}>\\s*<a\\s+href=\"/game/([a-z0-9]+)/([a-z0-9_.-]{1,250})\""
+                    + "[^>]{0,400}>(.{1,600}?)</a>\\s*</h4>"),
+            FOOTER = Pattern.compile("<div\\b[^>]{0,512}\\bclass=\"card-footer\"[^>]{0,512}>\\s*<a\\s+href=\"([^\"]{1,1100})\""),
+            COVER = Pattern.compile("<a\\s+href=\"/game/([a-z0-9]+/[a-z0-9_.-]{1,250})\"[^>]{0,300}>\\s*<img\\s+src=\"([^\"]{1,220})\""),
+            PICTURE = Pattern.compile("/static/game/[0-9]{1,12}/imgs/covers/cover[0-9]{1,3}\\.(?:png|jpe?g|webp)"),
+            DATE = Pattern.compile("\\bRelease Date:\\s*([0-9]{4}-[0-9]{2}-[0-9]{2})\\b"),
+            SCORE = Pattern.compile("\\bScore:\\s*([0-9]{1,2}(?:\\.[0-9])?)\\b"),
+            SIZE = Pattern.compile("(?i)\\bSize:\\s*([0-9]+(?:[.,][0-9]+)?)\\s*([KMGTP]?i?B)\\b"),
+            GAME_PATH = Pattern.compile("/game/[a-z0-9]+/[a-z0-9_.-]{1,250}"),
+            DETAIL_PANEL = Pattern.compile("(?s)<div\\b[^>]{0,400}\\bclass=\"[^\"]*\\bpanel-body\\b[^\"]*\"[^>]{0,400}>(.{1,16384})"),
+            DETAIL_FIELD = Pattern.compile("(?is)<strong>\\s*(Genre|Publisher|Developer|Release date):\\s*</strong>\\s*(?:<br\\s*/?>\\s*)?([^<]{1,200})"),
+            DETAIL_SCORE = Pattern.compile("(?is)<span\\b[^>]{0,120}\\bclass=\"[^\"]*\\bscore-value\\b[^\"]*\"[^>]{0,120}>\\s*([0-9]{1,2}(?:\\.[0-9])?)\\s*</span>"),
+            DETAIL_DOWNLOAD = Pattern.compile("(?is)<a\\s+href=\"(/download/[^\"]{1,1100})\""),
+            COMMENT = Pattern.compile("(?s)<!--.*?-->"),
+            MAGNET_BOX = Pattern.compile("<div\\b[^>]{0,8192}\\bclass=\"[^\"]*\\bmagnet-box\\b[^\"]*\"[^>]{0,8192}>"),
+            DATA_LINK = Pattern.compile("\\bdata-link=\"([^\"]{1,6144})\""),
+            TOKEN = Pattern.compile("/download/[A-Za-z0-9_-]{16,1024}(?:%3[Dd]){0,2}"),
+            ENTITY = Pattern.compile("&(#[xX][0-9a-fA-F]{1,6}|#[0-9]{1,7}|[a-zA-Z]{2,16});"),
+            BTIH = Pattern.compile("(?i)urn:btih:([0-9a-f]{40}|[a-z2-7]{32})");
+    static final String ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    static boolean picture(String link) {
+        return link.startsWith(BASE + "/static/game/") && PICTURE.matcher(link.substring(BASE.length())).matches();
+    }
+    static String unescape(String raw) {
+        Matcher m = ENTITY.matcher(raw);
+        StringBuffer out = new StringBuffer();
+        while (m.find()) {
+            String name = m.group(1), value;
+            switch (name.toLowerCase(Locale.ROOT)) {
+                case "amp": value = "&"; break;
+                case "lt": value = "<"; break;
+                case "gt": value = ">"; break;
+                case "quot": value = "\""; break;
+                case "apos": value = "'"; break;
+                case "nbsp": value = " "; break;
+                default:
+                    value = m.group();
+                    try {
+                        int code = name.matches("(?i)#x[0-9a-f]+")
+                                ? Integer.parseInt(name.substring(2), 16)
+                                : name.startsWith("#") ? Integer.parseInt(name.substring(1)) : -1;
+                        if (code >= 32 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff))
+                            value = new String(Character.toChars(code));
+                    } catch (NumberFormatException ignored) {
+                    }
+            }
+            m.appendReplacement(out, Matcher.quoteReplacement(value));
+        }
+        m.appendTail(out);
+        return out.toString();
+    }
+    static String title(String raw) {
+        String plain = unescape(raw.replaceAll("(?s)<[^>]*>", "")).replaceAll("\\s+", " ").trim();
+        return clean(plain, 100);
+    }
+    static String plain(String raw) {
+        return unescape(raw.replaceAll("(?s)<[^>]*>", " ")).replaceAll("\\s+", " ").trim();
+    }
+    static long size(String raw) {
+        Matcher m = SIZE.matcher(plain(raw));
+        if (!m.find())
+            return 0;
+        String unit = m.group(2).toUpperCase(Locale.ROOT);
+        int power = unit.startsWith("K") ? 1 : unit.startsWith("M") ? 2 : unit.startsWith("G") ? 3
+                : unit.startsWith("T") ? 4 : unit.startsWith("P") ? 5 : 0;
+        double factor = Math.pow(unit.contains("I") ? 1024 : 1000, power);
+        try {
+            long bytes = Math.round(Double.parseDouble(m.group(1).replace(',', '.')) * factor);
+            return bytes > 0 && bytes <= Files.MAX ? bytes : 0;
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+    static final class Page {
+        final List<Game> games = new ArrayList<>();
+        boolean next;
+    }
+    static List<Offer> parse(String html) {
+        List<Offer> offers = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        // Parse each card separately. A broken footer can never borrow the following game's URL.
+        int start = html.indexOf("<div class=\"card\"");
+        for (int i = 0; start >= 0 && i < 80 && offers.size() < MAX_RESULTS; i++) {
+            int end = html.indexOf("<div class=\"card\"", start + 1);
+            String card = html.substring(start, Math.min(start + 12000, end < 0 ? html.length() : end));
+            start = end;
+            Matcher m = HEADING.matcher(card);
+            if (!m.find())
+                continue;
+            String platform = m.group(1), slug = m.group(2), name = title(m.group(3));
+            String system = PLATFORMS.get(platform);
+            String identity = platform + "/" + slug;
+            if (system == null || slug.contains("..") || name.isEmpty()
+                    || name.matches("(?i).*(?:https?://|magnet:|apikey=|token=).*") || !seen.add(identity))
+                continue;
+            String body = card.substring(m.end());
+            if (m.find())
+                continue;
+            Matcher footer = FOOTER.matcher(body);
+            String path = footer.find() ? unescape(footer.group(1)) : "";
+            if (!TOKEN.matcher(path).matches() || footer.find())
+                path = "";
+            Matcher art = COVER.matcher(card);
+            String cover = art.find() && identity.equals(art.group(1)) && PICTURE.matcher(art.group(2)).matches()
+                    ? BASE + art.group(2) : "";
+            String bodyPlain = plain(body);
+            Matcher date = DATE.matcher(bodyPlain);
+            Matcher score = SCORE.matcher(bodyPlain);
+            offers.add(new Offer(name, system, path, identity, cover,
+                    date.find() ? date.group(1) : "", score.find() ? score.group(1) : "", size(body)));
+        }
+        return offers;
+    }
+    static String detailField(String raw) {
+        if (raw == null)
+            return "";
+        String value = unescape(raw).replace(" / ", " · ").replace("/", " · ").replaceAll("\\s+", " ").trim();
+        if (value.isEmpty() || value.matches("(?i).*(?:https?://|magnet:|apikey=|token=|password=).*"))
+            return "";
+        return clean(value, 80);
+    }
+    /** Parses only the first public panel-body of a /game/... page; comments are stripped first. */
+    static Details parseDetails(String html) {
+        if (html == null || html.isEmpty())
+            return new Details("", "", "", "", "", "");
+        String cleaned = COMMENT.matcher(html).replaceAll("");
+        Matcher panel = DETAIL_PANEL.matcher(cleaned);
+        if (!panel.find())
+            return new Details("", "", "", "", "", "");
+        String section = panel.group(1);
+        String genre = "", developer = "", publisher = "", date = "", score = "", download = "";
+        Matcher field = DETAIL_FIELD.matcher(section);
+        while (field.find()) {
+            String key = field.group(1).toLowerCase(Locale.ROOT);
+            String value = detailField(field.group(2));
+            switch (key) {
+                case "genre": if (genre.isEmpty()) genre = value; break;
+                case "developer": if (developer.isEmpty()) developer = value; break;
+                case "publisher": if (publisher.isEmpty()) publisher = value; break;
+                case "release date":
+                    if (date.isEmpty() && value.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"))
+                        date = value;
+                    break;
+            }
+        }
+        Matcher sc = DETAIL_SCORE.matcher(section);
+        if (sc.find())
+            score = sc.group(1);
+        Matcher dl = DETAIL_DOWNLOAD.matcher(section);
+        if (dl.find()) {
+            String path = unescape(dl.group(1));
+            if (TOKEN.matcher(path).matches() && !dl.find())
+                download = path;
+        }
+        return new Details(genre, developer, publisher, score, date, download);
+    }
+    static Details details(Net net, Offer offer) throws Exception {
+        require(offer != null, "Onbekende uitgave.");
+        Details parsed = parseDetails(get(net, gameUrl(offer.identity)));
+        offer.details = parsed;
+        if (!parsed.download.isEmpty())
+            offer.freshDownload = parsed.download;
+        return parsed;
+    }
+    static void applyDetails(Game game, Details d) {
+        if (game == null || d == null || game.blue == null)
+            return;
+        String author = !d.developer.isEmpty() ? d.developer : d.publisher;
+        if (!author.isEmpty())
+            game.author = author;
+        List<String> parts = new ArrayList<>();
+        if (!d.genre.isEmpty())
+            parts.add(d.genre);
+        String score = !d.score.isEmpty() ? d.score : game.blue.score;
+        if (!score.isEmpty())
+            parts.add(formatScore(score));
+        if (!d.publisher.isEmpty() && !d.publisher.equalsIgnoreCase(author))
+            parts.add("Uitgever: " + d.publisher);
+        String date = !d.date.isEmpty() ? d.date : game.blue.date;
+        String when = formatDate(date);
+        if (!when.isEmpty())
+            parts.add(when);
+        if (!parts.isEmpty())
+            game.description = String.join("   ·   ", parts);
+    }
+    static String hexHash(String value) {
+        String id = value.toUpperCase(Locale.ROOT);
+        if (id.matches("[0-9A-F]{40}"))
+            return id.toLowerCase(Locale.ROOT);
+        byte[] out = new byte[20];
+        int buffer = 0, bits = 0, at = 0;
+        for (char c : id.toCharArray()) {
+            int v = ALPHABET.indexOf(c);
+            if (v < 0)
+                return "";
+            buffer = (buffer << 5) | v;
+            bits += 5;
+            if (bits >= 8) {
+                bits -= 8;
+                if (at >= out.length)
+                    return "";
+                out[at++] = (byte) ((buffer >> bits) & 255);
+            }
+        }
+        if (at != out.length)
+            return "";
+        StringBuilder hex = new StringBuilder();
+        for (byte b : out) hex.append(String.format(Locale.ROOT, "%02x", b & 255));
+        return hex.toString();
+    }
+    /** Keep one validated BTIH. Drop trackers, display names, passkeys, webseeds and unrecognised fields. */
+    static String magnet(String raw) throws Exception {
+        require(raw != null && raw.length() <= 8192 && raw.regionMatches(true, 0, "magnet:?", 0, 8),
+                "BlueRoms gaf een ongeldige magnet.");
+        String query = raw.substring(8);
+        int fragment = query.indexOf('#');
+        if (fragment >= 0)
+            query = query.substring(0, fragment);
+        String hash = "";
+        for (String param : query.split("&")) {
+            int eq = param.indexOf('=');
+            if (eq <= 0)
+                continue;
+            String key = param.substring(0, eq).toLowerCase(Locale.ROOT), value = param.substring(eq + 1);
+            if ("xt".equals(key)) {
+                Matcher m = BTIH.matcher(value);
+                if (m.matches()) {
+                    String found = hexHash(m.group(1));
+                    require(!found.isEmpty() && (hash.isEmpty() || hash.equals(found)),
+                            "BlueRoms gaf een ongeldige magnet.");
+                    hash = found;
+                }
+            }
+        }
+        require(!hash.isEmpty(), "BlueRoms gaf een ongeldige magnet.");
+        return "magnet:?xt=urn:btih:" + hash;
+    }
+    static String pageMagnet(String html) throws Exception {
+        Matcher box = MAGNET_BOX.matcher(html);
+        require(box.find(), "BlueRoms-downloadpagina bevat geen magnet.");
+        String tag = box.group(), encoded = null;
+        require(!box.find(), "Meerdere magnets. Kies een andere uitgave.");
+        if (tag.length() <= 8192) {
+            Matcher attr = DATA_LINK.matcher(tag);
+            if (attr.find())
+                encoded = unescape(attr.group(1)).replaceAll("\\s+", "");
+        }
+        require(encoded != null && encoded.length() >= 20 && encoded.length() <= 6144
+                        && encoded.matches("[A-Za-z0-9+/_=-]+"),
+                "BlueRoms-downloadpagina bevat geen bruikbare magnet.");
+        while (encoded.length() % 4 != 0) encoded += "=";
+        byte[] decoded;
+        try {
+            decoded = Base64.getDecoder().decode(encoded);
+        } catch (IllegalArgumentException standard) {
+            try {
+                decoded = Base64.getUrlDecoder().decode(encoded);
+            } catch (IllegalArgumentException urlSafe) {
+                throw new Problem("BlueRoms-downloadpagina bevat geen bruikbare magnet.");
+            }
+        }
+        require(decoded.length > 8 && decoded.length <= 6144, "BlueRoms gaf een ongeldige magnet.");
+        return magnet(new String(decoded, StandardCharsets.UTF_8));
+    }
+    static String get(Net net, String url) throws Exception {
+        String path = url.startsWith(BASE) ? url.substring(BASE.length()) : "";
+        boolean search = path.startsWith("/search?");
+        boolean game = path.startsWith("/game/") && GAME_PATH.matcher(path).matches();
+        boolean download = path.startsWith("/download/") && TOKEN.matcher(path).matches();
+        require(search || game || download, "Onverwacht bronadres.");
+        try (Reply r = net.transport.send(https(url), null, null, null)) {
+            require(r.status == 200 && r.location == null && "text/html".equals(r.type) && r.size <= MAX_READ,
+                    "BlueRoms is niet bereikbaar. Probeer het later opnieuw.");
+            return new String(read(r.in, MAX_READ), StandardCharsets.UTF_8);
+        }
+    }
+    /** A single player action opens its selected public link, never a catalogue crawl.
+     * On an expired token, refresh once via the public /game/ page. Never contact a tracker or save magnets. */
+    static String selected(Net net, Game game) throws Exception {
+        Offer offer = game.blue;
+        require(!game.offline && offer != null && offer.canRequest() && playable(game.system)
+                        && NAME.equals(game.source) && offer.system.equals(game.system)
+                        && offer.title.equals(game.title) && game.ref == null && game.indexer == null
+                        && game.link.isEmpty(),
+                "De uitgave is niet beschikbaar. Ververs de lijst.");
+        String firstPath = offer.activeDownload();
+        String link;
+        try {
+            link = pageMagnet(get(net, BASE + firstPath));
+        } catch (Exception firstError) {
+            Details fresh;
+            try {
+                fresh = details(net, offer);
+            } catch (Exception ignored) {
+                throw firstError;
+            }
+            if (fresh.download.isEmpty() || fresh.download.equals(firstPath))
+                throw firstError;
+            link = pageMagnet(get(net, BASE + fresh.download));
+        }
+        require(Box.magnet(link), "Geen bruikbare magnet.");
+        return link;
+    }
+    static Page browse(Net net, String rawQuery, String scope, int page) throws Exception {
+        String terms = query(rawQuery);
+        Page result = new Page();
+        if (scope != null && !scope.isEmpty() && !supported(scope)
+                || terms.isEmpty() && rawQuery != null && !rawQuery.trim().isEmpty())
+            return result;
+        String html = get(net, searchUrl(terms, scope, page));
+        List<Offer> parsed = parse(html);
+        for (Offer item : parsed) {
+            if (scope == null || scope.isEmpty() || scope.equals(item.system))
+                result.games.add(item.game());
+        }
+        if (parsed.isEmpty() && (terms.isEmpty() || html.contains("class=\"card-title")))
+            throw new Problem("Geen geldige spellenlijst van BlueRoms. Probeer het later opnieuw.");
+        result.next = !parsed.isEmpty() && page < 10000
+                && html.contains("href=\"/search?page=" + (page + 1) + "&");
+        return result;
+    }
+    /** Browse across the user's visible supported systems so page 1 is never accidentally emptied by hidden platforms. */
+    static Page browseMany(Net net, String rawQuery, List<String> systems, int page, ExecutorService pool)
+            throws Exception {
+        String terms = query(rawQuery);
+        Page combined = new Page();
+        if (terms.isEmpty() && rawQuery != null && !rawQuery.trim().isEmpty())
+            return combined;
+        List<String> targets = new ArrayList<>();
+        Set<String> allowed = new LinkedHashSet<>();
+        for (String code : systems)
+            if (supported(code) && allowed.add(code))
+                targets.add(code);
+        if (targets.isEmpty())
+            return combined;
+        if (targets.size() == 1)
+            return browse(net, rawQuery, targets.get(0), page);
+        if (targets.size() <= 6) {
+            List<Page> pages = new ArrayList<>();
+            Exception firstError = null;
+            if (net.transport == Net.HTTPS && pool != null && !pool.isShutdown()) {
+                List<Future<Page>> futures = new ArrayList<>();
+                for (String code : targets)
+                    futures.add(pool.submit(() -> browse(net, rawQuery, code, page)));
+                for (Future<Page> future : futures) {
+                    try {
+                        pages.add(future.get());
+                    } catch (ExecutionException e) {
+                        if (firstError == null)
+                            firstError = e.getCause() instanceof Exception ? (Exception) e.getCause() : e;
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        if (firstError == null)
+                            firstError = e;
+                    }
+                }
+            } else {
+                for (String code : targets) {
+                    try {
+                        pages.add(browse(net, rawQuery, code, page));
+                    } catch (Exception e) {
+                        if (firstError == null)
+                            firstError = e;
+                    }
+                }
+            }
+            if (pages.isEmpty())
+                throw firstError != null ? firstError
+                        : new Problem("BlueRoms is niet bereikbaar. Probeer het later opnieuw.");
+            Set<String> seen = new HashSet<>();
+            int maxLen = 0;
+            for (Page p : pages) {
+                combined.next |= p.next;
+                maxLen = Math.max(maxLen, p.games.size());
+            }
+            for (int row = 0; row < maxLen; row++) {
+                for (Page p : pages) {
+                    if (row < p.games.size()) {
+                        Game g = p.games.get(row);
+                        if (g.blue == null || seen.add(g.blue.identity))
+                            combined.games.add(g);
+                    }
+                }
+            }
+            return combined;
+        }
+        Page all = browse(net, rawQuery, "", page);
+        for (Game g : all.games)
+            if (allowed.contains(g.system))
+                combined.games.add(g);
+        combined.next = all.next;
+        if (page == 1 && !all.games.isEmpty() && combined.games.isEmpty())
+            return browseMany(net, rawQuery, targets.subList(0, Math.min(4, targets.size())), page, pool);
+        return combined;
+    }
+    static List<Game> fetch(Net net, String rawQuery, String scope) throws Exception {
+        return query(rawQuery).isEmpty() ? Collections.emptyList() : browse(net, rawQuery, scope, 1).games;
+    }
+}

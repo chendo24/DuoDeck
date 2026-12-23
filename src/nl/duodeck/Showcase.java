@@ -9,76 +9,170 @@ final class Showcase {
     }
     static void backdrop(Canvas c, Game g, float w, float h, boolean slim) {
         int a = accent(g);
-        c.drawRect(0, 0, w, h, gradient(0, 0, w, h, panel, mix(surface, a, night ? .13f : .22f)));
-        c.drawCircle(w * .94f, h * .8f, w * .525f, fill(mix(surface, a, night ? .22f : .36f)));
-        c.drawCircle(w * .79f, h * .08f, w * .27f, fill(night ? 0x0cffffff : 0x50ffffff));
+        c.drawRect(0, 0, w, h,
+                gradient(0, 0, w, h, night ? mix(0xff0e121b, a, .10f) : 0xfff5f3ee,
+                        night ? mix(0xff141926, a, .18f) : mix(WHITE, a, .14f)));
+        c.drawCircle(w * .94f, h * .82f, w * .52f,
+                fill(night ? mix(0xff141926, a, .22f) : mix(0xfff5f3ee, a, .22f)));
+        c.drawCircle(w * .80f, h * .08f, w * .26f, fill(night ? 0x0affffff : 0x55ffffff));
+        Paint dots = fill(night ? 0x109ea9bf : 0x0c1c2434);
         for (int x = 5; x < w; x += 11)
-            for (int y = 3; y < h; y += 11) c.drawCircle(x, y, .8f, fill(night ? 0x13ffffff : 0x10063157));
+            for (int y = 3; y < h; y += 11) c.drawCircle(x, y, .72f, dots);
+    }
+    static String cleanSummary(Game g, String summary) {
+        if (summary == null || summary.isEmpty() || g.blue == null)
+            return summary == null ? "" : summary;
+        // Score and file size are shown as dedicated chips above the text block.
+        String stripped = summary.replaceAll("(?i)(?:^|\\s*·\\s*)Score\\s+[0-9]+(?:[.,][0-9])?(?=\\s*·|$)", "")
+                                  .replaceAll("^\\s*·\\s*|\\s*·\\s*$", "")
+                                  .trim();
+        return stripped;
+    }
+    static float drawChip(Canvas c, String label, float left, float cy, float h, int bg, int strokeCol,
+            int textCol, Typeface face, boolean star) {
+        android.text.TextPaint tp = new android.text.TextPaint(1);
+        tp.setTypeface(face);
+        float size = face == pixel ? h * .48f : h * .54f;
+        tp.setTextSize(size);
+        float tw = tp.measureText(label);
+        float iconW = star ? h * .65f : 0;
+        float w = tw + h * .85f + iconW;
+        RectF r = new RectF(left, cy - h / 2, left + w, cy + h / 2);
+        c.drawRoundRect(r, h / 2, h / 2, fill(bg));
+        if (strokeCol != 0)
+            stroke(c, r, h / 2, 1f, strokeCol);
+        if (star)
+            starIcon(c, left + h * .52f, cy, h * .28f, GOLD);
+        text(c, label, left + h * .42f + iconW + tw / 2, cy, size, tw + 2, textCol, face, true);
+        return w;
     }
     static void draw(Canvas c, Main m, Game g, float w, float h, float t, boolean slim) {
         int a = accent(g);
-        float x = w * .236f, width = w * .405f;
+        float x = w * .26f, width = w * .425f;
+        float leftEdge = w * .045f;
+        // Nintendo-inspired handheld logo pill (red top screen + slate bottom screen + gold LED)
         pill(c, 20, 18, 24, 11, 4, SEA);
-        pill(c, 20, 31, 24, 11, 4, night ? 0xff456180 : NAVY);
+        pill(c, 20, 31, 24, 11, 4, night ? 0xff3b4c68 : NAVY);
         pill(c, 24, 21, 14, 4, 2, WHITE);
-        c.drawCircle(38, 36, 2, fill(0xffffb947));
+        c.drawCircle(38, 36.5f, 2, fill(0xffffb020));
         boolean detail = m.store != null && m.store.visible() && m.currentGame != null;
         String where = m.nav.crumb();
-        text(c, "DuoDeck   ›   " + where, 51, 30, 16, w * .39f, ink, display, false);
-        float boxW = w * .50f;
+        text(c, "DuoDeck   ›   " + where, 52, 30, 16, w * .39f, ink, display, false);
+        float boxW = w * .47f;
         Bitmap image = Media.get(g);
-        float nx = w * .724f, ny = h * .46f;
-        RectF frame = new RectF(nx - boxW / 2, h * .091f, nx + boxW / 2, h * .827f);
+        float nx = w * .742f, ny = h * .455f;
+        RectF frame = new RectF(nx - boxW / 2, h * .095f, nx + boxW / 2, h * .815f);
         c.save();
         if (image != null) {
             RectF photo = fit(image, frame);
             frame.set(photo);
             frame.inset(-8, -8);
-            shadow(c, frame, 18, 5, 0x5421314d);
+            shadow(c, frame, 18, 4.5f, night ? 0x70000000 : 0x381c2434);
             c.drawRoundRect(frame, 18, 18, fill(surface));
+            stroke(c, frame, 18, 1.4f, border);
             Path clip = new Path();
             clip.addRoundRect(photo, 10, 10, Path.Direction.CW);
             c.clipPath(clip);
             c.drawBitmap(image, null, photo, bitmapPaint);
         } else {
-            shadow(c, frame, 23, 5, 0x4221314d);
+            shadow(c, frame, 23, 4.5f, night ? 0x60000000 : 0x2c1c2434);
             c.drawRoundRect(frame, 23, 23, fill(surface));
-            icon(c, "pad", nx, ny - 34, 54, tint);
-            text(c, g == null ? "DuoDeck" : g.system, nx, ny + 20, 26, boxW - 25, ink, black, true);
-            text(c, g == null ? "Je eigen gamewinkel" : "Geen spelbeeld beschikbaar", nx, ny + 52, 14,
-                    boxW - 18, soft, bold, true);
+            stroke(c, frame, 23, 1.4f, border);
+            if (g == null) {
+                icon(c, "pad", nx, ny - 30, 54, tint);
+                text(c, "DuoDeck", nx, ny + 22, 24, boxW - 25, ink, display, true);
+                text(c, "Je eigen retro-gamewinkel", nx, ny + 52, 13.5f, boxW - 22, soft, bold, true);
+            } else {
+                cartridge(c, g.system, nx, ny - 18, Math.min(boxW * .48f, h * .38f));
+                text(c, "Geen hoes beschikbaar", nx, ny + h * .24f, 13.5f, boxW - 24, soft, bold, true);
+            }
         }
         c.restore();
-        float y = h * .218f;
-        String sys = g == null ? "Bibliotheek" : console(g.system);
-        float sw = Math.min(width, sys.length() * 8 + 42);
-        pill(c, x - sw / 2, y - 14, sw, 28, 14, mix(surface, a, .18f));
-        text(c, sys, x, y, 14, sw - 14, ink, black, true);
         if (g == null) {
+            float cy = h * .23f;
+            drawChip(c, "Bibliotheek", x - 52, cy, 26, button, border, ink, black, false);
             lines(c,
                     m.browser.here() && m.browser.loading              ? "Laden…"
                             : m.sources.isEmpty() && !m.browser.here() ? "Welkom!"
                                                                        : "Geen spellen",
-                    x, h * .445f, width, h * .25f, 40, 2, ink, display);
+                    x, h * .445f, width, h * .25f, 38, 2, ink, display);
             lines(c,
                     m.browser.here() && m.browser.loading ? Systems.label(m.filter)
                             : m.sources.isEmpty()         ? "Voeg je eerste bron toe"
                                                           : "Pas de filters of zoekopdracht aan",
-                    x, h * .68f, width, 55, 17, 2, soft, bold);
+                    x, h * .67f, width, 55, 16.5f, 2, soft, bold);
             return;
         }
-        Scraper.Match info = Scraper.info(g);
-        lines(c, displayTitle(g), x, h * .421f, width, h * .26f, 40, 3, ink, display);
+        // Dynamic left column flowing tightly with zero dead vertical gaps.
+        float cursorY = h * .185f;
+        String sys = console(g.system);
         String from =
                 detail && m.store.selected != null ? Store.provider(m.store.selected) : Store.provider(g);
-        text(c, from + g.release(), x, h * .59f, 15, width, ink, black, true);
+        float badgeW = drawChip(c, sys, leftEdge, cursorY, 26, a, 0, WHITE, black, false);
+        if (!from.isEmpty() && leftEdge + badgeW + 10 < leftEdge + width - 56) {
+            drawChip(c, from, leftEdge + badgeW + 8, cursorY, 24, surface, border, soft, bold, false);
+        }
+        cursorY += 26;
+
+        // Title block left-aligned cleanly
+        android.text.TextPaint titlePaint = new android.text.TextPaint(1);
+        titlePaint.setTypeface(display);
+        titlePaint.setColor(ink);
+        float tSize = 34;
+        android.text.StaticLayout titleBlock;
+        do {
+            titlePaint.setTextSize(tSize);
+            titleBlock = android.text.StaticLayout.Builder
+                                 .obtain(displayTitle(g), 0, displayTitle(g).length(), titlePaint,
+                                         Math.max(1, (int) width))
+                                 .setIncludePad(false)
+                                 .setMaxLines(3)
+                                 .setEllipsize(android.text.TextUtils.TruncateAt.END)
+                                 .build();
+            if (titleBlock.getHeight() <= h * .34f
+                    && titleBlock.getEllipsisCount(titleBlock.getLineCount() - 1) == 0)
+                break;
+            tSize -= 2f;
+        } while (tSize >= 20f);
+        c.save();
+        c.translate(leftEdge, cursorY);
+        titleBlock.draw(c);
+        c.restore();
+        cursorY += titleBlock.getHeight() + 14;
+
+        // Compact metadata chip row (Score in gold pixel font + file size)
+        String rawScore = g.blue == null ? ""
+                : (g.blue.details != null && !g.blue.details.score.isEmpty()
+                        ? g.blue.details.score
+                        : g.blue.score);
+        String score = formatBadgeScore(rawScore);
+        String sizeLabel = Main.size(g.bytes).replaceFirst("^[\\s·]+", "");
+        float chipX = leftEdge;
+        if (!score.isEmpty()) {
+            chipX += drawChip(c, score, chipX, cursorY + 11, 24,
+                    night ? 0xff3a2c12 : 0xfffef3c7,
+                    night ? 0xffb45309 : GOLD,
+                    night ? 0xfffcd34d : 0xff92400e, pixel, true) + 8;
+        }
+        if (!sizeLabel.isEmpty()) {
+            chipX += drawChip(c, sizeLabel, chipX, cursorY + 11, 24,
+                    button, border, ink, bold, false) + 8;
+        }
+        if (!score.isEmpty() || !sizeLabel.isEmpty())
+            cursorY += 34;
+
+        Scraper.Match info = Scraper.info(g);
         String by = info.id > 0 ? (info.year.isEmpty() ? "ScreenScraper" : info.year + " · ScreenScraper")
                                 : g.author;
         if (from.equalsIgnoreCase(by))
             by = !g.licence.equals("Niet opgegeven") ? g.licence : "";
-        String loc = by + g.locale();
-        text(c, loc.startsWith("  ·  ") ? loc.substring(5) : loc, x, h * .661f, 13, width, soft, bold, true);
-        String summary = info.text.isEmpty() ? g.description : info.text;
+        String loc = (by + g.locale()).replaceFirst("^\\s*·\\s*", "").trim();
+        if (!loc.isEmpty() && cursorY < h * .76f) {
+            text(c, loc, leftEdge, cursorY + 8, 13.5f, width, ink, bold, false);
+            cursorY += 24;
+        }
+
+        String summary = cleanSummary(g, info.text.isEmpty() ? g.description : info.text);
         if (detail && m.option > 0 && m.option < m.store.labels.size()) {
             String[] label = m.store.labels.get(m.option).split("\n", 2);
             if (label.length > 1)
@@ -93,22 +187,52 @@ final class Showcase {
                 summary = m.store.message();
         }
         if (summary.isEmpty() && g.guide)
-            summary = "Titellijst van " + g.source + "   ·   "
+            summary = "Titellijst van " + g.source + " · "
                     + (Scraper.hasHash(g) ? "Bestandsgegevens bekend" : "Spelgegevens");
-        if (!summary.isEmpty())
-            lines(c, summary, x, h * .794f, width, h * .17f, 14, 3, ink, body);
-        String file = detail ? m.store.fileLine() : g.file + Main.size(g.bytes);
+        if (!summary.isEmpty() && cursorY < h * .85f) {
+            android.text.TextPaint sp = new android.text.TextPaint(1);
+            sp.setTypeface(body);
+            sp.setTextSize(14);
+            sp.setColor(soft);
+            int maxH = Math.max(18, (int) (h * .88f - cursorY));
+            int maxLines = Math.max(1, Math.min(4, maxH / 18));
+            android.text.StaticLayout desc = android.text.StaticLayout.Builder
+                                                     .obtain(summary, 0, summary.length(), sp,
+                                                             Math.max(1, (int) width))
+                                                     .setIncludePad(false)
+                                                     .setMaxLines(maxLines)
+                                                     .setEllipsize(android.text.TextUtils.TruncateAt.END)
+                                                     .build();
+            c.save();
+            c.translate(leftEdge, cursorY);
+            desc.draw(c);
+            c.restore();
+        }
+        String file = detail ? m.store.fileLine() : g.file;
         if (!file.isEmpty() && (!g.guide || detail))
-            text(c, file, x, h * .932f, 12, width, soft, bold, true);
+            text(c, file, leftEdge, h * .93f, 12, width, soft, bold, false);
+
+        // Status pill beneath cover art
         if (detail && (m.store.selected != null || m.store.saved())) {
-            lines(c, m.store.destination(), nx, h * .927f, boxW, h * .109f, 14, 2, ink, black);
+            lines(c, m.store.destination(), nx, h * .922f, boxW, h * .109f, 13.5f, 2, ink, black);
         } else {
-            String state = m.local.contains(g.key()) ? "Op apparaat" : g.guide ? "Titellijst" : g.status();
-            pill(c, nx - 83, h * .922f - 15, 166, 30, 16, 0xee222c44);
-            icon(c, g.guide ? "info" : "box", nx - 65, h * .922f, 16, MINT);
-            text(c, state, nx + 9, h * .922f, 13, 134, WHITE, bold, true);
+            boolean isSaved = m.local.contains(g.key());
+            boolean infoOnly = g.guide || (g.blue != null && !BlueRoms.playable(g.system));
+            String state = isSaved ? "Op apparaat"
+                    : g.guide ? "Titellijst"
+                    : infoOnly ? "Alleen info"
+                    : g.status();
+            int pillBg = isSaved ? OK : infoOnly ? (night ? 0xff252d40 : 0xff3b4a66) : NAVY;
+            int iconCol = isSaved ? WHITE : infoOnly ? 0xffcbd5e1 : 0xffffb020;
+            RectF statusRect = new RectF(nx - 84, h * .915f - 15, nx + 84, h * .915f + 15);
+            c.drawRoundRect(statusRect, 15, 15, fill(pillBg));
+            if (isSaved)
+                icon(c, "check", nx - 64, h * .915f, 15, WHITE);
+            else
+                icon(c, infoOnly ? "info" : "box", nx - 64, h * .915f, 15, iconCol);
+            text(c, state, nx + 10, h * .915f, 13, 132, WHITE, bold, true);
         }
         if (m.stars.contains(g.key()))
-            icon(c, "liked", w - 25, 24, 22, 0xffff4883);
+            icon(c, "liked", w - 25, 25, 22, 0xffe11d48);
     }
 }

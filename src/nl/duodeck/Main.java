@@ -30,13 +30,14 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     Panel panel;
     int screen = -1, blocked = -1, focus = -1, index;
     boolean swapped, active, started;
-    AlertDialog current;
+    AlertDialog current, modeDialog;
     String currentTitle = "";
     Game currentGame;
     List<Game> versions;
     int option;
     Sheets sheets;
     final Nav nav = new Nav(this);
+    final Controls controls = new Controls(this);
     final Browser browser = new Browser(this);
     final Connections links = new Connections(this);
     static final ExecutorService catalogIO = Executors.newSingleThreadExecutor();
@@ -55,6 +56,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     String restore = "";
     String folderSystem;
     Runnable afterFolder;
+    Systems.RootState rootState;
+    int rootScanGen;
+    String bluePlatformsLoaded = "";
+    int bluePage = 1;
+    boolean blueHasMore, blueLoadingMore;
     Job job;
     Store store;
     Set<String> local = new HashSet<>();
@@ -110,38 +116,28 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 if (System.currentTimeMillis() - f.lastModified() > 3600000)
                     f.delete();
         Intent incoming = getIntent();
-        boolean view = Intent.ACTION_VIEW.equals(incoming.getAction());
-        if (view && !Plus.accepts(incoming)) {
-            finish();
-            return;
-        }
+        if (Intent.ACTION_VIEW.equals(incoming.getAction()))
+            setIntent(new Intent(this, Main.class));
         live = this;
         prefs = getSharedPreferences("deck", 0);
         Systems.init(this);
         Guide.init(this);
-        Makers.init(this);
         net.prefs = prefs;
         vault = new Vault(this);
         applyTheme();
         dm = getSystemService(DisplayManager.class);
         swapped = prefs.getBoolean("swap", false);
         stars = new HashSet<>(prefs.getStringSet("stars", Collections.emptySet()));
+        Offline.cleanupLegacy(this, prefs, stars);
         filter = prefs.getString("filter", "Alles");
+        if (!"Alles".equals(filter) && !"★".equals(filter) && !WITH_FILE.equals(filter)
+                && !Systems.entries.containsKey(filter))
+            filter = "Alles";
         query = prefs.getString("query", "");
         restore = prefs.getString("last", "");
         followFirst = restore.isEmpty();
         folderSystem = prefs.getString("picker", null);
-        try {
-            Plus.init(this);
-        } catch (Exception e) {
-            toast("Homebrew Plus kon niet worden geopend.");
-        }
-        try {
-            JSONArray a = new JSONArray(prefs.getString("sources", "[]"));
-            for (int i = 0; i < a.length(); i++) sources.add(new Source(a.getJSONObject(i)));
-        } catch (Exception e) {
-            toast(message(e));
-        }
+        migrateSources();
         Scene.load(this);
         sheets = new Sheets(this);
         primary = new DeckView(this, this, false);
@@ -151,48 +147,225 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
         if (prefs.contains("jobId") && vault.has(Vault.ACCOUNT))
             job = new Job();
-        reload(true);
-        browser.load(filter, false);
+        if (Systems.follows(prefs)) {
+            bluePlatformsLoaded = "\0";
+            scanRoot(false, () -> {
+                if (generation == 0)
+                    reload(true);
+            });
+        } else {
+            reload(true);
+            browser.load(filter, false);
+        }
         if (vault.has(Vault.ACCOUNT))
             links.check(false);
-        if (view && (incoming.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
-            setIntent(new Intent(this, Main.class));
-            primary.post(this::plus);
-        } else if (sources.isEmpty() && !libraryEnabled() && !prefs.getBoolean("introDone", false))
+        if (sources.isEmpty() && !libraryEnabled() && !prefs.getBoolean("introDone", false))
             primary.post(this::welcome);
     }
-    @Override
-    protected void onNewIntent(Intent incoming) {
-        super.onNewIntent(incoming);
-        if (!Plus.accepts(incoming))
-            return;
-        if (current != null && current.isShowing() && current != greeting) {
-            toast("Sluit het venster en open de pakketlink opnieuw.");
+    void migrateSources() {
+        String raw = prefs.getString("sources", "[]");
+        List<JSONObject> legacy = new ArrayList<>();
+        sources.addAll(Catalog.loadSources(raw, legacy));
+        boolean changed = false;
+        if (!legacy.isEmpty()) {
+            changed = true;
+            try {
+                JSONArray stored = new JSONArray(prefs.getString("legacySources", "[]"));
+                Set<String> seen = new HashSet<>();
+                for (int i = 0; i < stored.length(); i++) {
+                    JSONObject o = stored.optJSONObject(i);
+                    if (o != null)
+                        seen.add(o.toString());
+                }
+                for (JSONObject o : legacy)
+                    if (seen.add(o.toString()))
+                        stored.put(o);
+                prefs.edit().putString("legacySources", stored.toString()).apply();
+            } catch (Exception ignored) {
+            }
+        }
+        if (blueSource() == null && !prefs.getBoolean("blueRemoved", false)) {
+            try {
+                sources.add(0, BlueRoms.source());
+                changed = true;
+            } catch (Exception ignored) {
+            }
+        }
+        if (changed)
+            saveSources();
+        else {
+            try {
+                if (new JSONArray(raw).length() != sources.size())
+                    saveSources();
+            } catch (Exception ignored) {
+                saveSources();
+            }
+        }
+    }
+    Source blueSource() {
+        for (Source s : sources)
+            if (BlueRoms.is(s))
+                return s;
+        return null;
+    }
+    boolean platformVisible(String code) {
+        return Systems.visible(prefs, rootState, code);
+    }
+    List<String> visiblePlatforms() {
+        return Systems.visibleList(prefs, rootState);
+    }
+    List<String> visibleBlueSystems() {
+        List<String> out = new ArrayList<>();
+        for (String code : visiblePlatforms())
+            if (BlueRoms.playable(code))
+                out.add(code);
+        return out;
+    }
+    String visibleBlueKey() {
+        return String.join(",", visibleBlueSystems());
+    }
+    String platformStatus(String code) {
+        if (!Systems.hasFolder(code))
+            return "Geen bekende map";
+        if (!Systems.enabled(prefs, code))
+            return "Uitgeschakeld";
+        if (Systems.follows(prefs)) {
+            if (rootState == null || rootState.loading)
+                return "Scannen…";
+            if (!rootState.ready)
+                return "Hoofdmap fout";
+            if (rootState.folders.conflicts.contains(code))
+                return "Mapconflict";
+            if (!rootState.folders.known.containsKey(code))
+                return "Niet in hoofdmap";
+        }
+        return "Actief";
+    }
+    String platformReason(String code) {
+        if (!Systems.hasFolder(code))
+            return "Voor dit platform is nog geen bekende systeemmap.";
+        if (!Systems.enabled(prefs, code))
+            return "Dit platform staat uit bij Zichtbare platformen.";
+        if (Systems.follows(prefs)) {
+            if (rootState == null || rootState.loading)
+                return "De hoofdmap wordt nog gescand.";
+            if (!rootState.ready)
+                return rootState.error;
+            if (rootState.folders.conflicts.contains(code))
+                return "Er is een mapconflict in je hoofdmap voor " + Systems.folder(code) + ".";
+            if (!rootState.folders.known.containsKey(code))
+                return "De map " + Systems.folder(code) + " ontbreekt in je hoofdmap.";
+        }
+        return "";
+    }
+    String platformEmptyReason() {
+        if (Systems.follows(prefs)) {
+            if (rootState == null || rootState.loading)
+                return "De hoofdmap wordt gescand…";
+            if (!rootState.ready)
+                return rootState.error;
+            if (rootState.folders.known.isEmpty())
+                return "Geen bekende systeemmappen gevonden in je hoofdmap.";
+        }
+        return "Alle gevonden platformen staan uit.";
+    }
+    void scanRoot(boolean notify) {
+        scanRoot(notify, null);
+    }
+    void scanRoot(boolean notify, Runnable after) {
+        if (!Systems.follows(prefs)) {
+            rootScanGen++;
+            rootState = null;
+            if (after != null)
+                after.run();
             return;
         }
-        plus();
+        String uri = prefs.getString("map." + Systems.ROOT, null);
+        if (uri == null) {
+            rootScanGen++;
+            rootState = null;
+            if (after != null)
+                after.run();
+            return;
+        }
+        int gen = ++rootScanGen;
+        String beforeBlue = bluePlatformsLoaded;
+        Systems.RootState prev = rootState;
+        boolean keep = prev != null && prev.ready && Objects.equals(prev.uri, uri);
+        if (!keep)
+            rootState = new Systems.RootState(uri, true, false, "", null);
+        async(() -> {
+            Systems.Folders found = null;
+            String err = "";
+            try {
+                found = Systems.scan(getContentResolver(), Uri.parse(uri));
+            } catch (Exception e) {
+                err = message(e);
+            }
+            Systems.Folders result = found;
+            String failure = err;
+            ui.post(() -> {
+                if (live != this || gen != rootScanGen || !Systems.follows(prefs)
+                        || !Objects.equals(uri, prefs.getString("map." + Systems.ROOT, null)))
+                    return;
+                boolean unchanged = failure.isEmpty() && keep
+                        && prev.folders.known.equals(result.known)
+                        && prev.folders.conflicts.equals(result.conflicts);
+                if (failure.isEmpty()) {
+                    Systems.syncChildren(prefs, uri, result);
+                    rootState = new Systems.RootState(uri, false, true, "", result);
+                    if (notify) {
+                        int n = result.known.size();
+                        toast(n == 0 ? "Geen bekende systeemmappen gevonden"
+                                : n == 1 ? "1 platform gevonden" : n + " platformen gevonden");
+                    }
+                } else {
+                    rootState = new Systems.RootState(uri, false, false, failure, null);
+                    if (notify)
+                        toast(failure);
+                }
+                if (!unchanged)
+                    onPlatformsChanged(beforeBlue);
+                if (platformVisible(filter) && Guide.all.containsKey(filter) && !browser.here())
+                    browser.load(filter, false);
+                if (after != null)
+                    after.run();
+            });
+        });
+    }
+    void onPlatformsChanged() {
+        onPlatformsChanged(bluePlatformsLoaded);
+    }
+    void onPlatformsChanged(String priorBlueKey) {
+        if (!"Alles".equals(filter) && !"★".equals(filter) && !WITH_FILE.equals(filter)
+                && !platformVisible(filter)) {
+            browser.close();
+            filter = "Alles";
+        }
+        if (BlueRoms.enabled(this) > 0
+                && (!Objects.equals(priorBlueKey, visibleBlueKey()) || !blueLoaded.equals(blueState())))
+            reload(false);
+        else
+            render();
     }
     AlertDialog greeting;
-    void plus() {
-        try {
-            preview(Plus.bundle());
-        } catch (Exception e) {
-            toast(message(e));
-        }
-    }
     @Override
     public void onStart() {
         super.onStart();
         started = true;
         dm.registerDisplayListener(this, ui);
+        controls.start();
         sync();
     }
     @Override
     public void onResume() {
         super.onResume();
         active = true;
+        controls.detect();
         links.refreshIfNeeded();
         refreshLocal();
+        if (Systems.follows(prefs))
+            scanRoot(false);
         blocked = -1;
         sync();
         if (job != null)
@@ -207,6 +380,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     public void onStop() {
         started = false;
         dm.unregisterDisplayListener(this);
+        controls.stop();
         disconnect();
         super.onStop();
     }
@@ -232,6 +406,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     @Override
     public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
+        if (sheets != null)
+            sheets.metrics();
         applyTheme();
         ui.post(this::sync);
     }
@@ -265,12 +441,15 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         }
         if (primary != null)
             primary.rebuild();
+        if (modeDialog != null)
+            refreshModeMenu();
     }
     void attach(Panel p) {
         if (p.target != screen)
             return;
         panel = p;
         second = p.deck;
+        refreshModeMenu();
         primary.rebuild();
         second.rebuild();
     }
@@ -333,6 +512,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             fullscreen(p.getWindow());
             presentation = p;
             second = other;
+            refreshModeMenu();
             if (Build.VERSION.SDK_INT >= 33)
                 p.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
             primary.rebuild();
@@ -363,30 +543,52 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             }
         }
     }
-    void screens() {
-        ArrayList<String> labels = new ArrayList<>(
-                Arrays.asList("Automatisch detecteren", "Eén scherm", "Boven en onder wisselen"));
+    boolean duoMode() {
+        return prefs.getInt("display", -1) != -2;
+    }
+    void setDuo(boolean duo) {
+        if (duo == duoMode())
+            return;
+        boolean leavingSecond = !duo && dual() && current == modeDialog && modeDialog != null;
+        SharedPreferences.Editor edit = prefs.edit();
+        if (!duo)
+            edit.putInt("duoDisplay", prefs.getInt("display", -1));
+        edit.putInt("display", duo ? prefs.getInt("duoDisplay", -1) : -2).apply();
+        blocked = -1;
+        sync();
+        if (modeDialog != null && current == modeDialog) {
+            nav.page.row = 0;
+            appearance();
+        }
+        // Dismissing a touched Presentation otherwise leaves the gamepad on the other launcher's window.
+        // Only a deliberate change from the in-app switch may bring this existing task back to the front.
+        if (leavingSecond && started && !isFinishing()) {
+            try {
+                startActivity(new Intent(this, Main.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                        ActivityOptions.makeBasic().setLaunchDisplayId(getDisplay().getDisplayId()).toBundle());
+            } catch (RuntimeException ignored) {
+                toast("Tik op het hoofdscherm voor de controller.");
+            }
+        }
+    }
+    void choosePanel() {
+        ArrayList<String> labels = new ArrayList<>();
         ArrayList<Integer> ids = new ArrayList<>();
-        for (Display d : dm.getDisplays())
-            if (d.getDisplayId() != getDisplay().getDisplayId()) {
-                ids.add(d.getDisplayId());
-                labels.add("Gebruik " + d.getName() + "  ·  " + d.getDisplayId());
-            }
-        menu("Schermen   ·   " + (dual() ? "gekoppeld" : "enkel"), labels, i -> {
-            if (i == 2) {
-                swapped = !swapped;
-                prefs.edit().putBoolean("swap", swapped).apply();
-                primary.rebuild();
-                if (dual())
-                    second.rebuild();
-            } else {
-                prefs.edit().putInt("display", i == 0 ? -1 : i == 1 ? -2 : ids.get(i - 3)).apply();
-                blocked = -1;
-                disconnect();
-                sync();
-            }
-            if (!dual() && i != 1)
-                toast("Activeer zo nodig het tweede scherm via de Retroid-snelinstellingen.");
+        for (Display d : dm.getDisplays()) {
+            int id = d.getDisplayId();
+            if (id == getDisplay().getDisplayId() || !d.isValid() || d.getState() != Display.STATE_ON)
+                continue;
+            ids.add(id);
+            labels.add(d.getName() + "   ·   " + id + (id == screen ? "   ·   Actief" : ""));
+        }
+        if (labels.size() <= 1) {
+            appearance();
+            return;
+        }
+        menu("Tweede scherm kiezen", labels, i -> {
+            prefs.edit().putInt("display", ids.get(i)).apply();
+            blocked = -1;
+            sync();
             appearance();
         });
     }
@@ -473,6 +675,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 nav.restore(screen.parent);
         });
         d.setOnDismissListener(x -> {
+            if (modeDialog == d)
+                modeDialog = null;
             if (current == d) {
                 current = null;
                 currentGame = null;
@@ -484,7 +688,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             }
         });
         d.setOnKeyListener((dlg, code, event) -> {
-            if (code == KeyEvent.KEYCODE_BUTTON_A && event.getRepeatCount() > 0)
+            controls.key(event);
+            if (DisplayChoice.key(this, d, code, event))
+                return true;
+            // Android's Generic.kcm turns an unhandled Y into Space and X into Delete.
+            // Neither should submit a choice or edit a secret when a dialog has focus.
+            if (KeyEvent.isGamepadButton(code) && (event.getRepeatCount() > 0
+                    || code != KeyEvent.KEYCODE_BUTTON_A && code != KeyEvent.KEYCODE_BUTTON_B))
                 return true;
             if (code == KeyEvent.KEYCODE_BUTTON_B) {
                 if (event.getAction() == KeyEvent.ACTION_DOWN)
@@ -535,7 +745,18 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         show(b, false);
     }
     void input(String title, String initial, String hint, boolean secret, Receive<String> done) {
-        EditText edit = new EditText(this);
+        boolean search = title.startsWith("Zoek") && !secret;
+        EditText edit = new EditText(this) {
+            boolean first = true;
+            @Override
+            public void onWindowFocusChanged(boolean focused) {
+                super.onWindowFocusChanged(focused);
+                if (focused && first) {
+                    first = false;
+                    Sheets.keyboard(this);
+                }
+            }
+        };
         edit.setTag("input");
         edit.setShowSoftInputOnFocus(!dual() || swapped);
         edit.setSingleLine();
@@ -543,10 +764,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         edit.setText(initial);
         edit.setSelection(initial.length());
         edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                | (secret ? InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_TEXT_VARIATION_URI));
+                | (secret ? InputType.TYPE_TEXT_VARIATION_PASSWORD
+                          : search ? InputType.TYPE_TEXT_VARIATION_NORMAL : InputType.TYPE_TEXT_VARIATION_URI));
         edit.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         edit.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
-                | android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+                | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                | (search ? android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+                          : android.view.inputmethod.EditorInfo.IME_ACTION_DONE));
         edit.setSaveEnabled(false);
         sheets.styleInput(edit);
         FrameLayout wrap = new FrameLayout(this);
@@ -555,6 +779,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         wrap.addView(edit, -1, -2);
         String button = title.startsWith("Zoek") ? "Zoeken"
                 : title.startsWith("Plak")       ? "Controleren"
+                : secret && title.startsWith("Koppel ") ? "Koppelen"
                                                  : "Verder";
         AlertDialog d = show(dialog(title).setView(wrap).setPositiveButton(button, (x, i) -> {
             String value = edit.getText().toString().trim();
@@ -566,7 +791,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             }
         }), secret);
         edit.setOnEditorActionListener((v, a, e) -> {
-            d.getButton(-1).performClick();
+            if (d == current && d.isShowing()
+                    && (e == null || e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0))
+                d.getButton(-1).performClick();
             return true;
         });
         edit.requestFocus();
@@ -580,64 +807,32 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void welcome() {
         greeting = show(
                 dialog("Welkom bij DuoDeck")
-                        .setMessage("Kies het startpakket voor vijf open spellen en twee online catalogi, "
-                                + "Homebrew Hub en Universal-DB. Of voeg je eigen bron toe.\n\nDownload "
-                                + "alleen spellen die je mag gebruiken. Koppel je account één keer bij "
-                                + "Instellingen › Integraties.")
-                        .setPositiveButton("Startpakket", (d, i) -> starter(false))
-                        .setNeutralButton("Eigen bron", (d, i) -> addSource())
-                        .setNegativeButton(
-                                "Later", (d, i) -> prefs.edit().putBoolean("introDone", true).apply()),
+                        .setMessage("BlueRoms staat klaar als hoofdwinkel. No-Intro en Redump vullen "
+                                + "ontbrekende titels aan.\n\n"
+                                + "Koppel je TorBox-account en kies je ROM-hoofdmap bij Instellingen. "
+                                + "Download alleen spellen die je mag gebruiken.")
+                        .setPositiveButton("Verder", (d, i) -> prefs.edit().putBoolean("introDone", true).apply())
+                        .setNeutralButton("Integraties", (d, i) -> {
+                            prefs.edit().putBoolean("introDone", true).apply();
+                            links.menu();
+                        }),
                 false);
-    }
-    void starter(boolean preview) {
-        doWork(
-                ()
-                        -> {
-                    try (InputStream in = getAssets().open("start.json")) {
-                        return pack(new String(read(in, MB), "UTF-8"));
-                    }
-                },
-                list -> {
-                    if (preview)
-                        preview(list);
-                    else
-                        install(list);
-                });
     }
     void addSource() {
         menu("Bron toevoegen",
-                Arrays.asList("Plak een bronlink\nPakket, catalogus, Universal-DB of Torznab",
-                        "Lokaal JSON-bestand", "Startpakket bekijken", "Universal-DB", "Homebrew Hub",
-                        "Homebrew Plus\nAcht extra bronnen · bekijk het pakket",
-                        "Mojon Twins   ·   5 systemen\n50 gecontroleerde homebrew-uitgaven voor NES, Mega "
-                                + "Drive, C64, Amstrad CPC en ZX Spectrum.",
-                        "Webmap scannen\nOpenbare HTML-lijst of Libretro voor NES"),
+                Arrays.asList("BlueRoms\nOpenbare spelindex · bladeren en zoeken op 24 systemen",
+                        "Eigen Torznab-zoeker\nHTTPS-API tot en met /api, zonder sleutel",
+                        "Prowlarr koppelen\nImporteer je zoekbronnen in één keer",
+                        "Lokaal JSON-bestand\nBronpakket met BlueRoms, Torznab of Newznab"),
                 i -> {
                     if (i == 0)
-                        input("Plak je bronlink", "", "duodeck://packs/homebrew-plus of https://…", false,
-                                v -> {
-                                    if (v.startsWith("https://") && v.endsWith("/") && !v.endsWith("/api/"))
-                                        WebFolder.setup(this, v);
-                                    else
-                                        doWork(() -> detect(net, v, null), this::preview);
-                                });
+                        BlueRoms.add(this);
                     if (i == 1)
-                        picker(11);
+                        links.add(false);
                     if (i == 2)
-                        starter(true);
-                    if (i == 5)
-                        plus();
-                    if (i == 7)
-                        WebFolder.choose(this);
-                    if (i == 3 || i == 4 || i == 6) {
-                        try {
-                            preview(i == 6 ? Collections.singletonList(Makers.source())
-                                           : detect(net, i == 3 ? UDB : HUB, null));
-                        } catch (Exception problem) {
-                            toast(message(problem));
-                        }
-                    }
+                        Prowlarr.link(this);
+                    if (i == 3)
+                        picker(11);
                 });
     }
     List<Source> missing(List<Source> list) {
@@ -649,9 +844,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     void preview(List<Source> list) {
         List<Source> add = missing(list);
-        boolean plus = Plus.original(list);
         if (add.isEmpty()) {
-            confirm(plus ? "Homebrew Plus staat al klaar" : "Bronnen al bekend",
+            confirm("Bronnen al bekend",
                     "Alle bronnen staan in je lijst. Uitgeschakelde bronnen blijven uit.", "Sluiten",
                     () -> {});
             return;
@@ -662,31 +856,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     "Sluiten", () -> {});
             return;
         }
-        if (plus) {
-            StringBuilder names = new StringBuilder();
-            for (Source s : add) {
-                if (names.length() > 0)
-                    names.append("  ·  ");
-                names.append(s.name);
-            }
-            String count = add.size() == 1 ? "1 nieuwe bron" : add.size() + " nieuwe bronnen";
-            String extra = add.size() == 8 ? "   ·   8 systemen" : "";
-            confirm("Homebrew Plus",
-                    count + extra + "\n\n" + names
-                            + "\n\nHet pakket bevat zes selecties van makers en twee online indexen. "
-                            + ("Bestaande keuzes blijven staan. Je downloadt pas als je zelf Download "
-                                    + "kiest."),
-                    "Toevoegen", () -> install(list));
-            return;
-        }
         StringBuilder text =
                 new StringBuilder(add.size() == 1 ? "Eén nieuwe bron" : add.size() + " nieuwe bronnen");
         if (list.size() > add.size())
             text.append("   ·   Bestaande bronnen blijven staan.");
         for (Source s : add) {
             text.append("\n\n").append(s.name);
-            if (s.type.equals("mojon"))
-                text.append("   ·   50 spellen voor 5 systemen");
             if (s.indexer())
                 text.append(s.type.equals("newznab") ? "   ·   Nieuwsgroepen" : "   ·   Torrentzoeker");
             text.append("\n").append(s.info());
@@ -701,10 +876,15 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             return;
         }
         sources.addAll(add);
-        prefs.edit().putBoolean("introDone", true).apply();
+        SharedPreferences.Editor ed = prefs.edit().putBoolean("introDone", true);
+        if (add.stream().anyMatch(BlueRoms::is))
+            ed.remove("blueRemoved");
+        ed.apply();
         saveSources();
         filter = "Alles";
-        query = "";
+        query = restore = "";
+        focus = -1;
+        followFirst = true;
         browser.close();
         reload(true);
         toast(n == 1 ? "1 bron toegevoegd" : n + " bronnen toegevoegd");
@@ -727,14 +907,21 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         for (Source s : sources) {
             boolean on = enabled(s);
             String line = !on ? "Uitgeschakeld"
+                    : s.indexer() && !vault.has(s.id) ? "Sleutel nodig   ·   Tik om in te stellen"
                     : errors.containsKey(s.id)
-                    ? (copies.containsKey(s.id) ? "Offline lijst" : "Controle nodig")
-                    : feeds.containsKey(s.id) ? feeds.get(s.id).size() + " resultaten"
+                    ? (copies.containsKey(s.id) ? "Offline lijst · verversen nodig" : "Controle nodig")
+                    : feeds.containsKey(s.id) && !(BlueRoms.is(s) && feeds.get(s.id).isEmpty())
+                    ? feeds.get(s.id).size() + " resultaten"
+                    : BlueRoms.is(s) ? "Blader en zoek op 24 systemen"
                                               : "Zoeken op titel";
             if (on && updated.containsKey(s.id))
                 line += "  ·  " + Offline.age(updated.get(s.id));
             list.add(s.name + "\n" + line);
         }
+        int legacyCount = legacyCount();
+        if (legacyCount > 0)
+            list.add("Oude bronnen (inactief)   ·   " + legacyCount
+                    + "\nBewaard bij de overstap. Worden niet meer gebruikt.");
         page("Bronnen", list, Collections.emptySet(), i -> {
             if (i == 0)
                 addSource();
@@ -745,12 +932,40 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     statusMenu();
             } else if (i - 2 < sources.size())
                 source(sources.get(i - 2));
+            else
+                legacySourcesMenu();
         }, this::sourcesMenu);
+    }
+    int legacyCount() {
+        try {
+            return new JSONArray(prefs.getString("legacySources", "[]")).length();
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+    void legacySourcesMenu() {
+        StringBuilder body = new StringBuilder(
+                "Deze eerdere eigen bronnen worden in deze versie niet meer actief geladen, "
+                        + "maar zijn veilig bewaard:\n");
+        try {
+            JSONArray a = new JSONArray(prefs.getString("legacySources", "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null)
+                    continue;
+                body.append("\n· ").append(clean(o.optString("name", o.optString("type", "Onbekend")), 42));
+                String type = o.optString("type", "");
+                if (!type.isEmpty())
+                    body.append(" (").append(clean(type, 24)).append(")");
+            }
+        } catch (Exception ignored) {
+        }
+        confirm("Oude bronnen (inactief)", body.toString(), "Sluiten", () -> {});
     }
     void source(Source s) {
         List<String> list = new ArrayList<>(Arrays.asList(
                 enabled(s) ? "Uitschakelen" : "Inschakelen", "Controleren en voorbeeld", "Verwijderen"));
-        if (!s.url.isEmpty() && !s.type.equals("folder")) {
+        if (!s.url.isEmpty()) {
             list.add("Eigen sleutel instellen");
             if (vault.has(s.id))
                 list.add("Sleutel wissen");
@@ -759,7 +974,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         Set<Integer> disabled = locked ? new HashSet<>(Arrays.asList(0, 1, 3)) : Collections.emptySet();
         if (locked)
             list.set(0, "Nieuwsgroepen   ·   Pro nodig");
-        page(s.name, list, disabled, i -> {
+        boolean keyFirst = !locked && s.indexer() && !vault.has(s.id);
+        if (keyFirst) {
+            list.add(0, list.remove(3));
+            disabled = Collections.singleton(2);
+        }
+        page(s.name, list, disabled, row -> {
+            int i = keyFirst ? (row == 0 ? 3 : row - 1) : row;
             if (i == 0) {
                 prefs.edit().putBoolean("on." + s.id, !enabled(s)).apply();
                 if (!enabled(s))
@@ -768,7 +989,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 source(s);
             }
             if (i == 1) {
-                if (s.indexer() && query.isEmpty()) {
+                if (s.searchable() && query.isEmpty() && !BlueRoms.is(s)) {
                     input("Zoek bij " + s.name, "", "Titel van een spel", false,
                             value -> test(s, clean(value, 80)));
                     return;
@@ -780,11 +1001,20 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     sources.remove(s);
                     forget(s);
                     saveSources();
-                    prefs.edit().remove("on." + s.id).apply();
+                    SharedPreferences.Editor ed = prefs.edit().remove("on." + s.id);
+                    if (BlueRoms.is(s))
+                        ed.putBoolean("blueRemoved", true);
+                    ed.apply();
                     vault.remove(s.id);
                     reload(true);
                 });
-            if (i == 3)
+            if (i == 3 && s.indexer()) {
+                try {
+                    links.key(s, false);
+                } catch (Exception e) {
+                    toast(message(e));
+                }
+            } else if (i == 3)
                 input("Alleen voor " + s.url, "", "Eigen bronsleutel", true, v -> doWork(() -> {
                     vault.put(s.id, v);
                     return true;
@@ -796,7 +1026,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         }, () -> source(s));
     }
     void test(Source s, String q) {
-        doWork(() -> fetch(s, q), hits -> {
+        doWork(() -> fetch(s, q, blueScope().isEmpty() ? null : blueScope()), hits -> {
             StringBuilder b = new StringBuilder(s.info() + "\n\n" + hits.size() + " resultaten\n");
             for (Game g : hits.subList(0, Math.min(5, hits.size())))
                 b.append("\n").append(g.title).append("  ·  ").append(g.system);
@@ -804,12 +1034,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         });
     }
     List<Game> fetch(Source s, String q) throws Exception {
+        return fetch(s, q, null);
+    }
+    List<Game> fetch(Source s, String q, String scope) throws Exception {
         require(!s.type.equals("newznab") || links.pro(), "Nieuwsgroepen vereisen Pro.");
         String key = s.url.isEmpty() ? null : vault.get(s.id);
         require(key == null || !key.equals(vault.get(Vault.ACCOUNT)), "Gebruik een aparte bronsleutel.");
-        List<Game> list = s.fetch(net, key, q);
-        if (s.type.equals("inline"))
-            for (Game game : list) Plus.identify(game);
+        List<Game> list = BlueRoms.is(s) ? BlueRoms.fetch(net, q, scope) : s.fetch(net, key, q);
         if (key != null)
             for (Game game : list)
                 if (Uri.decode(game.link).contains(key))
@@ -849,8 +1080,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void feed(String id, int gen, Callable<List<Game>> load) {
         Source source = sources.stream().filter(s -> s.id.equals(id)).findFirst().orElse(null);
         boolean shared = source != null && Offline.allowed(id);
-        boolean browse = shared && (!id.equals("homebrew:") || sourceQuery.isEmpty());
-        Offline local = shared ? copies.get(id) : null;
+        boolean browse = shared && blueQuery().isEmpty() && blueScope().isEmpty();
+        Offline local = browse ? copies.get(id) : null;
         feeds.put(id, local != null ? local.games : Collections.emptyList());
         pending++;
         Runnable request = () -> async(() -> {
@@ -881,7 +1112,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 render();
             });
         });
-        if (shared && local == null) {
+        if (browse && local == null) {
             Context app = getApplicationContext();
             catalogIO.execute(() -> {
                 Offline copy = Offline.get(app, source);
@@ -901,13 +1132,38 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             request.run();
     }
     // A search in a console's title list is local, including on cold start before Browser.load.
-    // Revisit external sources only when the query for those sources has actually changed.
+    // Revisit external sources only when the query or visible BlueRoms platform scope has changed.
     String sourceQuery = "";
     String searchScope() {
         return browser.enabled() && Guide.all.containsKey(filter) ? "" : query;
     }
+    String blueLoaded = "";
+    String blueQuery() {
+        return BlueRoms.query(query);
+    }
+    String blueScope() {
+        return Systems.entries.containsKey(filter) && !Systems.UNKNOWN.equals(filter) ? filter : "";
+    }
+    String blueState() {
+        if (BlueRoms.enabled(this) == 0)
+            return "";
+        if (Systems.follows(prefs) && !followsReady())
+            return "";
+        String scope = blueScope();
+        if (!scope.isEmpty() && (!BlueRoms.supported(scope) || !platformVisible(scope)))
+            return "";
+        String targets = scope.isEmpty() ? visibleBlueKey() : scope;
+        if (targets.isEmpty())
+            return "";
+        return blueQuery() + "\n" + scope + "\n" + targets;
+    }
+    boolean followsReady() {
+        return !Systems.follows(prefs)
+                || rootState != null && rootState.ready
+                        && Objects.equals(rootState.uri, prefs.getString("map." + Systems.ROOT, null));
+    }
     void renderScope() {
-        if (sourceQuery.equals(searchScope()))
+        if (sourceQuery.equals(searchScope()) && blueLoaded.equals(blueState()))
             render();
         else
             reload(false);
@@ -915,21 +1171,54 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void reload(boolean all) {
         if (game() != null && restore.isEmpty())
             restore = game().key();
+        String prevBlueKey = blueLoaded;
+        int prevBluePage = bluePage;
+        boolean prevBlueMore = blueHasMore;
         int gen = ++generation;
         pending = 0;
-        hubPage = 1;
+        bluePage = 1;
+        blueHasMore = false;
+        blueLoadingMore = false;
         if (all)
             libraryPage = 0;
         Map<String, List<Game>> old = new HashMap<>(feeds);
         feeds.clear();
         errors.clear();
+        if (Systems.follows(prefs) && rootState != null && rootState.loading) {
+            render();
+            return;
+        }
         sourceQuery = searchScope();
         String q = sourceQuery;
+        String blueKey = blueState(), blueQ = blueQuery(), blueSystem = blueScope();
+        List<String> blueTargets = blueSystem.isEmpty()
+                ? visibleBlueSystems() : Collections.singletonList(blueSystem);
+        blueLoaded = blueKey;
+        bluePlatformsLoaded = visibleBlueKey();
         for (Source s : sources)
             if (enabled(s)) {
                 if (s.indexer() && (q.isEmpty() || !vault.has(s.id)))
                     continue;
-                if (!all && !s.indexer() && !s.type.equals("homebrew") && old.containsKey(s.id)
+                if (BlueRoms.is(s)) {
+                    if (blueKey.isEmpty() || blueTargets.isEmpty())
+                        feeds.put(s.id, Collections.emptyList());
+                    else if (!all && blueKey.equals(prevBlueKey) && old.containsKey(s.id)
+                            && !old.get(s.id).isEmpty() && !old.get(s.id).get(0).offline) {
+                        feeds.put(s.id, old.get(s.id));
+                        bluePage = prevBluePage;
+                        blueHasMore = prevBlueMore;
+                    } else
+                        feed(s.id, gen, () -> {
+                            BlueRoms.Page page = BlueRoms.browseMany(net, blueQ, blueTargets, 1, pool);
+                            ui.post(() -> {
+                                if (gen == generation && live == this) {
+                                    bluePage = 1;
+                                    blueHasMore = page.next;
+                                }
+                            });
+                            return page.games;
+                        });
+                } else if (!all && !s.indexer() && old.containsKey(s.id)
                         && !old.get(s.id).isEmpty() && !old.get(s.id).get(0).offline)
                     feeds.put(s.id, old.get(s.id));
                 else
@@ -952,24 +1241,48 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         }
         render();
     }
+    List<Game> starFallbacks() {
+        List<Game> saved = new ArrayList<>();
+        for (String key : stars) {
+            String raw = prefs.getString("star." + key, null);
+            if (raw == null || prefs.contains("guide." + key))
+                continue;
+            try {
+                JSONObject o = new JSONObject(raw);
+                String title = o.getString("title"), system = o.getString("system");
+                if (!Systems.entries.containsKey(system))
+                    continue;
+                Game g = new Game(title, system, "Bewaard");
+                g.offline = true;
+                g.description = "Favoriet uit een eerdere of uitgeschakelde bron.";
+                if (key.equals(g.key()))
+                    saved.add(g);
+            } catch (Exception ignored) {
+            }
+        }
+        return saved;
+    }
     void render() {
         String previous = !restore.isEmpty() ? restore : game() == null ? "" : game().key();
         filters = new ArrayList<>(Arrays.asList("Alles", "★", WITH_FILE));
         Set<String> used = new LinkedHashSet<>();
         for (List<Game> l : feeds.values())
-            for (Game g : l) used.add(g.system);
+            for (Game g : l)
+                if (platformVisible(g.system))
+                    used.add(g.system);
         filters.addAll(used);
-        if (!filters.contains(filter) && Systems.entries.containsKey(filter))
+        if (!filters.contains(filter) && Systems.entries.containsKey(filter) && platformVisible(filter))
             filters.add(filter);
-        if (!filters.contains(filter) && pending == 0)
+        if (!filters.contains(filter) && pending == 0 && followsReady())
             filter = "Alles";
         Collection<List<Game>> activeFeeds = feeds.values();
         if (filter.equals("★")) {
             activeFeeds = new ArrayList<>(activeFeeds);
             activeFeeds.add(Guide.pins(prefs, stars));
+            activeFeeds.add(starFallbacks());
         }
-        List<Group> liveRows =
-                Catalog.filter(activeFeeds, query, WITH_FILE.equals(filter) ? "Alles" : filter, stars);
+        List<Group> liveRows = Catalog.filter(activeFeeds, query,
+                WITH_FILE.equals(filter) ? "Alles" : filter, stars, this::platformVisible);
         prioritize(liveRows, WITH_FILE.equals(filter));
         rows = browser.combine(liveRows, query);
         if (!query.isEmpty())
@@ -980,7 +1293,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 index = i;
                 break;
             }
-        if (pending == 0 && !(browser.here() && browser.loading && browser.items.isEmpty()))
+        if (pending == 0 && followsReady() && !(browser.here() && browser.loading && browser.items.isEmpty()))
             restore = "";
         prefs.edit().putString("filter", filter).putString("query", query).apply();
         primary.refresh();
@@ -1030,10 +1343,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             return "Titels voor " + filter + " laden…";
         if (browser.here() && !browser.error.isEmpty())
             return (browser.items.isEmpty() ? "Lijst niet geladen" : "Eerdere lijst") + "   ·   Opnieuw";
+        if (blueLoadingMore)
+            return "Volgende pagina laden…";
         if (pending > 0)
             return "Catalogi laden…   " + pending + " resterend";
         if (!errors.isEmpty() && errors.keySet().stream().anyMatch(copies::containsKey))
-            return "Offline lijst   ·   " + rows.size() + "   ·   Details";
+            return "Offline lijst · verversen nodig   ·   " + rows.size();
         if (!errors.isEmpty())
             return errors.size() == 1 ? "1 bron offline   ·   Details"
                                       : "Bronmeldingen (" + errors.size() + ")   ·   Details";
@@ -1090,13 +1405,18 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     restore = "";
                     if (browser.here()) {
                         focus = -1;
-                        render();
+                        renderScope();
                         return;
                     }
                     reload(false);
                 });
     }
     void changeFilter(String value) {
+        if (!"Alles".equals(value) && !"★".equals(value) && !WITH_FILE.equals(value)
+                && !platformVisible(value)) {
+            toast(platformReason(value));
+            return;
+        }
         if (!filter.equals(value))
             browser.close();
         focus = -1;
@@ -1115,10 +1435,22 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         favorite(game());
     }
     void favorite(Game item) {
-        if (!stars.add(item.key()))
+        boolean kept = stars.add(item.key());
+        if (!kept)
             stars.remove(item.key());
-        Guide.pin(prefs, item, stars.contains(item.key()));
-        prefs.edit().putStringSet("stars", new HashSet<>(stars)).apply();
+        Guide.pin(prefs, item, kept);
+        SharedPreferences.Editor ed = prefs.edit().putStringSet("stars", new HashSet<>(stars));
+        if (!kept)
+            ed.remove("star." + item.key());
+        else if (!item.guide) {
+            try {
+                ed.putString("star." + item.key(),
+                        new JSONObject().put("title", item.title)
+                                .put("system", item.system).toString());
+            } catch (Exception ignored) {
+            }
+        }
+        ed.apply();
         render();
     }
     DeckView shelf() {
@@ -1129,22 +1461,29 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         focus = -1;
         if (next >= 0 && next * per < rows.size())
             pick(Math.min(next * per + index % per, rows.size() - 1), true);
+        else if (delta > 0 && canLoadMoreBlue())
+            loadMoreBlue();
         else
             pick(index, false);
     }
     void filterMenu() {
+        int visibleCount = visiblePlatforms().size();
         List<String> options =
-                new ArrayList<>(Arrays.asList("Alle spellen\nSpellen van je eigen bronnen", "Favorieten",
-                        "Blader per systeem   ·   " + Systems.all.size()
-                                + "\nZoek een console en bekijk alle titels."));
+                new ArrayList<>(Arrays.asList("Alle spellen\nSpellen van BlueRoms en je eigen bronnen",
+                        "Favorieten",
+                        "Blader per systeem   ·   " + visibleCount
+                                + "\nKies een zichtbaar platform om alle titels te bekijken."));
         List<Runnable> actions = new ArrayList<>(Arrays.asList(() -> {
             query = "";
             changeFilter("Alles");
         }, () -> changeFilter("★"), () -> platforms.browse("")));
         options.add(1,
-                "Met bestand\nAlleen spellen met een bestandslink of een treffer in je bronnen. "
+                "Met bestand\nAlleen spellen met een ondersteunde uitgave of eigen treffer. "
                         + "Beschikbaarheid kan veranderen.");
         actions.add(1, () -> changeFilter(WITH_FILE));
+        options.add("Zichtbare platformen   ·   " + visibleCount
+                + "\nBeheer je hoofdmap en schakel consoles aan of uit.");
+        actions.add(() -> platforms.visibleMenu(""));
         if (rows.size() > 80) {
             options.add("Ga naar letter\nSpring naar de eerste titel met een bepaalde beginletter.");
             actions.add(browser::letters);
@@ -1155,16 +1494,22 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     + (browser.saved == 0 ? "" : "   ·   " + Offline.age(browser.saved)));
             actions.add(() -> browser.load(code, true));
         }
-        options.add("Meer laden\nVolgende pagina in je verbonden bronnen.");
-        actions.add(this::more);
+        if (canLoadMoreBlue() || libraryEnabled()) {
+            options.add("Meer laden\nVolgende pagina in BlueRoms of je bibliotheek.");
+            actions.add(this::more);
+        }
         for (String value : filters.subList(3, filters.size())) {
-            options.add(Systems.label(value));
+            options.add(Systems.label(value) + "\nFilter op " + value);
             actions.add(() -> changeFilter(value));
         }
         page("Bladeren", options, Collections.emptySet(), i -> actions.get(i).run(), this::filterMenu);
     }
     final Platforms platforms = new Platforms(this);
     void emptyAction() {
+        if (Systems.follows(prefs) && (!followsReady() || visiblePlatforms().isEmpty())) {
+            platforms.visibleMenu("");
+            return;
+        }
         if (Systems.entries.containsKey(filter) && query.isEmpty()) {
             platforms.details(filter);
             return;
@@ -1224,9 +1569,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         return key(e) || super.dispatchKeyEvent(e);
     }
     boolean key(KeyEvent e) {
+        controls.key(e);
         if (current != null && current.isShowing()) {
             if (e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_B) {
-                if (e.getAction() == KeyEvent.ACTION_DOWN)
+                if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0)
                     current.cancel();
                 return true;
             }
@@ -1234,15 +1580,15 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         }
         int k = e.getKeyCode();
         if (e.getAction() != KeyEvent.ACTION_DOWN)
-            return false;
+            return KeyEvent.isGamepadButton(k);
         if (e.getRepeatCount() > 0 && (k < 19 || k > 22))
-            return false;
+            return KeyEvent.isGamepadButton(k);
         switch (k) {
             case KeyEvent.KEYCODE_DPAD_UP:
                 if (focus >= 0) {
                     focus = -1;
                     pick(index, true);
-                } else if (index < shelf().cols)
+                } else if ((dual() || shelf().mobile() ? index : index % shelf().per()) < shelf().cols)
                     filterMenu();
                 else
                     pick(index - shelf().cols, true);
@@ -1250,7 +1596,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             case KeyEvent.KEYCODE_DPAD_DOWN:
                 if (focus < 0) {
                     if (index - index % shelf().cols + shelf().cols >= rows.size()
-                            || index % shelf().per() >= shelf().per() - shelf().cols) {
+                            || !shelf().mobile() && index % shelf().per() >= shelf().per() - shelf().cols) {
                         focus = Math.min(4, Math.round(index % shelf().cols * 4f / (shelf().cols - 1)));
                         pick(index, false);
                     } else
@@ -1277,6 +1623,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 break;
             case KeyEvent.KEYCODE_BUTTON_R2:
                 pageBy(1);
+                break;
+            case KeyEvent.KEYCODE_BUTTON_THUMBL:
+                sourcesMenu();
                 break;
             case KeyEvent.KEYCODE_BUTTON_X:
                 search();
@@ -1309,40 +1658,61 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         return true;
     }
 
-    int hubPage = 1, libraryPage = 0;
+    int libraryPage = 0;
+    boolean canLoadMoreBlue() {
+        return BlueRoms.enabled(this) > 0 && blueHasMore && !blueLoadingMore && pending == 0
+                && !blueLoaded.isEmpty();
+    }
+    void loadMoreBlue() {
+        if (!canLoadMoreBlue())
+            return;
+        Source blue = blueSource();
+        if (blue == null)
+            return;
+        int gen = generation, next = bluePage + 1;
+        String loadedKey = blueLoaded, q = query, scope = blueScope();
+        List<String> targets = scope.isEmpty() ? visibleBlueSystems() : Collections.singletonList(scope);
+        if (targets.isEmpty())
+            return;
+        blueLoadingMore = true;
+        status();
+        doWork(() -> BlueRoms.browseMany(net, q, targets, next, pool), page -> {
+            if (gen != generation || live != this || !loadedKey.equals(blueLoaded)) {
+                blueLoadingMore = false;
+                status();
+                return;
+            }
+            blueLoadingMore = false;
+            bluePage = next;
+            blueHasMore = page.next;
+            List<Game> current = new ArrayList<>(feeds.getOrDefault(blue.id, Collections.emptyList()));
+            Set<String> seen = new HashSet<>();
+            for (Game g : current)
+                if (g.blue != null)
+                    seen.add(g.blue.identity);
+            int added = 0;
+            for (Game g : page.games)
+                if (g.blue == null || seen.add(g.blue.identity)) {
+                    current.add(g);
+                    added++;
+                }
+            int before = rows.size();
+            restore = game() == null ? "" : game().key();
+            followFirst = false;
+            feeds.put(blue.id, current);
+            render();
+            if (added > 0)
+                toast("Pagina " + next + " geladen  ·  " + Math.max(0, rows.size() - before) + " nieuwe titels");
+            else
+                toast("Geen nieuwe titels op pagina " + next + ".");
+        });
+    }
     void more() {
         ArrayList<String> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
-        if (sources.stream().anyMatch(s -> enabled(s) && s.type.equals("homebrew"))) {
-            labels.add("Homebrew Hub  ·  pagina " + (hubPage + 1));
-            actions.add(() -> {
-                int gen = generation, next = hubPage + 1;
-                String q = sourceQuery;
-                doWork(() -> new JSONObject(net.meta(HUB, null, q, false, next)), j -> {
-                    if (gen != generation || next != hubPage + 1)
-                        return;
-                    if (next > j.optInt("page_total", next) || j.optInt("page_current", next) != next) {
-                        toast("Dit was de laatste pagina.");
-                        return;
-                    }
-                    List<Game> extra = Catalog.hub(j, "Homebrew Hub");
-                    List<Game> result = new ArrayList<>(feeds.get("homebrew:"));
-                    result.addAll(extra);
-                    int before = rows.size();
-                    feeds.put("homebrew:", result);
-                    if (q.isEmpty() && !errors.containsKey("homebrew:")) {
-                        long stamp = System.currentTimeMillis();
-                        updated.put("homebrew:", stamp);
-                        for (Source s : sources)
-                            if (enabled(s) && s.type.equals("homebrew"))
-                                cache(s, result, stamp);
-                    }
-                    hubPage = next;
-                    render();
-                    toast("Pagina " + next + " geladen  ·  " + Math.max(0, rows.size() - before)
-                            + " nieuwe titels");
-                });
-            });
+        if (canLoadMoreBlue()) {
+            labels.add("BlueRoms  ·  pagina " + (bluePage + 1));
+            actions.add(this::loadMoreBlue);
         }
         if (libraryEnabled()) {
             labels.add("Mijn bibliotheek  ·  volgende 100 per type");
@@ -1400,6 +1770,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         Scene.theme(Scene.dark(themeIndex(), getResources().getConfiguration()));
         if (primary != null)
             primary.invalidate();
+        SoloPage page = SoloPage.get(current);
+        if (page != null)
+            page.colors();
         if (second != null)
             second.invalidate();
     }
@@ -1417,8 +1790,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         page("Instellingen",
                 Arrays.asList("Integraties\nVerbind je downloadaccount, spelinformatie en zoekdiensten.",
                         "Catalogus en bronnen\nBeheer titellijsten per systeem en voeg je eigen bronnen toe.",
-                        "Opslag en uitpakken\nKies de hoofdmap voor ES-DE en bepaal wat er met ZIP-bestanden "
-                                + "gebeurt.",
+                        "Opslag en uitpakken\nKies de ES-DE-hoofdmap en wat er met ZIP-bestanden gebeurt.",
                         "Beeld en bediening\nSchermen, thema en uitleg van de knoppen.",
                         "Updates   ·   " + Updates.version(this)
                                 + "\nControleer of er een nieuwe versie van DuoDeck is."),
@@ -1438,11 +1810,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void catalogues() {
         page("Catalogus en bronnen",
                 Arrays.asList("Titellijsten   ·   " + Guide.all.size()
-                                + " systemen\nNo-Intro en Redump leveren informatie per systeem.",
-                        "Bronnen   ·   " + sources.size() + "\nBekijk, test of wijzig je eigen spelbronnen.",
-                        "Bron toevoegen\nKies een pakket, een link of een lokaal JSON-bestand.",
+                                + " systemen\nNo-Intro en Redump vullen ontbrekende titels aan.",
+                        "Bronnen   ·   " + sources.size() + "\nBekijk, test of wijzig je zoekbronnen.",
+                        "Bron toevoegen\nVoeg BlueRoms, Torznab, Prowlarr of een JSON-bestand toe.",
                         "Ververs de winkel\nControleer je ingeschakelde bronnen opnieuw.",
-                        "Meer laden\nVolgende pagina in je bibliotheek of Homebrew Hub."),
+                        "Meer laden\nVolgende pagina in BlueRoms of je bibliotheek."),
                 Collections.emptySet(), i -> {
                     if (i == 0)
                         browser.catalogues();
@@ -1456,30 +1828,54 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         more();
                 }, this::catalogues);
     }
+    boolean modeTwo;
+    void refreshModeMenu() {
+        ui.post(() -> {
+            if (current != null && current == modeDialog && current.isShowing() && modeTwo != dual())
+                appearance();
+        });
+    }
     void appearance() {
-        page("Beeld en bediening",
-                Arrays.asList("Schermen   ·   " + (dual() ? "Twee" : "Eén")
-                                + "\nKies de schermindeling en de plek voor de bediening.",
-                        "Thema   ·   " + THEMES[themeIndex()]
-                                + "\nKies licht, donker of de instelling van Android.",
-                        "Bediening\nBekijk de sneltoetsen voor bladeren en downloaden."),
-                Collections.emptySet(), i -> {
-                    if (i == 0)
-                        screens();
-                    if (i == 1)
-                        chooseTheme();
-                    if (i == 2)
-                        confirm("Bediening",
-                                "A   Open een spel of kies de gemarkeerde actie\nB   Eén stap terug\nX   "
-                                        + "Zoek in de huidige lijst\n"
-                                        + "Y   Favoriet aan of uit\nL / R   Systeem     L2 / R2   Pagina\n"
-                                        + "Start   Instellingen     Select   Downloads\n\n"
-                                        + "Tik op een spel om het te openen of houd de tegel vast voor een "
-                                        + "voorbeeld. "
-                                        + "Kies Download om te beginnen. Bij verschillende bestanden kies je "
-                                        + "er zelf één.",
-                                "Sluiten", () -> {});
-                }, this::appearance);
+        modeTwo = dual();
+        List<String> options = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        options.add("Schermmodus\nIn Duo staan de spelgegevens boven en de knoppen beneden.");
+        actions.add(() -> setDuo(!duoMode()));
+        if (dual()) {
+            options.add("Boven en onder wisselen\nVerplaats het raster en de bediening naar het andere scherm.");
+            actions.add(() -> {
+                swapped = !swapped;
+                prefs.edit().putBoolean("swap", swapped).apply();
+                primary.rebuild();
+                if (dual())
+                    second.rebuild();
+                appearance();
+            });
+            if (dm.getDisplays().length > 2) {
+                options.add("Tweede scherm kiezen");
+                actions.add(this::choosePanel);
+            }
+        }
+        options.add("Thema   ·   " + THEMES[themeIndex()] + "\nKies licht, donker of de instelling van Android.");
+        actions.add(this::chooseTheme);
+        options.add("Bediening\n" + (controls.pad ? "Controller verbonden   ·   Knoppen en aanrakingen"
+                                                    : "Aanraakbediening   ·   Controller automatisch herkend"));
+        actions.add(this::controls);
+        page("Beeld en bediening", options, Collections.emptySet(), n -> actions.get(n).run(), this::appearance);
+        modeDialog = current;
+    }
+    void controls() {
+        String gestures = "Tik op een spel om het te bekijken. "
+                + (dual() || controls.pad ? "Houd een tegel vast voor een voorvertoning."
+                        : "Houd een tegel vast om je favorieten te wijzigen.")
+                + (shelf().mobile() ? "\nVeeg omhoog om verder te bladeren."
+                        : "\nVeeg naar links of rechts om te bladeren.")
+                + "\nTik op Download om te beginnen. Zijn er meerdere versies, kies dan eerst het juiste bestand.";
+        String keys = "A   Open de selectie     B   Terug\nX   Zoek     Y   Favoriet\n"
+                + "L / R   Systeem     L2 / R2   Pagina     L3   Bronnen\nStart   Instellingen     Select   Downloads";
+        confirm("Bediening", controls.pad ? keys + "\n\n" + gestures
+                : gestures + "\n\nSluit een controller aan voor vaste pagina’s, een focusring en knopaanwijzingen.",
+                "Sluiten", () -> {});
     }
     Box accountBox() throws Exception {
         return new Box(net, vault.get(Vault.ACCOUNT));
@@ -1489,7 +1885,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     void account(Runnable onLinked) {
         if (!vault.has(Vault.ACCOUNT)) {
-            menu("TorBox koppelen", Arrays.asList("Met apparaatcode", "Persoonlijke API-sleutel invoeren"),
+            menu("TorBox koppelen", Arrays.asList(
+                    "Met apparaatcode\nBevestig de code op je telefoon bij tor.box/link.",
+                    "Persoonlijke API-sleutel invoeren\nDe sleutel blijft versleuteld op dit apparaat."),
                     i -> {
                         int id = ++authGeneration;
                         if (i == 0)
@@ -1661,7 +2059,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 int rw = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
                 getContentResolver().takePersistableUriPermission(uri, rw);
                 String old = prefs.getString("map." + folderSystem, null);
-                if (Systems.ROOT.equals(folderSystem))
+                boolean isRoot = Systems.ROOT.equals(folderSystem);
+                if (isRoot)
                     Systems.clearChildren(prefs);
                 prefs.edit().putString("map." + folderSystem, uri.toString()).remove("picker").apply();
                 if (old != null && !prefs.getAll().containsValue(old))
@@ -1669,10 +2068,15 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         getContentResolver().releasePersistableUriPermission(Uri.parse(old), rw);
                     } catch (Exception ignored) {
                     }
-                toast(folderSystem.equals(Systems.ROOT) ? "Hoofdmap ingesteld"
-                                                        : "Map voor " + folderSystem + " ingesteld");
-                if (cont != null)
-                    cont.run();
+                toast(isRoot ? "Hoofdmap ingesteld"
+                             : "Map voor " + folderSystem + " ingesteld");
+                if (isRoot)
+                    scanRoot(true, cont);
+                else {
+                    onPlatformsChanged();
+                    if (cont != null)
+                        cont.run();
+                }
                 return;
             }
             doWork(
@@ -1695,7 +2099,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     },
                     bytes -> {
                         if (request == 11)
-                            preview(detect(net, null, new String(bytes, "UTF-8")));
+                            preview(Catalog.pack(new String(bytes, "UTF-8")));
                         else if (request == 14) {
                             Indexer.checkNzb(bytes);
                             if (torrentSystem != null)
@@ -1772,20 +2176,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         }
         followFirst = false;
         new Store(this, rows.get(index)).open();
-    }
-    void latest(Game base, Group group) {
-        int gen = generation;
-        toast("GitHub-release controleren…");
-        doWork(() -> Plus.latest(net, base), found -> {
-            if (gen != generation || current != null || !active || rows.isEmpty() || rows.get(index) != group)
-                return;
-            if (group.links.add(found.link)) {
-                group.choices.add(0, found);
-                toast("Nieuwe versie gevonden  ·  " + found.version);
-            } else
-                toast("De nieuwste versie staat in de lijst");
-            open();
-        });
     }
     static String size(long n) {
         if (n <= 0)
@@ -1898,7 +2288,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         }
         List<String> options = new ArrayList<>();
         if (j.ready != null && !j.running)
-            options.add(j.retry ? "Opnieuw opslaan" : "Bestand kiezen");
+            options.add(j.retry ? "Opnieuw opslaan" : j.pinned() ? "Opslaan" : "Bestand kiezen");
         else if (!j.running && j.ref != null)
             options.add("Status controleren");
         options.add("ROM-map wijzigen");
@@ -1921,7 +2311,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     final class Job {
         String title, system, status = "Voorbereiden…", detail = "", expected = "";
-        boolean automatic, newsFile;
+        boolean automatic, newsFile, cacheHit;
         long expectedBytes;
         String expectedSha1 = "", romSha1 = "";
         volatile boolean cancelled;
@@ -1997,8 +2387,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             running = true;
             expected = g.file;
             expectedBytes = g.bytes;
-            if (g.archive != null)
-                expectedSha1 = g.archive.sha1;
             update(status);
             Source index = g.indexer == null
                     ? null
@@ -2008,15 +2396,21 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                               .orElse(null);
             async(() -> {
                 try {
-                    // Check the user-selected tree before creating a remote job, also after a card swap.
-                    if (automatic)
+                    // Check the user-selected tree and platform visibility before any network request.
+                    if (automatic || Systems.follows(prefs))
                         Systems.destination(Main.this, prefs, system);
                     if (cancelled)
                         return;
                     Box box = accountBox();
-                    if (g.archive != null)
-                        g.archive.verify(net);
                     byte[] data = torrent;
+                    String link = g.link;
+                    if (g.blue != null) {
+                        ui.post(() -> {
+                            if (job == this && live == Main.this && !cancelled)
+                                update("Magnet ophalen…");
+                        });
+                        link = BlueRoms.selected(net, g);
+                    }
                     if (g.indexer != null) {
                         require(index != null && (!g.indexer.news || links.pro()),
                                 "Controleer je integraties.");
@@ -2030,7 +2424,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     boolean news = newsFile || g.indexer != null && g.indexer.news;
                     Box.Ref id = g.ref != null ? g.ref
                             : news             ? box.news(data, Systems.keep(prefs, system))
-                                               : box.submit(g.link, data);
+                                               : box.submit(link, data);
                     ui.post(() -> {
                         if (job != this || live != Main.this)
                             return;
@@ -2098,10 +2492,28 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 }
             });
         }
+        boolean pinned() {
+            return !expectedSha1.isEmpty();
+        }
+        void mismatch() {
+            ready = null;
+            update("Het gekozen bestand ontbreekt of wijkt af. Er is niets opgeslagen.");
+            toast(status);
+        }
         Box.Item match() {
             if (ready == null || !automatic || system.equals(Systems.UNKNOWN))
                 return null;
             List<Box.Item> matches = new ArrayList<>();
+            if (pinned()) {
+                for (Box.Item f : ready.files)
+                    if (f.name.equalsIgnoreCase(expected))
+                        matches.add(f);
+                if (matches.size() != 1)
+                    return null;
+                Box.Item item = matches.get(0);
+                return item.name.equals(expected) && expectedBytes == item.size && Systems.fits(system, item.name)
+                        ? item : null;
+            }
             for (Box.Item f : ready.files) {
                 if (!Systems.fits(system, f.name))
                     continue;
@@ -2112,9 +2524,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 if (expected.isEmpty()) {
                     if (ready.files.size() != 1)
                         continue;
-                    String file = Store.normalize(
-                            Guide.title(Store.stem(f.name).replace('.', ' ').replace('_', ' ')));
-                    if (file.isEmpty() || !file.equals(Store.normalize(Guide.title(Store.stem(title)))))
+                    if (!Store.sameName(new Game(title, system, ""), new Game(f.name, system, "")))
                         continue;
                 }
                 matches.add(f);
@@ -2129,13 +2539,25 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 save(file);
                 return;
             }
-            update("Kies één bestand");
+            if (pinned() && file == null) {
+                mismatch();
+                return;
+            }
+            update(pinned() ? "Klaar om opnieuw op te slaan" : "Kies één bestand");
             if (current == null || store != null && store.visible() && store.assigned())
                 choose();
         }
         void choose() {
             if (job != this || running || ready == null)
                 return;
+            if (pinned()) {
+                Box.Item item = match();
+                if (item == null)
+                    mismatch();
+                else
+                    store(item);
+                return;
+            }
             List<String> options = new ArrayList<>();
             for (Box.Item f : ready.files) options.add(f.name + size(f.size));
             menu("Eén bestand kiezen", options, i -> {
@@ -2182,6 +2604,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         void save(Box.Item file) {
             if (job != this || running)
                 return;
+            if (pinned() && (file == null || file != match())) {
+                mismatch();
+                return;
+            }
             running = true;
             update("Wachten op verbinding…");
             prefs.edit().putString("jobSystem", system).apply();

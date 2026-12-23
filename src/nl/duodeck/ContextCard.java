@@ -66,19 +66,19 @@ final class ContextCard extends View {
             }
         } else if (title.equals("Instellingen")) {
             String[] tips = {"Accounts en zoekdiensten",
-                    m.sources.size() + " eigen bronnen"
-                            + "   ·   " + Guide.all.size() + " online titellijsten",
-                    "Nintendo DS   ›   " + Systems.folder("DS") + "      PlayStation   ›   "
-                            + Systems.folder("PS1"),
+                    m.sources.size() + " zoekbronnen"
+                            + "   ·   " + Guide.all.size() + " titellijsten",
+                    m.visiblePlatforms().size() + " platformen zichtbaar",
                     (m.dual() ? "Twee schermen" : "Eén scherm") + "   ·   " + Main.THEMES[m.themeIndex()],
                     "DuoDeck   ·   " + Updates.version(m)};
             if (n < tips.length)
                 hint = tips[n];
         } else if (title.equals("Integraties")) {
             String[] tips = {m.links.status(), "Alleen officiële toegang met eigen gegevens.",
-                    "Torznab   ·   " + m.links.count(false) + " actief",
+                    "BlueRoms + " + m.links.count(false) + " Torznab actief",
                     m.links.pro() ? "Newznab   ·   " + m.links.count(true) + " actief" : "Pro nodig",
-                    "Je zoekdiensten ontvangen de speltitel."};
+                    "Je zoekdiensten ontvangen de speltitel.",
+                    "Importeer je actieve zoekbronnen."};
             if (n < tips.length)
                 hint = tips[n];
         } else if (code != null) {
@@ -109,15 +109,25 @@ final class ContextCard extends View {
                     : n == 1 ? "Donkere panelen en lichte letters."
                              : "Automatisch met Android wisselen.";
             hint = "Je keuze geldt voor beide schermen.";
-        } else if (title.startsWith("Schermen"))
-            detail = n == 0  ? "Zoek een beschikbaar tweede display."
-                    : n == 1 ? "Combineer spelinformatie en bediening op één scherm."
-                             : "Kies welk scherm de bediening toont.";
-        else if (title.equals("Bronnen"))
-            hint = "Je kunt elke bron apart testen, pauzeren of verwijderen.";
+        } else if (d == m.modeDialog && n == 0) {
+            heading = m.duoMode() ? "Duo" : "Eén scherm";
+            hint = "Tik of kies met links en rechts.";
+        } else if (title.equals("Zichtbare platformen")) {
+            hint = Systems.follows(m.prefs) ? "Volgt je ES-DE-hoofdmap" : "Handmatige selectie";
+            if (action.startsWith("Hoofdmap volgen"))
+                detail = Systems.follows(m.prefs)
+                        ? "Alleen bekende submappen in de hoofdmap zijn zichtbaar."
+                        : "Je kiest zelf welke consoles zichtbaar zijn.";
+            else if (action.startsWith("Hoofdmap opnieuw"))
+                detail = "Controleert alleen de directe submappen van je gekozen boom.";
+            else if (action.contains("Mapconflict"))
+                hint = "Pas de mapnaam in je hoofdmap aan";
+        } else if (title.equals("Bronnen"))
+            hint = "Test of beheer je bronnen hier.";
         else if (title.equals("Opslag en uitpakken")) {
             hint = n == 0    ? "Een eigen systeemmap heeft altijd voorrang."
-                    : n == 1 ? "Na uitpakken ruimt DuoDeck de tijdelijke ZIP op."
+                    : n == 1 ? "Bepaal welke consoles zichtbaar zijn."
+                    : n == 2 ? "Na uitpakken ruimt DuoDeck de tijdelijke ZIP op."
                              : "Opslag op het toestel of een SD-kaart.";
         } else if (title.startsWith("TorBox   ·")) {
             String[] tips = {"Werk je abonnement en de toegang tot nieuwsgroepen bij.",
@@ -138,8 +148,9 @@ final class ContextCard extends View {
         int color = Sheets.tone(glyph);
         float x = w * .5f;
         RectF frame = new RectF(w * .084f, h * .154f, w * .916f, h * .897f);
-        shadow(c, frame, 28, 4, 0x3021314d);
+        shadow(c, frame, 28, 3.5f, night ? 0x55000000 : 0x221c2434);
         c.drawRoundRect(frame, 28, 28, fill(surface));
+        stroke(c, frame, 28, 1.4f, border);
         text(c, title.replace('\n', ' '), x, h * .076f, 16, w * .81f, soft, black, true);
         float cy = h * .30f;
         c.drawCircle(x, cy, 35, fill(mix(surface, color, .16f)));
@@ -150,8 +161,9 @@ final class ContextCard extends View {
         lines(c, heading, x, h * .47f, w * .74f, h * .14f, 29, 2, ink, display);
         lines(c, detail, x, h * (hint.isEmpty() ? .671f : .63f), w * .70f, h * .165f, 18, 3, ink, body);
         if (!hint.isEmpty()) {
-            pill(c, x - w * .332f, h * .752f, w * .664f, h * .095f, 17,
-                    mix(surface, color, night ? .17f : .11f));
+            RectF pillRect = new RectF(x - w * .332f, h * .752f, x + w * .332f, h * .847f);
+            c.drawRoundRect(pillRect, 17, 17, fill(mix(surface, color, night ? .20f : .11f)));
+            stroke(c, pillRect, 17, 1f, mix(border, color, .35f));
             text(c, hint, x, h * .799f, 14, w * .61f, night ? ink : NAVY, bold, true);
         }
     }

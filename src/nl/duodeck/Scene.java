@@ -8,13 +8,15 @@ import android.text.TextUtils;
 import java.io.*;
 import java.util.*;
 
-/** Render verified game images or text, never substitute art by title. */
+/** Render verified game images or retro cartridge fallbacks, never substitute art by title. */
 final class Scene {
-    static final int NAVY = 0xff20314a, MUTED = 0xff53657b, SEA = 0xff00786c, MINT = 0xff29dfb2,
-                     WHITE = Color.WHITE;
+    // Nintendo eShop Classic palette: warm ceramic canvas, crimson accent, eShop gold & emerald status.
+    static final int NAVY = 0xff1c2434, MUTED = 0xff5b667a, SEA = 0xffd91e2a, MINT = 0xffff5c6c,
+                     GOLD = 0xfff59e0b, OK = 0xff0f9d6e, WHITE = Color.WHITE;
     // The artwork palette stays fixed. Only surfaces, type and controls follow the theme.
     static boolean night;
-    static int ink = NAVY, soft = MUTED, panel = 0xfffafcff, surface = WHITE, tint = SEA, button = 0xffeaf0f6;
+    static int ink = NAVY, soft = MUTED, panel = 0xfff5f3ee, surface = WHITE, tint = SEA,
+               button = 0xffe9e5dc, border = 0xffded9ce;
     static boolean dark(int mode, android.content.res.Configuration config) {
         return mode == 1
                 || mode == 2
@@ -23,45 +25,271 @@ final class Scene {
     }
     static void theme(boolean dark) {
         night = dark;
-        ink = dark ? 0xfff1f7ff : NAVY;
-        soft = dark ? 0xffb6c4df : MUTED;
-        panel = dark ? 0xff172236 : 0xfffafcff;
-        surface = dark ? 0xff1d2b42 : WHITE;
-        tint = dark ? 0xff60efce : SEA;
-        button = dark ? 0xff2b3c58 : 0xffeaf0f6;
+        ink = dark ? 0xfff4f6fb : NAVY;
+        soft = dark ? 0xff9ea9bf : MUTED;
+        panel = dark ? 0xff0e121b : 0xfff5f3ee;
+        surface = dark ? 0xff181e2c : WHITE;
+        tint = dark ? 0xffff4554 : SEA;
+        button = dark ? 0xff252d40 : 0xffe9e5dc;
+        border = dark ? 0xff2c364d : 0xffded9ce;
     }
-    static final int[] colors = {0xfff4564c, 0xff16aa87, 0xff1aabe1, 0xff8953dd, 0xff396be6, 0xffff9826,
-            0xff70bc42, 0xffeb4d82, 0xffff992f, 0xff5069de, 0xffb03eb9, 0xff138d9f, 0xff00c8ba, 0xfffc7751,
-            0xffaa4ddf, 0xff568fd5};
-    static Typeface body, bold, black, display;
+    static final int[] colors = {0xffd91e2a, 0xff1d6fe2, 0xff0f9d6e, 0xff6c5ce7, 0xffea580c, 0xff009ac7,
+            0xffc93384, 0xff2b8a57, 0xff5342b8, 0xffd97706, 0xff0066b2, 0xff475569};
+    static Typeface body, bold, black, display, pixel;
 
     static final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     static void fonts(Context c) {
         if (body != null)
             return;
-        body = new Typeface.Builder(c.getAssets(), "nunito.ttf")
-                       .setFontVariationSettings("'wght' 600")
+        body = new Typeface.Builder(c.getAssets(), "fredoka.ttf")
+                       .setFontVariationSettings("'wght' 450, 'wdth' 100")
                        .build();
-        bold = new Typeface.Builder(c.getAssets(), "nunito.ttf")
-                       .setFontVariationSettings("'wght' 780")
+        bold = new Typeface.Builder(c.getAssets(), "fredoka.ttf")
+                       .setFontVariationSettings("'wght' 600, 'wdth' 100")
                        .build();
-        black = new Typeface.Builder(c.getAssets(), "nunito.ttf")
-                        .setFontVariationSettings("'wght' 900")
+        black = new Typeface.Builder(c.getAssets(), "fredoka.ttf")
+                        .setFontVariationSettings("'wght' 700, 'wdth' 100")
                         .build();
-        display = Typeface.createFromAsset(c.getAssets(), "lilitaone.ttf");
+        display = new Typeface.Builder(c.getAssets(), "fredoka.ttf")
+                          .setFontVariationSettings("'wght' 700, 'wdth' 104")
+                          .build();
+        pixel = Typeface.createFromAsset(c.getAssets(), "silkscreen.ttf");
     }
     static void load(Main m) {
         fonts(m);
-        Media.init(m);
         Scraper.init(m);
     }
+    static int systemColor(String system) {
+        if (system == null || system.isEmpty())
+            return SEA;
+        switch (system) {
+            case "GB":
+                return 0xff2b8a57;
+            case "GBC":
+                return 0xffc93384;
+            case "GBA":
+                return 0xff5b4fcf;
+            case "DS":
+                return 0xffd91e2a;
+            case "3DS":
+                return 0xffe02438;
+            case "Switch":
+            case "Switch2":
+                return 0xffe60012;
+            case "VB":
+                return 0xffb91c1c;
+            case "NES":
+            case "FDS":
+                return 0xffc81d25;
+            case "SNES":
+                return 0xff6c5ce7;
+            case "N64":
+                return 0xff1d6fe2;
+            case "GC":
+                return 0xff5342b8;
+            case "Wii":
+                return 0xff009ac7;
+            case "WiiU":
+                return 0xff0093d0;
+            case "PS1":
+                return 0xff4a69bd;
+            case "PS2":
+                return 0xff1c5bd6;
+            case "PS3":
+                return 0xff2563eb;
+            case "PS4":
+            case "PS5":
+                return 0xff00439c;
+            case "PSP":
+                return 0xff2f55a4;
+            case "Vita":
+                return 0xff0ea5e9;
+            case "MD":
+            case "SMS":
+            case "CD":
+            case "32X":
+            case "Saturn":
+                return 0xff0066b2;
+            case "GG":
+                return 0xff2563eb;
+            case "DC":
+                return 0xffea580c;
+            case "Xbox":
+            case "X360":
+                return 0xff107c10;
+            case "PCE":
+            case "PCECD":
+            case "TG16":
+                return 0xffdc4c2e;
+            case "NGP":
+            case "NGPC":
+            case "NeoGeo":
+            case "MAME":
+            case "FBNeo":
+            case "Arcade":
+                return 0xffd97706;
+            case "Atari":
+            case "Atari2600":
+            case "Atari5200":
+            case "Atari7800":
+            case "2600":
+            case "7800":
+            case "Lynx":
+            case "Jaguar":
+                return 0xffc2410c;
+            case "WS":
+            case "WSC":
+                return 0xff0d9488;
+            case "MSX":
+            case "MSX2":
+            case "C64":
+            case "Amiga":
+            case "DOS":
+            case "ScummVM":
+                return 0xff475569;
+            default:
+                return colors[Math.floorMod(system.hashCode(), colors.length)];
+        }
+    }
+    static String shortCode(String system) {
+        if (system == null || system.isEmpty())
+            return "ROM";
+        switch (system) {
+            case "Switch":
+                return "NSW";
+            case "Switch2":
+                return "SW2";
+            case "WiiU":
+                return "WIIU";
+            case "Saturn":
+                return "SAT";
+            case "NeoGeo":
+                return "NEO";
+            case "Arcade":
+                return "ARC";
+            case "Overig":
+                return "ROM";
+            case "Atari2600":
+                return "2600";
+            case "Atari5200":
+                return "5200";
+            case "Atari7800":
+                return "7800";
+            case "ScummVM":
+                return "SCUM";
+            case "Amiga":
+                return "AMIG";
+            default:
+                String ascii = system.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
+                if (ascii.isEmpty())
+                    return "ROM";
+                return ascii.length() > 4 ? ascii.substring(0, 4) : ascii;
+        }
+    }
     static int accent(Game g) {
-        return g == null ? 0xff00c8ba : colors[Math.floorMod(g.key.hashCode(), colors.length)];
+        return g == null ? SEA : systemColor(g.system);
     }
     static int mix(int from, int to, float part) {
         return Color.rgb((int) (Color.red(from) * (1 - part) + Color.red(to) * part),
                 (int) (Color.green(from) * (1 - part) + Color.green(to) * part),
                 (int) (Color.blue(from) * (1 - part) + Color.blue(to) * part));
+    }
+    static void stroke(Canvas c, RectF r, float radius, float width, int color) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(width);
+        p.setColor(color);
+        c.drawRoundRect(r, radius, radius, p);
+    }
+    static void starIcon(Canvas c, float x, float y, float r, int color) {
+        Path p = new Path();
+        for (int i = 0; i < 10; i++) {
+            double ang = Math.toRadians(i * 36 - 90);
+            float rad = i % 2 == 0 ? r : r * .46f;
+            float px = x + (float) Math.cos(ang) * rad;
+            float py = y + (float) Math.sin(ang) * rad;
+            if (i == 0)
+                p.moveTo(px, py);
+            else
+                p.lineTo(px, py);
+        }
+        p.close();
+        c.drawPath(p, fill(color));
+    }
+    static float consoleTagWidth(String system, float h) {
+        String code = shortCode(system);
+        TextPaint t = new TextPaint(1);
+        t.setTypeface(pixel);
+        t.setTextSize(h * .46f);
+        return Math.max(h * 1.45f, t.measureText(code) + h * .76f);
+    }
+    static float consoleTag(Canvas c, String system, float x, float y, float h) {
+        String code = shortCode(system);
+        float w = consoleTagWidth(system, h);
+        RectF r = new RectF(x, y, x + w, y + h);
+        int col = systemColor(system);
+        shadow(c, r, h / 2, 1.2f, 0x38000000);
+        c.drawRoundRect(r, h / 2, h / 2, fill(col));
+        RectF rim = new RectF(r);
+        rim.inset(.5f, .5f);
+        stroke(c, rim, h / 2, 1f, 0x99ffffff);
+        text(c, code, r.centerX(), r.centerY(), h * .46f, w - 4, WHITE, pixel, true);
+        return w;
+    }
+    static void scoreChip(Canvas c, String rawScore, float right, float bottom, float h) {
+        String score = formatBadgeScore(rawScore);
+        if (score.isEmpty())
+            return;
+        TextPaint t = new TextPaint(1);
+        t.setTypeface(pixel);
+        t.setTextSize(h * .45f);
+        float tw = t.measureText(score);
+        float w = tw + h * 1.12f;
+        RectF r = new RectF(right - w, bottom - h, right, bottom);
+        c.drawRoundRect(r, h / 2, h / 2, fill(night ? 0xe61a2030 : 0xf2fffbeb));
+        stroke(c, r, h / 2, .9f, night ? 0xffb45309 : 0xfff59e0b);
+        starIcon(c, r.left + h * .46f, r.centerY(), h * .24f, GOLD);
+        text(c, score, r.left + h * .78f + tw / 2, r.centerY(), h * .45f, tw + 2,
+                night ? 0xfffcd34d : 0xff92400e, pixel, true);
+    }
+    static String formatBadgeScore(String raw) {
+        if (raw == null || raw.isEmpty())
+            return "";
+        String clean = raw.trim().replace(',', '.');
+        try {
+            double v = Double.parseDouble(clean);
+            if (v <= 0 || v > 10)
+                return "";
+            return String.format(Locale.US, "%.1f", v);
+        } catch (NumberFormatException ignored) {
+            return clean.matches("[0-9.]{1,4}") ? clean : "";
+        }
+    }
+    static void cartridge(Canvas c, String system, float cx, float cy, float size) {
+        int col = systemColor(system);
+        float w = size * .88f, h = size;
+        RectF bodyRect = new RectF(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2);
+        shadow(c, bodyRect, size * .14f, size * .06f, 0x38000000);
+        c.drawRoundRect(bodyRect, size * .14f, size * .14f,
+                gradient(bodyRect.left, bodyRect.top, bodyRect.right, bodyRect.bottom,
+                        mix(col, WHITE, .14f), mix(col, NAVY, .22f)));
+        // Top grip ridges
+        for (int i = -2; i <= 2; i++) {
+            float rx = cx + i * size * .11f;
+            pill(c, rx - size * .025f, bodyRect.top + size * .08f, size * .05f, size * .11f,
+                    size * .02f, 0x33000000);
+        }
+        // White cartridge label strip stamped with pixel system code
+        RectF labelRect = new RectF(bodyRect.left + w * .12f, bodyRect.top + h * .28f,
+                bodyRect.right - w * .12f, bodyRect.bottom - h * .18f);
+        c.drawRoundRect(labelRect, size * .08f, size * .08f, fill(WHITE));
+        pill(c, labelRect.left, labelRect.top, labelRect.width(), labelRect.height() * .24f,
+                size * .04f, mix(col, WHITE, .08f));
+        text(c, shortCode(system), labelRect.centerX(), labelRect.top + labelRect.height() * .64f,
+                size * .20f, labelRect.width() - 4, NAVY, pixel, true);
+        // Bottom notch
+        pill(c, cx - w * .22f, bodyRect.bottom - size * .09f, w * .44f, size * .05f,
+                size * .02f, 0x33000000);
     }
     static void lines(Canvas c, String name, float x, float y, float max, float height, float size, int count,
             int color, Typeface face) {
@@ -167,20 +395,42 @@ final class Scene {
         path.addRoundRect(0, 0, 100, 100, 20, 20, Path.Direction.CW);
         c.clipPath(path);
         Bitmap b = Media.get(g);
-        c.drawRect(0, 0, 100, 100, gradient(0, 0, 65, 90, mix(surface, a, .12f), mix(surface, a, .38f)));
+        // Subtle recessed shelf bay tinted with the console's signature hardware color.
+        c.drawRect(0, 0, 100, 100,
+                gradient(0, 0, 0, 72, mix(surface, a, night ? .20f : .14f),
+                        mix(panel, a, night ? .14f : .10f)));
         if (b != null) {
-            c.drawBitmap(b, null, fit(b, new RectF(0, 0, 100, 69)), bitmapPaint);
+            RectF photo = fit(b, new RectF(6, 5, 94, 65));
+            shadow(c, photo, 4, 2.2f, night ? 0x80000000 : 0x451c2434);
+            c.drawBitmap(b, null, photo, bitmapPaint);
             c.drawRect(0, 69, 100, 100, fill(surface));
-            lines(c, displayTitle(g), 50, 84, 86, 30, 14, 2, ink, black);
+            c.drawRect(0, 69, 100, 70.2f, fill(border));
+            lines(c, displayTitle(g), 50, 84.5f, 86, 28, 13.5f, 2, ink, black);
         } else {
-            pill(c, 12, 11, 76, 20, 10, surface);
-            text(c, g.system, 50, 21, 12, 68, tint, black, true);
-            lines(c, displayTitle(g), 50, 60, 84, 49, 17, 3, ink, black);
-            pill(c, 38, 89, 24, 4, 2, mix(a, ink, .2f));
+            cartridge(c, g.system, 50, 34, 42);
+            c.drawRect(0, 62, 100, 100, fill(surface));
+            c.drawRect(0, 62, 100, 63.2f, fill(border));
+            lines(c, displayTitle(g), 50, 81, 86, 32, 13.5f, 2, ink, black);
         }
         c.restore();
     }
     static void icon(Canvas c, String key, float x, float y, float width, int color) {
+        if (key.startsWith("badge:")) {
+            String initials = key.substring(6);
+            text(c, initials, x, y, width * (initials.length() == 3 ? .52f : .66f), width * 1.42f,
+                    color, pixel, true);
+            return;
+        }
+        if (key.startsWith("sys:")) {
+            String code = shortCode(key.substring(4));
+            float size = code.length() >= 4 ? .38f : code.length() == 3 ? .46f : .58f;
+            text(c, code, x, y, width * size, width * 1.44f, color, pixel, true);
+            return;
+        }
+        if (key.equals("star")) {
+            starIcon(c, x, y, width * .46f, color);
+            return;
+        }
         c.save();
         c.translate(x - width / 2, y - width / 2);
         c.scale(width / 32, width / 32);

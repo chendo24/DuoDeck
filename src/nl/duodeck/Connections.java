@@ -106,8 +106,8 @@ final class Connections {
                                   : "Koppel één keer om te downloaden. Ook nodig voor nieuwsgroepen."),
                 "ScreenScraper   ·   " + (m.vault.has(Scraper.key(3)) ? "Ingesteld" : "Koppelen")
                         + "\nHaal bij een spel de juiste beschrijving en afbeelding op.",
-                "Torrentzoekers   ·   " + count(false)
-                        + "\nKoppel een eigen Torznab-indexer voor bestanden die je mag gebruiken.",
+                "Torrentzoekers   ·   " + (count(false) + BlueRoms.enabled(m))
+                        + "\nBeheer BlueRoms, Torznab of Prowlarr.",
                 "Nieuwsgroepen   ·   " + (news ? count(true) + " actief" : "Pro nodig") + "\n"
                         + (news ? "Zoek met Newznab. Je Pro-account verwerkt het NZB-overzicht."
                                 : "Beschikbaar na controle van een actief TorBox Pro-abonnement."),
@@ -142,9 +142,18 @@ final class Connections {
         String type = news ? "newznab" : "torznab";
         List<String> items = new ArrayList<>();
         List<Source> shown = new ArrayList<>();
+        if (!news) {
+            Source blue = m.blueSource();
+            items.add(blue == null
+                    ? "BlueRoms toevoegen\nOpenbare spelindex op 24 systemen."
+                    : "BlueRoms   ·   " + (m.enabled(blue) ? "Actief" : "Uit")
+                            + "\nOpenbare spelindex op 24 systemen.");
+        }
         items.add((news ? "Newznab" : "Torznab")
                 + " toevoegen\nGebruik de HTTPS-API van je indexer of Prowlarr.");
-        items.add("Zo werkt het\nEen indexer zoekt. Spelbestanden komen uitsluitend van TorBox.");
+        items.add("Zo werkt het\nEen zoekbron zoekt. Spelbestanden komen uitsluitend van TorBox.");
+        if (!news)
+            items.add("Prowlarr koppelen\nImporteer je zoekbronnen in één keer.");
         for (Source s : m.sources)
             if (s.type.equals(type)) {
                 shown.add(s);
@@ -155,9 +164,17 @@ final class Connections {
                         + "\n" + s.url);
             }
         m.page(news ? "Nieuwsgroepen" : "Torrentzoekers", items, Collections.emptySet(), i -> {
-            if (i == 0)
+            if (!news && i == 0) {
+                Source blue = m.blueSource();
+                if (blue == null)
+                    BlueRoms.add(m);
+                else
+                    m.source(blue);
+            } else if (!news && i == 3)
+                Prowlarr.link(m);
+            else if (i == (news ? 0 : 1))
                 add(news);
-            else if (i == 1)
+            else if (i == (news ? 1 : 2))
                 m.confirm(news ? "Nieuwsgroepen" : "Torrentzoekers",
                         "Gebruik een eigen, toegestane " + (news ? "Newznab-" : "Torznab-")
                                 + ("bron. Voer de URL tot en met /api in, zonder sleutel. Je sleutel blijft "
@@ -168,34 +185,52 @@ final class Connections {
                                 + " naar TorBox. Er is geen lokale verbinding met peers of nieuwsservers.",
                         "Sluiten", () -> {});
             else
-                m.source(shown.get(i - 2));
+                m.source(shown.get(i - (news ? 2 : 4)));
         }, () -> indexers(news));
     }
     void add(boolean news) {
         if (news && !pro())
             return;
         String name = news ? "Newznab" : "Torznab";
-        m.input(name + " toevoegen", "", "https://indexer.example/1/api", false, value -> {
-            String host = metadata(value, true).getHost();
-            Source src = new Source(new JSONObject()
-                            .put("name", name + " · " + host)
-                            .put("type", name.toLowerCase(Locale.ROOT))
-                            .put("url", value));
-            for (Source s : m.sources)
-                if (s.id.equals(src.id)) {
-                    m.source(s);
-                    return;
-                }
-            require(m.sources.size() < 24, "Maak eerst ruimte bij Bronnen.");
-            m.input("Sleutel voor " + host, "", "Eigen indexersleutel", true, key -> {
-                require(key.length() >= 6 && key.length() <= 512, "Controleer je indexersleutel.");
-                require(!news || pro(), "Controleer je abonnement opnieuw.");
-                m.vault.put(src.id, key);
+        m.input(name + " toevoegen", "", "https://zoek.example/api zonder sleutel", false,
+                value -> configure(value, news));
+    }
+    void configure(String value, boolean news) throws Exception {
+        require(!news || pro(), "Controleer je Pro-abonnement.");
+        String name = news ? "Newznab" : "Torznab";
+        String host = metadata(value, true).getHost();
+        Source src = new Source(new JSONObject()
+                        .put("name", name + " · " + host)
+                        .put("type", name.toLowerCase(Locale.ROOT))
+                        .put("url", value));
+        for (Source existing : m.sources)
+            if (existing.id.equals(src.id)) {
+                if (m.vault.has(existing.id))
+                    m.source(existing);
+                else
+                    key(existing, false);
+                return;
+            }
+        require(m.sources.size() < 24, "Maak eerst ruimte bij Bronnen.");
+        key(src, true);
+    }
+    void key(Source src, boolean fresh) throws Exception {
+        boolean news = src.type.equals("newznab");
+        String name = news ? "Newznab" : "Torznab";
+        String host = metadata(src.url, true).getHost();
+        m.input("Koppel " + name + " · " + host, "", "Eigen " + name + "-sleutel", true, key -> {
+            require(key.length() >= 6 && key.length() <= 512, "Controleer je indexersleutel.");
+            require(!news || pro(), "Controleer je abonnement opnieuw.");
+            require(fresh ? m.sources.size() < 24 && m.sources.stream().noneMatch(s -> s.id.equals(src.id))
+                          : m.sources.contains(src), "Je bronnen zijn gewijzigd. Open de bron opnieuw.");
+            m.vault.put(src.id, key);
+            if (fresh) {
                 m.sources.add(src);
+                m.prefs.edit().putBoolean("introDone", true).apply();
                 m.saveSources();
-                m.reload(false);
-                indexers(news);
-            });
+            }
+            m.reload(false);
+            m.toast(m.enabled(src) ? name + " ingesteld. Zoek op een speltitel." : "Sleutel bewaard. Bron staat uit.");
         });
     }
 }

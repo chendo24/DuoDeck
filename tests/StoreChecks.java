@@ -37,7 +37,7 @@ final class StoreChecks {
         return row;
     }
     void contracts(Context c) throws Exception {
-        t.ok(Guide.all.size() == 85 && Systems.entries.size() >= 113, "system and DAT catalogues loaded");
+        t.ok(Guide.all.size() == 85 && Systems.entries.size() >= 115, "system and DAT catalogues loaded");
         t.ok("nds".equals(Systems.folder("DS")) && "n3ds".equals(Systems.folder("3DS"))
                         && "psx".equals(Systems.folder("PS1")) && "megadrive".equals(Systems.folder("MD"))
                         && "gc".equals(Systems.folder("GC")) && "DS".equals(Systems.canonical("NDS")),
@@ -181,32 +181,11 @@ final class StoreChecks {
         Reply intact = bytes("abc");
         intact.expectedSha1 = "a9993e364706816aba3e25717850c26c9cd0d89d";
         Files.copy(intact, 3, new ByteArrayOutputStream(), pcent -> {}, "test.gb");
-        t.ok(true, "pinned maker digest accepts matching test bytes");
+        t.ok(true, "pinned digest accepts matching test bytes");
         Reply altered = bytes("abd");
         altered.expectedSha1 = intact.expectedSha1;
-        t.rejected("pinned maker digest rejects same-size change",
+        t.rejected("pinned digest rejects same-size change",
                 () -> Files.copy(altered, 3, new ByteArrayOutputStream(), pcent -> {}, "test.gb"));
-        String html = "<!doctype html><a href='Demo%20(Europe).nes'>Demo</a><a href=\"Other.zip\">Other</a>"
-                + "<a href='Demo%20(Europe).nes'>Repeated</a><a href='other.gb'>wrong system</a>"
-                + "<a href='../up.nes'>Outside</a><a href='/other/file.nes'>Elsewhere</a>"
-                + "<a href='//other.example/target.nes'>External</a><a href='javascript:alert(1)'>No</a>"
-                + "<a href='nested%2ffile.zip'>Hidden directory</a><a "
-                + "href='x.nes?token=forbidden'>Private</a>";
-        Fake listing = new Fake(
-                new Reply(200, null, "text/html", html.length(), new ByteArrayInputStream(utf(html))));
-        Source web = WebFolder.source("https://homebrew.example/nes/", "NES");
-        List<Game> page = web.fetch(new Net(listing), null, "");
-        t.ok(page.size() == 2 && page.get(0).region.equals("Europe") && page.get(0).title.equals("Demo")
-                        && page.get(1).file.equals("Other.zip")
-                        && listing.urls.equals(Collections.singletonList(web.url))
-                        && listing.bearers.get(0) == null,
-                "scan one public page without contacting any game link");
-        for (String invalid : new String[] {"https://site.test/a.nes", "https://site.test/a.nes/",
-                     "https://site.test/archive.zip?x=/", "https://site.test/a%2fb/",
-                     "https://api.torbox.app/", "https://a.tb-cdn.io/"})
-            t.rejected("not an allowed public web directory", () -> WebFolder.folder(invalid));
-        t.rejected("scanner refuses arbitrary redirect",
-                () -> web.fetch(new Net(new Fake(redirect("https://bad.example/"))), null, ""));
         Source news = news();
         String sample = hit("Title", "<guid>doc_123</guid>");
         for (String id : new String[] {"2000", "3010", "5030", "6000", "7020"}) {
@@ -259,15 +238,6 @@ final class StoreChecks {
         t.rejected("binary game cannot be an index descriptor",
                 () -> torGame.indexer.descriptor(new Net(new Fake(bytes("ROMDATA"))), tor, PASS));
         t.rejected("metadata cannot switch indexers", () -> offer.indexer.descriptor(new Net(ns), tor, PASS));
-        t.ok(Makers.reviewed.size() == 50
-                        && Makers.reviewed.values().stream().filter(g -> g.file.endsWith(".zip")).count()
-                                == 13,
-                "50 reviewed maker files, 13 ZIPs");
-        t.rejected("unknown maker thumbnail", () -> Media.validate(Makers.ART + "other"));
-        t.rejected("maker metadata permission lost",
-                ()
-                        -> Makers.reviewed.get("NES-Cheman")
-                                .verify(new Net(new Fake(json("{metadata:{creator:'other'}}")))));
         t.rejected(
                 "DAT thumbnail may not specify binary path", () -> Media.validate(ds.thumbnail("../wrong")));
     }
@@ -293,26 +263,6 @@ final class StoreChecks {
         try (Reply cover = Net.HTTPS.send(Media.validate(ds.thumbnail(book.edition)), null, null, null)) {
             t.ok(Media.decode(cover).getHeight() > 50 && Scraper.hasHash(book),
                     "live label-specific box art and identification hashes");
-        }
-        Net net = new Net(Net.HTTPS);
-        List<Game> html = WebFolder.source(WebFolder.NES, "NES").fetch(net, null, "");
-        t.ok(html.size() > 10 && html.stream().anyMatch(g -> g.title.equals("Super Tilt Bro"))
-                        && html.stream().allMatch(
-                                g -> g.link.startsWith(WebFolder.NES) && Systems.fits("NES", g.file)),
-                "live Libretro HTML NES listing, same directory candidates only");
-        t.log.append("\nINFO Libretro NES files ").append(html.size());
-        List<Game> makers = Makers.fetch(net);
-        t.ok(makers.size() == 50 && makers.stream().map(g -> g.system).distinct().count() == 5
-                        && makers.stream().allMatch(
-                                g -> g.available() && g.archive != null && g.link.startsWith(Makers.LINK)),
-                "live Creative Commons maker search, five systems and 50 reviewed candidates");
-        for (String id : new String[] {"NES-Cheman", "NES-SgtHelmetTrainingDay", "C64-UwolQuest"}) {
-            Makers maker = Makers.reviewed.get(id);
-            maker.verify(net);
-            t.ok(true, "live creator, permission, exact asset, size and digest: " + id);
-        }
-        try (Reply picture = Net.HTTPS.send(Media.validate(Makers.ART + "NES-Cheman"), null, null, null)) {
-            t.ok(Media.decode(picture).getWidth() > 32, "live licensed maker preview");
         }
     }
     void back(Main m) {
@@ -354,9 +304,9 @@ final class StoreChecks {
         t.awaitUi(() -> m.currentTitle.startsWith("Opslag"), "storage preferences");
         boolean old = m.prefs.getBoolean("unzip", true), had = m.prefs.contains("unzip");
         try {
-            t.tapChoice(m, 1);
+            t.tapChoice(m, 2);
             t.awaitUi(()
-                              -> m.prefs.getBoolean("unzip", true) != old && t.visibleRow(m, 1),
+                              -> m.prefs.getBoolean("unzip", true) != old && t.visibleRow(m, 2),
                     "toggle extraction");
             t.ok(m.currentTitle.startsWith("Opslag"), "global ZIP switch keeps row and location");
         } finally {
@@ -405,9 +355,11 @@ final class StoreChecks {
             throw new AssertionError("isolated search profile required");
         Fake empty = new Fake(xml("<rss><channel/></rss>"));
         Game g = new Game("Proefspel", "DS", "Testbron");
+        List<Source> oldSources = new ArrayList<>(m.sources);
         try {
             m.vault.put(src.id, PASS);
             t.runOnMainSync(() -> {
+                m.sources.clear();
                 m.links.account(pro);
                 m.net = new Net(empty);
                 m.sources.add(src);
@@ -452,7 +404,8 @@ final class StoreChecks {
             t.awaitUi(() -> m.current == null, "close cache result");
         } finally {
             t.runOnMainSync(() -> {
-                m.sources.remove(src);
+                m.sources.clear();
+                m.sources.addAll(oldSources);
                 m.vault.remove(src.id);
                 m.links.reset();
             });
@@ -461,6 +414,8 @@ final class StoreChecks {
     void auto(Context c, Main m, Uri tree) throws Exception {
         SharedPreferences prefs = Transfer.prefs(c);
         String root = prefs.getString("map.Hoofdmap", null);
+        boolean hadFollow = prefs.contains("followRoot"), oldFollow = prefs.getBoolean("followRoot", true);
+        List<Source> oldSources = new ArrayList<>(m.sources);
         String name = "Proefspel-" + UUID.randomUUID().toString().substring(0, 6);
         Source source = news();
         Game g = Guide.all.get("DS").entry(name + " (Europe)", "Europe");
@@ -492,10 +447,11 @@ final class StoreChecks {
             // A present folder is never deleted by these tests.
         }
         try {
-            prefs.edit().putString("map.Hoofdmap", tree.toString()).commit();
+            prefs.edit().putString("map.Hoofdmap", tree.toString()).putBoolean("followRoot", false).commit();
             missing(m, pro);
             m.vault.put(source.id, PASS);
             t.runOnMainSync(() -> {
+                m.sources.clear();
                 m.links.account(pro);
                 m.net = new Net(news);
                 m.sources.add(source);
@@ -570,7 +526,8 @@ final class StoreChecks {
                     m.current.dismiss();
                 if (m.job != null)
                     m.job.clear();
-                m.sources.remove(source);
+                m.sources.clear();
+                m.sources.addAll(oldSources);
                 m.links.reset();
                 m.vault.remove(source.id);
             });
@@ -587,11 +544,15 @@ final class StoreChecks {
                 } catch (Exception ignored) {
                 }
             }
-            prefs.edit()
+            SharedPreferences.Editor ed = prefs.edit()
                     .putString("map.Hoofdmap", root)
                     .remove("local:" + g.key())
-                    .remove("child.DS")
-                    .commit();
+                    .remove("child.DS");
+            if (hadFollow)
+                ed.putBoolean("followRoot", oldFollow);
+            else
+                ed.remove("followRoot");
+            ed.commit();
         }
     }
     void runDirect(Context c, Main m, Uri tree) throws Exception {

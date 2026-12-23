@@ -1,0 +1,239 @@
+package nl.duodeck;
+import static nl.duodeck.Catalog.*;
+
+import android.app.AlertDialog;
+import android.content.SharedPreferences;
+import android.view.*;
+import android.widget.*;
+import java.util.*;
+
+/** Runs only inside Checks.checkFlow on the dedicated Android emulator. All actions are local. */
+final class ScreenChecks {
+    final Checks t;
+    final Main m;
+    final boolean attached;
+    ScreenChecks(Checks tests, Main main) {
+        t = tests;
+        m = main;
+        attached = main.dual();
+    }
+    void press(int code) {
+        t.runOnMainSync(() -> t.press(m, code));
+        t.waitForIdleSync();
+    }
+    boolean focused(int i) {
+        if (!t.visibleRow(m, i))
+            return false;
+        if (m.dual())
+            return m.second.getChildAt(0) instanceof Remote
+                    && ((Remote) m.second.getChildAt(0)).position == i;
+        SoloPage screen = SoloPage.get(m.current);
+        return screen != null && screen.list.getSelectedView().isSelected();
+    }
+    void checkLayout() {
+        DeckView v = m.primary;
+        t.ok(!m.dual() && v.mode == 0 && v.grid() && Math.abs(v.width * v.scale - v.oldW) < 1
+                        && Math.abs(v.height * v.scale - v.oldH) < 1,
+                "single shelf uses the entire window, without a second panel");
+        DeckView probe = new DeckView(m, m, false);
+        for (int[] size : new int[][] {{1920, 1080}, {1280, 960}, {1080, 1920}, {2400, 1080},
+                     {720, 1600}, {1280, 720}, {640, 640}}) {
+            SoloGrid grid = probe.solo;
+            grid.measure(size[0], size[1]);
+            t.ok(grid.cardW > 60 && grid.cardH > 60 && grid.row - grid.cardH >= 13
+                            && grid.column - grid.cardW >= 13 && grid.navStep > 50
+                            && grid.top + grid.row * probe.lines <= grid.navY - 38
+                            && Math.abs((grid.edge * 2 + grid.column * probe.cols) * probe.scale - size[0]) < 1,
+                    "separate cards and reachable toolbar " + size[0] + " x " + size[1]);
+        }
+        t.ok(v.oldW != 1920 || v.oldH != 1080 || v.cols == 6 && v.lines == 2,
+                "16:9 shelf uses six columns at the target density");
+    }
+    void menu() {
+        t.runOnMainSync(m::settings);
+        t.awaitUi(() -> focused(0), "open settings for display switch");
+        t.tapChoice(m, 3);
+        t.awaitUi(() -> m.current == m.modeDialog && focused(0), "appearance page");
+        press(KeyEvent.KEYCODE_DPAD_LEFT);
+        t.awaitUi(() -> !m.duoMode() && !m.dual() && focused(0), "one screen via D-pad");
+        t.runOnMainSync(() -> {
+            t.ok(m.prefs.getInt("display", -1) == -2 && m.current.getListView().getCount() == 3,
+                    "single preference remembered without a panel chooser");
+            SoloPage page = SoloPage.get(m.current);
+            t.ok(page != null && page.getWidth() == m.primary.getWidth() && page.summary == null,
+                    "full-window settings without game preview");
+            ViewGroup item = (ViewGroup) page.list.getSelectedView();
+            ViewGroup control = (ViewGroup) item.getChildAt(1);
+            TextView solo = (TextView) control.getChildAt(0);
+            TextView duo = (TextView) control.getChildAt(1);
+            t.ok(solo.getText().toString().equals("Eén scherm") && duo.getText().toString().equals("Duo")
+                            && solo.isSelected() && !duo.isSelected() && solo.getHeight() >= m.sheets.dp(44),
+                    "one two-position control with an unambiguous active segment");
+            solo.performClick();
+            t.ok(page.dialog == m.current && !m.duoMode(), "tapping the active segment is idempotent");
+            duo.performClick();
+        });
+        t.awaitUi(() -> m.duoMode() && focused(0) && m.dual() == attached, "touch Duo");
+        t.ok(m.duoMode() && m.dual() == attached, attached
+                        ? "touch Duo attaches a separate Android display"
+                        : "Duo without a connected panel remains a usable single-window store");
+        t.waitForIdleSync();
+        t.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_A);
+        try {
+            t.awaitUi(() -> !m.duoMode() && focused(0), "A selects single");
+        } catch (AssertionError missed) {
+            throw new AssertionError("A toggles display (Duo=" + m.duoMode() + ", panel=" + m.dual()
+                    + ", menu=" + (m.modeDialog != null && m.modeDialog == m.current)
+                    + ", focused=" + focused(0) + ")");
+        }
+        t.ok(SoloPage.get(m.current) != null && !m.dual(), "one A switches exactly once");
+        press(KeyEvent.KEYCODE_BUTTON_B);
+        t.awaitUi(() -> focused(3) && m.currentTitle.equals("Instellingen"), "restore appearance row");
+        t.runOnMainSync(() -> SoloPage.get(m.current).back.performClick());
+        t.awaitUi(() -> m.current == null, "touch back");
+        t.runOnMainSync(this::checkLayout);
+    }
+    void game() {
+        int selected = m.index;
+        String key = m.game().key();
+        t.runOnMainSync(() -> {
+            DeckView shelf = m.shelf();
+            View tile = shelf.findViewWithTag(selected);
+            t.ok(tile != null && tile.isSelected() && tile.isShown(), "selected tile is visible");
+            tile.performClick();
+        });
+        t.awaitUi(() -> m.store != null && m.store.visible() && focused(0), "tap opens game page");
+        t.runOnMainSync(() -> {
+            SoloPage page = SoloPage.get(m.current);
+            t.ok(page != null && page.summary != null && page.summary.isShown()
+                            && page.list.getTop() >= page.summary.getBottom()
+                            && page.getWidth() == m.primary.getWidth() && page.getHeight() == m.primary.getHeight()
+                            && page.list.getWidth() > .73f * page.getWidth(),
+                    "dedicated game heading with native actions below on the same page");
+            t.ok(m.currentGame.key().equals(key) && m.job == null, "opening a tile creates no download");
+        });
+        press(KeyEvent.KEYCODE_BUTTON_B);
+        t.awaitUi(() -> m.current == null, "back to selected tile");
+        t.ok(m.game().key().equals(key) && m.index == selected && m.focus < 0,
+                "B preserves selection and page after game details");
+    }
+    void longList() {
+        List<String> rows = new ArrayList<>();
+        for (int i = 0; i < 50; i++)
+            rows.add("Regel " + (i + 1));
+        int[] picked = {-1};
+        t.runOnMainSync(() -> m.menu("Opties", rows, index -> picked[0] = index));
+        t.awaitUi(() -> focused(0) && SoloPage.get(m.current).more.isShown(), "next page button");
+        SoloPage page = SoloPage.get(m.current);
+        int target = page.nextPage;
+        t.runOnMainSync(() -> page.more.performClick());
+        t.awaitUi(() -> target > 0 && focused(target), "next fully visible list row");
+        t.ok(picked[0] == -1 && page.list.getSelectedView().getTop() >= 0
+                        && page.list.getSelectedView().getBottom() <= page.list.getHeight(),
+                "More moves to a visible focused option without activating it");
+        t.runOnMainSync(() -> page.list.setSelection(rows.size() - 1));
+        t.awaitUi(() -> page.nextPage == 0, "back to list start");
+        t.runOnMainSync(() -> page.more.performClick());
+        t.awaitUi(() -> focused(0), "first option focused");
+        t.ok(picked[0] == -1 && page.list.getFirstVisiblePosition() == 0,
+                "jump to start preserves the menu and does not choose an option");
+        press(KeyEvent.KEYCODE_BUTTON_B);
+        t.awaitUi(() -> m.current == null, "exit long list");
+    }
+    void handoff() {
+        Game east = new Game("Test", "DS", "Voorbeeld");
+        Game west = new Game("Test", "DS", "Voorbeeld");
+        east.file = "east.nds";
+        west.file = "west.nds";
+        east.link = "https://example.test/east.nds";
+        west.link = "https://example.test/west.nds";
+        Group group = StoreChecks.group(east);
+        group.choices.add(west);
+        Store store = new Store(m, group);
+        t.runOnMainSync(store::open);
+        t.awaitUi(() -> store.visible() && focused(0), "open two versions");
+        t.tapChoice(m, 1);
+        t.awaitUi(() -> m.versions != null && focused(0), "version list");
+        press(KeyEvent.KEYCODE_DPAD_DOWN);
+        t.awaitUi(() -> focused(1), "select second file");
+        AlertDialog before = m.current;
+        ListView original = before.getListView();
+        t.runOnMainSync(() -> m.setDuo(true));
+        t.awaitUi(() -> m.dual() == attached && focused(1), "transfer to second display");
+        t.ok(m.current == before && m.current.getListView() == original && m.job == null,
+                "same active file chooser and same highlight after enabling Duo");
+        t.runOnMainSync(() -> m.setDuo(false));
+        t.awaitUi(() -> !m.dual() && focused(1), "restore single display focus");
+        t.ok(m.current == before && original.getParent() instanceof SoloPage && m.job == null,
+                "same dialog and focus after return to single, no implicit action");
+        t.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_A);
+        t.awaitUi(() -> store.visible() && store.selected == west, "one A after handoff");
+        t.ok(m.job == null && store.fileLine().startsWith(west.file),
+                "A selects the highlighted file once without pressing Download");
+        press(KeyEvent.KEYCODE_BUTTON_B);
+        t.awaitUi(() -> m.current == null, "exit game");
+        t.runOnMainSync(m::search);
+        t.awaitUi(() -> m.current.getCurrentFocus() instanceof EditText, "search editor");
+        EditText field = (EditText) m.current.getCurrentFocus();
+        t.runOnMainSync(() -> {
+            field.setText("Duo");
+            m.setDuo(true);
+        });
+        t.awaitUi(() -> m.dual() == attached && field.hasFocus(), "editor still active");
+        t.runOnMainSync(() -> m.setDuo(false));
+        t.waitForIdleSync();
+        t.ok(m.current.getCurrentFocus() == field && field.getText().toString().equals("Duo")
+                        && field.getShowSoftInputOnFocus(),
+                "editor, query and keyboard preserved over display changes");
+        press(KeyEvent.KEYCODE_BUTTON_B);
+        t.awaitUi(() -> m.current == null, "dismiss editor");
+    }
+    void sources() {
+        int selected = m.index, generation = m.generation;
+        press(KeyEvent.KEYCODE_BUTTON_THUMBL);
+        t.awaitUi(() -> "Bronnen".equals(m.currentTitle) && focused(0), "L3 opens sources");
+        t.ok(m.index == selected && m.generation == generation, "L3 opens the source list without reloading");
+        // Use the Android event queue so the platform delivers A to its focused ListView.
+        t.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_A);
+        t.awaitUi(() -> "Bron toevoegen".equals(m.currentTitle) && focused(0), "first choice opens source picker");
+        t.ok(m.job == null && m.generation == generation
+                        && m.current.getListView().getItemAtPosition(0).toString().startsWith("BlueRoms"),
+                "BlueRoms is the primary source option and browsing does not start a job");
+        press(KeyEvent.KEYCODE_BUTTON_B);
+        t.awaitUi(() -> "Bronnen".equals(m.currentTitle) && focused(0), "back to sources");
+        press(KeyEvent.KEYCODE_BUTTON_B);
+        t.awaitUi(() -> m.current == null, "back to shop");
+        t.ok(m.index == selected && m.generation == generation, "two back presses restore the same game");
+    }
+    void run() {
+        boolean saved = m.prefs.contains("display"), preferred = m.prefs.contains("duoDisplay");
+        int display = m.prefs.getInt("display", -1), prior = m.prefs.getInt("duoDisplay", -1);
+        String last = m.prefs.getString("last", null);
+        try {
+            sources();
+            menu();
+            game();
+            longList();
+            handoff();
+        } finally {
+            t.runOnMainSync(() -> {
+                if (m.current != null)
+                    m.current.dismiss();
+                SharedPreferences.Editor edit = m.prefs.edit().putString("last", last);
+                if (saved)
+                    edit.putInt("display", display);
+                else
+                    edit.remove("display");
+                if (preferred)
+                    edit.putInt("duoDisplay", prior);
+                else
+                    edit.remove("duoDisplay");
+                edit.apply();
+                m.blocked = -1;
+                m.sync();
+            });
+            t.waitForIdleSync();
+        }
+        t.awaitUi(() -> m.current == null && m.dual() == attached, "original display restored");
+    }
+}

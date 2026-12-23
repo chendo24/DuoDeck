@@ -1,4 +1,4 @@
-
+﻿
 PASS 1  system and DAT catalogues loaded
 PASS 2  canonical ES-DE folders and aliases
 PASS 3  101 platforms mapped to the supported directory template
@@ -51,400 +51,454 @@ PASS 49  unknown or insecure Prowlarr base
 PASS 50  unknown or insecure Prowlarr base
 PASS 51  unknown or insecure Prowlarr base
 PASS 52  no Prowlarr key to redirect
-PASS 53  pinned maker digest accepts matching test bytes
-PASS 54  pinned maker digest rejects same-size change
-PASS 55  scan one public page without contacting any game link
-PASS 56  not an allowed public web directory
-PASS 57  not an allowed public web directory
-PASS 58  not an allowed public web directory
-PASS 59  not an allowed public web directory
-PASS 60  not an allowed public web directory
-PASS 61  not an allowed public web directory
-PASS 62  scanner refuses arbitrary redirect
-PASS 63  ignore unrelated result category 2000
-PASS 64  ignore unrelated result category 3010
-PASS 65  ignore unrelated result category 5030
-PASS 66  ignore unrelated result category 6000
-PASS 67  ignore unrelated result category 7020
-PASS 68  PC game category preserved
-PASS 69  Newznab category and size; untrusted enclosure ignored
-PASS 70  only the configured API gets its own search key
-PASS 71  no cross-host, sibling index or path-as-id
-PASS 72  no indexer redirect
-PASS 73  no second NZB host
-PASS 74  reflected indexer credential never uploaded
-PASS 75  Newznab rejects arbitrary entities
-PASS 76  ordinary game link never treated as descriptor
-PASS 77  Prowlarr path supported
-PASS 78  Torznab supports a constrained torrent descriptor
-PASS 79  binary game cannot be an index descriptor
-PASS 80  metadata cannot switch indexers
-PASS 81  50 reviewed maker files, 13 ZIPs
-PASS 82  unknown maker thumbnail
-PASS 83  maker metadata permission lost
-PASS 84  DAT thumbnail may not specify binary path
-PASS 85  multi-source package
-PASS 86  unavailable source
-PASS 87  other source remains usable, no redirect
-PASS 88  case insensitive search and exact URL deduplication
-PASS 89  distinct versions retained
-PASS 90  detect universal link
-PASS 91  detect Torznab before connection
-PASS 92  detect online catalogue
-PASS 93  detect online source pack
-PASS 94  detect local catalogue
-PASS 95  system filter
-PASS 96  favorites
-PASS 97  invalid package
-PASS 98  invalid package
-PASS 99  invalid package
-PASS 100  invalid package
-PASS 101  invalid package
-PASS 102  reject ROM type from metadata endpoint
-PASS 103  private catalogue with own bearer
-PASS 104  Torznab accepts magnets only
-PASS 105  no external entities
-PASS 106  Android Keystore encrypted round trip
-PASS 107  origin and path isolation
-PASS 108  link selects signed local bundle
-PASS 109  only VIEW of the canonical URI
-PASS 110  invalid pack link
-PASS 111  invalid pack link
-PASS 112  invalid pack link
-PASS 113  invalid pack link
-PASS 114  invalid pack link
-PASS 115  invalid pack link
-PASS 116  invalid pack link
-PASS 117  invalid pack link
-PASS 118  bad links never issue a network request
-PASS 119  pack cannot change index endpoint
-PASS 120  30 maker projects, 42 reviewed release assets, no API requests at launch
-PASS 121  one anonymous release check, version updated
-PASS 122  release mismatch rejected
-PASS 123  release mismatch rejected
-PASS 124  release mismatch rejected
-PASS 125  release mismatch rejected
-PASS 126  release mismatch rejected
-PASS 127  release mismatch rejected
-PASS 128  GitHub metadata redirects blocked
-PASS 129  OpenEmu requires reviewed filename, origin and author
-PASS 130  OpenEmu rejects DTD
-PASS 131  index failure independent
-PASS 132  changed CHIP-8 author blocked
-PASS 133  fixed public endpoints, no keys, local makers still usable
-PASS 134  CHIP-8 system and TorBox file selection
-PASS 135  TorBox refuses raw CHIP-8 link
-PASS 136  no CHIP-8 origin request or fallback
-PASS 137  HTML is not CHIP-8
-PASS 138  unsupported link before submission
-PASS 139  unsupported link before submission
-PASS 140  unsupported link before submission
-PASS 141  unsupported link before submission
-PASS 142  unsupported link before submission
-PASS 143  unsupported link before submission
-PASS 144  unsupported link before submission
-PASS 145  unsupported link before submission
-PASS 146  unsupported link before submission
-PASS 147  validate account only at API
-PASS 148  single selected magnet cache hit and miss
-PASS 149  multipart torrent submission
-PASS 150  uncached waiting state
-PASS 151  single safe file, excludes infected, zipped and APK
-PASS 152  two verified CDN hosts
-PASS 153  file-specific ticket
-PASS 154  no bearer or token on CDN
-PASS 155  verified suffix cx
-PASS 156  verified suffix io
-PASS 157  verified suffix pw
-PASS 158  verified suffix sh
-PASS 159  verified suffix st
-PASS 160  verified suffix to
-PASS 161  verified suffix earth
-PASS 162  redirect blocked
-PASS 163  redirect blocked
-PASS 164  redirect blocked
-PASS 165  redirect blocked
-PASS 166  redirect blocked
-PASS 167  redirect blocked
-PASS 168  redirect blocked
-PASS 169  redirect blocked
-PASS 170  untrusted first hop
-PASS 171  API redirect never followed
-PASS 172  no JSON as ROM
-PASS 173  rate limit and no fallback
-PASS 174  direct candidate submitted only to API
-PASS 175  webdownload_id to web_id
-PASS 176  local torrent upload only to API
-PASS 177  single GitHub asset URL goes only to TorBox, no source connection
-PASS 178  invalid release
-PASS 179  invalid release
-PASS 180  invalid release
-PASS 181  invalid release
-PASS 182  GitHub hoster failure
-PASS 183  no alternate release route
-PASS 184  device code flow with pending answer
-PASS 185  personal library page and file
-PASS 186  WebDAV reads selected item
-PASS 187  secret CDN URL discarded, one exact WebDAV path
-PASS 188  only refresh stale cache once, no redirect, no second create
-PASS 189  stale after bounded refresh
-PASS 190  refresh refuses redirect https://evil.example/
-PASS 191  refresh refuses redirect https://webdav.torbox.app/
-PASS 192  refresh refuses redirect //webdav.torbox.app
-PASS 193  refresh refuses redirect /selected
-PASS 194  refresh refuses redirect /?token=invalid
-PASS 195  DAV redirect, access, quota, type or size rejected
-PASS 196  DAV redirect, access, quota, type or size rejected
-PASS 197  DAV redirect, access, quota, type or size rejected
-PASS 198  DAV redirect, access, quota, type or size rejected
-PASS 199  DAV redirect, access, quota, type or size rejected
-PASS 200  DAV redirect, access, quota, type or size rejected
-PASS 201  DAV redirect, access, quota, type or size rejected
-PASS 202  DAV redirect, access, quota, type or size rejected
-PASS 203  DAV redirect, access, quota, type or size rejected
-PASS 204  DAV redirect, access, quota, type or size rejected
-PASS 205  wrong, missing, ambiguous or unsafe TorBox match
-PASS 206  wrong, missing, ambiguous or unsafe TorBox match
-PASS 207  wrong, missing, ambiguous or unsafe TorBox match
-PASS 208  wrong, missing, ambiguous or unsafe TorBox match
-PASS 209  wrong, missing, ambiguous or unsafe TorBox match
-PASS 210  wrong, missing, ambiguous or unsafe TorBox match
-PASS 211  wrong, missing, ambiguous or unsafe TorBox match
-PASS 212  wrong, missing, ambiguous or unsafe TorBox match
-PASS 213  wrong, missing, ambiguous or unsafe TorBox match
-PASS 214  wrong, missing, ambiguous or unsafe TorBox match
-PASS 215  wrong, missing, ambiguous or unsafe TorBox match
-PASS 216  wrong, missing, ambiguous or unsafe TorBox match
-PASS 217  wrong, missing, ambiguous or unsafe TorBox match
-PASS 218  unsafe DAV path
-PASS 219  unsafe DAV path
-PASS 220  unsafe DAV path
-PASS 221  unsafe DAV path
-PASS 222  unsafe DAV path
-PASS 223  unsafe DAV path
-PASS 224  unsafe DAV path
-PASS 225  unsafe DAV path
-PASS 226  unsafe DAV path
-PASS 227  DAV authority pinned
-PASS 228  DAV authority pinned
-PASS 229  DAV authority pinned
-PASS 230  DAV authority pinned
-PASS 231  DAV authority pinned
-PASS 232  DAV authority pinned
-PASS 233  no alternate route on untrusted ticket
-PASS 234  no alternate route on untrusted ticket
-PASS 235  no alternate route on untrusted ticket
-PASS 236  no alternate route on untrusted ticket
-PASS 237  Homebrew Hub nested file visible, Raw host marked unsupported
-PASS 238  reject traversal
-PASS 239  only files prefix
-PASS 240  OTA recognizes patch after 2.4
-PASS 241  cold cache retains title and update time
-PASS 242  offline search works without download candidates
-PASS 243  no URLs, magnets or credentials persisted
-PASS 244  empty response preserves last good catalogue
-PASS 245  prior snapshot readable after bad refresh
-PASS 246  removed source leaves no cache behind
-PASS 247  private feed ignored by disk cache
-PASS 248  offline record cannot initiate a transfer
-PASS 249  no credential/link text in snapshot, slash in title retained
-PASS 250  public browse feeds only
-PASS 251  exclude personal library
-PASS 252  presentation-only title cleanup
-PASS 253  night setting follows system, light stays light
-PASS 254  system day and explicit dark
-PASS 255  wait for presence, completion and file list
-PASS 256  status retry never repeats creation or downloads early
-PASS 257  wrong task status id
-PASS 258  terminal TorBox failure
-PASS 259  429 starts Retry-After
-PASS 260  second attempt blocked before network
-PASS 261  Retry-After respected
-PASS 262  expired download stays closed
-PASS 263  retry requests a fresh verified link without a create call
-PASS 264  exact length
-PASS 265  unexpected ZIP
-PASS 266  HTML response
-PASS 267  wrong size
-PASS 268  short unknown-length stream
-PASS 269  low storage
-PASS 270  remote tree
-PASS 271  5 GiB disc size
-PASS 272  process-death journal replayed
-PASS 273  journalled part removed
-PASS 274  unrelated part untouched
-PASS 275  wrong reference game hash in valid ZIP
-PASS 276  matching SHA-1 over extracted game, not over ZIP
-PASS 277  single ZIP flattened and SAF readback
-PASS 278  no overwriting extracted ROM
-PASS 279  wrong system
-PASS 280  multi-game explicit choice required
-PASS 281  only chosen ZIP member
-PASS 282  CUE and BIN together in published directory
-PASS 283  cue escape
-PASS 284  duplicate name
-PASS 285  blocked member ../a.gb
-PASS 286  blocked member /a.gb
-PASS 287  blocked member C:/a.gb
-PASS 288  blocked member a\b.gb
-PASS 289  blocked member .hidden/a.gb
-PASS 290  blocked member game.apk
-PASS 291  blocked member game.zip
-PASS 292  blocked member a%2fb.gb
-PASS 293  compression bomb rejected
-PASS 294  CRC mismatch
-PASS 295  Unix symlink
-PASS 296  cancel during extraction
-PASS 297  cancel and corruption did not publish
-PASS 298  arcade ZIP kept intact
-PASS 299  console override before root
-PASS 300  reuse existing regional ES-DE directory with different casing
-PASS 301  root creates and reuses system directory
-PASS 302  custom console inherits NES formats and stores in subdirectory
-PASS 303  lost tree grant
-PASS 304  CHIP-8 SAF write, rename and readback
-PASS 305  cancelled SAF transfer
-PASS 306  SAF write, rename and readback
-PASS 307  no overwrite
-PASS 308  distinct action icons for single and dual controls
-PASS 309  113 categories including Other, 79 verified ScreenScraper mappings
-PASS 310  canonical aliases
-PASS 311  ambiguous files and incompatible console
-PASS 312  no standalone descriptors or APK
-PASS 313  arcade default preserved
-PASS 314  real ZIP allowed, TorBox whole-pack ZIP excluded
-PASS 315  ScreenScraper ROM identification and localised metadata, remote URL ignored
-PASS 316  wrong size
-PASS 317  wrong filename
-PASS 318  wrong CRC32
-PASS 319  ambiguous selection kept, wrong platform excluded
-PASS 320  identity scoped by release and retained offline
-PASS 321  image URI cannot reach file
-PASS 322  wrong image host
-PASS 323  encoded image traversal
-PASS 324  no image redirects
-PASS 325  no fake bitmap
-PASS 326  oversized bitmap
-PASS 327  stable upgrade version order
-PASS 328  private release flow and anonymous redirected asset
-PASS 329  bad SHA256
-PASS 330  public repository
-PASS 331  different owner
-PASS 332  repo alias
-PASS 333  release prerelease
-PASS 334  release asset alias
-PASS 335  redirect different repo
-PASS 336  redirect host boundary
-PASS 337  release redirect chain
-PASS 338  wrong package
-PASS 339  wrong signing certificate
-PASS 340  wrong version code
-PASS 341  wrong version name
-PASS 342  invalid APK
-PASS 343  identical signed app refused
-PASS 344  live Nintendo DS DAT and local list agree
-PASS 345  real regional editions grouped, no download claim for a DAT
-PASS 346  live search for Mario on DS ranks a full word above substrings
-INFO DS editions 7547 title groups 5259
-PASS 347  live label-specific box art and identification hashes
-PASS 348  live Libretro HTML NES listing, same directory candidates only
-INFO Libretro NES files 26
-PASS 349  live Creative Commons maker search, five systems and 50 reviewed candidates
-PASS 350  live creator, permission, exact asset, size and digest: NES-Cheman
-PASS 351  live creator, permission, exact asset, size and digest: NES-SgtHelmetTrainingDay
-PASS 352  live creator, permission, exact asset, size and digest: C64-UwolQuest
-PASS 353  live licensed maker preview
-PASS 354  live Universal-DB metadata
-PASS 355  live OpenEmu XML, 6 reviewed games
-PASS 356  live CHIP-8 Archive JSON, 55 reviewed games
-PASS 357  Homebrew Plus alone, 103 games by title and system
-PASS 358  unsupported Raw URLs excluded from actionable offers
-PASS 359  90 distinct title strings across 8 systems
-PASS 360  search new DS titles independently
-PASS 361  start pack 171, merged 274, 103 new groups
-PASS 362  live Homebrew Hub search
-PASS 363  live Homebrew Hub page 2
-PASS 364  real grid measured
-PASS 365  display console on matching shortened titles
-PASS 366  right, down by number of columns
-PASS 367  up, left to first tile
-PASS 368  first page remains valid
-PASS 369  page ten reached using R2
-PASS 370  down from edge clamps to last tile in short row
-PASS 371  cannot select empty tile beyond last result
-PASS 372  entire bottom toolbar accessible from partial last row
-PASS 373  up restores previous tile
-PASS 374  B leaves toolbar
-PASS 375  L2 returns to previous page
-PASS 376  A opens game versions
-PASS 377  B closes game sheet
-PASS 378  X opens search input
-PASS 379  Select opens downloads
-PASS 380  Start opens grouped settings
-PASS 381  Dutch size and version in game selection
-PASS 382  version prefix not duplicated
-PASS 383  restored console search stays local before list is loaded
-PASS 384  store search reaches configured sources
-PASS 385  leaving search restores the full browsing query
-PASS 386  stable three-level breadcrumbs
-PASS 387  news disabled with no Pro verification
-PASS 388  back restores selected settings item
-PASS 389  global ZIP switch keeps row and location
-PASS 390  file chooser is a child page
-PASS 391  back does not confirm the first version
-PASS 392  file selection updates page, no download until Download
-PASS 393  plus sources installed
-PASS 394  repeat install is a no-op
-PASS 395  invalid warm intent ignored
-PASS 396  known pack shows no activation action
-PASS 397  touch-mode list gets visible focus before A
-PASS 398  list and controller agree on second option
-PASS 399  one A gesture with repeat activates precisely the visible row once
-PASS 400  no implicit confirmation of follow-up dialog
-PASS 401  B returns to parent without confirming
-PASS 402  input retains editor focus in touch mode
-PASS 403  account linked, choice resumed without automatic submission
-PASS 404  explicit action, then create and status only
-PASS 405  no requestdl before confirming save
-PASS 406  complete flow, CDN redirect through to SAF readback
-PASS 407  saved marker verified against SAF size and name
-PASS 408  missing file no longer marked as saved
-PASS 409  no ZIP ticket before confirmation
-PASS 410  TorBox ZIP only, selected file ID and anonymous CDN hop
-PASS 411  background ZIP choice to SAF, readback and authentic local marker
-PASS 412  no ZIP left on storage
-PASS 413  ScreenScraper route with own synthetic credentials
-PASS 414  ScreenScraper redirect refused
-PASS 415  no third-party query or account bearer
-PASS 416  remember match per version and platform
-PASS 417  manual unlink
-PASS 418  unconfirmed region needs a choice
-PASS 419  verified system and edition
-PASS 420  do not substitute other releases
-PASS 421  empty search suggests a news source only for verified Pro
-PASS 422  Pro suggestion focuses enabled news row
-PASS 423  back to game without submitting anything
-PASS 424  cache miss shown without triggering an order or suggesting unavailable news
-PASS 425  Pro enables the news integration
-PASS 426  open title performs only a scoped index lookup
-PASS 427  same detail page from Download to saved status
-PASS 428  one POST, selected Usenet file, ticket and anonymous verified CDN only
-PASS 429  no account key crosses to the NZB index
-PASS 430  unpacked to the exact ES-DE nds directory and read back
-PASS 431  no archive left and local state verified
-PASS 432  receipt shows actual extracted filename and saved confirmation
-PASS 433  saved path is independent of later folder settings
-PASS 434  mismatched file cannot start automatically
-PASS 435  mismatched size cannot start automatically
-PASS 436  duplicate filename needs a file choice
-PASS 437  never auto-pick a multi-file torrent or news task
-PASS 438  no network request for a file before pressing Download
-PASS 439  one tap to uncompressed GB override, source never contacted
-PASS 440  visible percentage in the download action
-PASS 441  UIDT continues while both app windows are in the background
-PASS 442  Android UIDT service started on API 34+
-PASS 443  stale notification cannot cancel another transfer
-PASS 444  cancel never opens another download
-PASS 445  clean cancel removes part marker
-PASS 446  cancelled file never published
-OK 446 tests
+PASS 53  pinned digest accepts matching test bytes
+PASS 54  pinned digest rejects same-size change
+PASS 55  ignore unrelated result category 2000
+PASS 56  ignore unrelated result category 3010
+PASS 57  ignore unrelated result category 5030
+PASS 58  ignore unrelated result category 6000
+PASS 59  ignore unrelated result category 7020
+PASS 60  PC game category preserved
+PASS 61  Newznab category and size; untrusted enclosure ignored
+PASS 62  only the configured API gets its own search key
+PASS 63  no cross-host, sibling index or path-as-id
+PASS 64  no indexer redirect
+PASS 65  no second NZB host
+PASS 66  reflected indexer credential never uploaded
+PASS 67  Newznab rejects arbitrary entities
+PASS 68  ordinary game link never treated as descriptor
+PASS 69  Prowlarr path supported
+PASS 70  Torznab supports a constrained torrent descriptor
+PASS 71  binary game cannot be an index descriptor
+PASS 72  metadata cannot switch indexers
+PASS 73  DAT thumbnail may not specify binary path
+PASS 74  Switch 2 and PS5 are separate metadata platforms
+PASS 75  only consoles with known ES-DE folders are downloadable
+PASS 76  Switch 2 and PS5 are not treated as Switch/PS4 downloads
+PASS 77  SAF child document IDs handle both SD card roots and nested directories
+PASS 78  empty root finds no systems
+PASS 79  only direct matching directories are recognized with real casing
+PASS 80  nested folders, files with folder names and unknown folders are excluded
+PASS 81  files, duplicate case variants and unexpected paths raise conflicts
+PASS 82  SD card root IDs recognize direct ES-DE folders without false conflicts
+PASS 83  without a root folder, known ES-DE platforms are visible by default
+PASS 84  manual hide removes GBA without a root folder
+PASS 85  missing scan result fails closed when following root
+PASS 86  failed scan never opens the full catalogue
+PASS 87  stale scan from previous root is ignored
+PASS 88  only detected nds, gba and psx are visible
+PASS 89  hiding GBA leaves DS and PS1 only
+PASS 90  turning off followRoot switches back to manual choices
+PASS 91  Switch 2 and PS5 stay non-downloadable even with followRoot off
+PASS 92  per-element migration drops retired presets without losing later valid indexers
+PASS 93  retired custom and unreadable entries are archived separately
+PASS 94  migration is idempotent on repeat run
+PASS 95  legacy catalogue cache removed while BlueRoms cache stays
+PASS 96  starred item from retired source keeps only title and system
+PASS 97  Fredoka and Silkscreen typefaces initialize cleanly
+PASS 98  console signature colors are distinct and deterministic
+PASS 99  platform rows use pixel console badges while actions keep action icons
+PASS 100  zip and game digests are independent while loose games stay pinned
+PASS 101  conflicting digests stop the request
+PASS 102  gamepad, joystick or D-pad with both face buttons can activate controller UI
+PASS 103  ordinary keyboard, virtual or disabled device and touchscreen keep touch UI
+PASS 104  BlueRoms is a keyless, URL-less built-in search source
+PASS 105  official BlueRoms source can be stored
+PASS 106  BlueRoms source rejects unknown fields
+PASS 107  BlueRoms source requires the official label
+PASS 108  BlueRoms public browse metadata can be cached offline
+PASS 109  every BlueRoms platform maps to a known DuoDeck system
+PASS 110  BlueRoms path codes map explicitly, keeping Switch 2 and PS5 separate
+PASS 111  Switch 2 and PS5 remain info-only until storage formats exist
+PASS 112  search terms are accent-folded words without punctuation or region tags
+PASS 113  browse uses score order, search uses date order, pagination encoded
+PASS 114  only strict BlueRoms cover paths pass Media.validate
+PASS 115  cards parse safely per card; invalid tokens and PS5 cannot request downloads
+PASS 116  magnet keeps only the bare validated 40-hex btih, dropping trackers/names/webseeds
+PASS 117  Base32 btih is converted to 40-char hex
+PASS 118  invalid BlueRoms magnet ignored
+PASS 119  invalid BlueRoms magnet ignored
+PASS 120  invalid BlueRoms magnet ignored
+PASS 121  invalid BlueRoms magnet ignored
+PASS 122  base64 magnet read from landing page with or without padding
+PASS 123  multiple magnet boxes rejected
+PASS 124  detail page extracts genre, developer, publisher, score, date and fresh token while ignoring comments
+PASS 125  browse loads public card metadata without touching /download/
+PASS 126  public game page enriches author, genre, publisher and score without credentials
+PASS 127  expired download token refreshes once via /game/ page and never persists magnet on Game
+PASS 128  offline BlueRoms snapshot removes actionable links while keeping metadata and cover ID
+PASS 129  browseMany queries each selected platform and interleaves results
+PASS 130  when global page 1 has zero visible platforms, browseMany falls back to visible platforms
+PASS 131  distinct BlueRoms releases stay separate choices despite empty g.link
+PASS 132  search redirects are refused
+PASS 133  game page outside fixed host rejected
+PASS 134  non-HTML search answer refused
+PASS 135  source fetch rejects a key
+PASS 136  guide matching accepts BlueRoms accents and punctuation differences
+PASS 137  case insensitive search and exact URL deduplication
+PASS 138  distinct versions retained
+PASS 139  system filter
+PASS 140  favorites
+PASS 141  invalid package
+PASS 142  invalid package
+PASS 143  invalid package
+PASS 144  invalid package
+PASS 145  invalid package
+PASS 146  reject ROM type from metadata endpoint
+PASS 147  Torznab accepts magnets only
+PASS 148  no external entities
+PASS 149  Android Keystore encrypted round trip
+PASS 150  origin and path isolation
+PASS 151  unsupported link before submission
+PASS 152  unsupported link before submission
+PASS 153  unsupported link before submission
+PASS 154  unsupported link before submission
+PASS 155  unsupported link before submission
+PASS 156  unsupported link before submission
+PASS 157  unsupported link before submission
+PASS 158  unsupported link before submission
+PASS 159  unsupported link before submission
+PASS 160  validate account only at API
+PASS 161  single selected magnet cache hit and miss
+PASS 162  multipart torrent submission
+PASS 163  uncached waiting state
+PASS 164  single safe file, excludes infected, zipped and APK
+PASS 165  two verified CDN hosts
+PASS 166  file-specific ticket
+PASS 167  no bearer or token on CDN
+PASS 168  verified suffix cx
+PASS 169  verified suffix io
+PASS 170  verified suffix pw
+PASS 171  verified suffix sh
+PASS 172  verified suffix st
+PASS 173  verified suffix to
+PASS 174  verified suffix earth
+PASS 175  redirect blocked
+PASS 176  redirect blocked
+PASS 177  redirect blocked
+PASS 178  redirect blocked
+PASS 179  redirect blocked
+PASS 180  redirect blocked
+PASS 181  redirect blocked
+PASS 182  redirect blocked
+PASS 183  untrusted first hop
+PASS 184  API redirect never followed
+PASS 185  no JSON as ROM
+PASS 186  rate limit and no fallback
+PASS 187  direct candidate submitted only to API
+PASS 188  webdownload_id to web_id
+PASS 189  local torrent upload only to API
+PASS 190  single GitHub asset URL goes only to TorBox, no source connection
+PASS 191  invalid release
+PASS 192  invalid release
+PASS 193  invalid release
+PASS 194  invalid release
+PASS 195  GitHub hoster failure
+PASS 196  no alternate release route
+PASS 197  device code flow with pending answer
+PASS 198  personal library page and file
+PASS 199  WebDAV reads selected item
+PASS 200  secret CDN URL discarded, one exact WebDAV path
+PASS 201  only refresh stale cache once, no redirect, no second create
+PASS 202  stale after bounded refresh
+PASS 203  refresh refuses redirect https://evil.example/
+PASS 204  refresh refuses redirect https://webdav.torbox.app/
+PASS 205  refresh refuses redirect //webdav.torbox.app
+PASS 206  refresh refuses redirect /selected
+PASS 207  refresh refuses redirect /?token=invalid
+PASS 208  DAV redirect, access, quota, type or size rejected
+PASS 209  DAV redirect, access, quota, type or size rejected
+PASS 210  DAV redirect, access, quota, type or size rejected
+PASS 211  DAV redirect, access, quota, type or size rejected
+PASS 212  DAV redirect, access, quota, type or size rejected
+PASS 213  DAV redirect, access, quota, type or size rejected
+PASS 214  DAV redirect, access, quota, type or size rejected
+PASS 215  DAV redirect, access, quota, type or size rejected
+PASS 216  DAV redirect, access, quota, type or size rejected
+PASS 217  DAV redirect, access, quota, type or size rejected
+PASS 218  wrong, missing, ambiguous or unsafe TorBox match
+PASS 219  wrong, missing, ambiguous or unsafe TorBox match
+PASS 220  wrong, missing, ambiguous or unsafe TorBox match
+PASS 221  wrong, missing, ambiguous or unsafe TorBox match
+PASS 222  wrong, missing, ambiguous or unsafe TorBox match
+PASS 223  wrong, missing, ambiguous or unsafe TorBox match
+PASS 224  wrong, missing, ambiguous or unsafe TorBox match
+PASS 225  wrong, missing, ambiguous or unsafe TorBox match
+PASS 226  wrong, missing, ambiguous or unsafe TorBox match
+PASS 227  wrong, missing, ambiguous or unsafe TorBox match
+PASS 228  wrong, missing, ambiguous or unsafe TorBox match
+PASS 229  wrong, missing, ambiguous or unsafe TorBox match
+PASS 230  wrong, missing, ambiguous or unsafe TorBox match
+PASS 231  unsafe DAV path
+PASS 232  unsafe DAV path
+PASS 233  unsafe DAV path
+PASS 234  unsafe DAV path
+PASS 235  unsafe DAV path
+PASS 236  unsafe DAV path
+PASS 237  unsafe DAV path
+PASS 238  unsafe DAV path
+PASS 239  unsafe DAV path
+PASS 240  DAV authority pinned
+PASS 241  DAV authority pinned
+PASS 242  DAV authority pinned
+PASS 243  DAV authority pinned
+PASS 244  DAV authority pinned
+PASS 245  DAV authority pinned
+PASS 246  no alternate route on untrusted ticket
+PASS 247  no alternate route on untrusted ticket
+PASS 248  no alternate route on untrusted ticket
+PASS 249  no alternate route on untrusted ticket
+PASS 250  Raw GitHub host marked unsupported
+PASS 251  OTA recognizes patch after 2.4
+PASS 252  cold cache retains title, size and update time
+PASS 253  offline search works without download candidates
+PASS 254  no URLs, magnets or credentials persisted
+PASS 255  empty response preserves last good catalogue
+PASS 256  prior snapshot readable after bad refresh
+PASS 257  removed source leaves no cache behind
+PASS 258  private feed ignored by disk cache
+PASS 259  offline record cannot initiate a transfer
+PASS 260  no credential/link text in snapshot, slash in title retained
+PASS 261  only BlueRoms public browse metadata can be cached
+PASS 262  exclude personal library
+PASS 263  presentation-only title cleanup
+PASS 264  night setting follows system, light stays light
+PASS 265  system day and explicit dark
+PASS 266  wait for presence, completion and file list
+PASS 267  status retry never repeats creation or downloads early
+PASS 268  wrong task status id
+PASS 269  terminal TorBox failure
+PASS 270  429 starts Retry-After
+PASS 271  second attempt blocked before network
+PASS 272  Retry-After respected
+PASS 273  expired download stays closed
+PASS 274  retry requests a fresh verified link without a create call
+PASS 275  exact length
+PASS 276  unexpected ZIP
+PASS 277  HTML response
+PASS 278  wrong size
+PASS 279  short unknown-length stream
+PASS 280  low storage
+PASS 281  remote tree
+PASS 282  5 GiB disc size
+PASS 283  process-death journal replayed
+PASS 284  journalled part removed
+PASS 285  unrelated part untouched
+PASS 286  wrong reference game hash in valid ZIP
+PASS 287  matching SHA-1 over extracted game, not over ZIP
+PASS 288  single ZIP flattened and SAF readback
+PASS 289  no overwriting extracted ROM
+PASS 290  wrong system
+PASS 291  multi-game explicit choice required
+PASS 292  only chosen ZIP member
+PASS 293  CUE and BIN together in published directory
+PASS 294  cue escape
+PASS 295  duplicate name
+PASS 296  blocked member ../a.gb
+PASS 297  blocked member /a.gb
+PASS 298  blocked member C:/a.gb
+PASS 299  blocked member a\b.gb
+PASS 300  blocked member .hidden/a.gb
+PASS 301  blocked member game.apk
+PASS 302  blocked member game.zip
+PASS 303  blocked member a%2fb.gb
+PASS 304  compression bomb rejected
+PASS 305  CRC mismatch
+PASS 306  Unix symlink
+PASS 307  cancel during extraction
+PASS 308  cancel and corruption did not publish
+PASS 309  arcade ZIP kept intact
+PASS 310  console override before root
+PASS 311  reuse existing regional ES-DE directory with different casing
+PASS 312  missing custom folder blocked while followRoot is on
+PASS 313  root creates and reuses system directory when followRoot is off
+PASS 314  custom console inherits NES formats and stores in subdirectory
+PASS 315  lost tree grant
+PASS 316  real SAF scan matches nds/GBA/psx and flags file named snes
+PASS 317  missing folder blocks an old custom override when followRoot is on
+PASS 318  file with folder name blocks saving
+PASS 319  Switch 2 blocked from saving
+PASS 320  real directory casing preserved in path and destination
+PASS 321  hidden platform blocked at destination check
+PASS 322  override works once followRoot is explicitly turned off
+PASS 323  synthetic ROM saved inside nds and read back
+PASS 324  missing SD card / revoked tree fails closed
+PASS 325  CHIP-8 SAF write, rename and readback
+PASS 326  cancelled SAF transfer
+PASS 327  SAF write, rename and readback
+PASS 328  no overwrite
+PASS 329  distinct action icons for single and dual controls
+PASS 330  113 categories including Other, 79 verified ScreenScraper mappings
+PASS 331  canonical aliases
+PASS 332  ambiguous files and incompatible console
+PASS 333  no standalone descriptors or APK
+PASS 334  arcade default preserved
+PASS 335  real ZIP allowed, TorBox whole-pack ZIP excluded
+PASS 336  ScreenScraper ROM identification and localised metadata, remote URL ignored
+PASS 337  wrong size
+PASS 338  wrong filename
+PASS 339  wrong CRC32
+PASS 340  ambiguous selection kept, wrong platform excluded
+PASS 341  identity scoped by release and retained offline
+PASS 342  image URI cannot reach file
+PASS 343  wrong image host
+PASS 344  encoded image traversal
+PASS 345  no image redirects
+PASS 346  no fake bitmap
+PASS 347  oversized bitmap
+PASS 348  stable upgrade version order
+PASS 349  private release flow and anonymous redirected asset
+PASS 350  bad SHA256
+PASS 351  public repository
+PASS 352  different owner
+PASS 353  repo alias
+PASS 354  release prerelease
+PASS 355  release asset alias
+PASS 356  redirect different repo
+PASS 357  redirect host boundary
+PASS 358  release redirect chain
+PASS 359  wrong package
+PASS 360  wrong signing certificate
+PASS 361  wrong version code
+PASS 362  wrong version name
+PASS 363  invalid APK
+PASS 364  identical signed app refused
+PASS 365  real grid measured
+PASS 366  single screen always labels games with their platform
+PASS 367  right, down by number of columns
+PASS 368  up, left to first tile
+PASS 369  first page remains valid
+PASS 370  page ten reached using R2
+PASS 371  down from edge clamps to last tile in short row
+PASS 372  cannot select empty tile beyond last result
+PASS 373  entire bottom toolbar accessible from partial last row
+PASS 374  up restores previous tile
+PASS 375  B leaves toolbar
+PASS 376  L2 returns to previous page
+PASS 377  A opens game versions
+PASS 378  B closes game sheet
+PASS 379  X opens search input
+PASS 380  Select opens downloads
+PASS 381  Start opens grouped settings
+PASS 382  Dutch size and version in game selection
+PASS 383  version prefix not duplicated
+PASS 384  Main tracks BlueRoms query and visible platform scope accurately
+PASS 385  Main.fetch sends a keyless scoped BlueRoms search with zero /download/ crawl
+PASS 386  Browser.combine keeps BlueRoms on top and adds only missing No-Intro/Redump titles
+PASS 387  reload feeds BlueRoms with the real query and GBA scope and shows the result in the shop
+PASS 388  shop filters out consoles missing from the root folder
+PASS 389  disabling GBA removes it immediately from the shop
+PASS 390  hidden system cannot be selected as active filter and visible platforms toggle is present
+PASS 391  disabled platform blocks browsing its catalogue until re-enabled
+PASS 392  L3 opens the source list without reloading
+PASS 393  BlueRoms is the primary source option and browsing does not start a job
+PASS 394  two back presses restore the same game
+PASS 395  single preference remembered without a panel chooser
+PASS 396  full-window settings without game preview
+PASS 397  one two-position control with an unambiguous active segment
+PASS 398  tapping the active segment is idempotent
+PASS 399  Duo without a connected panel remains a usable single-window store
+PASS 400  one A switches exactly once
+PASS 401  single shelf uses the entire window, without a second panel
+PASS 402  separate cards and reachable toolbar 1920 x 1080
+PASS 403  separate cards and reachable toolbar 1280 x 960
+PASS 404  separate cards and reachable toolbar 1080 x 1920
+PASS 405  separate cards and reachable toolbar 2400 x 1080
+PASS 406  separate cards and reachable toolbar 720 x 1600
+PASS 407  separate cards and reachable toolbar 1280 x 720
+PASS 408  separate cards and reachable toolbar 640 x 640
+PASS 409  16:9 shelf uses six columns at the target density
+PASS 410  selected tile is visible
+PASS 411  dedicated game heading with native actions below on the same page
+PASS 412  opening a tile creates no download
+PASS 413  B preserves selection and page after game details
+PASS 414  More moves to a visible focused option without activating it
+PASS 415  jump to start preserves the menu and does not choose an option
+PASS 416  same active file chooser and same highlight after enabling Duo
+PASS 417  same dialog and focus after return to single, no implicit action
+PASS 418  A selects the highlighted file once without pressing Download
+PASS 419  editor, query and keyboard preserved over display changes
+PASS 420  restored console search stays local before list is loaded
+PASS 421  store search reaches configured sources
+PASS 422  leaving search restores the full browsing query
+PASS 423  stable three-level breadcrumbs
+PASS 424  news disabled with no Pro verification
+PASS 425  back restores selected settings item
+PASS 426  global ZIP switch keeps row and location
+PASS 427  file chooser is a child page
+PASS 428  back does not confirm the first version
+PASS 429  file selection updates page, no download until Download
+PASS 430  touch-mode list gets visible focus before A
+PASS 431  list and controller agree on second option
+PASS 432  one A gesture with repeat activates precisely the visible row once
+PASS 433  no implicit confirmation of follow-up dialog
+PASS 434  B returns to parent without confirming
+PASS 435  input retains editor focus in touch mode
+PASS 436  account linked, choice resumed without automatic submission
+PASS 437  explicit action, then create and status only
+PASS 438  no requestdl before confirming save
+PASS 439  complete flow, CDN redirect through to SAF readback
+PASS 440  saved marker verified against SAF size and name
+PASS 441  missing file no longer marked as saved
+PASS 442  no ZIP ticket before confirmation
+PASS 443  TorBox ZIP only, selected file ID and anonymous CDN hop
+PASS 444  background ZIP choice to SAF, readback and authentic local marker
+PASS 445  no ZIP left on storage
+PASS 446  ScreenScraper route with own synthetic credentials
+PASS 447  ScreenScraper redirect refused
+PASS 448  no third-party query or account bearer
+PASS 449  remember match per version and platform
+PASS 450  manual unlink
+PASS 451  unconfirmed region needs a choice
+PASS 452  verified system and edition
+PASS 453  do not substitute other releases
+PASS 454  empty search suggests a news source only for verified Pro
+PASS 455  Pro suggestion focuses enabled news row
+PASS 456  back to game without submitting anything
+PASS 457  cache miss shown without triggering an order or suggesting unavailable news
+PASS 458  Pro enables the news integration
+PASS 459  open title performs only a scoped index lookup
+PASS 460  same detail page from Download to saved status
+PASS 461  one POST, selected Usenet file, ticket and anonymous verified CDN only
+PASS 462  no account key crosses to the NZB index
+PASS 463  unpacked to the exact ES-DE nds directory and read back
+PASS 464  no archive left and local state verified
+PASS 465  receipt shows actual extracted filename and saved confirmation
+PASS 466  saved path is independent of later folder settings
+PASS 467  mismatched file cannot start automatically
+PASS 468  mismatched size cannot start automatically
+PASS 469  duplicate filename needs a file choice
+PASS 470  never auto-pick a multi-file torrent or news task
+PASS 471  no network request for a file before pressing Download
+PASS 472  one tap to uncompressed GB override, source never contacted
+PASS 473  opening BlueRoms title fetches only public /game/ metadata without credentials
+PASS 474  only TorBox delivers bytes; no secret goes to BlueRoms or CDN; trackers stripped
+PASS 475  BlueRoms ZIP unpacked to SAF and magnet never persisted on Game
+PASS 476  only cache inquiry on game open, no creation
+PASS 477  one torrent request, single game only, no fallback
+PASS 478  no secret sent to delivery server
+PASS 479  cached magnet to exact raw game, SAF verified
+PASS 480  no unneeded archive was written or request left pending
+PASS 481  only cache inquiry on game open, no creation
+PASS 482  one torrent request, single game only, no fallback
+PASS 483  no secret sent to delivery server
+PASS 484  magnet ZIP to exact extracted game, SAF verified
+PASS 485  no unneeded archive was written or request left pending
+PASS 486  only cache inquiry on game open, no creation
+PASS 487  one torrent request, single game only, no fallback
+PASS 488  no secret sent to delivery server
+PASS 489  ambiguous multi-file result stops before requestdl for manual choice
+PASS 490  no unneeded archive was written or request left pending
+PASS 491  only cache inquiry on game open, no creation
+PASS 492  one torrent request, single game only, no fallback
+PASS 493  no secret sent to delivery server
+PASS 494  verified .bin uses only the explicit Atari system folder
+PASS 495  no unneeded archive was written or request left pending
+PASS 496  visible percentage in the download action
+PASS 497  UIDT continues while both app windows are in the background
+PASS 498  Android UIDT service started on API 34+
+PASS 499  stale notification cannot cancel another transfer
+PASS 500  cancel never opens another download
+PASS 501  clean cancel removes part marker
+PASS 502  cancelled file never published
+OK 502 tests

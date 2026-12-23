@@ -84,14 +84,9 @@ final class DavChecks {
                                         CDN.replace("https:", "http:"), CDN.replace("personal-ticket", FAKE)})
             t.rejected("no alternate route on untrusted ticket",
                        () -> open(new Fake(result(JSONObject.quote(bad)))));
-        String row = "{entries:[{title:Example,slug:test,typetag:game,files:[{playable:true,"
-                     + "filename:'files/Puzzle A.gb'}]}]}";
-        Catalog.Game game = Catalog.hub(new JSONObject(row), "HH").get(0);
-        t.ok(game.file.equals(NAME) && game.link.endsWith("test/files/Puzzle%20A.gb") && game.unsupported(),
-             "Homebrew Hub nested file visible, Raw host marked unsupported");
-        t.ok(Catalog.hub(new JSONObject(row.replace("files/", "../")), "HH").isEmpty(), "reject traversal");
-        t.ok(Catalog.hub(new JSONObject(row.replace("files/", "other/")), "HH").isEmpty(),
-             "only files prefix");
+        Catalog.Game raw = new Catalog.Game("Example", "GB", "Raw");
+        raw.link = "https://raw.githubusercontent.com/example/repo/main/Puzzle%20A.gb";
+        t.ok(raw.unsupported(), "Raw GitHub host marked unsupported");
         t.ok(new Updates.Release(Advanced.release(10, 4).put("tag_name", "v2.4.1")).newer("2.4"),
              "OTA recognizes patch after 2.4");
     }

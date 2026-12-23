@@ -9,8 +9,6 @@ import org.json.*;
 
 final class Net {
     static final String API = "https://api.torbox.app/v1/api/";
-    static final String UDB = "https://db.universal-team.net/data/full.json";
-    static final String HUB = "https://hh3.gbdev.io/api/search";
     static final int MB = 1024 * 1024;
     static final class PrivateSource extends IOException {}
     static final class Problem extends IOException {
@@ -147,7 +145,7 @@ final class Net {
         c.setUseCaches(false);
         c.setConnectTimeout(12000);
         c.setReadTimeout(30000);
-        c.setRequestProperty("User-Agent", "DuoDeck/2.5 Android personal");
+        c.setRequestProperty("User-Agent", "DuoDeck/2.6.1 Android personal");
         c.setRequestProperty("Accept-Encoding", "identity");
         if (u.getHost().equals("api.github.com")
                 && u.getPath().matches("/repos/chendo24/DuoDeck/releases/assets/[0-9]+"))
@@ -203,20 +201,11 @@ final class Net {
         transport = t;
     }
     String meta(String endpoint, String key, String query, boolean torznab) throws Exception {
-        return meta(endpoint, key, query, torznab, 1);
-    }
-    String meta(String endpoint, String key, String query, boolean torznab, int page) throws Exception {
-        URI u;
-        if (endpoint.equals(HUB)) {
-            require(key == null && !torznab, "Broninstelling ongeldig.");
-            u = https(HUB + "?typetag=game&page=" + page + "&title=" + enc(query));
-        } else {
-            u = metadata(endpoint, torznab);
-            if (torznab) {
-                require(key != null, "Voer eerst de indexersleutel in.");
-                u = https(endpoint + "?t=search&limit=50&apikey=" + enc(key) + "&q=" + enc(query));
-                key = null;
-            }
+        URI u = metadata(endpoint, torznab);
+        if (torznab) {
+            require(key != null, "Voer eerst de indexersleutel in.");
+            u = https(endpoint + "?t=search&limit=50&apikey=" + enc(key) + "&q=" + enc(query));
+            key = null;
         }
         try (Reply r = transport.send(u, key, null, null)) {
             if (r.status == 401 || r.status == 403)

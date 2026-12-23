@@ -17,16 +17,18 @@ final class Remote extends FrameLayout {
     int position;
     AdapterView.OnItemSelectedListener selection;
     ListView choices;
+    TextView accept;
     BaseAdapter adapter;
     ViewTreeObserver.OnGlobalFocusChangeListener listener;
     final java.util.Map<Button, TextView> buttons = new java.util.HashMap<>();
     static void sync(Main m, boolean upper) {
         AlertDialog d = m.current;
+        SoloPage.sync(m);
         Window w = d.getWindow();
         boolean hide = upper && d.getListView() != null;
         WindowManager.LayoutParams p = w.getAttributes();
         w.getDecorView().setAlpha(hide ? 0 : 1);
-        p.dimAmount = upper ? 0 : .43f;
+        p.dimAmount = upper || SoloPage.get(d) != null ? 0 : .43f;
         if (hide)
             p.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         else
@@ -34,8 +36,16 @@ final class Remote extends FrameLayout {
         w.setAttributes(p);
         if (d.getListView() == null) {
             EditText field = w.getDecorView().findViewWithTag("input");
-            if (field != null)
-                field.setShowSoftInputOnFocus(!upper);
+            if (field != null) {
+                m.sheets.form(d, field, upper);
+                if (field.getShowSoftInputOnFocus() == upper) {
+                    field.setShowSoftInputOnFocus(!upper);
+                    if (upper && field.getWindowInsetsController() != null)
+                        field.getWindowInsetsController().hide(WindowInsets.Type.ime());
+                    else if (!upper)
+                        Sheets.keyboard(field);
+                }
+            }
             android.util.DisplayMetrics metrics = m.getResources().getDisplayMetrics();
             int available = m.getWindowManager().getCurrentWindowMetrics().getBounds().width();
             int width = Math.min(Math.round(metrics.density * (upper ? 648 : 504)),
@@ -73,11 +83,13 @@ final class Remote extends FrameLayout {
         dialog = d;
         density = context.getResources().getDisplayMetrics().density;
         setClickable(true);
-        setBackgroundColor(night ? 0xff0a1525 : 0xffe6f4fb);
+        setBackgroundColor(night ? 0xff0e121b : 0xffeae7df);
         LinearLayout box = new LinearLayout(context);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(18), dp(14), dp(18), dp(12));
-        box.setBackground(round(panel, 32));
+        GradientDrawable boxBg = round(panel, 28);
+        boxBg.setStroke(dp(1), border);
+        box.setBackground(boxBg);
         LayoutParams layout = new LayoutParams(-1, d.getListView() == null ? dp(246) : -1, Gravity.CENTER);
         layout.setMargins(dp(24), dp(20), dp(24), dp(20));
         addView(box, layout);
@@ -137,42 +149,62 @@ final class Remote extends FrameLayout {
                     line.setMinimumHeight(Math.max(dp(52), Math.min(dp(count == 3 ? 136 : 114), cell)));
                     int pad = Math.max(dp(4), Math.min(dp(9), (cell - dp(38)) / 2));
                     line.setPadding(dp(14), pad, dp(14), pad);
-                    GradientDrawable shape = round(hot ? (night ? 0xff144c4d : 0xffd5fff1) : surface, 19);
-                    if (hot)
-                        shape.setStroke(dp(2), tint);
+                    GradientDrawable shape = round(hot ? (night ? 0xff2b161c : 0xfffff1f2) : surface, 18);
+                    shape.setStroke(dp(hot ? 2 : 1), hot ? tint : border);
                     line.setBackground(shape);
+                    if (DisplayChoice.bind(Main.live, dialog, i, line, true))
+                        return line;
                     String action = parts[0].replace("＋   ", "").replace("☆   ", "").replace("★   ", "");
+                    boolean choice = Main.live != null && "Zichtbare platformen".equals(Main.live.currentTitle)
+                            && (action.endsWith("   ·   Aan") || action.endsWith("   ·   Uit"));
+                    boolean on = choice && action.endsWith("   ·   Aan");
+                    String headline = choice ? action.split("   ·   ", 2)[0] : action;
                     boolean primary = i == 0 && Main.live != null && Main.live.store != null
                             && Main.live.store.visible();
                     String kind = primary && Main.live.store.assigned() ? "download" : Sheets.symbol(action);
                     View glyph = new View(context) {
                         protected void onDraw(android.graphics.Canvas c) {
                             int mid = getWidth() / 2;
-                            c.drawCircle(mid, mid, mid - 1, fill(Sheets.tone(kind)));
-                            icon(c, kind, mid, mid, mid * 1.14f, WHITE);
+                            c.drawRoundRect(0, 0, getWidth(), getHeight(), mid * .68f, mid * .68f,
+                                    fill(Sheets.tone(kind)));
+                            icon(c, kind, mid, mid, mid * 1.16f, WHITE);
                         }
                     };
                     line.addView(glyph, dp(38), dp(38));
-                    TextView v = label(action, ink, 18);
-                    v.setPadding(dp(15), 0, dp(6), 0);
+                    LinearLayout copy = new LinearLayout(context);
+                    copy.setOrientation(LinearLayout.VERTICAL);
+                    copy.setPadding(dp(14), 0, dp(6), 0);
+                    TextView v = label(headline, ink, 17);
                     v.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-                    v.setMaxLines(2);
+                    v.setMaxLines(parts.length > 1 && cell >= dp(64) ? 1 : 2);
                     v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    copy.addView(v, -1, -2);
+                    if (parts.length > 1 && cell >= dp(64) && !(primary && Main.live.store.assigned()
+                            && Transfer.current != null)) {
+                        TextView sub = label(parts[1], soft, 12);
+                        sub.setTypeface(body);
+                        sub.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+                        sub.setSingleLine(true);
+                        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                        sub.setPadding(0, dp(2), 0, 0);
+                        copy.addView(sub, -1, -2);
+                    }
                     if (primary && Main.live.store.assigned() && Transfer.current != null) {
-                        LinearLayout progress = new LinearLayout(context);
-                        progress.setOrientation(LinearLayout.VERTICAL);
-                        progress.addView(v, -1, -2);
                         ProgressBar track =
                                 new ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal);
                         track.setProgress(Transfer.current.progress);
                         track.setProgressTintList(android.content.res.ColorStateList.valueOf(tint));
                         LinearLayout.LayoutParams spec = new LinearLayout.LayoutParams(-1, dp(7));
-                        spec.setMargins(dp(15), dp(6), dp(20), 0);
-                        progress.addView(track, spec);
-                        line.addView(progress, new LinearLayout.LayoutParams(0, -2, 1));
-                    } else
-                        line.addView(v, new LinearLayout.LayoutParams(0, -2, 1));
-                    if (primary && (action.equals("Download") || Main.live.store.assigned())) {
+                        spec.setMargins(0, dp(6), dp(14), 0);
+                        copy.addView(track, spec);
+                    }
+                    line.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
+                    if (choice) {
+                        TextView pill = label(on ? "Aan" : "Uit", on ? WHITE : soft, 12);
+                        pill.setBackground(round(on ? OK : Scene.button, 15));
+                        pill.setPadding(dp(10), 0, dp(10), 0);
+                        line.addView(pill, -2, dp(30));
+                    } else if (primary && (action.equals("Download") || Main.live.store.assigned())) {
                         TextView go = label("›", WHITE, 21);
                         go.setBackground(round(SEA, 18));
                         line.addView(go, dp(36), dp(36));
@@ -227,9 +259,9 @@ final class Remote extends FrameLayout {
             header.setText(Main.live.nav.trail(Main.live.nav.page, true));
             String title = Main.live.currentTitle;
             TextView mid = label(title.startsWith("Zoek") ? "Voer je zoekopdracht in."
-                            : title.startsWith("Welkom")
-                            ? "Begin met het startpakket of voeg je eigen bron toe."
-                            : title.equals("Bronnen controleren") || title.equals("Homebrew Plus")
+                            : title.equals("Welkom bij DuoDeck")
+                            ? "BlueRoms staat klaar. Koppel je account bij Integraties."
+                            : title.equals("Bronnen controleren") || title.equals("BlueRoms")
                             ? "Je voegt alleen de lijst toe. Een spel download je zelf vanuit de winkel."
                             : title.startsWith("Lokaal") ? "Controleer de map en bestandsnaam boven."
                             : title.contains("toegang")  ? "Controleer de rechten voordat je verdergaat."
@@ -266,8 +298,10 @@ final class Remote extends FrameLayout {
                         button(row, (choices != null && id == -2 ? "B   " : "") + b.getText().toString(),
                                 id == -1, () -> b.performClick()));
         }
-        if (choices != null)
-            button(row, "A   Bevestigen", true, this::activate);
+        if (choices != null) {
+            accept = button(row, "A   Bevestigen", true, this::activate);
+            profile();
+        }
         listener = (before, after) -> focus();
         dialog.getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener(listener);
         focus();
@@ -345,13 +379,21 @@ final class Remote extends FrameLayout {
             paste.setLayoutParams(spec);
         }
     }
+    void profile() {
+        if (accept == null || !valid())
+            return;
+        boolean pad = Main.live.controls.pad;
+        accept.setVisibility(pad ? VISIBLE : GONE);
+        Button back = dialog.getButton(-2);
+        if (buttons.containsKey(back))
+            buttons.get(back).setText((pad ? "B   " : "‹   ") + back.getText());
+    }
     void focus() {
         for (Button b : buttons.keySet()) {
             TextView v = buttons.get(b);
             boolean yes = b == dialog.getButton(-1);
-            GradientDrawable bg = round(yes ? SEA : Scene.button, 26);
-            if (b.hasFocus())
-                bg.setStroke(dp(3), yes ? MINT : tint);
+            GradientDrawable bg = round(yes ? SEA : Scene.button, 24);
+            bg.setStroke(dp(b.hasFocus() ? 2 : 1), b.hasFocus() ? (yes ? 0xffffb020 : tint) : (yes ? SEA : border));
             v.setBackground(bg);
         }
         if (adapter != null)

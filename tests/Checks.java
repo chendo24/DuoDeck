@@ -41,13 +41,33 @@ public final class Checks extends Instrumentation {
         try {
             Context c = getTargetContext();
             Systems.init(c);
-            Media.init(c);
             if ("yes".equals(opts.getString("ota"))) {
                 new Advanced(this).ota(c);
                 return;
             }
             Guide.init(c);
-            Makers.init(c);
+            if ("yes".equals(opts.getString("blueroms"))) {
+                new BlueRomsChecks(this).unit(c);
+                if ("yes".equals(opts.getString("bluelive")))
+                    new BlueRomsChecks(this).live();
+                finishPassed();
+                return;
+            }
+            if ("yes".equals(opts.getString("blueromsui"))) {
+                Main m = (Main) startActivitySync(
+                        new Intent(c, Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                awaitUi(() -> m.started && m.prefs != null && m.pending == 0, "app ready for BlueRoms integration");
+                new BlueRomsChecks(this).unit(c);
+                new BlueRomsChecks(this).navigation(m);
+                new BlueRomsChecks(this).reload(m);
+                finishPassed();
+                return;
+            }
+            if ("yes".equals(opts.getString("phone"))) {
+                new PhoneChecks(this).run(c);
+                finishPassed();
+                return;
+            }
             if (Build.MODEL.contains("SDK") && FAKE.equals(new Vault(c).get(Vault.ACCOUNT))
                     && Transfer.prefs(c).getString("map.GB", "").contains("DuoDeckTest")) {
                 new Vault(c).remove(Vault.ACCOUNT);
@@ -55,8 +75,10 @@ public final class Checks extends Instrumentation {
                 Transfer.recover(c);
             }
             new StoreChecks(this).contracts(c);
+            new PlatformChecks(this).unit(c);
+            new MagnetChecks(this).contracts();
+            new BlueRomsChecks(this).unit(c);
             checkCatalog(c);
-            checkPlus(c);
             checkBox();
             DavChecks.run(this);
             checkNew(c);
@@ -64,19 +86,31 @@ public final class Checks extends Instrumentation {
             new Advanced(this).run(c);
             if ("yes".equals(opts.getString("live")))
                 checkOnline();
+            if ("yes".equals(opts.getString("bluelive")))
+                new BlueRomsChecks(this).live();
             if ("yes".equals(opts.getString("flow")))
                 checkFlow(c);
-            Bundle b = new Bundle();
-            b.putString("stream", log + "\nOK " + count + " tests\n");
-            finish(-1, b);
+            finishPassed();
         } catch (Throwable failure) {
             Bundle b = new Bundle();
             b.putString("stream",
                     log + "\nFAILED " + failure.getClass().getSimpleName() + " at "
                             + failure.getStackTrace()[0]
-                            + (failure instanceof AssertionError ? " " + failure.getMessage() : ""));
+                            + (failure instanceof AssertionError ? " " + failure.getMessage() : "")
+                            + (failure.getCause() == null ? ""
+                                                          : " cause " + failure.getCause().getClass().getSimpleName()
+                                                                  + " " + failure.getCause().getMessage()
+                                                                  + " at "
+                                                                  + (failure.getCause().getStackTrace().length == 0
+                                                                                ? "?"
+                                                                                : failure.getCause().getStackTrace()[0])));
             finish(1, b);
         }
+    }
+    void finishPassed() {
+        Bundle b = new Bundle();
+        b.putString("stream", log + "\nOK " + count + " tests\n");
+        finish(-1, b);
     }
     static final String FAKE = "test-only-placeholder", HASH = "0123456789012345678901234567890123456789",
                         MAG = "magnet:?xt=urn:btih:" + HASH;
@@ -115,61 +149,34 @@ public final class Checks extends Instrumentation {
         }
     }
     void checkCatalog(Context c) throws Exception {
-        List<Source> src;
-        try (InputStream in = c.getAssets().open("start.json")) {
-            src = pack(new String(read(in, MB), "UTF-8"));
-        }
-        ok(src.size() == 3, "multi-source package");
-        Fake fail = new Fake(redirect("https://example.org/game.gb"));
-        Net isolated = new Net(fail);
-        List<Game> offline = src.get(0).fetch(isolated, null, "");
-        rejected("unavailable source", () -> src.get(1).fetch(isolated, null, ""));
-        ok(fail.urls.size() == 1 && offline.size() == 5 && offline.get(0).available(),
-                "other source remains usable, no redirect");
+        Game one = new Game("Waternet", "GB", "BlueRoms");
+        one.link = "https://test.example/one.gb";
+        Game two = new Game("Waternet", "GBC", "Independent");
+        two.link = "https://test.example/two.gbc";
+        Game nes = new Game("Solar", "NES", "Test");
+        nes.link = "https://test.example/solar.nes";
+        List<Game> offline = Arrays.asList(one, nes);
         List<Group> groups =
                 filter(Arrays.asList(offline, offline), "wATer", "Alles", Collections.emptySet());
         ok(groups.size() == 1 && groups.get(0).choices.size() == 1,
                 "case insensitive search and exact URL deduplication");
-        Game another = new Game("Waternet", "GBC", "Independent");
-        another.link = "https://test.example/different.gbc";
+        Game another = new Game("Waternet", "GB", "Independent");
+        another.link = "https://test.example/different.gb";
         ok(filter(Arrays.asList(offline, Arrays.asList(another)), "Waternet", "Alles", Collections.emptySet())
-                                .get(0)
-                                .choices.size()
-                        == 2,
+                        .get(0).choices.size() == 2,
                 "distinct versions retained");
-        String url = "https://catalog.example/test.json";
-        String catalog = "{version:1,games:[{title:'test',system:'GB'}]}";
-        ok(detect(isolated, UDB, null).get(0).type.equals("universal"), "detect universal link");
-        ok(detect(isolated, "https://catalog.example/api", null).get(0).type.equals("torznab"),
-                "detect Torznab before connection");
-        ok(detect(new Net(new Fake(json(catalog))), url, null).get(0).type.equals("catalog"),
-                "detect online catalogue");
-        ok(detect(new Net(new Fake(json("{version:1,sources:[{type:'homebrew',name:'hub'}]}"))), url, null)
-                        .get(0)
-                        .type.equals("homebrew"),
-                "detect online source pack");
-        ok(detect(isolated, null, catalog).get(0).type.equals("inline"), "detect local catalogue");
         ok(filter(Arrays.asList(offline), "", "NES", Collections.emptySet()).size() == 1, "system filter");
-        ok(filter(Arrays.asList(offline), "", "★", Collections.singleton(offline.get(0).key())).size() == 1,
+        ok(filter(Arrays.asList(offline), "", "★", Collections.singleton(one.key())).size() == 1,
                 "favorites");
-        for (String invalid :
-                new String[] {"{version:2,sources:[]}", "{version:1,sources:[{type:'run',name:'x'}]}",
-                        "{version:1,sources:[{type:'homebrew',name:'x',script:'x'}]}",
-                        "{version:1,sources:[{type:'catalog',name:'x',url:'https://test.org/file.nds'}]}",
-                        "{version:1,sources:[{type:'catalog',name:'x',url:'https://test.org/"
-                                + "games.json?key=x'}]}"})
+        for (String invalid : new String[] {"{version:2,sources:[]}",
+                "{version:1,sources:[{type:'run',name:'x'}]}",
+                "{version:1,sources:[{type:'universal',name:'x'}]}",
+                "{version:1,sources:[{type:'blueroms',name:'BlueRoms',script:'x'}]}",
+                "{version:1,sources:[{type:'torznab',name:'x',url:'https://test.org/api?key=x'}]}"})
             rejected("invalid package", () -> pack(invalid));
         rejected("reject ROM type from metadata endpoint",
-                ()
-                        -> new Net(new Fake(bytes("game")))
-                                .meta("https://test.example/games.json", null, "", false));
-        Fake custom = new Fake(json("{version:1,games:[{title:'test',system:'NES',link:'" + MAG + "'}]}"));
-        Source customSource = pack("{version:1,sources:[{type:'catalog',name:'Private',url:'https://"
-                + "catalog.example/test.json'}]}")
-                                      .get(0);
-        ok(customSource.fetch(new Net(custom), "source-only", "").get(0).link.equals(MAG)
-                        && custom.bearers.get(0).equals("source-only"),
-                "private catalogue with own bearer");
+                () -> new Net(new Fake(bytes("game")))
+                        .meta("https://test.example/games.json", null, "", false));
         String xml = "<rss "
                 + "xmlns:torznab='urn:t'><channel><item><title>A</title><link>https://x.test/file.torrent</"
                 + "link></item><item><title>B</title><torznab:attr name='magneturl' value='" + MAG
@@ -188,90 +195,6 @@ public final class Checks extends Instrumentation {
         } finally {
             v.remove(id);
         }
-    }
-    void checkPlus(Context c) throws Exception {
-        Plus.init(c);
-        Fake empty = new Fake();
-        Net net = new Net(empty);
-        List<Source> src = detect(net, Plus.LINK, null);
-        ok(Plus.original(src) && src.size() == 8 && empty.urls.isEmpty(), "link selects signed local bundle");
-        ok(Plus.accepts(new Intent(Intent.ACTION_VIEW, Uri.parse(Plus.LINK)))
-                        && !Plus.accepts(new Intent(Intent.ACTION_SEND, Uri.parse(Plus.LINK))),
-                "only VIEW of the canonical URI");
-        for (String link : new String[] {Plus.LINK + "?key=0", Plus.LINK + "#x", Plus.LINK + "/",
-                     "duodeck://packs/other", "duodeck://packs:443/homebrew-plus",
-                     "duodeck://a@packs/homebrew-plus", "duodeck://packs/%68omebrew-plus",
-                     "duodeck://packs/homebrew-plus/../homebrew-plus"}) {
-            rejected("invalid pack link", () -> detect(net, link, null));
-            if (Plus.accepts(new Intent(Intent.ACTION_VIEW, Uri.parse(link))))
-                throw new AssertionError("invalid intent");
-        }
-        ok(empty.urls.isEmpty(), "bad links never issue a network request");
-        rejected("pack cannot change index endpoint",
-                ()
-                        -> pack("{version:1,sources:[{name:'OpenEmu',type:'openemu',url:'https://x.test/"
-                                + "a.json'}]}"));
-        List<Game> makers = new ArrayList<>();
-        for (Source s : src)
-            if (s.type.equals("inline"))
-                makers.addAll(s.fetch(net, null, ""));
-        Set<String> projects = new HashSet<>();
-        for (Game g : makers) {
-            Plus.identify(g);
-            projects.add(g.project);
-            if (!release(https(g.link)) || g.bytes <= 0 || !Files.system(g.file).equals(g.system))
-                throw new AssertionError("pinned game");
-        }
-        ok(makers.size() == 42 && projects.size() == 30 && !projects.contains(""),
-                "30 maker projects, 42 reviewed release assets, no API requests at launch");
-        Game g = makers.get(0);
-        String url = "https://github.com/" + g.project + "/releases/";
-        String latest = "{draft:false,prerelease:false,tag_name:'v99',html_url:'" + url
-                + "tag/v99',assets:[{state:'uploaded',name:'" + g.file + "',size:99,browser_download_url:'"
-                + url + "download/v99/" + g.file + "'}]}";
-        Fake versions = new Fake(json(latest));
-        Game fresh = Plus.latest(new Net(versions), g);
-        ok(fresh.version.equals("v99") && fresh.bytes == 99 && fresh.key().equals(g.key())
-                        && versions.urls.equals(Collections.singletonList(
-                                "https://api.github.com/repos/" + g.project + "/releases/latest"))
-                        && versions.bearers.get(0) == null,
-                "one anonymous release check, version updated");
-        for (String bad : new String[] {latest.replace("github.com", "example.com"),
-                     latest.replace("v99", "../x"), latest.replace(g.file, "evil.apk"),
-                     latest.replace("prerelease:false", "prerelease:true"), latest.replace("uploaded", "new"),
-                     latest.replace("size:99", "size:0")})
-            rejected("release mismatch rejected", () -> Plus.latest(new Net(new Fake(json(bad))), g));
-        rejected("GitHub metadata redirects blocked",
-                () -> Plus.latest(new Net(new Fake(redirect("https://example.com/a"))), g));
-        Source oe = src.get(6), ch = src.get(7);
-        List<Game> approved = Plus.selection(oe);
-        Game x = approved.get(0);
-        String xml = "<games><game name=\"" + x.title + "\" system=\"openemu.system.gba\" developer=\""
-                + x.author + "\" file=\"" + x.link + "\"/></games>";
-        ok(Plus.openemu(xml, approved).size() == 1
-                        && Plus.openemu(xml.replace("raw.githubusercontent.com", "wrong.test"), approved)
-                                .isEmpty(),
-                "OpenEmu requires reviewed filename, origin and author");
-        rejected("OpenEmu rejects DTD", () -> Plus.openemu("<!DOCTYPE games>" + xml, approved));
-        Fake mixed = new Fake(redirect("https://x.test/games.xml"),
-                json("{garlicscape:{title:'Into The GarlicScape',platform:'xochip',authors:['nobody']}}"));
-        rejected("index failure independent", () -> oe.fetch(new Net(mixed), null, ""));
-        rejected("changed CHIP-8 author blocked", () -> ch.fetch(new Net(mixed), null, ""));
-        ok(mixed.urls.equals(Arrays.asList(Plus.OPEN, Plus.CHIP)) && mixed.bearers.get(0) == null
-                        && mixed.bearers.get(1) == null && makers.get(0).available(),
-                "fixed public endpoints, no keys, local makers still usable");
-        Game chip = Plus.selection(ch).get(0);
-        ok("CHIP-8".equals(Files.system(chip.file)) && chip.file.endsWith(".ch8")
-                        && new Box.State(new JSONObject(READY.replace("test.gb", chip.file))).files.size()
-                                == 1,
-                "CHIP-8 system and TorBox file selection");
-        Fake failed = new Fake(json("{success:false,error:'UNSUPPORTED_SITE'}"));
-        rejected("TorBox refuses raw CHIP-8 link",
-                () -> new Box(new Net(failed), FAKE).submit(chip.link, null));
-        ok(failed.urls.size() == 1 && failed.urls.get(0).equals(API + "webdl/createwebdownload")
-                        && failed.forms.get(0).contains(enc(chip.link)),
-                "no CHIP-8 origin request or fallback");
-        rejected("HTML is not CHIP-8", () -> Files.validate(utf("<html>"), 6, "sample.ch8"));
     }
     void checkBox() throws Exception {
         for (String invalid :
@@ -396,6 +319,7 @@ public final class Checks extends Instrumentation {
             ContentResolver cr = c.getContentResolver();
             checkRecovery(c, tree);
             new Advanced(this).storage(c, tree);
+            new PlatformChecks(this).saf(c, tree);
             String chip = "test-" + UUID.randomUUID() + ".ch8";
             Box.Item ch8 = new Box.Item(new JSONObject().put("name", chip).put("size", 4).put("id", 1));
             Uri chipUri = Files.save(cr, tree, ch8, bytes("TEST"), p -> {});
@@ -528,7 +452,7 @@ public final class Checks extends Instrumentation {
             actions.getChildAt(1).performClick();
         });
         waitForIdleSync();
-        runOnMainSync(() -> ok(m.current == null, "Later via second screen dismisses welcome"));
+        runOnMainSync(() -> ok(m.current == null, "Terug via second screen dismisses welcome"));
     }
     void checkNavigation(Main m) {
         runOnMainSync(() -> {
@@ -561,7 +485,14 @@ public final class Checks extends Instrumentation {
                 m.focus = -1;
                 m.index = 0;
                 grid.refresh();
-                ok(grid.ambiguous.contains("same"), "display console on matching shortened titles");
+                if (m.dual())
+                    ok(grid.ambiguous.contains("same"), "display console on matching shortened titles");
+                else {
+                    String ds = grid.solo.systemLabel(games.get(0), true, 10, grid.solo.cardW - 8);
+                    String three = grid.solo.systemLabel(games.get(1), true, 10, grid.solo.cardW - 8);
+                    ok(ds.contains("DS") && three.contains("3DS") && !ds.equals(three),
+                            "single screen always labels games with their platform");
+                }
                 press(m, 22);
                 press(m, 20);
                 ok(m.index == grid.cols + 1, "right, down by number of columns");
@@ -645,17 +576,19 @@ public final class Checks extends Instrumentation {
                 return folder;
             }
         };
-        Source publicFeed = new Source(new JSONObject("{name:'Test',type:'universal'}"));
-        Game g = new Game("A/B", "DS", "Test");
+        Source publicFeed = BlueRoms.source();
+        Game g = new Game("A/B", "DS", BlueRoms.NAME);
         g.link = "https://test.example/file.nds?token=hidden";
         g.description = "magnet:?xt=urn:btih:example";
         g.author = "Maker";
+        g.bytes = 123456;
         long stamp = System.currentTimeMillis();
         try {
             Offline.put(isolated, publicFeed.id, Collections.singletonList(g), stamp);
             Offline copy = Offline.get(isolated, publicFeed);
-            ok(copy != null && copy.time == stamp && copy.games.get(0).title.equals("A/B"),
-                    "cold cache retains title and update time");
+            ok(copy != null && copy.time == stamp && copy.games.get(0).title.equals("A/B")
+                            && copy.games.get(0).bytes == 123456,
+                    "cold cache retains title, size and update time");
             ok(!copy.games.get(0).available()
                             && filter(Collections.singletonList(copy.games), "maker", "DS",
                                        Collections.emptySet())
@@ -695,10 +628,10 @@ public final class Checks extends Instrumentation {
                 "offline record cannot initiate a transfer");
         ok(snap.description.isEmpty() && snap.author.isEmpty() && snap.title.equals(g.title),
                 "no credential/link text in snapshot, slash in title retained");
-        ok(Offline.allowed("universal:") && Offline.allowed("homebrew:")
+        ok(Offline.allowed(BlueRoms.ID) && !Offline.allowed("universal:")
                         && !Offline.allowed("catalog:https://test.org") && !Offline.allowed("torznab:")
                         && !Offline.allowed("Mijn torrents"),
-                "public browse feeds only");
+                "only BlueRoms public browse metadata can be cached");
         Game user = new Game("My item", "GB", "TorBox");
         user.ref = new Box.Ref(false, 81);
         ok(Offline.snapshot(Collections.singletonList(user)).isEmpty(), "exclude personal library");
@@ -869,27 +802,11 @@ public final class Checks extends Instrumentation {
         try {
             awaitUi(() -> m.pending == 0 && m.started, "catalogue ready");
             checkNavigation(m);
+            new BlueRomsChecks(this).navigation(m);
+            new BlueRomsChecks(this).reload(m);
+            new PlatformChecks(this).ui(m);
+            new ScreenChecks(this, m).run();
             new StoreChecks(this).navigation(m);
-            if ("yes".equals(opts.getString("plus"))) {
-                List<Source> bundled = Plus.bundle();
-                runOnMainSync(() -> {
-                    String before = pref.getString("sources", "");
-                    int gen = m.generation;
-                    ok(m.missing(bundled).isEmpty(), "plus sources installed");
-                    m.install(bundled);
-                    ok(before.equals(pref.getString("sources", "")) && m.generation == gen,
-                            "repeat install is a no-op");
-                    m.onNewIntent(new Intent(Intent.ACTION_VIEW, Uri.parse(Plus.LINK + "?token=bad")));
-                    ok(m.current == null && gen == m.generation, "invalid warm intent ignored");
-                    m.onNewIntent(new Intent(Intent.ACTION_VIEW, Uri.parse(Plus.LINK)));
-                    ok(m.current != null && m.current.isShowing()
-                                    && m.current.getButton(-1).getText().toString().equals("Sluiten")
-                                    && gen == m.generation,
-                            "known pack shows no activation action");
-                    m.current.dismiss();
-                });
-                awaitUi(() -> m.current == null, "close plus");
-            }
             checkDialogFocus(m);
             if ("yes".equals(opts.getString("dual")))
                 checkWelcome(m);
@@ -943,6 +860,12 @@ public final class Checks extends Instrumentation {
             ok(!Transfer.local(c).contains(g.key()), "missing file no longer marked as saved");
             new Advanced(this).transaction(c, m, tree);
             new StoreChecks(this).auto(c, m, tree);
+            new BlueRomsChecks(this).transferFlow(c, m, tree);
+            MagnetChecks checks = new MagnetChecks(this);
+            checks.transfer(c, m, tree, true, false);
+            checks.transfer(c, m, tree, false, false);
+            checks.transfer(c, m, tree, true, true);
+            checks.transfer(c, m, tree, true, false, true, false);
             checkCancel(c, m, tree);
         } finally {
             runOnMainSync(() -> {
@@ -956,45 +879,6 @@ public final class Checks extends Instrumentation {
     }
     void checkOnline() throws Exception {
         new StoreChecks(this).online(getTargetContext());
-        Net net = new Net(Net.HTTPS);
-        List<Game> ud = universal(new JSONArray(net.meta(UDB, null, "", false)), "DB");
-        ok(ud.size() > 80, "live Universal-DB metadata");
-        List<Source> plus = Plus.bundle();
-        List<List<Game>> feeds = new ArrayList<>();
-        for (Source s : plus) feeds.add(s.fetch(net, null, ""));
-        ok(feeds.get(6).size() == 6 && feeds.get(6).stream().allMatch(Game::available),
-                "live OpenEmu XML, 6 reviewed games");
-        ok(feeds.get(7).size() == 55 && feeds.get(7).stream().allMatch(Game::available),
-                "live CHIP-8 Archive JSON, 55 reviewed games");
-        List<Group> groups = filter(feeds, "", "Alles", Collections.emptySet());
-        ok(groups.size() == 103 && groups.stream().allMatch(row -> row.first().available()),
-                "Homebrew Plus alone, 103 games by title and system");
-        ok(groups.stream().filter(Group::available).count() >= 40
-                        && groups.stream().filter(g -> g.first().unsupported()).noneMatch(Group::available),
-                "unsupported Raw URLs excluded from actionable offers");
-        ok(groups.stream().map(group -> group.first().title).distinct().count() == 90,
-                "90 distinct title strings across 8 systems");
-        ok(filter(feeds, "Delve", "DS", Collections.emptySet()).size() == 1,
-                "search new DS titles independently");
-        List<List<Game>> initial = new ArrayList<>();
-        try (InputStream in = getTargetContext().getAssets().open("start.json")) {
-            for (Source s : pack(new String(read(in, MB), "UTF-8")))
-                initial.add(s.type.equals("universal") ? ud : s.fetch(net, null, ""));
-        }
-        new Advanced(this).art(initial, feeds);
-        int base = filter(initial, "", "Alles", Collections.emptySet()).size();
-        initial.addAll(feeds);
-        int merged = filter(initial, "", "Alles", Collections.emptySet()).size();
-        ok(merged - base == 103, "start pack " + base + ", merged " + merged + ", 103 new groups");
-        if ("yes".equals(opts.getString("github"))) {
-            Game g = feeds.get(0).get(0);
-            Plus.identify(g);
-            Game current = Plus.latest(net, g);
-            ok(current.available() && current.system.equals("DS"), "live GitHub latest release metadata");
-        }
-        List<Game> hh = hub(new JSONObject(net.meta(HUB, null, "Waternet", false)), "HH");
-        ok(!hh.isEmpty() && hh.get(0).available(), "live Homebrew Hub search");
-        JSONObject page = new JSONObject(net.meta(HUB, null, "", false, 2));
-        ok(page.getInt("page_current") == 2, "live Homebrew Hub page 2");
+        new BlueRomsChecks(this).live();
     }
 }

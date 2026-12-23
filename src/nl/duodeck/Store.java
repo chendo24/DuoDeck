@@ -17,7 +17,7 @@ final class Store {
     final Set<String> seen = new HashSet<>();
     final List<String> missed = new ArrayList<>();
     final Game base;
-    Game selected, edition;
+    Game selected, edition, cacheHit;
     AlertDialog dialog;
     int pending, request, alternatives = -1;
     boolean tried, chosen;
@@ -42,13 +42,22 @@ final class Store {
         return m.job != null && m.job.key.equals(base.key());
     }
     boolean hasSources() {
-        return m.libraryEnabled() || m.links.count(false) + m.links.count(true) > 0;
+        return m.libraryEnabled() || m.links.count(false) + m.links.count(true) + BlueRoms.enabled(m) > 0;
+    }
+    boolean platformBlocked() {
+        return !Systems.UNKNOWN.equals(base.system) && !m.platformVisible(base.system);
+    }
+    boolean unsupportedBlue() {
+        return selected != null && selected.blue != null && !BlueRoms.playable(base.system);
     }
     boolean saved() {
         return m.local.contains(base.key());
     }
     static String normalize(String title) {
-        return PUNCT.matcher(title.toLowerCase(Locale.ROOT)).replaceAll("");
+        String folded = java.text.Normalizer.normalize(title.toLowerCase(Locale.ROOT),
+                                       java.text.Normalizer.Form.NFD)
+                                .replaceAll("\\p{M}+", "");
+        return PUNCT.matcher(folded).replaceAll("");
     }
     static String stem(String name) {
         return Files.supported(name) ? name.substring(0, name.lastIndexOf('.')) : name;
@@ -103,11 +112,12 @@ final class Store {
     }
     boolean explicitEdition;
     void add(Game g) {
-        String id = g.ref != null ? g.ref.path() + g.ref.id + "/" + g.file
+        String id = g.blue != null ? "blue:" + g.blue.identity
+                : g.ref != null ? g.ref.path() + g.ref.id + "/" + g.file
                 : g.indexer != null
                 ? g.indexer.sourceId + "/" + (g.indexer.guid == null ? g.indexer.link : g.indexer.guid)
                 : g.link;
-        if (seen.add(id))
+        if (!id.isEmpty() && seen.add(id))
             offers.add(g);
     }
     void result(List<Game> hits, String failed, int gen) {
@@ -135,11 +145,14 @@ final class Store {
         selected = offer;
         chosen = true;
         cache = "";
+        cacheHit = null;
         issue = "";
         Game known = identified(offer);
         if (known != null)
             edition = known;
-        else {
+        else if (offer.blue != null) {
+            edition = offer;
+        } else {
             // Avoid attributing a reference hash or region to a different file.
             edition = new Game(base.title, base.system, provider(offer));
             edition.file = offer.file;
@@ -151,22 +164,52 @@ final class Store {
             m.currentGame = edition;
             Scraper.auto(m, edition);
         }
+        loadBlueDetails();
         availability();
     }
+    void loadBlueDetails() {
+        Game target = edition;
+        if (target == null || target.blue == null || target.offline || target.blue.details != null
+                || m.vault.has(Scraper.key(3)))
+            return;
+        BlueRoms.Offer offer = target.blue;
+        m.async(() -> {
+            try {
+                BlueRoms.Details details = BlueRoms.details(m.net, offer);
+                m.ui.post(() -> {
+                    if (Main.live != m || m.store != this || edition != target)
+                        return;
+                    BlueRoms.applyDetails(target, details);
+                    if (visible() && m.currentGame == target) {
+                        android.view.View v = m.current.getWindow().getDecorView().findViewWithTag("summary");
+                        if (v instanceof android.widget.TextView && !target.description.isEmpty()) {
+                            ((android.widget.TextView) v).setText(target.description);
+                            v.setVisibility(android.view.View.VISIBLE);
+                        }
+                        Media.redraw(m);
+                    }
+                });
+            } catch (Exception ignored) {
+                // Public metadata enrichment is optional and never blocks browsing or downloading.
+            }
+        });
+    }
     void query() {
-        if (pending > 0 || !hasSources())
+        if (pending > 0 || !hasSources() || platformBlocked())
             return;
         tried = true;
         missed.clear();
         int gen = ++request;
         String term = base.title;
         for (Source source : new ArrayList<>(m.sources)) {
-            if (!source.indexer() || !m.enabled(source) || !m.vault.has(source.id))
+            if (!source.searchable() || !m.enabled(source) || source.indexer() && !m.vault.has(source.id))
+                continue;
+            if (BlueRoms.is(source) && !BlueRoms.playable(base.system))
                 continue;
             pending++;
             m.async(() -> {
                 try {
-                    List<Game> hits = m.fetch(source, term);
+                    List<Game> hits = m.fetch(source, term, base.system);
                     m.ui.post(()
                                       -> result(m.sources.contains(source) && m.enabled(source)
                                                       ? hits
@@ -213,6 +256,7 @@ final class Store {
                 Boolean hit = m.accountBox().cached(current.link);
                 m.ui.post(() -> {
                     if (current == selected && hit != null && !assigned()) {
+                        cacheHit = hit ? current : null;
                         cache = hit ? "Direct beschikbaar" : "Eerst ophalen";
                         refresh();
                     }
@@ -281,6 +325,10 @@ final class Store {
             return "Opgeslagen";
         if (m.job != null)
             return "Lopende download";
+        if (platformBlocked())
+            return "Platform verborgen";
+        if (unsupportedBlue())
+            return "Alleen info";
         if (selected != null)
             return issue.isEmpty() ? "Download" : "Probeer opnieuw";
         if (pending > 0)
@@ -305,11 +353,17 @@ final class Store {
             return destination() + "\n" + fileLine();
         if (m.job != null)
             return "Bekijk de huidige taak. Je kunt één spel tegelijk opslaan.";
+        if (platformBlocked())
+            return m.platformReason(base.system) + " Tik om Zichtbare platformen te openen.";
+        if (unsupportedBlue())
+            return "Nog geen ondersteund opslagformaat voor " + Systems.label(base.system) + ".";
         if (!issue.isEmpty())
             return issue;
         if (selected != null) {
-            String file = selected.file.isEmpty() ? selected.title : selected.file;
-            String detail = provider(selected) + "   ·   " + file + Main.size(selected.bytes);
+            String file = selected.file;
+            String detail = file.isEmpty()
+                    ? provider(selected) + Main.size(selected.bytes)
+                    : provider(selected) + "   ·   " + file + Main.size(selected.bytes);
             return detail + "\n" + destination();
         }
         if (pending > 0)
@@ -376,7 +430,8 @@ final class Store {
     }
     void open() {
         m.store = this;
-        if (selected == null && !saved() && m.links.auto())
+        loadBlueDetails();
+        if (selected == null && !saved() && !platformBlocked() && m.links.auto())
             query();
         availability();
         show();
@@ -387,7 +442,7 @@ final class Store {
         actions.clear();
         action(button() + "\n" + message(), this::primary);
         alternatives = -1;
-        if (chosen && (offers.size() > 1 || hasSources() && !saved())) {
+        if (chosen && !platformBlocked() && (offers.size() > 1 || hasSources() && !saved())) {
             alternatives = labels.size();
             action(otherLabel(), this::alternatives);
         }
@@ -398,14 +453,6 @@ final class Store {
                     show();
                 });
         action("Spelinformatie\nBron, uitgave, bestandsnaam en bestemming", this::info);
-        if (group.choices.stream().anyMatch(g -> !g.project.isEmpty()))
-            action("Zoek nieuwere versie\nControleer de officiële uitgave van de maker.",
-                    ()
-                            -> m.latest(group.choices.stream()
-                                                .filter(g -> !g.project.isEmpty())
-                                                .findFirst()
-                                                .get(),
-                                    group));
         dialog = m.choices(Scene.displayTitle(edition), edition, labels, Collections.emptySet(),
                 i -> actions.get(i).run(), this::show);
         Scraper.auto(m, edition);
@@ -491,6 +538,13 @@ final class Store {
                     base.title + "\n" + destination() + "\n" + fileLine()
                             + "\n\nControleer de bestanden bij een verwisselde SD-kaart.",
                     "Sluiten", () -> {});
+        } else if (platformBlocked()) {
+            m.platforms.visibleMenu("");
+        } else if (unsupportedBlue()) {
+            m.confirm("Alleen informatie",
+                    "Voor " + Systems.label(base.system) + " is nog geen ondersteunde systeemmap "
+                            + "of opslagformaat ingesteld.",
+                    "Sluiten", () -> {});
         } else if (selected != null) {
             if (!m.vault.has(Vault.ACCOUNT)) {
                 m.account(this::show);
@@ -499,6 +553,7 @@ final class Store {
             if (base.system.equals(Systems.UNKNOWN)) {
                 m.systems(code -> {
                     require(!Systems.UNKNOWN.equals(code), "Kies het systeem van dit spel.");
+                    require(m.platformVisible(code), m.platformReason(code));
                     if (!selected.file.isEmpty())
                         require(Systems.fits(code, selected.file), "Bestand past niet bij dit systeem.");
                     begin(code);
@@ -520,8 +575,20 @@ final class Store {
     void begin(String system) {
         if (m.job != null || m.store != this || !m.vault.has(Vault.ACCOUNT))
             return;
+        if (!Systems.hasFolder(system) || !m.platformVisible(system)) {
+            issue = m.platformReason(system);
+            show();
+            return;
+        }
         if (!m.prefs.contains("map." + system) && !m.prefs.contains("map." + Systems.ROOT)) {
-            m.afterFolder = () -> begin(system);
+            m.afterFolder = () -> m.scanRoot(false, () -> {
+                if (m.store == this) {
+                    if (m.platformVisible(system))
+                        begin(system);
+                    else
+                        show();
+                }
+            });
             m.folder(Systems.ROOT);
             return;
         }
@@ -538,6 +605,7 @@ final class Store {
                 && Systems.fits(system, edition.file))
             task.romSha1 = edition.sha1;
         task.automatic = true;
+        task.cacheHit = cacheHit == selected;
         m.job = task;
         show();
         task.start(selected, null);
