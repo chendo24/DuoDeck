@@ -626,12 +626,48 @@ public final class Checks extends Instrumentation {
                         "Select opens accordion Downloads manager");
                 press(m, 97);
                 press(m, 108);
-                ok(m.current.isShowing() && m.current.getListView().getCount() == 4
+                ok(m.current.isShowing() && m.current.getListView().getCount() == 5
                                 && "Instellingen".equals(m.currentTitle)
-                                && m.current.getListView().getItemAtPosition(0).toString().startsWith(
-                                        "TorBox"),
-                        "Start opens streamlined 4-row BlueRoms + TorBox settings");
+                                && m.current.getListView().getItemAtPosition(0).toString().startsWith("TorBox")
+                                && m.current.getListView().getItemAtPosition(1).toString().startsWith("Bronnen"),
+                        "Start opens streamlined 5-row settings with dedicated Bronnen tab");
                 press(m, 97);
+                // Regression #5: Dedicated Bronnen tab lists all 3 built-in FMHY ROM sources with Aan/Uit state
+                m.sourcesSettings();
+                ok("Bronnen".equals(m.currentTitle) && m.current.getListView().getCount() == 4
+                                && m.current.getListView().getItemAtPosition(0).toString().contains("BlueRoms")
+                                && m.current.getListView().getItemAtPosition(1).toString().contains("Retrostic")
+                                && m.current.getListView().getItemAtPosition(2).toString().contains("Internet Archive"),
+                        "Bronnen tab lists BlueRoms, Retrostic and Internet Archive toggles");
+                press(m, 97);
+                // Regression #6: Zero-flash favorite toggle keeps the EXACT same AlertDialog instance open!
+                if (!m.rows.isEmpty()) {
+                    m.open();
+                    android.app.AlertDialog storeDlg = m.current;
+                    boolean wasStar = m.stars.contains(m.store.base.key());
+                    m.store.toggleFavorite();
+                    ok(m.current == storeDlg && m.current.isShowing()
+                                    && m.stars.contains(m.store.base.key()) != wasStar,
+                            "toggling favorite updates UI in-place with zero dialog recreation or black flash");
+                    m.store.toggleFavorite(); // restore original star state
+                    press(m, 97);
+                }
+                // Regression #7: Cinematic MediaLightbox responds to L1/R1 and B from controller
+                MediaLightbox.open(m, Arrays.asList(
+                        "https://www.blueroms.ws/static/game/1/imgs/screenshots/screenshot1.png",
+                        "https://www.blueroms.ws/static/game/1/imgs/screenshots/screenshot2.png",
+                        "https://www.blueroms.ws/static/game/1/imgs/screenshots/screenshot3.png"),
+                        0, "Lightbox Check", null);
+                ok(MediaLightbox.active != null && MediaLightbox.active.index == 0,
+                        "MediaLightbox opens edge-to-edge on index 0");
+                press(m, 103);
+                ok(MediaLightbox.active != null && MediaLightbox.active.index == 1,
+                        "R1 steps forward in MediaLightbox");
+                press(m, 102);
+                ok(MediaLightbox.active != null && MediaLightbox.active.index == 0,
+                        "L1 steps backward in MediaLightbox");
+                press(m, 97);
+                ok(MediaLightbox.active == null, "B dismisses MediaLightbox cleanly");
                 if (m.dual()) {
                     // Duo Regression #1: Systemen list scrolls past 12+ rows via DPAD_DOWN
                     m.platforms.browse("");
@@ -642,18 +678,29 @@ public final class Checks extends Instrumentation {
                         press(m, 20);
                     ok(sysR.position == 12, "Systemen D-pad scrolls smoothly to item 12+");
                     press(m, 97);
-                    // Duo Regression #2: 1 single DPAD_DOWN from last row (Updates) reaches Terug!
-                    m.settings();
-                    Remote setR = (Remote) m.second.getChildAt(0);
-                    int lastIdx = setR.choices.getCount() - 1;
-                    setR.moveTo(lastIdx);
-                    press(m, 20);
-                    ok(setR.buttonFocus == 0,
-                            "single DPAD_DOWN from last row immediately focuses Terug");
-                    press(m, 19);
-                    ok(setR.buttonFocus == -1 && setR.position == lastIdx,
-                            "single DPAD_UP returns immediately from Terug to last row");
-                    press(m, 97);
+                    // Duo Regression #2: 1 single DPAD_DOWN from last row (Updates) reaches Terug, DPAD_RIGHT clearly highlights Bevestigen!
+                    boolean prevPad = m.controls.pad;
+                    try {
+                        m.controls.pad = true;
+                        m.settings();
+                        Remote setR = (Remote) m.second.getChildAt(0);
+                        int lastIdx = setR.choices.getCount() - 1;
+                        setR.moveTo(lastIdx);
+                        press(m, 20);
+                        ok(setR.buttonFocus == 0,
+                                "single DPAD_DOWN from last row immediately focuses Terug");
+                        press(m, 22);
+                        ok(setR.buttonFocus == 1 && setR.accept != null && setR.accept.getScaleX() > 1.0f,
+                                "DPAD_RIGHT unmistakably focuses and lifts A Bevestigen button");
+                        press(m, 21);
+                        ok(setR.buttonFocus == 0, "DPAD_LEFT returns clearly to B Terug");
+                        press(m, 19);
+                        ok(setR.buttonFocus == -1 && setR.position == lastIdx,
+                                "single DPAD_UP returns immediately from Terug to last row");
+                        press(m, 97);
+                    } finally {
+                        m.controls.pad = prevPad;
+                    }
                     // Duo Regression #3: Confirm dialog (Handmatig bijwerken) switches Terug <-> Browser without gray focus freeze!
                     m.confirm("Handmatig bijwerken", "Testtekst", "Browser", () -> {});
                     Remote cfmR = (Remote) m.second.getChildAt(0);
@@ -714,12 +761,14 @@ public final class Checks extends Instrumentation {
                     else
                         m.prefs.edit().putString("historyList", oldHist).commit();
                 }
-                // Regression #5: LoadingOverlay shows & dismisses cleanly without disturbing m.current!
+                // Regression #5: LoadingOverlay shows synchronized Duo combo & Solo theatre without disturbing m.current!
                 LoadingOverlay.Handle lh = LoadingOverlay.show(m, "Test laden…", "Even geduld");
+                if (m.dual() && m.second != null)
+                    m.second.refresh(); // Verify DeckView.buttons() preserves busyOverlay when a menu dialog dismisses!
                 ok(m.busyDialog != null && m.busyDialog.isShowing()
                                 && (m.current == null || !m.current.isShowing())
-                                && (!m.dual() || m.second.findViewWithTag("busyOverlay") != null),
-                        "LoadingOverlay displays animated spinner modal (and Duo veil) without modifying m.current");
+                                && (!m.dual() || m.second.findViewWithTag("busyOverlay") instanceof LoadingOverlay.DuoBottomLoaderView),
+                        "LoadingOverlay displays synchronized Duo combo (and survives second.refresh()) without modifying m.current");
                 lh.dismiss();
                 ok(m.busyDialog == null && (!m.dual() || m.second.findViewWithTag("busyOverlay") == null),
                         "LoadingOverlay dismisses cleanly on both screens");
@@ -735,9 +784,9 @@ public final class Checks extends Instrumentation {
                         press(m, 103); // R1
                         visited.add(m.filter);
                     }
-                    ok(visited.equals(Arrays.asList("DS", "3DS", "GBA", "SNES", "N64", "GC"))
+                    ok(visited.equals(Arrays.asList("DS", "3DS", "GBA", "GBC", "GB", "NES"))
                                     && m.cycleFilters().size() == totalSystems,
-                            "R1 cycles logically DS -> 3DS -> GBA -> SNES -> N64 -> GC without shrinking (" + visited + ")");
+                            "R1 cycles logically DS -> 3DS -> GBA -> GBC -> GB -> NES without shrinking (" + visited + ")");
                     for (int step = 0; step < 6; step++)
                         press(m, 102); // L1
                     ok("Alles".equals(m.filter), "L1 reverses cleanly back to Alles");

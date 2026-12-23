@@ -19,7 +19,7 @@ final class Store {
     final Game base;
     Game selected, edition, cacheHit;
     AlertDialog dialog;
-    int pending, request, alternatives = -1;
+    int pending, request, alternatives = -1, favIndex = -1;
     boolean tried, chosen, blueLoading;
     String issue = "", cache = "";
     Store(Main m, Group group) {
@@ -42,7 +42,7 @@ final class Store {
         return m.job != null && m.job.key.equals(base.key());
     }
     boolean hasSources() {
-        return m.libraryEnabled() || m.links.count(false) + m.links.count(true) + BlueRoms.enabled(m) > 0;
+        return m.libraryEnabled() || m.links.count(false) + m.links.count(true) + m.activeRomSourceCount() > 0;
     }
     boolean platformBlocked() {
         return !Systems.UNKNOWN.equals(base.system) && !m.platformVisible(base.system);
@@ -113,6 +113,8 @@ final class Store {
     boolean explicitEdition;
     void add(Game g) {
         String id = g.blue != null ? "blue:" + g.blue.identity
+                : g.retrostic != null ? "retrostic:" + g.retrostic.identity()
+                : g.archive != null ? "archive:" + g.archive.identifier
                 : g.ref != null ? g.ref.path() + g.ref.id + "/" + g.file
                 : g.indexer != null
                 ? g.indexer.sourceId + "/" + (g.indexer.guid == null ? g.indexer.link : g.indexer.guid)
@@ -241,6 +243,10 @@ final class Store {
             if (!source.searchable() || !m.enabled(source) || source.indexer() && !m.vault.has(source.id))
                 continue;
             if (BlueRoms.is(source) && !BlueRoms.playable(base.system))
+                continue;
+            if (Retrostic.is(source) && !Retrostic.supported(base.system))
+                continue;
+            if (ArchiveRoms.is(source) && !ArchiveRoms.supported(base.system))
                 continue;
             pending++;
             m.async(() -> {
@@ -476,24 +482,44 @@ final class Store {
         availability();
         show();
     }
+    String favoriteLabel() {
+        return (m.stars.contains(base.key()) ? "In favorieten" : "Bewaar als favoriet")
+                + "\nSnelle toegang via het hartje.";
+    }
+    /** Toggles favorite completely in-place — NEVER dismisses or recreates the active dialog (zero black flash!). */
+    void toggleFavorite() {
+        m.favorite(base);
+        if (!visible())
+            return;
+        if (favIndex >= 0 && favIndex < labels.size())
+            labels.set(favIndex, favoriteLabel());
+        BaseAdapter ad = SoloPage.unwrap(dialog.getListView());
+        if (ad != null)
+            ad.notifyDataSetChanged();
+        SoloPage page = SoloPage.get(dialog);
+        if (page != null)
+            page.updateFav();
+        if (m.second != null && m.second.getChildAt(0) instanceof Remote)
+            ((Remote) m.second.getChildAt(0)).rebuildStoreDeck();
+        if (m.primary != null && m.primary.getChildAt(0) instanceof ContextCard)
+            m.primary.getChildAt(0).invalidate();
+        Media.redraw(m);
+    }
     void show() {
         m.store = this;
         labels.clear();
         actions.clear();
         action(button() + "\n" + message(), this::primary);
         alternatives = -1;
+        favIndex = -1;
         boolean pureTouchStore = !m.dual() && !m.controls.pad;
         if (chosen && !platformBlocked() && offers.size() > 1) {
             alternatives = labels.size();
             action(otherLabel(), this::alternatives);
         }
         if (!pureTouchStore) {
-            action((m.stars.contains(base.key()) ? "In favorieten" : "Bewaar als favoriet")
-                            + "\nSnelle toegang via het hartje.",
-                    () -> {
-                        m.favorite(base);
-                        show();
-                    });
+            favIndex = labels.size();
+            action(favoriteLabel(), this::toggleFavorite);
             action("Bestand, map & opties\n" + Systems.path(m.prefs, base.system) + " · ZIP", this::info);
         }
         dialog = m.choices(Scene.displayTitle(edition), edition, labels, Collections.emptySet(),
@@ -661,7 +687,7 @@ final class Store {
                 && Systems.fits(system, edition.file))
             task.romSha1 = edition.sha1;
         task.automatic = true;
-        task.approxSize = selected.blue != null;
+        task.approxSize = selected.blue != null || selected.retrostic != null || selected.archive != null;
         task.cacheHit = cacheHit == selected;
         m.job = task;
         show();

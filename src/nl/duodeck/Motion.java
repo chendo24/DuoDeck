@@ -2,10 +2,12 @@ package nl.duodeck;
 
 import android.animation.ValueAnimator;
 import android.graphics.*;
+import android.os.SystemClock;
 import android.view.*;
 import android.view.animation.Interpolator;
 import android.view.animation.OvershootInterpolator;
 import android.view.animation.PathInterpolator;
+import android.widget.AbsListView;
 
 /** Material Design 3 motion tokens, tactile press springs and silky scroll edge fades. */
 final class Motion {
@@ -28,6 +30,234 @@ final class Motion {
             for (int i = 0; i < g.getChildCount(); i++)
                 noFocusHighlight(g.getChildAt(i));
         }
+    }
+
+    /** Configures silky low-friction modern touch flinging on any ListView or GridView. */
+    static void tuneScroll(AbsListView list) {
+        if (list == null)
+            return;
+        list.setSmoothScrollbarEnabled(true);
+        list.setFriction(ViewConfiguration.getScrollFriction() * 0.60f);
+        list.setVelocityScale(1.18f);
+        list.setScrollingCacheEnabled(false);
+        list.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+    }
+
+    /**
+     * Critically-damped 60/120Hz VSync physics scroller for ListView & GridView.
+     * Replaces harsh 1-frame scrollListBy/setSelectionFromTop teleports with silky console gliding,
+     * dynamic lookahead framing, and instant yield to user touch drags.
+     */
+    static final class ListGlide {
+        final AbsListView list;
+        final Runnable onStep;
+        int targetPos = -1, lookaheadPx, topPx;
+        boolean toTopMode, running;
+        float carry;
+        long lastMs;
+        Runnable doneCallback;
+
+        ListGlide(AbsListView view, Runnable stepHook) {
+            list = view;
+            onStep = stepHook;
+            tuneScroll(view);
+        }
+
+        void cancel() {
+            running = false;
+            carry = 0f;
+            doneCallback = null;
+            list.removeCallbacks(ticker);
+        }
+
+        void reveal(int pos, int lookahead) {
+            int count = list.getCount();
+            if (count <= 0)
+                return;
+            int clamped = Math.max(0, Math.min(count - 1, pos));
+            doneCallback = null;
+            if (!enabled() || list.getHeight() <= 1 || list.getChildCount() == 0) {
+                cancel();
+                jumpReveal(clamped, lookahead);
+                return;
+            }
+            targetPos = clamped;
+            lookaheadPx = Math.max(0, lookahead);
+            toTopMode = false;
+            start();
+        }
+
+        void toTop(int pos, int topOffset, Runnable onDone) {
+            int count = list.getCount();
+            if (count <= 0) {
+                if (onDone != null)
+                    onDone.run();
+                return;
+            }
+            int clamped = Math.max(0, Math.min(count - 1, pos));
+            if (!enabled() || list.getHeight() <= 1 || list.getChildCount() == 0) {
+                cancel();
+                list.setSelection(clamped);
+                if (onDone != null)
+                    onDone.run();
+                return;
+            }
+            targetPos = clamped;
+            topPx = topOffset;
+            toTopMode = true;
+            doneCallback = onDone;
+            start();
+        }
+
+        private void start() {
+            if (!running) {
+                running = true;
+                carry = 0f;
+                lastMs = SystemClock.uptimeMillis();
+                list.postOnAnimation(ticker);
+            }
+        }
+
+        private void jumpReveal(int clamped, int margin) {
+            int first = list.getFirstVisiblePosition();
+            int last = list.getLastVisiblePosition();
+            if (list.getChildCount() == 0 || list.getHeight() <= 1) {
+                list.setSelection(clamped);
+                return;
+            }
+            if (clamped >= first && clamped <= last) {
+                View child = list.getChildAt(clamped - first);
+                if (child != null) {
+                    if (child.getTop() < margin)
+                        list.scrollListBy(child.getTop() - margin);
+                    else if (child.getBottom() > list.getHeight() - margin)
+                        list.scrollListBy(child.getBottom() - (list.getHeight() - margin));
+                }
+            } else {
+                int rowH = Math.max(48, list.getChildAt(0).getHeight());
+                int y = clamped > last ? Math.max(margin, list.getHeight() - rowH - margin) : margin;
+                if (list instanceof android.widget.ListView)
+                    ((android.widget.ListView) list).setSelectionFromTop(clamped, y);
+                else
+                    list.setSelection(clamped);
+            }
+            if (onStep != null)
+                onStep.run();
+        }
+
+        private final Runnable ticker = new Runnable() {
+            public void run() {
+                if (!running || !list.isAttachedToWindow() || list.getHeight() <= 1 || list.getChildCount() == 0) {
+                    cancel();
+                    return;
+                }
+                int count = list.getCount();
+                if (targetPos < 0 || targetPos >= count) {
+                    cancel();
+                    return;
+                }
+                long now = SystemClock.uptimeMillis();
+                float dt = Math.max(0.004f, Math.min(0.050f, (now - lastMs) / 1000f));
+                lastMs = now;
+
+                int h = list.getHeight();
+                int first = list.getFirstVisiblePosition();
+                int last = list.getLastVisiblePosition();
+                int rowH = Math.max(48, list.getChildAt(0).getHeight());
+                int margin = toTopMode ? 0 : Math.min(lookaheadPx, Math.max(0, (h - rowH) / 2));
+
+                // If target is far off-screen (> 3 rows away), close the gap cleanly so arrival glides smoothly!
+                if (targetPos > last + 3) {
+                    int hop = Math.max(first, targetPos - 2);
+                    if (list instanceof android.widget.ListView)
+                        ((android.widget.ListView) list).setSelectionFromTop(hop, Math.max(0, h - rowH * 2));
+                    else
+                        list.setSelection(hop);
+                    first = list.getFirstVisiblePosition();
+                    last = list.getLastVisiblePosition();
+                } else if (targetPos < first - 3) {
+                    int hop = Math.min(count - 1, targetPos + 2);
+                    if (list instanceof android.widget.ListView)
+                        ((android.widget.ListView) list).setSelectionFromTop(hop, rowH);
+                    else
+                        list.setSelection(hop);
+                    first = list.getFirstVisiblePosition();
+                    last = list.getLastVisiblePosition();
+                }
+
+                float dy;
+                if (targetPos >= first && targetPos <= last) {
+                    View child = list.getChildAt(targetPos - first);
+                    if (child == null) {
+                        finish();
+                        return;
+                    }
+                    if (toTopMode) {
+                        dy = child.getTop() - topPx;
+                    } else if (child.getTop() < margin) {
+                        dy = child.getTop() - margin;
+                    } else if (child.getBottom() > h - margin) {
+                        dy = child.getBottom() - (h - margin);
+                    } else {
+                        finish();
+                        return;
+                    }
+                } else if (targetPos > last) {
+                    View tail = list.getChildAt(list.getChildCount() - 1);
+                    int rowsBeyond = targetPos - last;
+                    dy = (tail.getBottom() - (h - margin)) + rowsBeyond * rowH;
+                    if (dy < 8f)
+                        dy = rowH;
+                } else {
+                    View head = list.getChildAt(0);
+                    int rowsBefore = first - targetPos;
+                    dy = (head.getTop() - margin) - rowsBefore * rowH;
+                    if (dy > -8f)
+                        dy = -rowH;
+                }
+
+                if (Math.abs(dy) <= 1.5f) {
+                    int finalPx = Math.round(dy);
+                    if (finalPx != 0)
+                        list.scrollListBy(finalPx);
+                    finish();
+                    return;
+                }
+
+                float k = 1f - (float) Math.exp(-dt * 18.5f);
+                float raw = dy * k + carry;
+                int step = Math.round(raw);
+                carry = raw - step;
+                if (step == 0)
+                    step = dy > 0 ? 1 : -1;
+                int maxStep = Math.max(rowH, h / 2);
+                step = Math.max(-maxStep, Math.min(maxStep, step));
+
+                int beforeFirst = list.getFirstVisiblePosition();
+                int beforeTop = list.getChildAt(0).getTop();
+                list.scrollListBy(step);
+                if (onStep != null)
+                    onStep.run();
+                if (list.getChildCount() == 0
+                        || (list.getFirstVisiblePosition() == beforeFirst
+                                && list.getChildAt(0).getTop() == beforeTop)) {
+                    finish();
+                    return;
+                }
+                list.postOnAnimation(this);
+            }
+
+            private void finish() {
+                Runnable cb = doneCallback;
+                running = false;
+                carry = 0f;
+                doneCallback = null;
+                if (onStep != null)
+                    onStep.run();
+                if (cb != null)
+                    cb.run();
+            }
+        };
     }
 
     /** Critically damped cubic ease-out for alpha/color effects (never overshoots past 1). */

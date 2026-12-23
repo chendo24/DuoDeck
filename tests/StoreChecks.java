@@ -251,7 +251,7 @@ final class StoreChecks {
         });
         t.runOnMainSync(m::settings);
         t.awaitUi(() -> t.visibleRow(m, 0), "settings focused");
-        t.tapChoice(m, 1);
+        t.tapChoice(m, 2);
         t.awaitUi(() -> m.currentTitle.startsWith("Opslag"), "storage preferences");
         t.ok(m.nav.trail(m.nav.page, true).equals("Winkel   ›   Instellingen   ›   Opslag en uitpakken"),
                 "stable three-level breadcrumbs");
@@ -269,7 +269,7 @@ final class StoreChecks {
                 m.prefs.edit().remove("unzip").apply();
         }
         back(m);
-        t.awaitUi(() -> m.currentTitle.equals("Instellingen") && t.visibleRow(m, 1), "return to storage row");
+        t.awaitUi(() -> m.currentTitle.equals("Instellingen") && t.visibleRow(m, 2), "return to storage row");
         back(m);
         t.awaitUi(() -> m.current == null, "close settings");
         Game one = new Game("Example", "DS", "Demo");

@@ -16,9 +16,10 @@ DuoDeck release-installaties op Android 16 AVD
 2.9.0 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 2.10.0 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 2.10.1 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+2.10.2 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 
-Definitieve build 2.10.1:
-SHA-256 van dist/DuoDeck.apk  458cd2d8562e3fdcfec1c4d61e586740f24d19e5c4a3a53a2cadf0afa6260bb8
-Android 16 via adb install -r  versionName 2.10.1  versionCode 21  (2.786.874 bytes)
+Definitieve build 2.10.2:
+SHA-256 van dist/DuoDeck.apk  c8016a925ad8fff9ce08fe0ff35ac8544b51f05118c715d284a4fae00d27fb0f
+Android 16 via adb install -r  versionName 2.10.2  versionCode 22  (2.811.450 bytes)
 Uitlijning 16 KiB (zipalign -c -P 16 -v 4), voorwaartse ZIP-paden (0 backslashes) en APK Signature Scheme v3 gecontroleerd.
-Suites op definitieve build: Deck36 dual OK 502 tests (incl. live BlueRoms + live GitHub-OTA + echte InputDispatcher Bladeren scroll + Handmatig bijwerken zonder grijze waas + holle focuscursor + logische L1/R1 over 22 BlueRoms-consoles + SmoothBar + voltooide downloads wissen + LoadingOverlay), Deck36 single OK 478 tests, DuoSolo26 phone OK 22 tests.
+Suites op definitieve build: Deck36 dual OK 516 tests (incl. live BlueRoms + live GitHub-OTA + Retrostic/Internet Archive + Instellingen › Bronnen + nul-flits Favorieten + MediaLightbox L1/R1/B + 2-schermen combo LoadingOverlay + B Terug/A Bevestigen focuslift + 34-console L1/R1 + L2/R2 naast spellen + 60/120Hz ListGlide), Deck36 single OK 489 tests, DuoSolo26 phone OK 22 tests.

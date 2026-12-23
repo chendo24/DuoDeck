@@ -15,6 +15,7 @@ import java.util.*;
 final class ListShelf extends ListView {
     final DeckView host;
     final Main m;
+    final Motion.ListGlide glide;
     List<Group> data = Collections.emptyList();
     int cellHeight, firstPos, firstOffset;
     int pendingPos = -1, pendingTop;
@@ -34,7 +35,10 @@ final class ListShelf extends ListView {
         setVerticalFadingEdgeEnabled(true);
         setFadingEdgeLength(Math.round(28 * view.getResources().getDisplayMetrics().density));
         setClipToPadding(false);
-        setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
+        glide = new Motion.ListGlide(this, () -> {
+            snapshot();
+            host.invalidate();
+        });
         setAdapter(adapter);
         setOnItemClickListener((parent, child, pos, id) -> {
             if (valid(pos))
@@ -50,7 +54,7 @@ final class ListShelf extends ListView {
             int lastFadeBucket = -1;
             public void onScroll(AbsListView view, int first, int visible, int total) {
                 int px = scrollOffsetPx();
-                int bucket = Math.min(12, px / 6) * 2 + (canScrollDown() ? 1 : 0);
+                int bucket = Math.min(5, px / 12) * 2 + (canScrollDown() ? 1 : 0);
                 if (bucket != lastFadeBucket) {
                     lastFadeBucket = bucket;
                     host.invalidate();
@@ -59,6 +63,8 @@ final class ListShelf extends ListView {
                     m.loadMoreBlue();
             }
             public void onScrollStateChanged(AbsListView view, int state) {
+                if (state == SCROLL_STATE_TOUCH_SCROLL)
+                    glide.cancel();
                 scrolling = state != SCROLL_STATE_IDLE;
                 if (!scrolling) {
                     snapshot();
@@ -174,17 +180,8 @@ final class ListShelf extends ListView {
     void reveal(int pos) {
         if (!valid(pos) || scrolling)
             return;
-        View child = getChildAt(pos - getFirstVisiblePosition());
-        int margin = Math.max(cellHeight / 2, Math.round(16 * host.getResources().getDisplayMetrics().density));
-        if (child == null) {
-            setSelectionFromTop(pos, Math.max(margin, (getHeight() - cellHeight) / 3));
-        } else if (child.getTop() < margin) {
-            scrollListBy(child.getTop() - margin);
-            snapshot();
-        } else if (child.getBottom() > getHeight() - margin) {
-            scrollListBy(child.getBottom() - (getHeight() - margin));
-            snapshot();
-        }
+        int lookahead = Math.max(cellHeight / 2, Math.round(20 * host.getResources().getDisplayMetrics().density));
+        glide.reveal(pos, lookahead);
         if (pos >= data.size() - 5 && m.canLoadMoreBlue())
             m.loadMoreBlue();
         redraw();
@@ -198,6 +195,7 @@ final class ListShelf extends ListView {
 
     @Override
     protected void onDetachedFromWindow() {
+        glide.cancel();
         snapshot();
         bound = false;
         hasPending = false;
@@ -219,7 +217,15 @@ final class ListShelf extends ListView {
             rv.position = i;
             Game g = getItem(i).first();
             rv.setContentDescription(host.label(g));
-            rv.setLayoutParams(new AbsListView.LayoutParams(-1, cellHeight));
+            ViewGroup.LayoutParams lp = rv.getLayoutParams();
+            if (lp instanceof AbsListView.LayoutParams) {
+                if (lp.height != cellHeight) {
+                    lp.height = cellHeight;
+                    rv.setLayoutParams(lp);
+                }
+            } else {
+                rv.setLayoutParams(new AbsListView.LayoutParams(-1, cellHeight));
+            }
             Media.load(m, g);
             return rv;
         }

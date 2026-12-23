@@ -57,7 +57,7 @@ final class ScreenChecks {
     void menu() {
         t.runOnMainSync(m::settings);
         t.awaitUi(() -> focused(0), "open settings for display switch");
-        t.tapChoice(m, 2);
+        t.tapChoice(m, 3);
         t.awaitUi(() -> m.current == m.modeDialog && focused(0), "appearance page");
         press(KeyEvent.KEYCODE_DPAD_LEFT);
         t.awaitUi(() -> !m.duoMode() && !m.dual() && focused(0), "one screen via D-pad");
@@ -105,7 +105,7 @@ final class ScreenChecks {
         }
         t.ok(SoloPage.get(m.current) != null && !m.dual(), "one A switches exactly once");
         press(KeyEvent.KEYCODE_BUTTON_B);
-        t.awaitUi(() -> focused(2) && m.currentTitle.equals("Instellingen"), "restore appearance row");
+        t.awaitUi(() -> focused(3) && m.currentTitle.equals("Instellingen"), "restore appearance row");
         t.runOnMainSync(() -> SoloPage.get(m.current).back.performClick());
         t.awaitUi(() -> m.current == null, "touch back");
         t.runOnMainSync(this::checkLayout);
@@ -221,15 +221,15 @@ final class ScreenChecks {
             Remote rem = (Remote) m.second.getChildAt(0);
             for (int step = 0; step < 10; step++)
                 t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
-            t.waitForIdleSync();
             int[] vis = new int[3];
-            t.runOnMainSync(() -> {
+            t.awaitUi(() -> {
                 vis[0] = rem.position;
                 int fv = rem.choices.getFirstVisiblePosition();
                 View child = rem.choices.getChildAt(rem.position - fv);
                 vis[1] = child != null ? child.getTop() : -999;
                 vis[2] = child != null && child.getBottom() <= rem.choices.getHeight() + 2 ? 1 : 0;
-            });
+                return vis[0] == 10 && vis[1] >= 0 && vis[2] == 1;
+            }, "real InputDispatcher DPAD_DOWN smoothly glides Duo Bladeren row 10 into view");
             t.ok(vis[0] == 10 && vis[1] >= 0 && vis[2] == 1,
                     "real InputDispatcher DPAD_DOWN scrolls Duo Bladeren row 10 physically into view (pos="
                             + vis[0] + ", top=" + vis[1] + ", inView=" + vis[2] + ")");

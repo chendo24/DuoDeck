@@ -11,6 +11,7 @@ final class TouchShelf extends GridView {
     final SoloGrid layout;
     final DeckView host;
     final Main m;
+    final Motion.ListGlide glide;
     List<Group> data = Collections.emptyList();
     int offset, columns, first, last, cellHeight;
     int pendingPos = -1, pendingTop;
@@ -29,8 +30,11 @@ final class TouchShelf extends GridView {
         setGravity(Gravity.CENTER_HORIZONTAL);
         setClipToPadding(false);
         setPadding(0, 0, 0, Math.round(18 * grid.v.getResources().getDisplayMetrics().density));
-        setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
         setScrollBarStyle(SCROLLBARS_INSIDE_OVERLAY);
+        glide = new Motion.ListGlide(this, () -> {
+            snapshot();
+            host.invalidate();
+        });
         setAdapter(adapter);
         setOnItemClickListener((v, child, i, id) -> {
             if (valid(i))
@@ -46,13 +50,15 @@ final class TouchShelf extends GridView {
             int lastFadeBucket = -1;
             public void onScroll(AbsListView parent, int start, int count, int total) {
                 int px = scrollOffsetPx();
-                int bucket = Math.min(12, px / 6) * 2 + (canScrollDown() ? 1 : 0);
+                int bucket = Math.min(5, px / 12) * 2 + (canScrollDown() ? 1 : 0);
                 if (bucket != lastFadeBucket) {
                     lastFadeBucket = bucket;
                     host.invalidate();
                 }
             }
             public void onScrollStateChanged(AbsListView parent, int state) {
+                if (state == SCROLL_STATE_TOUCH_SCROLL)
+                    glide.cancel();
                 scrolling = state != SCROLL_STATE_IDLE;
                 if (!scrolling) {
                     remember();
@@ -173,15 +179,14 @@ final class TouchShelf extends GridView {
     void reveal(int pos) {
         if (!valid(pos) || scrolling)
             return;
-        View current = getChildAt(pos - getFirstVisiblePosition());
-        if (current == null || current.getTop() < 0 || current.getBottom() > getHeight())
-            setSelectionFromTop(Math.max(0, pos - pos % columns - columns), 0);
+        glide.reveal(pos, Math.round(24 * host.getResources().getDisplayMetrics().density));
     }
     void redraw() {
         for (int i = 0; i < getChildCount(); i++)
             getChildAt(i).invalidate();
     }
     protected void onDetachedFromWindow() {
+        glide.cancel();
         snapshot();
         bound = false;
         hasPending = false;
@@ -202,7 +207,15 @@ final class TouchShelf extends GridView {
             tile.position = i;
             Game g = getItem(i).first();
             tile.setContentDescription(host.label(g));
-            tile.setLayoutParams(new GridView.LayoutParams(-1, cellHeight));
+            ViewGroup.LayoutParams lp = tile.getLayoutParams();
+            if (lp instanceof GridView.LayoutParams) {
+                if (lp.height != cellHeight) {
+                    lp.height = cellHeight;
+                    tile.setLayoutParams(lp);
+                }
+            } else {
+                tile.setLayoutParams(new GridView.LayoutParams(-1, cellHeight));
+            }
             Media.load(m, g);
             return tile;
         }

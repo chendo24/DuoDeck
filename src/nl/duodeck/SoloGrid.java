@@ -43,7 +43,7 @@ final class SoloGrid {
         top = scroll ? (setupVisible ? Math.max(220, target + 166) : Math.max(156, target + 102))
                 : narrow ? Math.max(103, target * 2 + 5) : Math.max(55, target + 4);
         bottom = h - (scroll ? 82 : narrow ? 114 : gamepad ? 96 : 86);
-        edge = scroll ? Math.min(w * .032f, 14) : Math.min(w * .028f, 20);
+        edge = scroll ? Math.min(w * .032f, 14) : (!list && w >= 420 ? 34f : Math.min(w * .028f, 20));
         if (list) {
             v.cols = 1;
             column = w - edge * 2;
@@ -218,13 +218,11 @@ final class SoloGrid {
                 v.gridHit(navEdge + i * navStep, navY - 30, navStep, 60, v.names[i], () -> m.tool(action));
         }
         if (pages() > 1) {
-            float y = narrow ? bottom - 2 : navY - 28;
-            float b = narrow ? 48 : 56;
-            float a = narrow ? 75 : navEdge;
+            float sideW = Math.max(30f, edge);
             if (v.page() > 0)
-                v.gridHit(0, y, a, b, "Vorige pagina", () -> m.pageBy(-1));
+                v.gridHit(0, top, sideW, bottom - top, "Vorige pagina", () -> m.pageBy(-1));
             if (v.page() + 1 < pages() || m.canLoadMoreBlue())
-                v.gridHit(w - a, y, a, b, "Volgende pagina", () -> m.pageBy(1));
+                v.gridHit(w - sideW, top, sideW, bottom - top, "Volgende pagina", () -> m.pageBy(1));
         }
     }
     static void brand(Canvas c, float x, float y, float s) {
@@ -348,8 +346,8 @@ final class SoloGrid {
         if (night)
             stroke(c, fBox, 12, 1f, 0xff2b3854);
         if (gamepad) {
-            v.keycap(c, "L", filterX + 22, filterY);
-            v.keycap(c, "R", filterX + filterW - 22, filterY);
+            v.keycap(c, "L1", filterX + 22, filterY);
+            v.keycap(c, "R1", filterX + filterW - 22, filterY);
         } else {
             icon(c, "grid", filterX + 23, filterY, 17, tint);
             float arrow = filterX + filterW - 23;
@@ -623,24 +621,28 @@ final class SoloGrid {
     }
     void arrow(Canvas c, boolean right) {
         boolean enabled = right ? v.page() + 1 < pages() || v.m.canLoadMoreBlue() : v.page() > 0;
-        float x = narrow ? 38 : navEdge / 2, y = narrow ? (bottom + navY - 29) / 2 : navY;
+        float x = Math.max(15f, edge * .5f);
+        float y = (top + bottom) * .5f;
         if (right)
             x = w - x;
-        float dx = right ? 1 : -1;
         int color = enabled ? tint : night ? 0xff495670 : 0xffb8b1a3;
-        if (gamepad && (narrow || navEdge > 84)) {
-            v.keycap(c, right ? "R2" : "L2", x - dx * 10, y);
-            x += dx * 13;
+        if (gamepad) {
+            int layer = !enabled ? c.saveLayerAlpha(x - 18, y - 24, x + 18, y + 26, 110) : c.save();
+            v.keycap(c, right ? "R2" : "L2", x, y - 4f);
+            c.save();
+            if (!right)
+                c.rotate(180, x, y + 14f);
+            icon(c, "next", x, y + 14f, 11f, color);
+            c.restore();
+            c.restoreToCount(layer);
+            return;
         }
-        if (enabled) {
-            c.drawCircle(x, y, gamepad ? 11 : 18, fill(surface));
-            if (!gamepad)
-                stroke(c, new RectF(x - 18, y - 18, x + 18, y + 18), 18, 1f, border);
-        }
+        c.drawCircle(x, y, 14, fill(surface));
+        stroke(c, new RectF(x - 14, y - 14, x + 14, y + 14), 14, 1f, border);
         c.save();
         if (!right)
             c.rotate(180, x, y);
-        icon(c, "next", x, y, gamepad ? 16 : 20, color);
+        icon(c, "next", x, y, 14, color);
         c.restore();
     }
     void hint(Canvas c, String key, String label, float x, float y, int color) {

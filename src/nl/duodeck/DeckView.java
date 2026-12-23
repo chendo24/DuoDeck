@@ -205,7 +205,7 @@ final class DeckView extends FrameLayout {
         scale = Math.min(w / (targetShort * 1.3333f), h / targetShort);
         width = w / scale;
         height = h / scale;
-        float fieldW = width - 24f;
+        float fieldW = listProfile ? width - 24f : width - 64f;
         float fieldH = height - 126f;
         if (listProfile) {
             cols = 1;
@@ -215,12 +215,12 @@ final class DeckView extends FrameLayout {
             cardW = fieldW;
             cardH = rowStep - 6f;
         } else {
-            cols = Math.max(2, Math.min(5, (int) (fieldW / 132f)));
+            cols = Math.max(2, Math.min(5, (int) (fieldW / 128f)));
             lines = Math.max(2, Math.min(4, (int) (fieldH / 104f)));
             colStep = fieldW / cols;
             rowStep = fieldH / lines;
-            cardW = colStep - 10f;
-            cardH = Math.min(rowStep - 10f, cardW * .94f);
+            cardW = colStep - 9f;
+            cardH = Math.min(rowStep - 9f, cardW * .94f);
         }
         top = 51f + (fieldH - rowStep * lines) * .5f;
         left = (width - colStep * cols) * .5f;
@@ -326,6 +326,9 @@ final class DeckView extends FrameLayout {
         return listProfile ? top : top + (lines - occupied) * rowStep * .5f;
     }
     void buttons() {
+        View busy = findViewWithTag("busyOverlay");
+        if (busy != null && (m.busyDialog == null || !m.busyDialog.isShowing()))
+            busy = null;
         boolean opened = m.current != null && m.current.isShowing();
         boolean split = m.dual() && opened;
         boolean companion = split && secondary && mode == 2;
@@ -337,11 +340,20 @@ final class DeckView extends FrameLayout {
                 ContextCard card = new ContextCard(getContext(), m);
                 addView(card, -1, -1);
                 Motion.enterSubtle(card, 10f);
+                if (busy != null) {
+                    addView(busy, -1, -1);
+                    busy.invalidate();
+                }
+            } else if (busy != null) {
+                busy.bringToFront();
             }
             return;
         }
-        if (companion && getChildAt(0) instanceof Remote && ((Remote) getChildAt(0)).dialog == m.current)
+        if (companion && getChildAt(0) instanceof Remote && ((Remote) getChildAt(0)).dialog == m.current) {
+            if (busy != null)
+                busy.bringToFront();
             return;
+        }
         if (solo.phone != null && solo.phone.getParent() == this)
             solo.phone.snapshot();
         if (listShelf != null && listShelf.getParent() == this)
@@ -351,14 +363,27 @@ final class DeckView extends FrameLayout {
             Remote rem = new Remote(getContext(), m.current);
             addView(rem, -1, -1);
             Motion.enterSubtle(rem, 12f);
+            if (busy != null) {
+                addView(busy, -1, -1);
+                busy.invalidate();
+            }
             return;
         }
         if (mode == 0) {
             solo.buttons();
+            if (busy != null) {
+                addView(busy, -1, -1);
+                busy.invalidate();
+            }
             return;
         }
-        if (!grid())
+        if (!grid()) {
+            if (busy != null) {
+                addView(busy, -1, -1);
+                busy.invalidate();
+            }
             return;
+        }
         gridHit(5, 2, 42, 45, "Vorig systeem", () -> m.shift(-1));
         gridHit(47, 2, 95, 45, filterName(), m::filterMenu);
         gridHit(142, 2, 42, 45, "Volgend systeem", () -> m.shift(1));
@@ -404,9 +429,13 @@ final class DeckView extends FrameLayout {
             });
         }
         if (!listScroll()) {
-            gridHit(0, dockY - 29, dockLeft - dockStep * .5f, 58, "Vorige pagina", () -> m.pageBy(-1));
-            gridHit(width - dockLeft + dockStep * .5f, dockY - 29, dockLeft - dockStep * .5f, 58,
-                    "Volgende pagina", () -> m.pageBy(1));
+            float railW = Math.max(26f, left);
+            gridHit(0, top, railW, lines * rowStep, "Vorige pagina", () -> m.pageBy(-1));
+            gridHit(width - railW, top, railW, lines * rowStep, "Volgende pagina", () -> m.pageBy(1));
+        }
+        if (busy != null) {
+            addView(busy, -1, -1);
+            busy.invalidate();
         }
     }
     String label(Game g) {
@@ -633,8 +662,8 @@ final class DeckView extends FrameLayout {
         if (night)
             stroke(c, filterBox, 12, 1f, 0xff2b3854);
         if (m.controls.pad) {
-            keycap(c, "L", 28, 24.5f);
-            keycap(c, "R", 166, 24.5f);
+            keycap(c, "L1", 28, 24.5f);
+            keycap(c, "R1", 166, 24.5f);
         } else
             arrows(c, 28, 166, 24.5f, 15);
         text(c, filterName(), 97, 24.5f, 14f, 104, ink, black, true);
@@ -754,17 +783,60 @@ final class DeckView extends FrameLayout {
                 resetFocusRing();
             }
             c.restoreToCount(layer);
+            drawSidePageTriggers(c);
         }
         if (m.rows.isEmpty())
             empty(c);
         dock(c);
+    }
+    /** Compact L2 / R2 (or ‹ / ›) page-flip cues placed cleanly BESIDE the games, never beside the bottom menu! */
+    void drawSidePageTriggers(Canvas c) {
+        if (m.rows.isEmpty())
+            return;
+        int total = Math.max(1, (m.rows.size() + per() - 1) / per());
+        if (total <= 1 && !m.canLoadMoreBlue())
+            return;
+        boolean canPrev = page() > 0;
+        boolean canNext = page() + 1 < total || m.canLoadMoreBlue();
+        float midY = top + lines * rowStep * .5f;
+        float lx = Math.max(15f, left * .5f);
+        float rx = width - lx;
+        int dimCol = night ? 0xff495670 : 0xffb8b1a3;
+        if (m.controls.pad) {
+            // Left L2 mini trigger beside games
+            int lLayer = !canPrev ? c.saveLayerAlpha(lx - 18, midY - 24, lx + 18, midY + 26, 110) : c.save();
+            keycap(c, "L2", lx, midY - 4f);
+            c.save();
+            c.rotate(180, lx, midY + 14f);
+            icon(c, "next", lx, midY + 14f, 11f, canPrev ? tint : dimCol);
+            c.restore();
+            c.restoreToCount(lLayer);
+
+            // Right R2 mini trigger beside games
+            int rLayer = !canNext ? c.saveLayerAlpha(rx - 18, midY - 24, rx + 18, midY + 26, 110) : c.save();
+            keycap(c, "R2", rx, midY - 4f);
+            icon(c, "next", rx, midY + 14f, 11f, canNext ? tint : dimCol);
+            c.restoreToCount(rLayer);
+        } else {
+            // Touch mode compact side arrows beside games
+            c.drawCircle(lx, midY, 13.5f, fill(surface));
+            stroke(c, new RectF(lx - 13.5f, midY - 13.5f, lx + 13.5f, midY + 13.5f), 13.5f, 1f, border);
+            c.save();
+            c.rotate(180, lx, midY);
+            icon(c, "next", lx, midY, 14f, canPrev ? tint : dimCol);
+            c.restore();
+
+            c.drawCircle(rx, midY, 13.5f, fill(surface));
+            stroke(c, new RectF(rx - 13.5f, midY - 13.5f, rx + 13.5f, midY + 13.5f), 13.5f, 1f, border);
+            icon(c, "next", rx, midY, 14f, canNext ? tint : dimCol);
+        }
     }
     void empty(Canvas c) {
         float x = width / 2, y = height * .46f;
         boolean rootWait = Systems.follows(m.prefs) && (m.rootState == null || m.rootState.loading);
         boolean rootIssue = Systems.follows(m.prefs) && m.rootState != null && !m.rootState.loading
                 && (!m.rootState.ready || m.visiblePlatforms().isEmpty());
-        boolean noSource = m.sources.isEmpty() && !m.libraryEnabled() && !m.browser.here(),
+        boolean noSource = m.activeRomSourceCount() == 0 && !m.libraryEnabled() && !m.browser.here(),
                 star = m.filter.equals("★");
         boolean busy = rootWait || m.pending > 0 || m.shiftPending || m.browser.here() && m.browser.loading;
         if (busy) {
@@ -790,16 +862,16 @@ final class DeckView extends FrameLayout {
         text(c,
                 rootWait       ? "Je hoofdmap wordt gecontroleerd op bekende systeemmappen."
                         : rootIssue ? m.platformEmptyReason()
-                        : noSource  ? "Tik hier om de BlueRoms-winkel opnieuw te laden."
+                        : noSource  ? "Zet minstens één ROM-bron aan bij Instellingen › Bronnen."
                         : star ? m.controls.pad ? "Markeer een spel met Y." : "Open een spel en tik op het hartje."
                         : Systems.entries.containsKey(m.filter) && m.query.isEmpty()
-                        ? "Open systeembeheer of kies een ander systeem met L / R."
+                        ? "Open systeembeheer of kies een ander systeem met L1 / R1."
                         : "Probeer een andere titel of een ander systeem.",
                 x, y + 39, 13, width - 30, soft, bold, true);
         pill(c, x - 78, y + 57, 156, 30, 16, SEA);
         text(c,
                 rootIssue                                                                    ? "Platformen kiezen"
-                        : noSource                                                           ? "BlueRoms laden"
+                        : noSource                                                           ? "Bronnen openen"
                         : star || Main.WITH_FILE.equals(m.filter)                            ? "Alle spellen"
                         : Systems.entries.containsKey(m.filter) && m.query.isEmpty()         ? "Systeem beheren"
                                                                                              : "Opnieuw zoeken",
@@ -929,33 +1001,7 @@ final class DeckView extends FrameLayout {
         }
         if (listScroll())
             return;
-        float room = dockLeft - dockStep * .55f, leftX = room * .50f;
         int total = Math.max(1, (m.rows.size() + per() - 1) / per());
-        boolean canNext = page() + 1 < total || m.canLoadMoreBlue();
-        if (!m.controls.pad) {
-            if (total > 1 || m.canLoadMoreBlue()) {
-                c.drawCircle(leftX, y, 17, fill(surface));
-                stroke(c, new RectF(leftX - 17, y - 17, leftX + 17, y + 17), 17, 1f, border);
-                c.drawCircle(width - leftX, y, 17, fill(surface));
-                stroke(c, new RectF(width - leftX - 17, y - 17, width - leftX + 17, y + 17), 17, 1f, border);
-                icon(c, "next", width - leftX, y, 20, canNext ? tint : soft);
-                c.save();
-                c.rotate(180, leftX, y);
-                icon(c, "next", leftX, y, 20, page() > 0 ? tint : soft);
-                c.restore();
-            }
-        } else if (room > 70) {
-            keycap(c, "L2", leftX - 14, y);
-            keycap(c, "R2", width - leftX + 14, y);
-            icon(c, "next", width - leftX - 9, y, 15, canNext ? tint : soft);
-            c.save();
-            c.rotate(180, leftX + 9, y);
-            icon(c, "next", leftX + 9, y, 15, page() > 0 ? tint : soft);
-            c.restore();
-        } else {
-            keycap(c, "L2", leftX, y);
-            keycap(c, "R2", width - leftX, y);
-        }
         if (m.focus < 0 && total > 1) {
             float at = width / 2 - Math.min(total, 7) * 5f + 5;
             int idx = page() - Math.max(0, Math.min(total - 7, page() - 3));

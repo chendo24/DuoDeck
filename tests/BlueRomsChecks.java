@@ -286,6 +286,44 @@ final class BlueRomsChecks {
         t.rejected("source fetch rejects a key", () -> blue.fetch(new Net(new Checks.Fake()), Checks.FAKE, "mario"));
         t.ok(Store.sameName(new Game("Pokemon - Emerald Version", "GBA", "No-Intro"), emerald),
                 "guide matching accepts BlueRoms accents and punctuation differences");
+
+        // Retrostic (FMHY) unit checks: source registration, HTML parsing, cover validation, lazy ZIP resolution
+        Source rs = Retrostic.source();
+        t.ok(Retrostic.is(rs) && Offline.allowed(rs.id) && rs.builtinRomSite(),
+                "Retrostic is an official keyless FMHY ROM source");
+        String rsHtml = "<table><tr itemscope itemtype=\"https://schema.org/VideoGame\">"
+                + "<meta itemprop=\"gameLocation\" content=\"US\">"
+                + "<a href=\"/roms/n64/super-mario-64-83299\"><img data-src=\"/img/screenshots/super-mario-64-thumb.jpg\">"
+                + "<span itemprop=\"name\">Super Mario 64</span></a></tr></table>";
+        List<Retrostic.Offer> rsOffers = Retrostic.parse(rsHtml, "N64");
+        t.ok(rsOffers.size() == 1 && "Super Mario 64".equals(rsOffers.get(0).title)
+                        && "N64".equals(rsOffers.get(0).system) && "USA".equals(rsOffers.get(0).region)
+                        && Retrostic.picture(rsOffers.get(0).cover)
+                        && Media.validate(rsOffers.get(0).cover) != null,
+                "Retrostic parses game rows, region, and validated thumbnail paths");
+        Checks.Fake rsFake = new Checks.Fake(
+                html("<form action=\"/roms/n64/super-mario-64-83299/download\"><input type=\"hidden\" name=\"session\" value=\"123456\"></form>"),
+                html("<a href=\"https://downloads.retrostic.com/roms/Super%20Mario%2064%20%28U%29.zip\">Download</a>"));
+        String rsUrl = Retrostic.resolveDownload(new Net(rsFake), rsOffers.get(0).game());
+        t.ok(rsUrl.equals("https://downloads.retrostic.com/roms/Super%20Mario%2064%20%28U%29.zip"),
+                "Retrostic resolves verified direct downloads.retrostic.com ZIP URL lazily");
+
+        // Internet Archive (FMHY) unit checks: official JSON API + metadata file resolution
+        Source ia = ArchiveRoms.source();
+        t.ok(ArchiveRoms.is(ia) && Offline.allowed(ia.id) && ia.builtinRomSite(),
+                "Internet Archive is an official keyless FMHY ROM source");
+        Checks.Fake iaFake = new Checks.Fake(
+                Checks.json("{\"response\":{\"docs\":[{\"identifier\":\"super-mario-bros-3-usa\",\"title\":\"Super Mario Bros. 3 (NES)\",\"year\":\"1988\",\"item_size\":262144}]}}"),
+                Checks.json("{\"result\":[{\"name\":\"readme.txt\",\"size\":\"120\"},{\"name\":\"Super Mario Bros. 3 (USA).zip\",\"size\":\"240000\"}]}"));
+        List<Game> iaGames = ArchiveRoms.fetch(new Net(iaFake), "mario", "NES", 1);
+        t.ok(iaGames.size() == 1 && "NES".equals(iaGames.get(0).system)
+                        && ArchiveRoms.picture(iaGames.get(0).picture)
+                        && Media.validate(iaGames.get(0).picture) != null,
+                "Internet Archive parses official JSON search results and thumbnail URLs");
+        String iaUrl = ArchiveRoms.resolveDownload(new Net(iaFake), iaGames.get(0));
+        t.ok(iaUrl.startsWith("https://archive.org/download/super-mario-bros-3-usa/")
+                        && iaUrl.endsWith(".zip"),
+                "Internet Archive resolves verified playable ZIP file via metadata JSON API");
     }
     /** Metadata-only live check: /search, /game/... and one cover image. Never touches /download/. */
     void live() throws Exception {

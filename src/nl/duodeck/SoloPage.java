@@ -28,6 +28,7 @@ final class SoloPage extends LinearLayout {
     final Summary summary;
     final StoreDetail detail;
     final View fav;
+    final Motion.ListGlide listGlide;
     final boolean game;
     int desk, high, rowHeight, gap;
     boolean compact, small, phone;
@@ -63,6 +64,7 @@ final class SoloPage extends LinearLayout {
         ui = owner.sheets;
         dialog = d;
         list = d.getListView();
+        listGlide = new Motion.ListGlide(list, null);
         content = container;
         original = content.getChildAt(0);
         parent = (ViewGroup) list.getParent();
@@ -121,12 +123,15 @@ final class SoloPage extends LinearLayout {
                 int target = nextPage;
                 if (list.canScrollVertically(1) && list.getChildCount() == 1
                         && list.getChildAt(0).getBottom() > list.getHeight()) {
-                    list.scrollListBy(Math.max(1, list.getHeight() * 4 / 5));
+                    list.smoothScrollBy(Math.max(1, list.getHeight() * 4 / 5), 240);
                     return;
                 }
-                if (list.getAdapter().isEnabled(target))
-                    list.requestFocusFromTouch();
-                list.setSelectionFromTop(target, 0);
+                boolean hadFocus = !list.isInTouchMode();
+                listGlide.toTop(target, 0, hadFocus ? () -> {
+                    if (dialog == m.current && dialog.isShowing() && !list.isInTouchMode()
+                            && target < list.getCount() && list.getAdapter().isEnabled(target))
+                        Sheets.selectRow(list, target);
+                } : null);
             }
         });
         more.setFocusable(false);
@@ -150,11 +155,12 @@ final class SoloPage extends LinearLayout {
             fav.setBackground(ui.shape(0x26ffffff, 14, 0x44ffffff));
             fav.setOnClickListener(v -> {
                 if (m.current == dialog && m.currentGame != null) {
-                    Game g = m.store != null ? m.store.base : m.currentGame;
-                    m.favorite(g);
-                    updateFav();
-                    if (m.store != null)
-                        m.store.show();
+                    if (m.store != null && m.store.visible())
+                        m.store.toggleFavorite();
+                    else {
+                        m.favorite(m.currentGame);
+                        updateFav();
+                    }
                 }
             });
             bar.addView(fav, ui.dp(48), ui.dp(48));
@@ -172,7 +178,6 @@ final class SoloPage extends LinearLayout {
         list.setClipToPadding(false);
         list.setVerticalFadingEdgeEnabled(true);
         list.setFadingEdgeLength(ui.dp(24));
-        list.setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
         detail = game ? new StoreDetail(owner) : null;
         if (detail != null)
             list.addFooterView(detail, null, false);
@@ -185,7 +190,10 @@ final class SoloPage extends LinearLayout {
         });
         list.setOnScrollListener(new AbsListView.OnScrollListener() {
             boolean wasTop, wasBot;
-            public void onScrollStateChanged(AbsListView view, int state) {}
+            public void onScrollStateChanged(AbsListView view, int state) {
+                if (state == SCROLL_STATE_TOUCH_SCROLL)
+                    listGlide.cancel();
+            }
             public void onScroll(AbsListView view, int start, int count, int total) {
                 if (count < 1 || view.getHeight() == 0)
                     return;
@@ -333,6 +341,7 @@ final class SoloPage extends LinearLayout {
         });
     }
     void release() {
+        listGlide.cancel();
         int selected = list.getSelectedItemPosition();
         list.setOnItemSelectedListener(null);
         list.setOnScrollListener(null);
@@ -459,7 +468,22 @@ final class SoloPage extends LinearLayout {
                 icon(c, "next", x, y, x * 1.3f, soft);
         }
     }
-    View row(int i, String label, boolean enabled) {
+    static final class RowHolder {
+        final LinearLayout root;
+        final Remote.ChoiceGlyph glyph;
+        final TextView name, detail, state, chev;
+        final Cue cue;
+        RowHolder(LinearLayout r, Remote.ChoiceGlyph g, TextView n, TextView d, TextView s, Cue q, TextView c) {
+            root = r;
+            glyph = g;
+            name = n;
+            detail = d;
+            state = s;
+            cue = q;
+            chev = c;
+        }
+    }
+    View row(int i, String label, boolean enabled, View recycled) {
         String[] parts = label.split("\n", 2);
         String action = parts[0].replace("＋   ", "").replace("★   ", "").replace("☆   ", "");
         boolean primary = game && i == 0;
@@ -565,69 +589,112 @@ final class SoloPage extends LinearLayout {
             return wrap;
         }
 
-        LinearLayout row = ui.line(false);
-        row.setMinimumHeight(game && !primary ? ui.dp(46) : rowHeight);
+        if (dialog == m.modeDialog && (i == 0 || i == 1)) {
+            LinearLayout row = ui.line(false);
+            row.setMinimumHeight(rowHeight);
+            int px = ui.dp(compact || small ? 12 : 16);
+            int py = ui.dp(small ? 4 : 9);
+            row.setPadding(px, py, px, py);
+            row.setAlpha(enabled ? 1f : .52f);
+            if (DisplayChoice.bind(m, dialog, i, row, false)) {
+                row.setBackground(ui.shape(surface, 14, border));
+                return row;
+            }
+        }
+
+        RowHolder h;
+        if (recycled != null && recycled.getTag() instanceof RowHolder) {
+            h = (RowHolder) recycled.getTag();
+        } else {
+            LinearLayout row = ui.line(false);
+            StateListDrawable style = new StateListDrawable();
+            int hover = night ? 0xff2b161c : 0xfffde8ea;
+            style.addState(new int[] {android.R.attr.state_pressed}, ui.shape(hover, 14, tint));
+            style.addState(new int[] {android.R.attr.state_selected}, ui.shape(hover, 14, SEA));
+            style.addState(new int[0], ui.shape(surface, 14, border));
+            row.setBackground(style);
+
+            Remote.ChoiceGlyph glyph = new Remote.ChoiceGlyph(m);
+            row.addView(glyph, ui.dp(38), ui.dp(38));
+
+            LinearLayout copy = ui.line(true);
+            copy.setPadding(ui.dp(compact ? 11 : 14), 0, ui.dp(8), 0);
+            TextView name = ui.label("", black, 17, ink);
+            name.setEllipsize(TextUtils.TruncateAt.END);
+            copy.addView(name, -1, -2);
+            TextView detail = ui.label("", body, 13, soft);
+            detail.setEllipsize(TextUtils.TruncateAt.END);
+            copy.addView(detail, -1, -2);
+            row.addView(copy, new LayoutParams(0, -2, 1));
+
+            TextView state = ui.label("", black, 13, WHITE);
+            state.setGravity(Gravity.CENTER);
+            state.setPadding(ui.dp(12), 0, ui.dp(12), 0);
+            state.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            row.addView(state, -2, ui.dp(32));
+
+            Cue cue = new Cue();
+            LayoutParams bp = new LayoutParams(ui.dp(28), ui.dp(28));
+            bp.leftMargin = ui.dp(6);
+            row.addView(cue, bp);
+
+            TextView chev = ui.label("›", black, 20, soft);
+            row.addView(chev, ui.dp(15), -2);
+
+            h = new RowHolder(row, glyph, name, detail, state, cue, chev);
+            row.setTag(h);
+        }
+
+        h.root.setMinimumHeight(game && !primary ? ui.dp(46) : rowHeight);
         int px = ui.dp(compact || small ? 12 : 16);
         int py = ui.dp(game && !primary ? 7 : small ? 4 : game ? 7 : 9);
-        row.setPadding(px, py, px, py);
-        row.setAlpha(enabled ? 1f : .52f);
-        if (DisplayChoice.bind(m, dialog, i, row, false)) {
-            row.setBackground(ui.shape(surface, 14, border));
-            return row;
-        }
-        StateListDrawable style = new StateListDrawable();
-        int hover = night ? 0xff2b161c : 0xfffde8ea;
-        style.addState(new int[] {android.R.attr.state_pressed}, ui.shape(hover, 14, tint));
-        style.addState(new int[] {android.R.attr.state_selected}, ui.shape(hover, 14, SEA));
-        style.addState(new int[0], ui.shape(surface, 14, border));
-        row.setBackground(style);
-        String glyph = progress ? "Download" : action;
+        h.root.setPadding(px, py, px, py);
+        h.root.setAlpha(enabled ? 1f : .52f);
+
         int side = ui.dp(game && !primary ? 30 : small ? 32 : compact ? 35 : game ? 38 : 40);
-        row.addView(ui.new Glyph(glyph, null), side, side);
-        LinearLayout copy = ui.line(true);
-        copy.setPadding(ui.dp(compact ? 11 : 14), 0, ui.dp(8), 0);
-        boolean choice = "Zichtbare platformen".equals(m.currentTitle)
+        ViewGroup.LayoutParams glp = h.glyph.getLayoutParams();
+        if (glp.width != side) {
+            glp.width = side;
+            glp.height = side;
+            h.glyph.setLayoutParams(glp);
+        }
+        h.glyph.setKind(Sheets.symbol(action));
+
+        boolean choice = ("Zichtbare platformen".equals(m.currentTitle)
+                || "Bronnen".equals(m.currentTitle))
                 && (action.endsWith("   ·   Aan") || action.endsWith("   ·   Uit"));
         boolean on = choice && action.endsWith("   ·   Aan");
         String headline = choice ? action.split("   ·   ", 2)[0] : action;
-        TextView name = ui.label(headline, black, game && !primary ? 15 : small ? 16 : compact ? 17 : 18, ink);
-        if (choice)
-            name.setContentDescription(action);
-        name.setMaxLines(primary ? 3 : game ? 1 : 4);
-        name.setEllipsize(TextUtils.TruncateAt.END);
-        copy.addView(name, -1, -2);
+        h.name.setText(headline);
+        h.name.setTextColor(ink);
+        h.name.setTextSize(game && !primary ? 15 : small ? 16 : compact ? 17 : 18);
+        h.name.setContentDescription(choice ? action : null);
+        h.name.setMaxLines(primary ? 3 : game ? 1 : 4);
+
         if (parts.length > 1 && (!game || primary || rowHeight >= ui.dp(46))) {
             String line = parts[1];
             if (primary)
                 line = line.replace("   ·   ", " · ").replaceAll("(?<=\\d) (?=(?:kB|MB|GB|TB)\\b)", "\u00a0");
-            TextView detail = ui.label(line, body, game && !primary ? 12 : small ? 13 : 14, soft);
-            detail.setPadding(0, ui.dp(game && !primary ? 1 : 2), 0, 0);
-            detail.setMaxLines(primary ? 4 : game ? 1 : 4);
-            detail.setEllipsize(TextUtils.TruncateAt.END);
-            copy.addView(detail, -1, -2);
+            h.detail.setText(line);
+            h.detail.setTextColor(soft);
+            h.detail.setTextSize(game && !primary ? 12 : small ? 13 : 14);
+            h.detail.setPadding(0, ui.dp(game && !primary ? 1 : 2), 0, 0);
+            h.detail.setMaxLines(primary ? 4 : game ? 1 : 4);
+            h.detail.setVisibility(VISIBLE);
+        } else {
+            h.detail.setVisibility(GONE);
         }
-        if (progress) {
-            ProgressBar line = new ProgressBar(m, null, android.R.attr.progressBarStyleHorizontal);
-            line.setProgressTintList(ColorStateList.valueOf(tint));
-            line.setProgress(Transfer.current.progress);
-            copy.addView(line, -1, ui.dp(9));
-        }
-        row.addView(copy, new LayoutParams(0, -2, 1));
+
         if (choice) {
-            TextView state = ui.label(on ? "Aan" : "Uit", black, 13, on ? WHITE : soft);
-            state.setGravity(Gravity.CENTER);
-            state.setBackground(ui.shape(on ? OK : button, 18, 0));
-            state.setPadding(ui.dp(12), 0, ui.dp(12), 0);
-            state.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            row.addView(state, -2, ui.dp(32));
+            h.state.setText(on ? "Aan" : "Uit");
+            h.state.setTextColor(on ? WHITE : soft);
+            h.state.setBackground(ui.shape(on ? OK : button, 18, 0));
+            h.state.setVisibility(VISIBLE);
+        } else {
+            h.state.setVisibility(GONE);
         }
-        if (m.controls.pad && enabled) {
-            LayoutParams badge = new LayoutParams(ui.dp(28), ui.dp(28));
-            if (choice)
-                badge.leftMargin = ui.dp(9);
-            row.addView(new Cue(), badge);
-        } else if (!choice && enabled)
-            row.addView(ui.label("›", black, 20, soft), ui.dp(15), -2);
-        return row;
+        h.cue.setVisibility(m.controls.pad && enabled ? VISIBLE : GONE);
+        h.chev.setVisibility(!m.controls.pad && !choice && enabled ? VISIBLE : GONE);
+        return h.root;
     }
 }

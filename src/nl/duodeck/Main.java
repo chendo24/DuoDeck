@@ -40,6 +40,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             }
             busyDialog = null;
         }
+        if (second != null) {
+            View veil = second.findViewWithTag("busyOverlay");
+            if (veil != null)
+                second.removeView(veil);
+        }
     }
     String currentTitle = "";
     Game currentGame;
@@ -231,12 +236,29 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             } catch (Exception ignored) {
             }
         }
-        // BlueRoms is the sole built-in store catalogue; ensure it stays enabled and remove extra source clutter.
-        if (sources.removeIf(s -> !BlueRoms.is(s)))
+        if (sources.stream().noneMatch(Retrostic::is)) {
+            try {
+                Source rs = Retrostic.source();
+                sources.add(rs);
+                if (!prefs.contains("on." + rs.id))
+                    prefs.edit().putBoolean("on." + rs.id, true).apply();
+                changed = true;
+            } catch (Exception ignored) {
+            }
+        }
+        if (sources.stream().noneMatch(ArchiveRoms::is)) {
+            try {
+                Source ia = ArchiveRoms.source();
+                sources.add(ia);
+                if (!prefs.contains("on." + ia.id))
+                    prefs.edit().putBoolean("on." + ia.id, false).apply();
+                changed = true;
+            } catch (Exception ignored) {
+            }
+        }
+        // Keep only the vetted built-in ROM sources (BlueRoms, Retrostic, Internet Archive).
+        if (sources.removeIf(s -> !s.builtinRomSite()))
             changed = true;
-        Source blue = blueSource();
-        if (blue != null && !prefs.getBoolean("on." + blue.id, true))
-            prefs.edit().remove("blueRemoved").putBoolean("on." + blue.id, true).apply();
         if (changed)
             saveSources();
         else {
@@ -247,6 +269,47 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 saveSources();
             }
         }
+    }
+    int activeRomSourceCount() {
+        int n = 0;
+        for (Source s : sources)
+            if (s.builtinRomSite() && enabled(s))
+                n++;
+        return n;
+    }
+    String activeRomSummary() {
+        List<String> names = new ArrayList<>();
+        int total = 0;
+        for (Source s : sources) {
+            if (!s.builtinRomSite())
+                continue;
+            total++;
+            if (enabled(s))
+                names.add(s.name);
+        }
+        if (names.isEmpty())
+            return "Geen bron actief · tik om bronnen aan te zetten";
+        return names.size() + " van " + total + " actief · " + String.join(", ", names);
+    }
+    boolean systemSupportedByActiveSources(String code) {
+        for (Source s : sources) {
+            if (!enabled(s))
+                continue;
+            if (BlueRoms.is(s) && BlueRoms.playable(code))
+                return true;
+            if (Retrostic.is(s) && Retrostic.supported(code))
+                return true;
+            if (ArchiveRoms.is(s) && ArchiveRoms.supported(code))
+                return true;
+        }
+        return false;
+    }
+    List<String> visibleActiveSystems() {
+        List<String> out = new ArrayList<>();
+        for (String code : visiblePlatforms())
+            if (systemSupportedByActiveSources(code))
+                out.add(code);
+        return out;
     }
     Source blueSource() {
         for (Source s : sources)
@@ -458,6 +521,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         generation++;
         authGeneration++;
         authResume = null;
+        if (MediaLightbox.active != null)
+            MediaLightbox.active.dismiss();
         if (current != null)
             current.dismiss();
         dismissBusy();
@@ -777,6 +842,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         });
         d.setOnKeyListener((dlg, code, event) -> {
             controls.key(event);
+            if (MediaLightbox.active != null && MediaLightbox.active.handleKey(event))
+                return true;
             if (code == KeyEvent.KEYCODE_BUTTON_B) {
                 if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
                     if (downloadsMgr != null && downloadsMgr.visible() && downloadsMgr.collapseIfExpanded())
@@ -1045,7 +1112,37 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         return vault.has(Vault.ACCOUNT) && prefs.getBoolean("library", false);
     }
     void sourcesMenu() {
-        catalogues();
+        sourcesSettings();
+    }
+    void sourcesSettings() {
+        List<String> opts = new ArrayList<>();
+        List<Runnable> acts = new ArrayList<>();
+        for (Source s : sources) {
+            if (!s.builtinRomSite())
+                continue;
+            boolean on = enabled(s);
+            opts.add(s.name + "   ·   " + (on ? "Aan" : "Uit") + "\n" + s.info());
+            acts.add(() -> {
+                boolean next = !enabled(s);
+                prefs.edit().putBoolean("on." + s.id, next).apply();
+                playSfx(next ? SoundEngine.FAV_ON : SoundEngine.FAV_OFF);
+                if (!next)
+                    forget(s);
+                reload(true);
+                sourcesSettings();
+            });
+        }
+        opts.add("Catalogus nu verversen\nHaal direct spellen op van alle ingeschakelde ROM-bronnen.");
+        acts.add(() -> {
+            if (activeRomSourceCount() == 0) {
+                toast("Zet eerst minstens één ROM-bron aan.");
+                return;
+            }
+            playSfx(SoundEngine.SELECT);
+            reload(true);
+            toast("Bronnen worden ververst…");
+        });
+        page("Bronnen", opts, Collections.emptySet(), i -> acts.get(i).run(), this::sourcesSettings);
     }
     int legacyCount() {
         try {
@@ -1151,7 +1248,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         require(!s.type.equals("newznab") || links.pro(), "Nieuwsgroepen vereisen Pro.");
         String key = s.url.isEmpty() ? null : vault.get(s.id);
         require(key == null || !key.equals(vault.get(Vault.ACCOUNT)), "Gebruik een aparte bronsleutel.");
-        List<Game> list = BlueRoms.is(s) ? BlueRoms.fetch(net, q, scope) : s.fetch(net, key, q);
+        List<Game> list = BlueRoms.is(s) ? BlueRoms.fetch(net, q, scope)
+                : Retrostic.is(s) ? Retrostic.fetch(net, q, scope)
+                : ArchiveRoms.is(s) ? ArchiveRoms.fetch(net, q, scope, 1)
+                : s.fetch(net, key, q);
         if (key != null)
             for (Game game : list)
                 if (Uri.decode(game.link).contains(key))
@@ -1273,8 +1373,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 || rootState != null && rootState.ready
                         && Objects.equals(rootState.uri, prefs.getString("map." + Systems.ROOT, null));
     }
+    String retroLoaded = "", archiveLoaded = "";
     void renderScope() {
-        if (sourceQuery.equals(searchScope()) && blueLoaded.equals(blueState()))
+        if (sourceQuery.equals(searchScope()) && blueLoaded.equals(blueState())
+                && retroLoaded.equals(sourceQuery + "\n" + blueScope())
+                && archiveLoaded.equals(sourceQuery + "\n" + blueScope()))
             render();
         else
             reload(false);
@@ -1283,6 +1386,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (game() != null && restore.isEmpty())
             restore = game().key();
         String prevBlueKey = blueLoaded;
+        String prevRetroKey = retroLoaded;
+        String prevArchiveKey = archiveLoaded;
         int prevBluePage = bluePage;
         boolean prevBlueMore = blueHasMore;
         int gen = ++generation;
@@ -1302,9 +1407,14 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         sourceQuery = searchScope();
         String q = sourceQuery;
         String blueKey = blueState(), blueQ = blueQuery(), blueSystem = blueScope();
+        String scopeState = q + "\n" + blueSystem;
         List<String> blueTargets = blueSystem.isEmpty()
                 ? visibleBlueSystems() : Collections.singletonList(blueSystem);
+        List<String> retroTargets = blueSystem.isEmpty()
+                ? visiblePlatforms() : Collections.singletonList(blueSystem);
         blueLoaded = blueKey;
+        retroLoaded = scopeState;
+        archiveLoaded = scopeState;
         bluePlatformsLoaded = visibleBlueKey();
         for (Source s : sources)
             if (enabled(s)) {
@@ -1329,6 +1439,22 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                             });
                             return page.games;
                         });
+                } else if (Retrostic.is(s)) {
+                    if (!blueSystem.isEmpty() && !Retrostic.supported(blueSystem))
+                        feeds.put(s.id, Collections.emptyList());
+                    else if (!all && scopeState.equals(prevRetroKey) && old.containsKey(s.id)
+                            && !old.get(s.id).isEmpty() && !old.get(s.id).get(0).offline)
+                        feeds.put(s.id, old.get(s.id));
+                    else
+                        feed(s.id, gen, () -> Retrostic.browseMany(net, q, retroTargets, 1, pool));
+                } else if (ArchiveRoms.is(s)) {
+                    if (!blueSystem.isEmpty() && !ArchiveRoms.supported(blueSystem))
+                        feeds.put(s.id, Collections.emptyList());
+                    else if (!all && scopeState.equals(prevArchiveKey) && old.containsKey(s.id)
+                            && !old.get(s.id).isEmpty() && !old.get(s.id).get(0).offline)
+                        feeds.put(s.id, old.get(s.id));
+                    else
+                        feed(s.id, gen, () -> ArchiveRoms.fetch(net, q, blueSystem, 1));
                 } else if (!all && !s.indexer() && old.containsKey(s.id)
                         && !old.get(s.id).isEmpty() && !old.get(s.id).get(0).offline)
                     feeds.put(s.id, old.get(s.id));
@@ -1374,9 +1500,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         return saved;
     }
     static final List<String> CONSOLE_ORDER = Arrays.asList(
-            "DS", "3DS", "GBA", "SNES", "N64", "GC", "Wii", "WiiU", "Switch",
+            "DS", "3DS", "GBA", "GBC", "GB", "NES", "SNES", "N64", "GC", "Wii", "WiiU", "Switch",
             "PS1", "PS2", "PS3", "PS4", "PSP", "Vita",
-            "DC", "Saturn", "MD", "MAME", "NeoGeo", "Xbox", "Xbox360");
+            "DC", "Saturn", "MD", "SMS", "GG", "MAME", "NeoGeo", "PCE", "A2600", "Xbox", "Xbox360");
 
     void render() {
         String previous = !restore.isEmpty() ? restore : game() == null ? "" : game().key();
@@ -1388,7 +1514,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     used.add(g.system);
         List<String> systems = new ArrayList<>();
         for (String code : visiblePlatforms()) {
-            if (BlueRoms.playable(code) || used.contains(code) || code.equals(filter))
+            if (systemSupportedByActiveSources(code) || used.contains(code) || code.equals(filter))
                 systems.add(code);
         }
         systems.sort(Comparator
@@ -1616,7 +1742,30 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             }
         }
         ed.apply();
-        render();
+        if ("★".equals(filter)) {
+            render();
+            return;
+        }
+        // In-place visual refresh with zero view teardown or screen flash!
+        if (primary != null) {
+            if (primary.listShelf != null)
+                primary.listShelf.redraw();
+            if (primary.solo.phone != null)
+                primary.solo.phone.redraw();
+            if (primary.getChildAt(0) instanceof ContextCard)
+                primary.getChildAt(0).invalidate();
+            primary.invalidate();
+        }
+        if (dual() && second != null) {
+            if (second.listShelf != null)
+                second.listShelf.redraw();
+            if (second.getChildAt(0) instanceof Remote)
+                ((Remote) second.getChildAt(0)).rebuildStoreDeck();
+            second.invalidate();
+        }
+        SoloPage page = SoloPage.get(current);
+        if (page != null)
+            page.updateFav();
     }
     DeckView shelf() {
         return dual() && !swapped ? second : primary;
@@ -1674,6 +1823,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     final Platforms platforms = new Platforms(this);
     void emptyAction() {
+        if (activeRomSourceCount() == 0 && !libraryEnabled() && !browser.here()) {
+            sourcesSettings();
+            return;
+        }
         if (Systems.follows(prefs) && (!followsReady() || visiblePlatforms().isEmpty())) {
             platforms.visibleMenu("");
             return;
@@ -1831,6 +1984,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     boolean key(KeyEvent e) {
         controls.key(e);
+        if (MediaLightbox.active != null && MediaLightbox.active.handleKey(e))
+            return true;
         if (current != null && current.isShowing()) {
             return current.dispatchKeyEvent(e);
         }
@@ -2163,10 +2318,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void settings() {
         String torboxSub = vault.has(Vault.ACCOUNT) ? "TorBox: " + links.status() : "Koppel één keer om spellen te downloaden";
         String mapSub = prefs.contains("map." + Systems.ROOT)
-                ? "ROM-map actief · " + visibleBlueSystems().size() + " consoles"
+                ? "ROM-map actief · " + visibleActiveSystems().size() + " consoles"
                 : "Kies je ROM-map · ZIP-voorkeuren";
         page("Instellingen",
                 Arrays.asList("TorBox\n" + torboxSub,
+                        "Bronnen\n" + activeRomSummary(),
                         "Opslag en uitpakken\n" + mapSub,
                         "Beeld en bediening\n" + (dual() ? "Duo-modus" : "Eén scherm")
                                 + " · Thema: " + THEMES[themeIndex()],
@@ -2176,10 +2332,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     if (i == 0)
                         account();
                     if (i == 1)
-                        platforms.home();
+                        sourcesSettings();
                     if (i == 2)
-                        appearance();
+                        platforms.home();
                     if (i == 3)
+                        appearance();
+                    if (i == 4)
                         Updates.menu(this);
                 }, this::settings);
     }
@@ -2312,7 +2470,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         : "\nVeeg naar links of rechts om te bladeren.")
                 + "\nTik op Download om te beginnen. Zijn er meerdere versies, kies dan eerst het juiste bestand.";
         String keys = "A   Open de selectie     B   Terug\nX   Zoek     Y   Favoriet\n"
-                + "L / R   Systeem     L2 / R2   Pagina     L3   TorBox\nStart   Instellingen     Select   Downloads";
+                + "L1 / R1   Systeem     L2 / R2   Pagina     L3   TorBox\nStart   Instellingen     Select   Downloads";
         confirm("Bediening", controls.pad ? keys + "\n\n" + gestures
                 : gestures + "\n\nSluit een controller aan voor vaste pagina’s, een focusring en knopaanwijzingen.",
                 "Sluiten", () -> {});
@@ -2827,6 +2985,24 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                 update("Magnet ophalen…");
                         });
                         link = BlueRoms.selected(net, g);
+                    } else if (g.retrostic != null) {
+                        ui.post(() -> {
+                            if (job == this && live == Main.this && !cancelled)
+                                update("Downloadlink ophalen…");
+                        });
+                        link = Retrostic.resolveDownload(net, g);
+                        try {
+                            expected = Files.safe(https(link).getPath());
+                        } catch (Exception ignored) {
+                        }
+                    } else if (g.archive != null) {
+                        ui.post(() -> {
+                            if (job == this && live == Main.this && !cancelled)
+                                update("Archiefbestand zoeken…");
+                        });
+                        link = ArchiveRoms.resolveDownload(net, g);
+                        expected = g.file;
+                        expectedBytes = g.bytes;
                     }
                     if (g.indexer != null) {
                         require(index != null && (!g.indexer.news || links.pro()),

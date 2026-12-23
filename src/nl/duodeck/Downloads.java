@@ -328,7 +328,7 @@ final class Downloads {
         if (entries.isEmpty()) {
             rows.add(new Row(null, false, "empty", "Nog geen downloads",
                     "Kies een spel in de BlueRoms-winkel om te downloaden via TorBox.",
-                    "download", soft));
+                    "download", night ? 0xff283856 : 0xff475569));
         }
         int histCount = 0;
         for (Entry e : entries)
@@ -643,30 +643,66 @@ final class Downloads {
         return rows.get(idx).entry;
     }
 
+    /** Updates a visible Download row's focus border in-place WITHOUT rebuilding or jumping ListView! */
+    void applyHighlight(View v, int i, boolean hot) {
+        if (v == null || i < 0 || i >= rows.size())
+            return;
+        Row r = rows.get(i);
+        float density = v.getResources().getDisplayMetrics().density;
+        if (r.child) {
+            View card = v instanceof ViewGroup && ((ViewGroup) v).getChildCount() > 0
+                    ? ((ViewGroup) v).getChildAt(0) : v;
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(11 * density);
+            bg.setColor(hot ? (night ? 0xff2b161c : 0xfffff1f2) : (night ? 0xff111726 : 0xfffaf8f3));
+            bg.setStroke(Math.round((hot ? 2f : 1f) * density), hot ? tint : border);
+            card.setBackground(bg);
+            View tv = card.findViewWithTag("dlTitle");
+            if (tv instanceof TextView && r.tintColor == SEA)
+                ((TextView) tv).setTextColor(night ? (hot ? 0xffffe4e6 : 0xffff808a) : 0xffc81020);
+            View arrow = card.findViewWithTag("dlArrow");
+            if (arrow instanceof TextView)
+                ((TextView) arrow).setTextColor(hot ? tint : soft);
+            return;
+        }
+        boolean expanded = r.entry != null && r.entry.id.equals(expandedId);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(13 * density);
+        bg.setColor(hot ? (night ? 0xff2b161c : 0xfffff1f2)
+                : expanded ? (night ? 0xff192236 : 0xfffffbf5) : surface);
+        bg.setStroke(Math.round((hot ? 2f : expanded ? 1.5f : 1f) * density),
+                hot ? tint : expanded ? (r.entry.active ? SEA : GOLD) : border);
+        v.setBackground(bg);
+        View chev = v.findViewWithTag("dlArrow");
+        if (chev instanceof TextView)
+            ((TextView) chev).setTextColor(hot || expanded ? tint : soft);
+    }
+
     /** Custom sleek accordion row rendered identically in both SoloPage and Remote (Duo bottom). */
     View buildRowView(Context ctx, int i, boolean hot, boolean onCompanion) {
         Row r = i >= 0 && i < rows.size() ? rows.get(i) : null;
         float density = ctx.getResources().getDisplayMetrics().density;
-        int dp4 = Math.round(4 * density), dp6 = Math.round(6 * density), dp8 = Math.round(8 * density),
-            dp10 = Math.round(10 * density), dp12 = Math.round(12 * density), dp14 = Math.round(14 * density);
+        int dp2 = Math.round(2 * density), dp4 = Math.round(4 * density), dp6 = Math.round(6 * density),
+            dp8 = Math.round(8 * density), dp10 = Math.round(10 * density), dp12 = Math.round(12 * density);
         if (r == null)
             return new View(ctx);
 
         if (r.child) {
-            // Indented accordion child action row with crisp colored left rail
+            // Indented compact accordion child action row — fits cleanly on Duo without clipping or scroll!
             LinearLayout wrap = new LinearLayout(ctx);
             wrap.setOrientation(LinearLayout.HORIZONTAL);
             wrap.setGravity(Gravity.CENTER_VERTICAL);
-            wrap.setPadding(Math.round(22 * density), dp4, dp6, dp4);
+            wrap.setPadding(Math.round((onCompanion ? 14 : 20) * density),
+                    onCompanion ? dp2 : dp4, 0, onCompanion ? dp2 : dp4);
 
             LinearLayout card = new LinearLayout(ctx);
             card.setOrientation(LinearLayout.HORIZONTAL);
             card.setGravity(Gravity.CENTER_VERTICAL);
-            card.setMinimumHeight(Math.round(46 * density));
-            card.setPadding(dp12, dp8, dp12, dp8);
+            card.setMinimumHeight(Math.round((onCompanion ? 38 : 46) * density));
+            card.setPadding(dp10, onCompanion ? dp4 : dp8, dp10, onCompanion ? dp4 : dp8);
 
             GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(12 * density);
+            bg.setCornerRadius(11 * density);
             bg.setColor(hot ? (night ? 0xff2b161c : 0xfffff1f2) : (night ? 0xff111726 : 0xfffaf8f3));
             bg.setStroke(Math.round((hot ? 2f : 1f) * density), hot ? tint : border);
             card.setBackground(bg);
@@ -677,44 +713,56 @@ final class Downloads {
             railBg.setColor(r.tintColor);
             railBg.setCornerRadius(3 * density);
             rail.setBackground(railBg);
-            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(Math.round(4 * density), Math.round(26 * density));
-            rlp.rightMargin = dp10;
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    Math.round(3.5f * density), Math.round((onCompanion ? 20 : 26) * density));
+            rlp.rightMargin = dp8;
             card.addView(rail, rlp);
 
             View iconV = new View(ctx) {
                 protected void onDraw(Canvas c) {
-                    icon(c, r.glyph, getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), getHeight()) * .78f, r.tintColor);
+                    int iconTint = r.tintColor == SEA && night ? 0xffff7b89 : r.tintColor;
+                    icon(c, r.glyph, getWidth() / 2f, getHeight() / 2f,
+                            Math.min(getWidth(), getHeight()) * .78f, iconTint);
                 }
             };
-            card.addView(iconV, Math.round(22 * density), Math.round(22 * density));
+            int ic = Math.round((onCompanion ? 18 : 22) * density);
+            card.addView(iconV, ic, ic);
 
             LinearLayout copy = new LinearLayout(ctx);
             copy.setOrientation(LinearLayout.VERTICAL);
-            copy.setPadding(dp10, 0, dp6, 0);
+            copy.setPadding(dp8, 0, dp4, 0);
             TextView title = new TextView(ctx);
+            title.setTag("dlTitle");
             title.setTypeface(black);
             title.setText(r.label);
-            title.setTextSize(14);
-            title.setTextColor(r.tintColor == SEA ? SEA : ink);
+            title.setTextSize(onCompanion ? 13f : 14f);
+            // High-contrast readable destructive red on dark OLED & light cream!
+            int labelCol = r.tintColor == SEA
+                    ? (night ? (hot ? 0xffffe4e6 : 0xffff808a) : 0xffc81020)
+                    : ink;
+            title.setTextColor(labelCol);
             title.setSingleLine(true);
             title.setEllipsize(TextUtils.TruncateAt.END);
+            title.setIncludeFontPadding(false);
             copy.addView(title, -1, -2);
             if (r.subtitle != null && !r.subtitle.isEmpty()) {
                 TextView sub = new TextView(ctx);
                 sub.setTypeface(body);
                 sub.setText(r.subtitle);
-                sub.setTextSize(11.5f);
+                sub.setTextSize(onCompanion ? 10.5f : 11.5f);
                 sub.setTextColor(soft);
                 sub.setSingleLine(true);
                 sub.setEllipsize(TextUtils.TruncateAt.END);
+                sub.setIncludeFontPadding(false);
                 copy.addView(sub, -1, -2);
             }
             card.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
 
             TextView arrow = new TextView(ctx);
+            arrow.setTag("dlArrow");
             arrow.setTypeface(black);
             arrow.setText("›");
-            arrow.setTextSize(18);
+            arrow.setTextSize(17);
             arrow.setTextColor(hot ? tint : soft);
             card.addView(arrow, -2, -2);
 
@@ -722,14 +770,17 @@ final class Downloads {
             return wrap;
         }
 
-        // Parent download card (or Empty / Add manual row)
+        // Parent download card (or Empty / Clear history row)
         LinearLayout card = new LinearLayout(ctx);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setMinimumHeight(Math.round((r.entry != null && r.entry.active ? 74 : 60) * density));
-        card.setPadding(dp12, dp10, dp12, dp10);
+        int minH = onCompanion
+                ? (r.entry != null && r.entry.active ? 56 : 46)
+                : (r.entry != null && r.entry.active ? 72 : 58);
+        card.setMinimumHeight(Math.round(minH * density));
+        card.setPadding(dp10, onCompanion ? dp6 : dp10, dp10, onCompanion ? dp6 : dp10);
         boolean expanded = r.entry != null && r.entry.id.equals(expandedId);
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(14 * density);
+        bg.setCornerRadius(13 * density);
         bg.setColor(hot ? (night ? 0xff2b161c : 0xfffff1f2)
                 : expanded ? (night ? 0xff192236 : 0xfffffbf5) : surface);
         bg.setStroke(Math.round((hot ? 2f : expanded ? 1.5f : 1f) * density),
@@ -773,12 +824,12 @@ final class Downloads {
                 }
             }
         };
-        int thumbS = Math.round(42 * density);
+        int thumbS = Math.round((onCompanion ? 34 : 42) * density);
         top.addView(thumb, thumbS, thumbS);
 
         LinearLayout copy = new LinearLayout(ctx);
         copy.setOrientation(LinearLayout.VERTICAL);
-        copy.setPadding(dp12, 0, dp8, 0);
+        copy.setPadding(dp10, 0, dp6, 0);
 
         LinearLayout titleRow = new LinearLayout(ctx);
         titleRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -786,22 +837,23 @@ final class Downloads {
         TextView title = new TextView(ctx);
         title.setTypeface(black);
         title.setText(r.label);
-        title.setTextSize(onCompanion ? 15.5f : 16f);
+        title.setTextSize(onCompanion ? 14f : 15.5f);
         title.setTextColor(ink);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
+        title.setIncludeFontPadding(false);
         titleRow.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         if (entry != null && !entry.system.isEmpty()) {
             TextView sysBadge = new TextView(ctx);
             sysBadge.setTypeface(black);
             sysBadge.setText(shortCode(entry.system));
-            sysBadge.setTextSize(10);
+            sysBadge.setTextSize(9.5f);
             sysBadge.setTextColor(WHITE);
             GradientDrawable sbg = new GradientDrawable();
             sbg.setColor(systemColor(entry.system));
             sbg.setCornerRadius(6 * density);
             sysBadge.setBackground(sbg);
-            sysBadge.setPadding(dp6, Math.round(2 * density), dp6, Math.round(2 * density));
+            sysBadge.setPadding(dp6, dp2, dp6, dp2);
             LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, -2);
             slp.leftMargin = dp6;
             titleRow.addView(sysBadge, slp);
@@ -813,22 +865,24 @@ final class Downloads {
             sub.setTag("dlSub");
         sub.setTypeface(entry != null && entry.active ? bold : body);
         sub.setText(r.subtitle);
-        sub.setTextSize(12);
+        sub.setTextSize(onCompanion ? 11f : 12f);
         sub.setTextColor(entry != null && entry.active ? tint : soft);
         sub.setSingleLine(true);
         sub.setEllipsize(TextUtils.TruncateAt.END);
-        sub.setPadding(0, Math.round(2 * density), 0, 0);
+        sub.setIncludeFontPadding(false);
+        sub.setPadding(0, dp2, 0, 0);
         copy.addView(sub, -1, -2);
         top.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
 
         // Right expand/collapse indicator
         TextView chevron = new TextView(ctx);
+        chevron.setTag("dlArrow");
         chevron.setTypeface(black);
         chevron.setText(entry != null ? (expanded ? "▴" : "▾") : "›");
-        chevron.setTextSize(entry != null ? 18 : 20);
+        chevron.setTextSize(entry != null ? 17 : 19);
         chevron.setTextColor(hot || expanded ? tint : soft);
         chevron.setGravity(Gravity.CENTER);
-        top.addView(chevron, Math.round(28 * density), Math.round(28 * density));
+        top.addView(chevron, Math.round(24 * density), Math.round(24 * density));
 
         card.addView(top, -1, -2);
 
@@ -837,8 +891,8 @@ final class Downloads {
             SmoothBar bar = new SmoothBar(ctx);
             bar.setTag("dlBar");
             bar.update(activeProgressPct(), activeIndeterminate());
-            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, Math.round(7 * density));
-            plp.topMargin = dp8;
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, Math.round(6 * density));
+            plp.topMargin = onCompanion ? dp6 : dp8;
             card.addView(bar, plp);
         }
         Motion.noFocusHighlight(card);

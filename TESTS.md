@@ -1,25 +1,26 @@
-# DuoDeck 2.10.1 · bouw en verificatie
+# DuoDeck 2.10.2 · bouw en verificatie
 
-De definitieve APK heeft pakketnaam `nl.duodeck`, `versionName 2.10.1`, `versionCode 21`, omvang **2.786.874 bytes** (inclusief adaptief winkeltas-app-icoon, 114 retro console-icoontjes, 7 UI-geluidseffecten en naadloos herhalende OGG Vorbis achtergrondmuziek) en dezelfde persoonlijke ondertekeningssleutel als 1.0 t/m 2.10.0 (`a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d`, APK Signature Scheme v3). De SHA-256 van `dist/DuoDeck.apk` is `458cd2d8562e3fdcfec1c4d61e586740f24d19e5c4a3a53a2cadf0afa6260bb8`.
+De definitieve APK heeft pakketnaam `nl.duodeck`, `versionName 2.10.2`, `versionCode 22`, omvang **2.811.450 bytes** (inclusief adaptief winkeltas-app-icoon, 114 retro console-icoontjes, 7 UI-geluidseffecten en naadloos herhalende OGG Vorbis achtergrondmuziek) en dezelfde persoonlijke ondertekeningssleutel als 1.0 t/m 2.10.1 (`a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d`, APK Signature Scheme v3). De SHA-256 van `dist/DuoDeck.apk` is `c8016a925ad8fff9ce08fe0ff35ac8544b51f05118c715d284a4fae00d27fb0f`.
 
 [Manifest](tests/manifest.txt) · [Ondertekening](tests/ondertekening.txt) · [Installatievergelijking](tests/update.txt) · [BlueRoms-checks](tests/BlueRomsChecks.java) · [PlatformChecks](tests/PlatformChecks.java) · [Hoofdtest](tests/Checks.java) · [Schermmodus](tests/ScreenChecks.java) · [Telefoon](tests/PhoneChecks.java) · [Winkel en bronnen](tests/StoreChecks.java) · [Opslag](tests/Advanced.java) · [WebDAV](tests/DavChecks.java)
 
-## Android 16 verificatiematrix (`458cd2d8…`)
+## Android 16 verificatiematrix (`c8016a92…`)
 
 | Proef | Resultaat |
 | --- | --- |
-| Twee displays (`Deck36`, `emulator-5676`) | **OK 502 tests** (`-e flow yes -e dual yes -e bluelive yes -e github yes`), inclusief **echte `InputDispatcher` `DPAD_DOWN`-scroll in `Bladeren`** (`pos=10, top=606, inView=1`), **Duo bevestigingsdialoog (*Handmatig bijwerken*) `Terug ↔ Browser` zonder grijze focuswaas**, **holle retro focuscursor**, **logische `L1`/`R1`-systeemcyclus** (`DS → 3DS → GBA → SNES → N64 → GC` over alle 22 BlueRoms-consoles zonder krimpen), **geïsoleerde lopende achtergronddownload** (nooit *"Lopende download"* op andere spellen), **60fps `Downloads.SmoothBar`** + **Uit lijst verwijderen** & **Voltooide downloads wissen**, **`LoadingOverlay` op beide schermen**, **4-rij BlueRoms + TorBox `Instellingen`**, 5 live BlueRoms-checks én live tokenloze GitHub-OTA-check. |
-| Eén display (`Deck36`, `emulator-5676`) | **OK 478 tests** (`-e flow yes -e bluelive yes -e github yes`, tweede virtuele display verwijderd). Bevestigt volledige werking van enkel scherm, landschap-`ListShelf`, 1-scherm TorBox-wizard, uitklapbare Downloads met `SmoothBar`, `LoadingOverlay`, logische `L1`/`R1`, live BlueRoms, live GitHub-OTA en SAF-opslag. |
-| Telefoon (`DuoSolo26`, `emulator-5680`) | **OK 22 tests** (`-e phone yes`) op 1080 × 2400 portret: `ChipBar` met BlueRoms console-icoontjes, vernieuwd vectorhartje op `SoloPage`, 2-koloms `Raster` & 1-koloms `Rij` met zachte scrollfades, `Spelgegevens`-knop, 1-scherm TorBox API-sleutelwizard (`FLAG_SECURE`), rotatie en lange lijsten. |
+| Twee displays (`Deck36`, `emulator-5676`) | **OK 516 tests** (`-e flow yes -e dual yes -e bluelive yes -e github yes`), inclusief **5-rij `Instellingen` met `Bronnen`-tabblad** (*BlueRoms*, *Retrostic*, *Internet Archive* toggles), **Retrostic & Internet Archive (FMHY) unit-checks & lazy directe ZIP-resolutie**, **nul-flits in-place Favorieten toggle**, **cinematische `MediaLightbox` met `L1`/`R1`/D-pad/`B`**, **2-schermen combo `LoadingOverlay` (die ook `second.refresh()` overleeft)**, **opgetilde goud-witte `B Terug ↔ A Bevestigen` focusrand**, **34-console `L1`/`R1`-cyclus**, **`L2`/`R2` naast het spellenraster**, **60/120Hz `ListGlide`-scrolling**, 5 live BlueRoms-checks én live tokenloze GitHub-OTA-check. |
+| Eén display (`Deck36`, `emulator-5676`) | **OK 489 tests** (`-e flow yes -e bluelive yes`, tweede virtuele display verwijderd; live GitHub-OTA op dezelfde binary bevestigd in de Dual-run). Bevestigt volledige werking van enkel scherm, `SoloLoaderView`, `MediaLightbox`, `ListGlide`, `Bronnen`-toggles, live BlueRoms en SAF-opslag. |
+| Telefoon (`DuoSolo26`, `emulator-5680`) | **OK 22 tests** (`-e phone yes`) op 1080 × 2400 portret: `ChipBar`, 2-koloms `Raster` & 1-koloms `Rij`, `SoloPage` `RowHolder`-recycling + touch-safe `ListGlide`, 1-scherm TorBox API-sleutelwizard (`FLAG_SECURE`), rotatie en lange lijsten. |
 | Pakket- & scriptchecks | `tests/pakket.py`: **OK** (115 platformen, 101 ES-DE, 85 DAT-indexen, **114 console-icoontjes**, **8 ongecomprimeerde audio-assets (`ZIP_STORED`)**, nul Windows-backslashes in de APK ZIP-directory, uitsluitend `Chakra Petch`). `install/overdracht.py --selftest`: **OK**. `zipalign -c -P 16 -v 4`: **OK**. |
 
-## Visueel gecontroleerde schermopnamen (2.10.1)
+## Visueel gecontroleerde schermopnamen (2.10.2)
 
-- **Android app-drawer (`DuoSolo26`)**: nieuw adaptief **eShop-stijl winkeltas-icoon** met D-pad en Super Famicom-knoppen
-- **Duo-onderscherm `Bladeren` (`10 / 27`)**: `Nintendo 64` na 9× echte `input keyevent 20` fysiek in beeld gescrold en rood uitgelicht
-- **Duo-onderscherm `Handmatig bijwerken`**: na `DPAD_LEFT`/`DPAD_RIGHT` kraakheldere gouden focusring op `Browser` met nul grijze waas
-- **Duo-onderscherm `Instellingen`**: strakke 4-rij indeling (`TorBox`, `Opslag en uitpakken`, `Beeld en bediening`, `Updates · 2.10.1`) zonder ScreenScraper of extra bronnen
-- **Duo-onderscherm spellenraster**: nieuwe **100% holle crimson-gouden retro viewfinder-focuscursor** met 4 hoekbeugels (nul wit vlak)
+- **Duo 2-schermen combo laadscherm (boven + onder tegelijk)**: zwevende blauwe retro ROM-cartridge met 4-kleuren sonar en neergaande lichtstraal op het bovenscherm + bijpassende opvangstraal, gloeiend gouden pakketje, verende **DuoDeck-winkeltas** en komeetbalk op het onderscherm
+- **Duo `MediaLightbox` fotoviewer (boven)**: volledig scherm donker theater, haarscherpe screenshot, zijpijlen, teller + sluitknop en klikbare/scrollbare filmstrip onderaan
+- **Duo `Store Command Deck` (onder) + Spelpagina (boven)**: alles past strak zonder scrollen in één beeld, inclusief gouden focusrand op de hoofdknop
+- **Duo `Instellingen` & `Bronnen` (boven + onder)**: alle 5 instellingenrijen passen zonder scrollen; `Bronnen` toont `BR`/`RS`/`IA`-badges met groene `Aan` / grijze `Uit`-pillen en consistente 24-consoletelling
+- **Duo-startscherm (onder)**: zijwaartse paginaknoppen naast de spellen (weg van de onderste dock), holle viewfinder-cursor en compacte 5-tab dock
+- **Duo `Downloads` (onder)**: symmetrische randen, console-icoontjes en hoog-contrast rode verwijderactie zonder afknippen
 
 ## Grenzen van de proef
 

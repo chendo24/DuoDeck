@@ -1,4 +1,4 @@
-"""Verify DuoDeck 2.10.1 assets, console icons, audio pack, ES-DE mappings, APK checksum and removal of retired bundles."""
+"""Verify DuoDeck 2.10.2 assets, console icons, audio pack, ES-DE mappings, APK checksum and removal of retired bundles."""
 import hashlib
 from pathlib import Path
 import zipfile
@@ -81,5 +81,5 @@ if apk.exists():
 
 manifest = (ROOT / "AndroidManifest.xml").read_text(encoding="utf-8")
 assert "duodeck://packs" not in manifest, "retired deep link still in AndroidManifest.xml"
-assert 'versionName="2.10.1"' in manifest and 'versionCode="21"' in manifest
-print("OK DuoDeck 2.10.1 | 115 platforms | 101 ES-DE | 85 DAT indexes | 114 console icons | UI SFX + gapless BGM")
+assert 'versionName="2.10.2"' in manifest and 'versionCode="22"' in manifest
+print("OK DuoDeck 2.10.2 | 115 platforms | 101 ES-DE | 85 DAT indexes | 114 console icons | UI SFX + gapless BGM")

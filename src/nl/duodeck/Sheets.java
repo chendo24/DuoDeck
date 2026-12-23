@@ -32,6 +32,8 @@ final class Sheets {
     static String symbol(String key) {
         String k = key.toLowerCase(Locale.ROOT);
         if (k.startsWith("blueroms")) return "badge:BR";
+        if (k.startsWith("retrostic")) return "badge:RS";
+        if (k.startsWith("internet archive")) return "badge:IA";
         if (k.startsWith("zichtbare platform")) return "pad";
         if (k.startsWith("hoofdmap volgen") || k.startsWith("hoofdmap kiezen")) return "folder";
         if (k.contains("opnieuw scannen") || k.contains("opnieuw proberen")) return "search";
@@ -95,6 +97,10 @@ final class Sheets {
         switch (s) {
             case "badge:BR":
                 return 0xff1c5bd6;
+            case "badge:RS":
+                return 0xff0f9d6e;
+            case "badge:IA":
+                return 0xff4f46e5;
             case "check":
                 return OK;
             case "download":
@@ -284,7 +290,7 @@ final class Sheets {
             }
             public View getView(int i, View recycled, ViewGroup root) {
                 if (root.getParent() instanceof SoloPage)
-                    return ((SoloPage) root.getParent()).row(i, labels.get(i), isEnabled(i));
+                    return ((SoloPage) root.getParent()).row(i, labels.get(i), isEnabled(i), recycled);
                 LinearLayout row = line(false);
                 row.setPadding(dp(12), dp(7), dp(12), dp(7));
                 row.setAlpha(isEnabled(i) ? 1f : .52f);
@@ -345,7 +351,7 @@ final class Sheets {
             list.setVerticalScrollBarEnabled(true);
             list.setVerticalFadingEdgeEnabled(true);
             list.setFadingEdgeLength(dp(20));
-            list.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+            Motion.tuneScroll(list);
             list.setDividerHeight(dp(1));
             list.post(() -> {
                 if (d == m.current && d.isShowing()

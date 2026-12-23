@@ -221,7 +221,7 @@ final class Platforms {
     void browse(String query) {
         List<String> codes = new ArrayList<>(), labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
-        List<String> visible = m.visibleBlueSystems();
+        List<String> visible = m.visibleActiveSystems();
         if (visible.isEmpty()) {
             labels.add("Geen zichtbare platformen\n" + m.platformEmptyReason()
                     + "\nTik om Zichtbare platformen te openen.");
@@ -250,8 +250,8 @@ final class Platforms {
         for (String code : codes) {
             int count = counts.getOrDefault(code, 0);
             String note = count > 0
-                    ? count + (count == 1 ? " spel geladen  ·  BlueRoms" : " spellen geladen  ·  BlueRoms")
-                    : "BlueRoms  ·  " + subfolder(m.prefs, code);
+                    ? count + (count == 1 ? " spel geladen" : " spellen geladen") + "  ·  " + subfolder(m.prefs, code)
+                    : "Map: " + subfolder(m.prefs, code);
             labels.add(label(code) + "\n" + note);
             actions.add(() -> m.changeFilter(code));
         }

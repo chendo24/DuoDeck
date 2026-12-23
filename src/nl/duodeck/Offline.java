@@ -22,7 +22,7 @@ final class Offline {
         this.time = time;
     }
     static boolean allowed(String id) {
-        return BlueRoms.ID.equals(id);
+        return BlueRoms.ID.equals(id) || Retrostic.ID.equals(id) || ArchiveRoms.ID.equals(id);
     }
     static String safe(String value, int limit) {
         if (value == null)
@@ -73,7 +73,9 @@ final class Offline {
         if (dir == null)
             return;
         File[] files = dir.listFiles((d, name) -> name.endsWith(".catalogue-v1")
-                && !"blueroms.catalogue-v1".equals(name));
+                && !"blueroms.catalogue-v1".equals(name)
+                && !"retrostic.catalogue-v1".equals(name)
+                && !"archive.catalogue-v1".equals(name));
         if (files == null)
             return;
         SharedPreferences.Editor ed = prefs.edit();

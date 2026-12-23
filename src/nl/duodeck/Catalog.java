@@ -38,6 +38,12 @@ final class Catalog {
             if (BlueRoms.is(type)) {
                 keys(j, "type name");
                 require(BlueRoms.NAME.equals(name), "Gebruik de officiële bronnaam.");
+            } else if (Retrostic.is(type)) {
+                keys(j, "type name");
+                require(Retrostic.NAME.equals(name), "Gebruik de officiële bronnaam.");
+            } else if (ArchiveRoms.is(type)) {
+                keys(j, "type name");
+                require(ArchiveRoms.NAME.equals(name), "Gebruik de officiële bronnaam.");
             } else {
                 require(indexer(), "Deze bron wordt niet meer gebruikt.");
                 keys(j, "name type url");
@@ -49,16 +55,29 @@ final class Catalog {
         boolean indexer() {
             return type.equals("torznab") || type.equals("newznab");
         }
+        boolean builtinRomSite() {
+            return BlueRoms.is(this) || Retrostic.is(this) || ArchiveRoms.is(this);
+        }
         boolean searchable() {
-            return BlueRoms.is(this) || indexer();
+            return builtinRomSite() || indexer();
         }
         String info() {
-            return BlueRoms.is(this) ? BlueRoms.DESC : url;
+            return BlueRoms.is(this) ? BlueRoms.DESC
+                    : Retrostic.is(this) ? Retrostic.DESC
+                    : ArchiveRoms.is(this) ? ArchiveRoms.DESC : url;
         }
         List<Game> fetch(Net net, String key, String q) throws Exception {
             if (BlueRoms.is(this)) {
                 require(key == null, "Deze bron heeft geen sleutel nodig.");
                 return BlueRoms.fetch(net, q, null);
+            }
+            if (Retrostic.is(this)) {
+                require(key == null, "Deze bron heeft geen sleutel nodig.");
+                return Retrostic.fetch(net, q, null);
+            }
+            if (ArchiveRoms.is(this)) {
+                require(key == null, "Deze bron heeft geen sleutel nodig.");
+                return ArchiveRoms.fetch(net, q, null, 1);
             }
             require(indexer() && !q.trim().isEmpty(), "Zoek eerst op titel.");
             return Indexer.parse(net.meta(url, key, q, true), this, name);
@@ -79,6 +98,8 @@ final class Catalog {
         String edition = "", searchLabel;
         Indexer indexer;
         BlueRoms.Offer blue;
+        Retrostic.Offer retrostic;
+        ArchiveRoms.Offer archive;
         String picture = "", crc32 = "", md5 = "", sha1 = "", mediaId;
         String locale() {
             return (region.equals("—") ? "" : "  ·  " + region)
@@ -108,7 +129,10 @@ final class Catalog {
             }
         }
         boolean available() {
-            return !offline && (ref != null || indexer != null || !link.isEmpty() || blue != null && blue.canRequest());
+            return !offline && (ref != null || indexer != null || !link.isEmpty()
+                    || blue != null && blue.canRequest()
+                    || retrostic != null
+                    || archive != null);
         }
         boolean unsupported() {
             return !offline && ref == null
@@ -244,7 +268,9 @@ final class Catalog {
                     continue;
                 if (g.available())
                     row.choices.removeIf(x -> x.offline);
-                String dedupe = g.blue != null ? "blue:" + g.blue.identity : g.link;
+                String dedupe = g.blue != null ? "blue:" + g.blue.identity
+                        : g.retrostic != null ? "retrostic:" + g.retrostic.identity()
+                        : g.archive != null ? "archive:" + g.archive.identifier : g.link;
                 if (!dedupe.isEmpty() && !row.links.add(dedupe))
                     continue;
                 if (!row.choices.isEmpty()

@@ -112,13 +112,19 @@ final class ContextCard extends View {
             }
         } else if (title.equals("Instellingen")) {
             String[] tips = {m.vault.has(Vault.ACCOUNT) ? "TorBox · " + m.links.status() : "Koppel TorBox direct in DuoDeck",
+                    m.activeRomSummary(),
                     m.prefs.contains("map." + Systems.ROOT)
-                            ? m.visibleBlueSystems().size() + " consoles zichtbaar"
+                            ? m.visibleActiveSystems().size() + " consoles zichtbaar"
                             : "Kies eerst je ROM-map",
                     (m.dual() ? "Duo-modus" : "Eén scherm") + "   ·   " + Main.THEMES[m.themeIndex()],
                     "DuoDeck   ·   " + Updates.version(m)};
             if (n < tips.length)
                 hint = tips[n];
+        } else if (title.equals("Bronnen")) {
+            hint = action.startsWith("BlueRoms") ? BlueRoms.PLATFORMS.size() + " consoles · Magnets + screenshots · Standaard bron"
+                    : action.startsWith("Retrostic") ? Retrostic.PLATFORMS.size() + " retro consoles (NES, GB, GBC, SNES, N64, PS1, PS2…) · FMHY"
+                    : action.startsWith("Internet Archive") ? "Officiële Archive.org JSON-API · Directe ZIP-bestanden · FMHY"
+                    : "Vernieuwt alle ingeschakelde ROM-bronnen direct.";
         } else if (title.equals("BlueRoms & catalogus")) {
             String[] tips = {"Haal direct de nieuwste spellen op van BlueRoms.",
                     "Laad de volgende pagina spellen van BlueRoms.",

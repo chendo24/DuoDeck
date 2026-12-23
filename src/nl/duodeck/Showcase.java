@@ -420,10 +420,10 @@ final class Showcase {
             return true;
         }
         if (g != null && !hits.fav.isEmpty() && hits.fav.contains(ax, ay)) {
-            Game target = m.store != null && m.store.visible() ? m.store.base : g;
-            m.favorite(target);
             if (m.store != null && m.store.visible())
-                m.store.show();
+                m.store.toggleFavorite();
+            else
+                m.favorite(g);
             return true;
         }
         for (int i = 0; i < hits.shotRects.size(); i++) {
@@ -464,134 +464,8 @@ final class Showcase {
         return false;
     }
 
-    /** Crisp full-screen cover & screenshot viewer directly on the top 16:9 screen. */
+    /** Delegates to the cinematic full-bleed MediaLightbox (L1/R1, D-pad, swipe & filmstrip). */
     static void openLightbox(Main m, List<String> urls, int startIdx, String title, Bitmap fallback) {
-        Sheets ui = m.sheets;
-        int[] cur = {Math.max(0, Math.min(Math.max(0, urls.size() - 1), startIdx))};
-        LinearLayout box = ui.line(true);
-        box.setBackgroundColor(0xff090c14);
-        box.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
-
-        LinearLayout top = ui.line(false);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView heading = ui.label(title, display, 16, WHITE);
-        heading.setSingleLine(true);
-        heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        top.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView counter = ui.label(urls.size() > 1 ? (cur[0] + 1) + " / " + urls.size() : "", bold, 13, 0xff94a3b8);
-        counter.setPadding(ui.dp(10), 0, 0, 0);
-        top.addView(counter, -2, -2);
-        box.addView(top, new LinearLayout.LayoutParams(-1, -2));
-
-        ImageView iv = new ImageView(m);
-        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        LinearLayout.LayoutParams ivLp = new LinearLayout.LayoutParams(-1, 0, 1);
-        ivLp.topMargin = ui.dp(10);
-        ivLp.bottomMargin = ui.dp(10);
-        box.addView(iv, ivLp);
-
-        LinearLayout nav = ui.line(false);
-        nav.setGravity(Gravity.CENTER);
-        TextView prev = ui.label("‹  Vorige", black, 14, WHITE);
-        prev.setGravity(Gravity.CENTER);
-        prev.setBackground(ui.shape(0xff1e273c, 14, 0xff334155));
-        prev.setPadding(ui.dp(18), 0, ui.dp(18), 0);
-        TextView close = ui.label("Sluiten", black, 14, WHITE);
-        close.setGravity(Gravity.CENTER);
-        close.setBackground(ui.shape(SEA, 14, 0));
-        close.setPadding(ui.dp(24), 0, ui.dp(24), 0);
-        TextView next = ui.label("Volgende  ›", black, 14, WHITE);
-        next.setGravity(Gravity.CENTER);
-        next.setBackground(ui.shape(0xff1e273c, 14, 0xff334155));
-        next.setPadding(ui.dp(18), 0, ui.dp(18), 0);
-        if (urls.size() > 1) {
-            nav.addView(prev, new LinearLayout.LayoutParams(-2, ui.dp(48)));
-            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, ui.dp(48));
-            clp.leftMargin = ui.dp(12);
-            clp.rightMargin = ui.dp(12);
-            nav.addView(close, clp);
-            nav.addView(next, new LinearLayout.LayoutParams(-2, ui.dp(48)));
-        } else {
-            nav.addView(close, new LinearLayout.LayoutParams(-2, ui.dp(48)));
-        }
-        box.addView(nav, new LinearLayout.LayoutParams(-1, -2));
-
-        Runnable renderImg = () -> {
-            if (urls.isEmpty()) {
-                if (fallback != null)
-                    iv.setImageBitmap(fallback);
-                return;
-            }
-            String u = urls.get(cur[0]);
-            counter.setText(urls.size() > 1 ? (cur[0] + 1) + " / " + urls.size() : "");
-            Bitmap b = Media.getUrl(u);
-            if (b != null)
-                iv.setImageBitmap(b);
-            else {
-                if (cur[0] == 0 && fallback != null)
-                    iv.setImageBitmap(fallback);
-                Media.loadUrl(m, u, () -> {
-                    Bitmap loaded = Media.getUrl(u);
-                    if (loaded != null && cur[0] < urls.size() && u.equals(urls.get(cur[0])))
-                        iv.setImageBitmap(loaded);
-                });
-            }
-        };
-
-        AlertDialog viewer = new AlertDialog.Builder(m, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
-                .setView(box)
-                .create();
-        prev.setOnClickListener(v -> {
-            if (urls.size() > 1) {
-                cur[0] = (cur[0] - 1 + urls.size()) % urls.size();
-                m.playSfx(SoundEngine.TAB);
-                renderImg.run();
-            }
-        });
-        next.setOnClickListener(v -> {
-            if (urls.size() > 1) {
-                cur[0] = (cur[0] + 1) % urls.size();
-                m.playSfx(SoundEngine.TAB);
-                renderImg.run();
-            }
-        });
-        close.setOnClickListener(v -> {
-            m.playSfx(SoundEngine.BACK);
-            viewer.dismiss();
-        });
-        iv.setOnClickListener(v -> {
-            if (urls.size() > 1) {
-                cur[0] = (cur[0] + 1) % urls.size();
-                m.playSfx(SoundEngine.TAB);
-                renderImg.run();
-            } else {
-                m.playSfx(SoundEngine.BACK);
-                viewer.dismiss();
-            }
-        });
-        viewer.setOnKeyListener((dlg, keyCode, event) -> {
-            if (event.getAction() != KeyEvent.ACTION_DOWN)
-                return false;
-            if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT && urls.size() > 1) {
-                prev.performClick();
-                return true;
-            }
-            if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && urls.size() > 1) {
-                next.performClick();
-                return true;
-            }
-            if (keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_BACK
-                    || keyCode == KeyEvent.KEYCODE_ESCAPE) {
-                close.performClick();
-                return true;
-            }
-            return false;
-        });
-        renderImg.run();
-        viewer.show();
-        if (viewer.getWindow() != null) {
-            viewer.getWindow().setLayout(-1, -1);
-            Main.fullscreen(viewer.getWindow());
-        }
+        MediaLightbox.open(m, urls, startIdx, title, fallback);
     }
 }
