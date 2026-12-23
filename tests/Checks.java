@@ -305,6 +305,14 @@ public final class Checks extends Instrumentation {
         List<Game> personal = library(new Box(new Net(lib), FAKE).library(true, 100), true);
         ok(personal.size() == 1 && personal.get(0).ref.web && lib.urls.get(0).endsWith("offset=100"),
                 "personal library page and file");
+        String cleaned = Updates.formatNotes("## DuoDeck 2.8.0\n- **Retro UI** (\\#F3F0E8\\) & `Chakra Petch`\n* Tweede punt");
+        ok(!cleaned.contains("##") && !cleaned.contains("**") && !cleaned.contains("`") && !cleaned.contains("\\")
+                        && cleaned.contains("DuoDeck 2.8.0\n\n• Retro UI (#F3F0E8) & Chakra Petch\n• Tweede punt"),
+                "update notes strip raw Markdown and stray escapes while preserving bullets");
+        ok(Transfer.Task.formatSpeed(0).isEmpty()
+                        && "450 kB/s".equals(Transfer.Task.formatSpeed(450_000L))
+                        && Transfer.Task.formatSpeed(16_200_000L).contains("16,2 MB/s"),
+                "transfer speed formats cleanly in kB/s and MB/s");
     }
     void checkStorage(Context c) throws Exception {
         ByteArrayOutputStream o = new ByteArrayOutputStream();
@@ -477,14 +485,15 @@ public final class Checks extends Instrumentation {
             try {
                 DeckView grid = m.shelf();
                 int count = grid.per();
-                ok(grid.grid() && grid.cols >= 4 && grid.lines >= 2, "real grid measured");
+                ok(grid.grid() && grid.cols >= 3 && grid.lines >= 2, "real grid measured");
                 if ("yes".equals(opts.getString("dual"))) {
                     ok(m.dual()
                                     && m.second.getDisplay().getDisplayId()
                                             != m.primary.getDisplay().getDisplayId(),
                             "distinct Android displays");
-                    ok(grid.oldW == 1280 && grid.oldH == 960 && count == 15,
-                            "1280 x 960 grid has 5 x 3 tiles");
+                    ok(grid.oldW == 1280 && grid.oldH == 960 && grid.cols == 3 && grid.lines == 2
+                                    && count == 6,
+                            "1280 x 960 Duo grid uses ergonomic 3 x 2 large cards");
                     ok(m.primary.oldW == 1920 && m.primary.oldH == 1080 && m.primary.mode == 1,
                             "1920 x 1080 detail screen");
                 }

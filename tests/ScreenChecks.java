@@ -46,8 +46,13 @@ final class ScreenChecks {
                             && Math.abs((grid.edge * 2 + grid.column * probe.cols) * probe.scale - size[0]) < 1,
                     "separate cards and reachable toolbar " + size[0] + " x " + size[1]);
         }
-        t.ok(v.oldW != 1920 || v.oldH != 1080 || v.cols == 6 && v.lines == 2,
-                "16:9 shelf uses six columns at the target density");
+        t.ok(v.oldW != 1920 || v.oldH != 1080 || v.cols == 4 && v.lines == 2,
+                "16:9 handheld shelf adapts dynamically to 4 x 2 large cards");
+        // Verify dynamic Rij (list) mode measures cleanly and restores Raster
+        m.setListView(true);
+        t.ok(m.listView() && v.cols == 1 && v.lines >= 3, "Rij list view uses full-width stacked rows");
+        m.setListView(false);
+        t.ok(!m.listView() && v.cols >= 2 && v.lines >= 2, "Raster view restores dynamic multi-column grid");
     }
     void menu() {
         t.runOnMainSync(m::settings);
@@ -57,8 +62,8 @@ final class ScreenChecks {
         press(KeyEvent.KEYCODE_DPAD_LEFT);
         t.awaitUi(() -> !m.duoMode() && !m.dual() && focused(0), "one screen via D-pad");
         t.runOnMainSync(() -> {
-            t.ok(m.prefs.getInt("display", -1) == -2 && m.current.getListView().getCount() == 3,
-                    "single preference remembered without a panel chooser");
+            t.ok(m.prefs.getInt("display", -1) == -2 && m.current.getListView().getCount() == 4,
+                    "single preference remembered with Schermmodus, Weergave, Thema and Bediening");
             SoloPage page = SoloPage.get(m.current);
             t.ok(page != null && page.getWidth() == m.primary.getWidth() && page.summary == null,
                     "full-window settings without game preview");
@@ -71,6 +76,18 @@ final class ScreenChecks {
                     "one two-position control with an unambiguous active segment");
             solo.performClick();
             t.ok(page.dialog == m.current && !m.duoMode(), "tapping the active segment is idempotent");
+            // Toggle Weergave (Row 1: Raster | Rij) via DisplayChoice segment control
+            ViewGroup viewRow = (ViewGroup) page.list.getChildAt(1);
+            ViewGroup viewControl = (ViewGroup) viewRow.getChildAt(1);
+            TextView gridSeg = (TextView) viewControl.getChildAt(0);
+            TextView listSeg = (TextView) viewControl.getChildAt(1);
+            t.ok(gridSeg.getText().toString().equals("Raster") && listSeg.getText().toString().equals("Rij")
+                            && gridSeg.isSelected() && !listSeg.isSelected(),
+                    "Weergave control offers Raster and Rij segments");
+            listSeg.performClick();
+            t.ok(m.listView(), "tapping Rij switches to list view");
+            gridSeg.performClick();
+            t.ok(!m.listView(), "tapping Raster restores grid view");
             duo.performClick();
         });
         t.awaitUi(() -> m.duoMode() && focused(0) && m.dual() == attached, "touch Duo");

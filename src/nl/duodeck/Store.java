@@ -20,7 +20,7 @@ final class Store {
     Game selected, edition, cacheHit;
     AlertDialog dialog;
     int pending, request, alternatives = -1;
-    boolean tried, chosen;
+    boolean tried, chosen, blueLoading;
     String issue = "", cache = "";
     Store(Main m, Group group) {
         this.m = m;
@@ -177,35 +177,47 @@ final class Store {
         if (target == null || target.blue == null || target.offline || target.blue.details != null)
             return;
         BlueRoms.Offer offer = target.blue;
+        blueLoading = true;
         m.async(() -> {
+            BlueRoms.Details details = null;
             try {
-                BlueRoms.Details details = BlueRoms.details(m.net, offer);
-                m.ui.post(() -> {
-                    if (Main.live != m || m.store != this || edition != target)
-                        return;
-                    BlueRoms.applyDetails(target, details);
-                    if (!chosen && target.available()) {
-                        selected = target;
-                        chosen = true;
-                    }
-                    if (visible() && m.currentGame == target) {
-                        android.view.View v = m.current.getWindow().getDecorView().findViewWithTag("summary");
-                        if (v instanceof android.widget.TextView && !target.description.isEmpty()) {
-                            ((android.widget.TextView) v).setText(target.description);
-                            v.setVisibility(android.view.View.VISIBLE);
-                        }
-                        SoloPage page = SoloPage.get(dialog);
-                        if (page != null && page.summary != null)
-                            page.summary.update();
-                        if (page != null && page.detail != null)
-                            page.detail.bind();
-                        refresh();
-                        Media.redraw(m);
-                    }
-                });
+                details = BlueRoms.details(m.net, offer);
             } catch (Exception ignored) {
                 // Public metadata enrichment is optional and never blocks browsing or downloading.
             }
+            BlueRoms.Details loaded = details;
+            m.ui.post(() -> {
+                if (Main.live != m || m.store != this || edition != target)
+                    return;
+                blueLoading = false;
+                if (loaded != null) {
+                    BlueRoms.applyDetails(target, loaded);
+                    if (target.available()) {
+                        add(target);
+                        if (!chosen) {
+                            selected = target;
+                            chosen = true;
+                        }
+                    }
+                    // Preload first 3 screenshots for Duo top-screen Showcase & StoreDetail
+                    for (int i = 0; i < Math.min(3, loaded.screenshots.size()); i++)
+                        Media.loadUrl(m, loaded.screenshots.get(i), () -> Media.redraw(m));
+                }
+                if (visible() && m.currentGame == target) {
+                    android.view.View v = m.current.getWindow().getDecorView().findViewWithTag("summary");
+                    if (v instanceof android.widget.TextView && !target.description.isEmpty()) {
+                        ((android.widget.TextView) v).setText(target.description);
+                        v.setVisibility(android.view.View.VISIBLE);
+                    }
+                    SoloPage page = SoloPage.get(dialog);
+                    if (page != null && page.summary != null)
+                        page.summary.update();
+                    if (page != null && page.detail != null)
+                        page.detail.bind();
+                    refresh();
+                    Media.redraw(m);
+                }
+            });
         });
     }
     void query() {
@@ -347,6 +359,8 @@ final class Store {
             return !issue.isEmpty() ? "Probeer opnieuw"
                     : !m.vault.has(Vault.ACCOUNT) ? "Inloggen & Download"
                     : "Download";
+        if (blueLoading)
+            return "Spelgegevens laden…";
         if (pending > 0)
             return "Bestanden zoeken…";
         if (!offers.isEmpty())
@@ -382,6 +396,8 @@ final class Store {
                     : provider(selected) + "   ·   " + file + Main.size(selected.bytes);
             return detail + "\n" + destination();
         }
+        if (blueLoading)
+            return "Gegevens en downloadlink worden opgehaald van BlueRoms…";
         if (pending > 0)
             return "Je eigen gekoppelde bronnen worden gecontroleerd.";
         if (!offers.isEmpty())
@@ -633,6 +649,7 @@ final class Store {
                 && Systems.fits(system, edition.file))
             task.romSha1 = edition.sha1;
         task.automatic = true;
+        task.approxSize = selected.blue != null;
         task.cacheHit = cacheHit == selected;
         m.job = task;
         show();

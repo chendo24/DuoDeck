@@ -135,6 +135,14 @@ final class PhoneChecks {
                     "Home tab returns immediately to all games");
             t.ok(!m.primary.solo.spacious && grid.getColumnWidth() == normalWidth,
                     "Home restores the full 2-column scrolling shelf");
+            ui(() -> m.setListView(true));
+            t.awaitUi(() -> m.listView() && shelf() != null && shelf().getNumColumns() == 1
+                            && shelf().getChildCount() > 0,
+                    "Rij mode switches portrait phone to 1-column full-width list");
+            ui(() -> m.setListView(false));
+            t.awaitUi(() -> !m.listView() && shelf() != null && shelf().getNumColumns() == 2
+                            && shelf().getChildCount() > 0,
+                    "Raster mode restores 2-column portrait phone grid");
             pages();
             text();
             torznab();

@@ -11,7 +11,7 @@ final class SoloGrid {
     final DeckView v;
     float w, h, top, bottom, column, row, edge, cardW, cardH, filterX, filterY, filterW;
     float infoX, queryX, queryY, queryW, navEdge, navStep, navY;
-    boolean narrow, scroll, gamepad, spacious, setupVisible;
+    boolean narrow, scroll, gamepad, spacious, setupVisible, list;
     float target;
     TouchShelf phone;
     private static final Paint pixel = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -34,28 +34,46 @@ final class SoloGrid {
         v.width = w = width / v.scale;
         v.height = h = height / v.scale;
         gamepad = v.m.controls.pad;
+        list = v.m.listView();
         narrow = w < 506;
         scroll = !gamepad && height > width * 1.04f;
         target = Math.max(scroll ? 50 : 48, 48 * density / v.scale);
-        spacious = narrow && shortShelf(width, height);
+        spacious = !list && narrow && shortShelf(width, height);
         setupVisible = showSetupBar();
         top = scroll ? (setupVisible ? Math.max(182, target + 132) : Math.max(132, target + 82))
                 : narrow ? Math.max(103, target * 2 + 5) : Math.max(55, target + 4);
         bottom = h - (scroll ? 84 : narrow ? 114 : gamepad ? 96 : 86);
-        v.cols = scroll ? (w >= 540 ? 3 : 2) : spacious ? 2 : Math.max(3, Math.min(9, Math.round((w - 24) / 107)));
-        v.lines = spacious ? 3 : Math.max(2, Math.min(8, Math.round((bottom - top) / 112)));
         edge = scroll ? Math.min(w * .026f, 12) : Math.min(w * .028f, 20);
-        column = (w - edge * 2) / v.cols;
-        row = (bottom - top) / v.lines;
-        if (scroll) {
-            row = spacious ? Math.min(column * 1.18f, (bottom - top) / 3f)
-                    : Math.min(column * 1.24f, Math.min(224f, (bottom - top) / 2f));
-            v.lines = Math.max(2, (int) ((bottom - top) / row));
-            cardW = column - 14;
-            cardH = row - 14;
+        if (list) {
+            v.cols = 1;
+            column = w - edge * 2;
+            if (scroll) {
+                row = 86f;
+                v.lines = Math.max(3, (int) ((bottom - top) / row));
+                cardW = column;
+                cardH = row - 10f;
+            } else {
+                v.lines = Math.max(3, Math.min(7, Math.round((bottom - top) / 62f)));
+                row = (bottom - top) / v.lines;
+                cardW = column;
+                cardH = row - 8f;
+            }
         } else {
-            cardW = Math.min(column - 14, row * 1.14f);
-            cardH = Math.min(row - 14, column * 1.12f);
+            v.cols = scroll ? (w >= 540 ? 3 : 2)
+                    : spacious ? 2 : Math.max(2, Math.min(6, (int) ((w - edge * 2) / 136f)));
+            v.lines = spacious ? 3 : Math.max(2, Math.min(4, Math.round((bottom - top) / 116f)));
+            column = (w - edge * 2) / v.cols;
+            row = (bottom - top) / v.lines;
+            if (scroll) {
+                row = spacious ? Math.min(column * 1.18f, (bottom - top) / 3f)
+                        : Math.min(column * 1.24f, Math.min(224f, (bottom - top) / 2f));
+                v.lines = Math.max(2, (int) ((bottom - top) / row));
+                cardW = column - 14;
+                cardH = row - 14;
+            } else {
+                cardW = Math.min(column - 14, row * 1.38f);
+                cardH = Math.min(row - 14, column * 1.12f);
+            }
         }
         headerSize();
         navStep = scroll ? w / 5f
@@ -129,7 +147,9 @@ final class SoloGrid {
             }
             float metaY = setupVisible ? target + 103 : target + 53;
             float metaH = Math.max(26, top - metaY);
-            v.gridHit(w - 92, metaY, 92, metaH, "Filter · " + v.filterName(), m::filterMenu);
+            v.gridHit(w - edge - 134, metaY, 30, metaH, "Weergave: Raster", () -> m.setListView(false));
+            v.gridHit(w - edge - 104, metaY, 30, metaH, "Weergave: Rij", () -> m.setListView(true));
+            v.gridHit(w - edge - 70, metaY, 70 + edge, metaH, "Filter · " + v.filterName(), m::filterMenu);
         } else {
             if (narrow || !query)
                 v.gridHit(0, 0, narrow ? infoX : Math.min(132, filterX), target, "DuoDeck · Naar Home", m::goHome);
@@ -143,9 +163,15 @@ final class SoloGrid {
             v.hasBanner = !m.banner().isEmpty();
             if (v.hasBanner)
                 v.gridHit(infoX, 0, w - infoX, target, "Status · " + m.banner(), m::statusMenu);
-            else
-                v.gridHit(w - edge - sourceWidth(), 0, sourceWidth() + edge, target,
-                        "Bronnen beheren", m::sourcesMenu);
+            else {
+                float sw = sourceWidth();
+                float togRight = w - edge - sw - 6;
+                if (togRight - 56 >= infoX) {
+                    v.gridHit(togRight - 56, 0, 28, target, "Weergave: Raster", () -> m.setListView(false));
+                    v.gridHit(togRight - 28, 0, 28, target, "Weergave: Rij", () -> m.setListView(true));
+                }
+                v.gridHit(w - edge - sw, 0, sw + edge, target, "Bronnen beheren", m::sourcesMenu);
+            }
             if (query) {
                 v.gridHit(queryX, queryY - target / 2, queryW - target, target, "Zoeken · " + m.query, m::search);
                 v.gridHit(queryX + queryW - target, queryY - target / 2, target, target, "Zoekopdracht wissen", () -> {
@@ -161,7 +187,7 @@ final class SoloGrid {
         if (m.rows.isEmpty())
             v.gridHit(0, top, w, bottom - top, "Bronnen of zoeken", m::emptyAction);
         if (scroll && !m.rows.isEmpty()) {
-            if (phone == null)
+            if (phone == null || phone.columns > 0 && phone.columns != v.cols)
                 phone = new TouchShelf(this);
             phone.attach();
         } else {
@@ -272,10 +298,10 @@ final class SoloGrid {
                         11.5f, 70, WHITE, black, true);
                 float textX = med.right + 10;
                 float textW = cta.left - textX - 8;
-                text(c, kind == 1 ? "Log in bij TorBox" : "Kies je ROM-map",
-                        textX, bar.centerY() - 7, 13.5f, textW, ink, black, false);
+                text(c, kind == 1 ? "Stap 1/2 · Log in bij TorBox" : "Stap 2/2 · Kies je ROM-map",
+                        textX, bar.centerY() - 7, 13.2f, textW, ink, black, false);
                 text(c, kind == 1 ? "Eenmalig koppelen · direct in DuoDeck"
-                                  : "Zet spellen automatisch in de juiste map",
+                                  : "Mappen worden automatisch aangemaakt",
                         textX, bar.centerY() + 8, 11f, textW, soft, body, false);
             }
             float metaY = (setupVisible ? target + 103 + top : target + 53 + top) / 2f;
@@ -285,7 +311,8 @@ final class SoloGrid {
                     + String.format(Locale.forLanguageTag("nl-NL"), "%,d", total)
                     + (total == 1 ? " spel" : " spellen")
                     + (m.canLoadMoreBlue() ? " +" : "");
-            text(c, infoLine, edge + 4, metaY, 12.5f, w - edge * 2 - 74, soft, bold, false);
+            text(c, infoLine, edge + 4, metaY, 12.5f, w - edge * 2 - 142, soft, bold, false);
+            viewToggle(c, new RectF(w - edge - 134, metaY - 12, w - edge - 76, metaY + 12), list, false);
             text(c, "Filter ▾", w - edge - 30, metaY, 13f, 64, tint, black, true);
             return;
         }
@@ -330,13 +357,20 @@ final class SoloGrid {
         } else {
             int total = m.rows.size();
             float size = sourceWidth();
-            String count = String.format(Locale.forLanguageTag("nl-NL"), "%,d", total)
-                    + (total == 1 ? " spel" : " spellen")
-                    + (m.canLoadMoreBlue() ? " +" : "");
-            if (available - size < 74)
-                count = count.split(" ")[0];
-            text(c, count, infoX + (available - size) / 2, y, 13, available - size - 4,
-                    night ? soft : 0xe6ffffff, bold, true);
+            float togRight = w - edge - size - 6;
+            boolean showToggle = togRight - 56 >= infoX;
+            if (showToggle)
+                viewToggle(c, new RectF(togRight - 56, y - 16, togRight, y + 16), list, true);
+            float countAvail = (showToggle ? togRight - 60 : w - edge - size - 4) - infoX;
+            if (countAvail >= 46) {
+                String count = String.format(Locale.forLanguageTag("nl-NL"), "%,d", total)
+                        + (total == 1 ? " spel" : " spellen")
+                        + (m.canLoadMoreBlue() ? " +" : "");
+                if (countAvail < 78)
+                    count = count.split(" ")[0];
+                text(c, count, infoX + countAvail / 2, y, 13, countAvail - 4,
+                        night ? soft : 0xe6ffffff, bold, true);
+            }
             RectF srcPill = new RectF(w - edge - size, y - 16, w - edge, y + 16);
             c.drawRoundRect(srcPill, 12, 12, fill(night ? 0xff2e141d : 0x29ffffff));
             stroke(c, srcPill, 12, 1f, night ? 0xff7f2330 : 0x55ffffff);
@@ -438,7 +472,15 @@ final class SoloGrid {
         return system;
     }
     void card(Canvas c, Game g, float x, float y, boolean hot, boolean available) {
-        float a = cardW, b = cardH, r = Math.min(12f, Math.min(a, b) * .12f);
+        if (list) {
+            RectF frame = new RectF(x - cardW / 2, y - cardH / 2, x + cardW / 2, y + cardH / 2);
+            listCard(c, v.m, g, frame, hot, available);
+            return;
+        }
+        card(c, g, x, y, hot, available, cardW, cardH);
+    }
+    void card(Canvas c, Game g, float x, float y, boolean hot, boolean available, float a, float b) {
+        float r = Math.min(12f, Math.min(a, b) * .12f);
         RectF frame = new RectF(x - a / 2, y - b / 2, x + a / 2, y + b / 2);
         if (hot)
             v.ring(c, frame, r);
@@ -451,7 +493,7 @@ final class SoloGrid {
             c.drawRoundRect(rim, r + 1, r + 1, fill(border));
         }
         int tone = accent(g), bg = hot ? mix(surface, tint, night ? .09f : .04f) : surface;
-        float labelH = scroll ? Math.min(58, b * .31f) : Math.min(spacious ? 54 : 46, b * .50f);
+        float labelH = scroll ? Math.min(58, b * .31f) : Math.min(spacious ? 54 : 46, b * .44f);
         RectF picture = new RectF(frame.left, frame.top, frame.right, frame.bottom - labelH);
         c.drawRoundRect(frame, r, r, fill(bg));
         c.save();
@@ -477,14 +519,14 @@ final class SoloGrid {
                 gradient(0, picture.bottom - 20, 0, picture.bottom, 0x00090d18, 0x88090d18));
         c.drawRect(frame.left, picture.bottom, frame.right, picture.bottom + 1f, fill(border));
         c.restore();
-        float sub = scroll ? 11.2f : spacious ? 11.0f : labelH >= 44 ? 9.6f : 8.8f;
+        float sub = scroll ? 11.2f : a >= 132 ? 10.6f : spacious ? 11.0f : labelH >= 44 ? 9.6f : 8.8f;
         float padL = 8f;
         StaticLayout lines = title(g, ink, labelH - sub - 7, a - padL * 2);
         c.save();
         c.translate(frame.left + padL, picture.bottom + (labelH - sub - 5 - lines.getHeight()) / 2);
         lines.draw(c);
         c.restore();
-        String sz = scroll && g.bytes > 0 ? Main.size(g.bytes).replaceFirst("^[\\s·]+", "") : "";
+        String sz = (scroll || a >= 128) && g.bytes > 0 ? Main.size(g.bytes).replaceFirst("^[\\s·]+", "") : "";
         float subY = frame.bottom - sub / 2 - (spacious ? 7 : 4.5f);
         String sysOnly = !available && g.guide && v.m.browser.here()
                 ? g.system + " · Lijst" : Systems.label(g.system);

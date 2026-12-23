@@ -33,6 +33,45 @@ final class Updates {
                         && o.getLong("id") == 29347681 && "chendo24".equals(o.getString("login")),
                 "Geen toegang tot de juiste repository.");
     }
+    static String formatNotes(String raw) {
+        if (raw == null || raw.isEmpty())
+            return "";
+        String norm = raw.replace("\r\n", "\n").replace('\r', '\n');
+        StringBuilder out = new StringBuilder();
+        int shown = 0;
+        boolean prevHeading = false;
+        for (String line : norm.split("\n")) {
+            String s = line.replaceAll("[\\p{Cntrl}]+", " ").trim();
+            if (s.isEmpty())
+                continue;
+            boolean heading = s.startsWith("#");
+            s = s.replaceFirst("^#{1,6}\\s*", "");
+            s = s.replace("**", "").replace("__", "").replace("`", "").replace("\\", "");
+            s = s.replaceAll("\\s+", " ").trim();
+            if (s.isEmpty())
+                continue;
+            if (!heading && (s.startsWith("- ") || s.startsWith("* ") || s.startsWith("• ")))
+                s = "• " + s.substring(2).trim();
+            if (out.length() > 0)
+                out.append(prevHeading ? "\n\n" : "\n");
+            if (out.length() + s.length() > 680) {
+                int room = Math.max(0, 678 - out.length());
+                if (room > 20)
+                    out.append(s, 0, Math.min(s.length(), room)).append("…");
+                else if (out.length() > 0 && out.charAt(out.length() - 1) != '…')
+                    out.append("…");
+                break;
+            }
+            out.append(s);
+            prevHeading = heading;
+            shown++;
+            if (shown >= 8) {
+                out.append("\n…");
+                break;
+            }
+        }
+        return out.toString().trim();
+    }
     static class Release {
         String tag, notes;
         JSONObject apk, checksum;
@@ -41,7 +80,7 @@ final class Updates {
             require(!j.getBoolean("draft") && !j.getBoolean("prerelease")
                             && tag.matches("v[0-9]{1,5}(\\.[0-9]{1,5}){1,2}"),
                     "Geen stabiele release.");
-            notes = Catalog.clean(j.optString("body", ""), 1000);
+            notes = formatNotes(j.optString("body", ""));
             JSONArray assets = j.getJSONArray("assets");
             for (int n = 0; n < assets.length(); n++) {
                 JSONObject a = assets.getJSONObject(n);

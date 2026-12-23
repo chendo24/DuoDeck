@@ -40,6 +40,8 @@ final class Files {
     }
     interface Progress {
         void update(int p) throws Exception;
+        default void transferred(long done, long total) throws Exception {
+        }
         default void check() throws Exception {
         }
         default int choose(List<String> games) throws Exception {
@@ -98,6 +100,7 @@ final class Files {
             if (digest != null)
                 digest.update(buf, 0, n);
             out.write(buf, 0, n);
+            progress.transferred(total, expected);
             int pct = (int) (total * 100 / expected);
             if (last != pct) {
                 last = pct;

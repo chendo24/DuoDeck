@@ -90,7 +90,15 @@ final class Box {
             require(r.status != 401 && r.status != 403,
                     "TorBox weigert toegang. Controleer je sleutel en abonnement.");
             require(r.status < 500, "TorBox is tijdelijk onbereikbaar.");
-            JSONObject j = new JSONObject(new String(read(r.in, 12 * MB), "UTF-8"));
+            String raw = new String(read(r.in, 12 * MB), "UTF-8");
+            JSONObject j;
+            try {
+                j = new JSONObject(raw);
+            } catch (JSONException e) {
+                if (r.status >= 400)
+                    throw new Problem("TorBox weigert deze aanvraag. Controleer link, bestand en account.");
+                throw e;
+            }
             String err = j.optString("error");
             if (device && err.equals("DEVICE_CODE_NOT_USED"))
                 return null;
@@ -256,6 +264,15 @@ final class Box {
     JSONArray matches(String name) throws Exception {
         return (JSONArray) call("downloads/search?query=" + enc(name) + "&files=true&limit=50", null, null);
     }
+    JSONArray itemForDav(Ref ref) throws Exception {
+        require(ref.id > 0, "Onjuist taaknummer.");
+        JSONObject j = (JSONObject) call(
+                ref.path() + "myitem?id=" + ref.id + "&files=true&bypass_cache=true", null, null);
+        require(j.getLong("id") == ref.id, "Onjuist taaknummer.");
+        if (!j.has("download_type") || j.isNull("download_type"))
+            j.put("download_type", ref.kind());
+        return new JSONArray().put(j);
+    }
     Reply open(Ref ref, Item choice) throws Exception {
         String path = ref.path() + "requestdl?"
                 + (ref.usenet             ? "usenet_id"
@@ -266,8 +283,21 @@ final class Box {
         String url = (String) call(path, null, null);
         // The API can return the full account key in its initial CDN ticket.
         // Discard such a ticket. Never send or edit it, including on redirects.
-        if (WebDav.privateTicket(url, key))
-            return WebDav.open(net, key, ref, choice, matches(choice.name));
+        if (WebDav.privateTicket(url, key)) {
+            JSONArray candidates;
+            if (choice.name.length() <= 64) {
+                try {
+                    candidates = matches(choice.name);
+                } catch (Problem searchFailed) {
+                    candidates = itemForDav(ref);
+                }
+                if (candidates.length() >= 50)
+                    candidates = itemForDav(ref);
+            } else {
+                candidates = itemForDav(ref);
+            }
+            return WebDav.open(net, key, ref, choice, candidates);
+        }
         return net.download(new Ticket(url), key);
     }
 }

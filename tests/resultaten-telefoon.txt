@@ -1,4 +1,4 @@
-
+﻿
 PASS 1  single touch display without gamepad
 PASS 2  BlueRoms is active as default primary source
 PASS 3  touch shelf is a native virtualised 2-column grid
@@ -26,3 +26,4 @@ PASS 24  key prompt can be cancelled without a duplicate source
 PASS 25  in-app TorBox login wizard opens cleanly with FLAG_SECURE and no QR
 PASS 26  no account access or downloads in phone flow
 OK 26 tests
+

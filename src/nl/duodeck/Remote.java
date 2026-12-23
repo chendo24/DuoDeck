@@ -83,24 +83,31 @@ final class Remote extends FrameLayout {
         dialog = d;
         density = context.getResources().getDisplayMetrics().density;
         setClickable(true);
-        setBackgroundColor(night ? 0xff0e121b : 0xffeae7df);
+        setBackgroundColor(night ? 0xff090c14 : 0xfff3f0e8);
         LinearLayout box = new LinearLayout(context);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(18), dp(14), dp(18), dp(12));
-        GradientDrawable boxBg = round(panel, 28);
+        box.setPadding(dp(18), dp(14), dp(18), dp(14));
+        GradientDrawable boxBg = round(panel, 20);
         boxBg.setStroke(dp(1), border);
         box.setBackground(boxBg);
-        LayoutParams layout = new LayoutParams(-1, d.getListView() == null ? dp(246) : -1, Gravity.CENTER);
-        layout.setMargins(dp(24), dp(20), dp(24), dp(20));
+        LayoutParams layout = new LayoutParams(-1, d.getListView() == null ? dp(248) : -1, Gravity.CENTER);
+        layout.setMargins(dp(20), dp(16), dp(20), dp(16));
         addView(box, layout);
         ListView list = d.getListView();
-        TextView header = label("", ink, 19);
+        TextView header = label("", ink, 16);
         header.setSingleLine(true);
         header.setEllipsize(android.text.TextUtils.TruncateAt.START);
         header.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(6), 0, dp(6), dp(4));
-        header.setTextSize(16);
-        box.addView(header, -1, dp(38));
+        header.setPadding(dp(4), 0, dp(4), dp(6));
+        box.addView(header, -1, dp(34));
+        View stripe = new View(context) {
+            protected void onDraw(android.graphics.Canvas c) {
+                famicomStripe(c, 0, 0, getWidth(), getHeight());
+            }
+        };
+        LinearLayout.LayoutParams stripeLp = new LinearLayout.LayoutParams(-1, dp(3));
+        stripeLp.bottomMargin = dp(10);
+        box.addView(stripe, stripeLp);
         LinearLayout row = new LinearLayout(context);
         row.setGravity(Gravity.CENTER);
         if (list != null && list.getCount() > 0) {
@@ -111,7 +118,9 @@ final class Remote extends FrameLayout {
             header.setText(counter(position, list.getCount()));
             choices = new ListView(context);
             choices.setDivider(null);
-            choices.setDividerHeight(dp(4));
+            choices.setDividerHeight(dp(8));
+            choices.setPadding(0, dp(2), 0, dp(8));
+            choices.setClipToPadding(false);
             choices.post(() -> {
                 if (adapter != null)
                     adapter.notifyDataSetChanged();
@@ -141,32 +150,47 @@ final class Remote extends FrameLayout {
                     line.setGravity(Gravity.CENTER_VERTICAL);
                     line.setAlpha(isEnabled(i) ? 1f : .52f);
                     int count = getCount();
-                    int free = context.getResources().getDisplayMetrics().heightPixels - dp(194);
+                    int free = context.getResources().getDisplayMetrics().heightPixels - dp(212);
                     if (choices.getHeight() > 0)
-                        free = choices.getHeight();
-                    int rows = Math.max(1, Math.min(count, (free + dp(4)) / dp(58)));
-                    int cell = (free - (rows - 1) * dp(4)) / rows;
-                    line.setMinimumHeight(Math.max(dp(52), Math.min(dp(count == 3 ? 136 : 114), cell)));
-                    int pad = Math.max(dp(4), Math.min(dp(9), (cell - dp(38)) / 2));
+                        free = choices.getHeight() - dp(10);
+                    int rows = Math.max(1, Math.min(count, (free + dp(8)) / dp(60)));
+                    int cell = (free - (rows - 1) * dp(8)) / rows;
+                    line.setMinimumHeight(Math.max(dp(52), Math.min(dp(count == 3 ? 128 : 108), cell)));
+                    int pad = Math.max(dp(6), Math.min(dp(10), (cell - dp(38)) / 2));
                     line.setPadding(dp(14), pad, dp(14), pad);
-                    GradientDrawable shape = round(hot ? (night ? 0xff2b161c : 0xfffff1f2) : surface, 18);
-                    shape.setStroke(dp(hot ? 2 : 1), hot ? tint : border);
-                    line.setBackground(shape);
+                    String action = parts[0].replace("＋   ", "").replace("☆   ", "").replace("★   ", "");
+                    boolean primary = i == 0 && Main.live != null && Main.live.store != null
+                            && Main.live.store.visible();
+                    boolean isProgress = primary && Main.live.store.assigned() && Transfer.current != null;
+                    boolean isDownload = primary && !isProgress && ("Download".equals(action)
+                            || "Inloggen & Download".equals(action) || "Probeer opnieuw".equals(action));
+                    boolean isSaved = primary && !isProgress && "Opgeslagen".equals(action);
+                    if (isDownload || isSaved) {
+                        int baseBg = isSaved ? OK : SEA;
+                        GradientDrawable shape = round(baseBg, 14);
+                        shape.setStroke(dp(hot ? 2 : 0), hot ? GOLD : baseBg);
+                        line.setBackground(shape);
+                    } else {
+                        GradientDrawable shape = round(hot ? (night ? 0xff2b161c : 0xfffff1f2) : surface, 14);
+                        shape.setStroke(dp(hot ? 2 : 1), hot ? tint : border);
+                        line.setBackground(shape);
+                    }
                     if (DisplayChoice.bind(Main.live, dialog, i, line, true))
                         return line;
-                    String action = parts[0].replace("＋   ", "").replace("☆   ", "").replace("★   ", "");
                     boolean choice = Main.live != null && "Zichtbare platformen".equals(Main.live.currentTitle)
                             && (action.endsWith("   ·   Aan") || action.endsWith("   ·   Uit"));
                     boolean on = choice && action.endsWith("   ·   Aan");
-                    String headline = choice ? action.split("   ·   ", 2)[0] : action;
-                    boolean primary = i == 0 && Main.live != null && Main.live.store != null
-                            && Main.live.store.visible();
-                    String kind = primary && Main.live.store.assigned() ? "download" : Sheets.symbol(action);
+                    String headline = choice ? action.split("   ·   ", 2)[0]
+                            : isProgress ? Transfer.current.summaryLine()
+                            : isSaved ? "Opgeslagen op apparaat"
+                            : action;
+                    String kind = isProgress ? "download" : Sheets.symbol(action);
+                    boolean solid = isDownload || isSaved;
                     View glyph = new View(context) {
                         protected void onDraw(android.graphics.Canvas c) {
                             int mid = getWidth() / 2;
-                            c.drawRoundRect(0, 0, getWidth(), getHeight(), mid * .68f, mid * .68f,
-                                    fill(Sheets.tone(kind)));
+                            c.drawRoundRect(0, 0, getWidth(), getHeight(), mid * .55f, mid * .55f,
+                                    fill(solid ? 0x33000000 : Sheets.tone(kind)));
                             icon(c, kind, mid, mid, mid * 1.16f, WHITE);
                         }
                     };
@@ -174,14 +198,13 @@ final class Remote extends FrameLayout {
                     LinearLayout copy = new LinearLayout(context);
                     copy.setOrientation(LinearLayout.VERTICAL);
                     copy.setPadding(dp(14), 0, dp(6), 0);
-                    TextView v = label(headline, ink, 17);
+                    TextView v = label(headline, solid ? WHITE : ink, solid ? 18 : 16);
                     v.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-                    v.setMaxLines(parts.length > 1 && cell >= dp(64) ? 1 : 2);
+                    v.setMaxLines(parts.length > 1 && cell >= dp(62) ? 1 : 2);
                     v.setEllipsize(android.text.TextUtils.TruncateAt.END);
                     copy.addView(v, -1, -2);
-                    if (parts.length > 1 && cell >= dp(64) && !(primary && Main.live.store.assigned()
-                            && Transfer.current != null)) {
-                        TextView sub = label(parts[1], soft, 12);
+                    if (parts.length > 1 && cell >= dp(62) && !isProgress) {
+                        TextView sub = label(parts[1].replace("\n", "  ·  "), solid ? 0xe6ffffff : soft, 12);
                         sub.setTypeface(body);
                         sub.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
                         sub.setSingleLine(true);
@@ -189,27 +212,34 @@ final class Remote extends FrameLayout {
                         sub.setPadding(0, dp(2), 0, 0);
                         copy.addView(sub, -1, -2);
                     }
-                    if (primary && Main.live.store.assigned() && Transfer.current != null) {
+                    if (isProgress) {
                         ProgressBar track =
                                 new ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal);
                         track.setProgress(Transfer.current.progress);
-                        track.setProgressTintList(android.content.res.ColorStateList.valueOf(tint));
-                        LinearLayout.LayoutParams spec = new LinearLayout.LayoutParams(-1, dp(7));
+                        track.setProgressTintList(android.content.res.ColorStateList.valueOf(SEA));
+                        LinearLayout.LayoutParams spec = new LinearLayout.LayoutParams(-1, dp(8));
                         spec.setMargins(0, dp(6), dp(14), 0);
                         copy.addView(track, spec);
                     }
                     line.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
                     if (choice) {
                         TextView pill = label(on ? "Aan" : "Uit", on ? WHITE : soft, 12);
-                        pill.setBackground(round(on ? OK : Scene.button, 15));
+                        pill.setBackground(round(on ? OK : Scene.button, 12));
                         pill.setPadding(dp(10), 0, dp(10), 0);
                         line.addView(pill, -2, dp(30));
-                    } else if (primary && (action.equals("Download") || Main.live.store.assigned())) {
-                        TextView go = label("›", WHITE, 21);
-                        go.setBackground(round(SEA, 18));
-                        line.addView(go, dp(36), dp(36));
+                    } else if (isDownload && Main.live.currentGame != null && Main.live.currentGame.bytes > 0) {
+                        String sz = Main.size(Main.live.currentGame.bytes).replaceFirst("^[\\s·]+", "");
+                        TextView szPill = label(sz, WHITE, 12);
+                        szPill.setBackground(round(0x33000000, 12));
+                        szPill.setPadding(dp(10), 0, dp(10), 0);
+                        line.addView(szPill, -2, dp(30));
+                    } else if (isProgress) {
+                        TextView stop = label("Stoppen", WHITE, 12);
+                        stop.setBackground(round(SEA, 12));
+                        stop.setPadding(dp(10), 0, dp(10), 0);
+                        line.addView(stop, -2, dp(30));
                     } else
-                        line.addView(label("›", hot ? tint : soft, 22), dp(30), dp(34));
+                        line.addView(label("›", solid ? WHITE : hot ? tint : soft, 22), dp(30), dp(34));
                     return line;
                 }
             };
@@ -292,7 +322,7 @@ final class Remote extends FrameLayout {
                                                     : GONE));
             }
         }
-        box.addView(row, -1, dp(67));
+        box.addView(row, -1, dp(62));
         for (int id : new int[] {-3, -2, -1}) {
             Button b = d.getButton(id);
             if (b != null && b.getVisibility() == VISIBLE)
@@ -310,11 +340,11 @@ final class Remote extends FrameLayout {
     }
     /** Only keystrokes travel to the primary field. No copy of the value on the companion. */
     void keys(Context context, LinearLayout box, EditText edit, int mode, boolean search) {
-        while (box.getChildCount() > 1 && "keys".equals(box.getChildAt(1).getTag())) box.removeViewAt(1);
+        while (box.getChildCount() > 2 && "keys".equals(box.getChildAt(2).getTag())) box.removeViewAt(2);
         String[] letters = mode == 2
                 ? new String[] {"1234567890", ":/-_.~?@#%", "!$&+*=;(),'", "[]{}|^\\<>\"", "⇧␣⚭⌫×"}
                 : new String[] {"1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM", search ? "⌫␣×" : "⇧␣⚭⌫×"};
-        int n = 1;
+        int n = 2;
         for (String line : letters) {
             LinearLayout row = new LinearLayout(context);
             row.setTag("keys");
@@ -394,7 +424,7 @@ final class Remote extends FrameLayout {
         for (Button b : buttons.keySet()) {
             TextView v = buttons.get(b);
             boolean yes = b == dialog.getButton(-1);
-            GradientDrawable bg = round(yes ? SEA : Scene.button, 24);
+            GradientDrawable bg = round(yes ? SEA : Scene.button, 14);
             bg.setStroke(dp(b.hasFocus() ? 2 : 1), b.hasFocus() ? (yes ? 0xffffb020 : tint) : (yes ? SEA : border));
             v.setBackground(bg);
         }
@@ -466,10 +496,13 @@ final class Remote extends FrameLayout {
         super.onDetachedFromWindow();
     }
     TextView button(LinearLayout row, String title, boolean yes, Runnable action) {
-        TextView v = label(title, yes ? WHITE : ink, 16);
+        TextView v = label(title, yes ? WHITE : ink, 15);
         v.setMaxLines(2);
-        v.setBackground(round(yes ? SEA : Scene.button, 26));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(52), 1);
+        GradientDrawable bg = round(yes ? SEA : Scene.button, 14);
+        if (!yes)
+            bg.setStroke(dp(1), border);
+        v.setBackground(bg);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(48), 1);
         p.setMargins(dp(5), 0, dp(5), 0);
         row.addView(v, p);
         v.setOnClickListener(x -> {

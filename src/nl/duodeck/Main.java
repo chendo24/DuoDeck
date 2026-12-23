@@ -331,6 +331,21 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     rootState = new Systems.RootState(uri, false, true, "", result);
                     if (notify) {
                         int n = result.known.size();
+                        if (n == 0 && result.conflicts.isEmpty() && active) {
+                            if (!unchanged)
+                                onPlatformsChanged(beforeBlue);
+                            confirm("Nieuwe spellenmap klaarzetten",
+                                    "Deze map bevat nog geen losse consolemappen (zoals snes, gba of ps2).\n\n"
+                                            + "Wil je dat DuoDeck alle benodigde consolemappen automatisch voor je aanmaakt zodra je een spel downloadt?",
+                                    "Ja, maak mappen aan", () -> {
+                                        prefs.edit().putBoolean("followRoot", false).apply();
+                                        onPlatformsChanged(beforeBlue);
+                                        toast("Consolemappen worden automatisch aangemaakt ✓");
+                                        if (after != null)
+                                            after.run();
+                                    });
+                            return;
+                        }
                         toast(n == 0 ? "Geen bekende systeemmappen gevonden"
                                 : n == 1 ? "1 platform gevonden" : n + " platformen gevonden");
                     }
@@ -1524,6 +1539,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 "Met bestand\nAlleen spellen met een ondersteunde uitgave of eigen treffer. "
                         + "Beschikbaarheid kan veranderen.");
         actions.add(1, () -> changeFilter(WITH_FILE));
+        options.add(2,
+                "Weergave   ·   " + (listView() ? "Rij (onder elkaar)" : "Raster (grote tegels)")
+                        + "\nWissel tussen grote speltegels en een lijst onder elkaar.");
+        actions.add(2, () -> setListView(!listView()));
         options.add("Zichtbare platformen   ·   " + visibleCount
                 + "\nBeheer je hoofdmap en schakel consoles aan of uit.");
         actions.add(() -> platforms.visibleMenu(""));
@@ -1649,7 +1668,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 if (focus < 0) {
                     if (index - index % shelf().cols + shelf().cols >= rows.size()
                             || !shelf().mobile() && index % shelf().per() >= shelf().per() - shelf().cols) {
-                        focus = Math.min(4, Math.round(index % shelf().cols * 4f / (shelf().cols - 1)));
+                        focus = shelf().cols <= 1 ? 0
+                                : Math.min(4, Math.round(index % shelf().cols * 4f / (shelf().cols - 1)));
                         pick(index, false);
                     } else
                         pick(index + shelf().cols, true);
@@ -1661,7 +1681,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 if (focus >= 0) {
                     focus = Math.floorMod(focus + delta, 5);
                     pick(index, false);
-                } else
+                } else if (shelf().cols == 1)
+                    pageBy(delta);
+                else
                     pick(index + delta, true);
                 break;
             case KeyEvent.KEYCODE_BUTTON_L1:
@@ -1728,7 +1750,19 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             return;
         blueLoadingMore = true;
         status();
-        doWork(() -> BlueRoms.browseMany(net, q, targets, next, pool), page -> {
+        doWork(() -> {
+            try {
+                return BlueRoms.browseMany(net, q, targets, next, pool);
+            } catch (Exception e) {
+                ui.post(() -> {
+                    if (gen == generation && live == this) {
+                        blueLoadingMore = false;
+                        status();
+                    }
+                });
+                throw e;
+            }
+        }, page -> {
             if (gen != generation || live != this || !loadedKey.equals(blueLoaded)) {
                 blueLoadingMore = false;
                 status();
@@ -1841,11 +1875,18 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         });
     }
     void settings() {
+        String torboxSub = vault.has(Vault.ACCOUNT) ? "TorBox: " + links.status() : "TorBox nog niet gekoppeld";
+        String mapSub = prefs.contains("map." + Systems.ROOT)
+                ? "ROM-map actief · " + visiblePlatforms().size() + " consoles"
+                : "Kies je ROM-map · ZIP-voorkeuren";
+        String srcCount = sources.size() == 1 ? "1 bron" : sources.size() + " bronnen";
         page("Instellingen",
-                Arrays.asList("Integraties\nVerbind je downloadaccount, spelinformatie en zoekdiensten.",
-                        "Catalogus en bronnen\nBeheer titellijsten per systeem en voeg je eigen bronnen toe.",
-                        "Opslag en uitpakken\nKies de ES-DE-hoofdmap en wat er met ZIP-bestanden gebeurt.",
-                        "Beeld en bediening\nSchermen, thema en uitleg van de knoppen.",
+                Arrays.asList("Integraties\n" + torboxSub + " · Spelinfo en zoekdiensten",
+                        "Catalogus en bronnen\n" + srcCount + " · " + Guide.all.size()
+                                + " titellijsten beheren",
+                        "Opslag en uitpakken\n" + mapSub,
+                        "Beeld en bediening\n" + (dual() ? "Duo-modus" : "Eén scherm")
+                                + " · Thema: " + THEMES[themeIndex()],
                         "Updates   ·   " + Updates.version(this)
                                 + "\nControleer of er een nieuwe versie van DuoDeck is."),
                 Collections.emptySet(), i -> {
@@ -1889,12 +1930,38 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 appearance();
         });
     }
+    boolean listView() {
+        return prefs.getBoolean("listView", false);
+    }
+    void setListView(boolean list) {
+        if (listView() == list)
+            return;
+        prefs.edit().putBoolean("listView", list).apply();
+        if (primary != null)
+            primary.rebuild();
+        if (dual() && second != null)
+            second.rebuild();
+        if (current != null && current == modeDialog && current.isShowing()) {
+            SoloPage p = SoloPage.get(current);
+            if (p != null) {
+                BaseAdapter b = SoloPage.unwrap(p.list);
+                if (b != null)
+                    b.notifyDataSetChanged();
+            }
+            if (dual() && second != null && second.getChildAt(0) instanceof Remote)
+                ((Remote) second.getChildAt(0)).focus();
+            if (dual() && primary != null && primary.getChildAt(0) instanceof ContextCard)
+                primary.getChildAt(0).invalidate();
+        }
+    }
     void appearance() {
         modeTwo = dual();
         List<String> options = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
         options.add("Schermmodus\nIn Duo staan de spelgegevens boven en de knoppen beneden.");
         actions.add(() -> setDuo(!duoMode()));
+        options.add("Weergave\nKies grote tegels (Raster) of spellen onder elkaar (Rij).");
+        actions.add(() -> setListView(!listView()));
         if (dual()) {
             options.add("Boven en onder wisselen\nVerplaats het raster en de bediening naar het andere scherm.");
             actions.add(() -> {
@@ -2321,17 +2388,42 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     void downloads() {
         if (job == null) {
-            confirm("Downloads",
-                    prefs.getString("history", "Je hebt nog geen spellen opgeslagen.")
-                            + "\n\nKies een spel in de winkel of voeg een link of bestand toe.",
-                    "Toevoegen", this::manual);
+            StringBuilder msg = new StringBuilder();
+            if (!local.isEmpty())
+                msg.append(local.size() == 1 ? "1 spel opgeslagen op dit apparaat.\n\n"
+                        : local.size() + " spellen opgeslagen op dit apparaat.\n\n");
+            boolean listed = false;
+            try {
+                JSONArray recent = new JSONArray(prefs.getString("historyList", "[]"));
+                if (recent.length() > 0) {
+                    msg.append("Recent opgeslagen:\n");
+                    for (int i = 0; i < Math.min(5, recent.length()); i++) {
+                        JSONObject item = recent.getJSONObject(i);
+                        String t = item.optString("title", item.optString("file", "Spel"));
+                        String sys = item.optString("system", "");
+                        long sz = item.optLong("size", 0);
+                        msg.append("• ").append(t);
+                        if (!sys.isEmpty())
+                            msg.append(" (").append(sys).append(")");
+                        if (sz > 0)
+                            msg.append(size(sz));
+                        msg.append("\n");
+                    }
+                    listed = true;
+                }
+            } catch (Exception ignored) {
+            }
+            if (!listed)
+                msg.append(prefs.getString("history", "Je hebt nog geen spellen opgeslagen.")).append("\n");
+            msg.append("\nKies een spel in de winkel of voeg zelf een link of bestand toe.");
+            confirm("Downloads", msg.toString().trim(), "Toevoegen", this::manual);
             return;
         }
         Job j = job;
         if (Transfer.current != null) {
             Transfer.Task t = Transfer.current;
             AlertDialog d = show(dialog("Download")
-                                         .setMessage(t.file.name + size(t.file.size) + "\n\n" + j.status)
+                                         .setMessage(t.file.name + size(t.file.size) + "\n\n" + t.summaryLine())
                                          .setPositiveButton("Stoppen", (x, i) -> t.cancel()),
                     false);
             ui.post(new Runnable() {
@@ -2342,7 +2434,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         d.dismiss();
                         return;
                     }
-                    d.setMessage(t.file.name + size(t.file.size) + "\n\n" + j.status);
+                    d.setMessage(t.file.name + size(t.file.size) + "\n\n" + t.summaryLine());
                     ui.postDelayed(this, 500);
                 }
             });
@@ -2373,11 +2465,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     final class Job {
         String title, system, status = "Voorbereiden…", detail = "", expected = "";
-        boolean automatic, newsFile, cacheHit;
+        boolean automatic, approxSize, newsFile, cacheHit;
         long expectedBytes;
         String expectedSha1 = "", romSha1 = "";
         volatile boolean cancelled;
         boolean running, retry;
+        int pollAttempt;
         Box.Ref ref;
         Box.State ready;
         String key;
@@ -2391,13 +2484,14 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             key = prefs.getString("jobKey", "");
             running = Transfer.current != null;
             if (running)
-                status = "Opslaan  " + Transfer.current.progress + " %";
+                status = Transfer.current.summaryLine();
             title = prefs.getString("jobTitle", "Download");
             detail = prefs.getString("jobDetail", "");
             system = prefs.getString("jobSystem", "Overig");
             ref = new Box.Ref(prefs.getBoolean("jobWeb", false), prefs.getBoolean("jobNews", false),
                     prefs.getLong("jobId", -1));
             automatic = prefs.getBoolean("jobAuto", false);
+            approxSize = prefs.getBoolean("jobApprox", false);
             expected = prefs.getString("jobFile", "");
             expectedBytes = prefs.getLong("jobSize", 0);
             expectedSha1 = prefs.getString("jobDigest", "");
@@ -2422,9 +2516,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     .remove("jobRomDigest")
                     .remove("jobWeb")
                     .remove("jobNews")
+                    .remove("jobAuto")
+                    .remove("jobApprox")
                     .remove("jobFile")
                     .remove("jobSize")
-                    .remove("jobAuto")
                     .remove("jobKey")
                     .apply();
             Main.this.status();
@@ -2498,6 +2593,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                 .putBoolean("jobWeb", id.web)
                                 .putBoolean("jobNews", id.usenet)
                                 .putBoolean("jobAuto", automatic)
+                                .putBoolean("jobApprox", approxSize)
                                 .putString("jobFile", expected)
                                 .putLong("jobSize", expectedBytes)
                                 .putString("jobDigest", expectedSha1)
@@ -2533,6 +2629,15 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         running = false;
                         if (st.ready) {
                             if (st.files.isEmpty()) {
+                                if (net.transport == Net.HTTPS && pollAttempt < 2) {
+                                    pollAttempt++;
+                                    update("Bestanden opvragen…");
+                                    ui.postDelayed(() -> {
+                                        if (active && job == this)
+                                            resume();
+                                    }, 2000);
+                                    return;
+                                }
                                 update("Geen ondersteund los bestand");
                                 toast(status);
                                 return;
@@ -2542,11 +2647,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                             if (active)
                                 deliver();
                         } else {
+                            int[] delays = {2000, 3000, 5000, 8000, 12000, 15000};
+                            long waitMs = delays[Math.min(pollAttempt++, delays.length - 1)];
                             update(st.label + "  " + st.percent + " %");
                             ui.postDelayed(() -> {
                                 if (active && job == this)
                                     resume();
-                            }, 15000);
+                            }, waitMs);
                         }
                     });
                 } catch (Exception e) {
@@ -2581,8 +2688,14 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     continue;
                 if (!expected.isEmpty() && !expected.equalsIgnoreCase(f.name))
                     continue;
-                if (!expected.isEmpty() && expectedBytes > 0 && f.size != expectedBytes)
-                    continue;
+                if (!expected.isEmpty() && expectedBytes > 0) {
+                    if (approxSize) {
+                        long tol = Math.max(256L * 1024L, expectedBytes / 8L);
+                        if (Math.abs(f.size - expectedBytes) > tol)
+                            continue;
+                    } else if (f.size != expectedBytes)
+                        continue;
+                }
                 if (expected.isEmpty()) {
                     if (ready.files.size() != 1)
                         continue;
@@ -2590,6 +2703,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         continue;
                 }
                 matches.add(f);
+            }
+            if (matches.isEmpty() && approxSize && ready.files.size() == 1) {
+                Box.Item only = ready.files.get(0);
+                long tol = Math.max(256L * 1024L, expectedBytes / 8L);
+                if (Systems.fits(system, only.name)
+                        && (expectedBytes <= 0 || Math.abs(only.size - expectedBytes) <= tol))
+                    return only;
             }
             return matches.size() == 1 ? matches.get(0) : null;
         }

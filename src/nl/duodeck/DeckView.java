@@ -16,11 +16,11 @@ final class DeckView extends FrameLayout {
     final Main m;
     final boolean secondary;
     int mode = -1, oldW, oldH;
-    boolean padProfile;
-    int cols = 5, lines = 3, first;
+    boolean padProfile, listProfile;
+    int cols = 3, lines = 2, first;
     float scale, width, height;
     final SoloGrid solo = new SoloGrid(this);
-    float step, side, top, pad, left, dockY, dockStep, dockLeft;
+    float colStep, rowStep, cardW, cardH, top, left, dockY, dockStep, dockLeft;
     List<Catalog.Group> known;
     final Set<String> ambiguous = new HashSet<>();
     final String[] tools = {"home", "pad", "liked", "download", "menu"};
@@ -72,7 +72,10 @@ final class DeckView extends FrameLayout {
     @Override
     public void onSizeChanged(int w, int h, int oldW, int oldH) {
         super.onSizeChanged(w, h, oldW, oldH);
-        post(this::rebuild);
+        if (mode == 0 && oldW > 0 && oldH > 0 && (w > h) != (oldW > oldH) && !isInLayout())
+            rebuild();
+        else
+            post(this::rebuild);
     }
     void rebuild() {
         int w = getWidth() - getPaddingLeft() - getPaddingRight(),
@@ -80,7 +83,9 @@ final class DeckView extends FrameLayout {
         if (w <= 0 || h <= 0)
             return;
         int next = !m.dual() ? 0 : m.swapped == secondary ? 1 : 2;
-        if (next == mode && w == oldW && h == oldH && padProfile == m.controls.pad) {
+        boolean wantList = m.listView();
+        if (next == mode && w == oldW && h == oldH && padProfile == m.controls.pad
+                && listProfile == wantList) {
             refresh();
             return;
         }
@@ -88,26 +93,40 @@ final class DeckView extends FrameLayout {
         oldH = h;
         mode = next;
         padProfile = m.controls.pad;
+        listProfile = wantList;
         requestApplyInsets();
         if (mode == 0) {
             solo.measure(w, h);
             refresh();
             return;
         }
-        scale = Math.min(w / 480f, h / 360f);
+        float density = getResources().getDisplayMetrics().density;
+        float minDimDp = Math.min(w, h) / Math.max(1f, density);
+        float targetShort = minDimDp >= 720f ? 480f : 360f;
+        scale = Math.min(w / (targetShort * 1.3333f), h / targetShort);
         width = w / scale;
         height = h / scale;
-        float ratio = width / height;
-        cols = ratio > 1.55f ? 6 : ratio > 1.14f ? 5 : 4;
-        lines = ratio < .87f ? 4 : ratio > 1.73f ? 2 : 3;
-        float fieldH = height - 124;
-        step = Math.min((width - 30) / cols, fieldH / lines);
-        side = step * .782f;
-        pad = (fieldH - step * lines) * .5f;
-        top = 50 + pad;
-        left = (width - step * cols) / 2;
-        dockY = height - 34;
-        dockStep = Math.min(70, (width - 106) / tools.length);
+        float fieldW = width - 24f;
+        float fieldH = height - 126f;
+        if (listProfile) {
+            cols = 1;
+            lines = Math.max(3, Math.min(7, Math.round(fieldH / 58f)));
+            colStep = fieldW;
+            rowStep = fieldH / lines;
+            cardW = fieldW;
+            cardH = rowStep - 6f;
+        } else {
+            cols = Math.max(2, Math.min(5, (int) (fieldW / 132f)));
+            lines = Math.max(2, Math.min(4, (int) (fieldH / 104f)));
+            colStep = fieldW / cols;
+            rowStep = fieldH / lines;
+            cardW = colStep - 10f;
+            cardH = Math.min(rowStep - 10f, cardW * .94f);
+        }
+        top = 51f + (fieldH - rowStep * lines) * .5f;
+        left = (width - colStep * cols) * .5f;
+        dockY = height - 30f;
+        dockStep = Math.min(72f, (width - 106f) / tools.length);
         dockLeft = (width - dockStep * (tools.length - 1)) * .5f;
         first = page() * per();
         refresh();
@@ -116,7 +135,7 @@ final class DeckView extends FrameLayout {
         if (mode < 0)
             return;
         setBackgroundColor(panel);
-        if (mode == 0 && (solo.narrow && solo.spacious != solo.shortShelf(oldW, oldH)
+        if (mode == 0 && (solo.list != m.listView() || solo.narrow && solo.spacious != solo.shortShelf(oldW, oldH)
                 || solo.scroll && solo.setupVisible != solo.showSetupBar()))
             solo.measure(oldW, oldH);
         first = page() * per();
@@ -186,11 +205,11 @@ final class DeckView extends FrameLayout {
         return hit(x * scale, y * scale, w * scale, h * scale, label, r);
     }
     float startX() {
-        return left + Math.max(0, cols - (m.rows.size() - first)) * step * .5f;
+        return left + Math.max(0, cols - (m.rows.size() - first)) * colStep * .5f;
     }
     float startY() {
         int occupied = Math.min(lines, (m.rows.size() - first + cols - 1) / cols);
-        return top + (lines - occupied) * step * .5f;
+        return listProfile ? top : top + (lines - occupied) * rowStep * .5f;
     }
     void buttons() {
         boolean opened = m.current != null && m.current.isShowing();
@@ -220,18 +239,20 @@ final class DeckView extends FrameLayout {
         }
         if (!grid())
             return;
-        gridHit(5, 2, 47, 45, "Vorig systeem", () -> m.shift(-1));
-        gridHit(52, 2, 117, 45, filterName(), m::filterMenu);
-        gridHit(169, 2, 45, 45, "Volgend systeem", () -> m.shift(1));
+        gridHit(5, 2, 42, 45, "Vorig systeem", () -> m.shift(-1));
+        gridHit(47, 2, 95, 45, filterName(), m::filterMenu);
+        gridHit(142, 2, 42, 45, "Volgend systeem", () -> m.shift(1));
         hasBanner = !m.banner().isEmpty();
         if (hasBanner)
-            gridHit(216, 2, width - 216, 45, "Status", m::statusMenu);
+            gridHit(186, 2, width - 186, 45, "Status", m::statusMenu);
         else if (m.query.isEmpty()) {
-            gridHit(214, 2, 38, 45, "Zoeken", m::search);
-            gridHit(252, 2, width - 359, 45, "Bladeren", m::filterMenu);
-            gridHit(width - 107, 2, 107, 45, "Bronnen beheren", m::sourcesMenu);
+            gridHit(186, 2, 38, 45, "Zoeken", m::search);
+            gridHit(226, 2, 30, 45, "Weergave: Raster", () -> m.setListView(false));
+            gridHit(256, 2, 30, 45, "Weergave: Rij", () -> m.setListView(true));
+            gridHit(288, 2, Math.max(20, width - 384), 45, "Bladeren", m::filterMenu);
+            gridHit(width - 96, 2, 96, 45, "Bronnen beheren", m::sourcesMenu);
         } else {
-            gridHit(216, 2, width - 260, 45, "Zoekopdracht wijzigen", m::search);
+            gridHit(186, 2, width - 230, 45, "Zoekopdracht wijzigen", m::search);
             gridHit(width - 44, 2, 44, 45, "Zoekopdracht wissen", () -> {
                 m.query = "";
                 m.renderScope();
@@ -241,8 +262,8 @@ final class DeckView extends FrameLayout {
             gridHit(0, top, width, height - 119, "Bronnen of zoeken", m::emptyAction);
         }
         for (int i = first; i < Math.min(first + per(), m.rows.size()); i++) {
-            tile(i, startX() + (i - first) % cols * step, startY() + (i - first) / cols * step,
-                    step, step);
+            tile(i, startX() + (i - first) % cols * colStep, startY() + (i - first) / cols * rowStep,
+                    colStep, rowStep);
         }
         for (int i = 0; i < tools.length; i++) {
             int action = i;
@@ -388,36 +409,36 @@ final class DeckView extends FrameLayout {
         scanlines(c, 0, 0, width, 49, 3f, 0x16000000);
         famicomStripe(c, 0, 46.5f, width, 2.5f);
         String banner = m.banner();
-        RectF filterBox = new RectF(14, 9, 205, 40);
+        RectF filterBox = new RectF(12, 9, 182, 40);
         c.drawRoundRect(filterBox, 12, 12, fill(night ? 0xff1b2438 : WHITE));
         if (night)
             stroke(c, filterBox, 12, 1f, 0xff2b3854);
         if (m.controls.pad) {
-            keycap(c, "L", 32, 24.5f);
-            keycap(c, "R", 187, 24.5f);
+            keycap(c, "L", 28, 24.5f);
+            keycap(c, "R", 166, 24.5f);
         } else
-            arrows(c, 32, 187, 24.5f, 16);
-        text(c, filterName(), 109, 24.5f, 14.5f, 115, ink, black, true);
+            arrows(c, 28, 166, 24.5f, 15);
+        text(c, filterName(), 97, 24.5f, 14f, 104, ink, black, true);
         if (!banner.isEmpty()) {
             boolean err = !m.errors.isEmpty() && m.job == null && m.notice.isEmpty();
-            RectF statusBox = new RectF(216, 8, width - 11, 41);
+            RectF statusBox = new RectF(188, 8, width - 11, 41);
             c.drawRoundRect(statusBox, 12, 12,
                     fill(err ? (night ? 0xff42281a : 0xfffff4d7) : (night ? 0xff1b2438 : WHITE)));
             stroke(c, statusBox, 12, 1f, err ? (night ? 0xffb45309 : 0xfff59e0b) : (night ? 0xff2b3854 : 0x33ffffff));
-            icon(c, m.job == null ? "info" : "download", 233, 24.5f, 17,
+            icon(c, m.job == null ? "info" : "download", 205, 24.5f, 17,
                     err ? (night ? 0xfffcd34d : 0xff92400e) : tint);
-            text(c, banner, 248, Transfer.current == null ? 24.5f : 21, 12.5f, width - 270, ink, bold, false);
+            text(c, banner, 220, Transfer.current == null ? 24.5f : 21, 12.5f, width - 242, ink, bold, false);
             if (Transfer.current != null) {
-                float track = width - 278;
-                pill(c, 247, 32, track, 3, 2, button);
-                pill(c, 247, 32, track * Transfer.current.progress / 100f, 3, 2, tint);
+                float track = width - 250;
+                pill(c, 219, 32, track, 3, 2, button);
+                pill(c, 219, 32, track * Transfer.current.progress / 100f, 3, 2, tint);
             }
         } else {
             if (!m.query.isEmpty()) {
-                RectF qBox = new RectF(216, 9, width - 11, 40);
+                RectF qBox = new RectF(188, 9, width - 11, 40);
                 c.drawRoundRect(qBox, 12, 12, fill(night ? 0xff1b2438 : WHITE));
-                icon(c, "search", 233, 24.5f, 15, tint);
-                text(c, m.query, 248, 24.5f, 13.5f, width - 368, ink, bold, false);
+                icon(c, "search", 205, 24.5f, 15, tint);
+                text(c, m.query, 220, 24.5f, 13.5f, width - 340, ink, bold, false);
                 text(c, m.rows.size() + (m.rows.size() == 1 ? " spel" : " spellen"), width - 82, 24.5f,
                         12, 74, soft, bold, true);
                 float cx = width - 28;
@@ -427,59 +448,45 @@ final class DeckView extends FrameLayout {
                 icon(c, "add", cx, 24.5f, 14, ink);
                 c.restore();
             } else {
-                // 1-tap Search pill on dual-screen bottom bar
-                RectF searchBtn = new RectF(214, 9, 250, 40);
-                c.drawRoundRect(searchBtn, 12, 12, fill(night ? 0xff1b2438 : 0x26ffffff));
-                stroke(c, searchBtn, 12, 1f, night ? 0xff2b3854 : 0x44ffffff);
-                icon(c, "search", 232, 24.5f, 15, night ? tint : WHITE);
+                // 1-tap Search pill + 1-tap Raster/Rij view toggle on dual-screen bottom bar
+                RectF searchBtn = new RectF(188, 9, 222, 40);
+                c.drawRoundRect(searchBtn, 11, 11, fill(night ? 0xff1b2438 : 0x26ffffff));
+                stroke(c, searchBtn, 11, 1f, night ? 0xff2b3854 : 0x44ffffff);
+                icon(c, "search", 205, 24.5f, 15, night ? tint : WHITE);
+                viewToggle(c, new RectF(228, 9, 286, 40), listProfile, true);
                 int total = m.rows.size();
                 int pages = (total + per() - 1) / per();
-                String note = String.format(java.util.Locale.forLanguageTag("nl-NL"), "%,d", total)
-                        + (total == 1 ? " spel" : " spellen")
-                        + (pages > 1 ? "   ·   " + (page() + 1) + " / " + pages
-                                + (m.canLoadMoreBlue() ? " +" : "")
-                                : m.canLoadMoreBlue() ? " +" : "");
-                text(c, note, (width + 148) / 2, 24.5f, 12.2f, width - 365,
-                        night ? soft : 0xe6ffffff, bold, true);
-                RectF srcPill = new RectF(width - 108, 9, width - 16, 40);
-                c.drawRoundRect(srcPill, 12, 12, fill(night ? 0xff2d141d : 0x26ffffff));
-                stroke(c, srcPill, 12, 1f, night ? 0xff7f2330 : 0x44ffffff);
-                icon(c, "add", width - 92, 24.5f, 14, WHITE);
-                text(c, "Bronnen", width - 55, 24.5f, 12, 62, WHITE, black, true);
+                float srcLeft = width - 96;
+                float countSpace = srcLeft - 292;
+                if (countSpace >= 58) {
+                    String note = pages > 1
+                            ? (page() + 1) + " / " + pages + (m.canLoadMoreBlue() ? " +" : "")
+                            : total + (total == 1 ? " spel" : " spellen");
+                    if (countSpace >= 125)
+                        note = String.format(java.util.Locale.forLanguageTag("nl-NL"), "%,d", total)
+                                + (total == 1 ? " spel" : " spellen")
+                                + (pages > 1 ? "  ·  " + (page() + 1) + "/" + pages : "");
+                    text(c, note, 290 + countSpace / 2, 24.5f, 11.8f, countSpace - 6,
+                            night ? soft : 0xe6ffffff, bold, true);
+                }
+                RectF srcPill = new RectF(srcLeft, 9, width - 12, 40);
+                c.drawRoundRect(srcPill, 11, 11, fill(night ? 0xff2d141d : 0x26ffffff));
+                stroke(c, srcPill, 11, 1f, night ? 0xff7f2330 : 0x44ffffff);
+                icon(c, "add", srcLeft + 15, 24.5f, 14, WHITE);
+                text(c, "Bronnen", srcLeft + 51, 24.5f, 11.8f, 54, WHITE, black, true);
             }
         }
         for (int i = first; i < Math.min(m.rows.size(), first + per()); i++) {
             int pos = i - first;
-            float x = startX() + (pos % cols + .5f) * step, y = startY() + (pos / cols + .5f) * step;
+            float x = startX() + (pos % cols + .5f) * colStep;
+            float y = startY() + (pos / cols + .5f) * rowStep;
             Game g = m.rows.get(i).first();
             boolean hot = m.focus < 0 && m.index == i;
-            float s = side * (hot ? 1.027f : 1);
-            RectF dst = new RectF(x - s / 2, y - s / 2, x + s / 2, y + s / 2);
-            float r = s * .14f;
-            if (hot)
-                ring(c, dst, r);
-            else {
-                shadow(c, dst, r, 2.2f, night ? 0x60000000 : 0x240f172a);
-                RectF frame = new RectF(dst);
-                frame.inset(-1.2f, -1.2f);
-                c.drawRoundRect(frame, r + 1.2f, r + 1.2f, fill(border));
-            }
-            cover(c, g, dst, r);
-            if (Media.get(g) != null)
-                consoleTag(c, g.system, dst.left + 3, dst.top + 3, s * .205f);
-            if (hot && !m.stars.contains(g.key())) {
-                spark(c, dst.right + 2, dst.top + 3, 7.5f, night ? 0xffffd166 : GOLD);
-                spark(c, dst.right - 6, dst.top - 5, 3.6f, WHITE);
-            }
-            if (m.local.contains(g.key())) {
-                float px = dst.left + 10, py = dst.bottom - 10;
-                c.drawCircle(px, py, 8.6f, fill(WHITE));
-                c.drawCircle(px, py, 7.3f, fill(OK));
-                icon(c, "check", px, py, 11, WHITE);
-            }
-            if (m.stars.contains(g.key())) {
-                c.drawCircle(dst.right - 2, dst.top + 3, 8.8f, fill(WHITE));
-                icon(c, "liked", dst.right - 2, dst.top + 3, 11.5f, 0xffe11d48);
+            if (listProfile) {
+                RectF dst = new RectF(x - cardW / 2, y - cardH / 2, x + cardW / 2, y + cardH / 2);
+                listCard(c, m, g, dst, hot, m.rows.get(i).available());
+            } else {
+                solo.card(c, g, x, y, hot, m.rows.get(i).available(), cardW, cardH);
             }
         }
         if (m.rows.isEmpty())
@@ -615,7 +622,7 @@ final class DeckView extends FrameLayout {
             float at = width / 2 - Math.min(total, 7) * 5f + 5;
             int idx = page() - Math.max(0, Math.min(total - 7, page() - 3));
             for (int i = 0; i < Math.min(total, 7); i++, at += 10)
-                c.drawCircle(at, y - 36, i == idx ? 3.2f : 2.1f,
+                c.drawCircle(at, y - 34, i == idx ? 3.2f : 2.1f,
                         fill(i == idx ? tint : night ? 0xff495670 : 0xffbdb7aa));
         }
     }

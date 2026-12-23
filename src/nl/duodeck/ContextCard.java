@@ -65,11 +65,13 @@ final class ContextCard extends View {
                 }
             }
         } else if (title.equals("Instellingen")) {
-            String[] tips = {"Accounts en zoekdiensten",
-                    m.sources.size() + " zoekbronnen"
-                            + "   ·   " + Guide.all.size() + " titellijsten",
-                    m.visiblePlatforms().size() + " platformen zichtbaar",
-                    (m.dual() ? "Twee schermen" : "Eén scherm") + "   ·   " + Main.THEMES[m.themeIndex()],
+            String srcTip = m.sources.size() == 1 ? "1 zoekbron" : m.sources.size() + " zoekbronnen";
+            String[] tips = {m.vault.has(Vault.ACCOUNT) ? "TorBox · " + m.links.status() : "Koppel TorBox direct in DuoDeck",
+                    srcTip + "   ·   " + Guide.all.size() + " titellijsten",
+                    m.prefs.contains("map." + Systems.ROOT)
+                            ? m.visiblePlatforms().size() + " platformen zichtbaar"
+                            : "Kies eerst je ROM-map",
+                    (m.dual() ? "Duo-modus" : "Eén scherm") + "   ·   " + Main.THEMES[m.themeIndex()],
                     "DuoDeck   ·   " + Updates.version(m)};
             if (n < tips.length)
                 hint = tips[n];
@@ -112,6 +114,9 @@ final class ContextCard extends View {
         } else if (d == m.modeDialog && n == 0) {
             heading = m.duoMode() ? "Duo" : "Eén scherm";
             hint = "Tik of kies met links en rechts.";
+        } else if (d == m.modeDialog && n == 1) {
+            heading = m.listView() ? "Rij (onder elkaar)" : "Raster (grote tegels)";
+            hint = "Past zich automatisch aan de grootte van elk scherm aan.";
         } else if (title.equals("Zichtbare platformen")) {
             hint = Systems.follows(m.prefs) ? "Volgt je ES-DE-hoofdmap" : "Handmatige selectie";
             if (action.startsWith("Hoofdmap volgen"))
@@ -147,24 +152,32 @@ final class ContextCard extends View {
         Showcase.backdrop(c, null, w, h, false);
         int color = Sheets.tone(glyph);
         float x = w * .5f;
-        RectF frame = new RectF(w * .084f, h * .154f, w * .916f, h * .897f);
-        shadow(c, frame, 28, 3.5f, night ? 0x55000000 : 0x221c2434);
-        c.drawRoundRect(frame, 28, 28, fill(surface));
-        stroke(c, frame, 28, 1.4f, border);
-        text(c, title.replace('\n', ' '), x, h * .076f, 16, w * .81f, soft, black, true);
-        float cy = h * .30f;
+        // Brand emblem + title inside the retro header strip
+        pill(c, 20, 12, 24, 11, 4, SEA);
+        pill(c, 20, 25, 24, 11, 4, night ? 0xff3b4c68 : NAVY);
+        pill(c, 24, 15, 14, 4, 2, WHITE);
+        c.drawCircle(38, 30.5f, 2, fill(0xffffb020));
+        text(c, title.replace('\n', ' '), x, 24, 16, w * .68f, ink, display, true);
+        RectF frame = new RectF(w * .084f, h * .182f, w * .916f, h * .912f);
+        // Subtle cartridge bevel ledge
+        c.drawRoundRect(frame.left, frame.top + 3.5f, frame.right, frame.bottom + 3.5f,
+                18, 18, fill(night ? 0xff05070c : 0xffcbc4b4));
+        shadow(c, frame, 18, 3.5f, night ? 0x55000000 : 0x221c2434);
+        c.drawRoundRect(frame, 18, 18, fill(surface));
+        stroke(c, frame, 18, 1.4f, border);
+        float cy = h * .33f;
         c.drawCircle(x, cy, 35, fill(mix(surface, color, .16f)));
         c.drawCircle(x, cy, 28, gradient(x, cy - 25, x, cy + 25, mix(color, WHITE, .13f), color));
         icon(c, glyph, x, cy, 32, WHITE);
         spark(c, x - 42, cy - 13, 7, mix(color, WHITE, .15f));
         spark(c, x + 43, cy + 9, 5, mix(color, WHITE, .30f));
-        lines(c, heading, x, h * .47f, w * .74f, h * .14f, 29, 2, ink, display);
-        lines(c, detail, x, h * (hint.isEmpty() ? .671f : .63f), w * .70f, h * .165f, 18, 3, ink, body);
+        lines(c, heading, x, h * .50f, w * .74f, h * .14f, 28, 2, ink, display);
+        lines(c, detail, x, h * (hint.isEmpty() ? .69f : .655f), w * .70f, h * .16f, 17.5f, 3, soft, body);
         if (!hint.isEmpty()) {
-            RectF pillRect = new RectF(x - w * .332f, h * .752f, x + w * .332f, h * .847f);
-            c.drawRoundRect(pillRect, 17, 17, fill(mix(surface, color, night ? .20f : .11f)));
-            stroke(c, pillRect, 17, 1f, mix(border, color, .35f));
-            text(c, hint, x, h * .799f, 14, w * .61f, night ? ink : NAVY, bold, true);
+            RectF pillRect = new RectF(x - w * .34f, h * .77f, x + w * .34f, h * .865f);
+            c.drawRoundRect(pillRect, 14, 14, fill(mix(surface, color, night ? .20f : .11f)));
+            stroke(c, pillRect, 14, 1f, mix(border, color, .35f));
+            text(c, hint, x, h * .817f, 13.5f, w * .62f, night ? ink : NAVY, bold, true);
         }
     }
 }

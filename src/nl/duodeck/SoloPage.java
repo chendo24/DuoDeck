@@ -80,6 +80,8 @@ final class SoloPage extends LinearLayout {
             return insets;
         });
         bar = ui.line(false);
+        if (!game)
+            bar.setPadding(0, ui.dp(2), 0, ui.dp(6));
         back = ui.label("", black, 14, ink);
         back.setBackground(ui.choices(false));
         back.setGravity(Gravity.CENTER);
@@ -152,7 +154,8 @@ final class SoloPage extends LinearLayout {
         original.setVisibility(GONE);
         list.setSelector(android.R.color.transparent);
         list.setDivider(null);
-        list.setPadding(0, 0, 0, 0);
+        list.setPadding(0, ui.dp(game ? 12 : 16), 0, ui.dp(16));
+        list.setClipToPadding(false);
         detail = game ? new StoreDetail(owner) : null;
         if (detail != null)
             list.addFooterView(detail, null, false);
@@ -189,8 +192,9 @@ final class SoloPage extends LinearLayout {
         });
         addView(list, new LayoutParams(-1, 0, 1));
         thumb = ui.line(false);
+        thumb.setPadding(0, ui.dp(10), 0, ui.dp(10));
         thumb.setVisibility(GONE);
-        addView(thumb, -1, ui.dp(64));
+        addView(thumb, -1, ui.dp(68));
         content.addView(this, -1, -1);
         Window window = d.getWindow();
         window.setBackgroundDrawableResource(android.R.color.transparent);
@@ -235,14 +239,15 @@ final class SoloPage extends LinearLayout {
                 action = "Terug naar de winkel";
         } else {
             bar.addView(back, 0, new LayoutParams(ui.dp(action.length() > 5 ? 119 : 100), buttonHeight));
-            bar.addView(more, ui.dp(88), buttonHeight);
+            LayoutParams moreLp = new LayoutParams(ui.dp(88), buttonHeight);
+            moreLp.leftMargin = ui.dp(8);
+            bar.addView(more, moreLp);
         }
         back.setText((m.controls.pad ? "B   " : "‹   ") + action);
         back.setContentDescription(action);
         if (phone) {
-            boolean primaryBack = !game;
-            back.setTextColor(primaryBack ? WHITE : ink);
-            back.setBackground(ui.choices(primaryBack));
+            back.setTextColor(ink);
+            back.setBackground(ui.choices(false));
         } else {
             back.setTextColor(WHITE);
             back.setBackground(ui.shape(0x26ffffff, 14, 0x44ffffff));
@@ -256,9 +261,8 @@ final class SoloPage extends LinearLayout {
         more.setBackground(phone ? ui.shape(surface, 14, border) : ui.shape(0x26ffffff, 14, 0x44ffffff));
         title.setTextColor(WHITE);
         if (phone) {
-            boolean primaryBack = !game;
-            back.setTextColor(primaryBack ? WHITE : ink);
-            back.setBackground(ui.choices(primaryBack));
+            back.setTextColor(ink);
+            back.setBackground(ui.choices(false));
         } else {
             back.setTextColor(WHITE);
             back.setBackground(ui.shape(0x26ffffff, 14, 0x44ffffff));
@@ -313,15 +317,15 @@ final class SoloPage extends LinearLayout {
         int pad = compact ? ui.dp(14) : small ? ui.dp(23) : Math.min(w / 13, ui.dp(62));
         int width = Math.min(w - 2 * pad, ui.dp(960));
         boolean handheld = h > w * 1.04f && h > ui.dp(510);
-        int head = ui.dp(game ? small || handheld ? 52 : 60 : small ? 66 : 88);
-        int tail = ui.dp(handheld ? 70 : small ? 9 : 16);
+        int head = ui.dp(game ? small || handheld ? 52 : 60 : small ? 58 : handheld ? 68 : 74);
+        int tail = ui.dp(handheld ? 68 : small ? 9 : 16);
         int story = game ? (handheld ? Math.min(ui.dp(172), (h - head - tail) * 28 / 100)
                 : Math.min(ui.dp(168), (h - head - tail) * 34 / 100)) : 0;
-        int available = Math.max(0, h - head - story - tail);
+        int available = Math.max(0, h - head - story - tail - ui.dp(game ? 28 : 32));
         BaseAdapter base = unwrap(list);
         int number = Math.max(1, base == null ? list.getCount() : base.getCount());
-        int space = ui.dp(small ? 5 : game ? 6 : 8);
-        int min = ui.dp(small && !game ? 49 : game ? 46 : compact ? 76 : 66);
+        int space = ui.dp(small ? 6 : game ? 8 : 10);
+        int min = ui.dp(small && !game ? 49 : game ? 46 : compact ? 72 : 64);
         int visible = Math.max(1, Math.min(number, (available + space) / (min + space)));
         int ideal = (available + space) / visible - space;
         int cell = Math.min(ui.dp(game ? 50 : 105), Math.max(min, ideal));
@@ -374,6 +378,11 @@ final class SoloPage extends LinearLayout {
             scanlines(c, 0, 0, w, headBottom, Math.max(3f, ui.dp(3)), 0x16000000);
             famicomStripe(c, 0, headBottom - ui.dp(3), w, ui.dp(3));
         }
+        if (phone && thumb.getVisibility() == VISIBLE && thumb.getHeight() > 0) {
+            float barTop = thumb.getTop();
+            c.drawRect(0, barTop, w, h, fill(surface));
+            c.drawRect(0, barTop, w, barTop + ui.dp(1), fill(border));
+        }
     }
     // The A badge follows the actual native ListView selection, never an inferred first action.
     final class Cue extends View {
@@ -398,8 +407,41 @@ final class SoloPage extends LinearLayout {
                 || "Probeer opnieuw".equals(action));
         boolean isSaved = primary && "Opgeslagen".equals(action);
 
+        if (progress) {
+            LinearLayout card = ui.line(true);
+            card.setBackground(ui.shape(surface, 14, SEA));
+            card.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
+            LinearLayout top = ui.line(false);
+            top.setGravity(Gravity.CENTER_VERTICAL);
+            top.addView(ui.new Glyph("Download", null), ui.dp(36), ui.dp(36));
+            LinearLayout copy = ui.line(true);
+            copy.setPadding(ui.dp(12), 0, ui.dp(8), 0);
+            TextView liveTitle = ui.label(Transfer.current.summaryLine(), black, 15, ink);
+            liveTitle.setSingleLine(true);
+            liveTitle.setEllipsize(TextUtils.TruncateAt.END);
+            copy.addView(liveTitle, -1, -2);
+            TextView liveSub = ui.label(Transfer.current.file.name, body, 12, soft);
+            liveSub.setSingleLine(true);
+            liveSub.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+            liveSub.setPadding(0, ui.dp(2), 0, 0);
+            copy.addView(liveSub, -1, -2);
+            top.addView(copy, new LayoutParams(0, -2, 1));
+            TextView stopPill = ui.label("Stoppen", black, 12, WHITE);
+            stopPill.setGravity(Gravity.CENTER);
+            stopPill.setBackground(ui.shape(SEA, 12, 0));
+            stopPill.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
+            top.addView(stopPill, -2, -2);
+            card.addView(top, -1, -2);
+            ProgressBar barProg = new ProgressBar(m, null, android.R.attr.progressBarStyleHorizontal);
+            barProg.setProgressTintList(ColorStateList.valueOf(SEA));
+            barProg.setProgress(Transfer.current.progress);
+            LayoutParams bp = new LayoutParams(-1, ui.dp(10));
+            bp.topMargin = ui.dp(10);
+            card.addView(barProg, bp);
+            return card;
+        }
         // True Play Store / Nintendo eShop full-width solid primary CTA for Download / Opgeslagen
-        if (primary && (isDownload || isSaved) && !progress) {
+        if (primary && (isDownload || isSaved)) {
             LinearLayout wrap = ui.line(true);
             wrap.setPadding(0, ui.dp(4), 0, ui.dp(4));
             wrap.setAlpha(enabled ? 1f : .58f);

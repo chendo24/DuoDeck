@@ -230,6 +230,14 @@ final class Sheets {
             sub.setPadding(0, dp(12), 0, 0);
             container.addView(sub, -1, -2);
         }
+        View stripe = new View(m) {
+            protected void onDraw(Canvas c) {
+                famicomStripe(c, 0, 0, getWidth(), getHeight());
+            }
+        };
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, dp(2.5f));
+        sp.topMargin = dp(12);
+        container.addView(stripe, sp);
         return container;
     }
     String title;
@@ -304,7 +312,7 @@ final class Sheets {
     }
     void style(AlertDialog d) {
         Window w = d.getWindow();
-        w.setBackgroundDrawable(shape(panel, 24, border));
+        w.setBackgroundDrawable(shape(panel, 20, border));
         w.setDimAmount(.46f);
         Rect frame = m.getWindowManager().getCurrentWindowMetrics().getBounds();
         w.setLayout(Math.min(dp(504), frame.width() - dp(32)), WindowManager.LayoutParams.WRAP_CONTENT);
@@ -313,15 +321,16 @@ final class Sheets {
             message.setTypeface(body);
             message.setTextSize(15);
             message.setTextColor(soft);
-            message.setLineSpacing(dp(2), 1);
-            message.setPadding(margin, dp(3), margin, dp(8));
+            message.setLineSpacing(dp(3), 1);
+            message.setPadding(margin, dp(10), margin, dp(14));
         }
         ListView list = d.getListView();
         if (list != null) {
             list.setDivider(null);
             list.setSelector(shape(night ? 0xff2b161c : 0xfffff1f2, 15, tint));
             list.setDrawSelectorOnTop(false);
-            list.setPadding(dp(12), dp(2), dp(12), dp(3));
+            list.setPadding(dp(12), dp(6), dp(12), dp(6));
+            list.setClipToPadding(false);
             list.setVerticalScrollBarEnabled(true);
             list.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
             list.setDividerHeight(dp(1));
@@ -333,16 +342,27 @@ final class Sheets {
                     selectRow(list, Math.max(0, list.getSelectedItemPosition()));
             });
         }
+        ViewGroup buttonGroup = null;
+        ViewGroup buttonPanel = null;
         for (int i = -3; i < 0; i++) {
             Button btn = d.getButton(i);
             if (btn == null || btn.getVisibility() != View.VISIBLE)
                 continue;
             if (btn.getParent() instanceof ViewGroup) {
                 ViewGroup group = (ViewGroup) btn.getParent();
+                buttonGroup = group;
                 group.setBackground(null);
-                group.setPadding(dp(9), dp(7), dp(9), dp(8));
+                group.setPadding(dp(12), dp(10), dp(12), dp(14));
                 group.setClipChildren(false);
-                group.setMinimumHeight(dp(60));
+                group.setClipToPadding(false);
+                group.setMinimumHeight(dp(78));
+                if (group.getParent() instanceof ViewGroup) {
+                    buttonPanel = (ViewGroup) group.getParent();
+                    buttonPanel.setPadding(0, 0, 0, 0);
+                    buttonPanel.setClipChildren(false);
+                    buttonPanel.setClipToPadding(false);
+                    buttonPanel.setMinimumHeight(dp(78));
+                }
             }
             btn.setStateListAnimator(null);
             btn.setAllCaps(false);
@@ -351,16 +371,29 @@ final class Sheets {
             btn.setTextColor(i == -1 ? WHITE : ink);
             btn.setBackground(choices(i == -1));
             btn.setPadding(dp(16), 0, dp(16), 0);
-            btn.setMinimumWidth(dp(72));
-            btn.setMinWidth(dp(72));
+            btn.setMinimumWidth(dp(76));
+            btn.setMinWidth(dp(76));
             btn.setMinHeight(dp(48));
             btn.setMinimumHeight(dp(48));
             if (btn.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
                 ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) btn.getLayoutParams();
-                lp.setMargins(dp(4), 0, dp(4), 0);
+                lp.setMargins(dp(4), dp(3), dp(4), dp(3));
                 lp.height = dp(48);
                 btn.setLayoutParams(lp);
             }
+        }
+        if (buttonGroup != null && buttonPanel != null) {
+            final ViewGroup grp = buttonGroup;
+            final ViewGroup pnl = buttonPanel;
+            grp.post(() -> {
+                if (!d.isShowing())
+                    return;
+                int want = Math.max(dp(78), grp.getMeasuredHeight());
+                if (pnl.getMinimumHeight() < want) {
+                    pnl.setMinimumHeight(want);
+                    pnl.requestLayout();
+                }
+            });
         }
     }
     // The IME can consume over half a short landscape window. Keep the action row on screen.
@@ -392,8 +425,10 @@ final class Sheets {
         Button button = d.getButton(-1);
         if (button != null && button.getParent() instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) button.getParent();
-            group.setPadding(dp(9), dp(shortForm ? 2 : 7), dp(9), dp(shortForm ? 3 : 8));
-            group.setMinimumHeight(dp(shortForm ? 48 : 60));
+            group.setPadding(dp(12), dp(shortForm ? 4 : 10), dp(12), dp(shortForm ? 4 : 14));
+            group.setMinimumHeight(dp(shortForm ? 56 : 78));
+            if (group.getParent() instanceof ViewGroup)
+                ((ViewGroup) group.getParent()).setMinimumHeight(dp(shortForm ? 56 : 78));
         }
     }
     static void keyboard(EditText edit) {

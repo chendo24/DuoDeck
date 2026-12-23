@@ -184,7 +184,8 @@ public final class Transfer extends JobService {
         volatile boolean cancelled;
         boolean committing, started;
         int progress;
-        long lastUpdate;
+        long lastUpdate, startedAt, speedStartMs, speedStartBytes;
+        volatile long doneBytes, totalBytes, speedBytesPerSec;
         Transfer service;
         JobParameters params;
         Task(Context app, Net net, Box.Ref ref, Box.Item item, Uri tree, String key, String system) {
@@ -195,6 +196,26 @@ public final class Transfer extends JobService {
             this.tree = tree;
             this.key = key;
             this.system = system;
+            this.totalBytes = item.size;
+        }
+        static String formatSpeed(long bps) {
+            if (bps <= 0)
+                return "";
+            if (bps >= 1000 * 1000L)
+                return String.format(Locale.forLanguageTag("nl-NL"), "%.1f MB/s", bps / 1_000_000.0);
+            return Math.max(1, bps / 1000L) + " kB/s";
+        }
+        String summaryLine() {
+            StringBuilder sb = new StringBuilder(phase).append("  ").append(progress).append(" %");
+            if (totalBytes >= 100_000L && doneBytes > 0) {
+                String d = Main.size(doneBytes).replaceFirst("^[\\s·]+", "");
+                String tot = Main.size(totalBytes).replaceFirst("^[\\s·]+", "");
+                sb.append("  ·  ").append(d).append(" / ").append(tot);
+            }
+            String sp = formatSpeed(speedBytesPerSec);
+            if (!sp.isEmpty() && "Downloaden".equals(phase))
+                sb.append("  ·  ").append(sp);
+            return sb.toString();
         }
         void launch() {
             started = true;
@@ -229,18 +250,34 @@ public final class Transfer extends JobService {
                     } finally {
                         stream = null;
                     }
+                    SharedPreferences sp = prefs(app);
+                    String historyEntry = "Opgeslagen in " + Systems.path(sp, system) + "\n"
+                            + saved.name + Main.size(saved.size);
+                    JSONArray recent = new JSONArray();
+                    recent.put(new JSONObject()
+                            .put("title", sp.getString("jobTitle", saved.name))
+                            .put("system", system)
+                            .put("file", saved.name)
+                            .put("size", saved.size)
+                            .put("path", Systems.path(sp, system))
+                            .put("time", System.currentTimeMillis()));
+                    try {
+                        JSONArray prev = new JSONArray(sp.getString("historyList", "[]"));
+                        for (int hi = 0; hi < prev.length() && recent.length() < 20; hi++)
+                            recent.put(prev.get(hi));
+                    } catch (Exception ignored) {
+                    }
                     SharedPreferences.Editor edit =
-                            prefs(app)
-                                    .edit()
-                                    .putString("history",
-                                            "Opgeslagen in " + Systems.path(prefs(app), system) + "\n"
-                                                    + saved.name + Main.size(saved.size))
+                            sp.edit()
+                                    .putString("history", historyEntry)
+                                    .putString("historyList", recent.toString())
                                     .remove("jobId")
                                     .remove("jobDigest")
                                     .remove("jobRomDigest")
                                     .remove("jobWeb")
                                     .remove("jobNews")
                                     .remove("jobAuto")
+                                    .remove("jobApprox")
                                     .remove("jobFile")
                                     .remove("jobSize")
                                     .remove("jobTitle")
@@ -277,7 +314,29 @@ public final class Transfer extends JobService {
         public void phase(String s) throws Exception {
             phase = s;
             lastUpdate = 0;
+            doneBytes = 0;
+            speedBytesPerSec = 0;
+            speedStartMs = SystemClock.elapsedRealtime();
+            speedStartBytes = 0;
             update(0);
+        }
+        public void transferred(long done, long total) throws Exception {
+            doneBytes = done;
+            totalBytes = total;
+            long now = SystemClock.elapsedRealtime();
+            if (speedStartMs == 0) {
+                speedStartMs = now;
+                speedStartBytes = done;
+                return;
+            }
+            long dt = now - speedStartMs;
+            if (dt >= 700) {
+                speedBytesPerSec = Math.max(0, (done - speedStartBytes) * 1000L / dt);
+                if (dt >= 2500) {
+                    speedStartMs = now;
+                    speedStartBytes = done;
+                }
+            }
         }
         public int choose(List<String> games) throws Exception {
             phase("Kies één spel");
@@ -327,7 +386,7 @@ public final class Transfer extends JobService {
                 progress = pct;
                 Main m = Main.live;
                 if (m != null && m.job != null)
-                    m.job.update(phase + "  " + pct + " %");
+                    m.job.update(summaryLine());
                 if (service != null)
                     notification();
             });
@@ -385,7 +444,7 @@ public final class Transfer extends JobService {
                     new Notification.Builder(app, CHANNEL)
                             .setSmallIcon(android.R.drawable.stat_sys_download)
                             .setContentTitle("DuoDeck  ·  " + system)
-                            .setContentText(phase + "  " + progress + " %")
+                            .setContentText(summaryLine())
                             .setContentIntent(view)
                             .setOnlyAlertOnce(true)
                             .setOngoing(true)

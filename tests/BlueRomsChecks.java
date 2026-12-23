@@ -463,7 +463,7 @@ final class BlueRomsChecks {
                 redirect("https://b.tb-cdn.earth/final"),
                 Advanced.data(zip));
         BlueRoms.Offer offer = new BlueRoms.Offer(title, "GBA", GBA_TOKEN, "gba/" + title.toLowerCase(Locale.ROOT),
-                "", "2004-01-01", "9.1", zip.length);
+                "", "2004-01-01", "9.1", zip.length + 18);
         Game game = offer.game();
         Uri saved = buildDocumentUriUsingTree(tree, Files.parentId(tree) + "/" + filename);
         SharedPreferences p = m.prefs;
@@ -478,7 +478,8 @@ final class BlueRomsChecks {
             t.awaitUi(() -> m.store.visible() && game.blue.details != null && t.visibleRow(m, 0),
                     "BlueRoms detail page loaded");
             t.ok(fake.urls.size() == 1 && fake.urls.get(0).contains("/game/gba/")
-                            && fake.bearers.get(0) == null && game.author.equals("Demo Dev"),
+                            && fake.bearers.get(0) == null && game.author.equals("Demo Dev")
+                            && !m.store.blueLoading,
                     "opening BlueRoms title fetches only public /game/ metadata without credentials");
             t.tapChoice(m, 0);
             t.awaitUi(() -> m.job == null && m.local.contains(game.key()), "BlueRoms game saved via TorBox");

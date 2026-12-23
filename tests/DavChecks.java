@@ -89,5 +89,32 @@ final class DavChecks {
         t.ok(raw.unsupported(), "Raw GitHub host marked unsupported");
         t.ok(new Updates.Release(Advanced.release(10, 4).put("tag_name", "v2.4.1")).newer("2.4"),
              "OTA recognizes patch after 2.4");
+
+        // Long (>64-char) ROM filenames bypass downloads/search HTTP 422 limit via myitem?id=...
+        String longName = "Legend of Zelda, The - A Link to the Past (USA, Europe) (Rev 1) (Extended).sfc";
+        String longFile = "{name:'" + longName + "',id:9,size:4}";
+        String longItem = "{id:12,name:'ZeldaPack',download_present:true,download_finished:true,files:["
+                + "{name:'ZeldaPack/" + longName + "',id:9,size:4}]}";
+        Fake longPass = new Fake(ticket(), result(longItem), bytes("SNES"));
+        try (Reply stream = new Box(new Net(longPass), FAKE).open(
+                     new Box.Ref(false, 12), new Box.Item(new JSONObject(longFile)))) {
+            t.ok("SNES".equals(new String(read(stream.in, 8), "UTF-8"))
+                         && longPass.urls.get(1).contains("torrents/myitem?id=12&files=true&bypass_cache=true")
+                         && longPass.urls.get(2).startsWith(WebDav.BASE + "ZeldaPack/"),
+                 "long ROM filename routes via myitem fallback without hitting search 422");
+        }
+        // Short filename falling back to myitem if downloads/search rejects with 422
+        Fake fallback422 = new Fake(ticket(), status(422, null), result(ROW), bytes("GAME"));
+        try (Reply stream = open(fallback422)) {
+            t.ok("GAME".equals(new String(read(stream.in, 8), "UTF-8"))
+                         && fallback422.urls.get(2).contains("webdl/myitem?id=4&files=true&bypass_cache=true"),
+                 "search HTTP 422 falls back cleanly to myitem");
+        }
+        // Unsafe myitem payload still fails closed before touching WebDAV
+        Fake badLong = new Fake(ticket(), result(longItem.replace("present:true", "present:false")));
+        t.rejected("unsafe myitem fallback rejected",
+                   () -> new Box(new Net(badLong), FAKE).open(
+                           new Box.Ref(false, 12), new Box.Item(new JSONObject(longFile))));
+        t.ok(badLong.urls.size() == 2, "unsafe myitem never reaches WebDAV");
     }
 }

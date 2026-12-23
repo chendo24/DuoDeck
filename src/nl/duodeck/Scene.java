@@ -537,6 +537,14 @@ final class Scene {
                     c.drawRoundRect(left, top, left + 11, top + 11, 3, 3, p);
                 }
                 break;
+            case "list":
+                p.setStyle(Paint.Style.FILL);
+                for (int i = 0; i < 3; i++) {
+                    float yy = 7 + i * 9;
+                    c.drawRoundRect(3, yy - 2.3f, 8.5f, yy + 2.3f, 2, 2, p);
+                    c.drawRoundRect(11.5f, yy - 2.1f, 29, yy + 2.1f, 2, 2, p);
+                }
+                break;
             case "info":
                 c.drawCircle(16, 16, 12, p);
                 c.drawLine(16, 15, 16, 22, p);
@@ -571,5 +579,135 @@ final class Scene {
                 c.drawPoint(25, 14, p);
         }
         c.restore();
+    }
+    static void viewToggle(Canvas c, RectF box, boolean list, boolean onHeader) {
+        float r = Math.min(11f, box.height() * .38f);
+        int bg = onHeader ? (night ? 0xff1b2438 : 0x26ffffff) : surface;
+        int st = onHeader ? (night ? 0xff2b3854 : 0x44ffffff) : border;
+        c.drawRoundRect(box, r, r, fill(bg));
+        stroke(c, box, r, 1f, st);
+        float pad = 2.5f;
+        float half = box.width() * .5f;
+        RectF active = new RectF(list ? box.left + half + 1f : box.left + pad, box.top + pad,
+                list ? box.right - pad : box.left + half - 1f, box.bottom - pad);
+        int activeBg = onHeader ? (night ? SEA : WHITE) : SEA;
+        c.drawRoundRect(active, Math.max(4f, r - 2.5f), Math.max(4f, r - 2.5f), fill(activeBg));
+        float iconS = Math.min(14.5f, box.height() * .50f);
+        int activeFg = onHeader ? (night ? WHITE : SEA) : WHITE;
+        int idleFg = onHeader ? (night ? soft : 0xd8ffffff) : soft;
+        icon(c, "grid", box.left + half * .5f, box.centerY(), iconS, list ? idleFg : activeFg);
+        icon(c, "list", box.left + half * 1.5f, box.centerY(), iconS, list ? activeFg : idleFg);
+    }
+    static void listCard(Canvas c, Main m, Game g, RectF frame, boolean hot, boolean available) {
+        float h = frame.height(), r = Math.min(12f, h * .22f);
+        if (hot) {
+            RectF glow = new RectF(frame);
+            glow.inset(-3f, -3f);
+            shadow(c, glow, r + 3, 2.6f, 0x55d91e2a);
+            c.drawRoundRect(glow, r + 3, r + 3,
+                    gradient(frame.left, frame.top, frame.right, frame.bottom, 0xffff5c6c, 0xffd91e2a));
+            glow.inset(2.2f, 2.2f);
+            c.drawRoundRect(glow, r + 1f, r + 1f, fill(WHITE));
+        } else {
+            c.drawRoundRect(frame.left, frame.top + 2.2f, frame.right, frame.bottom + 2.2f,
+                    r, r, fill(night ? 0xff05070c : 0xffcbc4b4));
+            RectF rim = new RectF(frame);
+            rim.inset(-1, -1);
+            c.drawRoundRect(rim, r + 1, r + 1, fill(border));
+        }
+        int bg = hot ? mix(surface, tint, night ? .11f : .04f) : surface;
+        c.drawRoundRect(frame, r, r, fill(bg));
+        int tone = accent(g);
+        float pad = Math.max(5f, h * .10f);
+        float artS = h - pad * 2f;
+        RectF art = new RectF(frame.left + pad, frame.top + pad, frame.left + pad + artS, frame.bottom - pad);
+        float ar = Math.min(8f, artS * .18f);
+        c.save();
+        Path clip = new Path();
+        clip.addRoundRect(art, ar, ar, Path.Direction.CW);
+        c.clipPath(clip);
+        c.drawRect(art, gradient(art.left, art.top, art.right, art.bottom,
+                mix(0xff101626, tone, .42f), mix(0xff090d18, tone, .24f)));
+        Bitmap cover = Media.get(g);
+        if (cover != null) {
+            RectF inner = new RectF(art);
+            inner.inset(2f, 2f);
+            RectF photo = fit(cover, inner);
+            c.drawBitmap(cover, null, photo, bitmapPaint);
+        } else {
+            cartridge(c, g.system, art.centerX(), art.centerY(), artS * .68f);
+        }
+        c.restore();
+        stroke(c, art, ar, .9f, border);
+
+        // Right-side indicators (chevron, score pill, saved, fav)
+        float rightCursor = frame.right - 10f;
+        icon(c, "next", rightCursor - 4f, frame.centerY(), Math.min(16f, h * .28f), hot ? tint : soft);
+        rightCursor -= 18f;
+
+        String score = g.blue != null && !g.blue.score.isEmpty() ? formatBadgeScore(g.blue.score) : "";
+        if (!score.isEmpty()) {
+            float sh = Math.min(20f, h * .36f);
+            TextPaint sp = new TextPaint(1);
+            sp.setTypeface(pixel);
+            sp.setTextSize(sh * .54f);
+            float sw = sp.measureText(score) + sh * 1.45f;
+            RectF sr = new RectF(rightCursor - sw, frame.centerY() - sh / 2, rightCursor, frame.centerY() + sh / 2);
+            c.drawRoundRect(sr, sh / 2, sh / 2, fill(night ? 0xff3a2c12 : 0xfffef3c7));
+            stroke(c, sr, sh / 2, 1f, night ? 0xffb45309 : GOLD);
+            starIcon(c, sr.left + sh * .52f, sr.centerY(), sh * .27f, GOLD);
+            text(c, score, sr.left + sh * .90f + (sw - sh * 1.05f) / 2, sr.centerY(),
+                    sh * .54f, sw, night ? 0xfffcd34d : 0xff92400e, pixel, true);
+            rightCursor -= sw + 7f;
+        }
+        if (m.local.contains(g.key())) {
+            c.drawCircle(rightCursor - 8f, frame.centerY(), 8.5f, fill(OK));
+            icon(c, "check", rightCursor - 8f, frame.centerY(), 11f, WHITE);
+            rightCursor -= 22f;
+        }
+        if (m.stars.contains(g.key())) {
+            icon(c, "liked", rightCursor - 8f, frame.centerY(), 14f, 0xffe11d48);
+            rightCursor -= 22f;
+        }
+
+        float textX = art.right + 10f;
+        float textW = Math.max(40f, rightCursor - textX - 4f);
+        float titleSize = Math.max(12.2f, Math.min(15.2f, h * .26f));
+        float topY = frame.top + h * .34f;
+        text(c, displayTitle(g), textX, topY, titleSize, textW, ink, black, false);
+
+        // Bottom metadata row: colored console pill + console label + crimson size
+        float subY = frame.top + h * .71f;
+        float pillH = Math.max(14f, Math.min(17.5f, h * .30f));
+        String code = shortCode(g.system);
+        TextPaint cp = new TextPaint(1);
+        cp.setTypeface(pixel);
+        cp.setTextSize(pillH * .58f);
+        float pillW = Math.max(24f, cp.measureText(code) + 11f);
+        RectF pillR = new RectF(textX, subY - pillH / 2, textX + pillW, subY + pillH / 2);
+        c.drawRoundRect(pillR, pillH * .45f, pillH * .45f, fill(systemColor(g.system)));
+        text(c, code, pillR.centerX(), subY, pillH * .58f, pillW - 4, WHITE, pixel, true);
+
+        float metaX = pillR.right + 7f;
+        String sz = g.bytes > 0 ? Main.size(g.bytes).replaceFirst("^[\\s·]+", "") : "";
+        String sysName = !available && g.guide && m.browser.here()
+                ? g.system + " · Titellijst" : Systems.label(g.system);
+        float subSize = Math.max(10.5f, Math.min(12.5f, h * .21f));
+        if (!sz.isEmpty() && textX + textW - metaX > 90f) {
+            TextPaint szP = new TextPaint(1);
+            szP.setTypeface(black);
+            szP.setTextSize(subSize);
+            float szW = szP.measureText(sz) + 6f;
+            float sysAvail = Math.max(30f, textX + textW - metaX - szW - 10f);
+            text(c, sysName, metaX, subY, subSize, sysAvail, soft, bold, false);
+            float measuredSys = Math.min(sysAvail, cp.measureText(sysName) * (subSize / (pillH * .58f)));
+            TextPaint sp2 = new TextPaint(1);
+            sp2.setTypeface(bold);
+            sp2.setTextSize(subSize);
+            float realSysW = Math.min(sysAvail, sp2.measureText(sysName));
+            text(c, "·  " + sz, metaX + realSysW + 6f, subY, subSize, szW + 12f, tint, black, false);
+        } else {
+            text(c, sysName, metaX, subY, subSize, Math.max(30f, textX + textW - metaX), soft, bold, false);
+        }
     }
 }

@@ -1,6 +1,7 @@
-DuoDeck 2.7.0   •   Android en Retroid Pocket Duo
+DuoDeck 2.8.0   •   Android en Retroid Pocket Duo
 
-Installeer dist/DuoDeck.apk over je bestaande versie. Zo behoud je al je
+Installeer dist/DuoDeck.apk over je bestaande versie (of update in de app
+via Instellingen > Updates > Controleren op updates). Zo behoud je al je
 mappen, koppelingen, eigen indexers en favorieten.
 
 Overzetten vanaf Windows (zonder GitHub op de Retroid)
@@ -9,45 +10,37 @@ met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
 de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
 Of kopieer dist/DuoDeck.apk via USB naar Downloads en open hem.
 
-Nieuw in 2.7.0
-- Volledige retro winkel-UI met CRT-scanlines, Super Famicom-kleurstreep
-  en donkere console-artbays met cartridge-bevel.
-- Eén uniform retro lettertype (Chakra Petch) door de hele app heen.
-- Consistente knoppen (48dp hoog, 14dp afronding), brede 48dp
-  "Log in bij TorBox"-balk en Material Design 3 navigatiebalk (80dp).
-- Uitgebreide spelpagina met Hero Band, grote Download-knop, Highlights,
-  veegbare schermafbeeldingen + lightbox, specificatietabel, emulator-tip
-  en "Meer op <Platform>"-carrousel.
-- 100% op je eigen apparaat inloggen bij TorBox (geen QR-code!): opent
-  direct in DuoDeck met vooringevulde code en keert vanzelf terug.
+Nieuw in 2.8.0
+- Dynamische schermweergave & 1-tik Raster / Rij-schakelaar: op het
+  onderscherm van de Retroid Pocket Duo nu 3 x 2 grote, goed leesbare
+  kaarten (ruim 4x groter) of 4 volle horizontale rijen onder elkaar.
+  Wissel met één tik op [Raster | Rij] in de bovenbalk of via
+  Instellingen > Beeld en bediening > Weergave (ook op enkel scherm en
+  telefoon).
+- Retroid Pocket Duo bovenscherm uitgebreid met live TorBox/ROM-map-pills
+  en 3 live gameplay-screenshots bij geopende BlueRoms-spellen; onderaan
+  een egale rode Download-knop met bestandsgrootte en live voortgang.
+- UI- en dialoogfixes: Sluiten-knop op lange meldingen nooit meer
+  afgesneden, ruime ademruimte onder elke kopbalk, geankerde Terug-balk
+  en schone update-notities zonder ruwe Markdown.
+- Verbeterde download-engine (live op TorBox getest): automatische
+  myitem-fallback bij lange ROM-bestandsnamen, BlueRoms-grootte-tolerantie,
+  snellere slimme polling, live MB/s snelheid, recente downloads-lijst en
+  automatische consolemap-hulp wanneer je een lege ROM-map kiest.
 
-Inbegrepen sinds 2.6.1 / 2.6.3
-- Echt schermvullend (edge-to-edge) met 2 ruime kolommen op telefoon,
-  vaste Home-knop, Zoeken bovenin en horizontale consolebalk (ChipBar).
-- In-app updates werken direct zonder GitHub-token via Instellingen >
-  Updates > Controleren op updates (chendo24/DuoDeck is openbaar).
-- BlueRoms staat standaard klaar als hoofdwinkel (zonder API-sleutel) met
-  hoezen, scores, releasedatums en automatische /game/-spelinformatie.
-- No-Intro en Redump vullen onder Systemen ontbrekende titels aan zonder
-  duplicaten.
-- Zichtbare platformen volgt automatisch de directe ES-DE-submappen in je
-  gekozen ROMs-hoofdmap. Switch 2 en PS5 blijven informatief (Alleen info).
-- Startpakket, Homebrew Plus en Magnetbronnen zijn verwijderd. Eigen
-  Torznab-, Newznab- en Prowlarr-bronnen blijven onder Integraties staan.
-
-Aan de slag
-1. Koppel je account één keer bij Instellingen > Integraties > TorBox.
-2. Kies Instellingen > Opslag en uitpakken > Hoofdmap en selecteer ROMs.
-3. Pas aan welke consoles je ziet bij Zichtbare platformen.
-4. Open een spel om genre, score, grootte en bestemming te bekijken.
-   Pas met Download start een overdracht via TorBox.
+Aan de slag (in 2 simpele stappen)
+1. Tik op "Stap 1/2 · Log in bij TorBox" en log direct in binnen DuoDeck
+   (geen QR-code nodig).
+2. Tik op "Stap 2/2 · Kies je ROM-map" en kies je map ROMs. Is de map nog
+   leeg, dan kan DuoDeck de consolemappen automatisch voor je aanmaken.
+3. Blader in Raster- of Rij-weergave, open een spel en tik op Download.
 
 Bediening
-Veeg op een telefoon door de spellen; houd een tegel vast voor favoriet.
-Een controller wordt automatisch herkend (A open, B terug, X zoeken,
-Y favoriet, L/R systeem, L2/R2 pagina, L3 Bronnen).
-Via Instellingen > Beeld en bediening wissel je tussen Eén scherm en Duo
-en tussen Licht, Donker (OLED) en Systeem.
+Tik op [Raster | Rij] in de balk om te wisselen tussen grote kaarten en
+een lijst onder elkaar. Een controller wordt automatisch herkend (A open,
+B terug, X zoeken, Y favoriet, L/R systeem, L2/R2 pagina, L3 Bronnen,
+Start Instellingen, Select Downloads). In Rij-modus wissel je ook met
+links/rechts van pagina.
 
 Spelbestanden komen uitsluitend via TorBox (geen P2P, geen rechtstreekse
 downloads vanaf BlueRoms). DuoDeck bevat geen ROM's en start geen spellen.

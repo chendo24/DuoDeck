@@ -46,7 +46,7 @@ final class TorBoxSetup {
 
         ScrollView scroller = new ScrollView(m);
         LinearLayout root = ui.line(true);
-        root.setPadding(ui.dp(18), ui.dp(6), ui.dp(18), ui.dp(8));
+        root.setPadding(ui.dp(18), ui.dp(12), ui.dp(18), ui.dp(10));
         scroller.addView(root, new ViewGroup.LayoutParams(-1, -2));
 
         TextView intro = ui.label(
@@ -59,7 +59,7 @@ final class TorBoxSetup {
 
         // Simple 2-step card (no QR, no second device)
         LinearLayout steps = ui.line(true);
-        steps.setBackground(ui.shape(surface, 16, border));
+        steps.setBackground(ui.shape(surface, 14, border));
         steps.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
         String[][] stepItems = {
             {"1", "Tik op \"Inloggen met TorBox\"", "Opent direct in DuoDeck met je code al ingevuld."},
@@ -90,7 +90,7 @@ final class TorBoxSetup {
 
         // Compact live status card
         FrameLayout card = new FrameLayout(m);
-        card.setBackground(ui.shape(surface, 16, border));
+        card.setBackground(ui.shape(surface, 14, border));
         card.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
         cp.bottomMargin = ui.dp(10);

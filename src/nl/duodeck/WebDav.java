@@ -97,6 +97,12 @@ final class WebDav {
             try (Reply refresh = get(net, https(BASE + "refresh"), key)) {
                 require(refresh.status == 200 || refresh.status == 204 || refresh.status == 303, LATER);
             }
+            if (net.transport == Net.HTTPS)
+                try {
+                    Thread.sleep(600);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
             r = get(net, u, key);
         }
         if (binary(r) && r.size == choice.size)

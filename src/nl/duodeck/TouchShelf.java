@@ -131,10 +131,10 @@ final class TouchShelf extends GridView {
             scrollToRow(position, y);
             return;
         }
-        pendingPos = position;
+        pendingPos = Math.max(0, position);
         pendingTop = y;
         hasPending = true;
-        super.setSelectionFromTop(position, y);
+        requestLayout();
     }
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {

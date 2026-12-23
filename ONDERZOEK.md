@@ -1,5 +1,23 @@
 # Onderzoek DuoDeck
 
+## Versie 2.8.0
+
+### Dynamische schermweergave (`Raster` / `Rij`) voor Retroid Pocket Duo & Android
+
+Na praktijkfeedback op de leesbaarheid van het onderste 4:3-scherm van de **Retroid Pocket Duo** (`4,5"`, `1280 × 960`) en **Retroid Pocket Mini** (`3,7"`, `1280 × 960`) bleek een vast `5 × 3`-raster (15 tegels van ~13 mm) fysiek te klein. Daarom is de hele raster- en UI-layout dynamisch gemaakt:
+
+- **Ergonomische kaartmaten per schermformaat**:
+  - `DeckView` (`mode == 2`) en `SoloGrid` (`mode == 0`) berekenen kolommen en rijen dynamisch uit beschikbare breedte/hoogte en schermgrootte (`minCardW ≈ 132–136`, `minCardH ≈ 104–116`): `3 × 2` grote kaarten op 4:3 handhelds (>4× groter oppervlak per kaart!), `4 × 2` op 16:9 handhelds, `5 × 2` op 20:9 brede telefoons, `2 × 2` op 1:1 vierkante handhelds, `2` kolommen op portret-telefoons en `5 × 3` op 10"+ tablets.
+  - **1-tik `Raster` ↔ `Rij`-schakelaar (`Scene.viewToggle` + `Scene.listCard` + `DisplayChoice`)**: overal (Duo, enkel scherm én telefoon) direct wisselbaar met `[▦ | ☰]` in de kopbalk of via **Instellingen › Beeld en bediening › Weergave**. In `Rij`-modus verschijnen volle horizontale kaarten onder elkaar (4 op Duo/16:9, 1-koloms op telefoon) en bladeren D-pad links/rechts per pagina.
+- **Dialoog- en ademruimte-fixes**:
+  - Android's `AlertDialogLayout` reserveert voor `buttonPanel` eerst `resolveMinimumHeight(buttonPanel)` vóórdat `contentPanel` de resterende hoogte krijgt; door `buttonPanel` én `ButtonBarLayout` minimaal `78dp` (en dynamisch hoger bij verticaal gestapelde knoppen) te geven met `clipChildren=false`/`clipToPadding=false`, wordt de `Sluiten`-knop op lange meldingen nooit meer afgesneden.
+  - `SoloPage` gebruikt nu `16dp` boven-/onderpadding met `clipToPadding=false` en een geankerde `surface`-onderbalk met `1dp`-scheiding voor `Terug`.
+  - `Updates.formatNotes()` verwijdert ruwe Markdown (`##`, `**`, backticks, backslashes) met behoud van nette `•`-opsommingen.
+  - `TouchShelf`: AOSP `GridView.setSelectionFromTop()` veroorzaakt in touch-modus `IndexOutOfBoundsException: -1` bij een verse kolomwissel; `TouchShelf` vernieuwt de `GridView`-instantie bij kolomwissel en vertrouwt op `requestLayout()` + `scrollToRow()` in `onLayout()`.
+- **Live geverifieerde TorBox + BlueRoms + WebDAV-verbeteringen**:
+  - Live API-tests toonden aan dat TorBox `requestdl` vrijwel altijd `?token=` op `*.tb-cdn.st` retourneert (waardoor downloads via `webdav.torbox.app` lopen) en dat `downloads/search?query=` HTTP 422 geeft boven ~80 tekens. `Box.open()` valt nu bij >64 tekens of HTTP 422 veilig terug op `myitem?id=…&files=true&bypass_cache=true` (met behoud van alle `WebDav.target()`-padcontroles) en wacht `600 ms` na `/refresh`.
+  - `Main.Job.match()` hanteert voor BlueRoms (`approxSize = true`) een ruime afrondingstolerantie (±12,5% / ±256 KiB) omdat BlueRoms-HTML afgeronde groottes toont, terwijl SHA-1-gepinde en overige bronnen 100% byte-exact blijven.
+
 ## Versie 2.7.0
 
 ### Retro game-store redesign, uniforme typografie & Material Design 3 maatvoering

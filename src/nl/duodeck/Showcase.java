@@ -10,10 +10,17 @@ final class Showcase {
     static void backdrop(Canvas c, Game g, float w, float h, boolean slim) {
         int a = accent(g);
         c.drawRect(0, 0, w, h,
-                gradient(0, 0, w, h, night ? mix(0xff090c14, a, .12f) : 0xfff2f4f8,
-                        night ? mix(0xff0f1524, a, .22f) : mix(WHITE, a, .12f)));
-        c.drawCircle(w * .94f, h * .82f, w * .52f,
-                fill(night ? mix(0xff121828, a, .22f) : mix(0xffe9edf5, a, .18f)));
+                gradient(0, 0, w, h, night ? mix(0xff090c14, a, .12f) : 0xfff3f0e8,
+                        night ? mix(0xff0f1524, a, .22f) : mix(0xffe9e4d9, a, .14f)));
+        c.drawCircle(w * .88f, h * .76f, w * .48f,
+                fill(night ? mix(0xff121828, a, .24f) : mix(0xffe6e0d2, a, .20f)));
+        // Subtle retro CRT header strip & Super Famicom 4-color top bar
+        c.drawRect(0, 0, w, 46, gradient(0, 0, w, 46,
+                night ? 0xff121828 : 0xfffaf8f3,
+                night ? 0xff0d1220 : 0xfff2eee5));
+        scanlines(c, 0, 2.5f, w, 43.5f, 3f, night ? 0x1a000000 : 0x09000000);
+        c.drawRect(0, 45, w, 46, fill(border));
+        famicomStripe(c, 0, 0, w, 2.6f);
     }
     static String cleanSummary(Game g, String summary) {
         if (summary == null || summary.isEmpty() || g.blue == null)
@@ -47,17 +54,36 @@ final class Showcase {
         float x = w * .26f, width = w * .425f;
         float leftEdge = w * .045f;
         // Nintendo-inspired handheld logo pill (red top screen + slate bottom screen + gold LED)
-        pill(c, 20, 18, 24, 11, 4, SEA);
-        pill(c, 20, 31, 24, 11, 4, night ? 0xff3b4c68 : NAVY);
-        pill(c, 24, 21, 14, 4, 2, WHITE);
-        c.drawCircle(38, 36.5f, 2, fill(0xffffb020));
+        pill(c, 20, 12, 24, 11, 4, SEA);
+        pill(c, 20, 25, 24, 11, 4, night ? 0xff3b4c68 : NAVY);
+        pill(c, 24, 15, 14, 4, 2, WHITE);
+        c.drawCircle(38, 30.5f, 2, fill(0xffffb020));
         boolean detail = m.store != null && m.store.visible() && m.currentGame != null;
         String where = m.nav.crumb();
-        text(c, "DuoDeck   ›   " + where, 52, 30, 16, w * .39f, ink, display, false);
-        float boxW = w * .47f;
+        text(c, "DuoDeck   ›   " + where, 52, 24, 15.5f, w * .44f, ink, display, false);
+        // Live telemetry pills in top-right header bar (TorBox + ROM-map)
+        boolean linked = m.vault.has(Vault.ACCOUNT);
+        boolean hasRoot = m.prefs.contains("map." + Systems.ROOT);
+        float rightEdge = w - (g != null && m.stars.contains(g.key()) ? 44 : 18);
+        String mapTxt = hasRoot ? "✓ ROM-map" : "ROM-map kiezen";
+        android.text.TextPaint measureP = new android.text.TextPaint(1);
+        measureP.setTypeface(bold);
+        measureP.setTextSize(10.8f);
+        float mapW = measureP.measureText(mapTxt) + 18;
+        drawChip(c, mapTxt, rightEdge - mapW, 24, 21,
+                hasRoot ? (night ? 0xff132a22 : 0xffe6f7f0) : (night ? 0xff352812 : 0xfffef3c7),
+                hasRoot ? (night ? 0xff1d6b4d : 0xff9de0c5) : (night ? 0xffb45309 : GOLD),
+                hasRoot ? OK : (night ? 0xfffcd34d : 0xff92400e), bold, false);
+        String tbTxt = linked ? "✓ TorBox" : "TorBox koppelen";
+        float tbW = measureP.measureText(tbTxt) + 18;
+        drawChip(c, tbTxt, rightEdge - mapW - 8 - tbW, 24, 21,
+                linked ? (night ? 0xff132a22 : 0xffe6f7f0) : (night ? 0xff221c3a : 0xffede9fe),
+                linked ? (night ? 0xff1d6b4d : 0xff9de0c5) : (night ? 0xff6d5bd0 : 0xffc4b5fd),
+                linked ? OK : (night ? 0xffc4b5fd : 0xff5b47c5), bold, false);
+        float boxW = w * .46f;
         Bitmap image = Media.get(g);
-        float nx = w * .742f, ny = h * .455f;
-        RectF frame = new RectF(nx - boxW / 2, h * .095f, nx + boxW / 2, h * .815f);
+        float nx = w * .742f, ny = h * .495f;
+        RectF frame = new RectF(nx - boxW / 2, h * .168f, nx + boxW / 2, h * .825f);
         c.save();
         if (image != null) {
             RectF photo = fit(image, frame);
@@ -100,21 +126,22 @@ final class Showcase {
             return;
         }
         // Dynamic left column flowing tightly with zero dead vertical gaps.
-        float cursorY = h * .185f;
+        float cursorY = h * .175f;
         String sys = console(g.system);
         String from =
                 detail && m.store.selected != null ? Store.provider(m.store.selected) : Store.provider(g);
-        float badgeW = drawChip(c, sys, leftEdge, cursorY, 26, a, 0, WHITE, black, false);
+        float badgeW = drawChip(c, sys, leftEdge, cursorY, 25, a, 0, WHITE, black, false);
         if (!from.isEmpty() && leftEdge + badgeW + 10 < leftEdge + width - 56) {
-            drawChip(c, from, leftEdge + badgeW + 8, cursorY, 24, surface, border, soft, bold, false);
+            drawChip(c, from, leftEdge + badgeW + 8, cursorY, 23, surface, border, soft, bold, false);
         }
-        cursorY += 26;
+        cursorY += 22;
 
         // Title block left-aligned cleanly
         android.text.TextPaint titlePaint = new android.text.TextPaint(1);
         titlePaint.setTypeface(display);
         titlePaint.setColor(ink);
-        float tSize = 34;
+        boolean hasShots = g.blue != null && g.blue.details != null && !g.blue.details.screenshots.isEmpty();
+        float tSize = hasShots ? 29 : 34;
         android.text.StaticLayout titleBlock;
         do {
             titlePaint.setTextSize(tSize);
@@ -122,19 +149,19 @@ final class Showcase {
                                  .obtain(displayTitle(g), 0, displayTitle(g).length(), titlePaint,
                                          Math.max(1, (int) width))
                                  .setIncludePad(false)
-                                 .setMaxLines(3)
+                                 .setMaxLines(hasShots ? 2 : 3)
                                  .setEllipsize(android.text.TextUtils.TruncateAt.END)
                                  .build();
-            if (titleBlock.getHeight() <= h * .34f
+            if (titleBlock.getHeight() <= h * (hasShots ? .23f : .34f)
                     && titleBlock.getEllipsisCount(titleBlock.getLineCount() - 1) == 0)
                 break;
             tSize -= 2f;
-        } while (tSize >= 20f);
+        } while (tSize >= 19f);
         c.save();
         c.translate(leftEdge, cursorY);
         titleBlock.draw(c);
         c.restore();
-        cursorY += titleBlock.getHeight() + 14;
+        cursorY += titleBlock.getHeight() + 10;
 
         // Compact metadata chip row (Score in gold pixel font + file size + region)
         String rawScore = g.blue == null ? ""
@@ -146,21 +173,21 @@ final class Showcase {
         String regionLabel = g.region.equals("—") ? "" : g.region;
         float chipX = leftEdge;
         if (!score.isEmpty()) {
-            chipX += drawChip(c, score, chipX, cursorY + 11, 24,
+            chipX += drawChip(c, score, chipX, cursorY + 10, 23,
                     night ? 0xff3a2c12 : 0xfffef3c7,
                     night ? 0xffb45309 : GOLD,
-                    night ? 0xfffcd34d : 0xff92400e, pixel, true) + 8;
+                    night ? 0xfffcd34d : 0xff92400e, pixel, true) + 7;
         }
         if (!sizeLabel.isEmpty()) {
-            chipX += drawChip(c, sizeLabel, chipX, cursorY + 11, 24,
-                    button, border, ink, bold, false) + 8;
+            chipX += drawChip(c, sizeLabel, chipX, cursorY + 10, 23,
+                    button, border, ink, bold, false) + 7;
         }
         if (!regionLabel.isEmpty() && chipX + 54 < leftEdge + width) {
-            chipX += drawChip(c, regionLabel, chipX, cursorY + 11, 24,
-                    surface, border, soft, bold, false) + 8;
+            chipX += drawChip(c, regionLabel, chipX, cursorY + 10, 23,
+                    surface, border, soft, bold, false) + 7;
         }
         if (!score.isEmpty() || !sizeLabel.isEmpty() || !regionLabel.isEmpty())
-            cursorY += 34;
+            cursorY += 30;
 
         Scraper.Match info = Scraper.info(g);
         String by = info.id > 0 ? (info.year.isEmpty() ? "ScreenScraper" : info.year + " · ScreenScraper")
@@ -169,8 +196,8 @@ final class Showcase {
             by = !g.licence.equals("Niet opgegeven") ? g.licence : "";
         String loc = (by + g.locale()).replaceFirst("^\\s*·\\s*", "").trim();
         if (!loc.isEmpty() && cursorY < h * .76f) {
-            text(c, loc, leftEdge, cursorY + 8, 13.5f, width, ink, bold, false);
-            cursorY += 24;
+            text(c, loc, leftEdge, cursorY + 7, 13f, width, ink, bold, false);
+            cursorY += 20;
         }
 
         String summary = cleanSummary(g, info.text.isEmpty() ? g.description : info.text);
@@ -190,13 +217,14 @@ final class Showcase {
         if (summary.isEmpty() && g.guide)
             summary = "Titellijst van " + g.source + " · "
                     + (Scraper.hasHash(g) ? "Bestandsgegevens bekend" : "Spelgegevens");
-        if (!summary.isEmpty() && cursorY < h * .85f) {
+        if (!summary.isEmpty() && cursorY < h * .76f) {
             android.text.TextPaint sp = new android.text.TextPaint(1);
             sp.setTypeface(body);
-            sp.setTextSize(14);
+            sp.setTextSize(13.2f);
             sp.setColor(soft);
-            int maxH = Math.max(18, (int) (h * .88f - cursorY));
-            int maxLines = Math.max(1, Math.min(4, maxH / 18));
+            float limitY = hasShots ? h * .69f : h * .87f;
+            int maxH = Math.max(18, (int) (limitY - cursorY));
+            int maxLines = Math.max(1, Math.min(hasShots ? 2 : 4, maxH / 16));
             android.text.StaticLayout desc = android.text.StaticLayout.Builder
                                                      .obtain(summary, 0, summary.length(), sp,
                                                              Math.max(1, (int) width))
@@ -208,13 +236,49 @@ final class Showcase {
             c.translate(leftEdge, cursorY);
             desc.draw(c);
             c.restore();
+            cursorY += desc.getHeight() + 8;
+        }
+        // Live gameplay screenshot preview strip on Duo widescreen when available
+        if (hasShots && cursorY < h * .82f) {
+            java.util.List<String> shots = g.blue.details.screenshots;
+            int showCount = Math.min(3, shots.size());
+            float gap = 7f;
+            float thumbW = (width - gap * 2f) / 3f;
+            float thumbH = Math.min(thumbW * .62f, h * .895f - cursorY);
+            if (thumbH >= 28f) {
+                for (int si = 0; si < showCount; si++) {
+                    String url = shots.get(si);
+                    RectF sr = new RectF(leftEdge + si * (thumbW + gap), cursorY,
+                            leftEdge + si * (thumbW + gap) + thumbW, cursorY + thumbH);
+                    c.drawRoundRect(sr, 8, 8, fill(night ? 0xff141b2b : 0xffdcd6c8));
+                    Bitmap shot = Media.getUrl(url);
+                    if (shot != null) {
+                        c.save();
+                        Path p = new Path();
+                        p.addRoundRect(sr, 8, 8, Path.Direction.CW);
+                        c.clipPath(p);
+                        float scale = Math.max(sr.width() / shot.getWidth(), sr.height() / shot.getHeight());
+                        float dw = shot.getWidth() * scale, dh = shot.getHeight() * scale;
+                        RectF dst = new RectF(sr.centerX() - dw / 2, sr.centerY() - dh / 2,
+                                sr.centerX() + dw / 2, sr.centerY() + dh / 2);
+                        c.drawBitmap(shot, null, dst, bitmapPaint);
+                        c.restore();
+                    } else {
+                        Media.loadUrl(m, url, () -> {
+                            if (m.primary != null) m.primary.invalidate();
+                            if (m.second != null) m.second.invalidate();
+                        });
+                    }
+                    stroke(c, sr, 8, 1f, border);
+                }
+            }
         }
         String file = detail ? m.store.fileLine() : g.file;
         if (file.isEmpty() && g.blue != null && g.blue.details != null && !g.blue.details.files.isEmpty())
             file = g.blue.details.files.size() == 1 ? g.blue.details.files.get(0)
                     : g.blue.details.files.size() + " bestanden · " + g.blue.details.files.get(0);
         if (!file.isEmpty() && (!g.guide || detail))
-            text(c, file, leftEdge, h * .93f, 12, width, soft, bold, false);
+            text(c, file, leftEdge, h * .935f, 11.5f, width, soft, bold, false);
 
         // Status pill beneath cover art
         if (detail && (m.store.selected != null || m.store.saved())) {
@@ -225,18 +289,19 @@ final class Showcase {
             String state = isSaved ? "Op apparaat"
                     : g.guide ? "Titellijst"
                     : infoOnly ? "Alleen info"
-                    : g.status();
-            int pillBg = isSaved ? OK : infoOnly ? (night ? 0xff252d40 : 0xff3b4a66) : NAVY;
+                    : linked ? g.status() : "TorBox koppelen";
+            int pillBg = isSaved ? OK : infoOnly ? (night ? 0xff252d40 : 0xff3b4a66)
+                    : linked ? NAVY : 0xff5b47c5;
             int iconCol = isSaved ? WHITE : infoOnly ? 0xffcbd5e1 : 0xffffb020;
-            RectF statusRect = new RectF(nx - 84, h * .915f - 15, nx + 84, h * .915f + 15);
-            c.drawRoundRect(statusRect, 15, 15, fill(pillBg));
+            RectF statusRect = new RectF(nx - 88, h * .915f - 15, nx + 88, h * .915f + 15);
+            c.drawRoundRect(statusRect, 14, 14, fill(pillBg));
             if (isSaved)
-                icon(c, "check", nx - 64, h * .915f, 15, WHITE);
+                icon(c, "check", nx - 68, h * .915f, 15, WHITE);
             else
-                icon(c, infoOnly ? "info" : "box", nx - 64, h * .915f, 15, iconCol);
-            text(c, state, nx + 10, h * .915f, 13, 132, WHITE, bold, true);
+                icon(c, infoOnly ? "info" : "box", nx - 68, h * .915f, 15, iconCol);
+            text(c, state, nx + 10, h * .915f, 12.5f, 136, WHITE, bold, true);
         }
         if (m.stars.contains(g.key()))
-            icon(c, "liked", w - 25, 25, 22, 0xffe11d48);
+            icon(c, "liked", w - 24, 24, 20, 0xffe11d48);
     }
 }
