@@ -1,25 +1,26 @@
-DuoDeck release-installaties op Android 16 AVD
-1.0   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
-2.0   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
-2.1   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
-2.2   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
-2.3   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
-2.4   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
-2.4.1 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
-2.5   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
-2.6.1 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
-2.6.2 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
-2.6.3 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
-2.7.0 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
-2.8.0 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
-2.8.1 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
-2.9.0 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
-2.10.0 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
-2.10.1 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
-2.10.2 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+DuoShop (pakket nl.duodeck) release-installaties op Android 16 AVD
+1.0     Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+2.0     Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+2.1     Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+2.2     Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+2.3     Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+2.4     Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+2.4.1   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+2.5     Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+2.6.1   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+2.6.2   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+2.6.3   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+2.7.0   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+2.8.0   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+2.8.1   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+2.9.0   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+2.10.0  Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+2.10.1  Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+2.10.2  Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+0.6.0.1 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 
-Definitieve build 2.10.2:
-SHA-256 van dist/DuoDeck.apk  c8016a925ad8fff9ce08fe0ff35ac8544b51f05118c715d284a4fae00d27fb0f
-Android 16 via adb install -r  versionName 2.10.2  versionCode 22  (2.811.450 bytes)
+Definitieve build 0.6.0.1:
+SHA-256 van dist/DuoDeck.apk  a5e563b7813ca1d35292a8d483e54949c2cabec8ebe8f5dfea8b843263e80d31
+Android 16 via adb install -r  versionName 0.6.0.1  versionCode 23  (2.815.546 bytes)
 Uitlijning 16 KiB (zipalign -c -P 16 -v 4), voorwaartse ZIP-paden (0 backslashes) en APK Signature Scheme v3 gecontroleerd.
-Suites op definitieve build: Deck36 dual OK 516 tests (incl. live BlueRoms + live GitHub-OTA + Retrostic/Internet Archive + Instellingen › Bronnen + nul-flits Favorieten + MediaLightbox L1/R1/B + 2-schermen combo LoadingOverlay + B Terug/A Bevestigen focuslift + 34-console L1/R1 + L2/R2 naast spellen + 60/120Hz ListGlide), Deck36 single OK 489 tests, DuoSolo26 phone OK 22 tests.
+Suites op definitieve build: Deck36 dual OK 529 tests (incl. Store Command Deck Map & opties -> DPAD_LEFT -> Spelinfo, OwnedRoms SAF-scanner & sequel-isolatie, Via BlueRoms & opt-in Kies bron, 4-delige OTA-versievergelijking, uniforme DuoShop-bovenbalk, ontbrekende-setup-only chips, drawGameParade laadanimatie, live BlueRoms & live GitHub-OTA), Deck36 single OK 495 tests, DuoSolo26 phone OK 22 tests.

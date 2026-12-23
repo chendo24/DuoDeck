@@ -55,6 +55,11 @@ final class ContextCard extends View {
                     float ay = e.getY() / lastScale;
                     if (Showcase.handleTap(m, hits, game, ax, ay))
                         return true;
+                } else {
+                    float ax = e.getX() / lastScale;
+                    float ay = e.getY() / lastScale;
+                    if (Showcase.handleTap(m, hits, null, ax, ay))
+                        return true;
                 }
             }
         }
@@ -111,19 +116,21 @@ final class ContextCard extends View {
                 }
             }
         } else if (title.equals("Instellingen")) {
-            String[] tips = {m.vault.has(Vault.ACCOUNT) ? "TorBox · " + m.links.status() : "Koppel TorBox direct in DuoDeck",
+            String[] tips = {m.vault.has(Vault.ACCOUNT) ? "TorBox · " + m.links.status() : "Koppel TorBox direct in DuoShop",
                     m.activeRomSummary(),
                     m.prefs.contains("map." + Systems.ROOT)
-                            ? m.visibleActiveSystems().size() + " consoles zichtbaar"
+                            ? m.visibleActiveSystems().size() + " consoles"
                             : "Kies eerst je ROM-map",
-                    (m.dual() ? "Duo-modus" : "Eén scherm") + "   ·   " + Main.THEMES[m.themeIndex()],
-                    "DuoDeck   ·   " + Updates.version(m)};
+                    (m.dual() ? "Duo" : "Eén scherm") + "   ·   " + Main.THEMES[m.themeIndex()],
+                    "DuoShop   ·   " + Updates.version(m)};
             if (n < tips.length)
                 hint = tips[n];
         } else if (title.equals("Bronnen")) {
-            hint = action.startsWith("BlueRoms") ? BlueRoms.PLATFORMS.size() + " consoles · Magnets + screenshots · Standaard bron"
-                    : action.startsWith("Retrostic") ? Retrostic.PLATFORMS.size() + " retro consoles (NES, GB, GBC, SNES, N64, PS1, PS2…) · FMHY"
-                    : action.startsWith("Internet Archive") ? "Officiële Archive.org JSON-API · Directe ZIP-bestanden · FMHY"
+            hint = action.startsWith("BlueRoms") ? BlueRoms.PLATFORMS.size() + " consoles · Magnets + screenshots"
+                    : action.startsWith("Retrostic") ? Retrostic.PLATFORMS.size() + " retro consoles · directe ZIP"
+                    : action.startsWith("Internet Archive") ? "Officiële Archive.org JSON-API · ZIP"
+                    : action.startsWith("Bron kiezen")
+                            ? "Standaard kiest DuoShop automatisch. Zet aan om zelf te kiezen bij Download."
                     : "Vernieuwt alle ingeschakelde ROM-bronnen direct.";
         } else if (title.equals("BlueRoms & catalogus")) {
             String[] tips = {"Haal direct de nieuwste spellen op van BlueRoms.",
@@ -144,9 +151,9 @@ final class ContextCard extends View {
                     : n == 2 ? "Alleen nodig als je de anonieme GitHub-limiet raakt."
                              : "Verwijdert je optionele GitHub-token van dit toestel.";
         } else if (title.equals("Geluid en muziek"))
-            hint = "UI-geluiden en naadloze achtergrondmuziek voor DuoDeck.";
+            hint = "UI-geluiden en achtergrondmuziek voor DuoShop.";
         else if (title.equals("TorBox koppelen") || title.equals("Inloggen bij TorBox"))
-            detail = "Open TorBox Instellingen, kopieer je API-sleutel en DuoDeck vult hem vanzelf in.";
+            detail = "Open TorBox Instellingen, kopieer je API-sleutel en DuoShop vult hem vanzelf in.";
         else if (title.startsWith("ZIP   ·")) {
             String system = title.substring("ZIP   ·   ".length());
             glyph = "sys:" + system;
@@ -182,7 +189,7 @@ final class ContextCard extends View {
         } else if (title.equals("Opslag en uitpakken")) {
             hint = n == 0    ? "Een eigen systeemmap heeft altijd voorrang."
                     : n == 1 ? "Bepaal welke consoles zichtbaar zijn."
-                    : n == 2 ? "Na uitpakken ruimt DuoDeck de tijdelijke ZIP op."
+                    : n == 2 ? "Na uitpakken ruimt DuoShop de tijdelijke ZIP op."
                              : "Opslag op het toestel of een SD-kaart.";
         } else if (title.startsWith("TorBox   ·")) {
             String[] tips = {"Controleer direct je verbinding, abonnement en geldigheid.",
@@ -202,11 +209,8 @@ final class ContextCard extends View {
         Showcase.backdrop(c, null, w, h, false);
         int color = Sheets.tone(glyph);
         float x = w * .5f;
-        pill(c, 20, 12, 24, 11, 4, SEA);
-        pill(c, 20, 25, 24, 11, 4, night ? 0xff3b4c68 : NAVY);
-        pill(c, 24, 15, 14, 4, 2, WHITE);
-        c.drawCircle(38, 30.5f, 2, fill(0xffffb020));
-        text(c, title.replace('\n', ' '), x, 24, 16, w * .68f, ink, display, true);
+        String topSection = title.replace('\n', ' ').split("   ·   ", 2)[0].trim();
+        Showcase.drawTopBar(c, m, w, topSection, null, hits);
         RectF frame = new RectF(w * .084f, h * .182f, w * .916f, h * .912f);
         c.drawRoundRect(frame.left, frame.top + 3.5f, frame.right, frame.bottom + 3.5f,
                 18, 18, fill(night ? 0xff05070c : 0xffcbc4b4));

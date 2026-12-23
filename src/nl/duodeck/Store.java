@@ -20,7 +20,7 @@ final class Store {
     Game selected, edition, cacheHit;
     AlertDialog dialog;
     int pending, request, alternatives = -1, favIndex = -1;
-    boolean tried, chosen, blueLoading;
+    boolean tried, chosen, blueLoading, sourceSearched;
     String issue = "", cache = "";
     Store(Main m, Group group) {
         this.m = m;
@@ -51,7 +51,10 @@ final class Store {
         return selected != null && selected.blue != null && !BlueRoms.playable(base.system);
     }
     boolean saved() {
-        return m.local.contains(base.key());
+        return m.isOwned(base);
+    }
+    OwnedRoms.Entry ownedEntry() {
+        return m.ownedFile(base);
     }
     static String normalize(String title) {
         String folded = java.text.Normalizer.normalize(title.toLowerCase(Locale.ROOT),
@@ -339,24 +342,51 @@ final class Store {
     }
     String destination() {
         if (saved()) {
-            readReceipt();
-            return savedFolder;
+            if (m.local.contains(base.key())) {
+                readReceipt();
+                return savedFolder;
+            }
+            OwnedRoms.Entry oe = ownedEntry();
+            if (oe != null && !oe.folder.isEmpty())
+                return oe.folder;
+            return "In je ROM-map";
         }
         String system = assigned() ? m.job.system : base.system;
         String where;
         if (!m.vault.has(Vault.ACCOUNT))
-            where = "Eenmalig inloggen in DuoDeck · alles gaat automatisch";
+            where = "Eenmalig inloggen in DuoShop";
         else if (system.equals(Systems.UNKNOWN))
             where = "Kies bij Download het juiste systeem";
         else if (!m.prefs.contains("map." + system) && !m.prefs.contains("map." + Systems.ROOT))
-            where = "Kies eenmalig je ROM-hoofdmap";
+            where = "Kies eenmalig je ROM-map";
         else
             where = Systems.path(m.prefs, system);
         if (!cache.isEmpty() && !assigned() && m.vault.has(Vault.ACCOUNT))
             where = cache + "   ·   " + where;
-        if (selected != null && !system.equals(Systems.UNKNOWN) && Systems.ext(selected.file).equals("zip"))
-            where += Systems.keep(m.prefs, system) ? "\nZIP bewaren" : "\nZIP uitpakken en opruimen";
         return where;
+    }
+    String sourceLabel() {
+        return selected != null ? provider(selected) : provider(edition);
+    }
+    String downloadSubtitle() {
+        if (assigned())
+            return m.job.retry ? m.job.status : "Bekijk voortgang";
+        if (saved()) {
+            OwnedRoms.Entry oe = ownedEntry();
+            return oe != null && !m.local.contains(base.key())
+                    ? "Gevonden in " + oe.folder : destination();
+        }
+        if (selected != null) {
+            String via = "Via " + provider(selected);
+            if (m.askSourceOnDownload())
+                via += "  ·  kies bron";
+            if (!m.vault.has(Vault.ACCOUNT))
+                return via + "  ·  1× TorBox";
+            if (!cache.isEmpty())
+                return via + "  ·  " + cache;
+            return via;
+        }
+        return message();
     }
     String button() {
         if (assigned())
@@ -374,7 +404,7 @@ final class Store {
         if (blueLoading)
             return "Spelgegevens laden…";
         if (pending > 0)
-            return "Uitgaven zoeken…";
+            return "Bronnen zoeken…";
         if (!offers.isEmpty())
             return "Kies bestand   ·   " + offers.size();
         if (base.offline)
@@ -398,11 +428,7 @@ final class Store {
         if (!issue.isEmpty())
             return issue;
         if (selected != null) {
-            String file = selected.file;
-            String detail = file.isEmpty()
-                    ? provider(selected) + Main.size(selected.bytes)
-                    : provider(selected) + "   ·   " + file + Main.size(selected.bytes);
-            return detail + "\n" + destination();
+            return downloadSubtitle();
         }
         if (blueLoading)
             return "Gegevens en downloadlink worden opgehaald van BlueRoms…";
@@ -424,8 +450,12 @@ final class Store {
     }
     String fileLine() {
         if (saved()) {
-            readReceipt();
-            return savedFile;
+            if (m.local.contains(base.key())) {
+                readReceipt();
+                return savedFile;
+            }
+            OwnedRoms.Entry oe = ownedEntry();
+            return oe != null ? oe.fileLine() : "";
         }
         if (selected == null)
             return edition.guide ? "" : edition.file + Main.size(edition.bytes);
@@ -433,9 +463,9 @@ final class Store {
     }
     String otherLabel() {
         if (pending > 0)
-            return "Uitgaven zoeken…\nBlueRoms wordt gecontroleerd.";
+            return "Bronnen zoeken…\nBeschikbare bronnen worden gecontroleerd.";
         if (offers.size() > 1)
-            return "Andere uitgave   ·   " + offers.size() + "\nBekijk de verschillende bestanden.";
+            return "Andere bron   ·   " + offers.size() + "\nKies uit de beschikbare bestanden.";
         return "Spelinformatie\nBekijk details, bestanden en regio.";
     }
     void alternatives() {
@@ -548,11 +578,11 @@ final class Store {
                 + " · " + (Systems.keep(m.prefs, base.system) ? "ZIP bewaren" : "ZIP uitpakken"));
         acts.add(() -> m.platforms.details(base.system));
         if (edition.guide && group.choices.size() > 1) {
-            opts.add("Uitgaven   ·   " + group.choices.size() + "\nRegio, taal en versies in de titellijst");
+            opts.add("Versies   ·   " + group.choices.size() + "\nRegio, taal en versies");
             acts.add(() -> {
                 List<String> editions = new ArrayList<>();
                 for (Game v : group.choices) editions.add(v.edition + "\n" + v.file + Main.size(v.bytes));
-                m.menu("Uitgaven", editions, i -> {
+                m.menu("Versies", editions, i -> {
                     edition = group.choices.get(i);
                     explicitEdition = true;
                     if (chosen && identified(selected) != edition) {
@@ -605,10 +635,17 @@ final class Store {
         if (assigned()) {
             m.downloads();
         } else if (saved()) {
-            m.confirm("Opgeslagen",
-                    base.title + "\n" + destination() + "\n" + fileLine()
-                            + "\n\nControleer de bestanden bij een verwisselde SD-kaart.",
-                    "Sluiten", () -> {});
+            OwnedRoms.Entry oe = ownedEntry();
+            boolean external = oe != null && !m.local.contains(base.key());
+            String body = base.title + "\n" + destination()
+                    + (fileLine().isEmpty() ? "" : "\n" + fileLine())
+                    + (external ? "\n\nAutomatisch gevonden in je ROM-map." : "");
+            if (selected != null && !platformBlocked() && !unsupportedBlue()) {
+                m.confirm(external ? "Al in je ROM-map" : "Al opgeslagen", body,
+                        "Opnieuw downloaden", () -> startChosenDownload(false));
+            } else {
+                m.confirm(external ? "Al in je ROM-map" : "Opgeslagen", body, "Sluiten", () -> {});
+            }
         } else if (platformBlocked()) {
             m.platforms.visibleMenu("");
         } else if (unsupportedBlue()) {
@@ -617,32 +654,7 @@ final class Store {
                             + "of opslagformaat ingesteld.",
                     "Sluiten", () -> {});
         } else if (selected != null) {
-            if (m.job != null) {
-                m.confirm("Al een download bezig",
-                        "DuoDeck is nu bezig met:\n" + m.job.title + "\n\n"
-                                + "Wacht tot deze klaar is of bekijk de voortgang bij Downloads.",
-                        "Naar Downloads", m::downloads);
-                return;
-            }
-            if (!m.vault.has(Vault.ACCOUNT)) {
-                m.account(() -> {
-                    if (m.store == this) {
-                        show();
-                        primary();
-                    }
-                });
-                return;
-            }
-            if (base.system.equals(Systems.UNKNOWN)) {
-                m.systems(code -> {
-                    require(!Systems.UNKNOWN.equals(code), "Kies het systeem van dit spel.");
-                    require(m.platformVisible(code), m.platformReason(code));
-                    if (!selected.file.isEmpty())
-                        require(Systems.fits(code, selected.file), "Bestand past niet bij dit systeem.");
-                    begin(code);
-                });
-            } else
-                begin(base.system);
+            startChosenDownload(true);
         } else if (pending > 0)
             show();
         else if (!offers.isEmpty())
@@ -654,6 +666,120 @@ final class Store {
             show();
         } else
             connect();
+    }
+    void startChosenDownload(boolean allowSourcePrompt) {
+        if (selected == null)
+            return;
+        if (m.job != null) {
+            m.confirm("Al een download bezig",
+                    "DuoShop is nu bezig met:\n" + m.job.title + "\n\n"
+                            + "Wacht tot deze klaar is of bekijk de voortgang bij Downloads.",
+                    "Naar Downloads", m::downloads);
+            return;
+        }
+        if (!m.vault.has(Vault.ACCOUNT)) {
+            m.account(() -> {
+                if (m.store == this) {
+                    show();
+                    startChosenDownload(allowSourcePrompt);
+                }
+            });
+            return;
+        }
+        if (allowSourcePrompt && m.askSourceOnDownload()) {
+            chooseSourceToDownload();
+            return;
+        }
+        beginForSelected();
+    }
+    void beginForSelected() {
+        if (selected == null)
+            return;
+        if (base.system.equals(Systems.UNKNOWN)) {
+            m.systems(code -> {
+                require(!Systems.UNKNOWN.equals(code), "Kies het systeem van dit spel.");
+                require(m.platformVisible(code), m.platformReason(code));
+                if (!selected.file.isEmpty())
+                    require(Systems.fits(code, selected.file), "Bestand past niet bij dit systeem.");
+                begin(code);
+            });
+        } else
+            begin(base.system);
+    }
+    /** Opt-in source chooser ("Bron kiezen bij downloaden"): queries other enabled ROM sources if needed, then lets the user pick! */
+    void chooseSourceToDownload() {
+        List<Source> extra = new ArrayList<>();
+        if (!sourceSearched && !base.offline) {
+            Set<String> haveTypes = new HashSet<>();
+            for (Game o : offers) {
+                if (o.blue != null)
+                    haveTypes.add(BlueRoms.TYPE);
+                else if (o.retrostic != null)
+                    haveTypes.add(Retrostic.TYPE);
+                else if (o.archive != null)
+                    haveTypes.add(ArchiveRoms.TYPE);
+            }
+            for (Source s : new ArrayList<>(m.sources)) {
+                if (!s.builtinRomSite() || !m.enabled(s) || haveTypes.contains(s.type))
+                    continue;
+                if (BlueRoms.is(s) && !BlueRoms.playable(base.system))
+                    continue;
+                if (Retrostic.is(s) && !Retrostic.supported(base.system))
+                    continue;
+                if (ArchiveRoms.is(s) && !ArchiveRoms.supported(base.system))
+                    continue;
+                extra.add(s);
+            }
+        }
+        if (extra.isEmpty()) {
+            showSourcePicker();
+            return;
+        }
+        sourceSearched = true;
+        String term = base.title;
+        String sys = base.system;
+        m.doWork("Bronnen zoeken…", Scene.displayTitle(base), () -> {
+            List<Game> found = new ArrayList<>();
+            for (Source s : extra) {
+                try {
+                    List<Game> hits = m.fetch(s, term, sys);
+                    for (Game g : hits)
+                        if (g.available() && !g.unsupported()
+                                && (g.system.equals(sys) || g.system.equals(Systems.UNKNOWN))
+                                && sameName(base, g))
+                            found.add(g);
+                } catch (Exception ignored) {
+                }
+            }
+            return found;
+        }, found -> {
+            if (m.store != this)
+                return;
+            for (Game g : found)
+                add(g);
+            showSourcePicker();
+        });
+    }
+    void showSourcePicker() {
+        List<Game> list = new ArrayList<>(offers);
+        if (list.isEmpty()) {
+            beginForSelected();
+            return;
+        }
+        List<String> rows = new ArrayList<>();
+        for (Game g : list) {
+            String src = provider(g);
+            String sz = Main.size(g.bytes).replaceFirst("^[\\s·]+", "");
+            String head = sz.isEmpty() ? src : src + "   ·   " + sz;
+            String detail = !g.region.equals("—") && !g.region.isEmpty() ? g.region
+                    : !g.file.isEmpty() ? g.file : Systems.label(g.system);
+            rows.add(head + "\n" + detail);
+        }
+        m.choices("Kies bron", edition, rows, Collections.emptySet(), n -> {
+            select(list.get(n));
+            beginForSelected();
+        }, this::show);
+        m.versions = list;
     }
     void begin(String system) {
         if (m.job != null || m.store != this || !m.vault.has(Vault.ACCOUNT))

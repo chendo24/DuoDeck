@@ -1,8 +1,14 @@
-DuoDeck 2.10.2   •   Android en Retroid Pocket Duo
+DuoShop 0.6.0.1   •   Android en Retroid Pocket Duo
 
-Installeer dist/DuoDeck.apk over je bestaande versie (of update in de app
-via Instellingen > Updates > Controleren op updates). Zo behoud je al je
-mappen, koppelingen en favorieten.
+Installeer dist/DuoDeck.apk over je bestaande versie (versionCode 23 met
+dezelfde persoonlijke ondertekeningssleutel behoudt al je mappen,
+koppelingen en favorieten).
+
+Let op bij overstap vanaf 2.10.2 naar 0.6.0.1:
+Omdat de versienummering naar 0.6.0.1 is gegaan, installeer je deze versie
+eenmalig via Instellingen > Updates > Handmatig bijwerken (of door
+dist/DuoDeck.apk te openen / over te zetten met Naar-Retroid.cmd). Vanaf
+0.6.0.1 werkt automatisch bijwerken met 4-delige versienummers weer direct.
 
 Overzetten vanaf Windows (zonder GitHub op de Retroid)
 Pak dist/DuoDeck-Windows.zip volledig uit. Start Naar-Retroid.cmd op je pc
@@ -10,31 +16,31 @@ met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
 de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
 Of kopieer dist/DuoDeck.apk via USB naar Downloads en open hem.
 
-Nieuw in 2.10.2
-- Extra FMHY ROM-bronnen + nieuw Instellingen > Bronnen-tabblad: naast
-  BlueRoms (24 consoles) kun je nu ook Retrostic (26 retro consoles, direct
-  AAN) en Internet Archive (Archive.org JSON-API, optioneel) per bron
-  Aan/Uit zetten. Alle downloads lopen veilig via TorBox.
-- Boterzacht 60/120Hz scrollen overal (kritisch-gedempte ListGlide en
-  ViewHolder-recycling in alle lijsten).
-- Nieuwe volledige-scherm fotoviewer (MediaLightbox) met vinger-swipe,
-  L1/R1 & D-pad navigatie vanaf beide schermen, filmstrip onderaan en
-  X-sneltoets op het Duo Command Deck.
-- Geen zwarte schermflits meer bij toevoegen/verwijderen van favorieten.
-- Creatief 2-schermen combo laadscherm (retro cartridge boven straalt
-  4-kleuren pakketjes door het scharnier naar de verende DuoDeck-winkeltas
-  onder) + nieuw geanimeerd 1-scherm laadscherm.
-- Duo UI past strak zonder onnodig scrollen, hoog-contrast rode knoppen,
-  overduidelijke goud-witte focus op B Terug / A Bevestigen, L1/R1 in de
-  bovenste filterpil en compacte L2/R2 direct naast het spellenraster.
+Nieuw in 0.6.0.1
+- Overal DuoShop + uniform winkeltaslogo en uniforme bovenbalk
+  (DuoShop > <Sectie>) in Winkel, Systemen, Instellingen en Downloads.
+- Vaste controller-navigatie: D-pad links vanaf Map & opties op het Store
+  Command Deck gaat nu altijd direct naar Spelinfo, plus volledige
+  navigatie-audit voor zowel Duo als enkel scherm.
+- Automatische ROM-map scan: DuoShop herkent welke spellen je al op je
+  apparaat of SD-kaart hebt (ook vanaf andere sites) en toont een vinkje
+  en 'Al in je ROM-map' om dubbele downloads te voorkomen.
+- Downloadbron direct zichtbaar op de downloadknop (Via BlueRoms /
+  Via Retrostic / Via Internet Archive) + nieuwe opt-in instelling
+  Instellingen > Bronnen > Bron kiezen bij downloaden (standaard Uit).
+- Rustige winkel zonder overbodige tekst: geen 'Uitgave', geen
+  '1 spel geladen' en geen groene TorBox/ROM-map vinkjes meer — alleen
+  nuttige ROM-info, formaatbadge en vrije opslagruimte.
+- Nieuwe speelse spel-laadanimatie met springende retro-cartridges in de
+  verende DuoShop-winkeltas.
 
 Aan de slag
-1. Tik op TorBox rechtsboven, open TorBox Instellingen, tik op Copy API Key
-   en keer terug — DuoDeck vult je sleutel automatisch in.
-2. Kies je ROMs-map. Is de map nog leeg, dan maakt DuoDeck de consolemappen
-   automatisch voor je aan.
-3. Zet ROM-bronnen naar wens aan/uit via Instellingen > Bronnen, blader met
-   L1/R1 (consoles) of L2/R2 (pagina's), open een spel en tik op Download.
+1. Tik op TorBox koppelen rechtsboven, open TorBox Instellingen, tik op
+   Copy API Key en keer terug — DuoShop vult je sleutel automatisch in.
+2. Kies je ROMs-map. Is de map nog leeg, dan maakt DuoShop de consolemappen
+   automatisch voor je aan en scant direct je bestaande ROM's.
+3. Blader met L1/R1 (consoles) of L2/R2 (pagina's), open een spel en tik
+   op Download.
 
 Spelbestanden komen uitsluitend via TorBox (geen P2P, geen rechtstreekse
-downloads vanaf ROM-sites). DuoDeck bevat geen ROM's en start geen spellen.
+downloads vanaf ROM-sites). DuoShop bevat geen ROM's en start geen spellen.

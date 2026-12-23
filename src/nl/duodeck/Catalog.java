@@ -151,12 +151,14 @@ final class Catalog {
             return system + "   /   " + source + release();
         }
         String status() {
-            return offline          ? "Offline info"
-                    : blue != null  ? blue.canRequest() ? "Uitgave" : "Alleen info"
-                    : ref != null   ? "Gereed"
-                    : unsupported() ? "Alleen info"
-                    : available()   ? "Spelbestand"
-                                    : "Alleen info";
+            return offline              ? "Offline info"
+                    : blue != null      ? blue.canRequest() ? "Klaar voor download" : "Alleen info"
+                    : retrostic != null ? "Klaar voor download"
+                    : archive != null   ? "Klaar voor download"
+                    : ref != null       ? "In TorBox"
+                    : unsupported()     ? "Alleen info"
+                    : available()       ? "Klaar voor download"
+                                        : "Alleen info";
         }
     }
     static final Set<String> RETIRED_BUILTIN = new HashSet<>(Arrays.asList(

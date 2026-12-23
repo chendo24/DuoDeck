@@ -460,7 +460,7 @@ final class LoadingOverlay {
             float barW = Math.min(w * .74f, unit * .88f);
             float barH = Math.max(7f, unit * .024f);
             drawFamicomCometBar(c, cx - barW / 2f, h * .81f, barW, barH, now);
-            text(c, "DuoDeck maakt alles klaar…", cx, h * .90f, Math.max(12f, unit * .040f), w * .84f, soft, bold, true);
+            text(c, "DuoShop maakt alles klaar…", cx, h * .90f, Math.max(12f, unit * .040f), w * .84f, soft, bold, true);
 
             if (Motion.enabled())
                 postInvalidateOnAnimation();
@@ -547,7 +547,117 @@ final class LoadingOverlay {
         }
     }
 
-    /** 60fps retro 4-color Super Famicom orbiting spinner with pulsing DuoDeck emblem (for inline empty/lightbox states). */
+    /** Draws a colorful tumbling retro game cartridge with grip ribs, label & gold contact pins. */
+    static void drawMiniCartridge(Canvas c, float cx, float cy, float size, int colA, int colB, float tiltDeg) {
+        c.save();
+        c.translate(cx, cy);
+        c.rotate(tiltDeg);
+        float cw = size * .86f, ch = size;
+        RectF body = new RectF(-cw / 2f, -ch / 2f, cw / 2f, ch / 2f);
+        c.drawRoundRect(body, size * .14f, size * .14f, gradient(body.left, body.top, body.right, body.bottom, colA, colB));
+        stroke(c, body, size * .14f, Math.max(1f, size * .045f), 0x44ffffff);
+        // Top grip ribs
+        for (int i = 0; i < 2; i++) {
+            float ry = body.top + ch * (.13f + i * .10f);
+            c.drawRect(body.left + cw * .16f, ry, body.right - cw * .16f, ry + ch * .045f, fill(0x55ffffff));
+        }
+        // Bright cartridge sticker label + Famicom accent
+        RectF lbl = new RectF(body.left + cw * .14f, body.top + ch * .37f,
+                body.right - cw * .14f, body.bottom - ch * .16f);
+        c.drawRoundRect(lbl, size * .07f, size * .07f, fill(WHITE));
+        famicomStripe(c, lbl.left, lbl.bottom - ch * .11f, lbl.width(), ch * .11f);
+        // Bottom gold connector pins
+        for (int p = -1; p <= 1; p++) {
+            float px = p * cw * .18f;
+            c.drawRect(px - cw * .05f, body.bottom - ch * .10f, px + cw * .05f, body.bottom - ch * .02f, fill(0xffffd166));
+        }
+        c.restore();
+    }
+
+    /**
+     * Playful retro arcade game-loading animation: 3 colorful game cartridges joyfully leap in
+     * rainbow arcs and plop into the bouncing, sparkling DuoShop shopping bag!
+     */
+    static void drawGameParade(Canvas c, float cx, float cy, float size) {
+        long now = SystemClock.uptimeMillis();
+        float t = Motion.enabled() ? (now % 2100L) / 2100f : 0.28f;
+        float bagS = size * .54f;
+        float bagY = cy + size * .10f;
+        float catchY = bagY - bagS * .20f;
+
+        // Soft glowing retro spotlight ring behind the parade
+        Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG);
+        halo.setShader(new RadialGradient(cx, cy, size * .68f,
+                new int[] {night ? 0x26e60012 : 0x16e60012, 0x00000000},
+                new float[] {0f, 1f}, Shader.TileMode.CLAMP));
+        c.drawCircle(cx, cy, size * .68f, halo);
+
+        int[][] palettes = {
+            {0xffff3b4e, 0xffb80010}, // Nintendo crimson cart
+            {0xff7c3aed, 0xff4c1d95}, // SNES violet cart
+            {0xff10b981, 0xff047857}  // Game Boy emerald cart
+        };
+        float impact = 0f;
+        int impactCol = GOLD;
+
+        for (int i = 0; i < 3; i++) {
+            float p = (t + i / 3f) % 1f;
+            int col = FAMICOM[i % 4];
+            if (p < 0.74f) {
+                float u = p / 0.74f;
+                float side = (i % 2 == 0) ? -1f : 1f;
+                float arcW = size * (.58f - (i == 1 ? .06f : 0f));
+                float arcH = size * (.52f + (i == 2 ? .06f : 0f));
+                float x = cx + side * arcW * (1f - u);
+                float y = catchY - (float) Math.sin(u * Math.PI) * arcH - (1f - u) * size * .06f;
+                float tilt = side * (22f - u * 44f);
+                float cartS = size * (.22f + 0.04f * (float) Math.sin(u * Math.PI));
+                // Subtle dotted rainbow trail behind flying cartridge
+                if (u > 0.12f) {
+                    float tu = u - 0.10f;
+                    float tx = cx + side * arcW * (1f - tu);
+                    float ty = catchY - (float) Math.sin(tu * Math.PI) * arcH - (1f - tu) * size * .06f;
+                    c.drawCircle(tx, ty, size * .026f, fill((0x66 << 24) | (col & 0x00ffffff)));
+                }
+                drawMiniCartridge(c, x, y, cartS, palettes[i][0], palettes[i][1], tilt);
+            } else {
+                float age = (p - 0.74f) / 0.26f;
+                float b = (float) Math.sin(age * Math.PI);
+                if (b > impact) {
+                    impact = b;
+                    impactCol = col;
+                }
+                // Joyful pixel stars & sparks popping out of the bag mouth on catch!
+                float sp = age * bagS * .65f;
+                int sa = Math.round((1f - age) * 235f);
+                spark(c, cx - sp, catchY - sp * .62f, Math.max(3f, size * .045f), (sa << 24) | (col & 0x00ffffff));
+                spark(c, cx + sp, catchY - sp * .62f, Math.max(3f, size * .045f), (sa << 24) | (GOLD & 0x00ffffff));
+                spark(c, cx + (i % 2 == 0 ? 1 : -1) * sp * .4f, catchY - sp * 1.05f,
+                        Math.max(2.5f, size * .036f), (sa << 24) | (0xff38bdf8 & 0x00ffffff));
+            }
+        }
+
+        if (impact > 0.02f) {
+            Paint burst = new Paint(Paint.ANTI_ALIAS_FLAG);
+            burst.setStyle(Paint.Style.STROKE);
+            burst.setStrokeWidth(Math.max(1.8f, size * .018f));
+            burst.setColor((Math.round(impact * 125f) << 24) | (impactCol & 0x00ffffff));
+            c.drawCircle(cx, bagY, bagS * (.52f + (1f - impact) * .20f), burst);
+        }
+
+        // Bouncing DuoShop shopping bag catching cartridges!
+        float sway = Motion.enabled() ? (float) Math.sin((now % 1400L) / 1400f * Math.PI * 2.0) * size * .025f : 0f;
+        float sx = 1f + impact * 0.11f;
+        float sy = 1f - impact * 0.09f;
+        drawShoppingBag(c, cx + sway, bagY, bagS, sx, sy);
+
+        // Silky 4-color Super Famicom comet track right below the bag
+        float barW = size * 1.10f;
+        float barH = Math.max(5f, size * .048f);
+        drawFamicomCometBar(c, cx - barW / 2f, bagY + bagS * .54f, barW, barH, now);
+    }
+
+    /** 60fps retro 4-color Super Famicom orbiting spinner with pulsing DuoShop emblem (for inline empty/lightbox states). */
     static void drawSpinner(Canvas c, float cx, float cy, float radius) {
         long now = SystemClock.uptimeMillis();
         float deg = Motion.enabled() ? ((now % 1300L) / 1300f) * 360f : 0f;

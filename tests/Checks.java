@@ -611,10 +611,19 @@ public final class Checks extends Instrumentation {
                     ok(sr.storeSlot == 2, "Store Command Deck right moves to Spelinfo Bento tile");
                     press(m, 22);
                     ok(sr.storeSlot == 3, "Store Command Deck right moves to Map & opties Bento tile");
+                    press(m, 21);
+                    ok(sr.storeSlot == 2, "Store Command Deck left from Map & opties lands on Spelinfo (never skips)");
+                    press(m, 22);
+                    ok(sr.storeSlot == 3, "Store Command Deck right returns to Map & opties");
                     press(m, 20);
-                    ok(sr.buttonFocus == 0, "single down from Bento row focuses Terug immediately");
+                    ok(sr.buttonFocus == (sr.accept != null && sr.accept.getVisibility() == android.view.View.VISIBLE ? 1 : 0),
+                            "single down from Map & opties focuses footer button directly below");
+                    if (sr.buttonFocus == 1) {
+                        press(m, 21);
+                        ok(sr.buttonFocus == 0, "left from A Bevestigen moves to B Terug");
+                    }
                     press(m, 19);
-                    ok(sr.buttonFocus == -1 && sr.storeSlot == 3, "single up returns from Terug to Bento row");
+                    ok(sr.buttonFocus == -1 && sr.storeSlot == 3, "single up returns from footer to Map & opties");
                 }
                 press(m, 97);
                 ok(!m.current.isShowing(), "B closes game sheet");
@@ -632,14 +641,72 @@ public final class Checks extends Instrumentation {
                                 && m.current.getListView().getItemAtPosition(1).toString().startsWith("Bronnen"),
                         "Start opens streamlined 5-row settings with dedicated Bronnen tab");
                 press(m, 97);
-                // Regression #5: Dedicated Bronnen tab lists all 3 built-in FMHY ROM sources with Aan/Uit state
+                // Regression #5: Dedicated Bronnen tab lists all 3 built-in FMHY ROM sources + opt-in source chooser
                 m.sourcesSettings();
-                ok("Bronnen".equals(m.currentTitle) && m.current.getListView().getCount() == 4
+                ok("Bronnen".equals(m.currentTitle) && m.current.getListView().getCount() == 5
                                 && m.current.getListView().getItemAtPosition(0).toString().contains("BlueRoms")
                                 && m.current.getListView().getItemAtPosition(1).toString().contains("Retrostic")
-                                && m.current.getListView().getItemAtPosition(2).toString().contains("Internet Archive"),
-                        "Bronnen tab lists BlueRoms, Retrostic and Internet Archive toggles");
+                                && m.current.getListView().getItemAtPosition(2).toString().contains("Internet Archive")
+                                && m.current.getListView().getItemAtPosition(3).toString().contains("Bron kiezen bij downloaden")
+                                && !m.askSourceOnDownload(),
+                        "Bronnen tab lists BlueRoms, Retrostic, Internet Archive and opt-in Bron kiezen (default Uit)");
                 press(m, 97);
+                // Regression #5b: OwnedRoms smart title normalization + zero sequel false positives + opt-in source subtitle!
+                ok(OwnedRoms.key("3DS", "Legend of Zelda, The - Ocarina of Time 3D (USA) (Rev 1).3ds")
+                                .equals(OwnedRoms.key("3DS", "The Legend of Zelda: Ocarina of Time 3D"))
+                                && OwnedRoms.key("PS2", "Grand Theft Auto - San Andreas (USA) (v3.00).iso")
+                                        .equals(OwnedRoms.key("PS2", "Grand Theft Auto: San Andreas"))
+                                && !OwnedRoms.key("SNES", "Final Fantasy II (USA).sfc")
+                                        .equals(OwnedRoms.key("SNES", "Final Fantasy III (USA).sfc"))
+                                && !OwnedRoms.key("NES", "Super Mario Bros. (World).nes")
+                                        .equals(OwnedRoms.key("NES", "Super Mario Bros. 3 (USA).nes")),
+                        "OwnedRoms matches external ROM filenames across articles/tags with zero sequel collisions");
+                Map<String, OwnedRoms.Entry> prevOwned = m.owned;
+                try {
+                    Game zelda3ds = new Game("The Legend of Zelda: Ocarina of Time 3D", "3DS", "BlueRoms");
+                    zelda3ds.link = "https://example.test/oot.3ds";
+                    String zk = OwnedRoms.key("3DS", "Legend of Zelda, The - Ocarina of Time 3D (USA).3ds");
+                    m.owned = Collections.singletonMap(zk,
+                            new OwnedRoms.Entry("3DS", "Legend of Zelda, The - Ocarina of Time 3D (USA).3ds",
+                                    "SD > Roms > n3ds", 536870912L));
+                    Store ownedStore = new Store(m, Store.singleGroup(zelda3ds));
+                    ok(m.isOwned(zelda3ds) && ownedStore.saved() && "Opgeslagen".equals(ownedStore.button())
+                                    && ownedStore.fileLine().contains("Ocarina of Time 3D"),
+                            "externally copied ROM automatically detected in Store to prevent double downloads");
+                    m.owned = Collections.emptyMap();
+                    Store freshStore = new Store(m, Store.singleGroup(zelda3ds));
+                    ok(freshStore.downloadSubtitle().contains("Via BlueRoms"),
+                            "Download button clearly shows active source (Via BlueRoms)");
+                } finally {
+                    m.owned = prevOwned;
+                }
+                // Regression #5c: Opt-in askSource opens Kies bron picker when enabled!
+                boolean prevAsk = m.prefs.getBoolean("askSource", false);
+                try {
+                    Game g1 = new Game("Super Mario 64", "N64", "BlueRoms");
+                    g1.link = "https://example.test/sm64-br.z64";
+                    g1.bytes = 8388608;
+                    Game g2 = new Game("Super Mario 64", "N64", "Retrostic");
+                    g2.link = "https://example.test/sm64-rs.zip";
+                    g2.bytes = 8100000;
+                    Group dualOffers = Store.singleGroup(g1);
+                    dualOffers.choices.add(g2);
+                    m.prefs.edit().putBoolean("askSource", true).commit();
+                    Store askStore = new Store(m, dualOffers);
+                    askStore.sourceSearched = true;
+                    ok(askStore.downloadSubtitle().contains("Via BlueRoms")
+                                    && askStore.downloadSubtitle().contains("kies bron"),
+                            "opt-in askSource reflects source & choice cue on Download button");
+                    askStore.showSourcePicker();
+                    ok("Kies bron".equals(m.currentTitle) && m.current != null
+                                    && m.current.getListView() != null && m.current.getListView().getCount() == 2
+                                    && m.current.getListView().getItemAtPosition(0).toString().startsWith("BlueRoms")
+                                    && m.current.getListView().getItemAtPosition(1).toString().startsWith("Retrostic"),
+                            "opt-in Kies bron chooser cleanly lists matching ROM sources with sizes");
+                    press(m, 97);
+                } finally {
+                    m.prefs.edit().putBoolean("askSource", prevAsk).commit();
+                }
                 // Regression #6: Zero-flash favorite toggle keeps the EXACT same AlertDialog instance open!
                 if (!m.rows.isEmpty()) {
                     m.open();
@@ -821,6 +888,49 @@ public final class Checks extends Instrumentation {
             }
         });
         waitForIdleSync();
+        // Real async layout regression: Store Command Deck single-offer DPAD_LEFT/RIGHT NEVER skips Spelinfo!
+        if (m.dual()) {
+            Game soloOffer = new Game("Metal Gear Solid 2", "PS2", "BlueRoms");
+            soloOffer.link = "https://example.test/mgs2.iso";
+            runOnMainSync(() -> new Store(m, Store.singleGroup(soloOffer)).open());
+            awaitUi(() -> m.current != null && m.second != null
+                            && m.second.getChildAt(0) instanceof Remote
+                            && ((Remote) m.second.getChildAt(0)).storeDeck,
+                    "Store Command Deck open for async D-pad test");
+            try {
+                Remote[] box = {null};
+                runOnMainSync(() -> {
+                    box[0] = (Remote) m.second.getChildAt(0);
+                    press(m, 20); // Hero -> Favoriet (1)
+                });
+                waitForIdleSync();
+                ok(box[0].storeSlot == 1 && m.store.alternatives == -1,
+                        "async single-offer Store Command Deck lands on Favoriet (slot 1)");
+                runOnMainSync(() -> press(m, 22)); // Favoriet (1) -> Spelinfo (2)
+                waitForIdleSync();
+                ok(box[0].storeSlot == 2,
+                        "async DPAD_RIGHT from Favoriet stays on Spelinfo (slot 2) after layout/onItemSelected");
+                runOnMainSync(() -> press(m, 22)); // Spelinfo (2) -> Map & opties (3)
+                waitForIdleSync();
+                ok(box[0].storeSlot == 3, "async DPAD_RIGHT moves to Map & opties (slot 3)");
+                runOnMainSync(() -> press(m, 21)); // Map & opties (3) -> Spelinfo (2)!
+                waitForIdleSync();
+                ok(box[0].storeSlot == 2,
+                        "async DPAD_LEFT from Map & opties lands on Spelinfo (slot 2) without skipping");
+                runOnMainSync(() -> press(m, 21)); // Spelinfo (2) -> Favoriet (1)
+                waitForIdleSync();
+                ok(box[0].storeSlot == 1, "async DPAD_LEFT from Spelinfo lands on Favoriet (slot 1)");
+                runOnMainSync(() -> press(m, 21)); // Favoriet (1) -> Map & opties (3) wrap
+                waitForIdleSync();
+                ok(box[0].storeSlot == 3, "async DPAD_LEFT from Favoriet wraps cleanly to Map & opties (slot 3)");
+            } finally {
+                runOnMainSync(() -> {
+                    if (m.current != null)
+                        m.current.dismiss();
+                });
+                waitForIdleSync();
+            }
+        }
     }
     void checkOfflineStorage(Context c) throws Exception {
         File folder = new File(c.getCacheDir(), "test-" + UUID.randomUUID());

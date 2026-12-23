@@ -77,6 +77,8 @@ final class Sheets {
             return "box";
         if (k.contains("link") || k.contains("magnet") || k.contains("torznab"))
             return "link";
+        if (k.startsWith("bron kiezen"))
+            return "search";
         if (k.contains("bron") || k.contains("map") || k.contains("lokaal"))
             return "folder";
         if (k.contains("download") || k.contains("bestand") || k.contains("opslaan"))
@@ -238,7 +240,7 @@ final class Sheets {
         if (title.equals("TorBox koppelen") || title.equals("Bronnen")
                 || title.equals("Zoek in actieve bronnen") || title.equals("Plak je bronlink")) {
             String info = title.startsWith("Plak")
-                    ? "Plak een HTTPS-link of een DuoDeck-pakketlink. Je ziet eerst een voorbeeld."
+                    ? "Plak een HTTPS-link of een pakketlink. Je ziet eerst een voorbeeld."
                     : title.startsWith("TorBox") ? "Koppel je eigen account. Je bevestigt elke download zelf."
                     : title.startsWith("Zoek")   ? "Zoek op spel, maker of systeem."
                                                  : "Kies een bron om deze te testen of te beheren.";

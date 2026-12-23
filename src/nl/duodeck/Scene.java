@@ -46,6 +46,45 @@ final class Scene {
         for (int i = 0; i < 4; i++)
             c.drawRect(x + i * seg, y, x + (i == 3 ? w : (i + 1) * seg + .5f), y + h, fill(cols[i]));
     }
+    /** Draws DuoShop's signature retro eShop shopping bag logo (matching the adaptive launcher icon). */
+    static void shopLogo(Canvas c, float cx, float cy, float size) {
+        float half = size * .5f;
+        float r = size * .26f;
+        RectF badge = new RectF(cx - half, cy - half, cx + half, cy + half);
+        c.drawRoundRect(badge, r, r, gradient(badge.left, badge.top, badge.right, badge.bottom, 0xffff2638, 0xffb80010));
+        stroke(c, badge, r, Math.max(1f, size * .038f), 0x44ffffff);
+
+        // Curved white shopping bag handle arch
+        Paint handle = new Paint(Paint.ANTI_ALIAS_FLAG);
+        handle.setStyle(Paint.Style.STROKE);
+        handle.setStrokeWidth(Math.max(1.4f, size * .078f));
+        handle.setStrokeCap(Paint.Cap.ROUND);
+        handle.setColor(WHITE);
+        RectF arch = new RectF(cx - size * .17f, cy - size * .37f, cx + size * .17f, cy - size * .05f);
+        c.drawArc(arch, 180f, 180f, false, handle);
+
+        // Ceramic-white shopping bag body
+        RectF bag = new RectF(cx - size * .32f, cy - size * .19f, cx + size * .32f, cy + size * .35f);
+        c.drawRoundRect(bag, size * .10f, size * .10f, fill(0xfffffdf9));
+
+        // Handle anchor grommets
+        float gy = cy - size * .09f;
+        float gr = Math.max(1f, size * .038f);
+        c.drawCircle(cx - size * .16f, gy, gr, fill(SEA));
+        c.drawCircle(cx + size * .16f, gy, gr, fill(SEA));
+
+        // Left mini retro D-pad
+        float dx = cx - size * .135f, dy = cy + size * .125f, arm = size * .115f, thick = size * .045f;
+        c.drawRoundRect(dx - arm, dy - thick, dx + arm, dy + thick, thick * .5f, thick * .5f, fill(0xff141b2b));
+        c.drawRoundRect(dx - thick, dy - arm, dx + thick, dy + arm, thick * .5f, thick * .5f, fill(0xff141b2b));
+
+        // Right Super Famicom 4-color button diamond
+        float bx = cx + size * .145f, by = cy + size * .125f, step = size * .076f, dot = Math.max(1.1f, size * .042f);
+        c.drawCircle(bx, by - step, dot, fill(0xff1d6fe2)); // top blue
+        c.drawCircle(bx - step, by, dot, fill(0xff0f9d6e)); // left green
+        c.drawCircle(bx + step, by, dot, fill(0xffe60012)); // right red
+        c.drawCircle(bx, by + step, dot, fill(0xfff59e0b)); // bottom gold
+    }
     static final int[] colors = {0xffd91e2a, 0xff1d6fe2, 0xff0f9d6e, 0xff6c5ce7, 0xffea580c, 0xff009ac7,
             0xffc93384, 0xff2b8a57, 0xff5342b8, 0xffd97706, 0xff0066b2, 0xff475569};
     static Typeface body, bold, black, display, pixel;
@@ -780,7 +819,7 @@ final class Scene {
                     sh * .54f, sw, night ? 0xfffcd34d : 0xff92400e, pixel, true);
             rightCursor -= sw + 7f;
         }
-        if (m.local.contains(g.key())) {
+        if (m.isOwned(g)) {
             c.drawCircle(rightCursor - 8f, frame.centerY(), 8.5f, fill(OK));
             icon(c, "check", rightCursor - 8f, frame.centerY(), 11f, WHITE);
             rightCursor -= 22f;

@@ -90,7 +90,7 @@ final class TorBoxSetup {
         steps.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
         String[][] stepItems = {
             {"1", "Open TorBox Instellingen", "Log in (als dat nog nodig is) en tik op \"Copy API Key\"."},
-            {"2", "Kom terug naar DuoDeck", "DuoDeck vult je sleutel automatisch in — tik op Koppelen!"}
+            {"2", "Kom terug naar DuoShop", "DuoShop vult je sleutel automatisch in — tik op Koppelen!"}
         };
         for (int s = 0; s < stepItems.length; s++) {
             LinearLayout row = ui.line(false);
@@ -234,7 +234,7 @@ final class TorBoxSetup {
         });
 
         openSettings.setOnClickListener(v -> {
-            statusBadge.setText("Tik bij TorBox op \"Copy API Key\" en keer terug naar DuoDeck…");
+            statusBadge.setText("Tik bij TorBox op \"Copy API Key\" en keer terug naar DuoShop…");
             statusBadge.setTextColor(0xff6d5bd0);
             launchInApp(m, SETTINGS_URL);
         });

@@ -82,10 +82,10 @@ final class SoloGrid {
         navY = scroll ? h - 41 : h - 38;
     }
     void headerSize() {
-        filterW = narrow ? (v.m.query.isEmpty() ? w - edge * 2 : w * .51f) : Math.min(w * .363f, 237);
-        filterX = narrow ? edge : (w - filterW) / 2;
+        filterW = narrow ? (v.m.query.isEmpty() ? w - edge * 2 : w * .51f) : Math.min(w * .31f, 210);
+        filterX = narrow ? edge : Math.max(edge + 124, Math.min((w - filterW) / 2, edge + 148));
         filterY = narrow ? top - target * .5f - 3 : top / 2;
-        infoX = narrow ? 138 : filterX + filterW + 9;
+        infoX = narrow ? 138 : filterX + filterW + 8;
         queryX = narrow ? filterX + filterW + 7 : edge;
         queryY = filterY;
         queryW = narrow ? w - edge - queryX : filterX - edge - 8;
@@ -107,7 +107,7 @@ final class SoloGrid {
         if (scroll) {
             float srcW = 38;
             float brandEnd = Math.min(122, w * .32f);
-            v.gridHit(0, 0, brandEnd, target, "DuoDeck · Naar Home", m::goHome);
+            v.gridHit(0, 0, brandEnd, target, "DuoShop · Naar Home", m::goHome);
             v.hasBanner = !m.banner().isEmpty();
             if (v.hasBanner) {
                 v.gridHit(brandEnd, 0, w - brandEnd, target, "Status · " + m.banner(), m::statusMenu);
@@ -157,7 +157,7 @@ final class SoloGrid {
             v.gridHit(filterLeft, metaTop, filterW + edge, metaH, "Filter · " + v.filterName(), m::filterMenu);
         } else {
             if (narrow || !query)
-                v.gridHit(0, 0, narrow ? infoX : Math.min(132, filterX), target, "DuoDeck · Naar Home", m::goHome);
+                v.gridHit(0, 0, narrow ? infoX : Math.min(132, filterX), target, "DuoShop · Naar Home", m::goHome);
             if (gamepad) {
                 v.gridHit(filterX, filterY - 24, 48, 48, "Vorig systeem", () -> m.shift(-1));
                 v.gridHit(filterX + 48, filterY - 24, filterW - 96, 48, v.filterName(), m::filterMenu);
@@ -184,9 +184,10 @@ final class SoloGrid {
                     m.back();
                 });
             } else if (!narrow && !v.hasBanner) {
-                float sx = filterX - 46;
-                if (sx >= edge + 118)
-                    v.gridHit(sx, 0, 40, target, "Zoeken", m::search);
+                float sx = infoX;
+                float togLeft = w - edge - sourceWidth() - 6 - 56;
+                if (sx + 38 <= togLeft - 4)
+                    v.gridHit(sx, 0, 38, target, "Zoeken", m::search);
             }
         }
         if (m.rows.isEmpty())
@@ -229,11 +230,8 @@ final class SoloGrid {
         c.save();
         c.translate(x, y);
         c.scale(s, s);
-        pill(c, 0, -12, 24, 11, 3.5f, WHITE);
-        pill(c, 0, 1, 24, 11, 3.5f, night ? 0xff3b4c68 : 0xff0f172a);
-        pill(c, 4, -9, 14, 4, 2, night ? 0xffe60012 : 0xffe60012);
-        c.drawCircle(18, 6.5f, 2, fill(0xffffb020));
-        text(c, "DuoDeck", 31, 0, 21, 96, WHITE, display, false);
+        shopLogo(c, 13, 0, 26);
+        text(c, "DuoShop", 31, 0, 21, 96, WHITE, display, false);
         c.restore();
     }
     float sourceWidth() {
@@ -313,7 +311,7 @@ final class SoloGrid {
                 float textW = cta.left - textX - 8;
                 text(c, kind == 1 ? "Stap 1/2 · Log in bij TorBox" : "Stap 2/2 · Kies je ROM-map",
                         textX, bar.centerY() - 8, 13.4f, textW, ink, black, false);
-                text(c, kind == 1 ? "Eenmalig koppelen · direct in DuoDeck"
+                text(c, kind == 1 ? "Eenmalig koppelen · direct in DuoShop"
                                   : "Mappen worden automatisch aangemaakt",
                         textX, bar.centerY() + 8.5f, 11.2f, textW, soft, body, false);
             }
@@ -383,21 +381,31 @@ final class SoloGrid {
             int total = m.rows.size();
             float size = sourceWidth();
             float togRight = w - edge - size - 6;
-            boolean showToggle = togRight - 56 >= infoX;
+            boolean showSearch = !narrow && !query && infoX + 38 <= togRight - 60;
+            float countLeft = showSearch ? infoX + 44 : infoX;
+            boolean showToggle = togRight - 56 >= countLeft;
+            if (showSearch) {
+                RectF sBtn = new RectF(infoX, y - 16, infoX + 38, y + 16);
+                c.drawRoundRect(sBtn, 12, 12, fill(m.topFocus == 1 ? WHITE : (night ? 0xff1b2438 : 0x29ffffff)));
+                stroke(c, sBtn, 12, 1f, night ? 0xff2b3854 : 0x55ffffff);
+                icon(c, "search", sBtn.centerX(), y, 16, m.topFocus == 1 ? SEA : WHITE);
+                if (m.topFocus == 1)
+                    v.headerFocusRing(c, sBtn, 12);
+            }
             if (showToggle) {
                 RectF togR = new RectF(togRight - 56, y - 16, togRight, y + 16);
                 viewToggle(c, togR, v.togglePos(), true);
                 if (m.topFocus == 2)
                     v.headerFocusRing(c, togR, 11);
             }
-            float countAvail = (showToggle ? togRight - 60 : w - edge - size - 4) - infoX;
+            float countAvail = (showToggle ? togRight - 60 : w - edge - size - 4) - countLeft;
             if (countAvail >= 46) {
                 String count = String.format(Locale.forLanguageTag("nl-NL"), "%,d", total)
                         + (total == 1 ? " spel" : " spellen")
                         + (m.canLoadMoreBlue() ? " +" : "");
                 if (countAvail < 78)
                     count = count.split(" ")[0];
-                text(c, count, infoX + countAvail / 2, y, 13, countAvail - 4,
+                text(c, count, countLeft + countAvail / 2, y, 13, countAvail - 4,
                         night ? soft : 0xe6ffffff, bold, true);
             }
             RectF srcPill = new RectF(w - edge - size, y - 16, w - edge, y + 16);
@@ -429,16 +437,6 @@ final class SoloGrid {
                 v.headerFocusRing(c, new RectF(queryX, queryY - 17, queryX + queryW - 36, queryY + 17), 12);
             else if (m.topFocus == 2)
                 v.headerFocusRing(c, new RectF(x - 13, queryY - 13, x + 13, queryY + 13), 13);
-        } else if (!narrow && !v.hasBanner) {
-            float sx = filterX - 46;
-            if (sx >= edge + 118) {
-                RectF sBtn = new RectF(sx, filterY - 17, sx + 38, filterY + 17);
-                c.drawRoundRect(sBtn, 12, 12, fill(m.topFocus == 1 ? WHITE : (night ? 0xff1b2438 : 0x29ffffff)));
-                stroke(c, sBtn, 12, 1f, night ? 0xff2b3854 : 0x55ffffff);
-                icon(c, "search", sBtn.centerX(), filterY, 16, m.topFocus == 1 ? SEA : WHITE);
-                if (m.topFocus == 1)
-                    v.headerFocusRing(c, sBtn, 12);
-            }
         }
     }
     void draw(Canvas c) {
@@ -608,7 +606,7 @@ final class SoloGrid {
             spark(c, frame.right - 1, frame.top + 1, 7.2f, night ? 0xffffd166 : GOLD);
             spark(c, frame.right - 9, frame.top - 4, 3.6f, WHITE);
         }
-        if (v.m.local.contains(g.key())) {
+        if (v.m.isOwned(g)) {
             float px = frame.left + 12, py = picture.bottom - 12;
             c.drawCircle(px, py, 9f, fill(WHITE));
             c.drawCircle(px, py, 7.6f, fill(OK));

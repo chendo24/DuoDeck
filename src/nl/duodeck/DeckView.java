@@ -440,7 +440,7 @@ final class DeckView extends FrameLayout {
     }
     String label(Game g) {
         return g.title + " · " + g.system + (m.stars.contains(g.key()) ? " · Favoriet" : "")
-                + (m.local.contains(g.key()) ? " · Opgeslagen" : "");
+                + (m.isOwned(g) ? " · Opgeslagen" : "");
     }
     void choose(int item) {
         m.focus = -1;
@@ -527,6 +527,38 @@ final class DeckView extends FrameLayout {
                 m.pageBy((Math.abs(dx) > Math.abs(dy) ? dx : dy) < 0 ? 1 : -1);
         }
         return true;
+    }
+    int[] topFocusOrder() {
+        boolean bannerOn = !m.banner().isEmpty();
+        boolean queryOn = !m.query.isEmpty();
+        if (mode == 2) {
+            if (bannerOn)
+                return new int[] {0, 1};
+            if (queryOn)
+                return new int[] {0, 1, 2};
+            return new int[] {0, 1, 2, 3};
+        }
+        if (mode == 0 && !solo.scroll) {
+            if (bannerOn)
+                return new int[] {0, 1};
+            if (queryOn)
+                return solo.narrow ? new int[] {0, 1, 2} : new int[] {1, 2, 0};
+            List<Integer> slots = new ArrayList<>(4);
+            slots.add(0);
+            float togRight = solo.w - solo.edge - solo.sourceWidth() - 6;
+            boolean showSearch = !solo.narrow && solo.infoX + 38 <= togRight - 60;
+            if (showSearch)
+                slots.add(1);
+            float countLeft = showSearch ? solo.infoX + 44 : solo.infoX;
+            if (togRight - 56 >= countLeft)
+                slots.add(2);
+            slots.add(3);
+            int[] out = new int[slots.size()];
+            for (int i = 0; i < slots.size(); i++)
+                out[i] = slots.get(i);
+            return out;
+        }
+        return new int[] {0};
     }
     String filterName() {
         if (m.filter.equals("Alles"))
@@ -840,32 +872,35 @@ final class DeckView extends FrameLayout {
                 star = m.filter.equals("★");
         boolean busy = rootWait || m.pending > 0 || m.shiftPending || m.browser.here() && m.browser.loading;
         if (busy) {
-            LoadingOverlay.drawSpinner(c, x, y - 38, 36);
+            LoadingOverlay.drawGameParade(c, x, y - 22, 118);
             needsFrame = true;
-        } else {
-            c.drawCircle(x, y - 38, 34, fill(surface));
-            Paint medallion = fill(border);
-            medallion.setStyle(Paint.Style.STROKE);
-            medallion.setStrokeWidth(1.5f);
-            c.drawCircle(x, y - 38, 34, medallion);
-            icon(c, rootIssue || noSource ? "folder" : star ? "liked" : "search", x, y - 38, 38,
-                    star ? 0xffe11d48 : tint);
-            spark(c, x + 35, y - 65, 8, GOLD);
-            spark(c, x - 37, y - 22, 6, 0xff1d6fe2);
+            String busyTitle = rootWait ? "ROM-map scannen…"
+                    : Systems.entries.containsKey(m.filter) ? Systems.label(m.filter) + " laden…"
+                    : "Spellen ophalen…";
+            text(c, busyTitle, x, y + 54, 19, width - 36, ink, display, true);
+            text(c, m.activeRomSummary(), x, y + 76, 12.5f, width - 36, soft, bold, true);
+            return;
         }
-        String label = busy ? "Even laden…"
-                : rootIssue ? "Geen zichtbare platformen"
-                : noSource                                                                ? "Je winkel begint hier"
-                : star                                                                    ? "Nog geen favorieten"
-                                                                                          : "Geen spellen gevonden";
+        c.drawCircle(x, y - 38, 34, fill(surface));
+        Paint medallion = fill(border);
+        medallion.setStyle(Paint.Style.STROKE);
+        medallion.setStrokeWidth(1.5f);
+        c.drawCircle(x, y - 38, 34, medallion);
+        icon(c, rootIssue || noSource ? "folder" : star ? "liked" : "search", x, y - 38, 38,
+                star ? 0xffe11d48 : tint);
+        spark(c, x + 35, y - 65, 8, GOLD);
+        spark(c, x - 37, y - 22, 6, 0xff1d6fe2);
+        String label = rootIssue ? "Geen zichtbare platformen"
+                : noSource       ? "Je winkel begint hier"
+                : star           ? "Nog geen favorieten"
+                                 : "Geen spellen gevonden";
         text(c, label, x, y + 14, 22, width - 36, ink, display, true);
         text(c,
-                rootWait       ? "Je hoofdmap wordt gecontroleerd op bekende systeemmappen."
-                        : rootIssue ? m.platformEmptyReason()
+                rootIssue ? m.platformEmptyReason()
                         : noSource  ? "Zet minstens één ROM-bron aan bij Instellingen › Bronnen."
                         : star ? m.controls.pad ? "Markeer een spel met Y." : "Open een spel en tik op het hartje."
                         : Systems.entries.containsKey(m.filter) && m.query.isEmpty()
-                        ? "Open systeembeheer of kies een ander systeem met L1 / R1."
+                        ? "Kies een ander systeem met L1 / R1."
                         : "Probeer een andere titel of een ander systeem.",
                 x, y + 39, 13, width - 30, soft, bold, true);
         pill(c, x - 78, y + 57, 156, 30, 16, SEA);

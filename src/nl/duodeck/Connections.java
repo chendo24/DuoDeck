@@ -80,7 +80,7 @@ final class Connections {
                 if (direct) {
                     if (failed) {
                         m.confirm("TorBox-controle mislukt",
-                                "DuoDeck kon je TorBox-account niet bereiken:\n\n" + error
+                                "DuoShop kon je TorBox-account niet bereiken:\n\n" + error
                                         + "\n\nControleer je internetverbinding of koppel je sleutel opnieuw.",
                                 "Opnieuw koppelen", () -> TorBoxSetup.open(m, null));
                     } else {

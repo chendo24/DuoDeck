@@ -409,7 +409,7 @@ final class Downloads {
                         "Controleer voortgang bij TorBox", "search", 0xff2563eb));
             }
             rows.add(new Row(e, true, "stop_job", "Lokale taak stoppen",
-                    "Stopt de taak in DuoDeck (online TorBox blijft staan)", "info", SEA));
+                    "Stopt de taak in DuoShop (online TorBox blijft staan)", "info", SEA));
         }
         rows.add(new Row(e, true, "change_folder", "ROM-map wijzigen",
                 "Huidige map: " + Systems.path(m.prefs, e.system), "folder", 0xffd97706));
@@ -589,7 +589,7 @@ final class Downloads {
                 if (m.job != null) {
                     Main.Job target = m.job;
                     m.confirm("Lokale taak stoppen?",
-                            "Deze opdracht stopt in DuoDeck. Online bestanden in je TorBox-account blijven staan.",
+                            "Deze opdracht stopt in DuoShop. Online bestanden in je TorBox-account blijven staan.",
                             "Stoppen", () -> {
                                 target.clear();
                                 open(m);
@@ -904,16 +904,7 @@ final class Downloads {
         Entry e = selectedEntry(rowIdx);
         Game g = e != null ? e.resolved : null;
         Showcase.backdrop(c, g, w, h, false);
-        // Header bar logo + title
-        pill(c, 20, 12, 24, 11, 4, SEA);
-        pill(c, 20, 25, 24, 11, 4, night ? 0xff3b4c68 : NAVY);
-        pill(c, 24, 15, 14, 4, 2, WHITE);
-        c.drawCircle(38, 30.5f, 2, fill(0xffffb020));
-        int activeCount = m.job != null ? 1 : 0;
-        String headerRight = activeCount > 0 ? "1 actief  ·  " + m.local.size() + " opgeslagen"
-                : m.local.size() + (m.local.size() == 1 ? " spel opgeslagen" : " spellen opgeslagen");
-        text(c, "DuoDeck   ›   Downloads", 52, 24, 15.5f, w * .52f, ink, display, false);
-        text(c, headerRight, w - 18, 24, 12.5f, w * .38f, soft, bold, false);
+        Showcase.drawTopBar(c, m, w, "Downloads", null, null);
 
         if (e == null) {
             float cx = w * .5f, cy = h * .50f;
@@ -921,7 +912,7 @@ final class Downloads {
             stroke(c, new RectF(cx - 34, cy - 68, cx + 34, cy), 34, 1.5f, border);
             icon(c, "download", cx, cy - 34, 34, tint);
             text(c, "Downloads", cx, cy + 20, 26, w * .7f, ink, display, true);
-            text(c, "Kies een spel in de BlueRoms-winkel om te downloaden via TorBox.",
+            text(c, "Kies een spel in de winkel om te downloaden.",
                     cx, cy + 50, 14.5f, w * .74f, soft, body, true);
             return;
         }

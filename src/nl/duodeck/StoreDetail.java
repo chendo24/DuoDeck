@@ -187,7 +187,7 @@ final class StoreDetail extends LinearLayout {
         // 3b. Clean 2-button Store Quick-Actions Strip (favorite lives once in the top-right hero corner!)
         if (m.store != null) {
             LinearLayout qa = ui.line(false);
-            String firstLabel = m.store.offers.size() > 1 ? "Uitgaven · " + m.store.offers.size() : "Spelgegevens";
+            String firstLabel = m.store.offers.size() > 1 ? "Bronnen · " + m.store.offers.size() : "Spelgegevens";
             String[] qaLabels = {firstLabel, "Map & opties"};
             Runnable[] qaRuns = {
                 () -> {
@@ -244,7 +244,7 @@ final class StoreDetail extends LinearLayout {
         String release = d != null && !d.torrentName.isEmpty() ? d.torrentName
                 : (g.guide && !g.edition.isEmpty() ? g.edition : "");
         if (!release.isEmpty())
-            specRow(specs, rowCount, "Uitgave", release, ink, null);
+            specRow(specs, rowCount, "Bestand", release, ink, null);
         if (d != null && !d.files.isEmpty()) {
             String fText;
             if (d.files.size() == 1)

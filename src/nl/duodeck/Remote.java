@@ -41,6 +41,7 @@ final class Remote extends FrameLayout {
     // Bespoke Store Command Deck state (active when viewing a game detail page on Duo)
     boolean storeDeck;
     int storeSlot = 0; // 0 = Hero CTA, 1 = Favoriet, 2 = Bronnen/Spelinfo, 3 = Map & opties
+    int storeBackingRow = -1;
     LinearLayout storeBody;
     View heroCard;
     final View[] bentoCards = new View[3];
@@ -209,11 +210,12 @@ final class Remote extends FrameLayout {
         boolean isStore = list != null && list.getCount() > 0 && m != null
                 && m.store != null && m.currentGame != null && m.versions == null
                 && m.store.edition == m.currentGame
-                && !"Kies bestand".equals(m.currentTitle);
+                && !"Kies bestand".equals(m.currentTitle) && !"Kies bron".equals(m.currentTitle);
 
         if (isStore) {
             storeDeck = true;
             position = Math.max(0, Math.min(list.getCount() - 1, Math.max(m.option, list.getSelectedItemPosition())));
+            storeBackingRow = position;
             storeSlot = listRowToStoreSlot(position);
             header.setText("Winkel   ›   " + Systems.label(m.currentGame.system));
             storeBody = new LinearLayout(context);
@@ -228,11 +230,14 @@ final class Remote extends FrameLayout {
                 public void onItemSelected(AdapterView<?> v, View child, int i, long id) {
                     if (i >= 0 && i < list.getCount() && valid()) {
                         position = i;
-                        storeSlot = listRowToStoreSlot(i);
                         m.option = i;
                         if (m.nav.page != null)
                             m.nav.page.row = i;
-                        rebuildStoreDeck();
+                        if (i != storeBackingRow) {
+                            storeBackingRow = i;
+                            storeSlot = listRowToStoreSlot(i);
+                            rebuildStoreDeck();
+                        }
                         redrawTop();
                     }
                 }
@@ -476,7 +481,7 @@ final class Remote extends FrameLayout {
             TextView mid = label(title.startsWith("Zoek") ? "Voer je zoekopdracht in."
                             : title.contains("TorBox")
                             ? "Open TorBox Instellingen of plak je API-sleutel boven."
-                            : title.equals("Welkom bij DuoDeck")
+                            : title.equals("Welkom bij DuoShop")
                             ? "BlueRoms staat klaar. Koppel één keer je TorBox-sleutel."
                             : title.equals("Bronnen controleren") || title.equals("BlueRoms")
                             ? "Je voegt alleen de lijst toe. Een spel download je zelf vanuit de winkel."
@@ -552,9 +557,16 @@ final class Remote extends FrameLayout {
         if (choices != null || storeDeck) {
             accept = button(row, "A   Bevestigen", true, this::activate);
             profile();
-            // If every item in the list is disabled (e.g. empty "Nog geen downloads"), focus Terug directly!
-            if (choices != null && adapter != null && findEnabled(0, 1) < 0 && !actionOrder.isEmpty())
-                buttonFocus = 0;
+            // Skip leading disabled rows cleanly; if every row is disabled (e.g. empty Downloads), focus Terug directly!
+            if (choices != null && adapter != null && !adapter.isEnabled(position)) {
+                int firstEn = findEnabled(position, 1);
+                if (firstEn < 0)
+                    firstEn = findEnabled(position - 1, -1);
+                if (firstEn >= 0)
+                    position = firstEn;
+                else if (!actionOrder.isEmpty())
+                    buttonFocus = 0;
+            }
         } else if (!actionOrder.isEmpty()) {
             // Confirm / info / input dialogs on Duo own deterministic button focus (never leak to Presentation!).
             int def = actionOrder.size() - 1;
@@ -580,6 +592,8 @@ final class Remote extends FrameLayout {
             return 0;
         if (m.store.alternatives == listRow)
             return 2;
+        if (m.store.favIndex == listRow)
+            return 1;
         int total = m.store.labels.size();
         if (listRow == total - 1)
             return 3;
@@ -591,17 +605,20 @@ final class Remote extends FrameLayout {
         if (m == null || m.store == null || slot <= 0)
             return 0;
         int total = Math.max(1, m.store.labels.size());
+        if (slot == 1)
+            return m.store.favIndex >= 0 ? m.store.favIndex : Math.min(1, total - 1);
         if (slot == 2)
-            return m.store.alternatives >= 0 ? m.store.alternatives : Math.min(1, total - 1);
+            return m.store.alternatives >= 0 ? m.store.alternatives : 0;
         if (slot == 3)
             return total - 1;
-        return Math.max(0, total - 2);
+        return 0;
     }
 
     private void syncStoreSelection(int slot) {
         storeSlot = Math.max(0, Math.min(3, slot));
         buttonFocus = -1;
         int rowIdx = storeSlotToListRow(storeSlot);
+        storeBackingRow = rowIdx;
         position = rowIdx;
         Main m = Main.live;
         if (m != null) {
@@ -610,9 +627,8 @@ final class Remote extends FrameLayout {
                 m.nav.page.row = rowIdx;
         }
         ListView list = dialog.getListView();
-        if (list != null && rowIdx < list.getCount())
+        if (list != null && rowIdx >= 0 && rowIdx < list.getCount())
             Sheets.selectRow(list, rowIdx);
-        rebuildStoreDeck();
         focus();
         redrawTop();
     }
@@ -697,7 +713,7 @@ final class Remote extends FrameLayout {
         heroCopy.setOrientation(LinearLayout.VERTICAL);
         heroCopy.setPadding(dp(12), 0, dp(8), 0);
         String headline = isProgress ? Transfer.current.summaryLine()
-                : isSaved ? "Opgeslagen op apparaat" : btnText;
+                : isSaved ? "Al in je ROM-map" : btnText;
         TextView heroTitle = label(headline, solidHero ? WHITE : ink, 17);
         heroTitle.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         heroTitle.setSingleLine(true);
@@ -705,7 +721,7 @@ final class Remote extends FrameLayout {
         heroCopy.addView(heroTitle, -1, -2);
 
         String subLine = isProgress ? Transfer.current.file.name
-                : st.destination().replace("\n", "  ·  ");
+                : st.downloadSubtitle().replace("\n", "  ·  ");
         TextView heroSub = label(subLine, solidHero ? 0xe6ffffff : soft, 11.5f);
         heroSub.setTypeface(body);
         heroSub.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
@@ -747,11 +763,11 @@ final class Remote extends FrameLayout {
         boolean starred = m.stars.contains(st.base.key());
         String[][] tiles = {
             {starred ? "liked" : "heart", starred ? "In favorieten" : "Favoriet",
-                    starred ? "Bewaard ♥" : "Bewaar spel"},
+                    starred ? "Bewaard ♥" : "Bewaar"},
             {st.offers.size() > 1 ? "search" : "screen",
-                    st.offers.size() > 1 ? "Uitgaven · " + st.offers.size() : "Spelinfo",
-                    st.offers.size() > 1 ? "Kies versie" : "BlueRoms · Specs"},
-            {"folder", "Map & opties", Systems.folder(g.system) + " · ZIP"}
+                    st.offers.size() > 1 ? "Bronnen · " + st.offers.size() : "Spelinfo",
+                    st.offers.size() > 1 ? "Kies bron" : "Details"},
+            {"folder", "Map & opties", Systems.folder(g.system)}
         };
         for (int i = 0; i < 3; i++) {
             final int slotIdx = i + 1;
@@ -813,44 +829,45 @@ final class Remote extends FrameLayout {
         bentoLp.bottomMargin = dp(8);
         storeBody.addView(bento, bentoLp);
 
-        // 3. COMPACT TAPPABLE STATUS STRIP (TorBox status + ROM-map shortcut)
-        LinearLayout strip = new LinearLayout(ctx);
-        strip.setOrientation(LinearLayout.HORIZONTAL);
+        // 3. COMPACT ACTION STRIP — only shown when TorBox OR ROM-map still needs setup (zero duplicate clutter!)
         boolean linked = m.vault.has(Vault.ACCOUNT);
         boolean hasFolder = m.prefs.contains("map." + g.system) || m.prefs.contains("map." + Systems.ROOT);
-
-        TextView tbChip = label(linked ? "✓ TorBox · " + m.links.status() : "TorBox koppelen ›",
-                linked ? OK : (night ? 0xffc4b5fd : 0xff5b47c5), 11.5f);
-        tbChip.setBackground(round(linked ? (night ? 0xff132a22 : 0xffe6f7f0)
-                : (night ? 0xff221c3a : 0xffede9fe), 11));
-        tbChip.setSingleLine(true);
-        tbChip.setEllipsize(TextUtils.TruncateAt.END);
-        tbChip.setPadding(dp(8), 0, dp(8), 0);
-        Motion.pressable(tbChip, .96f);
-        tbChip.setOnClickListener(v -> {
-            m.playSfx(SoundEngine.OPEN);
-            m.account();
-        });
-        strip.addView(tbChip, new LinearLayout.LayoutParams(0, dp(32), 1));
-
-        TextView mapChip = label(hasFolder ? "✓ " + Systems.path(m.prefs, g.system) : "ROM-map kiezen ›",
-                hasFolder ? ink : (night ? 0xfffcd34d : 0xff92400e), 11.5f);
-        mapChip.setBackground(round(hasFolder ? surface : (night ? 0xff352812 : 0xfffef3c7), 11));
-        mapChip.setSingleLine(true);
-        mapChip.setEllipsize(TextUtils.TruncateAt.END);
-        mapChip.setPadding(dp(8), 0, dp(8), 0);
-        Motion.pressable(mapChip, .96f);
-        mapChip.setOnClickListener(v -> {
-            m.playSfx(SoundEngine.OPEN);
-            if (!hasFolder)
-                m.folderGuide(null);
-            else
-                m.platforms.details(g.system);
-        });
-        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, dp(32), 1);
-        mlp.leftMargin = dp(8);
-        strip.addView(mapChip, mlp);
-        storeBody.addView(strip, new LinearLayout.LayoutParams(-1, -2));
+        if (!linked || !hasFolder) {
+            LinearLayout strip = new LinearLayout(ctx);
+            strip.setOrientation(LinearLayout.HORIZONTAL);
+            if (!linked) {
+                TextView tbChip = label("TorBox koppelen ›",
+                        night ? 0xffc4b5fd : 0xff5b47c5, 11.5f);
+                tbChip.setBackground(round(night ? 0xff221c3a : 0xffede9fe, 11));
+                tbChip.setSingleLine(true);
+                tbChip.setEllipsize(TextUtils.TruncateAt.END);
+                tbChip.setPadding(dp(8), 0, dp(8), 0);
+                Motion.pressable(tbChip, .96f);
+                tbChip.setOnClickListener(v -> {
+                    m.playSfx(SoundEngine.OPEN);
+                    m.account();
+                });
+                strip.addView(tbChip, new LinearLayout.LayoutParams(0, dp(32), 1));
+            }
+            if (!hasFolder) {
+                TextView mapChip = label("ROM-map kiezen ›",
+                        night ? 0xfffcd34d : 0xff92400e, 11.5f);
+                mapChip.setBackground(round(night ? 0xff352812 : 0xfffef3c7, 11));
+                mapChip.setSingleLine(true);
+                mapChip.setEllipsize(TextUtils.TruncateAt.END);
+                mapChip.setPadding(dp(8), 0, dp(8), 0);
+                Motion.pressable(mapChip, .96f);
+                mapChip.setOnClickListener(v -> {
+                    m.playSfx(SoundEngine.OPEN);
+                    m.folderGuide(null);
+                });
+                LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, dp(32), 1);
+                if (!linked)
+                    mlp.leftMargin = dp(8);
+                strip.addView(mapChip, mlp);
+            }
+            storeBody.addView(strip, new LinearLayout.LayoutParams(-1, -2));
+        }
         Motion.noFocusHighlight(storeBody);
     }
 
@@ -965,7 +982,7 @@ final class Remote extends FrameLayout {
                     m.playSfx(SoundEngine.MOVE);
                     syncStoreSelection(1);
                 } else {
-                    focusButton(0);
+                    focusButton(storeSlot == 3 && canAccept() ? actionOrder.size() : 0);
                 }
                 return true;
             }
@@ -1087,8 +1104,6 @@ final class Remote extends FrameLayout {
             if (b != null)
                 b.requestFocus();
         }
-        if (storeDeck)
-            rebuildStoreDeck();
         focus();
     }
 

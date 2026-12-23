@@ -1,26 +1,25 @@
-# DuoDeck 2.10.2 · bouw en verificatie
+# DuoShop 0.6.0.1 · bouw en verificatie
 
-De definitieve APK heeft pakketnaam `nl.duodeck`, `versionName 2.10.2`, `versionCode 22`, omvang **2.811.450 bytes** (inclusief adaptief winkeltas-app-icoon, 114 retro console-icoontjes, 7 UI-geluidseffecten en naadloos herhalende OGG Vorbis achtergrondmuziek) en dezelfde persoonlijke ondertekeningssleutel als 1.0 t/m 2.10.1 (`a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d`, APK Signature Scheme v3). De SHA-256 van `dist/DuoDeck.apk` is `c8016a925ad8fff9ce08fe0ff35ac8544b51f05118c715d284a4fae00d27fb0f`.
+De definitieve APK heeft pakketnaam `nl.duodeck`, app-naam **DuoShop**, `versionName 0.6.0.1`, `versionCode 23`, omvang **2.815.546 bytes** (inclusief adaptief winkeltas-app-icoon, 114 retro console-icoontjes, 7 UI-geluidseffecten en naadloos herhalende OGG Vorbis achtergrondmuziek) en dezelfde persoonlijke ondertekeningssleutel als 1.0 t/m 2.10.2 (`a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d`, APK Signature Scheme v3). De SHA-256 van `dist/DuoDeck.apk` is `a5e563b7813ca1d35292a8d483e54949c2cabec8ebe8f5dfea8b843263e80d31`.
 
 [Manifest](tests/manifest.txt) · [Ondertekening](tests/ondertekening.txt) · [Installatievergelijking](tests/update.txt) · [BlueRoms-checks](tests/BlueRomsChecks.java) · [PlatformChecks](tests/PlatformChecks.java) · [Hoofdtest](tests/Checks.java) · [Schermmodus](tests/ScreenChecks.java) · [Telefoon](tests/PhoneChecks.java) · [Winkel en bronnen](tests/StoreChecks.java) · [Opslag](tests/Advanced.java) · [WebDAV](tests/DavChecks.java)
 
-## Android 16 verificatiematrix (`c8016a92…`)
+## Android 16 verificatiematrix (`a5e563b7…`)
 
 | Proef | Resultaat |
 | --- | --- |
-| Twee displays (`Deck36`, `emulator-5676`) | **OK 516 tests** (`-e flow yes -e dual yes -e bluelive yes -e github yes`), inclusief **5-rij `Instellingen` met `Bronnen`-tabblad** (*BlueRoms*, *Retrostic*, *Internet Archive* toggles), **Retrostic & Internet Archive (FMHY) unit-checks & lazy directe ZIP-resolutie**, **nul-flits in-place Favorieten toggle**, **cinematische `MediaLightbox` met `L1`/`R1`/D-pad/`B`**, **2-schermen combo `LoadingOverlay` (die ook `second.refresh()` overleeft)**, **opgetilde goud-witte `B Terug ↔ A Bevestigen` focusrand**, **34-console `L1`/`R1`-cyclus**, **`L2`/`R2` naast het spellenraster**, **60/120Hz `ListGlide`-scrolling**, 5 live BlueRoms-checks én live tokenloze GitHub-OTA-check. |
-| Eén display (`Deck36`, `emulator-5676`) | **OK 489 tests** (`-e flow yes -e bluelive yes`, tweede virtuele display verwijderd; live GitHub-OTA op dezelfde binary bevestigd in de Dual-run). Bevestigt volledige werking van enkel scherm, `SoloLoaderView`, `MediaLightbox`, `ListGlide`, `Bronnen`-toggles, live BlueRoms en SAF-opslag. |
+| Twee displays (`Deck36`, `emulator-5676`) | **OK 529 tests** (`-e flow yes -e dual yes -e bluelive yes -e github yes`), inclusief **Store Command Deck `Map & opties` → `DPAD_LEFT` → `Spelinfo`** echte asynchrone regressietest, **`OwnedRoms` SAF-scanner & titelnormalisatie (zonder sequel-botsingen)**, **bron op downloadknop (`Via BlueRoms`) & opt-in `Bron kiezen bij downloaden` (`Kies bron`)**, **4-delige updater-versievergelijking (`0.6.0.1 < 0.6.0.2 < 0.6.1.0`)**, **uniforme `DuoShop › <Sectie>` bovenbalk met winkeltaslogo & ontbrekende-setup-only chips**, **speelse spel-laadanimatie (`drawGameParade`)**, 5 live BlueRoms-checks én live tokenloze GitHub-OTA-check. |
+| Eén display (`Deck36`, `emulator-5676`) | **OK 495 tests** (`-e flow yes -e bluelive yes`, tweede virtuele display verwijderd; live GitHub-OTA op dezelfde binary bevestigd in de Dual-run). Bevestigt volledige werking van enkel scherm, links-naar-rechts bovenbalkfocus, `SoloPage` zonder `Kies bron`-botsing, `OwnedRoms`, live BlueRoms en SAF-opslag. |
 | Telefoon (`DuoSolo26`, `emulator-5680`) | **OK 22 tests** (`-e phone yes`) op 1080 × 2400 portret: `ChipBar`, 2-koloms `Raster` & 1-koloms `Rij`, `SoloPage` `RowHolder`-recycling + touch-safe `ListGlide`, 1-scherm TorBox API-sleutelwizard (`FLAG_SECURE`), rotatie en lange lijsten. |
-| Pakket- & scriptchecks | `tests/pakket.py`: **OK** (115 platformen, 101 ES-DE, 85 DAT-indexen, **114 console-icoontjes**, **8 ongecomprimeerde audio-assets (`ZIP_STORED`)**, nul Windows-backslashes in de APK ZIP-directory, uitsluitend `Chakra Petch`). `install/overdracht.py --selftest`: **OK**. `zipalign -c -P 16 -v 4`: **OK**. |
+| Pakket- & scriptchecks | `tests/pakket.py`: **OK** (115 platformen, 101 ES-DE, 85 DAT-indexen, **114 console-icoontjes**, **8 ongecomprimeerde audio-assets (`ZIP_STORED`)**, nul Windows-backslashes in de APK ZIP-directory, uitsluitend `Chakra Petch`, `0.6.0.1` / `versionCode 23`). `install/overdracht.py --selftest`: **OK**. `zipalign -c -P 16 -v 4`: **OK**. |
 
-## Visueel gecontroleerde schermopnamen (2.10.2)
+## Visueel gecontroleerde schermopnamen (0.6.0.1)
 
-- **Duo 2-schermen combo laadscherm (boven + onder tegelijk)**: zwevende blauwe retro ROM-cartridge met 4-kleuren sonar en neergaande lichtstraal op het bovenscherm + bijpassende opvangstraal, gloeiend gouden pakketje, verende **DuoDeck-winkeltas** en komeetbalk op het onderscherm
-- **Duo `MediaLightbox` fotoviewer (boven)**: volledig scherm donker theater, haarscherpe screenshot, zijpijlen, teller + sluitknop en klikbare/scrollbare filmstrip onderaan
-- **Duo `Store Command Deck` (onder) + Spelpagina (boven)**: alles past strak zonder scrollen in één beeld, inclusief gouden focusrand op de hoofdknop
-- **Duo `Instellingen` & `Bronnen` (boven + onder)**: alle 5 instellingenrijen passen zonder scrollen; `Bronnen` toont `BR`/`RS`/`IA`-badges met groene `Aan` / grijze `Uit`-pillen en consistente 24-consoletelling
-- **Duo-startscherm (onder)**: zijwaartse paginaknoppen naast de spellen (weg van de onderste dock), holle viewfinder-cursor en compacte 5-tab dock
-- **Duo `Downloads` (onder)**: symmetrische randen, console-icoontjes en hoog-contrast rode verwijderactie zonder afknippen
+- **Duo Home (`DuoShop › Winkel`, boven)**: scherp winkeltaslogo + `DuoShop › Winkel`, geen overbodige `"Uitgave"`-pil of groene vinkjes, uitsluitend nuttige status- en opslaginfo
+- **Duo Speldetail (`DuoShop › PlayStation 2`, boven + onder)**: bestandsformaatpil (`7Z`), rustige genre/jaar-regel, 3 screenshots, **`Via BlueRoms · 1× TorBox`** op de downloadknop en gouden focus op **`Spelinfo`** na echte hardware-`DPAD_LEFT` vanaf **`Map & opties`**
+- **Duo `Systemen` (`DuoShop › Systemen`, boven + onder)**: uniforme bovenbalk gelijk aan de startpagina, nul `"1 spel geladen"`-ruis, nul afgeknipte tekst
+- **Duo `Instellingen › Bronnen` (onder)**: alle 5 rijen passen zonder scrollen inclusief `Bron kiezen bij downloaden · Uit`
+- **Duo spel-laadanimatie (`drawGameParade`, onder)**: 3 vrolijke tuimelende retro-cartridges springend in de verende **DuoShop-winkeltas** met sterrenvonkjes
 
 ## Grenzen van de proef
 

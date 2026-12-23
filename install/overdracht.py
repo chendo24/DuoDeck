@@ -89,18 +89,18 @@ def window():
     ips = sorted({item[4][0] for item in socket.getaddrinfo(socket.gethostname(), 0, socket.AF_INET)
                   if local(item[4][0])}, key=lambda ip: not ip.startswith("192.168."))
     app = tk.Tk()
-    app.title("DuoDeck  •  APK naar je Retroid")
+    app.title("DuoShop  •  APK naar je Retroid")
     app.configure(bg="#f2f9fb", padx=28, pady=18)
     app.resizable(False, False)
     if not ips:
         app.withdraw()
-        messagebox.showwarning("DuoDeck", "Geen privénetwerk gevonden. Gebruik wifi of kopieer dist/DuoDeck.apk via USB.")
+        messagebox.showwarning("DuoShop", "Geen privénetwerk gevonden. Gebruik wifi of kopieer dist/DuoDeck.apk via USB.")
         return
     def label(value, size=11, color="#20314a"):
         w = tk.Label(app, text=value, fg=color, bg="#f2f9fb", font=("Segoe UI", size), pady=4)
         w.pack()
         return w
-    label("DuoDeck  •  2.10.1", 22, "#00786c").configure(font=("Segoe UI", 22, "bold"))
+    label("DuoShop  •  0.6.0.1", 22, "#00786c").configure(font=("Segoe UI", 22, "bold"))
     label("Verbind de Retroid met hetzelfde vertrouwde thuisnetwerk.\nAlleen de APK wordt tien minuten gedeeld via lokaal HTTP.")
     chosen = tk.StringVar(value=ips[0])
     if len(ips) > 1:

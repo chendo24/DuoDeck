@@ -70,7 +70,8 @@ final class SoloPage extends LinearLayout {
         parent = (ViewGroup) list.getParent();
         spec = list.getLayoutParams();
         index = parent.indexOfChild(list);
-        game = m.currentGame != null && !"Kies bestand".equals(m.currentTitle);
+        game = m.currentGame != null && !"Kies bestand".equals(m.currentTitle)
+                && !"Kies bron".equals(m.currentTitle);
         int selected = list.getSelectedItemPosition() >= 0 ? list.getSelectedItemPosition()
                 : m.nav.page != null ? m.nav.page.row : m.option;
         setWillNotDraw(false);
@@ -551,7 +552,7 @@ final class SoloPage extends LinearLayout {
             };
             cta.addView(glyph, ui.dp(24), ui.dp(24));
 
-            TextView ctaLabel = ui.label(isSaved ? "Opgeslagen op apparaat" : action, black, 17, WHITE);
+            TextView ctaLabel = ui.label(isSaved ? "Al in je ROM-map" : action, black, 17, WHITE);
             ctaLabel.setGravity(Gravity.CENTER);
             ctaLabel.setPadding(ui.dp(10), 0, ui.dp(6), 0);
             ctaLabel.setSingleLine(true);

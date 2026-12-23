@@ -63,7 +63,7 @@ final class Platforms {
                         }));
                     if (i == 5)
                         m.confirm("ROM-mappen",
-                                "Wijs ROMs aan als hoofdmap. Standaard volgt DuoDeck precies de bekende "
+                                "Wijs ROMs aan als hoofdmap. Standaard volgt DuoShop precies de bekende "
                                         + "ES-DE-submappen die daarin staan, zoals nds, gba, n3ds en psx. "
                                         + "Zet je hoofdmap volgen uit, dan kies je platformen zelf en kunnen "
                                         + "ontbrekende mappen bij het opslaan worden gemaakt.\n\n"
@@ -231,7 +231,7 @@ final class Platforms {
             return;
         }
         labels.add("Zoek systeem" + (query.isEmpty() ? "" : "   ·   " + query)
-                + "\nZoek op naam, afkorting of map. Bijvoorbeeld nds, psx of N64.");
+                + "\nZoek op naam of afkorting, bijv. N64 of PS2.");
         actions.add(() -> m.input("Zoek systeem", query, "Bijvoorbeeld nds of PS2", false, this::browse));
         if (!query.isEmpty()) {
             labels.add("Alle zichtbare systemen");
@@ -248,10 +248,11 @@ final class Platforms {
         }
         sortCodes(codes, query, counts);
         for (String code : codes) {
-            int count = counts.getOrDefault(code, 0);
-            String note = count > 0
-                    ? count + (count == 1 ? " spel geladen" : " spellen geladen") + "  ·  " + subfolder(m.prefs, code)
-                    : "Map: " + subfolder(m.prefs, code);
+            int owned = m.ownedCount(code);
+            String dir = subfolder(m.prefs, code);
+            String note = owned > 0
+                    ? owned + (owned == 1 ? " spel in je map" : " spellen in je map") + "  ·  " + dir
+                    : "Map: " + dir;
             labels.add(label(code) + "\n" + note);
             actions.add(() -> m.changeFilter(code));
         }
@@ -405,7 +406,7 @@ final class Platforms {
                         + (!folderKnown ? "Alleen metadata · nog geen bekende systeemmap voor downloads."
                                 : s.ext.isEmpty() ? "Alleen archiefopslag"
                                         : String.join(", ", new TreeSet<>(s.ext)) + " en archieven")
-                        + "\n\nOpslag is geen garantie voor emulatie. DuoDeck voert niets uit.",
+                        + "\n\nOpslag is geen garantie voor emulatie. DuoShop voert niets uit.",
                 "Sluiten", () -> {}));
         if (m.prefs.contains("map." + code)) {
             opts.add("Eigen map loskoppelen\nBestanden blijven staan");

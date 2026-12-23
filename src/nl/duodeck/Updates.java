@@ -78,7 +78,7 @@ final class Updates {
         Release(JSONObject j) throws Exception {
             tag = j.getString("tag_name");
             require(!j.getBoolean("draft") && !j.getBoolean("prerelease")
-                            && tag.matches("v[0-9]{1,5}(\\.[0-9]{1,5}){1,2}"),
+                            && tag.matches("v[0-9]{1,5}(\\.[0-9]{1,5}){1,3}"),
                     "Geen stabiele release.");
             notes = formatNotes(j.optString("body", ""));
             JSONArray assets = j.getJSONArray("assets");
@@ -104,7 +104,8 @@ final class Updates {
         }
         boolean newer(String installed) {
             String[] a = tag.substring(1).split("\\."), b = installed.split("-", 2)[0].split("\\.");
-            for (int i = 0; i < 3; i++) {
+            int len = Math.max(a.length, b.length);
+            for (int i = 0; i < len; i++) {
                 int x = i < a.length ? Integer.parseInt(a[i]) : 0,
                     y = i < b.length ? Integer.parseInt(b[i]) : 0;
                 if (x != y)
@@ -159,7 +160,7 @@ final class Updates {
             require(r.status == 200 && r.type.equals("application/json"),
                     token == null || token.isEmpty()
                             ? "Kan updates op GitHub nu niet ophalen. Probeer later opnieuw."
-                            : "Controleer je GitHub-token en toegang tot DuoDeck.");
+                            : "Controleer je GitHub-token en toegang tot DuoShop.");
             return new JSONObject(new String(read(r.in, MB), "UTF-8"));
         }
     }
@@ -286,7 +287,7 @@ final class Updates {
                 m.doWork("Controleren op updates…", "Nieuwste release ophalen van GitHub",
                         () -> latest(m.net, token(m)), r -> {
                     boolean upgrade = r.newer(version);
-                    m.confirm(upgrade ? "DuoDeck " + r.tag + " beschikbaar" : "Geen nieuwere versie",
+                    m.confirm(upgrade ? "DuoShop " + r.tag + " beschikbaar" : "Geen nieuwere versie",
                             "Geïnstalleerd   " + version + "\nStabiel   " + r.tag
                                     + Main.size(r.apk.getLong("size")) + "\n\n" + r.notes,
                             upgrade ? "Downloaden" : "Sluiten", () -> {
@@ -315,7 +316,7 @@ final class Updates {
     static void fetch(Main m, Release r) {
         if (!m.getPackageManager().canRequestPackageInstalls()) {
             m.confirm("Installatierecht nodig",
-                    "Sta updates door DuoDeck toe en kies daarna opnieuw Controleren op updates.",
+                    "Sta updates door DuoShop toe en kies daarna opnieuw Controleren op updates.",
                     "Instellingen", () -> {
                         try {
                             m.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -334,7 +335,7 @@ final class Updates {
                 return;
             }
             AlertDialog d = m.show(
-                    m.dialog("DuoDeck " + r.tag)
+                    m.dialog("DuoShop " + r.tag)
                             .setMessage(
                                     "SHA-256, versie en ondertekening kloppen. Open de Android-installatie?")
                             .setPositiveButton("Installeren",
