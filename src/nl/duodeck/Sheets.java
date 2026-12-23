@@ -36,6 +36,11 @@ final class Sheets {
         if (k.startsWith("consoleroms")) return "badge:CR";
         if (k.startsWith("retrostic")) return "badge:RS";
         if (k.startsWith("ps2 chd")) return "badge:PC";
+        if (k.startsWith("real-debrid")) return "badge:RD";
+        if (k.startsWith("alldebrid")) return "badge:AD";
+        if (k.startsWith("direct (turbo")) return "download";
+        if (k.startsWith("automatisch")) return "star";
+        if (k.startsWith("methode kiezen")) return "menu";
         if (k.startsWith("sorteren") || k.startsWith("populair") || k.startsWith("naam (")
                 || k.startsWith("kleinste") || k.startsWith("grootste") || k.startsWith("genre")
                 || k.startsWith("filter") || k.startsWith("alle filters")) return "menu";
@@ -108,7 +113,10 @@ final class Sheets {
             case "badge:BR":
                 return 0xff1c5bd6;
             case "badge:RS":
+            case "badge:RD":
                 return 0xff0f9d6e;
+            case "badge:AD":
+                return 0xffd97706;
             case "badge:IA":
                 return 0xff4f46e5;
             case "check":
@@ -359,8 +367,8 @@ final class Sheets {
             list.setPadding(dp(12), dp(6), dp(12), dp(6));
             list.setClipToPadding(false);
             list.setVerticalScrollBarEnabled(true);
-            list.setVerticalFadingEdgeEnabled(true);
-            list.setFadingEdgeLength(dp(20));
+            list.setVerticalFadingEdgeEnabled(false);
+            list.setSoundEffectsEnabled(false);
             Motion.tuneScroll(list);
             list.setDividerHeight(dp(1));
             list.post(() -> {
@@ -394,6 +402,7 @@ final class Sheets {
                 }
             }
             btn.setStateListAnimator(null);
+            btn.setSoundEffectsEnabled(false);
             btn.setAllCaps(false);
             btn.setTypeface(black);
             btn.setTextSize(14);

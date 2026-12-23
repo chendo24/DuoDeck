@@ -19,9 +19,10 @@ DuoShop (pakket nl.duodeck) release-installaties op Android 16 AVD
 2.10.2  Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 0.6.0.1 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 0.6.0.2 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+0.7.0.0 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 
-Definitieve build 0.6.0.2:
-SHA-256 van dist/DuoDeck.apk  bec76f7a13c10d6dbcf9f737c56b05cc3254e04c7c23e265081b49540819eea6
-Android 16 via adb install -r  versionName 0.6.0.2  versionCode 24  (3.540.538 bytes)
-Uitlijning 16 KiB (zipalign -c -P 16 -v 4), voorwaartse ZIP-paden (0 backslashes) en APK Signature Scheme v3 gecontroleerd.
-Suites op definitieve build: Deck36 dual OK 546 tests (incl. 5 ROM-bronnen BlueRoms/HexRom/ConsoleROMs/Retrostic/PS2 CHD, native 7Z-extractie + SAF-readback, Retro/Xbox dynamische knoppenindeling, Sorteren & filteren, multi-game downloadQueue, TorBox seeders/peers/slots, Rij-modus R1/L1 regressie, Duo controller-toetsenbord, OwnedRoms, live BlueRoms & live GitHub-OTA), Deck36 single OK 509 tests, DuoSolo26 phone OK 22 tests.
+Definitieve build 0.7.0.0:
+SHA-256 van dist/DuoDeck.apk  77220d5ff89b33eaa9af0bf9cba17a7651ed1160c840db8d3f32713f3ec7c125
+Android 16 via adb install -r  versionName 0.7.0.0  versionCode 25  (35.505.879 bytes / 33,86 MB)
+Uitlijning 16 KiB (zipalign -c -P 16 4), native C++ 7-Zip .so (arm64-v8a & x86_64, ZIP_STORED), voorwaartse ZIP-paden (0 backslashes) en APK Signature Scheme v3 gecontroleerd.
+Suites op definitieve build: Deck36 dual OK 609 tests (incl. native C++ 7-Zip + zero-copy localFile SAF-readback, DirectDownloader, RealDebrid, AllDebrid, DownloadMethod, persistente DownloadQueue + Store wachtrij zonder 'Al een download bezig', 6-rijen Instellingen, behoud spelhoes op voltooide downloads, Duo toetsenbord X/Y/R1/L1/L2/B, 5 ROM-bronnen, OwnedRoms, live BlueRoms & live GitHub-OTA), Deck36 single OK 521 tests, DuoSolo26 phone OK 22 tests (totaal 1.152/1.152 geslaagd).

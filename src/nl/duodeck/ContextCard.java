@@ -116,7 +116,9 @@ final class ContextCard extends View {
                 }
             }
         } else if (title.equals("Instellingen")) {
-            String[] tips = {m.vault.has(Vault.ACCOUNT) ? "TorBox · " + m.links.status() : "Koppel TorBox direct in DuoShop",
+            String[] tips = {
+                    DownloadMethod.summary(DownloadMethod.current(m.prefs)),
+                    DownloadMethod.linkedSummary(m.vault),
                     m.activeRomSummary(),
                     m.prefs.contains("map." + Systems.ROOT)
                             ? m.visibleActiveSystems().size() + " consoles"
@@ -125,6 +127,22 @@ final class ContextCard extends View {
                     "DuoShop   ·   " + Updates.version(m)};
             if (n < tips.length)
                 hint = tips[n];
+        } else if (title.equals("Downloadmethode")) {
+            hint = action.startsWith("Automatisch")
+                    ? "Kiest vanzelf de snelste optie: Direct Turbo HTTPS of gecachete cloud."
+                    : action.startsWith("Direct")
+                            ? "4 parallelle HTTPS-stromen met automatisch hervatten — geen account nodig."
+                    : action.startsWith("TorBox")
+                            ? "Downloads via TorBox cloud-CDN met cache, seeders en slot-telling."
+                    : action.startsWith("Real-Debrid")
+                            ? "Grootste torrent-cache voor snelle cloud-downloads van zeldzame ROM's."
+                    : action.startsWith("AllDebrid")
+                            ? "Snelle Europese cloud-debrid voor magnets en directe links."
+                    : "Zet aan om bij elke game zelf een downloadmethode te kiezen.";
+        } else if (title.equals("Cloud-accounts")) {
+            hint = action.startsWith("TorBox") ? "Koppel, controleer of ontkoppel je TorBox-account."
+                    : action.startsWith("Real-Debrid") ? "Koppel Real-Debrid in 10 sec via je API-token."
+                    : "Koppel AllDebrid in 10 sec via je API-sleutel.";
         } else if (title.equals("Bronnen")) {
             hint = action.startsWith("BlueRoms") ? BlueRoms.PLATFORMS.size() + " consoles · Covers, screenshots & hoge snelheid"
                     : action.startsWith("HexRom") ? "3DS, Wii, GameCube, PS2, PSP, GBA, N64 en meer · directe ZIP"
@@ -243,10 +261,10 @@ final class ContextCard extends View {
         lines(c, heading, x, h * .515f, w * .74f, h * .14f, 28, 2, ink, display);
         lines(c, detail, x, h * (hint.isEmpty() ? .70f : .665f), w * .70f, h * .15f, 17f, 3, soft, body);
         if (!hint.isEmpty()) {
-            RectF pillRect = new RectF(x - w * .34f, h * .775f, x + w * .34f, h * .87f);
+            RectF pillRect = new RectF(x - w * .39f, h * .765f, x + w * .39f, h * .882f);
             c.drawRoundRect(pillRect, 14, 14, fill(mix(surface, color, night ? .20f : .11f)));
             stroke(c, pillRect, 14, 1f, mix(border, color, .35f));
-            text(c, hint, x, h * .822f, 13.5f, w * .62f, night ? ink : NAVY, bold, true);
+            lines(c, hint, x, h * .824f, w * .72f, h * .10f, 13f, 2, night ? ink : NAVY, bold);
         }
     }
 }

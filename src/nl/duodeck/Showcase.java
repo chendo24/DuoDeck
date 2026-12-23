@@ -101,7 +101,10 @@ final class Showcase {
         if (hits != null)
             hits.crumb.set(10, 4, w * .48f, 44);
 
-        boolean linked = m.vault.has(Vault.ACCOUNT);
+        boolean cloudLinked = DownloadMethod.hasAnyCloud(m.vault);
+        String dlMethod = DownloadMethod.current(m.prefs);
+        boolean needCloudChip = !cloudLinked && !DownloadMethod.AUTO.equals(dlMethod)
+                && !DownloadMethod.DIRECT.equals(dlMethod);
         boolean hasRoot = m.prefs.contains("map." + Systems.ROOT);
         boolean showFavKey = g != null && (m.controls.pad || m.dual());
         float rightEdge = w - (g == null ? 16 : showFavKey ? 68 : 44);
@@ -109,7 +112,7 @@ final class Showcase {
         measureP.setTypeface(bold);
         measureP.setTextSize(10.8f);
 
-        // Show setup chips ONLY when missing (never shout redundant green "done" badges!)
+        // Show setup chips ONLY when actually needed (never nag for TorBox when Direct/Auto works out of the box!)
         if (!hasRoot) {
             String mapTxt = "ROM-map kiezen";
             float mapW = measureP.measureText(mapTxt) + 20;
@@ -122,8 +125,8 @@ final class Showcase {
                 hits.map.set(mapLeft - 4, 4, rightEdge + 4, 44);
             rightEdge = mapLeft - 8;
         }
-        if (!linked) {
-            String tbTxt = "TorBox koppelen";
+        if (needCloudChip) {
+            String tbTxt = DownloadMethod.shortBadge(dlMethod) + " koppelen";
             float tbW = measureP.measureText(tbTxt) + 20;
             float tbLeft = rightEdge - tbW;
             drawChip(c, tbTxt, tbLeft, 24, 22,
@@ -134,8 +137,8 @@ final class Showcase {
                 hits.torbox.set(tbLeft - 4, 4, rightEdge + 4, 44);
             rightEdge = tbLeft - 8;
         }
-        // When setup is complete, show calm, genuinely helpful free storage space on the ROM device!
-        if (linked && hasRoot) {
+        // When setup is ready, show calm, genuinely helpful free storage space on the ROM device!
+        if (!needCloudChip && hasRoot) {
             String free = m.freeSpaceLabel();
             if (!free.isEmpty()) {
                 float fw = measureP.measureText(free) + 20;

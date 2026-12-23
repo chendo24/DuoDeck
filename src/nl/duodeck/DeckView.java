@@ -785,13 +785,17 @@ final class DeckView extends FrameLayout {
             c.drawRoundRect(statusBox, 12, 12,
                     fill(err ? (night ? 0xff42281a : 0xfffff4d7) : (night ? 0xff1b2438 : WHITE)));
             stroke(c, statusBox, 12, 1f, err ? (night ? 0xffb45309 : 0xfff59e0b) : (night ? 0xff2b3854 : 0x33ffffff));
-            icon(c, m.job == null ? "info" : "download", 205, 24.5f, 17,
+            icon(c, !m.hasActiveDownload() ? "info" : "download", 205, 24.5f, 17,
                     err ? (night ? 0xfffcd34d : 0xff92400e) : tint);
-            text(c, banner, 220, Transfer.current == null ? 24.5f : 21, 12.5f, width - 242, ink, bold, false);
-            if (Transfer.current != null) {
+            BackgroundRunner.Active bgAct = BackgroundRunner.active;
+            boolean hasProg = Transfer.current != null || bgAct != null;
+            int progPct = Transfer.current != null ? Transfer.current.progress
+                    : bgAct != null ? bgAct.progress : 0;
+            text(c, banner, 220, hasProg ? 21 : 24.5f, 12.5f, width - 242, ink, bold, false);
+            if (hasProg) {
                 float track = width - 250;
                 pill(c, 219, 32, track, 3, 2, button);
-                pill(c, 219, 32, track * Transfer.current.progress / 100f, 3, 2, tint);
+                pill(c, 219, 32, track * Math.max(2, progPct) / 100f, 3, 2, tint);
             }
             if (m.topFocus == 1)
                 headerFocusRing(c, statusBox, 12);
@@ -1107,12 +1111,13 @@ final class DeckView extends FrameLayout {
                     stroke(c, rim, 13.8f, 1.8f, night ? WHITE : SEA);
                 }
             }
-            int fg = hot ? WHITE : activeSection ? tint : soft;
-            icon(c, tools[i], x, y - 9, 20f, fg);
-            if (i == 3 && m.job != null)
+            int iconFg = hot ? WHITE : activeSection ? tint : soft;
+            int labelFg = hot ? (night ? WHITE : SEA) : activeSection ? tint : soft;
+            icon(c, tools[i], x, y - 9, 20f, iconFg);
+            if (i == 3 && m.hasActiveDownload())
                 c.drawCircle(x + 12, y - 16, 4.5f, fill(GOLD));
             text(c, names[i], x, y + 15, 11f, dockStep - 4,
-                    fg, hot || activeSection ? black : bold, true);
+                    labelFg, hot || activeSection ? black : bold, true);
             x += dockStep;
         }
         if (listScroll())

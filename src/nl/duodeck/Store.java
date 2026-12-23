@@ -39,7 +39,8 @@ final class Store {
         return Main.live == m && m.current == dialog && dialog != null && dialog.isShowing();
     }
     boolean assigned() {
-        return m.job != null && m.job.key.equals(base.key());
+        return (m.job != null && m.job.key.equals(base.key()))
+                || BackgroundRunner.isActiveKey(base.key());
     }
     boolean hasSources() {
         return m.libraryEnabled() || m.links.count(false) + m.links.count(true) + m.activeRomSourceCount() > 0;
@@ -377,10 +378,13 @@ final class Store {
                 return oe.folder;
             return "In je ROM-map";
         }
-        String system = assigned() ? m.job.system : base.system;
+        String system = assigned()
+                ? (m.job != null ? m.job.system
+                        : BackgroundRunner.active != null ? BackgroundRunner.active.entry.system : base.system)
+                : base.system;
         String where;
-        if (!m.vault.has(Vault.ACCOUNT))
-            where = "Eenmalig inloggen in DuoShop";
+        if (selected != null && DownloadMethod.needsAccount(DownloadMethod.current(m.prefs), selected, m.vault))
+            where = "Eenmalig koppelen in DuoShop";
         else if (system.equals(Systems.UNKNOWN))
             where = "Kies bij Download het juiste systeem";
         else if (!m.prefs.contains("map." + system) && !m.prefs.contains("map." + Systems.ROOT))
@@ -395,23 +399,43 @@ final class Store {
         return selected != null ? provider(selected) : provider(edition);
     }
     String downloadSubtitle() {
-        if (assigned())
-            return m.job.retry ? m.job.status : "Bekijk voortgang";
+        if (assigned()) {
+            BackgroundRunner.Active bg = BackgroundRunner.active;
+            if (bg != null && base.key().equals(bg.entry.key))
+                return bg.methodBadge + " · " + bg.sourceUsed;
+            return m.job != null && m.job.retry ? m.job.status : "Bekijk voortgang";
+        }
         int qPos = m.queueIndex(base.key());
         if (qPos >= 0)
-            return "Wachtrij #" + (qPos + 1) + " · start automatisch zodra actief klaar is";
+            return "Wachtrij #" + (qPos + 1) + " · start automatisch op de achtergrond";
         if (saved()) {
             OwnedRoms.Entry oe = ownedEntry();
             return oe != null && !m.local.contains(base.key())
                     ? "Gevonden in " + oe.folder : destination();
         }
         if (selected != null) {
-            String via = "Via " + provider(selected);
+            String method = DownloadMethod.current(m.prefs);
+            String via;
+            if (selected.ref != null) {
+                via = "Via Mijn bibliotheek · TorBox";
+            } else if (DownloadMethod.isDirectSource(selected)
+                    && (DownloadMethod.AUTO.equals(method) || DownloadMethod.DIRECT.equals(method))) {
+                via = "Direct Turbo · Via " + provider(selected);
+            } else {
+                String badge = DownloadMethod.AUTO.equals(method)
+                        ? (DownloadMethod.hasAnyCloud(m.vault)
+                                ? DownloadMethod.shortBadge(DownloadMethod.preferredCloud(m.prefs, m.vault)) + " / Direct"
+                                : "Direct Turbo")
+                        : DownloadMethod.shortBadge(method);
+                via = "Via " + provider(selected) + " · " + badge;
+            }
             if (m.askSourceOnDownload())
                 via += "  ·  kies bron";
-            if (!m.vault.has(Vault.ACCOUNT))
-                return via + "  ·  1× TorBox";
-            if (m.job != null)
+            if (DownloadMethod.askOnDownload(m.prefs))
+                via += "  ·  kies methode";
+            if (DownloadMethod.needsAccount(method, selected, m.vault))
+                return via + "  ·  1× koppelen";
+            if (m.hasActiveDownload())
                 return via + "  ·  in wachtrij zetten";
             if (!cache.isEmpty())
                 return via + "  ·  " + cache;
@@ -420,8 +444,12 @@ final class Store {
         return message();
     }
     String button() {
-        if (assigned())
-            return m.job.retry ? "Bekijk download" : m.job.status;
+        if (assigned()) {
+            BackgroundRunner.Active bg = BackgroundRunner.active;
+            if (bg != null && base.key().equals(bg.entry.key))
+                return bg.summaryLine();
+            return m.job != null && m.job.retry ? "Bekijk download" : m.job.status;
+        }
         int qPos = m.queueIndex(base.key());
         if (qPos >= 0)
             return "In wachtrij (#" + (qPos + 1) + ")";
@@ -431,11 +459,13 @@ final class Store {
             return "Platform verborgen";
         if (unsupportedBlue())
             return "Alleen info";
-        if (selected != null)
+        if (selected != null) {
+            String method = DownloadMethod.current(m.prefs);
             return !issue.isEmpty() ? "Probeer opnieuw"
-                    : !m.vault.has(Vault.ACCOUNT) ? "Inloggen & Download"
-                    : m.job != null ? "In wachtrij zetten"
+                    : DownloadMethod.needsAccount(method, selected, m.vault) ? "Inloggen & Download"
+                    : m.hasActiveDownload() ? "In wachtrij zetten"
                     : "Download";
+        }
         if (blueLoading)
             return "Spelgegevens laden…";
         if (pending > 0)
@@ -452,8 +482,12 @@ final class Store {
         return g.ref != null ? "Mijn bibliotheek" : g.source;
     }
     String message() {
-        if (assigned())
-            return m.job.retry ? m.job.status : "Bekijk je download of stop de overdracht.";
+        if (assigned()) {
+            BackgroundRunner.Active bg = BackgroundRunner.active;
+            if (bg != null && base.key().equals(bg.entry.key))
+                return bg.methodBadge + " · " + bg.sourceUsed + " · actief op de achtergrond";
+            return m.job != null && m.job.retry ? m.job.status : "Bekijk je download of stop de overdracht.";
+        }
         if (saved())
             return destination() + "\n" + fileLine();
         if (platformBlocked())
@@ -705,20 +739,56 @@ final class Store {
     void startChosenDownload(boolean allowSourcePrompt) {
         if (selected == null)
             return;
-        if (m.job != null) {
-            m.confirm("Al een download bezig",
-                    "DuoShop is nu bezig met:\n" + m.job.title + "\n\n"
-                            + "Wacht tot deze klaar is of bekijk de voortgang bij Downloads.",
-                    "Naar Downloads", m::downloads);
+        if (m.queueIndex(base.key()) >= 0) {
+            m.downloads();
             return;
         }
-        if (!m.vault.has(Vault.ACCOUNT)) {
-            m.account(() -> {
+        if (allowSourcePrompt && DownloadMethod.askOnDownload(m.prefs) && selected.ref == null) {
+            chooseMethodToDownload(allowSourcePrompt);
+            return;
+        }
+        continueWithMethod(DownloadMethod.current(m.prefs), allowSourcePrompt);
+    }
+    void chooseMethodToDownload(boolean allowSourcePrompt) {
+        List<String> opts = new ArrayList<>();
+        List<String> methods = new ArrayList<>();
+        opts.add("Automatisch (Aanbevolen)\nSnelste route: Direct Turbo HTTPS of gecachete cloud");
+        methods.add(DownloadMethod.AUTO);
+        opts.add("Direct (Turbo HTTPS)\nGeen account nodig · 4-stromen + hervatten");
+        methods.add(DownloadMethod.DIRECT);
+        opts.add("TorBox   ·   " + (m.vault.has(Vault.ACCOUNT) ? "Gekoppeld" : "Koppelen")
+                + "\nVia TorBox cloud-CDN");
+        methods.add(DownloadMethod.TORBOX);
+        opts.add("Real-Debrid   ·   " + (m.vault.has(Vault.REAL_DEBRID) ? "Gekoppeld" : "Koppelen")
+                + "\nVia Real-Debrid (grootste torrent-cache)");
+        methods.add(DownloadMethod.REAL_DEBRID);
+        opts.add("AllDebrid   ·   " + (m.vault.has(Vault.ALL_DEBRID) ? "Gekoppeld" : "Koppelen")
+                + "\nVia AllDebrid cloud");
+        methods.add(DownloadMethod.ALL_DEBRID);
+        m.page("Kies downloadmethode", opts, Collections.emptySet(), i -> {
+            String picked = methods.get(i);
+            continueWithMethod(picked, allowSourcePrompt);
+        }, this::show);
+    }
+    String chosenMethod = "";
+    void continueWithMethod(String method, boolean allowSourcePrompt) {
+        if (selected == null)
+            return;
+        chosenMethod = method;
+        if (DownloadMethod.needsAccount(method, selected, m.vault)) {
+            Runnable resume = () -> {
                 if (m.store == this) {
                     show();
-                    startChosenDownload(allowSourcePrompt);
+                    continueWithMethod(method, allowSourcePrompt);
                 }
-            });
+            };
+            if (DownloadMethod.REAL_DEBRID.equals(method)) {
+                TorBoxSetup.openDebrid(m, "Real-Debrid", RealDebrid.TOKEN_URL, Vault.REAL_DEBRID, 0xff22a06b, resume);
+            } else if (DownloadMethod.ALL_DEBRID.equals(method)) {
+                TorBoxSetup.openDebrid(m, "AllDebrid", AllDebrid.KEY_URL, Vault.ALL_DEBRID, 0xffd97706, resume);
+            } else {
+                m.account(resume);
+            }
             return;
         }
         if (allowSourcePrompt && m.askSourceOnDownload()) {
@@ -881,7 +951,10 @@ final class Store {
         m.versions = list;
     }
     void begin(String system) {
-        if (m.store != this || !m.vault.has(Vault.ACCOUNT))
+        if (m.store != this)
+            return;
+        String method = chosenMethod.isEmpty() ? DownloadMethod.current(m.prefs) : chosenMethod;
+        if (DownloadMethod.needsAccount(method, selected, m.vault))
             return;
         if (m.queueIndex(base.key()) >= 0) {
             m.downloads();
@@ -914,11 +987,31 @@ final class Store {
             romSha1 = edition.sha1;
         boolean approx = selected.blue != null || selected.hexrom != null
                 || selected.consoleroms != null || selected.retrostic != null || selected.ps2chd != null;
-        if (m.job != null) {
-            int pos = m.enqueueDownload(selected, base.title, system, base.key(), approx, romSha1);
+        // If another download is active -> ALWAYS enqueue cleanly into persistent DownloadQueue!
+        if (m.hasActiveDownload()) {
+            int pos = m.enqueueDownload(selected, base.title, system, base.key(), method, approx, romSha1);
             m.playSfx(SoundEngine.FAV_ON);
             m.toast(Scene.displayTitle(base) + " in wachtrij (#" + pos + ")");
             show();
+            return;
+        }
+        // On real device HTTPS (or Direct / Real-Debrid / AllDebrid methods): run inside autonomous
+        // ForegroundService + UIDT BackgroundRunner so downloads, extraction & queue survive Home & swipe-away!
+        boolean useBgEngine = m.net.transport == Net.HTTPS
+                || DownloadMethod.DIRECT.equals(method)
+                || DownloadMethod.REAL_DEBRID.equals(method)
+                || DownloadMethod.ALL_DEBRID.equals(method)
+                || DownloadMethod.isDirectSource(selected);
+        if (useBgEngine) {
+            final String pinnedSha1 = romSha1;
+            m.notificationOption(() -> {
+                if (m.store != this && Main.live != m)
+                    return;
+                m.enqueueDownload(selected, base.title, system, base.key(), method, approx, pinnedSha1);
+                m.playSfx(SoundEngine.SELECT);
+                if (m.store == this && visible())
+                    refresh();
+            });
             return;
         }
         Main.Job task = m.new Job(selected);

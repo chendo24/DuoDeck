@@ -28,8 +28,8 @@ final class ChipBar extends HorizontalScrollView {
         super(c);
         m = owner;
         setHorizontalScrollBarEnabled(false);
-        setHorizontalFadingEdgeEnabled(true);
-        setFadingEdgeLength(dp(26));
+        setHorizontalFadingEdgeEnabled(false);
+        setSoundEffectsEnabled(false);
         setSmoothScrollingEnabled(true);
         setClipToPadding(false);
         setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);

@@ -35,10 +35,12 @@ final class Downloads {
         final boolean queued;
         final int queuePos;
         final int historyIndex;
+        final String methodBadge;
         Game resolved;
 
         Entry(String id, String title, String system, String file, String path, String key,
-                long size, long time, boolean active, boolean queued, int queuePos, int historyIndex) {
+                long size, long time, boolean active, boolean queued, int queuePos, int historyIndex,
+                String methodBadge) {
             this.id = id;
             this.title = title;
             this.system = system;
@@ -51,6 +53,7 @@ final class Downloads {
             this.queued = queued;
             this.queuePos = queuePos;
             this.historyIndex = historyIndex;
+            this.methodBadge = methodBadge == null ? "" : methodBadge;
         }
     }
 
@@ -188,6 +191,9 @@ final class Downloads {
     }
 
     int activeProgressPct() {
+        BackgroundRunner.Active bg = BackgroundRunner.active;
+        if (bg != null)
+            return Math.max(0, Math.min(100, bg.progress));
         Transfer.Task t = Transfer.current;
         if (t != null)
             return Math.max(0, Math.min(100, t.progress));
@@ -208,6 +214,9 @@ final class Downloads {
     }
 
     boolean activeIndeterminate() {
+        BackgroundRunner.Active bg = BackgroundRunner.active;
+        if (bg != null)
+            return bg.progress <= 1 && !bg.phase.startsWith("Downloaden") && !bg.phase.startsWith("Uitpakken");
         Transfer.Task t = Transfer.current;
         if (t != null)
             return false;
@@ -280,25 +289,39 @@ final class Downloads {
 
     private void loadEntries() {
         entries.clear();
-        Main.Job j = m.job;
-        if (j != null) {
+        BackgroundRunner.Active bg = BackgroundRunner.active;
+        if (bg != null) {
+            Entry e = new Entry("active_bg", bg.entry.title, bg.entry.system, bg.fileName,
+                    Systems.path(m.prefs, bg.entry.system), bg.entry.key, bg.totalBytes,
+                    System.currentTimeMillis(), true, false, 0, -1, bg.methodBadge);
+            Game live = resolveGame(bg.entry.key, bg.entry.title, bg.entry.system);
+            e.resolved = (live != null && !live.picture.isEmpty()) ? live : bg.displayGame;
+            if (e.resolved != null)
+                Media.load(m, e.resolved);
+            entries.add(e);
+        } else if (m.job != null) {
+            Main.Job j = m.job;
             Transfer.Task t = Transfer.current;
             String file = t != null ? t.file.name : j.expected;
             long sz = t != null ? t.totalBytes : j.expectedBytes;
             Entry e = new Entry("active", j.title, j.system, file,
-                    Systems.path(m.prefs, j.system), j.key, sz, System.currentTimeMillis(), true, false, 0, -1);
+                    Systems.path(m.prefs, j.system), j.key, sz, System.currentTimeMillis(),
+                    true, false, 0, -1, "TorBox");
             e.resolved = j.game != null ? j.game : resolveGame(j.key, j.title, j.system);
             if (e.resolved != null)
                 Media.load(m, e.resolved);
             entries.add(e);
         }
-        for (int qi = 0; qi < m.downloadQueue.size(); qi++) {
-            Main.QueuedJob qj = m.downloadQueue.get(qi);
-            Entry e = new Entry("queue:" + qj.key, qj.title, qj.system, qj.game.file,
-                    Systems.path(m.prefs, qj.system), qj.key, qj.game.bytes,
-                    System.currentTimeMillis(), false, true, qi + 1, -1);
-            e.resolved = qj.game;
-            Media.load(m, qj.game);
+        List<DownloadQueue.Entry> qList = DownloadQueue.all(m);
+        for (int qi = 0; qi < qList.size(); qi++) {
+            DownloadQueue.Entry qj = qList.get(qi);
+            Entry e = new Entry("queue:" + qj.key, qj.title, qj.system, qj.expectedFile,
+                    Systems.path(m.prefs, qj.system), qj.key, qj.expectedBytes,
+                    qj.addedAt, false, true, qi + 1, -1, DownloadMethod.shortBadge(qj.method));
+            Game live = resolveGame(qj.key, qj.title, qj.system);
+            e.resolved = (live != null && !live.picture.isEmpty()) ? live : qj.toDisplayGame();
+            if (e.resolved != null)
+                Media.load(m, e.resolved);
             entries.add(e);
         }
         try {
@@ -314,8 +337,30 @@ final class Downloads {
                 String k = item.optString("key", "");
                 long sz = item.optLong("size", 0);
                 long tm = item.optLong("time", 0);
-                Entry e = new Entry("hist:" + i + ":" + tm, t, sys, f, p, k, sz, tm, false, false, 0, i);
-                e.resolved = resolveGame(k, t, sys);
+                String pic = item.optString("picture", "");
+                String src = item.optString("source", "");
+                String score = item.optString("score", "");
+                String genre = item.optString("genre", "");
+                String date = item.optString("date", "");
+                String method = item.optString("method", "");
+                Entry e = new Entry("hist:" + i + ":" + tm, t, sys, f, p, k, sz, tm,
+                        false, false, 0, i, method);
+                Game resolved = resolveGame(k, t, sys);
+                // Preserve persisted cover art, score, genre & source even after changing consoles/restarting app!
+                if (resolved == null || (resolved.picture.isEmpty() && !pic.isEmpty())) {
+                    Game rebuilt = new Game(t, sys, src.isEmpty() ? "Downloads" : src);
+                    rebuilt.file = f;
+                    rebuilt.bytes = sz;
+                    rebuilt.picture = pic;
+                    if (!score.isEmpty() || !genre.isEmpty() || !date.isEmpty()) {
+                        BlueRoms.Offer bo = new BlueRoms.Offer(t, sys, "", "", pic, date, score, sz);
+                        if (!genre.isEmpty())
+                            bo.details = new BlueRoms.Details(genre, "", "", score, date, "");
+                        rebuilt.blue = bo;
+                    }
+                    resolved = rebuilt;
+                }
+                e.resolved = resolved;
                 if (e.resolved != null)
                     Media.load(m, e.resolved);
                 entries.add(e);
@@ -332,10 +377,11 @@ final class Downloads {
             if (e.id.equals(expandedId))
                 expandedStillExists = true;
             String sub = e.active ? activeStatusLine()
-                    : e.queued ? "In wachtrij (#" + e.queuePos + ")"
+                    : e.queued ? "Wachtrij #" + e.queuePos
+                            + (e.methodBadge.isEmpty() ? "" : "  ·  " + e.methodBadge)
                             + (e.size > 0 ? Main.size(e.size) : "")
-                            + (e.path.isEmpty() ? "" : "  ·  " + e.path)
-                    : "Opgeslagen ✓" + (e.size > 0 ? Main.size(e.size) : "")
+                    : "Opgeslagen ✓"
+                            + (e.size > 0 ? Main.size(e.size) : "")
                             + (e.path.isEmpty() ? "" : "  ·  " + e.path);
             rows.add(new Row(e, false, "toggle", e.title, sub, "sys:" + e.system,
                     e.active ? SEA : e.queued ? GOLD : OK));
@@ -352,9 +398,16 @@ final class Downloads {
             expandedId = null;
         if (entries.isEmpty()) {
             rows.add(new Row(null, false, "empty", "Nog geen downloads",
-                    "Kies een spel in de winkel om te downloaden via TorBox.",
+                    "Kies een spel in de winkel — Direct Turbo werkt ook zonder account!",
                     "download", night ? 0xff283856 : 0xff475569));
         }
+        // Quick method & background status tile so the download panel feels purposeful & actionable!
+        int qCount = DownloadQueue.size(m);
+        rows.add(new Row(null, false, "method_settings",
+                "Downloadmethode   ·   " + DownloadMethod.label(DownloadMethod.current(m.prefs)),
+                (qCount > 0 ? qCount + " in wachtrij · " : "")
+                        + "Achtergrond-downloads actief ✓ · tik om methode te kiezen",
+                "sliders", 0xff2563eb));
         int histCount = 0;
         for (Entry e : entries)
             if (!e.active && !e.queued)
@@ -372,10 +425,12 @@ final class Downloads {
 
     private String structureSignature() {
         StringBuilder sb = new StringBuilder();
-        sb.append(m.job != null ? "J1:" + (m.job.ready != null) + ":" + m.job.running : "J0");
+        BackgroundRunner.Active bg = BackgroundRunner.active;
+        sb.append(bg != null ? "B1:" + bg.entry.id : "B0");
+        sb.append('|').append(m.job != null ? "J1:" + (m.job.ready != null) + ":" + m.job.running : "J0");
         sb.append('|').append(Transfer.current != null ? "T1" : "T0");
         sb.append('|').append(expandedId == null ? "" : expandedId);
-        sb.append('|').append(m.downloadQueue.size());
+        sb.append('|').append(DownloadQueue.size(m));
         sb.append('|').append(m.prefs.getString("historyList", "[]").length());
         return sb.toString();
     }
@@ -413,6 +468,9 @@ final class Downloads {
     }
 
     private String activeStatusLine() {
+        BackgroundRunner.Active bg = BackgroundRunner.active;
+        if (bg != null)
+            return bg.summaryLine();
         Transfer.Task t = Transfer.current;
         if (t != null)
             return t.summaryLine();
@@ -420,22 +478,32 @@ final class Downloads {
     }
 
     private void addActiveActions(Entry e) {
-        Main.Job j = m.job;
-        Transfer.Task t = Transfer.current;
-        if (t != null) {
-            rows.add(new Row(e, true, "stop_transfer", "Download stoppen",
-                    "Breekt de huidige overdracht veilig af", "info", SEA));
-        } else if (j != null) {
-            if (j.ready != null && !j.running) {
-                rows.add(new Row(e, true, "resume_job",
-                        j.retry ? "Opnieuw opslaan" : j.pinned() ? "Opslaan" : "Bestand kiezen",
-                        "Ga verder met opslaan op dit apparaat", "download", OK));
-            } else if (!j.running && j.ref != null) {
-                rows.add(new Row(e, true, "poll_job", "Status vernieuwen",
-                        "Controleer voortgang bij TorBox", "search", 0xff2563eb));
+        if (BackgroundRunner.active != null) {
+            rows.add(new Row(e, true, "stop_bg", "Download stoppen",
+                    "Breekt de huidige download af (volgende in wachtrij start automatisch)", "info", SEA));
+            int qn = DownloadQueue.size(m);
+            if (qn > 0) {
+                rows.add(new Row(e, true, "clear_queue", "Wachtrij legen   ·   " + qn,
+                        "Verwijdert alle wachtende spellen uit de wachtrij", "info", 0xffd97706));
             }
-            rows.add(new Row(e, true, "stop_job", "Lokale taak stoppen",
-                    "Stopt de taak in DuoShop (online TorBox blijft staan)", "info", SEA));
+        } else {
+            Main.Job j = m.job;
+            Transfer.Task t = Transfer.current;
+            if (t != null) {
+                rows.add(new Row(e, true, "stop_transfer", "Download stoppen",
+                        "Breekt de huidige overdracht veilig af", "info", SEA));
+            } else if (j != null) {
+                if (j.ready != null && !j.running) {
+                    rows.add(new Row(e, true, "resume_job",
+                            j.retry ? "Opnieuw opslaan" : j.pinned() ? "Opslaan" : "Bestand kiezen",
+                            "Ga verder met opslaan op dit apparaat", "download", OK));
+                } else if (!j.running && j.ref != null) {
+                    rows.add(new Row(e, true, "poll_job", "Status vernieuwen",
+                            "Controleer voortgang bij TorBox", "search", 0xff2563eb));
+                }
+                rows.add(new Row(e, true, "stop_job", "Lokale taak stoppen",
+                        "Stopt de taak in DuoShop (online TorBox blijft staan)", "info", SEA));
+            }
         }
         rows.add(new Row(e, true, "change_folder", "ROM-map wijzigen",
                 "Huidige map: " + Systems.path(m.prefs, e.system), "folder", 0xffd97706));
@@ -550,7 +618,7 @@ final class Downloads {
                     liveTicking = false;
                     return;
                 }
-                if (m.job != null || Transfer.current != null) {
+                if (BackgroundRunner.isRunning() || m.job != null || Transfer.current != null) {
                     if (!structureSignature().equals(lastStructure))
                         rebuildRows();
                     else
@@ -572,6 +640,11 @@ final class Downloads {
         if ("manual".equals(r.actionId)) {
             m.playSfx(SoundEngine.OPEN);
             m.manual();
+            return;
+        }
+        if ("method_settings".equals(r.actionId)) {
+            m.playSfx(SoundEngine.OPEN);
+            m.downloadMethodMenu();
             return;
         }
         if ("clear_history".equals(r.actionId)) {
@@ -605,6 +678,18 @@ final class Downloads {
             return;
         m.playSfx(SoundEngine.SELECT);
         switch (r.actionId) {
+            case "stop_bg":
+                BackgroundRunner.stopActive(m, false);
+                expandedId = null;
+                m.toast("Download gestopt.");
+                rebuildRows();
+                break;
+            case "clear_queue":
+                DownloadQueue.clear(m);
+                expandedId = null;
+                m.toast("Wachtrij geleegd ✓");
+                rebuildRows();
+                break;
             case "stop_transfer":
                 if (Transfer.current != null) {
                     Transfer.current.cancel();
@@ -814,29 +899,33 @@ final class Downloads {
             return wrap;
         }
 
-        // Parent download card (or Empty / Clear history row)
+        // Parent download card (Hero Active Card vs Substantial Queued/History Card)
+        final Entry entry = r.entry;
+        boolean isHero = entry != null && entry.active;
         LinearLayout card = new LinearLayout(ctx);
         card.setOrientation(LinearLayout.VERTICAL);
-        int minH = onCompanion
-                ? (r.entry != null && r.entry.active ? 56 : 46)
-                : (r.entry != null && r.entry.active ? 72 : 58);
+        card.setSoundEffectsEnabled(false);
+        int minH = isHero
+                ? (onCompanion ? 108 : 124)
+                : (entry != null ? (onCompanion ? 64 : 74) : (onCompanion ? 54 : 60));
         card.setMinimumHeight(Math.round(minH * density));
-        card.setPadding(dp10, onCompanion ? dp6 : dp10, dp10, onCompanion ? dp6 : dp10);
-        boolean expanded = r.entry != null && r.entry.id.equals(expandedId);
+        int hPad = Math.round((isHero ? 14 : 12) * density);
+        int vPad = Math.round((isHero ? 12 : (onCompanion ? 9 : 11)) * density);
+        card.setPadding(hPad, vPad, hPad, vPad);
+        boolean expanded = entry != null && entry.id.equals(expandedId);
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(13 * density);
+        bg.setCornerRadius((isHero ? 16 : 14) * density);
         bg.setColor(hot ? (night ? 0xff2b161c : 0xfffff1f2)
                 : expanded ? (night ? 0xff192236 : 0xfffffbf5) : surface);
-        bg.setStroke(Math.round((hot ? 2f : expanded ? 1.5f : 1f) * density),
-                hot ? tint : expanded ? (r.entry.active ? SEA : GOLD) : border);
+        bg.setStroke(Math.round((hot ? 2.2f : expanded ? 1.6f : 1f) * density),
+                hot ? tint : expanded ? (isHero ? SEA : GOLD) : border);
         card.setBackground(bg);
 
         LinearLayout top = new LinearLayout(ctx);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
 
-        // Cover art or retro console icon
-        final Entry entry = r.entry;
+        // Cover art or retro console icon (large commanding artwork for Hero & substantial thumbnails for list!)
         View thumb = new View(ctx) {
             protected void onDraw(Canvas c) {
                 float w = getWidth(), h = getHeight();
@@ -845,35 +934,36 @@ final class Downloads {
                     if (b != null) {
                         RectF dst = new RectF(0, 0, w, h);
                         Path clip = new Path();
-                        clip.addRoundRect(dst, w * .22f, w * .22f, Path.Direction.CW);
+                        clip.addRoundRect(dst, w * .18f, w * .18f, Path.Direction.CW);
                         c.save();
                         c.clipPath(clip);
                         drawArt(c, b, Media.ambient(entry.resolved), entry.system, dst, .04f,
                                 Media.alpha(entry.resolved), false, false);
                         c.restore();
+                        stroke(c, dst, w * .18f, 1.2f, night ? 0x33ffffff : border);
                         return;
                     }
                 }
                 if (r.glyph.startsWith("sys:") && ConsoleIcons.get(r.glyph.substring(4)) != null) {
                     int col = systemColor(r.glyph.substring(4));
                     RectF box = new RectF(1, 1, w - 1, h - 1);
-                    c.drawRoundRect(box, w * .26f, w * .26f,
+                    c.drawRoundRect(box, w * .24f, w * .24f,
                             fill(night ? mix(0xff1e273c, col, .22f) : mix(WHITE, col, .10f)));
-                    stroke(c, box, w * .26f, Math.max(1.2f, w * .04f), mix(col, WHITE, .25f));
-                    ConsoleIcons.draw(c, r.glyph.substring(4), w / 2f, h / 2f, w * .76f);
+                    stroke(c, box, w * .24f, Math.max(1.2f, w * .04f), mix(col, WHITE, .25f));
+                    ConsoleIcons.draw(c, r.glyph.substring(4), w / 2f, h / 2f, w * .74f);
                 } else {
                     int col = r.tintColor;
-                    c.drawRoundRect(0, 0, w, h, w * .28f, w * .28f, fill(col));
-                    icon(c, r.glyph, w / 2f, h / 2f, w * .58f, WHITE);
+                    c.drawRoundRect(0, 0, w, h, w * .26f, w * .26f, fill(col));
+                    icon(c, r.glyph, w / 2f, h / 2f, w * .56f, WHITE);
                 }
             }
         };
-        int thumbS = Math.round((onCompanion ? 34 : 42) * density);
+        int thumbS = Math.round((isHero ? (onCompanion ? 58 : 66) : (entry != null ? (onCompanion ? 44 : 50) : 36)) * density);
         top.addView(thumb, thumbS, thumbS);
 
         LinearLayout copy = new LinearLayout(ctx);
         copy.setOrientation(LinearLayout.VERTICAL);
-        copy.setPadding(dp10, 0, dp6, 0);
+        copy.setPadding(dp12, 0, dp8, 0);
 
         LinearLayout titleRow = new LinearLayout(ctx);
         titleRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -881,12 +971,29 @@ final class Downloads {
         TextView title = new TextView(ctx);
         title.setTypeface(black);
         title.setText(r.label);
-        title.setTextSize(onCompanion ? 14f : 15.5f);
+        title.setTextSize(isHero ? (onCompanion ? 16.5f : 17.5f) : (onCompanion ? 14.5f : 15.5f));
         title.setTextColor(ink);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
         title.setIncludeFontPadding(false);
         titleRow.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        if (entry != null && !entry.methodBadge.isEmpty()) {
+            TextView mBadge = new TextView(ctx);
+            mBadge.setTypeface(black);
+            mBadge.setText(entry.methodBadge);
+            mBadge.setTextSize(9.5f);
+            boolean direct = entry.methodBadge.startsWith("Direct");
+            mBadge.setTextColor(WHITE);
+            GradientDrawable mbg = new GradientDrawable();
+            mbg.setColor(direct ? 0xff0d9488 : entry.methodBadge.startsWith("Real") ? 0xff16a34a
+                    : entry.methodBadge.startsWith("All") ? 0xffd97706 : 0xff6d5bd0);
+            mbg.setCornerRadius(6 * density);
+            mBadge.setBackground(mbg);
+            mBadge.setPadding(dp6, dp2, dp6, dp2);
+            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-2, -2);
+            mlp.leftMargin = dp6;
+            titleRow.addView(mBadge, mlp);
+        }
         if (entry != null && !entry.system.isEmpty()) {
             TextView sysBadge = new TextView(ctx);
             sysBadge.setTypeface(black);
@@ -905,17 +1012,30 @@ final class Downloads {
         copy.addView(titleRow, -1, -2);
 
         TextView sub = new TextView(ctx);
-        if (entry != null && entry.active)
+        if (isHero)
             sub.setTag("dlSub");
-        sub.setTypeface(entry != null && entry.active ? bold : body);
+        sub.setTypeface(isHero ? bold : body);
         sub.setText(r.subtitle);
-        sub.setTextSize(onCompanion ? 11f : 12f);
-        sub.setTextColor(entry != null && entry.active ? tint : soft);
+        sub.setTextSize(isHero ? (onCompanion ? 12.5f : 13.5f) : (onCompanion ? 11.5f : 12.5f));
+        sub.setTextColor(isHero ? tint : (entry != null && entry.queued ? (night ? 0xfffcd34d : 0xff92400e) : soft));
         sub.setSingleLine(true);
         sub.setEllipsize(TextUtils.TruncateAt.END);
         sub.setIncludeFontPadding(false);
-        sub.setPadding(0, dp2, 0, 0);
+        sub.setPadding(0, dp4, 0, 0);
         copy.addView(sub, -1, -2);
+        if (isHero) {
+            int qn = DownloadQueue.size(m);
+            TextView cue = new TextView(ctx);
+            cue.setTypeface(body);
+            cue.setText((expanded ? "Tik / A om opties in te klappen" : "Tik / A voor opties (stoppen, ROM-map)")
+                    + (qn > 0 ? "  ·  +" + qn + " in wachtrij" : ""));
+            cue.setTextSize(10.5f);
+            cue.setTextColor(soft);
+            cue.setSingleLine(true);
+            cue.setEllipsize(TextUtils.TruncateAt.END);
+            cue.setPadding(0, dp2, 0, 0);
+            copy.addView(cue, -1, -2);
+        }
         top.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
 
         // Right expand/collapse indicator
@@ -923,20 +1043,20 @@ final class Downloads {
         chevron.setTag("dlArrow");
         chevron.setTypeface(black);
         chevron.setText(entry != null ? (expanded ? "▴" : "▾") : "›");
-        chevron.setTextSize(entry != null ? 17 : 19);
+        chevron.setTextSize(entry != null ? 19 : 21);
         chevron.setTextColor(hot || expanded ? tint : soft);
         chevron.setGravity(Gravity.CENTER);
-        top.addView(chevron, Math.round(24 * density), Math.round(24 * density));
+        top.addView(chevron, Math.round(26 * density), Math.round(26 * density));
 
         card.addView(top, -1, -2);
 
-        // Silky 60fps wall-clock progress bar underneath active download row!
-        if (entry != null && entry.active) {
+        // Plump 10dp silky 60fps wall-clock progress bar underneath Hero active download card!
+        if (isHero) {
             SmoothBar bar = new SmoothBar(ctx);
             bar.setTag("dlBar");
             bar.update(activeProgressPct(), activeIndeterminate());
-            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, Math.round(6 * density));
-            plp.topMargin = onCompanion ? dp6 : dp8;
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, Math.round(10 * density));
+            plp.topMargin = dp10;
             card.addView(bar, plp);
         }
         Motion.noFocusHighlight(card);
@@ -994,16 +1114,21 @@ final class Downloads {
         float leftX = w * .048f, colW = w * .46f, y = h * .185f;
         int sysCol = systemColor(e.system);
         float bw = Showcase.drawChip(c, Systems.label(e.system), leftX, y, 23, sysCol, 0, WHITE, black, false);
-        String badge = e.active ? (Transfer.current != null ? "● Downloaden" : "● Actieve taak")
-                : e.queued ? "⏳ Wachtrij #" + e.queuePos : "✓ Opgeslagen";
+        String badge = e.active
+                ? (BackgroundRunner.active != null ? "● " + BackgroundRunner.active.methodBadge
+                        : Transfer.current != null ? "● Downloaden" : "● Actieve taak")
+                : e.queued ? "⏳ Wachtrij #" + e.queuePos
+                : "✓ Opgeslagen";
         int badgeBg = e.active ? (night ? 0xff3b1820 : 0xfffde8ea)
                 : e.queued ? (night ? 0xff3a2c12 : 0xfffef3c7) : (night ? 0xff132a22 : 0xffe6f7f0);
         int badgeFg = e.active ? SEA : e.queued ? (night ? 0xfffcd34d : 0xff92400e) : OK;
         float xCur = leftX + bw + 7;
         xCur += Showcase.drawChip(c, badge, xCur, y, 23, badgeBg, 0, badgeFg, black, false) + 7;
-        if (g != null && g.source != null && !g.source.isEmpty() && !"Downloads".equals(g.source)
-                && xCur + 64 <= leftX + colW) {
-            Showcase.drawChip(c, g.source, xCur, y, 23,
+        String srcPill = (e.active && BackgroundRunner.active != null && !BackgroundRunner.active.sourceUsed.isEmpty())
+                ? BackgroundRunner.active.sourceUsed
+                : (g != null && g.source != null && !g.source.isEmpty() && !"Downloads".equals(g.source) ? g.source : "");
+        if (!srcPill.isEmpty() && xCur + 64 <= leftX + colW) {
+            Showcase.drawChip(c, srcPill, xCur, y, 23,
                     night ? 0xff1b2438 : button, border, soft, bold, false);
         }
         y += 20;
@@ -1097,15 +1222,25 @@ final class Downloads {
         specs.add(new String[] {"Bestand", e.file.isEmpty() ? "—" : e.file});
         specs.add(new String[] {"Grootte", e.size > 0 ? Main.size(e.size).replaceFirst("^[\\s·]+", "") : "Onbekend"});
         specs.add(new String[] {"Doelmap", e.path.isEmpty() ? Systems.path(m.prefs, e.system) : e.path});
-        if (e.active && m.job != null && m.job.seeds >= 0 && Transfer.current == null) {
+        BackgroundRunner.Active bgAct = BackgroundRunner.active;
+        if (e.active && bgAct != null && bgAct.seeds >= 0) {
+            String swarm = bgAct.seeds + (bgAct.seeds == 1 ? " seeder" : " seeders")
+                    + (bgAct.peers >= 0 ? "  ·  " + bgAct.peers + (bgAct.peers == 1 ? " peer" : " peers") : "");
+            if (bgAct.cloudSpeed > 0)
+                swarm += "  ·  " + Transfer.Task.formatSpeed(bgAct.cloudSpeed);
+            specs.add(new String[] {"Swarm", swarm});
+        } else if (e.active && m.job != null && m.job.seeds >= 0 && Transfer.current == null) {
             String swarm = m.job.seeds + (m.job.seeds == 1 ? " seeder" : " seeders")
                     + (m.job.peers >= 0 ? "  ·  " + m.job.peers + (m.job.peers == 1 ? " peer" : " peers") : "");
             if (m.job.torboxSpeed > 0)
                 swarm += "  ·  " + Transfer.Task.formatSpeed(m.job.torboxSpeed);
             specs.add(new String[] {"TorBox", swarm});
         }
-        if (e.active && m.links.slots != null && Transfer.current == null) {
+        if (e.active && m.links.slots != null && Transfer.current == null && bgAct == null) {
             specs.add(new String[] {"Slots", m.links.slots.free() + " van " + m.links.slots.total + " vrij"});
+        } else if (!e.methodBadge.isEmpty()) {
+            specs.add(new String[] {"Methode", e.methodBadge + " · "
+                    + (Systems.keep(m.prefs, e.system) ? "archief bewaren" : "auto-uitpakken")});
         } else {
             specs.add(new String[] {"Archief", Systems.keep(m.prefs, e.system)
                     ? "ZIP/7Z bewaren" : "ZIP/7Z automatisch uitpakken"});

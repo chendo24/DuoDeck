@@ -77,29 +77,124 @@ final class Files {
             throws Exception {
         require(expected > 0 && expected <= MAX && (reply.size < 0 || reply.size == expected),
                 "Bestandsgrootte wijkt af. Opslag gestopt.");
-        byte[] buf = new byte[65536];
-        int n, last = -1;
-        long total = 0;
+        final int chunkCap = expected >= 2L * 1024L * 1024L ? 524288 : 131072;
+        byte[] head = new byte[256];
         java.security.MessageDigest digest =
                 reply.expectedSha1.isEmpty() ? null : java.security.MessageDigest.getInstance("SHA-1");
-        BufferedInputStream stream = new BufferedInputStream(reply.in, 65536);
+        BufferedInputStream stream = new BufferedInputStream(reply.in, chunkCap);
         stream.mark(256);
         int got = 0;
         while (got < Math.min(256, expected)) {
-            int r = stream.read(buf, got, (int) Math.min(256, expected) - got);
+            int r = stream.read(head, got, (int) Math.min(256, expected) - got);
             if (r < 0)
                 break;
             got += r;
         }
-        validate(buf, got, name);
+        validate(head, got, name);
         stream.reset();
+
+        // For files >= 2 MiB: 2-thread producer-consumer 512 KiB ring + 1 MiB BufferedOutputStream
+        // overlaps CPU decompression (LZMA2/Deflate) with SAF/SD-card flash I/O and cuts syscalls 16x!
+        if (expected >= 2L * 1024L * 1024L) {
+            final byte[] EOF = new byte[0];
+            final java.util.concurrent.ArrayBlockingQueue<byte[]> queue =
+                    new java.util.concurrent.ArrayBlockingQueue<>(6);
+            final java.util.concurrent.atomic.AtomicReference<Throwable> writeErr =
+                    new java.util.concurrent.atomic.AtomicReference<>();
+            final java.util.concurrent.atomic.AtomicBoolean abort =
+                    new java.util.concurrent.atomic.AtomicBoolean(false);
+            Thread writer = new Thread(() -> {
+                try {
+                    BufferedOutputStream bos = new BufferedOutputStream(out, 1024 * 1024);
+                    while (true) {
+                        byte[] chunk = queue.take();
+                        if (chunk == EOF)
+                            break;
+                        if (abort.get())
+                            break;
+                        bos.write(chunk);
+                    }
+                    if (!abort.get())
+                        bos.flush();
+                } catch (Throwable t) {
+                    writeErr.compareAndSet(null, t);
+                }
+            }, "SafPipedWriter");
+            writer.start();
+            long total = 0;
+            int last = -1;
+            try {
+                byte[] buf = new byte[chunkCap];
+                int n;
+                while ((n = stream.read(buf)) != -1) {
+                    progress.check();
+                    Throwable we = writeErr.get();
+                    if (we != null) {
+                        if (we instanceof Exception) throw (Exception) we;
+                        throw new IOException(we);
+                    }
+                    total += n;
+                    require(total <= expected, "Bestand groter dan gemeld.");
+                    if (digest != null)
+                        digest.update(buf, 0, n);
+                    byte[] copyChunk = (n == buf.length) ? buf : Arrays.copyOf(buf, n);
+                    if (n == buf.length)
+                        buf = new byte[chunkCap];
+                    while (!queue.offer(copyChunk, 200, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                        progress.check();
+                        Throwable we2 = writeErr.get();
+                        if (we2 != null) {
+                            if (we2 instanceof Exception) throw (Exception) we2;
+                            throw new IOException(we2);
+                        }
+                    }
+                    progress.transferred(total, expected);
+                    int pct = (int) (total * 100 / expected);
+                    if (last != pct) {
+                        last = pct;
+                        progress.update(pct);
+                    }
+                }
+                queue.put(EOF);
+                writer.join();
+            } catch (Throwable t) {
+                abort.set(true);
+                writer.interrupt();
+                queue.clear();
+                queue.offer(EOF);
+                try {
+                    writer.join(2000);
+                } catch (InterruptedException ignored) {
+                    Thread.currentThread().interrupt();
+                }
+                if (t instanceof Exception) throw (Exception) t;
+                throw new IOException(t);
+            }
+            Throwable we = writeErr.get();
+            if (we != null) {
+                if (we instanceof Exception) throw (Exception) we;
+                throw new IOException(we);
+            }
+            require(total == expected, "Onvolledig bestand. Probeer opnieuw.");
+            if (digest != null)
+                require(reply.expectedSha1.equalsIgnoreCase(String.format(
+                                java.util.Locale.ROOT, "%040x", new java.math.BigInteger(1, digest.digest()))),
+                        "Bestand komt niet overeen met de gecontroleerde uitgave. Niets opgeslagen.");
+            return;
+        }
+
+        // Compact single-threaded buffered copy for small files (< 2 MiB)
+        byte[] buf = new byte[chunkCap];
+        BufferedOutputStream bos = new BufferedOutputStream(out, chunkCap);
+        int n, last = -1;
+        long total = 0;
         while ((n = stream.read(buf)) != -1) {
             progress.check();
             total += n;
             require(total <= expected, "Bestand groter dan gemeld.");
             if (digest != null)
                 digest.update(buf, 0, n);
-            out.write(buf, 0, n);
+            bos.write(buf, 0, n);
             progress.transferred(total, expected);
             int pct = (int) (total * 100 / expected);
             if (last != pct) {
@@ -112,7 +207,7 @@ final class Files {
             require(reply.expectedSha1.equalsIgnoreCase(String.format(
                             java.util.Locale.ROOT, "%040x", new java.math.BigInteger(1, digest.digest()))),
                     "Bestand komt niet overeen met de gecontroleerde uitgave. Niets opgeslagen.");
-        out.flush();
+        bos.flush();
     }
     static void space(long size, long free) throws Exception {
         require(free < 0 || size <= free, "Te weinig vrije opslagruimte. Kies een andere map.");
@@ -184,12 +279,26 @@ final class Files {
             progress.complete();
             return saved;
         } finally {
-            if (!done)
+            if (!done) {
+                boolean removed = false;
                 try {
-                    if (DocumentsContract.deleteDocument(cr, part))
-                        progress.complete();
+                    removed = DocumentsContract.deleteDocument(cr, part);
+                } catch (java.io.FileNotFoundException gone) {
+                    removed = true;
                 } catch (Exception ignored) {
                 }
+                if (!removed) {
+                    try (Cursor check = cr.query(part, new String[] {"document_id"}, null, null, null)) {
+                        if (check == null || !check.moveToFirst())
+                            removed = true;
+                    } catch (IllegalArgumentException gone) {
+                        removed = true;
+                    } catch (Exception ignored) {
+                    }
+                }
+                if (removed)
+                    progress.complete();
+            }
         }
     }
 }

@@ -179,8 +179,8 @@ final class Remote extends FrameLayout {
 
         LinearLayout box = new LinearLayout(context);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setClipChildren(false);
-        box.setClipToPadding(false);
+        box.setClipChildren(true);
+        box.setClipToPadding(true);
         box.setPadding(dp(12), dp(8), dp(12), dp(8));
         GradientDrawable boxBg = round(panel, 18);
         boxBg.setStroke(dp(1.2f), border);
@@ -259,9 +259,11 @@ final class Remote extends FrameLayout {
             choices.setDivider(null);
             choices.setDividerHeight(listGapPx(list.getCount()));
             choices.setPadding(dp(2), dp(2), dp(2), dp(4));
-            choices.setClipToPadding(false);
-            choices.setVerticalFadingEdgeEnabled(true);
-            choices.setFadingEdgeLength(dp(18));
+            choices.setClipChildren(true);
+            choices.setClipToPadding(true);
+            choices.setVerticalFadingEdgeEnabled(false);
+            choices.setHorizontalFadingEdgeEnabled(false);
+            choices.setSoundEffectsEnabled(false);
             choices.setSelector(android.R.color.transparent);
             choicesGlide = new Motion.ListGlide(choices, this::updateVisibleHighlights);
             choices.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
@@ -313,18 +315,18 @@ final class Remote extends FrameLayout {
                     int free = choices.getHeight() > dp(60)
                             ? choices.getHeight() - choices.getPaddingTop() - choices.getPaddingBottom()
                             : Math.max(dp(160), context.getResources().getDisplayMetrics().heightPixels - dp(122));
-                    // Adaptive fit-all-in-view: menus with <= 6 items fit 100% cleanly on Duo without scrolling!
+                    // Adaptive fit-all-in-view: menus with <= 8 items fit 100% cleanly on Duo without scrolling or clipped rows!
                     int visibleRows;
-                    if (count <= 6) {
+                    if (count <= 8) {
                         int fitCell = (free - Math.max(0, count - 1) * gap) / Math.max(1, count);
                         visibleRows = fitCell >= dp(36) ? count : Math.max(1, (free + gap) / (dp(44) + gap));
                     } else {
                         visibleRows = Math.max(4, Math.min(6, (free + gap) / (dp(48) + gap)));
                     }
                     int rawCell = (free - Math.max(0, visibleRows - 1) * gap) / Math.max(1, visibleRows);
-                    int maxCap = dp(count <= 3 ? 96 : count == 4 ? 76 : count <= 6 ? 62 : 56);
+                    int maxCap = dp(count <= 3 ? 96 : count == 4 ? 76 : count <= 6 ? 62 : 52);
                     int cell = Math.max(dp(36), Math.min(maxCap, rawCell));
-                    boolean compactRow = cell < dp(50);
+                    boolean compactRow = cell < dp(48);
 
                     if (type == 2) {
                         LinearLayout line = new LinearLayout(context);
@@ -379,6 +381,7 @@ final class Remote extends FrameLayout {
                     boolean choice = Main.live != null
                             && ("Zichtbare platformen".equals(Main.live.currentTitle)
                                     || "Bronnen".equals(Main.live.currentTitle)
+                                    || "Downloadmethode".equals(Main.live.currentTitle)
                                     || "Sorteren & filteren".equals(Main.live.currentTitle))
                             && (action.endsWith("   ·   Aan") || action.endsWith("   ·   Uit"));
                     boolean on = choice && action.endsWith("   ·   Aan");
@@ -435,14 +438,20 @@ final class Remote extends FrameLayout {
                     updateVisibleHighlights();
                 }
             });
+            final boolean[] touchScrolling = {false};
             choices.setOnScrollListener(new AbsListView.OnScrollListener() {
                 public void onScroll(AbsListView v, int first, int visible, int total) {
                 }
                 public void onScrollStateChanged(AbsListView view, int state) {
-                    if (state == SCROLL_STATE_TOUCH_SCROLL && choicesGlide != null)
-                        choicesGlide.cancel();
-                    if (state != SCROLL_STATE_IDLE || !valid() || view.getChildCount() == 0)
+                    if (state == SCROLL_STATE_TOUCH_SCROLL) {
+                        touchScrolling[0] = true;
+                        if (choicesGlide != null)
+                            choicesGlide.cancel();
                         return;
+                    }
+                    if (state != SCROLL_STATE_IDLE || !touchScrolling[0] || !valid() || view.getChildCount() == 0)
+                        return;
+                    touchScrolling[0] = false;
                     int first = view.getFirstVisiblePosition(), last = view.getLastVisiblePosition();
                     if (view.getChildAt(0).getTop() < 0)
                         first++;
@@ -854,14 +863,18 @@ final class Remote extends FrameLayout {
         bentoLp.bottomMargin = dp(8);
         storeBody.addView(bento, bentoLp);
 
-        // 3. COMPACT ACTION STRIP — only shown when TorBox OR ROM-map still needs setup (zero duplicate clutter!)
-        boolean linked = m.vault.has(Vault.ACCOUNT);
+        // 3. COMPACT ACTION STRIP — only shown when active method needs cloud setup OR ROM-map still missing
+        boolean linked = !DownloadMethod.needsAccount(
+                DownloadMethod.current(m.prefs), st.selected != null ? st.selected : g, m.vault);
         boolean hasFolder = m.prefs.contains("map." + g.system) || m.prefs.contains("map." + Systems.ROOT);
         if (!linked || !hasFolder) {
             LinearLayout strip = new LinearLayout(ctx);
             strip.setOrientation(LinearLayout.HORIZONTAL);
             if (!linked) {
-                TextView tbChip = label("TorBox koppelen ›",
+                String curMethod = DownloadMethod.current(m.prefs);
+                String cloudName = DownloadMethod.REAL_DEBRID.equals(curMethod) ? "Real-Debrid"
+                        : DownloadMethod.ALL_DEBRID.equals(curMethod) ? "AllDebrid" : "TorBox";
+                TextView tbChip = label(cloudName + " koppelen ›",
                         night ? 0xffc4b5fd : 0xff5b47c5, 11.5f);
                 tbChip.setBackground(round(night ? 0xff221c3a : 0xffede9fe, 11));
                 tbChip.setSingleLine(true);
@@ -870,7 +883,12 @@ final class Remote extends FrameLayout {
                 Motion.pressable(tbChip, .96f);
                 tbChip.setOnClickListener(v -> {
                     m.playSfx(SoundEngine.OPEN);
-                    m.account();
+                    if (DownloadMethod.REAL_DEBRID.equals(curMethod))
+                        TorBoxSetup.openDebrid(m, "Real-Debrid", RealDebrid.TOKEN_URL, Vault.REAL_DEBRID, 0xff22a06b, null);
+                    else if (DownloadMethod.ALL_DEBRID.equals(curMethod))
+                        TorBoxSetup.openDebrid(m, "AllDebrid", AllDebrid.KEY_URL, Vault.ALL_DEBRID, 0xffd97706, null);
+                    else
+                        m.account();
                 });
                 strip.addView(tbChip, new LinearLayout.LayoutParams(0, dp(32), 1));
             }
@@ -939,7 +957,7 @@ final class Remote extends FrameLayout {
                 MediaLightbox.openForGame(m, m.currentGame);
             return true;
         }
-        // Controller-first tactile keyboard handling (full 2D D-pad + L1/Y/X backspace + R1 space + Start submit!)
+        // Controller-first tactile keyboard handling (2D D-pad + Y/L1 backspace + X/R1 space + L2 clear + Start submit; B ALWAYS exits!)
         if (choices == null && !storeDeck && activeEdit != null && !kbGrid.isEmpty()) {
             boolean isKbDpad = k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN
                     || k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT;
@@ -947,12 +965,14 @@ final class Remote extends FrameLayout {
             boolean isKbSubmit = k == KeyEvent.KEYCODE_ENTER || k == KeyEvent.KEYCODE_BUTTON_START;
             boolean isKbBacksp = k == KeyEvent.KEYCODE_BUTTON_L1
                     || (m != null && m.controls.isFavKey(k));
-            boolean isKbSpace = k == KeyEvent.KEYCODE_BUTTON_R1;
-            if (!isKbDpad && !isKbConfirm && !isKbSubmit && !isKbBacksp && !isKbSpace)
+            boolean isKbSpace = k == KeyEvent.KEYCODE_BUTTON_R1
+                    || (m != null && m.controls.isMediaKey(k));
+            boolean isKbClear = k == KeyEvent.KEYCODE_BUTTON_L2;
+            if (!isKbDpad && !isKbConfirm && !isKbSubmit && !isKbBacksp && !isKbSpace && !isKbClear)
                 return false;
             if (e.getAction() != KeyEvent.ACTION_DOWN)
                 return true;
-            if ((isKbConfirm || isKbSubmit) && e.getRepeatCount() > 0)
+            if ((isKbConfirm || isKbSubmit || isKbClear) && e.getRepeatCount() > 0)
                 return true;
             if (isKbSubmit) {
                 Button pos = dialog.getButton(-1);
@@ -975,6 +995,13 @@ final class Remote extends FrameLayout {
                 flashKbSpecial("␣");
                 Motion.haptic(this, true);
                 if (m != null) m.playSfx(SoundEngine.MOVE);
+                return true;
+            }
+            if (isKbClear) {
+                applyKbChar(activeEdit, "×", kbMode, kbSearch);
+                flashKbSpecial("×");
+                Motion.haptic(this, true);
+                if (m != null) m.playSfx(SoundEngine.BACK);
                 return true;
             }
             if (isKbConfirm) {
@@ -1433,6 +1460,9 @@ final class Remote extends FrameLayout {
     private void styleKeycap(TextView tv, boolean focused, boolean flash, boolean special) {
         if (tv == null)
             return;
+        // Wide special keys (Spatie, Wis, Leeg) NEVER scale up horizontally so they never bleed under neighbor keys!
+        float focusScale = special ? 1.00f : 1.03f;
+        tv.setTranslationZ(focused || flash ? dp(2) : 0f);
         if (flash) {
             GradientDrawable bg = round(SEA, 10);
             bg.setStroke(dp(1.8f), WHITE);
@@ -1440,9 +1470,10 @@ final class Remote extends FrameLayout {
             tv.setTextColor(WHITE);
             if (Motion.enabled()) {
                 tv.animate().cancel();
-                tv.animate().scaleX(0.90f).scaleY(0.90f).setDuration(45)
-                        .withEndAction(() -> tv.animate().scaleX(focused ? 1.07f : 1f)
-                                .scaleY(focused ? 1.07f : 1f).setDuration(140)
+                float dip = special ? 0.96f : 0.92f;
+                tv.animate().scaleX(dip).scaleY(dip).setDuration(45)
+                        .withEndAction(() -> tv.animate().scaleX(focused ? focusScale : 1f)
+                                .scaleY(focused ? focusScale : 1f).setDuration(130)
                                 .setInterpolator(Motion.SPRING).start())
                         .start();
             }
@@ -1455,11 +1486,11 @@ final class Remote extends FrameLayout {
             tv.setTextColor(night ? WHITE : SEA);
             if (Motion.enabled()) {
                 tv.animate().cancel();
-                tv.animate().scaleX(1.07f).scaleY(1.07f)
+                tv.animate().scaleX(focusScale).scaleY(focusScale)
                         .setDuration(85).setInterpolator(Motion.STANDARD).start();
             } else {
-                tv.setScaleX(1.07f);
-                tv.setScaleY(1.07f);
+                tv.setScaleX(focusScale);
+                tv.setScaleY(focusScale);
             }
         } else {
             int fillCol = special
@@ -1552,7 +1583,9 @@ final class Remote extends FrameLayout {
         bar.addView(kbPreview, new LinearLayout.LayoutParams(0, -2, 1));
 
         String favLbl = Main.live != null ? Main.live.controls.favLabel() : "Y";
-        TextView hint = label(favLbl + " ⌫ · R1 ␣ · Start ✓", soft, 10.5f);
+        String spLbl = Main.live != null ? Main.live.controls.mediaLabel() : "X";
+        TextView hint = label(favLbl + "/L1 Wis  ·  " + spLbl + "/R1 Spatie  ·  Start ✓  ·  B Sluit",
+                night ? 0xffcbd5e1 : soft, 10.5f);
         hint.setTypeface(bold);
         hint.setPadding(dp(8), 0, 0, 0);
         bar.addView(hint, -2, -2);
@@ -1590,9 +1623,9 @@ final class Remote extends FrameLayout {
                 String k = line.substring(i, i + 1);
                 boolean isSpecial = k.equals("⌫") || k.equals("␣") || k.equals("×")
                         || k.equals("⚭") || k.equals("⇧");
-                String title = k.equals("⌫") ? "⌫  Wis"
-                        : k.equals("␣")      ? "Spatie"
-                        : k.equals("×")      ? "Leeg"
+                String title = k.equals("⌫") ? ("[" + favLbl + "]  ⌫ Wis")
+                        : k.equals("␣")      ? ("[" + spLbl + "]  Spatie")
+                        : k.equals("×")      ? "[L2]  Leeg"
                         : k.equals("⚭")      ? (mode == 2 ? "ABC" : "!@#")
                         : k.equals("⇧")      ? (mode == 1 ? "abc" : "ABC")
                                              : k;
@@ -1621,10 +1654,10 @@ final class Remote extends FrameLayout {
                 key.setTag(k);
                 LinearLayout.LayoutParams spec = (LinearLayout.LayoutParams) key.getLayoutParams();
                 spec.height = -1;
-                spec.weight = k.equals("␣") ? 1.8f : isSpecial ? 1.15f : 1f;
-                spec.setMargins(dp(2.2f), dp(2.2f), dp(2.2f), dp(2.2f));
+                spec.weight = k.equals("␣") ? 1.8f : isSpecial ? 1.22f : 1f;
+                spec.setMargins(dp(3.0f), dp(2.5f), dp(3.0f), dp(2.5f));
                 key.setLayoutParams(spec);
-                key.setTextSize(line.length() > 10 ? 13f : isSpecial ? 13.5f : 15.5f);
+                key.setTextSize(line.length() > 10 ? 12.5f : isSpecial ? 12.5f : 15.5f);
                 styleKeycap(key, false, false, isSpecial);
                 rowKeys.add(key);
             }
@@ -1837,6 +1870,7 @@ final class Remote extends FrameLayout {
         TextView v = label(title, yes ? WHITE : ink, 14);
         v.setMaxLines(2);
         v.setFocusable(false);
+        v.setSoundEffectsEnabled(false);
         v.setDefaultFocusHighlightEnabled(false);
         GradientDrawable bg = round(yes ? SEA : Scene.button, 13);
         if (!yes)

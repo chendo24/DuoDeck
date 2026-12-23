@@ -653,11 +653,12 @@ public final class Checks extends Instrumentation {
                         "Select opens accordion Downloads manager");
                 press(m, 97);
                 press(m, 108);
-                ok(m.current.isShowing() && m.current.getListView().getCount() == 5
+                ok(m.current.isShowing() && m.current.getListView().getCount() == 6
                                 && "Instellingen".equals(m.currentTitle)
-                                && m.current.getListView().getItemAtPosition(0).toString().startsWith("TorBox")
-                                && m.current.getListView().getItemAtPosition(1).toString().startsWith("Bronnen"),
-                        "Start opens streamlined 5-row settings with dedicated Bronnen tab");
+                                && m.current.getListView().getItemAtPosition(0).toString().startsWith("Downloadmethode")
+                                && m.current.getListView().getItemAtPosition(1).toString().startsWith("Cloud-accounts")
+                                && m.current.getListView().getItemAtPosition(2).toString().startsWith("Bronnen"),
+                        "Start opens streamlined 6-row settings with Downloadmethode, Cloud-accounts and Bronnen");
                 press(m, 97);
                 // Regression #5: Dedicated Bronnen tab lists all 5 vetted ROM sources (no Internet Archive, no FMHY copy)
                 m.sourcesSettings();
@@ -686,13 +687,39 @@ public final class Checks extends Instrumentation {
                 ok("Sorteren & filteren".equals(m.currentTitle) && m.current.getListView().getCount() >= 7,
                         "Top-right Filter opens Sorteren & filteren menu (rating, A-Z, size, genre, unowned)");
                 press(m, 97);
-                int q1 = m.enqueueDownload(m.rows.get(0).first(), "Queue Test 1", "GB", "GB queuetest1", true, "");
-                int q2 = m.enqueueDownload(m.rows.get(0).first(), "Queue Test 2", "GB", "GB queuetest2", true, "");
-                ok(q1 == 1 && q2 == 2 && m.queueIndex("GB queuetest2") == 1,
-                        "Multi-game download queue tracks multiple queued titles cleanly");
-                m.removeQueued("GB queuetest1");
-                m.removeQueued("GB queuetest2");
-                // Regression #5c: Duo controller-navigable tactile keyboard types with D-pad + A + R1 + L1!
+                // Regression #5a-2: Multi-game persistent DownloadQueue while active download runs (NEVER blocks with "Al een download bezig"!)
+                Main.Job holdJob = m.new Job();
+                holdJob.title = "Active Runner";
+                holdJob.system = "GB";
+                holdJob.key = "GB active-runner";
+                holdJob.status = "Downloaden 50 %";
+                m.job = holdJob;
+                try {
+                    int q1 = m.enqueueDownload(m.rows.get(0).first(), "Queue Test 1", "GB", "GB queuetest1", true, "");
+                    int q2 = m.enqueueDownload(m.rows.get(0).first(), "Queue Test 2", "GB", "GB queuetest2", true, "");
+                    ok(q1 == 1 && q2 == 2 && m.queueIndex("GB queuetest2") == 1
+                                    && DownloadQueue.size(m) == 2,
+                            "Multi-game persistent DownloadQueue tracks multiple queued titles cleanly while active");
+                    // Regression #65: Clicking "In wachtrij zetten" in Store enqueues directly — never shows "Al een download bezig"!
+                    Game qGame = new Game("Queue Store Game", "GB", "ConsoleROMs");
+                    qGame.link = "https://downloads.consoleroms.com/roms/QueueStore.zip";
+                    Store qStore = new Store(m, Store.singleGroup(qGame));
+                    qStore.open();
+                    ok("In wachtrij zetten".equals(qStore.button()),
+                            "Store button shows In wachtrij zetten while another download is active");
+                    qStore.startChosenDownload(false);
+                    ok(!"Al een download bezig".equals(m.currentTitle)
+                                    && m.queueIndex(qGame.key()) == 2
+                                    && "In wachtrij (#3)".equals(qStore.button()),
+                            "In wachtrij zetten adds directly to persistent queue without Al een download bezig popup");
+                    press(m, 97);
+                } finally {
+                    m.removeQueued("GB queuetest1");
+                    m.removeQueued("GB queuetest2");
+                    DownloadQueue.clear(m);
+                    m.job = null;
+                }
+                // Regression #5c: Duo controller-navigable tactile keyboard types with D-pad+A, X/R1 space, Y/L1 backspace, L2 clear, B exits!
                 if (m.dual()) {
                     m.search();
                     ok(m.current != null && m.second != null && m.second.getChildAt(0) instanceof Remote,
@@ -701,11 +728,19 @@ public final class Checks extends Instrumentation {
                     press(m, 96); // A -> types 'q'
                     press(m, 22); // DPAD_RIGHT -> 'w'
                     press(m, 96); // A -> types 'w'
+                    press(m, 99); // X -> space
+                    press(m, 100); // Y -> backspace
                     press(m, 103); // R1 -> space
                     press(m, 102); // L1 -> backspace
                     ok(kr.activeEdit != null && "qw".equals(kr.activeEdit.getText().toString()),
-                            "Duo controller keyboard types via D-pad+A, R1 space, and L1 backspace");
-                    press(m, 97);
+                            "Duo controller keyboard types via D-pad+A, X/R1 space, and Y/L1 backspace");
+                    press(m, 104); // L2 -> clear all
+                    ok(kr.activeEdit != null && kr.activeEdit.getText().toString().isEmpty(),
+                            "L2 clears search text in Duo keyboard");
+                    press(m, 96); // A -> 'w'
+                    press(m, 97); // B -> MUST exit keyboard, NOT backspace!
+                    ok(m.current == null || !m.current.isShowing(),
+                            "B always exits Duo keyboard instead of acting as backspace");
                 }
                 // Regression #5b: OwnedRoms smart title normalization + zero sequel false positives + opt-in source subtitle!
                 ok(OwnedRoms.key("3DS", "Legend of Zelda, The - Ocarina of Time 3D (USA) (Rev 1).3ds")
@@ -851,23 +886,33 @@ public final class Checks extends Instrumentation {
                     ok(!otherStore.button().equals("Lopende download")
                                     && !otherStore.message().contains("Bekijk de huidige taak"),
                             "other game never displays Lopende download while a different game downloads");
-                    // Regression #4b: Downloads SmoothBar parses preparing/active % cleanly AND completed downloads can be deleted!
+                    // Regression #4b: Downloads SmoothBar parses preparing/active % cleanly, preserves completed cover art, shows method row, AND allows deleting completed downloads!
                     m.prefs.edit().putString("historyList",
-                            "[{\"title\":\"Ocarina of Time 3D\",\"system\":\"3DS\",\"file\":\"oot.3ds\",\"path\":\"Roms > n3ds\",\"key\":\"3DS/oot\",\"size\":536870912,\"time\":1700000000000}]")
+                            "[{\"title\":\"Ocarina of Time 3D\",\"system\":\"3DS\",\"file\":\"oot.3ds\",\"path\":\"Roms > n3ds\",\"key\":\"3DS/oot\",\"size\":536870912,\"picture\":\"https://www.blueroms.ws/static/game/99/imgs/covers/oot.png\",\"source\":\"BlueRoms\",\"score\":\"9.9\",\"genre\":\"Adventure\",\"method\":\"Direct Turbo\",\"time\":1700000000000}]")
                             .commit();
                     Downloads.open(m);
                     ok(m.downloadsMgr != null && m.downloadsMgr.visible()
                                     && m.downloadsMgr.activeProgressPct() == 1
                                     && m.downloadsMgr.activeIndeterminate(),
                             "Downloads SmoothBar uses smooth indeterminate wave at 1% preparing");
+                    // Verify completed download entry preserves persisted cover art & metadata!
+                    Downloads.Entry histEntry = m.downloadsMgr.entries.size() > 1 ? m.downloadsMgr.entries.get(1) : null;
+                    ok(histEntry != null && histEntry.resolved != null
+                                    && "https://www.blueroms.ws/static/game/99/imgs/covers/oot.png".equals(histEntry.resolved.picture)
+                                    && "Direct Turbo".equals(histEntry.methodBadge),
+                            "Completed download preserves cover art URL, score, genre and method badge");
                     fakeJob.status = "Downloaden 42 %";
                     ok(m.downloadsMgr.activeProgressPct() == 42 && !m.downloadsMgr.activeIndeterminate(),
                             "Downloads SmoothBar switches smoothly to determinate at 42%");
-                    boolean hasClearAll = false;
-                    for (Downloads.Row r : m.downloadsMgr.rows)
+                    boolean hasClearAll = false, hasMethodRow = false;
+                    for (Downloads.Row r : m.downloadsMgr.rows) {
                         if ("clear_history".equals(r.actionId))
                             hasClearAll = true;
-                    ok(hasClearAll, "Downloads exposes Voltooide downloads wissen action when history exists");
+                        if ("method_settings".equals(r.actionId))
+                            hasMethodRow = true;
+                    }
+                    ok(hasClearAll && hasMethodRow,
+                            "Downloads exposes both quick Downloadmethode row and Voltooide downloads wissen action");
                     // Expand completed download row (index 1) and verify Uit lijst verwijderen action
                     m.downloadsMgr.handleClick(1);
                     boolean hasRemoveOne = false;
@@ -1135,7 +1180,7 @@ public final class Checks extends Instrumentation {
                 for (int i = 0; i < 250 && preview && !closed; i++) SystemClock.sleep(100);
             }
             SystemClock.sleep(120);
-            int n = Math.min(4194304 - sent, len);
+            int n = Math.min(Math.min(131072, len), 4194304 - sent);
             Arrays.fill(b, off, off + n, (byte) 83);
             sent += n;
             return n;

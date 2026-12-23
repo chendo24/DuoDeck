@@ -115,6 +115,7 @@ final class Net {
     static class Reply implements AutoCloseable {
         String retryAfter;
         String expectedSha1 = "", romSha1 = "";
+        File localFile;
         final int status;
         final String location, type;
         final long size;
@@ -145,7 +146,7 @@ final class Net {
         c.setUseCaches(false);
         c.setConnectTimeout(12000);
         c.setReadTimeout(30000);
-        c.setRequestProperty("User-Agent", "DuoShop/0.6.0.2 Android personal");
+        c.setRequestProperty("User-Agent", "DuoShop/0.7.0.0 Android personal");
         c.setRequestProperty("Accept-Encoding", "identity");
         if (u.getHost().equals("api.github.com")
                 && u.getPath().matches("/repos/chendo24/DuoDeck/releases/assets/[0-9]+"))

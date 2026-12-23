@@ -37,7 +37,8 @@ final class SoundEngine {
     private AudioFocusRequest focusRequest;
     private boolean foreground, ducked, focusHeld, released, crossfading;
     private float currentGain = 0f;
-    private long lastMoveAt, xfadeStartMs, xfadeDurMs;
+    private long lastPlayAt, xfadeStartMs, xfadeDurMs;
+    private int lastPlayId = -1;
 
     private final AudioManager.OnAudioFocusChangeListener focusListener = change -> {
         if (released)
@@ -139,12 +140,12 @@ final class SoundEngine {
     void play(int id) {
         if (released || pool == null || !sfxEnabled() || id < 0 || id >= sounds.length)
             return;
-        if (id == MOVE) {
-            long now = SystemClock.uptimeMillis();
-            if (now - lastMoveAt < 38L)
-                return;
-            lastMoveAt = now;
-        }
+        long now = SystemClock.uptimeMillis();
+        long minGap = id == MOVE ? 38L : (id == lastPlayId ? 55L : 26L);
+        if (now - lastPlayAt < minGap)
+            return;
+        lastPlayAt = now;
+        lastPlayId = id;
         int sid = sounds[id];
         if (sid != 0 && ready[id]) {
             float v = VOLUMES[id];
@@ -226,12 +227,15 @@ final class SoundEngine {
             if (!loaded) {
                 try (AssetFileDescriptor afd = app.getAssets().openFd(BGM_ASSET)) {
                     mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
-                    loaded = true;
+                    mp.setLooping(false);
+                    mp.setOnErrorListener((m, what, extra) -> {
+                        stopBgm();
+                        return true;
+                    });
+                    mp.prepare();
+                    mp.setVolume(0f, 0f);
+                    return mp;
                 }
-            }
-            if (!loaded) {
-                mp.release();
-                return null;
             }
             mp.setLooping(false);
             mp.setOnErrorListener((m, what, extra) -> {

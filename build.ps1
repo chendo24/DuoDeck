@@ -56,9 +56,13 @@ try {
         Invoke-BuildStep d8 --release --min-api 30 --lib $android --output "$b/dex" @d8Inputs
         $dexFiles = @(Get-ChildItem "$b/dex" -Filter "classes*.dex" | ForEach-Object { $_.Name })
         Invoke-BuildStep jar uf "$b/base.apk" -C "$b/dex" @dexFiles
-        # Normalize Windows aapt2 subdirectory backslashes (e.g. assets/systems\N64.png -> assets/systems/N64.png)
-        Invoke-BuildStep python -c "import os, zipfile; src=r'$b/base.apk'; tmp=src+'.norm'; zout=zipfile.ZipFile(tmp,'w'); zin=zipfile.ZipFile(src,'r'); [zout.writestr(zipfile.ZipInfo(i.filename.replace(chr(92),'/'), i.date_time), zin.read(i.filename), compress_type=i.compress_type) for i in zin.infolist()]; zin.close(); zout.close(); os.replace(tmp, src)"
-        Invoke-BuildStep zipalign -f 4 "$b/base.apk" "$b/unsigned.apk"
+        # Normalize Windows aapt2 subdirectory backslashes AND bundle 16 KiB-aligned native .so libraries (ZIP_STORED)
+        if ($id -eq 'DuoDeck' -and (Test-Path "jniLibs")) {
+            Invoke-BuildStep python -c "import os, pathlib, zipfile; src=r'$b/base.apk'; tmp=src+'.norm'; zout=zipfile.ZipFile(tmp,'w'); zin=zipfile.ZipFile(src,'r'); [zout.writestr(zipfile.ZipInfo(i.filename.replace(chr(92),'/'), i.date_time), zin.read(i.filename), compress_type=i.compress_type) for i in zin.infolist()]; zin.close(); [zout.writestr(zipfile.ZipInfo('lib/' + p.relative_to('jniLibs').as_posix()), p.read_bytes(), compress_type=zipfile.ZIP_STORED) for p in sorted(pathlib.Path('jniLibs').rglob('*.so'))]; zout.close(); os.replace(tmp, src)"
+        } else {
+            Invoke-BuildStep python -c "import os, zipfile; src=r'$b/base.apk'; tmp=src+'.norm'; zout=zipfile.ZipFile(tmp,'w'); zin=zipfile.ZipFile(src,'r'); [zout.writestr(zipfile.ZipInfo(i.filename.replace(chr(92),'/'), i.date_time), zin.read(i.filename), compress_type=i.compress_type) for i in zin.infolist()]; zin.close(); zout.close(); os.replace(tmp, src)"
+        }
+        Invoke-BuildStep zipalign -f -P 16 4 "$b/base.apk" "$b/unsigned.apk"
         Invoke-BuildStep apksigner sign --ks "$keys/release.jks" --ks-pass env:DECK_PASS --v4-signing-enabled false --out "dist/$id.apk" "$b/unsigned.apk"
         Invoke-BuildStep apksigner verify --verbose --print-certs "dist/$id.apk"
         $digest = Get-FileHash -Algorithm SHA256 "dist/$id.apk"

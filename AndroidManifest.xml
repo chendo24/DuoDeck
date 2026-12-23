@@ -1,23 +1,26 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="nl.duodeck" android:versionCode="24" android:versionName="0.6.0.2">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="nl.duodeck" android:versionCode="25" android:versionName="0.7.0.0">
     <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="36"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
-    <application android:label="DuoShop" android:icon="@drawable/deck" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@style/Deck" android:resizeableActivity="true">
+    <application android:label="DuoShop" android:icon="@drawable/deck" android:allowBackup="false" android:usesCleartextTraffic="false" android:extractNativeLibs="false" android:theme="@style/Deck" android:resizeableActivity="true">
         <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|keyboard|density|screenLayout|uiMode|navigation">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <service android:name=".Transfer" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false"/>
+        <service android:name=".Transfer" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" android:stopWithTask="false"/>
+        <service android:name=".DownloadService" android:exported="false" android:stopWithTask="false" android:foregroundServiceType="dataSync"/>
         <receiver android:name=".Updates$Result" android:exported="false"/>
         <receiver android:name=".Transfer$Stop" android:exported="false"/>
         <activity android:name=".Panel" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="nl.duodeck.panel" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|keyboard|density|screenLayout|uiMode|navigation"/>
     </application>
 </manifest>
-

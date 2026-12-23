@@ -230,7 +230,12 @@ final class Media {
         if (g == null)
             return null;
         Bitmap image = images.get(key(g));
-        return image != null ? image : images.get(id(g) + "_0");
+        if (image != null)
+            return image;
+        image = images.get(id(g) + "_0");
+        if (image != null)
+            return image;
+        return g.picture != null && !g.picture.isEmpty() ? images.get(urlKey(g.picture)) : null;
     }
     static Bitmap decode(Reply r) throws Exception {
         require(r.status == 200 && r.size <= 3 * MB && r.type.matches("image/(png|jpeg|gif|webp)"),
@@ -289,8 +294,14 @@ final class Media {
             m.current.getWindow().getDecorView().invalidate();
         if (m.primary.getChildAt(0) instanceof ContextCard)
             m.primary.getChildAt(0).invalidate();
-        if (m.second != null)
+        if (m.second != null) {
             m.second.invalidate();
+            if (m.second.getChildAt(0) instanceof Remote) {
+                Remote rem = (Remote) m.second.getChildAt(0);
+                if (rem.choices != null)
+                    rem.choices.invalidateViews();
+            }
+        }
     }
     static Bitmap fetchImage(URI initial) throws Exception {
         try (Reply r = Net.HTTPS.send(initial, null, null, null)) {
@@ -303,7 +314,7 @@ final class Media {
         if (g == null)
             return;
         String k = key(g);
-        if (images.get(k) != null)
+        if (get(g) != null)
             return;
         String url = g.guide && Guide.all.containsKey(g.system) ? Guide.all.get(g.system).thumbnail(g.edition)
                                                                 : g.picture;
@@ -317,12 +328,23 @@ final class Media {
                 try {
                     File f = file(m, k);
                     Bitmap b = f.isFile() ? BitmapFactory.decodeFile(f.getPath()) : null;
+                    if (b == null && !url.isEmpty()) {
+                        File uf = file(m, urlKey(url));
+                        if (uf.isFile())
+                            b = BitmapFactory.decodeFile(uf.getPath());
+                    }
                     if (b == null && remote) {
                         b = fetchImage(validate(url));
                         store(m, k, b);
+                        try {
+                            store(m, urlKey(url), b);
+                        } catch (Exception ignored) {
+                        }
                     }
                     if (b != null) {
                         recordLoaded(k, b);
+                        if (!url.isEmpty())
+                            recordLoaded(urlKey(url), b);
                         m.ui.post(() -> redraw(m));
                         requests.remove(task);
                         return;

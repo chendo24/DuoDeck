@@ -57,7 +57,7 @@ final class ScreenChecks {
     void menu() {
         t.runOnMainSync(m::settings);
         t.awaitUi(() -> focused(0), "open settings for display switch");
-        t.tapChoice(m, 3);
+        t.tapChoice(m, 4);
         t.awaitUi(() -> m.current == m.modeDialog && focused(0), "appearance page");
         press(KeyEvent.KEYCODE_DPAD_LEFT);
         t.awaitUi(() -> !m.duoMode() && !m.dual() && focused(0), "one screen via D-pad");
@@ -105,7 +105,7 @@ final class ScreenChecks {
         }
         t.ok(SoloPage.get(m.current) != null && !m.dual(), "one A switches exactly once");
         press(KeyEvent.KEYCODE_BUTTON_B);
-        t.awaitUi(() -> focused(3) && m.currentTitle.equals("Instellingen"), "restore appearance row");
+        t.awaitUi(() -> focused(4) && m.currentTitle.equals("Instellingen"), "restore appearance row");
         t.runOnMainSync(() -> SoloPage.get(m.current).back.performClick());
         t.awaitUi(() -> m.current == null, "touch back");
         t.runOnMainSync(this::checkLayout);
@@ -217,20 +217,34 @@ final class ScreenChecks {
         // Verify Duo real InputDispatcher scrolling on Bladeren (row 10 must be physically scrolled into view!)
         if (m.dual()) {
             t.runOnMainSync(m::filterMenu);
-            t.awaitUi(() -> "Bladeren".equals(m.currentTitle) && m.second.getChildAt(0) instanceof Remote,
-                    "Bladeren opened on Duo");
+            t.awaitUi(() -> "Bladeren".equals(m.currentTitle) && m.current != null
+                            && m.current.getWindow() != null
+                            && m.current.getWindow().getDecorView().hasWindowFocus()
+                            && m.second.getChildAt(0) instanceof Remote,
+                    "Bladeren opened and focused on Duo");
+            t.waitForIdleSync();
             Remote rem = (Remote) m.second.getChildAt(0);
             for (int step = 0; step < 10; step++)
                 t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
-            int[] vis = new int[3];
-            t.awaitUi(() -> {
-                vis[0] = rem.position;
-                int fv = rem.choices.getFirstVisiblePosition();
-                View child = rem.choices.getChildAt(rem.position - fv);
-                vis[1] = child != null ? child.getTop() : -999;
-                vis[2] = child != null && child.getBottom() <= rem.choices.getHeight() + 2 ? 1 : 0;
-                return vis[0] == 10 && vis[1] >= 0 && vis[2] == 1;
-            }, "real InputDispatcher DPAD_DOWN smoothly glides Duo Bladeren row 10 into view");
+            int[] vis = new int[7];
+            try {
+                t.awaitUi(() -> {
+                    vis[0] = rem.position;
+                    int fv = rem.choices.getFirstVisiblePosition();
+                    View child = rem.choices.getChildAt(rem.position - fv);
+                    vis[1] = child != null ? child.getTop() : -999;
+                    vis[2] = child != null && child.getBottom() <= rem.choices.getHeight() + 2 ? 1 : 0;
+                    vis[3] = rem.choices.getCount();
+                    vis[4] = rem.buttonFocus;
+                    vis[5] = fv;
+                    vis[6] = rem.choices.getLastVisiblePosition();
+                    return vis[0] == 10 && vis[1] >= 0 && vis[2] == 1;
+                }, "real InputDispatcher DPAD_DOWN smoothly glides Duo Bladeren row 10 into view");
+            } catch (AssertionError err) {
+                throw new AssertionError(err.getMessage() + " (pos=" + vis[0] + ", top=" + vis[1]
+                        + ", inView=" + vis[2] + ", count=" + vis[3] + ", bf=" + vis[4]
+                        + ", fv=" + vis[5] + ", lv=" + vis[6] + ")");
+            }
             t.ok(vis[0] == 10 && vis[1] >= 0 && vis[2] == 1,
                     "real InputDispatcher DPAD_DOWN scrolls Duo Bladeren row 10 physically into view (pos="
                             + vis[0] + ", top=" + vis[1] + ", inView=" + vis[2] + ")");

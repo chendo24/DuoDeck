@@ -32,8 +32,8 @@ final class ListShelf extends ListView {
         setDivider(null);
         setDividerHeight(0);
         setVerticalScrollBarEnabled(false);
-        setVerticalFadingEdgeEnabled(true);
-        setFadingEdgeLength(Math.round(28 * view.getResources().getDisplayMetrics().density));
+        setVerticalFadingEdgeEnabled(false);
+        setSoundEffectsEnabled(false);
         setClipToPadding(false);
         glide = new Motion.ListGlide(this, () -> {
             snapshot();

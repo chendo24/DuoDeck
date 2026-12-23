@@ -1,4 +1,4 @@
-"""Verify DuoShop 0.6.0.2 assets, console icons, audio pack, ES-DE mappings, APK checksum and removal of retired bundles."""
+"""Verify DuoShop 0.7.0.0 assets, native 7-Zip libs, console icons, audio pack, ES-DE mappings, APK checksum and removal of retired bundles."""
 import hashlib
 from pathlib import Path
 import zipfile
@@ -71,15 +71,21 @@ if apk.exists():
             if req.endswith((".ogg", ".wav")):
                 info = z.getinfo(req)
                 assert info.compress_type == zipfile.ZIP_STORED, f"audio asset must be stored uncompressed: {req}"
+        for abi in ("arm64-v8a", "x86_64"):
+            so = f"lib/{abi}/lib7-Zip-JBinding.so"
+            assert so in names, f"native C++ 7-Zip library missing from APK: {so}"
+            assert z.getinfo(so).compress_type == zipfile.ZIP_STORED, (
+                f"native library must be stored uncompressed for 16 KiB extractNativeLibs=false: {so}"
+            )
         sys_icons = [n for n in names if n.startswith("assets/systems/") and n.endswith(".png")]
         assert len(sys_icons) >= 114, f"expected >= 114 console icons in APK, got {len(sys_icons)}"
         assert z.read("assets/platforms.txt") == (ASSETS / "platforms.txt").read_bytes()
         assert z.read("assets/indexes.txt") == (ASSETS / "indexes.txt").read_bytes()
         rom_exts = (".gb", ".gbc", ".gba", ".nds", ".3ds", ".nes", ".sfc", ".z64", ".ch8", ".iso")
         assert not any(n.lower().endswith(rom_exts) for n in names), "ROM file found in APK"
-        print(f"OK APK clean | {len(sys_icons)} console icons | 8 audio assets (STORED) | sha256", checksum.split()[0])
+        print(f"OK APK clean | 2 native 7z .so (STORED) | {len(sys_icons)} console icons | 8 audio assets (STORED) | sha256", checksum.split()[0])
 
 manifest = (ROOT / "AndroidManifest.xml").read_text(encoding="utf-8")
 assert "duodeck://packs" not in manifest, "retired deep link still in AndroidManifest.xml"
-assert 'versionName="0.6.0.2"' in manifest and 'versionCode="24"' in manifest
-print("OK DuoShop 0.6.0.2 | 115 platforms | 101 ES-DE | 85 DAT indexes | 114 console icons | UI SFX + crossfade BGM")
+assert 'versionName="0.7.0.0"' in manifest and 'versionCode="25"' in manifest
+print("OK DuoShop 0.7.0.0 | native C++ 7z | 115 platforms | 101 ES-DE | 85 DAT indexes | 114 console icons | UI SFX + crossfade BGM")

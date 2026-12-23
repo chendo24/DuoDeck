@@ -578,6 +578,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         sync();
         if (job != null)
             job.resume();
+        else if (DownloadQueue.size(this) > 0 && !BackgroundRunner.isRunning())
+            BackgroundRunner.pump(this);
         if (authResume != null)
             authResume.run();
     }
@@ -1855,6 +1857,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     String banner() {
         if (!notice.isEmpty())
             return notice;
+        BackgroundRunner.Active bg = BackgroundRunner.active;
+        if (bg != null) {
+            int q = DownloadQueue.size(this);
+            return "↓   " + bg.summaryLine() + "   ·   " + bg.entry.title
+                    + (q > 0 ? " (+" + q + ")" : "");
+        }
         if (job != null)
             return "↓   " + job.status + "   ·   " + job.title;
         if (browser.here() && browser.loading)
@@ -1877,7 +1885,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             confirm("Titellijst " + filter, browser.error, "Opnieuw", () -> browser.load(filter, true));
             return;
         }
-        if (job != null) {
+        if (job != null || BackgroundRunner.isRunning() || DownloadQueue.size(this) > 0) {
             downloads();
             return;
         }
@@ -2592,13 +2600,16 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         });
     }
     void settings() {
-        String torboxSub = vault.has(Vault.ACCOUNT) ? links.status() : "Eenmalig koppelen";
+        String methodSub = DownloadMethod.label(DownloadMethod.current(prefs))
+                + (DownloadMethod.askOnDownload(prefs) ? " · vragen bij download" : "");
+        String cloudSub = DownloadMethod.linkedSummary(vault);
         String mapSub = prefs.contains("map." + Systems.ROOT)
                 ? visibleActiveSystems().size() + " consoles"
                         + (freeSpaceLabel().isEmpty() ? "" : " · " + freeSpaceLabel())
                 : "Kies je ROM-map";
         page("Instellingen",
-                Arrays.asList("TorBox\n" + torboxSub,
+                Arrays.asList("Downloadmethode\n" + methodSub,
+                        "Cloud-accounts\n" + cloudSub,
                         "Bronnen\n" + activeRomSummary(),
                         "Opslag en uitpakken\n" + mapSub,
                         "Beeld en bediening\n" + (dual() ? "Duo" : "Eén scherm")
@@ -2607,16 +2618,119 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                 + "\nControleren op updates"),
                 Collections.emptySet(), i -> {
                     if (i == 0)
-                        account();
+                        downloadMethodMenu();
                     if (i == 1)
-                        sourcesSettings();
+                        cloudAccountsMenu();
                     if (i == 2)
-                        platforms.home();
+                        sourcesSettings();
                     if (i == 3)
-                        appearance();
+                        platforms.home();
                     if (i == 4)
+                        appearance();
+                    if (i == 5)
                         Updates.menu(this);
                 }, this::settings);
+    }
+    void downloadMethodMenu() {
+        String cur = DownloadMethod.current(prefs);
+        boolean ask = DownloadMethod.askOnDownload(prefs);
+        List<String> opts = new ArrayList<>();
+        List<Runnable> acts = new ArrayList<>();
+        for (String mId : DownloadMethod.ALL) {
+            boolean active = mId.equals(cur);
+            String extra = "";
+            if (DownloadMethod.TORBOX.equals(mId))
+                extra = vault.has(Vault.ACCOUNT) ? " · Gekoppeld" : " · Nog koppelen";
+            else if (DownloadMethod.REAL_DEBRID.equals(mId))
+                extra = vault.has(Vault.REAL_DEBRID) ? " · Gekoppeld" : " · Nog koppelen";
+            else if (DownloadMethod.ALL_DEBRID.equals(mId))
+                extra = vault.has(Vault.ALL_DEBRID) ? " · Gekoppeld" : " · Nog koppelen";
+            opts.add(DownloadMethod.label(mId) + (active ? "   ·   Actief" : "")
+                    + "\n" + DownloadMethod.summary(mId) + extra);
+            acts.add(() -> {
+                DownloadMethod.set(prefs, mId);
+                playSfx(SoundEngine.SELECT);
+                if (DownloadMethod.TORBOX.equals(mId) && !vault.has(Vault.ACCOUNT)) {
+                    account(this::downloadMethodMenu);
+                    return;
+                }
+                if (DownloadMethod.REAL_DEBRID.equals(mId) && !vault.has(Vault.REAL_DEBRID)) {
+                    TorBoxSetup.openDebrid(this, "Real-Debrid", RealDebrid.TOKEN_URL,
+                            Vault.REAL_DEBRID, 0xff22a06b, this::downloadMethodMenu);
+                    return;
+                }
+                if (DownloadMethod.ALL_DEBRID.equals(mId) && !vault.has(Vault.ALL_DEBRID)) {
+                    TorBoxSetup.openDebrid(this, "AllDebrid", AllDebrid.KEY_URL,
+                            Vault.ALL_DEBRID, 0xffd97706, this::downloadMethodMenu);
+                    return;
+                }
+                downloadMethodMenu();
+            });
+        }
+        opts.add("Methode kiezen bij downloaden   ·   " + (ask ? "Aan" : "Uit")
+                + "\n" + (ask ? "Kies per spel tussen Direct, TorBox, Real-Debrid of AllDebrid"
+                        : "Standaard gebruikt DuoShop je gekozen methode"));
+        acts.add(() -> {
+            boolean next = !DownloadMethod.askOnDownload(prefs);
+            DownloadMethod.setAskOnDownload(prefs, next);
+            playSfx(next ? SoundEngine.FAV_ON : SoundEngine.FAV_OFF);
+            downloadMethodMenu();
+        });
+        page("Downloadmethode", opts, Collections.emptySet(), i -> acts.get(i).run(), this::downloadMethodMenu);
+    }
+    void cloudAccountsMenu() {
+        List<String> opts = new ArrayList<>();
+        List<Runnable> acts = new ArrayList<>();
+        opts.add("TorBox   ·   " + (vault.has(Vault.ACCOUNT) ? links.status() : "Koppelen")
+                + "\nCloud-debrid met cache, seeders en downloadslots");
+        acts.add(this::account);
+        opts.add("Real-Debrid   ·   " + (vault.has(Vault.REAL_DEBRID) ? "Gekoppeld" : "Koppelen")
+                + "\nGrootste torrent-cache · snel bij zeldzame ROM's");
+        acts.add(() -> debridAccountAction("Real-Debrid", RealDebrid.TOKEN_URL, Vault.REAL_DEBRID, 0xff22a06b));
+        opts.add("AllDebrid   ·   " + (vault.has(Vault.ALL_DEBRID) ? "Gekoppeld" : "Koppelen")
+                + "\nSnelle Europese cloud-cache voor magnets en links");
+        acts.add(() -> debridAccountAction("AllDebrid", AllDebrid.KEY_URL, Vault.ALL_DEBRID, 0xffd97706));
+        page("Cloud-accounts", opts, Collections.emptySet(), i -> acts.get(i).run(), this::cloudAccountsMenu);
+    }
+    void debridAccountAction(String name, String url, String vaultKey, int brandColor) {
+        if (!vault.has(vaultKey)) {
+            TorBoxSetup.openDebrid(this, name, url, vaultKey, brandColor, this::cloudAccountsMenu);
+            return;
+        }
+        menu(name + "   ·   Gekoppeld",
+                Arrays.asList("Account controleren", "Sleutel wijzigen", "Account loskoppelen"),
+                i -> {
+                    if (i == 0) {
+                        doWork(name + " controleren…", "Abonnement en geldigheid worden opgehaald", () -> {
+                            String k = vault.get(vaultKey);
+                            if (Vault.REAL_DEBRID.equals(vaultKey)) {
+                                RealDebrid.Account a = new RealDebrid(net, k).verify();
+                                return "Status:  Verbonden en gecontroleerd ✓\nAccount:  " + a.username
+                                        + (a.email.isEmpty() ? "" : "\nE-mail:  " + a.email)
+                                        + "\nAbonnement:  " + a.statusText();
+                            } else {
+                                AllDebrid.Account a = new AllDebrid(net, k).verify();
+                                return "Status:  Verbonden en gecontroleerd ✓\nAccount:  " + a.username
+                                        + (a.email.isEmpty() ? "" : "\nE-mail:  " + a.email)
+                                        + "\nAbonnement:  " + a.statusText();
+                            }
+                        }, details -> {
+                            playSfx(SoundEngine.FAV_ON);
+                            confirm(name + " gecontroleerd ✓", details, "OK", this::cloudAccountsMenu);
+                        });
+                    } else if (i == 1) {
+                        TorBoxSetup.openDebrid(this, name, url, vaultKey, brandColor, this::cloudAccountsMenu);
+                    } else {
+                        confirm(name + " loskoppelen?",
+                                "Je API-sleutel wordt van dit apparaat verwijderd. Online bestanden blijven staan.",
+                                "Loskoppelen", () -> {
+                                    vault.remove(vaultKey);
+                                    playSfx(SoundEngine.BACK);
+                                    toast(name + " losgekoppeld");
+                                    cloudAccountsMenu();
+                                });
+                    }
+                });
     }
     void catalogues() {
         reload(true);
@@ -3135,7 +3249,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             account(() -> candidate(g, torrent));
             return;
         }
-        if (job != null) {
+        if (job != null || BackgroundRunner.isRunning() || DownloadQueue.size(this) > 0) {
             downloads();
             return;
         }
@@ -3177,58 +3291,31 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void downloads() {
         Downloads.open(this);
     }
-    static final class QueuedJob {
-        final Game game;
-        final String title, system, key, romSha1;
-        final boolean approxSize;
-        QueuedJob(Game g, String title, String system, String key, boolean approxSize, String romSha1) {
-            this.game = g;
-            this.title = title;
-            this.system = system;
-            this.key = key;
-            this.approxSize = approxSize;
-            this.romSha1 = romSha1 == null ? "" : romSha1;
-        }
+    boolean hasActiveDownload() {
+        return job != null || BackgroundRunner.isRunning() || Transfer.current != null;
     }
-    final List<QueuedJob> downloadQueue = new ArrayList<>();
     int queueIndex(String key) {
-        if (key == null || key.isEmpty())
-            return -1;
-        for (int i = 0; i < downloadQueue.size(); i++)
-            if (key.equals(downloadQueue.get(i).key))
-                return i;
-        return -1;
+        return DownloadQueue.indexOf(this, key);
     }
     int enqueueDownload(Game selected, String title, String system, String key,
             boolean approxSize, String romSha1) {
-        int existing = queueIndex(key);
-        if (existing >= 0)
-            return existing + 1;
-        downloadQueue.add(new QueuedJob(selected, title, system, key, approxSize, romSha1));
+        return enqueueDownload(selected, title, system, key, DownloadMethod.current(prefs), approxSize, romSha1);
+    }
+    int enqueueDownload(Game selected, String title, String system, String key, String method,
+            boolean approxSize, String romSha1) {
+        DownloadQueue.Entry entry = DownloadQueue.Entry.fromGame(
+                selected, title, system, key, method, approxSize, romSha1);
+        int pos = BackgroundRunner.enqueue(this, entry, net);
         status();
-        return downloadQueue.size();
+        return pos;
     }
     void removeQueued(String key) {
-        int idx = queueIndex(key);
-        if (idx >= 0) {
-            downloadQueue.remove(idx);
+        if (DownloadQueue.remove(this, key))
             status();
-        }
     }
     void startNextQueued() {
-        if (job != null || downloadQueue.isEmpty() || !vault.has(Vault.ACCOUNT) || isFinishing())
-            return;
-        QueuedJob next = downloadQueue.remove(0);
-        Job task = new Job(next.game);
-        task.title = next.title;
-        task.system = next.system;
-        task.key = next.key;
-        task.romSha1 = next.romSha1;
-        task.automatic = true;
-        task.approxSize = next.approxSize;
-        job = task;
-        status();
-        task.start(next.game, null);
+        if (job == null && DownloadQueue.size(this) > 0)
+            BackgroundRunner.pump(this);
     }
     final class Job {
         String title, system, status = "Voorbereiden…", detail = "", expected = "";
@@ -3293,7 +3380,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     .remove("jobKey")
                     .apply();
             Main.this.status();
-            if (!downloadQueue.isEmpty())
+            if (DownloadQueue.size(Main.this) > 0)
                 ui.post(Main.this::startNextQueued);
         }
         void fail(Exception e) {

@@ -13,6 +13,8 @@ final class Vault {
     private final SharedPreferences prefs;
     private static final String ALIAS = "deck.local.v1";
     static final String ACCOUNT = "account@api.torbox.app";
+    static final String REAL_DEBRID = "account@api.real-debrid.com";
+    static final String ALL_DEBRID = "account@api.alldebrid.com";
     Vault(Context context) {
         prefs = context.getSharedPreferences("private", 0);
     }
@@ -31,7 +33,7 @@ final class Vault {
     }
     synchronized void put(String id, String data) throws Exception {
         require(data.matches("[!-~]{1,512}"), "Ongeldige sleutel.");
-        if (!id.equals(ACCOUNT))
+        if (!id.equals(ACCOUNT) && !id.equals(REAL_DEBRID) && !id.equals(ALL_DEBRID))
             require(!data.equals(get(ACCOUNT)), "Gebruik een aparte bronsleutel.");
         Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
         c.init(Cipher.ENCRYPT_MODE, secret());

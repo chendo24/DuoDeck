@@ -1,0 +1,207 @@
+package nl.duodeck;
+
+import android.app.*;
+import android.content.*;
+import android.content.pm.ServiceInfo;
+import android.os.*;
+
+/**
+ * Dedicated Foreground Service (`stopWithTask="false"`, `foregroundServiceType="dataSync"`)
+ * keeping active downloads, heavy 4+ GB .7z/.zip extraction, cloud polling, and multi-game queue
+ * execution alive at foreground OS priority across Android 11–16 — even when pressing Home,
+ * switching apps, turning the screen off, or swiping DuoShop away from Recents!
+ */
+public final class DownloadService extends Service {
+    static final int FG_ID = 66225;
+    static volatile DownloadService instance;
+
+    static boolean start(Context context) {
+        Context app = context.getApplicationContext();
+        try {
+            Intent intent = new Intent(app, DownloadService.class);
+            app.startForegroundService(intent);
+            return true;
+        } catch (Exception ignored) {
+            // If Android 14+ blocks background FGS start when already in background, UIDT JobService keeps it alive!
+            return false;
+        }
+    }
+
+    static void stop(Context context) {
+        DownloadService inst = instance;
+        if (inst != null) {
+            try {
+                inst.stopForeground(STOP_FOREGROUND_REMOVE);
+                inst.stopSelf();
+                return;
+            } catch (Exception ignored) {
+            }
+        }
+        try {
+            context.getApplicationContext().stopService(new Intent(context.getApplicationContext(), DownloadService.class));
+        } catch (Exception ignored) {
+        }
+    }
+
+    static void updateNotification(Context context, Notification n) {
+        if (n == null)
+            return;
+        Context app = context.getApplicationContext();
+        DownloadService inst = instance;
+        if (inst != null) {
+            try {
+                inst.promote(n);
+                return;
+            } catch (Exception ignored) {
+            }
+        }
+        if (Transfer.canNotify(app)) {
+            try {
+                NotificationManager nm = app.getSystemService(NotificationManager.class);
+                if (nm != null)
+                    nm.notify(FG_ID, n);
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private void promote(Notification n) {
+        if (Build.VERSION.SDK_INT >= 29)
+            startForeground(FG_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+        else
+            startForeground(FG_ID, n);
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        instance = this;
+        Transfer.ensureChannels(getApplicationContext());
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        instance = this;
+        Notification n = buildCurrentNotification(getApplicationContext());
+        try {
+            promote(n);
+        } catch (Exception ignored) {
+        }
+        // If there is nothing running and no queued work left, shut down cleanly
+        if (!BackgroundRunner.isRunning() && Transfer.current == null
+                && DownloadQueue.size(getApplicationContext()) == 0) {
+            stopForeground(STOP_FOREGROUND_REMOVE);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        // If items exist in persistent queue (e.g. after system restart), resume draining automatically!
+        if (!BackgroundRunner.isRunning() && Transfer.current == null
+                && DownloadQueue.size(getApplicationContext()) > 0) {
+            BackgroundRunner.pump(getApplicationContext());
+        }
+        return START_STICKY;
+    }
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        // User swiped DuoShop away from Recents: DO NOT cancel active downloads, extraction, or queue!
+        // Keep foreground notification pinned so Android preserves process priority until queue completes.
+        if (BackgroundRunner.isRunning() || Transfer.current != null
+                || DownloadQueue.size(getApplicationContext()) > 0) {
+            try {
+                promote(buildCurrentNotification(getApplicationContext()));
+            } catch (Exception ignored) {
+            }
+        } else {
+            stopForeground(STOP_FOREGROUND_REMOVE);
+            stopSelf();
+        }
+    }
+
+    @Override
+    public void onTimeout(int startId, int fgsType) {
+        // Android 15/16 6-hour dataSync FGS safeguard: gracefully release FGS without crashing
+        try {
+            stopForeground(STOP_FOREGROUND_DETACH);
+            stopSelf();
+        } catch (Exception ignored) {
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        if (instance == this)
+            instance = null;
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+
+    static Notification buildCurrentNotification(Context app) {
+        Transfer.ensureChannels(app);
+        BackgroundRunner.Active bg = BackgroundRunner.active;
+        Transfer.Task tk = Transfer.current;
+        Intent open = new Intent(app, Main.class)
+                .putExtra("openDownloads", true)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent view = PendingIntent.getActivity(
+                app, FG_ID, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+        if (bg != null) {
+            int queued = DownloadQueue.size(app);
+            String title = bg.entry.title + "  ·  " + Systems.label(bg.entry.system);
+            String summary = bg.summaryLine() + (queued > 0 ? "  ·  +" + queued + " in wachtrij" : "");
+            String folder = Systems.path(Transfer.prefs(app), bg.entry.system);
+            String big = summary + "\n" + bg.methodBadge + " (" + bg.sourceUsed + ")  →  " + folder;
+            boolean indet = bg.progress <= 0 && !bg.phase.startsWith("Downloaden") && !bg.phase.startsWith("Uitpakken");
+            PendingIntent cancel = PendingIntent.getBroadcast(app, FG_ID,
+                    new Intent(app, Transfer.Stop.class).setAction("bg:" + bg.runId),
+                    PendingIntent.FLAG_IMMUTABLE);
+            return new Notification.Builder(app, Transfer.CHANNEL)
+                    .setSmallIcon(android.R.drawable.stat_sys_download)
+                    .setContentTitle(title)
+                    .setContentText(summary)
+                    .setStyle(new Notification.BigTextStyle().bigText(big))
+                    .setContentIntent(view)
+                    .setOnlyAlertOnce(true)
+                    .setOngoing(true)
+                    .setProgress(100, bg.progress, indet)
+                    .addAction(new Notification.Action.Builder(
+                            (android.graphics.drawable.Icon) null, "Stoppen", cancel).build())
+                    .build();
+        }
+        if (tk != null) {
+            int queued = DownloadQueue.size(app);
+            String title = tk.displayLabel() + "  ·  " + Systems.label(tk.system);
+            String summary = tk.summaryLine() + (queued > 0 ? "  ·  +" + queued + " in wachtrij" : "");
+            String folder = Systems.path(Transfer.prefs(app), tk.system);
+            PendingIntent cancel = PendingIntent.getBroadcast(app, FG_ID,
+                    new Intent(app, Transfer.Stop.class).setAction(tk.run),
+                    PendingIntent.FLAG_IMMUTABLE);
+            return new Notification.Builder(app, Transfer.CHANNEL)
+                    .setSmallIcon(android.R.drawable.stat_sys_download)
+                    .setContentTitle(title)
+                    .setContentText(summary)
+                    .setStyle(new Notification.BigTextStyle().bigText(summary + "\n" + tk.file.name + "  →  " + folder))
+                    .setContentIntent(view)
+                    .setOnlyAlertOnce(true)
+                    .setOngoing(true)
+                    .setProgress(100, tk.progress, false)
+                    .addAction(new Notification.Action.Builder(
+                            (android.graphics.drawable.Icon) null, "Stoppen", cancel).build())
+                    .build();
+        }
+        return new Notification.Builder(app, Transfer.CHANNEL)
+                .setSmallIcon(android.R.drawable.stat_sys_download)
+                .setContentTitle("DuoShop Downloads")
+                .setContentText("Download wordt voorbereid op de achtergrond…")
+                .setContentIntent(view)
+                .setOnlyAlertOnce(true)
+                .setOngoing(true)
+                .setProgress(100, 0, true)
+                .build();
+    }
+}

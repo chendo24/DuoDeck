@@ -219,8 +219,8 @@ final class MediaLightbox {
         // 2c. Bottom interactive thumbnail filmstrip + controller keycap bar
         filmScroll = new HorizontalScrollView(m);
         filmScroll.setHorizontalScrollBarEnabled(false);
-        filmScroll.setHorizontalFadingEdgeEnabled(true);
-        filmScroll.setFadingEdgeLength(dp(26));
+        filmScroll.setHorizontalFadingEdgeEnabled(false);
+        filmScroll.setSoundEffectsEnabled(false);
         filmScroll.setSmoothScrollingEnabled(true);
         filmScroll.setClipToPadding(false);
         filmScroll.setPadding(dp(18), dp(4), dp(18), dp(4));

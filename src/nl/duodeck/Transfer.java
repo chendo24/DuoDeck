@@ -58,10 +58,18 @@ public final class Transfer extends JobService {
             t.expectedSha1 = m.job.expectedSha1;
             t.romSha1 = m.job.romSha1;
             t.gameTitle = m.job.title;
+            if (m.job.game != null) {
+                t.gamePicture = m.job.game.picture == null ? "" : m.job.game.picture;
+                t.gameSource = m.job.game.source == null ? "" : m.job.game.source;
+                t.gameScore = m.job.game.blue != null && m.job.game.blue.score != null ? m.job.game.blue.score : "";
+                t.gameGenre = Main.genreOf(m.job.game);
+                t.gameDate = m.job.game.blue != null && m.job.game.blue.date != null ? m.job.game.blue.date : "";
+            }
         }
         current = t;
         ensureChannels(m.getApplicationContext());
         if (Build.VERSION.SDK_INT < 34) {
+            DownloadService.start(m.getApplicationContext());
             t.notification();
             t.launch();
             return;
@@ -85,12 +93,24 @@ public final class Transfer extends JobService {
     public static final class Stop extends BroadcastReceiver {
         @Override
         public void onReceive(Context c, Intent i) {
-            if (current != null && current.run.equals(i.getAction()))
+            String act = i == null ? "" : i.getAction();
+            if (act != null && act.startsWith("bg:")) {
+                BackgroundRunner.Active a = BackgroundRunner.active;
+                if (a != null && ("bg:" + a.runId).equals(act))
+                    BackgroundRunner.stopActive(c, false);
+                return;
+            }
+            if (current != null && current.run.equals(act))
                 current.cancel();
         }
     }
     @Override
     public boolean onStartJob(JobParameters p) {
+        if (p.getExtras().getBoolean("queue", false)) {
+            ensureChannels(getApplicationContext());
+            BackgroundRunner.onJobStarted(this, p);
+            return true;
+        }
         Task t = current;
         if (t == null || !t.run.equals(p.getExtras().getString("run")) || t.started)
             return false;
@@ -103,10 +123,17 @@ public final class Transfer extends JobService {
     }
     @Override
     public boolean onStopJob(JobParameters p) {
+        if (p.getExtras().getBoolean("queue", false)) {
+            // If DownloadService foreground service is holding process priority, keep running!
+            if (DownloadService.instance == null)
+                BackgroundRunner.stopActive(getApplicationContext(), false);
+            return false;
+        }
         Task t = current;
         if (t != null && t.run.equals(p.getExtras().getString("run"))) {
             t.service = null;
-            t.cancel();
+            if (DownloadService.instance == null)
+                t.cancel();
         }
         // A retry requires explicit confirmation and a fresh ticket.
         return false;
@@ -114,6 +141,7 @@ public final class Transfer extends JobService {
 
     /** Serialize with writes. Only remove the exact UUID-named temp child we recorded. */
     static void recover(Context c) {
+        DirectDownloader.cleanupCache(c);
         File[] staged = new File(c.getCacheDir(), "zip").listFiles();
         if (staged != null)
             for (File f : staged)
@@ -199,6 +227,7 @@ public final class Transfer extends JobService {
         Uri tree;
         volatile String phase = "Downloaden";
         String expectedSha1 = "", romSha1 = "", gameTitle = "";
+        String gamePicture = "", gameSource = "", gameScore = "", gameGenre = "", gameDate = "";
         String result;
         final String key, system, run = UUID.randomUUID().toString();
         String marker;
@@ -235,14 +264,24 @@ public final class Transfer extends JobService {
                 sb.append("  ·  ").append(d).append(" / ").append(tot);
             }
             String sp = formatSpeed(speedBytesPerSec);
-            if (!sp.isEmpty() && "Downloaden".equals(phase))
+            if (!sp.isEmpty() && ("Downloaden".equals(phase) || "Uitpakken".equals(phase)))
                 sb.append("  ·  ").append(sp);
             return sb.toString();
         }
         void launch() {
             started = true;
             io.execute(() -> {
+                PowerManager.WakeLock wakeLock = null;
                 try {
+                    try {
+                        PowerManager pm = app.getSystemService(PowerManager.class);
+                        if (pm != null) {
+                            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "DuoShop:TransferWake");
+                            wakeLock.setReferenceCounted(false);
+                            wakeLock.acquire(2L * 60L * 60L * 1000L);
+                        }
+                    } catch (Exception ignored) {
+                    }
                     check();
                     require(Systems.hasFolder(system), "Geen bekende systeemmap voor dit platform.");
                     require(Systems.enabled(prefs(app), system),
@@ -288,6 +327,12 @@ public final class Transfer extends JobService {
                             .put("file", saved.name)
                             .put("size", saved.size)
                             .put("path", Systems.path(sp, system))
+                            .put("picture", gamePicture)
+                            .put("source", gameSource)
+                            .put("score", gameScore)
+                            .put("genre", gameGenre)
+                            .put("date", gameDate)
+                            .put("method", "TorBox")
                             .put("time", System.currentTimeMillis()));
                     try {
                         JSONArray prev = new JSONArray(sp.getString("historyList", "[]"));
@@ -320,6 +365,13 @@ public final class Transfer extends JobService {
                     String why =
                             cancelled ? "Gestopt. Kies opnieuw een bestand om verder te gaan." : message(e);
                     main.post(() -> finish(why));
+                } finally {
+                    if (wakeLock != null) {
+                        try {
+                            if (wakeLock.isHeld()) wakeLock.release();
+                        } catch (Exception ignored) {
+                        }
+                    }
                 }
             });
         }
@@ -333,7 +385,8 @@ public final class Transfer extends JobService {
                     "Kan de download niet veilig voorbereiden.");
         }
         public void complete() {
-            prefs(app).edit().remove(marker).apply();
+            if (marker != null)
+                prefs(app).edit().remove(marker).commit();
         }
         public synchronized void commit() throws Exception {
             check();
@@ -341,6 +394,8 @@ public final class Transfer extends JobService {
         }
         public void phase(String s) throws Exception {
             phase = s;
+            if ("Uitpakken".equals(s))
+                DownloadService.start(app);
             lastUpdate = 0;
             doneBytes = 0;
             speedBytesPerSec = 0;
@@ -445,13 +500,18 @@ public final class Transfer extends JobService {
                 service = null;
             }
             cancelProgressNotification();
+            if (!BackgroundRunner.isRunning() && DownloadQueue.size(app) == 0)
+                DownloadService.stop(app);
             if (failure == null)
                 notifyCompleted();
             else if (!cancelled)
                 notifyFailed(failure);
             Main m = Main.live;
-            if (m == null || m.job == null)
+            if (m == null || m.job == null) {
+                if (failure == null && DownloadQueue.size(app) > 0)
+                    BackgroundRunner.pump(app);
                 return;
+            }
             m.job.running = false;
             if (failure != null) {
                 m.job.retry = true;
@@ -465,6 +525,8 @@ public final class Transfer extends JobService {
             m.refreshLocal();
             m.playSfx(SoundEngine.FAV_ON);
             m.toast("Opgeslagen  ·  " + result);
+            if (DownloadQueue.size(app) > 0)
+                BackgroundRunner.pump(app);
         }
         String displayLabel() {
             String t = gameTitle != null && !gameTitle.isEmpty() ? gameTitle
@@ -563,7 +625,8 @@ public final class Transfer extends JobService {
                                 .build();
                 if (Build.VERSION.SDK_INT >= 34 && service != null)
                     service.setNotification(params, ID, n, JOB_END_NOTIFICATION_POLICY_REMOVE);
-                else if (canNotify(app)) {
+                DownloadService.updateNotification(app, n);
+                if (Build.VERSION.SDK_INT < 34 && DownloadService.instance == null && canNotify(app)) {
                     NotificationManager nm = app.getSystemService(NotificationManager.class);
                     if (nm != null)
                         nm.notify(ID, n);

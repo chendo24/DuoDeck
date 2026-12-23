@@ -129,9 +129,75 @@ final class Advanced {
         Updates.Release anonRel = Updates.latest(anonNet, null);
         t.ok(anonRel.newer("2.3") && !anonRel.newer("2.4") && !anonRel.newer("2.11"),
                 "stable upgrade version order");
-        Updates.Release fourPart = new Updates.Release(release(4, sum.length()).put("tag_name", "v0.6.0.2"));
-        t.ok(fourPart.newer("0.6.0.1") && !fourPart.newer("0.6.0.2") && !fourPart.newer("0.6.1.0"),
-                "4-part semantic versions (0.6.0.1 -> 0.6.0.2) accepted and ordered accurately");
+        Updates.Release fourPart = new Updates.Release(release(4, sum.length()).put("tag_name", "v0.7.0.0"));
+        t.ok(fourPart.newer("0.6.0.2") && !fourPart.newer("0.7.0.0") && !fourPart.newer("0.7.1.0"),
+                "4-part semantic versions (0.6.0.2 -> 0.7.0.0) accepted and ordered accurately");
+        // 0.7.0.0 Multi-Engine Contracts: DirectDownloader, RealDebrid, AllDebrid, DownloadMethod, DownloadQueue & native C++ 7z
+        t.ok(DirectDownloader.isAllowedDirectHost("downloads.consoleroms.com")
+                        && DirectDownloader.isAllowedDirectHost("s2.hexrom.com")
+                        && DirectDownloader.isAllowedDirectHost("downloads.retrostic.com")
+                        && DirectDownloader.isAllowedDirectHost("download.ps2chd.com")
+                        && !DirectDownloader.isAllowedDirectHost("evil.example")
+                        && !DirectDownloader.isAllowedDirectHost("downloads.consoleroms.com.evil.org")
+                        && !DirectDownloader.isAllowedDirectHost("127.0.0.1"),
+                "DirectDownloader enforces strict ROM host allowlist and rejects untrusted/loopback hosts");
+        t.ok(DirectDownloader.parseTotalFromRange("bytes 0-0/1442100") == 1442100L
+                        && DirectDownloader.parseTotalFromRange("bytes 0-1023/*") == -1L
+                        && DirectDownloader.parseTotalFromRange(null) == -1L,
+                "DirectDownloader parses HTTP 206 Content-Range totals accurately");
+        t.ok(RealDebrid.isCdnHost("m12.download.real-debrid.com")
+                        && RealDebrid.isCdnHost("s1.rdb.so")
+                        && !RealDebrid.isCdnHost("evil.example")
+                        && AllDebrid.isCdnHost("s4.alldebrid.com")
+                        && AllDebrid.isCdnHost("dl.debrid.it")
+                        && !AllDebrid.isCdnHost("evil.example"),
+                "RealDebrid and AllDebrid enforce strict HTTPS CDN host allowlists");
+        Fake rdFake = new Fake(
+                json("{username:'tester',type:'premium',premium:86400}"),
+                json("{id:'RD123'}"),
+                json("{id:'RD123',status:'downloaded',progress:100,files:[{id:1,path:'/Game.gb',bytes:4}],links:['https://real-debrid.com/d/ABC']}"),
+                json("{download:'https://m12.download.real-debrid.com/d/ABC/Game.gb',filename:'Game.gb',filesize:4}"));
+        RealDebrid rd = new RealDebrid(new Net(rdFake), FAKE);
+        t.ok("tester".equals(rd.verify().username)
+                        && "RD123".equals(rd.addMagnet(MAG))
+                        && rd.info("RD123").ready()
+                        && rd.unrestrict("https://real-debrid.com/d/ABC").downloadUrl.contains("real-debrid.com")
+                        && rdFake.bearers.stream().allMatch(FAKE::equals),
+                "RealDebrid REST v1.0 verify, addMagnet, info and unrestrict flow cleanly");
+        Fake adFake = new Fake(
+                json("{status:'success',data:{user:{username:'aduser',isPremium:true}}}"),
+                json("{status:'success',data:{magnets:[{id:77}]}}"),
+                json("{status:'success',data:{magnets:{id:77,status:'Ready',statusCode:4,links:[{link:'https://alldebrid.com/f/1',filename:'Game.gb',size:4}]}}}"),
+                json("{status:'success',data:{link:'https://s4.alldebrid.com/dl/Game.gb',filename:'Game.gb',filesize:4}}"));
+        AllDebrid ad = new AllDebrid(new Net(adFake), FAKE);
+        t.ok("aduser".equals(ad.verify().username)
+                        && ad.uploadMagnet(MAG) == 77L
+                        && ad.status(77L).ready()
+                        && ad.unlock("https://alldebrid.com/f/1").downloadUrl.contains("alldebrid.com"),
+                "AllDebrid v4/v4.1 verify, uploadMagnet, status and unlock flow cleanly");
+        SharedPreferences dmPrefs = c.getSharedPreferences("dm-test-fixture", 0);
+        dmPrefs.edit().clear().commit();
+        try {
+            t.ok(DownloadMethod.AUTO.equals(DownloadMethod.current(dmPrefs))
+                            && !DownloadMethod.askOnDownload(dmPrefs),
+                    "DownloadMethod defaults to AUTO with opt-in askOnDownload off");
+            DownloadMethod.set(dmPrefs, DownloadMethod.DIRECT);
+            DownloadMethod.setAskOnDownload(dmPrefs, true);
+            t.ok(DownloadMethod.DIRECT.equals(DownloadMethod.current(dmPrefs))
+                            && DownloadMethod.askOnDownload(dmPrefs),
+                    "DownloadMethod persists selected delivery method and opt-in prompt toggle");
+            Vault cleanVault = new Vault(c);
+            Game directGame = new Game("Mario", "N64", "ConsoleROMs");
+            directGame.link = "https://downloads.consoleroms.com/roms/Mario.zip";
+            t.ok(DownloadMethod.isDirectSource(directGame)
+                            && !DownloadMethod.needsAccount(DownloadMethod.AUTO, directGame, cleanVault)
+                            && !DownloadMethod.needsAccount(DownloadMethod.DIRECT, directGame, cleanVault),
+                    "Direct ROM sources require zero cloud account in AUTO and DIRECT modes");
+        } finally {
+            dmPrefs.edit().clear().commit();
+        }
+        t.ok(Archives.native7zReady(),
+                "Native C++ 7-Zip (lib7-Zip-JBinding.so, 16 KiB aligned) loads cleanly on Android ABI");
         t.ok(Arrays.equals(Updates.download(anonNet, null, anonRel), file) && anonFake.urls.size() == 6
                         && anonFake.bearers.get(0) == null && anonFake.bearers.get(4) == null
                         && anonFake.bearers.get(5) == null,
@@ -308,7 +374,7 @@ final class Advanced {
                                 zip(id + ".cue", "FILE \"../track.bin\" BINARY", "track.bin", "DATA"), "PS1",
                                 p, false));
         t.rejected("duplicate name", () -> save(c, tree, zip("a.gb", "X", "A.gb", "Y"), "GB", p, false));
-        // Native 7Z extraction + safety checks via Apache Commons Compress SevenZFile
+        // Native C++ 7-Zip (lib7-Zip-JBinding.so) extraction + zero-copy localFile reuse + SAF readback!
         File tmp7 = File.createTempFile("test7z-", ".7z", c.getCacheDir());
         try {
             try (org.apache.commons.compress.archivers.sevenz.SevenZOutputFile out7 =
@@ -323,12 +389,24 @@ final class Advanced {
             byte[] pack7 = read(new FileInputStream(tmp7), 1024 * 1024);
             Box.Item item7 = new Box.Item(
                     new JSONObject().put("name", "sample.7z").put("id", 10).put("size", pack7.length));
+            t.ok(Archives.native7zReady(), "Native C++ 7-Zip ready before SAF .7z extraction");
             Archives.Saved s7 = Archives.unpack7z(c, tree, item7, data(pack7), p, "GB", false);
             try (InputStream in = cr.openInputStream(uri(s7, 0))) {
                 t.ok(s7.name.equals(id + "-seven.gb") && Arrays.equals(read(in, 20), utf("SEVENZ-ROM")),
-                        "native 7Z extracted, flattened and SAF readback verified");
+                        "native C++ 7-Zip extracted, flattened and SAF readback verified");
             } finally {
                 deleteDocument(cr, uri(s7, 0));
+            }
+            // Also verify zero-copy Reply.localFile reuse (Turbo Direct -> Native C++ 7-Zip!)
+            Reply localReply = new Reply(200, null, "application/x-7z-compressed", tmp7.length(),
+                    new ByteArrayInputStream(new byte[0]));
+            localReply.localFile = tmp7;
+            Archives.Saved s7Local = Archives.unpack7z(c, tree, item7, localReply, p, "GB", false);
+            try (InputStream in = cr.openInputStream(uri(s7Local, 0))) {
+                t.ok(s7Local.name.equals(id + "-seven.gb") && Arrays.equals(read(in, 20), utf("SEVENZ-ROM")),
+                        "zero-copy localFile .7z extracted via native C++ 7-Zip directly to SAF");
+            } finally {
+                deleteDocument(cr, uri(s7Local, 0));
             }
         } finally {
             tmp7.delete();

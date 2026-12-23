@@ -177,8 +177,8 @@ final class SoloPage extends LinearLayout {
         list.setDivider(null);
         list.setPadding(0, ui.dp(game ? 12 : 16), 0, ui.dp(18));
         list.setClipToPadding(false);
-        list.setVerticalFadingEdgeEnabled(true);
-        list.setFadingEdgeLength(ui.dp(24));
+        list.setVerticalFadingEdgeEnabled(false);
+        list.setSoundEffectsEnabled(false);
         detail = game ? new StoreDetail(owner) : null;
         if (detail != null)
             list.addFooterView(detail, null, false);

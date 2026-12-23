@@ -1,35 +1,35 @@
-# DuoShop 0.6.0.2 voor Android en de Retroid Pocket Duo
+# DuoShop 0.7.0.0 voor Android en de Retroid Pocket Duo
 
-[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v0.6.0.2/DuoDeck.apk) · [Release en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v0.6.0.2) · [Duo Rij-weergave](screenshots/onder-rij.png) · [Duo spel boven](screenshots/duo-spel-boven.png) · [Duo Store Command Deck](screenshots/duo-spel-onder.png) · [Telefoon](screenshots/telefoon.png) · [Spelpagina telefoon](screenshots/telefoon-spel.png) · [Eén scherm](screenshots/enkel.png) · [OLED-donker](screenshots/enkel-donker.png) · [Duo donker](screenshots/duo-donker.png)
+[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v0.7.0.0/DuoDeck.apk) · [Release en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v0.7.0.0) · [Duo Rij-weergave](screenshots/onder-rij.png) · [Duo spel boven](screenshots/duo-spel-boven.png) · [Duo Store Command Deck](screenshots/duo-spel-onder.png) · [Telefoon](screenshots/telefoon.png) · [Spelpagina telefoon](screenshots/telefoon-spel.png) · [Eén scherm](screenshots/enkel.png) · [OLED-donker](screenshots/enkel-donker.png) · [Duo donker](screenshots/duo-donker.png)
 
 ![DuoShop op twee Android-schermen](screenshots/duo.png)
 
 [Spelpagina landschap](screenshots/spel-enkel.png) · [Schermmodus & Weergave](screenshots/schermmodus.png) · [Zichtbare platformen](screenshots/zichtbare-platformen.png) · [Instellingen boven](screenshots/instellingen-boven.png) · [Instellingen onder](screenshots/instellingen-onder.png)
 
-## Wat is er nieuw in 0.6.0.2?
+## Wat is er nieuw in 0.7.0.0?
 
-- **Strakker selectieframe & netter favoriet-hartje**: de sterretjes rondom het selectieframe zijn verwijderd en vervangen door een vloeiend, lichtgevend zwevend frame met soepele spring-animatie. Het favoriet-hartje zit nu netjes binnen de rechterbovenhoek van elke spelkaart, zonder overlapping met het selectieframe of aangrenzende kaarten.
-- **Vijf zorgvuldig geselecteerde ROM-bronnen (zonder Internet Archive & zonder Usenet)**: naast **BlueRoms** en **Retrostic** zijn **HexRom** (3DS, Wii, GC, PS2, PSP, GBA, N64 e.a.), **ConsoleROMs** (51 consoles) en **PS2 CHD** (compacte PlayStation 2 `.chd`-bestanden) los toegevoegd en per bron aan/uit te schakelen onder **Instellingen › Bronnen**.
-- **Parallelle bronkeuze voor elk spel**: wanneer *Bron kiezen bij downloaden* aanstaat, doorzoekt DuoShop nu alle ingeschakelde ROM-bronnen parallel en toont direct alle gevonden bronnen met bestandsgrootte.
-- **Sorteren & filteren rechtsboven**: de overbodige *TorBox*-knop rechtsboven is vervangen door **Filter** (ook bereikbaar via **`L3`**) om direct te sorteren op *Populair*, *Hoogste rating (`★`)*, *Naam (`A → Z`)*, *Kleinste/Grootste eerst*, te filteren op **Genre** en spellen die al in je ROM-map staan te verbergen.
-- **Dynamische Retro / Xbox controller-layout door de hele UI**: DuoShop herkent automatisch of je controller op **Retro** (`Y` = favoriet, `X` = zoeken/foto's) of **Xbox** (`X` = favoriet, `Y` = zoeken/foto's) staat — inclusief handmatige keuze onder **Instellingen › Beeld en bediening › Knoppenindeling** en een duidelijke **`[Y] ♡`** / **`[X] ♡`**-knopaanwijzing naast het hartje op het bovenscherm.
-- **Volledig controller-toetsenbord met voelbare feedback**: het zoektoetsenbord op Duo werkt nu volledig met D-pad + **`A`** (typen), **`L1`** / favorietknop (wissen), **`R1`** (spatie) en **`Start`** (zoeken), compleet met live tekstbalk, vloeiende toets-highlight en subtiele trilling (`VIBRATE`).
-- **Meerdere games in de wachtrij + rijke Downloads-weergave**: start gerust extra downloads terwijl er al een spel bezig is — DuoShop zet ze netjes in de **wachtrij** en start de volgende automatisch zodra de huidige klaar is. Op het bovenscherm zie je nu ook direct de spelhoes, bron, rating, genre/jaar, live TorBox-**seeders/peers**, TorBox-snelheid en beschikbare **TorBox-downloadslots** (ook bij uncached torrents en onder *Account controleren*).
-- **Volledige native `.7z`-ondersteuning**: naast `.zip` pakt DuoShop nu ook **`.7z`**-archieven (LZMA, LZMA2, Deflate, Copy, BCJ, inclusief CUE+BIN) volledig automatisch uit in je juiste ES-DE consolemap.
-- **Naadloze crossfade-achtergrondmuziek**: de winkelmuziek loopt nu met een zachte 4,5-seconden crossfade in elkaar over zodat je nooit een harde overgang hoort.
-- **Bugfixes**: crash bij **`R1`** vanuit *Alle spellen* in de **Rij**-weergave verholpen, duidelijke focusring op de **`Alle spellen`**-knop bij lege favorieten, foute ondertitel bij *TorBox-account gecontroleerd ✓* hersteld en thread-pool deadlock bij parallelle bronnen voorkomen.
+- **Snellere & slimmere downloadmethodes (ook zonder account!)**: onder **Instellingen › Downloadmethode** kies je naadloos tussen **Automatisch (Aanbevolen)**, **Direct (Turbo HTTPS — 4 parallelle stromen + hervatten, geen account nodig)**, **TorBox**, **Real-Debrid** en **AllDebrid** (met 1-scherm API-sleutelwizard onder **Instellingen › Cloud-accounts**). In *Automatisch* pakt DuoShop direct Turbo HTTPS voor directe ROM-sites en schakelt bij een ongecachete BlueRoms-magnet of zonder cloud-account automatisch naar een snelle directe spiegel! Via **Methode kiezen bij downloaden** (opt-in) kun je ook per spel kiezen.
+- **5–10× sneller native C++ `.7z`-uitpakken**: echte native C++ 7-Zip (`7-Zip-JBinding-4Android 16.02-2.4`, 16 KiB uitgelijnd voor `arm64-v8a` & `x86_64`) gecombineerd met een 2-thread 1 MiB SAF-schrijfpijplijn en zero-copy hergebruik van Turbo-downloads — grote PS2/GC/Wii `.7z`-archieven pakken razendsnel uit zonder haperingen.
+- **Onverstoorbare achtergrond-engine & echte wachtrij**: een aparte Foreground Service (`DownloadService`, `dataSync`, `stopWithTask="false"`) met `PARTIAL_WAKE_LOCK`, `WifiLock` en schijf-gebaseerde wachtrij (`DownloadQueue`) zorgt dat downloads, zwaar `.7z`-uitpakken én de volledige wachtrij gewoon doorlopen als je naar Home gaat, je scherm uitdoet of DuoShop wegswipt uit Recents. **In wachtrij zetten** zet spellen direct in de wachtrij (geen *"Al een download bezig"*-blokkade meer).
+- **Spelhoes behouden + vernieuwde Downloads-weergave**: voltooide downloads bewaren voortaan hun spelhoes, rating, genre, bron en gebruikte methode (direct uit de snelle beeldcache op zowel boven- als onderscherm). De Downloads-lijst onderaan heeft een grotere, krachtige Hero-kaart, duidelijkere badges en een snelle *Downloadmethode*-balk met achtergrondstatus.
+- **Zwarte fading-lijnen & overloop opgelost**: de donkere lijnen boven/onder lijsten in *Bronnen*, *Sorteren & filteren* en alle andere lijsten zijn overal weggehaald; lijsten tot 8 items passen strak zonder scrollen en zonder over de header of regenboogstreep heen te tekenen.
+- **Toetsenbord, geluid & Light Mode polish**:
+  - **Geen `Spatie`-overlap meer** en duidelijke dynamische controller-labels op de speciale toetsen (**`[Y] ⌫ Wis`**, **`[X] Spatie`**, **`[L2] Leeg`** — past zich automatisch aan op Retro vs. Xbox). **`B`** sluit het toetsenbord altijd netjes af.
+  - **Dubbele UI-klik verholpen** (Android-systeemklikgeluiden uitgeschakeld + debounce in `SoundEngine`).
+  - **Light Mode onderste balk gefixt**: de actieve knoptekst (zoals **Downloads**) is in lichte modus nu haarscherp rood op lichte achtergrond in plaats van onzichtbaar wit.
+  - **D-pad scroll-guard**: touch-scroll listener verstoort nooit meer D-pad navigatie op lange lijsten.
 
-> **Direct bijwerken vanaf 0.6.0.1:** open **Instellingen › Updates › Controleren op updates** en tik één keer op bijwerken — DuoShop haalt `0.6.0.2` direct van GitHub op, controleert SHA-256 en handtekening en behoudt al je mappen, koppelingen en favorieten.
+> **Direct bijwerken vanaf 0.6.0.2:** open **Instellingen › Updates › Controleren op updates** en tik één keer op bijwerken — DuoShop haalt `0.7.0.0` direct van GitHub op, controleert SHA-256 en handtekening en behoudt al je mappen, koppelingen en favorieten.
 
 ## Van spel naar ROM-map
 
-1. Installeer `dist/DuoDeck.apk` (of update in-app via *Instellingen › Updates* — `versionCode 24`, dezelfde persoonlijke ondertekeningssleutel behoudt je mappen, koppelingen en favorieten).
+1. Installeer `dist/DuoDeck.apk` (of update in-app via *Instellingen › Updates* — `versionCode 25`, dezelfde persoonlijke ondertekeningssleutel behoudt je mappen, koppelingen en favorieten).
 2. **BlueRoms**, **HexRom**, **ConsoleROMs**, **Retrostic** en **PS2 CHD** staan direct klaar als ROM-bronnen; via **Instellingen › Bronnen** schakel je elke bron naar wens **Aan** of **Uit**, en bepaal je of je bij het downloaden zelf een bron wilt kiezen.
-3. Tik op **TorBox koppelen** (indien nog niet gekoppeld, of via **Instellingen › TorBox**), open *TorBox Instellingen*, tik op *Copy API Key* en keer terug — DuoShop vult je sleutel automatisch in.
+3. Kies je voorkeur onder **Instellingen › Downloadmethode** (standaard **Automatisch** — **Direct Turbo HTTPS** werkt meteen zonder account!) of koppel optioneel **TorBox**, **Real-Debrid** of **AllDebrid** in één scherm onder **Instellingen › Cloud-accounts**.
 4. Kies eenmalig je `ROMs`-hoofdmap. Is de map nog leeg, dan maakt DuoShop met één tik alle benodigde consolemappen automatisch aan en herkent direct welke ROM's je al hebt.
-5. Blader met **`L1`/`R1`** (consoles), **`L2`/`R2`** (pagina's naast het raster), **Filter** (`L3`), **Systemen** of in **Raster** / oneindige **Rij**-weergave, open een spel en tik op **Download** (of zet meerdere spellen direct in de wachtrij).
+5. Blader met **`L1`/`R1`** (consoles), **`L2`/`R2`** (pagina's naast het raster), **Filter** (`L3`), **Systemen** of in **Raster** / oneindige **Rij**-weergave, open een spel en tik op **Download** (of zet meerdere spellen direct in de wachtrij — ook op de achtergrond!).
 
-**Downloadbeveiliging:** alle spelbytes komen uitsluitend via de TorBox-API (`api.torbox.app`), geverifieerde CDN-domeinen (`*.tb-cdn.{cx,io,pw,sh,st,to,earth}`) en `webdav.torbox.app`. DuoShop downloadt nooit rechtstreeks spelbestanden van ROM-sites, gebruikt geen P2P/trackers/DHT, volgt geen onbekende redirects, stuurt geen API-sleutels naar ROM-bronnen of CDN's en slaat geen magnets of tokens op schijf op.
+**Downloadbeveiliging:** directe Turbo-downloads accepteren uitsluitend strikt toegestane HTTPS-443 hosts (`s*.hexrom.com`, `downloads.consoleroms.com`, `downloads.retrostic.com`, `download.ps2chd.com`) met SSRF/publieke-IP-controle. Cloud-routes versturen je API-sleutel uitsluitend naar de bijbehorende officiële API (`api.torbox.app`, `api.real-debrid.com`, `api.alldebrid.com`) en nooit naar CDN's of ROM-bronnen; wachtrij- en offline caches bevatten nooit tokens of geheimen.
 
 Voor overdracht vanaf Windows pak je `dist/DuoDeck-Windows.zip` uit en start je **Naar-Retroid.cmd** (vereist Python 3). Beide apparaten op dezelfde vertrouwde wifi zetten: alleen de APK is maximaal tien minuten bereikbaar via een willekeurig lokaal HTTP-adres.
 
@@ -37,6 +37,8 @@ Voor overdracht vanaf Windows pak je `dist/DuoDeck-Windows.zip` uit en start je 
 
 | Je wilt | Ga naar |
 | --- | --- |
+| Downloadmethode kiezen (Auto, Direct Turbo, TorBox, Real-Debrid, AllDebrid) | **Instellingen › Downloadmethode** (of direct vanuit **Downloads**) |
+| TorBox, Real-Debrid of AllDebrid koppelen of controleren | **Instellingen › Cloud-accounts** |
 | Door alle consoles bladeren | **`L1` / `R1`** in de bovenbalk of **Systemen** op de onderste balk (retro console-icoontjes) |
 | Sorteren op rating, naam, grootte of genre | **Filter** rechtsboven (of druk op **`L3`**) |
 | Naar vorige/volgende pagina spellen | **`L2` / `R2`** (of `‹` / `›`) direct naast het spellenraster |
@@ -44,8 +46,7 @@ Voor overdracht vanaf Windows pak je `dist/DuoDeck-Windows.zip` uit en start je 
 | Retro- of Xbox-knoppenindeling aanpassen | **Instellingen › Beeld en bediening › Knoppenindeling** (*Automatisch*, *Retro*, *Xbox*) |
 | Screenshots op volledig scherm bekijken | Tik op een screenshot (of druk op **`X`** / **`Y`**) → blader met **`L1` / `R1`**, D-pad of swipe |
 | Wisselen tussen Raster en oneindige Rij | 1-tik **`[▦ | ☰]`** in de bovenbalk (of D-pad omhoog) of **Instellingen › Beeld en bediening › Weergave** |
-| TorBox koppelen, account of downloadslots controleren | **Instellingen › TorBox › Account controleren** |
-| Actieve downloads, seeders/peers en wachtrij bekijken | **Downloads** op de onderste balk (of `Select`) |
+| Actieve achtergrond-downloads, spelhoes & wachtrij bekijken | **Downloads** op de onderste balk (of `Select`) |
 | Geluid, crossfade-muziek of eigen muziek instellen | **Instellingen › Beeld en bediening › Geluid en muziek** |
 | Zichtbare consoles of ROM-hoofdmap beheren | **Instellingen › Opslag en uitpakken** |
 | Direct bijwerken naar de nieuwste versie | **Instellingen › Updates › Controleren op updates** |
@@ -54,4 +55,4 @@ Voor overdracht vanaf Windows pak je `dist/DuoDeck-Windows.zip` uit en start je 
 
 [Bronnen en downloadroute](BRONNEN.md) · [Tests en zelf bouwen](TESTS.md) · [Onderzoek](ONDERZOEK.md)
 
-De meegeleverde lettertypefamilie **Chakra Petch** (Medium, SemiBold en Bold) komt van [Google Fonts](https://github.com/google/fonts/tree/main/ofl/chakrapetch) onder de SIL Open Font License (`assets/chakrapetch-OFL.txt`). De 114 retro console-icoontjes vallen onder CC-BY-4.0 (`assets/console-icons-LICENSE.txt`). Native `.7z`-ondersteuning gebruikt Apache Commons Compress (Apache-2.0) en Tukaani XZ for Java (Public Domain). DuoShop bevat geen ROM's en start of installeert geen spellen.
+De meegeleverde lettertypefamilie **Chakra Petch** (Medium, SemiBold en Bold) komt van [Google Fonts](https://github.com/google/fonts/tree/main/ofl/chakrapetch) onder de SIL Open Font License (`assets/chakrapetch-OFL.txt`). De 114 retro console-icoontjes vallen onder CC-BY-4.0 (`assets/console-icons-LICENSE.txt`). Native C++ `.7z`-ondersteuning gebruikt 7-Zip-JBinding-4Android (LGPL-2.1+), met zuivere Java-fallback via Apache Commons Compress (Apache-2.0) en Tukaani XZ for Java (Public Domain). DuoShop bevat geen ROM's en start of installeert geen spellen.

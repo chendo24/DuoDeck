@@ -144,8 +144,7 @@ final class StoreDetail extends LinearLayout {
             addHeading(galleryTitle, String.valueOf(gallery.size()));
             HorizontalScrollView hs = new HorizontalScrollView(m);
             hs.setHorizontalScrollBarEnabled(false);
-            hs.setHorizontalFadingEdgeEnabled(true);
-            hs.setFadingEdgeLength(dp(26));
+            hs.setHorizontalFadingEdgeEnabled(false);
             hs.setClipToPadding(false);
             hs.setPadding(0, dp(2), 0, dp(4));
             hs.setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
@@ -297,8 +296,7 @@ final class StoreDetail extends LinearLayout {
             addHeading("Meer op " + Systems.label(g.system), null);
             HorizontalScrollView hs = new HorizontalScrollView(m);
             hs.setHorizontalScrollBarEnabled(false);
-            hs.setHorizontalFadingEdgeEnabled(true);
-            hs.setFadingEdgeLength(dp(26));
+            hs.setHorizontalFadingEdgeEnabled(false);
             hs.setClipToPadding(false);
             hs.setPadding(0, dp(2), 0, dp(4));
             hs.setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);

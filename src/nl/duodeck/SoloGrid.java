@@ -737,12 +737,13 @@ final class SoloGrid {
                         stroke(c, rim, 16.8f, 1.8f, night ? WHITE : SEA);
                     }
                 }
-                int fg = hot ? WHITE : activeSection ? tint : soft;
-                icon(c, v.tools[i], x, iconY, 23.5f, fg);
-                if (i == 3 && m.job != null)
+                int iconFg = hot ? WHITE : activeSection ? tint : soft;
+                int labelFg = hot ? (night ? WHITE : SEA) : activeSection ? tint : soft;
+                icon(c, v.tools[i], x, iconY, 23.5f, iconFg);
+                if (i == 3 && m.hasActiveDownload())
                     c.drawCircle(x + 14, iconY - 10, 4.5f, fill(GOLD));
                 text(c, v.names[i], x, labelY, 11.8f, navStep - 4,
-                        fg, hot || activeSection ? black : bold, true);
+                        labelFg, hot || activeSection ? black : bold, true);
             }
             return;
         }
@@ -765,12 +766,13 @@ final class SoloGrid {
                     stroke(c, rim, 14.8f, 1.8f, night ? WHITE : SEA);
                 }
             }
-            int fg = hot ? WHITE : activeSection ? tint : soft;
-            icon(c, v.tools[i], x, navY - 9, 22, fg);
-            if (i == 3 && m.job != null)
+            int iconFg = hot ? WHITE : activeSection ? tint : soft;
+            int labelFg = hot ? (night ? WHITE : SEA) : activeSection ? tint : soft;
+            icon(c, v.tools[i], x, navY - 9, 22, iconFg);
+            if (i == 3 && m.hasActiveDownload())
                 c.drawCircle(x + 13, navY - 17, 4.5f, fill(GOLD));
             text(c, v.names[i], x, navY + 15, 11.5f, navStep - 4,
-                    fg, hot || activeSection ? black : bold, true);
+                    labelFg, hot || activeSection ? black : bold, true);
         }
     }
 }
