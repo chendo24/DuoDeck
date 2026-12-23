@@ -88,6 +88,8 @@ public final class Checks extends Instrumentation {
                 checkOnline();
             if ("yes".equals(opts.getString("bluelive")))
                 new BlueRomsChecks(this).live();
+            if ("yes".equals(opts.getString("github")))
+                new Advanced(this).githubLive(c);
             if ("yes".equals(opts.getString("flow")))
                 checkFlow(c);
             finishPassed();

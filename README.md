@@ -1,12 +1,16 @@
-# DuoDeck 2.6.1 voor Android en de Retroid Pocket Duo
+# DuoDeck 2.6.2 voor Android en de Retroid Pocket Duo
 
-[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v2.6.1/DuoDeck.apk) · [Privérelease en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v2.6.1) · [Telefoon](screenshots/telefoon.png) · [Spelpagina telefoon](screenshots/telefoon-spel.png) · [Eén scherm](screenshots/enkel.png) · [OLED-donker](screenshots/enkel-donker.png) · [Duo donker](screenshots/duo-donker.png)
+[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v2.6.2/DuoDeck.apk) · [Release en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v2.6.2) · [Telefoon](screenshots/telefoon.png) · [Spelpagina telefoon](screenshots/telefoon-spel.png) · [Eén scherm](screenshots/enkel.png) · [OLED-donker](screenshots/enkel-donker.png) · [Duo donker](screenshots/duo-donker.png)
 
-![DuoDeck 2.6.1 op twee Android-schermen](screenshots/duo.png)
+![DuoDeck op twee Android-schermen](screenshots/duo.png)
 
 [Spelpagina landschap](screenshots/spel-enkel.png) · [Schermmodus](screenshots/schermmodus.png) · [Zichtbare platformen](screenshots/zichtbare-platformen.png) · [Instellingen boven](screenshots/instellingen-boven.png) · [Instellingen onder](screenshots/instellingen-onder.png)
 
-## Wat is er nieuw in 2.6.1?
+## Wat is er nieuw in 2.6.2?
+
+- **1-klik updates zonder GitHub-token**: `chendo24/DuoDeck` is nu openbaar, waardoor **Instellingen › Updates › Controleren op updates** direct zonder token controleert op de nieuwste stabiele release, de SHA-256 en handtekening verifieert en de Android-installatie opent. Een eigen GitHub-token blijft optioneel voor het geval je ooit de anonieme GitHub-limiet raakt.
+
+## Belangrijkste functies (2.6.1 / 2.6.2)
 
 - **BlueRoms als hoofdwinkel** (standaard aan, zonder API-sleutel): blader en zoek direct per platform op de openbare index van `www.blueroms.ws` met paginering, hoesjes, scores en releasedatums.
 - **Automatische spelinformatie via `/game/`**: bij het openen van een BlueRoms-spel (wanneer ScreenScraper niet is gekoppeld) haalt DuoDeck automatisch genre, ontwikkelaar, uitgever, score en een vers `/download/`-token op van de publieke `/game/<platform>/<slug>`-pagina.

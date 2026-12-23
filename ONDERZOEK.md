@@ -1,5 +1,11 @@
 # Onderzoek DuoDeck
 
+## Versie 2.6.2
+
+### Updates zonder GitHub-token
+
+Om 1-klik updates in de app mogelijk te maken zonder een sleutel in de APK te plaatsen, is `chendo24/DuoDeck` publiek gemaakt (volledige git-historie van 7 commits gecontroleerd: 0 geheimen, 0 persoonlijke e-mailadressen, 0 keystores/ROM's/lokale paden). De bestaande `Updates.java`-beveiligingscontroles blijven volledig intact: exact repository-ID (`1507707308`), eigenaar (`29347681`), stabiele release-tag, exact één `release-assets.githubusercontent.com`-redirect, SHA-256 en identieke APK-handtekening (`a68ae2e5…`). Live geverifieerd met anonieme verzoeken (HTTP 200/302 zonder `Authorization`-header) en via `PASS 369` op `Deck36`.
+
 ## Versie 2.6.1
 
 ### BlueRoms-koppeling en `robots.txt`

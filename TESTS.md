@@ -1,16 +1,17 @@
-# DuoDeck 2.6.1 · bouw en verificatie
+# DuoDeck 2.6.2 · bouw en verificatie
 
-De definitieve lokale APK heeft pakketnaam `nl.duodeck`, `versionName 2.6.1`, `versionCode 13`, omvang **349.032 bytes** en dezelfde persoonlijke ondertekeningssleutel als 1.0 t/m 2.6 (`a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d`, APK Signature Scheme v3). De SHA-256 van `dist/DuoDeck.apk` is `7da33afcdc7b2da6549f20843f46f90c49ceeed8c1c5151733abaafc15a4451d`.
+De definitieve APK heeft pakketnaam `nl.duodeck`, `versionName 2.6.2`, `versionCode 14`, omvang **349.032 bytes** en dezelfde persoonlijke ondertekeningssleutel als 1.0 t/m 2.6.1 (`a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d`, APK Signature Scheme v3). De SHA-256 van `dist/DuoDeck.apk` is `fcf2e150ccaace2e0a26619cf4103e1774e3b6a5762c333e0098dd8b94aed275`.
 
 [Manifest](tests/manifest.txt) · [Ondertekening](tests/ondertekening.txt) · [Installatievergelijking](tests/update.txt) · [BlueRoms-checks](tests/BlueRomsChecks.java) · [PlatformChecks](tests/PlatformChecks.java) · [Hoofdtest](tests/Checks.java) · [Schermmodus](tests/ScreenChecks.java) · [Telefoon](tests/PhoneChecks.java) · [Winkel en bronnen](tests/StoreChecks.java) · [Opslag](tests/Advanced.java) · [WebDAV](tests/DavChecks.java)
 
-## Android 16 verificatiematrix (`7da33afc…`)
+## Android 16 verificatiematrix (`fcf2e150…`)
 
 | Proef | Resultaat |
 | --- | --- |
-| [Twee displays (`Deck36`, `emulator-5676`)](tests/resultaten.txt) | **OK 517 tests** (`-e dual yes -e saf yes -e flow yes -e bluelive yes`), inclusief 3 nieuwe UI-/font-/badge-checks (`PASS 97–99`) en 4 live BlueRoms-checks (`PASS 365–368`). `base.apk` readback bytegelijk. |
+| [Twee displays (`Deck36`, `emulator-5676`)](tests/resultaten.txt) | **OK 518 tests** (`-e dual yes -e saf yes -e flow yes -e bluelive yes -e github yes`), inclusief `PASS 349–350` (updates zonder token + optioneel token), `PASS 365–368` (4 live BlueRoms-checks) en `PASS 369` (**live tokenloze GitHub-OTA-check**: download, SHA-256 & handtekening). `base.apk` readback bytegelijk. |
 | [Eén display (`Deck36`, `emulator-5676`)](tests/resultaten-enkel.txt) | **OK 502 tests** (`-e saf yes -e flow yes`). Volle breedte, eigen spelpagina, menu's, editor, SAF-opslag en touch. |
 | [Telefoon (`DuoSolo26`, `emulator-5680`)](tests/resultaten-telefoon.txt) | **OK 23 tests** (`-e phone yes`) op 1080 × 2400 portret. Scrollen, long-press favoriet, rotatie, korte lijsten, `Meer`/`Begin` en Torznab-invoer. `base.apk` readback bytegelijk. |
+| Live GitHub-OTA zonder token | `PASS 369`: haalde anoniem de nieuwste stabiele release (`v2.6.1`) op van het publieke `chendo24/DuoDeck`, volgde de geverifieerde `release-assets.githubusercontent.com`-redirect, controleerde SHA-256 en certificaat (`a68ae2e5…`). |
 | Live BlueRoms metadata | 4 live controles geslaagd: GBA-browse met scores & paginering, publieke `/game/`-pagina zonder `/download/`-crawl, cover-decode (JPEG-bytes onder `image/png`) en platform-gebonden zoekopdracht. |
 | Pakket- & scriptchecks | `tests/pakket.py`: **OK** (115 systemen, 101 ES-DE, 85 DAT-indexen, Fredoka & Silkscreen aanwezig, oude bundels en oude fonts afwezig). `install/overdracht.py --selftest`: **OK**. `zipalign -c -P 16 -v 4`: **OK**. |
 | [Online catalogusaudit](tests/catalogi-resultaat.txt) | `tests/catalogi.py --online`: 115 systemen, 101 ES-DE-koppelingen, 183 ES-DE-mappen gecontroleerd, 85 indexen, 27.297 vermeldingen geïnspecteerd, `errors []`. |

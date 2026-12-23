@@ -18,7 +18,7 @@ final class Advanced {
         this.t = t;
     }
     static String repo = "{id:1507707308,full_name:'chendo24/"
-            + "DuoDeck',private:true,visibility:'private',owner:{id:29347681,login:'chendo24'}}";
+            + "DuoDeck',private:false,visibility:'public',owner:{id:29347681,login:'chendo24'}}";
     static String redirectURL =
             "https://release-assets.githubusercontent.com/github-production-release-asset/1507707308/"
             + "12345678-9abc-4def-9123-456789012345?sig=test";
@@ -182,17 +182,27 @@ final class Advanced {
         byte[] file = utf("TEST");
         String sum = sum(file);
         JSONObject rel = release(4, sum.length());
+        Fake anonFake = new Fake(
+                json(repo), json(rel.toString()), json(repo), bytes(sum), redirect(redirectURL), data(file));
+        Net anonNet = new Net(anonFake);
+        Updates.Release anonRel = Updates.latest(anonNet, null);
+        t.ok(anonRel.newer("2.3") && !anonRel.newer("2.4") && !anonRel.newer("2.11"),
+                "stable upgrade version order");
+        t.ok(Arrays.equals(Updates.download(anonNet, null, anonRel), file) && anonFake.urls.size() == 6
+                        && anonFake.bearers.get(0) == null && anonFake.bearers.get(4) == null
+                        && anonFake.bearers.get(5) == null,
+                "tokenless public release flow sends no Authorization header");
         Fake f = new Fake(
                 json(repo), json(rel.toString()), json(repo), bytes(sum), redirect(redirectURL), data(file));
         Net net = new Net(f);
         Updates.Release r = Updates.latest(net, FAKE);
-        t.ok(r.newer("2.3") && !r.newer("2.4") && !r.newer("2.11"), "stable upgrade version order");
         t.ok(Arrays.equals(Updates.download(net, FAKE, r), file) && f.urls.size() == 6
                         && f.bearers.get(5) == null && FAKE.equals(f.bearers.get(4)),
-                "private release flow and anonymous redirected asset");
+                "optional token release flow and anonymous redirected asset");
         t.rejected("bad SHA256",
-                () -> Updates.download(new Net(new Fake(json(repo), bytes(sum), bytes("FAIL"))), FAKE, r));
-        t.rejected("public repository", () -> Updates.owner(new JSONObject(repo).put("private", false)));
+                () -> Updates.download(new Net(new Fake(json(repo), bytes(sum), bytes("FAIL"))), null, r));
+        Updates.owner(new JSONObject(repo).put("private", true).put("visibility", "private"));
+        Updates.owner(new JSONObject(repo).put("private", false).put("visibility", "public"));
         t.rejected("different owner", () -> Updates.owner(new JSONObject(repo.replace("29347681", "1"))));
         t.rejected("repo alias",
                 () -> Updates.owner(new JSONObject(repo.replace("chendo24/DuoDeck", "otherapp"))));
@@ -219,6 +229,32 @@ final class Advanced {
         try (InputStream in = new FileInputStream(c.getApplicationInfo().sourceDir)) {
             byte[] apk = read(in, Updates.CAP);
             t.rejected("identical signed app refused", () -> Updates.stage(c, "v" + Updates.version(c), apk));
+        }
+    }
+    void githubLive(Context c) throws Exception {
+        Net net = new Net(Net.HTTPS);
+        Updates.Release rel = Updates.latest(net, null);
+        byte[] apk = Updates.download(net, null, rel);
+        File tmp = File.createTempFile("live-gh-", ".apk", c.getCacheDir());
+        try {
+            try (FileOutputStream out = new FileOutputStream(tmp)) {
+                out.write(apk);
+                out.getFD().sync();
+            }
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            android.content.pm.PackageInfo cur = pm.getPackageInfo(
+                    c.getPackageName(), android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES);
+            android.content.pm.PackageInfo live = pm.getPackageArchiveInfo(
+                    tmp.getPath(), android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES);
+            Signature[] a = cur.signingInfo.getApkContentsSigners();
+            Signature[] b = live == null || live.signingInfo == null ? null
+                    : live.signingInfo.getApkContentsSigners();
+            t.ok(live != null && "nl.duodeck".equals(live.packageName)
+                            && rel.tag.equals("v" + live.versionName)
+                            && b != null && a.length == 1 && b.length == 1 && a[0].equals(b[0]),
+                    "LIVE GitHub tokenless OTA: latest release downloads, verifies SHA-256 and matches signing cert");
+        } finally {
+            tmp.delete();
         }
     }
     void ota(Context c) throws Exception {

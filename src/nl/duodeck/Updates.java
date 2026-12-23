@@ -30,9 +30,8 @@ final class Updates {
     static void owner(JSONObject j) throws Exception {
         JSONObject o = j.getJSONObject("owner");
         require(j.getLong("id") == 1507707308L && REPO.equals(j.getString("full_name"))
-                        && j.getBoolean("private") && "private".equals(j.getString("visibility"))
                         && o.getLong("id") == 29347681 && "chendo24".equals(o.getString("login")),
-                "Geen toegang tot de juiste privérepository.");
+                "Geen toegang tot de juiste repository.");
     }
     static class Release {
         String tag, notes;
@@ -80,7 +79,9 @@ final class Updates {
         require("release-assets.githubusercontent.com".equals(u.getRawAuthority())
                         && u.getRawPath().matches(
                                 "/github-production-release-asset/1507707308/[A-Fa-f0-9-]{36}")
-                        && u.getQuery() != null && !link.contains(token) && !u.getQuery().contains(token),
+                        && u.getQuery() != null
+                        && (token == null || token.isEmpty()
+                                || (!link.contains(token) && !u.getQuery().contains(token))),
                 "Onbekende GitHub-downloadserver. Update gestopt.");
         return u;
     }
@@ -112,14 +113,22 @@ final class Updates {
     static JSONObject data(Net net, String token, boolean release) throws Exception {
         try (Reply r = net.transport.send(
                      https(API + (release ? "/releases/latest" : "")), token, null, null)) {
+            if (r.status == 403 || r.status == 429)
+                throw new Problem(token == null || token.isEmpty()
+                                ? "GitHub-limiet bereikt. Probeer later opnieuw of stel een optioneel token in."
+                                : "Controleer je GitHub-token of probeer later opnieuw.");
             require(r.status == 200 && r.type.equals("application/json"),
-                    "Controleer je GitHub-token en toegang tot DuoDeck.");
+                    token == null || token.isEmpty()
+                            ? "Kan updates op GitHub nu niet ophalen. Probeer later opnieuw."
+                            : "Controleer je GitHub-token en toegang tot DuoDeck.");
             return new JSONObject(new String(read(r.in, MB), "UTF-8"));
         }
     }
     static String token(Main m) throws Exception {
         String token = m.vault.get(KEY);
-        require(token != null && !token.equals(m.vault.get(Vault.ACCOUNT)), "Stel GitHub-toegang in.");
+        if (token == null || token.isEmpty())
+            return null;
+        require(!token.equals(m.vault.get(Vault.ACCOUNT)), "Stel een los GitHub-token in.");
         return token;
     }
     static Release latest(Net net, String token) throws Exception {
@@ -226,15 +235,15 @@ final class Updates {
         String version = version(m);
         boolean has = m.vault.has(KEY);
         List<String> options = new ArrayList<>(Arrays.asList("Controleren op updates\n"
-                        + (has ? "Laatste stabiele privérelease" : "Stel eerst je eigen GitHub-token in"),
-                "GitHub-token " + (has ? "wijzigen" : "instellen")
-                        + "\nLokaal versleuteld · alleen leesrechten",
-                "Token maken in browser\nAlleen chendo24/DuoDeck · Contents read",
-                "Handmatig bijwerken\nOpen de privérelease in je browser"));
+                        + (has ? "Laatste stabiele release · met eigen GitHub-token"
+                               : "Direct controleren en bijwerken · geen token nodig"),
+                "Handmatig bijwerken\nOpen de nieuwste release in je browser",
+                "Optioneel GitHub-token " + (has ? "wijzigen" : "instellen")
+                        + "\nAlleen nodig bij een GitHub-limiet"));
         if (has)
             options.add("Token verwijderen");
         m.menu("Updates   ·   " + version, options, i -> {
-            if (i == 0 && has) {
+            if (i == 0) {
                 m.toast("GitHub controleren…");
                 m.doWork(() -> latest(m.net, token(m)), r -> {
                     boolean upgrade = r.newer(version);
@@ -246,26 +255,21 @@ final class Updates {
                                     fetch(m, r);
                             });
                 });
-            } else if (i <= 1)
-                m.input("GitHub   ·   Contents read", "", "Eigen fine-grained token voor DuoDeck", true,
+            } else if (i == 1)
+                m.confirm("Handmatig bijwerken",
+                        "Open de nieuwste release op GitHub, kies DuoDeck.apk en open de APK. Android "
+                        + "controleert de ondertekening.",
+                        "Browser", () -> browse(m, MANUAL));
+            else if (i == 2)
+                m.input("Optioneel GitHub-token", "", "Alleen nodig bij een GitHub-limiet", true,
                         v -> {
                             require(v.matches("github_pat_[A-Za-z0-9_]{20,244}"),
                                     "Gebruik een fijnmazig GitHub-token.");
                             m.vault.put(KEY, v);
                             menu(m);
                         });
-            else if (i == 2)
-                m.confirm("Alleen leestoegang",
-                        "Kies op GitHub ‘Only select repositories’ en alleen chendo24/DuoDeck. Geef Contents "
-                        + "alleen Read. Kopieer het token uitsluitend in de app.",
-                        "Browser", () -> browse(m, TOKEN));
-            else if (i == 3)
-                m.confirm("Handmatig bijwerken",
-                        "Log in op GitHub, kies DuoDeck.apk bij de stabiele versie en open de APK. Android "
-                        + "controleert de ondertekening. Deze route gebruikt de browser voor de app-update.",
-                        "Browser", () -> browse(m, MANUAL));
             else
-                m.confirm("Token verwijderen?", "Je kunt de toestemming ook in GitHub intrekken.",
+                m.confirm("Token verwijderen?", "Updates blijven daarna ook zonder token werken.",
                         "Verwijderen", () -> m.vault.remove(KEY));
         });
     }

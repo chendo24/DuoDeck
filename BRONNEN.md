@@ -1,4 +1,4 @@
-# Bronnen en downloadroute (2.6.1)
+# Bronnen en downloadroute (2.6.2)
 
 ## Hoofdwinkel: BlueRoms
 
@@ -38,3 +38,7 @@ Via **Systemen** (of als aanvulling in het raster) haalt DuoDeck op aanvraag ope
 Publieke BlueRoms-covers en optionele ScreenScraper-beelden worden lokaal gecachet zonder omleidingen en met strikte limiet op bestandsgrootte en pixels. Voor ScreenScraper is eigen officiële API-toegang vereist; bij gekoppeld ScreenScraper-account overschrijft dat de automatische BlueRoms `/game/`-verrijking. Back-up van appdata staat uit.
 
 De lettertypen **Fredoka** en **Silkscreen** zijn lokaal meegeleverd onder de SIL Open Font License (`assets/fredoka-OFL.txt` en `assets/silkscreen-OFL.txt`).
+
+## App-updates (2.6.2)
+
+Vanaf **2.6.2** is `chendo24/DuoDeck` publiek en werkt **Instellingen › Updates › Controleren op updates** direct zonder GitHub-token. DuoDeck controleert repository-ID (`1507707308`), eigenaar (`29347681`), stabiele release-tag, exact één `release-assets.githubusercontent.com`-redirect, SHA-256 en de persoonlijke APK-ondertekening (`a68ae2e5…`). Een eigen fijnmazig token blijft optioneel bij HTTP 403/429 (anonieme GitHub-limiet).

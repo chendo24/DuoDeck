@@ -88,10 +88,10 @@ final class ContextCard extends View {
             if (action.startsWith("Eigen map los"))
                 hint = "Opgeslagen spellen blijven op hun plek.";
         } else if (title.startsWith("Updates")) {
-            hint = n == 0    ? "De APK moet dezelfde ondertekening hebben."
-                    : n == 1 ? "Geef alleen leesrechten voor de inhoud van deze privérepo."
-                    : n == 2 ? "Kies op GitHub uitsluitend de repository DuoDeck."
-                             : "Bevestig de installatie zelf in Android.";
+            hint = n == 0    ? "Controleert SHA-256, versie en handtekening · geen token nodig."
+                    : n == 1 ? "Open de nieuwste release direct in je browser."
+                    : n == 2 ? "Alleen nodig als je de anonieme GitHub-limiet raakt."
+                             : "Verwijdert je optionele GitHub-token van dit toestel.";
         } else if (title.equals("ScreenScraper"))
             hint = "Je kunt per spel een andere match kiezen.";
         else if (title.equals("TorBox koppelen"))

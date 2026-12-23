@@ -347,9 +347,9 @@ PASS 345  no image redirects
 PASS 346  no fake bitmap
 PASS 347  oversized bitmap
 PASS 348  stable upgrade version order
-PASS 349  private release flow and anonymous redirected asset
-PASS 350  bad SHA256
-PASS 351  public repository
+PASS 349  tokenless public release flow sends no Authorization header
+PASS 350  optional token release flow and anonymous redirected asset
+PASS 351  bad SHA256
 PASS 352  different owner
 PASS 353  repo alias
 PASS 354  release prerelease
