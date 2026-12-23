@@ -161,6 +161,7 @@ final class TorBoxSetup {
         signup.setPadding(ui.dp(8), ui.dp(6), ui.dp(8), ui.dp(4));
         signup.setOnClickListener(v -> launchInApp(m, SIGNUP_URL));
         root.addView(signup, new LinearLayout.LayoutParams(-1, -2));
+        Motion.noFocusHighlight(scroller);
 
         AlertDialog d = m.show(
                 m.dialog("Inloggen bij TorBox")

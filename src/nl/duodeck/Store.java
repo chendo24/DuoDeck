@@ -172,10 +172,8 @@ final class Store {
             edition.guide = base.guide;
             edition.description = "Controleer de bestandsnaam. Deze uitgave is niet bevestigd.";
         }
-        if (visible()) {
+        if (visible())
             m.currentGame = edition;
-            Scraper.auto(m, edition);
-        }
         loadBlueDetails();
         availability();
     }
@@ -307,9 +305,7 @@ final class Store {
         return tried && pending == 0 && offers.isEmpty() && missed.isEmpty() && !base.offline;
     }
     String connectHint() {
-        if (m.links.pro() && m.links.count(true) == 0)
-            return "Je kunt een zoekbron voor nieuwsgroepen toevoegen.";
-        return "Kies een zoekbron bij Integraties.";
+        return "Niet beschikbaar op BlueRoms.";
     }
     String receipt = "", savedFolder = "Op apparaat", savedFile = "";
     void readReceipt() {
@@ -361,8 +357,6 @@ final class Store {
             return m.job.retry ? "Bekijk download" : m.job.status;
         if (saved())
             return "Opgeslagen";
-        if (m.job != null)
-            return "Lopende download";
         if (platformBlocked())
             return "Platform verborgen";
         if (unsupportedBlue())
@@ -374,16 +368,14 @@ final class Store {
         if (blueLoading)
             return "Spelgegevens laden…";
         if (pending > 0)
-            return "Bestanden zoeken…";
+            return "Uitgaven zoeken…";
         if (!offers.isEmpty())
             return "Kies bestand   ·   " + offers.size();
         if (base.offline)
             return "Lijst verversen";
-        if (nothingFound())
-            return "Zoekbron toevoegen";
-        if (hasSources())
-            return tried ? "Opnieuw zoeken" : "Bestanden zoeken";
-        return "Zoekbron koppelen";
+        if (hasSources() && !tried)
+            return "Zoek op BlueRoms";
+        return "Alleen info";
     }
     static String provider(Game g) {
         return g.ref != null ? "Mijn bibliotheek" : g.source;
@@ -393,8 +385,6 @@ final class Store {
             return m.job.retry ? m.job.status : "Bekijk je download of stop de overdracht.";
         if (saved())
             return destination() + "\n" + fileLine();
-        if (m.job != null)
-            return "Bekijk de huidige taak. Je kunt één spel tegelijk opslaan.";
         if (platformBlocked())
             return m.platformReason(base.system) + " Tik om Zichtbare platformen te openen.";
         if (unsupportedBlue())
@@ -411,7 +401,7 @@ final class Store {
         if (blueLoading)
             return "Gegevens en downloadlink worden opgehaald van BlueRoms…";
         if (pending > 0)
-            return "Je eigen gekoppelde bronnen worden gecontroleerd.";
+            return "BlueRoms wordt doorzocht…";
         if (!offers.isEmpty())
             return "Controleer de uitgave voordat je downloadt.";
         if (base.offline)
@@ -419,12 +409,12 @@ final class Store {
         if (!missed.isEmpty())
             return "Niet bereikbaar   ·   " + String.join(", ", missed);
         if (nothingFound())
-            return "Geen passend bestand. " + connectHint();
+            return connectHint();
         if (base.unsupported())
-            return "Deze host wordt niet ondersteund. Gebruik een andere bron.";
+            return "Deze link wordt niet ondersteund.";
         if (hasSources())
-            return "Zoek op spel en systeem in je bronnen.";
-        return "Alleen spelinformatie. " + connectHint();
+            return "Zoek dit spel op BlueRoms.";
+        return connectHint();
     }
     String fileLine() {
         if (saved()) {
@@ -437,52 +427,22 @@ final class Store {
     }
     String otherLabel() {
         if (pending > 0)
-            return "Andere bestanden zoeken…\nJe gekoppelde bronnen worden gecontroleerd.";
+            return "Uitgaven zoeken…\nBlueRoms wordt gecontroleerd.";
         if (offers.size() > 1)
             return "Andere uitgave   ·   " + offers.size() + "\nBekijk de verschillende bestanden.";
-        return "Andere bestanden zoeken\n"
-                + (!tried                          ? "Doorzoek je gekoppelde bronnen."
-                                : missed.isEmpty() ? "Controleer opnieuw op andere uitgaven."
-                                                   : "Niet bereikbaar   ·   " + String.join(", ", missed));
+        return "Spelinformatie\nBekijk details, bestanden en regio.";
     }
     void alternatives() {
         if (offers.size() > 1)
             versions();
-        else {
-            userSearched = true;
-            m.toast("Zoeken in actieve bronnen…");
-            query();
-            show();
-        }
+        else
+            infoDetails();
     }
     void sourcesSheet() {
-        if (offers.size() > 1) {
+        if (offers.size() > 1)
             versions();
-            return;
-        }
-        List<String> opts = new ArrayList<>();
-        List<Runnable> acts = new ArrayList<>();
-        if (selected != null) {
-            opts.add("Actieve bron   ·   " + provider(selected) + "\n"
-                    + (fileLine().isEmpty() ? "Klaar voor download via TorBox." : fileLine()));
-            acts.add(() -> m.confirm("Actieve uitgave",
-                    base.title + "\nBron: " + provider(selected)
-                            + (fileLine().isEmpty() ? "" : "\nBestand: " + fileLine())
-                            + "\n\nAlle bestanden worden veilig opgehaald via TorBox.",
-                    "Sluiten", () -> {}));
-        }
-        if (hasSources()) {
-            opts.add("Andere uitgaven zoeken\nDoorzoek BlueRoms en je gekoppelde indexers op alternatieve versies.");
-            acts.add(this::alternatives);
-        }
-        opts.add("Bronnen beheren & toevoegen\nBekijk BlueRoms of voeg Torznab, Prowlarr of Newznab toe.");
-        acts.add(m::sourcesMenu);
-        if (!Systems.UNKNOWN.equals(base.system) && Systems.hasFolder(base.system)) {
-            opts.add("Eigen magnet of link gebruiken\nDownload dit spel via je eigen magnet-, torrent- of HTTPS-link.");
-            acts.add(() -> m.manual(base.system));
-        }
-        m.page("Bronnen voor dit spel", opts, Collections.emptySet(),
-                i -> acts.get(i).run(), this::sourcesSheet);
+        else
+            infoDetails();
     }
     void refresh() {
         if (!visible())
@@ -523,7 +483,7 @@ final class Store {
         action(button() + "\n" + message(), this::primary);
         alternatives = -1;
         boolean pureTouchStore = !m.dual() && !m.controls.pad;
-        if (chosen && !platformBlocked() && (offers.size() > 1 || !pureTouchStore && hasSources() && !saved())) {
+        if (chosen && !platformBlocked() && offers.size() > 1) {
             alternatives = labels.size();
             action(otherLabel(), this::alternatives);
         }
@@ -534,11 +494,10 @@ final class Store {
                         m.favorite(base);
                         show();
                     });
-            action("Bestand, map & opties\n" + Systems.path(m.prefs, base.system) + " · ZIP · ScreenScraper", this::info);
+            action("Bestand, map & opties\n" + Systems.path(m.prefs, base.system) + " · ZIP", this::info);
         }
         dialog = m.choices(Scene.displayTitle(edition), edition, labels, Collections.emptySet(),
                 i -> actions.get(i).run(), this::show);
-        Scraper.auto(m, edition);
     }
     void versions() {
         List<Game> list = new ArrayList<>(offers);
@@ -580,31 +539,44 @@ final class Store {
                 });
             });
         }
-        opts.add("Spel koppelen (ScreenScraper)\nBekijk of wijzig de hoes- en beschrijvingskoppeling.");
-        acts.add(() -> Scraper.pick(m, edition));
-        opts.add("Volledige bestandsgegevens\nBekijk bestandsnaam, herkomst en opslagpad.");
-        acts.add(() -> {
-            Scraper.Match match = Scraper.info(edition);
-            String summary = match.text.isEmpty() ? edition.description : match.text;
-            m.confirm("Spelgegevens",
-                    base.title + "\n" + Systems.label(base.system) + edition.locale() + "\n"
-                            + (selected == null ? edition.source : provider(selected)) + edition.release()
-                            + "\n" + fileLine() + "\n" + Systems.path(m.prefs, base.system) + "\nZIP   ·   "
-                            + (Systems.keep(m.prefs, base.system) ? "Bewaren" : "Automatisch uitpakken")
-                            + (edition.licence.equals("Niet opgegeven") ? "" : "\n" + edition.licence)
-                            + (match.id == 0 ? "" : "\nScreenScraper   ·   " + match.title)
-                            + (summary.isEmpty() ? "" : "\n\n" + summary),
-                    "Sluiten", () -> {});
-        });
+        opts.add("Volledige spelgegevens\nBekijk bestandsnaam, regio, herkomst en opslagpad.");
+        acts.add(this::infoDetails);
         m.page("Map & opties", opts, Collections.emptySet(), i -> acts.get(i).run(), this::info);
     }
+    void infoDetails() {
+        StringBuilder sb = new StringBuilder();
+        sb.append(base.title).append("\n").append(Systems.label(base.system)).append(edition.locale());
+        sb.append("\nBron: ").append(selected == null ? edition.source : provider(selected)).append(edition.release());
+        String fl = fileLine();
+        if (!fl.isEmpty())
+            sb.append("\nBestand: ").append(fl);
+        sb.append("\nMap: ").append(Systems.path(m.prefs, base.system));
+        sb.append("\nZIP: ").append(Systems.keep(m.prefs, base.system) ? "Bewaren" : "Automatisch uitpakken");
+        BlueRoms.Details d = edition.blue == null ? null : edition.blue.details;
+        if (d != null) {
+            if (!d.genre.isEmpty())
+                sb.append("\nGenre: ").append(d.genre);
+            if (!d.developer.isEmpty())
+                sb.append("\nOntwikkelaar: ").append(d.developer);
+            if (!d.publisher.isEmpty())
+                sb.append("\nUitgever: ").append(d.publisher);
+            if (!d.languages.isEmpty())
+                sb.append("\nTalen: ").append(d.languages);
+            if (!d.files.isEmpty()) {
+                sb.append("\n\nBestanden in pakket (").append(d.files.size()).append("):");
+                for (int i = 0; i < Math.min(8, d.files.size()); i++)
+                    sb.append("\n• ").append(d.files.get(i));
+            }
+        }
+        if (!edition.description.isEmpty())
+            sb.append("\n\n").append(edition.description);
+        m.confirm("Spelgegevens", sb.toString(), "Sluiten", () -> {});
+    }
     void connect() {
-        tried = false;
-        missed.clear();
-        m.links.findSource();
+        infoDetails();
     }
     void primary() {
-        if (m.job != null) {
+        if (assigned()) {
             m.downloads();
         } else if (saved()) {
             m.confirm("Opgeslagen",
@@ -619,6 +591,13 @@ final class Store {
                             + "of opslagformaat ingesteld.",
                     "Sluiten", () -> {});
         } else if (selected != null) {
+            if (m.job != null) {
+                m.confirm("Al een download bezig",
+                        "DuoDeck is nu bezig met:\n" + m.job.title + "\n\n"
+                                + "Wacht tot deze klaar is of bekijk de voortgang bij Downloads.",
+                        "Naar Downloads", m::downloads);
+                return;
+            }
             if (!m.vault.has(Vault.ACCOUNT)) {
                 m.account(() -> {
                     if (m.store == this) {

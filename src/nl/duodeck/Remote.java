@@ -30,6 +30,8 @@ final class Remote extends FrameLayout {
     ViewTreeObserver.OnGlobalFocusChangeListener listener;
     final Map<Button, TextView> buttons = new HashMap<>();
     final List<Button> actionOrder = new ArrayList<>();
+    ScrollView topScroll;
+    EditText activeEdit;
 
     // Bespoke Store Command Deck state (active when viewing a game detail page on Duo)
     boolean storeDeck;
@@ -101,6 +103,10 @@ final class Remote extends FrameLayout {
         dialog = d;
         density = context.getResources().getDisplayMetrics().density;
         setClickable(true);
+        setFocusable(false);
+        setFocusableInTouchMode(false);
+        setDefaultFocusHighlightEnabled(false);
+        setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
         setBackgroundColor(night ? 0xff090c14 : 0xfff3f0e8);
         LinearLayout box = new LinearLayout(context);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -138,9 +144,6 @@ final class Remote extends FrameLayout {
 
         if (isStore) {
             storeDeck = true;
-            setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
-            setFocusableInTouchMode(true);
-            requestFocus();
             position = Math.max(0, Math.min(list.getCount() - 1, Math.max(m.option, list.getSelectedItemPosition())));
             storeSlot = listRowToStoreSlot(position);
             header.setText("Winkel   ›   " + Systems.label(m.currentGame.system));
@@ -166,9 +169,6 @@ final class Remote extends FrameLayout {
             };
             list.setOnItemSelectedListener(selection);
         } else if (list != null && list.getCount() > 0) {
-            setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
-            setFocusableInTouchMode(true);
-            requestFocus();
             position = Math.max(0, Math.min(list.getCount() - 1,
                     Math.max(m != null ? m.option : 0, list.getSelectedItemPosition())));
             header.setText(counter(position, list.getCount()));
@@ -198,13 +198,15 @@ final class Remote extends FrameLayout {
                     return list.getItemAtPosition(i);
                 }
                 public View getView(int i, View unused, ViewGroup parent) {
-                    boolean hot = isEnabled(i) && i == position && buttonFocus < 0
-                            && !buttons.keySet().stream().anyMatch(Button::hasFocus);
+                    boolean hot = isEnabled(i) && i == position && buttonFocus < 0;
                     if (Main.live != null && Main.live.downloadsMgr != null && Main.live.downloadsMgr.visible()) {
-                        return Main.live.downloadsMgr.buildRowView(context, i, hot, true);
+                        View dv = Main.live.downloadsMgr.buildRowView(context, i, hot, true);
+                        dv.setTag(i);
+                        return dv;
                     }
                     String[] parts = getItem(i).toString().split("\n", 2);
                     LinearLayout line = new LinearLayout(context);
+                    line.setTag(i);
                     line.setGravity(Gravity.CENTER_VERTICAL);
                     line.setAlpha(isEnabled(i) ? 1f : .52f);
                     int count = getCount();
@@ -270,7 +272,9 @@ final class Remote extends FrameLayout {
                         pill.setPadding(dp(10), 0, dp(10), 0);
                         line.addView(pill, -2, dp(30));
                     } else {
-                        line.addView(label("›", hot ? tint : soft, 22), dp(30), dp(34));
+                        TextView chev = label("›", hot ? tint : soft, 22);
+                        chev.setTag("chev");
+                        line.addView(chev, dp(30), dp(34));
                     }
                     return line;
                 }
@@ -279,7 +283,7 @@ final class Remote extends FrameLayout {
             choices.post(() -> {
                 if (valid()) {
                     scrollChoiceIntoView(position);
-                    adapter.notifyDataSetChanged();
+                    updateVisibleHighlights();
                 }
             });
             choices.setOnScrollListener(new AbsListView.OnScrollListener() {
@@ -304,7 +308,7 @@ final class Remote extends FrameLayout {
                             position = target;
                             Sheets.selectRow(list, target);
                             header.setText(counter(target, list.getCount()));
-                            adapter.notifyDataSetChanged();
+                            updateVisibleHighlights();
                             redrawTop();
                         }
                     }
@@ -345,15 +349,48 @@ final class Remote extends FrameLayout {
                     soft, 18);
             mid.setTypeface(body);
             EditText edit = d.getWindow().getDecorView().findViewWithTag("input");
+            activeEdit = edit;
             if (edit != null) {
                 layout.height = -1;
                 box.setLayoutParams(layout);
+                if ("Inloggen bij TorBox".equals(title)) {
+                    LinearLayout quick = new LinearLayout(context);
+                    quick.setGravity(Gravity.CENTER);
+                    LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(-1, dp(50));
+                    qlp.bottomMargin = dp(6);
+                    box.addView(quick, qlp);
+                    TextView openTb = button(quick, "TorBox Instellingen  ›", true,
+                            () -> TorBoxSetup.launchInApp(Main.live, TorBoxSetup.SETTINGS_URL));
+                    GradientDrawable tbBg = round(0xff6d5bd0, 14);
+                    openTb.setBackground(tbBg);
+                    button(quick, "Sleutel plakken", false, () -> {
+                        try {
+                            android.content.ClipboardManager cm =
+                                    Main.live.getSystemService(android.content.ClipboardManager.class);
+                            android.content.ClipData clip = cm == null ? null : cm.getPrimaryClip();
+                            CharSequence raw = clip == null || clip.getItemCount() == 0
+                                    ? null : clip.getItemAt(0).getText();
+                            if (raw != null && raw.toString().trim().length() >= 12) {
+                                String v = raw.toString().trim();
+                                edit.setText(v);
+                                edit.setSelection(v.length());
+                                Main.live.playSfx(SoundEngine.FAV_ON);
+                                Main.live.toast("API-sleutel geplakt — druk op Koppelen ✓");
+                            } else {
+                                Main.live.toast("Klembord bevat nog geen TorBox API-sleutel.");
+                            }
+                        } catch (Exception ignored) {
+                            Main.live.toast("Klembord kon niet worden gelezen.");
+                        }
+                    });
+                }
                 keys(context, box, edit, 0, title.startsWith("Zoek"));
             } else
                 box.addView(mid, new LinearLayout.LayoutParams(-1, 0, 1));
             View msg = d.findViewById(android.R.id.message);
             if (msg != null && msg.getParent() instanceof ScrollView) {
                 ScrollView scroll = (ScrollView) msg.getParent();
+                topScroll = scroll;
                 LinearLayout arrows = new LinearLayout(context);
                 arrows.setGravity(Gravity.CENTER);
                 box.addView(arrows, -1, dp(57));
@@ -376,7 +413,16 @@ final class Remote extends FrameLayout {
         if (choices != null || storeDeck) {
             accept = button(row, "A   Bevestigen", true, this::activate);
             profile();
+        } else if (!actionOrder.isEmpty()) {
+            // Confirm / info / input dialogs on Duo own deterministic button focus (never leak to Presentation!).
+            int def = actionOrder.size() - 1;
+            String lastTxt = actionOrder.get(def).getText().toString();
+            if (actionOrder.size() > 1 && ("Verwijderen".equals(lastTxt)
+                    || "Loskoppelen".equals(lastTxt) || "Wissen".equals(lastTxt)))
+                def = 0;
+            buttonFocus = def;
         }
+        Motion.noFocusHighlight(this);
         listener = (before, after) -> focus();
         dialog.getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener(listener);
         focus();
@@ -447,7 +493,10 @@ final class Remote extends FrameLayout {
             st.show();
         } else if (slot == 2) {
             m.playSfx(SoundEngine.OPEN);
-            st.sourcesSheet();
+            if (st.offers.size() > 1)
+                st.versions();
+            else
+                st.infoDetails();
         } else if (slot == 3) {
             m.playSfx(SoundEngine.OPEN);
             st.info();
@@ -540,9 +589,8 @@ final class Remote extends FrameLayout {
         hero.addView(heroTop, -1, -2);
 
         if (isProgress) {
-            ProgressBar pb = new ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal);
-            pb.setProgress(Transfer.current.progress);
-            pb.setProgressTintList(android.content.res.ColorStateList.valueOf(SEA));
+            Downloads.SmoothBar pb = new Downloads.SmoothBar(ctx);
+            pb.update(Transfer.current.progress, false);
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, dp(8));
             plp.topMargin = dp(10);
             hero.addView(pb, plp);
@@ -559,8 +607,9 @@ final class Remote extends FrameLayout {
         String[][] tiles = {
             {starred ? "liked" : "heart", starred ? "In favorieten" : "Favoriet",
                     starred ? "Bewaard ♥" : "Bewaar spel", starred ? "0xffe11d48" : "0xffdb2777"},
-            {"search", st.offers.size() > 1 ? "Uitgaven · " + st.offers.size() : "Bronnen",
-                    st.offers.size() > 1 ? "Kies versie" : Store.provider(st.selected != null ? st.selected : g),
+            {st.offers.size() > 1 ? "search" : "screen",
+                    st.offers.size() > 1 ? "Uitgaven · " + st.offers.size() : "Spelinfo",
+                    st.offers.size() > 1 ? "Kies versie" : "BlueRoms · Specs",
                     "0xff2563eb"},
             {"folder", "Map & opties", Systems.folder(g.system) + " · ZIP", "0xffd97706"}
         };
@@ -659,17 +708,16 @@ final class Remote extends FrameLayout {
         mlp.leftMargin = dp(8);
         strip.addView(mapChip, mlp);
         storeBody.addView(strip, new LinearLayout.LayoutParams(-1, -2));
+        Motion.noFocusHighlight(storeBody);
     }
 
     // -------------------------------------------------------------------------
-    // Deterministic D-pad Navigation for Duo Lists & Store Command Deck
-    // (Fixes Bug #1 Systemen scrolling AND Bug #2 double-press to Terug!)
+    // Deterministic D-pad Navigation for ALL Duo Dialogs (Lists, Store Deck,
+    // Confirmations, Info/Release Notes & Inputs — ZERO leaked Presentation focus!)
     // -------------------------------------------------------------------------
 
     boolean handleKey(KeyEvent e) {
         if (!valid())
-            return false;
-        if (choices == null && !storeDeck)
             return false;
         int k = e.getKeyCode();
         boolean isDpad = k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN
@@ -684,6 +732,48 @@ final class Remote extends FrameLayout {
             return true;
 
         Main m = Main.live;
+        // 1. Confirmation / Info / Release-notes / Text-input dialogs (no ListView)
+        if (choices == null && !storeDeck) {
+            if (isConfirm) {
+                if (activeEdit != null && k == KeyEvent.KEYCODE_ENTER) {
+                    Button pos = dialog.getButton(-1);
+                    if (pos != null && pos.getVisibility() == VISIBLE) {
+                        m.playSfx(SoundEngine.SELECT);
+                        pos.performClick();
+                        return true;
+                    }
+                }
+                if (!actionOrder.isEmpty()) {
+                    int idx = buttonFocus >= 0 && buttonFocus < actionOrder.size()
+                            ? buttonFocus : actionOrder.size() - 1;
+                    Button target = actionOrder.get(idx);
+                    m.playSfx(target == dialog.getButton(-2) ? SoundEngine.BACK : SoundEngine.SELECT);
+                    target.performClick();
+                }
+                return true;
+            }
+            if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                if (!actionOrder.isEmpty()) {
+                    int delta = k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1;
+                    int cur = buttonFocus >= 0 && buttonFocus < actionOrder.size() ? buttonFocus : 0;
+                    int next = Math.floorMod(cur + delta, actionOrder.size());
+                    if (next != buttonFocus) {
+                        buttonFocus = next;
+                        m.playSfx(SoundEngine.MOVE);
+                        focus();
+                    }
+                }
+                return true;
+            }
+            if (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (topScroll != null && (topScroll.canScrollVertically(-1) || topScroll.canScrollVertically(1))) {
+                    topScroll.smoothScrollBy(0, k == KeyEvent.KEYCODE_DPAD_UP ? -dp(120) : dp(120));
+                    m.playSfx(SoundEngine.MOVE);
+                }
+                return true;
+            }
+            return true;
+        }
         if (storeDeck) {
             if (isConfirm) {
                 if (buttonFocus >= 0 && buttonFocus < actionOrder.size()) {
@@ -822,6 +912,35 @@ final class Remote extends FrameLayout {
         focus();
     }
 
+    /** Updates visible row highlight borders in-place WITHOUT calling notifyDataSetChanged() (which snaps ListView back to 0!). */
+    void updateVisibleHighlights() {
+        if (choices == null || adapter == null)
+            return;
+        boolean isDownloads = Main.live != null && Main.live.downloadsMgr != null && Main.live.downloadsMgr.visible();
+        if (isDownloads) {
+            int first = choices.getFirstVisiblePosition();
+            int top = choices.getChildCount() > 0 ? choices.getChildAt(0).getTop() : 0;
+            adapter.notifyDataSetChanged();
+            if (choices.getCount() > 0)
+                choices.setSelectionFromTop(Math.min(first, choices.getCount() - 1), top);
+            return;
+        }
+        int first = choices.getFirstVisiblePosition();
+        for (int c = 0; c < choices.getChildCount(); c++) {
+            View child = choices.getChildAt(c);
+            int idx = first + c;
+            if (idx < 0 || idx >= adapter.getCount())
+                continue;
+            boolean hot = adapter.isEnabled(idx) && idx == position && buttonFocus < 0;
+            GradientDrawable shape = round(hot ? (night ? 0xff2b161c : 0xfffff1f2) : surface, 14);
+            shape.setStroke(dp(hot ? 2 : 1), hot ? tint : border);
+            child.setBackground(shape);
+            View chev = child.findViewWithTag("chev");
+            if (chev instanceof TextView)
+                ((TextView) chev).setTextColor(hot ? tint : soft);
+        }
+    }
+
     void moveTo(int i) {
         if (!valid() || choices == null || adapter == null)
             return;
@@ -841,7 +960,6 @@ final class Remote extends FrameLayout {
             Sheets.selectRow(backing, i);
         header.setText(counter(i, count));
         scrollChoiceIntoView(i);
-        adapter.notifyDataSetChanged();
         focus();
         redrawTop();
     }
@@ -859,61 +977,60 @@ final class Remote extends FrameLayout {
             focus();
             return;
         }
-        if (adapter != null) {
+        if (adapter != null && choices != null) {
+            int first = choices.getFirstVisiblePosition();
+            int top = choices.getChildCount() > 0 ? choices.getChildAt(0).getTop() : 0;
             int count = adapter.getCount();
             if (position >= count && count > 0)
                 position = count - 1;
             adapter.notifyDataSetChanged();
+            if (count > 0) {
+                if (position < first || position > choices.getLastVisiblePosition())
+                    scrollChoiceIntoView(position);
+                else
+                    choices.setSelectionFromTop(Math.min(first, count - 1), top);
+            }
             header.setText(counter(position, count));
         }
     }
 
-    /** Reliable bounded touch-mode scrolling so long lists like Systemen (114 items) ALWAYS scroll smoothly! */
+    /**
+     * Rock-solid scrolling on real Retroid Pocket Duo & Android 11-16:
+     * Never followed by notifyDataSetChanged(), so ListView keeps exact scroll position!
+     */
     private void scrollChoiceIntoView(int target) {
-        if (choices == null || choices.getCount() == 0 || choices.getHeight() <= 1)
+        if (choices == null || choices.getCount() == 0)
             return;
         int clamped = Math.max(0, Math.min(choices.getCount() - 1, target));
-        int margin = dp(10);
-        int maxStep = Math.max(dp(48), choices.getHeight() / 2);
-        for (int guard = 0; guard < 240; guard++) {
-            int first = choices.getFirstVisiblePosition();
-            int last = choices.getLastVisiblePosition();
-            if (choices.getChildCount() == 0)
-                break;
-            if (clamped < first) {
-                int beforeF = first, beforeT = choices.getChildAt(0).getTop();
-                choices.scrollListBy(-maxStep);
-                if (choices.getChildCount() == 0
-                        || (choices.getFirstVisiblePosition() == beforeF && choices.getChildAt(0).getTop() == beforeT))
-                    break;
-            } else if (clamped > last) {
-                int beforeF = first, beforeT = choices.getChildAt(0).getTop();
-                choices.scrollListBy(maxStep);
-                if (choices.getChildCount() == 0
-                        || (choices.getFirstVisiblePosition() == beforeF && choices.getChildAt(0).getTop() == beforeT))
-                    break;
-            } else {
-                View child = choices.getChildAt(clamped - first);
-                if (child == null)
-                    break;
-                if (child.getTop() < margin) {
-                    int delta = child.getTop() - margin;
-                    int beforeT = child.getTop();
-                    choices.scrollListBy(delta);
-                    if (choices.getChildAt(clamped - choices.getFirstVisiblePosition()) == child
-                            && child.getTop() == beforeT)
-                        break;
-                } else if (child.getBottom() > choices.getHeight() - margin) {
-                    int delta = child.getBottom() - (choices.getHeight() - margin);
-                    int beforeB = child.getBottom();
-                    choices.scrollListBy(delta);
-                    if (choices.getChildAt(clamped - choices.getFirstVisiblePosition()) == child
-                            && child.getBottom() == beforeB)
-                        break;
+        if (choices.getHeight() <= 1 || choices.getChildCount() == 0) {
+            choices.setSelectionFromTop(clamped, dp(10));
+            choices.post(() -> {
+                if (valid() && position == clamped) {
+                    scrollChoiceIntoView(clamped);
+                    updateVisibleHighlights();
                 }
-                break;
-            }
+            });
+            return;
         }
+        int first = choices.getFirstVisiblePosition();
+        int last = choices.getLastVisiblePosition();
+        int margin = dp(10);
+        int rowH = Math.max(dp(56), choices.getChildAt(0).getHeight());
+        if (clamped >= first && clamped <= last) {
+            View child = choices.getChildAt(clamped - first);
+            if (child != null) {
+                if (child.getTop() < margin)
+                    choices.scrollListBy(child.getTop() - margin);
+                else if (child.getBottom() > choices.getHeight() - margin)
+                    choices.scrollListBy(child.getBottom() - (choices.getHeight() - margin));
+            }
+            return;
+        }
+        int y = clamped > last
+                ? Math.max(margin, choices.getHeight() - rowH - margin - dp(6))
+                : margin;
+        choices.setSelectionFromTop(clamped, y);
+        choices.post(this::updateVisibleHighlights);
     }
 
     private void redrawTop() {
@@ -927,11 +1044,15 @@ final class Remote extends FrameLayout {
 
     /** Only keystrokes travel to the primary field. No copy of the value on the companion. */
     void keys(Context context, LinearLayout box, EditText edit, int mode, boolean search) {
-        while (box.getChildCount() > 2 && "keys".equals(box.getChildAt(2).getTag())) box.removeViewAt(2);
+        while (box.getChildCount() > 2 && "keys".equals(box.getChildAt(box.getChildCount() - 1).getTag()))
+            box.removeViewAt(box.getChildCount() - 1);
+        for (int idx = box.getChildCount() - 1; idx >= 0; idx--)
+            if ("keys".equals(box.getChildAt(idx).getTag()))
+                box.removeViewAt(idx);
         String[] letters = mode == 2
                 ? new String[] {"1234567890", ":/-_.~?@#%", "!$&+*=;(),'", "[]{}|^\\<>\"", "⇧␣⚭⌫×"}
                 : new String[] {"1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM", search ? "⌫␣×" : "⇧␣⚭⌫×"};
-        int n = 2;
+        int n = box.getChildCount();
         for (String line : letters) {
             LinearLayout row = new LinearLayout(context);
             row.setTag("keys");
@@ -1018,16 +1139,31 @@ final class Remote extends FrameLayout {
             if (v == null)
                 continue;
             boolean yes = b == dialog.getButton(-1);
-            boolean managed = choices != null || storeDeck;
-            boolean focused = managed ? (buttonFocus == i) : (buttonFocus == i || b.hasFocus());
-            GradientDrawable bg = round(yes ? SEA : (focused ? (night ? 0xff2b161c : 0xfffff1f2) : Scene.button), 14);
-            bg.setStroke(dp(focused ? 2 : 1), focused ? (yes ? GOLD : tint) : (yes ? SEA : border));
+            boolean focused = buttonFocus == i;
+            int fillCol;
+            int strokeCol;
+            int strokeDp;
+            int textCol;
+            if (yes) {
+                fillCol = focused ? SEA : (night ? 0xff7a1822 : 0xffb8232e);
+                strokeCol = focused ? GOLD : (night ? 0x55ffffff : 0xff9e1c26);
+                strokeDp = focused ? 3 : 1;
+                textCol = focused ? WHITE : 0xe0ffffff;
+            } else {
+                fillCol = focused ? (night ? 0xff2b161c : 0xfffff1f2) : Scene.button;
+                strokeCol = focused ? (night ? GOLD : SEA) : border;
+                strokeDp = focused ? 3 : 1;
+                textCol = focused ? ink : (night ? 0xffcbd5e1 : ink);
+            }
+            GradientDrawable bg = round(fillCol, 14);
+            bg.setStroke(dp(strokeDp), strokeCol);
             v.setBackground(bg);
+            v.setTextColor(textCol);
         }
         if (storeDeck)
             rebuildStoreDeck();
-        if (adapter != null)
-            adapter.notifyDataSetChanged();
+        if (choices != null)
+            updateVisibleHighlights();
     }
 
     boolean valid() {
@@ -1077,7 +1213,7 @@ final class Remote extends FrameLayout {
         redrawTop();
         headerView.setText(counter(i, choices.getCount()));
         scrollChoiceIntoView(i);
-        adapter.notifyDataSetChanged();
+        updateVisibleHighlights();
     }
 
     protected void onDetachedFromWindow() {
@@ -1093,6 +1229,8 @@ final class Remote extends FrameLayout {
     TextView button(LinearLayout row, String title, boolean yes, Runnable action) {
         TextView v = label(title, yes ? WHITE : ink, 15);
         v.setMaxLines(2);
+        v.setFocusable(false);
+        v.setDefaultFocusHighlightEnabled(false);
         GradientDrawable bg = round(yes ? SEA : Scene.button, 14);
         if (!yes)
             bg.setStroke(dp(1), border);

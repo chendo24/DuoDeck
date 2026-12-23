@@ -406,7 +406,8 @@ public final class Checks extends Instrumentation {
         if (m.dual()) {
             runOnMainSync(() -> {
                 Remote r = (Remote) m.second.getChildAt(0);
-                ok(r.isFocusableInTouchMode() && r.isFocused(), "companion keeps key focus");
+                ok(!r.isFocusableInTouchMode() && !r.getDefaultFocusHighlightEnabled(),
+                        "companion blocks Android gray focus highlight while routing keys cleanly");
                 r.choices.performItemClick(r.choices.getChildAt(1), 1, 1);
             });
             awaitUi(() -> picked[1] == 1, "touch selects a different visible row once");
@@ -478,8 +479,13 @@ public final class Checks extends Instrumentation {
     void checkNavigation(Main m) {
         runOnMainSync(() -> {
             List<Group> old = m.rows;
-            int index = m.index;
-            String saved = m.prefs.getString("last", null);
+            int index = m.index, oldPending = m.pending;
+            String saved = m.prefs.getString("last", null), oldNotice = m.notice, oldQuery = m.query;
+            Map<String, String> oldErrors = new LinkedHashMap<>(m.errors);
+            m.pending = 0;
+            m.notice = "";
+            m.query = "";
+            m.errors.clear();
             if (m.current != null)
                 m.current.dismiss();
             try {
@@ -531,7 +537,7 @@ public final class Checks extends Instrumentation {
                 press(m, 22);
                 ok(m.topFocus == 2, "header right moves to Raster/Rij toggle");
                 press(m, 22);
-                ok(m.topFocus == 3, "header right moves to Bronnen");
+                ok(m.topFocus == 3, "header right moves to TorBox");
                 press(m, 20);
                 ok(m.topFocus == -1 && m.index == 0, "down from top header returns cleanly to shelf");
                 // Same-row horizontal grid page flip (stay on row 0, flip directly to page 2 at right edge!)
@@ -602,7 +608,7 @@ public final class Checks extends Instrumentation {
                     press(m, 20);
                     ok(sr.storeSlot == 1, "Store Command Deck down moves from Hero CTA to Bento row");
                     press(m, 22);
-                    ok(sr.storeSlot == 2, "Store Command Deck right moves to Bronnen Bento tile");
+                    ok(sr.storeSlot == 2, "Store Command Deck right moves to Spelinfo Bento tile");
                     press(m, 22);
                     ok(sr.storeSlot == 3, "Store Command Deck right moves to Map & opties Bento tile");
                     press(m, 20);
@@ -616,16 +622,15 @@ public final class Checks extends Instrumentation {
                 ok(m.current.isShowing() && m.current.getButton(-1) != null, "X opens search input");
                 press(m, 97);
                 press(m, 109);
-                ok(m.current.isShowing() && m.downloadsMgr != null && m.downloadsMgr.visible()
-                                && m.current.getButton(-1) != null,
+                ok(m.current.isShowing() && m.downloadsMgr != null && m.downloadsMgr.visible(),
                         "Select opens accordion Downloads manager");
                 press(m, 97);
                 press(m, 108);
-                ok(m.current.isShowing() && m.current.getListView().getCount() == 5
+                ok(m.current.isShowing() && m.current.getListView().getCount() == 4
                                 && "Instellingen".equals(m.currentTitle)
                                 && m.current.getListView().getItemAtPosition(0).toString().startsWith(
-                                        "Integraties"),
-                        "Start opens grouped settings");
+                                        "TorBox"),
+                        "Start opens streamlined 4-row BlueRoms + TorBox settings");
                 press(m, 97);
                 if (m.dual()) {
                     // Duo Regression #1: Systemen list scrolls past 12+ rows via DPAD_DOWN
@@ -637,18 +642,111 @@ public final class Checks extends Instrumentation {
                         press(m, 20);
                     ok(sysR.position == 12, "Systemen D-pad scrolls smoothly to item 12+");
                     press(m, 97);
-                    // Duo Regression #2: 1 single DPAD_DOWN from last row (Prowlarr koppelen) reaches Terug!
-                    m.links.menu();
-                    Remote intR = (Remote) m.second.getChildAt(0);
-                    int lastIdx = intR.choices.getCount() - 1;
-                    intR.moveTo(lastIdx);
+                    // Duo Regression #2: 1 single DPAD_DOWN from last row (Updates) reaches Terug!
+                    m.settings();
+                    Remote setR = (Remote) m.second.getChildAt(0);
+                    int lastIdx = setR.choices.getCount() - 1;
+                    setR.moveTo(lastIdx);
                     press(m, 20);
-                    ok(intR.buttonFocus == 0,
-                            "single DPAD_DOWN from last row (Prowlarr koppelen) immediately focuses Terug");
+                    ok(setR.buttonFocus == 0,
+                            "single DPAD_DOWN from last row immediately focuses Terug");
                     press(m, 19);
-                    ok(intR.buttonFocus == -1 && intR.position == lastIdx,
+                    ok(setR.buttonFocus == -1 && setR.position == lastIdx,
                             "single DPAD_UP returns immediately from Terug to last row");
                     press(m, 97);
+                    // Duo Regression #3: Confirm dialog (Handmatig bijwerken) switches Terug <-> Browser without gray focus freeze!
+                    m.confirm("Handmatig bijwerken", "Testtekst", "Browser", () -> {});
+                    Remote cfmR = (Remote) m.second.getChildAt(0);
+                    ok(cfmR != null && cfmR.actionOrder.size() == 2 && cfmR.buttonFocus == 1
+                                    && !cfmR.hasFocus() && !cfmR.getDefaultFocusHighlightEnabled(),
+                            "Duo confirm dialog focuses primary button cleanly with zero gray highlight");
+                    press(m, 21);
+                    ok(cfmR.buttonFocus == 0 && !cfmR.hasFocus(), "DPAD_LEFT switches confirm focus to Terug");
+                    press(m, 22);
+                    ok(cfmR.buttonFocus == 1 && !cfmR.hasFocus(), "DPAD_RIGHT switches confirm focus back to Browser");
+                    press(m, 97);
+                }
+                // Regression #4: Active background download NEVER shows "Lopende download" on OTHER games!
+                Main.Job fakeJob = m.new Job();
+                fakeJob.title = "Zelda 3DS";
+                fakeJob.system = "3DS";
+                fakeJob.key = "3DS/zelda";
+                fakeJob.status = "Voorbereiden 1 %";
+                m.job = fakeJob;
+                String oldHist = m.prefs.getString("historyList", null);
+                try {
+                    Game otherGame = new Game("4-in-1 Fun Pak", "GB", "No-Intro");
+                    otherGame.guide = true;
+                    Store otherStore = new Store(m, Store.singleGroup(otherGame));
+                    ok(!otherStore.button().equals("Lopende download")
+                                    && !otherStore.message().contains("Bekijk de huidige taak"),
+                            "other game never displays Lopende download while a different game downloads");
+                    // Regression #4b: Downloads SmoothBar parses preparing/active % cleanly AND completed downloads can be deleted!
+                    m.prefs.edit().putString("historyList",
+                            "[{\"title\":\"Ocarina of Time 3D\",\"system\":\"3DS\",\"file\":\"oot.3ds\",\"path\":\"Roms > n3ds\",\"key\":\"3DS/oot\",\"size\":536870912,\"time\":1700000000000}]")
+                            .commit();
+                    Downloads.open(m);
+                    ok(m.downloadsMgr != null && m.downloadsMgr.visible()
+                                    && m.downloadsMgr.activeProgressPct() == 1
+                                    && m.downloadsMgr.activeIndeterminate(),
+                            "Downloads SmoothBar uses smooth indeterminate wave at 1% preparing");
+                    fakeJob.status = "Downloaden 42 %";
+                    ok(m.downloadsMgr.activeProgressPct() == 42 && !m.downloadsMgr.activeIndeterminate(),
+                            "Downloads SmoothBar switches smoothly to determinate at 42%");
+                    boolean hasClearAll = false;
+                    for (Downloads.Row r : m.downloadsMgr.rows)
+                        if ("clear_history".equals(r.actionId))
+                            hasClearAll = true;
+                    ok(hasClearAll, "Downloads exposes Voltooide downloads wissen action when history exists");
+                    // Expand completed download row (index 1) and verify Uit lijst verwijderen action
+                    m.downloadsMgr.handleClick(1);
+                    boolean hasRemoveOne = false;
+                    for (Downloads.Row r : m.downloadsMgr.rows)
+                        if ("remove_history".equals(r.actionId))
+                            hasRemoveOne = true;
+                    ok(hasRemoveOne, "expanding completed download exposes Uit lijst verwijderen action");
+                    press(m, 97); // collapse
+                    press(m, 97); // close Downloads
+                } finally {
+                    m.job = null;
+                    if (oldHist == null)
+                        m.prefs.edit().remove("historyList").remove("history").commit();
+                    else
+                        m.prefs.edit().putString("historyList", oldHist).commit();
+                }
+                // Regression #5: LoadingOverlay shows & dismisses cleanly without disturbing m.current!
+                LoadingOverlay.Handle lh = LoadingOverlay.show(m, "Test laden…", "Even geduld");
+                ok(m.busyDialog != null && m.busyDialog.isShowing()
+                                && (m.current == null || !m.current.isShowing())
+                                && (!m.dual() || m.second.findViewWithTag("busyOverlay") != null),
+                        "LoadingOverlay displays animated spinner modal (and Duo veil) without modifying m.current");
+                lh.dismiss();
+                ok(m.busyDialog == null && (!m.dual() || m.second.findViewWithTag("busyOverlay") == null),
+                        "LoadingOverlay dismisses cleanly on both screens");
+                // Regression #6: L1 / R1 cycles logically through all visible consoles without shrinking!
+                String origFilter = m.filter;
+                try {
+                    m.filter = "Alles";
+                    m.render();
+                    int totalSystems = m.cycleFilters().size();
+                    ok(totalSystems >= 20, "L1/R1 cycle includes all visible consoles (" + totalSystems + ")");
+                    List<String> visited = new ArrayList<>();
+                    for (int step = 0; step < 6; step++) {
+                        press(m, 103); // R1
+                        visited.add(m.filter);
+                    }
+                    ok(visited.equals(Arrays.asList("DS", "3DS", "GBA", "SNES", "N64", "GC"))
+                                    && m.cycleFilters().size() == totalSystems,
+                            "R1 cycles logically DS -> 3DS -> GBA -> SNES -> N64 -> GC without shrinking (" + visited + ")");
+                    for (int step = 0; step < 6; step++)
+                        press(m, 102); // L1
+                    ok("Alles".equals(m.filter), "L1 reverses cleanly back to Alles");
+                } finally {
+                    m.ui.removeCallbacks(m.shiftReload);
+                    m.shiftPending = false;
+                    m.browser.close();
+                    m.filter = origFilter;
+                    m.render();
                 }
                 Game g = games.get(0);
                 g.version = "1.1";
@@ -661,6 +759,11 @@ public final class Checks extends Instrumentation {
                     m.current.dismiss();
                 m.rows = old;
                 m.index = index;
+                m.pending = oldPending;
+                m.notice = oldNotice;
+                m.query = oldQuery;
+                m.errors.clear();
+                m.errors.putAll(oldErrors);
                 m.focus = -1;
                 m.prefs.edit().putString("last", saved).apply();
                 m.primary.refresh();

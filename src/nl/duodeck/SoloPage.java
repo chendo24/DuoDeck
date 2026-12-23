@@ -74,6 +74,7 @@ final class SoloPage extends LinearLayout {
         setWillNotDraw(false);
         setOrientation(VERTICAL);
         setGravity(Gravity.CENTER_HORIZONTAL);
+        setDefaultFocusHighlightEnabled(false);
         setOnApplyWindowInsetsListener((view, insets) -> {
             Insets safe = DeckView.safe(insets, !m.controls.pad);
             setPadding(safe.left, safe.top, safe.right, safe.bottom);
@@ -222,6 +223,7 @@ final class SoloPage extends LinearLayout {
         thumb.setVisibility(GONE);
         addView(thumb, -1, ui.dp(68));
         content.addView(this, -1, -1);
+        Motion.noFocusHighlight(this);
         Window window = d.getWindow();
         window.setBackgroundDrawableResource(android.R.color.transparent);
         window.setLayout(-1, -1);
@@ -491,10 +493,9 @@ final class SoloPage extends LinearLayout {
             stopPill.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
             top.addView(stopPill, -2, -2);
             card.addView(top, -1, -2);
-            ProgressBar barProg = new ProgressBar(m, null, android.R.attr.progressBarStyleHorizontal);
-            barProg.setProgressTintList(ColorStateList.valueOf(SEA));
-            barProg.setProgress(Transfer.current.progress);
-            LayoutParams bp = new LayoutParams(-1, ui.dp(10));
+            Downloads.SmoothBar barProg = new Downloads.SmoothBar(m);
+            barProg.update(Transfer.current.progress, false);
+            LayoutParams bp = new LayoutParams(-1, ui.dp(8));
             bp.topMargin = ui.dp(10);
             card.addView(barProg, bp);
             return card;

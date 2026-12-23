@@ -47,7 +47,7 @@ final class Sheets {
             return "folder";
         if (k.startsWith("catalog") || k.startsWith("blader"))
             return "grid";
-        if (k.startsWith("screenscraper") || k.startsWith("spelinfo"))
+        if (k.startsWith("spelinfo") || k.startsWith("spelgegevens"))
             return "screen";
         if (k.startsWith("verder via torbox") || k.startsWith("kies uit mijn torbox"))
             return "download";
@@ -220,8 +220,7 @@ final class Sheets {
         }
         heading.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
         if (g != null) {
-            TextView desc = label(
-                    Scraper.info(g).text.isEmpty() ? g.description : Scraper.info(g).text, body, 15, soft);
+            TextView desc = label(g.description, body, 15, soft);
             desc.setTag("summary");
             if (desc.getText().length() == 0)
                 desc.setVisibility(View.GONE);
@@ -323,6 +322,7 @@ final class Sheets {
     }
     void style(AlertDialog d) {
         Window w = d.getWindow();
+        Motion.noFocusHighlight(w.getDecorView());
         w.setBackgroundDrawable(shape(panel, 20, border));
         w.setDimAmount(.46f);
         Rect frame = m.getWindowManager().getCurrentWindowMetrics().getBounds();

@@ -6,10 +6,12 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.*;
 import android.widget.*;
 import java.util.*;
+import java.util.regex.*;
 import org.json.*;
 
 /**
@@ -80,6 +82,135 @@ final class Downloads {
     AlertDialog dialog;
     BaseAdapter adapter;
     private boolean liveTicking;
+    private String lastStructure = "";
+    private static final Pattern PCT_NUM = Pattern.compile("(\\d{1,3})\\s*%");
+
+    /**
+     * Silky 60fps wall-clock progress bar that NEVER jumps back or stutters on adapter refreshes.
+     * Supports both smooth indeterminate comet glide and eased determinate fill with luminous sheen.
+     */
+    static final class SmoothBar extends View {
+        float displayPct = -1f;
+        float targetPct = 0f;
+        boolean indeterminate = true;
+        long lastFrameMs = 0L;
+
+        SmoothBar(Context ctx) {
+            super(ctx);
+            setFocusable(false);
+            setDefaultFocusHighlightEnabled(false);
+        }
+
+        void update(int pct, boolean indet) {
+            float clamped = Math.max(0f, Math.min(100f, pct));
+            boolean changed = indeterminate != indet || Math.abs(targetPct - clamped) > 0.01f;
+            indeterminate = indet;
+            targetPct = clamped;
+            if (displayPct < 0f)
+                displayPct = clamped;
+            else if (clamped < displayPct - 15f)
+                displayPct = clamped;
+            if (changed)
+                invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float w = getWidth(), h = getHeight();
+            if (w <= 0f || h <= 0f)
+                return;
+            float r = h * 0.5f;
+            long now = SystemClock.uptimeMillis();
+            if (lastFrameMs == 0L)
+                lastFrameMs = now;
+            float dt = Math.max(0.001f, Math.min(0.064f, (now - lastFrameMs) / 1000f));
+            lastFrameMs = now;
+
+            // Track
+            pill(c, 0, 0, w, h, r, button);
+
+            if (indeterminate) {
+                // Silky continuous comet wave driven strictly by global wall clock — NEVER resets!
+                float cycle = Motion.enabled() ? ((now % 1350L) / 1350f) : 0.35f;
+                float eased = (float) (0.5 - 0.5 * Math.cos(cycle * Math.PI));
+                float segW = Math.max(h * 2.5f, w * 0.34f);
+                float startX = -segW + eased * (w + segW);
+                c.save();
+                Path clip = new Path();
+                clip.addRoundRect(0, 0, w, h, r, r, Path.Direction.CW);
+                c.clipPath(clip);
+                Paint comet = new Paint(Paint.ANTI_ALIAS_FLAG);
+                comet.setShader(new LinearGradient(startX, 0, startX + segW, 0,
+                        new int[] {0x00ff3b4e, SEA, 0xffff808a, 0x00ff3b4e},
+                        new float[] {0f, 0.35f, 0.72f, 1f}, Shader.TileMode.CLAMP));
+                c.drawRoundRect(startX, 0, startX + segW, h, r, r, comet);
+                c.restore();
+                if (Motion.enabled())
+                    postInvalidateOnAnimation();
+                return;
+            }
+
+            // Smooth exponential interpolation toward targetPct (never jumps backwards or snaps harshly)
+            if (Motion.enabled() && Math.abs(targetPct - displayPct) > 0.15f) {
+                float k = 1f - (float) Math.exp(-dt * 9.5f);
+                displayPct += (targetPct - displayPct) * k;
+            } else {
+                displayPct = targetPct;
+            }
+
+            float fillW = Math.max(displayPct > 0.2f ? h : 0f, w * (displayPct / 100f));
+            if (fillW > 0f) {
+                c.save();
+                Path clip = new Path();
+                clip.addRoundRect(0, 0, fillW, h, r, r, Path.Direction.CW);
+                c.clipPath(clip);
+                c.drawRect(0, 0, fillW, h, gradient(0, 0, fillW, 0, SEA, 0xffff5c6c));
+                // Subtle gliding highlight sheen across active bar (global wall clock!)
+                if (Motion.enabled() && displayPct < 99.5f) {
+                    float sheenT = (now % 1600L) / 1600f;
+                    float sheenW = Math.max(h * 3f, w * 0.22f);
+                    float sx = -sheenW + sheenT * (fillW + sheenW * 1.4f);
+                    Paint sp = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    sp.setShader(new LinearGradient(sx, 0, sx + sheenW, 0,
+                            new int[] {0x00ffffff, 0x55ffffff, 0x00ffffff},
+                            new float[] {0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+                    c.drawRect(sx, 0, sx + sheenW, h, sp);
+                }
+                c.restore();
+            }
+            if (Motion.enabled() && (Math.abs(targetPct - displayPct) > 0.15f || displayPct < 99.5f))
+                postInvalidateOnAnimation();
+        }
+    }
+
+    int activeProgressPct() {
+        Transfer.Task t = Transfer.current;
+        if (t != null)
+            return Math.max(0, Math.min(100, t.progress));
+        if (m.job != null) {
+            if (m.job.ready != null)
+                return 100;
+            if (m.job.status != null) {
+                Matcher pm = PCT_NUM.matcher(m.job.status);
+                if (pm.find()) {
+                    try {
+                        return Math.max(0, Math.min(100, Integer.parseInt(pm.group(1))));
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+            }
+        }
+        return 0;
+    }
+
+    boolean activeIndeterminate() {
+        Transfer.Task t = Transfer.current;
+        if (t != null)
+            return false;
+        if (m.job == null || m.job.ready != null || m.job.retry)
+            return false;
+        return activeProgressPct() <= 1;
+    }
 
     Downloads(Main owner) {
         m = owner;
@@ -196,14 +327,63 @@ final class Downloads {
             expandedId = null;
         if (entries.isEmpty()) {
             rows.add(new Row(null, false, "empty", "Nog geen downloads",
-                    "Kies een spel in de winkel of voeg zelf een magnet-, torrent- of HTTPS-link toe.",
+                    "Kies een spel in de BlueRoms-winkel om te downloaden via TorBox.",
                     "download", soft));
         }
-        rows.add(new Row(null, false, "manual", "Eigen link of bestand toevoegen",
-                "Download via eigen magnet, .torrent, .nzb of HTTPS-link", "add", 0xff2563eb));
+        int histCount = 0;
+        for (Entry e : entries)
+            if (!e.active)
+                histCount++;
+        if (histCount > 0) {
+            rows.add(new Row(null, false, "clear_history",
+                    "Voltooide downloads wissen   ·   " + histCount,
+                    "Maakt de downloadlijst leeg — je ROM-bestanden blijven veilig staan", "info", SEA));
+        }
+        lastStructure = structureSignature();
         if (adapter != null)
             adapter.notifyDataSetChanged();
         refreshViews();
+    }
+
+    private String structureSignature() {
+        StringBuilder sb = new StringBuilder();
+        sb.append(m.job != null ? "J1:" + (m.job.ready != null) + ":" + m.job.running : "J0");
+        sb.append('|').append(Transfer.current != null ? "T1" : "T0");
+        sb.append('|').append(expandedId == null ? "" : expandedId);
+        sb.append('|').append(m.prefs.getString("historyList", "[]").length());
+        return sb.toString();
+    }
+
+    private void updateActiveInPlace() {
+        String status = activeStatusLine();
+        int pct = activeProgressPct();
+        boolean indet = activeIndeterminate();
+        for (int i = 0; i < rows.size(); i++) {
+            Row r = rows.get(i);
+            if (!r.child && r.entry != null && r.entry.active) {
+                rows.set(i, new Row(r.entry, false, r.actionId, r.label, status, r.glyph, r.tintColor));
+                break;
+            }
+        }
+        updateListInPlace(dialog != null ? dialog.getListView() : null, status, pct, indet);
+        if (m.second != null && m.second.getChildAt(0) instanceof Remote)
+            updateListInPlace(((Remote) m.second.getChildAt(0)).choices, status, pct, indet);
+        if (m.primary != null && m.primary.getChildAt(0) instanceof ContextCard)
+            m.primary.getChildAt(0).invalidate();
+    }
+
+    private void updateListInPlace(ListView lv, String status, int pct, boolean indet) {
+        if (lv == null)
+            return;
+        for (int c = 0; c < lv.getChildCount(); c++) {
+            View child = lv.getChildAt(c);
+            View sub = child.findViewWithTag("dlSub");
+            if (sub instanceof TextView)
+                ((TextView) sub).setText(status);
+            View bar = child.findViewWithTag("dlBar");
+            if (bar instanceof SmoothBar)
+                ((SmoothBar) bar).update(pct, indet);
+        }
     }
 
     private String activeStatusLine() {
@@ -248,8 +428,8 @@ final class Downloads {
                 Systems.path(m.prefs, e.system) + "  ·  "
                         + (Systems.keep(m.prefs, e.system) ? "ZIP bewaren" : "ZIP uitpakken"),
                 "folder", 0xffd97706));
-        rows.add(new Row(e, true, "remove_history", "Uit downloadlijst verwijderen",
-                "Verwijdert alleen deze regel — je ROM-bestand blijft veilig staan", "info", soft));
+        rows.add(new Row(e, true, "remove_history", "Uit lijst verwijderen",
+                "Verwijdert deze regel — je ROM-bestand blijft veilig staan", "info", SEA));
     }
 
     private void refreshViews() {
@@ -300,8 +480,7 @@ final class Downloads {
             }
         };
         AlertDialog.Builder b = m.dialog(TITLE)
-                .setAdapter(adapter, (d, i) -> {})
-                .setPositiveButton("Eigen link", (d, w) -> m.manual());
+                .setAdapter(adapter, (d, i) -> {});
         AlertDialog d = m.show(b, false);
         dialog = d;
         ListView lv = d.getListView();
@@ -335,11 +514,16 @@ final class Downloads {
                     return;
                 }
                 if (m.job != null || Transfer.current != null) {
+                    if (!structureSignature().equals(lastStructure))
+                        rebuildRows();
+                    else
+                        updateActiveInPlace();
+                } else if (!structureSignature().equals(lastStructure)) {
                     rebuildRows();
                 }
-                m.ui.postDelayed(this, 420);
+                m.ui.postDelayed(this, 350);
             }
-        }, 420);
+        }, 350);
     }
 
     void handleClick(int i) {
@@ -351,6 +535,17 @@ final class Downloads {
         if ("manual".equals(r.actionId)) {
             m.playSfx(SoundEngine.OPEN);
             m.manual();
+            return;
+        }
+        if ("clear_history".equals(r.actionId)) {
+            m.playSfx(SoundEngine.OPEN);
+            m.confirm("Voltooide downloads wissen?",
+                    "Alle voltooide regels worden uit de downloadlijst gehaald. Je opgeslagen ROM-bestanden blijven gewoon op je opslag staan.",
+                    "Lijst wissen", () -> {
+                        m.prefs.edit().remove("historyList").remove("history").apply();
+                        open(m);
+                        m.toast("Downloadlijst gewist ✓");
+                    });
             return;
         }
         if ("toggle".equals(r.actionId) && r.entry != null) {
@@ -433,7 +628,10 @@ final class Downloads {
             for (int i = 0; i < old.length(); i++)
                 if (i != idx)
                     next.put(old.get(i));
-            m.prefs.edit().putString("historyList", next.toString()).apply();
+            if (next.length() == 0)
+                m.prefs.edit().remove("historyList").remove("history").apply();
+            else
+                m.prefs.edit().putString("historyList", next.toString()).apply();
         } catch (Exception ignored) {
         }
     }
@@ -611,6 +809,8 @@ final class Downloads {
         copy.addView(titleRow, -1, -2);
 
         TextView sub = new TextView(ctx);
+        if (entry != null && entry.active)
+            sub.setTag("dlSub");
         sub.setTypeface(entry != null && entry.active ? bold : body);
         sub.setText(r.subtitle);
         sub.setTextSize(12);
@@ -632,21 +832,16 @@ final class Downloads {
 
         card.addView(top, -1, -2);
 
-        // Live progress bar underneath active download row!
+        // Silky 60fps wall-clock progress bar underneath active download row!
         if (entry != null && entry.active) {
-            Transfer.Task t = Transfer.current;
-            int pct = t != null ? t.progress : (m.job != null && m.job.ready != null ? 100 : 0);
-            boolean indeterminate = t == null && m.job != null && m.job.ready == null && !m.job.retry;
-            ProgressBar pb = new ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal);
-            pb.setIndeterminate(indeterminate);
-            pb.setMax(100);
-            pb.setProgress(pct);
-            pb.setProgressTintList(android.content.res.ColorStateList.valueOf(SEA));
-            pb.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(button));
-            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, Math.round(8 * density));
+            SmoothBar bar = new SmoothBar(ctx);
+            bar.setTag("dlBar");
+            bar.update(activeProgressPct(), activeIndeterminate());
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, Math.round(7 * density));
             plp.topMargin = dp8;
-            card.addView(pb, plp);
+            card.addView(bar, plp);
         }
+        Motion.noFocusHighlight(card);
         return card;
     }
 
@@ -672,7 +867,7 @@ final class Downloads {
             stroke(c, new RectF(cx - 34, cy - 68, cx + 34, cy), 34, 1.5f, border);
             icon(c, "download", cx, cy - 34, 34, tint);
             text(c, "Downloads", cx, cy + 20, 26, w * .7f, ink, display, true);
-            text(c, "Selecteer een spel in de winkel of voeg onderaan een eigen link toe.",
+            text(c, "Kies een spel in de BlueRoms-winkel om te downloaden via TorBox.",
                     cx, cy + 50, 14.5f, w * .74f, soft, body, true);
             return;
         }
@@ -735,15 +930,33 @@ final class Downloads {
         float ix = infoCard.left + 14, iw = infoCard.width() - 28, iy = infoCard.top + 18;
 
         if (e.active) {
-            Transfer.Task t = Transfer.current;
-            int pct = t != null ? t.progress : (m.job != null && m.job.ready != null ? 100 : 0);
+            int pct = activeProgressPct();
+            boolean indet = activeIndeterminate();
             String stateText = activeStatusLine();
             text(c, stateText, ix, iy, 13.5f, iw, SEA, black, false);
             iy += 18;
-            // Sleek track
+            // Silky track + wall-clock smooth progress bar
             pill(c, ix, iy, iw, 9, 4.5f, button);
-            if (pct > 0)
+            if (indet) {
+                float cycle = Motion.enabled() ? ((SystemClock.uptimeMillis() % 1350L) / 1350f) : 0.35f;
+                float eased = (float) (0.5 - 0.5 * Math.cos(cycle * Math.PI));
+                float segW = iw * 0.34f;
+                float sx = ix - segW + eased * (iw + segW);
+                c.save();
+                Path clip = new Path();
+                clip.addRoundRect(ix, iy, ix + iw, iy + 9, 4.5f, 4.5f, Path.Direction.CW);
+                c.clipPath(clip);
+                Paint comet = new Paint(Paint.ANTI_ALIAS_FLAG);
+                comet.setShader(new LinearGradient(sx, iy, sx + segW, iy,
+                        new int[] {0x00ff3b4e, SEA, 0xffff808a, 0x00ff3b4e},
+                        new float[] {0f, 0.35f, 0.72f, 1f}, Shader.TileMode.CLAMP));
+                c.drawRoundRect(sx, iy, sx + segW, iy + 9, 4.5f, 4.5f, comet);
+                c.restore();
+                if (Motion.enabled() && m.primary != null && m.primary.getChildAt(0) instanceof ContextCard)
+                    m.primary.getChildAt(0).postInvalidateOnAnimation();
+            } else if (pct > 0) {
                 pill(c, ix, iy, Math.max(10f, iw * pct / 100f), 9, 4.5f, SEA);
+            }
             iy += 24;
         }
         String[][] specs = {

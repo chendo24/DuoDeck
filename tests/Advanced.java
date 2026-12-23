@@ -79,50 +79,16 @@ final class Advanced {
             deleteDocument(c.getContentResolver(), saved);
             Transfer.prefs(c).edit().remove("local:" + cart.key()).commit();
         }
-        try {
-            for (int i = 0; i < 4; i++) {
-                if (m.vault.has(Scraper.key(i)))
-                    throw new AssertionError("isolated SS profile required");
-                m.vault.put(Scraper.key(i), "fixture" + i);
-            }
-            Fake ss = new Fake(json("{response:{ssuser:{numid:42},jeux:[{id:31,systeme:{id:9},noms:[{region:'"
-                                       + "eu',text:'Voorbeeld'}]}]}}"),
-                    redirect("https://example.org"));
-            m.net = new Net(ss);
-            Scraper.Match match = Scraper.search(m, cart, false, cart.title).get(0);
-            t.ok(match.id == 31
-                            && ss.urls.get(0).startsWith(
-                                    "https://api.screenscraper.fr/api2/jeuRecherche.php?")
-                            && !ss.urls.get(0).contains(FAKE) && ss.urls.get(0).contains("systemeid=9"),
-                    "ScreenScraper route with own synthetic credentials");
-            t.rejected("ScreenScraper redirect refused", () -> Scraper.call(m, "ssuserInfos", ""));
-            t.ok(ss.urls.size() == 2 && ss.bearers.get(0) == null, "no third-party query or account bearer");
-            t.runOnMainSync(() -> {
-                try {
-                    Scraper.save(m, cart, match);
-                    Scraper.init(m);
-                    t.ok(Scraper.info(cart).id == 31 && Scraper.info(new Game(id, "NES", "Test")).id == 0,
-                            "remember match per version and platform");
-                    Scraper.save(m, cart, null);
-                    t.ok(Scraper.info(cart).id == 0, "manual unlink");
-                } catch (Exception e) {
-                    throw new AssertionError("SS local state");
-                }
-            });
-        } finally {
-            for (int i = 0; i < 4; i++) m.vault.remove(Scraper.key(i));
-        }
     }
     void run(Context c) throws Exception {
         t.ok(Sheets.symbol("Bewaar als favoriet").equals("liked")
                         && Sheets.symbol("Verwijder uit favorieten").equals("liked")
                         && Sheets.symbol("Verder via TorBox").equals("download")
                         && Sheets.symbol("Ververs voor beschikbaarheid").equals("search")
-                        && Sheets.symbol("ScreenScraper").equals("screen"),
+                        && Sheets.symbol("Spelinfo").equals("screen"),
                 "distinct action icons for single and dual controls");
-        t.ok(Systems.entries.size() >= 113
-                        && Systems.entries.values().stream().filter(s -> s.scraper > 0).count() >= 79,
-                "113 categories including Other, 79 verified ScreenScraper mappings");
+        t.ok(Systems.entries.size() >= 113,
+                "113+ console categories including Overig");
         t.ok("GC".equals(Systems.canonical("GameCube")) && "PS1".equals(Systems.canonical("PSX"))
                         && "MD".equals(Systems.canonical("Genesis")),
                 "canonical aliases");
@@ -139,31 +105,6 @@ final class Advanced {
         g.file = "Example.gb";
         g.bytes = 4;
         g.crc32 = "1234ABCD";
-        JSONObject j = new JSONObject(
-                "{id:'23',systeme:{id:'9'},noms:[{region:'eu',text:'Voorbeeld'}],synopsis:[{langue:'en',text:"
-                + "'X'},{langue:'nl',text:'NL'}],medias:[{type:'box-2D',region:'eu',url:'https://"
-                + "test.invalid/"
-                + "untrusted'}],roms:[{romfilename:'Example.gb',romsize:'4',romcrc:'1234abcd'}]}");
-        JSONObject response = new JSONObject().put("jeu", j);
-        Scraper.Match x = Scraper.parse(response, g, true).get(0);
-        t.ok(x.id == 23 && x.title.equals("Voorbeeld") && x.text.equals("NL") && x.verified
-                        && x.media.equals("box-2D(eu)"),
-                "ScreenScraper ROM identification and localised metadata, remote URL ignored");
-        g.bytes = 5;
-        t.ok(Scraper.parse(response, g, true).isEmpty(), "wrong size");
-        g.bytes = 4;
-        g.file = "other.gb";
-        t.ok(Scraper.parse(response, g, true).isEmpty(), "wrong filename");
-        g.file = "Example.gb";
-        g.crc32 = "00001111";
-        t.ok(Scraper.parse(response, g, true).isEmpty(), "wrong CRC32");
-        response.put("jeux",
-                new JSONArray()
-                        .put(j)
-                        .put(new JSONObject(j.toString()).put("id", 42))
-                        .put(new JSONObject(j.toString()).put("systeme", new JSONObject("{id:'10'}"))));
-        t.ok(Scraper.parse(response, g, false).size() == 2,
-                "ambiguous selection kept, wrong platform excluded");
         Game v = new Game("Example", "GB", "test");
         t.ok(!Media.id(g).equals(Media.id(v))
                         && Media.id(g).equals(Media.id(Offline.snapshot(Arrays.asList(g)).get(0))),

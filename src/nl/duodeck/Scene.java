@@ -63,7 +63,6 @@ final class Scene {
     static void load(Main m) {
         fonts(m);
         ConsoleIcons.init(m);
-        Scraper.init(m);
     }
     static int systemColor(String system) {
         if (system == null || system.isEmpty())
@@ -729,13 +728,7 @@ final class Scene {
     static void listCard(Canvas c, Main m, Game g, RectF frame, boolean hot, boolean available) {
         float h = frame.height(), r = Math.min(12f, h * .22f);
         if (hot) {
-            RectF glow = new RectF(frame);
-            glow.inset(-3f, -3f);
-            shadow(c, glow, r + 3, 2.6f, 0x55d91e2a);
-            c.drawRoundRect(glow, r + 3, r + 3,
-                    gradient(frame.left, frame.top, frame.right, frame.bottom, 0xffff5c6c, 0xffd91e2a));
-            glow.inset(2.2f, 2.2f);
-            c.drawRoundRect(glow, r + 1f, r + 1f, fill(WHITE));
+            shadow(c, frame, r, 2.8f, night ? 0x70000000 : 0x330f172a);
         } else {
             c.drawRoundRect(frame.left, frame.top + 2.2f, frame.right, frame.bottom + 2.2f,
                     r, r, fill(night ? 0xff05070c : 0xffcbc4b4));
@@ -745,6 +738,14 @@ final class Scene {
         }
         int bg = hot ? mix(surface, tint, night ? .11f : .04f) : surface;
         c.drawRoundRect(frame, r, r, fill(bg));
+        if (hot) {
+            RectF glow = new RectF(frame);
+            glow.inset(-1.2f, -1.2f);
+            stroke(c, glow, r + 1.2f, 2.6f, night ? 0xffff3b4e : SEA);
+            RectF outer = new RectF(frame);
+            outer.inset(-2.6f, -2.6f);
+            stroke(c, outer, r + 2.6f, 3.5f, night ? 0x38ff3b4e : 0x26e60012);
+        }
         int tone = accent(g);
         float pad = Math.max(5f, h * .10f);
         float artS = h - pad * 2f;

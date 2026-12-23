@@ -32,9 +32,9 @@ final class DeckView extends FrameLayout {
     final int[] colors = {0xffd91e2a, 0xff0f9d6e, 0xffe11d48, 0xff6d5bd0, 0xff3b4a66};
     float downX, downY;
     boolean swiping, hasBanner, needsFrame;
-    // Fluid M3 animations: page slide, view-toggle pill glide, and smooth focus cursor
+    // Fluid M3 animations: page slide, view-toggle pill glide, and smooth hollow retro cursor
     float pageSlideFrom, toggleFrom, toggleTo;
-    long pageSlideAt, toggleAt, focusFrameMs;
+    long pageSlideAt, toggleAt, focusFrameMs, focusSettleUntil;
     float focusX, focusY, focusW, focusH;
     boolean focusReady;
     static final int PAGE_SLIDE_MS = 230, TOGGLE_MS = 200;
@@ -96,21 +96,26 @@ final class DeckView extends FrameLayout {
             focusH = th;
             focusReady = true;
             focusFrameMs = now;
+            focusSettleUntil = 0;
         } else {
             float dt = Math.max(0.001f, Math.min(0.064f, (now - focusFrameMs) / 1000f));
             focusFrameMs = now;
-            float k = 1f - (float) Math.exp(-dt * 22f);
+            float dist = Math.abs(tx - focusX) + Math.abs(ty - focusY) + Math.abs(tw - focusW);
+            float k = 1f - (float) Math.exp(-dt * 24f);
             focusX += (tx - focusX) * k;
             focusY += (ty - focusY) * k;
             focusW += (tw - focusW) * k;
             focusH += (th - focusH) * k;
-            if (Math.abs(tx - focusX) + Math.abs(ty - focusY) + Math.abs(tw - focusW) > 0.4f)
+            if (dist > 0.45f) {
+                focusSettleUntil = now + 220L;
                 needsFrame = true;
-            else {
+            } else {
                 focusX = tx;
                 focusY = ty;
                 focusW = tw;
                 focusH = th;
+                if (now < focusSettleUntil)
+                    needsFrame = true;
             }
         }
         RectF dst = new RectF(focusX - focusW / 2, focusY - focusH / 2,
@@ -122,6 +127,8 @@ final class DeckView extends FrameLayout {
         this.m = m;
         this.secondary = secondary;
         setWillNotDraw(false);
+        setFocusable(false);
+        setDefaultFocusHighlightEnabled(false);
         setBackgroundColor(panel);
         setOnApplyWindowInsetsListener((v, insets) -> {
             Insets a = safe(insets, !m.dual() && !m.controls.pad);
@@ -297,6 +304,7 @@ final class DeckView extends FrameLayout {
         View v = new View(getContext());
         v.setContentDescription(label);
         v.setFocusable(false);
+        v.setDefaultFocusHighlightEnabled(false);
         v.setOnClickListener(t -> {
             if (m.current == null || !m.current.isShowing())
                 action.run();
@@ -362,7 +370,7 @@ final class DeckView extends FrameLayout {
             gridHit(226, 2, 30, 45, "Weergave: Raster", () -> m.setListView(false));
             gridHit(256, 2, 30, 45, "Weergave: Rij", () -> m.setListView(true));
             gridHit(288, 2, Math.max(20, width - 384), 45, "Bladeren", m::filterMenu);
-            gridHit(width - 96, 2, 96, 45, "Bronnen beheren", m::sourcesMenu);
+            gridHit(width - 96, 2, 96, 45, "TorBox-account", m::account);
         } else {
             gridHit(186, 2, width - 230, 45, "Zoekopdracht wijzigen", m::search);
             gridHit(width - 44, 2, 44, 45, "Zoekopdracht wissen", () -> {
@@ -371,7 +379,7 @@ final class DeckView extends FrameLayout {
             });
         }
         if (m.rows.isEmpty()) {
-            gridHit(0, top, width, height - 119, "Bronnen of zoeken", m::emptyAction);
+            gridHit(0, top, width, height - 119, "BlueRoms of zoeken", m::emptyAction);
         } else if (listScroll()) {
             if (listShelf == null)
                 listShelf = new ListShelf(this);
@@ -492,7 +500,13 @@ final class DeckView extends FrameLayout {
         return true;
     }
     String filterName() {
-        return m.filter.equals("Alles") ? "Alle spellen" : m.nav.crumb();
+        if (m.filter.equals("Alles"))
+            return "Alle spellen";
+        if (Systems.entries.containsKey(m.filter)) {
+            String full = Systems.label(m.filter);
+            return full.length() <= 14 ? full : m.filter;
+        }
+        return m.nav.crumb();
     }
     @Override
     protected void onDraw(Canvas c) {
@@ -692,10 +706,12 @@ final class DeckView extends FrameLayout {
                             night ? soft : 0xe6ffffff, bold, true);
                 }
                 RectF srcPill = new RectF(srcLeft, 9, width - 12, 40);
-                c.drawRoundRect(srcPill, 11, 11, fill(m.topFocus == 3 ? WHITE : (night ? 0xff2d141d : 0x26ffffff)));
-                stroke(c, srcPill, 11, 1f, night ? 0xff7f2330 : 0x44ffffff);
-                icon(c, "add", srcLeft + 15, 24.5f, 14, m.topFocus == 3 ? SEA : WHITE);
-                text(c, "Bronnen", srcLeft + 51, 24.5f, 11.8f, 54, m.topFocus == 3 ? SEA : WHITE, black, true);
+                boolean tbLinked = m.vault.has(Vault.ACCOUNT);
+                c.drawRoundRect(srcPill, 11, 11, fill(m.topFocus == 3 ? WHITE : (night ? 0xff211a36 : 0x26ffffff)));
+                stroke(c, srcPill, 11, 1f, night ? (tbLinked ? 0xff0f9d6e : 0xff6d5bd0) : 0x44ffffff);
+                icon(c, tbLinked ? "check" : "box", srcLeft + 15, 24.5f, 14,
+                        m.topFocus == 3 ? SEA : (tbLinked ? 0xff34d399 : WHITE));
+                text(c, "TorBox", srcLeft + 51, 24.5f, 11.8f, 54, m.topFocus == 3 ? SEA : WHITE, black, true);
                 if (m.topFocus == 3)
                     headerFocusRing(c, srcPill, 11);
             }
@@ -726,12 +742,14 @@ final class DeckView extends FrameLayout {
             if (hotIdx >= 0) {
                 Game hg = m.rows.get(hotIdx).first();
                 float r = Math.min(12f, Math.min(cardW, cardH) * .12f);
-                drawAnimatedFocus(c, hotX, hotY, cardW, cardH, r);
+                float lift = Motion.enabled() ? 1.024f : 1f;
                 c.save();
-                if (Motion.enabled())
-                    c.scale(1.024f, 1.024f, hotX, hotY);
+                if (lift != 1f)
+                    c.scale(lift, lift, hotX, hotY);
                 solo.card(c, hg, hotX, hotY, true, m.rows.get(hotIdx).available(), cardW, cardH);
                 c.restore();
+                // Draw 100% hollow luminous retro viewfinder cursor ON TOP — zero white box!
+                drawAnimatedFocus(c, hotX, hotY, cardW * lift, cardH * lift, r * lift);
             } else {
                 resetFocusRing();
             }
@@ -748,17 +766,23 @@ final class DeckView extends FrameLayout {
                 && (!m.rootState.ready || m.visiblePlatforms().isEmpty());
         boolean noSource = m.sources.isEmpty() && !m.libraryEnabled() && !m.browser.here(),
                 star = m.filter.equals("★");
-        c.drawCircle(x, y - 38, 34, fill(surface));
-        Paint medallion = fill(border);
-        medallion.setStyle(Paint.Style.STROKE);
-        medallion.setStrokeWidth(1.5f);
-        c.drawCircle(x, y - 38, 34, medallion);
-        icon(c, rootIssue || noSource ? "folder" : star ? "liked" : "search", x, y - 38, 38,
-                star ? 0xffe11d48 : tint);
-        spark(c, x + 35, y - 65, 8, GOLD);
-        spark(c, x - 37, y - 22, 6, 0xff1d6fe2);
-        String label = rootWait || m.pending > 0 || m.browser.here() && m.browser.loading ? "Even laden…"
-                : rootIssue                                                               ? "Geen zichtbare platformen"
+        boolean busy = rootWait || m.pending > 0 || m.shiftPending || m.browser.here() && m.browser.loading;
+        if (busy) {
+            LoadingOverlay.drawSpinner(c, x, y - 38, 36);
+            needsFrame = true;
+        } else {
+            c.drawCircle(x, y - 38, 34, fill(surface));
+            Paint medallion = fill(border);
+            medallion.setStyle(Paint.Style.STROKE);
+            medallion.setStrokeWidth(1.5f);
+            c.drawCircle(x, y - 38, 34, medallion);
+            icon(c, rootIssue || noSource ? "folder" : star ? "liked" : "search", x, y - 38, 38,
+                    star ? 0xffe11d48 : tint);
+            spark(c, x + 35, y - 65, 8, GOLD);
+            spark(c, x - 37, y - 22, 6, 0xff1d6fe2);
+        }
+        String label = busy ? "Even laden…"
+                : rootIssue ? "Geen zichtbare platformen"
                 : noSource                                                                ? "Je winkel begint hier"
                 : star                                                                    ? "Nog geen favorieten"
                                                                                           : "Geen spellen gevonden";
@@ -766,16 +790,16 @@ final class DeckView extends FrameLayout {
         text(c,
                 rootWait       ? "Je hoofdmap wordt gecontroleerd op bekende systeemmappen."
                         : rootIssue ? m.platformEmptyReason()
-                        : noSource  ? "Voeg BlueRoms of een eigen zoekbron toe."
+                        : noSource  ? "Tik hier om de BlueRoms-winkel opnieuw te laden."
                         : star ? m.controls.pad ? "Markeer een spel met Y." : "Open een spel en tik op het hartje."
                         : Systems.entries.containsKey(m.filter) && m.query.isEmpty()
-                        ? "Open systeembeheer of controleer je bronnen."
+                        ? "Open systeembeheer of kies een ander systeem met L / R."
                         : "Probeer een andere titel of een ander systeem.",
                 x, y + 39, 13, width - 30, soft, bold, true);
         pill(c, x - 78, y + 57, 156, 30, 16, SEA);
         text(c,
                 rootIssue                                                                    ? "Platformen kiezen"
-                        : noSource                                                           ? "Bronnen kiezen"
+                        : noSource                                                           ? "BlueRoms laden"
                         : star || Main.WITH_FILE.equals(m.filter)                            ? "Alle spellen"
                         : Systems.entries.containsKey(m.filter) && m.query.isEmpty()         ? "Systeem beheren"
                                                                                              : "Opnieuw zoeken",
@@ -797,15 +821,79 @@ final class DeckView extends FrameLayout {
         pill(c, x - 11.5f, y - 9f, 23, 17, 5, night ? 0xff2b354b : 0xffebe7de);
         text(c, label, x, y - .5f, 9.5f, 20, ink, pixel, true);
     }
+    /**
+     * 100% hollow glowing retro Nintendo/OLED selection frame with animated crimson-gold energy
+     * shimmer and 4 crisp corner viewfinder brackets. Never fills the interior white!
+     */
     void ring(Canvas c, RectF dst, float radius) {
-        float depth = 5.6f;
-        RectF frame = new RectF(dst);
-        frame.inset(-depth, -depth);
-        shadow(c, frame, radius + depth, 3.0f, 0x66d91e2a);
-        c.drawRoundRect(frame, radius + depth, radius + depth,
-                gradient(dst.left, dst.top, dst.right, dst.bottom, 0xffff5c6c, 0xffd91e2a));
-        frame.inset(3.8f, 3.8f);
-        c.drawRoundRect(frame, radius + 1.8f, radius + 1.8f, fill(WHITE));
+        RectF rim = new RectF(dst);
+        rim.inset(-1.8f, -1.8f);
+        float rr = radius + 1.8f;
+
+        // 1. Soft translucent outer neon halo (hollow strokes only — zero opaque fill!)
+        Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
+        glow.setStyle(Paint.Style.STROKE);
+        glow.setStrokeJoin(Paint.Join.ROUND);
+        RectF outer = new RectF(rim);
+        outer.inset(-2.6f, -2.6f);
+        glow.setStrokeWidth(6.2f);
+        glow.setColor(night ? 0x2cff3b4e : 0x22e60012);
+        c.drawRoundRect(outer, rr + 2.6f, rr + 2.6f, glow);
+
+        glow.setStrokeWidth(3.6f);
+        glow.setColor(night ? 0x56ff4757 : 0x3ee60012);
+        c.drawRoundRect(rim, rr, rr, glow);
+
+        // 2. Crisp shimmering crimson-to-gold gradient border (sweeps during glide & lock-in!)
+        float phase = Motion.enabled() ? ((SystemClock.uptimeMillis() % 1800L) / 1800f) : 0.25f;
+        float span = Math.max(rim.width(), rim.height());
+        float shift = (phase - 0.5f) * span * 1.4f;
+        Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        borderPaint.setStyle(Paint.Style.STROKE);
+        borderPaint.setStrokeWidth(2.8f);
+        borderPaint.setStrokeJoin(Paint.Join.ROUND);
+        int cA = night ? 0xffff3b4e : 0xffe60012;
+        int cB = night ? 0xffffd166 : 0xffff8800;
+        int cC = night ? 0xffff2e44 : 0xffc8001d;
+        borderPaint.setShader(new LinearGradient(
+                rim.left + shift, rim.top, rim.right + shift, rim.bottom,
+                new int[] {cA, cB, cC, cA}, new float[] {0f, 0.35f, 0.7f, 1f}, Shader.TileMode.MIRROR));
+        c.drawRoundRect(rim, rr, rr, borderPaint);
+
+        // 3. Four crisp Nintendo 3DS / Switch retro viewfinder corner brackets (warm gold accent!)
+        RectF br = new RectF(rim);
+        br.inset(-1.3f, -1.3f);
+        float cr = rr + 1.3f;
+        float leg = Math.max(7f, Math.min(13f, Math.min(br.width(), br.height()) * 0.14f));
+        Paint corner = new Paint(Paint.ANTI_ALIAS_FLAG);
+        corner.setStyle(Paint.Style.STROKE);
+        corner.setStrokeWidth(3.0f);
+        corner.setStrokeCap(Paint.Cap.ROUND);
+        corner.setStrokeJoin(Paint.Join.ROUND);
+        corner.setColor(night ? 0xffffd166 : 0xffe60012);
+        float d = cr * 2f;
+        Path p = new Path();
+        // Top-left
+        p.moveTo(br.left, br.top + cr + leg);
+        p.lineTo(br.left, br.top + cr);
+        p.arcTo(new RectF(br.left, br.top, br.left + d, br.top + d), 180f, 90f, false);
+        p.lineTo(br.left + cr + leg, br.top);
+        // Top-right
+        p.moveTo(br.right - cr - leg, br.top);
+        p.lineTo(br.right - cr, br.top);
+        p.arcTo(new RectF(br.right - d, br.top, br.right, br.top + d), 270f, 90f, false);
+        p.lineTo(br.right, br.top + cr + leg);
+        // Bottom-right
+        p.moveTo(br.right, br.bottom - cr - leg);
+        p.lineTo(br.right, br.bottom - cr);
+        p.arcTo(new RectF(br.right - d, br.bottom - d, br.right, br.bottom), 0f, 90f, false);
+        p.lineTo(br.right - cr - leg, br.bottom);
+        // Bottom-left
+        p.moveTo(br.left + cr + leg, br.bottom);
+        p.lineTo(br.left + cr, br.bottom);
+        p.arcTo(new RectF(br.left, br.bottom - d, br.left + d, br.bottom), 90f, 90f, false);
+        p.lineTo(br.left, br.bottom - cr - leg);
+        c.drawPath(p, corner);
     }
     void arrows(Canvas c, float left, float right, float y, float side) {
         icon(c, "next", right, y, side, tint);

@@ -122,7 +122,7 @@ final class SoloGrid {
                 } else {
                     v.gridHit(sx, 0, sw, target, "Zoeken", m::search);
                 }
-                v.gridHit(w - edge - srcW - 4, 0, srcW + edge + 4, target, "Bronnen beheren", m::sourcesMenu);
+                v.gridHit(w - edge - srcW - 4, 0, srcW + edge + 4, target, "TorBox-account", m::account);
             }
             if (chipBar == null)
                 chipBar = new ChipBar(v.getContext(), m);
@@ -175,7 +175,7 @@ final class SoloGrid {
                     v.gridHit(togRight - 56, 0, 28, target, "Weergave: Raster", () -> m.setListView(false));
                     v.gridHit(togRight - 28, 0, 28, target, "Weergave: Rij", () -> m.setListView(true));
                 }
-                v.gridHit(w - edge - sw, 0, sw + edge, target, "Bronnen beheren", m::sourcesMenu);
+                v.gridHit(w - edge - sw, 0, sw + edge, target, "TorBox-account", m::account);
             }
             if (query) {
                 v.gridHit(queryX, queryY - target / 2, queryW - target, target, "Zoeken · " + m.query, m::search);
@@ -190,7 +190,7 @@ final class SoloGrid {
             }
         }
         if (m.rows.isEmpty())
-            v.gridHit(0, top, w, bottom - top, "Bronnen of zoeken", m::emptyAction);
+            v.gridHit(0, top, w, bottom - top, "BlueRoms of zoeken", m::emptyAction);
         if (scroll && !m.rows.isEmpty()) {
             if (phone == null || phone.columns > 0 && phone.columns != v.cols)
                 phone = new TouchShelf(this);
@@ -291,9 +291,10 @@ final class SoloGrid {
                     c.restore();
                 }
                 RectF sBtn = new RectF(w - edge - srcW, y - 18, w - edge, y + 18);
-                c.drawRoundRect(sBtn, 12, 12, fill(night ? 0xff2e141d : 0x2effffff));
-                stroke(c, sBtn, 12, 1.1f, night ? 0xff7f2330 : 0x5cffffff);
-                icon(c, "add", sBtn.centerX(), y, 18, WHITE);
+                boolean tbLinked = m.vault.has(Vault.ACCOUNT);
+                c.drawRoundRect(sBtn, 12, 12, fill(night ? 0xff211a36 : 0x2effffff));
+                stroke(c, sBtn, 12, 1.1f, night ? (tbLinked ? 0xff0f9d6e : 0xff6d5bd0) : 0x5cffffff);
+                icon(c, tbLinked ? "check" : "box", sBtn.centerX(), y, 17, tbLinked ? 0xff34d399 : WHITE);
             }
             if (setupVisible) {
                 int kind = setupChipKind();
@@ -402,13 +403,15 @@ final class SoloGrid {
                         night ? soft : 0xe6ffffff, bold, true);
             }
             RectF srcPill = new RectF(w - edge - size, y - 16, w - edge, y + 16);
-            c.drawRoundRect(srcPill, 12, 12, fill(m.topFocus == 3 ? WHITE : (night ? 0xff2e141d : 0x29ffffff)));
-            stroke(c, srcPill, 12, 1f, night ? 0xff7f2330 : 0x55ffffff);
+            boolean tbLinked = m.vault.has(Vault.ACCOUNT);
+            c.drawRoundRect(srcPill, 12, 12, fill(m.topFocus == 3 ? WHITE : (night ? 0xff211a36 : 0x29ffffff)));
+            stroke(c, srcPill, 12, 1f, night ? (tbLinked ? 0xff0f9d6e : 0xff6d5bd0) : 0x55ffffff);
             if (m.controls.pad)
                 v.keycap(c, "L3", w - edge - size * .82f, y);
             else
-                icon(c, "add", w - edge - size * .81f, y, 15, m.topFocus == 3 ? SEA : WHITE);
-            text(c, "Bronnen", w - edge - size * (m.controls.pad ? .36f : .41f), y, 12.5f,
+                icon(c, tbLinked ? "check" : "box", w - edge - size * .81f, y, 15,
+                        m.topFocus == 3 ? SEA : (tbLinked ? 0xff34d399 : WHITE));
+            text(c, "TorBox", w - edge - size * (m.controls.pad ? .36f : .41f), y, 12.5f,
                     size * (m.controls.pad ? .62f : .67f), m.topFocus == 3 ? SEA : WHITE, black, true);
             if (m.topFocus == 3)
                 v.headerFocusRing(c, srcPill, 12);
@@ -476,13 +479,14 @@ final class SoloGrid {
                 card(c, m.rows.get(i).first(), cx, cy, false, m.rows.get(i).available());
             }
             if (hotIdx >= 0) {
-                v.drawAnimatedFocus(c, hotX, hotY, cardW, cardH,
-                        list ? Math.min(12f, cardH * .22f) : Math.min(12f, Math.min(cardW, cardH) * .12f));
+                float lift = !list && Motion.enabled() ? 1.024f : 1f;
+                float r = list ? Math.min(12f, cardH * .22f) : Math.min(12f, Math.min(cardW, cardH) * .12f);
                 c.save();
-                if (!list && Motion.enabled())
-                    c.scale(1.024f, 1.024f, hotX, hotY);
+                if (lift != 1f)
+                    c.scale(lift, lift, hotX, hotY);
                 card(c, m.rows.get(hotIdx).first(), hotX, hotY, true, m.rows.get(hotIdx).available());
                 c.restore();
+                v.drawAnimatedFocus(c, hotX, hotY, cardW * lift, cardH * lift, r * lift);
             } else {
                 v.resetFocusRing();
             }
@@ -548,8 +552,7 @@ final class SoloGrid {
         float r = Math.min(12f, Math.min(a, b) * .12f);
         RectF frame = new RectF(x - a / 2, y - b / 2, x + a / 2, y + b / 2);
         if (hot) {
-            if (!v.focusReady)
-                v.ring(c, frame, r);
+            shadow(c, frame, r, 3.6f, night ? 0x72000000 : 0x380f172a);
         } else {
             // Hard retro cartridge bevel ledge underneath card
             c.drawRoundRect(frame.left, frame.top + 2.5f, frame.right, frame.bottom + 2.5f,

@@ -115,13 +115,13 @@ final class PhoneChecks {
                     "ambient blurred cover backdrop renders cleanly");
             probe.recycle();
             if (blurred != null) blurred.recycle();
-            // Verify the Bronnen button on the game page actually opens the Bronnen sheet (never silent no-op!)
+            // Verify the Spelgegevens button on the game page opens the Spelgegevens sheet cleanly
             ui(() -> m.store.sourcesSheet());
-            t.awaitUi(() -> m.current != null && m.currentTitle.startsWith("Bronnen"),
-                    "game page Bronnen button opens actionable sources sheet");
-            ui(() -> page().back.performClick());
+            t.awaitUi(() -> m.current != null && "Spelgegevens".equals(m.currentTitle),
+                    "game page Spelgegevens button opens game details sheet");
+            ui(() -> m.current.cancel());
             t.awaitUi(() -> m.store != null && m.store.visible() && page() != null && page().detail != null,
-                    "back from game Bronnen sheet returns cleanly to game page");
+                    "back from Spelgegevens returns cleanly to game page");
             int[] xy = new int[2];
             ui(() -> page().back.getLocationInWindow(xy));
             t.ok(xy[1] > .7f * m.primary.getHeight(), "back control within thumb reach");
@@ -160,7 +160,6 @@ final class PhoneChecks {
                     "Raster mode restores 2-column portrait phone grid");
             pages();
             text();
-            torznab();
             try {
                 ui(() -> TorBoxSetup.open(m, null));
                 t.awaitUi(() -> m.current != null && m.current.getButton(-1) != null

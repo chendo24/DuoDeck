@@ -1,7 +1,4 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
-    <path android:fillColor="#F5F3EE" android:pathData="M0,0h96v96h-96z"/>
-    <path android:fillColor="#D91E2A" android:pathData="M31,23h34q10,0 10,10v3q0,10 -10,10h-34q-10,0 -10,-10v-3q0,-10 10,-10z"/>
-    <path android:fillColor="#1C2434" android:pathData="M31,50h34q10,0 10,10v3q0,10 -10,10h-34q-10,0 -10,-10v-3q0,-10 10,-10z"/>
-    <path android:fillColor="#ffffff" android:pathData="M33,31h21a4,4 0,1 1,0 8h-21a4,4 0,1 1,0 -8z"/>
-    <path android:fillColor="#FFB020" android:pathData="M57,61a5,5 0,1 0,10 0a5,5 0,1 0,-10 0"/>
-</vector>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/deck_bg"/>
+    <foreground android:drawable="@drawable/deck_fg"/>
+</adaptive-icon>

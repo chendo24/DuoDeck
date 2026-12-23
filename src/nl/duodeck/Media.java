@@ -218,7 +218,7 @@ final class Media {
         return g.mediaId;
     }
     static String key(Game g) {
-        return id(g) + "_" + Scraper.info(g).id;
+        return id(g) + "_0";
     }
     static Bitmap get(Game g) {
         if (g == null)
@@ -294,7 +294,7 @@ final class Media {
             return;
         String url = g.guide && Guide.all.containsKey(g.system) ? Guide.all.get(g.system).thumbnail(g.edition)
                                                                 : g.picture;
-        boolean remote = !g.offline && !url.isEmpty() && Scraper.info(g).id == 0;
+        boolean remote = !g.offline && !url.isEmpty();
         String task = k + (remote ? "_net" : "_local");
         if (requests.getOrDefault(task, 0L) > System.currentTimeMillis())
             return;

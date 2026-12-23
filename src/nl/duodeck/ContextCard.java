@@ -18,6 +18,8 @@ final class ContextCard extends View {
         this.m = m;
         d = m.current;
         setClickable(true);
+        setFocusable(false);
+        setDefaultFocusHighlightEnabled(false);
         ListView list = d.getListView();
         if (list != null && m.swapped)
             list.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
@@ -109,22 +111,18 @@ final class ContextCard extends View {
                 }
             }
         } else if (title.equals("Instellingen")) {
-            String srcTip = m.sources.size() == 1 ? "1 zoekbron" : m.sources.size() + " zoekbronnen";
             String[] tips = {m.vault.has(Vault.ACCOUNT) ? "TorBox · " + m.links.status() : "Koppel TorBox direct in DuoDeck",
-                    srcTip + "   ·   " + Guide.all.size() + " titellijsten",
                     m.prefs.contains("map." + Systems.ROOT)
-                            ? m.visiblePlatforms().size() + " platformen zichtbaar"
+                            ? m.visibleBlueSystems().size() + " consoles zichtbaar"
                             : "Kies eerst je ROM-map",
                     (m.dual() ? "Duo-modus" : "Eén scherm") + "   ·   " + Main.THEMES[m.themeIndex()],
                     "DuoDeck   ·   " + Updates.version(m)};
             if (n < tips.length)
                 hint = tips[n];
-        } else if (title.equals("Integraties")) {
-            String[] tips = {m.links.status(), "Optioneel · BlueRoms werkt al automatisch.",
-                    "BlueRoms + " + m.links.count(false) + " Torznab actief",
-                    m.links.pro() ? "Newznab   ·   " + m.links.count(true) + " actief" : "Pro nodig",
-                    "Je zoekdiensten ontvangen de speltitel.",
-                    "Importeer je actieve zoekbronnen."};
+        } else if (title.equals("BlueRoms & catalogus")) {
+            String[] tips = {"Haal direct de nieuwste spellen op van BlueRoms.",
+                    "Laad de volgende pagina spellen van BlueRoms.",
+                    "No-Intro en Redump vullen extra consoles aan."};
             if (n < tips.length)
                 hint = tips[n];
         } else if (code != null) {
@@ -139,9 +137,7 @@ final class ContextCard extends View {
                     : n == 1 ? "Open de nieuwste release direct in je browser."
                     : n == 2 ? "Alleen nodig als je de anonieme GitHub-limiet raakt."
                              : "Verwijdert je optionele GitHub-token van dit toestel.";
-        } else if (title.equals("ScreenScraper"))
-            hint = "Optioneel · BlueRoms toont al automatisch hoezen en screenshots.";
-        else if (title.equals("Geluid en muziek"))
+        } else if (title.equals("Geluid en muziek"))
             hint = "UI-geluiden en naadloze achtergrondmuziek voor DuoDeck.";
         else if (title.equals("TorBox koppelen") || title.equals("Inloggen bij TorBox"))
             detail = "Open TorBox Instellingen, kopieer je API-sleutel en DuoDeck vult hem vanzelf in.";
@@ -177,9 +173,7 @@ final class ContextCard extends View {
                 detail = "Controleert alleen de directe submappen van je gekozen boom.";
             else if (action.contains("Mapconflict"))
                 hint = "Pas de mapnaam in je hoofdmap aan";
-        } else if (title.equals("Bronnen"))
-            hint = "Test of beheer je bronnen hier.";
-        else if (title.equals("Opslag en uitpakken")) {
+        } else if (title.equals("Opslag en uitpakken")) {
             hint = n == 0    ? "Een eigen systeemmap heeft altijd voorrang."
                     : n == 1 ? "Bepaal welke consoles zichtbaar zijn."
                     : n == 2 ? "Na uitpakken ruimt DuoDeck de tijdelijke ZIP op."

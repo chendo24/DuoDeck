@@ -18,7 +18,7 @@ final class Browser {
     volatile List<Group> items = Collections.emptyList(), filtered;
     Nav.Page returnTo;
     boolean enabled() {
-        return m.prefs.getBoolean("catalogues", true);
+        return m.prefs.getBoolean("catalogues", false);
     }
     boolean here() {
         return code.equals(m.filter) && !code.isEmpty() && enabled();

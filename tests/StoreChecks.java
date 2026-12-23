@@ -70,7 +70,7 @@ final class StoreChecks {
         Game a = ds.parse(utf(raw)).get(0);
         t.ok(a.title.equals("Title") && a.guide && a.version.equals("Rev 1") && a.region.equals("Europe")
                         && a.language.equals("En, Nl") && a.file.equals("Title.nds") && a.sha1.equals(HASH)
-                        && a.bytes == 400 && a.crc32.equals("DEADBEEF") && Scraper.hasHash(a)
+                        && a.bytes == 400 && a.crc32.equals("DEADBEEF")
                         && !a.available(),
                 "DAT identity, edition, checksums and region are metadata only");
         t.ok(!a.key().equals(new Game(a.title, a.system, "Other").key()),
@@ -101,18 +101,6 @@ final class StoreChecks {
         t.ok(Store.sameName(a, new Game("Title (Europe).nds", "DS", "Index"))
                         && !Store.sameName(a, new Game("Title 2.nds", "DS", "Index")),
                 "no silent substitution of a sequel");
-        Scraper.Match x = new Scraper.Match(), y = new Scraper.Match();
-        x.id = 1;
-        y.id = 2;
-        x.title = y.title = a.title;
-        t.ok(Scraper.exact(Collections.singletonList(x), a) == null,
-                "a known hash cannot fall back to a name");
-        x.verified = true;
-        t.ok(Scraper.exact(Collections.singletonList(x), a) == x, "one verified file can be linked");
-        Game flat = new Game("Title", "DS", "Test");
-        t.ok(Scraper.exact(Arrays.asList(x, y), flat) == null
-                        && Scraper.exact(Collections.singletonList(y), flat) == y,
-                "only a unique exact name, never ambiguous");
         for (String data :
                 new String[] {"{}", "{plan:0}", "{plan:1,is_subscribed:true}", "{plan:3,is_subscribed:true}",
                         "{plan:'2',is_subscribed:true}", "{plan:2,is_subscribed:false}",
@@ -156,28 +144,6 @@ final class StoreChecks {
                      NZB.replace("example@local", "")})
             t.rejected("invalid XML or unsafe NZB", () -> Indexer.checkNzb(utf(nzb)));
         Indexer.checkNzb(utf(NZB));
-        String root = "https://search.example/prowlarr";
-        String inventory =
-                "[{\"id\":1,\"name\":\"Open\",\"enable\":true,\"protocol\":\"torrent\",\"fields\":["
-                + "{\"name\":\"hidden\",\"value\":\"ignore-me\"}]},{\"id\":2,\"name\":\"Feed\",\"enable\":"
-                + "true,"
-                + "\"protocol\":\"usenet\"},{\"id\":4,\"name\":\"Other\",\"protocol\":\"usenet\",\"enable\":"
-                + "false},"
-                + "{\"id\":5,\"protocol\":\"torrent\",\"enable\":true,\"supportsSearch\":false}]";
-        Fake host = new Fake(json(inventory));
-        List<Source> linked = Prowlarr.discover(new Net(host), root + "/", PASS);
-        t.ok(host.urls.size() == 1 && host.urls.get(0).equals(root + "/api/v1/indexer")
-                        && host.bearers.get(0).equals(PASS) && linked.size() == 2
-                        && linked.get(0).type.equals("torznab") && linked.get(1).type.equals("newznab")
-                        && linked.get(1).url.equals(root + "/2/api")
-                        && !linked.get(0).data.toString().contains("hidden"),
-                "read only enabled searchable Prowlarr endpoints");
-        for (String invalid : new String[] {"http://indexer.example", "https://u@search.example",
-                     "https://indexer.example?a=x", "https://api.torbox.app", "https://cdn.tb-cdn.io",
-                     "https://indexer.example/../root"})
-            t.rejected("unknown or insecure Prowlarr base", () -> Prowlarr.base(invalid));
-        t.rejected("no Prowlarr key to redirect",
-                () -> Prowlarr.discover(new Net(new Fake(redirect("https://bad.example"))), root, PASS));
         Reply intact = bytes("abc");
         intact.expectedSha1 = "a9993e364706816aba3e25717850c26c9cd0d89d";
         Files.copy(intact, 3, new ByteArrayOutputStream(), pcent -> {}, "test.gb");
@@ -261,7 +227,7 @@ final class StoreChecks {
                             .findFirst()
                             .get();
         try (Reply cover = Net.HTTPS.send(Media.validate(ds.thumbnail(book.edition)), null, null, null)) {
-            t.ok(Media.decode(cover).getHeight() > 50 && Scraper.hasHash(book),
+            t.ok(Media.decode(cover).getHeight() > 50 && book.bytes > 0 && !book.sha1.isEmpty(),
                     "live label-specific box art and identification hashes");
         }
     }
@@ -274,10 +240,8 @@ final class StoreChecks {
             String filter = m.filter, query = m.query;
             try {
                 m.query = "Delve";
-                m.filter = "DS";
-                t.ok(m.searchScope().isEmpty(), "restored console search stays local before list is loaded");
                 m.filter = "Alles";
-                t.ok(m.searchScope().equals("Delve"), "store search reaches configured sources");
+                t.ok(m.searchScope().equals("Delve"), "store search reaches BlueRoms");
                 m.query = "";
                 t.ok(m.searchScope().isEmpty(), "leaving search restores the full browsing query");
             } finally {
@@ -287,21 +251,10 @@ final class StoreChecks {
         });
         t.runOnMainSync(m::settings);
         t.awaitUi(() -> t.visibleRow(m, 0), "settings focused");
-        t.tapChoice(m, 0);
-        t.awaitUi(() -> "Integraties".equals(m.currentTitle) && t.visibleRow(m, 0), "integrations");
-        t.ok(m.nav.trail(m.nav.page, true).equals("Winkel   ›   Instellingen   ›   Integraties"),
-                "stable three-level breadcrumbs");
-        t.ok(!m.current.getListView().getAdapter().isEnabled(3), "news disabled with no Pro verification");
         t.tapChoice(m, 1);
-        t.awaitUi(() -> m.currentTitle.equals("ScreenScraper"), "open ScreenScraper settings");
-        back(m);
-        t.awaitUi(
-                () -> m.currentTitle.equals("Integraties") && t.visibleRow(m, 1), "restore integrations row");
-        t.ok(true, "back restores selected settings item");
-        back(m);
-        t.awaitUi(() -> m.currentTitle.equals("Instellingen") && t.visibleRow(m, 0), "return to settings");
-        t.tapChoice(m, 2);
         t.awaitUi(() -> m.currentTitle.startsWith("Opslag"), "storage preferences");
+        t.ok(m.nav.trail(m.nav.page, true).equals("Winkel   ›   Instellingen   ›   Opslag en uitpakken"),
+                "stable three-level breadcrumbs");
         boolean old = m.prefs.getBoolean("unzip", true), had = m.prefs.contains("unzip");
         try {
             t.tapChoice(m, 2);
@@ -316,7 +269,7 @@ final class StoreChecks {
                 m.prefs.edit().remove("unzip").apply();
         }
         back(m);
-        t.awaitUi(() -> m.currentTitle.equals("Instellingen") && t.visibleRow(m, 2), "return to storage row");
+        t.awaitUi(() -> m.currentTitle.equals("Instellingen") && t.visibleRow(m, 1), "return to storage row");
         back(m);
         t.awaitUi(() -> m.current == null, "close settings");
         Game one = new Game("Example", "DS", "Demo");
@@ -347,48 +300,35 @@ final class StoreChecks {
         t.awaitUi(() -> m.current == null, "close example game");
     }
     void missing(Main m, Box.Plan pro) throws Exception {
-        Source src = new Source(new JSONObject()
-                                        .put("name", "Testbron")
-                                        .put("type", "torznab")
-                                        .put("url", "https://torrent.example/8/api"));
-        if (m.vault.has(src.id))
-            throw new AssertionError("isolated search profile required");
-        Fake empty = new Fake(xml("<rss><channel/></rss>"));
-        Game g = new Game("Proefspel", "DS", "Testbron");
+        Source blue = BlueRoms.source();
+        Fake empty = new Fake(new Reply(200, null, "text/html; charset=utf-8", -1,
+                new ByteArrayInputStream(utf("<html><body></body></html>"))));
+        Game g = new Game("Proefspel", "DS", "BlueRoms");
         List<Source> oldSources = new ArrayList<>(m.sources);
         try {
-            m.vault.put(src.id, PASS);
             t.runOnMainSync(() -> {
                 m.sources.clear();
                 m.links.account(pro);
                 m.net = new Net(empty);
-                m.sources.add(src);
+                m.sources.add(blue);
                 new Store(m, group(g)).open();
             });
             t.awaitUi(() -> m.store.visible() && m.store.nothingFound() && t.visibleRow(m, 0),
-                    "no file after index lookup");
-            t.ok(m.store.button().equals("Zoekbron toevoegen")
-                            && m.store.message().contains("nieuwsgroepen") && empty.urls.size() == 1,
-                    "empty search suggests a news source only for verified Pro");
-            if ("yes".equals(t.opts.getString("pauseSources"))) {
-                android.os.Bundle stage = new android.os.Bundle();
-                stage.putString("step", "sources");
-                t.sendStatus(2, stage);
-                android.os.SystemClock.sleep(18000);
-            }
+                    "no file after BlueRoms lookup");
+            t.ok(m.store.button().equals("Alleen info")
+                            && m.store.message().contains("BlueRoms") && empty.urls.size() == 1,
+                    "empty lookup shows clean BlueRoms info without legacy source clutter");
             t.tapChoice(m, 0);
-            t.awaitUi(() -> "Integraties".equals(m.currentTitle) && t.visibleRow(m, 3),
-                    "go directly to the news setting");
-            t.ok(m.current.getListView().getAdapter().isEnabled(3), "Pro suggestion focuses enabled news row");
+            t.awaitUi(() -> "Spelgegevens".equals(m.currentTitle),
+                    "opens game details cleanly");
             back(m);
-            t.awaitUi(() -> m.store.visible() && m.store.button().equals("Bestanden zoeken"),
-                    "retry after returning from integrations");
+            t.awaitUi(() -> m.store.visible(), "return from details to game");
             t.ok(empty.urls.size() == 1 && m.job == null, "back to game without submitting anything");
             back(m);
             t.awaitUi(() -> m.current == null, "return to grid");
             Box.Plan normal = new Box.Plan(new JSONObject("{plan:3,is_subscribed:true}"));
             Fake check = new Fake(result("[]"));
-            Game magnet = new Game("Voorbeeld", "DS", "Testbron");
+            Game magnet = new Game("Voorbeeld", "DS", "BlueRoms");
             magnet.candidate(MAG);
             t.runOnMainSync(() -> {
                 m.links.account(normal);
@@ -397,16 +337,15 @@ final class StoreChecks {
             });
             t.awaitUi(() -> m.store.visible() && m.store.labels.get(0).contains("Eerst ophalen"),
                     "cache status in active detail view");
-            t.ok(!m.store.connectHint().contains("nieuwsgroepen") && m.job == null && check.urls.size() == 1
+            t.ok(m.job == null && check.urls.size() == 1
                             && check.urls.get(0).contains("torrents/checkcached"),
-                    "cache miss shown without triggering an order or suggesting unavailable news");
+                    "cache miss shown without triggering an order");
             back(m);
             t.awaitUi(() -> m.current == null, "close cache result");
         } finally {
             t.runOnMainSync(() -> {
                 m.sources.clear();
                 m.sources.addAll(oldSources);
-                m.vault.remove(src.id);
                 m.links.reset();
             });
         }

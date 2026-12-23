@@ -283,8 +283,8 @@ final class Updates {
             options.add("Token verwijderen");
         m.menu("Updates   ·   " + version, options, i -> {
             if (i == 0) {
-                m.toast("GitHub controleren…");
-                m.doWork(() -> latest(m.net, token(m)), r -> {
+                m.doWork("Controleren op updates…", "Nieuwste release ophalen van GitHub",
+                        () -> latest(m.net, token(m)), r -> {
                     boolean upgrade = r.newer(version);
                     m.confirm(upgrade ? "DuoDeck " + r.tag + " beschikbaar" : "Geen nieuwere versie",
                             "Geïnstalleerd   " + version + "\nStabiel   " + r.tag
@@ -326,8 +326,8 @@ final class Updates {
                     });
             return;
         }
-        m.toast("App-update downloaden en controleren…");
-        m.doWork(() -> stage(m, r.tag, download(m.net, token(m), r)), file -> {
+        m.doWork("Update downloaden…", "APK wordt opgehaald en gecontroleerd op SHA-256",
+                () -> stage(m, r.tag, download(m.net, token(m), r)), file -> {
             if (!m.active || m.current != null) {
                 file.delete();
                 m.toast("Probeer opnieuw vanuit Updates.");

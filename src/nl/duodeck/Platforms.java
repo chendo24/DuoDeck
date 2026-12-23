@@ -188,15 +188,13 @@ final class Platforms {
         } else {
             List<String> codes = new ArrayList<>();
             for (String code : all)
-                if (hasFolder(code) && matches(code, folder(code), q, query))
+                if (BlueRoms.playable(code) && matches(code, folder(code), q, query))
                     codes.add(code);
             sortCodes(codes, query, null);
             for (String code : codes) {
                 boolean on = enabled(m.prefs, code);
-                String extra = BlueRoms.playable(code) ? "BlueRoms"
-                        : Guide.all.containsKey(code) ? "Titellijst" : "Eigen bron";
                 labels.add(label(code) + "   ·   " + (on ? "Aan" : "Uit") + "\nMap: " + folder(code)
-                        + "   ·   " + extra);
+                        + "   ·   BlueRoms");
                 actions.add(() -> {
                     m.prefs.edit().putBoolean("hide." + code, on).apply();
                     m.onPlatformsChanged();
@@ -214,20 +212,16 @@ final class Platforms {
                 || code.equals(canonical(raw)) || s.ext.contains(q);
     }
     void sortCodes(List<String> codes, String query, Map<String, Integer> counts) {
-        List<String> primary = Arrays.asList("DS", "3DS", "GBA", "GBC", "GB", "NES", "SNES", "N64", "GC",
-                "Wii", "WiiU", "Switch", "PS1", "PS2", "PSP", "Vita", "DC", "Saturn", "MD");
         codes.sort(Comparator
                 .comparingInt((String s) -> s.equals(canonical(query)) ? -1
-                        : counts != null && counts.containsKey(s) ? 0
-                        : primary.contains(s) ? 1 + primary.indexOf(s)
-                        : BlueRoms.playable(s) ? 40
-                        : Guide.all.containsKey(s) ? 60 : 80)
+                        : Main.CONSOLE_ORDER.contains(s) ? Main.CONSOLE_ORDER.indexOf(s)
+                        : BlueRoms.playable(s) ? 40 : 80)
                 .thenComparing(Systems::label, String.CASE_INSENSITIVE_ORDER));
     }
     void browse(String query) {
         List<String> codes = new ArrayList<>(), labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
-        List<String> visible = m.visiblePlatforms();
+        List<String> visible = m.visibleBlueSystems();
         if (visible.isEmpty()) {
             labels.add("Geen zichtbare platformen\n" + m.platformEmptyReason()
                     + "\nTik om Zichtbare platformen te openen.");
@@ -237,7 +231,7 @@ final class Platforms {
             return;
         }
         labels.add("Zoek systeem" + (query.isEmpty() ? "" : "   ·   " + query)
-                + "\nZoek op naam, afkorting of map. Bijvoorbeeld nds, psx of Game Boy.");
+                + "\nZoek op naam, afkorting of map. Bijvoorbeeld nds, psx of N64.");
         actions.add(() -> m.input("Zoek systeem", query, "Bijvoorbeeld nds of PS2", false, this::browse));
         if (!query.isEmpty()) {
             labels.add("Alle zichtbare systemen");
@@ -254,19 +248,12 @@ final class Platforms {
         }
         sortCodes(codes, query, counts);
         for (String code : codes) {
-            Guide book = Guide.all.get(code);
             int count = counts.getOrDefault(code, 0);
-            List<String> notes = new ArrayList<>();
-            if (count > 0)
-                notes.add(count + (count == 1 ? " spel geladen" : " spellen geladen"));
-            if (BlueRoms.playable(code) && BlueRoms.enabled(m) > 0)
-                notes.add("BlueRoms");
-            if (book != null && m.browser.enabled())
-                notes.add(book.brand() + (book.file(m).isFile() ? " (lokaal)" : " (online)"));
-            labels.add(label(code) + "\n" + (notes.isEmpty()
-                    ? "Nog geen titels. Voeg een eigen bron toe."
-                    : String.join("   ·   ", notes)));
-            actions.add(() -> m.browser.enter(code));
+            String note = count > 0
+                    ? count + (count == 1 ? " spel geladen  ·  BlueRoms" : " spellen geladen  ·  BlueRoms")
+                    : "BlueRoms  ·  " + subfolder(m.prefs, code);
+            labels.add(label(code) + "\n" + note);
+            actions.add(() -> m.changeFilter(code));
         }
         if (codes.isEmpty()) {
             labels.add("Geen zichtbaar platform gevonden\nOpen Zichtbare platformen om mappen te controleren.");
@@ -411,19 +398,10 @@ final class Platforms {
             opts.add("Zichtbare platformen\nControleer hoofdmap of schakel platformen aan.");
             acts.add(() -> visibleMenu(""));
         }
-        opts.add("Bron toevoegen\nEen eigen zoekbron koppelen aan de winkel");
-        acts.add(m::addSource);
-        if (folderKnown) {
-            if (!shown)
-                disabled.add(opts.size());
-            opts.add("Eigen bestand\n" + (shown ? "Voeg een bestand toe voor " + code : m.platformReason(code)));
-            acts.add(() -> m.manual(code));
-        }
-        opts.add("Formaten en systeemnummer\n" + (folderKnown ? policy(m.prefs, code)
+        opts.add("Formaten en mapinfo\n" + (folderKnown ? policy(m.prefs, code)
                 : "Alleen metadata · nog geen bekende systeemmap."));
         acts.add(() -> m.confirm(s.label,
-                "Systeemcode   " + code + "\nScreenScraper   "
-                        + (s.scraper > 0 ? "" + s.scraper : "geen gecontroleerd nummer") + "\n\n"
+                "Systeemcode   " + code + "\nES-DE-map   " + folder(code) + "\n\n"
                         + (!folderKnown ? "Alleen metadata · nog geen bekende systeemmap voor downloads."
                                 : s.ext.isEmpty() ? "Alleen archiefopslag"
                                         : String.join(", ", new TreeSet<>(s.ext)) + " en archieven")

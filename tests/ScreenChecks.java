@@ -57,7 +57,7 @@ final class ScreenChecks {
     void menu() {
         t.runOnMainSync(m::settings);
         t.awaitUi(() -> focused(0), "open settings for display switch");
-        t.tapChoice(m, 3);
+        t.tapChoice(m, 2);
         t.awaitUi(() -> m.current == m.modeDialog && focused(0), "appearance page");
         press(KeyEvent.KEYCODE_DPAD_LEFT);
         t.awaitUi(() -> !m.duoMode() && !m.dual() && focused(0), "one screen via D-pad");
@@ -105,7 +105,7 @@ final class ScreenChecks {
         }
         t.ok(SoloPage.get(m.current) != null && !m.dual(), "one A switches exactly once");
         press(KeyEvent.KEYCODE_BUTTON_B);
-        t.awaitUi(() -> focused(3) && m.currentTitle.equals("Instellingen"), "restore appearance row");
+        t.awaitUi(() -> focused(2) && m.currentTitle.equals("Instellingen"), "restore appearance row");
         t.runOnMainSync(() -> SoloPage.get(m.current).back.performClick());
         t.awaitUi(() -> m.current == null, "touch back");
         t.runOnMainSync(this::checkLayout);
@@ -208,19 +208,34 @@ final class ScreenChecks {
     void sources() {
         int selected = m.index, generation = m.generation;
         press(KeyEvent.KEYCODE_BUTTON_THUMBL);
-        t.awaitUi(() -> "Bronnen".equals(m.currentTitle) && focused(0), "L3 opens sources");
-        t.ok(m.index == selected && m.generation == generation, "L3 opens the source list without reloading");
-        // Use the Android event queue so the platform delivers A to its focused ListView.
-        t.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_A);
-        t.awaitUi(() -> "Bron toevoegen".equals(m.currentTitle) && focused(0), "first choice opens source picker");
-        t.ok(m.job == null && m.generation == generation
-                        && m.current.getListView().getItemAtPosition(0).toString().startsWith("BlueRoms"),
-                "BlueRoms is the primary source option and browsing does not start a job");
-        press(KeyEvent.KEYCODE_BUTTON_B);
-        t.awaitUi(() -> "Bronnen".equals(m.currentTitle) && focused(0), "back to sources");
+        t.awaitUi(() -> m.current != null && m.currentTitle.contains("TorBox"), "L3 opens TorBox account");
+        t.ok(m.index == selected && m.generation == generation, "L3 opens TorBox without reloading");
         press(KeyEvent.KEYCODE_BUTTON_B);
         t.awaitUi(() -> m.current == null, "back to shop");
-        t.ok(m.index == selected && m.generation == generation, "two back presses restore the same game");
+        t.ok(m.index == selected && m.generation == generation, "back restores the same game");
+        // Verify Duo real InputDispatcher scrolling on Bladeren (row 10 must be physically scrolled into view!)
+        if (m.dual()) {
+            t.runOnMainSync(m::filterMenu);
+            t.awaitUi(() -> "Bladeren".equals(m.currentTitle) && m.second.getChildAt(0) instanceof Remote,
+                    "Bladeren opened on Duo");
+            Remote rem = (Remote) m.second.getChildAt(0);
+            for (int step = 0; step < 10; step++)
+                t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
+            t.waitForIdleSync();
+            int[] vis = new int[3];
+            t.runOnMainSync(() -> {
+                vis[0] = rem.position;
+                int fv = rem.choices.getFirstVisiblePosition();
+                View child = rem.choices.getChildAt(rem.position - fv);
+                vis[1] = child != null ? child.getTop() : -999;
+                vis[2] = child != null && child.getBottom() <= rem.choices.getHeight() + 2 ? 1 : 0;
+            });
+            t.ok(vis[0] == 10 && vis[1] >= 0 && vis[2] == 1,
+                    "real InputDispatcher DPAD_DOWN scrolls Duo Bladeren row 10 physically into view (pos="
+                            + vis[0] + ", top=" + vis[1] + ", inView=" + vis[2] + ")");
+            press(KeyEvent.KEYCODE_BUTTON_B);
+            t.awaitUi(() -> m.current == null, "back from Bladeren");
+        }
     }
     void run() {
         boolean saved = m.prefs.contains("display"), preferred = m.prefs.contains("duoDisplay");

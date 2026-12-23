@@ -52,16 +52,11 @@ final class ChipBar extends HorizontalScrollView {
     }
 
     void sync() {
-        List<String> visible = new ArrayList<>(m.visiblePlatforms());
+        List<String> visible = new ArrayList<>(m.visibleBlueSystems());
         visible.sort(Comparator
-                .comparingInt((String s) -> PRIORITY.contains(s) ? PRIORITY.indexOf(s) : 50)
+                .comparingInt((String s) -> Main.CONSOLE_ORDER.contains(s) ? Main.CONSOLE_ORDER.indexOf(s) : 50)
                 .thenComparing(Systems::label, String.CASE_INSENSITIVE_ORDER));
-        List<String> shown = new ArrayList<>();
-        for (String code : visible) {
-            if (shown.size() >= 24)
-                break;
-            shown.add(code);
-        }
+        List<String> shown = new ArrayList<>(visible);
         if (Systems.entries.containsKey(m.filter) && !shown.contains(m.filter))
             shown.add(0, m.filter);
         boolean letters = m.rows.size() > 80;

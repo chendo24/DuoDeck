@@ -276,9 +276,7 @@ final class Showcase {
         if (!score.isEmpty() || !sizeLabel.isEmpty() || !regionLabel.isEmpty())
             cursorY += 30;
 
-        Scraper.Match info = Scraper.info(g);
-        String by = info.id > 0 ? (info.year.isEmpty() ? "ScreenScraper" : info.year + " · ScreenScraper")
-                                : g.author;
+        String by = g.author;
         if (from.equalsIgnoreCase(by))
             by = !g.licence.equals("Niet opgegeven") ? g.licence : "";
         String loc = (by + g.locale()).replaceFirst("^\\s*·\\s*", "").trim();
@@ -287,7 +285,7 @@ final class Showcase {
             cursorY += 20;
         }
 
-        String summary = cleanSummary(g, info.text.isEmpty() ? g.description : info.text);
+        String summary = cleanSummary(g, g.description);
         if (detail && m.option > 0 && m.option < m.store.labels.size()) {
             String[] label = m.store.labels.get(m.option).split("\n", 2);
             if (label.length > 1)
@@ -303,7 +301,7 @@ final class Showcase {
         }
         if (summary.isEmpty() && g.guide)
             summary = "Titellijst van " + g.source + " · "
-                    + (Scraper.hasHash(g) ? "Bestandsgegevens bekend" : "Spelgegevens");
+                    + (g.bytes > 0 && !g.file.isEmpty() ? "Bestandsgegevens bekend" : "Spelgegevens");
         if (!summary.isEmpty() && cursorY < h * .76f) {
             android.text.TextPaint sp = new android.text.TextPaint(1);
             sp.setTypeface(body);

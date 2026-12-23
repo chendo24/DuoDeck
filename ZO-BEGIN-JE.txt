@@ -1,8 +1,8 @@
-DuoDeck 2.10.0   •   Android en Retroid Pocket Duo
+DuoDeck 2.10.1   •   Android en Retroid Pocket Duo
 
 Installeer dist/DuoDeck.apk over je bestaande versie (of update in de app
 via Instellingen > Updates > Controleren op updates). Zo behoud je al je
-mappen, koppelingen, eigen indexers en favorieten.
+mappen, koppelingen en favorieten.
 
 Overzetten vanaf Windows (zonder GitHub op de Retroid)
 Pak dist/DuoDeck-Windows.zip volledig uit. Start Naar-Retroid.cmd op je pc
@@ -10,33 +10,30 @@ met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
 de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
 Of kopieer dist/DuoDeck.apk via USB naar Downloads en open hem.
 
-Nieuw in 2.10.0
-- Retroid Pocket Duo D-pad fixes: Systemen (114 consoles) scrolt vloeiend
-  mee met de cursor; 1 druk omlaag vanaf de laatste rij gaat direct naar
-  Terug; omhoog vanaf de bovenste spellenrij licht de bovenbalk uit
-  (Alle spellen, Zoeken, Raster/Rij, Bronnen); opzij in het raster blijft
-  op dezelfde rij en slaat aan de rand direct om naar de volgende pagina.
-- Oneindig verticaal scrollende Rij-weergave op Duo en landschap met
-  automatisch bijladen en zachte vervagingsranden boven en onder.
-- Aanraakbaar bovenscherm op de Duo: tik direct op TorBox koppelen,
-  ROM-map kiezen, het hartje, de grote hoes of de 3 screenshots (lightbox).
-- Nieuwe Store Command Deck op het Duo-onderscherm met grote Download-CTA,
-  3 horizontale Bento-tegels (Favoriet, Bronnen, Map & opties) en statusbalk.
-- 114 open-source retro console-icoontjes, vernieuwd hartjeslogo, UI-geluiden
-  en naadloos doorlopende achtergrondmuziek (instelbaar onder Instellingen >
-  Beeld en bediening > Geluid en muziek).
-- Nieuwe uitklapbare Downloads-manager met live voortgangsbalk en Android-
-  voortgangs- én gereedmeldingen (ook als je de app verlaat).
-- Veel makkelijker TorBox koppelen (1 scherm met directe API-sleutel en
-  automatische klembordherkenning), duidelijke feedback bij Account
-  controleren en een overzichtelijk ScreenScraper-inlogscherm.
+Nieuw in 2.10.1
+- 100% pure BlueRoms + TorBox winkel: ScreenScraper en alle overige
+  externe bronnen/titellijsten zijn weggehaald. Strak 4-rij Instellingen-
+  menu (TorBox, Opslag en uitpakken, Beeld en bediening, Updates).
+- Alle Duo UI- & focusbugs opgelost: nooit meer een grijs vastgelopen scherm
+  op dialoogvensters (zoals Handmatig bijwerken); echte hardware D-pad
+  scrolling in Bladeren en Systemen; en het lelijke witte vlak bij het
+  navigeren tussen spellen is vervangen door een holle gloeiende retro
+  viewfinder-cursor met 4 hoekbeugels.
+- Logische L1/R1-navigatie door Alle spellen en alle 22 BlueRoms-consoles
+  in vaste familievolgorde met 220ms-debounce bij snel doortikken.
+- Boterzachte 60fps download-voortgangsbalk die nooit meer terugspringt,
+  voltooide downloads per stuk of allemaal tegelijk verwijderen uit de
+  lijst, en een lopende download verschijnt nooit meer op andere spellen.
+- Geanimeerd 4-kleuren retro laadscherm bij accountcontrole, koppelen,
+  updates en laden (op beide schermen in Duo-modus).
+- Nieuw adaptief Nintendo eShop-stijl winkeltas app-icoon.
 
 Aan de slag
-1. Tik op TorBox koppelen, open TorBox Instellingen, tik op Copy API Key
+1. Tik op TorBox rechtsboven, open TorBox Instellingen, tik op Copy API Key
    en keer terug — DuoDeck vult je sleutel automatisch in.
 2. Kies je ROMs-map. Is de map nog leeg, dan maakt DuoDeck de consolemappen
    automatisch voor je aan.
-3. Blader in Raster- of oneindige Rij-weergave, open een spel en tik op Download.
+3. Blader met L1/R1 of via Systemen, open een spel en tik op Download.
 
 Spelbestanden komen uitsluitend via TorBox (geen P2P, geen rechtstreekse
 downloads vanaf BlueRoms). DuoDeck bevat geen ROM's en start geen spellen.

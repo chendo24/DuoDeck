@@ -18,6 +18,18 @@ final class Motion {
         return ValueAnimator.areAnimatorsEnabled();
     }
 
+    /** Strips Android's milky-gray defaultFocusHighlight overlay recursively across a view hierarchy. */
+    static void noFocusHighlight(View v) {
+        if (v == null)
+            return;
+        v.setDefaultFocusHighlightEnabled(false);
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++)
+                noFocusHighlight(g.getChildAt(i));
+        }
+    }
+
     /** Critically damped cubic ease-out for alpha/color effects (never overshoots past 1). */
     static float easeOutCubic(float t) {
         float c = Math.max(0f, Math.min(1f, t));

@@ -44,7 +44,13 @@ public final class Panel extends Activity {
     }
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
-        return valid() && owner.key(e) || super.dispatchKeyEvent(e);
+        if (valid()) {
+            if (owner.key(e))
+                return true;
+            if (owner.current != null && owner.current.isShowing())
+                return true;
+        }
+        return super.dispatchKeyEvent(e);
     }
     @Override
     public void onDestroy() {

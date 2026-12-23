@@ -50,14 +50,13 @@ final class StoreDetail extends LinearLayout {
             return;
         }
         BlueRoms.Details d = g.blue == null ? null : g.blue.details;
-        Scraper.Match sc = Scraper.info(g);
         boolean linked = m.vault.has(Vault.ACCOUNT);
         String dest = Systems.path(m.prefs, g.system);
         String zip = Systems.keep(m.prefs, g.system) ? "ZIP bewaren" : "ZIP uitpakken";
         boolean loading = g.blue != null && !g.offline && d == null;
 
         String nextSig = night + "|" + g.key() + "|" + (d != null) + "|" + loading + "|"
-                + sc.id + "|" + sc.text.length() + "|" + g.bytes + "|" + g.region + "|"
+                + g.bytes + "|" + g.region + "|"
                 + g.language + "|" + g.file + "|" + g.author + "|" + linked + "|" + dest + "|" + zip
                 + "|" + (d == null ? 0 : d.screenshots.size() + d.covers.size() * 10 + d.related.size() * 100);
         if (nextSig.equals(signature)) {
@@ -188,7 +187,8 @@ final class StoreDetail extends LinearLayout {
         // 3b. Clean 2-button Store Quick-Actions Strip (favorite lives once in the top-right hero corner!)
         if (m.store != null) {
             LinearLayout qa = ui.line(false);
-            String[] qaLabels = {"Bronnen", "Map & opties"};
+            String firstLabel = m.store.offers.size() > 1 ? "Uitgaven · " + m.store.offers.size() : "Spelgegevens";
+            String[] qaLabels = {firstLabel, "Map & opties"};
             Runnable[] qaRuns = {
                 () -> {
                     if (m.store != null)
@@ -221,14 +221,6 @@ final class StoreDetail extends LinearLayout {
 
         // 4. Over dit spel & Spelgegevens Card
         addHeading("Over dit spel", null);
-        String story = sc.text.trim();
-        if (!story.isEmpty()) {
-            TextView descCard = ui.label(story, body, 14, ink);
-            descCard.setLineSpacing(dp(3), 1f);
-            descCard.setBackground(ui.shape(surface, 14, border));
-            descCard.setPadding(dp(14), dp(12), dp(14), dp(12));
-            addSection(descCard, 10);
-        }
 
         LinearLayout specs = ui.line(true);
         specs.setBackground(ui.shape(surface, 14, border));

@@ -348,7 +348,9 @@ final class BlueRomsChecks {
                 Game guideMissing = Guide.all.get("GBA").entry("Unique Homebrew (Europe)", "Europe");
                 String prevCode = m.browser.code;
                 List<Group> prevItems = m.browser.items;
+                boolean prevCat = m.prefs.getBoolean("catalogues", false), hadCat = m.prefs.contains("catalogues");
                 try {
+                    m.prefs.edit().putBoolean("catalogues", true).commit();
                     m.filter = "GBA";
                     m.browser.code = "GBA";
                     m.browser.items = Arrays.asList(StoreChecks.group(guideDup), StoreChecks.group(guideMissing));
@@ -359,6 +361,10 @@ final class BlueRomsChecks {
                             && combined.get(1).first().guide
                             && "Unique Homebrew".equals(combined.get(1).first().title);
                 } finally {
+                    if (hadCat)
+                        m.prefs.edit().putBoolean("catalogues", prevCat).commit();
+                    else
+                        m.prefs.edit().remove("catalogues").commit();
                     m.browser.code = prevCode;
                     m.browser.items = prevItems;
                     m.browser.filtered = null;
