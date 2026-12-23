@@ -63,6 +63,8 @@ final class Sheets {
             return "lock";
         if (k.contains("update") || k.contains("bijwerken"))
             return "download";
+        if (k.contains("geluid") || k.contains("muziek") || k.contains("volume"))
+            return "sound";
         if (k.contains("thema"))
             return "moon";
         if (k.contains("scherm") || k.startsWith("boven en onder"))
@@ -110,6 +112,8 @@ final class Sheets {
             case "screen":
             case "menu":
                 return 0xff3b4a66;
+            case "sound":
+                return 0xff0ea5e9;
             default:
                 return OK;
         }
@@ -161,7 +165,14 @@ final class Sheets {
             float s = getWidth();
             if (g != null)
                 cover(c, g, new RectF(0, 0, s, s), s * .21f);
-            else {
+            else if (iconName.startsWith("sys:") && ConsoleIcons.get(iconName.substring(4)) != null) {
+                int color = tone(iconName);
+                RectF r = new RectF(1f, 1f, s - 1f, s - 1f);
+                int plate = night ? mix(0xff1e273c, color, .22f) : mix(WHITE, color, .10f);
+                c.drawRoundRect(r, s * .28f, s * .28f, fill(plate));
+                stroke(c, r, s * .28f, Math.max(1.2f, s * .045f), mix(color, WHITE, night ? .20f : .35f));
+                ConsoleIcons.draw(c, iconName.substring(4), s / 2f, s / 2f, s * .76f);
+            } else {
                 int color = tone(iconName);
                 c.drawRoundRect(
                         0, 0, s, s, s * .34f, s * .34f, gradient(0, 0, s, s, mix(color, WHITE, .14f), color));

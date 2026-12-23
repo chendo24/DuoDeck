@@ -21,6 +21,9 @@ final class DeckView extends FrameLayout {
     int cols = 3, lines = 2, first;
     float scale, width, height;
     final SoloGrid solo = new SoloGrid(this);
+    ListShelf listShelf;
+    final Showcase.HitMap topHits = new Showcase.HitMap();
+    float topScale = 1f;
     float colStep, rowStep, cardW, cardH, top, left, dockY, dockStep, dockLeft;
     List<Catalog.Group> known;
     final Set<String> ambiguous = new HashSet<>();
@@ -146,6 +149,9 @@ final class DeckView extends FrameLayout {
     boolean mobile() {
         return mode == 0 && solo.scroll;
     }
+    boolean listScroll() {
+        return listProfile && (mode == 2 || (mode == 0 && !solo.scroll));
+    }
     boolean grid() {
         return mode >= 0 && mode != 1;
     }
@@ -266,6 +272,16 @@ final class DeckView extends FrameLayout {
             invalidate();
             return;
         }
+        if (listScroll()) {
+            Media.load(m, m.game());
+            if (listShelf != null) {
+                if (scroll)
+                    listShelf.reveal(m.index);
+                listShelf.redraw();
+            }
+            invalidate();
+            return;
+        }
         Media.load(m, m.game());
         if (grid())
             for (int i = first; i < Math.min(first + per(), m.rows.size()); i++)
@@ -320,6 +336,8 @@ final class DeckView extends FrameLayout {
             return;
         if (solo.phone != null && solo.phone.getParent() == this)
             solo.phone.snapshot();
+        if (listShelf != null && listShelf.getParent() == this)
+            listShelf.snapshot();
         removeAllViews();
         if (companion) {
             Remote rem = new Remote(getContext(), m.current);
@@ -354,21 +372,34 @@ final class DeckView extends FrameLayout {
         }
         if (m.rows.isEmpty()) {
             gridHit(0, top, width, height - 119, "Bronnen of zoeken", m::emptyAction);
-        }
-        for (int i = first; i < Math.min(first + per(), m.rows.size()); i++) {
-            tile(i, startX() + (i - first) % cols * colStep, startY() + (i - first) / cols * rowStep,
-                    colStep, rowStep);
+        } else if (listScroll()) {
+            if (listShelf == null)
+                listShelf = new ListShelf(this);
+            int lx = Math.round(7f * scale);
+            int ty = Math.round(50f * scale);
+            int lw = Math.max(10, oldW - lx * 2);
+            int lh = Math.max(40, Math.round((dockY - 30f - 50f) * scale));
+            int rowPx = Math.max(48, Math.round(62f * scale));
+            listShelf.attach(lx, ty, lw, lh, rowPx);
+        } else {
+            for (int i = first; i < Math.min(first + per(), m.rows.size()); i++) {
+                tile(i, startX() + (i - first) % cols * colStep, startY() + (i - first) / cols * rowStep,
+                        colStep, rowStep);
+            }
         }
         for (int i = 0; i < tools.length; i++) {
             int action = i;
             gridHit(dockLeft + (i - .5f) * dockStep, dockY - 29, dockStep, 58, names[i], () -> {
                 m.focus = -1;
+                m.topFocus = -1;
                 m.tool(action);
             });
         }
-        gridHit(0, dockY - 29, dockLeft - dockStep * .5f, 58, "Vorige pagina", () -> m.pageBy(-1));
-        gridHit(width - dockLeft + dockStep * .5f, dockY - 29, dockLeft - dockStep * .5f, 58,
-                "Volgende pagina", () -> m.pageBy(1));
+        if (!listScroll()) {
+            gridHit(0, dockY - 29, dockLeft - dockStep * .5f, 58, "Vorige pagina", () -> m.pageBy(-1));
+            gridHit(width - dockLeft + dockStep * .5f, dockY - 29, dockLeft - dockStep * .5f, 58,
+                    "Volgende pagina", () -> m.pageBy(1));
+        }
     }
     String label(Game g) {
         return g.title + " · " + g.system + (m.stars.contains(g.key()) ? " · Favoriet" : "")
@@ -376,6 +407,8 @@ final class DeckView extends FrameLayout {
     }
     void choose(int item) {
         m.focus = -1;
+        m.topFocus = -1;
+        m.playSfx(SoundEngine.SELECT);
         m.pick(item, false);
         m.open();
     }
@@ -412,7 +445,7 @@ final class DeckView extends FrameLayout {
     }
     @Override
     public boolean onInterceptTouchEvent(MotionEvent e) {
-        if (!grid() || mobile() || m.current != null)
+        if (!grid() || mobile() || listScroll() || m.current != null)
             return false;
         int a = e.getActionMasked();
         if (a == MotionEvent.ACTION_DOWN) {
@@ -432,6 +465,23 @@ final class DeckView extends FrameLayout {
     }
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        if (mode == 1 && (m.current == null || !m.current.isShowing())) {
+            int a = e.getActionMasked();
+            if (a == MotionEvent.ACTION_DOWN) {
+                downX = e.getX();
+                downY = e.getY();
+                return true;
+            }
+            if (a == MotionEvent.ACTION_UP) {
+                float slop = 18f * getResources().getDisplayMetrics().density;
+                if (Math.hypot(e.getX() - downX, e.getY() - downY) <= slop && topScale > 0f) {
+                    float ax = (e.getX() - getPaddingLeft()) / topScale;
+                    float ay = (e.getY() - getPaddingTop()) / topScale;
+                    Showcase.handleTap(m, topHits, m.game(), ax, ay);
+                }
+            }
+            return true;
+        }
         if (e.getActionMasked() == MotionEvent.ACTION_UP && swiping) {
             swiping = false;
             float dx = e.getX() - downX, dy = e.getY() - downY;
@@ -482,10 +532,11 @@ final class DeckView extends FrameLayout {
         if (mode == 1) {
             boolean slim = oldW < oldH * 1.28f;
             float s = Math.min(oldW / (slim ? 485f : 630f), oldH / 355f);
+            topScale = s;
             c.scale(s, s);
             float w = oldW / s, h = oldH / s;
             Showcase.backdrop(c, m.game(), w, h, slim);
-            Showcase.draw(c, m, m.game(), w, h, 1, slim);
+            Showcase.draw(c, m, m.game(), w, h, 1, slim, topHits);
             if (m.game() != null && (Media.alpha(m.game()) < 255 || Media.loading(m.game())))
                 needsFrame = true;
         } else {
@@ -503,8 +554,24 @@ final class DeckView extends FrameLayout {
     @Override
     protected void dispatchDraw(Canvas c) {
         super.dispatchDraw(c);
-        // Silky dynamic top & bottom edge fades over scrolling TouchShelf — eliminates hard cut-offs!
-        if (mode == 0 && solo.scroll && solo.phone != null && solo.phone.getParent() == this
+        // Silky dynamic top & bottom edge fades over scrolling TouchShelf & infinite ListShelf — zero hard cut-offs!
+        if (listScroll() && listShelf != null && listShelf.getParent() == this && !m.rows.isEmpty()) {
+            float density = getResources().getDisplayMetrics().density;
+            int fullW = getWidth();
+            float shelfTop = listShelf.getTop();
+            float shelfBottom = listShelf.getBottom();
+            int scrollPx = listShelf.scrollOffsetPx();
+            float topStrength = Math.min(1f, scrollPx / (22f * density));
+            if (topStrength > 0.01f) {
+                int topCol = night ? 0xff090c14 : 0xfff3f0e8;
+                Motion.drawEdgeFade(c, 0, shelfTop - 1f, fullW, 28f * density, topCol, true, topStrength);
+            }
+            if (listShelf.canScrollDown()) {
+                int botCol = night ? 0xff0e1422 : 0xffebe6dc;
+                float fadeH = 34f * density;
+                Motion.drawEdgeFade(c, 0, shelfBottom - fadeH, fullW, fadeH, botCol, false, .98f);
+            }
+        } else if (mode == 0 && solo.scroll && solo.phone != null && solo.phone.getParent() == this
                 && !m.rows.isEmpty()) {
             float density = getResources().getDisplayMetrics().density;
             int fullW = getWidth(), fullH = getHeight();
@@ -524,6 +591,15 @@ final class DeckView extends FrameLayout {
                 Motion.drawEdgeShadow(c, 0, dockTop - 8f * density, fullW, 8f * density, false, .85f, night);
             }
         }
+    }
+    void headerFocusRing(Canvas c, RectF r, float radius) {
+        RectF outer = new RectF(r);
+        outer.inset(-3.2f, -3.2f);
+        shadow(c, outer, radius + 3.2f, 2f, 0x88000000);
+        stroke(c, outer, radius + 3.2f, 3.0f, 0xffffd166);
+        RectF inner = new RectF(r);
+        inner.inset(-0.8f, -0.8f);
+        stroke(c, inner, radius + 0.8f, 1.5f, WHITE);
     }
     void paintGrid(Canvas c) {
         int a = accent(m.game());
@@ -548,6 +624,8 @@ final class DeckView extends FrameLayout {
         } else
             arrows(c, 28, 166, 24.5f, 15);
         text(c, filterName(), 97, 24.5f, 14f, 104, ink, black, true);
+        if (m.topFocus == 0)
+            headerFocusRing(c, filterBox, 12);
         if (!banner.isEmpty()) {
             boolean err = !m.errors.isEmpty() && m.job == null && m.notice.isEmpty();
             RectF statusBox = new RectF(188, 8, width - 11, 41);
@@ -562,6 +640,8 @@ final class DeckView extends FrameLayout {
                 pill(c, 219, 32, track, 3, 2, button);
                 pill(c, 219, 32, track * Transfer.current.progress / 100f, 3, 2, tint);
             }
+            if (m.topFocus == 1)
+                headerFocusRing(c, statusBox, 12);
         } else {
             if (!m.query.isEmpty()) {
                 RectF qBox = new RectF(188, 9, width - 11, 40);
@@ -576,22 +656,35 @@ final class DeckView extends FrameLayout {
                 c.rotate(45, cx, 24.5f);
                 icon(c, "add", cx, 24.5f, 14, ink);
                 c.restore();
+                if (m.topFocus == 1)
+                    headerFocusRing(c, new RectF(188, 9, width - 46, 40), 12);
+                else if (m.topFocus == 2)
+                    headerFocusRing(c, new RectF(cx - 13, 11.5f, cx + 13, 37.5f), 13);
             } else {
-                // 1-tap Search pill + 1-tap Raster/Rij view toggle on dual-screen bottom bar
+                // 1-tap & D-pad navigable Search pill + Raster/Rij view toggle + Bronnen button
                 RectF searchBtn = new RectF(188, 9, 222, 40);
-                c.drawRoundRect(searchBtn, 11, 11, fill(night ? 0xff1b2438 : 0x26ffffff));
+                c.drawRoundRect(searchBtn, 11, 11, fill(m.topFocus == 1 ? WHITE : (night ? 0xff1b2438 : 0x26ffffff)));
                 stroke(c, searchBtn, 11, 1f, night ? 0xff2b3854 : 0x44ffffff);
-                icon(c, "search", 205, 24.5f, 15, night ? tint : WHITE);
-                viewToggle(c, new RectF(228, 9, 286, 40), togglePos(), true);
+                icon(c, "search", 205, 24.5f, 15, m.topFocus == 1 ? SEA : (night ? tint : WHITE));
+                if (m.topFocus == 1)
+                    headerFocusRing(c, searchBtn, 11);
+                RectF togBox = new RectF(228, 9, 286, 40);
+                viewToggle(c, togBox, togglePos(), true);
+                if (m.topFocus == 2)
+                    headerFocusRing(c, togBox, 11);
                 int total = m.rows.size();
                 int pages = (total + per() - 1) / per();
                 float srcLeft = width - 96;
                 float countSpace = srcLeft - 292;
                 if (countSpace >= 58) {
-                    String note = pages > 1
-                            ? (page() + 1) + " / " + pages + (m.canLoadMoreBlue() ? " +" : "")
-                            : total + (total == 1 ? " spel" : " spellen");
-                    if (countSpace >= 125)
+                    String note = listScroll()
+                            ? String.format(java.util.Locale.forLanguageTag("nl-NL"), "%,d", total)
+                                    + (total == 1 ? " spel" : " spellen")
+                                    + (m.canLoadMoreBlue() ? " +" : "")
+                            : pages > 1
+                                    ? (page() + 1) + " / " + pages + (m.canLoadMoreBlue() ? " +" : "")
+                                    : total + (total == 1 ? " spel" : " spellen");
+                    if (!listScroll() && countSpace >= 125)
                         note = String.format(java.util.Locale.forLanguageTag("nl-NL"), "%,d", total)
                                 + (total == 1 ? " spel" : " spellen")
                                 + (pages > 1 ? "  ·  " + (page() + 1) + "/" + pages : "");
@@ -599,62 +692,51 @@ final class DeckView extends FrameLayout {
                             night ? soft : 0xe6ffffff, bold, true);
                 }
                 RectF srcPill = new RectF(srcLeft, 9, width - 12, 40);
-                c.drawRoundRect(srcPill, 11, 11, fill(night ? 0xff2d141d : 0x26ffffff));
+                c.drawRoundRect(srcPill, 11, 11, fill(m.topFocus == 3 ? WHITE : (night ? 0xff2d141d : 0x26ffffff)));
                 stroke(c, srcPill, 11, 1f, night ? 0xff7f2330 : 0x44ffffff);
-                icon(c, "add", srcLeft + 15, 24.5f, 14, WHITE);
-                text(c, "Bronnen", srcLeft + 51, 24.5f, 11.8f, 54, WHITE, black, true);
+                icon(c, "add", srcLeft + 15, 24.5f, 14, m.topFocus == 3 ? SEA : WHITE);
+                text(c, "Bronnen", srcLeft + 51, 24.5f, 11.8f, 54, m.topFocus == 3 ? SEA : WHITE, black, true);
+                if (m.topFocus == 3)
+                    headerFocusRing(c, srcPill, 11);
             }
         }
-        float slideX = pageSlideX();
-        int slideAlpha = pageSlideAlpha();
-        int layer = slideAlpha < 255
-                ? c.saveLayerAlpha(0, top - 12, width, dockY - 34, slideAlpha) : c.save();
-        if (slideX != 0f)
-            c.translate(slideX, 0);
-        int hotIdx = -1;
-        float hotX = 0, hotY = 0;
-        for (int i = first; i < Math.min(m.rows.size(), first + per()); i++) {
-            int pos = i - first;
-            float x = startX() + (pos % cols + .5f) * colStep;
-            float y = startY() + (pos / cols + .5f) * rowStep;
-            Game g = m.rows.get(i).first();
-            boolean hot = m.focus < 0 && m.index == i;
-            if (hot) {
-                hotIdx = i;
-                hotX = x;
-                hotY = y;
-                continue;
-            }
-            if (listProfile) {
-                RectF dst = new RectF(x - cardW / 2, y - cardH / 2, x + cardW / 2, y + cardH / 2);
-                listCard(c, m, g, dst, false, m.rows.get(i).available());
-                if (Media.alpha(g) < 255 || Media.loading(g))
-                    needsFrame = true;
-            } else {
+        if (!listScroll()) {
+            float slideX = pageSlideX();
+            int slideAlpha = pageSlideAlpha();
+            int layer = slideAlpha < 255
+                    ? c.saveLayerAlpha(0, top - 12, width, dockY - 34, slideAlpha) : c.save();
+            if (slideX != 0f)
+                c.translate(slideX, 0);
+            int hotIdx = -1;
+            float hotX = 0, hotY = 0;
+            for (int i = first; i < Math.min(m.rows.size(), first + per()); i++) {
+                int pos = i - first;
+                float x = startX() + (pos % cols + .5f) * colStep;
+                float y = startY() + (pos / cols + .5f) * rowStep;
+                Game g = m.rows.get(i).first();
+                boolean hot = m.focus < 0 && m.topFocus < 0 && m.index == i;
+                if (hot) {
+                    hotIdx = i;
+                    hotX = x;
+                    hotY = y;
+                    continue;
+                }
                 solo.card(c, g, x, y, false, m.rows.get(i).available(), cardW, cardH);
             }
-        }
-        if (hotIdx >= 0) {
-            Game hg = m.rows.get(hotIdx).first();
-            float r = listProfile ? Math.min(12f, cardH * .22f)
-                    : Math.min(12f, Math.min(cardW, cardH) * .12f);
-            drawAnimatedFocus(c, hotX, hotY, cardW, cardH, r);
-            c.save();
-            if (!listProfile && Motion.enabled())
-                c.scale(1.024f, 1.024f, hotX, hotY);
-            if (listProfile) {
-                RectF dst = new RectF(hotX - cardW / 2, hotY - cardH / 2, hotX + cardW / 2, hotY + cardH / 2);
-                listCard(c, m, hg, dst, true, m.rows.get(hotIdx).available());
-                if (Media.alpha(hg) < 255 || Media.loading(hg))
-                    needsFrame = true;
-            } else {
+            if (hotIdx >= 0) {
+                Game hg = m.rows.get(hotIdx).first();
+                float r = Math.min(12f, Math.min(cardW, cardH) * .12f);
+                drawAnimatedFocus(c, hotX, hotY, cardW, cardH, r);
+                c.save();
+                if (Motion.enabled())
+                    c.scale(1.024f, 1.024f, hotX, hotY);
                 solo.card(c, hg, hotX, hotY, true, m.rows.get(hotIdx).available(), cardW, cardH);
+                c.restore();
+            } else {
+                resetFocusRing();
             }
-            c.restore();
-        } else {
-            resetFocusRing();
+            c.restoreToCount(layer);
         }
-        c.restoreToCount(layer);
         if (m.rows.isEmpty())
             empty(c);
         dock(c);
@@ -757,6 +839,8 @@ final class DeckView extends FrameLayout {
                     fg, hot || activeSection ? black : bold, true);
             x += dockStep;
         }
+        if (listScroll())
+            return;
         float room = dockLeft - dockStep * .55f, leftX = room * .50f;
         int total = Math.max(1, (m.rows.size() + per() - 1) / per());
         boolean canNext = page() + 1 < total || m.canLoadMoreBlue();

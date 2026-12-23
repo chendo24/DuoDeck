@@ -5,12 +5,17 @@ import android.app.AlertDialog;
 import android.content.*;
 import android.net.Uri;
 import android.os.*;
+import android.text.InputType;
 import android.view.*;
 import android.widget.*;
-import org.json.JSONObject;
 
-/** 100% on-device TorBox login via an in-app Chrome Custom Tab overlay, auto-polling and auto-return. */
+/**
+ * Frictionless 1-screen TorBox login: open TorBox Account Settings in an in-app Custom Tab,
+ * tap "Copy API Key", return to DuoDeck where the clipboard key is auto-detected & ready to connect.
+ * Zero clunky device-code approval pages, zero QR codes, 100% on-device.
+ */
 final class TorBoxSetup {
+    static final String SETTINGS_URL = "https://torbox.app/settings?section=account";
     static final String SIGNUP_URL = "https://torbox.app/login";
 
     static String verifyUrl(String code) throws Exception {
@@ -39,6 +44,28 @@ final class TorBoxSetup {
         }
     }
 
+    static boolean looksLikeApiKey(String raw) {
+        if (raw == null)
+            return false;
+        String s = raw.trim();
+        return s.matches("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+                || s.matches("[A-Za-z0-9._~-]{24,128}");
+    }
+
+    private static String readClipboardKey(Main m) {
+        try {
+            ClipboardManager cm = m.getSystemService(ClipboardManager.class);
+            ClipData clip = cm == null ? null : cm.getPrimaryClip();
+            CharSequence raw = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getText();
+            if (raw == null)
+                return "";
+            String text = raw.toString().trim();
+            return looksLikeApiKey(text) ? text : "";
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
     static void open(Main m, Runnable onLinked) {
         int id = ++m.authGeneration;
         Sheets ui = m.sheets;
@@ -50,27 +77,27 @@ final class TorBoxSetup {
         scroller.addView(root, new ViewGroup.LayoutParams(-1, -2));
 
         TextView intro = ui.label(
-                "Log eenmalig in bij TorBox om spellen op te slaan. De code wordt automatisch voor je ingevuld — je blijft gewoon in DuoDeck.",
+                "Koppel TorBox in twee seconden met je API-sleutel — zonder omslachtige koppelcodes of goedkeuringsschermen.",
                 body, 14, soft);
         intro.setLineSpacing(dp * 2, 1f);
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2);
         ip.bottomMargin = ui.dp(12);
         root.addView(intro, ip);
 
-        // Simple 2-step card (no QR, no second device)
+        // Simple 2-step card with direct 1-tap button to TorBox Settings
         LinearLayout steps = ui.line(true);
         steps.setBackground(ui.shape(surface, 14, border));
         steps.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
         String[][] stepItems = {
-            {"1", "Tik op \"Inloggen met TorBox\"", "Opent direct in DuoDeck met je code al ingevuld."},
-            {"2", "Tik op \"Toestaan\"", "DuoDeck koppelt vanzelf en gaat direct verder!"}
+            {"1", "Open TorBox Instellingen", "Log in (als dat nog nodig is) en tik op \"Copy API Key\"."},
+            {"2", "Kom terug naar DuoDeck", "DuoDeck vult je sleutel automatisch in — tik op Koppelen!"}
         };
         for (int s = 0; s < stepItems.length; s++) {
             LinearLayout row = ui.line(false);
             row.setGravity(Gravity.CENTER_VERTICAL);
             TextView num = ui.label(stepItems[s][0], black, 13, WHITE);
             num.setGravity(Gravity.CENTER);
-            num.setBackground(ui.shape(s == 0 ? SEA : OK, 13, 0));
+            num.setBackground(ui.shape(s == 0 ? 0xff6d5bd0 : OK, 13, 0));
             row.addView(num, new LinearLayout.LayoutParams(ui.dp(26), ui.dp(26)));
             LinearLayout copy = ui.line(true);
             copy.setPadding(ui.dp(11), 0, 0, 0);
@@ -80,56 +107,143 @@ final class TorBoxSetup {
             copy.addView(sub, -1, -2);
             row.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
             LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
-            if (s == 0)
-                rp.bottomMargin = ui.dp(10);
+            rp.bottomMargin = ui.dp(10);
             steps.addView(row, rp);
         }
+        TextView openSettings = ui.label("TorBox Instellingen openen  ›", black, 14, WHITE);
+        openSettings.setGravity(Gravity.CENTER);
+        openSettings.setMinHeight(ui.dp(48));
+        openSettings.setMinimumHeight(ui.dp(48));
+        openSettings.setBackground(ui.shape(0xff6d5bd0, 14, 0));
+        openSettings.setPadding(ui.dp(14), 0, ui.dp(14), 0);
+        Motion.pressable(openSettings, .96f);
+        steps.addView(openSettings, new LinearLayout.LayoutParams(-1, ui.dp(48)));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
         sp.bottomMargin = ui.dp(12);
         root.addView(steps, sp);
 
-        // Compact live status card
-        FrameLayout card = new FrameLayout(m);
-        card.setBackground(ui.shape(surface, 14, border));
-        card.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
-        cp.bottomMargin = ui.dp(10);
-        root.addView(card, cp);
+        // Live status badge (lights up green when key is detected from clipboard)
+        TextView statusBadge = ui.label("Plak hieronder je API-sleutel:", bold, 13, ink);
+        LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(-1, -2);
+        sbLp.bottomMargin = ui.dp(6);
+        root.addView(statusBadge, sbLp);
+
+        // Direct API key input + big tactile Plakken button
+        LinearLayout inputRow = ui.line(false);
+        EditText field = new EditText(m);
+        field.setTag("input");
+        field.setHint("xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx");
+        field.setSingleLine(true);
+        field.setSaveEnabled(false);
+        field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        ui.styleInput(field);
+        inputRow.addView(field, new LinearLayout.LayoutParams(0, -2, 1));
+
+        TextView pasteBtn = ui.label("Plakken", black, 14, WHITE);
+        pasteBtn.setGravity(Gravity.CENTER);
+        pasteBtn.setMinHeight(ui.dp(48));
+        pasteBtn.setMinimumHeight(ui.dp(48));
+        pasteBtn.setBackground(ui.shape(SEA, 14, 0));
+        pasteBtn.setPadding(ui.dp(16), 0, ui.dp(16), 0);
+        Motion.pressable(pasteBtn, .95f);
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, ui.dp(53));
+        pp.leftMargin = ui.dp(8);
+        inputRow.addView(pasteBtn, pp);
+        LinearLayout.LayoutParams irLp = new LinearLayout.LayoutParams(-1, -2);
+        irLp.bottomMargin = ui.dp(10);
+        root.addView(inputRow, irLp);
 
         // Subtle helper link to create a TorBox account inside the same Custom Tab
         TextView signup = ui.label("Nog geen TorBox-account? Gratis aanmaken ›", bold, 13, tint);
         signup.setGravity(Gravity.CENTER);
-        signup.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(4));
+        signup.setPadding(ui.dp(8), ui.dp(6), ui.dp(8), ui.dp(4));
         signup.setOnClickListener(v -> launchInApp(m, SIGNUP_URL));
         root.addView(signup, new LinearLayout.LayoutParams(-1, -2));
 
         AlertDialog d = m.show(
                 m.dialog("Inloggen bij TorBox")
                         .setView(scroller)
-                        .setPositiveButton("Inloggen met TorBox", (x, i) -> {})
-                        .setNeutralButton("Sleutel", (x, i) -> {})
+                        .setPositiveButton("Koppelen", (x, i) -> {})
                         .setNegativeButton("Terug", (x, i) -> x.cancel()),
                 true);
 
-        Button openBtn = d.getButton(-1);
-        Button keyBtn = d.getButton(-3);
-        if (openBtn != null)
-            openBtn.setEnabled(false);
+        Runnable submit = () -> {
+            String key = field.getText().toString().trim();
+            if (key.length() < 12) {
+                String clip = readClipboardKey(m);
+                if (!clip.isEmpty()) {
+                    field.setText(clip);
+                    field.setSelection(clip.length());
+                    key = clip;
+                } else {
+                    m.toast("Plak eerst je TorBox API-sleutel of open TorBox Instellingen.");
+                    return;
+                }
+            }
+            field.setText("");
+            m.authResume = null;
+            d.dismiss();
+            m.connect(key, ++m.authGeneration, onLinked);
+        };
 
-        final TextView[] statusRef = {null};
-        final Runnable[] pollHolder = {null};
-        final boolean[] polling = {false};
+        Button connectBtn = d.getButton(-1);
+        if (connectBtn != null)
+            connectBtn.setOnClickListener(v -> submit.run());
 
-        if (keyBtn != null)
-            keyBtn.setOnClickListener(v -> {
-                m.authResume = null;
-                d.dismiss();
-                m.input("Persoonlijke TorBox-sleutel", "", "Plak je TorBox API-sleutel", true,
-                        key -> m.connect(key, ++m.authGeneration, onLinked));
-            });
+        field.setOnEditorActionListener((v, a, e) -> {
+            if (d == m.current && d.isShowing()
+                    && (e == null || e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0))
+                submit.run();
+            return true;
+        });
+
+        Runnable checkClipboard = () -> {
+            if (id != m.authGeneration || !d.isShowing())
+                return;
+            String found = readClipboardKey(m);
+            if (!found.isEmpty() && field.getText().toString().trim().isEmpty()) {
+                field.setText(found);
+                field.setSelection(found.length());
+                statusBadge.setText("✓ API-sleutel automatisch ingevuld — tik op Koppelen!");
+                statusBadge.setTextColor(OK);
+                m.playSfx(SoundEngine.FAV_ON);
+            }
+        };
+
+        pasteBtn.setOnClickListener(v -> {
+            try {
+                ClipboardManager cm = m.getSystemService(ClipboardManager.class);
+                ClipData clip = cm == null ? null : cm.getPrimaryClip();
+                CharSequence raw = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getText();
+                if (raw != null && raw.toString().trim().length() >= 12 && raw.length() <= 512) {
+                    String val = raw.toString().trim();
+                    field.setText(val);
+                    field.setSelection(val.length());
+                    statusBadge.setText("✓ API-sleutel geplakt — tik op Koppelen!");
+                    statusBadge.setTextColor(OK);
+                    m.playSfx(SoundEngine.OPEN);
+                } else {
+                    m.toast("Klembord bevat nog geen TorBox API-sleutel.");
+                }
+            } catch (Exception ignored) {
+                m.toast("Klembord kon niet worden gelezen.");
+            }
+        });
+
+        openSettings.setOnClickListener(v -> {
+            statusBadge.setText("Tik bij TorBox op \"Copy API Key\" en keer terug naar DuoDeck…");
+            statusBadge.setTextColor(0xff6d5bd0);
+            launchInApp(m, SETTINGS_URL);
+        });
+
+        m.authResume = checkClipboard;
+        field.post(checkClipboard);
 
         d.setOnDismissListener(x -> {
-            if (m.authResume == pollHolder[0])
+            field.setText("");
+            if (m.authResume == checkClipboard)
                 m.authResume = null;
             if (m.current == d) {
                 m.current = null;
@@ -140,171 +254,5 @@ final class TorBoxSetup {
             if (id == m.authGeneration)
                 m.authGeneration++;
         });
-
-        Runnable[] startFetch = new Runnable[1];
-        startFetch[0] = () -> {
-            card.removeAllViews();
-            if (openBtn != null)
-                openBtn.setEnabled(false);
-            LinearLayout loadBox = ui.line(false);
-            loadBox.setGravity(Gravity.CENTER);
-            loadBox.setMinimumHeight(ui.dp(56));
-            ProgressBar pb = new ProgressBar(m);
-            pb.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(tint));
-            loadBox.addView(pb, ui.dp(24), ui.dp(24));
-            TextView wait = ui.label("Verbinding met TorBox voorbereiden…", bold, 13, ink);
-            wait.setPadding(ui.dp(10), 0, 0, 0);
-            loadBox.addView(wait, -2, -2);
-            card.addView(loadBox, new FrameLayout.LayoutParams(-1, -2));
-
-            m.async(() -> {
-                try {
-                    JSONObject j = new Box(m.net, null).start();
-                    String code = j.getString("code");
-                    String url = verifyUrl(code);
-                    String token = j.getString("device_code");
-                    long interval = Math.max(5, j.optLong("interval", 5)) * 1000L;
-                    long expires = SystemClock.elapsedRealtime()
-                            + Math.min(1800, j.optLong("expires_in", 600)) * 1000L;
-                    m.ui.post(() -> {
-                        if (id != m.authGeneration || !d.isShowing())
-                            return;
-                        card.removeAllViews();
-
-                        LinearLayout box = ui.line(true);
-                        LinearLayout topRow = ui.line(false);
-                        topRow.setGravity(Gravity.CENTER_VERTICAL);
-                        TextView ready = ui.label("✓ Klaar om in te loggen", black, 14, OK);
-                        topRow.addView(ready, new LinearLayout.LayoutParams(0, -2, 1));
-
-                        String spaced = code.substring(0, 3) + " " + code.substring(3);
-                        TextView codePill = ui.label("Code " + spaced + " · Kopieer", bold, 11, soft);
-                        codePill.setBackground(ui.shape(button, 12, border));
-                        codePill.setPadding(ui.dp(9), ui.dp(4), ui.dp(9), ui.dp(4));
-                        codePill.setOnClickListener(v -> copyCode(m, code));
-                        topRow.addView(codePill, -2, -2);
-                        box.addView(topRow, -1, -2);
-
-                        TextView status = ui.label("● Wachten op goedkeuring…", bold, 12, 0xff6d5bd0);
-                        LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(-1, -2);
-                        stLp.topMargin = ui.dp(6);
-                        box.addView(status, stLp);
-                        statusRef[0] = status;
-
-                        card.addView(box, new FrameLayout.LayoutParams(-1, -2));
-
-                        if (openBtn != null) {
-                            openBtn.setEnabled(true);
-                            openBtn.setOnClickListener(v -> {
-                                copyCode(m, code);
-                                if (statusRef[0] != null) {
-                                    statusRef[0].setText("● Inlogvenster geopend · Tik op Toestaan");
-                                    statusRef[0].setTextColor(OK);
-                                }
-                                launchInApp(m, url);
-                            });
-                        }
-
-                        Runnable[] loop = new Runnable[1];
-                        Runnable pollNow = () -> {
-                            if (id != m.authGeneration || !d.isShowing() || m.isFinishing()
-                                    || m.isDestroyed() || polling[0])
-                                return;
-                            if (SystemClock.elapsedRealtime() >= expires) {
-                                if (m.authResume == pollHolder[0])
-                                    m.authResume = null;
-                                d.dismiss();
-                                m.toast("Inlogsessie verlopen. Probeer opnieuw.");
-                                return;
-                            }
-                            polling[0] = true;
-                            m.async(() -> {
-                                try {
-                                    String k = new Box(m.net, null).redeem(token);
-                                    m.ui.post(() -> {
-                                        polling[0] = false;
-                                        if (id != m.authGeneration)
-                                            return;
-                                        if (k == null) {
-                                            if (d.isShowing() && !m.isFinishing() && !m.isDestroyed()) {
-                                                m.ui.removeCallbacks(loop[0]);
-                                                m.ui.postDelayed(loop[0], interval);
-                                            }
-                                        } else {
-                                            if (m.authResume == pollHolder[0])
-                                                m.authResume = null;
-                                            boolean background = !m.active;
-                                            d.dismiss();
-                                            if (background && !m.isFinishing() && !m.isDestroyed()) {
-                                                try {
-                                                    m.startActivity(new Intent(m, Main.class)
-                                                            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP
-                                                                    | Intent.FLAG_ACTIVITY_CLEAR_TOP));
-                                                } catch (Exception ignored) {
-                                                }
-                                            }
-                                            m.connect(k, ++m.authGeneration, onLinked);
-                                        }
-                                    });
-                                } catch (Exception e) {
-                                    m.ui.post(() -> {
-                                        polling[0] = false;
-                                        if (id == m.authGeneration) {
-                                            if (m.authResume == pollHolder[0])
-                                                m.authResume = null;
-                                            d.dismiss();
-                                            m.toast(Net.message(e));
-                                        }
-                                    });
-                                }
-                            });
-                        };
-                        pollHolder[0] = pollNow;
-                        m.authResume = pollNow;
-                        status.setOnClickListener(v -> pollNow.run());
-                        loop[0] = () -> {
-                            if (id != m.authGeneration || !d.isShowing() || m.isFinishing()
-                                    || m.isDestroyed())
-                                return;
-                            pollNow.run();
-                        };
-                        m.ui.postDelayed(loop[0], interval);
-                    });
-                } catch (Exception e) {
-                    m.ui.post(() -> {
-                        if (id != m.authGeneration || !d.isShowing())
-                            return;
-                        card.removeAllViews();
-                        LinearLayout err = ui.line(true);
-                        err.setGravity(Gravity.CENTER);
-                        TextView msg = ui.label(Net.message(e), body, 13, soft);
-                        msg.setGravity(Gravity.CENTER);
-                        err.addView(msg, -1, -2);
-                        TextView retry = ui.label("Opnieuw proberen", black, 14, WHITE);
-                        retry.setGravity(Gravity.CENTER);
-                        retry.setMinHeight(ui.dp(48));
-                        retry.setMinimumHeight(ui.dp(48));
-                        retry.setBackground(ui.shape(SEA, 14, 0));
-                        retry.setPadding(ui.dp(16), 0, ui.dp(16), 0);
-                        retry.setOnClickListener(v -> startFetch[0].run());
-                        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-2, -2);
-                        rp.topMargin = ui.dp(10);
-                        err.addView(retry, rp);
-                        card.addView(err, new FrameLayout.LayoutParams(-1, -2));
-                    });
-                }
-            });
-        };
-        startFetch[0].run();
-    }
-
-    private static void copyCode(Main m, String code) {
-        try {
-            ClipboardManager cm = m.getSystemService(ClipboardManager.class);
-            if (cm != null)
-                cm.setPrimaryClip(ClipData.newPlainText("TorBox koppelcode", code));
-            m.toast("Code " + code + " gekopieerd");
-        } catch (Exception ignored) {
-        }
     }
 }

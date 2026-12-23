@@ -1,7 +1,6 @@
-"""Verify DuoDeck 2.9.0 assets, ES-DE mappings, APK checksum and removal of retired bundles."""
+"""Verify DuoDeck 2.10.0 assets, console icons, audio pack, ES-DE mappings, APK checksum and removal of retired bundles."""
 import hashlib
 from pathlib import Path
-import re
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,11 +25,20 @@ RETIRED = (
     "assets/silkscreen-OFL.txt",
 )
 
-REQUIRED_FONTS = (
+REQUIRED_ASSETS = (
     "assets/chakrapetch-medium.ttf",
     "assets/chakrapetch-semibold.ttf",
     "assets/chakrapetch-bold.ttf",
     "assets/chakrapetch-OFL.txt",
+    "assets/console-icons-LICENSE.txt",
+    "assets/audio/bgm.ogg",
+    "assets/audio/move.wav",
+    "assets/audio/tab.wav",
+    "assets/audio/open.wav",
+    "assets/audio/select.wav",
+    "assets/audio/back.wav",
+    "assets/audio/fav_on.wav",
+    "assets/audio/fav_off.wav",
 )
 
 platforms = (ASSETS / "platforms.txt").read_text(encoding="utf-8").splitlines()
@@ -48,21 +56,30 @@ assert len(indexes) == 85, f"expected 85 indexes, got {len(indexes)}"
 
 apk = OUT / "DuoDeck.apk"
 if apk.exists():
+    apk_bytes = apk.read_bytes()
+    assert b"assets/systems\\" not in apk_bytes and b"assets/audio\\" not in apk_bytes, (
+        "Windows backslash found in APK ZIP directory — Android AssetManager requires forward slashes"
+    )
     checksum = (OUT / "DuoDeck.apk.sha256").read_text(encoding="ascii").strip()
-    assert checksum == hashlib.sha256(apk.read_bytes()).hexdigest() + "  DuoDeck.apk"
+    assert checksum == hashlib.sha256(apk_bytes).hexdigest() + "  DuoDeck.apk"
     with zipfile.ZipFile(apk) as z:
         names = set(z.namelist())
         for retired in RETIRED:
             assert retired not in names, f"retired asset still inside APK: {retired}"
-        for font in REQUIRED_FONTS:
-            assert font in names, f"required font asset missing from APK: {font}"
+        for req in REQUIRED_ASSETS:
+            assert req in names, f"required asset missing from APK: {req}"
+            if req.endswith((".ogg", ".wav")):
+                info = z.getinfo(req)
+                assert info.compress_type == zipfile.ZIP_STORED, f"audio asset must be stored uncompressed: {req}"
+        sys_icons = [n for n in names if n.startswith("assets/systems/") and n.endswith(".png")]
+        assert len(sys_icons) >= 114, f"expected >= 114 console icons in APK, got {len(sys_icons)}"
         assert z.read("assets/platforms.txt") == (ASSETS / "platforms.txt").read_bytes()
         assert z.read("assets/indexes.txt") == (ASSETS / "indexes.txt").read_bytes()
         rom_exts = (".gb", ".gbc", ".gba", ".nds", ".3ds", ".nes", ".sfc", ".z64", ".ch8", ".iso")
         assert not any(n.lower().endswith(rom_exts) for n in names), "ROM file found in APK"
-        print("OK APK clean | sha256", checksum.split()[0])
+        print(f"OK APK clean | {len(sys_icons)} console icons | 8 audio assets (STORED) | sha256", checksum.split()[0])
 
 manifest = (ROOT / "AndroidManifest.xml").read_text(encoding="utf-8")
 assert "duodeck://packs" not in manifest, "retired deep link still in AndroidManifest.xml"
-assert 'versionName="2.9.0"' in manifest and 'versionCode="19"' in manifest
-print("OK DuoDeck 2.9.0 | 115 platforms | 101 ES-DE | 85 DAT indexes | zero retired bundles")
+assert 'versionName="2.10.0"' in manifest and 'versionCode="20"' in manifest
+print("OK DuoDeck 2.10.0 | 115 platforms | 101 ES-DE | 85 DAT indexes | 114 console icons | UI SFX + gapless BGM")

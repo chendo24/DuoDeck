@@ -53,6 +53,8 @@ final class Connections {
             return;
         int gen = ++request;
         checking = true;
+        if (direct)
+            m.toast("TorBox-account controleren…");
         m.async(() -> {
             Box.Plan found = null;
             String message = "";
@@ -71,12 +73,32 @@ final class Connections {
                 failed = result == null;
                 if (pro() != prior && (m.libraryEnabled() || !m.query.isEmpty()))
                     m.reload(true);
+                if (direct) {
+                    if (failed) {
+                        m.confirm("TorBox-controle mislukt",
+                                "DuoDeck kon je TorBox-account niet bereiken:\n\n" + error
+                                        + "\n\nControleer je internetverbinding of koppel je sleutel opnieuw.",
+                                "Opnieuw koppelen", () -> TorBoxSetup.open(m, null));
+                    } else {
+                        m.playSfx(SoundEngine.FAV_ON);
+                        StringBuilder details = new StringBuilder();
+                        details.append("Status:  Verbonden en gecontroleerd ✓\n");
+                        if (!result.email.isEmpty())
+                            details.append("Account:  ").append(result.email).append("\n");
+                        details.append("Abonnement:  ").append(result.name()).append("\n");
+                        details.append("Geldigheid:  ").append(result.expiryText()).append("\n");
+                        details.append("Nieuwsgroepen (Usenet):  ")
+                                .append(result.pro() ? "Actief (Pro)" : "Pro-abonnement nodig")
+                                .append("\n");
+                        details.append("Mijn bibliotheek:  ")
+                                .append(m.libraryEnabled() ? "Zichtbaar in winkel" : "Verborgen");
+                        m.confirm("TorBox-account gecontroleerd ✓", details.toString(),
+                                "OK", m::account);
+                    }
+                    return;
+                }
                 if (m.current != null && m.current.isShowing() && "Integraties".equals(m.currentTitle))
                     menu();
-                else if (direct && m.current == null)
-                    menu();
-                if (direct && failed)
-                    m.confirm("Account controleren", error, "Sluiten", () -> {});
             });
         });
     }
@@ -104,8 +126,8 @@ final class Connections {
         List<String> options = Arrays.asList("TorBox   ·   " + account + "\n"
                         + (linked ? "Bekijk je abonnement en beheer je persoonlijke bibliotheek."
                                   : "Koppel één keer om te downloaden. Ook nodig voor nieuwsgroepen."),
-                "ScreenScraper   ·   " + (m.vault.has(Scraper.key(3)) ? "Ingesteld" : "Koppelen")
-                        + "\nHaal bij een spel de juiste beschrijving en afbeelding op.",
+                "ScreenScraper   ·   " + (m.vault.has(Scraper.key(3)) ? "Ingesteld" : "Optioneel")
+                        + "\nNiet nodig voor BlueRoms · Extra hoezen en tekst voor eigen lijsten.",
                 "Torrentzoekers   ·   " + (count(false) + BlueRoms.enabled(m))
                         + "\nBeheer BlueRoms, Torznab of Prowlarr.",
                 "Nieuwsgroepen   ·   " + (news ? count(true) + " actief" : "Pro nodig") + "\n"

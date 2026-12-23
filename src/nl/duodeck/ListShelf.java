@@ -1,0 +1,265 @@
+package nl.duodeck;
+import static nl.duodeck.Catalog.*;
+import static nl.duodeck.Scene.*;
+
+import android.graphics.*;
+import android.view.*;
+import android.widget.*;
+import java.util.*;
+
+/**
+ * Infinite vertically-scrolling Rij (list) shelf for Retroid Pocket Duo and landscape screens.
+ * Smooth touch fling + deterministic D-pad scrolling + automatic BlueRoms pagination +
+ * soft fade-into-nothing edge fades drawn by DeckView.dispatchDraw.
+ */
+final class ListShelf extends ListView {
+    final DeckView host;
+    final Main m;
+    List<Group> data = Collections.emptyList();
+    int cellHeight, firstPos, firstOffset;
+    int pendingPos = -1, pendingTop;
+    boolean hasPending, bound, scrolling;
+    String firstKey = "";
+
+    ListShelf(DeckView view) {
+        super(view.getContext());
+        host = view;
+        m = view.m;
+        setFocusable(false);
+        setFocusableInTouchMode(false);
+        setSelector(android.R.color.transparent);
+        setDivider(null);
+        setDividerHeight(0);
+        setVerticalScrollBarEnabled(false);
+        setVerticalFadingEdgeEnabled(true);
+        setFadingEdgeLength(Math.round(28 * view.getResources().getDisplayMetrics().density));
+        setClipToPadding(false);
+        setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
+        setAdapter(adapter);
+        setOnItemClickListener((parent, child, pos, id) -> {
+            if (valid(pos))
+                host.choose(pos);
+        });
+        setOnItemLongClickListener((parent, child, pos, id) -> {
+            if (!valid(pos))
+                return false;
+            host.hold(pos);
+            return true;
+        });
+        setOnScrollListener(new OnScrollListener() {
+            int lastFadeBucket = -1;
+            public void onScroll(AbsListView view, int first, int visible, int total) {
+                int px = scrollOffsetPx();
+                int bucket = Math.min(12, px / 6) * 2 + (canScrollDown() ? 1 : 0);
+                if (bucket != lastFadeBucket) {
+                    lastFadeBucket = bucket;
+                    host.invalidate();
+                }
+                if (bound && total > 0 && first + visible >= total - 5 && m.canLoadMoreBlue())
+                    m.loadMoreBlue();
+            }
+            public void onScrollStateChanged(AbsListView view, int state) {
+                scrolling = state != SCROLL_STATE_IDLE;
+                if (!scrolling) {
+                    snapshot();
+                    host.invalidate();
+                    if (getLastVisiblePosition() >= data.size() - 5 && m.canLoadMoreBlue())
+                        m.loadMoreBlue();
+                }
+            }
+        });
+    }
+
+    int scrollOffsetPx() {
+        if (getChildCount() == 0 || cellHeight <= 0)
+            return 0;
+        return Math.max(0, getFirstVisiblePosition() * cellHeight - getChildAt(0).getTop());
+    }
+
+    boolean canScrollDown() {
+        if (getChildCount() == 0 || data.isEmpty())
+            return false;
+        if (getLastVisiblePosition() < data.size() - 1)
+            return true;
+        View tail = getChildAt(getChildCount() - 1);
+        return tail != null && tail.getBottom() > getHeight() - 2;
+    }
+
+    boolean valid(int pos) {
+        return getParent() == host && data == m.rows && pos >= 0 && pos < data.size()
+                && (m.current == null || !m.current.isShowing());
+    }
+
+    void snapshot() {
+        if (getChildCount() == 0 || !bound)
+            return;
+        firstPos = getFirstVisiblePosition();
+        firstOffset = getChildAt(0).getTop();
+        firstKey = firstPos >= 0 && firstPos < data.size() ? data.get(firstPos).first().key() : "";
+    }
+
+    void attach(int leftPx, int topPx, int widthPx, int heightPx, int rowPx) {
+        boolean identical = data == m.rows;
+        bound = false;
+        scrolling = false;
+        data = m.rows;
+        boolean sameOrigin = firstPos >= 0 && firstPos < data.size()
+                && data.get(firstPos).first().key().equals(firstKey);
+        int target = m.index;
+        int dy = Math.max(0, (heightPx - rowPx) / 3);
+        if ((identical || sameOrigin) && rowPx == cellHeight
+                && (m.index >= firstPos && m.index <= firstPos + Math.max(2, heightPx / Math.max(1, rowPx))
+                        || identical && firstPos > 0)) {
+            target = firstPos;
+            dy = firstOffset;
+        }
+        cellHeight = Math.max(40, rowPx);
+        int vPad = Math.round(14 * host.getResources().getDisplayMetrics().density);
+        setPadding(0, Math.round(6 * host.getResources().getDisplayMetrics().density), 0, vPad);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(widthPx, heightPx);
+        lp.leftMargin = leftPx;
+        lp.topMargin = topPx;
+        if (getParent() instanceof ViewGroup)
+            ((ViewGroup) getParent()).removeView(this);
+        host.addView(this, lp);
+        adapter.notifyDataSetChanged();
+        setSelectionFromTop(target, dy);
+        bound = true;
+    }
+
+    private void scrollToRow(int position, int y) {
+        if (getChildCount() == 0 || getHeight() <= 1 || cellHeight <= 0 || data.isEmpty())
+            return;
+        int clamped = Math.max(0, Math.min(data.size() - 1, position));
+        int targetY = clamped * cellHeight - y;
+        int maxStep = Math.max(1, getHeight() / 2);
+        for (int guard = 0; guard < 600; guard++) {
+            int currentY = getFirstVisiblePosition() * cellHeight - getChildAt(0).getTop();
+            int delta = targetY - currentY;
+            if (Math.abs(delta) <= 1)
+                break;
+            int step = delta > 0 ? Math.min(delta, maxStep) : Math.max(delta, -maxStep);
+            int bPos = getFirstVisiblePosition();
+            int bTop = getChildAt(0).getTop();
+            scrollListBy(step);
+            if (getChildCount() == 0 || (getFirstVisiblePosition() == bPos && getChildAt(0).getTop() == bTop))
+                break;
+        }
+        snapshot();
+        host.invalidate();
+    }
+
+    @Override
+    public void setSelectionFromTop(int position, int y) {
+        if (getChildCount() > 0 && getHeight() > 1 && cellHeight > 0 && !isLayoutRequested()) {
+            hasPending = false;
+            scrollToRow(position, y);
+            return;
+        }
+        pendingPos = Math.max(0, position);
+        pendingTop = y;
+        hasPending = true;
+        requestLayout();
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        if (hasPending && getChildCount() > 0 && getHeight() > 1 && cellHeight > 0) {
+            hasPending = false;
+            scrollToRow(pendingPos, pendingTop);
+        }
+    }
+
+    void reveal(int pos) {
+        if (!valid(pos) || scrolling)
+            return;
+        View child = getChildAt(pos - getFirstVisiblePosition());
+        int margin = Math.max(cellHeight / 2, Math.round(16 * host.getResources().getDisplayMetrics().density));
+        if (child == null) {
+            setSelectionFromTop(pos, Math.max(margin, (getHeight() - cellHeight) / 3));
+        } else if (child.getTop() < margin) {
+            scrollListBy(child.getTop() - margin);
+            snapshot();
+        } else if (child.getBottom() > getHeight() - margin) {
+            scrollListBy(child.getBottom() - (getHeight() - margin));
+            snapshot();
+        }
+        if (pos >= data.size() - 5 && m.canLoadMoreBlue())
+            m.loadMoreBlue();
+        redraw();
+        host.invalidate();
+    }
+
+    void redraw() {
+        for (int i = 0; i < getChildCount(); i++)
+            getChildAt(i).invalidate();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        snapshot();
+        bound = false;
+        hasPending = false;
+        super.onDetachedFromWindow();
+    }
+
+    final BaseAdapter adapter = new BaseAdapter() {
+        public int getCount() {
+            return data.size();
+        }
+        public Group getItem(int i) {
+            return data.get(i);
+        }
+        public long getItemId(int i) {
+            return i;
+        }
+        public View getView(int i, View convert, ViewGroup parent) {
+            RowView rv = convert instanceof RowView ? (RowView) convert : new RowView();
+            rv.position = i;
+            Game g = getItem(i).first();
+            rv.setContentDescription(host.label(g));
+            rv.setLayoutParams(new AbsListView.LayoutParams(-1, cellHeight));
+            Media.load(m, g);
+            return rv;
+        }
+    };
+
+    final class RowView extends View {
+        int position;
+        RowView() {
+            super(host.getContext());
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+        }
+        @Override
+        protected void onDraw(Canvas c) {
+            if (position < 0 || position >= data.size())
+                return;
+            Group group = data.get(position);
+            Game g = group.first();
+            c.scale(host.scale, host.scale);
+            float lw = getWidth() / host.scale;
+            float lh = getHeight() / host.scale;
+            RectF card = new RectF(5f, 3.5f, lw - 5f, lh - 3.5f);
+            boolean hot = m.focus < 0 && m.topFocus < 0 && m.index == position
+                    && (m.dual() || m.controls.pad || m.controls.keys);
+            listCard(c, m, g, card, hot, group.available());
+            if (Motion.enabled() && (Media.alpha(g) < 255 || Media.loading(g)))
+                postInvalidateOnAnimation();
+        }
+        @Override
+        protected void dispatchSetPressed(boolean pressed) {
+            if (!Motion.enabled()) {
+                setAlpha(pressed ? .86f : 1f);
+                return;
+            }
+            animate().cancel();
+            if (pressed)
+                animate().scaleX(.985f).scaleY(.985f).alpha(.94f)
+                        .setDuration(75).setInterpolator(Motion.STANDARD).start();
+            else
+                animate().scaleX(1f).scaleY(1f).alpha(1f)
+                        .setDuration(200).setInterpolator(Motion.SPRING).start();
+        }
+    }
+}

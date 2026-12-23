@@ -270,62 +270,158 @@ final class Scraper {
     static void settings(Main m) {
         boolean ready = m.vault.has(key(3));
         List<String> rows = new ArrayList<>();
-        rows.add("Eigen toegang instellen\nOntwikkelaars-ID en persoonlijk account");
+        rows.add((ready ? "Inloggegevens wijzigen" : "Inloggen bij ScreenScraper")
+                + "\nOptioneel · BlueRoms toont al automatisch hoezen en screenshots.");
         if (ready) {
-            rows.add("Verbinding testen\nControleer je daglimiet");
+            rows.add("Verbinding testen\nControleer je account en daglimiet");
             rows.add("Automatisch ophalen   ·   " + (m.prefs.getBoolean("ssAuto", true) ? "Aan" : "Uit")
                     + "\nZoek bij openen één exacte overeenkomst. Je kunt later zelf kiezen.");
             rows.add("Inloggegevens verwijderen");
         }
-        rows.add("Hoe werkt koppelen?");
+        rows.add("Waarom vraagt ScreenScraper een App-ID?");
         m.page("ScreenScraper", rows, Collections.emptySet(), i -> {
             if (i == 0)
-                m.confirm("Toegang nodig",
-                        "Gebruik alleen eigen, toegestane gegevens. Vraag ontwikkelaarstoegang via het "
-                                + "ScreenScraper-forum. Voor een privé-app is toestemming nodig. De vier "
-                                + "velden "
-                                + "worden lokaal versleuteld. Bij het openen van een spel zoekt DuoDeck op "
-                                + "titel of controlegetal. Je kunt dit uitschakelen.",
-                        "Invoeren", () -> credentials(m, new String[4], 0));
+                loginForm(m);
             else if (i == rows.size() - 1)
-                m.confirm("Koppelen",
-                        "Bij het openen van een spel zoekt DuoDeck met het systeem en een controlegetal of "
-                                + "exacte titel. Meerdere treffers blijven ongekoppeld. Via Spelinformatie → "
-                                + "Spel koppelen "
-                                + "kun je zelf kiezen. Schakel Automatisch ophalen uit voor handmatige "
-                                + "controle.",
+                m.confirm("Over ScreenScraper",
+                        "Voor BlueRoms heb je ScreenScraper helemaal NIET nodig: alle spelhoezen, scores, "
+                                + "beschrijvingen en screenshots werken al automatisch zonder account.\n\n"
+                                + "ScreenScraper is alleen een optionele extra voor eigen offline titellijsten. "
+                                + "De API van ScreenScraper zelf verplicht helaas voor elke app naast je "
+                                + "persoonlijke gebruikersnaam & wachtwoord ook een gratis geregistreerde "
+                                + "ontwikkelaars-ID (aan te vragen op screenscraper.fr / Discord).",
                         "Sluiten", () -> {});
-            else if (i == 1)
+            else if (i == 1) {
+                m.toast("ScreenScraper-verbinding testen…");
                 m.doWork(() -> (JSONObject) call(m, "ssuserInfos", ""), r -> {
                     JSONObject user = r.getJSONObject("ssuser");
-                    m.confirm("Verbonden",
-                            "Aanvragen vandaag   " + user.optInt("requeststoday") + " / "
+                    m.playSfx(SoundEngine.FAV_ON);
+                    m.confirm("ScreenScraper verbonden ✓",
+                            "Account:  " + user.optString("id", "actief")
+                                    + "\nAanvragen vandaag:  " + user.optInt("requeststoday") + " / "
                                     + user.optString("maxrequestsperday", "onbekend"),
-                            "Sluiten", () -> {});
+                            "OK", () -> settings(m));
                 });
-            else if (i == 2) {
+            } else if (i == 2) {
                 m.prefs.edit().putBoolean("ssAuto", !m.prefs.getBoolean("ssAuto", true)).apply();
                 settings(m);
             } else
                 m.confirm("Toegang wissen?", "Opgeslagen koppelingen blijven staan.", "Wissen", () -> {
                     for (int n = 0; n < 4; n++) m.vault.remove(key(n));
+                    settings(m);
                 });
         }, () -> settings(m));
     }
-    static void credentials(Main m, String[] fields, int i) {
-        m.input("ScreenScraper   ·   " + (i + 1) + " / 4", "", labels[i], true, v -> {
-            require(v.matches("[!-~]{1,512}") && !v.equals(m.vault.get(Vault.ACCOUNT)),
-                    "Controleer je invoer.");
-            fields[i] = v;
-            if (i < 3)
-                credentials(m, fields, i + 1);
-            else {
-                m.vault.remove(key(3));
-                for (int n = 0; n < 4; n++) m.vault.put(key(n), fields[n]);
-                Arrays.fill(fields, null);
-                settings(m);
+    static void loginForm(Main m) {
+        Sheets ui = m.sheets;
+        android.widget.ScrollView scroller = new android.widget.ScrollView(m);
+        android.widget.LinearLayout root = ui.line(true);
+        root.setPadding(ui.dp(18), ui.dp(10), ui.dp(18), ui.dp(8));
+        scroller.addView(root, new android.view.ViewGroup.LayoutParams(-1, -2));
+
+        android.widget.TextView note = ui.label(
+                "Tip: voor BlueRoms zijn hoezen en screenshots al standaard ingebouwd zonder account.\n"
+                        + "ScreenScraper's API vereist naast je eigen account ook een gratis App-/Ontwikkelaars-ID.",
+                Scene.body, 13, Scene.soft);
+        note.setLineSpacing(ui.dp(2), 1f);
+        android.widget.LinearLayout.LayoutParams np = new android.widget.LinearLayout.LayoutParams(-1, -2);
+        np.bottomMargin = ui.dp(12);
+        root.addView(note, np);
+
+        // Order shown to user: personal login FIRST (ssid, sspassword), then API app credentials (devid, devpassword)
+        int[] order = {2, 3, 0, 1};
+        String[] hints = {
+            "Je ScreenScraper gebruikersnaam",
+            "Je ScreenScraper wachtwoord",
+            "App-/Ontwikkelaars-ID (verplicht door ScreenScraper API)",
+            "App-/Ontwikkelaarswachtwoord"
+        };
+        android.widget.EditText[] inputs = new android.widget.EditText[4];
+        for (int pos = 0; pos < 4; pos++) {
+            int idx = order[pos];
+            android.widget.TextView lbl = ui.label(labels[idx], Scene.black, 13, Scene.ink);
+            android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = pos == 0 ? 0 : ui.dp(8);
+            lp.bottomMargin = ui.dp(4);
+            root.addView(lbl, lp);
+
+            android.widget.EditText ed = new android.widget.EditText(m);
+            ed.setHint(hints[pos]);
+            ed.setSingleLine(true);
+            ed.setSaveEnabled(false);
+            ed.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
+            boolean secret = idx == 1 || idx == 3;
+            ed.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                    | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                    | (secret ? android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD : 0));
+            ui.styleInput(ed);
+            String existing = null;
+            try {
+                existing = m.vault.get(key(idx));
+            } catch (Exception ignored) {
             }
-        });
+            if (existing != null && !existing.isEmpty())
+                ed.setText(existing);
+            inputs[idx] = ed;
+            root.addView(ed, -1, -2);
+        }
+
+        android.app.AlertDialog d = m.show(
+                m.dialog("Inloggen bij ScreenScraper")
+                        .setView(scroller)
+                        .setPositiveButton("Opslaan & testen", (x, w) -> {})
+                        .setNegativeButton("Terug", (x, w) -> x.cancel()),
+                true);
+        android.widget.Button okBtn = d.getButton(-1);
+        if (okBtn != null)
+            okBtn.setOnClickListener(v -> {
+                String[] vals = new String[4];
+                for (int n = 0; n < 4; n++)
+                    vals[n] = inputs[n].getText().toString().trim();
+                if (vals[2].isEmpty() || vals[3].isEmpty()) {
+                    m.toast("Vul je ScreenScraper gebruikersnaam en wachtwoord in.");
+                    return;
+                }
+                if (vals[0].isEmpty() || vals[1].isEmpty()) {
+                    m.toast("ScreenScraper API vereist ook een Ontwikkelaars-ID en -wachtwoord (via screenscraper.fr).");
+                    return;
+                }
+                String tbKey = null;
+                try {
+                    tbKey = m.vault.get(Vault.ACCOUNT);
+                } catch (Exception ignored) {
+                }
+                for (int n = 0; n < 4; n++) {
+                    if (!vals[n].matches("[!-~]{1,512}") || vals[n].equals(tbKey)) {
+                        m.toast("Controleer veld: " + labels[n]);
+                        return;
+                    }
+                    inputs[n].setText("");
+                }
+                d.dismiss();
+                try {
+                    m.vault.remove(key(3));
+                    for (int n = 0; n < 4; n++)
+                        m.vault.put(key(n), vals[n]);
+                    Arrays.fill(vals, null);
+                } catch (Exception e) {
+                    m.toast(message(e));
+                    return;
+                }
+                m.toast("ScreenScraper-gegevens opgeslagen · testen…");
+                m.doWork(() -> (JSONObject) call(m, "ssuserInfos", ""), r -> {
+                    JSONObject user = r.getJSONObject("ssuser");
+                    m.playSfx(SoundEngine.FAV_ON);
+                    m.confirm("ScreenScraper gekoppeld ✓",
+                            "Account:  " + user.optString("id", "actief")
+                                    + "\nAanvragen vandaag:  " + user.optInt("requeststoday") + " / "
+                                    + user.optString("maxrequestsperday", "onbekend"),
+                            "OK", () -> settings(m));
+                });
+            });
+    }
+    static void credentials(Main m, String[] fields, int i) {
+        loginForm(m);
     }
     static void pick(Main m, Game g) {
         Match current = info(g);

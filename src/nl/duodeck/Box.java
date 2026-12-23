@@ -119,9 +119,12 @@ final class Box {
     static final class Plan {
         final int number;
         final long until;
+        final String email;
         Plan(JSONObject data) {
             Object value = data.opt("plan");
             number = value instanceof Integer ? (int) value : -1;
+            String rawEmail = data.optString("email", "").trim();
+            email = rawEmail.contains("@") ? rawEmail : "";
             long time = Boolean.TRUE.equals(data.opt("is_subscribed")) ? Long.MAX_VALUE : 0;
             if (!data.isNull("premium_expires_at")) {
                 try {
@@ -136,6 +139,21 @@ final class Box {
         }
         boolean pro() {
             return number == 2 && until > System.currentTimeMillis();
+        }
+        boolean active() {
+            return number == 0 || until > System.currentTimeMillis();
+        }
+        String expiryText() {
+            if (number == 0)
+                return "Gratis account (geen vervaldatum)";
+            if (until == Long.MAX_VALUE)
+                return "Actief abonnement";
+            if (until <= 0)
+                return "Niet actief / verlopen";
+            java.text.DateFormat df = java.text.DateFormat.getDateInstance(
+                    java.text.DateFormat.MEDIUM, java.util.Locale.forLanguageTag("nl-NL"));
+            return (until > System.currentTimeMillis() ? "Geldig t/m " : "Verlopen op ")
+                    + df.format(new java.util.Date(until));
         }
         String name() {
             switch (number) {

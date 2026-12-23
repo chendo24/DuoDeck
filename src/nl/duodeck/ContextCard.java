@@ -9,6 +9,10 @@ import android.widget.ListView;
 final class ContextCard extends View {
     final Main m;
     final AlertDialog d;
+    final Showcase.HitMap hits = new Showcase.HitMap();
+    float lastScale = 1f;
+    float downX, downY;
+
     ContextCard(Context c, Main m) {
         super(c);
         this.m = m;
@@ -24,15 +28,52 @@ final class ContextCard extends View {
                 }
             });
     }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+        if (m.current != d)
+            return super.onTouchEvent(e);
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_DOWN) {
+            downX = e.getX();
+            downY = e.getY();
+            return true;
+        }
+        if (a == MotionEvent.ACTION_UP) {
+            float slop = 18f * getResources().getDisplayMetrics().density;
+            if (Math.hypot(e.getX() - downX, e.getY() - downY) <= slop && lastScale > 0f) {
+                Catalog.Game game = m.currentGame;
+                if (game != null) {
+                    ListView list = d.getListView();
+                    int n = list != null && list.getSelectedItemPosition() >= 0
+                            ? list.getSelectedItemPosition() : m.option;
+                    if (m.versions != null && n < m.versions.size())
+                        game = m.versions.get(n);
+                    float ax = e.getX() / lastScale;
+                    float ay = e.getY() / lastScale;
+                    if (Showcase.handleTap(m, hits, game, ax, ay))
+                        return true;
+                }
+            }
+        }
+        return true;
+    }
+
     protected void onDraw(Canvas c) {
         if (m.current != d)
             return;
         float scale = Math.min(getWidth() / 630f, getHeight() / 355f), w = getWidth() / scale,
               h = getHeight() / scale;
+        lastScale = scale;
         c.scale(scale, scale);
         ListView list = d.getListView();
         int n = list != null && list.getSelectedItemPosition() >= 0 ? list.getSelectedItemPosition()
                                                                     : m.option;
+        if (m.downloadsMgr != null && m.downloadsMgr.visible()) {
+            hits.clear();
+            m.downloadsMgr.drawTopCard(c, w, h, n);
+            return;
+        }
         String[] parts = (list == null || n >= list.getCount() ? "" : list.getItemAtPosition(n).toString())
                                  .split("\n", 2);
         Catalog.Game game = m.currentGame;
@@ -41,9 +82,10 @@ final class ContextCard extends View {
                 game = m.versions.get(n);
             Media.load(m, game);
             Showcase.backdrop(c, game, w, h, false);
-            Showcase.draw(c, m, game, w, h, 1, false);
+            Showcase.draw(c, m, game, w, h, 1, false, hits);
             return;
         }
+        hits.clear();
         String title = m.currentTitle;
         String detail = parts.length < 2 ? "" : parts[1];
         String hint = "", action = parts[0].replace("＋   ", "").replace("☆   ", "").replace("★   ", "");
@@ -54,9 +96,11 @@ final class ContextCard extends View {
         if (systems) {
             String[] bits = action.split("   ·   ");
             String selected = Systems.canonical(bits[bits.length - 1]);
+            if (selected == null && bits.length > 0)
+                selected = Systems.canonical(bits[0]);
             if (selected != null) {
                 heading = Systems.label(selected);
-                glyph = "pad";
+                glyph = "sys:" + selected;
                 hint = Systems.path(m.prefs, selected);
                 if (hint.equals("Nog een map kiezen"))
                     hint = "Map   ›   " + Systems.folder(selected);
@@ -76,7 +120,7 @@ final class ContextCard extends View {
             if (n < tips.length)
                 hint = tips[n];
         } else if (title.equals("Integraties")) {
-            String[] tips = {m.links.status(), "Alleen officiële toegang met eigen gegevens.",
+            String[] tips = {m.links.status(), "Optioneel · BlueRoms werkt al automatisch.",
                     "BlueRoms + " + m.links.count(false) + " Torznab actief",
                     m.links.pro() ? "Newznab   ·   " + m.links.count(true) + " actief" : "Pro nodig",
                     "Je zoekdiensten ontvangen de speltitel.",
@@ -84,6 +128,7 @@ final class ContextCard extends View {
             if (n < tips.length)
                 hint = tips[n];
         } else if (code != null) {
+            glyph = "sys:" + code;
             hint = Systems.policy(m.prefs, code);
             if (action.startsWith("Eigen ROM-map"))
                 hint = "Een eigen map krijgt voorrang op de hoofdmap.";
@@ -95,12 +140,14 @@ final class ContextCard extends View {
                     : n == 2 ? "Alleen nodig als je de anonieme GitHub-limiet raakt."
                              : "Verwijdert je optionele GitHub-token van dit toestel.";
         } else if (title.equals("ScreenScraper"))
-            hint = "Je kunt per spel een andere match kiezen.";
-        else if (title.equals("TorBox koppelen"))
-            detail = n == 0 ? "Bevestig de eenmalige code op tor.box/link."
-                            : "Je sleutel wordt lokaal versleuteld en alleen bij TorBox gebruikt.";
+            hint = "Optioneel · BlueRoms toont al automatisch hoezen en screenshots.";
+        else if (title.equals("Geluid en muziek"))
+            hint = "UI-geluiden en naadloze achtergrondmuziek voor DuoDeck.";
+        else if (title.equals("TorBox koppelen") || title.equals("Inloggen bij TorBox"))
+            detail = "Open TorBox Instellingen, kopieer je API-sleutel en DuoDeck vult hem vanzelf in.";
         else if (title.startsWith("ZIP   ·")) {
             String system = title.substring("ZIP   ·   ".length());
+            glyph = "sys:" + system;
             hint = Systems.target(m.prefs, system) + "   ·   " + Systems.folder(system);
         } else if (title.startsWith("Eén bestand") && m.job != null) {
             heading = m.job.title;
@@ -115,9 +162,12 @@ final class ContextCard extends View {
             heading = m.duoMode() ? "Duo" : "Eén scherm";
             hint = "Tik of kies met links en rechts.";
         } else if (d == m.modeDialog && n == 1) {
-            heading = m.listView() ? "Rij (onder elkaar)" : "Raster (grote tegels)";
+            heading = m.listView() ? "Rij (oneindige lijst)" : "Raster (grote tegels)";
             hint = "Past zich automatisch aan de grootte van elk scherm aan.";
         } else if (title.equals("Zichtbare platformen")) {
+            String sysCode = Systems.canonical(heading);
+            if (sysCode != null)
+                glyph = "sys:" + sysCode;
             hint = Systems.follows(m.prefs) ? "Volgt je ES-DE-hoofdmap" : "Handmatige selectie";
             if (action.startsWith("Hoofdmap volgen"))
                 detail = Systems.follows(m.prefs)
@@ -135,8 +185,8 @@ final class ContextCard extends View {
                     : n == 2 ? "Na uitpakken ruimt DuoDeck de tijdelijke ZIP op."
                              : "Opslag op het toestel of een SD-kaart.";
         } else if (title.startsWith("TorBox   ·")) {
-            String[] tips = {"Werk je abonnement en de toegang tot nieuwsgroepen bij.",
-                    "Zoek tussen je eigen beschikbare spelbestanden.",
+            String[] tips = {"Controleer direct je verbinding, abonnement en geldigheid.",
+                    "Toon of verberg je eigen TorBox-bibliotheek in de winkel.",
                     "Laad de volgende honderd resultaten per soort.", "Je online bestanden blijven staan."};
             if (n < tips.length)
                 detail = tips[n];
@@ -152,32 +202,38 @@ final class ContextCard extends View {
         Showcase.backdrop(c, null, w, h, false);
         int color = Sheets.tone(glyph);
         float x = w * .5f;
-        // Brand emblem + title inside the retro header strip
         pill(c, 20, 12, 24, 11, 4, SEA);
         pill(c, 20, 25, 24, 11, 4, night ? 0xff3b4c68 : NAVY);
         pill(c, 24, 15, 14, 4, 2, WHITE);
         c.drawCircle(38, 30.5f, 2, fill(0xffffb020));
         text(c, title.replace('\n', ' '), x, 24, 16, w * .68f, ink, display, true);
         RectF frame = new RectF(w * .084f, h * .182f, w * .916f, h * .912f);
-        // Subtle cartridge bevel ledge
         c.drawRoundRect(frame.left, frame.top + 3.5f, frame.right, frame.bottom + 3.5f,
                 18, 18, fill(night ? 0xff05070c : 0xffcbc4b4));
         shadow(c, frame, 18, 3.5f, night ? 0x55000000 : 0x221c2434);
         c.drawRoundRect(frame, 18, 18, fill(surface));
         stroke(c, frame, 18, 1.4f, border);
-        float cy = h * .33f;
-        c.drawCircle(x, cy, 35, fill(mix(surface, color, .16f)));
-        c.drawCircle(x, cy, 28, gradient(x, cy - 25, x, cy + 25, mix(color, WHITE, .13f), color));
-        icon(c, glyph, x, cy, 32, WHITE);
-        spark(c, x - 42, cy - 13, 7, mix(color, WHITE, .15f));
-        spark(c, x + 43, cy + 9, 5, mix(color, WHITE, .30f));
-        lines(c, heading, x, h * .50f, w * .74f, h * .14f, 28, 2, ink, display);
-        lines(c, detail, x, h * (hint.isEmpty() ? .69f : .655f), w * .70f, h * .16f, 17.5f, 3, soft, body);
+        float cy = h * .335f;
+        if (glyph.startsWith("sys:") && ConsoleIcons.get(glyph.substring(4)) != null) {
+            // Museum-grade retro console hardware showcase medallion on top screen!
+            RectF plate = new RectF(x - 42, cy - 36, x + 42, cy + 36);
+            c.drawRoundRect(plate, 20, 20, fill(night ? mix(0xff1e273c, color, .22f) : mix(WHITE, color, .10f)));
+            stroke(c, plate, 20, 2f, mix(color, WHITE, night ? .22f : .30f));
+            ConsoleIcons.draw(c, glyph.substring(4), x, cy, 56);
+        } else {
+            c.drawCircle(x, cy, 35, fill(mix(surface, color, .16f)));
+            c.drawCircle(x, cy, 28, gradient(x, cy - 25, x, cy + 25, mix(color, WHITE, .13f), color));
+            icon(c, glyph, x, cy, 32, WHITE);
+        }
+        spark(c, x - 50, cy - 13, 7, mix(color, WHITE, .15f));
+        spark(c, x + 51, cy + 9, 5, mix(color, WHITE, .30f));
+        lines(c, heading, x, h * .515f, w * .74f, h * .14f, 28, 2, ink, display);
+        lines(c, detail, x, h * (hint.isEmpty() ? .70f : .665f), w * .70f, h * .15f, 17f, 3, soft, body);
         if (!hint.isEmpty()) {
-            RectF pillRect = new RectF(x - w * .34f, h * .77f, x + w * .34f, h * .865f);
+            RectF pillRect = new RectF(x - w * .34f, h * .775f, x + w * .34f, h * .87f);
             c.drawRoundRect(pillRect, 14, 14, fill(mix(surface, color, night ? .20f : .11f)));
             stroke(c, pillRect, 14, 1f, mix(border, color, .35f));
-            text(c, hint, x, h * .817f, 13.5f, w * .62f, night ? ink : NAVY, bold, true);
+            text(c, hint, x, h * .822f, 13.5f, w * .62f, night ? ink : NAVY, bold, true);
         }
     }
 }

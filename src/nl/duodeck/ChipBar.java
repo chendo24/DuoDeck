@@ -76,13 +76,13 @@ final class ChipBar extends HorizontalScrollView {
         View activeView = null;
 
         boolean homeActive = "Alles".equals(m.filter) && m.query.isEmpty();
-        TextView all = chip("Alle", "Alle spellen", homeActive, SEA, 0, m::goHome);
+        TextView all = chip("Alle", "Alle spellen", homeActive, SEA, 0, null, m::goHome);
         strip.addView(all, chipLp());
         if (homeActive)
             activeView = all;
 
         if (letters) {
-            TextView az = chip("A–Z", "Ga naar letter", false, NAVY, 0, m.browser::letters);
+            TextView az = chip("A–Z", "Ga naar letter", false, NAVY, 0, null, m.browser::letters);
             strip.addView(az, chipLp());
         }
 
@@ -90,7 +90,7 @@ final class ChipBar extends HorizontalScrollView {
             boolean active = code.equals(m.filter);
             String shortLabel = shortCode(code);
             int sysCol = systemColor(code);
-            TextView c = chip(shortLabel, Systems.label(code), active, sysCol, sysCol,
+            TextView c = chip(shortLabel, Systems.label(code), active, sysCol, sysCol, code,
                     () -> m.browser.enter(code));
             strip.addView(c, chipLp());
             if (active)
@@ -98,7 +98,7 @@ final class ChipBar extends HorizontalScrollView {
         }
 
         if (visible.size() > shown.size() || visible.size() > 0) {
-            TextView more = chip("Meer…", "Alle systemen", false, NAVY, 0, () -> m.platforms.browse(""));
+            TextView more = chip("Meer…", "Alle systemen", false, NAVY, 0, null, () -> m.platforms.browse(""));
             strip.addView(more, chipLp());
         }
 
@@ -118,7 +118,8 @@ final class ChipBar extends HorizontalScrollView {
         return lp;
     }
 
-    TextView chip(String label, String desc, boolean active, int color, int dotColor, Runnable action) {
+    TextView chip(String label, String desc, boolean active, int color, int dotColor, String sysCode,
+            Runnable action) {
         TextView tv = new TextView(getContext());
         tv.setText(label);
         tv.setContentDescription(desc);
@@ -128,7 +129,13 @@ final class ChipBar extends HorizontalScrollView {
         tv.setGravity(Gravity.CENTER);
         tv.setSingleLine(true);
         tv.setPadding(dp(14), 0, dp(14), 0);
-        if (!active && dotColor != 0) {
+        android.graphics.drawable.Drawable lead = sysCode != null
+                ? ConsoleIcons.drawable(getContext(), sysCode, dp(20)) : null;
+        if (lead != null) {
+            tv.setCompoundDrawablesRelative(lead, null, null, null);
+            tv.setCompoundDrawablePadding(dp(6));
+            tv.setPadding(dp(10), 0, dp(13), 0);
+        } else if (!active && dotColor != 0) {
             GradientDrawable dot = new GradientDrawable();
             dot.setShape(GradientDrawable.OVAL);
             dot.setColor(dotColor);
@@ -143,8 +150,10 @@ final class ChipBar extends HorizontalScrollView {
         tv.setFocusable(false);
         Motion.pressable(tv, .93f);
         tv.setOnClickListener(v -> {
-            if (m.current == null || !m.current.isShowing())
+            if (m.current == null || !m.current.isShowing()) {
+                m.playSfx(SoundEngine.TAB);
                 action.run();
+            }
         });
         return tv;
     }

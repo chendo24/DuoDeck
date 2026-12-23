@@ -62,6 +62,7 @@ final class Scene {
     }
     static void load(Main m) {
         fonts(m);
+        ConsoleIcons.init(m);
         Scraper.init(m);
     }
     static int systemColor(String system) {
@@ -516,7 +517,10 @@ final class Scene {
             return;
         }
         if (key.startsWith("sys:")) {
-            String code = shortCode(key.substring(4));
+            String sysCode = key.substring(4);
+            if (ConsoleIcons.draw(c, sysCode, x, y, width * 1.32f))
+                return;
+            String code = shortCode(sysCode);
             float size = code.length() >= 4 ? .38f : code.length() == 3 ? .46f : .58f;
             text(c, code, x, y, width * size, width * 1.44f, color, pixel, true);
             return;
@@ -578,15 +582,44 @@ final class Scene {
                 break;
             case "heart":
             case "liked":
-                a.moveTo(16, 27);
-                a.cubicTo(12, 23, 3, 17, 3, 10);
-                a.cubicTo(3, 3, 12, 2, 16, 9);
-                a.cubicTo(20, 2, 29, 3, 29, 10);
-                a.cubicTo(29, 17, 20, 23, 16, 27);
+                // Lush, rounded Material/Nintendo heart with symmetrical plump lobes & glossy highlight
+                a.moveTo(16f, 27.6f);
+                a.cubicTo(14.8f, 26.6f, 3.2f, 19.6f, 3.2f, 11.4f);
+                a.cubicTo(3.2f, 6.4f, 7.1f, 3.4f, 11.4f, 3.4f);
+                a.cubicTo(13.8f, 3.4f, 15.3f, 4.7f, 16f, 6.4f);
+                a.cubicTo(16.7f, 4.7f, 18.2f, 3.4f, 20.6f, 3.4f);
+                a.cubicTo(24.9f, 3.4f, 28.8f, 6.4f, 28.8f, 11.4f);
+                a.cubicTo(28.8f, 19.6f, 17.2f, 26.6f, 16f, 27.6f);
                 a.close();
-                if (key.equals("liked"))
-                    p.setStyle(Paint.Style.FILL_AND_STROKE);
+                if (key.equals("liked")) {
+                    p.setStyle(Paint.Style.FILL);
+                    c.drawPath(a, p);
+                    // Subtle glossy sheen dot on upper-left lobe
+                    Paint shine = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    shine.setColor(0x55ffffff);
+                    shine.setStyle(Paint.Style.STROKE);
+                    shine.setStrokeCap(Paint.Cap.ROUND);
+                    shine.setStrokeWidth(2.2f);
+                    Path arc = new Path();
+                    arc.moveTo(7.4f, 10.6f);
+                    arc.quadTo(7.8f, 7.2f, 11.0f, 6.7f);
+                    c.drawPath(arc, shine);
+                } else {
+                    p.setStrokeWidth(2.8f);
+                    c.drawPath(a, p);
+                }
+                break;
+            case "sound":
+                a.moveTo(5f, 12.5f);
+                a.lineTo(10.5f, 12.5f);
+                a.lineTo(17.5f, 6.5f);
+                a.lineTo(17.5f, 25.5f);
+                a.lineTo(10.5f, 19.5f);
+                a.lineTo(5f, 19.5f);
+                a.close();
                 c.drawPath(a, p);
+                c.drawArc(18.5f, 11f, 24.5f, 21f, -52f, 104f, false, p);
+                c.drawArc(20.5f, 7f, 29f, 25f, -52f, 104f, false, p);
                 break;
             case "folder":
                 a.moveTo(3, 7);

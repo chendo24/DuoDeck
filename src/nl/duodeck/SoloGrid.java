@@ -91,7 +91,7 @@ final class SoloGrid {
         queryW = narrow ? w - edge - queryX : filterX - edge - 8;
     }
     int pages() {
-        return scroll ? 1 : Math.max(1, (v.m.rows.size() + v.per() - 1) / v.per());
+        return scroll || v.listScroll() ? 1 : Math.max(1, (v.m.rows.size() + v.per() - 1) / v.per());
     }
     float firstX() {
         return pages() > 1 ? edge : edge + Math.max(0, v.cols - (v.m.rows.size() - v.first)) * column / 2;
@@ -195,6 +195,15 @@ final class SoloGrid {
             if (phone == null || phone.columns > 0 && phone.columns != v.cols)
                 phone = new TouchShelf(this);
             phone.attach();
+        } else if (v.listScroll() && !m.rows.isEmpty()) {
+            if (v.listShelf == null)
+                v.listShelf = new ListShelf(v);
+            int lx = Math.round(edge * v.scale);
+            int ty = Math.round(top * v.scale);
+            int lw = Math.max(10, v.oldW - lx * 2);
+            int lh = Math.max(40, Math.round((bottom - top) * v.scale));
+            int rowPx = Math.max(50, Math.round(64f * v.scale));
+            v.listShelf.attach(lx, ty, lw, lh, rowPx);
         } else {
             for (int i = v.first; i < Math.min(v.first + v.per(), m.rows.size()); i++) {
                 int p = i - v.first;
@@ -350,6 +359,8 @@ final class SoloGrid {
         }
         String filter = Systems.entries.containsKey(m.filter) ? Systems.label(m.filter) : v.filterName();
         text(c, filter, mid, filterY, 15, filterW - 76, ink, black, true);
+        if (m.topFocus == 0)
+            v.headerFocusRing(c, fBox, 12);
         float available = w - edge - infoX;
         if (v.hasBanner) {
             boolean err = m.job == null && !m.errors.isEmpty() && m.notice.isEmpty();
@@ -367,13 +378,19 @@ final class SoloGrid {
                 pill(c, infoX + 33, y + 8, available - 48, 3, 2, button);
                 pill(c, infoX + 33, y + 8, (available - 48) * Transfer.current.progress / 100f, 3, 2, tint);
             }
+            if (m.topFocus == 1)
+                v.headerFocusRing(c, sBox, 12);
         } else {
             int total = m.rows.size();
             float size = sourceWidth();
             float togRight = w - edge - size - 6;
             boolean showToggle = togRight - 56 >= infoX;
-            if (showToggle)
-                viewToggle(c, new RectF(togRight - 56, y - 16, togRight, y + 16), v.togglePos(), true);
+            if (showToggle) {
+                RectF togR = new RectF(togRight - 56, y - 16, togRight, y + 16);
+                viewToggle(c, togR, v.togglePos(), true);
+                if (m.topFocus == 2)
+                    v.headerFocusRing(c, togR, 11);
+            }
             float countAvail = (showToggle ? togRight - 60 : w - edge - size - 4) - infoX;
             if (countAvail >= 46) {
                 String count = String.format(Locale.forLanguageTag("nl-NL"), "%,d", total)
@@ -385,14 +402,16 @@ final class SoloGrid {
                         night ? soft : 0xe6ffffff, bold, true);
             }
             RectF srcPill = new RectF(w - edge - size, y - 16, w - edge, y + 16);
-            c.drawRoundRect(srcPill, 12, 12, fill(night ? 0xff2e141d : 0x29ffffff));
+            c.drawRoundRect(srcPill, 12, 12, fill(m.topFocus == 3 ? WHITE : (night ? 0xff2e141d : 0x29ffffff)));
             stroke(c, srcPill, 12, 1f, night ? 0xff7f2330 : 0x55ffffff);
             if (m.controls.pad)
                 v.keycap(c, "L3", w - edge - size * .82f, y);
             else
-                icon(c, "add", w - edge - size * .81f, y, 15, WHITE);
+                icon(c, "add", w - edge - size * .81f, y, 15, m.topFocus == 3 ? SEA : WHITE);
             text(c, "Bronnen", w - edge - size * (m.controls.pad ? .36f : .41f), y, 12.5f,
-                    size * (m.controls.pad ? .62f : .67f), WHITE, black, true);
+                    size * (m.controls.pad ? .62f : .67f), m.topFocus == 3 ? SEA : WHITE, black, true);
+            if (m.topFocus == 3)
+                v.headerFocusRing(c, srcPill, 12);
         }
         if (query) {
             RectF qBox = new RectF(queryX, queryY - 17, queryX + queryW, queryY + 17);
@@ -405,13 +424,19 @@ final class SoloGrid {
             c.rotate(45, x, queryY);
             icon(c, "add", x, queryY, 17, ink);
             c.restore();
+            if (m.topFocus == 1)
+                v.headerFocusRing(c, new RectF(queryX, queryY - 17, queryX + queryW - 36, queryY + 17), 12);
+            else if (m.topFocus == 2)
+                v.headerFocusRing(c, new RectF(x - 13, queryY - 13, x + 13, queryY + 13), 13);
         } else if (!narrow && !v.hasBanner) {
             float sx = filterX - 46;
             if (sx >= edge + 118) {
                 RectF sBtn = new RectF(sx, filterY - 17, sx + 38, filterY + 17);
-                c.drawRoundRect(sBtn, 12, 12, fill(night ? 0xff1b2438 : 0x29ffffff));
+                c.drawRoundRect(sBtn, 12, 12, fill(m.topFocus == 1 ? WHITE : (night ? 0xff1b2438 : 0x29ffffff)));
                 stroke(c, sBtn, 12, 1f, night ? 0xff2b3854 : 0x55ffffff);
-                icon(c, "search", sBtn.centerX(), filterY, 16, WHITE);
+                icon(c, "search", sBtn.centerX(), filterY, 16, m.topFocus == 1 ? SEA : WHITE);
+                if (m.topFocus == 1)
+                    v.headerFocusRing(c, sBtn, 12);
             }
         }
     }
@@ -429,7 +454,7 @@ final class SoloGrid {
         header(c);
         if (m.rows.isEmpty())
             v.empty(c);
-        if (!scroll && !m.rows.isEmpty()) {
+        if (!scroll && !v.listScroll() && !m.rows.isEmpty()) {
             float slideX = v.pageSlideX();
             int slideAlpha = v.pageSlideAlpha();
             int layer = slideAlpha < 255 ? c.saveLayerAlpha(0, top - 10, w, bottom + 10, slideAlpha) : c.save();
@@ -441,7 +466,7 @@ final class SoloGrid {
                 int pos = i - v.first;
                 float cx = firstX() + (pos % v.cols + .5f) * column;
                 float cy = firstY() + (pos / v.cols + .5f) * row;
-                boolean hot = (gamepad || m.controls.keys) && m.focus < 0 && m.index == i;
+                boolean hot = (gamepad || m.controls.keys) && m.focus < 0 && m.topFocus < 0 && m.index == i;
                 if (hot) {
                     hotIdx = i;
                     hotX = cx;

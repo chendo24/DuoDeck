@@ -1,0 +1,16 @@
+Retro Console & Controller Icons — Attribution (CC-BY-4.0)
+==========================================================
+
+The system icons bundled in `assets/systems/*.png` are derived (trimmed and
+scaled to 88×88 transparent PNGs) from two open-source icon packs licensed
+under Creative Commons Attribution 4.0 International (CC-BY-4.0):
+
+1. KyleBing / retro-game-console-icons (`series_trimui`)
+   https://github.com/KyleBing/retro-game-console-icons
+   License: CC-BY-4.0
+
+2. Libretro / retroarch-assets (`xmb/systematic`, `xmb/retrosystem`)
+   https://github.com/libretro/retroarch-assets
+   License: CC-BY-4.0
+
+Full license text: https://creativecommons.org/licenses/by/4.0/

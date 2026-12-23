@@ -28,7 +28,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     DeckView primary, second;
     Presentation presentation;
     Panel panel;
-    int screen = -1, blocked = -1, focus = -1, index;
+    int screen = -1, blocked = -1, focus = -1, topFocus = -1, index;
     boolean swapped, active, started;
     AlertDialog current, modeDialog;
     String currentTitle = "";
@@ -36,6 +36,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     List<Game> versions;
     int option;
     Sheets sheets;
+    SoundEngine sound;
+    Downloads downloadsMgr;
     final Nav nav = new Nav(this);
     final Controls controls = new Controls(this);
     final Browser browser = new Browser(this);
@@ -78,8 +80,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             });
         });
     }
+    void playSfx(int id) {
+        if (sound != null)
+            sound.play(id);
+    }
     void notificationOption(Runnable begin) {
-        if (Build.VERSION.SDK_INT >= 34 && !prefs.getBoolean("asked", false)
+        if (Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("asked", false)
                 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != 0) {
             afterNotifications = begin;
             prefs.edit().putBoolean("asked", true).apply();
@@ -134,6 +140,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             setIntent(new Intent(this, Main.class));
         live = this;
         prefs = getSharedPreferences("deck", 0);
+        sound = new SoundEngine(this, prefs);
         Systems.init(this);
         Guide.init(this);
         net.prefs = prefs;
@@ -175,6 +182,15 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             links.check(false);
         if (sources.isEmpty() && !libraryEnabled() && !prefs.getBoolean("introDone", false))
             primary.post(this::welcome);
+        if (incoming != null && incoming.getBooleanExtra("openDownloads", false))
+            primary.post(this::downloads);
+    }
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.getBooleanExtra("openDownloads", false))
+            ui.post(this::downloads);
     }
     void migrateSources() {
         String raw = prefs.getString("sources", "[]");
@@ -390,6 +406,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     public void onResume() {
         super.onResume();
         active = true;
+        if (sound != null)
+            sound.onResume();
         controls.detect();
         links.refreshIfNeeded();
         refreshLocal();
@@ -405,6 +423,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     @Override
     public void onPause() {
         active = false;
+        if (sound != null)
+            sound.onPause();
         super.onPause();
     }
     @Override
@@ -425,6 +445,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (current != null)
             current.dismiss();
         disconnect();
+        if (sound != null)
+            sound.release();
         ui.removeCallbacksAndMessages(null);
         pool.shutdownNow();
         super.onDestroy();
@@ -1478,6 +1500,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (!filter.equals(value))
             browser.close();
         focus = -1;
+        topFocus = -1;
         followFirst = true;
         filter = value;
         if (Systems.entries.containsKey(value))
@@ -1485,6 +1508,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         renderScope();
     }
     void shift(int n) {
+        playSfx(SoundEngine.TAB);
         changeFilter(filters.get(Math.floorMod(filters.indexOf(filter) + n, filters.size())));
     }
     void favorite() {
@@ -1496,6 +1520,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         boolean kept = stars.add(item.key());
         if (!kept)
             stars.remove(item.key());
+        playSfx(kept ? SoundEngine.FAV_ON : SoundEngine.FAV_OFF);
         Guide.pin(prefs, item, kept);
         SharedPreferences.Editor ed = prefs.edit().putStringSet("stars", new HashSet<>(stars));
         if (!kept)
@@ -1515,11 +1540,24 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         return dual() && !swapped ? second : primary;
     }
     void pageBy(int delta) {
-        int per = shelf().per(), next = index / per + delta;
+        DeckView s = shelf();
         focus = -1;
-        if (next >= 0 && next * per < rows.size())
+        topFocus = -1;
+        if (s.listScroll()) {
+            int step = Math.max(4, s.lines);
+            int target = Math.max(0, Math.min(rows.size() - 1, index + delta * step));
+            if (delta > 0 && target >= rows.size() - 4 && canLoadMoreBlue())
+                loadMoreBlue();
+            if (target != index)
+                playSfx(SoundEngine.TAB);
+            pick(target, true);
+            return;
+        }
+        int per = s.per(), next = index / per + delta;
+        if (next >= 0 && next * per < rows.size()) {
+            playSfx(SoundEngine.TAB);
             pick(Math.min(next * per + index % per, rows.size() - 1), true);
-        else if (delta > 0 && canLoadMoreBlue())
+        } else if (delta > 0 && canLoadMoreBlue())
             loadMoreBlue();
         else
             pick(index, false);
@@ -1585,15 +1623,21 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     void goHome() {
         focus = -1;
+        topFocus = -1;
         query = "";
         browser.close();
         changeFilter("Alles");
         pick(0, true);
         if (primary != null && primary.solo.phone != null)
             primary.solo.phone.setSelectionFromTop(0, 0);
+        if (primary != null && primary.listShelf != null)
+            primary.listShelf.setSelectionFromTop(0, 0);
+        if (second != null && second.listShelf != null)
+            second.listShelf.setSelectionFromTop(0, 0);
     }
     void tool(int which) {
         focus = -1;
+        topFocus = -1;
         pick(index, false);
         switch (which) {
             case 0:
@@ -1618,22 +1662,95 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     void back() {
         if (current != null && current.isShowing()) {
+            if (downloadsMgr != null && downloadsMgr.visible() && downloadsMgr.collapseIfExpanded())
+                return;
+            playSfx(SoundEngine.BACK);
             current.cancel();
             return;
         }
-        if (focus != -1) {
+        if (topFocus != -1) {
+            topFocus = -1;
+            playSfx(SoundEngine.BACK);
+            pick(index, false);
+        } else if (focus != -1) {
             focus = -1;
+            playSfx(SoundEngine.BACK);
             pick(index, false);
         } else if (!query.isEmpty()) {
             query = "";
+            playSfx(SoundEngine.BACK);
             renderScope();
         } else if (!filter.equals("Alles")) {
+            playSfx(SoundEngine.BACK);
             if (!browser.leave()) {
                 browser.close();
                 changeFilter("Alles");
             }
         } else
             moveTaskToBack(true);
+    }
+    int topFocusSlots() {
+        if (!banner().isEmpty())
+            return 2;
+        if (!query.isEmpty())
+            return 3;
+        return 4;
+    }
+    void redrawShelves() {
+        if (primary != null) {
+            if (primary.listShelf != null)
+                primary.listShelf.redraw();
+            primary.invalidate();
+        }
+        if (dual() && second != null) {
+            if (second.listShelf != null)
+                second.listShelf.redraw();
+            second.invalidate();
+        }
+    }
+    void activateTopFocus() {
+        int slot = topFocus;
+        if (!banner().isEmpty()) {
+            topFocus = -1;
+            playSfx(SoundEngine.OPEN);
+            if (slot == 0)
+                filterMenu();
+            else
+                statusMenu();
+            return;
+        }
+        if (!query.isEmpty()) {
+            topFocus = -1;
+            if (slot == 0) {
+                playSfx(SoundEngine.OPEN);
+                filterMenu();
+            } else if (slot == 1) {
+                playSfx(SoundEngine.OPEN);
+                search();
+            } else {
+                playSfx(SoundEngine.BACK);
+                query = "";
+                renderScope();
+            }
+            return;
+        }
+        if (slot == 0) {
+            topFocus = -1;
+            playSfx(SoundEngine.OPEN);
+            filterMenu();
+        } else if (slot == 1) {
+            topFocus = -1;
+            playSfx(SoundEngine.OPEN);
+            search();
+        } else if (slot == 2) {
+            playSfx(SoundEngine.TAB);
+            setListView(!listView());
+            redrawShelves();
+        } else {
+            topFocus = -1;
+            playSfx(SoundEngine.OPEN);
+            sourcesMenu();
+        }
     }
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
@@ -1643,9 +1760,47 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         controls.key(e);
         if (current != null && current.isShowing()) {
             if (e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_B) {
-                if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0)
+                if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+                    if (downloadsMgr != null && downloadsMgr.visible() && downloadsMgr.collapseIfExpanded())
+                        return true;
+                    playSfx(SoundEngine.BACK);
                     current.cancel();
+                }
                 return true;
+            }
+            if (dual() && second != null && second.getChildAt(0) instanceof Remote) {
+                if (((Remote) second.getChildAt(0)).handleKey(e))
+                    return true;
+            }
+            // Fix single-screen last-row DPAD_DOWN padding stall so 1 press moves straight to Terug!
+            if (!dual() && e.getAction() == KeyEvent.ACTION_DOWN) {
+                int kc = e.getKeyCode();
+                ListView lv = current.getListView();
+                if (lv != null && lv.hasFocus() && kc == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    int sel = lv.getSelectedItemPosition();
+                    ListAdapter ad = lv.getAdapter();
+                    if (ad != null && sel >= 0) {
+                        int nextEnabled = -1;
+                        for (int n = sel + 1; n < ad.getCount(); n++)
+                            if (ad.isEnabled(n)) {
+                                nextEnabled = n;
+                                break;
+                            }
+                        if (nextEnabled < 0) {
+                            Button backBtn = current.getButton(-2);
+                            if (backBtn != null && backBtn.getVisibility() == View.VISIBLE && backBtn.isFocusable()) {
+                                backBtn.requestFocus();
+                                playSfx(SoundEngine.MOVE);
+                                return true;
+                            }
+                        }
+                    }
+                }
+                if (kc == KeyEvent.KEYCODE_DPAD_UP || kc == KeyEvent.KEYCODE_DPAD_DOWN)
+                    playSfx(SoundEngine.MOVE);
+                else if ((kc == KeyEvent.KEYCODE_BUTTON_A || kc == KeyEvent.KEYCODE_ENTER
+                        || kc == KeyEvent.KEYCODE_DPAD_CENTER) && e.getRepeatCount() == 0)
+                    playSfx(SoundEngine.SELECT);
             }
             return current.dispatchKeyEvent(e);
         }
@@ -1654,37 +1809,128 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             return KeyEvent.isGamepadButton(k);
         if (e.getRepeatCount() > 0 && (k < 19 || k > 22))
             return KeyEvent.isGamepadButton(k);
+        DeckView activeShelf = shelf();
         switch (k) {
             case KeyEvent.KEYCODE_DPAD_UP:
+                if (topFocus >= 0)
+                    break;
                 if (focus >= 0) {
                     focus = -1;
+                    playSfx(SoundEngine.MOVE);
                     pick(index, true);
-                } else if ((dual() || shelf().mobile() ? index : index % shelf().per()) < shelf().cols)
-                    filterMenu();
-                else
-                    pick(index - shelf().cols, true);
+                } else if (rows.isEmpty()) {
+                    topFocus = 0;
+                    playSfx(SoundEngine.MOVE);
+                    redrawShelves();
+                } else if (activeShelf.listScroll()) {
+                    if (index <= 0) {
+                        topFocus = 0;
+                        playSfx(SoundEngine.MOVE);
+                        redrawShelves();
+                    } else {
+                        playSfx(SoundEngine.MOVE);
+                        pick(index - 1, true);
+                    }
+                } else if ((activeShelf.mobile() ? index : index % activeShelf.per()) < activeShelf.cols) {
+                    topFocus = 0;
+                    playSfx(SoundEngine.MOVE);
+                    redrawShelves();
+                } else {
+                    playSfx(SoundEngine.MOVE);
+                    pick(index - activeShelf.cols, true);
+                }
                 break;
             case KeyEvent.KEYCODE_DPAD_DOWN:
+                if (topFocus >= 0) {
+                    topFocus = -1;
+                    if (rows.isEmpty())
+                        focus = 0;
+                    playSfx(SoundEngine.MOVE);
+                    pick(index, true);
+                    redrawShelves();
+                    break;
+                }
                 if (focus < 0) {
-                    if (index - index % shelf().cols + shelf().cols >= rows.size()
-                            || !shelf().mobile() && index % shelf().per() >= shelf().per() - shelf().cols) {
-                        focus = shelf().cols <= 1 ? 0
-                                : Math.min(4, Math.round(index % shelf().cols * 4f / (shelf().cols - 1)));
+                    if (rows.isEmpty()) {
+                        focus = 0;
+                        playSfx(SoundEngine.MOVE);
+                        redrawShelves();
+                    } else if (activeShelf.listScroll()) {
+                        if (index >= rows.size() - 1) {
+                            if (canLoadMoreBlue())
+                                loadMoreBlue();
+                            else {
+                                focus = 0;
+                                playSfx(SoundEngine.MOVE);
+                                pick(index, false);
+                            }
+                        } else {
+                            playSfx(SoundEngine.MOVE);
+                            pick(index + 1, true);
+                            if (index >= rows.size() - 5 && canLoadMoreBlue())
+                                loadMoreBlue();
+                        }
+                    } else if (index - index % activeShelf.cols + activeShelf.cols >= rows.size()
+                            || !activeShelf.mobile()
+                                    && index % activeShelf.per() >= activeShelf.per() - activeShelf.cols) {
+                        focus = activeShelf.cols <= 1 ? 0
+                                : Math.min(4, Math.round(index % activeShelf.cols * 4f / (activeShelf.cols - 1)));
+                        playSfx(SoundEngine.MOVE);
                         pick(index, false);
-                    } else
-                        pick(index + shelf().cols, true);
+                    } else {
+                        playSfx(SoundEngine.MOVE);
+                        pick(index + activeShelf.cols, true);
+                    }
                 }
                 break;
             case KeyEvent.KEYCODE_DPAD_LEFT:
             case KeyEvent.KEYCODE_DPAD_RIGHT:
-                int delta = k == 21 ? -1 : 1;
-                if (focus >= 0) {
+                int delta = k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1;
+                if (topFocus >= 0) {
+                    topFocus = Math.floorMod(topFocus + delta, topFocusSlots());
+                    playSfx(SoundEngine.MOVE);
+                    redrawShelves();
+                } else if (focus >= 0) {
                     focus = Math.floorMod(focus + delta, 5);
+                    playSfx(SoundEngine.MOVE);
                     pick(index, false);
-                } else if (shelf().cols == 1)
+                } else if (rows.isEmpty()) {
+                    break;
+                } else if (activeShelf.listScroll() || activeShelf.cols == 1) {
                     pageBy(delta);
-                else
-                    pick(index + delta, true);
+                } else if (activeShelf.mobile()) {
+                    int nextIdx = Math.max(0, Math.min(rows.size() - 1, index + delta));
+                    if (nextIdx != index)
+                        playSfx(SoundEngine.MOVE);
+                    pick(nextIdx, true);
+                } else {
+                    // Same-row horizontal grid navigation: stay on the current row & flip pages at left/right edge!
+                    int per = activeShelf.per(), cols = activeShelf.cols;
+                    int pg = index / per, pos = index % per, row = pos / cols, col = pos % cols;
+                    if (delta > 0) {
+                        if (col < cols - 1 && index + 1 < rows.size()) {
+                            playSfx(SoundEngine.MOVE);
+                            pick(index + 1, true);
+                        } else if (col == cols - 1) {
+                            int nextPageStart = (pg + 1) * per;
+                            if (nextPageStart < rows.size()) {
+                                playSfx(SoundEngine.TAB);
+                                pick(Math.min(nextPageStart + row * cols, rows.size() - 1), true);
+                            } else if (canLoadMoreBlue()) {
+                                loadMoreBlue();
+                            }
+                        }
+                    } else {
+                        if (col > 0) {
+                            playSfx(SoundEngine.MOVE);
+                            pick(index - 1, true);
+                        } else if (pg > 0) {
+                            playSfx(SoundEngine.TAB);
+                            int prevTarget = (pg - 1) * per + row * cols + (cols - 1);
+                            pick(Math.min(prevTarget, rows.size() - 1), true);
+                        }
+                    }
+                }
                 break;
             case KeyEvent.KEYCODE_BUTTON_L1:
                 shift(-1);
@@ -1699,9 +1945,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 pageBy(1);
                 break;
             case KeyEvent.KEYCODE_BUTTON_THUMBL:
+                playSfx(SoundEngine.OPEN);
                 sourcesMenu();
                 break;
             case KeyEvent.KEYCODE_BUTTON_X:
+                playSfx(SoundEngine.OPEN);
                 search();
                 break;
             case KeyEvent.KEYCODE_BUTTON_Y:
@@ -1713,18 +1961,25 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 break;
             case KeyEvent.KEYCODE_BUTTON_START:
             case KeyEvent.KEYCODE_MENU:
+                playSfx(SoundEngine.OPEN);
                 settings();
                 break;
             case KeyEvent.KEYCODE_BUTTON_SELECT:
+                playSfx(SoundEngine.OPEN);
                 downloads();
                 break;
             case KeyEvent.KEYCODE_BUTTON_A:
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_DPAD_CENTER:
-                if (focus >= 0)
+                if (topFocus >= 0)
+                    activateTopFocus();
+                else if (focus >= 0) {
+                    playSfx(SoundEngine.OPEN);
                     tool(focus);
-                else
+                } else {
+                    playSfx(SoundEngine.SELECT);
                     open();
+                }
                 break;
             default:
                 return false;
@@ -1982,6 +2237,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 actions.add(this::choosePanel);
             }
         }
+        options.add("Geluid en muziek\n"
+                + (sound != null && sound.sfxEnabled() ? "UI-geluiden aan" : "UI-geluiden uit")
+                + "   ·   "
+                + (sound != null && sound.bgmEnabled()
+                        ? "Muziek " + sound.bgmVolumePercent() + "%" : "Muziek uit"));
+        actions.add(this::audioSettings);
         options.add("Thema   ·   " + THEMES[themeIndex()] + "\nKies licht, donker of de instelling van Android.");
         actions.add(this::chooseTheme);
         options.add("Bediening\n" + (controls.pad ? "Controller verbonden   ·   Knoppen en aanrakingen"
@@ -1989,6 +2250,51 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         actions.add(this::controls);
         page("Beeld en bediening", options, Collections.emptySet(), n -> actions.get(n).run(), this::appearance);
         modeDialog = current;
+    }
+    void audioSettings() {
+        if (sound == null)
+            return;
+        List<String> opts = new ArrayList<>();
+        List<Runnable> acts = new ArrayList<>();
+        opts.add("UI-geluiden   ·   " + (sound.sfxEnabled() ? "Aan" : "Uit")
+                + "\nZachte klik- en selectiegeluiden bij het navigeren.");
+        acts.add(() -> {
+            sound.setSfxEnabled(!sound.sfxEnabled());
+            audioSettings();
+        });
+        opts.add("Achtergrondmuziek   ·   " + (sound.bgmEnabled() ? "Aan" : "Uit")
+                + "\nNaadloze winkelmuziek op de achtergrond.");
+        acts.add(() -> {
+            sound.setBgmEnabled(!sound.bgmEnabled());
+            audioSettings();
+        });
+        int vol = sound.bgmVolumePercent();
+        opts.add("Muziekvolume   ·   " + vol + "%\nTik om te wisselen (20% · 38% · 55% · 75% · 95%).");
+        acts.add(() -> {
+            int[] steps = {20, 38, 55, 75, 95};
+            int next = steps[0];
+            for (int i = 0; i < steps.length; i++)
+                if (vol < steps[i]) {
+                    next = steps[i];
+                    break;
+                }
+            sound.setBgmVolumePercent(next);
+            playSfx(SoundEngine.TAB);
+            audioSettings();
+        });
+        opts.add("Eigen achtergrondmuziek kiezen\n"
+                + (sound.hasCustomBgm() ? "Eigen audiobestand actief · tik om een ander nummer te kiezen."
+                        : "Kies optioneel een eigen MP3-, OGG- of WAV-bestand op dit apparaat."));
+        acts.add(() -> picker(15));
+        if (sound.hasCustomBgm()) {
+            opts.add("Standaard winkelmuziek herstellen\nSchakel terug naar de ingebouwde naadloze muziek.");
+            acts.add(() -> {
+                sound.setCustomBgm(null);
+                toast("Standaard winkelmuziek hersteld");
+                audioSettings();
+            });
+        }
+        page("Geluid en muziek", opts, Collections.emptySet(), i -> acts.get(i).run(), this::audioSettings);
     }
     void controls() {
         String gestures = "Tik op een spel om het te bekijken. "
@@ -2156,7 +2462,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void picker(int request) {
         pickerBack = nav.parent();
         Intent i = new Intent(request == 13 ? Intent.ACTION_OPEN_DOCUMENT_TREE : Intent.ACTION_OPEN_DOCUMENT);
-        if (request != 13)
+        if (request == 15)
+            i.setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE);
+        else if (request != 13)
             i.setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
         i.putExtra(Intent.EXTRA_LOCAL_ONLY, true);
         try {
@@ -2188,6 +2496,19 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         Uri uri = data.getData();
         try {
             require("content".equals(uri.getScheme()), "Kies een lokaal bestand.");
+            if (request == 15) {
+                try {
+                    getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } catch (Exception ignored) {
+                }
+                if (sound != null) {
+                    sound.setBgmEnabled(true);
+                    sound.setCustomBgm(uri.toString());
+                }
+                toast("Eigen achtergrondmuziek ingesteld ✓");
+                audioSettings();
+                return;
+            }
             if (request == 13) {
                 Files.directory(uri);
                 int rw = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
@@ -2392,81 +2713,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         });
     }
     void downloads() {
-        if (job == null) {
-            StringBuilder msg = new StringBuilder();
-            if (!local.isEmpty())
-                msg.append(local.size() == 1 ? "1 spel opgeslagen op dit apparaat.\n\n"
-                        : local.size() + " spellen opgeslagen op dit apparaat.\n\n");
-            boolean listed = false;
-            try {
-                JSONArray recent = new JSONArray(prefs.getString("historyList", "[]"));
-                if (recent.length() > 0) {
-                    msg.append("Recent opgeslagen:\n");
-                    for (int i = 0; i < Math.min(5, recent.length()); i++) {
-                        JSONObject item = recent.getJSONObject(i);
-                        String t = item.optString("title", item.optString("file", "Spel"));
-                        String sys = item.optString("system", "");
-                        long sz = item.optLong("size", 0);
-                        msg.append("• ").append(t);
-                        if (!sys.isEmpty())
-                            msg.append(" (").append(sys).append(")");
-                        if (sz > 0)
-                            msg.append(size(sz));
-                        msg.append("\n");
-                    }
-                    listed = true;
-                }
-            } catch (Exception ignored) {
-            }
-            if (!listed)
-                msg.append(prefs.getString("history", "Je hebt nog geen spellen opgeslagen.")).append("\n");
-            msg.append("\nKies een spel in de winkel of voeg zelf een link of bestand toe.");
-            confirm("Downloads", msg.toString().trim(), "Toevoegen", this::manual);
-            return;
-        }
-        Job j = job;
-        if (Transfer.current != null) {
-            Transfer.Task t = Transfer.current;
-            AlertDialog d = show(dialog("Download")
-                                         .setMessage(t.file.name + size(t.file.size) + "\n\n" + t.summaryLine())
-                                         .setPositiveButton("Stoppen", (x, i) -> t.cancel()),
-                    false);
-            ui.post(new Runnable() {
-                public void run() {
-                    if (!d.isShowing())
-                        return;
-                    if (Transfer.current != t) {
-                        d.dismiss();
-                        return;
-                    }
-                    d.setMessage(t.file.name + size(t.file.size) + "\n\n" + t.summaryLine());
-                    ui.postDelayed(this, 500);
-                }
-            });
-            return;
-        }
-        List<String> options = new ArrayList<>();
-        if (j.ready != null && !j.running)
-            options.add(j.retry ? "Opnieuw opslaan" : j.pinned() ? "Opslaan" : "Bestand kiezen");
-        else if (!j.running && j.ref != null)
-            options.add("Status controleren");
-        options.add("ROM-map wijzigen");
-        options.add("Lokale taak stoppen");
-        menu(j.title + "\n" + j.status, options, i -> {
-            if (job != j)
-                return;
-            if (i == options.size() - 1)
-                confirm("Lokaal stoppen?",
-                        "Deze opdracht kan online doorgaan. De app verwijdert niets uit je "
-                                + "account.",
-                        "Stoppen", j::clear);
-            else if (i == options.size() - 2)
-                folder(j.system);
-            else if (j.ready != null)
-                j.choose();
-            else
-                j.poll();
-        });
+        Downloads.open(this);
     }
     final class Job {
         String title, system, status = "Voorbereiden…", detail = "", expected = "";

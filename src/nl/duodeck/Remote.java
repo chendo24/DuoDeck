@@ -3,24 +3,41 @@ import static nl.duodeck.Scene.*;
 
 import android.app.AlertDialog;
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.RectF;
 import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
 import android.view.*;
 import android.widget.*;
+import java.util.*;
 
 /**
- * Lower screen controls. The original framework dialog owns focus and validation,
- * and becomes visible in place when the secondary display disconnects.
+ * Lower screen controls on Retroid Pocket Duo / dual-screen Android devices.
+ * Owns deterministic D-pad scrolling (no AOSP touch-mode list stalls), single-press focus
+ * handoff to bottom buttons, retro console icon plates, live accordion Downloads rows, and a
+ * bespoke Nintendo eShop / Steam Deck Store Command Deck for game detail pages.
  */
 final class Remote extends FrameLayout {
     final AlertDialog dialog;
     final float density;
     int position;
+    int buttonFocus = -1;
     AdapterView.OnItemSelectedListener selection;
     ListView choices;
+    TextView header;
     TextView accept;
     BaseAdapter adapter;
     ViewTreeObserver.OnGlobalFocusChangeListener listener;
-    final java.util.Map<Button, TextView> buttons = new java.util.HashMap<>();
+    final Map<Button, TextView> buttons = new HashMap<>();
+    final List<Button> actionOrder = new ArrayList<>();
+
+    // Bespoke Store Command Deck state (active when viewing a game detail page on Duo)
+    boolean storeDeck;
+    int storeSlot = 0; // 0 = Hero CTA, 1 = Favoriet, 2 = Bronnen, 3 = Map & opties
+    LinearLayout storeBody;
+    View heroCard;
+    final View[] bentoCards = new View[3];
+
     static void sync(Main m, boolean upper) {
         AlertDialog d = m.current;
         SoloPage.sync(m);
@@ -60,7 +77,6 @@ final class Remote extends FrameLayout {
                 if (b != null && b.getVisibility() == VISIBLE) {
                     b.setAlpha(upper ? 0 : 1);
                     b.setOnTouchListener(upper ? (v, e) -> true : null);
-                    // The button panel stays focusable for controller and B, including after display loss.
                     View panel = b;
                     while (panel.getParent() instanceof ViewGroup) {
                         ViewGroup parent = (ViewGroup) panel.getParent();
@@ -75,9 +91,11 @@ final class Remote extends FrameLayout {
             }
         }
     }
+
     int dp(int n) {
         return Math.round(n * density);
     }
+
     Remote(Context context, AlertDialog d) {
         super(context);
         dialog = d;
@@ -94,44 +112,78 @@ final class Remote extends FrameLayout {
         layout.setMargins(dp(20), dp(16), dp(20), dp(16));
         addView(box, layout);
         ListView list = d.getListView();
-        TextView header = label("", ink, 16);
+        header = label("", ink, 16);
         header.setSingleLine(true);
-        header.setEllipsize(android.text.TextUtils.TruncateAt.START);
+        header.setEllipsize(TextUtils.TruncateAt.START);
         header.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         header.setPadding(dp(4), 0, dp(4), dp(6));
         box.addView(header, -1, dp(34));
         View stripe = new View(context) {
-            protected void onDraw(android.graphics.Canvas c) {
+            protected void onDraw(Canvas c) {
                 famicomStripe(c, 0, 0, getWidth(), getHeight());
             }
         };
         LinearLayout.LayoutParams stripeLp = new LinearLayout.LayoutParams(-1, dp(3));
         stripeLp.bottomMargin = dp(10);
         box.addView(stripe, stripeLp);
+
         LinearLayout row = new LinearLayout(context);
         row.setGravity(Gravity.CENTER);
-        if (list != null && list.getCount() > 0) {
+
+        Main m = Main.live;
+        boolean isStore = list != null && list.getCount() > 0 && m != null
+                && m.store != null && m.currentGame != null && m.versions == null
+                && m.store.edition == m.currentGame
+                && !"Kies bestand".equals(m.currentTitle);
+
+        if (isStore) {
+            storeDeck = true;
             setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
             setFocusableInTouchMode(true);
             requestFocus();
-            position = Math.max(Main.live.option, list.getSelectedItemPosition());
+            position = Math.max(0, Math.min(list.getCount() - 1, Math.max(m.option, list.getSelectedItemPosition())));
+            storeSlot = listRowToStoreSlot(position);
+            header.setText("Winkel   ›   " + Systems.label(m.currentGame.system));
+            storeBody = new LinearLayout(context);
+            storeBody.setOrientation(LinearLayout.VERTICAL);
+            storeBody.setGravity(Gravity.CENTER_VERTICAL);
+            box.addView(storeBody, new LinearLayout.LayoutParams(-1, 0, 1));
+            rebuildStoreDeck();
+            selection = new AdapterView.OnItemSelectedListener() {
+                public void onNothingSelected(AdapterView<?> v) {
+                }
+                public void onItemSelected(AdapterView<?> v, View child, int i, long id) {
+                    if (i >= 0 && i < list.getCount() && valid()) {
+                        position = i;
+                        storeSlot = listRowToStoreSlot(i);
+                        m.option = i;
+                        if (m.nav.page != null)
+                            m.nav.page.row = i;
+                        rebuildStoreDeck();
+                        redrawTop();
+                    }
+                }
+            };
+            list.setOnItemSelectedListener(selection);
+        } else if (list != null && list.getCount() > 0) {
+            setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
+            setFocusableInTouchMode(true);
+            requestFocus();
+            position = Math.max(0, Math.min(list.getCount() - 1,
+                    Math.max(m != null ? m.option : 0, list.getSelectedItemPosition())));
             header.setText(counter(position, list.getCount()));
             choices = new ListView(context);
             choices.setDivider(null);
             choices.setDividerHeight(dp(8));
-            choices.setPadding(0, dp(2), 0, dp(8));
+            choices.setPadding(0, dp(2), 0, dp(10));
             choices.setClipToPadding(false);
             choices.setVerticalFadingEdgeEnabled(true);
-            choices.setFadingEdgeLength(dp(22));
+            choices.setFadingEdgeLength(dp(24));
             choices.setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
-            choices.post(() -> {
-                if (adapter != null)
-                    adapter.notifyDataSetChanged();
-            });
             choices.setSelector(android.R.color.transparent);
             adapter = new BaseAdapter() {
                 public boolean isEnabled(int i) {
-                    return list.getAdapter().isEnabled(i);
+                    return i >= 0 && i < list.getCount() && list.getAdapter().isEnabled(i);
                 }
                 public boolean areAllItemsEnabled() {
                     return list.getAdapter().areAllItemsEnabled();
@@ -146,9 +198,12 @@ final class Remote extends FrameLayout {
                     return list.getItemAtPosition(i);
                 }
                 public View getView(int i, View unused, ViewGroup parent) {
-                    String[] parts = getItem(i).toString().split("\n", 2);
-                    boolean hot = isEnabled(i) && i == position
+                    boolean hot = isEnabled(i) && i == position && buttonFocus < 0
                             && !buttons.keySet().stream().anyMatch(Button::hasFocus);
+                    if (Main.live != null && Main.live.downloadsMgr != null && Main.live.downloadsMgr.visible()) {
+                        return Main.live.downloadsMgr.buildRowView(context, i, hot, true);
+                    }
+                    String[] parts = getItem(i).toString().split("\n", 2);
                     LinearLayout line = new LinearLayout(context);
                     line.setGravity(Gravity.CENTER_VERTICAL);
                     line.setAlpha(isEnabled(i) ? 1f : .52f);
@@ -162,67 +217,51 @@ final class Remote extends FrameLayout {
                     int pad = Math.max(dp(6), Math.min(dp(10), (cell - dp(38)) / 2));
                     line.setPadding(dp(14), pad, dp(14), pad);
                     String action = parts[0].replace("＋   ", "").replace("☆   ", "").replace("★   ", "");
-                    boolean primary = i == 0 && Main.live != null && Main.live.store != null
-                            && Main.live.store.visible();
-                    boolean isProgress = primary && Main.live.store.assigned() && Transfer.current != null;
-                    boolean isDownload = primary && !isProgress && ("Download".equals(action)
-                            || "Inloggen & Download".equals(action) || "Probeer opnieuw".equals(action));
-                    boolean isSaved = primary && !isProgress && "Opgeslagen".equals(action);
-                    if (isDownload || isSaved) {
-                        int baseBg = isSaved ? OK : SEA;
-                        GradientDrawable shape = round(baseBg, 14);
-                        shape.setStroke(dp(hot ? 2 : 0), hot ? GOLD : baseBg);
-                        line.setBackground(shape);
-                    } else {
-                        GradientDrawable shape = round(hot ? (night ? 0xff2b161c : 0xfffff1f2) : surface, 14);
-                        shape.setStroke(dp(hot ? 2 : 1), hot ? tint : border);
-                        line.setBackground(shape);
-                    }
+                    GradientDrawable shape = round(hot ? (night ? 0xff2b161c : 0xfffff1f2) : surface, 14);
+                    shape.setStroke(dp(hot ? 2 : 1), hot ? tint : border);
+                    line.setBackground(shape);
                     if (DisplayChoice.bind(Main.live, dialog, i, line, true))
                         return line;
                     boolean choice = Main.live != null && "Zichtbare platformen".equals(Main.live.currentTitle)
                             && (action.endsWith("   ·   Aan") || action.endsWith("   ·   Uit"));
                     boolean on = choice && action.endsWith("   ·   Aan");
-                    String headline = choice ? action.split("   ·   ", 2)[0]
-                            : isProgress ? Transfer.current.summaryLine()
-                            : isSaved ? "Opgeslagen op apparaat"
-                            : action;
-                    String kind = isProgress ? "download" : Sheets.symbol(action);
-                    boolean solid = isDownload || isSaved;
+                    String headline = choice ? action.split("   ·   ", 2)[0] : action;
+                    String kind = Sheets.symbol(action);
                     View glyph = new View(context) {
-                        protected void onDraw(android.graphics.Canvas c) {
-                            int mid = getWidth() / 2;
-                            c.drawRoundRect(0, 0, getWidth(), getHeight(), mid * .55f, mid * .55f,
-                                    fill(solid ? 0x33000000 : Sheets.tone(kind)));
-                            icon(c, kind, mid, mid, mid * 1.16f, WHITE);
+                        protected void onDraw(Canvas c) {
+                            float s = getWidth();
+                            if (kind.startsWith("sys:") && ConsoleIcons.get(kind.substring(4)) != null) {
+                                int col = Sheets.tone(kind);
+                                RectF boxR = new RectF(1f, 1f, s - 1f, s - 1f);
+                                c.drawRoundRect(boxR, s * .28f, s * .28f,
+                                        fill(night ? mix(0xff1e273c, col, .22f) : mix(WHITE, col, .10f)));
+                                stroke(c, boxR, s * .28f, Math.max(1.2f, s * .045f),
+                                        mix(col, WHITE, night ? .20f : .35f));
+                                ConsoleIcons.draw(c, kind.substring(4), s / 2f, s / 2f, s * .76f);
+                            } else {
+                                float mid = s / 2f;
+                                c.drawRoundRect(0, 0, s, s, mid * .55f, mid * .55f, fill(Sheets.tone(kind)));
+                                icon(c, kind, mid, mid, mid * 1.16f, WHITE);
+                            }
                         }
                     };
                     line.addView(glyph, dp(38), dp(38));
                     LinearLayout copy = new LinearLayout(context);
                     copy.setOrientation(LinearLayout.VERTICAL);
                     copy.setPadding(dp(14), 0, dp(6), 0);
-                    TextView v = label(headline, solid ? WHITE : ink, solid ? 18 : 16);
+                    TextView v = label(headline, ink, 16);
                     v.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
                     v.setMaxLines(parts.length > 1 && cell >= dp(62) ? 1 : 2);
-                    v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    v.setEllipsize(TextUtils.TruncateAt.END);
                     copy.addView(v, -1, -2);
-                    if (parts.length > 1 && cell >= dp(62) && !isProgress) {
-                        TextView sub = label(parts[1].replace("\n", "  ·  "), solid ? 0xe6ffffff : soft, 12);
+                    if (parts.length > 1 && cell >= dp(62)) {
+                        TextView sub = label(parts[1].replace("\n", "  ·  "), soft, 12);
                         sub.setTypeface(body);
                         sub.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
                         sub.setSingleLine(true);
-                        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                        sub.setEllipsize(TextUtils.TruncateAt.END);
                         sub.setPadding(0, dp(2), 0, 0);
                         copy.addView(sub, -1, -2);
-                    }
-                    if (isProgress) {
-                        ProgressBar track =
-                                new ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal);
-                        track.setProgress(Transfer.current.progress);
-                        track.setProgressTintList(android.content.res.ColorStateList.valueOf(SEA));
-                        LinearLayout.LayoutParams spec = new LinearLayout.LayoutParams(-1, dp(8));
-                        spec.setMargins(0, dp(6), dp(14), 0);
-                        copy.addView(track, spec);
                     }
                     line.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
                     if (choice) {
@@ -230,23 +269,19 @@ final class Remote extends FrameLayout {
                         pill.setBackground(round(on ? OK : Scene.button, 12));
                         pill.setPadding(dp(10), 0, dp(10), 0);
                         line.addView(pill, -2, dp(30));
-                    } else if (isDownload && Main.live.currentGame != null && Main.live.currentGame.bytes > 0) {
-                        String sz = Main.size(Main.live.currentGame.bytes).replaceFirst("^[\\s·]+", "");
-                        TextView szPill = label(sz, WHITE, 12);
-                        szPill.setBackground(round(0x33000000, 12));
-                        szPill.setPadding(dp(10), 0, dp(10), 0);
-                        line.addView(szPill, -2, dp(30));
-                    } else if (isProgress) {
-                        TextView stop = label("Stoppen", WHITE, 12);
-                        stop.setBackground(round(SEA, 12));
-                        stop.setPadding(dp(10), 0, dp(10), 0);
-                        line.addView(stop, -2, dp(30));
-                    } else
-                        line.addView(label("›", solid ? WHITE : hot ? tint : soft, 22), dp(30), dp(34));
+                    } else {
+                        line.addView(label("›", hot ? tint : soft, 22), dp(30), dp(34));
+                    }
                     return line;
                 }
             };
             choices.setAdapter(adapter);
+            choices.post(() -> {
+                if (valid()) {
+                    scrollChoiceIntoView(position);
+                    adapter.notifyDataSetChanged();
+                }
+            });
             choices.setOnScrollListener(new AbsListView.OnScrollListener() {
                 public void onScroll(AbsListView v, int first, int visible, int total) {
                 }
@@ -265,8 +300,13 @@ final class Remote extends FrameLayout {
                             target = last;
                             while (target >= first && !adapter.isEnabled(target)) target--;
                         }
-                        if (target >= first && target <= last && target < view.getCount())
+                        if (target >= first && target <= last && target < view.getCount()) {
+                            position = target;
                             Sheets.selectRow(list, target);
+                            header.setText(counter(target, list.getCount()));
+                            adapter.notifyDataSetChanged();
+                            redrawTop();
+                        }
                     }
                 }
             });
@@ -274,6 +314,7 @@ final class Remote extends FrameLayout {
                 if (!valid())
                     return;
                 if (adapter.isEnabled(i) && choices.isEnabled()) {
+                    buttonFocus = -1;
                     position = i;
                     activate();
                 }
@@ -283,7 +324,7 @@ final class Remote extends FrameLayout {
                 public void onNothingSelected(AdapterView<?> v) {
                 }
                 public void onItemSelected(AdapterView<?> v, View child, int i, long id) {
-                    if (i >= 0 && i < list.getCount())
+                    if (i >= 0 && i < list.getCount() && i != position)
                         setPosition(i, header);
                 }
             };
@@ -293,9 +334,9 @@ final class Remote extends FrameLayout {
             String title = Main.live.currentTitle;
             TextView mid = label(title.startsWith("Zoek") ? "Voer je zoekopdracht in."
                             : title.contains("TorBox")
-                            ? "Tik op Inloggen met TorBox om direct op dit apparaat te koppelen."
+                            ? "Open TorBox Instellingen of plak je API-sleutel boven."
                             : title.equals("Welkom bij DuoDeck")
-                            ? "BlueRoms staat klaar. Log één keer in bij TorBox."
+                            ? "BlueRoms staat klaar. Koppel één keer je TorBox-sleutel."
                             : title.equals("Bronnen controleren") || title.equals("BlueRoms")
                             ? "Je voegt alleen de lijst toe. Een spel download je zelf vanuit de winkel."
                             : title.startsWith("Lokaal") ? "Controleer de map en bestandsnaam boven."
@@ -310,7 +351,7 @@ final class Remote extends FrameLayout {
                 keys(context, box, edit, 0, title.startsWith("Zoek"));
             } else
                 box.addView(mid, new LinearLayout.LayoutParams(-1, 0, 1));
-            android.view.View msg = d.findViewById(android.R.id.message);
+            View msg = d.findViewById(android.R.id.message);
             if (msg != null && msg.getParent() instanceof ScrollView) {
                 ScrollView scroll = (ScrollView) msg.getParent();
                 LinearLayout arrows = new LinearLayout(context);
@@ -318,22 +359,21 @@ final class Remote extends FrameLayout {
                 box.addView(arrows, -1, dp(57));
                 button(arrows, "▲   Lees terug", false, () -> scroll.pageScroll(FOCUS_UP));
                 button(arrows, "▼   Lees verder", false, () -> scroll.pageScroll(FOCUS_DOWN));
-                scroll.post(()
-                                    -> arrows.setVisibility(
-                                            scroll.canScrollVertically(-1) || scroll.canScrollVertically(1)
-                                                    ? VISIBLE
-                                                    : GONE));
+                scroll.post(() -> arrows.setVisibility(
+                        scroll.canScrollVertically(-1) || scroll.canScrollVertically(1) ? VISIBLE : GONE));
             }
         }
-        box.addView(row, -1, dp(62));
+        box.addView(row, -1, dp(60));
         for (int id : new int[] {-3, -2, -1}) {
             Button b = d.getButton(id);
-            if (b != null && b.getVisibility() == VISIBLE)
+            if (b != null && b.getVisibility() == VISIBLE) {
+                actionOrder.add(b);
                 buttons.put(b,
-                        button(row, (choices != null && id == -2 ? "B   " : "") + b.getText().toString(),
+                        button(row, ((choices != null || storeDeck) && id == -2 ? "B   " : "") + b.getText().toString(),
                                 id == -1, () -> b.performClick()));
+            }
         }
-        if (choices != null) {
+        if (choices != null || storeDeck) {
             accept = button(row, "A   Bevestigen", true, this::activate);
             profile();
         }
@@ -341,6 +381,550 @@ final class Remote extends FrameLayout {
         dialog.getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener(listener);
         focus();
     }
+
+    // -------------------------------------------------------------------------
+    // Store Command Deck (Bespoke Game Store UI for Duo Bottom 4:3 Screen)
+    // -------------------------------------------------------------------------
+
+    private int listRowToStoreSlot(int listRow) {
+        Main m = Main.live;
+        if (m == null || m.store == null || listRow <= 0)
+            return 0;
+        if (m.store.alternatives == listRow)
+            return 2; // Bronnen / Uitgaven tile
+        int total = m.store.labels.size();
+        if (listRow == total - 1)
+            return 3; // Map & opties tile
+        return 1; // Favoriet tile
+    }
+
+    private int storeSlotToListRow(int slot) {
+        Main m = Main.live;
+        if (m == null || m.store == null || slot <= 0)
+            return 0;
+        int total = Math.max(1, m.store.labels.size());
+        if (slot == 2)
+            return m.store.alternatives >= 0 ? m.store.alternatives : Math.min(1, total - 1);
+        if (slot == 3)
+            return total - 1;
+        // slot == 1 -> Favoriet
+        return Math.max(0, total - 2);
+    }
+
+    private void syncStoreSelection(int slot) {
+        storeSlot = Math.max(0, Math.min(3, slot));
+        buttonFocus = -1;
+        int rowIdx = storeSlotToListRow(storeSlot);
+        position = rowIdx;
+        Main m = Main.live;
+        if (m != null) {
+            m.option = rowIdx;
+            if (m.nav.page != null)
+                m.nav.page.row = rowIdx;
+        }
+        ListView list = dialog.getListView();
+        if (list != null && rowIdx < list.getCount())
+            Sheets.selectRow(list, rowIdx);
+        rebuildStoreDeck();
+        focus();
+        redrawTop();
+    }
+
+    private void activateStoreSlot(int slot) {
+        Main m = Main.live;
+        if (!valid() || m == null || m.store == null)
+            return;
+        Store st = m.store;
+        if (slot == 0) {
+            m.playSfx(SoundEngine.SELECT);
+            ListView list = dialog.getListView();
+            if (list != null && list.getCount() > 0)
+                list.performItemClick(list.getChildAt(0), 0, list.getAdapter().getItemId(0));
+            else
+                st.primary();
+        } else if (slot == 1) {
+            m.favorite(st.base);
+            st.show();
+        } else if (slot == 2) {
+            m.playSfx(SoundEngine.OPEN);
+            st.sourcesSheet();
+        } else if (slot == 3) {
+            m.playSfx(SoundEngine.OPEN);
+            st.info();
+        }
+    }
+
+    void rebuildStoreDeck() {
+        Main m = Main.live;
+        if (!storeDeck || storeBody == null || m == null || m.store == null || m.currentGame == null)
+            return;
+        Context ctx = getContext();
+        Store st = m.store;
+        Catalog.Game g = m.currentGame;
+        storeBody.removeAllViews();
+
+        // 1. HERO ACTION CARD (Full-width elevated Crimson/Emerald CTA or Live Progress)
+        boolean isProgress = st.assigned() && Transfer.current != null;
+        String btnText = st.button();
+        boolean isSaved = !isProgress && "Opgeslagen".equals(btnText);
+        boolean isDownload = !isProgress && !isSaved && ("Download".equals(btnText)
+                || "Inloggen & Download".equals(btnText) || "Probeer opnieuw".equals(btnText));
+        boolean heroHot = storeSlot == 0 && buttonFocus < 0;
+
+        LinearLayout hero = new LinearLayout(ctx);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setPadding(dp(16), dp(14), dp(16), dp(14));
+        int heroBg = isProgress ? surface : isSaved ? OK : isDownload ? SEA : (night ? 0xff1b2438 : surface);
+        boolean solidHero = isSaved || isDownload;
+        GradientDrawable heroShape = round(heroBg, 16);
+        if (heroHot)
+            heroShape.setStroke(dp(3), solidHero ? GOLD : tint);
+        else
+            heroShape.setStroke(dp(1), solidHero ? heroBg : border);
+        hero.setBackground(heroShape);
+        Motion.pressable(hero, .97f);
+        hero.setOnClickListener(v -> {
+            syncStoreSelection(0);
+            activateStoreSlot(0);
+        });
+
+        LinearLayout heroTop = new LinearLayout(ctx);
+        heroTop.setOrientation(LinearLayout.HORIZONTAL);
+        heroTop.setGravity(Gravity.CENTER_VERTICAL);
+
+        View heroIcon = new View(ctx) {
+            protected void onDraw(Canvas c) {
+                float s = getWidth(), mid = s / 2f;
+                c.drawRoundRect(0, 0, s, s, s * .30f, s * .30f,
+                        fill(solidHero ? 0x33000000 : Sheets.tone(isProgress ? "download" : Sheets.symbol(btnText))));
+                icon(c, isProgress ? "download" : isSaved ? "check" : Sheets.symbol(btnText),
+                        mid, mid, s * .56f, WHITE);
+            }
+        };
+        heroTop.addView(heroIcon, dp(44), dp(44));
+
+        LinearLayout heroCopy = new LinearLayout(ctx);
+        heroCopy.setOrientation(LinearLayout.VERTICAL);
+        heroCopy.setPadding(dp(14), 0, dp(8), 0);
+        String headline = isProgress ? Transfer.current.summaryLine()
+                : isSaved ? "Opgeslagen op apparaat" : btnText;
+        TextView heroTitle = label(headline, solidHero ? WHITE : ink, 19);
+        heroTitle.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        heroTitle.setSingleLine(true);
+        heroTitle.setEllipsize(TextUtils.TruncateAt.END);
+        heroCopy.addView(heroTitle, -1, -2);
+
+        String subLine = isProgress ? Transfer.current.file.name
+                : st.destination().replace("\n", "  ·  ");
+        TextView heroSub = label(subLine, solidHero ? 0xe6ffffff : soft, 12);
+        heroSub.setTypeface(body);
+        heroSub.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        heroSub.setSingleLine(true);
+        heroSub.setEllipsize(TextUtils.TruncateAt.END);
+        heroSub.setPadding(0, dp(2), 0, 0);
+        heroCopy.addView(heroSub, -1, -2);
+        heroTop.addView(heroCopy, new LinearLayout.LayoutParams(0, -2, 1));
+
+        if (isProgress) {
+            TextView stop = label("Stoppen", WHITE, 13);
+            stop.setBackground(round(SEA, 12));
+            stop.setPadding(dp(12), dp(6), dp(12), dp(6));
+            heroTop.addView(stop, -2, -2);
+        } else if (g.bytes > 0) {
+            String sz = Main.size(g.bytes).replaceFirst("^[\\s·]+", "");
+            TextView szPill = label(sz, solidHero ? WHITE : ink, 13);
+            szPill.setBackground(round(solidHero ? 0x33000000 : Scene.button, 12));
+            szPill.setPadding(dp(11), dp(5), dp(11), dp(5));
+            heroTop.addView(szPill, -2, -2);
+        }
+        hero.addView(heroTop, -1, -2);
+
+        if (isProgress) {
+            ProgressBar pb = new ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal);
+            pb.setProgress(Transfer.current.progress);
+            pb.setProgressTintList(android.content.res.ColorStateList.valueOf(SEA));
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, dp(8));
+            plp.topMargin = dp(10);
+            hero.addView(pb, plp);
+        }
+        heroCard = hero;
+        LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(-1, -2);
+        heroLp.bottomMargin = dp(12);
+        storeBody.addView(hero, heroLp);
+
+        // 2. 3-TILE HORIZONTAL BENTO ACTION GRID (Favoriet | Bronnen | Map & opties)
+        LinearLayout bento = new LinearLayout(ctx);
+        bento.setOrientation(LinearLayout.HORIZONTAL);
+        boolean starred = m.stars.contains(st.base.key());
+        String[][] tiles = {
+            {starred ? "liked" : "heart", starred ? "In favorieten" : "Favoriet",
+                    starred ? "Bewaard ♥" : "Bewaar spel", starred ? "0xffe11d48" : "0xffdb2777"},
+            {"search", st.offers.size() > 1 ? "Uitgaven · " + st.offers.size() : "Bronnen",
+                    st.offers.size() > 1 ? "Kies versie" : Store.provider(st.selected != null ? st.selected : g),
+                    "0xff2563eb"},
+            {"folder", "Map & opties", Systems.folder(g.system) + " · ZIP", "0xffd97706"}
+        };
+        for (int i = 0; i < 3; i++) {
+            final int slotIdx = i + 1;
+            boolean hot = storeSlot == slotIdx && buttonFocus < 0;
+            String iconKey = tiles[i][0];
+            int accentCol = i == 0 ? 0xffe11d48 : i == 1 ? 0xff2563eb : 0xffd97706;
+
+            LinearLayout tile = new LinearLayout(ctx);
+            tile.setOrientation(LinearLayout.VERTICAL);
+            tile.setGravity(Gravity.CENTER);
+            tile.setPadding(dp(8), dp(12), dp(8), dp(12));
+            tile.setMinimumHeight(dp(118));
+            int tileBg = hot ? (night ? 0xff2b161c : 0xfffff1f2)
+                    : (i == 0 && starred ? (night ? 0xff24131c : 0xfffff5f7) : surface);
+            GradientDrawable shape = round(tileBg, 16);
+            shape.setStroke(dp(hot ? 2 : 1), hot ? tint : (i == 0 && starred ? 0xfff43f5e : border));
+            tile.setBackground(shape);
+
+            View med = new View(ctx) {
+                protected void onDraw(Canvas c) {
+                    float s = getWidth(), mid = s / 2f;
+                    boolean fillHeart = iconKey.equals("liked");
+                    int bgC = fillHeart ? 0xffe11d48
+                            : iconKey.equals("heart") ? (night ? 0xff26324b : 0xffeae4d8) : accentCol;
+                    c.drawRoundRect(0, 0, s, s, s * .34f, s * .34f, fill(bgC));
+                    icon(c, iconKey, mid, mid, s * .56f,
+                            iconKey.equals("heart") ? (night ? WHITE : 0xffe11d48) : WHITE);
+                }
+            };
+            tile.addView(med, dp(40), dp(40));
+
+            TextView tLabel = label(tiles[i][1], hot ? tint : ink, 14);
+            tLabel.setSingleLine(true);
+            tLabel.setEllipsize(TextUtils.TruncateAt.END);
+            tLabel.setPadding(0, dp(7), 0, dp(2));
+            tile.addView(tLabel, -1, -2);
+
+            TextView tSub = label(tiles[i][2], soft, 11);
+            tSub.setTypeface(body);
+            tSub.setSingleLine(true);
+            tSub.setEllipsize(TextUtils.TruncateAt.END);
+            tile.addView(tSub, -1, -2);
+
+            Motion.pressable(tile, .95f);
+            tile.setOnClickListener(v -> {
+                syncStoreSelection(slotIdx);
+                activateStoreSlot(slotIdx);
+            });
+            bentoCards[i] = tile;
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, -2, 1);
+            if (i > 0)
+                tlp.leftMargin = dp(10);
+            bento.addView(tile, tlp);
+        }
+        LinearLayout.LayoutParams bentoLp = new LinearLayout.LayoutParams(-1, -2);
+        bentoLp.bottomMargin = dp(10);
+        storeBody.addView(bento, bentoLp);
+
+        // 3. COMPACT TAPPABLE STATUS STRIP (TorBox status + ROM-map shortcut)
+        LinearLayout strip = new LinearLayout(ctx);
+        strip.setOrientation(LinearLayout.HORIZONTAL);
+        boolean linked = m.vault.has(Vault.ACCOUNT);
+        boolean hasFolder = m.prefs.contains("map." + g.system) || m.prefs.contains("map." + Systems.ROOT);
+
+        TextView tbChip = label(linked ? "✓ TorBox · " + m.links.status() : "TorBox koppelen ›",
+                linked ? OK : (night ? 0xffc4b5fd : 0xff5b47c5), 12);
+        tbChip.setBackground(round(linked ? (night ? 0xff132a22 : 0xffe6f7f0)
+                : (night ? 0xff221c3a : 0xffede9fe), 12));
+        tbChip.setSingleLine(true);
+        tbChip.setEllipsize(TextUtils.TruncateAt.END);
+        tbChip.setPadding(dp(10), 0, dp(10), 0);
+        Motion.pressable(tbChip, .96f);
+        tbChip.setOnClickListener(v -> {
+            m.playSfx(SoundEngine.OPEN);
+            m.account();
+        });
+        strip.addView(tbChip, new LinearLayout.LayoutParams(0, dp(36), 1));
+
+        TextView mapChip = label(hasFolder ? "✓ " + Systems.path(m.prefs, g.system) : "ROM-map kiezen ›",
+                hasFolder ? ink : (night ? 0xfffcd34d : 0xff92400e), 12);
+        mapChip.setBackground(round(hasFolder ? surface : (night ? 0xff352812 : 0xfffef3c7), 12));
+        mapChip.setSingleLine(true);
+        mapChip.setEllipsize(TextUtils.TruncateAt.END);
+        mapChip.setPadding(dp(10), 0, dp(10), 0);
+        Motion.pressable(mapChip, .96f);
+        mapChip.setOnClickListener(v -> {
+            m.playSfx(SoundEngine.OPEN);
+            if (!hasFolder)
+                m.folderGuide(null);
+            else
+                m.platforms.details(g.system);
+        });
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, dp(36), 1);
+        mlp.leftMargin = dp(8);
+        strip.addView(mapChip, mlp);
+        storeBody.addView(strip, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    // -------------------------------------------------------------------------
+    // Deterministic D-pad Navigation for Duo Lists & Store Command Deck
+    // (Fixes Bug #1 Systemen scrolling AND Bug #2 double-press to Terug!)
+    // -------------------------------------------------------------------------
+
+    boolean handleKey(KeyEvent e) {
+        if (!valid())
+            return false;
+        if (choices == null && !storeDeck)
+            return false;
+        int k = e.getKeyCode();
+        boolean isDpad = k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN
+                || k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT;
+        boolean isConfirm = k == KeyEvent.KEYCODE_BUTTON_A || k == KeyEvent.KEYCODE_ENTER
+                || k == KeyEvent.KEYCODE_DPAD_CENTER;
+        if (!isDpad && !isConfirm)
+            return false;
+        if (e.getAction() != KeyEvent.ACTION_DOWN)
+            return true;
+        if (isConfirm && e.getRepeatCount() > 0)
+            return true;
+
+        Main m = Main.live;
+        if (storeDeck) {
+            if (isConfirm) {
+                if (buttonFocus >= 0 && buttonFocus < actionOrder.size()) {
+                    m.playSfx(SoundEngine.BACK);
+                    actionOrder.get(buttonFocus).performClick();
+                } else {
+                    activateStoreSlot(storeSlot);
+                }
+                return true;
+            }
+            if (k == KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (buttonFocus >= 0)
+                    return true;
+                if (storeSlot == 0) {
+                    m.playSfx(SoundEngine.MOVE);
+                    syncStoreSelection(1);
+                } else {
+                    focusButton(0);
+                }
+                return true;
+            }
+            if (k == KeyEvent.KEYCODE_DPAD_UP) {
+                if (buttonFocus >= 0) {
+                    m.playSfx(SoundEngine.MOVE);
+                    syncStoreSelection(storeSlot == 0 ? 1 : storeSlot);
+                } else if (storeSlot > 0) {
+                    m.playSfx(SoundEngine.MOVE);
+                    syncStoreSelection(0);
+                }
+                return true;
+            }
+            if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                int delta = k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1;
+                if (buttonFocus >= 0 && !actionOrder.isEmpty()) {
+                    focusButton(Math.floorMod(buttonFocus + delta, actionOrder.size()));
+                } else if (storeSlot >= 1 && storeSlot <= 3) {
+                    int next = 1 + Math.floorMod((storeSlot - 1) + delta, 3);
+                    m.playSfx(SoundEngine.MOVE);
+                    syncStoreSelection(next);
+                }
+                return true;
+            }
+            return false;
+        }
+
+        // Standard scrollable Duo list (Systemen, Integraties, Instellingen, Downloads, etc.)
+        ListView backing = dialog.getListView();
+        if (backing == null || adapter == null || adapter.getCount() == 0)
+            return false;
+        if (isConfirm) {
+            if (buttonFocus >= 0 && buttonFocus < actionOrder.size()) {
+                m.playSfx(SoundEngine.BACK);
+                actionOrder.get(buttonFocus).performClick();
+            } else {
+                m.playSfx(SoundEngine.SELECT);
+                activate();
+            }
+            return true;
+        }
+        if (k == KeyEvent.KEYCODE_DPAD_DOWN) {
+            if (buttonFocus >= 0)
+                return true;
+            int next = findEnabled(position + 1, 1);
+            if (next >= 0) {
+                m.playSfx(SoundEngine.MOVE);
+                moveTo(next);
+            } else if (!actionOrder.isEmpty()) {
+                // Single-press immediate transition from LAST enabled row straight to Terug!
+                focusButton(0);
+            }
+            return true;
+        }
+        if (k == KeyEvent.KEYCODE_DPAD_UP) {
+            if (buttonFocus >= 0) {
+                buttonFocus = -1;
+                m.playSfx(SoundEngine.MOVE);
+                int target = adapter.isEnabled(position) ? position : findEnabled(adapter.getCount() - 1, -1);
+                if (target >= 0)
+                    moveTo(target);
+                else
+                    focus();
+                return true;
+            }
+            int prev = findEnabled(position - 1, -1);
+            if (prev >= 0) {
+                m.playSfx(SoundEngine.MOVE);
+                moveTo(prev);
+            }
+            return true;
+        }
+        if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            int delta = k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1;
+            if (buttonFocus >= 0 && !actionOrder.isEmpty()) {
+                focusButton(Math.floorMod(buttonFocus + delta, actionOrder.size()));
+                return true;
+            }
+            // Handle DisplayChoice segmented rows directly on Duo (Schermmodus / Weergave)
+            if (m != null && dialog == m.modeDialog) {
+                if (position == 0) {
+                    m.playSfx(SoundEngine.TAB);
+                    m.setDuo(delta > 0);
+                    return true;
+                }
+                if (position == 1) {
+                    m.playSfx(SoundEngine.TAB);
+                    m.setListView(delta > 0);
+                    return true;
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private int findEnabled(int start, int step) {
+        if (adapter == null)
+            return -1;
+        int n = adapter.getCount();
+        for (int i = start; i >= 0 && i < n; i += step)
+            if (adapter.isEnabled(i))
+                return i;
+        return -1;
+    }
+
+    private void focusButton(int idx) {
+        if (idx < 0 || idx >= actionOrder.size())
+            return;
+        buttonFocus = idx;
+        if (Main.live != null)
+            Main.live.playSfx(SoundEngine.MOVE);
+        Button b = actionOrder.get(idx);
+        if (b != null)
+            b.requestFocus();
+        if (storeDeck)
+            rebuildStoreDeck();
+        focus();
+    }
+
+    void moveTo(int i) {
+        if (!valid() || choices == null || adapter == null)
+            return;
+        int count = adapter.getCount();
+        if (i < 0 || i >= count)
+            return;
+        buttonFocus = -1;
+        position = i;
+        Main m = Main.live;
+        if (m != null) {
+            m.option = i;
+            if (m.nav.page != null)
+                m.nav.page.row = i;
+        }
+        ListView backing = dialog.getListView();
+        if (backing != null && i < backing.getCount())
+            Sheets.selectRow(backing, i);
+        header.setText(counter(i, count));
+        scrollChoiceIntoView(i);
+        adapter.notifyDataSetChanged();
+        focus();
+        redrawTop();
+    }
+
+    void jumpTo(int i) {
+        if (valid() && choices != null && adapter != null && adapter.getCount() > 0)
+            moveTo(Math.max(0, Math.min(adapter.getCount() - 1, i)));
+    }
+
+    void refreshList() {
+        if (!valid())
+            return;
+        if (storeDeck) {
+            rebuildStoreDeck();
+            focus();
+            return;
+        }
+        if (adapter != null) {
+            int count = adapter.getCount();
+            if (position >= count && count > 0)
+                position = count - 1;
+            adapter.notifyDataSetChanged();
+            header.setText(counter(position, count));
+        }
+    }
+
+    /** Reliable bounded touch-mode scrolling so long lists like Systemen (114 items) ALWAYS scroll smoothly! */
+    private void scrollChoiceIntoView(int target) {
+        if (choices == null || choices.getCount() == 0 || choices.getHeight() <= 1)
+            return;
+        int clamped = Math.max(0, Math.min(choices.getCount() - 1, target));
+        int margin = dp(10);
+        int maxStep = Math.max(dp(48), choices.getHeight() / 2);
+        for (int guard = 0; guard < 240; guard++) {
+            int first = choices.getFirstVisiblePosition();
+            int last = choices.getLastVisiblePosition();
+            if (choices.getChildCount() == 0)
+                break;
+            if (clamped < first) {
+                int beforeF = first, beforeT = choices.getChildAt(0).getTop();
+                choices.scrollListBy(-maxStep);
+                if (choices.getChildCount() == 0
+                        || (choices.getFirstVisiblePosition() == beforeF && choices.getChildAt(0).getTop() == beforeT))
+                    break;
+            } else if (clamped > last) {
+                int beforeF = first, beforeT = choices.getChildAt(0).getTop();
+                choices.scrollListBy(maxStep);
+                if (choices.getChildCount() == 0
+                        || (choices.getFirstVisiblePosition() == beforeF && choices.getChildAt(0).getTop() == beforeT))
+                    break;
+            } else {
+                View child = choices.getChildAt(clamped - first);
+                if (child == null)
+                    break;
+                if (child.getTop() < margin) {
+                    int delta = child.getTop() - margin;
+                    int beforeT = child.getTop();
+                    choices.scrollListBy(delta);
+                    if (choices.getChildAt(clamped - choices.getFirstVisiblePosition()) == child
+                            && child.getTop() == beforeT)
+                        break;
+                } else if (child.getBottom() > choices.getHeight() - margin) {
+                    int delta = child.getBottom() - (choices.getHeight() - margin);
+                    int beforeB = child.getBottom();
+                    choices.scrollListBy(delta);
+                    if (choices.getChildAt(clamped - choices.getFirstVisiblePosition()) == child
+                            && child.getBottom() == beforeB)
+                        break;
+                }
+                break;
+            }
+        }
+    }
+
+    private void redrawTop() {
+        Main m = Main.live;
+        if (m == null || m.primary == null)
+            return;
+        m.primary.invalidate();
+        if (m.primary.getChildAt(0) instanceof ContextCard)
+            m.primary.getChildAt(0).invalidate();
+    }
+
     /** Only keystrokes travel to the primary field. No copy of the value on the companion. */
     void keys(Context context, LinearLayout box, EditText edit, int mode, boolean search) {
         while (box.getChildCount() > 2 && "keys".equals(box.getChildAt(2).getTag())) box.removeViewAt(2);
@@ -362,8 +946,10 @@ final class Remote extends FrameLayout {
                         : k.equals("⇧")      ? (mode == 1 ? "abc" : "ABC")
                                              : k;
                 if (!search && mode == 0 && k.matches("[A-Z]"))
-                    title = k.toLowerCase(java.util.Locale.ROOT);
+                    title = k.toLowerCase(Locale.ROOT);
                 TextView key = button(row, title, false, () -> {
+                    if (Main.live != null)
+                        Main.live.playSfx(SoundEngine.MOVE);
                     if (k.equals("⇧") || k.equals("⚭")) {
                         keys(context, box, edit, k.equals("⇧") ? (mode == 0 ? 1 : 0) : (mode == 2 ? 0 : 2),
                                 search);
@@ -382,7 +968,7 @@ final class Remote extends FrameLayout {
                     } else if (value.length() < (search ? 80 : 8192))
                         value.replace(start, end,
                                 k.equals("␣")       ? " "
-                                        : mode == 0 ? k.toLowerCase(java.util.Locale.ROOT)
+                                        : mode == 0 ? k.toLowerCase(Locale.ROOT)
                                                     : k);
                 });
                 LinearLayout.LayoutParams spec = (LinearLayout.LayoutParams) key.getLayoutParams();
@@ -414,6 +1000,7 @@ final class Remote extends FrameLayout {
             paste.setLayoutParams(spec);
         }
     }
+
     void profile() {
         if (accept == null || !valid())
             return;
@@ -423,34 +1010,49 @@ final class Remote extends FrameLayout {
         if (buttons.containsKey(back))
             buttons.get(back).setText((pad ? "B   " : "‹   ") + back.getText());
     }
+
     void focus() {
-        for (Button b : buttons.keySet()) {
+        for (int i = 0; i < actionOrder.size(); i++) {
+            Button b = actionOrder.get(i);
             TextView v = buttons.get(b);
+            if (v == null)
+                continue;
             boolean yes = b == dialog.getButton(-1);
-            GradientDrawable bg = round(yes ? SEA : Scene.button, 14);
-            bg.setStroke(dp(b.hasFocus() ? 2 : 1), b.hasFocus() ? (yes ? 0xffffb020 : tint) : (yes ? SEA : border));
+            boolean managed = choices != null || storeDeck;
+            boolean focused = managed ? (buttonFocus == i) : (buttonFocus == i || b.hasFocus());
+            GradientDrawable bg = round(yes ? SEA : (focused ? (night ? 0xff2b161c : 0xfffff1f2) : Scene.button), 14);
+            bg.setStroke(dp(focused ? 2 : 1), focused ? (yes ? GOLD : tint) : (yes ? SEA : border));
             v.setBackground(bg);
         }
+        if (storeDeck)
+            rebuildStoreDeck();
         if (adapter != null)
             adapter.notifyDataSetChanged();
     }
+
     boolean valid() {
         return dialog.isShowing() && Main.live != null && Main.live.current == dialog;
     }
+
     void activate() {
         if (!valid())
             return;
-        ListView list = dialog.getListView();
-        if (!choices.isEnabled() || !adapter.isEnabled(position))
-            return;
-        if (position < choices.getFirstVisiblePosition() || position > choices.getLastVisiblePosition()) {
-            choices.setSelection(position);
+        if (storeDeck) {
+            activateStoreSlot(storeSlot);
             return;
         }
-        choices.setEnabled(false);
+        ListView list = dialog.getListView();
+        if (choices == null || list == null || !choices.isEnabled() || !adapter.isEnabled(position))
+            return;
+        if (position < choices.getFirstVisiblePosition() || position > choices.getLastVisiblePosition())
+            scrollChoiceIntoView(position);
+        boolean stayEnabled = Main.live != null && Main.live.downloadsMgr != null && Main.live.downloadsMgr.visible();
+        if (!stayEnabled)
+            choices.setEnabled(false);
         list.performItemClick(list.getChildAt(position - list.getFirstVisiblePosition()), position,
                 list.getAdapter().getItemId(position));
     }
+
     String counter(int i, int count) {
         Main m = Main.live;
         String trail = m.nav.trail(m.nav.page, true);
@@ -459,36 +1061,25 @@ final class Remote extends FrameLayout {
         ListView list = dialog.getListView();
         int skip = 0;
         if (list != null && list.getItemAtPosition(0).toString().startsWith("Zoek systeem"))
-            skip = list.getItemAtPosition(1).toString().equals("Alle systemen") ? 2 : 1;
+            skip = list.getCount() > 1 && list.getItemAtPosition(1).toString().equals("Alle systemen") ? 2 : 1;
         String suffix = i < skip ? (count - skip) + " systemen" : (i - skip + 1) + " / " + (count - skip);
         return trail + "     ·     " + suffix;
     }
-    void setPosition(int i, TextView header) {
-        if (!valid())
+
+    void setPosition(int i, TextView headerView) {
+        if (!valid() || choices == null || adapter == null)
             return;
+        buttonFocus = -1;
         position = i;
         Main.live.option = i;
         if (Main.live.nav.page != null)
             Main.live.nav.page.row = i;
-        Main.live.primary.invalidate();
-        if (Main.live.primary.getChildAt(0) instanceof ContextCard)
-            Main.live.primary.getChildAt(0).invalidate();
-        header.setText(counter(i, choices.getCount()));
-        int first = choices.getFirstVisiblePosition();
-        View item = choices.getChildAt(i - first);
-        if (item != null) {
-            if (item.getTop() < 0)
-                choices.scrollListBy(item.getTop());
-            else if (item.getBottom() > choices.getHeight())
-                choices.scrollListBy(item.getBottom() - choices.getHeight());
-        } else if (i > first && choices.getChildCount() > 0) {
-            choices.setSelectionFromTop(
-                    i, Math.max(0, choices.getHeight() - choices.getChildAt(0).getHeight()));
-        } else {
-            choices.setSelectionFromTop(i, 0);
-        }
+        redrawTop();
+        headerView.setText(counter(i, choices.getCount()));
+        scrollChoiceIntoView(i);
         adapter.notifyDataSetChanged();
     }
+
     protected void onDetachedFromWindow() {
         ListView list = dialog.getListView();
         if (list != null && list.getOnItemSelectedListener() == selection)
@@ -498,6 +1089,7 @@ final class Remote extends FrameLayout {
             o.removeOnGlobalFocusChangeListener(listener);
         super.onDetachedFromWindow();
     }
+
     TextView button(LinearLayout row, String title, boolean yes, Runnable action) {
         TextView v = label(title, yes ? WHITE : ink, 15);
         v.setMaxLines(2);
@@ -515,6 +1107,7 @@ final class Remote extends FrameLayout {
         });
         return v;
     }
+
     TextView label(String name, int color, int size) {
         TextView v = new TextView(getContext());
         v.setTypeface(black);
@@ -524,6 +1117,7 @@ final class Remote extends FrameLayout {
         v.setGravity(Gravity.CENTER);
         return v;
     }
+
     GradientDrawable round(int color, int radius) {
         GradientDrawable r = new GradientDrawable();
         r.setColor(color);

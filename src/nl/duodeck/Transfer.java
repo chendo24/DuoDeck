@@ -21,10 +21,31 @@ import org.json.*;
  */
 public final class Transfer extends JobService {
     static final ExecutorService io = Executors.newSingleThreadExecutor();
-    static final int ID = 66221;
-    static final String CHANNEL = "duodeck-downloads";
+    static final int ID = 66221, DONE_ID = 66222;
+    static final String CHANNEL = "duodeck-downloads", CHANNEL_DONE = "duodeck-done";
     static final Handler main = new Handler(Looper.getMainLooper());
     static volatile Task current;
+
+    static void ensureChannels(Context app) {
+        try {
+            NotificationManager nm = app.getSystemService(NotificationManager.class);
+            if (nm == null)
+                return;
+            NotificationChannel prog = new NotificationChannel(CHANNEL, "Downloadvoortgang",
+                    NotificationManager.IMPORTANCE_LOW);
+            prog.setDescription("Toont voortgang, snelheid en status tijdens het downloaden van spellen.");
+            nm.createNotificationChannel(prog);
+            NotificationChannel done = new NotificationChannel(CHANNEL_DONE, "Voltooide downloads",
+                    NotificationManager.IMPORTANCE_DEFAULT);
+            done.setDescription("Melding zodra een spel volledig is gedownload en uitgepakt.");
+            nm.createNotificationChannel(done);
+        } catch (Exception ignored) {
+        }
+    }
+    static boolean canNotify(Context app) {
+        return Build.VERSION.SDK_INT < 33
+                || app.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == 0;
+    }
 
     static SharedPreferences prefs(Context app) {
         return app.getSharedPreferences("deck", 0);
@@ -36,9 +57,12 @@ public final class Transfer extends JobService {
         if (m.job != null && m.job.key.equals(key)) {
             t.expectedSha1 = m.job.expectedSha1;
             t.romSha1 = m.job.romSha1;
+            t.gameTitle = m.job.title;
         }
         current = t;
+        ensureChannels(m.getApplicationContext());
         if (Build.VERSION.SDK_INT < 34) {
+            t.notification();
             t.launch();
             return;
         }
@@ -72,9 +96,7 @@ public final class Transfer extends JobService {
             return false;
         t.params = p;
         t.service = this;
-        getSystemService(NotificationManager.class)
-                .createNotificationChannel(
-                        new NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_LOW));
+        ensureChannels(getApplicationContext());
         t.notification();
         t.launch();
         return true;
@@ -176,7 +198,7 @@ public final class Transfer extends JobService {
         final Box.Item file;
         Uri tree;
         volatile String phase = "Downloaden";
-        String expectedSha1 = "", romSha1 = "";
+        String expectedSha1 = "", romSha1 = "", gameTitle = "";
         String result;
         final String key, system, run = UUID.randomUUID().toString();
         String marker;
@@ -257,6 +279,7 @@ public final class Transfer extends JobService {
                     recent.put(new JSONObject()
                             .put("title", sp.getString("jobTitle", saved.name))
                             .put("system", system)
+                            .put("key", key)
                             .put("file", saved.name)
                             .put("size", saved.size)
                             .put("path", Systems.path(sp, system))
@@ -387,8 +410,7 @@ public final class Transfer extends JobService {
                 Main m = Main.live;
                 if (m != null && m.job != null)
                     m.job.update(summaryLine());
-                if (service != null)
-                    notification();
+                notification();
             });
         }
         synchronized void cancel() {
@@ -417,6 +439,11 @@ public final class Transfer extends JobService {
                 service.jobFinished(params, false);
                 service = null;
             }
+            cancelProgressNotification();
+            if (failure == null)
+                notifyCompleted();
+            else if (!cancelled)
+                notifyFailed(failure);
             Main m = Main.live;
             if (m == null || m.job == null)
                 return;
@@ -431,29 +458,113 @@ public final class Transfer extends JobService {
                 m.local.add(key);
             m.job.clear();
             m.refreshLocal();
+            m.playSfx(SoundEngine.FAV_ON);
             m.toast("Opgeslagen  ·  " + result);
         }
-        void notification() {
-            if (Build.VERSION.SDK_INT < 34 || service == null)
+        String displayLabel() {
+            String t = gameTitle != null && !gameTitle.isEmpty() ? gameTitle
+                    : prefs(app).getString("jobTitle", file.name);
+            return (t == null || t.isEmpty()) ? file.name : t;
+        }
+        void cancelProgressNotification() {
+            try {
+                NotificationManager nm = app.getSystemService(NotificationManager.class);
+                if (nm != null)
+                    nm.cancel(ID);
+            } catch (Exception ignored) {
+            }
+        }
+        void notifyCompleted() {
+            if (!canNotify(app))
                 return;
-            PendingIntent cancel = PendingIntent.getBroadcast(
-                    app, ID, new Intent(app, Stop.class).setAction(run), PendingIntent.FLAG_IMMUTABLE);
-            PendingIntent view = PendingIntent.getActivity(
-                    app, ID, new Intent(app, Main.class), PendingIntent.FLAG_IMMUTABLE);
-            Notification n =
-                    new Notification.Builder(app, CHANNEL)
-                            .setSmallIcon(android.R.drawable.stat_sys_download)
-                            .setContentTitle("DuoDeck  ·  " + system)
-                            .setContentText(summaryLine())
-                            .setContentIntent(view)
-                            .setOnlyAlertOnce(true)
-                            .setOngoing(true)
-                            .setProgress(100, progress, false)
-                            .addAction(new Notification.Action
-                                            .Builder((android.graphics.drawable.Icon) null, "Stoppen", cancel)
-                                            .build())
-                            .build();
-            service.setNotification(params, ID, n, JOB_END_NOTIFICATION_POLICY_REMOVE);
+            try {
+                ensureChannels(app);
+                NotificationManager nm = app.getSystemService(NotificationManager.class);
+                if (nm == null)
+                    return;
+                Intent open = new Intent(app, Main.class)
+                        .putExtra("openDownloads", true)
+                        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                PendingIntent view = PendingIntent.getActivity(
+                        app, DONE_ID, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                String folder = Systems.path(prefs(app), system);
+                String shortText = "Opgeslagen in " + folder + Main.size(totalBytes);
+                String bigText = shortText + "\nBestand: " + (result != null ? result : file.name);
+                Notification n = new Notification.Builder(app, CHANNEL_DONE)
+                        .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                        .setContentTitle("Download klaar ✓  ·  " + displayLabel())
+                        .setContentText(shortText)
+                        .setStyle(new Notification.BigTextStyle().bigText(bigText))
+                        .setContentIntent(view)
+                        .setAutoCancel(true)
+                        .build();
+                nm.notify(DONE_ID + Math.abs(run.hashCode() % 100), n);
+            } catch (Exception ignored) {
+            }
+        }
+        void notifyFailed(String why) {
+            if (!canNotify(app))
+                return;
+            try {
+                ensureChannels(app);
+                NotificationManager nm = app.getSystemService(NotificationManager.class);
+                if (nm == null)
+                    return;
+                Intent open = new Intent(app, Main.class)
+                        .putExtra("openDownloads", true)
+                        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                PendingIntent view = PendingIntent.getActivity(
+                        app, DONE_ID + 1, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                Notification n = new Notification.Builder(app, CHANNEL_DONE)
+                        .setSmallIcon(android.R.drawable.stat_notify_error)
+                        .setContentTitle("Download onderbroken  ·  " + displayLabel())
+                        .setContentText(why)
+                        .setStyle(new Notification.BigTextStyle().bigText(why))
+                        .setContentIntent(view)
+                        .setAutoCancel(true)
+                        .build();
+                nm.notify(DONE_ID + 1, n);
+            } catch (Exception ignored) {
+            }
+        }
+        void notification() {
+            if (Build.VERSION.SDK_INT < 34 && !canNotify(app))
+                return;
+            try {
+                ensureChannels(app);
+                PendingIntent cancel = PendingIntent.getBroadcast(
+                        app, ID, new Intent(app, Stop.class).setAction(run), PendingIntent.FLAG_IMMUTABLE);
+                Intent open = new Intent(app, Main.class)
+                        .putExtra("openDownloads", true)
+                        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                PendingIntent view = PendingIntent.getActivity(
+                        app, ID, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                String folder = Systems.path(prefs(app), system);
+                String summary = summaryLine();
+                String big = summary + "\n" + file.name + "  →  " + folder;
+                Notification n =
+                        new Notification.Builder(app, CHANNEL)
+                                .setSmallIcon(android.R.drawable.stat_sys_download)
+                                .setContentTitle(displayLabel() + "  ·  " + Systems.label(system))
+                                .setContentText(summary)
+                                .setStyle(new Notification.BigTextStyle().bigText(big))
+                                .setContentIntent(view)
+                                .setOnlyAlertOnce(true)
+                                .setOngoing(true)
+                                .setProgress(100, progress, false)
+                                .addAction(new Notification.Action
+                                                .Builder((android.graphics.drawable.Icon) null, "Stoppen", cancel)
+                                                .build())
+                                .build();
+                if (Build.VERSION.SDK_INT >= 34 && service != null)
+                    service.setNotification(params, ID, n, JOB_END_NOTIFICATION_POLICY_REMOVE);
+                else if (canNotify(app)) {
+                    NotificationManager nm = app.getSystemService(NotificationManager.class);
+                    if (nm != null)
+                        nm.notify(ID, n);
+                }
+            } catch (Exception ignored) {
+            }
         }
     }
 }

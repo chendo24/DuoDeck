@@ -31,7 +31,7 @@ try {
         $cp=$android
         if($id -eq 'DuoDeck'){
             Invoke-BuildStep aapt2 compile --dir res -o "$b/res.zip"
-            Invoke-BuildStep aapt2 link -I $android --manifest AndroidManifest.xml -A assets -o "$b/base.apk" "$b/res.zip"
+            Invoke-BuildStep aapt2 link -I $android --manifest AndroidManifest.xml -A assets -0 .ogg -0 .wav -o "$b/base.apk" "$b/res.zip"
             $java=Get-ChildItem src -Recurse -Filter *.java
         }else{
             if($OtaFixture){
@@ -48,6 +48,8 @@ try {
         Invoke-BuildStep jar cf "$b/code.jar" -C "$b/classes" .
         Invoke-BuildStep d8 --release --min-api 30 --lib $android --output "$b/dex" "$b/code.jar"
         Invoke-BuildStep jar uf "$b/base.apk" -C "$b/dex" classes.dex
+        # Normalize Windows aapt2 subdirectory backslashes (e.g. assets/systems\N64.png -> assets/systems/N64.png)
+        Invoke-BuildStep python -c "import os, zipfile; src=r'$b/base.apk'; tmp=src+'.norm'; zout=zipfile.ZipFile(tmp,'w'); zin=zipfile.ZipFile(src,'r'); [zout.writestr(zipfile.ZipInfo(i.filename.replace(chr(92),'/'), i.date_time), zin.read(i.filename), compress_type=i.compress_type) for i in zin.infolist()]; zin.close(); zout.close(); os.replace(tmp, src)"
         Invoke-BuildStep zipalign -f 4 "$b/base.apk" "$b/unsigned.apk"
         Invoke-BuildStep apksigner sign --ks "$keys/release.jks" --ks-pass env:DECK_PASS --v4-signing-enabled false --out "dist/$id.apk" "$b/unsigned.apk"
         Invoke-BuildStep apksigner verify --verbose --print-certs "dist/$id.apk"

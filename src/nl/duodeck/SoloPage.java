@@ -27,7 +27,7 @@ final class SoloPage extends LinearLayout {
     final TextView back, path, title, more;
     final Summary summary;
     final StoreDetail detail;
-    final TextView fav;
+    final View fav;
     final boolean game;
     int desk, high, rowHeight, gap;
     boolean compact, small, phone;
@@ -131,9 +131,19 @@ final class SoloPage extends LinearLayout {
         more.setFocusable(false);
         Motion.pressable(more, .95f);
         bar.addView(more, ui.dp(88), ui.dp(48));
-        fav = game ? ui.label("", black, 20, 0xffe11d48) : null;
+        fav = game ? new View(owner) {
+            @Override
+            protected void onDraw(Canvas c) {
+                if (m.currentGame == null)
+                    return;
+                Game keyGame = m.store != null ? m.store.base : m.currentGame;
+                boolean starred = m.stars.contains(keyGame.key());
+                float cx = getWidth() / 2f, cy = getHeight() / 2f;
+                float s = Math.min(getWidth(), getHeight()) * .54f;
+                icon(c, starred ? "liked" : "heart", cx, cy, s, starred ? 0xffff4554 : WHITE);
+            }
+        } : null;
         if (fav != null) {
-            fav.setGravity(Gravity.CENTER);
             fav.setFocusable(false);
             Motion.pressable(fav, .91f);
             fav.setBackground(ui.shape(0x26ffffff, 14, 0x44ffffff));
@@ -224,9 +234,8 @@ final class SoloPage extends LinearLayout {
             return;
         Game keyGame = m.store != null ? m.store.base : m.currentGame;
         boolean starred = m.stars.contains(keyGame.key());
-        fav.setText(starred ? "♥" : "♡");
-        fav.setTextColor(starred ? 0xffff4554 : WHITE);
         fav.setContentDescription(starred ? "Verwijder uit favorieten" : "Bewaar als favoriet");
+        fav.invalidate();
     }
     void profile() {
         desk = 0;

@@ -1,4 +1,4 @@
-DuoDeck 2.9.0   •   Android en Retroid Pocket Duo
+DuoDeck 2.10.0   •   Android en Retroid Pocket Duo
 
 Installeer dist/DuoDeck.apk over je bestaande versie (of update in de app
 via Instellingen > Updates > Controleren op updates). Zo behoud je al je
@@ -10,35 +10,33 @@ met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
 de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
 Of kopieer dist/DuoDeck.apk via USB naar Downloads en open hem.
 
-Nieuw in 2.9.0
-- Veel mooiere spelafbeeldingen: elke spelhoes wordt volledig en scherp
-  getoond met afgeronde hoeken, zachte schaduw en subtiele glasrand boven
-  een geblurde ambient-achtergrond in de echte kleuren van de hoes (geen
-  lelijke blauwe zijbalken of vertroebelende scanlines op hoezen meer).
-- Geen harde afsnijdingen tijdens het scrollen: zachte vervagingsranden
-  boven en onder op de telefoongrid, consolebalk, spelpagina, screenshot-
-  carrousels en keuzelijsten.
-- Vloeiende Material Design 3 animaties & overgangen: zachte scherm-
-  overgangen bij openen/sluiten, verende klikfeedback op kaarten en
-  knoppen, glijdende focusring, geanimeerde paginawissels, schuivende
-  Raster/Rij-pil en vloeiende 220ms fade-in bij het laden van hoezen.
-- Opgeruimde spelpagina: zinloze "Meer"-knop rechtsonder op spelpagina's
-  en dubbele "Favoriet"-knop weggehaald; één volle Terug-knop onderin en
-  één overzichtelijke Bronnen | Map & opties balk.
+Nieuw in 2.10.0
+- Retroid Pocket Duo D-pad fixes: Systemen (114 consoles) scrolt vloeiend
+  mee met de cursor; 1 druk omlaag vanaf de laatste rij gaat direct naar
+  Terug; omhoog vanaf de bovenste spellenrij licht de bovenbalk uit
+  (Alle spellen, Zoeken, Raster/Rij, Bronnen); opzij in het raster blijft
+  op dezelfde rij en slaat aan de rand direct om naar de volgende pagina.
+- Oneindig verticaal scrollende Rij-weergave op Duo en landschap met
+  automatisch bijladen en zachte vervagingsranden boven en onder.
+- Aanraakbaar bovenscherm op de Duo: tik direct op TorBox koppelen,
+  ROM-map kiezen, het hartje, de grote hoes of de 3 screenshots (lightbox).
+- Nieuwe Store Command Deck op het Duo-onderscherm met grote Download-CTA,
+  3 horizontale Bento-tegels (Favoriet, Bronnen, Map & opties) en statusbalk.
+- 114 open-source retro console-icoontjes, vernieuwd hartjeslogo, UI-geluiden
+  en naadloos doorlopende achtergrondmuziek (instelbaar onder Instellingen >
+  Beeld en bediening > Geluid en muziek).
+- Nieuwe uitklapbare Downloads-manager met live voortgangsbalk en Android-
+  voortgangs- én gereedmeldingen (ook als je de app verlaat).
+- Veel makkelijker TorBox koppelen (1 scherm met directe API-sleutel en
+  automatische klembordherkenning), duidelijke feedback bij Account
+  controleren en een overzichtelijk ScreenScraper-inlogscherm.
 
-Aan de slag (in 2 simpele stappen)
-1. Tik op "Stap 1/2 · Log in bij TorBox" en log direct in binnen DuoDeck
-   (geen QR-code nodig).
-2. Tik op "Stap 2/2 · Kies je ROM-map" en kies je map ROMs. Is de map nog
-   leeg, dan kan DuoDeck de consolemappen automatisch voor je aanmaken.
-3. Blader in Raster- of Rij-weergave, open een spel en tik op Download.
-
-Bediening
-Tik op [Raster | Rij] in de balk om te wisselen tussen grote kaarten en
-een lijst onder elkaar. Een controller wordt automatisch herkend (A open,
-B terug, X zoeken, Y favoriet, L/R systeem, L2/R2 pagina, L3 Bronnen,
-Start Instellingen, Select Downloads). In Rij-modus wissel je ook met
-links/rechts van pagina.
+Aan de slag
+1. Tik op TorBox koppelen, open TorBox Instellingen, tik op Copy API Key
+   en keer terug — DuoDeck vult je sleutel automatisch in.
+2. Kies je ROMs-map. Is de map nog leeg, dan maakt DuoDeck de consolemappen
+   automatisch voor je aan.
+3. Blader in Raster- of oneindige Rij-weergave, open een spel en tik op Download.
 
 Spelbestanden komen uitsluitend via TorBox (geen P2P, geen rechtstreekse
 downloads vanaf BlueRoms). DuoDeck bevat geen ROM's en start geen spellen.

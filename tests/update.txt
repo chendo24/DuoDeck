@@ -7,7 +7,6 @@ DuoDeck release-installaties op Android 16 AVD
 2.4   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 2.4.1 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 2.5   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
-2.6   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 2.6.1 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 2.6.2 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 2.6.3 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
@@ -15,11 +14,10 @@ DuoDeck release-installaties op Android 16 AVD
 2.8.0 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 2.8.1 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 2.9.0 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+2.10.0 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 
-Definitieve build 2.9.0:
-SHA-256 van dist/DuoDeck.apk  28e9b7e1af76c1b5153173effe65762c4000c52d1a938347d745815828f0496a
-Android 16 via adb install -r  versionName 2.9.0  versionCode 19  (390.158 bytes)
-De op Deck36 (emulator-5676) en DuoSolo26 (emulator-5680) teruggelezen base.apk-bestanden zijn bytegelijk aan dist/DuoDeck.apk.
-Uitlijning 16 KiB (zipalign -c -P 16 -v 4) en APK Signature Scheme v3 gecontroleerd.
-Suites op definitieve build: Deck36 dual OK 537 tests (incl. 5 live BlueRoms-checks + live tokenloze GitHub-OTA-check), Deck36 single OK 520 tests (zonder display 1), DuoSolo26 phone OK 27 tests + volledige telefoon-knoppenaudit & mid-scroll edge-fade verificatie.
-Live BlueRoms -> TorBox -> WebDAV -> ZIP-extractie end-to-end geverifieerd en direct opgeruimd (0 sleutels opgeslagen).
+Definitieve build 2.10.0:
+SHA-256 van dist/DuoDeck.apk  8909c2c14529c7be845998cb28b3e8f47bc6f725496186a0b48ef43c073055f8
+Android 16 via adb install -r  versionName 2.10.0  versionCode 20  (2.794.926 bytes)
+Uitlijning 16 KiB (zipalign -c -P 16 -v 4), voorwaartse ZIP-paden (0 backslashes) en APK Signature Scheme v3 gecontroleerd.
+Suites op definitieve build: Deck36 dual OK 514 tests (incl. live BlueRoms + live GitHub-OTA + Duo navigatie-regressies + Store Command Deck + Accordion Downloads + 114 console-icoontjes + SoundEngine), Deck36 single OK 494 tests, DuoSolo26 phone OK 27 tests.

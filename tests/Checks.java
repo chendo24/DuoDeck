@@ -483,6 +483,8 @@ public final class Checks extends Instrumentation {
             if (m.current != null)
                 m.current.dismiss();
             try {
+                if (m.listView())
+                    m.setListView(false);
                 DeckView grid = m.shelf();
                 int count = grid.per();
                 ok(grid.grid() && grid.cols >= 3 && grid.lines >= 2, "real grid measured");
@@ -521,9 +523,52 @@ public final class Checks extends Instrumentation {
                 press(m, 19);
                 press(m, 21);
                 ok(m.index == 0, "up, left to first tile");
+                // Top Header Focus Bar navigation (DPAD_UP from top row highlights header, never jumps straight into menu)
+                press(m, 19);
+                ok(m.topFocus == 0 && m.current == null, "up from top row focuses top header bar");
+                press(m, 22);
+                ok(m.topFocus == 1, "header right moves to Zoeken");
+                press(m, 22);
+                ok(m.topFocus == 2, "header right moves to Raster/Rij toggle");
+                press(m, 22);
+                ok(m.topFocus == 3, "header right moves to Bronnen");
+                press(m, 20);
+                ok(m.topFocus == -1 && m.index == 0, "down from top header returns cleanly to shelf");
+                // Same-row horizontal grid page flip (stay on row 0, flip directly to page 2 at right edge!)
+                for (int c = 0; c < grid.cols; c++)
+                    press(m, 22);
+                ok(m.index == count, "right past row 0 end flips directly to row 0 of next page");
+                press(m, 21);
+                ok(m.index == grid.cols - 1, "left from row 0 col 0 returns to row 0 right edge of previous page");
+                m.pick(0, false);
                 press(m, 104);
                 press(m, 21);
                 ok(m.index == 0 && m.focus == -1, "first page remains valid");
+                // Infinite vertical Rij ListShelf verification
+                m.setListView(true);
+                ok(grid.listScroll() && grid.listShelf != null && grid.listShelf.getCount() == m.rows.size(),
+                        "infinite vertical Rij ListShelf active with all games");
+                press(m, 20);
+                ok(m.index == 1 && m.focus == -1, "Rij down advances vertically");
+                press(m, 19);
+                ok(m.index == 0 && m.topFocus == -1, "Rij up returns to item 0");
+                press(m, 19);
+                ok(m.topFocus == 0, "Rij up from item 0 enters top header bar");
+                press(m, 20);
+                m.setListView(false);
+                ok(!grid.listScroll() && grid.cols >= 3, "Raster view restored cleanly after Rij");
+                // Verify retro console icons + sound engine initialized cleanly
+                String iconState = "N64=" + (ConsoleIcons.get("N64") != null)
+                        + " PS2=" + (ConsoleIcons.get("PS2") != null)
+                        + " Switch=" + (ConsoleIcons.get("Switch") != null)
+                        + " GBA=" + (ConsoleIcons.get("GBA") != null)
+                        + " 3DS=" + (ConsoleIcons.get("3DS") != null);
+                ok(ConsoleIcons.get("N64") != null && ConsoleIcons.get("PS2") != null
+                                && ConsoleIcons.get("Switch") != null && ConsoleIcons.get("GBA") != null
+                                && ConsoleIcons.get("3DS") != null,
+                        "retro console hardware icons loaded from assets/systems (" + iconState + ")");
+                ok(m.sound != null && m.sound.sfxEnabled() && m.sound.bgmEnabled(),
+                        "SoundEngine initialized with UI SFX and seamless BGM");
                 for (int i = 0; i < 9; i++) press(m, 105);
                 ok(m.index == 9 * count && grid.first == 9 * count, "page ten reached using R2");
                 m.pick(9 * count + grid.cols - 1, false);
@@ -551,15 +596,29 @@ public final class Checks extends Instrumentation {
                 press(m, 96);
                 ok(m.current != null && m.current.isShowing() && m.current.getListView() != null,
                         "A opens game versions");
-                if (m.dual())
-                    ok(m.second.getChildAt(0) instanceof Remote, "touch companion bound to game selection");
+                if (m.dual()) {
+                    Remote sr = (Remote) m.second.getChildAt(0);
+                    ok(sr.storeDeck && sr.storeSlot == 0, "Duo bottom screen renders bespoke Store Command Deck");
+                    press(m, 20);
+                    ok(sr.storeSlot == 1, "Store Command Deck down moves from Hero CTA to Bento row");
+                    press(m, 22);
+                    ok(sr.storeSlot == 2, "Store Command Deck right moves to Bronnen Bento tile");
+                    press(m, 22);
+                    ok(sr.storeSlot == 3, "Store Command Deck right moves to Map & opties Bento tile");
+                    press(m, 20);
+                    ok(sr.buttonFocus == 0, "single down from Bento row focuses Terug immediately");
+                    press(m, 19);
+                    ok(sr.buttonFocus == -1 && sr.storeSlot == 3, "single up returns from Terug to Bento row");
+                }
                 press(m, 97);
                 ok(!m.current.isShowing(), "B closes game sheet");
                 press(m, 99);
                 ok(m.current.isShowing() && m.current.getButton(-1) != null, "X opens search input");
                 press(m, 97);
                 press(m, 109);
-                ok(m.current.isShowing() && m.current.getButton(-1) != null, "Select opens downloads");
+                ok(m.current.isShowing() && m.downloadsMgr != null && m.downloadsMgr.visible()
+                                && m.current.getButton(-1) != null,
+                        "Select opens accordion Downloads manager");
                 press(m, 97);
                 press(m, 108);
                 ok(m.current.isShowing() && m.current.getListView().getCount() == 5
@@ -568,6 +627,29 @@ public final class Checks extends Instrumentation {
                                         "Integraties"),
                         "Start opens grouped settings");
                 press(m, 97);
+                if (m.dual()) {
+                    // Duo Regression #1: Systemen list scrolls past 12+ rows via DPAD_DOWN
+                    m.platforms.browse("");
+                    Remote sysR = (Remote) m.second.getChildAt(0);
+                    ok(sysR != null && sysR.choices != null && sysR.choices.getCount() > 20,
+                            "Systemen opened with full console list on Duo");
+                    for (int s = 0; s < 12; s++)
+                        press(m, 20);
+                    ok(sysR.position == 12, "Systemen D-pad scrolls smoothly to item 12+");
+                    press(m, 97);
+                    // Duo Regression #2: 1 single DPAD_DOWN from last row (Prowlarr koppelen) reaches Terug!
+                    m.links.menu();
+                    Remote intR = (Remote) m.second.getChildAt(0);
+                    int lastIdx = intR.choices.getCount() - 1;
+                    intR.moveTo(lastIdx);
+                    press(m, 20);
+                    ok(intR.buttonFocus == 0,
+                            "single DPAD_DOWN from last row (Prowlarr koppelen) immediately focuses Terug");
+                    press(m, 19);
+                    ok(intR.buttonFocus == -1 && intR.position == lastIdx,
+                            "single DPAD_UP returns immediately from Terug to last row");
+                    press(m, 97);
+                }
                 Game g = games.get(0);
                 g.version = "1.1";
                 ok("v1.1".equals(g.release().split("·")[1].trim()) && Main.size(32768).contains("32,77 kB"),
@@ -818,9 +900,10 @@ public final class Checks extends Instrumentation {
         String history = pref.getString("history", null);
         String testName = "flow-" + UUID.randomUUID() + ".gb";
         String answer = READY.replace("test.gb", testName);
-        Fake f = new Fake(result("{code:'123456',device_code:'dev-tok',interval:5,expires_in:600}"),
-                result("{}"), result("{webdownload_id:3}"), result(answer),
-                result("'https://a.tb-cdn.io/test'"), redirect("https://b.tb-cdn.to/file"), bytes("TEST"));
+        Fake f = new Fake(result("{plan:2,is_subscribed:true,email:'user@example.test'}"),
+                result("{webdownload_id:3}"), result(answer),
+                result("'https://a.tb-cdn.io/test'"), redirect("https://b.tb-cdn.to/file"), bytes("TEST"),
+                result("{plan:2,is_subscribed:true,email:'user@example.test'}"));
         Main m = (Main) startActivitySync(new Intent(c, Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         try {
             awaitUi(() -> m.pending == 0 && m.started, "catalogue ready");
@@ -839,38 +922,34 @@ public final class Checks extends Instrumentation {
                 m.net = new Net(f);
                 m.candidate(g, null);
             });
-            awaitUi(() -> m.current != null && m.current.getButton(-3) != null
-                            && m.current.getButton(-1) != null && m.current.getButton(-1).isEnabled(),
-                    "in-app TorBox login wizard ready");
-            ok(f.urls.size() == 1 && f.urls.get(0).contains("user/auth/device/start?app=DuoDeck"),
-                    "TorBox wizard auto-starts device flow");
-            runOnMainSync(() -> m.current.getButton(-3).performClick());
-            awaitUi(()
-                            -> m.current != null
-                            && m.current.getCurrentFocus() instanceof android.widget.EditText,
-                    "input");
+            awaitUi(() -> m.current != null && m.current.getButton(-1) != null
+                            && "Koppelen".contentEquals(m.current.getButton(-1).getText())
+                            && m.current.getWindow().getDecorView().findViewWithTag("input") instanceof android.widget.EditText,
+                    "1-screen TorBox API-key wizard ready");
+            ok(f.urls.isEmpty(), "new TorBox wizard requires zero clunky device-code approval requests");
             runOnMainSync(() -> {
-                ((android.widget.EditText) m.current.getCurrentFocus()).setText(FAKE);
+                android.widget.EditText ed = m.current.getWindow().getDecorView().findViewWithTag("input");
+                ed.setText(FAKE);
                 m.current.getButton(-1).performClick();
             });
             awaitUi(()
                             -> m.vault.has(Vault.ACCOUNT) && m.current != null
                             && m.current.getButton(-1).getText().toString().equals("Download"),
                     "resume and confirm");
-            ok(f.urls.size() == 2 && f.urls.get(1).contains("user/me"),
+            ok(f.urls.size() == 1 && f.urls.get(0).contains("user/me"),
                     "account linked, choice resumed without automatic submission");
             runOnMainSync(() -> m.current.getButton(-1).performClick());
             awaitUi(()
                             -> m.job != null && m.job.ready != null && m.current != null
                             && m.current.getListView() != null,
                     "file selection");
-            ok(f.urls.size() == 4, "explicit action, then create and status only");
+            ok(f.urls.size() == 3, "explicit action, then create and status only");
             tapChoice(m, 0);
             awaitUi(()
                             -> m.current != null
                             && "Opslaan".contentEquals(m.current.getButton(-1).getText()),
                     "save confirmation");
-            ok(f.urls.size() == 4, "no requestdl before confirming save");
+            ok(f.urls.size() == 3, "no requestdl before confirming save");
             runOnMainSync(() -> m.current.getButton(-1).performClick());
             awaitUi(()
                             -> m.job == null && pref.getString("history", "").contains(testName),
@@ -878,13 +957,34 @@ public final class Checks extends Instrumentation {
             Uri saved = android.provider.DocumentsContract.buildDocumentUriUsingTree(
                     tree, "primary:Documents/DuoDeckTest/" + testName);
             try (InputStream in = c.getContentResolver().openInputStream(saved)) {
-                ok(Arrays.equals(read(in, 10), utf("TEST")) && f.urls.size() == 7 && f.bearers.get(6) == null,
+                ok(Arrays.equals(read(in, 10), utf("TEST")) && f.urls.size() == 6 && f.bearers.get(5) == null,
                         "complete flow, CDN redirect through to SAF readback");
                 ok(Transfer.local(c).contains(g.key()), "saved marker verified against SAF size and name");
             } finally {
                 android.provider.DocumentsContract.deleteDocument(c.getContentResolver(), saved);
             }
             ok(!Transfer.local(c).contains(g.key()), "missing file no longer marked as saved");
+            // Verify Accordion Downloads expands & collapses cleanly on completed entry
+            runOnMainSync(m::downloads);
+            awaitUi(() -> m.downloadsMgr != null && m.downloadsMgr.visible() && m.downloadsMgr.rows.size() >= 2,
+                    "accordion Downloads lists saved game");
+            int baseCount = m.downloadsMgr.rows.size();
+            runOnMainSync(() -> m.downloadsMgr.handleClick(0));
+            awaitUi(() -> m.downloadsMgr != null && m.downloadsMgr.expandedId != null
+                            && m.downloadsMgr.rows.size() > baseCount,
+                    "clicking download expands inline sub-actions");
+            runOnMainSync(() -> press(m, 97));
+            awaitUi(() -> m.downloadsMgr != null && m.downloadsMgr.visible()
+                            && m.downloadsMgr.expandedId == null && m.downloadsMgr.rows.size() == baseCount,
+                    "B collapses expanded download before leaving Downloads");
+            runOnMainSync(() -> press(m, 97));
+            awaitUi(() -> m.current == null, "second B exits Downloads");
+            // Verify direct Account controleren shows explicit confirmation feedback dialog
+            runOnMainSync(() -> m.links.check(true));
+            awaitUi(() -> m.current != null && "TorBox-account gecontroleerd ✓".equals(m.currentTitle),
+                    "Account controleren shows explicit connected plan summary dialog");
+            runOnMainSync(() -> m.current.dismiss());
+            awaitUi(() -> m.current == null, "account check dialog dismissed");
             new Advanced(this).transaction(c, m, tree);
             new StoreChecks(this).auto(c, m, tree);
             new BlueRomsChecks(this).transferFlow(c, m, tree);

@@ -161,25 +161,20 @@ final class PhoneChecks {
             pages();
             text();
             torznab();
-            Checks.Fake startFake = new Checks.Fake(
-                    Checks.result("{code:'123456',device_code:'dev-tok',interval:5,expires_in:600}"));
-            Net savedNet = m.net;
             try {
-                ui(() -> {
-                    m.net = new Net(startFake);
-                    TorBoxSetup.open(m, null);
-                });
+                ui(() -> TorBoxSetup.open(m, null));
                 t.awaitUi(() -> m.current != null && m.current.getButton(-1) != null
                                 && m.current.getButton(-1).isEnabled(), "TorBox wizard ready");
                 t.ok("Inloggen bij TorBox".equals(m.currentTitle)
-                                && "Inloggen met TorBox".contentEquals(m.current.getButton(-1).getText())
+                                && "Koppelen".contentEquals(m.current.getButton(-1).getText())
                                 && (m.current.getWindow().getAttributes().flags
                                         & WindowManager.LayoutParams.FLAG_SECURE) != 0,
-                        "in-app TorBox login wizard opens cleanly with FLAG_SECURE and no QR");
+                        "in-app 1-screen TorBox API-key wizard opens cleanly with FLAG_SECURE and no device-code approval");
                 ui(() -> m.current.cancel());
                 t.awaitUi(() -> m.current == null && m.authResume == null, "TorBox wizard dismissed cleanly");
             } finally {
-                ui(() -> m.net = savedNet);
+                if (m.current != null && m.current.isShowing())
+                    ui(() -> m.current.cancel());
             }
             t.ok(m.job == null && !p.contains("jobId") && !m.vault.has(Vault.ACCOUNT),
                     "no account access or downloads in phone flow");
