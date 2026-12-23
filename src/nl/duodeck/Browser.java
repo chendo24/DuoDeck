@@ -222,7 +222,7 @@ final class Browser {
         List<String> labels = new ArrayList<>(groups.keySet());
         m.menu("Ga naar letter", labels, i -> {
             m.focus = -1;
-            m.pick(Math.min(m.rows.size() - 1, groups.get(labels.get(i))), false);
+            m.pick(Math.min(m.rows.size() - 1, groups.get(labels.get(i))), true);
         });
     }
 }

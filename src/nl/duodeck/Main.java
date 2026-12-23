@@ -114,9 +114,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (c != null) {
             c.hide(WindowInsets.Type.systemBars());
             c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            int light = Scene.night ? 0
-                    : WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                            | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            // Top bars are always crimson or obsidian (white status icons); light bottom nav bar uses dark icons.
+            int light = Scene.night ? 0 : WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
             c.setSystemBarsAppearance(light,
                     WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                             | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
@@ -1763,7 +1762,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 throw e;
             }
         }, page -> {
-            if (gen != generation || live != this || !loadedKey.equals(blueLoaded)) {
+            if (gen != generation || live != this || !loadedKey.equals(blueLoaded)
+                    || !sources.contains(blue) || !enabled(blue)) {
                 blueLoadingMore = false;
                 status();
                 return;

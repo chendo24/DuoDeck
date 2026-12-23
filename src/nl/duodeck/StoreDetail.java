@@ -195,7 +195,7 @@ final class StoreDetail extends LinearLayout {
                 },
                 () -> {
                     if (m.store != null)
-                        m.store.alternatives();
+                        m.store.sourcesSheet();
                 },
                 () -> {
                     if (m.store != null)
@@ -273,8 +273,17 @@ final class StoreDetail extends LinearLayout {
         } else if (!g.file.isEmpty()) {
             specRow(specs, rowCount, "Bestand", g.file, ink, null);
         }
+        boolean hasFolder = m.prefs.contains("map." + g.system) || m.prefs.contains("map." + Systems.ROOT);
         specRow(specs, rowCount, "Opslagmap", dest + " · " + zip + " ›", tint,
-                () -> m.platforms.details(g.system));
+                () -> {
+                    if (!hasFolder)
+                        m.folderGuide(() -> {
+                            resetSignature();
+                            bind();
+                        });
+                    else
+                        m.platforms.details(g.system);
+                });
         if (d != null && !d.emulator.isEmpty())
             specRow(specs, rowCount, "Emulator-tip", d.emulator, ink, null);
         else if ("7z".equals(Systems.ext(g.file)) && g.system.matches("PS2|GC|Wii|PS1|PSP|DC|Saturn|3DS"))

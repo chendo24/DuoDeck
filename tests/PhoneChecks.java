@@ -107,6 +107,13 @@ final class PhoneChecks {
                             && page().detail != null && page().detail.isShown()
                             && !page().back.getText().toString().startsWith("B "),
                     "tap opens matching game store page with detail showcase and touch back button");
+            // Verify the Bronnen button on the game page actually opens the Bronnen sheet (never silent no-op!)
+            ui(() -> m.store.sourcesSheet());
+            t.awaitUi(() -> m.current != null && m.currentTitle.startsWith("Bronnen"),
+                    "game page Bronnen button opens actionable sources sheet");
+            ui(() -> page().back.performClick());
+            t.awaitUi(() -> m.store != null && m.store.visible() && page() != null && page().detail != null,
+                    "back from game Bronnen sheet returns cleanly to game page");
             int[] xy = new int[2];
             ui(() -> page().back.getLocationInWindow(xy));
             t.ok(xy[1] > .7f * m.primary.getHeight(), "back control within thumb reach");

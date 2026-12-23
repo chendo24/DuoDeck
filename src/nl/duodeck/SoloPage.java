@@ -81,7 +81,7 @@ final class SoloPage extends LinearLayout {
         });
         bar = ui.line(false);
         if (!game)
-            bar.setPadding(0, ui.dp(2), 0, ui.dp(6));
+            bar.setPadding(0, ui.dp(2), 0, ui.dp(8));
         back = ui.label("", black, 14, ink);
         back.setBackground(ui.choices(false));
         back.setGravity(Gravity.CENTER);
@@ -105,8 +105,8 @@ final class SoloPage extends LinearLayout {
         path.setEllipsize(TextUtils.TruncateAt.START);
         trail.addView(path, -1, -2);
         title = ui.label(m.currentTitle, display, 26, ink);
+        title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
-        title.setMaxLines(2);
         title.setAccessibilityHeading(true);
         if (!game)
             trail.addView(title, -1, -2);
@@ -317,7 +317,7 @@ final class SoloPage extends LinearLayout {
         int pad = compact ? ui.dp(14) : small ? ui.dp(23) : Math.min(w / 13, ui.dp(62));
         int width = Math.min(w - 2 * pad, ui.dp(960));
         boolean handheld = h > w * 1.04f && h > ui.dp(510);
-        int head = ui.dp(game ? small || handheld ? 52 : 60 : small ? 58 : handheld ? 68 : 74);
+        int head = ui.dp(game ? small || handheld ? 52 : 60 : small ? 56 : handheld ? 60 : 70);
         int tail = ui.dp(handheld ? 68 : small ? 9 : 16);
         int story = game ? (handheld ? Math.min(ui.dp(172), (h - head - tail) * 28 / 100)
                 : Math.min(ui.dp(168), (h - head - tail) * 34 / 100)) : 0;

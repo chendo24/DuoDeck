@@ -1,5 +1,16 @@
 # Onderzoek DuoDeck
 
+## Versie 2.8.1
+
+### Telefoon-insets, volledige knoppenaudit & productiekwaliteit
+
+Na praktijkfeedback op een echte Android-telefoon (`media_1798034077126_26a57c82.jpg`) is een volledige UI-, inset- en knoppenaudit uitgevoerd op telefoon, landschap en Retroid Pocket Duo:
+
+- **Geen lege beige balk meer onder de onderste navigatiebalk**: op echte telefoons met Android gebaren- of 3-knopsnavigatie past `DeckView.safe()` `paddingBottom` toe voor de systeem-insets, waardoor het canvas onder de witte `80dp` Material 3-dock voorheen de beige achtergrond (`bg`) liet doorschemeren. `DeckView.onDraw()` schildert de `surface`-dock en `1dp`-bovenlijn nu full-bleed vanaf `fullH - getPaddingBottom() - 82 * scale` tot `fullH`, en `Main.fullscreen()` houdt de statusbalkiconen altijd wit op de rode/donkere kopbalk terwijl de navigatiebalk-pil donker blijft op de lichte dock.
+- **Werkende `Bronnen`-knop op de spelpagina (`Store.sourcesSheet()`)**: voorheen riep de `Bronnen`-knop op `StoreDetail` `Store.alternatives()` aan, wat op telefoons met één uitgave stilzwijgend niets deed omdat `Store.show()` in `pureTouchStore`-modus het oude label verborg. `Store.sourcesSheet()` opent nu altijd het directe actieblad **Bronnen voor dit spel** (actieve bron & bestand, *Andere uitgaven zoeken* met live status-toast, *Bronnen beheren & toevoegen* en *Eigen magnet of link gebruiken*). Daarnaast opent *Opslagmap* in *Over dit spel* direct `m.folderGuide(...)` zodra er nog geen hoofdmap is gekozen.
+- **Uniforme marges, ritme & gelijke knoppen (`SoloGrid` + `ChipBar`)**: één vaste zijmarge (`edge = min(w * 0.032, 14)`) lijnt `DuoDeck`, `ChipBar` (`setEdgePx`), de `Stap 1/2` / `Stap 2/2`-banner, de sub-balk en de kaarten exact op elkaar uit met `8`-unit ritme. De `+`-knop gebruikt nu exact dezelfde hoogte (`36`) en afronding (`12`) als het zoekveld; **`[▦ | ☰]`** (`64 × 32`) en **`Filter ▾`** (`74 × 32`) zijn gelijke `surface`-pillen met `10`-radius rand; en enkel-scherm landschap plaatst de spellentelling (`58 spellen · 1 / 8 +`) rustig onderin naast de paginastippen.
+- **Overige audit-fixes**: `Browser.letters()` geeft nu `scroll = true` door zodat de `A–Z`-sprong `TouchShelf` op telefoons echt meescrolt; `Sheets.style()` rekt verticaal gestapelde 3-knopsdialogen op smalle telefoons netjes naar `MATCH_PARENT` bij `48dp`; `SoloPage` houdt de `!game`-kop strak op één regel (`setSingleLine(true)`) boven de Super Famicom-streep; en `Main.loadMoreBlue()` controleert bij aankomst van pagina 2 nu ook `sources.contains(blue) && enabled(blue)` zodat een uitgeschakelde of verwijderde bron nooit meer door een laat netwerkantwoord kan terugkomen.
+
 ## Versie 2.8.0
 
 ### Dynamische schermweergave (`Raster` / `Rij`) voor Retroid Pocket Duo & Android

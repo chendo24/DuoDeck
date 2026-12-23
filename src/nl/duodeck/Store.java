@@ -120,11 +120,13 @@ final class Store {
         if (!id.isEmpty() && seen.add(id))
             offers.add(g);
     }
+    boolean userSearched;
     void result(List<Game> hits, String failed, int gen) {
         if (m.store != this || gen != request || Main.live != m)
             return;
         if (failed != null)
             missed.add(failed);
+        int before = offers.size();
         for (Game g : hits)
             if (g.available() && !g.unsupported()
                     && (g.system.equals(base.system) || g.system.equals(Systems.UNKNOWN))
@@ -138,7 +140,17 @@ final class Store {
                         -> g.ref != null                              ? 0
                                 : g.indexer != null && g.indexer.news ? 2
                                                                       : 1));
+            boolean notifyUser = userSearched;
+            userSearched = false;
             refresh();
+            if (notifyUser) {
+                if (offers.size() > before && offers.size() > 1 && visible())
+                    versions();
+                else if (offers.size() > before)
+                    m.toast("Nieuwe uitgave gevonden!");
+                else
+                    m.toast("Geen andere uitgave gevonden in je actieve bronnen.");
+            }
         }
     }
     void select(Game offer) {
@@ -437,9 +449,40 @@ final class Store {
         if (offers.size() > 1)
             versions();
         else {
+            userSearched = true;
+            m.toast("Zoeken in actieve bronnen…");
             query();
             show();
         }
+    }
+    void sourcesSheet() {
+        if (offers.size() > 1) {
+            versions();
+            return;
+        }
+        List<String> opts = new ArrayList<>();
+        List<Runnable> acts = new ArrayList<>();
+        if (selected != null) {
+            opts.add("Actieve bron   ·   " + provider(selected) + "\n"
+                    + (fileLine().isEmpty() ? "Klaar voor download via TorBox." : fileLine()));
+            acts.add(() -> m.confirm("Actieve uitgave",
+                    base.title + "\nBron: " + provider(selected)
+                            + (fileLine().isEmpty() ? "" : "\nBestand: " + fileLine())
+                            + "\n\nAlle bestanden worden veilig opgehaald via TorBox.",
+                    "Sluiten", () -> {}));
+        }
+        if (hasSources()) {
+            opts.add("Andere uitgaven zoeken\nDoorzoek BlueRoms en je gekoppelde indexers op alternatieve versies.");
+            acts.add(this::alternatives);
+        }
+        opts.add("Bronnen beheren & toevoegen\nBekijk BlueRoms of voeg Torznab, Prowlarr of Newznab toe.");
+        acts.add(m::sourcesMenu);
+        if (!Systems.UNKNOWN.equals(base.system) && Systems.hasFolder(base.system)) {
+            opts.add("Eigen magnet of link gebruiken\nDownload dit spel via je eigen magnet-, torrent- of HTTPS-link.");
+            acts.add(() -> m.manual(base.system));
+        }
+        m.page("Bronnen voor dit spel", opts, Collections.emptySet(),
+                i -> acts.get(i).run(), this::sourcesSheet);
     }
     void refresh() {
         if (!visible())

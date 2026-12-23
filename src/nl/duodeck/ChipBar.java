@@ -13,6 +13,13 @@ final class ChipBar extends HorizontalScrollView {
     final Main m;
     final LinearLayout strip;
     String signature = "";
+    int edgePx = -1;
+    void setEdgePx(int px) {
+        if (edgePx != px) {
+            edgePx = px;
+            signature = "";
+        }
+    }
     private static final List<String> PRIORITY = Arrays.asList(
             "DS", "3DS", "GBA", "GBC", "GB", "NES", "SNES", "N64", "GC",
             "Wii", "WiiU", "Switch", "PS1", "PS2", "PS3", "PSP", "Vita", "DC", "Saturn", "MD");
@@ -62,7 +69,7 @@ final class ChipBar extends HorizontalScrollView {
             return;
         signature = nextSig;
         strip.removeAllViews();
-        int pad = dp(10);
+        int pad = edgePx >= 0 ? Math.max(0, edgePx - dp(4)) : dp(10);
         strip.setPadding(pad, 0, pad, 0);
         View activeView = null;
 
@@ -104,7 +111,7 @@ final class ChipBar extends HorizontalScrollView {
     }
 
     LinearLayout.LayoutParams chipLp() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(40));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(36));
         lp.setMargins(dp(4), 0, dp(4), 0);
         return lp;
     }

@@ -1,4 +1,4 @@
-DuoDeck 2.8.0   •   Android en Retroid Pocket Duo
+DuoDeck 2.8.1   •   Android en Retroid Pocket Duo
 
 Installeer dist/DuoDeck.apk over je bestaande versie (of update in de app
 via Instellingen > Updates > Controleren op updates). Zo behoud je al je
@@ -10,23 +10,21 @@ met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
 de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
 Of kopieer dist/DuoDeck.apk via USB naar Downloads en open hem.
 
-Nieuw in 2.8.0
-- Dynamische schermweergave & 1-tik Raster / Rij-schakelaar: op het
-  onderscherm van de Retroid Pocket Duo nu 3 x 2 grote, goed leesbare
-  kaarten (ruim 4x groter) of 4 volle horizontale rijen onder elkaar.
-  Wissel met één tik op [Raster | Rij] in de bovenbalk of via
-  Instellingen > Beeld en bediening > Weergave (ook op enkel scherm en
-  telefoon).
-- Retroid Pocket Duo bovenscherm uitgebreid met live TorBox/ROM-map-pills
-  en 3 live gameplay-screenshots bij geopende BlueRoms-spellen; onderaan
-  een egale rode Download-knop met bestandsgrootte en live voortgang.
-- UI- en dialoogfixes: Sluiten-knop op lange meldingen nooit meer
-  afgesneden, ruime ademruimte onder elke kopbalk, geankerde Terug-balk
-  en schone update-notities zonder ruwe Markdown.
-- Verbeterde download-engine (live op TorBox getest): automatische
-  myitem-fallback bij lange ROM-bestandsnamen, BlueRoms-grootte-tolerantie,
-  snellere slimme polling, live MB/s snelheid, recente downloads-lijst en
-  automatische consolemap-hulp wanneer je een lege ROM-map kiest.
+Nieuw in 2.8.1
+- Geen lege balk meer onderaan op echte Android-telefoons met gebaren- of
+  3-knopsnavigatie: de witte navigatiebalk loopt nu strak door tot aan de
+  onderrand van het scherm, met witte statusbalk-iconen bovenin.
+- Werkende Bronnen-knop op elke spelpagina: opent "Bronnen voor dit spel"
+  met actieve bron, andere uitgaven zoeken (met live melding), bronnen
+  beheren/toevoegen en eigen magnet/link gebruiken.
+- Strakkere uitlijning en knoppen op telefoon en landschap: gelijke
+  marges voor kopbalk, consolechips, stappenbanner en kaarten; gelijke
+  [Raster | Rij]- en Filter-knoppen met rand; + knop op zoekbalk-hoogte;
+  rustige spellen-teller onderin op enkel-scherm landschap.
+- Volledige knoppen- & stabiliteitsaudit: A-Z lettersprong scrolt ook op
+  telefoon, 3-knopsdialogen op smalle schermen vullen netjes de volle
+  breedte, lange subpagina-koppen clippen nooit meer, en een lopende
+  BlueRoms-paginering wordt veilig genegeerd als de bron wordt gewijzigd.
 
 Aan de slag (in 2 simpele stappen)
 1. Tik op "Stap 1/2 · Log in bij TorBox" en log direct in binnen DuoDeck

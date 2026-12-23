@@ -37,13 +37,13 @@ final class SoloGrid {
         list = v.m.listView();
         narrow = w < 506;
         scroll = !gamepad && height > width * 1.04f;
-        target = Math.max(scroll ? 50 : 48, 48 * density / v.scale);
+        target = Math.max(scroll ? 54 : 48, 48 * density / v.scale);
         spacious = !list && narrow && shortShelf(width, height);
         setupVisible = showSetupBar();
-        top = scroll ? (setupVisible ? Math.max(182, target + 132) : Math.max(132, target + 82))
+        top = scroll ? (setupVisible ? Math.max(220, target + 166) : Math.max(156, target + 102))
                 : narrow ? Math.max(103, target * 2 + 5) : Math.max(55, target + 4);
-        bottom = h - (scroll ? 84 : narrow ? 114 : gamepad ? 96 : 86);
-        edge = scroll ? Math.min(w * .026f, 12) : Math.min(w * .028f, 20);
+        bottom = h - (scroll ? 82 : narrow ? 114 : gamepad ? 96 : 86);
+        edge = scroll ? Math.min(w * .032f, 14) : Math.min(w * .028f, 20);
         if (list) {
             v.cols = 1;
             column = w - edge * 2;
@@ -105,14 +105,14 @@ final class SoloGrid {
         Main m = v.m;
         boolean query = !m.query.isEmpty();
         if (scroll) {
-            float srcW = 44;
-            float brandEnd = Math.min(126, w * .32f);
+            float srcW = 38;
+            float brandEnd = Math.min(122, w * .32f);
             v.gridHit(0, 0, brandEnd, target, "DuoDeck · Naar Home", m::goHome);
             v.hasBanner = !m.banner().isEmpty();
             if (v.hasBanner) {
                 v.gridHit(brandEnd, 0, w - brandEnd, target, "Status · " + m.banner(), m::statusMenu);
             } else {
-                float sx = brandEnd + 4, sw = w - edge - srcW - 6 - sx;
+                float sx = brandEnd + 4, sw = w - edge - srcW - 8 - sx;
                 if (query) {
                     v.gridHit(sx, 0, Math.max(36, sw - 34), target, "Zoeken · " + m.query, m::search);
                     v.gridHit(sx + sw - 34, 0, 34, target, "Zoekopdracht wissen", () -> {
@@ -122,21 +122,22 @@ final class SoloGrid {
                 } else {
                     v.gridHit(sx, 0, sw, target, "Zoeken", m::search);
                 }
-                v.gridHit(w - edge - srcW, 0, srcW + edge, target, "Bronnen beheren", m::sourcesMenu);
+                v.gridHit(w - edge - srcW - 4, 0, srcW + edge + 4, target, "Bronnen beheren", m::sourcesMenu);
             }
             if (chipBar == null)
                 chipBar = new ChipBar(v.getContext(), m);
             if (chipBar.getParent() instanceof android.view.ViewGroup)
                 ((android.view.ViewGroup) chipBar.getParent()).removeView(chipBar);
             android.widget.FrameLayout.LayoutParams cp = new android.widget.FrameLayout.LayoutParams(
-                    v.oldW, Math.round(48 * v.scale));
-            cp.topMargin = Math.round((target + 3) * v.scale);
+                    v.oldW, Math.round(42 * v.scale));
+            cp.topMargin = Math.round((target + 8) * v.scale);
             v.addView(chipBar, cp);
+            chipBar.setEdgePx(Math.round(edge * v.scale));
             chipBar.sync();
             setupVisible = showSetupBar();
             if (setupVisible) {
                 int kind = setupChipKind();
-                v.gridHit(edge, target + 53, w - edge * 2, 48,
+                v.gridHit(edge, target + 58, w - edge * 2, 56,
                         kind == 1 ? "TorBox inloggen" : "Kies ROM-map",
                         () -> {
                             if (setupChipKind() == 1)
@@ -145,11 +146,15 @@ final class SoloGrid {
                                 m.folderGuide(null);
                         });
             }
-            float metaY = setupVisible ? target + 103 : target + 53;
-            float metaH = Math.max(26, top - metaY);
-            v.gridHit(w - edge - 134, metaY, 30, metaH, "Weergave: Raster", () -> m.setListView(false));
-            v.gridHit(w - edge - 104, metaY, 30, metaH, "Weergave: Rij", () -> m.setListView(true));
-            v.gridHit(w - edge - 70, metaY, 70 + edge, metaH, "Filter · " + v.filterName(), m::filterMenu);
+            float metaTop = setupVisible ? target + 122 : target + 58;
+            float metaH = 38;
+            float filterW = 74;
+            float filterLeft = w - edge - filterW;
+            float togW = 64;
+            float togLeft = filterLeft - 8 - togW;
+            v.gridHit(togLeft, metaTop, togW * .5f, metaH, "Weergave: Raster", () -> m.setListView(false));
+            v.gridHit(togLeft + togW * .5f, metaTop, togW * .5f, metaH, "Weergave: Rij", () -> m.setListView(true));
+            v.gridHit(filterLeft, metaTop, filterW + edge, metaH, "Filter · " + v.filterName(), m::filterMenu);
         } else {
             if (narrow || !query)
                 v.gridHit(0, 0, narrow ? infoX : Math.min(132, filterX), target, "DuoDeck · Naar Home", m::goHome);
@@ -239,35 +244,35 @@ final class SoloGrid {
         Main m = v.m;
         boolean query = !m.query.isEmpty();
         if (scroll) {
-            float y = target / 2;
-            brand(c, edge + 2, y, .90f);
-            float srcW = 44;
-            float brandEnd = Math.min(126, w * .32f);
+            float y = (target - 2.4f) * .5f;
+            brand(c, edge, y, .88f);
+            float srcW = 38;
+            float brandEnd = Math.min(122, w * .32f);
             if (v.hasBanner) {
                 boolean err = m.job == null && !m.errors.isEmpty() && m.notice.isEmpty();
                 int col = err ? night ? 0xfffcd34d : 0xff92400e : tint;
-                RectF sBox = new RectF(brandEnd, y - 19, w - edge, y + 19);
-                c.drawRoundRect(sBox, 14, 14, fill(err ? night ? 0xff42281a : 0xfffff4d7 : surface));
-                stroke(c, sBox, 14, 1f, err ? night ? 0xffb45309 : GOLD : border);
-                icon(c, m.job == null ? "info" : "download", brandEnd + 18, y, 16, col);
+                RectF sBox = new RectF(brandEnd, y - 18, w - edge, y + 18);
+                c.drawRoundRect(sBox, 12, 12, fill(err ? night ? 0xff42281a : 0xfffff4d7 : surface));
+                stroke(c, sBox, 12, 1f, err ? night ? 0xffb45309 : GOLD : border);
+                icon(c, m.job == null ? "info" : "download", brandEnd + 17, y, 16, col);
                 String message = m.banner();
                 if (message.startsWith("↓"))
                     message = message.substring(1).trim();
-                text(c, message, brandEnd + 33, Transfer.current == null ? y : y - 4, 11.5f,
-                        sBox.width() - 42, ink, bold, false);
+                text(c, message, brandEnd + 32, Transfer.current == null ? y : y - 4, 11.5f,
+                        sBox.width() - 40, ink, bold, false);
                 if (Transfer.current != null) {
-                    pill(c, brandEnd + 33, y + 8, sBox.width() - 48, 3, 2, button);
-                    pill(c, brandEnd + 33, y + 8, (sBox.width() - 48) * Transfer.current.progress / 100f, 3, 2, tint);
+                    pill(c, brandEnd + 32, y + 8, sBox.width() - 46, 3, 2, button);
+                    pill(c, brandEnd + 32, y + 8, (sBox.width() - 46) * Transfer.current.progress / 100f, 3, 2, tint);
                 }
             } else {
-                float sx = brandEnd + 4, sw = w - edge - srcW - 6 - sx;
-                RectF qBox = new RectF(sx, y - 19, sx + sw, y + 19);
-                c.drawRoundRect(qBox, 14, 14, fill(night ? 0xff1b2438 : WHITE));
+                float sx = brandEnd + 4, sw = w - edge - srcW - 8 - sx;
+                RectF qBox = new RectF(sx, y - 18, sx + sw, y + 18);
+                c.drawRoundRect(qBox, 12, 12, fill(night ? 0xff1b2438 : WHITE));
                 if (night)
-                    stroke(c, qBox, 14, 1f, query ? tint : 0xff2b3854);
-                icon(c, "search", sx + 15, y, 16, tint);
-                text(c, query ? m.query : "Zoek een spel…", sx + 31, y, 13f,
-                        query ? sw - 62 : sw - 40, query ? ink : soft, bold, false);
+                    stroke(c, qBox, 12, 1f, query ? tint : 0xff2b3854);
+                icon(c, "search", sx + 15, y, 15.5f, tint);
+                text(c, query ? m.query : "Zoek een spel…", sx + 30, y, 13f,
+                        query ? sw - 60 : sw - 38, query ? ink : soft, bold, false);
                 if (query) {
                     float cx = sx + sw - 18;
                     c.drawCircle(cx, y, 10, fill(button));
@@ -276,44 +281,52 @@ final class SoloGrid {
                     icon(c, "add", cx, y, 15, ink);
                     c.restore();
                 }
-                RectF sBtn = new RectF(w - edge - srcW, y - 19, w - edge, y + 19);
-                c.drawRoundRect(sBtn, 14, 14, fill(night ? 0xff2e141d : 0x29ffffff));
-                stroke(c, sBtn, 14, 1f, night ? 0xff7f2330 : 0x55ffffff);
-                icon(c, "add", sBtn.centerX(), y, 19, WHITE);
+                RectF sBtn = new RectF(w - edge - srcW, y - 18, w - edge, y + 18);
+                c.drawRoundRect(sBtn, 12, 12, fill(night ? 0xff2e141d : 0x2effffff));
+                stroke(c, sBtn, 12, 1.1f, night ? 0xff7f2330 : 0x5cffffff);
+                icon(c, "add", sBtn.centerX(), y, 18, WHITE);
             }
             if (setupVisible) {
                 int kind = setupChipKind();
-                RectF bar = new RectF(edge, target + 53, w - edge, target + 101);
+                RectF bar = new RectF(edge, target + 58, w - edge, target + 114);
                 int bg = kind == 1 ? (night ? 0xff221c3a : 0xffede9fe) : (night ? 0xff352812 : 0xfffef3c7);
                 int st = kind == 1 ? (night ? 0xff6d5bd0 : 0xffc4b5fd) : (night ? 0xffb45309 : GOLD);
                 int ac = kind == 1 ? 0xff6d5bd0 : 0xffd97706;
                 c.drawRoundRect(bar, 14, 14, fill(bg));
                 stroke(c, bar, 14, 1.2f, st);
-                RectF med = new RectF(bar.left + 8, bar.centerY() - 16, bar.left + 40, bar.centerY() + 16);
+                RectF med = new RectF(bar.left + 10, bar.centerY() - 18, bar.left + 46, bar.centerY() + 18);
                 c.drawRoundRect(med, 10, 10, fill(ac));
-                icon(c, kind == 1 ? "box" : "folder", med.centerX(), med.centerY(), 18, WHITE);
-                RectF cta = new RectF(bar.right - 86, bar.centerY() - 15, bar.right - 8, bar.centerY() + 15);
+                icon(c, kind == 1 ? "box" : "folder", med.centerX(), med.centerY(), 19, WHITE);
+                RectF cta = new RectF(bar.right - 88, bar.centerY() - 17, bar.right - 10, bar.centerY() + 17);
                 c.drawRoundRect(cta, 10, 10, fill(ac));
                 text(c, kind == 1 ? "Inloggen ›" : "Kiezen ›", cta.centerX(), cta.centerY(),
-                        11.5f, 70, WHITE, black, true);
+                        12f, 70, WHITE, black, true);
                 float textX = med.right + 10;
                 float textW = cta.left - textX - 8;
                 text(c, kind == 1 ? "Stap 1/2 · Log in bij TorBox" : "Stap 2/2 · Kies je ROM-map",
-                        textX, bar.centerY() - 7, 13.2f, textW, ink, black, false);
+                        textX, bar.centerY() - 8, 13.4f, textW, ink, black, false);
                 text(c, kind == 1 ? "Eenmalig koppelen · direct in DuoDeck"
                                   : "Mappen worden automatisch aangemaakt",
-                        textX, bar.centerY() + 8, 11f, textW, soft, body, false);
+                        textX, bar.centerY() + 8.5f, 11.2f, textW, soft, body, false);
             }
-            float metaY = (setupVisible ? target + 103 + top : target + 53 + top) / 2f;
+            float metaTop = setupVisible ? target + 122 : target + 58;
+            float metaY = metaTop + 19f;
+            float filterW = 74;
+            float filterLeft = w - edge - filterW;
+            float togW = 64;
+            float togLeft = filterLeft - 8 - togW;
             int total = m.rows.size();
             String scopeLabel = Systems.entries.containsKey(m.filter) ? Systems.label(m.filter) : v.filterName();
             String infoLine = ("Alles".equals(m.filter) ? "" : scopeLabel + "  ·  ")
                     + String.format(Locale.forLanguageTag("nl-NL"), "%,d", total)
                     + (total == 1 ? " spel" : " spellen")
                     + (m.canLoadMoreBlue() ? " +" : "");
-            text(c, infoLine, edge + 4, metaY, 12.5f, w - edge * 2 - 142, soft, bold, false);
-            viewToggle(c, new RectF(w - edge - 134, metaY - 12, w - edge - 76, metaY + 12), list, false);
-            text(c, "Filter ▾", w - edge - 30, metaY, 13f, 64, tint, black, true);
+            text(c, infoLine, edge, metaY, 12.8f, Math.max(40f, togLeft - edge - 10), soft, bold, false);
+            viewToggle(c, new RectF(togLeft, metaY - 16, togLeft + togW, metaY + 16), list, false);
+            RectF filterPill = new RectF(filterLeft, metaY - 16, w - edge, metaY + 16);
+            c.drawRoundRect(filterPill, 10, 10, fill(surface));
+            stroke(c, filterPill, 10, 1f, border);
+            text(c, "Filter ▾", filterPill.centerX(), metaY, 12.5f, filterW - 10, tint, black, true);
             return;
         }
         float y = narrow ? target / 2 : filterY;
@@ -598,12 +611,16 @@ final class SoloGrid {
             int span = Math.min(pages, 7);
             int pos = v.page() - Math.max(0, Math.min(pages - span, v.page() - 3));
             float y = (bottom + navY - 29) / 2;
-            String pageText = (v.page() + 1) + " / " + pages + (m.canLoadMoreBlue() ? " +" : "");
+            String pageText = (!scroll && !v.hasBanner
+                    ? String.format(Locale.forLanguageTag("nl-NL"), "%,d", m.rows.size())
+                            + (m.rows.size() == 1 ? " spel  ·  " : " spellen  ·  ")
+                    : "")
+                    + (v.page() + 1) + " / " + pages + (m.canLoadMoreBlue() ? " +" : "");
             if (v.hasBanner || narrow)
-                text(c, pageText, w / 2, y, 11.5f, 92, soft, black, true);
+                text(c, pageText, w / 2, y, 11.5f, 136, soft, black, true);
             else {
-                text(c, pageText, w / 2 + 60, y, 11.5f, 76, soft, black, true);
-                float x = w / 2 - 5 * span - 25;
+                text(c, pageText, w / 2 + 82, y, 11.5f, 146, soft, black, true);
+                float x = w / 2 - 5 * span - 42;
                 for (int i = 0; i < span; i++) {
                     if (i == pos) {
                         pill(c, x - 2, y - 2.4f, 16, 4.8f, 3, tint);

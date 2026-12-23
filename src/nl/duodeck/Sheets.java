@@ -388,6 +388,17 @@ final class Sheets {
             grp.post(() -> {
                 if (!d.isShowing())
                     return;
+                if (grp instanceof LinearLayout
+                        && ((LinearLayout) grp).getOrientation() == LinearLayout.VERTICAL) {
+                    for (int bi = -3; bi < 0; bi++) {
+                        Button b = d.getButton(bi);
+                        if (b != null && b.getVisibility() == View.VISIBLE && b.getLayoutParams() != null
+                                && b.getLayoutParams().width != ViewGroup.LayoutParams.MATCH_PARENT) {
+                            b.getLayoutParams().width = ViewGroup.LayoutParams.MATCH_PARENT;
+                            b.requestLayout();
+                        }
+                    }
+                }
                 int want = Math.max(dp(78), grp.getMeasuredHeight());
                 if (pnl.getMinimumHeight() < want) {
                     pnl.setMinimumHeight(want);

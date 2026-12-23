@@ -367,6 +367,11 @@ final class DeckView extends FrameLayout {
             scanlines(c, 0, 0, fullW, bandH, Math.max(3f, 2.5f * scale), 0x16000000);
             float sh = Math.max(3f, 2.4f * scale);
             famicomStripe(c, 0, bandH - sh, fullW, sh);
+            if (solo.scroll) {
+                float dockTop = fullH - getPaddingBottom() - 82f * scale;
+                c.drawRect(0, dockTop, fullW, fullH, fill(surface));
+                c.drawRect(0, dockTop, fullW, dockTop + Math.max(1f, scale), fill(border));
+            }
         } else if (mode == 1)
             Showcase.backdrop(c, m.game(), fullW, fullH, fullW < fullH * 1.28f);
         else
