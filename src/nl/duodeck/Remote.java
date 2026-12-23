@@ -38,6 +38,14 @@ final class Remote extends FrameLayout {
     ScrollView topScroll;
     EditText activeEdit;
 
+    // Controller-navigable tactile keyboard state (for Duo Search & text inputs)
+    final List<List<TextView>> kbGrid = new ArrayList<>();
+    LinearLayout kbBox;
+    TextView kbPreview;
+    android.text.TextWatcher kbWatcher;
+    int kbRow = -1, kbCol = 0, kbMode = 0;
+    boolean kbSearch;
+
     // Bespoke Store Command Deck state (active when viewing a game detail page on Duo)
     boolean storeDeck;
     int storeSlot = 0; // 0 = Hero CTA, 1 = Favoriet, 2 = Bronnen/Spelinfo, 3 = Map & opties
@@ -370,7 +378,8 @@ final class Remote extends FrameLayout {
                     String action = parts[0].replace("＋   ", "").replace("☆   ", "").replace("★   ", "");
                     boolean choice = Main.live != null
                             && ("Zichtbare platformen".equals(Main.live.currentTitle)
-                                    || "Bronnen".equals(Main.live.currentTitle))
+                                    || "Bronnen".equals(Main.live.currentTitle)
+                                    || "Sorteren & filteren".equals(Main.live.currentTitle))
                             && (action.endsWith("   ·   Aan") || action.endsWith("   ·   Uit"));
                     boolean on = choice && action.endsWith("   ·   Aan");
                     String headline = choice ? action.split("   ·   ", 2)[0] : action;
@@ -479,10 +488,14 @@ final class Remote extends FrameLayout {
             header.setText(Main.live.nav.trail(Main.live.nav.page, true));
             String title = Main.live.currentTitle;
             TextView mid = label(title.startsWith("Zoek") ? "Voer je zoekopdracht in."
-                            : title.contains("TorBox")
+                            : "Inloggen bij TorBox".equals(title)
                             ? "Open TorBox Instellingen of plak je API-sleutel boven."
+                            : title.startsWith("TorBox-account gecontroleerd")
+                            ? "Je TorBox-account is actief en klaar voor gebruik."
+                            : title.startsWith("TorBox-controle")
+                            ? "Controleer je verbinding of koppel je sleutel opnieuw."
                             : title.equals("Welkom bij DuoShop")
-                            ? "BlueRoms staat klaar. Koppel één keer je TorBox-sleutel."
+                            ? "Koppel één keer je TorBox-sleutel om direct te downloaden."
                             : title.equals("Bronnen controleren") || title.equals("BlueRoms")
                             ? "Je voegt alleen de lijst toe. Een spel download je zelf vanuit de winkel."
                             : title.startsWith("Lokaal") ? "Controleer de map en bestandsnaam boven."
@@ -568,13 +581,21 @@ final class Remote extends FrameLayout {
                     buttonFocus = 0;
             }
         } else if (!actionOrder.isEmpty()) {
-            // Confirm / info / input dialogs on Duo own deterministic button focus (never leak to Presentation!).
-            int def = actionOrder.size() - 1;
-            String lastTxt = actionOrder.get(def).getText().toString();
-            if (actionOrder.size() > 1 && ("Verwijderen".equals(lastTxt)
-                    || "Loskoppelen".equals(lastTxt) || "Wissen".equals(lastTxt)))
-                def = 0;
-            buttonFocus = def;
+            // If an on-screen controller keyboard is active, start focus right on the keyboard (Q)!
+            if (activeEdit != null && !kbGrid.isEmpty()) {
+                buttonFocus = -1;
+                kbRow = Math.min(1, kbGrid.size() - 1);
+                kbCol = 0;
+                updateKbHighlights();
+            } else {
+                // Confirm / info dialogs on Duo own deterministic button focus (never leak to Presentation!).
+                int def = actionOrder.size() - 1;
+                String lastTxt = actionOrder.get(def).getText().toString();
+                if (actionOrder.size() > 1 && ("Verwijderen".equals(lastTxt)
+                        || "Loskoppelen".equals(lastTxt) || "Wissen".equals(lastTxt)))
+                    def = 0;
+                buttonFocus = def;
+            }
         }
         Motion.noFocusHighlight(this);
         listener = (before, after) -> focus();
@@ -682,7 +703,9 @@ final class Remote extends FrameLayout {
         int heroBg = isProgress ? surface : isSaved ? OK : isDownload ? SEA : (night ? 0xff1b2438 : surface);
         boolean solidHero = isSaved || isDownload;
         if (heroHot)
-            hero.setBackground(focusFrame(heroBg, 15, solidHero ? GOLD : tint, WHITE));
+            hero.setBackground(focusFrame(heroBg, 15,
+                    night ? WHITE : (solidHero ? 0xff0f172a : SEA),
+                    night ? 0xff0c111d : WHITE));
         else {
             GradientDrawable heroShape = round(heroBg, 15);
             heroShape.setStroke(dp(1), solidHero ? heroBg : border);
@@ -782,7 +805,9 @@ final class Remote extends FrameLayout {
             int tileBg = hot ? (night ? 0xff2b161c : 0xfffff1f2)
                     : (i == 0 && starred ? (night ? 0xff24131c : 0xfffff5f7) : surface);
             if (hot)
-                tile.setBackground(focusFrame(tileBg, 14, GOLD, tint));
+                tile.setBackground(focusFrame(tileBg, 14,
+                        night ? WHITE : SEA,
+                        night ? 0xff0c111d : WHITE));
             else {
                 GradientDrawable shape = round(tileBg, 14);
                 shape.setStroke(dp(1), i == 0 && starred ? 0xfff43f5e : border);
@@ -907,10 +932,123 @@ final class Remote extends FrameLayout {
         if (!valid())
             return false;
         int k = e.getKeyCode();
-        // Controller shortcut X on game detail screen opens cinematic MediaLightbox directly!
-        if (storeDeck && k == KeyEvent.KEYCODE_BUTTON_X) {
-            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && Main.live != null)
-                MediaLightbox.openForGame(Main.live, Main.live.currentGame);
+        Main m = Main.live;
+        // Controller shortcut (X in Retro mode, Y in Xbox mode) on game detail screen opens MediaLightbox!
+        if (storeDeck && m != null && m.controls.isMediaKey(k)) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0)
+                MediaLightbox.openForGame(m, m.currentGame);
+            return true;
+        }
+        // Controller-first tactile keyboard handling (full 2D D-pad + L1/Y/X backspace + R1 space + Start submit!)
+        if (choices == null && !storeDeck && activeEdit != null && !kbGrid.isEmpty()) {
+            boolean isKbDpad = k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN
+                    || k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT;
+            boolean isKbConfirm = k == KeyEvent.KEYCODE_BUTTON_A || k == KeyEvent.KEYCODE_DPAD_CENTER;
+            boolean isKbSubmit = k == KeyEvent.KEYCODE_ENTER || k == KeyEvent.KEYCODE_BUTTON_START;
+            boolean isKbBacksp = k == KeyEvent.KEYCODE_BUTTON_L1
+                    || (m != null && m.controls.isFavKey(k));
+            boolean isKbSpace = k == KeyEvent.KEYCODE_BUTTON_R1;
+            if (!isKbDpad && !isKbConfirm && !isKbSubmit && !isKbBacksp && !isKbSpace)
+                return false;
+            if (e.getAction() != KeyEvent.ACTION_DOWN)
+                return true;
+            if ((isKbConfirm || isKbSubmit) && e.getRepeatCount() > 0)
+                return true;
+            if (isKbSubmit) {
+                Button pos = dialog.getButton(-1);
+                if (pos != null && pos.getVisibility() == VISIBLE) {
+                    Motion.haptic(this, true);
+                    if (m != null) m.playSfx(SoundEngine.SELECT);
+                    pos.performClick();
+                }
+                return true;
+            }
+            if (isKbBacksp) {
+                applyKbChar(activeEdit, "⌫", kbMode, kbSearch);
+                flashKbSpecial("⌫");
+                Motion.haptic(this, true);
+                if (m != null) m.playSfx(SoundEngine.BACK);
+                return true;
+            }
+            if (isKbSpace) {
+                applyKbChar(activeEdit, "␣", kbMode, kbSearch);
+                flashKbSpecial("␣");
+                Motion.haptic(this, true);
+                if (m != null) m.playSfx(SoundEngine.MOVE);
+                return true;
+            }
+            if (isKbConfirm) {
+                if (buttonFocus >= 0 && buttonFocus < actionOrder.size()) {
+                    Motion.haptic(this, true);
+                    Button target = actionOrder.get(buttonFocus);
+                    if (m != null) m.playSfx(target == dialog.getButton(-2) ? SoundEngine.BACK : SoundEngine.SELECT);
+                    target.performClick();
+                } else if (kbRow >= 0 && kbRow < kbGrid.size()
+                        && kbCol >= 0 && kbCol < kbGrid.get(kbRow).size()) {
+                    kbGrid.get(kbRow).get(kbCol).performClick();
+                }
+                return true;
+            }
+            if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                int delta = k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1;
+                if (buttonFocus >= 0 && !actionOrder.isEmpty()) {
+                    buttonFocus = Math.floorMod(buttonFocus + delta, actionOrder.size());
+                    Motion.haptic(this, false);
+                    if (m != null) m.playSfx(SoundEngine.MOVE);
+                    focus();
+                } else if (kbRow >= 0 && kbRow < kbGrid.size()) {
+                    int len = kbGrid.get(kbRow).size();
+                    kbCol = Math.floorMod(kbCol + delta, len);
+                    Motion.haptic(this, false);
+                    if (m != null) m.playSfx(SoundEngine.MOVE);
+                    updateKbHighlights();
+                }
+                return true;
+            }
+            if (k == KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (buttonFocus >= 0)
+                    return true;
+                if (kbRow < 0)
+                    kbRow = 0;
+                int curLen = kbGrid.get(kbRow).size();
+                if (kbRow + 1 < kbGrid.size()) {
+                    int nextLen = kbGrid.get(kbRow + 1).size();
+                    kbCol = projectCol(kbCol, curLen, nextLen);
+                    kbRow++;
+                    Motion.haptic(this, false);
+                    if (m != null) m.playSfx(SoundEngine.MOVE);
+                    updateKbHighlights();
+                } else if (!actionOrder.isEmpty()) {
+                    buttonFocus = projectCol(kbCol, curLen, actionOrder.size());
+                    Motion.haptic(this, false);
+                    if (m != null) m.playSfx(SoundEngine.MOVE);
+                    updateKbHighlights();
+                    focus();
+                }
+                return true;
+            }
+            if (k == KeyEvent.KEYCODE_DPAD_UP) {
+                if (buttonFocus >= 0) {
+                    int fromIdx = buttonFocus;
+                    int fromLen = Math.max(1, actionOrder.size());
+                    buttonFocus = -1;
+                    kbRow = kbGrid.size() - 1;
+                    kbCol = projectCol(fromIdx, fromLen, kbGrid.get(kbRow).size());
+                    Motion.haptic(this, false);
+                    if (m != null) m.playSfx(SoundEngine.MOVE);
+                    focus();
+                    updateKbHighlights();
+                } else if (kbRow > 0) {
+                    int curLen = kbGrid.get(kbRow).size();
+                    int prevLen = kbGrid.get(kbRow - 1).size();
+                    kbCol = projectCol(kbCol, curLen, prevLen);
+                    kbRow--;
+                    Motion.haptic(this, false);
+                    if (m != null) m.playSfx(SoundEngine.MOVE);
+                    updateKbHighlights();
+                }
+                return true;
+            }
             return true;
         }
         boolean isDpad = k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN
@@ -924,8 +1062,7 @@ final class Remote extends FrameLayout {
         if (isConfirm && e.getRepeatCount() > 0)
             return true;
 
-        Main m = Main.live;
-        // 1. Confirmation / Info / Release-notes / Text-input dialogs (no ListView)
+        // 1. Confirmation / Info / Release-notes dialogs (no ListView)
         if (choices == null && !storeDeck) {
             if (isConfirm) {
                 if (activeEdit != null && k == KeyEvent.KEYCODE_ENTER) {
@@ -1251,67 +1388,259 @@ final class Remote extends FrameLayout {
             m.primary.getChildAt(0).invalidate();
     }
 
-    /** Only keystrokes travel to the primary field. No copy of the value on the companion. */
+    private static int projectCol(int col, int fromLen, int toLen) {
+        if (fromLen <= 1 || toLen <= 1)
+            return 0;
+        float ratio = (col + 0.5f) / fromLen;
+        return Math.max(0, Math.min(toLen - 1, Math.round(ratio * toLen - 0.5f)));
+    }
+
+    private void applyKbChar(EditText edit, String k, int mode, boolean search) {
+        android.text.Editable value = edit.getText();
+        int start = Math.max(0, edit.getSelectionStart()),
+            end = Math.max(start, edit.getSelectionEnd());
+        if (k.equals("×"))
+            value.clear();
+        else if (k.equals("⌫")) {
+            if (end > start)
+                value.delete(start, end);
+            else if (start > 0)
+                value.delete(Character.offsetByCodePoints(value, start, -1), start);
+        } else if (value.length() < (search ? 80 : 8192))
+            value.replace(start, end,
+                    k.equals("␣")       ? " "
+                            : mode == 0 ? k.toLowerCase(Locale.ROOT)
+                                        : k);
+    }
+
+    private void updateKbPreview() {
+        if (kbPreview == null || activeEdit == null)
+            return;
+        CharSequence raw = activeEdit.getText();
+        String s = raw == null ? "" : raw.toString();
+        if (s.isEmpty()) {
+            kbPreview.setText(kbSearch ? "Typ met D-pad + A  of tik…" : "Voer tekst in…");
+            kbPreview.setTextColor(soft);
+        } else {
+            boolean secret = !kbSearch && (activeEdit.getInputType()
+                    & android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD) != 0;
+            String shown = secret ? s.replaceAll(".", "•") : s;
+            kbPreview.setText(shown + "▌");
+            kbPreview.setTextColor(ink);
+        }
+    }
+
+    private void styleKeycap(TextView tv, boolean focused, boolean flash, boolean special) {
+        if (tv == null)
+            return;
+        if (flash) {
+            GradientDrawable bg = round(SEA, 10);
+            bg.setStroke(dp(1.8f), WHITE);
+            tv.setBackground(bg);
+            tv.setTextColor(WHITE);
+            if (Motion.enabled()) {
+                tv.animate().cancel();
+                tv.animate().scaleX(0.90f).scaleY(0.90f).setDuration(45)
+                        .withEndAction(() -> tv.animate().scaleX(focused ? 1.07f : 1f)
+                                .scaleY(focused ? 1.07f : 1f).setDuration(140)
+                                .setInterpolator(Motion.SPRING).start())
+                        .start();
+            }
+            return;
+        }
+        if (focused) {
+            int fillCol = night ? 0xff3b1925 : 0xffffe8ec;
+            tv.setBackground(focusFrame(fillCol, 10,
+                    night ? WHITE : SEA, night ? 0xff0c111d : WHITE));
+            tv.setTextColor(night ? WHITE : SEA);
+            if (Motion.enabled()) {
+                tv.animate().cancel();
+                tv.animate().scaleX(1.07f).scaleY(1.07f)
+                        .setDuration(85).setInterpolator(Motion.STANDARD).start();
+            } else {
+                tv.setScaleX(1.07f);
+                tv.setScaleY(1.07f);
+            }
+        } else {
+            int fillCol = special
+                    ? (night ? 0xff222e4a : 0xffe4dfd3)
+                    : (night ? 0xff162036 : surface);
+            GradientDrawable bg = round(fillCol, 10);
+            bg.setStroke(dp(1f), special ? (night ? 0xff35466d : border) : border);
+            tv.setBackground(bg);
+            tv.setTextColor(special ? (night ? 0xffe2e8f0 : ink) : ink);
+            if (Motion.enabled()) {
+                tv.animate().cancel();
+                tv.animate().scaleX(1f).scaleY(1f)
+                        .setDuration(95).setInterpolator(Motion.STANDARD).start();
+            } else {
+                tv.setScaleX(1f);
+                tv.setScaleY(1f);
+            }
+        }
+    }
+
+    private static boolean isSpecialKey(Object tag) {
+        return "⌫".equals(tag) || "␣".equals(tag) || "×".equals(tag)
+                || "⚭".equals(tag) || "⇧".equals(tag) || "paste".equals(tag);
+    }
+
+    private void updateKbHighlights() {
+        for (int r = 0; r < kbGrid.size(); r++) {
+            List<TextView> row = kbGrid.get(r);
+            for (int c = 0; c < row.size(); c++) {
+                TextView tv = row.get(c);
+                boolean focused = buttonFocus < 0 && r == kbRow && c == kbCol;
+                styleKeycap(tv, focused, false, isSpecialKey(tv.getTag()));
+            }
+        }
+    }
+
+    private void flashKeycap(TextView tv, int r, int c) {
+        if (tv == null)
+            return;
+        boolean special = isSpecialKey(tv.getTag());
+        styleKeycap(tv, buttonFocus < 0 && r == kbRow && c == kbCol, true, special);
+        tv.postDelayed(() -> {
+            if (valid())
+                styleKeycap(tv, buttonFocus < 0 && r == kbRow && c == kbCol, false, special);
+        }, 130);
+    }
+
+    private void flashKbSpecial(String keyCode) {
+        for (int r = 0; r < kbGrid.size(); r++) {
+            List<TextView> row = kbGrid.get(r);
+            for (int c = 0; c < row.size(); c++) {
+                if (keyCode.equals(row.get(c).getTag())) {
+                    flashKeycap(row.get(c), r, c);
+                    return;
+                }
+            }
+        }
+    }
+
+    /** Controller-navigable tactile keyboard with live preview, dynamic hints, haptics & key-flash! */
     void keys(Context context, LinearLayout box, EditText edit, int mode, boolean search) {
+        kbBox = box;
+        kbMode = mode;
+        kbSearch = search;
+        kbGrid.clear();
         for (int idx = box.getChildCount() - 1; idx >= 0; idx--)
             if ("keys".equals(box.getChildAt(idx).getTag()))
                 box.removeViewAt(idx);
+
+        // Live preview bar + dynamic controller shortcuts right above keys
+        int insertAt = box.getChildCount();
+        // Keep the bottom footer row at the very end when rebuilding keys on mode switch (⇧ / !@#)
+        if (insertAt > 0 && !(box.getChildAt(insertAt - 1) instanceof TextView)
+                && box.getChildAt(insertAt - 1).getTag() == null && !actionOrder.isEmpty())
+            insertAt--;
+
+        LinearLayout bar = new LinearLayout(context);
+        bar.setTag("keys");
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(10), dp(4), dp(10), dp(4));
+        GradientDrawable barBg = round(night ? 0xff11192b : surface, 11);
+        barBg.setStroke(dp(1.2f), border);
+        bar.setBackground(barBg);
+
+        kbPreview = label("", soft, 14f);
+        kbPreview.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        kbPreview.setSingleLine(true);
+        kbPreview.setEllipsize(TextUtils.TruncateAt.START);
+        bar.addView(kbPreview, new LinearLayout.LayoutParams(0, -2, 1));
+
+        String favLbl = Main.live != null ? Main.live.controls.favLabel() : "Y";
+        TextView hint = label(favLbl + " ⌫ · R1 ␣ · Start ✓", soft, 10.5f);
+        hint.setTypeface(bold);
+        hint.setPadding(dp(8), 0, 0, 0);
+        bar.addView(hint, -2, -2);
+
+        LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(-1, dp(34));
+        barLp.bottomMargin = dp(4);
+        box.addView(bar, insertAt++, barLp);
+
+        if (kbWatcher != null)
+            edit.removeTextChangedListener(kbWatcher);
+        kbWatcher = new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            public void afterTextChanged(android.text.Editable s) {
+                updateKbPreview();
+            }
+        };
+        edit.addTextChangedListener(kbWatcher);
+        updateKbPreview();
+
         String[] letters = mode == 2
                 ? new String[] {"1234567890", ":/-_.~?@#%", "!$&+*=;(),'", "[]{}|^\\<>\"", "⇧␣⚭⌫×"}
                 : new String[] {"1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM", search ? "⌫␣×" : "⇧␣⚭⌫×"};
-        int n = box.getChildCount();
-        for (String line : letters) {
+        for (int rIdx = 0; rIdx < letters.length; rIdx++) {
+            String line = letters[rIdx];
             LinearLayout row = new LinearLayout(context);
             row.setTag("keys");
             row.setGravity(Gravity.CENTER);
-            box.addView(row, n++, new LinearLayout.LayoutParams(-1, 0, 1));
+            box.addView(row, insertAt++, new LinearLayout.LayoutParams(-1, 0, 1));
+            List<TextView> rowKeys = new ArrayList<>(line.length());
+            kbGrid.add(rowKeys);
+            final int rowNum = rIdx;
             for (int i = 0; i < line.length(); i++) {
+                final int colNum = i;
                 String k = line.substring(i, i + 1);
-                String title = k.equals("⌫") ? "⌫"
+                boolean isSpecial = k.equals("⌫") || k.equals("␣") || k.equals("×")
+                        || k.equals("⚭") || k.equals("⇧");
+                String title = k.equals("⌫") ? "⌫  Wis"
                         : k.equals("␣")      ? "Spatie"
-                        : k.equals("×")      ? "Wissen"
+                        : k.equals("×")      ? "Leeg"
                         : k.equals("⚭")      ? (mode == 2 ? "ABC" : "!@#")
                         : k.equals("⇧")      ? (mode == 1 ? "abc" : "ABC")
                                              : k;
                 if (!search && mode == 0 && k.matches("[A-Z]"))
                     title = k.toLowerCase(Locale.ROOT);
+                final TextView[] holder = new TextView[1];
                 TextView key = button(row, title, false, () -> {
+                    kbRow = rowNum;
+                    kbCol = colNum;
+                    buttonFocus = -1;
+                    Motion.haptic(holder[0], true);
                     if (Main.live != null)
-                        Main.live.playSfx(SoundEngine.MOVE);
+                        Main.live.playSfx(k.equals("⌫") || k.equals("×") ? SoundEngine.BACK : SoundEngine.MOVE);
                     if (k.equals("⇧") || k.equals("⚭")) {
-                        keys(context, box, edit, k.equals("⇧") ? (mode == 0 ? 1 : 0) : (mode == 2 ? 0 : 2),
-                                search);
+                        int nextMode = k.equals("⇧") ? (mode == 0 ? 1 : 0) : (mode == 2 ? 0 : 2);
+                        keys(context, box, edit, nextMode, search);
+                        kbRow = Math.min(rowNum, kbGrid.size() - 1);
+                        kbCol = Math.min(colNum, kbGrid.get(kbRow).size() - 1);
+                        updateKbHighlights();
                         return;
                     }
-                    android.text.Editable value = edit.getText();
-                    int start = Math.max(0, edit.getSelectionStart()),
-                        end = Math.max(start, edit.getSelectionEnd());
-                    if (k.equals("×"))
-                        value.clear();
-                    else if (k.equals("⌫")) {
-                        if (end > start)
-                            value.delete(start, end);
-                        else if (start > 0)
-                            value.delete(Character.offsetByCodePoints(value, start, -1), start);
-                    } else if (value.length() < (search ? 80 : 8192))
-                        value.replace(start, end,
-                                k.equals("␣")       ? " "
-                                        : mode == 0 ? k.toLowerCase(Locale.ROOT)
-                                                    : k);
+                    applyKbChar(edit, k, mode, search);
+                    flashKeycap(holder[0], rowNum, colNum);
                 });
+                holder[0] = key;
+                key.setTag(k);
                 LinearLayout.LayoutParams spec = (LinearLayout.LayoutParams) key.getLayoutParams();
                 spec.height = -1;
-                spec.setMargins(dp(2.5f), dp(2.5f), dp(2.5f), dp(2.5f));
+                spec.weight = k.equals("␣") ? 1.8f : isSpecial ? 1.15f : 1f;
+                spec.setMargins(dp(2.2f), dp(2.2f), dp(2.2f), dp(2.2f));
                 key.setLayoutParams(spec);
-                key.setTextSize(line.length() > 10 ? 13.5f : 15f);
+                key.setTextSize(line.length() > 10 ? 13f : isSpecial ? 13.5f : 15.5f);
+                styleKeycap(key, false, false, isSpecial);
+                rowKeys.add(key);
             }
         }
         if (!search) {
+            final int pasteRowIdx = kbGrid.size();
             LinearLayout row = new LinearLayout(context);
             row.setTag("keys");
             row.setGravity(Gravity.CENTER);
-            box.addView(row, n, new LinearLayout.LayoutParams(-1, 0, 1));
-            TextView paste = button(row, "Plakken", false, () -> {
+            box.addView(row, insertAt, new LinearLayout.LayoutParams(-1, 0, 1));
+            List<TextView> pasteRow = new ArrayList<>(1);
+            kbGrid.add(pasteRow);
+            final TextView[] pHolder = new TextView[1];
+            TextView paste = button(row, "Plakken uit klembord", false, () -> {
+                Motion.haptic(pHolder[0], true);
+                if (Main.live != null) Main.live.playSfx(SoundEngine.SELECT);
                 android.content.ClipboardManager clipboard =
                         Main.live.getSystemService(android.content.ClipboardManager.class);
                 android.content.ClipData clip = clipboard.getPrimaryClip();
@@ -1320,12 +1649,22 @@ final class Remote extends FrameLayout {
                 if (raw != null && raw.length() <= 8192) {
                     edit.setText(raw.toString().trim());
                     edit.setSelection(edit.length());
+                    flashKeycap(pHolder[0], pasteRowIdx, 0);
                 }
             });
+            pHolder[0] = paste;
+            paste.setTag("paste");
             LinearLayout.LayoutParams spec = (LinearLayout.LayoutParams) paste.getLayoutParams();
             spec.height = -1;
-            spec.setMargins(dp(2.5f), dp(2.5f), dp(2.5f), dp(2.5f));
+            spec.setMargins(dp(2.2f), dp(2.2f), dp(2.2f), dp(2.2f));
             paste.setLayoutParams(spec);
+            styleKeycap(paste, false, false, true);
+            pasteRow.add(paste);
+        }
+        if (kbRow >= 0) {
+            kbRow = Math.min(kbRow, kbGrid.size() - 1);
+            kbCol = Math.min(kbCol, kbGrid.get(kbRow).size() - 1);
+            updateKbHighlights();
         }
     }
 
@@ -1340,14 +1679,14 @@ final class Remote extends FrameLayout {
         focus();
     }
 
-    /** Luminous double-ring console focus drawable: gold outer glow + crisp white inner rim. */
-    private Drawable focusFrame(int fillColor, float radiusDp, int outerRing, int innerRing) {
+    /** Sleek luminous console focus frame: crisp outer ring + clean air-gap inset around the active surface. */
+    private Drawable focusFrame(int fillColor, float radiusDp, int outerRing, int gapColor) {
         GradientDrawable outer = round(outerRing, radiusDp);
-        GradientDrawable inner = round(innerRing, Math.max(4f, radiusDp - 2f));
-        GradientDrawable core = round(fillColor, Math.max(4f, radiusDp - 3.5f));
-        LayerDrawable layer = new LayerDrawable(new Drawable[] {outer, inner, core});
-        int o = dp(2.2f);
-        int in = dp(3.8f);
+        GradientDrawable gap = round(gapColor, Math.max(4f, radiusDp - 1.8f));
+        GradientDrawable core = round(fillColor, Math.max(4f, radiusDp - 3.0f));
+        LayerDrawable layer = new LayerDrawable(new Drawable[] {outer, gap, core});
+        int o = dp(2.0f);
+        int in = dp(3.3f);
         layer.setLayerInset(1, o, o, o, o);
         layer.setLayerInset(2, in, in, in, in);
         return layer;
@@ -1362,6 +1701,7 @@ final class Remote extends FrameLayout {
             v.setBackground(bg);
             v.setTextColor(night ? 0xff55647c : 0xff94a3b8);
             v.setAlpha(0.42f);
+            v.animate().cancel();
             v.setScaleX(1f);
             v.setScaleY(1f);
             return;
@@ -1369,10 +1709,22 @@ final class Remote extends FrameLayout {
         v.setAlpha(1f);
         if (focused) {
             int fillCol = isPrimary ? SEA : (night ? 0xff28385a : WHITE);
-            v.setBackground(focusFrame(fillCol, 13, GOLD, WHITE));
+            v.setBackground(focusFrame(fillCol, 13,
+                    night ? WHITE : (isPrimary ? 0xff0f172a : SEA),
+                    night ? 0xff0c111d : WHITE));
             v.setTextColor(isPrimary ? WHITE : (night ? WHITE : SEA));
-            v.setScaleX(1.03f);
-            v.setScaleY(1.03f);
+            if (Motion.enabled()) {
+                v.animate().cancel();
+                if (v.getScaleX() < 1.014f) {
+                    v.setScaleX(1.014f);
+                    v.setScaleY(1.014f);
+                }
+                v.animate().scaleX(1.028f).scaleY(1.028f)
+                        .setDuration(100).setInterpolator(Motion.STANDARD).start();
+            } else {
+                v.setScaleX(1.028f);
+                v.setScaleY(1.028f);
+            }
         } else {
             // Calm recessed matte surface so the FOCUSED button pops unmistakably on OLED & LCD!
             int fillCol = isPrimary
@@ -1385,8 +1737,14 @@ final class Remote extends FrameLayout {
             bg.setStroke(dp(1.2f), strokeCol);
             v.setBackground(bg);
             v.setTextColor(isPrimary ? (night ? 0xffffa6b0 : 0xffb91c1c) : (night ? 0xffcbd5e1 : ink));
-            v.setScaleX(1f);
-            v.setScaleY(1f);
+            if (Motion.enabled()) {
+                v.animate().cancel();
+                v.animate().scaleX(1f).scaleY(1f)
+                        .setDuration(120).setInterpolator(Motion.STANDARD).start();
+            } else {
+                v.setScaleX(1f);
+                v.setScaleY(1f);
+            }
         }
     }
 
@@ -1462,6 +1820,8 @@ final class Remote extends FrameLayout {
     }
 
     protected void onDetachedFromWindow() {
+        if (activeEdit != null && kbWatcher != null)
+            activeEdit.removeTextChangedListener(kbWatcher);
         if (choicesGlide != null)
             choicesGlide.cancel();
         ListView list = dialog.getListView();

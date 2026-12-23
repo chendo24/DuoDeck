@@ -38,12 +38,18 @@ final class Catalog {
             if (BlueRoms.is(type)) {
                 keys(j, "type name");
                 require(BlueRoms.NAME.equals(name), "Gebruik de officiële bronnaam.");
+            } else if (HexRom.is(type)) {
+                keys(j, "type name");
+                require(HexRom.NAME.equals(name), "Gebruik de officiële bronnaam.");
+            } else if (ConsoleRoms.is(type)) {
+                keys(j, "type name");
+                require(ConsoleRoms.NAME.equals(name), "Gebruik de officiële bronnaam.");
             } else if (Retrostic.is(type)) {
                 keys(j, "type name");
                 require(Retrostic.NAME.equals(name), "Gebruik de officiële bronnaam.");
-            } else if (ArchiveRoms.is(type)) {
+            } else if (Ps2Chd.is(type)) {
                 keys(j, "type name");
-                require(ArchiveRoms.NAME.equals(name), "Gebruik de officiële bronnaam.");
+                require(Ps2Chd.NAME.equals(name), "Gebruik de officiële bronnaam.");
             } else {
                 require(indexer(), "Deze bron wordt niet meer gebruikt.");
                 keys(j, "name type url");
@@ -56,28 +62,39 @@ final class Catalog {
             return type.equals("torznab") || type.equals("newznab");
         }
         boolean builtinRomSite() {
-            return BlueRoms.is(this) || Retrostic.is(this) || ArchiveRoms.is(this);
+            return BlueRoms.is(this) || HexRom.is(this) || ConsoleRoms.is(this)
+                    || Retrostic.is(this) || Ps2Chd.is(this);
         }
         boolean searchable() {
             return builtinRomSite() || indexer();
         }
         String info() {
             return BlueRoms.is(this) ? BlueRoms.DESC
+                    : HexRom.is(this) ? HexRom.DESC
+                    : ConsoleRoms.is(this) ? ConsoleRoms.DESC
                     : Retrostic.is(this) ? Retrostic.DESC
-                    : ArchiveRoms.is(this) ? ArchiveRoms.DESC : url;
+                    : Ps2Chd.is(this) ? Ps2Chd.DESC : url;
         }
         List<Game> fetch(Net net, String key, String q) throws Exception {
             if (BlueRoms.is(this)) {
                 require(key == null, "Deze bron heeft geen sleutel nodig.");
                 return BlueRoms.fetch(net, q, null);
             }
+            if (HexRom.is(this)) {
+                require(key == null, "Deze bron heeft geen sleutel nodig.");
+                return HexRom.fetch(net, q, null);
+            }
+            if (ConsoleRoms.is(this)) {
+                require(key == null, "Deze bron heeft geen sleutel nodig.");
+                return ConsoleRoms.fetch(net, q, null);
+            }
             if (Retrostic.is(this)) {
                 require(key == null, "Deze bron heeft geen sleutel nodig.");
                 return Retrostic.fetch(net, q, null);
             }
-            if (ArchiveRoms.is(this)) {
+            if (Ps2Chd.is(this)) {
                 require(key == null, "Deze bron heeft geen sleutel nodig.");
-                return ArchiveRoms.fetch(net, q, null, 1);
+                return Ps2Chd.fetch(net, q, null);
             }
             require(indexer() && !q.trim().isEmpty(), "Zoek eerst op titel.");
             return Indexer.parse(net.meta(url, key, q, true), this, name);
@@ -98,8 +115,10 @@ final class Catalog {
         String edition = "", searchLabel;
         Indexer indexer;
         BlueRoms.Offer blue;
+        HexRom.Offer hexrom;
+        ConsoleRoms.Offer consoleroms;
         Retrostic.Offer retrostic;
-        ArchiveRoms.Offer archive;
+        Ps2Chd.Offer ps2chd;
         String picture = "", crc32 = "", md5 = "", sha1 = "", mediaId;
         String locale() {
             return (region.equals("—") ? "" : "  ·  " + region)
@@ -131,8 +150,10 @@ final class Catalog {
         boolean available() {
             return !offline && (ref != null || indexer != null || !link.isEmpty()
                     || blue != null && blue.canRequest()
+                    || hexrom != null
+                    || consoleroms != null
                     || retrostic != null
-                    || archive != null);
+                    || ps2chd != null);
         }
         boolean unsupported() {
             return !offline && ref == null
@@ -151,14 +172,16 @@ final class Catalog {
             return system + "   /   " + source + release();
         }
         String status() {
-            return offline              ? "Offline info"
-                    : blue != null      ? blue.canRequest() ? "Klaar voor download" : "Alleen info"
-                    : retrostic != null ? "Klaar voor download"
-                    : archive != null   ? "Klaar voor download"
-                    : ref != null       ? "In TorBox"
-                    : unsupported()     ? "Alleen info"
-                    : available()       ? "Klaar voor download"
-                                        : "Alleen info";
+            return offline                ? "Offline info"
+                    : blue != null        ? blue.canRequest() ? "Klaar voor download" : "Alleen info"
+                    : hexrom != null      ? "Klaar voor download"
+                    : consoleroms != null ? "Klaar voor download"
+                    : retrostic != null   ? "Klaar voor download"
+                    : ps2chd != null      ? "Klaar voor download"
+                    : ref != null         ? "In TorBox"
+                    : unsupported()       ? "Alleen info"
+                    : available()         ? "Klaar voor download"
+                                          : "Alleen info";
         }
     }
     static final Set<String> RETIRED_BUILTIN = new HashSet<>(Arrays.asList(
@@ -271,8 +294,10 @@ final class Catalog {
                 if (g.available())
                     row.choices.removeIf(x -> x.offline);
                 String dedupe = g.blue != null ? "blue:" + g.blue.identity
+                        : g.hexrom != null ? "hexrom:" + g.hexrom.identity()
+                        : g.consoleroms != null ? "consoleroms:" + g.consoleroms.identity()
                         : g.retrostic != null ? "retrostic:" + g.retrostic.identity()
-                        : g.archive != null ? "archive:" + g.archive.identifier : g.link;
+                        : g.ps2chd != null ? "ps2chd:" + g.ps2chd.identity() : g.link;
                 if (!dedupe.isEmpty() && !row.links.add(dedupe))
                     continue;
                 if (!row.choices.isEmpty()

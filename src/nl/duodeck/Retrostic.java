@@ -9,14 +9,14 @@ import java.util.regex.*;
 import org.json.*;
 
 /**
- * Live browse/search on Retrostic (FMHY-listed public ROM archive).
+ * Live browse/search on Retrostic (26 retro consoles with direct HTTPS ZIP downloads).
  * Uses strict host validation, zero anti-bot bypasses, and lazy direct ZIP HTTPS resolution
  * exclusively when the user explicitly confirms a download.
  */
 final class Retrostic {
     static final String TYPE = "retrostic", ID = TYPE + ":", NAME = "Retrostic",
             BASE = "https://www.retrostic.com", DL_HOST = "downloads.retrostic.com";
-    static final String DESC = "26 retro consoles (NES, GB, GBC, SNES, N64, PS1, PS2, DS…) · FMHY.";
+    static final String DESC = "26 retro consoles met directe ZIP-archieven.";
     static final int MAX_RESULTS = 48, MAX_READ = 2 * MB;
     static final Map<String, String> PLATFORMS, SCOPES;
     static {

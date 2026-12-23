@@ -778,12 +778,22 @@ final class Scene {
         int bg = hot ? mix(surface, tint, night ? .11f : .04f) : surface;
         c.drawRoundRect(frame, r, r, fill(bg));
         if (hot) {
-            RectF glow = new RectF(frame);
-            glow.inset(-1.2f, -1.2f);
-            stroke(c, glow, r + 1.2f, 2.6f, night ? 0xffff3b4e : SEA);
-            RectF outer = new RectF(frame);
-            outer.inset(-2.6f, -2.6f);
-            stroke(c, outer, r + 2.6f, 3.5f, night ? 0x38ff3b4e : 0x26e60012);
+            RectF rim = new RectF(frame);
+            rim.inset(-1.8f, -1.8f);
+            float rr = r + 1.8f;
+            RectF outer = new RectF(rim);
+            outer.inset(-1.2f, -1.2f);
+            stroke(c, outer, rr + 1.2f, 4.2f, night ? 0x22ff4763 : 0x18e60012);
+            Paint ringP = new Paint(Paint.ANTI_ALIAS_FLAG);
+            ringP.setStyle(Paint.Style.STROKE);
+            ringP.setStrokeWidth(2.1f);
+            ringP.setStrokeJoin(Paint.Join.ROUND);
+            ringP.setShader(new LinearGradient(rim.left, rim.top, rim.right, rim.bottom,
+                    night ? new int[] {0xffffffff, 0xffffdce4, 0xffff4560, 0xffffe5eb}
+                          : new int[] {0xffff6b78, 0xffe60012, 0xffc8001d, 0xffff6b78},
+                    new float[] {0f, 0.25f, 0.70f, 1f}, Shader.TileMode.CLAMP));
+            c.drawRoundRect(rim, rr, rr, ringP);
+            stroke(c, frame, r, 0.9f, night ? 0x48ffffff : 0x28ffffff);
         }
         int tone = accent(g);
         float pad = Math.max(5f, h * .10f);

@@ -20,7 +20,8 @@ import org.json.*;
 public final class Main extends Activity implements DisplayManager.DisplayListener {
     static Main live;
     final Handler ui = new Handler(Looper.getMainLooper());
-    final ExecutorService pool = Executors.newFixedThreadPool(5);
+    final ExecutorService pool = Executors.newFixedThreadPool(8);
+    final ExecutorService subPool = Executors.newFixedThreadPool(8);
     Net net = new Net(Net.HTTPS);
     SharedPreferences prefs;
     Vault vault;
@@ -297,6 +298,26 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             } catch (Exception ignored) {
             }
         }
+        if (sources.stream().noneMatch(HexRom::is)) {
+            try {
+                Source hr = HexRom.source();
+                sources.add(hr);
+                if (!prefs.contains("on." + hr.id))
+                    prefs.edit().putBoolean("on." + hr.id, true).apply();
+                changed = true;
+            } catch (Exception ignored) {
+            }
+        }
+        if (sources.stream().noneMatch(ConsoleRoms::is)) {
+            try {
+                Source cr = ConsoleRoms.source();
+                sources.add(cr);
+                if (!prefs.contains("on." + cr.id))
+                    prefs.edit().putBoolean("on." + cr.id, true).apply();
+                changed = true;
+            } catch (Exception ignored) {
+            }
+        }
         if (sources.stream().noneMatch(Retrostic::is)) {
             try {
                 Source rs = Retrostic.source();
@@ -307,17 +328,17 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             } catch (Exception ignored) {
             }
         }
-        if (sources.stream().noneMatch(ArchiveRoms::is)) {
+        if (sources.stream().noneMatch(Ps2Chd::is)) {
             try {
-                Source ia = ArchiveRoms.source();
-                sources.add(ia);
-                if (!prefs.contains("on." + ia.id))
-                    prefs.edit().putBoolean("on." + ia.id, false).apply();
+                Source pc = Ps2Chd.source();
+                sources.add(pc);
+                if (!prefs.contains("on." + pc.id))
+                    prefs.edit().putBoolean("on." + pc.id, true).apply();
                 changed = true;
             } catch (Exception ignored) {
             }
         }
-        // Keep only the vetted built-in ROM sources (BlueRoms, Retrostic, Internet Archive).
+        // Keep only the vetted built-in ROM sources (BlueRoms, HexRom, ConsoleROMs, Retrostic, PS2 CHD).
         if (sources.removeIf(s -> !s.builtinRomSite()))
             changed = true;
         if (changed)
@@ -354,9 +375,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 continue;
             if (BlueRoms.is(s) && BlueRoms.playable(code))
                 return true;
+            if (HexRom.is(s) && HexRom.supported(code))
+                return true;
+            if (ConsoleRoms.is(s) && ConsoleRoms.supported(code))
+                return true;
             if (Retrostic.is(s) && Retrostic.supported(code))
                 return true;
-            if (ArchiveRoms.is(s) && ArchiveRoms.supported(code))
+            if (Ps2Chd.is(s) && Ps2Chd.supported(code))
                 return true;
         }
         return false;
@@ -588,6 +613,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             sound.release();
         ui.removeCallbacksAndMessages(null);
         pool.shutdownNow();
+        subPool.shutdownNow();
         super.onDestroy();
     }
     @Override
@@ -1182,8 +1208,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 continue;
             boolean on = enabled(s);
             String shortInfo = BlueRoms.is(s) ? BlueRoms.PLATFORMS.size() + " consoles · Magnets"
+                    : HexRom.is(s) ? "3DS, Wii, GC, PS2, PSP, GBA, N64 · ZIP"
+                    : ConsoleRoms.is(s) ? "51 consoles · ZIP"
                     : Retrostic.is(s) ? Retrostic.PLATFORMS.size() + " consoles · ZIP"
-                    : "Archive.org · ZIP";
+                    : "PlayStation 2 · compact CHD";
             opts.add(s.name + "   ·   " + (on ? "Aan" : "Uit") + "\n" + shortInfo);
             acts.add(() -> {
                 boolean next = !enabled(s);
@@ -1321,8 +1349,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         String key = s.url.isEmpty() ? null : vault.get(s.id);
         require(key == null || !key.equals(vault.get(Vault.ACCOUNT)), "Gebruik een aparte bronsleutel.");
         List<Game> list = BlueRoms.is(s) ? BlueRoms.fetch(net, q, scope)
+                : HexRom.is(s) ? HexRom.fetch(net, q, scope)
+                : ConsoleRoms.is(s) ? ConsoleRoms.fetch(net, q, scope)
                 : Retrostic.is(s) ? Retrostic.fetch(net, q, scope)
-                : ArchiveRoms.is(s) ? ArchiveRoms.fetch(net, q, scope, 1)
+                : Ps2Chd.is(s) ? Ps2Chd.fetch(net, q, scope)
                 : s.fetch(net, key, q);
         if (key != null)
             for (Game game : list)
@@ -1445,11 +1475,132 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 || rootState != null && rootState.ready
                         && Objects.equals(rootState.uri, prefs.getString("map." + Systems.ROOT, null));
     }
-    String retroLoaded = "", archiveLoaded = "";
+    String extraLoaded = "";
+    int sortMode = 0; // 0=Populair, 1=Hoogste rating, 2=Naam A-Z, 3=Kleinste eerst, 4=Grootste eerst
+    String genreFilter = "";
+    boolean hideOwned = false;
+    static final String[] SORT_NAMES = {
+        "Populair (standaard)", "Hoogste rating (★)", "Naam (A → Z)", "Kleinste eerst", "Grootste eerst"
+    };
+    boolean hasActiveSortOrFilter() {
+        return sortMode != 0 || !genreFilter.isEmpty() || hideOwned;
+    }
+    static double ratingOf(Game g) {
+        if (g == null || g.blue == null || g.blue.score == null || g.blue.score.isEmpty())
+            return -1.0;
+        try {
+            return Double.parseDouble(g.blue.score.trim().replace(',', '.'));
+        } catch (NumberFormatException ignored) {
+            return -1.0;
+        }
+    }
+    static String genreOf(Game g) {
+        if (g == null)
+            return "";
+        if (g.blue != null && g.blue.details != null && g.blue.details.genre != null
+                && !g.blue.details.genre.isEmpty())
+            return g.blue.details.genre;
+        if (g.hexrom != null && g.hexrom.genre != null && !g.hexrom.genre.isEmpty())
+            return g.hexrom.genre;
+        if (g.ps2chd != null && g.ps2chd.genreSlug != null && !g.ps2chd.genreSlug.isEmpty())
+            return Character.toUpperCase(g.ps2chd.genreSlug.charAt(0)) + g.ps2chd.genreSlug.substring(1);
+        return "";
+    }
+    List<String> availableGenres() {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        Collection<List<Game>> allFeeds = feeds.values();
+        for (List<Game> list : allFeeds) {
+            for (Game g : list) {
+                if (!platformVisible(g.system))
+                    continue;
+                if (Systems.entries.containsKey(filter) && !filter.equals(g.system))
+                    continue;
+                String raw = genreOf(g);
+                if (raw.isEmpty())
+                    continue;
+                for (String part : raw.split("[,/]")) {
+                    String clean = part.trim();
+                    if (clean.length() >= 3 && clean.length() <= 32)
+                        counts.put(clean, counts.getOrDefault(clean, 0) + 1);
+                }
+            }
+        }
+        List<Map.Entry<String, Integer>> sorted = new ArrayList<>(counts.entrySet());
+        sorted.sort((a, b) -> {
+            int cmp = Integer.compare(b.getValue(), a.getValue());
+            return cmp != 0 ? cmp : a.getKey().compareToIgnoreCase(b.getKey());
+        });
+        List<String> out = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : sorted)
+            out.add(e.getKey() + "   ·   " + e.getValue());
+        return out;
+    }
+    void sortFilterMenu() {
+        List<String> opts = new ArrayList<>();
+        List<Runnable> acts = new ArrayList<>();
+        for (int i = 0; i < SORT_NAMES.length; i++) {
+            final int modeIdx = i;
+            opts.add(SORT_NAMES[i] + (sortMode == i ? "   ·   Actief" : ""));
+            acts.add(() -> {
+                sortMode = modeIdx;
+                playSfx(SoundEngine.SELECT);
+                followFirst = true;
+                render();
+                if (current != null && current.isShowing())
+                    current.dismiss();
+            });
+        }
+        List<String> genres = availableGenres();
+        opts.add("Genre   ·   " + (genreFilter.isEmpty() ? "Alle genres" : genreFilter)
+                + "\n" + (genres.isEmpty() ? "Blader eerst door een console voor genres"
+                        : genres.size() + " genres beschikbaar"));
+        acts.add(this::genreMenu);
+        opts.add("Alleen nog niet in ROM-map   ·   " + (hideOwned ? "Aan" : "Uit")
+                + "\nVerberg spellen die je al op je opslag hebt");
+        acts.add(() -> {
+            hideOwned = !hideOwned;
+            playSfx(hideOwned ? SoundEngine.FAV_ON : SoundEngine.FAV_OFF);
+            followFirst = true;
+            render();
+            sortFilterMenu();
+        });
+        if (hasActiveSortOrFilter()) {
+            opts.add("Alle filters wissen\nTerug naar standaard weergave");
+            acts.add(() -> {
+                sortMode = 0;
+                genreFilter = "";
+                hideOwned = false;
+                playSfx(SoundEngine.BACK);
+                followFirst = true;
+                render();
+                if (current != null && current.isShowing())
+                    current.dismiss();
+            });
+        }
+        page("Sorteren & filteren", opts, Collections.emptySet(), i -> acts.get(i).run(), this::sortFilterMenu);
+    }
+    void genreMenu() {
+        List<String> opts = new ArrayList<>();
+        List<String> values = new ArrayList<>();
+        opts.add("Alle genres" + (genreFilter.isEmpty() ? "   ·   Actief" : ""));
+        values.add("");
+        for (String item : availableGenres()) {
+            String name = item.split("   ·   ", 2)[0];
+            opts.add(item + (name.equalsIgnoreCase(genreFilter) ? "   ·   Actief" : ""));
+            values.add(name);
+        }
+        page("Genre", opts, Collections.emptySet(), i -> {
+            genreFilter = values.get(i);
+            playSfx(SoundEngine.SELECT);
+            followFirst = true;
+            render();
+            if (current != null && current.isShowing())
+                current.dismiss();
+        }, this::genreMenu);
+    }
     void renderScope() {
         if (sourceQuery.equals(searchScope()) && blueLoaded.equals(blueState())
-                && retroLoaded.equals(sourceQuery + "\n" + blueScope())
-                && archiveLoaded.equals(sourceQuery + "\n" + blueScope()))
+                && extraLoaded.equals(sourceQuery + "\n" + blueScope()))
             render();
         else
             reload(false);
@@ -1458,8 +1609,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (game() != null && restore.isEmpty())
             restore = game().key();
         String prevBlueKey = blueLoaded;
-        String prevRetroKey = retroLoaded;
-        String prevArchiveKey = archiveLoaded;
+        String prevExtraKey = extraLoaded;
         int prevBluePage = bluePage;
         boolean prevBlueMore = blueHasMore;
         int gen = ++generation;
@@ -1482,11 +1632,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         String scopeState = q + "\n" + blueSystem;
         List<String> blueTargets = blueSystem.isEmpty()
                 ? visibleBlueSystems() : Collections.singletonList(blueSystem);
-        List<String> retroTargets = blueSystem.isEmpty()
+        List<String> extraTargets = blueSystem.isEmpty()
                 ? visiblePlatforms() : Collections.singletonList(blueSystem);
         blueLoaded = blueKey;
-        retroLoaded = scopeState;
-        archiveLoaded = scopeState;
+        extraLoaded = scopeState;
         bluePlatformsLoaded = visibleBlueKey();
         for (Source s : sources)
             if (enabled(s)) {
@@ -1502,7 +1651,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         blueHasMore = prevBlueMore;
                     } else
                         feed(s.id, gen, () -> {
-                            BlueRoms.Page page = BlueRoms.browseMany(net, blueQ, blueTargets, 1, pool);
+                            BlueRoms.Page page = BlueRoms.browseMany(net, blueQ, blueTargets, 1, subPool);
                             ui.post(() -> {
                                 if (gen == generation && live == this) {
                                     bluePage = 1;
@@ -1511,22 +1660,40 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                             });
                             return page.games;
                         });
+                } else if (HexRom.is(s)) {
+                    if (!blueSystem.isEmpty() && !HexRom.supported(blueSystem))
+                        feeds.put(s.id, Collections.emptyList());
+                    else if (!all && scopeState.equals(prevExtraKey) && old.containsKey(s.id)
+                            && !old.get(s.id).isEmpty() && !old.get(s.id).get(0).offline)
+                        feeds.put(s.id, old.get(s.id));
+                    else
+                        feed(s.id, gen, () -> HexRom.browseMany(net, q, extraTargets, 1, subPool));
+                } else if (ConsoleRoms.is(s)) {
+                    if (!blueSystem.isEmpty() && !ConsoleRoms.supported(blueSystem))
+                        feeds.put(s.id, Collections.emptyList());
+                    else if (!all && scopeState.equals(prevExtraKey) && old.containsKey(s.id)
+                            && !old.get(s.id).isEmpty() && !old.get(s.id).get(0).offline)
+                        feeds.put(s.id, old.get(s.id));
+                    else
+                        feed(s.id, gen, () -> ConsoleRoms.browseMany(net, q, extraTargets, 1, subPool));
                 } else if (Retrostic.is(s)) {
                     if (!blueSystem.isEmpty() && !Retrostic.supported(blueSystem))
                         feeds.put(s.id, Collections.emptyList());
-                    else if (!all && scopeState.equals(prevRetroKey) && old.containsKey(s.id)
+                    else if (!all && scopeState.equals(prevExtraKey) && old.containsKey(s.id)
                             && !old.get(s.id).isEmpty() && !old.get(s.id).get(0).offline)
                         feeds.put(s.id, old.get(s.id));
                     else
-                        feed(s.id, gen, () -> Retrostic.browseMany(net, q, retroTargets, 1, pool));
-                } else if (ArchiveRoms.is(s)) {
-                    if (!blueSystem.isEmpty() && !ArchiveRoms.supported(blueSystem))
+                        feed(s.id, gen, () -> Retrostic.browseMany(net, q, extraTargets, 1, subPool));
+                } else if (Ps2Chd.is(s)) {
+                    if (!blueSystem.isEmpty() && !Ps2Chd.supported(blueSystem))
                         feeds.put(s.id, Collections.emptyList());
-                    else if (!all && scopeState.equals(prevArchiveKey) && old.containsKey(s.id)
+                    else if (blueSystem.isEmpty() && q.isEmpty() && !visiblePlatforms().contains("PS2"))
+                        feeds.put(s.id, Collections.emptyList());
+                    else if (!all && scopeState.equals(prevExtraKey) && old.containsKey(s.id)
                             && !old.get(s.id).isEmpty() && !old.get(s.id).get(0).offline)
                         feeds.put(s.id, old.get(s.id));
                     else
-                        feed(s.id, gen, () -> ArchiveRoms.fetch(net, q, blueSystem, 1));
+                        feed(s.id, gen, () -> Ps2Chd.fetch(net, q, blueSystem, 1));
                 } else if (!all && !s.indexer() && old.containsKey(s.id)
                         && !old.get(s.id).isEmpty() && !old.get(s.id).get(0).offline)
                     feeds.put(s.id, old.get(s.id));
@@ -1541,13 +1708,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 else
                     feed(key, gen, () -> Catalog.library(accountBox().library(web, 0), web));
             }
-        if (libraryEnabled() && links.pro()) {
-            String key = "Mijn nieuwsgroepen";
-            if (!all && old.containsKey(key))
-                feeds.put(key, old.get(key));
-            else
-                feed(key, gen, () -> Catalog.library(accountBox().newsLibrary(0), false, true));
-        }
         render();
     }
     List<Game> starFallbacks() {
@@ -1610,8 +1770,41 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 WITH_FILE.equals(filter) ? "Alles" : filter, stars, this::platformVisible);
         prioritize(liveRows, WITH_FILE.equals(filter));
         rows = browser.combine(liveRows, query);
-        if (!query.isEmpty())
+        if (!genreFilter.isEmpty()) {
+            String gf = genreFilter.toLowerCase(Locale.ROOT);
+            rows = new ArrayList<>(rows);
+            rows.removeIf(grp -> !genreOf(grp.first()).toLowerCase(Locale.ROOT).contains(gf));
+        }
+        if (hideOwned) {
+            rows = new ArrayList<>(rows);
+            rows.removeIf(grp -> isOwned(grp.first()));
+        }
+        if (!query.isEmpty() && sortMode == 0)
             rows = rank(rows, query);
+        else if (sortMode == 1) {
+            rows = new ArrayList<>(rows);
+            rows.sort((a, b) -> {
+                int cmp = Double.compare(ratingOf(b.first()), ratingOf(a.first()));
+                return cmp != 0 ? cmp : a.first().title.compareToIgnoreCase(b.first().title);
+            });
+        } else if (sortMode == 2) {
+            rows = new ArrayList<>(rows);
+            rows.sort(Comparator.comparing(g -> g.first().title, String.CASE_INSENSITIVE_ORDER));
+        } else if (sortMode == 3) {
+            rows = new ArrayList<>(rows);
+            rows.sort((a, b) -> {
+                long sa = a.first().bytes > 0 ? a.first().bytes : Long.MAX_VALUE;
+                long sb = b.first().bytes > 0 ? b.first().bytes : Long.MAX_VALUE;
+                int cmp = Long.compare(sa, sb);
+                return cmp != 0 ? cmp : a.first().title.compareToIgnoreCase(b.first().title);
+            });
+        } else if (sortMode == 4) {
+            rows = new ArrayList<>(rows);
+            rows.sort((a, b) -> {
+                int cmp = Long.compare(b.first().bytes, a.first().bytes);
+                return cmp != 0 ? cmp : a.first().title.compareToIgnoreCase(b.first().title);
+            });
+        }
         index = 0;
         for (int i = 0; i < rows.size(); i++)
             if (!followFirst && rows.get(i).first().key().equals(previous)) {
@@ -2047,7 +2240,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         } else {
             topFocus = -1;
             playSfx(SoundEngine.OPEN);
-            account();
+            sortFilterMenu();
         }
     }
     @Override
@@ -2212,14 +2405,16 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 break;
             case KeyEvent.KEYCODE_BUTTON_THUMBL:
                 playSfx(SoundEngine.OPEN);
-                account();
+                sortFilterMenu();
                 break;
             case KeyEvent.KEYCODE_BUTTON_X:
-                playSfx(SoundEngine.OPEN);
-                search();
-                break;
             case KeyEvent.KEYCODE_BUTTON_Y:
-                favorite();
+                if (controls.isFavKey(k))
+                    favorite();
+                else {
+                    playSfx(SoundEngine.OPEN);
+                    search();
+                }
                 break;
             case KeyEvent.KEYCODE_BUTTON_B:
             case KeyEvent.KEYCODE_ESCAPE:
@@ -2273,7 +2468,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         status();
         doWork(() -> {
             try {
-                return BlueRoms.browseMany(net, q, targets, next, pool);
+                return BlueRoms.browseMany(net, q, targets, next, subPool);
             } catch (Exception e) {
                 ui.post(() -> {
                     if (gen == generation && live == this) {
@@ -2493,11 +2688,29 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         actions.add(this::audioSettings);
         options.add("Thema   ·   " + THEMES[themeIndex()] + "\nKies licht, donker of de instelling van Android.");
         actions.add(this::chooseTheme);
+        options.add("Knoppenindeling\n" + controls.layoutSummary());
+        actions.add(this::controllerLayoutMenu);
         options.add("Bediening\n" + (controls.pad ? "Controller verbonden   ·   Knoppen en aanrakingen"
                                                     : "Aanraakbediening   ·   Controller automatisch herkend"));
         actions.add(this::controls);
         page("Beeld en bediening", options, Collections.emptySet(), n -> actions.get(n).run(), this::appearance);
         modeDialog = current;
+    }
+    void controllerLayoutMenu() {
+        int cur = controls.layoutMode();
+        List<String> opts = Arrays.asList(
+                "Automatisch" + (cur == Controls.LAYOUT_AUTO ? "   ·   Actief" : "")
+                        + "\nLeest de aangesloten controller uit ("
+                        + (controls.detectedXbox ? "Xbox" : "Retro") + ")",
+                "Retro (Nintendo)" + (cur == Controls.LAYOUT_RETRO ? "   ·   Actief" : "")
+                        + "\nY = Favoriet   ·   X = Zoeken / Foto's",
+                "Xbox" + (cur == Controls.LAYOUT_XBOX ? "   ·   Actief" : "")
+                        + "\nX = Favoriet   ·   Y = Zoeken / Foto's");
+        page("Knoppenindeling", opts, Collections.emptySet(), i -> {
+            controls.setLayoutMode(i);
+            playSfx(SoundEngine.SELECT);
+            appearance();
+        }, this::controllerLayoutMenu);
     }
     void audioSettings() {
         if (sound == null)
@@ -2551,8 +2764,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 + (shelf().mobile() ? "\nVeeg omhoog om verder te bladeren."
                         : "\nVeeg naar links of rechts om te bladeren.")
                 + "\nTik op Download om te beginnen. Zijn er meerdere versies, kies dan eerst het juiste bestand.";
-        String keys = "A   Open de selectie     B   Terug\nX   Zoek     Y   Favoriet\n"
-                + "L1 / R1   Systeem     L2 / R2   Pagina     L3   TorBox\nStart   Instellingen     Select   Downloads";
+        String keys = "A   Open de selectie     B   Terug\n"
+                + controls.mediaLabel() + "   Zoek / Foto's     " + controls.favLabel() + "   Favoriet\n"
+                + "L1 / R1   Systeem     L2 / R2   Pagina     L3   Filter\nStart   Instellingen     Select   Downloads";
         confirm("Bediening", controls.pad ? keys + "\n\n" + gestures
                 : gestures + "\n\nSluit een controller aan voor vaste pagina’s, een focusring en knopaanwijzingen.",
                 "Sluiten", () -> {});
@@ -2963,10 +3177,64 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void downloads() {
         Downloads.open(this);
     }
+    static final class QueuedJob {
+        final Game game;
+        final String title, system, key, romSha1;
+        final boolean approxSize;
+        QueuedJob(Game g, String title, String system, String key, boolean approxSize, String romSha1) {
+            this.game = g;
+            this.title = title;
+            this.system = system;
+            this.key = key;
+            this.approxSize = approxSize;
+            this.romSha1 = romSha1 == null ? "" : romSha1;
+        }
+    }
+    final List<QueuedJob> downloadQueue = new ArrayList<>();
+    int queueIndex(String key) {
+        if (key == null || key.isEmpty())
+            return -1;
+        for (int i = 0; i < downloadQueue.size(); i++)
+            if (key.equals(downloadQueue.get(i).key))
+                return i;
+        return -1;
+    }
+    int enqueueDownload(Game selected, String title, String system, String key,
+            boolean approxSize, String romSha1) {
+        int existing = queueIndex(key);
+        if (existing >= 0)
+            return existing + 1;
+        downloadQueue.add(new QueuedJob(selected, title, system, key, approxSize, romSha1));
+        status();
+        return downloadQueue.size();
+    }
+    void removeQueued(String key) {
+        int idx = queueIndex(key);
+        if (idx >= 0) {
+            downloadQueue.remove(idx);
+            status();
+        }
+    }
+    void startNextQueued() {
+        if (job != null || downloadQueue.isEmpty() || !vault.has(Vault.ACCOUNT) || isFinishing())
+            return;
+        QueuedJob next = downloadQueue.remove(0);
+        Job task = new Job(next.game);
+        task.title = next.title;
+        task.system = next.system;
+        task.key = next.key;
+        task.romSha1 = next.romSha1;
+        task.automatic = true;
+        task.approxSize = next.approxSize;
+        job = task;
+        status();
+        task.start(next.game, null);
+    }
     final class Job {
         String title, system, status = "Voorbereiden…", detail = "", expected = "";
-        boolean automatic, approxSize, newsFile, cacheHit;
-        long expectedBytes;
+        boolean automatic, approxSize, newsFile, cacheHit, torboxCached;
+        long expectedBytes, torboxSpeed, torboxEta;
+        int seeds = -1, peers = -1;
         String expectedSha1 = "", romSha1 = "";
         volatile boolean cancelled;
         boolean running, retry;
@@ -2974,7 +3242,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         Box.Ref ref;
         Box.State ready;
         String key;
+        Game game;
         Job(Game g) {
+            game = g;
             key = g.key();
             title = g.title;
             system = g.system;
@@ -3023,6 +3293,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     .remove("jobKey")
                     .apply();
             Main.this.status();
+            if (!downloadQueue.isEmpty())
+                ui.post(Main.this::startNextQueued);
         }
         void fail(Exception e) {
             ui.post(() -> {
@@ -3067,6 +3339,20 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                 update("Magnet ophalen…");
                         });
                         link = BlueRoms.selected(net, g);
+                    } else if (g.hexrom != null) {
+                        ui.post(() -> {
+                            if (job == this && live == Main.this && !cancelled)
+                                update("Downloadlink ophalen…");
+                        });
+                        link = HexRom.resolveDownload(net, g);
+                        expected = g.file;
+                    } else if (g.consoleroms != null) {
+                        ui.post(() -> {
+                            if (job == this && live == Main.this && !cancelled)
+                                update("Downloadlink ophalen…");
+                        });
+                        link = ConsoleRoms.resolveDownload(net, g);
+                        expected = g.file;
                     } else if (g.retrostic != null) {
                         ui.post(() -> {
                             if (job == this && live == Main.this && !cancelled)
@@ -3077,14 +3363,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                             expected = Files.safe(https(link).getPath());
                         } catch (Exception ignored) {
                         }
-                    } else if (g.archive != null) {
+                    } else if (g.ps2chd != null) {
                         ui.post(() -> {
                             if (job == this && live == Main.this && !cancelled)
-                                update("Archiefbestand zoeken…");
+                                update("CHD-link ophalen…");
                         });
-                        link = ArchiveRoms.resolveDownload(net, g);
+                        link = Ps2Chd.resolveDownload(net, g);
                         expected = g.file;
-                        expectedBytes = g.bytes;
                     }
                     if (g.indexer != null) {
                         require(index != null && (!g.indexer.news || links.pro()),
@@ -3141,10 +3426,25 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             async(() -> {
                 try {
                     Box.State st = accountBox().state(ref);
+                    Box.Slots slotSnap = null;
+                    if (!st.ready && pollAttempt % 3 == 0) {
+                        try {
+                            slotSnap = accountBox().slots(links.plan);
+                        } catch (Exception ignored) {
+                        }
+                    }
+                    Box.Slots finalSlotSnap = slotSnap;
                     ui.post(() -> {
                         if (job != this || live != Main.this)
                             return;
                         running = false;
+                        seeds = st.seeds;
+                        peers = st.peers;
+                        torboxSpeed = st.speed;
+                        torboxEta = st.eta;
+                        torboxCached = st.cached;
+                        if (finalSlotSnap != null)
+                            links.slots = finalSlotSnap;
                         if (st.ready) {
                             if (st.files.isEmpty()) {
                                 if (net.transport == Net.HTTPS && pollAttempt < 2) {
@@ -3283,12 +3583,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 folder(system);
                 return;
             }
-            String archive = Systems.ext(file.name).equals("zip")
+            String fileExt = Systems.ext(file.name);
+            String archive = ("zip".equals(fileExt) || "7z".equals(fileExt))
                     ? (Systems.keep(prefs, system)
-                                      ? "\nZIP bewaren voor dit systeem"
-                                      : "\nZIP automatisch uitpakken. Bij meerdere spellen kies je er één.")
-                    : Systems.ext(file.name).equals("7z") ? "\n7z blijft een archief."
-                                                          : "";
+                                      ? "\n" + fileExt.toUpperCase(Locale.ROOT) + " bewaren voor dit systeem"
+                                      : "\n" + fileExt.toUpperCase(Locale.ROOT)
+                                              + " automatisch uitpakken. Bij meerdere spellen kies je er één.")
+                    : "";
             confirm("Lokaal bewaren?",
                     title + "   ·   " + system + "\n" + detail + "\n" + file.name + size(file.size)
                             + "\nMap   ·   " + Systems.path(prefs, system) + archive

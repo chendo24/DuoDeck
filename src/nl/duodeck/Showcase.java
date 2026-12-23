@@ -103,7 +103,8 @@ final class Showcase {
 
         boolean linked = m.vault.has(Vault.ACCOUNT);
         boolean hasRoot = m.prefs.contains("map." + Systems.ROOT);
-        float rightEdge = w - (g != null ? 44 : 16);
+        boolean showFavKey = g != null && (m.controls.pad || m.dual());
+        float rightEdge = w - (g == null ? 16 : showFavKey ? 68 : 44);
         android.text.TextPaint measureP = new android.text.TextPaint(1);
         measureP.setTypeface(bold);
         measureP.setTextSize(10.8f);
@@ -148,16 +149,37 @@ final class Showcase {
         }
         if (g != null) {
             boolean starred = m.stars.contains(g.key());
-            float hx = w - 24, hy = 24;
-            if (starred) {
-                c.drawCircle(hx, hy, 14, fill(night ? 0xff3b1620 : 0xfffde8ea));
-                icon(c, "liked", hx, hy, 19, 0xffe11d48);
+            float hy = 24;
+            if (showFavKey) {
+                RectF favPill = new RectF(w - 60, hy - 13, w - 12, hy + 13);
+                c.drawRoundRect(favPill, 13, 13, fill(starred
+                        ? (night ? 0xff3b1620 : 0xfffde8ea)
+                        : (night ? 0xff1b2438 : 0xffeae4d8)));
+                stroke(c, favPill, 13, 1f, starred
+                        ? (night ? 0xffe11d48 : 0xfff43f5e) : border);
+                // Dynamic controller button badge (Y in Retro mode, X in Xbox mode) right beside the heart!
+                float kx = favPill.left + 13.5f;
+                c.drawCircle(kx, hy, 8.6f, fill(starred ? 0xffe11d48 : (night ? 0xff2b3854 : surface)));
+                if (!starred)
+                    stroke(c, new RectF(kx - 8.6f, hy - 8.6f, kx + 8.6f, hy + 8.6f), 8.6f, .9f, border);
+                text(c, m.controls.favLabel(), kx, hy - .2f, 9.5f, 15,
+                        starred ? WHITE : ink, pixel, true);
+                float hx = favPill.right - 13.5f;
+                icon(c, starred ? "liked" : "heart", hx, hy, 16, starred ? 0xffe11d48 : soft);
+                if (hits != null)
+                    hits.fav.set(favPill.left - 4, 4, w - 2, 44);
             } else {
-                c.drawCircle(hx, hy, 14, fill(night ? 0xff1b2438 : 0xffeae4d8));
-                icon(c, "heart", hx, hy, 18, soft);
+                float hx = w - 24;
+                if (starred) {
+                    c.drawCircle(hx, hy, 14, fill(night ? 0xff3b1620 : 0xfffde8ea));
+                    icon(c, "liked", hx, hy, 19, 0xffe11d48);
+                } else {
+                    c.drawCircle(hx, hy, 14, fill(night ? 0xff1b2438 : 0xffeae4d8));
+                    icon(c, "heart", hx, hy, 18, soft);
+                }
+                if (hits != null)
+                    hits.fav.set(hx - 20, 4, w - 2, 44);
             }
-            if (hits != null)
-                hits.fav.set(hx - 20, 4, w - 2, 44);
         }
     }
 

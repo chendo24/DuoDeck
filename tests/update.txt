@@ -18,9 +18,10 @@ DuoShop (pakket nl.duodeck) release-installaties op Android 16 AVD
 2.10.1  Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 2.10.2  Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 0.6.0.1 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+0.6.0.2 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 
-Definitieve build 0.6.0.1:
-SHA-256 van dist/DuoDeck.apk  a5e563b7813ca1d35292a8d483e54949c2cabec8ebe8f5dfea8b843263e80d31
-Android 16 via adb install -r  versionName 0.6.0.1  versionCode 23  (2.815.546 bytes)
+Definitieve build 0.6.0.2:
+SHA-256 van dist/DuoDeck.apk  bec76f7a13c10d6dbcf9f737c56b05cc3254e04c7c23e265081b49540819eea6
+Android 16 via adb install -r  versionName 0.6.0.2  versionCode 24  (3.540.538 bytes)
 Uitlijning 16 KiB (zipalign -c -P 16 -v 4), voorwaartse ZIP-paden (0 backslashes) en APK Signature Scheme v3 gecontroleerd.
-Suites op definitieve build: Deck36 dual OK 529 tests (incl. Store Command Deck Map & opties -> DPAD_LEFT -> Spelinfo, OwnedRoms SAF-scanner & sequel-isolatie, Via BlueRoms & opt-in Kies bron, 4-delige OTA-versievergelijking, uniforme DuoShop-bovenbalk, ontbrekende-setup-only chips, drawGameParade laadanimatie, live BlueRoms & live GitHub-OTA), Deck36 single OK 495 tests, DuoSolo26 phone OK 22 tests.
+Suites op definitieve build: Deck36 dual OK 546 tests (incl. 5 ROM-bronnen BlueRoms/HexRom/ConsoleROMs/Retrostic/PS2 CHD, native 7Z-extractie + SAF-readback, Retro/Xbox dynamische knoppenindeling, Sorteren & filteren, multi-game downloadQueue, TorBox seeders/peers/slots, Rij-modus R1/L1 regressie, Duo controller-toetsenbord, OwnedRoms, live BlueRoms & live GitHub-OTA), Deck36 single OK 509 tests, DuoSolo26 phone OK 22 tests.

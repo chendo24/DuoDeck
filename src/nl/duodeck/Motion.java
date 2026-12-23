@@ -293,6 +293,29 @@ final class Motion {
         });
     }
 
+    /** Crisp hardware haptic tick/click for controller typing and key feedback (safe no-op if unavailable). */
+    static void haptic(View v, boolean strong) {
+        if (v == null)
+            return;
+        try {
+            android.os.Vibrator vib = v.getContext().getSystemService(android.os.Vibrator.class);
+            if (vib != null && vib.hasVibrator()) {
+                android.os.VibrationEffect fx = android.os.VibrationEffect.createPredefined(
+                        strong ? android.os.VibrationEffect.EFFECT_CLICK
+                               : android.os.VibrationEffect.EFFECT_TICK);
+                vib.vibrate(fx);
+                return;
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            v.performHapticFeedback(strong ? HapticFeedbackConstants.KEYBOARD_TAP
+                    : HapticFeedbackConstants.CLOCK_TICK,
+                    HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+        } catch (Throwable ignored) {
+        }
+    }
+
     /** Critically damped alpha crossfade when an image finishes loading into an ImageView. */
     static void fadeIn(View v) {
         if (v == null || !enabled())

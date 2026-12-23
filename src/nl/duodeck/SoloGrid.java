@@ -122,7 +122,7 @@ final class SoloGrid {
                 } else {
                     v.gridHit(sx, 0, sw, target, "Zoeken", m::search);
                 }
-                v.gridHit(w - edge - srcW - 4, 0, srcW + edge + 4, target, "TorBox-account", m::account);
+                v.gridHit(w - edge - srcW - 4, 0, srcW + edge + 4, target, "Sorteren & filteren", m::sortFilterMenu);
             }
             if (chipBar == null)
                 chipBar = new ChipBar(v.getContext(), m);
@@ -175,7 +175,7 @@ final class SoloGrid {
                     v.gridHit(togRight - 56, 0, 28, target, "Weergave: Raster", () -> m.setListView(false));
                     v.gridHit(togRight - 28, 0, 28, target, "Weergave: Rij", () -> m.setListView(true));
                 }
-                v.gridHit(w - edge - sw, 0, sw + edge, target, "TorBox-account", m::account);
+                v.gridHit(w - edge - sw, 0, sw + edge, target, "Sorteren & filteren", m::sortFilterMenu);
             }
             if (query) {
                 v.gridHit(queryX, queryY - target / 2, queryW - target, target, "Zoeken · " + m.query, m::search);
@@ -287,10 +287,10 @@ final class SoloGrid {
                     c.restore();
                 }
                 RectF sBtn = new RectF(w - edge - srcW, y - 18, w - edge, y + 18);
-                boolean tbLinked = m.vault.has(Vault.ACCOUNT);
-                c.drawRoundRect(sBtn, 12, 12, fill(night ? 0xff211a36 : 0x2effffff));
-                stroke(c, sBtn, 12, 1.1f, night ? (tbLinked ? 0xff0f9d6e : 0xff6d5bd0) : 0x5cffffff);
-                icon(c, tbLinked ? "check" : "box", sBtn.centerX(), y, 17, tbLinked ? 0xff34d399 : WHITE);
+                boolean filtOn = m.hasActiveSortOrFilter();
+                c.drawRoundRect(sBtn, 12, 12, fill(filtOn ? SEA : (night ? 0xff1b2438 : 0x2effffff)));
+                stroke(c, sBtn, 12, 1.1f, filtOn ? SEA : (night ? 0xff2b3854 : 0x5cffffff));
+                icon(c, "menu", sBtn.centerX(), y, 16.5f, WHITE);
             }
             if (setupVisible) {
                 int kind = setupChipKind();
@@ -408,19 +408,20 @@ final class SoloGrid {
                 text(c, count, countLeft + countAvail / 2, y, 13, countAvail - 4,
                         night ? soft : 0xe6ffffff, bold, true);
             }
-            RectF srcPill = new RectF(w - edge - size, y - 16, w - edge, y + 16);
-            boolean tbLinked = m.vault.has(Vault.ACCOUNT);
-            c.drawRoundRect(srcPill, 12, 12, fill(m.topFocus == 3 ? WHITE : (night ? 0xff211a36 : 0x29ffffff)));
-            stroke(c, srcPill, 12, 1f, night ? (tbLinked ? 0xff0f9d6e : 0xff6d5bd0) : 0x55ffffff);
+            RectF filterPill = new RectF(w - edge - size, y - 16, w - edge, y + 16);
+            boolean filtOn = m.hasActiveSortOrFilter();
+            c.drawRoundRect(filterPill, 12, 12, fill(m.topFocus == 3 ? WHITE
+                    : filtOn ? SEA : (night ? 0xff1b2438 : 0x29ffffff)));
+            stroke(c, filterPill, 12, 1f, filtOn ? SEA : (night ? 0xff2b3854 : 0x55ffffff));
             if (m.controls.pad)
                 v.keycap(c, "L3", w - edge - size * .82f, y);
             else
-                icon(c, tbLinked ? "check" : "box", w - edge - size * .81f, y, 15,
-                        m.topFocus == 3 ? SEA : (tbLinked ? 0xff34d399 : WHITE));
-            text(c, "TorBox", w - edge - size * (m.controls.pad ? .36f : .41f), y, 12.5f,
+                icon(c, "menu", w - edge - size * .81f, y, 14.5f,
+                        m.topFocus == 3 ? SEA : WHITE);
+            text(c, filtOn ? "Filter •" : "Filter", w - edge - size * (m.controls.pad ? .36f : .41f), y, 12.5f,
                     size * (m.controls.pad ? .62f : .67f), m.topFocus == 3 ? SEA : WHITE, black, true);
             if (m.topFocus == 3)
-                v.headerFocusRing(c, srcPill, 12);
+                v.headerFocusRing(c, filterPill, 12);
         }
         if (query) {
             RectF qBox = new RectF(queryX, queryY - 17, queryX + queryW, queryY + 17);
@@ -461,28 +462,53 @@ final class SoloGrid {
                 c.translate(slideX, 0);
             int hotIdx = -1;
             float hotX = 0, hotY = 0;
-            for (int i = v.first; i < Math.min(v.first + v.per(), m.rows.size()); i++) {
+            int settleIdx = -1;
+            float settleX = 0, settleY = 0;
+            int pageEnd = Math.min(v.first + v.per(), m.rows.size());
+            boolean showHot = (gamepad || m.controls.keys) && m.focus < 0 && m.topFocus < 0;
+            if (showHot) {
+                for (int i = v.first; i < pageEnd; i++) {
+                    if (m.index == i) {
+                        hotIdx = i;
+                        break;
+                    }
+                }
+            }
+            v.advanceCardLift(hotIdx);
+            for (int i = v.first; i < pageEnd; i++) {
                 int pos = i - v.first;
                 float cx = firstX() + (pos % v.cols + .5f) * column;
                 float cy = firstY() + (pos / v.cols + .5f) * row;
-                boolean hot = (gamepad || m.controls.keys) && m.focus < 0 && m.topFocus < 0 && m.index == i;
-                if (hot) {
-                    hotIdx = i;
+                if (i == hotIdx) {
                     hotX = cx;
                     hotY = cy;
                     continue;
                 }
+                if (!list && i == v.prevHotIdx && v.prevLift > 0.01f) {
+                    settleIdx = i;
+                    settleX = cx;
+                    settleY = cy;
+                    continue;
+                }
                 card(c, m.rows.get(i).first(), cx, cy, false, m.rows.get(i).available());
             }
+            if (settleIdx >= 0) {
+                float sLift = 1f + (DeckView.CARD_LIFT - 1f) * v.prevLift;
+                c.save();
+                c.scale(sLift, sLift, settleX, settleY);
+                card(c, m.rows.get(settleIdx).first(), settleX, settleY, false, m.rows.get(settleIdx).available());
+                c.restore();
+            }
             if (hotIdx >= 0) {
-                float lift = !list && Motion.enabled() ? 1.024f : 1f;
+                float lift = !list && Motion.enabled() ? 1f + (DeckView.CARD_LIFT - 1f) * v.activeLift : 1f;
+                float targetLift = !list && Motion.enabled() ? DeckView.CARD_LIFT : 1f;
                 float r = list ? Math.min(12f, cardH * .22f) : Math.min(12f, Math.min(cardW, cardH) * .12f);
                 c.save();
                 if (lift != 1f)
                     c.scale(lift, lift, hotX, hotY);
                 card(c, m.rows.get(hotIdx).first(), hotX, hotY, true, m.rows.get(hotIdx).available());
                 c.restore();
-                v.drawAnimatedFocus(c, hotX, hotY, cardW * lift, cardH * lift, r * lift);
+                v.drawAnimatedFocus(c, hotX, hotY, cardW * targetLift, cardH * targetLift, r * targetLift);
             } else {
                 v.resetFocusRing();
             }
@@ -600,21 +626,23 @@ final class SoloGrid {
             consoleTag(c, g.system, frame.left + 4, frame.top + 4,
                     scroll ? 17.5f : Math.min(15.5f, a * .16f));
         if (g.blue != null && !g.blue.score.isEmpty() && picture.height() >= 48 && a >= 82)
-            scoreChip(c, g.blue.score, frame.right - 4, picture.bottom - 4,
+            scoreChip(c, g.blue.score, frame.right - 5, picture.bottom - 5,
                     scroll ? 17f : Math.min(15.5f, a * .14f));
-        if (hot && !star) {
-            spark(c, frame.right - 1, frame.top + 1, 7.2f, night ? 0xffffd166 : GOLD);
-            spark(c, frame.right - 9, frame.top - 4, 3.6f, WHITE);
-        }
+        float br = Math.min(8.4f, Math.max(6.8f, a * .068f));
+        float badgeInset = br + 4.6f;
         if (v.m.isOwned(g)) {
-            float px = frame.left + 12, py = picture.bottom - 12;
-            c.drawCircle(px, py, 9f, fill(WHITE));
-            c.drawCircle(px, py, 7.6f, fill(OK));
-            icon(c, "check", px, py, 11.5f, WHITE);
+            float px = frame.left + badgeInset, py = picture.bottom - badgeInset;
+            c.drawCircle(px, py + 1.1f, br + .2f, fill(0x48000000));
+            c.drawCircle(px, py, br, fill(WHITE));
+            c.drawCircle(px, py, br - 1.35f, fill(OK));
+            icon(c, "check", px, py, br * 1.28f, WHITE);
         }
         if (star) {
-            c.drawCircle(frame.right - 5, frame.top + 5, 9.2f, fill(WHITE));
-            icon(c, "liked", frame.right - 5, frame.top + 5, 11.5f, 0xffe11d48);
+            float hx = frame.right - badgeInset, hy = frame.top + badgeInset;
+            c.drawCircle(hx, hy + 1.1f, br + .2f, fill(0x52000000));
+            c.drawCircle(hx, hy, br, fill(WHITE));
+            c.drawCircle(hx, hy, br - 1.35f, fill(0xffe11d48));
+            icon(c, "liked", hx, hy + .35f, br * 1.14f, WHITE);
         }
     }
     void arrow(Canvas c, boolean right) {
@@ -686,7 +714,7 @@ final class SoloGrid {
             float indent = tight ? 83 : edge + 8;
             hint(c, "A", action, indent, y, SEA);
             if (!m.rows.isEmpty())
-                hint(c, "Y", favorite ? tight ? "Wis hart" : "Verwijder hartje" : "Favoriet",
+                hint(c, m.controls.favLabel(), favorite ? tight ? "Wis hart" : "Verwijder hartje" : "Favoriet",
                         tight ? w - indent - 50 : w - edge - 105, y, 0xffe11d48);
         }
         if (scroll) {
@@ -702,11 +730,14 @@ final class SoloGrid {
                 float iconY = h - 52, labelY = h - 20;
                 if (hot || activeSection) {
                     RectF ind = new RectF(x - 28, iconY - 15, x + 28, iconY + 15);
-                    c.drawRoundRect(ind, 15, 15, fill(night ? 0xff36141e : 0xfffde8ea));
-                    if (hot)
-                        stroke(c, ind, 15, 1.8f, SEA);
+                    c.drawRoundRect(ind, 15, 15, fill(hot ? SEA : (night ? 0xff36141e : 0xfffde8ea)));
+                    if (hot) {
+                        RectF rim = new RectF(ind);
+                        rim.inset(-1.8f, -1.8f);
+                        stroke(c, rim, 16.8f, 1.8f, night ? WHITE : SEA);
+                    }
                 }
-                int fg = hot || activeSection ? tint : soft;
+                int fg = hot ? WHITE : activeSection ? tint : soft;
                 icon(c, v.tools[i], x, iconY, 23.5f, fg);
                 if (i == 3 && m.job != null)
                     c.drawCircle(x + 14, iconY - 10, 4.5f, fill(GOLD));
@@ -727,11 +758,14 @@ final class SoloGrid {
             float x = navEdge + navStep * (i + .5f);
             if (hot || activeSection) {
                 RectF ind = new RectF(x - 26, navY - 22, x + 26, navY + 4);
-                c.drawRoundRect(ind, 13, 13, fill(night ? 0xff36141e : 0xfffde8ea));
-                if (hot)
-                    stroke(c, ind, 13, 1.8f, SEA);
+                c.drawRoundRect(ind, 13, 13, fill(hot ? SEA : (night ? 0xff36141e : 0xfffde8ea)));
+                if (hot) {
+                    RectF rim = new RectF(ind);
+                    rim.inset(-1.8f, -1.8f);
+                    stroke(c, rim, 14.8f, 1.8f, night ? WHITE : SEA);
+                }
             }
-            int fg = hot || activeSection ? tint : soft;
+            int fg = hot ? WHITE : activeSection ? tint : soft;
             icon(c, v.tools[i], x, navY - 9, 22, fg);
             if (i == 3 && m.job != null)
                 c.drawCircle(x + 13, navY - 17, 4.5f, fill(GOLD));

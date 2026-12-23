@@ -276,10 +276,11 @@ final class StoreDetail extends LinearLayout {
                 });
         if (d != null && !d.emulator.isEmpty())
             specRow(specs, rowCount, "Emulator-tip", d.emulator, ink, null);
-        else if ("7z".equals(Systems.ext(g.file)) && g.system.matches("PS2|GC|Wii|PS1|PSP|DC|Saturn|3DS"))
-            specRow(specs, rowCount, "Emulator-tip",
-                    "7z-archief: pak indien nodig eenmalig uit (bijv. met ZArchiver) voor "
-                            + Systems.label(g.system) + ".",
+        else if ("7z".equals(Systems.ext(g.file)))
+            specRow(specs, rowCount, "Archief",
+                    Systems.keep(m.prefs, g.system)
+                            ? "7Z-archief blijft behouden voor " + Systems.label(g.system) + "."
+                            : "7Z-archief wordt automatisch uitgepakt voor " + Systems.label(g.system) + ".",
                     soft, null);
         if (linked)
             specRow(specs, rowCount, "Downloadroute", "TorBox · Gekoppeld ✓", OK, null);

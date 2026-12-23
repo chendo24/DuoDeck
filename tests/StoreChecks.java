@@ -327,7 +327,7 @@ final class StoreChecks {
             back(m);
             t.awaitUi(() -> m.current == null, "return to grid");
             Box.Plan normal = new Box.Plan(new JSONObject("{plan:3,is_subscribed:true}"));
-            Fake check = new Fake(result("[]"));
+            Fake check = new Fake(result("[]"), result("[{id:1,active:true}]"), result("[]"));
             Game magnet = new Game("Voorbeeld", "DS", "BlueRoms");
             magnet.candidate(MAG);
             t.runOnMainSync(() -> {
@@ -337,9 +337,10 @@ final class StoreChecks {
             });
             t.awaitUi(() -> m.store.visible() && m.store.labels.get(0).contains("Eerst ophalen"),
                     "cache status in active detail view");
-            t.ok(m.job == null && check.urls.size() == 1
-                            && check.urls.get(0).contains("torrents/checkcached"),
-                    "cache miss shown without triggering an order");
+            t.ok(m.job == null && check.urls.get(0).contains("torrents/checkcached")
+                            && m.store.cache.contains("4/5 slots vrij")
+                            && check.urls.stream().noneMatch(u -> u.contains("create")),
+                    "cache miss shows live TorBox slot count (4/5) without triggering an order");
             back(m);
             t.awaitUi(() -> m.current == null, "close cache result");
         } finally {

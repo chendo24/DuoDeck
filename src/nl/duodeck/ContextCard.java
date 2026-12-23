@@ -126,12 +126,21 @@ final class ContextCard extends View {
             if (n < tips.length)
                 hint = tips[n];
         } else if (title.equals("Bronnen")) {
-            hint = action.startsWith("BlueRoms") ? BlueRoms.PLATFORMS.size() + " consoles · Magnets + screenshots"
-                    : action.startsWith("Retrostic") ? Retrostic.PLATFORMS.size() + " retro consoles · directe ZIP"
-                    : action.startsWith("Internet Archive") ? "Officiële Archive.org JSON-API · ZIP"
+            hint = action.startsWith("BlueRoms") ? BlueRoms.PLATFORMS.size() + " consoles · Covers, screenshots & hoge snelheid"
+                    : action.startsWith("HexRom") ? "3DS, Wii, GameCube, PS2, PSP, GBA, N64 en meer · directe ZIP"
+                    : action.startsWith("ConsoleROMs") ? "51 retro consoles · directe ZIP-archieven"
+                    : action.startsWith("Retrostic") ? Retrostic.PLATFORMS.size() + " retro consoles · directe ZIP-archieven"
+                    : action.startsWith("PS2 CHD") ? "PlayStation 2 in compact CHD-formaat · direct speelbaar"
                     : action.startsWith("Bron kiezen")
                             ? "Standaard kiest DuoShop automatisch. Zet aan om zelf te kiezen bij Download."
                     : "Vernieuwt alle ingeschakelde ROM-bronnen direct.";
+        } else if (title.equals("Sorteren & filteren")) {
+            hint = action.startsWith("Genre") ? "Toon alleen spellen in één gekozen genre."
+                    : action.startsWith("Alleen nog niet") ? "Verbergt spellen die al in je ROM-map staan."
+                    : action.startsWith("Alle filters") ? "Zet sortering en filters terug naar standaard."
+                    : "Sorteert de huidige spellenlijst direct opnieuw.";
+        } else if (title.equals("Knoppenindeling")) {
+            hint = "Past knop-hints (Y/X) en sneltoetsen dynamisch aan je controller aan.";
         } else if (title.equals("BlueRoms & catalogus")) {
             String[] tips = {"Haal direct de nieuwste spellen op van BlueRoms.",
                     "Laad de volgende pagina spellen van BlueRoms.",

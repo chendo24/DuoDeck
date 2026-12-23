@@ -308,6 +308,31 @@ final class Advanced {
                                 zip(id + ".cue", "FILE \"../track.bin\" BINARY", "track.bin", "DATA"), "PS1",
                                 p, false));
         t.rejected("duplicate name", () -> save(c, tree, zip("a.gb", "X", "A.gb", "Y"), "GB", p, false));
+        // Native 7Z extraction + safety checks via Apache Commons Compress SevenZFile
+        File tmp7 = File.createTempFile("test7z-", ".7z", c.getCacheDir());
+        try {
+            try (org.apache.commons.compress.archivers.sevenz.SevenZOutputFile out7 =
+                    new org.apache.commons.compress.archivers.sevenz.SevenZOutputFile(tmp7)) {
+                org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry e7 =
+                        new org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry();
+                e7.setName("folder/" + id + "-seven.gb");
+                out7.putArchiveEntry(e7);
+                out7.write(utf("SEVENZ-ROM"));
+                out7.closeArchiveEntry();
+            }
+            byte[] pack7 = read(new FileInputStream(tmp7), 1024 * 1024);
+            Box.Item item7 = new Box.Item(
+                    new JSONObject().put("name", "sample.7z").put("id", 10).put("size", pack7.length));
+            Archives.Saved s7 = Archives.unpack7z(c, tree, item7, data(pack7), p, "GB", false);
+            try (InputStream in = cr.openInputStream(uri(s7, 0))) {
+                t.ok(s7.name.equals(id + "-seven.gb") && Arrays.equals(read(in, 20), utf("SEVENZ-ROM")),
+                        "native 7Z extracted, flattened and SAF readback verified");
+            } finally {
+                deleteDocument(cr, uri(s7, 0));
+            }
+        } finally {
+            tmp7.delete();
+        }
         for (String bad : new String[] {"../a.gb", "/a.gb", "C:/a.gb", "a\\b.gb", ".hidden/a.gb", "game.apk",
                      "game.zip", "a%2fb.gb"})
             t.rejected("blocked member " + bad, () -> save(c, tree, zip(bad, "TEST"), "GB", p, false));

@@ -62,8 +62,8 @@ final class ScreenChecks {
         press(KeyEvent.KEYCODE_DPAD_LEFT);
         t.awaitUi(() -> !m.duoMode() && !m.dual() && focused(0), "one screen via D-pad");
         t.runOnMainSync(() -> {
-            t.ok(m.prefs.getInt("display", -1) == -2 && m.current.getListView().getCount() == 5,
-                    "single preference remembered with Schermmodus, Weergave, Geluid en muziek, Thema and Bediening");
+            t.ok(m.prefs.getInt("display", -1) == -2 && m.current.getListView().getCount() == 6,
+                    "single preference remembered with Schermmodus, Weergave, Geluid en muziek, Thema, Knoppenindeling and Bediening");
             SoloPage page = SoloPage.get(m.current);
             t.ok(page != null && page.getWidth() == m.primary.getWidth() && page.summary == null,
                     "full-window settings without game preview");
@@ -208,8 +208,9 @@ final class ScreenChecks {
     void sources() {
         int selected = m.index, generation = m.generation;
         press(KeyEvent.KEYCODE_BUTTON_THUMBL);
-        t.awaitUi(() -> m.current != null && m.currentTitle.contains("TorBox"), "L3 opens TorBox account");
-        t.ok(m.index == selected && m.generation == generation, "L3 opens TorBox without reloading");
+        t.awaitUi(() -> m.current != null && "Sorteren & filteren".equals(m.currentTitle),
+                "L3 opens Sorteren & filteren menu");
+        t.ok(m.index == selected && m.generation == generation, "L3 opens Filter without reloading");
         press(KeyEvent.KEYCODE_BUTTON_B);
         t.awaitUi(() -> m.current == null, "back to shop");
         t.ok(m.index == selected && m.generation == generation, "back restores the same game");

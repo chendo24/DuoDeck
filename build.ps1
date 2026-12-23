@@ -29,6 +29,11 @@ try {
         }
         New-Item -ItemType Directory "$b/classes","$b/dex" -Force | Out-Null
         $cp=$android
+        $libJars=@()
+        if (Test-Path "libs") {
+            $libJars = @(Get-ChildItem "libs" -Filter *.jar | ForEach-Object { $_.FullName })
+            if ($libJars.Count -gt 0) { $cp += ";" + ($libJars -join ";") }
+        }
         if($id -eq 'DuoDeck'){
             Invoke-BuildStep aapt2 compile --dir res -o "$b/res.zip"
             Invoke-BuildStep aapt2 link -I $android --manifest AndroidManifest.xml -A assets -0 .ogg -0 .wav -o "$b/base.apk" "$b/res.zip"
@@ -46,8 +51,11 @@ try {
         }
         Invoke-BuildStep javac -encoding UTF-8 --release 11 -classpath "$cp" -d "$b/classes" $java.FullName
         Invoke-BuildStep jar cf "$b/code.jar" -C "$b/classes" .
-        Invoke-BuildStep d8 --release --min-api 30 --lib $android --output "$b/dex" "$b/code.jar"
-        Invoke-BuildStep jar uf "$b/base.apk" -C "$b/dex" classes.dex
+        $d8Inputs = @("$b/code.jar")
+        if ($id -eq 'DuoDeck' -and $libJars.Count -gt 0) { $d8Inputs += $libJars }
+        Invoke-BuildStep d8 --release --min-api 30 --lib $android --output "$b/dex" @d8Inputs
+        $dexFiles = @(Get-ChildItem "$b/dex" -Filter "classes*.dex" | ForEach-Object { $_.Name })
+        Invoke-BuildStep jar uf "$b/base.apk" -C "$b/dex" @dexFiles
         # Normalize Windows aapt2 subdirectory backslashes (e.g. assets/systems\N64.png -> assets/systems/N64.png)
         Invoke-BuildStep python -c "import os, zipfile; src=r'$b/base.apk'; tmp=src+'.norm'; zout=zipfile.ZipFile(tmp,'w'); zin=zipfile.ZipFile(src,'r'); [zout.writestr(zipfile.ZipInfo(i.filename.replace(chr(92),'/'), i.date_time), zin.read(i.filename), compress_type=i.compress_type) for i in zin.infolist()]; zin.close(); zout.close(); os.replace(tmp, src)"
         Invoke-BuildStep zipalign -f 4 "$b/base.apk" "$b/unsigned.apk"

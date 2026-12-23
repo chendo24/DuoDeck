@@ -32,8 +32,16 @@ final class Sheets {
     static String symbol(String key) {
         String k = key.toLowerCase(Locale.ROOT);
         if (k.startsWith("blueroms")) return "badge:BR";
+        if (k.startsWith("hexrom")) return "badge:HR";
+        if (k.startsWith("consoleroms")) return "badge:CR";
         if (k.startsWith("retrostic")) return "badge:RS";
-        if (k.startsWith("internet archive")) return "badge:IA";
+        if (k.startsWith("ps2 chd")) return "badge:PC";
+        if (k.startsWith("sorteren") || k.startsWith("populair") || k.startsWith("naam (")
+                || k.startsWith("kleinste") || k.startsWith("grootste") || k.startsWith("genre")
+                || k.startsWith("filter") || k.startsWith("alle filters")) return "menu";
+        if (k.startsWith("hoogste rating")) return "star";
+        if (k.startsWith("alleen nog niet")) return "check";
+        if (k.startsWith("knoppenindeling")) return "pad";
         if (k.startsWith("zichtbare platform")) return "pad";
         if (k.startsWith("hoofdmap volgen") || k.startsWith("hoofdmap kiezen")) return "folder";
         if (k.contains("opnieuw scannen") || k.contains("opnieuw proberen")) return "search";

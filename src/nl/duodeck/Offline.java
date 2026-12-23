@@ -22,7 +22,8 @@ final class Offline {
         this.time = time;
     }
     static boolean allowed(String id) {
-        return BlueRoms.ID.equals(id) || Retrostic.ID.equals(id) || ArchiveRoms.ID.equals(id);
+        return BlueRoms.ID.equals(id) || HexRom.ID.equals(id) || ConsoleRoms.ID.equals(id)
+                || Retrostic.ID.equals(id) || Ps2Chd.ID.equals(id);
     }
     static String safe(String value, int limit) {
         if (value == null)

@@ -68,9 +68,9 @@ final class Platforms {
                                         + "Zet je hoofdmap volgen uit, dan kies je platformen zelf en kunnen "
                                         + "ontbrekende mappen bij het opslaan worden gemaakt.\n\n"
                                         + "Een eigen map per systeem bepaalt de opslaglocatie, maar maakt een "
-                                        + "verborgen of ontbrekend platform niet vanzelf zichtbaar. Een ZIP "
-                                        + "wordt tijdelijk verwerkt en na uitpakken opgeruimd; arcade en 7z "
-                                        + "blijven standaard intact.",
+                                        + "verborgen of ontbrekend platform niet vanzelf zichtbaar. Een ZIP of 7Z "
+                                        + "wordt tijdelijk verwerkt en na uitpakken opgeruimd; arcade blijft "
+                                        + "standaard intact.",
                                 "Sluiten", () -> {});
                 }, this::home);
     }

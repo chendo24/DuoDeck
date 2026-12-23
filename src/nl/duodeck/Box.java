@@ -51,8 +51,9 @@ final class Box {
         }
     }
     static class State {
-        final boolean ready;
-        final int percent;
+        final boolean ready, cached, active;
+        final int percent, seeds, peers;
+        final long speed, eta;
         final String label;
         final List<Item> files = new ArrayList<>();
         State(JSONObject j) throws Exception {
@@ -63,6 +64,12 @@ final class Box {
             boolean finished = Boolean.TRUE.equals(j.opt("download_finished"));
             ready = finished && Boolean.TRUE.equals(j.opt("download_present"))
                     && j.optJSONArray("files") != null;
+            cached = Boolean.TRUE.equals(j.opt("cached"));
+            active = Boolean.TRUE.equals(j.opt("active"));
+            seeds = j.has("seeds") && !j.isNull("seeds") ? j.optInt("seeds", -1) : -1;
+            peers = j.has("peers") && !j.isNull("peers") ? j.optInt("peers", -1) : -1;
+            speed = Math.max(0L, j.optLong("download_speed", 0L));
+            eta = Math.max(0L, j.optLong("eta", 0L));
             percent = (int) Math.max(0, Math.min(100, j.optDouble("progress", 0) * 100));
             label = ready                      ? "Beschikbaar"
                     : finished                 ? "Bestanden voorbereiden"
@@ -74,6 +81,19 @@ final class Box {
                         files.add(new Item(a.getJSONObject(i)));
                     } catch (Problem | JSONException ignored) {
                     }
+        }
+    }
+    static final class Slots {
+        final int used, total;
+        Slots(int used, int total) {
+            this.used = Math.max(0, used);
+            this.total = Math.max(1, total);
+        }
+        int free() {
+            return Math.max(0, total - used);
+        }
+        String label() {
+            return free() + " / " + total + " vrij";
         }
     }
     private Object call(String path, String type, byte[] body) throws Exception {
@@ -117,12 +137,13 @@ final class Box {
         }
     }
     static final class Plan {
-        final int number;
+        final int number, extraSlots;
         final long until;
         final String email;
         Plan(JSONObject data) {
             Object value = data.opt("plan");
             number = value instanceof Integer ? (int) value : -1;
+            extraSlots = Math.max(0, data.optInt("additional_concurrent_slots", 0));
             String rawEmail = data.optString("email", "").trim();
             email = rawEmail.contains("@") ? rawEmail : "";
             long time = Boolean.TRUE.equals(data.opt("is_subscribed")) ? Long.MAX_VALUE : 0;
@@ -142,6 +163,12 @@ final class Box {
         }
         boolean active() {
             return number == 0 || until > System.currentTimeMillis();
+        }
+        int totalSlots() {
+            int base = number == 2 && pro() ? 10
+                    : number == 3 && active() ? 5
+                    : number == 1 && active() ? 3 : 1;
+            return base + extraSlots;
         }
         String expiryText() {
             if (number == 0)
@@ -268,6 +295,23 @@ final class Box {
     JSONArray library(boolean web, int offset) throws Exception {
         return (JSONArray) call(
                 (web ? "webdl" : "torrents") + "/mylist?files=true&limit=100&offset=" + offset, null, null);
+    }
+    /** Counts currently active TorBox download/seeding slots against the account's plan + add-on slot cap. */
+    Slots slots(Plan plan) throws Exception {
+        Plan info = plan != null ? plan : verify();
+        int used = 0;
+        for (boolean web : new boolean[] {false, true}) {
+            Object raw = call((web ? "webdl" : "torrents") + "/mylist?files=false&limit=100&offset=0", null, null);
+            if (raw instanceof JSONArray) {
+                JSONArray arr = (JSONArray) raw;
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject item = arr.optJSONObject(i);
+                    if (item != null && Boolean.TRUE.equals(item.opt("active")))
+                        used++;
+                }
+            }
+        }
+        return new Slots(used, info.totalSlots());
     }
     JSONArray newsLibrary(int offset) throws Exception {
         return (JSONArray) call("usenet/mylist?files=true&limit=100&offset=" + offset, null, null);

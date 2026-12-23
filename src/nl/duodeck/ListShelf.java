@@ -92,7 +92,7 @@ final class ListShelf extends ListView {
     }
 
     boolean valid(int pos) {
-        return getParent() == host && data == m.rows && pos >= 0 && pos < data.size()
+        return getParent() == host && pos >= 0 && pos < data.size()
                 && (m.current == null || !m.current.isShowing());
     }
 
@@ -105,18 +105,21 @@ final class ListShelf extends ListView {
     }
 
     void attach(int leftPx, int topPx, int widthPx, int heightPx, int rowPx) {
-        boolean identical = data == m.rows;
+        glide.cancel();
+        boolean identical = data.size() == m.rows.size()
+                && (data.isEmpty() || data.get(0).first().key().equals(m.rows.get(0).first().key()));
+        boolean wasDetached = getParent() != host || !isAttachedToWindow();
         bound = false;
         scrolling = false;
-        data = m.rows;
+        data = new ArrayList<>(m.rows);
         boolean sameOrigin = firstPos >= 0 && firstPos < data.size()
                 && data.get(firstPos).first().key().equals(firstKey);
-        int target = m.index;
+        int target = Math.max(0, Math.min(Math.max(0, data.size() - 1), m.index));
         int dy = Math.max(0, (heightPx - rowPx) / 3);
         if ((identical || sameOrigin) && rowPx == cellHeight
-                && (m.index >= firstPos && m.index <= firstPos + Math.max(2, heightPx / Math.max(1, rowPx))
+                && (target >= firstPos && target <= firstPos + Math.max(2, heightPx / Math.max(1, rowPx))
                         || identical && firstPos > 0)) {
-            target = firstPos;
+            target = Math.min(firstPos, Math.max(0, data.size() - 1));
             dy = firstOffset;
         }
         cellHeight = Math.max(40, rowPx);
@@ -128,7 +131,12 @@ final class ListShelf extends ListView {
         if (getParent() instanceof ViewGroup)
             ((ViewGroup) getParent()).removeView(this);
         host.addView(this, lp);
-        adapter.notifyDataSetChanged();
+        // Re-binding setAdapter after detach guarantees AbsListView's DataSetObserver & mItemCount
+        // never desync when switching consoles (e.g. pressing R1 from "Alle spellen" in Rij mode).
+        if (wasDetached)
+            setAdapter(adapter);
+        else
+            adapter.notifyDataSetChanged();
         setSelectionFromTop(target, dy);
         bound = true;
     }
@@ -246,7 +254,7 @@ final class ListShelf extends ListView {
             c.scale(host.scale, host.scale);
             float lw = getWidth() / host.scale;
             float lh = getHeight() / host.scale;
-            RectF card = new RectF(5f, 3.5f, lw - 5f, lh - 3.5f);
+            RectF card = new RectF(6f, 4.5f, lw - 6f, lh - 4.5f);
             boolean hot = m.focus < 0 && m.topFocus < 0 && m.index == position
                     && (m.dual() || m.controls.pad || m.controls.keys);
             listCard(c, m, g, card, hot, group.available());

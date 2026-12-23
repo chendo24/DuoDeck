@@ -86,7 +86,7 @@ final class TouchShelf extends GridView {
         return tail != null && tail.getBottom() > getHeight() - 2;
     }
     boolean valid(int i) {
-        return getParent() == host && host.mobile() && data == m.rows && i >= 0 && i < data.size()
+        return getParent() == host && host.mobile() && i >= 0 && i < data.size()
                 && (m.current == null || !m.current.isShowing());
     }
     void snapshot() {
@@ -107,18 +107,22 @@ final class TouchShelf extends GridView {
             m.pick(full, false);
     }
     void attach() {
+        glide.cancel();
         int n = host.cols;
         int row = Math.round(layout.row * host.scale);
-        boolean identical = data == m.rows;
+        boolean identical = data.size() == m.rows.size()
+                && (data.isEmpty() || data.get(0).first().key().equals(m.rows.get(0).first().key()));
+        boolean wasDetached = getParent() != host || !isAttachedToWindow();
         bound = false;
         scrolling = false;
-        data = m.rows;
+        data = new ArrayList<>(m.rows);
         boolean sameOrigin = first < data.size() && first >= 0 && data.get(first).first().key().equals(firstKey);
-        int target = Math.max(0, m.index - m.index % n - n);
+        int clamped = Math.max(0, Math.min(Math.max(0, data.size() - 1), m.index));
+        int target = Math.max(0, clamped - clamped % n - n);
         int dy = 0;
         if ((identical || sameOrigin) && n == columns && row == cellHeight
-                && (m.index >= first && m.index <= last || identical && first > 0)) {
-            target = first;
+                && (clamped >= first && clamped <= last || identical && first > 0)) {
+            target = Math.min(first, Math.max(0, data.size() - 1));
             dy = offset;
         }
         columns = n;
@@ -129,10 +133,15 @@ final class TouchShelf extends GridView {
                 Math.round((layout.bottom - layout.top) * host.scale));
         lp.leftMargin = left;
         lp.topMargin = Math.round(layout.top * host.scale);
+        if (getParent() instanceof ViewGroup)
+            ((ViewGroup) getParent()).removeView(this);
         host.addView(this, lp);
         if (layout.chipBar != null)
             layout.chipBar.sync();
-        adapter.notifyDataSetChanged();
+        if (wasDetached)
+            setAdapter(adapter);
+        else
+            adapter.notifyDataSetChanged();
         setSelectionFromTop(target, dy);
         bound = true;
     }

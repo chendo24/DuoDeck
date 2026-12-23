@@ -250,11 +250,15 @@ public final class Transfer extends JobService {
                     if (tree == null)
                         tree = Systems.destination(app, prefs(app), system);
                     boolean zip = Systems.ext(file.name).equals("zip");
+                    boolean sevenZ = Systems.ext(file.name).equals("7z");
+                    boolean archive = zip || sevenZ;
                     boolean keep = Systems.keep(prefs(app), system);
-                    if (!zip || keep)
+                    if (!archive || keep)
                         Files.checkDestination(app.getContentResolver(), tree, file);
                     if (zip)
                         require(file.size <= Archives.LIMIT, "ZIP groter dan 4 GiB.");
+                    if (sevenZ)
+                        require(file.size <= Archives.TOTAL, "7Z groter dan 8 GiB.");
                     check();
                     String digest = downloadDigest(file.name, expectedSha1, romSha1);
                     Box box = new Box(net, new Vault(app).get(Vault.ACCOUNT));
@@ -265,9 +269,10 @@ public final class Transfer extends JobService {
                         r.romSha1 = romSha1;
                         check();
                         saved = zip ? Archives.unpack(app, tree, file, r, this, system, keep)
-                                    : new Archives.Saved(
-                                              Files.save(app.getContentResolver(), tree, file, r, this),
-                                              file.name, file.size);
+                                : sevenZ ? Archives.unpack7z(app, tree, file, r, this, system, keep)
+                                : new Archives.Saved(
+                                        Files.save(app.getContentResolver(), tree, file, r, this),
+                                        file.name, file.size);
                         result = saved.name;
                     } finally {
                         stream = null;

@@ -190,7 +190,8 @@ final class Media {
     static URI validate(String link) throws Exception {
         URI u = https(link);
         if (BlueRoms.picture(link) || BlueRoms.screenshot(link)
-                || Retrostic.picture(link) || ArchiveRoms.picture(link))
+                || HexRom.picture(link) || ConsoleRoms.picture(link)
+                || Retrostic.picture(link) || Ps2Chd.picture(link))
             return u;
         require(u.getHost().equals("raw.githubusercontent.com")
                         && u.getRawPath().startsWith("/libretro-thumbnails/")
@@ -212,8 +213,10 @@ final class Media {
     static String id(Game g) {
         if (g.mediaId == null) {
             String identity = g.blue != null ? "blue:" + g.blue.identity
+                    : g.hexrom != null ? "hexrom:" + g.hexrom.identity()
+                    : g.consoleroms != null ? "consoleroms:" + g.consoleroms.identity()
                     : g.retrostic != null ? "retrostic:" + g.retrostic.identity()
-                    : g.archive != null ? "archive:" + g.archive.identifier
+                    : g.ps2chd != null ? "ps2chd:" + g.ps2chd.identity()
                     : g.ref == null ? g.link : g.ref.path() + g.ref.id;
             g.mediaId = digest(utf(new JSONArray(Arrays.asList(g.system, g.title, g.source, g.version,
                     g.file, g.crc32, g.md5, g.sha1, identity)).toString()));
@@ -290,24 +293,11 @@ final class Media {
             m.second.invalidate();
     }
     static Bitmap fetchImage(URI initial) throws Exception {
-        URI u = initial;
-        for (int hops = 0; hops <= 2; hops++) {
-            try (Reply r = Net.HTTPS.send(u, null, null, null)) {
-                if (r.status == 200)
-                    return decode(r);
-                // Archive.org /services/img/<id> redirects to an archive.org CDN node.
-                if (hops < 2 && (r.status == 301 || r.status == 302 || r.status == 303 || r.status == 307)
-                        && r.location != null && u.getHost().toLowerCase(Locale.ROOT).endsWith("archive.org")) {
-                    URI next = https(u.resolve(new URI(r.location)).toString());
-                    require(next.getHost().toLowerCase(Locale.ROOT).endsWith("archive.org"),
-                            "Onbekende afbeeldingsomleiding.");
-                    u = next;
-                    continue;
-                }
-                throw new Problem("Afbeelding niet beschikbaar (HTTP " + r.status + ").");
-            }
+        try (Reply r = Net.HTTPS.send(initial, null, null, null)) {
+            if (r.status == 200)
+                return decode(r);
+            throw new Problem("Afbeelding niet beschikbaar (HTTP " + r.status + ").");
         }
-        throw new Problem("Te veel omleidingen bij afbeelding.");
     }
     static void load(Main m, Game g) {
         if (g == null)

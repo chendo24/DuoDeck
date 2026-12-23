@@ -10,8 +10,9 @@ import android.os.Looper;
 import android.os.SystemClock;
 
 /**
- * Low-latency UI sound effects (SoundPool) + seamless gapless looping background music (MediaPlayer).
- * Handles Android AudioFocus, smooth fade-in/fade-out on lifecycle changes, and optional custom BGM.
+ * Low-latency UI sound effects (SoundPool) + seamless dual-deck equal-power crossfading background music.
+ * Smoothly overlaps a 4.5s fade-out of the ending track with a gentle fade-in of the next loop so
+ * transitions feel completely continuous and effortless, with zero CPU polling between crossfades.
  */
 final class SoundEngine {
     static final int MOVE = 0, TAB = 1, OPEN = 2, SELECT = 3, BACK = 4, FAV_ON = 5, FAV_OFF = 6;
@@ -22,6 +23,7 @@ final class SoundEngine {
     private static final float[] VOLUMES = {0.42f, 0.48f, 0.56f, 0.62f, 0.54f, 0.66f, 0.56f};
     static final String BGM_ASSET = "audio/bgm.ogg";
     static final int DEFAULT_BGM_VOL = 38;
+    private static final int CROSSFADE_MS = 4500;
 
     private final Context app;
     private final SharedPreferences prefs;
@@ -29,12 +31,13 @@ final class SoundEngine {
     private SoundPool pool;
     private final int[] sounds = new int[FILES.length];
     private final boolean[] ready = new boolean[FILES.length];
-    private MediaPlayer bgm;
+    private MediaPlayer bgm, bgmNext;
+    private int bgmDurationMs;
     private AudioManager audioManager;
     private AudioFocusRequest focusRequest;
-    private boolean foreground, ducked, focusHeld, released;
+    private boolean foreground, ducked, focusHeld, released, crossfading;
     private float currentGain = 0f;
-    private long lastMoveAt;
+    private long lastMoveAt, xfadeStartMs, xfadeDurMs;
 
     private final AudioManager.OnAudioFocusChangeListener focusListener = change -> {
         if (released)
@@ -203,70 +206,250 @@ final class SoundEngine {
         focusHeld = false;
     }
 
+    private MediaPlayer createDeck() {
+        MediaPlayer mp = new MediaPlayer();
+        try {
+            mp.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build());
+            boolean loaded = false;
+            String custom = prefs.getString("bgmUri", "");
+            if (custom != null && !custom.isEmpty()) {
+                try {
+                    mp.setDataSource(app, Uri.parse(custom));
+                    loaded = true;
+                } catch (Exception ignored) {
+                    prefs.edit().remove("bgmUri").apply();
+                }
+            }
+            if (!loaded) {
+                try (AssetFileDescriptor afd = app.getAssets().openFd(BGM_ASSET)) {
+                    mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+                    loaded = true;
+                }
+            }
+            if (!loaded) {
+                mp.release();
+                return null;
+            }
+            mp.setLooping(false);
+            mp.setOnErrorListener((m, what, extra) -> {
+                stopBgm();
+                return true;
+            });
+            mp.prepare();
+            mp.setVolume(0f, 0f);
+            return mp;
+        } catch (Exception ignored) {
+            try {
+                mp.release();
+            } catch (Exception ignored2) {
+            }
+            return null;
+        }
+    }
+
+    private int overlapMs() {
+        if (bgmDurationMs < 6000)
+            return 0;
+        return Math.min(CROSSFADE_MS, Math.max(1500, bgmDurationMs / 4));
+    }
+
+    private void scheduleCrossfadeCheck() {
+        ui.removeCallbacks(crossfadeWatch);
+        if (released || !foreground || !bgmEnabled() || bgm == null || crossfading)
+            return;
+        int overlap = overlapMs();
+        if (overlap <= 0)
+            return;
+        try {
+            int pos = Math.max(0, bgm.getCurrentPosition());
+            int rem = bgmDurationMs - pos;
+            if (rem <= overlap + 120) {
+                beginCrossfade(Math.max(800, Math.min(overlap, rem - 80)));
+            } else {
+                long wait = Math.max(120L, rem - overlap - 180L);
+                ui.postDelayed(crossfadeWatch, wait);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private final Runnable crossfadeWatch = new Runnable() {
+        public void run() {
+            if (released || !foreground || !bgmEnabled() || bgm == null || crossfading)
+                return;
+            int overlap = overlapMs();
+            if (overlap <= 0)
+                return;
+            try {
+                if (!bgm.isPlaying())
+                    return;
+                int pos = Math.max(0, bgm.getCurrentPosition());
+                int rem = bgmDurationMs - pos;
+                if (rem <= overlap + 90) {
+                    beginCrossfade(Math.max(800, Math.min(overlap, rem - 60)));
+                } else {
+                    ui.postDelayed(this, Math.min(400L, Math.max(60L, rem - overlap)));
+                }
+            } catch (Exception ignored) {
+            }
+        }
+    };
+
+    private void beginCrossfade(int durMs) {
+        if (released || !foreground || !bgmEnabled() || bgm == null || crossfading)
+            return;
+        MediaPlayer next = createDeck();
+        if (next == null) {
+            // Fallback: clean restart if deck creation failed
+            try {
+                bgm.seekTo(0);
+                bgm.start();
+                scheduleCrossfadeCheck();
+            } catch (Exception ignored) {
+            }
+            return;
+        }
+        releaseDeck(bgmNext);
+        bgmNext = next;
+        crossfading = true;
+        xfadeStartMs = SystemClock.uptimeMillis();
+        xfadeDurMs = Math.max(800L, durMs);
+        try {
+            bgmNext.setVolume(0f, 0f);
+            bgmNext.start();
+            ui.removeCallbacks(crossfadeTick);
+            ui.post(crossfadeTick);
+        } catch (Exception ignored) {
+            releaseDeck(bgmNext);
+            bgmNext = null;
+            crossfading = false;
+        }
+    }
+
+    private final Runnable crossfadeTick = new Runnable() {
+        public void run() {
+            if (released || !crossfading || bgm == null || bgmNext == null) {
+                crossfading = false;
+                return;
+            }
+            long elapsed = SystemClock.uptimeMillis() - xfadeStartMs;
+            float t = Math.max(0f, Math.min(1f, elapsed / (float) xfadeDurMs));
+            // Smoothstep + equal-power trigonometric crossfade so ending fades gently while start swells seamlessly!
+            float s = t * t * (3f - 2f * t);
+            float master = currentGain > 0f ? currentGain : targetGain();
+            float outVol = master * (float) Math.cos(s * Math.PI * 0.5);
+            float inVol = master * (float) Math.sin(s * Math.PI * 0.5);
+            try {
+                bgm.setVolume(outVol, outVol);
+                bgmNext.setVolume(inVol, inVol);
+            } catch (Exception ignored) {
+                finishCrossfade();
+                return;
+            }
+            if (t >= 1f) {
+                finishCrossfade();
+            } else {
+                ui.postDelayed(this, 30);
+            }
+        }
+    };
+
+    private void finishCrossfade() {
+        ui.removeCallbacks(crossfadeTick);
+        crossfading = false;
+        MediaPlayer old = bgm;
+        bgm = bgmNext;
+        bgmNext = null;
+        releaseDeck(old);
+        if (bgm != null && !released) {
+            float master = targetGain();
+            currentGain = master;
+            try {
+                bgm.setVolume(master, master);
+                bgmDurationMs = Math.max(0, bgm.getDuration());
+                bgm.setOnCompletionListener(mp -> {
+                    if (mp == bgm && !released && foreground && bgmEnabled() && !crossfading) {
+                        try {
+                            mp.seekTo(0);
+                            mp.start();
+                            scheduleCrossfadeCheck();
+                        } catch (Exception ignored) {
+                        }
+                    }
+                });
+            } catch (Exception ignored) {
+            }
+            scheduleCrossfadeCheck();
+        }
+    }
+
+    private static void releaseDeck(MediaPlayer mp) {
+        if (mp == null)
+            return;
+        try {
+            if (mp.isPlaying())
+                mp.stop();
+        } catch (Exception ignored) {
+        }
+        try {
+            mp.release();
+        } catch (Exception ignored) {
+        }
+    }
+
     private void startBgm() {
         if (released || !foreground || !bgmEnabled())
             return;
         if (!requestFocus())
             return;
-        MediaPlayer created = null;
         try {
             if (bgm == null) {
-                MediaPlayer mp = new MediaPlayer();
-                created = mp;
-                mp.setAudioAttributes(new AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_GAME)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build());
-                boolean loaded = false;
-                String custom = prefs.getString("bgmUri", "");
-                if (custom != null && !custom.isEmpty()) {
-                    try {
-                        mp.setDataSource(app, Uri.parse(custom));
-                        loaded = true;
-                    } catch (Exception ignored) {
-                        prefs.edit().remove("bgmUri").apply();
-                    }
-                }
-                if (!loaded) {
-                    try (AssetFileDescriptor afd = app.getAssets().openFd(BGM_ASSET)) {
-                        mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
-                        loaded = true;
-                    }
-                }
-                if (!loaded) {
-                    mp.release();
+                MediaPlayer mp = createDeck();
+                if (mp == null)
                     return;
-                }
-                mp.setLooping(true);
-                mp.setOnErrorListener((m, what, extra) -> {
-                    stopBgm();
-                    return true;
-                });
-                mp.prepare();
-                mp.setVolume(0f, 0f);
+                bgmDurationMs = Math.max(0, mp.getDuration());
+                if (bgmDurationMs < 6000)
+                    mp.setLooping(true);
+                else
+                    mp.setOnCompletionListener(done -> {
+                        if (done == bgm && !released && foreground && bgmEnabled() && !crossfading) {
+                            try {
+                                done.seekTo(0);
+                                done.start();
+                                scheduleCrossfadeCheck();
+                            } catch (Exception ignored) {
+                            }
+                        }
+                    });
                 currentGain = 0f;
                 bgm = mp;
-                created = null;
             }
             if (!bgm.isPlaying()) {
                 bgm.start();
-                fadeTo(targetGain(), 650);
+                fadeTo(targetGain(), 900);
             } else {
                 applyBgmGain();
             }
+            scheduleCrossfadeCheck();
         } catch (Exception ignored) {
-            if (created != null) {
-                try {
-                    created.release();
-                } catch (Exception ignored2) {
-                }
-            }
             stopBgm();
         }
     }
 
     private void pauseBgm() {
         ui.removeCallbacks(fadeTick);
+        ui.removeCallbacks(crossfadeWatch);
+        ui.removeCallbacks(crossfadeTick);
+        if (crossfading && bgmNext != null) {
+            // Keep the incoming fresh track as the active deck when resuming after pause
+            releaseDeck(bgm);
+            bgm = bgmNext;
+            bgmNext = null;
+            crossfading = false;
+        }
         if (bgm != null) {
             try {
                 if (bgm.isPlaying())
@@ -281,18 +464,15 @@ final class SoundEngine {
 
     private void stopBgm() {
         ui.removeCallbacks(fadeTick);
-        if (bgm != null) {
-            try {
-                bgm.stop();
-            } catch (Exception ignored) {
-            }
-            try {
-                bgm.release();
-            } catch (Exception ignored) {
-            }
-            bgm = null;
-            currentGain = 0f;
-        }
+        ui.removeCallbacks(crossfadeWatch);
+        ui.removeCallbacks(crossfadeTick);
+        crossfading = false;
+        releaseDeck(bgmNext);
+        bgmNext = null;
+        releaseDeck(bgm);
+        bgm = null;
+        bgmDurationMs = 0;
+        currentGain = 0f;
         abandonFocus();
     }
 
@@ -305,10 +485,12 @@ final class SoundEngine {
             long dt = SystemClock.uptimeMillis() - fadeBeginMs;
             float t = fadeDurationMs <= 0 ? 1f : Math.min(1f, dt / (float) fadeDurationMs);
             currentGain = fadeStart + (fadeEnd - fadeStart) * t;
-            try {
-                bgm.setVolume(currentGain, currentGain);
-            } catch (Exception ignored) {
-                return;
+            if (!crossfading) {
+                try {
+                    bgm.setVolume(currentGain, currentGain);
+                } catch (Exception ignored) {
+                    return;
+                }
             }
             if (t < 1f)
                 ui.postDelayed(this, 24);

@@ -537,7 +537,7 @@ public final class Checks extends Instrumentation {
                 press(m, 22);
                 ok(m.topFocus == 2, "header right moves to Raster/Rij toggle");
                 press(m, 22);
-                ok(m.topFocus == 3, "header right moves to TorBox");
+                ok(m.topFocus == 3, "header right moves to Filter");
                 press(m, 20);
                 ok(m.topFocus == -1 && m.index == 0, "down from top header returns cleanly to shelf");
                 // Same-row horizontal grid page flip (stay on row 0, flip directly to page 2 at right edge!)
@@ -561,7 +561,25 @@ public final class Checks extends Instrumentation {
                 press(m, 19);
                 ok(m.topFocus == 0, "Rij up from item 0 enters top header bar");
                 press(m, 20);
+                // Regression: Rij (List) mode R1 from "Alle spellen" across consoles must NEVER crash ListShelf!
+                press(m, 103); // R1
+                m.render();
+                press(m, 103); // R1 again
+                m.render();
+                press(m, 102); // L1
+                press(m, 102); // L1 back to Alles
+                m.render();
+                m.ui.removeCallbacks(m.shiftReload);
+                m.shiftPending = false;
+                ok(grid.listScroll() && (m.rows.isEmpty() || grid.listShelf != null),
+                        "Rij mode R1/L1 console cycle from Alle spellen survives adapter changes with zero crash");
                 m.setListView(false);
+                m.filter = "Alles";
+                m.rows = Catalog.filter(Collections.singletonList(games), "", "Alles", Collections.emptySet());
+                m.focus = -1;
+                m.topFocus = -1;
+                m.index = 0;
+                grid.refresh();
                 ok(!grid.listScroll() && grid.cols >= 3, "Raster view restored cleanly after Rij");
                 // Verify retro console icons + sound engine initialized cleanly
                 String iconState = "N64=" + (ConsoleIcons.get("N64") != null)
@@ -641,16 +659,54 @@ public final class Checks extends Instrumentation {
                                 && m.current.getListView().getItemAtPosition(1).toString().startsWith("Bronnen"),
                         "Start opens streamlined 5-row settings with dedicated Bronnen tab");
                 press(m, 97);
-                // Regression #5: Dedicated Bronnen tab lists all 3 built-in FMHY ROM sources + opt-in source chooser
+                // Regression #5: Dedicated Bronnen tab lists all 5 vetted ROM sources (no Internet Archive, no FMHY copy)
                 m.sourcesSettings();
-                ok("Bronnen".equals(m.currentTitle) && m.current.getListView().getCount() == 5
+                ok("Bronnen".equals(m.currentTitle) && m.current.getListView().getCount() == 7
                                 && m.current.getListView().getItemAtPosition(0).toString().contains("BlueRoms")
-                                && m.current.getListView().getItemAtPosition(1).toString().contains("Retrostic")
-                                && m.current.getListView().getItemAtPosition(2).toString().contains("Internet Archive")
-                                && m.current.getListView().getItemAtPosition(3).toString().contains("Bron kiezen bij downloaden")
+                                && m.current.getListView().getItemAtPosition(1).toString().contains("HexRom")
+                                && m.current.getListView().getItemAtPosition(2).toString().contains("ConsoleROMs")
+                                && m.current.getListView().getItemAtPosition(3).toString().contains("Retrostic")
+                                && m.current.getListView().getItemAtPosition(4).toString().contains("PS2 CHD")
+                                && m.current.getListView().getItemAtPosition(5).toString().contains("Bron kiezen bij downloaden")
                                 && !m.askSourceOnDownload(),
-                        "Bronnen tab lists BlueRoms, Retrostic, Internet Archive and opt-in Bron kiezen (default Uit)");
+                        "Bronnen tab lists BlueRoms, HexRom, ConsoleROMs, Retrostic, PS2 CHD and opt-in Bron kiezen");
                 press(m, 97);
+                // Regression #5a: Dynamic Retro vs Xbox controller layout + Sort/Filter + multi-game downloadQueue!
+                ok(!Controls.isXboxDescriptor("Retroid Pocket Controller", 0x057e)
+                                && Controls.isXboxDescriptor("Xbox Wireless Controller", 0x045e)
+                                && "Y".equals(m.controls.favLabel()) && "X".equals(m.controls.mediaLabel()),
+                        "Controls dynamically classifies Retro vs Xbox descriptors and defaults Retro to Y/X");
+                m.controls.setLayoutMode(Controls.LAYOUT_XBOX);
+                ok("X".equals(m.controls.favLabel()) && "Y".equals(m.controls.mediaLabel())
+                                && m.controls.isFavKey(android.view.KeyEvent.KEYCODE_BUTTON_X)
+                                && m.controls.isMediaKey(android.view.KeyEvent.KEYCODE_BUTTON_Y),
+                        "Xbox controller layout switches UI labels & keys dynamically to X=fav / Y=search+media");
+                m.controls.setLayoutMode(Controls.LAYOUT_AUTO);
+                m.sortFilterMenu();
+                ok("Sorteren & filteren".equals(m.currentTitle) && m.current.getListView().getCount() >= 7,
+                        "Top-right Filter opens Sorteren & filteren menu (rating, A-Z, size, genre, unowned)");
+                press(m, 97);
+                int q1 = m.enqueueDownload(m.rows.get(0).first(), "Queue Test 1", "GB", "GB queuetest1", true, "");
+                int q2 = m.enqueueDownload(m.rows.get(0).first(), "Queue Test 2", "GB", "GB queuetest2", true, "");
+                ok(q1 == 1 && q2 == 2 && m.queueIndex("GB queuetest2") == 1,
+                        "Multi-game download queue tracks multiple queued titles cleanly");
+                m.removeQueued("GB queuetest1");
+                m.removeQueued("GB queuetest2");
+                // Regression #5c: Duo controller-navigable tactile keyboard types with D-pad + A + R1 + L1!
+                if (m.dual()) {
+                    m.search();
+                    ok(m.current != null && m.second != null && m.second.getChildAt(0) instanceof Remote,
+                            "Search opens controller keyboard on Duo lower screen");
+                    Remote kr = (Remote) m.second.getChildAt(0);
+                    press(m, 96); // A -> types 'q'
+                    press(m, 22); // DPAD_RIGHT -> 'w'
+                    press(m, 96); // A -> types 'w'
+                    press(m, 103); // R1 -> space
+                    press(m, 102); // L1 -> backspace
+                    ok(kr.activeEdit != null && "qw".equals(kr.activeEdit.getText().toString()),
+                            "Duo controller keyboard types via D-pad+A, R1 space, and L1 backspace");
+                    press(m, 97);
+                }
                 // Regression #5b: OwnedRoms smart title normalization + zero sequel false positives + opt-in source subtitle!
                 ok(OwnedRoms.key("3DS", "Legend of Zelda, The - Ocarina of Time 3D (USA) (Rev 1).3ds")
                                 .equals(OwnedRoms.key("3DS", "The Legend of Zelda: Ocarina of Time 3D"))
@@ -1165,7 +1221,8 @@ public final class Checks extends Instrumentation {
         Fake f = new Fake(result("{plan:2,is_subscribed:true,email:'user@example.test'}"),
                 result("{webdownload_id:3}"), result(answer),
                 result("'https://a.tb-cdn.io/test'"), redirect("https://b.tb-cdn.to/file"), bytes("TEST"),
-                result("{plan:2,is_subscribed:true,email:'user@example.test'}"));
+                result("{plan:2,is_subscribed:true,email:'user@example.test'}"),
+                result("[{id:1,active:true},{id:2,active:false}]"), result("[]"));
         Main m = (Main) startActivitySync(new Intent(c, Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         try {
             awaitUi(() -> m.pending == 0 && m.started, "catalogue ready");
@@ -1245,6 +1302,9 @@ public final class Checks extends Instrumentation {
             runOnMainSync(() -> m.links.check(true));
             awaitUi(() -> m.current != null && "TorBox-account gecontroleerd ✓".equals(m.currentTitle),
                     "Account controleren shows explicit connected plan summary dialog");
+            ok(m.links.slots != null && m.links.slots.used == 1 && m.links.slots.free() == 9
+                            && m.links.slots.total == 10,
+                    "Account controleren reads live TorBox active/free download slots");
             runOnMainSync(() -> m.current.dismiss());
             awaitUi(() -> m.current == null, "account check dialog dismissed");
             new Advanced(this).transaction(c, m, tree);

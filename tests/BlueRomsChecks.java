@@ -308,22 +308,70 @@ final class BlueRomsChecks {
         t.ok(rsUrl.equals("https://downloads.retrostic.com/roms/Super%20Mario%2064%20%28U%29.zip"),
                 "Retrostic resolves verified direct downloads.retrostic.com ZIP URL lazily");
 
-        // Internet Archive (FMHY) unit checks: official JSON API + metadata file resolution
-        Source ia = ArchiveRoms.source();
-        t.ok(ArchiveRoms.is(ia) && Offline.allowed(ia.id) && ia.builtinRomSite(),
-                "Internet Archive is an official keyless FMHY ROM source");
-        Checks.Fake iaFake = new Checks.Fake(
-                Checks.json("{\"response\":{\"docs\":[{\"identifier\":\"super-mario-bros-3-usa\",\"title\":\"Super Mario Bros. 3 (NES)\",\"year\":\"1988\",\"item_size\":262144}]}}"),
-                Checks.json("{\"result\":[{\"name\":\"readme.txt\",\"size\":\"120\"},{\"name\":\"Super Mario Bros. 3 (USA).zip\",\"size\":\"240000\"}]}"));
-        List<Game> iaGames = ArchiveRoms.fetch(new Net(iaFake), "mario", "NES", 1);
-        t.ok(iaGames.size() == 1 && "NES".equals(iaGames.get(0).system)
-                        && ArchiveRoms.picture(iaGames.get(0).picture)
-                        && Media.validate(iaGames.get(0).picture) != null,
-                "Internet Archive parses official JSON search results and thumbnail URLs");
-        String iaUrl = ArchiveRoms.resolveDownload(new Net(iaFake), iaGames.get(0));
-        t.ok(iaUrl.startsWith("https://archive.org/download/super-mario-bros-3-usa/")
-                        && iaUrl.endsWith(".zip"),
-                "Internet Archive resolves verified playable ZIP file via metadata JSON API");
+        // HexRom unit checks: custom-card parsing + lazy direct s*.hexrom.com ZIP resolution
+        Source hr = HexRom.source();
+        t.ok(HexRom.is(hr) && Offline.allowed(hr.id) && hr.builtinRomSite()
+                        && !hr.info().toLowerCase(java.util.Locale.ROOT).contains("fmhy"),
+                "HexRom is an official keyless ROM source without FMHY branding");
+        String hrCard = "<div class=\"custom-card\"><div class=\"tag\">Platform</div>"
+                + "<img src=\"https://hexrom.com/images/icon/n/Super Mario 64.jpg\" />"
+                + "<h2>Super Mario 64</h2><p>Nintendo 64</p>"
+                + "<a href=\"https://hexrom.com/super-mario-64/\"></a></div>";
+        List<HexRom.Offer> hrOffers = HexRom.parse(hrCard, "N64");
+        t.ok(hrOffers.size() == 1 && "N64".equals(hrOffers.get(0).system)
+                        && HexRom.picture(hrOffers.get(0).cover)
+                        && Media.validate(hrOffers.get(0).cover) != null,
+                "HexRom parses search cards, genre, system and percent-encoded thumbnail URL");
+        Checks.Fake hrFake = new Checks.Fake(
+                html("<a href=\"https://s2.hexrom.com/rom/n64/Super%20Mario%2064%20(USA)_hexrom.com.zip\">DL</a>"));
+        String hrUrl = HexRom.resolveDownload(new Net(hrFake), hrOffers.get(0).game());
+        t.ok(hrUrl.equals("https://s2.hexrom.com/rom/n64/Super%20Mario%2064%20(USA)_hexrom.com.zip"),
+                "HexRom resolves verified direct s*.hexrom.com ZIP URL lazily");
+
+        // ConsoleROMs unit checks: thumbnail-home card parsing + direct downloads.consoleroms.com ZIP
+        Source cr = ConsoleRoms.source();
+        t.ok(ConsoleRoms.is(cr) && Offline.allowed(cr.id) && cr.builtinRomSite(),
+                "ConsoleROMs is an official keyless ROM source");
+        String crCard = "<div class=\"thumbnail-home\"><a href=\"/roms/gba/pokemon-emerald\">"
+                + "<img src=\"https://www.consoleroms.com/img/roms/thumbs/pokemon-emerald-thumb.jpg\" alt=\"Pokemon Emerald\"></a></div>";
+        List<ConsoleRoms.Offer> crOffers = ConsoleRoms.parse(crCard, "GBA");
+        t.ok(crOffers.size() == 1 && "GBA".equals(crOffers.get(0).system)
+                        && ConsoleRoms.picture(crOffers.get(0).cover)
+                        && Media.validate(crOffers.get(0).cover) != null,
+                "ConsoleROMs parses cards and validated thumbnail URLs");
+        Checks.Fake crFake = new Checks.Fake(
+                html("<a href=\"https://downloads.consoleroms.com/roms/Pokemon Emerald (USA).zip\">click</a>"));
+        String crUrl = ConsoleRoms.resolveDownload(new Net(crFake), crOffers.get(0).game());
+        t.ok(crUrl.equals("https://downloads.consoleroms.com/roms/Pokemon%20Emerald%20(USA).zip"),
+                "ConsoleROMs resolves verified direct downloads.consoleroms.com ZIP URL with safe percent-encoding");
+
+        // PS2 CHD unit checks: gcard parsing + direct download.ps2chd.com .chd resolution
+        Source pc = Ps2Chd.source();
+        t.ok(Ps2Chd.is(pc) && Offline.allowed(pc.id) && pc.builtinRomSite() && Ps2Chd.supported("PS2"),
+                "PS2 CHD is an official keyless PlayStation 2 CHD source");
+        String pcCard = "<article class=\"gcard\"><a href=\"https://ps2chd.com/action/mafia\">"
+                + "<img src=\"https://ps2chd.com/output/mafia/cover-sm.webp\">"
+                + "<span class=\"size\">3.5GB</span><h3 class=\"gt\">Mafia</h3></a></article>";
+        List<Ps2Chd.Offer> pcOffers = Ps2Chd.parse(pcCard);
+        t.ok(pcOffers.size() == 1 && pcOffers.get(0).bytes > 3_000_000_000L
+                        && Ps2Chd.picture(pcOffers.get(0).cover)
+                        && Media.validate(pcOffers.get(0).cover) != null,
+                "PS2 CHD parses game cards, GB sizes and validated cover URLs");
+        Checks.Fake pcFake = new Checks.Fake(
+                html("<a href=\"https://download.ps2chd.com/chdps2emu/mafia.chd\">Download</a>"));
+        String pcUrl = Ps2Chd.resolveDownload(new Net(pcFake), pcOffers.get(0).game());
+        t.ok(pcUrl.equals("https://download.ps2chd.com/chdps2emu/mafia.chd"),
+                "PS2 CHD resolves verified direct download.ps2chd.com .chd URL lazily");
+
+        // TorBox Plan slots & State seeders/peers/speed parsing checks
+        Box.Plan proPlan = new Box.Plan(new org.json.JSONObject()
+                .put("plan", 2).put("is_subscribed", true).put("additional_concurrent_slots", 2));
+        t.ok(proPlan.totalSlots() == 12, "TorBox Plan sums base plan slots + additional_concurrent_slots");
+        Box.State swarmState = new Box.State(new org.json.JSONObject()
+                .put("download_state", "downloading").put("progress", 0.25)
+                .put("seeds", 7).put("peers", 3).put("download_speed", 2500000L).put("active", true));
+        t.ok(swarmState.seeds == 7 && swarmState.peers == 3 && swarmState.speed == 2500000L && swarmState.active,
+                "TorBox State exposes live seeds, peers, download_speed and active slot flag");
     }
     /** Metadata-only live check: /search, /game/... and one cover image. Never touches /download/. */
     void live() throws Exception {

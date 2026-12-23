@@ -1,14 +1,9 @@
-DuoShop 0.6.0.1   •   Android en Retroid Pocket Duo
+DuoShop 0.6.0.2   •   Android en Retroid Pocket Duo
 
-Installeer dist/DuoDeck.apk over je bestaande versie (versionCode 23 met
-dezelfde persoonlijke ondertekeningssleutel behoudt al je mappen,
-koppelingen en favorieten).
-
-Let op bij overstap vanaf 2.10.2 naar 0.6.0.1:
-Omdat de versienummering naar 0.6.0.1 is gegaan, installeer je deze versie
-eenmalig via Instellingen > Updates > Handmatig bijwerken (of door
-dist/DuoDeck.apk te openen / over te zetten met Naar-Retroid.cmd). Vanaf
-0.6.0.1 werkt automatisch bijwerken met 4-delige versienummers weer direct.
+Installeer dist/DuoDeck.apk over je bestaande versie (of werk vanuit
+0.6.0.1 direct bij via Instellingen > Updates > Controleren op updates;
+versionCode 24 met dezelfde persoonlijke ondertekeningssleutel behoudt al
+je mappen, koppelingen en favorieten).
 
 Overzetten vanaf Windows (zonder GitHub op de Retroid)
 Pak dist/DuoDeck-Windows.zip volledig uit. Start Naar-Retroid.cmd op je pc
@@ -16,31 +11,34 @@ met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
 de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
 Of kopieer dist/DuoDeck.apk via USB naar Downloads en open hem.
 
-Nieuw in 0.6.0.1
-- Overal DuoShop + uniform winkeltaslogo en uniforme bovenbalk
-  (DuoShop > <Sectie>) in Winkel, Systemen, Instellingen en Downloads.
-- Vaste controller-navigatie: D-pad links vanaf Map & opties op het Store
-  Command Deck gaat nu altijd direct naar Spelinfo, plus volledige
-  navigatie-audit voor zowel Duo als enkel scherm.
-- Automatische ROM-map scan: DuoShop herkent welke spellen je al op je
-  apparaat of SD-kaart hebt (ook vanaf andere sites) en toont een vinkje
-  en 'Al in je ROM-map' om dubbele downloads te voorkomen.
-- Downloadbron direct zichtbaar op de downloadknop (Via BlueRoms /
-  Via Retrostic / Via Internet Archive) + nieuwe opt-in instelling
-  Instellingen > Bronnen > Bron kiezen bij downloaden (standaard Uit).
-- Rustige winkel zonder overbodige tekst: geen 'Uitgave', geen
-  '1 spel geladen' en geen groene TorBox/ROM-map vinkjes meer — alleen
-  nuttige ROM-info, formaatbadge en vrije opslagruimte.
-- Nieuwe speelse spel-laadanimatie met springende retro-cartridges in de
-  verende DuoShop-winkeltas.
+Nieuw in 0.6.0.2
+- Vernieuwd zwevend selectieframe zonder sterretjes en favoriet-hartje
+  strak binnen de kaart zonder overlapping.
+- Vijf geselecteerde ROM-bronnen los aan/uit te zetten onder Instellingen >
+  Bronnen: BlueRoms, HexRom, ConsoleROMs, Retrostic en PS2 CHD (zonder
+  Internet Archive en zonder Usenet). Parallelle bronkeuze voor elk spel.
+- Filter-knop rechtsboven (en L3): sorteer op Populair, Hoogste rating,
+  Naam (A -> Z), Kleinste/Grootste eerst, filter op Genre of verberg
+  spellen die al in je ROM-map staan.
+- Dynamische Retro / Xbox controller-layout door de hele UI inclusief
+  [Y] / [X] bij het hartje op het bovenscherm en keuze onder Instellingen >
+  Beeld en bediening > Knoppenindeling.
+- Verbeterd controller-toetsenbord op Duo met D-pad + A, R1 spatie,
+  L1/Y wissen, Start zoeken en subtiele trilling.
+- Meerdere games tegelijk in de download-wachtrij + uitgebreide Downloads-
+  kaart met spelhoes, rating, genre, live TorBox seeders/peers, snelheid
+  en vrije TorBox-downloadslots.
+- Volledige native .7z-uitpakondersteuning (naast .zip) naar je juiste
+  ES-DE consolemap.
+- Vloeiend herhalende achtergrondmuziek met naadloze crossfade + fix voor
+  Rij-modus R1-crash en zichtbare focus op 'Alle spellen'.
 
 Aan de slag
-1. Tik op TorBox koppelen rechtsboven, open TorBox Instellingen, tik op
-   Copy API Key en keer terug — DuoShop vult je sleutel automatisch in.
-2. Kies je ROMs-map. Is de map nog leeg, dan maakt DuoShop de consolemappen
-   automatisch voor je aan en scant direct je bestaande ROM's.
-3. Blader met L1/R1 (consoles) of L2/R2 (pagina's), open een spel en tik
-   op Download.
+1. Koppel TorBox eenmalig onder Instellingen > TorBox (Copy API Key).
+2. Kies je ROMs-map: DuoShop maakt ontbrekende consolemappen automatisch
+   aan en herkent direct welke ROM's je al op je opslag hebt.
+3. Blader met L1/R1 (consoles), L2/R2 (pagina's) of Filter (L3), open een
+   spel en tik op Download (of zet extra spellen direct in de wachtrij).
 
 Spelbestanden komen uitsluitend via TorBox (geen P2P, geen rechtstreekse
 downloads vanaf ROM-sites). DuoShop bevat geen ROM's en start geen spellen.

@@ -1,0 +1,409 @@
+package nl.duodeck;
+import static nl.duodeck.Catalog.*;
+import static nl.duodeck.Net.*;
+
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.regex.*;
+import org.json.*;
+
+/**
+ * Live browse/search on HexRom (public multi-console ROM archive).
+ * Uses strict host validation, zero anti-bot bypasses, and lazy direct HTTPS ZIP resolution
+ * exclusively when the user explicitly confirms a download.
+ */
+final class HexRom {
+    static final String TYPE = "hexrom", ID = TYPE + ":", NAME = "HexRom",
+            BASE = "https://hexrom.com";
+    static final String DESC = "3DS, Wii, GameCube, PS2, PSP, GBA, N64 en meer.";
+    static final int MAX_RESULTS = 48, MAX_READ = 2 * MB;
+    static final Map<String, String> PLATFORMS, SCOPES, LABEL_MAP;
+    static {
+        Map<String, String> p = new LinkedHashMap<>();
+        p.put("nintendo-3ds", "3DS");
+        p.put("nintendo-ds", "DS");
+        p.put("gameboy-advance", "GBA");
+        p.put("gameboy-color", "GBC");
+        p.put("gameboy", "GB");
+        p.put("nintendo-64", "N64");
+        p.put("snes", "SNES");
+        p.put("super-nintendo", "SNES");
+        p.put("nintendo", "NES");
+        p.put("gamecube", "GC");
+        p.put("nintendo-wii", "Wii");
+        p.put("nintendo-famicom-disk-system", "FDS");
+        p.put("nintendo-virtual-boy", "VB");
+        p.put("playstation", "PS1");
+        p.put("playstation-2", "PS2");
+        p.put("playstation-portable", "PSP");
+        p.put("ps-vita", "Vita");
+        p.put("sega-genesis", "MD");
+        p.put("sega-master-system", "SMS");
+        p.put("game-gear", "GG");
+        p.put("sega-32x", "32X");
+        p.put("dreamcast", "DC");
+        p.put("mame-037b11", "MAME");
+        p.put("neo-geo", "NeoGeo");
+        p.put("neo-geo-pocket", "NGP");
+        p.put("neo-geo-pocket-color", "NGPC");
+        p.put("turbografx-16", "PCE");
+        p.put("atari-2600", "A2600");
+        p.put("atari-5200-supersystem", "A5200");
+        p.put("atari-7800-prosystem", "A7800");
+        p.put("atari-lynx", "Lynx");
+        p.put("atari-jaguar", "Jaguar");
+        p.put("wonderswan", "WS");
+        p.put("microsoft-xbox", "Xbox");
+        p.put("xbox-360", "X360");
+        p.put("commodore-64", "C64");
+        p.put("amiga-500", "Amiga");
+        PLATFORMS = Collections.unmodifiableMap(p);
+        Map<String, String> s = new LinkedHashMap<>();
+        for (Map.Entry<String, String> e : p.entrySet())
+            s.putIfAbsent(e.getValue(), e.getKey());
+        SCOPES = Collections.unmodifiableMap(s);
+        Map<String, String> l = new HashMap<>();
+        l.put("nintendo 3ds", "3DS");
+        l.put("nintendo ds", "DS");
+        l.put("gameboy advance", "GBA");
+        l.put("game boy advance", "GBA");
+        l.put("gameboy color", "GBC");
+        l.put("game boy color", "GBC");
+        l.put("gameboy", "GB");
+        l.put("game boy", "GB");
+        l.put("nintendo 64", "N64");
+        l.put("super nintendo", "SNES");
+        l.put("snes", "SNES");
+        l.put("nintendo", "NES");
+        l.put("nes", "NES");
+        l.put("gamecube", "GC");
+        l.put("nintendo gamecube", "GC");
+        l.put("nintendo wii", "Wii");
+        l.put("wii", "Wii");
+        l.put("playstation", "PS1");
+        l.put("playstation 1", "PS1");
+        l.put("ps1", "PS1");
+        l.put("psx", "PS1");
+        l.put("playstation 2", "PS2");
+        l.put("ps2", "PS2");
+        l.put("playstation portable", "PSP");
+        l.put("psp", "PSP");
+        l.put("ps vita", "Vita");
+        l.put("playstation vita", "Vita");
+        l.put("sega genesis", "MD");
+        l.put("mega drive", "MD");
+        l.put("sega master system", "SMS");
+        l.put("game gear", "GG");
+        l.put("sega game gear", "GG");
+        l.put("sega 32x", "32X");
+        l.put("dreamcast", "DC");
+        l.put("sega dreamcast", "DC");
+        l.put("neo geo", "NeoGeo");
+        l.put("mame", "MAME");
+        l.put("turbografx-16", "PCE");
+        l.put("wonderswan", "WS");
+        l.put("microsoft xbox", "Xbox");
+        l.put("xbox 360", "X360");
+        LABEL_MAP = Collections.unmodifiableMap(l);
+    }
+
+    static boolean is(String type) {
+        return TYPE.equals(type);
+    }
+    static boolean is(Source source) {
+        return source != null && is(source.type);
+    }
+    static Source source() throws Exception {
+        return new Source(new JSONObject().put("type", TYPE).put("name", NAME));
+    }
+    static boolean supported(String system) {
+        return SCOPES.containsKey(system) && Systems.hasFolder(system);
+    }
+    static String encodePathSpaces(String url) {
+        return url == null ? "" : url.trim().replace(" ", "%20").replace("[", "%5B").replace("]", "%5D");
+    }
+    static boolean picture(String link) {
+        if (link == null || !link.startsWith(BASE + "/"))
+            return false;
+        String tail = link.substring(BASE.length());
+        return !tail.contains("..") && !tail.contains("?") && !tail.contains("spinner")
+                && tail.matches("(?i)/(?:wp-content/uploads|images)/[A-Za-z0-9_.%()+-/]{1,260}\\.(?:png|jpe?g|webp|gif)");
+    }
+
+    static final class Offer {
+        final String title, system, slug, cover, genre;
+        Offer(String title, String system, String slug, String cover, String genre) {
+            this.title = title;
+            this.system = system;
+            this.slug = slug;
+            this.cover = cover;
+            this.genre = genre;
+        }
+        String identity() {
+            return slug;
+        }
+        Game game() {
+            Game g = new Game(title, system, NAME);
+            g.hexrom = this;
+            g.picture = cover;
+            g.description = (genre != null && !genre.isEmpty() ? genre + " · " : "") + Systems.label(system);
+            return g;
+        }
+    }
+
+    static final Pattern LD_JSON = Pattern.compile(
+            "(?s)<script[^>]*type=\"application/ld\\+json\"[^>]*>(.*?)</script>"),
+            CARD = Pattern.compile("(?s)<div class=\"custom-card\">(.*?)</a>\\s*</div>"),
+            CARD_TAG = Pattern.compile("(?s)<div class=\"tag[^\"]*\">([^<]{1,80})</div>"),
+            CARD_IMG = Pattern.compile("<img[^>]+src=\"(https://hexrom\\.com/[^\"]{1,280}\\.(?:png|jpe?g|webp|gif))\""),
+            CARD_TITLE = Pattern.compile("(?s)<h2>([^<]{1,180})</h2>"),
+            CARD_SYS = Pattern.compile("(?s)<p>([^<]{1,80})</p>"),
+            CARD_LINK = Pattern.compile("<a[^>]+href=\"https://hexrom\\.com/([a-z0-9-]{2,140})/\""),
+            DL_LINK = Pattern.compile(
+                    "href=\"(https://s[0-9]{1,3}\\.hexrom\\.com/rom/[^\"]{1,500}\\.(?:zip|7z|rar|iso|chd|cia|3ds|nds|gba|gbc|gb|nes|sfc|z64))\"",
+                    Pattern.CASE_INSENSITIVE);
+
+    static String resolveSystem(String raw, String fallback) {
+        if (raw != null && !raw.trim().isEmpty()) {
+            String low = raw.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+            String mapped = LABEL_MAP.get(low);
+            if (mapped != null)
+                return mapped;
+            String canon = Systems.canonical(raw.trim());
+            if (canon != null)
+                return canon;
+        }
+        return fallback != null ? fallback : "";
+    }
+
+    static String getHtml(Net net, String url) throws Exception {
+        java.net.URI u = https(url);
+        require("hexrom.com".equalsIgnoreCase(u.getHost()), "Onbekend HexRom-adres.");
+        try (Reply r = net.transport.send(u, null, null, null)) {
+            require(r.status == 200, "HexRom tijdelijk niet beschikbaar (HTTP " + r.status + ").");
+            require(r.type.contains("html"), "Onverwacht antwoord van HexRom.");
+            return new String(read(r.in, MAX_READ), StandardCharsets.UTF_8);
+        }
+    }
+
+    static List<Offer> parse(String html, String scope) {
+        List<Offer> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        // 1. Parse clean <div class="custom-card"> entries (search & catalog pages)
+        Matcher cm = CARD.matcher(html);
+        while (cm.find() && out.size() < MAX_RESULTS) {
+            String block = cm.group(1);
+            Matcher lm = CARD_LINK.matcher(block);
+            if (!lm.find())
+                continue;
+            String slug = lm.group(1);
+            if (slug.equals("roms") || slug.equals("emulators") || slug.equals("bios")
+                    || slug.equals("rom-category") || !seen.add(slug))
+                continue;
+            Matcher tm = CARD_TITLE.matcher(block);
+            if (!tm.find())
+                continue;
+            String title = BlueRoms.title(tm.group(1));
+            if (title.isEmpty() || title.matches("(?i).*(?:https?://|magnet:|apikey=|token=).*"))
+                continue;
+            Matcher sm = CARD_SYS.matcher(block);
+            String sys = resolveSystem(sm.find() ? BlueRoms.title(sm.group(1)) : "", scope);
+            if (sys.isEmpty() || !Systems.hasFolder(sys))
+                continue;
+            if (scope != null && !scope.isEmpty() && !scope.equals(sys))
+                continue;
+            String cover = "";
+            Matcher im = CARD_IMG.matcher(block);
+            if (im.find()) {
+                String cand = encodePathSpaces(im.group(1));
+                if (picture(cand))
+                    cover = cand;
+            }
+            String genre = "";
+            Matcher gm = CARD_TAG.matcher(block);
+            if (gm.find())
+                genre = clean(BlueRoms.title(gm.group(1)), 42);
+            out.add(new Offer(title, sys, slug, cover, genre));
+        }
+        // 2. Also parse structured Schema.org ItemList JSON-LD on console browse pages!
+        if (out.isEmpty() && scope != null && !scope.isEmpty() && Systems.hasFolder(scope)) {
+            Matcher jm = LD_JSON.matcher(html);
+            while (jm.find() && out.size() < MAX_RESULTS) {
+                String raw = jm.group(1);
+                if (!raw.contains("ItemList"))
+                    continue;
+                try {
+                    JSONObject obj = new JSONObject(raw);
+                    JSONArray graph = obj.optJSONArray("@graph");
+                    if (graph == null)
+                        graph = new JSONArray().put(obj);
+                    for (int i = 0; i < graph.length(); i++) {
+                        JSONObject node = graph.optJSONObject(i);
+                        if (node == null || !"ItemList".equals(node.optString("@type")))
+                            continue;
+                        JSONArray items = node.optJSONArray("itemListElement");
+                        if (items == null)
+                            continue;
+                        for (int j = 0; j < items.length() && out.size() < MAX_RESULTS; j++) {
+                            JSONObject el = items.optJSONObject(j);
+                            JSONObject item = el == null ? null : el.optJSONObject("item");
+                            if (item == null)
+                                continue;
+                            String itemUrl = item.optString("url", "");
+                            if (!itemUrl.startsWith(BASE + "/"))
+                                continue;
+                            String slug = itemUrl.substring((BASE + "/").length()).replaceAll("/+$", "");
+                            if (!slug.matches("[a-z0-9-]{2,140}") || !seen.add(slug))
+                                continue;
+                            String title = BlueRoms.title(item.optString("name", ""));
+                            if (title.isEmpty())
+                                continue;
+                            String cover = encodePathSpaces(item.optString("image", ""));
+                            if (!picture(cover))
+                                cover = "";
+                            out.add(new Offer(title, scope, slug, cover, ""));
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        return out;
+    }
+
+    static List<Game> fetch(Net net, String query, String scope) throws Exception {
+        return fetch(net, query, scope, 1);
+    }
+
+    static List<Game> fetch(Net net, String query, String scope, int page) throws Exception {
+        String q = BlueRoms.query(query);
+        String url;
+        if (!q.isEmpty()) {
+            url = BASE + "/?s=" + enc(q);
+        } else {
+            String slug = scope != null && !scope.isEmpty() ? SCOPES.get(scope) : "nintendo-3ds";
+            if (slug == null)
+                return Collections.emptyList();
+            url = BASE + "/roms/" + slug + (page > 1 ? "/page/" + page + "/" : "/");
+        }
+        List<Offer> offers = parse(getHtml(net, url), scope);
+        List<Game> out = new ArrayList<>(offers.size());
+        for (Offer o : offers)
+            out.add(o.game());
+        return out;
+    }
+
+    static List<Game> browseMany(Net net, String query, List<String> targets, int page, ExecutorService pool)
+            throws Exception {
+        String q = BlueRoms.query(query);
+        if (!q.isEmpty()) {
+            List<Game> hits = fetch(net, q, null, 1);
+            if (targets != null && !targets.isEmpty()) {
+                Set<String> allow = new HashSet<>(targets);
+                hits.removeIf(g -> !allow.contains(g.system));
+            }
+            return hits;
+        }
+        if (targets == null || targets.isEmpty())
+            return Collections.emptyList();
+        if (targets.size() == 1)
+            return fetch(net, "", targets.get(0), page);
+        List<String> preferred = Arrays.asList("3DS", "GBA", "N64", "PS2", "DS", "GC", "SNES", "PSP");
+        List<String> pick = new ArrayList<>();
+        for (String p : preferred)
+            if (targets.contains(p) && supported(p) && pick.size() < 3)
+                pick.add(p);
+        for (String t : targets)
+            if (supported(t) && !pick.contains(t) && pick.size() < 3)
+                pick.add(t);
+        if (pick.isEmpty())
+            return Collections.emptyList();
+        List<List<Game>> buckets = new ArrayList<>();
+        if (pool != null && pick.size() > 1) {
+            List<Future<List<Game>>> futs = new ArrayList<>();
+            for (String sys : pick)
+                futs.add(pool.submit(() -> {
+                    try {
+                        return fetch(net, "", sys, page);
+                    } catch (Exception ignored) {
+                        return Collections.emptyList();
+                    }
+                }));
+            for (Future<List<Game>> f : futs) {
+                try {
+                    buckets.add(f.get(14, TimeUnit.SECONDS));
+                } catch (Exception ignored) {
+                    buckets.add(Collections.emptyList());
+                }
+            }
+        } else {
+            for (String sys : pick) {
+                try {
+                    buckets.add(fetch(net, "", sys, page));
+                } catch (Exception ignored) {
+                    buckets.add(Collections.emptyList());
+                }
+            }
+        }
+        List<Game> merged = new ArrayList<>();
+        for (int idx = 0; merged.size() < MAX_RESULTS; idx++) {
+            boolean any = false;
+            for (List<Game> b : buckets) {
+                if (idx < b.size()) {
+                    merged.add(b.get(idx));
+                    any = true;
+                    if (merged.size() >= MAX_RESULTS)
+                        break;
+                }
+            }
+            if (!any)
+                break;
+        }
+        return merged;
+    }
+
+    /** Resolves one verified direct HTTPS ROM file URL from HexRom on explicit download. */
+    static String resolveDownload(Net net, Game g) throws Exception {
+        require(g != null && g.hexrom != null, "Geen geldige HexRom-uitgave.");
+        Offer o = g.hexrom;
+        require(o.slug.matches("[a-z0-9-]{2,140}"), "Ongeldig HexRom-speladres.");
+        String html = getHtml(net, BASE + "/" + o.slug + "/download/");
+        Matcher dm = DL_LINK.matcher(html);
+        String best = null;
+        int bestScore = Integer.MIN_VALUE;
+        while (dm.find()) {
+            String raw = encodePathSpaces(dm.group(1));
+            String lower = raw.toLowerCase(Locale.ROOT);
+            int score = 0;
+            if (lower.contains("(usa)") || lower.contains("%28usa%29"))
+                score += 20;
+            else if (lower.contains("(europe)") || lower.contains("%28europe%29"))
+                score += 18;
+            else if (lower.contains("(world)"))
+                score += 16;
+            if (lower.contains("rev%201") || lower.contains("rev 1"))
+                score += 4;
+            if (lower.contains("(demo)") || lower.contains("(kiosk)") || lower.contains("(beta)")
+                    || lower.contains("(proto)"))
+                score -= 50;
+            if (lower.contains("_cia_"))
+                score -= 12;
+            if (lower.endsWith(".zip") || lower.endsWith(".7z") || lower.endsWith(".chd"))
+                score += 8;
+            if (score > bestScore) {
+                bestScore = score;
+                best = raw;
+            }
+        }
+        require(best != null, "Geen directe downloadlink gevonden bij HexRom.");
+        java.net.URI checked = https(best);
+        String host = checked.getHost() == null ? "" : checked.getHost().toLowerCase(Locale.ROOT);
+        require(host.matches("s[0-9]{1,3}\\.hexrom\\.com"), "Onbekende downloadserver van HexRom.");
+        Box.magnet(best);
+        int slash = best.lastIndexOf('/');
+        if (slash > 0 && slash + 1 < best.length())
+            g.file = Files.safe(android.net.Uri.decode(best.substring(slash + 1)));
+        return best;
+    }
+}

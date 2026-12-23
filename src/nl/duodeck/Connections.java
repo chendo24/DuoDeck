@@ -8,6 +8,7 @@ import org.json.JSONObject;
 final class Connections {
     final Main m;
     volatile Box.Plan plan;
+    volatile Box.Slots slots;
     volatile long checked;
     boolean checking, failed;
     int request;
@@ -32,6 +33,7 @@ final class Connections {
         m.ui.removeCallbacks(renewal);
         ++request;
         plan = null;
+        slots = null;
         failed = checking = false;
     }
     final Runnable renewal = this::refreshIfNeeded;
@@ -59,14 +61,21 @@ final class Connections {
                 : null;
         m.async(() -> {
             Box.Plan found = null;
+            Box.Slots foundSlots = null;
             String message = "";
             try {
-                found = m.accountBox().verify();
+                Box b = m.accountBox();
+                found = b.verify();
+                try {
+                    foundSlots = b.slots(found);
+                } catch (Exception ignored) {
+                }
             } catch (Exception problem) {
                 message = Net.message(problem);
             }
             String error = message;
             Box.Plan result = found;
+            Box.Slots slotResult = foundSlots;
             m.ui.post(() -> {
                 if (loader != null)
                     loader.dismiss();
@@ -74,6 +83,7 @@ final class Connections {
                     return;
                 boolean prior = pro();
                 account(result);
+                slots = slotResult;
                 failed = result == null;
                 if (pro() != prior && (m.libraryEnabled() || !m.query.isEmpty()))
                     m.reload(true);
@@ -91,9 +101,9 @@ final class Connections {
                             details.append("Account:  ").append(result.email).append("\n");
                         details.append("Abonnement:  ").append(result.name()).append("\n");
                         details.append("Geldigheid:  ").append(result.expiryText()).append("\n");
-                        details.append("Nieuwsgroepen (Usenet):  ")
-                                .append(result.pro() ? "Actief (Pro)" : "Pro-abonnement nodig")
-                                .append("\n");
+                        if (slotResult != null)
+                            details.append("Downloadslots:  ").append(slotResult.free())
+                                    .append(" van ").append(slotResult.total).append(" vrij\n");
                         details.append("Mijn bibliotheek:  ")
                                 .append(m.libraryEnabled() ? "Zichtbaar in winkel" : "Verborgen");
                         m.confirm("TorBox-account gecontroleerd ✓", details.toString(),

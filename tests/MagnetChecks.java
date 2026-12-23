@@ -65,9 +65,16 @@ final class MagnetChecks {
         game.candidate(MAG);
         if (corrupt)
             game.sha1 = sha1;
-        Fake api = new Fake(result(cached ? "[{hash:'" + HASH + "'}]" : "[]"),
-                result("{torrent_id:71}"),
-                result(state(filename, game.bytes, duplicate)));
+        boolean needPlan = !cached && m.links.plan == null;
+        Fake api = new Fake(result(cached ? "[{hash:'" + HASH + "'}]" : "[]"));
+        if (!cached) {
+            if (needPlan)
+                api.replies.add(result("{plan:2,is_subscribed:true,email:'user@example.test'}"));
+            api.replies.add(result("[{id:1,active:true}]"));
+            api.replies.add(result("[]"));
+        }
+        api.replies.add(result("{torrent_id:71}"));
+        api.replies.add(result(state(filename, game.bytes, duplicate)));
         if (!duplicate) {
             api.replies.add(result("'https://a.tb-cdn.io/test'"));
             api.replies.add(redirect("https://b.tb-cdn.earth/final"));
@@ -89,32 +96,37 @@ final class MagnetChecks {
                 new Store(m, StoreChecks.group(game)).open();
             });
             t.awaitUi(() -> m.store.visible() && t.visibleRow(m, 0) && !m.store.cache.isEmpty(), "cache check");
-            t.ok(api.urls.size() == 1 && api.urls.get(0).contains("checkcached?")
-                            && m.store.cache.equals(cached ? "Direct beschikbaar" : "Eerst ophalen"),
-                    "only cache inquiry on game open, no creation");
+            int preCount = cached ? 1 : (needPlan ? 4 : 3);
+            t.ok(api.urls.size() == preCount && api.urls.get(0).contains("checkcached?")
+                            && (cached ? m.store.cache.equals("Direct beschikbaar")
+                                       : m.store.cache.startsWith("Eerst ophalen")
+                                               && m.store.cache.contains("slots vrij"))
+                            && api.urls.stream().noneMatch(v -> v.contains("create")),
+                    "only cache and slot inquiry on game open, no creation");
             t.tapChoice(m, 0);
             t.awaitUi(() -> duplicate ? m.job != null && m.job.ready != null && !m.job.running
                                             && m.currentTitle.startsWith("Eén bestand")
                                       : m.job == null && m.local.contains(game.key()),
                     "magnet job settled");
-            t.ok(api.urls.get(1).endsWith("torrents/createtorrent")
+            t.ok(api.urls.get(preCount).endsWith("torrents/createtorrent")
                             && api.urls.stream().filter(v -> v.contains("createtorrent")).count() == 1
-                            && api.forms.get(1).contains(MAG)
-                            && api.urls.stream().noneMatch(v -> v.contains("webdl/") || v.contains(filename)),
+                            && api.forms.get(preCount).contains(MAG)
+                            && api.urls.stream().noneMatch(v -> v.contains("webdl/create") || v.contains(filename)),
                     "one torrent request, single game only, no fallback");
-            t.ok(FAKE.equals(api.bearers.get(1))
-                            && api.bearers.subList(Math.min(api.bearers.size(), 4), api.bearers.size())
+            int deliveryStart = preCount + 3;
+            t.ok(FAKE.equals(api.bearers.get(preCount))
+                            && api.bearers.subList(Math.min(api.bearers.size(), deliveryStart), api.bearers.size())
                                     .stream().allMatch(Objects::isNull),
                     "no secret sent to delivery server");
             if (duplicate) {
-                t.ok(api.urls.size() == 3 && !p.contains("local:" + game.key()),
+                t.ok(api.urls.size() == preCount + 2 && !p.contains("local:" + game.key()),
                         "ambiguous multi-file result stops before requestdl for manual choice");
             } else {
                 try (InputStream stream = c.getContentResolver().openInputStream(saved)) {
                     t.ok(Arrays.equals(read(stream, 6), utf(corrupt ? "BAD!" : "PLAY"))
-                                    && api.urls.get(3).contains("file_id=8")
-                                    && api.urls.get(3).contains("zip_link=false")
-                                    && api.urls.get(5).equals("https://b.tb-cdn.earth/final"),
+                                    && api.urls.get(preCount + 2).contains("file_id=8")
+                                    && api.urls.get(preCount + 2).contains("zip_link=false")
+                                    && api.urls.get(preCount + 4).equals("https://b.tb-cdn.earth/final"),
                             atari ? "verified .bin uses only the explicit Atari system folder"
                                    : cached ? "cached magnet to exact raw game, SAF verified"
                                    : "magnet ZIP to exact extracted game, SAF verified");

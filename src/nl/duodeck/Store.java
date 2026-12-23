@@ -116,8 +116,10 @@ final class Store {
     boolean explicitEdition;
     void add(Game g) {
         String id = g.blue != null ? "blue:" + g.blue.identity
+                : g.hexrom != null ? "hexrom:" + g.hexrom.identity()
+                : g.consoleroms != null ? "consoleroms:" + g.consoleroms.identity()
                 : g.retrostic != null ? "retrostic:" + g.retrostic.identity()
-                : g.archive != null ? "archive:" + g.archive.identifier
+                : g.ps2chd != null ? "ps2chd:" + g.ps2chd.identity()
                 : g.ref != null ? g.ref.path() + g.ref.id + "/" + g.file
                 : g.indexer != null
                 ? g.indexer.sourceId + "/" + (g.indexer.guid == null ? g.indexer.link : g.indexer.guid)
@@ -247,9 +249,13 @@ final class Store {
                 continue;
             if (BlueRoms.is(source) && !BlueRoms.playable(base.system))
                 continue;
+            if (HexRom.is(source) && !HexRom.supported(base.system))
+                continue;
+            if (ConsoleRoms.is(source) && !ConsoleRoms.supported(base.system))
+                continue;
             if (Retrostic.is(source) && !Retrostic.supported(base.system))
                 continue;
-            if (ArchiveRoms.is(source) && !ArchiveRoms.supported(base.system))
+            if (Ps2Chd.is(source) && !Ps2Chd.supported(base.system))
                 continue;
             pending++;
             m.async(() -> {
@@ -298,11 +304,31 @@ final class Store {
         Game current = selected;
         m.async(() -> {
             try {
-                Boolean hit = m.accountBox().cached(current.link);
+                Box box = m.accountBox();
+                Boolean hit = box.cached(current.link);
+                Box.Slots slotInfo = null;
+                if (Boolean.FALSE.equals(hit)) {
+                    try {
+                        Box.Plan plan = m.links.plan != null ? m.links.plan : box.verify();
+                        if (m.links.plan == null && plan != null)
+                            m.links.plan = plan;
+                        slotInfo = box.slots(plan);
+                        m.links.slots = slotInfo;
+                    } catch (Exception ignored) {
+                    }
+                }
+                Box.Slots finalSlots = slotInfo;
                 m.ui.post(() -> {
                     if (current == selected && hit != null && !assigned()) {
                         cacheHit = hit ? current : null;
-                        cache = hit ? "Direct beschikbaar" : "Eerst ophalen";
+                        if (hit)
+                            cache = "Direct beschikbaar";
+                        else if (finalSlots != null)
+                            cache = finalSlots.free() > 0
+                                    ? "Eerst ophalen · " + finalSlots.free() + "/" + finalSlots.total + " slots vrij"
+                                    : "Geen vrije slots (0/" + finalSlots.total + ") · wachtrij";
+                        else
+                            cache = "Eerst ophalen";
                         refresh();
                     }
                 });
@@ -371,6 +397,9 @@ final class Store {
     String downloadSubtitle() {
         if (assigned())
             return m.job.retry ? m.job.status : "Bekijk voortgang";
+        int qPos = m.queueIndex(base.key());
+        if (qPos >= 0)
+            return "Wachtrij #" + (qPos + 1) + " · start automatisch zodra actief klaar is";
         if (saved()) {
             OwnedRoms.Entry oe = ownedEntry();
             return oe != null && !m.local.contains(base.key())
@@ -382,6 +411,8 @@ final class Store {
                 via += "  ·  kies bron";
             if (!m.vault.has(Vault.ACCOUNT))
                 return via + "  ·  1× TorBox";
+            if (m.job != null)
+                return via + "  ·  in wachtrij zetten";
             if (!cache.isEmpty())
                 return via + "  ·  " + cache;
             return via;
@@ -391,6 +422,9 @@ final class Store {
     String button() {
         if (assigned())
             return m.job.retry ? "Bekijk download" : m.job.status;
+        int qPos = m.queueIndex(base.key());
+        if (qPos >= 0)
+            return "In wachtrij (#" + (qPos + 1) + ")";
         if (saved())
             return "Opgeslagen";
         if (platformBlocked())
@@ -400,6 +434,7 @@ final class Store {
         if (selected != null)
             return !issue.isEmpty() ? "Probeer opnieuw"
                     : !m.vault.has(Vault.ACCOUNT) ? "Inloggen & Download"
+                    : m.job != null ? "In wachtrij zetten"
                     : "Download";
         if (blueLoading)
             return "Spelgegevens laden…";
@@ -706,27 +741,72 @@ final class Store {
         } else
             begin(base.system);
     }
-    /** Opt-in source chooser ("Bron kiezen bij downloaden"): queries other enabled ROM sources if needed, then lets the user pick! */
+    /** Clean search query stripped of region tags and punctuation that breaks site search engines. */
+    static String searchQuery(String title) {
+        if (title == null)
+            return "";
+        String s = title.replaceAll("\\s*[(\\[][^)\\]]*[)\\]]", " ")
+                .replaceAll("[:/—–|•]+", " ")
+                .replaceAll("\\s+-\\s+", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+        return s.isEmpty() ? title.trim() : s;
+    }
+
+    /** Normalized cross-source title match (tolerates regions/punctuation/articles while guarding sequels). */
+    static boolean sameTitleMatch(Game base, Game cand) {
+        if (sameName(base, cand))
+            return true;
+        String bk = OwnedRoms.titleKey(base.title);
+        String ck = OwnedRoms.titleKey(cand.title);
+        if (bk.isEmpty() || ck.isEmpty())
+            return false;
+        if (bk.equals(ck))
+            return true;
+        // Handle games with long colon/dash subtitles where one archive omits the subtitle (without matching sequels!)
+        String baseCore = OwnedRoms.titleKey(base.title.split("[:\\-–—]", 2)[0]);
+        String candCore = OwnedRoms.titleKey(cand.title.split("[:\\-–—]", 2)[0]);
+        if (baseCore.length() >= 8 && baseCore.equals(candCore)) {
+            // Ensure trailing numeric/Roman sequel token matches if present on either side
+            String bn = bk.replaceAll("^.*?(?=[0-9]+$)", "");
+            String cn = ck.replaceAll("^.*?(?=[0-9]+$)", "");
+            if (bn.equals(cn))
+                return true;
+        }
+        return false;
+    }
+
+    static String sourceTypeOf(Game g) {
+        if (g.blue != null) return BlueRoms.TYPE;
+        if (g.hexrom != null) return HexRom.TYPE;
+        if (g.consoleroms != null) return ConsoleRoms.TYPE;
+        if (g.retrostic != null) return Retrostic.TYPE;
+        if (g.ps2chd != null) return Ps2Chd.TYPE;
+        return "";
+    }
+
+    /** Opt-in source chooser ("Bron kiezen bij downloaden"): queries ALL enabled ROM sources in parallel! */
     void chooseSourceToDownload() {
         List<Source> extra = new ArrayList<>();
         if (!sourceSearched && !base.offline) {
             Set<String> haveTypes = new HashSet<>();
             for (Game o : offers) {
-                if (o.blue != null)
-                    haveTypes.add(BlueRoms.TYPE);
-                else if (o.retrostic != null)
-                    haveTypes.add(Retrostic.TYPE);
-                else if (o.archive != null)
-                    haveTypes.add(ArchiveRoms.TYPE);
+                String t = sourceTypeOf(o);
+                if (!t.isEmpty())
+                    haveTypes.add(t);
             }
             for (Source s : new ArrayList<>(m.sources)) {
                 if (!s.builtinRomSite() || !m.enabled(s) || haveTypes.contains(s.type))
                     continue;
                 if (BlueRoms.is(s) && !BlueRoms.playable(base.system))
                     continue;
+                if (HexRom.is(s) && !HexRom.supported(base.system))
+                    continue;
+                if (ConsoleRoms.is(s) && !ConsoleRoms.supported(base.system))
+                    continue;
                 if (Retrostic.is(s) && !Retrostic.supported(base.system))
                     continue;
-                if (ArchiveRoms.is(s) && !ArchiveRoms.supported(base.system))
+                if (Ps2Chd.is(s) && !Ps2Chd.supported(base.system))
                     continue;
                 extra.add(s);
             }
@@ -736,18 +816,33 @@ final class Store {
             return;
         }
         sourceSearched = true;
-        String term = base.title;
+        String term = searchQuery(base.title);
         String sys = base.system;
-        m.doWork("Bronnen zoeken…", Scene.displayTitle(base), () -> {
-            List<Game> found = new ArrayList<>();
+        m.doWork("Alle bronnen doorzoeken…", Scene.displayTitle(base), () -> {
+            List<java.util.concurrent.Future<List<Game>>> futs = new ArrayList<>();
             for (Source s : extra) {
+                futs.add(m.subPool.submit(() -> {
+                    List<Game> matched = new ArrayList<>();
+                    try {
+                        List<Game> hits = m.fetch(s, term, sys);
+                        for (Game g : hits) {
+                            if (g.available() && !g.unsupported()
+                                    && (g.system.equals(sys) || g.system.equals(Systems.UNKNOWN))
+                                    && sameTitleMatch(base, g)) {
+                                matched.add(g);
+                                if (matched.size() >= 2)
+                                    break;
+                            }
+                        }
+                    } catch (Exception ignored) {
+                    }
+                    return matched;
+                }));
+            }
+            List<Game> found = new ArrayList<>();
+            for (java.util.concurrent.Future<List<Game>> f : futs) {
                 try {
-                    List<Game> hits = m.fetch(s, term, sys);
-                    for (Game g : hits)
-                        if (g.available() && !g.unsupported()
-                                && (g.system.equals(sys) || g.system.equals(Systems.UNKNOWN))
-                                && sameName(base, g))
-                            found.add(g);
+                    found.addAll(f.get(9, java.util.concurrent.TimeUnit.SECONDS));
                 } catch (Exception ignored) {
                 }
             }
@@ -769,8 +864,12 @@ final class Store {
         List<String> rows = new ArrayList<>();
         for (Game g : list) {
             String src = provider(g);
+            String fmt = g.ps2chd != null ? "CHD"
+                    : !g.file.isEmpty() && g.file.contains(".")
+                            ? g.file.substring(g.file.lastIndexOf('.') + 1).toUpperCase(Locale.ROOT)
+                            : g.blue != null ? "Magnet" : "ZIP";
             String sz = Main.size(g.bytes).replaceFirst("^[\\s·]+", "");
-            String head = sz.isEmpty() ? src : src + "   ·   " + sz;
+            String head = src + "   ·   " + (sz.isEmpty() ? fmt : sz + " · " + fmt);
             String detail = !g.region.equals("—") && !g.region.isEmpty() ? g.region
                     : !g.file.isEmpty() ? g.file : Systems.label(g.system);
             rows.add(head + "\n" + detail);
@@ -782,8 +881,12 @@ final class Store {
         m.versions = list;
     }
     void begin(String system) {
-        if (m.job != null || m.store != this || !m.vault.has(Vault.ACCOUNT))
+        if (m.store != this || !m.vault.has(Vault.ACCOUNT))
             return;
+        if (m.queueIndex(base.key()) >= 0) {
+            m.downloads();
+            return;
+        }
         if (!Systems.hasFolder(system) || !m.platformVisible(system)) {
             issue = m.platformReason(system);
             show();
@@ -803,17 +906,28 @@ final class Store {
         if (selected == null || !selected.available() || selected.unsupported())
             return;
         issue = "";
+        String romSha1 = "";
+        // Pin only a single-file reference from the identified edition. A ZIP/7Z has a different hash.
+        if (edition.guide && identified(selected) == edition && edition.sha1.matches("(?i)[0-9a-f]{40}")
+                && !edition.file.isEmpty() && !Systems.ext(edition.file).matches("zip|7z|cue|gdi")
+                && Systems.fits(system, edition.file))
+            romSha1 = edition.sha1;
+        boolean approx = selected.blue != null || selected.hexrom != null
+                || selected.consoleroms != null || selected.retrostic != null || selected.ps2chd != null;
+        if (m.job != null) {
+            int pos = m.enqueueDownload(selected, base.title, system, base.key(), approx, romSha1);
+            m.playSfx(SoundEngine.FAV_ON);
+            m.toast(Scene.displayTitle(base) + " in wachtrij (#" + pos + ")");
+            show();
+            return;
+        }
         Main.Job task = m.new Job(selected);
         task.title = base.title;
         task.system = system;
         task.key = base.key();
-        // Pin only a single-file reference from the identified edition. A ZIP has a different hash.
-        if (edition.guide && identified(selected) == edition && edition.sha1.matches("(?i)[0-9a-f]{40}")
-                && !edition.file.isEmpty() && !Systems.ext(edition.file).matches("zip|7z|cue|gdi")
-                && Systems.fits(system, edition.file))
-            task.romSha1 = edition.sha1;
+        task.romSha1 = romSha1;
         task.automatic = true;
-        task.approxSize = selected.blue != null || selected.retrostic != null || selected.archive != null;
+        task.approxSize = approx;
         task.cacheHit = cacheHit == selected;
         m.job = task;
         show();
