@@ -20,7 +20,7 @@ if (!(Test-Path "$keys/release.jks")) {
 $secret=Get-Content "$keys/local.dpapi" | ConvertTo-SecureString
 $env:DECK_PASS=[Net.NetworkCredential]::new('', $secret).Password
 try {
-    foreach ($id in $(if ($OnlyTests) {'Tests'} elseif ($Tests) {'DuoDeck','Tests'} else {'DuoDeck'})) {
+    foreach ($id in $(if ($OnlyTests) {'Tests'} elseif ($Tests) {'DuoShop','Tests'} else {'DuoShop'})) {
         $b="build/$id"
         if(Test-Path $b){
             $path=(Resolve-Path $b).Path
@@ -34,7 +34,7 @@ try {
             $libJars = @(Get-ChildItem "libs" -Filter *.jar | ForEach-Object { $_.FullName })
             if ($libJars.Count -gt 0) { $cp += ";" + ($libJars -join ";") }
         }
-        if($id -eq 'DuoDeck'){
+        if($id -eq 'DuoShop'){
             Invoke-BuildStep aapt2 compile --dir res -o "$b/res.zip"
             Invoke-BuildStep aapt2 link -I $android --manifest AndroidManifest.xml -A assets -0 .ogg -0 .wav -o "$b/base.apk" "$b/res.zip"
             $java=Get-ChildItem src -Recurse -Filter *.java
@@ -47,17 +47,17 @@ try {
                 Invoke-BuildStep aapt2 link -I $android --manifest tests/AndroidManifest.xml -o "$b/base.apk"
             }
             $java=Get-ChildItem tests -Filter *.java
-            $cp+=";build/DuoDeck/classes"
+            $cp+=";build/DuoShop/classes"
         }
         Invoke-BuildStep javac -encoding UTF-8 --release 11 -classpath "$cp" -d "$b/classes" $java.FullName
         Invoke-BuildStep jar cf "$b/code.jar" -C "$b/classes" .
         $d8Inputs = @("$b/code.jar")
-        if ($id -eq 'DuoDeck' -and $libJars.Count -gt 0) { $d8Inputs += $libJars }
+        if ($id -eq 'DuoShop' -and $libJars.Count -gt 0) { $d8Inputs += $libJars }
         Invoke-BuildStep d8 --release --min-api 30 --lib $android --output "$b/dex" @d8Inputs
         $dexFiles = @(Get-ChildItem "$b/dex" -Filter "classes*.dex" | ForEach-Object { $_.Name })
         Invoke-BuildStep jar uf "$b/base.apk" -C "$b/dex" @dexFiles
         # Normalize Windows aapt2 subdirectory backslashes AND bundle 16 KiB-aligned native .so libraries (ZIP_STORED)
-        if ($id -eq 'DuoDeck' -and (Test-Path "jniLibs")) {
+        if ($id -eq 'DuoShop' -and (Test-Path "jniLibs")) {
             Invoke-BuildStep python -c "import os, pathlib, zipfile; src=r'$b/base.apk'; tmp=src+'.norm'; zout=zipfile.ZipFile(tmp,'w'); zin=zipfile.ZipFile(src,'r'); [zout.writestr(zipfile.ZipInfo(i.filename.replace(chr(92),'/'), i.date_time), zin.read(i.filename), compress_type=i.compress_type) for i in zin.infolist()]; zin.close(); [zout.writestr(zipfile.ZipInfo('lib/' + p.relative_to('jniLibs').as_posix()), p.read_bytes(), compress_type=zipfile.ZIP_STORED) for p in sorted(pathlib.Path('jniLibs').rglob('*.so'))]; zout.close(); os.replace(tmp, src)"
         } else {
             Invoke-BuildStep python -c "import os, zipfile; src=r'$b/base.apk'; tmp=src+'.norm'; zout=zipfile.ZipFile(tmp,'w'); zin=zipfile.ZipFile(src,'r'); [zout.writestr(zipfile.ZipInfo(i.filename.replace(chr(92),'/'), i.date_time), zin.read(i.filename), compress_type=i.compress_type) for i in zin.infolist()]; zin.close(); zout.close(); os.replace(tmp, src)"
@@ -66,9 +66,9 @@ try {
         Invoke-BuildStep apksigner sign --ks "$keys/release.jks" --ks-pass env:DECK_PASS --v4-signing-enabled false --out "dist/$id.apk" "$b/unsigned.apk"
         Invoke-BuildStep apksigner verify --verbose --print-certs "dist/$id.apk"
         $digest = Get-FileHash -Algorithm SHA256 "dist/$id.apk"
-        if ($id -eq 'DuoDeck') {
-            $line = $digest.Hash.ToLowerInvariant() + "  DuoDeck.apk" + [char]10
-            [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'dist/DuoDeck.apk.sha256'), $line, [Text.Encoding]::ASCII)
+        if ($id -eq 'DuoShop') {
+            $line = $digest.Hash.ToLowerInvariant() + "  DuoShop.apk" + [char]10
+            [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'dist/DuoShop.apk.sha256'), $line, [Text.Encoding]::ASCII)
         }
         $digest
     }

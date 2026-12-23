@@ -203,7 +203,7 @@ final class Box {
         return new Plan((JSONObject) data);
     }
     JSONObject start() throws Exception {
-        return (JSONObject) call("user/auth/device/start?app=DuoDeck", null, null);
+        return (JSONObject) call("user/auth/device/start?app=DuoShop", null, null);
     }
     String redeem(String code) throws Exception {
         Object d = call("user/auth/device/token", "application/json",

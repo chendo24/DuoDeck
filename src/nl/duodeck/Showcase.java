@@ -16,6 +16,7 @@ final class Showcase {
         final RectF fav = new RectF();
         final RectF crumb = new RectF();
         final RectF download = new RectF();
+        final RectF topStatus = new RectF();
         final List<RectF> shotRects = new ArrayList<>();
         final List<String> shotUrls = new ArrayList<>();
         String coverUrl = "";
@@ -28,6 +29,7 @@ final class Showcase {
             fav.setEmpty();
             crumb.setEmpty();
             download.setEmpty();
+            topStatus.setEmpty();
             shotRects.clear();
             shotUrls.clear();
             coverUrl = "";
@@ -186,6 +188,50 @@ final class Showcase {
                 if (hits != null)
                     hits.download.set(dlLeft - 4, 4, rightEdge + 4, 44);
                 rightEdge = dlLeft - 10f;
+            }
+        } else {
+            // Compact non-blocking status pill right beside free storage for catalog loading, errors, or toasts —
+            // keeps ALL bottom-screen Search / Raster-Rij / Filter buttons 100% visible & clickable!
+            String topMsg = m.banner();
+            if (!topMsg.isEmpty() && !topMsg.startsWith("↓")) {
+                boolean isErr = !m.errors.isEmpty() && m.notice.isEmpty()
+                        && m.pending == 0 && !m.blueLoadingMore && !(m.browser.here() && m.browser.loading);
+                boolean isLoading = m.notice.isEmpty() && (m.pending > 0 || m.blueLoadingMore
+                        || (m.browser.here() && m.browser.loading));
+                String compact = topMsg.replace("   ·   ", " · ").replace("   ", " ");
+                float textW = measureP.measureText(compact);
+                float maxPill = Math.min(206f, rightEdge - 196f);
+                if (maxPill >= 96f) {
+                    float pillW = Math.min(maxPill, Math.max(108f, textW + 36f));
+                    float stLeft = rightEdge - pillW;
+                    RectF stBox = new RectF(stLeft, isLoading ? 9.5f : 11.5f, rightEdge, isLoading ? 38.5f : 36.5f);
+                    int bg = isErr ? (night ? 0xff42281a : 0xfffff4d7)
+                            : !m.notice.isEmpty() ? (night ? 0xff16293d : 0xffe8f2ff)
+                                                  : (night ? 0xff182236 : surface);
+                    int bd = isErr ? (night ? 0xffb45309 : GOLD)
+                            : !m.notice.isEmpty() ? (night ? 0xff2563eb : 0xff60a5fa)
+                                                  : border;
+                    int icCol = isErr ? (night ? 0xfffcd34d : 0xff92400e)
+                            : !m.notice.isEmpty() ? 0xff2563eb : tint;
+                    c.drawRoundRect(stBox, 11f, 11f, fill(bg));
+                    stroke(c, stBox, 11f, 1.1f, bd);
+                    float cy = isLoading ? 21f : 24f;
+                    icon(c, "info", stLeft + 13f, cy, 13f, icCol);
+                    text(c, compact, stLeft + 23f, cy, 10.4f, pillW - 30f, ink, bold, false);
+                    if (isLoading) {
+                        float trackL = stLeft + 10f, trackW = pillW - 20f, trackY = 31.2f;
+                        pill(c, trackL, trackY, trackW, 2.8f, 1.4f, night ? 0xff27344f : button);
+                        float cyc = Motion.enabled() ? ((android.os.SystemClock.uptimeMillis() % 1300L) / 1300f) : 0.35f;
+                        float pos = (float) (0.5 - 0.5 * Math.cos(cyc * Math.PI));
+                        float seg = trackW * 0.35f;
+                        pill(c, trackL + pos * (trackW - seg), trackY, seg, 2.8f, 1.4f, tint);
+                        if (Motion.enabled() && m.primary != null)
+                            m.primary.postInvalidateOnAnimation();
+                    }
+                    if (hits != null)
+                        hits.topStatus.set(stLeft - 4, 4, rightEdge + 4, 44);
+                    rightEdge = stLeft - 10f;
+                }
             }
         }
 
@@ -537,6 +583,11 @@ final class Showcase {
         if (!hits.download.isEmpty() && hits.download.contains(ax, ay)) {
             m.playSfx(SoundEngine.OPEN);
             m.downloads();
+            return true;
+        }
+        if (!hits.topStatus.isEmpty() && hits.topStatus.contains(ax, ay)) {
+            m.playSfx(SoundEngine.OPEN);
+            m.statusMenu();
             return true;
         }
         if (!hits.torbox.isEmpty() && hits.torbox.contains(ax, ay)) {

@@ -180,7 +180,29 @@ final class ScreenChecks {
         t.ok(m.current == before && m.current.getListView() == original && m.job == null,
                 "same active file chooser and same highlight after enabling Duo");
         t.runOnMainSync(() -> m.setDuo(false));
-        t.awaitUi(() -> !m.dual() && focused(1), "restore single display focus");
+        try {
+            t.awaitUi(() -> !m.dual() && focused(1), "restore single display focus");
+        } catch (AssertionError err) {
+            String[] diag = {""};
+            t.runOnMainSync(() -> {
+                AlertDialog c = m.current;
+                ListView l = c != null ? c.getListView() : null;
+                SoloPage sp = SoloPage.get(c);
+                View sv = l != null ? l.getSelectedView() : null;
+                diag[0] = "dual=" + m.dual() + " pad=" + m.controls.pad
+                        + " showing=" + (c != null && c.isShowing())
+                        + " winFocus=" + (c != null && c.getWindow() != null && c.getWindow().getDecorView().hasWindowFocus())
+                        + " sp=" + (sp != null)
+                        + " hasFocus=" + (l != null && l.hasFocus())
+                        + " touch=" + (l != null && l.isInTouchMode())
+                        + " selPos=" + (l != null ? l.getSelectedItemPosition() : -9)
+                        + " sv=" + (sv != null)
+                        + " svShown=" + (sv != null && sv.isShown())
+                        + " svSel=" + (sv != null && sv.isSelected())
+                        + " curFocus=" + (c != null ? c.getCurrentFocus() : null);
+            });
+            throw new AssertionError(err.getMessage() + " [" + diag[0] + "]");
+        }
         t.ok(m.current == before && original.getParent() instanceof SoloPage && m.job == null,
                 "same dialog and focus after return to single, no implicit action");
         t.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_A);

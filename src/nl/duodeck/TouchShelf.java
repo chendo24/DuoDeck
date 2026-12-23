@@ -93,7 +93,7 @@ final class TouchShelf extends GridView {
                 && (m.current == null || !m.current.isShowing());
     }
     void snapshot() {
-        if (getChildCount() == 0 || !bound)
+        if (getChildCount() == 0 || !bound || hasPending)
             return;
         first = getFirstVisiblePosition();
         last = getLastVisiblePosition();
@@ -110,49 +110,77 @@ final class TouchShelf extends GridView {
             m.pick(full, false);
     }
     void attach() {
-        glide.cancel();
         int n = host.cols;
         int row = Math.round(layout.row * host.scale);
         boolean identical = data.size() == m.rows.size()
                 && (data.isEmpty() || data.get(0).first().key().equals(m.rows.get(0).first().key()));
         boolean wasDetached = getParent() != host || !isAttachedToWindow();
+        if (!wasDetached)
+            snapshot();
+        boolean sameOrigin = first < m.rows.size() && first >= 0
+                && !firstKey.isEmpty()
+                && m.rows.get(first).first().key().equals(firstKey);
+        boolean sameGrid = n == columns && row == cellHeight;
+        if (wasDetached || !(identical || sameOrigin) || !sameGrid)
+            glide.cancel();
         bound = false;
         scrolling = false;
         data = new ArrayList<>(m.rows);
-        boolean sameOrigin = first < data.size() && first >= 0 && data.get(first).first().key().equals(firstKey);
         int clamped = Math.max(0, Math.min(Math.max(0, data.size() - 1), m.index));
         int target = Math.max(0, clamped - clamped % n - n);
         int dy = 0;
-        if ((identical || sameOrigin) && n == columns && row == cellHeight
+        if ((identical || sameOrigin) && sameGrid
                 && (clamped >= first && clamped <= last || identical && first > 0)) {
             target = Math.min(first, Math.max(0, data.size() - 1));
             dy = offset;
         }
         columns = n;
         cellHeight = row;
-        setNumColumns(n);
+        if (getNumColumns() != n)
+            setNumColumns(n);
         int left = Math.round(layout.edge * host.scale);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(host.oldW - left * 2,
-                Math.round((layout.bottom - layout.top) * host.scale));
-        lp.leftMargin = left;
-        lp.topMargin = Math.round(layout.top * host.scale);
-        if (getParent() instanceof ViewGroup)
-            ((ViewGroup) getParent()).removeView(this);
-        host.addView(this, lp);
+        int wPx = host.oldW - left * 2;
+        int hPx = Math.round((layout.bottom - layout.top) * host.scale);
+        int topPx = Math.round(layout.top * host.scale);
+        if (getParent() != host) {
+            if (getParent() instanceof ViewGroup)
+                ((ViewGroup) getParent()).removeView(this);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(wPx, hPx);
+            lp.leftMargin = left;
+            lp.topMargin = topPx;
+            host.addView(this, lp);
+        } else {
+            ViewGroup.LayoutParams cur = getLayoutParams();
+            if (!(cur instanceof FrameLayout.LayoutParams)
+                    || cur.width != wPx || cur.height != hPx
+                    || ((FrameLayout.LayoutParams) cur).leftMargin != left
+                    || ((FrameLayout.LayoutParams) cur).topMargin != topPx) {
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(wPx, hPx);
+                lp.leftMargin = left;
+                lp.topMargin = topPx;
+                setLayoutParams(lp);
+            }
+        }
         if (layout.chipBar != null)
             layout.chipBar.sync();
-        if (wasDetached)
+        if (wasDetached) {
             setAdapter(adapter);
-        else
+            setSelectionFromTop(target, dy);
+        } else {
             adapter.notifyDataSetChanged();
-        setSelectionFromTop(target, dy);
+            boolean visibleNow = getChildCount() > 0 && !hasPending
+                    && clamped >= getFirstVisiblePosition() && clamped <= getLastVisiblePosition();
+            if (hasPending || !visibleNow || (!sameOrigin && !identical) || !sameGrid)
+                setSelectionFromTop(target, dy);
+        }
         bound = true;
     }
     private void scrollToRow(int position, int y) {
         if (getChildCount() == 0 || getHeight() <= 1 || cellHeight <= 0 || columns <= 0 || data.isEmpty())
             return;
         int clamped = Math.max(0, Math.min(data.size() - 1, position));
-        int targetY = (clamped / columns) * cellHeight - y;
+        int targetRow = clamped - clamped % columns;
+        int targetY = (targetRow / columns) * cellHeight - y;
         int maxStep = Math.max(1, getHeight() / 2);
         for (int guard = 0; guard < 500; guard++) {
             int currentY = (getFirstVisiblePosition() / columns) * cellHeight - getChildAt(0).getTop();
@@ -164,8 +192,20 @@ final class TouchShelf extends GridView {
             int beforeTop = getChildAt(0).getTop();
             scrollListBy(step);
             if (getChildCount() == 0
-                    || getFirstVisiblePosition() == beforePos && getChildAt(0).getTop() == beforeTop)
+                    || getFirstVisiblePosition() == beforePos && getChildAt(0).getTop() == beforeTop) {
+                // Fallback to native GridView.setSelection if scrollListBy was blocked by Android's layout pass
+                if (getFirstVisiblePosition() != targetRow) {
+                    setSelection(targetRow);
+                    if (y != 0) {
+                        final int ny = y;
+                        post(() -> {
+                            if (getParent() == host && getChildCount() > 0 && getFirstVisiblePosition() == targetRow)
+                                scrollListBy(-ny);
+                        });
+                    }
+                }
                 break;
+            }
         }
     }
     @Override
@@ -175,9 +215,12 @@ final class TouchShelf extends GridView {
             scrollToRow(position, y);
             return;
         }
-        pendingPos = Math.max(0, position);
+        int clamped = Math.max(0, Math.min(Math.max(0, data.size() - 1), position));
+        pendingPos = columns > 0 ? clamped - clamped % columns : clamped;
         pendingTop = y;
         hasPending = true;
+        if (!data.isEmpty())
+            setSelection(pendingPos);
         requestLayout();
     }
     @Override
@@ -185,7 +228,11 @@ final class TouchShelf extends GridView {
         super.onLayout(changed, l, t, r, b);
         if (hasPending && getChildCount() > 0 && getHeight() > 1 && cellHeight > 0 && columns > 0) {
             hasPending = false;
-            scrollToRow(pendingPos, pendingTop);
+            final int pPos = pendingPos, pTop = pendingTop;
+            post(() -> {
+                if (getParent() == host && getChildCount() > 0 && getHeight() > 1 && cellHeight > 0 && columns > 0)
+                    scrollToRow(pPos, pTop);
+            });
         }
     }
     void reveal(int pos) {

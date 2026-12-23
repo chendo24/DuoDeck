@@ -99,7 +99,7 @@ final class Sheets {
             return "download";
         if (k.contains("bediening") || k.contains("systeem"))
             return "pad";
-        if (k.contains("duodeck"))
+        if (k.contains("duoshop") || k.contains("duodeck"))
             return "menu";
         String head = key.split("   ·   ", 2)[0].trim();
         String code = Systems.canonical(head);
@@ -359,6 +359,8 @@ final class Sheets {
         w.setDimAmount(.46f);
         Rect frame = m.getWindowManager().getCurrentWindowMetrics().getBounds();
         w.setLayout(Math.min(dp(504), frame.width() - dp(32)), WindowManager.LayoutParams.WRAP_CONTENT);
+        int maxBodyH = Math.max(dp(160), frame.height() * 54 / 100);
+        // Clamp tall ScrollViews (both message contentPanel and customPanel) so the bottom button bar NEVER clips!
         TextView message = d.findViewById(android.R.id.message);
         if (message != null) {
             message.setTypeface(body);
@@ -366,6 +368,32 @@ final class Sheets {
             message.setTextColor(soft);
             message.setLineSpacing(dp(3), 1);
             message.setPadding(margin, dp(10), margin, dp(14));
+            ViewParent mp = message.getParent();
+            while (mp instanceof View && !(mp instanceof ScrollView))
+                mp = mp.getParent();
+            if (mp instanceof ScrollView) {
+                final ScrollView msgScroll = (ScrollView) mp;
+                msgScroll.setVerticalScrollBarEnabled(true);
+                msgScroll.post(() -> {
+                    if (d.isShowing() && msgScroll.getMeasuredHeight() > maxBodyH
+                            && msgScroll.getLayoutParams() != null) {
+                        msgScroll.getLayoutParams().height = maxBodyH;
+                        msgScroll.requestLayout();
+                    }
+                });
+            }
+        }
+        View customPanel = d.findViewById(android.R.id.custom);
+        if (customPanel instanceof ViewGroup && ((ViewGroup) customPanel).getChildCount() > 0) {
+            View child = ((ViewGroup) customPanel).getChildAt(0);
+            if (child instanceof ScrollView) {
+                child.post(() -> {
+                    if (d.isShowing() && child.getMeasuredHeight() > maxBodyH && child.getLayoutParams() != null) {
+                        child.getLayoutParams().height = maxBodyH;
+                        child.requestLayout();
+                    }
+                });
+            }
         }
         ListView list = d.getListView();
         if (list != null) {
@@ -387,71 +415,80 @@ final class Sheets {
                     selectRow(list, Math.max(0, list.getSelectedItemPosition()));
             });
         }
+        // Build a guaranteed non-clipping, full-width / balanced-split footer bar inside AlertDialog's buttonPanel!
         ViewGroup buttonGroup = null;
         ViewGroup buttonPanel = null;
-        for (int i = -3; i < 0; i++) {
+        List<Button> shownButtons = new ArrayList<>(3);
+        // Display order: Neutral (-3), Negative (-2 "Terug"), Positive (-1 primary CTA)
+        for (int i : new int[] {-3, -2, -1}) {
             Button btn = d.getButton(i);
             if (btn == null || btn.getVisibility() != View.VISIBLE)
                 continue;
-            if (btn.getParent() instanceof ViewGroup) {
-                ViewGroup group = (ViewGroup) btn.getParent();
-                buttonGroup = group;
-                group.setBackground(null);
-                group.setPadding(dp(12), dp(10), dp(12), dp(14));
-                group.setClipChildren(false);
-                group.setClipToPadding(false);
-                group.setMinimumHeight(dp(78));
-                if (group.getParent() instanceof ViewGroup) {
-                    buttonPanel = (ViewGroup) group.getParent();
-                    buttonPanel.setPadding(0, 0, 0, 0);
-                    buttonPanel.setClipChildren(false);
-                    buttonPanel.setClipToPadding(false);
-                    buttonPanel.setMinimumHeight(dp(78));
-                }
-            }
-            btn.setStateListAnimator(null);
-            btn.setSoundEffectsEnabled(false);
-            btn.setAllCaps(false);
-            btn.setTypeface(black);
-            btn.setTextSize(14);
-            btn.setTextColor(i == -1 ? WHITE : ink);
-            btn.setBackground(choices(i == -1));
-            btn.setPadding(dp(16), 0, dp(16), 0);
-            btn.setMinimumWidth(dp(76));
-            btn.setMinWidth(dp(76));
-            btn.setMinHeight(dp(48));
-            btn.setMinimumHeight(dp(48));
-            Motion.pressable(btn, .95f);
-            if (btn.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
-                ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) btn.getLayoutParams();
-                lp.setMargins(dp(4), dp(3), dp(4), dp(3));
-                lp.height = dp(48);
-                btn.setLayoutParams(lp);
+            shownButtons.add(btn);
+            if (buttonGroup == null && btn.getParent() instanceof ViewGroup) {
+                buttonGroup = (ViewGroup) btn.getParent();
+                if (buttonGroup.getParent() instanceof ViewGroup)
+                    buttonPanel = (ViewGroup) buttonGroup.getParent();
             }
         }
-        if (buttonGroup != null && buttonPanel != null) {
-            final ViewGroup grp = buttonGroup;
-            final ViewGroup pnl = buttonPanel;
-            grp.post(() -> {
-                if (!d.isShowing())
-                    return;
-                if (grp instanceof LinearLayout
-                        && ((LinearLayout) grp).getOrientation() == LinearLayout.VERTICAL) {
-                    for (int bi = -3; bi < 0; bi++) {
-                        Button b = d.getButton(bi);
-                        if (b != null && b.getVisibility() == View.VISIBLE && b.getLayoutParams() != null
-                                && b.getLayoutParams().width != ViewGroup.LayoutParams.MATCH_PARENT) {
-                            b.getLayoutParams().width = ViewGroup.LayoutParams.MATCH_PARENT;
-                            b.requestLayout();
-                        }
-                    }
+        if (buttonGroup != null) {
+            // Hide Android's internal <Space android:layout_weight="1"> that shoves single buttons into the right corner!
+            for (int ci = 0; ci < buttonGroup.getChildCount(); ci++) {
+                View ch = buttonGroup.getChildAt(ci);
+                if (!(ch instanceof Button))
+                    ch.setVisibility(View.GONE);
+            }
+            if (buttonGroup instanceof LinearLayout) {
+                LinearLayout ll = (LinearLayout) buttonGroup;
+                ll.setOrientation(LinearLayout.HORIZONTAL);
+                ll.setGravity(Gravity.CENTER_VERTICAL);
+            }
+            int barH = dp(72);
+            buttonGroup.setBackground(null);
+            buttonGroup.setPadding(dp(16), dp(12), dp(16), dp(12));
+            buttonGroup.setMinimumHeight(barH);
+            if (buttonGroup.getLayoutParams() != null) {
+                buttonGroup.getLayoutParams().width = ViewGroup.LayoutParams.MATCH_PARENT;
+                buttonGroup.getLayoutParams().height = barH;
+                buttonGroup.setLayoutParams(buttonGroup.getLayoutParams());
+            }
+            if (buttonPanel != null) {
+                buttonPanel.setPadding(0, 0, 0, 0);
+                buttonPanel.setMinimumHeight(barH);
+                if (buttonPanel instanceof ScrollView)
+                    ((ScrollView) buttonPanel).setFillViewport(true);
+                if (buttonPanel.getLayoutParams() != null) {
+                    buttonPanel.getLayoutParams().width = ViewGroup.LayoutParams.MATCH_PARENT;
+                    buttonPanel.getLayoutParams().height = barH;
+                    buttonPanel.setLayoutParams(buttonPanel.getLayoutParams());
                 }
-                int want = Math.max(dp(78), grp.getMeasuredHeight());
-                if (pnl.getMinimumHeight() < want) {
-                    pnl.setMinimumHeight(want);
-                    pnl.requestLayout();
-                }
-            });
+            }
+            for (int idx = 0; idx < shownButtons.size(); idx++) {
+                Button btn = shownButtons.get(idx);
+                boolean isPrimary = btn == d.getButton(-1);
+                btn.setStateListAnimator(null);
+                btn.setSoundEffectsEnabled(false);
+                btn.setAllCaps(false);
+                btn.setTypeface(black);
+                btn.setTextSize(14);
+                btn.setTextColor(isPrimary ? WHITE : ink);
+                btn.setBackground(choices(isPrimary));
+                btn.setGravity(Gravity.CENTER);
+                btn.setSingleLine(true);
+                btn.setEllipsize(TextUtils.TruncateAt.END);
+                btn.setPadding(dp(12), 0, dp(12), 0);
+                btn.setMinWidth(0);
+                btn.setMinimumWidth(0);
+                btn.setMinHeight(dp(48));
+                btn.setMinimumHeight(dp(48));
+                Motion.pressable(btn, .96f);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(48), 1f);
+                lp.leftMargin = idx > 0 ? dp(10) : 0;
+                lp.rightMargin = 0;
+                lp.topMargin = 0;
+                lp.bottomMargin = 0;
+                btn.setLayoutParams(lp);
+            }
         }
     }
     // The IME can consume over half a short landscape window. Keep the action row on screen.

@@ -36,7 +36,6 @@ final class MediaLightbox {
     final LinearLayout filmStrip;
     final List<FrameLayout> thumbs = new ArrayList<>();
     final List<ImageView> thumbImgs = new ArrayList<>();
-    View leftBtn, rightBtn;
 
     private float downX, downY, dragX;
     private boolean dragging, swiped;
@@ -124,7 +123,7 @@ final class MediaLightbox {
         topBar.setPadding(dp(18), dp(12), dp(18), dp(8));
 
         TextView titleView = new TextView(m);
-        titleView.setText(title);
+        titleView.setText("Schermafbeeldingen".equals(title) ? "Foto's" : title);
         titleView.setTypeface(display);
         titleView.setTextSize(17);
         titleView.setTextColor(WHITE);
@@ -201,23 +200,10 @@ final class MediaLightbox {
         spinBox.setVisibility(View.GONE);
         spinnerWrap = spinBox;
         stage.addView(spinBox, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
-
-        // Translucent floating side arrow pills (subtle, never obscure center art!)
-        if (urls.size() > 1) {
-            leftBtn = sideArrow(false);
-            FrameLayout.LayoutParams llp = new FrameLayout.LayoutParams(dp(52), dp(52), Gravity.START | Gravity.CENTER_VERTICAL);
-            llp.leftMargin = dp(4);
-            stage.addView(leftBtn, llp);
-
-            rightBtn = sideArrow(true);
-            FrameLayout.LayoutParams rlp = new FrameLayout.LayoutParams(dp(52), dp(52), Gravity.END | Gravity.CENTER_VERTICAL);
-            rlp.rightMargin = dp(4);
-            stage.addView(rightBtn, rlp);
-        }
         col.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1));
 
         // 2c. Bottom interactive thumbnail filmstrip + controller keycap bar
-        filmScroll = new HorizontalScrollView(m);
+        filmScroll = new Motion.FadingHScroll(m, 0xff060911, 24f);
         filmScroll.setHorizontalScrollBarEnabled(false);
         filmScroll.setHorizontalFadingEdgeEnabled(false);
         filmScroll.setSoundEffectsEnabled(false);
@@ -274,21 +260,6 @@ final class MediaLightbox {
             Main.fullscreen(w);
         }
         render(0);
-    }
-
-    private View sideArrow(boolean next) {
-        TextView btn = new TextView(m);
-        btn.setText(next ? "›" : "‹");
-        btn.setTypeface(black);
-        btn.setTextSize(28);
-        btn.setTextColor(WHITE);
-        btn.setGravity(Gravity.CENTER);
-        btn.setIncludeFontPadding(false);
-        btn.setBackground(pillBg(0x660b1020, 26, 0x44ffffff, 1.2f));
-        btn.setFocusable(false);
-        Motion.pressable(btn, .90f);
-        btn.setOnClickListener(v -> step(next ? 1 : -1));
-        return btn;
     }
 
     private void buildFilmstrip() {

@@ -154,7 +154,7 @@ public final class Transfer extends JobService {
             if (!k.startsWith("tmp:"))
                 continue;
             String name = k.substring(4);
-            if (!name.matches("DuoDeck-[a-f0-9-]{36}\\.part"))
+            if (!name.matches("Duo(?:Shop|Deck)-[a-f0-9-]{36}\\.part"))
                 continue;
             try {
                 Uri tree = Uri.parse((String) entry.getValue());

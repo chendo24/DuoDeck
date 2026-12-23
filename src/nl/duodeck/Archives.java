@@ -202,7 +202,7 @@ final class Archives {
         long total = items.stream().mapToLong(ZipEntry::getSize).sum(), done = 0;
         Files.checkSpace(cr, tree, total);
         Files.checkDestinationName(cr, tree, folder);
-        String tmp = "DuoDeck-" + UUID.randomUUID() + ".part";
+        String tmp = "DuoShop-" + UUID.randomUUID() + ".part";
         p.prepare(tree, tmp);
         Uri dir = createDocument(cr, Files.directory(tree), Document.MIME_TYPE_DIR, tmp);
         require(dir != null, "Tijdelijke map maken mislukt.");
@@ -509,7 +509,7 @@ final class Archives {
             Files.checkSpace(cr, tree, expected);
             Files.checkDestinationName(cr, tree, target);
             p.check();
-            String partName = "DuoDeck-" + UUID.randomUUID() + ".part";
+            String partName = "DuoShop-" + UUID.randomUUID() + ".part";
             p.prepare(tree, partName);
             Uri part = createDocument(cr, parent, "application/octet-stream", partName);
             require(part != null, "Kan tijdelijk bestand niet maken.");
@@ -768,7 +768,7 @@ final class Archives {
             total += e.getSize();
         Files.checkSpace(cr, tree, total);
         Files.checkDestinationName(cr, tree, folder);
-        String tmpDirName = "DuoDeck-" + UUID.randomUUID() + ".part";
+        String tmpDirName = "DuoShop-" + UUID.randomUUID() + ".part";
         p.prepare(tree, tmpDirName);
         Uri dir = createDocument(cr, Files.directory(tree), Document.MIME_TYPE_DIR, tmpDirName);
         require(dir != null, "Tijdelijke map maken mislukt.");

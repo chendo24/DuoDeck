@@ -18,8 +18,7 @@ final class ListShelf extends ListView {
     final Motion.ListGlide glide;
     List<Group> data = Collections.emptyList();
     int cellHeight, firstPos, firstOffset;
-    int pendingPos = -1, pendingTop;
-    boolean hasPending, bound, scrolling, loadMorePosted;
+    boolean bound, scrolling, loadMorePosted;
     String firstKey = "";
     final Runnable loadMoreLater;
 
@@ -117,90 +116,70 @@ final class ListShelf extends ListView {
     }
 
     void attach(int leftPx, int topPx, int widthPx, int heightPx, int rowPx) {
-        glide.cancel();
         removeCallbacks(loadMoreLater);
         loadMorePosted = false;
         boolean identical = data.size() == m.rows.size()
                 && (data.isEmpty() || data.get(0).first().key().equals(m.rows.get(0).first().key()));
         boolean wasDetached = getParent() != host || !isAttachedToWindow();
+        if (!wasDetached)
+            snapshot();
+        boolean sameOrigin = firstPos >= 0 && firstPos < m.rows.size()
+                && !firstKey.isEmpty()
+                && m.rows.get(firstPos).first().key().equals(firstKey);
+        int nextCellH = Math.max(40, rowPx);
+        boolean sameScale = nextCellH == cellHeight;
+        if (wasDetached || !(identical || sameOrigin) || !sameScale)
+            glide.cancel();
         bound = false;
         scrolling = false;
         data = new ArrayList<>(m.rows);
-        boolean sameOrigin = firstPos >= 0 && firstPos < data.size()
-                && data.get(firstPos).first().key().equals(firstKey);
+        cellHeight = nextCellH;
+        int topPad = Math.round(6 * host.getResources().getDisplayMetrics().density);
+        int vPad = Math.round(14 * host.getResources().getDisplayMetrics().density);
+        if (getPaddingTop() != topPad || getPaddingBottom() != vPad)
+            setPadding(0, topPad, 0, vPad);
+        if (getParent() != host) {
+            if (getParent() instanceof ViewGroup)
+                ((ViewGroup) getParent()).removeView(this);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(widthPx, heightPx);
+            lp.leftMargin = leftPx;
+            lp.topMargin = topPx;
+            host.addView(this, lp);
+        } else {
+            ViewGroup.LayoutParams cur = getLayoutParams();
+            if (!(cur instanceof FrameLayout.LayoutParams)
+                    || cur.width != widthPx || cur.height != heightPx
+                    || ((FrameLayout.LayoutParams) cur).leftMargin != leftPx
+                    || ((FrameLayout.LayoutParams) cur).topMargin != topPx) {
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(widthPx, heightPx);
+                lp.leftMargin = leftPx;
+                lp.topMargin = topPx;
+                setLayoutParams(lp);
+            }
+        }
         int target = Math.max(0, Math.min(Math.max(0, data.size() - 1), m.index));
         int dy = Math.max(0, (heightPx - rowPx) / 3);
-        if ((identical || sameOrigin) && rowPx == cellHeight
+        if ((identical || sameOrigin) && sameScale
                 && (target >= firstPos && target <= firstPos + Math.max(2, heightPx / Math.max(1, rowPx))
                         || identical && firstPos > 0)) {
             target = Math.min(firstPos, Math.max(0, data.size() - 1));
             dy = firstOffset;
         }
-        cellHeight = Math.max(40, rowPx);
-        int vPad = Math.round(14 * host.getResources().getDisplayMetrics().density);
-        setPadding(0, Math.round(6 * host.getResources().getDisplayMetrics().density), 0, vPad);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(widthPx, heightPx);
-        lp.leftMargin = leftPx;
-        lp.topMargin = topPx;
-        if (getParent() instanceof ViewGroup)
-            ((ViewGroup) getParent()).removeView(this);
-        host.addView(this, lp);
         // Re-binding setAdapter after detach guarantees AbsListView's DataSetObserver & mItemCount
-        // never desync when switching consoles (e.g. pressing R1 from "Alle spellen" in Rij mode).
-        if (wasDetached)
+        // never desync; when already attached in-place, notifyDataSetChanged preserves exact pixel scroll!
+        if (wasDetached) {
             setAdapter(adapter);
-        else
+            setSelectionFromTop(target, dy - getPaddingTop());
+        } else {
             adapter.notifyDataSetChanged();
-        setSelectionFromTop(target, dy);
+            if (!sameOrigin && !identical) {
+                firstPos = target;
+                firstOffset = dy;
+                firstKey = target < data.size() ? data.get(target).first().key() : "";
+                setSelectionFromTop(target, Math.max(0, dy - getPaddingTop()));
+            }
+        }
         bound = true;
-    }
-
-    private void scrollToRow(int position, int y) {
-        if (getChildCount() == 0 || getHeight() <= 1 || cellHeight <= 0 || data.isEmpty())
-            return;
-        int clamped = Math.max(0, Math.min(data.size() - 1, position));
-        int targetY = clamped * cellHeight - y;
-        int maxStep = Math.max(1, getHeight() / 2);
-        for (int guard = 0; guard < 600; guard++) {
-            int currentY = getFirstVisiblePosition() * cellHeight - getChildAt(0).getTop();
-            int delta = targetY - currentY;
-            if (Math.abs(delta) <= 1)
-                break;
-            int step = delta > 0 ? Math.min(delta, maxStep) : Math.max(delta, -maxStep);
-            int bPos = getFirstVisiblePosition();
-            int bTop = getChildAt(0).getTop();
-            scrollListBy(step);
-            if (getChildCount() == 0 || (getFirstVisiblePosition() == bPos && getChildAt(0).getTop() == bTop))
-                break;
-        }
-        snapshot();
-        host.invalidate();
-    }
-
-    @Override
-    public void setSelectionFromTop(int position, int y) {
-        if (getChildCount() > 0 && getHeight() > 1 && cellHeight > 0 && !isLayoutRequested()) {
-            hasPending = false;
-            scrollToRow(position, y);
-            return;
-        }
-        pendingPos = Math.max(0, position);
-        pendingTop = y;
-        hasPending = true;
-        requestLayout();
-    }
-
-    @Override
-    protected void onLayout(boolean changed, int l, int t, int r, int b) {
-        super.onLayout(changed, l, t, r, b);
-        if (hasPending && getChildCount() > 0 && getHeight() > 1 && cellHeight > 0) {
-            hasPending = false;
-            final int pPos = pendingPos, pTop = pendingTop;
-            post(() -> {
-                if (getParent() == host && getChildCount() > 0 && getHeight() > 1 && cellHeight > 0)
-                    scrollToRow(pPos, pTop);
-            });
-        }
     }
 
     void reveal(int pos) {
@@ -208,8 +187,10 @@ final class ListShelf extends ListView {
             return;
         int lookahead = Math.max(cellHeight / 2, Math.round(20 * host.getResources().getDisplayMetrics().density));
         glide.reveal(pos, lookahead);
-        if (pos >= data.size() - 5 && m.canLoadMoreBlue())
-            m.loadMoreBlue();
+        if (!loadMorePosted && pos >= data.size() - 5 && m.canLoadMoreBlue()) {
+            loadMorePosted = true;
+            post(loadMoreLater);
+        }
         redraw();
         host.invalidate();
     }
@@ -226,7 +207,6 @@ final class ListShelf extends ListView {
         loadMorePosted = false;
         snapshot();
         bound = false;
-        hasPending = false;
         super.onDetachedFromWindow();
     }
 

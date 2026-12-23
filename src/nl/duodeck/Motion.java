@@ -166,17 +166,17 @@ final class Motion {
                 int rowH = Math.max(48, list.getChildAt(0).getHeight());
                 int margin = toTopMode ? 0 : Math.min(lookaheadPx, Math.max(0, (h - rowH) / 2));
 
-                // If target is far off-screen (> 3 rows away), close the gap cleanly so arrival glides smoothly!
-                if (targetPos > last + 3) {
-                    int hop = Math.max(first, targetPos - 2);
+                // If target is far off-screen (> 8 rows away), close the gap cleanly so arrival glides smoothly!
+                if (targetPos > last + 8) {
+                    int hop = Math.max(first, targetPos - 3);
                     if (list instanceof android.widget.ListView)
                         ((android.widget.ListView) list).setSelectionFromTop(hop, Math.max(0, h - rowH * 2));
                     else
                         list.setSelection(hop);
                     first = list.getFirstVisiblePosition();
                     last = list.getLastVisiblePosition();
-                } else if (targetPos < first - 3) {
-                    int hop = Math.min(count - 1, targetPos + 2);
+                } else if (targetPos < first - 8) {
+                    int hop = Math.min(count - 1, targetPos + 3);
                     if (list instanceof android.widget.ListView)
                         ((android.widget.ListView) list).setSelectionFromTop(hop, rowH);
                     else
@@ -230,7 +230,7 @@ final class Motion {
                 carry = raw - step;
                 if (step == 0)
                     step = dy > 0 ? 1 : -1;
-                int maxStep = Math.max(rowH, h / 2);
+                int maxStep = Math.max(rowH * 2, h / 2);
                 step = Math.max(-maxStep, Math.min(maxStep, step));
 
                 int beforeFirst = list.getFirstVisiblePosition();
@@ -368,5 +368,65 @@ final class Motion {
         p.setShader(new LinearGradient(x, y, x, y + h,
                 topDown ? darkCol : clear, topDown ? clear : darkCol, Shader.TileMode.CLAMP));
         c.drawRect(x, y, x + w, y + h, p);
+    }
+
+    /** Silky multi-stop horizontal edge fade scrim so horizontal carousels never hard-clip cards. */
+    static void drawHorizontalEdgeFade(Canvas c, float x, float y, float w, float h,
+            int solidColor, boolean leftToRight, float strength) {
+        if (strength <= 0.01f || h <= 0f || w <= 0f)
+            return;
+        int rgb = solidColor & 0x00ffffff;
+        int aMax = Math.min(255, Math.round(255 * Math.min(1f, strength)));
+        int aMid = Math.round(aMax * 0.64f);
+        int aSoft = Math.round(aMax * 0.24f);
+        int c0 = (aMax << 24) | rgb;
+        int c1 = (aMid << 24) | rgb;
+        int c2 = (aSoft << 24) | rgb;
+        int c3 = rgb;
+        int[] cols = leftToRight ? new int[] {c0, c1, c2, c3} : new int[] {c3, c2, c1, c0};
+        float[] stops = leftToRight ? new float[] {0f, 0.34f, 0.70f, 1f} : new float[] {0f, 0.30f, 0.66f, 1f};
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setShader(new LinearGradient(x, y, x + w, y, cols, stops, Shader.TileMode.CLAMP));
+        c.drawRect(x, y, x + w, y + h, p);
+    }
+
+    /** HorizontalScrollView with dynamic silky left/right edge fades (zero hard card cutoffs). */
+    static class FadingHScroll extends android.widget.HorizontalScrollView {
+        final int fixedColor;
+        final float fadeDp;
+
+        FadingHScroll(android.content.Context ctx, int fadeColor, float fadeWidthDp) {
+            super(ctx);
+            fixedColor = fadeColor;
+            fadeDp = fadeWidthDp;
+        }
+
+        @Override
+        protected void onScrollChanged(int l, int t, int oldl, int oldt) {
+            super.onScrollChanged(l, t, oldl, oldt);
+            postInvalidateOnAnimation();
+        }
+
+        @Override
+        protected void dispatchDraw(Canvas c) {
+            super.dispatchDraw(c);
+            int w = getWidth(), h = getHeight();
+            if (w <= 0 || h <= 0 || getChildCount() == 0)
+                return;
+            int contentW = getChildAt(0).getWidth();
+            int maxScroll = Math.max(0, contentW - (w - getPaddingLeft() - getPaddingRight()));
+            if (maxScroll <= 2)
+                return;
+            float d = getResources().getDisplayMetrics().density;
+            float fw = Math.min(w * 0.20f, fadeDp * d);
+            int sx = getScrollX();
+            int bg = fixedColor != 0 ? fixedColor : (Scene.night ? 0xff0c111d : 0xffede8de);
+            float leftStr = Math.min(1f, sx / (18f * d));
+            float rightStr = Math.min(1f, (maxScroll - sx) / (18f * d));
+            if (leftStr > 0.01f)
+                drawHorizontalEdgeFade(c, sx, 0, fw, h, bg, true, leftStr);
+            if (rightStr > 0.01f)
+                drawHorizontalEdgeFade(c, sx + w - fw, 0, fw, h, bg, false, rightStr);
+        }
     }
 }

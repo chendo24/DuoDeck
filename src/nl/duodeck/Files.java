@@ -256,7 +256,7 @@ final class Files {
         checkSpace(cr, tree, expected);
         checkDestinationName(cr, tree, target);
         progress.check();
-        String name = "DuoDeck-" + UUID.randomUUID() + ".part";
+        String name = "DuoShop-" + UUID.randomUUID() + ".part";
         progress.prepare(tree, name);
         Uri part = DocumentsContract.createDocument(cr, parent, "application/octet-stream", name);
         require(part != null, "Kan tijdelijk bestand niet maken.");

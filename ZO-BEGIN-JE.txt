@@ -1,41 +1,43 @@
-DuoShop 0.7.0.1   •   Android en Retroid Pocket Duo
+DuoShop 0.7.0.2   •   Android en Retroid Pocket Duo
 
-Installeer dist/DuoDeck.apk over je bestaande versie (of werk vanuit
-0.7.0.0 direct bij via Instellingen > Updates > Controleren op updates;
-versionCode 26 met dezelfde persoonlijke ondertekeningssleutel behoudt al
-je mappen, koppelingen en favorieten).
+Installeer dist/DuoShop.apk over je bestaande versie (versionCode 27 met
+dezelfde persoonlijke ondertekeningssleutel behoudt al je mappen,
+koppelingen en favorieten). Omdat de APK in 0.7.0.2 hernoemd is van
+DuoDeck.apk naar DuoShop.apk installeer je deze versie eenmalig handmatig;
+vanaf 0.7.0.2 werkt Instellingen > Updates > Controleren op updates weer
+volledig automatisch met DuoShop.apk.
 
 Overzetten vanaf Windows (zonder GitHub op de Retroid)
-Pak dist/DuoDeck-Windows.zip volledig uit. Start Naar-Retroid.cmd op je pc
+Pak dist/DuoShop-Windows.zip volledig uit. Start Naar-Retroid.cmd op je pc
 met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
 de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
-Of kopieer dist/DuoDeck.apk via USB naar Downloads en open hem.
+Of kopieer dist/DuoShop.apk via USB naar Downloads en open hem.
 
-Nieuw in 0.7.0.1
-- R1-crash in lijstmodus (Rij) vanuit 'Alle spellen' volledig opgelost.
-- Dubbel downloaden en dubbel uitpakken verholpen: zero-copy .zip/.7z
-  uitpakken + strenge atomaire deduplicatie in de achtergrond-engine.
-- Nieuwe Bibliotheek op de onderste balk: zie al je geinstalleerde spellen
-  met spelhoes & consolefilter en verwijder een spel rechtstreeks uit je
-  ROM-map (verdwijnt ook direct uit Cocoon / ES-DE).
-- Vernieuwde dual-screen Spelgegevens met interactieve fotogalerij: grote
-  cinemafoto + uitgebreid dossier boven, synchrone fotostrip + samenvatting
-  + verwante spellen onder (blader met L1/R1 of pijltjes).
-- Alle knop-hints zichtbaar en werkend: Y (favoriet) en X (Foto's) werken
-  nu direct op het detailscherm; foto #1 in de fotoviewer schuift niet meer
-  links uit beeld.
-- Real-Debrid & AllDebrid verwijderd (alleen Automatisch, Direct Turbo
-  HTTPS en TorBox), Downloads opgeschoond (geen instellingen meer onderaan),
-  Terug (B) in Downloads keert altijd terug naar Downloads, en op Duo staat
-  de download-voortgangsbalk nu bovenin naast je vrije ruimte zodat Filter
-  en Raster/Rij onderaan altijd zichtbaar blijven!
+Nieuw in 0.7.0.2
+- Statusmeldingen ('Catalogi laden...', downloads) nemen nooit meer de
+  bovenbalk over: Zoeken, Raster/Rij en Filter blijven altijd bereikbaar
+  op zowel Duo als telefoon/enkel scherm.
+- Rij-lijstmodus scrolt weer in een vloeiende lijn door alle spellen
+  zonder om de 4 items terug omhoog te springen.
+- Zoekknop toont dynamisch [X]/[Y] en met R3 spring je vanuit een lange
+  lijst direct naar de onderste menubalk ([R3] Menu / [R3] Lijst).
+- Bibliotheek herkent alleen echte spellen (geen BIOS, sysdata, GPU/Turnip
+  drivers of dubbele .bin-tracks) en koppelt automatisch spelhoes,
+  console-icoon, score, genre, emulator-tip en screenshots.
+- Alles consequent hernoemd naar DuoShop (DuoShop.apk & Windows-bundel)
+  en standaard app-thema op Systeem (geen witte lichtflits in dark mode).
+- Grote telefoon- & enkel-scherm UI-polijstronde: geen dubbel filter-icoon,
+  geen tekst over de Famicom-balk, volledig-scherm Spelgegevens, nooit meer
+  afgesneden Sluiten/Terug-knoppen, foto's zonder zwevende pijlen, exacte
+  scrollpositie behouden bij Terug vanuit Bronnen/Opties, en vloeiende
+  randvervaging op alle horizontale carrousels.
 
 Aan de slag
 1. Kies je ROMs-map: DuoShop maakt ontbrekende consolemappen automatisch
-   aan en toont al je geinstalleerde spellen in Bibliotheek.
+   aan en toont al je echte spellen met metadata in Bibliotheek.
 2. Direct Turbo HTTPS werkt meteen zonder account! Wil je ook TorBox
    gebruiken, koppel dat dan in 1 scherm onder Instellingen > TorBox.
-3. Blader met L1/R1 (consoles), L2/R2 (pagina's) of Filter (L3), open een
-   spel, druk op X voor foto's of Y voor favoriet, en tik op Download.
+3. Blader met L1/R1 (consoles), L2/R2 (pagina's), X (zoeken), L3 (Filter)
+   of R3 (menu onderaan), open een spel en tik op Download.
 
 DuoShop bevat geen ROM's en start of installeert geen spellen.

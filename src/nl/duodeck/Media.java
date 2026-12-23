@@ -285,17 +285,23 @@ final class Media {
         m.primary.invalidate();
         if (m.primary.mobile() && m.primary.solo.phone != null)
             m.primary.solo.phone.redraw();
+        if (m.primary.listShelf != null)
+            m.primary.listShelf.redraw();
         SoloPage page = SoloPage.get(m.current);
         if (page != null && page.summary != null)
             page.summary.update();
         if (page != null && page.detail != null)
             page.detail.bind();
+        if (page != null && page.list != null)
+            page.list.invalidateViews();
         if (m.current != null)
             m.current.getWindow().getDecorView().invalidate();
         if (m.primary.getChildAt(0) instanceof ContextCard)
             m.primary.getChildAt(0).invalidate();
         if (m.second != null) {
             m.second.invalidate();
+            if (m.second.listShelf != null)
+                m.second.listShelf.redraw();
             if (m.second.getChildAt(0) instanceof Remote) {
                 Remote rem = (Remote) m.second.getChildAt(0);
                 if (rem.choices != null)

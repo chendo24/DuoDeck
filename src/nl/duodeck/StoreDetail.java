@@ -145,32 +145,57 @@ final class StoreDetail extends LinearLayout {
                     ? gallery.size() + "  ·  " + m.controls.mediaLabel() + " Volledig scherm"
                     : String.valueOf(gallery.size());
             addHeading(galleryTitle, galBadge);
-            HorizontalScrollView hs = new HorizontalScrollView(m);
+            HorizontalScrollView hs = new Motion.FadingHScroll(m, 0, 28f);
             hs.setHorizontalScrollBarEnabled(false);
             hs.setHorizontalFadingEdgeEnabled(false);
             hs.setClipToPadding(false);
             hs.setPadding(0, dp(2), 0, dp(4));
             hs.setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
             LinearLayout row = ui.line(false);
-            row.setPadding(dp(2), 0, dp(16), 0);
-            int cardW = dp(224), cardH = dp(132);
+            row.setPadding(dp(2), 0, dp(20), 0);
+            int cardW = dp(200), cardH = dp(136);
             for (int i = 0; i < gallery.size(); i++) {
                 final String url = gallery.get(i);
                 final int idx = i;
                 FrameLayout frame = new FrameLayout(m);
-                frame.setBackground(ui.shape(mix(0xff12192b, accent(g), .32f), 14, border));
+                frame.setBackground(ui.shape(mix(0xff0d1322, accent(g), .26f), 14, border));
                 frame.setOutlineProvider(roundOutline(14));
                 frame.setClipToOutline(true);
                 frame.setElevation(dp(3));
-                ImageView iv = new ImageView(m);
-                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                iv.setTag("img:" + url);
-                Bitmap cached = Media.getUrl(url);
-                if (cached != null)
-                    iv.setImageBitmap(cached);
-                else
+                // Uncropped full-frame retro screenshot over dark blurred ambient backdrop (never slices 4:3 titles!)
+                View shotView = new View(m) {
+                    @Override
+                    protected void onDraw(Canvas c) {
+                        float vw = getWidth(), vh = getHeight();
+                        RectF box = new RectF(0, 0, vw, vh);
+                        Bitmap bmp = Media.getUrl(url);
+                        if (bmp != null) {
+                            Bitmap amb = Media.ambientUrl(url);
+                            if (amb != null) {
+                                Paint ap = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+                                ap.setAlpha(155);
+                                c.drawBitmap(amb, null, fillCrop(amb, box), ap);
+                                c.drawRect(box, fill(0x66080c16));
+                            }
+                            Paint ip = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+                            int al = Media.alphaUrl(url);
+                            if (al < 255) {
+                                ip.setAlpha(al);
+                                if (Motion.enabled())
+                                    postInvalidateOnAnimation();
+                            }
+                            c.drawBitmap(bmp, null, fit(bmp, box), ip);
+                        } else if (Media.loadingUrl(url)) {
+                            shimmer(c, box);
+                            if (Motion.enabled())
+                                postInvalidateOnAnimation();
+                        }
+                    }
+                };
+                shotView.setTag("img:" + url);
+                if (Media.getUrl(url) == null)
                     Media.loadUrl(m, url, () -> updateImageTag(url));
-                frame.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+                frame.addView(shotView, new FrameLayout.LayoutParams(-1, -1));
                 View rim = new View(m);
                 rim.setBackground(ui.shape(0x00000000, 14, night ? 0x33ffffff : 0x260f172a));
                 frame.addView(rim, new FrameLayout.LayoutParams(-1, -1));
@@ -284,27 +309,28 @@ final class StoreDetail extends LinearLayout {
                             ? "7Z-archief blijft behouden voor " + Systems.label(g.system) + "."
                             : "7Z-archief wordt automatisch uitgepakt voor " + Systems.label(g.system) + ".",
                     soft, null);
-        if (linked)
-            specRow(specs, rowCount, "Downloadroute", "TorBox · Gekoppeld ✓", OK, null);
+        String dlMethod = DownloadMethod.current(m.prefs);
+        if (linked && DownloadMethod.TORBOX.equals(dlMethod))
+            specRow(specs, rowCount, "Methode", "TorBox · Gekoppeld ✓", OK, null);
+        else if (DownloadMethod.DIRECT.equals(dlMethod))
+            specRow(specs, rowCount, "Methode", "Direct (Turbo HTTPS)", OK, null);
+        else if (linked)
+            specRow(specs, rowCount, "Methode", "Automatisch · Direct & TorBox ✓", OK, null);
         else
-            specRow(specs, rowCount, "Downloadroute", "TorBox · Inloggen in 10 sec ›", 0xff6d5bd0,
-                    () -> TorBoxSetup.open(m, () -> {
-                        if (m.store != null)
-                            m.store.show();
-                    }));
+            specRow(specs, rowCount, "Methode", "Automatisch · Direct (Turbo HTTPS)", OK, null);
         addSection(specs, 16);
 
         // 5. Misschien ook leuk / Meer op <Platform> Carousel
         if (d != null && !d.related.isEmpty()) {
             addHeading("Meer op " + Systems.label(g.system), null);
-            HorizontalScrollView hs = new HorizontalScrollView(m);
+            HorizontalScrollView hs = new Motion.FadingHScroll(m, 0, 28f);
             hs.setHorizontalScrollBarEnabled(false);
             hs.setHorizontalFadingEdgeEnabled(false);
             hs.setClipToPadding(false);
             hs.setPadding(0, dp(2), 0, dp(4));
             hs.setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
             LinearLayout row = ui.line(false);
-            row.setPadding(dp(2), 0, dp(16), 0);
+            row.setPadding(dp(2), 0, dp(20), 0);
             int cardW = dp(116), coverH = dp(116);
             for (int i = 0; i < d.related.size(); i++) {
                 final BlueRoms.Offer rel = d.related.get(i);
@@ -433,6 +459,8 @@ final class StoreDetail extends LinearLayout {
             iv.setImageBitmap(b);
             if (fresh)
                 Motion.fadeIn(iv);
+        } else if (v != null) {
+            v.invalidate();
         }
         View art = findViewWithTag("art:" + url);
         if (art != null)

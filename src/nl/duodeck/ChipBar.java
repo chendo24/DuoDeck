@@ -9,7 +9,7 @@ import android.widget.*;
 import java.util.*;
 
 /** Tactile 1-tap horizontal console & quick-jump chip strip for portrait touch browsing. */
-final class ChipBar extends HorizontalScrollView {
+final class ChipBar extends Motion.FadingHScroll {
     final Main m;
     final LinearLayout strip;
     String signature = "";
@@ -25,7 +25,7 @@ final class ChipBar extends HorizontalScrollView {
             "Wii", "WiiU", "Switch", "PS1", "PS2", "PS3", "PSP", "Vita", "DC", "Saturn", "MD");
 
     ChipBar(Context c, Main owner) {
-        super(c);
+        super(c, 0, 24f);
         m = owner;
         setHorizontalScrollBarEnabled(false);
         setHorizontalFadingEdgeEnabled(false);
@@ -60,7 +60,7 @@ final class ChipBar extends HorizontalScrollView {
         List<String> shown = new ArrayList<>(visible);
         if (Systems.entries.containsKey(m.filter) && !shown.contains(m.filter))
             shown.add(0, m.filter);
-        boolean letters = m.rows.size() > 80;
+        boolean letters = (m.browser.here() || m.sortMode == 2) && m.rows.size() > 80;
         String nextSig = night + "|" + m.filter + "|" + m.query + "|" + letters + "|"
                 + String.join(",", shown);
         if (nextSig.equals(signature))

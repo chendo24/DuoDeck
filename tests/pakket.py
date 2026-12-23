@@ -1,4 +1,4 @@
-"""Verify DuoShop 0.7.0.1 assets, native 7-Zip libs, console icons, audio pack, ES-DE mappings, APK checksum and removal of retired bundles."""
+"""Verify DuoShop 0.7.0.2 assets, native 7-Zip libs, console icons, audio pack, ES-DE mappings, APK checksum and removal of retired bundles."""
 import hashlib
 from pathlib import Path
 import zipfile
@@ -54,14 +54,14 @@ assert codes["Switch2"] == [] and codes["PS5"] == [], "Switch2 and PS5 must not 
 indexes = (ASSETS / "indexes.txt").read_text(encoding="utf-8").splitlines()
 assert len(indexes) == 85, f"expected 85 indexes, got {len(indexes)}"
 
-apk = OUT / "DuoDeck.apk"
+apk = OUT / "DuoShop.apk"
 if apk.exists():
     apk_bytes = apk.read_bytes()
     assert b"assets/systems\\" not in apk_bytes and b"assets/audio\\" not in apk_bytes, (
         "Windows backslash found in APK ZIP directory — Android AssetManager requires forward slashes"
     )
-    checksum = (OUT / "DuoDeck.apk.sha256").read_text(encoding="ascii").strip()
-    assert checksum == hashlib.sha256(apk_bytes).hexdigest() + "  DuoDeck.apk"
+    checksum = (OUT / "DuoShop.apk.sha256").read_text(encoding="ascii").strip()
+    assert checksum == hashlib.sha256(apk_bytes).hexdigest() + "  DuoShop.apk"
     with zipfile.ZipFile(apk) as z:
         names = set(z.namelist())
         for retired in RETIRED:
@@ -87,5 +87,5 @@ if apk.exists():
 
 manifest = (ROOT / "AndroidManifest.xml").read_text(encoding="utf-8")
 assert "duodeck://packs" not in manifest, "retired deep link still in AndroidManifest.xml"
-assert 'versionName="0.7.0.1"' in manifest and 'versionCode="26"' in manifest
-print("OK DuoShop 0.7.0.1 | native C++ 7z | 115 platforms | 101 ES-DE | 85 DAT indexes | 114 console icons | UI SFX + crossfade BGM")
+assert 'versionName="0.7.0.2"' in manifest and 'versionCode="27"' in manifest
+print("OK DuoShop 0.7.0.2 | native C++ 7z | 115 platforms | 101 ES-DE | 85 DAT indexes | 114 console icons | UI SFX + crossfade BGM")

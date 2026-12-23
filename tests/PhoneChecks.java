@@ -115,13 +115,64 @@ final class PhoneChecks {
                     "ambient blurred cover backdrop renders cleanly");
             probe.recycle();
             if (blurred != null) blurred.recycle();
-            // Verify the Spelgegevens button on the game page opens the Spelgegevens sheet cleanly
+            // Verify scrolling down on game page -> opening Spelgegevens -> Back preserves scroll position (never shoots back to top!)
+            ui(() -> {
+                SoloPage sp = page();
+                if (sp != null && sp.list != null && sp.list.getCount() > 1)
+                    sp.list.setSelectionFromTop(sp.list.getCount() - 1, -180);
+            });
+            t.waitForIdleSync();
+            int[] beforeScroll = new int[2];
+            ui(() -> {
+                SoloPage sp = page();
+                if (sp != null && sp.list != null && sp.list.getChildCount() > 0) {
+                    beforeScroll[0] = sp.list.getFirstVisiblePosition();
+                    beforeScroll[1] = sp.list.getChildAt(0).getTop();
+                }
+            });
             ui(() -> m.store.sourcesSheet());
             t.awaitUi(() -> m.current != null && "Spelgegevens".equals(m.currentTitle),
                     "game page Spelgegevens button opens game details sheet");
+            ui(() -> {
+                View decor = m.current.getWindow().getDecorView();
+                t.ok(decor.getWidth() >= m.primary.getWidth() * 9 / 10
+                                && decor.getHeight() >= m.primary.getHeight() * 9 / 10,
+                        "Spelgegevens renders full-screen on portrait phone without clipped popup button");
+            });
             ui(() -> m.current.cancel());
             t.awaitUi(() -> m.store != null && m.store.visible() && page() != null && page().detail != null,
                     "back from Spelgegevens returns cleanly to game page");
+            if (beforeScroll[0] > 0 || beforeScroll[1] < 0) {
+                t.awaitUi(() -> page() != null && page().list != null && page().list.getChildCount() > 0
+                                && (page().list.getFirstVisiblePosition() > 0 || page().list.getChildAt(0).getTop() < 0),
+                        "back from child sheet preserves scrolled reading position on game page");
+            }
+            // Regression 0.7.0.2: Long-body modal AlertDialog (e.g. Geen nieuwere versie) NEVER clips Sluiten off bottom!
+            ui(() -> {
+                StringBuilder longBody = new StringBuilder();
+                for (int li = 0; li < 25; li++)
+                    longBody.append("• Release punt ").append(li + 1).append(" met volledige omschrijving van een verbetering.\n");
+                m.confirm("Geen nieuwere versie", longBody.toString(), "Sluiten", () -> {});
+            });
+            t.awaitUi(() -> m.current != null && "Geen nieuwere versie".equals(m.currentTitle)
+                            && m.current.getButton(-1) != null && m.current.getButton(-1).getHeight() > 0,
+                    "long modal confirm dialog visible");
+            ui(() -> {
+                View decor = m.current.getWindow().getDecorView();
+                android.widget.Button closeBtn = m.current.getButton(-1);
+                int[] dLoc = new int[2], bLoc = new int[2];
+                decor.getLocationOnScreen(dLoc);
+                closeBtn.getLocationOnScreen(bLoc);
+                int btnBottom = bLoc[1] + closeBtn.getHeight();
+                int dlgBottom = dLoc[1] + decor.getHeight();
+                t.ok(closeBtn.getWidth() >= decor.getWidth() / 2
+                                && btnBottom <= dlgBottom - 4
+                                && closeBtn.getHeight() >= Math.round(44 * m.getResources().getDisplayMetrics().density),
+                        "Sluiten button is full-width, 48dp tall and cleanly inside dialog bottom bounds (btnB=" + btnBottom + " dlgB=" + dlgBottom + ")");
+                m.current.cancel();
+            });
+            t.awaitUi(() -> m.store != null && m.store.visible() && page() != null && page().detail != null,
+                    "back from long modal returns to game page");
             int[] xy = new int[2];
             ui(() -> page().back.getLocationInWindow(xy));
             t.ok(xy[1] > .7f * m.primary.getHeight(), "back control within thumb reach");
@@ -132,9 +183,18 @@ final class PhoneChecks {
             t.ok(m.primary.mobile() && m.currentGame.key().equals(key) && page().back.isShown(),
                     "rotating back restores touch controls");
             ui(() -> page().back.performClick());
-            t.awaitUi(() -> m.current == null && shelf() != null && shelf().getChildCount() > 0
-                            && shelf().getFirstVisiblePosition() <= at
-                            && shelf().getLastVisiblePosition() >= at, "return to tapped game");
+            try {
+                t.awaitUi(() -> m.current == null && shelf() != null && shelf().getChildCount() > 0
+                                && shelf().getFirstVisiblePosition() <= at
+                                && shelf().getLastVisiblePosition() >= at, "return to tapped game");
+            } catch (AssertionError ae) {
+                throw new AssertionError("return to tapped game failed: current=" + (m.current != null ? m.currentTitle : "null")
+                        + " index=" + m.index + " at=" + at
+                        + " shelf=" + (shelf() == null ? "null" : "kids=" + shelf().getChildCount()
+                                + " first=" + shelf().getFirstVisiblePosition()
+                                + " last=" + shelf().getLastVisiblePosition()
+                                + " savedFirst=" + shelf().first + " savedLast=" + shelf().last));
+            }
             t.ok(m.index == at && m.game().key().equals(key) && m.job == null, "selection retained after rotation");
             int normalWidth = grid.getColumnWidth();
             ui(() -> {
@@ -211,7 +271,8 @@ final class PhoneChecks {
         ui(() -> m.setRequestedOrientation(direction));
         t.awaitUi(() -> m.current != null && page() != null && page().phone == portrait
                         && (page().getHeight() > page().getWidth()) == portrait
-                        && (m.primary.getHeight() > m.primary.getWidth()) == portrait,
+                        && (m.primary.getHeight() > m.primary.getWidth()) == portrait
+                        && m.primary.mobile() == portrait,
                 "page orientation " + direction);
     }
     void pages() {

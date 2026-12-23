@@ -214,6 +214,8 @@ final class GameInfo {
         View soloView = buildSoloContainer();
         AlertDialog.Builder b = m.dialog(TITLE).setView(soloView);
         dialog = m.show(b, false);
+        if (!m.dual())
+            mountSoloFullScreen();
         if (m.nav.page != null)
             m.nav.page.reopen = () -> GameInfo.open(m, store);
         dialog.setOnDismissListener(d -> {
@@ -379,7 +381,7 @@ final class GameInfo {
         duoRoot.addView(galHead, new LinearLayout.LayoutParams(-1, -2));
 
         if (!photos.isEmpty()) {
-            duoPhotoScroll = new HorizontalScrollView(ctx);
+            duoPhotoScroll = new Motion.FadingHScroll(ctx, 0, 22f);
             duoPhotoScroll.setHorizontalScrollBarEnabled(false);
             duoPhotoScroll.setHorizontalFadingEdgeEnabled(false);
             duoPhotoScroll.setFillViewport(true);
@@ -921,8 +923,120 @@ final class GameInfo {
     }
 
     // -------------------------------------------------------------------------
-    // SINGLE-SCREEN / PORTRAIT PHONE VIEW
+    // SINGLE-SCREEN / PORTRAIT PHONE FULL-SCREEN VIEW (Matches SoloPage!)
     // -------------------------------------------------------------------------
+
+    private void mountSoloFullScreen() {
+        if (dialog == null || dialog.getWindow() == null)
+            return;
+        ViewGroup content = dialog.findViewById(android.R.id.content);
+        if (content == null || soloBody == null || !(soloBody.getParent() instanceof ScrollView))
+            return;
+        ScrollView sv = (ScrollView) soloBody.getParent();
+        if (sv.getParent() instanceof ViewGroup)
+            ((ViewGroup) sv.getParent()).removeView(sv);
+        for (int i = 0; i < content.getChildCount(); i++)
+            content.getChildAt(i).setVisibility(View.GONE);
+
+        Sheets ui = m.sheets;
+        LinearLayout page = new LinearLayout(m) {
+            @Override
+            protected void onDraw(Canvas c) {
+                int w = getWidth(), h = getHeight();
+                c.drawRect(0, 0, w, h, gradient(0, 0, w * .35f, h,
+                        night ? 0xff090c14 : 0xfff3f0e8,
+                        night ? 0xff0f1524 : 0xffe9e4d9));
+                View head = getChildAt(0);
+                if (head != null && head.getBottom() > 0) {
+                    float hb = head.getBottom();
+                    c.drawRect(0, 0, w, hb, gradient(0, 0, w, hb,
+                            night ? 0xff121828 : 0xffe60012,
+                            night ? 0xff0d1220 : 0xffc8001d));
+                    scanlines(c, 0, 0, w, hb, Math.max(3f, ui.dp(3)), 0x16000000);
+                    famicomStripe(c, 0, hb - ui.dp(3), w, ui.dp(3));
+                }
+                View foot = getChildCount() > 2 ? getChildAt(2) : null;
+                if (foot != null && foot.getTop() > 0) {
+                    float ft = foot.getTop();
+                    c.drawRect(0, ft, w, h, fill(surface));
+                    c.drawRect(0, ft, w, ft + ui.dp(1), fill(border));
+                }
+            }
+        };
+        page.setWillNotDraw(false);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setOnApplyWindowInsetsListener((view, insets) -> {
+            Insets safe = DeckView.safe(insets, !m.controls.pad);
+            view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+            return insets;
+        });
+
+        // 1. Clean Top Header Bar (Winkel › Spel + Spelgegevens + Favorite Heart)
+        LinearLayout head = ui.line(false);
+        head.setPadding(dp(m, 16), dp(m, 10), dp(m, 16), dp(m, 12));
+        head.setMinimumHeight(dp(m, 64));
+
+        LinearLayout titles = ui.line(true);
+        Game g = game();
+        String crumb = g != null ? "Winkel   ›   " + Systems.label(g.system) : "Winkel   ›   Spel";
+        TextView path = ui.label(crumb, bold, 12, 0xddffffff);
+        path.setSingleLine(true);
+        path.setEllipsize(TextUtils.TruncateAt.END);
+        titles.addView(path, -1, -2);
+        TextView heading = ui.label(g != null ? Scene.displayTitle(g) : TITLE, display, 20, WHITE);
+        heading.setSingleLine(true);
+        heading.setEllipsize(TextUtils.TruncateAt.END);
+        heading.setPadding(0, dp(m, 2), 0, 0);
+        titles.addView(heading, -1, -2);
+        head.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
+
+        View favBtn = new View(m) {
+            @Override
+            protected void onDraw(Canvas c) {
+                boolean starred = m.stars.contains(store.base.key());
+                icon(c, starred ? "liked" : "heart", getWidth() / 2f, getHeight() / 2f,
+                        Math.min(getWidth(), getHeight()) * .54f, starred ? 0xffff4554 : WHITE);
+            }
+        };
+        favBtn.setBackground(ui.shape(0x26ffffff, 14, 0x44ffffff));
+        Motion.pressable(favBtn, .92f);
+        favBtn.setOnClickListener(v -> {
+            toggleFavorite();
+            v.invalidate();
+        });
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(dp(m, 44), dp(m, 44));
+        flp.leftMargin = dp(m, 10);
+        head.addView(favBtn, flp);
+        page.addView(head, new LinearLayout.LayoutParams(-1, -2));
+
+        // 2. Full-Height Scrollable Content (weight = 1 -> NEVER clips bottom footer!)
+        sv.setVerticalScrollBarEnabled(true);
+        sv.setClipToPadding(false);
+        soloBody.setPadding(dp(m, 16), dp(m, 14), dp(m, 16), dp(m, 16));
+        page.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        // 3. Clean Full-Width Thumb-Reach Footer Bar
+        LinearLayout foot = ui.line(false);
+        foot.setPadding(dp(m, 16), dp(m, 10), dp(m, 16), dp(m, 10));
+        TextView backBtn = ui.label((m.controls.pad ? "B   " : "‹   ") + "Terug", black, 15, ink);
+        backBtn.setGravity(Gravity.CENTER);
+        backBtn.setBackground(ui.choices(false));
+        backBtn.setMinHeight(dp(m, 48));
+        Motion.pressable(backBtn, .96f);
+        backBtn.setOnClickListener(v -> {
+            if (dialog != null && dialog.isShowing())
+                dialog.cancel();
+        });
+        foot.addView(backBtn, new LinearLayout.LayoutParams(-1, dp(m, 48)));
+        page.addView(foot, new LinearLayout.LayoutParams(-1, dp(m, 68)));
+
+        content.addView(page, new FrameLayout.LayoutParams(-1, -1));
+        Motion.noFocusHighlight(page);
+        Window w = dialog.getWindow();
+        w.setBackgroundDrawableResource(android.R.color.transparent);
+        w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        Main.fullscreen(w);
+    }
 
     private View buildSoloContainer() {
         ScrollView sv = new ScrollView(m);
@@ -943,20 +1057,21 @@ final class GameInfo {
         Game g = game();
         BlueRoms.Details d = details();
 
-        // 1. Swipeable Photo Strip
+        // 1. Uncropped Swipeable Photo Strip (full 4:3 / 16:9 artwork over ambient dark backdrop — ZERO slicing!)
         if (!photos.isEmpty()) {
-            HorizontalScrollView hs = new HorizontalScrollView(m);
+            HorizontalScrollView hs = new Motion.FadingHScroll(m, 0, 28f);
             hs.setHorizontalScrollBarEnabled(false);
             hs.setFillViewport(true);
+            hs.setClipToPadding(false);
             LinearLayout strip = new LinearLayout(m);
             strip.setOrientation(LinearLayout.HORIZONTAL);
             strip.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-            int cw = dp(m, 176), ch = dp(m, 108);
+            int cw = dp(m, 184), ch = dp(m, 128);
             for (int i = 0; i < photos.size(); i++) {
                 final int pos = i;
                 final Photo p = photos.get(i);
                 FrameLayout f = new FrameLayout(m);
-                f.setBackground(round(m, surface, 12, border, 1f));
+                f.setBackground(round(m, night ? 0xff0d1322 : 0xff161c2a, 12, border, 1f));
                 f.setOutlineProvider(new ViewOutlineProvider() {
                     @Override
                     public void getOutline(View view, Outline outline) {
@@ -964,14 +1079,35 @@ final class GameInfo {
                     }
                 });
                 f.setClipToOutline(true);
-                ImageView iv = new ImageView(m);
-                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                Bitmap b = Media.getUrl(p.url);
-                if (b != null)
-                    iv.setImageBitmap(b);
-                else
-                    iv.setBackgroundColor(night ? 0xff162036 : 0xffe4dfd3);
-                f.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+                View shot = new View(m) {
+                    @Override
+                    protected void onDraw(Canvas c) {
+                        RectF box = new RectF(0, 0, getWidth(), getHeight());
+                        Bitmap b = Media.getUrl(p.url);
+                        if (b != null) {
+                            Bitmap amb = Media.ambientUrl(p.url);
+                            if (amb != null) {
+                                Paint ap = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+                                ap.setAlpha(155);
+                                c.drawBitmap(amb, null, fillCrop(amb, box), ap);
+                                c.drawRect(box, fill(0x66080c16));
+                            }
+                            Paint ip = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+                            int al = Media.alphaUrl(p.url);
+                            if (al < 255) {
+                                ip.setAlpha(al);
+                                if (Motion.enabled())
+                                    postInvalidateOnAnimation();
+                            }
+                            c.drawBitmap(b, null, fit(b, box), ip);
+                        } else if (Media.loadingUrl(p.url)) {
+                            shimmer(c, box);
+                            if (Motion.enabled())
+                                postInvalidateOnAnimation();
+                        }
+                    }
+                };
+                f.addView(shot, new FrameLayout.LayoutParams(-1, -1));
                 Motion.pressable(f, .95f);
                 f.setOnClickListener(v -> {
                     photoIndex = pos;
@@ -982,8 +1118,8 @@ final class GameInfo {
                 strip.addView(f, lp);
             }
             hs.addView(strip, new FrameLayout.LayoutParams(-2, -1, Gravity.START | Gravity.CENTER_VERTICAL));
-            LinearLayout.LayoutParams hslp = new LinearLayout.LayoutParams(-1, dp(m, 114));
-            hslp.bottomMargin = dp(m, 12);
+            LinearLayout.LayoutParams hslp = new LinearLayout.LayoutParams(-1, dp(m, 134));
+            hslp.bottomMargin = dp(m, 14);
             soloBody.addView(hs, hslp);
         }
 

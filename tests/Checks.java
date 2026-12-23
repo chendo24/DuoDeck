@@ -291,10 +291,10 @@ public final class Checks extends Instrumentation {
                         && device.redeem("device").equals("test"),
                 "device code flow with pending answer");
         ok(TorBoxSetup.verifyUrl("123456")
-                        .equals("https://torbox.app/oauth/device?app=DuoDeck&code=123456"),
+                        .equals("https://torbox.app/oauth/device?app=DuoShop&code=123456"),
                 "TorBox in-app URL prefills validated 6-digit code on hardcoded host");
         rejected("invalid TorBox code rejected", () -> TorBoxSetup.verifyUrl("12a456"));
-        Intent tab = TorBoxSetup.inAppIntent("https://torbox.app/oauth/device?app=DuoDeck&code=123456", false);
+        Intent tab = TorBoxSetup.inAppIntent("https://torbox.app/oauth/device?app=DuoShop&code=123456", false);
         ok(tab.getExtras() != null
                         && tab.getExtras().containsKey("android.support.customtabs.extra.SESSION")
                         && Intent.ACTION_VIEW.equals(tab.getAction()),
@@ -305,10 +305,42 @@ public final class Checks extends Instrumentation {
         List<Game> personal = library(new Box(new Net(lib), FAKE).library(true, 100), true);
         ok(personal.size() == 1 && personal.get(0).ref.web && lib.urls.get(0).endsWith("offset=100"),
                 "personal library page and file");
-        String cleaned = Updates.formatNotes("## DuoDeck 2.8.0\n- **Retro UI** (\\#F3F0E8\\) & `Chakra Petch`\n* Tweede punt");
+        String cleaned = Updates.formatNotes("## DuoShop 0.7.0.2\n> Direct *bijwerken*\n- **Retro UI** (\\#F3F0E8\\) & `Chakra Petch`\n* Tweede punt");
         ok(!cleaned.contains("##") && !cleaned.contains("**") && !cleaned.contains("`") && !cleaned.contains("\\")
-                        && cleaned.contains("DuoDeck 2.8.0\n\n• Retro UI (#F3F0E8) & Chakra Petch\n• Tweede punt"),
-                "update notes strip raw Markdown and stray escapes while preserving bullets");
+                        && !cleaned.contains("> ") && !cleaned.contains("*bijwerken*")
+                        && cleaned.contains("DuoShop 0.7.0.2\n\nDirect bijwerken\n• Retro UI (#F3F0E8) & Chakra Petch\n• Tweede punt"),
+                "update notes strip raw Markdown, blockquotes, italics and stray escapes while preserving bullets");
+        // Regression 0.7.0.2: Strict Bibliotheek ROM filter (excludes GPU drivers, BIOS, sysdata, saves, shaders)
+        ok(OwnedRoms.isNonGameDir("sysdata") && OwnedRoms.isNonGameDir("BIOS")
+                        && OwnedRoms.isNonGameDir("GPU drivers") && OwnedRoms.isNonGameDir("Turnip Drivers")
+                        && OwnedRoms.isNonGameDir("shader_cache") && OwnedRoms.isNonGameDir("saves")
+                        && OwnedRoms.isNonGameDir("nand") && !OwnedRoms.isNonGameDir("Final Fantasy VII"),
+                "OwnedRoms excludes sysdata, BIOS, GPU drivers, shaders, saves and nand directories");
+        ok(!OwnedRoms.isRomFile("3DS", "Turnip-24.3.0.adpkg.zip")
+                        && !OwnedRoms.isRomFile("Switch", "mesa-turnip-v25.0.0.zip")
+                        && !OwnedRoms.isRomFile("Switch", "Firmware 19.0.1.zip")
+                        && !OwnedRoms.isRomFile("3DS", "boot9.bin")
+                        && !OwnedRoms.isRomFile("DS", "bios7.bin")
+                        && !OwnedRoms.isRomFile("GBA", "gba_bios.bin")
+                        && !OwnedRoms.isRomFile("PS2", "scph-39001.bin")
+                        && !OwnedRoms.isRomFile("GC", "IPL.bin")
+                        && OwnedRoms.isRomFile("PS1", "Driver (USA).chd")
+                        && OwnedRoms.isRomFile("PS2", "FIFA Street (USA).iso")
+                        && OwnedRoms.isRomFile("3DS", "The Legend of Zelda - Ocarina of Time 3D (Europe).3ds")
+                        && OwnedRoms.isRomFile("Switch", "Super Mario Bros Wonder.nsp")
+                        && OwnedRoms.isRomFile("GBA", "Pokemon - Emerald Version (USA).gba"),
+                "OwnedRoms blocks GPU drivers, BIOS and firmware while accepting authentic console ROMs (including Driver game)");
+        // Regression 0.7.0.2: Library strict metadata matcher (never cross-matches sequels!)
+        Game sm64 = new Game("Super Mario 64", "N64", "BlueRoms");
+        sm64.picture = "https://www.blueroms.ws/static/game/1/imgs/covers/cover1.jpg";
+        Game sm64ds = new Game("Super Mario 64 DS", "N64", "BlueRoms");
+        Game fifa1 = new Game("FIFA Street", "PS2", "BlueRoms");
+        fifa1.picture = "https://www.blueroms.ws/static/game/2/imgs/covers/cover1.jpg";
+        Game fifa2 = new Game("FIFA Street 2", "PS2", "BlueRoms");
+        ok(Library.bestMatch("N64", "Super Mario 64 (USA).z64", Arrays.asList(sm64ds, sm64)) == sm64
+                        && Library.bestMatch("PS2", "FIFA Street (USA).iso", Arrays.asList(fifa2, fifa1)) == fifa1
+                        && Library.bestMatch("PS2", "FIFA Street (USA).iso", Collections.singletonList(fifa2)) == null,
+                "Library.bestMatch matches exact titles with cover metadata while guarding against sequel mismatches");
         ok(Transfer.Task.formatSpeed(0).isEmpty()
                         && "450 kB/s".equals(Transfer.Task.formatSpeed(450_000L))
                         && Transfer.Task.formatSpeed(16_200_000L).contains("16,2 MB/s"),
@@ -550,14 +582,30 @@ public final class Checks extends Instrumentation {
                 press(m, 104);
                 press(m, 21);
                 ok(m.index == 0 && m.focus == -1, "first page remains valid");
-                // Infinite vertical Rij ListShelf verification
+                // Infinite vertical Rij ListShelf verification + 10-step smooth downward scroll regression (NEVER jump back up at step 4 or 8!)
                 m.setListView(true);
                 ok(grid.listScroll() && grid.listShelf != null && grid.listShelf.getCount() == m.rows.size(),
                         "infinite vertical Rij ListShelf active with all games");
-                press(m, 20);
-                ok(m.index == 1 && m.focus == -1, "Rij down advances vertically");
-                press(m, 19);
-                ok(m.index == 0 && m.topFocus == -1, "Rij up returns to item 0");
+                ListShelf shelfRef = grid.listShelf;
+                int prevScroll = shelfRef.scrollOffsetPx();
+                boolean monotonic = true;
+                for (int step = 1; step <= Math.min(10, m.rows.size() - 1); step++) {
+                    press(m, 20);
+                    int curScroll = shelfRef.scrollOffsetPx();
+                    if (curScroll < prevScroll || shelfRef.getParent() != grid)
+                        monotonic = false;
+                    prevScroll = Math.max(prevScroll, curScroll);
+                }
+                ok(m.index == Math.min(10, m.rows.size() - 1) && monotonic && grid.listShelf == shelfRef,
+                        "Rij downward scroll across 10 items stays strictly monotonic with zero jump-back at step 4/8");
+                // Regression 0.7.0.2: R3 (KEYCODE_BUTTON_THUMBR) jumps straight to bottom dock menu without opening a game!
+                press(m, android.view.KeyEvent.KEYCODE_BUTTON_THUMBR);
+                ok(m.focus >= 0 && m.current == null,
+                        "R3 in Rij list jumps directly to bottom dock menu without opening the game");
+                press(m, android.view.KeyEvent.KEYCODE_BUTTON_THUMBR);
+                ok(m.focus == -1 && m.current == null,
+                        "second R3 returns smoothly from bottom dock menu back to Rij list");
+                m.pick(0, true);
                 press(m, 19);
                 ok(m.topFocus == 0, "Rij up from item 0 enters top header bar");
                 press(m, 20);
@@ -726,15 +774,26 @@ public final class Checks extends Instrumentation {
                 holdJob.status = "Downloaden 50 %";
                 m.job = holdJob;
                 try {
-                    if (m.dual()) {
-                        m.notice = "";
-                        m.pending = 0;
-                        m.errors.clear();
-                        m.blueLoadingMore = false;
-                        String sb = m.shelfBanner(), bn = m.banner();
-                        ok(sb.isEmpty() && !bn.isEmpty(),
-                                "Duo bottom-screen shelfBanner stays empty during active download so Filter/Raster-Rij stay visible (sb=" + sb + " bn=" + bn + ")");
+                    // Regression 0.7.0.2: Neither active downloads NOR "Catalogi laden…" may EVER hide Search, Raster/Rij, or Filter!
+                    m.notice = "";
+                    m.pending = 2;
+                    m.errors.clear();
+                    m.blueLoadingMore = false;
+                    grid.refresh();
+                    String sb = m.shelfBanner(), bn = m.banner();
+                    int[] tfOrder = grid.topFocusOrder();
+                    boolean hasSearchHit = false, hasRasterHit = false, hasListHit = false, hasFilterHit = false;
+                    for (int ci = 0; ci < grid.getChildCount(); ci++) {
+                        CharSequence cd = grid.getChildAt(ci).getContentDescription();
+                        if ("Zoeken".contentEquals(cd)) hasSearchHit = true;
+                        else if ("Weergave: Raster".contentEquals(cd)) hasRasterHit = true;
+                        else if ("Weergave: Rij".contentEquals(cd)) hasListHit = true;
+                        else if ("Sorteren & filteren".contentEquals(cd)) hasFilterHit = true;
                     }
+                    ok(sb.isEmpty() && !bn.isEmpty() && tfOrder.length >= 3
+                                    && hasRasterHit && hasListHit && hasFilterHit && (grid.solo.narrow || hasSearchHit),
+                            "Header controls (Zoeken, Raster/Rij, Filter) stay 100% present during active download AND Catalogi laden");
+                    m.pending = 0;
                     // Regression #83: BackgroundRunner.enqueue MUST refuse duplicating an already-active key!
                     BackgroundRunner.startingKey = "GB active-runner";
                     try {

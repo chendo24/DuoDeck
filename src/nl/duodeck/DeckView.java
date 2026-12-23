@@ -339,8 +339,6 @@ final class DeckView extends FrameLayout {
         selection(false);
     }
     void status() {
-        if (grid() && hasBanner != !m.shelfBanner().isEmpty())
-            refresh();
         invalidate();
     }
     void selection(boolean scroll) {
@@ -350,7 +348,7 @@ final class DeckView extends FrameLayout {
         if (first != nextFirst) {
             int dir = nextFirst > first ? 1 : -1;
             first = nextFirst;
-            if (!mobile()) {
+            if (!mobile() && !listScroll()) {
                 startPageSlide(dir);
                 buttons();
             }
@@ -454,7 +452,19 @@ final class DeckView extends FrameLayout {
             solo.phone.snapshot();
         if (listShelf != null && listShelf.getParent() == this)
             listShelf.snapshot();
-        removeAllViews();
+        boolean keepList = !companion && grid() && listScroll() && !m.rows.isEmpty()
+                && listShelf != null && listShelf.getParent() == this;
+        boolean keepPhone = !companion && mode == 0 && solo.scroll && !m.rows.isEmpty()
+                && solo.phone != null && solo.phone.getParent() == this;
+        boolean keepChips = !companion && mode == 0 && solo.scroll
+                && solo.chipBar != null && solo.chipBar.getParent() == this;
+        for (int i = getChildCount() - 1; i >= 0; i--) {
+            View ch = getChildAt(i);
+            if ((keepList && ch == listShelf) || (keepPhone && ch == solo.phone)
+                    || (keepChips && ch == solo.chipBar))
+                continue;
+            removeViewAt(i);
+        }
         if (companion) {
             Remote rem = new Remote(getContext(), m.current);
             addView(rem, -1, -1);
@@ -483,21 +493,35 @@ final class DeckView extends FrameLayout {
         gridHit(5, 2, 42, 45, "Vorig systeem", () -> m.shift(-1));
         gridHit(47, 2, 95, 45, filterName(), m::filterMenu);
         gridHit(142, 2, 42, 45, "Volgend systeem", () -> m.shift(1));
-        hasBanner = !m.shelfBanner().isEmpty();
-        if (hasBanner)
-            gridHit(186, 2, width - 186, 45, "Status", m::statusMenu);
-        else if (m.query.isEmpty()) {
-            gridHit(186, 2, 38, 45, "Zoeken", m::search);
-            gridHit(226, 2, 30, 45, "Weergave: Raster", () -> m.setListView(false));
-            gridHit(256, 2, 30, 45, "Weergave: Rij", () -> m.setListView(true));
-            gridHit(288, 2, Math.max(20, width - 384), 45, "Bladeren", m::filterMenu);
+        // Header controls (Search, Raster/Rij, Filter) stay 100% visible & clickable at ALL times —
+        // downloads, catalog loading, errors & notices show compactly in Top Screen & middle status slot!
+        hasBanner = false;
+        boolean padHint = m.controls.pad || m.dual();
+        if (m.query.isEmpty()) {
+            float searchW = padHint ? 54f : 38f;
+            float togLeft = 186f + searchW + 4f;
+            float midLeft = togLeft + 60f;
+            gridHit(186, 2, searchW, 45, "Zoeken", m::search);
+            gridHit(togLeft, 2, 29, 45, "Weergave: Raster", () -> m.setListView(false));
+            gridHit(togLeft + 29, 2, 29, 45, "Weergave: Rij", () -> m.setListView(true));
+            gridHit(midLeft, 2, Math.max(16, width - 96 - midLeft), 45, "Status", () -> {
+                if (!m.banner().isEmpty())
+                    m.statusMenu();
+                else
+                    m.filterMenu();
+            });
             gridHit(width - 96, 2, 96, 45, "Sorteren & filteren", m::sortFilterMenu);
         } else {
-            gridHit(186, 2, width - 230, 45, "Zoekopdracht wijzigen", m::search);
-            gridHit(width - 44, 2, 44, 45, "Zoekopdracht wissen", () -> {
+            float togLeft = width - 160f;
+            float clearLeft = togLeft - 32f;
+            gridHit(186, 2, Math.max(36, clearLeft - 186), 45, "Zoekopdracht wijzigen", m::search);
+            gridHit(clearLeft, 2, 32, 45, "Zoekopdracht wissen", () -> {
                 m.query = "";
                 m.renderScope();
             });
+            gridHit(togLeft, 2, 29, 45, "Weergave: Raster", () -> m.setListView(false));
+            gridHit(togLeft + 29, 2, 29, 45, "Weergave: Rij", () -> m.setListView(true));
+            gridHit(width - 96, 2, 96, 45, "Sorteren & filteren", m::sortFilterMenu);
         }
         if (m.rows.isEmpty()) {
             gridHit(0, top, width, height - 119, "BlueRoms of zoeken", m::emptyAction);
@@ -507,7 +531,7 @@ final class DeckView extends FrameLayout {
             int lx = Math.round(7f * scale);
             int ty = Math.round(50f * scale);
             int lw = Math.max(10, oldW - lx * 2);
-            int lh = Math.max(40, Math.round((dockY - 30f - 50f) * scale));
+            int lh = Math.max(40, Math.round((dockY - 46f - 50f) * scale));
             int rowPx = Math.max(48, Math.round(62f * scale));
             listShelf.attach(lx, ty, lw, lh, rowPx);
         } else {
@@ -516,6 +540,8 @@ final class DeckView extends FrameLayout {
                         colStep, rowStep);
             }
         }
+        if (padHint)
+            gridHit(width - 84, dockY - 47, 74, 19, "Menu", m::toggleDockFocus);
         for (int i = 0; i < tools.length; i++) {
             int action = i;
             gridHit(dockLeft + (i - .5f) * dockStep, dockY - 29, dockStep, 58, names[i], () -> {
@@ -625,30 +651,40 @@ final class DeckView extends FrameLayout {
         return true;
     }
     int[] topFocusOrder() {
-        boolean bannerOn = !m.shelfBanner().isEmpty();
         boolean queryOn = !m.query.isEmpty();
         if (mode == 2) {
-            if (bannerOn)
-                return new int[] {0, 1};
             if (queryOn)
-                return new int[] {0, 1, 2};
+                return new int[] {0, 1, 2, 3, 4};
             return new int[] {0, 1, 2, 3};
         }
         if (mode == 0 && !solo.scroll) {
-            if (bannerOn)
-                return new int[] {0, 1};
-            if (queryOn)
-                return solo.narrow ? new int[] {0, 1, 2} : new int[] {1, 2, 0};
-            List<Integer> slots = new ArrayList<>(4);
-            slots.add(0);
-            float togRight = solo.w - solo.edge - solo.sourceWidth() - 6;
-            boolean showSearch = !solo.narrow && solo.infoX + 38 <= togRight - 60;
-            if (showSearch)
-                slots.add(1);
-            float countLeft = showSearch ? solo.infoX + 44 : solo.infoX;
-            if (togRight - 56 >= countLeft)
-                slots.add(2);
-            slots.add(3);
+            List<Integer> slots = new ArrayList<>(5);
+            if (queryOn) {
+                if (solo.narrow) {
+                    slots.add(0);
+                    slots.add(1);
+                    slots.add(2);
+                } else {
+                    slots.add(1);
+                    slots.add(2);
+                    slots.add(0);
+                }
+                float togRight = solo.w - solo.edge - solo.sourceWidth() - 6;
+                if (togRight - 56 >= solo.infoX)
+                    slots.add(3);
+                slots.add(4);
+            } else {
+                slots.add(0);
+                float togRight = solo.w - solo.edge - solo.sourceWidth() - 6;
+                float searchW = solo.gamepad ? 52f : 38f;
+                boolean showSearch = !solo.narrow && solo.infoX + searchW <= togRight - 60;
+                if (showSearch)
+                    slots.add(1);
+                float countLeft = showSearch ? solo.infoX + searchW + 6 : solo.infoX;
+                if (togRight - 56 >= countLeft)
+                    slots.add(2);
+                slots.add(3);
+            }
             int[] out = new int[slots.size()];
             for (int i = 0; i < slots.size(); i++)
                 out[i] = slots.get(i);
@@ -787,7 +823,6 @@ final class DeckView extends FrameLayout {
                 night ? 0xff0d1220 : 0xffc8001d));
         scanlines(c, 0, 0, width, 49, 3f, 0x16000000);
         famicomStripe(c, 0, 46.5f, width, 2.5f);
-        String banner = m.shelfBanner();
         RectF filterBox = new RectF(12, 9, 182, 40);
         c.drawRoundRect(filterBox, 12, 12, fill(night ? 0xff1b2438 : WHITE));
         if (night)
@@ -800,61 +835,85 @@ final class DeckView extends FrameLayout {
         text(c, filterName(), 97, 24.5f, 14f, 104, ink, black, true);
         if (m.topFocus == 0)
             headerFocusRing(c, filterBox, 12);
-        if (!banner.isEmpty()) {
-            boolean err = !m.errors.isEmpty() && m.job == null && m.notice.isEmpty();
-            RectF statusBox = new RectF(188, 8, width - 11, 41);
-            c.drawRoundRect(statusBox, 12, 12,
-                    fill(err ? (night ? 0xff42281a : 0xfffff4d7) : (night ? 0xff1b2438 : WHITE)));
-            stroke(c, statusBox, 12, 1f, err ? (night ? 0xffb45309 : 0xfff59e0b) : (night ? 0xff2b3854 : 0x33ffffff));
-            icon(c, !m.hasActiveDownload() ? "info" : "download", 205, 24.5f, 17,
-                    err ? (night ? 0xfffcd34d : 0xff92400e) : tint);
-            BackgroundRunner.Active bgAct = BackgroundRunner.active;
-            boolean hasProg = Transfer.current != null || bgAct != null;
-            int progPct = Transfer.current != null ? Transfer.current.progress
-                    : bgAct != null ? bgAct.progress : 0;
-            text(c, banner, 220, hasProg ? 21 : 24.5f, 12.5f, width - 242, ink, bold, false);
-            if (hasProg) {
-                float track = width - 250;
-                pill(c, 219, 32, track, 3, 2, button);
-                pill(c, 219, 32, track * Math.max(2, progPct) / 100f, 3, 2, tint);
+        boolean padHint = m.controls.pad || m.dual();
+        float srcLeft = width - 96;
+        if (!m.query.isEmpty()) {
+            float togLeft = width - 160f;
+            float qRight = togLeft - 6f;
+            RectF qBox = new RectF(188, 9, qRight, 40);
+            c.drawRoundRect(qBox, 12, 12, fill(night ? 0xff1b2438 : WHITE));
+            if (night)
+                stroke(c, qBox, 12, 1f, 0xff2b3854);
+            icon(c, "search", 203, 24.5f, 14.5f, tint);
+            float cx = qRight - 16f;
+            text(c, m.query, 216, 24.5f, 12.8f, Math.max(24f, cx - 230f), ink, bold, false);
+            c.drawCircle(cx, 24.5f, 9.8f, fill(button));
+            c.save();
+            c.rotate(45, cx, 24.5f);
+            icon(c, "add", cx, 24.5f, 13.5f, ink);
+            c.restore();
+            if (m.topFocus == 1)
+                headerFocusRing(c, new RectF(188, 9, cx - 14f, 40), 12);
+            else if (m.topFocus == 2)
+                headerFocusRing(c, new RectF(cx - 12, 12.5f, cx + 12, 36.5f), 12);
+            RectF togBox = new RectF(togLeft, 9, togLeft + 58, 40);
+            viewToggle(c, togBox, togglePos(), true);
+            if (m.topFocus == 3)
+                headerFocusRing(c, togBox, 11);
+            RectF filterPill = new RectF(srcLeft, 9, width - 12, 40);
+            boolean filtOn = m.hasActiveSortOrFilter();
+            c.drawRoundRect(filterPill, 11, 11, fill(m.topFocus == 4 ? WHITE
+                    : filtOn ? SEA : (night ? 0xff1b2438 : 0x26ffffff)));
+            stroke(c, filterPill, 11, 1f, filtOn ? SEA : (night ? 0xff2b3854 : 0x44ffffff));
+            if (m.controls.pad)
+                keycap(c, "L3", srcLeft + 16, 24.5f);
+            else
+                icon(c, "menu", srcLeft + 15, 24.5f, 14, m.topFocus == 4 ? SEA : WHITE);
+            text(c, filtOn ? "Filter •" : "Filter", srcLeft + (m.controls.pad ? 54 : 51), 24.5f, 11.8f, 52,
+                    m.topFocus == 4 ? SEA : WHITE, black, true);
+            if (m.topFocus == 4)
+                headerFocusRing(c, filterPill, 11);
+        } else {
+            // ALWAYS visible & navigable: [X] Search pill + [Raster|Rij] toggle + compact middle status/count + [L3] Filter!
+            float searchW = padHint ? 52f : 34f;
+            RectF searchBtn = new RectF(188, 9, 188 + searchW, 40);
+            c.drawRoundRect(searchBtn, 11, 11, fill(m.topFocus == 1 ? WHITE : (night ? 0xff1b2438 : 0x26ffffff)));
+            stroke(c, searchBtn, 11, 1f, night ? 0xff2b3854 : 0x44ffffff);
+            if (padHint) {
+                keycap(c, m.controls.mediaLabel(), 202.5f, 24.5f);
+                icon(c, "search", 227f, 24.5f, 14.5f, m.topFocus == 1 ? SEA : (night ? tint : WHITE));
+            } else {
+                icon(c, "search", searchBtn.centerX(), 24.5f, 15, m.topFocus == 1 ? SEA : (night ? tint : WHITE));
             }
             if (m.topFocus == 1)
-                headerFocusRing(c, statusBox, 12);
-        } else {
-            if (!m.query.isEmpty()) {
-                RectF qBox = new RectF(188, 9, width - 11, 40);
-                c.drawRoundRect(qBox, 12, 12, fill(night ? 0xff1b2438 : WHITE));
-                icon(c, "search", 205, 24.5f, 15, tint);
-                text(c, m.query, 220, 24.5f, 13.5f, width - 340, ink, bold, false);
-                text(c, m.rows.size() + (m.rows.size() == 1 ? " spel" : " spellen"), width - 82, 24.5f,
-                        12, 74, soft, bold, true);
-                float cx = width - 28;
-                c.drawCircle(cx, 24.5f, 10.5f, fill(button));
-                c.save();
-                c.rotate(45, cx, 24.5f);
-                icon(c, "add", cx, 24.5f, 14, ink);
-                c.restore();
-                if (m.topFocus == 1)
-                    headerFocusRing(c, new RectF(188, 9, width - 46, 40), 12);
-                else if (m.topFocus == 2)
-                    headerFocusRing(c, new RectF(cx - 13, 11.5f, cx + 13, 37.5f), 13);
-            } else {
-                // 1-tap & D-pad navigable Search pill + Raster/Rij view toggle + Bronnen button
-                RectF searchBtn = new RectF(188, 9, 222, 40);
-                c.drawRoundRect(searchBtn, 11, 11, fill(m.topFocus == 1 ? WHITE : (night ? 0xff1b2438 : 0x26ffffff)));
-                stroke(c, searchBtn, 11, 1f, night ? 0xff2b3854 : 0x44ffffff);
-                icon(c, "search", 205, 24.5f, 15, m.topFocus == 1 ? SEA : (night ? tint : WHITE));
-                if (m.topFocus == 1)
-                    headerFocusRing(c, searchBtn, 11);
-                RectF togBox = new RectF(228, 9, 286, 40);
-                viewToggle(c, togBox, togglePos(), true);
-                if (m.topFocus == 2)
-                    headerFocusRing(c, togBox, 11);
-                int total = m.rows.size();
-                int pages = (total + per() - 1) / per();
-                float srcLeft = width - 96;
-                float countSpace = srcLeft - 292;
-                if (countSpace >= 58) {
+                headerFocusRing(c, searchBtn, 11);
+            float togLeft = searchBtn.right + 6f;
+            RectF togBox = new RectF(togLeft, 9, togLeft + 58, 40);
+            viewToggle(c, togBox, togglePos(), true);
+            if (m.topFocus == 2)
+                headerFocusRing(c, togBox, 11);
+            int total = m.rows.size();
+            int pages = (total + per() - 1) / per();
+            float midLeft = togBox.right + 4f;
+            float countSpace = srcLeft - midLeft - 4f;
+            if (countSpace >= 46f) {
+                boolean isLoading = m.pending > 0 || m.blueLoadingMore || (m.browser.here() && m.browser.loading);
+                boolean hasErr = !isLoading && !m.errors.isEmpty();
+                if (isLoading) {
+                    float pulse = Motion.enabled()
+                            ? (0.45f + 0.55f * (float) Math.abs(Math.sin(SystemClock.uptimeMillis() / 360.0)))
+                            : 1f;
+                    int dotAlpha = Math.round(255 * pulse);
+                    float cx = midLeft + countSpace * .5f;
+                    c.drawCircle(cx - 23f, 24.5f, 3.2f, fill((dotAlpha << 24) | (night ? 0x38bdf8 : 0xffffff)));
+                    text(c, "Laden…", cx + 4f, 24.5f, 11.2f, countSpace - 18f,
+                            night ? soft : 0xf0ffffff, bold, true);
+                    if (Motion.enabled())
+                        needsFrame = true;
+                } else if (hasErr) {
+                    text(c, "! " + m.errors.size() + " offline", midLeft + countSpace / 2, 24.5f, 11.0f,
+                            countSpace - 4f, night ? 0xfffcd34d : 0xfffff4d7, black, true);
+                } else {
                     String note = listScroll()
                             ? String.format(java.util.Locale.forLanguageTag("nl-NL"), "%,d", total)
                                     + (total == 1 ? " spel" : " spellen")
@@ -866,24 +925,23 @@ final class DeckView extends FrameLayout {
                         note = String.format(java.util.Locale.forLanguageTag("nl-NL"), "%,d", total)
                                 + (total == 1 ? " spel" : " spellen")
                                 + (pages > 1 ? "  ·  " + (page() + 1) + "/" + pages : "");
-                    text(c, note, 290 + countSpace / 2, 24.5f, 11.8f, countSpace - 6,
+                    text(c, note, midLeft + countSpace / 2, 24.5f, 11.5f, countSpace - 4f,
                             night ? soft : 0xe6ffffff, bold, true);
                 }
-                RectF filterPill = new RectF(srcLeft, 9, width - 12, 40);
-                boolean filtOn = m.hasActiveSortOrFilter();
-                c.drawRoundRect(filterPill, 11, 11, fill(m.topFocus == 3 ? WHITE
-                        : filtOn ? SEA : (night ? 0xff1b2438 : 0x26ffffff)));
-                stroke(c, filterPill, 11, 1f, filtOn ? SEA : (night ? 0xff2b3854 : 0x44ffffff));
-                if (m.controls.pad)
-                    keycap(c, "L3", srcLeft + 16, 24.5f);
-                else
-                    icon(c, "menu", srcLeft + 15, 24.5f, 14,
-                            m.topFocus == 3 ? SEA : WHITE);
-                text(c, filtOn ? "Filter •" : "Filter", srcLeft + (m.controls.pad ? 54 : 51), 24.5f, 11.8f, 52,
-                        m.topFocus == 3 ? SEA : WHITE, black, true);
-                if (m.topFocus == 3)
-                    headerFocusRing(c, filterPill, 11);
             }
+            RectF filterPill = new RectF(srcLeft, 9, width - 12, 40);
+            boolean filtOn = m.hasActiveSortOrFilter();
+            c.drawRoundRect(filterPill, 11, 11, fill(m.topFocus == 3 ? WHITE
+                    : filtOn ? SEA : (night ? 0xff1b2438 : 0x26ffffff)));
+            stroke(c, filterPill, 11, 1f, filtOn ? SEA : (night ? 0xff2b3854 : 0x44ffffff));
+            if (m.controls.pad)
+                keycap(c, "L3", srcLeft + 16, 24.5f);
+            else
+                icon(c, "menu", srcLeft + 15, 24.5f, 14, m.topFocus == 3 ? SEA : WHITE);
+            text(c, filtOn ? "Filter •" : "Filter", srcLeft + (m.controls.pad ? 54 : 51), 24.5f, 11.8f, 52,
+                    m.topFocus == 3 ? SEA : WHITE, black, true);
+            if (m.topFocus == 3)
+                headerFocusRing(c, filterPill, 11);
         }
         if (!listScroll()) {
             float slideX = pageSlideX();
@@ -1144,6 +1202,22 @@ final class DeckView extends FrameLayout {
                     labelFg, hot || activeSection ? black : bold, true);
             x += dockStep;
         }
+        // Crisp [R3] Menu pill right above the bottom dock so users can jump straight to the bottom menu
+        // from anywhere in the infinite Rij list OR Raster grid!
+        float barY = y - 37f;
+        if (m.controls.pad || m.dual()) {
+            boolean inDock = m.focus >= 0;
+            String r3Lbl = inDock ? (listScroll() ? "Lijst" : "Spellen") : "Menu";
+            RectF r3Pill = new RectF(width - 80f, barY - 8.5f, width - 12f, barY + 8.5f);
+            c.drawRoundRect(r3Pill, 8.5f, 8.5f, fill(inDock ? SEA : (night ? 0xff161f33 : surface)));
+            stroke(c, r3Pill, 8.5f, 1f, inDock ? SEA : border);
+            float kx = r3Pill.left + 13.5f;
+            pill(c, kx - 10f, barY - 5.5f, 20f, 11f, 3.8f,
+                    inDock ? 0x38ffffff : (night ? 0xff2b354b : 0xffebe7de));
+            text(c, "R3", kx, barY - .2f, 8.2f, 18f, inDock ? WHITE : ink, pixel, true);
+            text(c, r3Lbl, r3Pill.left + 46f, barY - .1f, 9.6f, 38f,
+                    inDock ? WHITE : soft, black, true);
+        }
         if (listScroll())
             return;
         int total = Math.max(1, (m.rows.size() + per() - 1) / per());
@@ -1151,7 +1225,7 @@ final class DeckView extends FrameLayout {
             float at = width / 2 - Math.min(total, 7) * 5f + 5;
             int idx = page() - Math.max(0, Math.min(total - 7, page() - 3));
             for (int i = 0; i < Math.min(total, 7); i++, at += 10)
-                c.drawCircle(at, y - 34, i == idx ? 3.2f : 2.1f,
+                c.drawCircle(at, barY, i == idx ? 3.2f : 2.1f,
                         fill(i == idx ? tint : night ? 0xff495670 : 0xffbdb7aa));
         }
     }

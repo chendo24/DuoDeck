@@ -10,6 +10,8 @@ final class Nav {
         final String label;
         final Page parent;
         int row;
+        int scrollPos, scrollTop;
+        boolean hasScroll;
         Runnable reopen;
         Page(String label, Page parent) {
             this.label = label;
@@ -62,19 +64,49 @@ final class Nav {
     }
     Page begin(String title, boolean game) {
         serial++;
+        SoloPage activeSolo = SoloPage.get(m.current);
+        if (restoring == null && page != null && activeSolo != null && activeSolo.list != null
+                && activeSolo.list.getChildCount() > 0) {
+            int fv = activeSolo.list.getFirstVisiblePosition();
+            int padTop = activeSolo.list.getPaddingTop();
+            int topOffset = activeSolo.list.getChildAt(0).getTop() - padTop;
+            if (activeSolo.game) {
+                page.scrollPos = fv;
+                page.scrollTop = topOffset;
+                page.hasScroll = fv > 0 || topOffset < -activeSolo.ui.dp(6);
+            } else {
+                int idx = page.row - fv;
+                if (idx >= 0 && idx < activeSolo.list.getChildCount()) {
+                    page.scrollPos = page.row;
+                    page.scrollTop = Math.max(0, activeSolo.list.getChildAt(idx).getTop() - padTop);
+                    page.hasScroll = fv > 0 || topOffset < -activeSolo.ui.dp(6);
+                } else {
+                    page.hasScroll = false;
+                }
+            }
+        }
         String name = game && !title.equals("Kies bestand") ? "Spel" : label(title);
         Page parent = parent();
         int row = restoring == null ? 0 : restoring.row;
+        int sPos = restoring == null ? 0 : restoring.scrollPos;
+        int sTop = restoring == null ? 0 : restoring.scrollTop;
+        boolean sHas = restoring != null && restoring.hasScroll;
         if (restoring == null) {
             for (Page p = parent; p != null; p = p.parent)
                 if (p.label.equals(name)) {
                     row = p.row;
+                    sPos = p.scrollPos;
+                    sTop = p.scrollTop;
+                    sHas = p.hasScroll;
                     parent = p.parent;
                     break;
                 }
         }
         page = new Page(name, parent);
         page.row = row;
+        page.scrollPos = sPos;
+        page.scrollTop = sTop;
+        page.hasScroll = sHas;
         return page;
     }
     void restore(Page previous) {

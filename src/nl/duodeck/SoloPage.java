@@ -205,6 +205,13 @@ final class SoloPage extends LinearLayout {
             public void onScroll(AbsListView view, int start, int count, int total) {
                 if (count < 1 || view.getHeight() == 0)
                     return;
+                if (game && m.current == dialog && m.nav.page != null && view.isLaidOut()
+                        && view.getParent() == SoloPage.this && view.getChildCount() > 0) {
+                    int offset = view.getChildAt(0).getTop() - view.getPaddingTop();
+                    m.nav.page.scrollPos = start;
+                    m.nav.page.scrollTop = offset;
+                    m.nav.page.hasScroll = start > 0 || offset < -ui.dp(6);
+                }
                 boolean canUp = view.canScrollVertically(-1);
                 boolean canDown = view.canScrollVertically(1);
                 if (canUp != wasTop || canDown != wasBot) {
@@ -245,7 +252,7 @@ final class SoloPage extends LinearLayout {
         window.setLayout(-1, -1);
         Main.fullscreen(window);
         colors();
-        reselect(selected);
+        reselect(selected, m.nav.restoring != null);
     }
     void updateFav() {
         if (fav == null || m.currentGame == null)
@@ -335,14 +342,43 @@ final class SoloPage extends LinearLayout {
         }
         invalidate();
     }
-    void reselect(int at) {
+    void reselect(int at, boolean allowScrollRestore) {
         BaseAdapter base = unwrap(list);
         if (base != null)
             base.notifyDataSetChanged();
+        final boolean restoreGameScroll = allowScrollRestore && game && m.nav.page != null && m.nav.page.hasScroll
+                && (m.nav.page.scrollPos > 0 || m.nav.page.scrollTop < -ui.dp(6));
+        final int savedPos = restoreGameScroll ? m.nav.page.scrollPos : 0;
+        final int savedOffset = restoreGameScroll ? m.nav.page.scrollTop : 0;
+        final boolean restoreListY = allowScrollRestore && !game && m.nav.page != null && m.nav.page.hasScroll
+                && at >= 0 && at == m.nav.page.scrollPos && m.nav.page.scrollTop >= 0;
+        final int savedListY = restoreListY ? m.nav.page.scrollTop : 0;
         list.post(() -> {
+            if (m.current != dialog || !dialog.isShowing())
+                return;
+            if (restoreGameScroll && savedPos < list.getCount()) {
+                if (m.controls.pad && !list.hasFocus())
+                    list.requestFocusFromTouch();
+                list.setSelectionFromTop(savedPos, savedOffset);
+                // Re-apply once after StoreDetail footer finishes measuring if returning to a scrolled game page
+                if (detail != null) {
+                    list.post(() -> {
+                        if (m.current == dialog && dialog.isShowing() && savedPos < list.getCount())
+                            list.setSelectionFromTop(savedPos, savedOffset);
+                    });
+                }
+                return;
+            }
+            if (restoreListY && at < list.getCount() && list.getAdapter().isEnabled(at)) {
+                if (list.requestFocusFromTouch())
+                    list.setSelectionFromTop(at, savedListY);
+                else
+                    Sheets.selectRow(list, at);
+                return;
+            }
             // Reparenting leaves ListView's old selected index intact even when focus has moved to
             // the dialog's back button. Restore the visible highlight, not only the numeric index.
-            if (m.current == dialog && dialog.isShowing() && at >= 0 && at < list.getCount()
+            if (at >= 0 && at < list.getCount()
                     && list.getAdapter().isEnabled(at) && (!list.hasFocus()
                             || list.getSelectedItemPosition() < 0 || list.getSelectedView() == null))
                 Sheets.selectRow(list, at);
@@ -360,7 +396,7 @@ final class SoloPage extends LinearLayout {
         original.setVisibility(VISIBLE);
         parent.addView(list, index, spec);
         ui.style(dialog);
-        reselect(selected >= 0 ? selected : m.option);
+        reselect(selected >= 0 ? selected : m.option, false);
     }
     @Override
     protected void onMeasure(int ws, int hs) {
@@ -418,7 +454,8 @@ final class SoloPage extends LinearLayout {
                 night ? 0xff0f1524 : 0xffe9e4d9));
         if (game) {
             int tone = accent(m.currentGame);
-            float heroBottom = getPaddingTop() + bar.getHeight() + (summary != null ? summary.getHeight() : 0) + ui.dp(6);
+            // Match exact summary bottom boundary so scrolling list items NEVER bleed across the dark hero or Famicom stripe!
+            float heroBottom = summary != null ? summary.getBottom() : bar.getBottom();
             Bitmap amb = Media.ambient(m.currentGame);
             if (amb != null) {
                 c.save();
@@ -456,10 +493,16 @@ final class SoloPage extends LinearLayout {
         super.dispatchDraw(c);
         int w = getWidth();
         if (list != null && list.getHeight() > 0) {
-            if (list.canScrollVertically(-1))
-                Motion.drawEdgeShadow(c, 0, list.getTop(), w, ui.dp(9), true, .85f, night);
-            if (phone && thumb.getVisibility() == VISIBLE && list.canScrollVertically(1))
-                Motion.drawEdgeShadow(c, 0, thumb.getTop() - ui.dp(9), w, ui.dp(9), false, .85f, night);
+            int fadeTopCol = night ? 0xff0b0f1a : 0xfff0ece3;
+            int fadeBotCol = night ? 0xff0e1422 : 0xffebe6dc;
+            if (list.canScrollVertically(-1)) {
+                Motion.drawEdgeFade(c, 0, list.getTop(), w, ui.dp(18), fadeTopCol, true, .92f);
+                Motion.drawEdgeShadow(c, 0, list.getTop(), w, ui.dp(7), true, .70f, night);
+            }
+            if (phone && thumb.getVisibility() == VISIBLE && list.canScrollVertically(1)) {
+                Motion.drawEdgeFade(c, 0, thumb.getTop() - ui.dp(20), w, ui.dp(20), fadeBotCol, false, .94f);
+                Motion.drawEdgeShadow(c, 0, thumb.getTop() - ui.dp(8), w, ui.dp(8), false, .75f, night);
+            }
         }
     }
     // The A badge follows the actual native ListView selection, never an inferred first action.
@@ -497,7 +540,7 @@ final class SoloPage extends LinearLayout {
         boolean primary = game && i == 0;
         boolean progress = primary && m.store != null && m.store.assigned() && Transfer.current != null;
         boolean isDownload = primary && ("Download".equals(action) || "Inloggen & Download".equals(action)
-                || "Probeer opnieuw".equals(action));
+                || "In wachtrij zetten".equals(action) || "Probeer opnieuw".equals(action));
         boolean isSaved = primary && "Opgeslagen".equals(action);
 
         if (progress) {
@@ -666,7 +709,13 @@ final class SoloPage extends LinearLayout {
             glp.height = side;
             h.glyph.setLayoutParams(glp);
         }
-        h.glyph.setKind(Sheets.symbol(action));
+        String glyphKind = Sheets.symbol(action);
+        if ("grid".equals(glyphKind) && parts.length > 1) {
+            String subKind = Sheets.symbol(parts[1]);
+            if (!"grid".equals(subKind))
+                glyphKind = subKind;
+        }
+        h.glyph.setKind(glyphKind);
 
         boolean choice = ("Zichtbare platformen".equals(m.currentTitle)
                 || "Bronnen".equals(m.currentTitle))

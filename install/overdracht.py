@@ -17,9 +17,9 @@ if hashlib.sha256(QR.read_bytes()).hexdigest() != "28c7d081ed0cf935e0411293a465e
 sys.path.insert(0, str(QR))
 import segno
 
-APK = (HERE.parent / "dist" / "DuoDeck.apk").read_bytes()
+APK = (HERE.parent / "dist" / "DuoShop.apk").read_bytes()
 DIGEST = hashlib.sha256(APK).hexdigest()
-PATH = "/" + secrets.token_urlsafe(12) + "/DuoDeck.apk"
+PATH = "/" + secrets.token_urlsafe(12) + "/DuoShop.apk"
 PRIVATE = [ipaddress.ip_network(n) for n in ("192.168.0.0/16", "10.0.0.0/8", "172.16.0.0/12")]
 
 
@@ -42,7 +42,7 @@ class SendApk(BaseHTTPRequestHandler):
             return
         self.send_response(200)
         self.send_header("Content-Type", "application/vnd.android.package-archive")
-        self.send_header("Content-Disposition", 'attachment; filename="DuoDeck.apk"')
+        self.send_header("Content-Disposition", 'attachment; filename="DuoShop.apk"')
         self.send_header("Content-Length", str(len(APK)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -94,13 +94,13 @@ def window():
     app.resizable(False, False)
     if not ips:
         app.withdraw()
-        messagebox.showwarning("DuoShop", "Geen privénetwerk gevonden. Gebruik wifi of kopieer dist/DuoDeck.apk via USB.")
+        messagebox.showwarning("DuoShop", "Geen privénetwerk gevonden. Gebruik wifi of kopieer dist/DuoShop.apk via USB.")
         return
     def label(value, size=11, color="#20314a"):
         w = tk.Label(app, text=value, fg=color, bg="#f2f9fb", font=("Segoe UI", size), pady=4)
         w.pack()
         return w
-    label("DuoShop  •  0.7.0.1", 22, "#00786c").configure(font=("Segoe UI", 22, "bold"))
+    label("DuoShop  •  0.7.0.2", 22, "#00786c").configure(font=("Segoe UI", 22, "bold"))
     label("Verbind de Retroid met hetzelfde vertrouwde thuisnetwerk.\nAlleen de APK wordt tien minuten gedeeld via lokaal HTTP.")
     chosen = tk.StringVar(value=ips[0])
     if len(ips) > 1:
@@ -108,7 +108,7 @@ def window():
         ttk.Combobox(app, textvariable=chosen, values=ips, state="readonly").pack(pady=5)
     qr = label("")
     link = label("", 11, "#00786c")
-    label("Open de link op de Retroid, of scan de code met je telefoon\nen geef de link privé door. Open daarna DuoDeck.apk.", 10)
+    label("Open de link op de Retroid, of scan de code met je telefoon\nen geef de link privé door. Open daarna DuoShop.apk.", 10)
     timer = label("", 11)
     server = None
     def reset(*_):

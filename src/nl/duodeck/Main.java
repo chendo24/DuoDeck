@@ -1892,25 +1892,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (dual())
             second.status();
     }
-    /** On Duo, live downloads show prominently in the top-screen header bar so bottom controls never vanish! */
+    /** Header buttons (Search, Raster/Rij, Filter) are NEVER replaced by status banners on Duo or Solo! */
     String shelfBanner() {
-        if (!dual())
-            return banner();
-        if (!notice.isEmpty())
-            return notice;
-        if (browser.here() && browser.loading)
-            return "Titels voor " + filter + " laden…";
-        if (browser.here() && !browser.error.isEmpty())
-            return (browser.items.isEmpty() ? "Lijst niet geladen" : "Eerdere lijst") + "   ·   Opnieuw";
-        if (blueLoadingMore)
-            return "Volgende pagina laden…";
-        if (pending > 0)
-            return "Catalogi laden…   " + pending + " resterend";
-        if (!errors.isEmpty() && errors.keySet().stream().anyMatch(copies::containsKey))
-            return "Offline lijst · verversen nodig   ·   " + rows.size();
-        if (!errors.isEmpty())
-            return errors.size() == 1 ? "1 bron offline   ·   Details"
-                                      : "Bronmeldingen (" + errors.size() + ")   ·   Details";
         return "";
     }
     String banner() {
@@ -2255,12 +2238,27 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         } else
             moveTaskToBack(true);
     }
-    int topFocusSlots() {
-        if (!shelfBanner().isEmpty())
-            return 2;
-        if (!query.isEmpty())
+    int activeDockTab() {
+        if (Systems.entries.containsKey(filter))
+            return 1;
+        if ("★".equals(filter))
             return 3;
-        return 4;
+        return 0;
+    }
+    void toggleDockFocus() {
+        playSfx(SoundEngine.MOVE);
+        if (focus >= 0) {
+            focus = -1;
+            pick(index, true);
+        } else {
+            topFocus = -1;
+            focus = activeDockTab();
+            pick(index, false);
+        }
+        redrawShelves();
+    }
+    int topFocusSlots() {
+        return !query.isEmpty() ? 5 : 4;
     }
     void redrawShelves() {
         if (primary != null) {
@@ -2276,27 +2274,28 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     void activateTopFocus() {
         int slot = topFocus;
-        if (!shelfBanner().isEmpty()) {
-            topFocus = -1;
-            playSfx(SoundEngine.OPEN);
-            if (slot == 0)
-                filterMenu();
-            else
-                statusMenu();
-            return;
-        }
         if (!query.isEmpty()) {
-            topFocus = -1;
             if (slot == 0) {
+                topFocus = -1;
                 playSfx(SoundEngine.OPEN);
                 filterMenu();
             } else if (slot == 1) {
+                topFocus = -1;
                 playSfx(SoundEngine.OPEN);
                 search();
-            } else {
+            } else if (slot == 2) {
+                topFocus = -1;
                 playSfx(SoundEngine.BACK);
                 query = "";
                 renderScope();
+            } else if (slot == 3) {
+                playSfx(SoundEngine.TAB);
+                setListView(!listView());
+                redrawShelves();
+            } else {
+                topFocus = -1;
+                playSfx(SoundEngine.OPEN);
+                sortFilterMenu();
             }
             return;
         }
@@ -2483,6 +2482,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 playSfx(SoundEngine.OPEN);
                 sortFilterMenu();
                 break;
+            case KeyEvent.KEYCODE_BUTTON_THUMBR:
+                toggleDockFocus();
+                break;
             case KeyEvent.KEYCODE_BUTTON_X:
             case KeyEvent.KEYCODE_BUTTON_Y:
                 if (controls.isFavKey(k))
@@ -2643,7 +2645,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     static final String[] THEMES = {"Licht", "Donker", "Systeem"};
     int themeIndex() {
-        return Math.max(0, Math.min(2, prefs.getInt("theme", 0)));
+        return Math.max(0, Math.min(2, prefs.getInt("theme", 2)));
     }
     void applyTheme() {
         Scene.theme(Scene.dark(themeIndex(), getResources().getConfiguration()));
@@ -2880,7 +2882,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 + "\nTik op Download om te beginnen. Zijn er meerdere versies, kies dan eerst het juiste bestand.";
         String keys = "A   Open de selectie     B   Terug\n"
                 + controls.mediaLabel() + "   Zoek / Foto's     " + controls.favLabel() + "   Favoriet\n"
-                + "L1 / R1   Systeem     L2 / R2   Pagina     L3   Filter\nStart   Instellingen     Select   Downloads";
+                + "L1 / R1   Systeem     L2 / R2   Pagina     L3   Filter     R3   Menu\n"
+                + "Start   Instellingen     Select   Downloads";
         confirm("Bediening", controls.pad ? keys + "\n\n" + gestures
                 : gestures + "\n\nSluit een controller aan voor vaste pagina’s, een focusring en knopaanwijzingen.",
                 "Sluiten", () -> {});

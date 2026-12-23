@@ -20,7 +20,7 @@ final class TorBoxSetup {
 
     static String verifyUrl(String code) throws Exception {
         Net.require(code != null && code.matches("[0-9]{6}"), "Ongeldige koppelcode.");
-        return "https://torbox.app/oauth/device?app=DuoDeck&code=" + code;
+        return "https://torbox.app/oauth/device?app=DuoShop&code=" + code;
     }
 
     static Intent inAppIntent(String url, boolean dark) throws Exception {

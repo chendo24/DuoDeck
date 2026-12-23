@@ -25,7 +25,7 @@ final class SoloGrid {
         return height > width * 1.44f && !v.m.rows.isEmpty() && v.m.rows.size() <= 6;
     }
     boolean showSetupBar() {
-        return scroll && !v.hasBanner && setupChipKind() != 0 && !spacious;
+        return scroll && setupChipKind() != 0 && !spacious;
     }
     void measure(int width, int height) {
         float density = v.getResources().getDisplayMetrics().density;
@@ -106,33 +106,43 @@ final class SoloGrid {
         Main m = v.m;
         boolean query = !m.query.isEmpty();
         if (scroll) {
-            float srcW = 38;
             float brandEnd = Math.min(122, w * .32f);
             v.gridHit(0, 0, brandEnd, target, "DuoShop · Naar Home", m::goHome);
-            v.hasBanner = !m.banner().isEmpty();
-            if (v.hasBanner) {
-                v.gridHit(brandEnd, 0, w - brandEnd, target, "Status · " + m.banner(), m::statusMenu);
+            // Header controls (Search + Raster/Rij + Filter) ALWAYS stay visible & unambiguous!
+            // Single clean Search bar spans the entire right side of the top header (no duplicate sliders icon).
+            v.hasBanner = false;
+            float sx = brandEnd + 4, sw = w - edge - sx;
+            if (query) {
+                v.gridHit(sx, 0, Math.max(36, sw - 34), target, "Zoeken · " + m.query, m::search);
+                v.gridHit(sx + sw - 34, 0, 34, target, "Zoekopdracht wissen", () -> {
+                    m.focus = -1;
+                    m.back();
+                });
             } else {
-                float sx = brandEnd + 4, sw = w - edge - srcW - 8 - sx;
-                if (query) {
-                    v.gridHit(sx, 0, Math.max(36, sw - 34), target, "Zoeken · " + m.query, m::search);
-                    v.gridHit(sx + sw - 34, 0, 34, target, "Zoekopdracht wissen", () -> {
-                        m.focus = -1;
-                        m.back();
-                    });
-                } else {
-                    v.gridHit(sx, 0, sw, target, "Zoeken", m::search);
-                }
-                v.gridHit(w - edge - srcW - 4, 0, srcW + edge + 4, target, "Sorteren & filteren", m::sortFilterMenu);
+                v.gridHit(sx, 0, sw, target, "Zoeken", m::search);
             }
             if (chipBar == null)
                 chipBar = new ChipBar(v.getContext(), m);
-            if (chipBar.getParent() instanceof android.view.ViewGroup)
-                ((android.view.ViewGroup) chipBar.getParent()).removeView(chipBar);
-            android.widget.FrameLayout.LayoutParams cp = new android.widget.FrameLayout.LayoutParams(
-                    v.oldW, Math.round(42 * v.scale));
-            cp.topMargin = Math.round((target + 8) * v.scale);
-            v.addView(chipBar, cp);
+            int chipTop = Math.round((target + 8) * v.scale);
+            int chipH = Math.round(42 * v.scale);
+            if (chipBar.getParent() != v) {
+                if (chipBar.getParent() instanceof android.view.ViewGroup)
+                    ((android.view.ViewGroup) chipBar.getParent()).removeView(chipBar);
+                android.widget.FrameLayout.LayoutParams cp = new android.widget.FrameLayout.LayoutParams(
+                        v.oldW, chipH);
+                cp.topMargin = chipTop;
+                v.addView(chipBar, cp);
+            } else {
+                android.view.ViewGroup.LayoutParams cur = chipBar.getLayoutParams();
+                if (!(cur instanceof android.widget.FrameLayout.LayoutParams)
+                        || cur.width != v.oldW || cur.height != chipH
+                        || ((android.widget.FrameLayout.LayoutParams) cur).topMargin != chipTop) {
+                    android.widget.FrameLayout.LayoutParams cp = new android.widget.FrameLayout.LayoutParams(
+                            v.oldW, chipH);
+                    cp.topMargin = chipTop;
+                    chipBar.setLayoutParams(cp);
+                }
+            }
             chipBar.setEdgePx(Math.round(edge * v.scale));
             chipBar.sync();
             setupVisible = showSetupBar();
@@ -149,13 +159,19 @@ final class SoloGrid {
             }
             float metaTop = setupVisible ? target + 122 : target + 58;
             float metaH = 38;
-            float filterW = 74;
+            float filterW = 84;
             float filterLeft = w - edge - filterW;
             float togW = 64;
             float togLeft = filterLeft - 8 - togW;
+            if (togLeft - edge > 44) {
+                v.gridHit(edge, metaTop, togLeft - edge - 6, metaH, "Status", () -> {
+                    if (!m.banner().isEmpty())
+                        m.statusMenu();
+                });
+            }
             v.gridHit(togLeft, metaTop, togW * .5f, metaH, "Weergave: Raster", () -> m.setListView(false));
             v.gridHit(togLeft + togW * .5f, metaTop, togW * .5f, metaH, "Weergave: Rij", () -> m.setListView(true));
-            v.gridHit(filterLeft, metaTop, filterW + edge, metaH, "Filter · " + v.filterName(), m::filterMenu);
+            v.gridHit(filterLeft, metaTop, filterW + edge, metaH, "Sorteren & filteren", m::sortFilterMenu);
         } else {
             if (narrow || !query)
                 v.gridHit(0, 0, narrow ? infoX : Math.min(132, filterX), target, "DuoShop · Naar Home", m::goHome);
@@ -166,29 +182,41 @@ final class SoloGrid {
             } else
                 v.gridHit(filterX, filterY - target / 2, filterW, target,
                         "Filter · " + v.filterName(), m::filterMenu);
-            v.hasBanner = !m.banner().isEmpty();
-            if (v.hasBanner)
-                v.gridHit(infoX, 0, w - infoX, target, "Status · " + m.banner(), m::statusMenu);
-            else {
-                float sw = sourceWidth();
-                float togRight = w - edge - sw - 6;
-                if (togRight - 56 >= infoX) {
-                    v.gridHit(togRight - 56, 0, 28, target, "Weergave: Raster", () -> m.setListView(false));
-                    v.gridHit(togRight - 28, 0, 28, target, "Weergave: Rij", () -> m.setListView(true));
-                }
-                v.gridHit(w - edge - sw, 0, sw + edge, target, "Sorteren & filteren", m::sortFilterMenu);
+            // NEVER let downloads or catalog loading replace Search, Raster/Rij toggle, or Filter!
+            v.hasBanner = false;
+            float sw = sourceWidth();
+            float togRight = w - edge - sw - 6;
+            float searchW = gamepad ? 52f : 38f;
+            boolean showSearch = !narrow && !query && infoX + searchW <= togRight - 60;
+            float countLeft = showSearch ? infoX + searchW + 6 : infoX;
+            boolean showToggle = togRight - 56 >= countLeft;
+            if (showSearch)
+                v.gridHit(infoX, 0, searchW, target, "Zoeken", m::search);
+            float countRight = showToggle ? togRight - 60 : w - edge - sw - 4;
+            if (countRight - countLeft >= 48) {
+                v.gridHit(countLeft, 0, countRight - countLeft, target, "Status", () -> {
+                    if (!m.banner().isEmpty())
+                        m.statusMenu();
+                });
             }
+            if (showToggle) {
+                v.gridHit(togRight - 56, 0, 28, target, "Weergave: Raster", () -> m.setListView(false));
+                v.gridHit(togRight - 28, 0, 28, target, "Weergave: Rij", () -> m.setListView(true));
+            }
+            v.gridHit(w - edge - sw, 0, sw + edge, target, "Sorteren & filteren", m::sortFilterMenu);
             if (query) {
                 v.gridHit(queryX, queryY - target / 2, queryW - target, target, "Zoeken · " + m.query, m::search);
                 v.gridHit(queryX + queryW - target, queryY - target / 2, target, target, "Zoekopdracht wissen", () -> {
                     m.focus = -1;
                     m.back();
                 });
-            } else if (!narrow && !v.hasBanner) {
-                float sx = infoX;
-                float togLeft = w - edge - sourceWidth() - 6 - 56;
-                if (sx + 38 <= togLeft - 4)
-                    v.gridHit(sx, 0, 38, target, "Zoeken", m::search);
+            }
+            if (countRight - countLeft < 82) {
+                float sy = (bottom + navY - 29) / 2;
+                v.gridHit(w * .28f, sy - 14, w * .44f, 28, "Status", () -> {
+                    if (!m.banner().isEmpty())
+                        m.statusMenu();
+                });
             }
         }
         if (m.rows.isEmpty())
@@ -240,11 +268,54 @@ final class SoloGrid {
     }
     int setupChipKind() {
         Main m = v.m;
-        if (!m.vault.has(Vault.ACCOUNT))
+        String method = DownloadMethod.current(m.prefs);
+        if (!m.vault.has(Vault.ACCOUNT) && DownloadMethod.TORBOX.equals(method))
             return 1;
         if (!m.prefs.contains("map." + Systems.ROOT) && !Systems.entries.containsKey(m.filter))
             return 2;
         return 0;
+    }
+    /** Compact non-blocking status/download pill that NEVER replaces Search, Raster/Rij, or Filter controls. */
+    void drawCompactStatus(Canvas c, RectF box, String rawMsg, boolean onDarkBand) {
+        Main m = v.m;
+        boolean dl = m.hasActiveDownload() && rawMsg.startsWith("↓");
+        boolean err = !dl && !m.errors.isEmpty() && m.notice.isEmpty()
+                && m.pending == 0 && !m.blueLoadingMore && !(m.browser.here() && m.browser.loading);
+        boolean loading = !dl && m.notice.isEmpty() && (m.pending > 0 || m.blueLoadingMore
+                || (m.browser.here() && m.browser.loading));
+        String msg = rawMsg.startsWith("↓") ? rawMsg.substring(1).trim() : rawMsg;
+        msg = msg.replace("   ·   ", " · ").replace("   ", " ");
+        int bg = dl ? (night ? 0xff2b161c : 0xfffff1f2)
+                : err ? (night ? 0xff42281a : 0xfffff4d7)
+                : onDarkBand ? (night ? 0xff1b2438 : WHITE) : surface;
+        int bd = dl ? (night ? 0xffa82032 : SEA)
+                : err ? (night ? 0xffb45309 : GOLD)
+                : onDarkBand ? (night ? 0xff2b3854 : 0x55ffffff) : border;
+        int icCol = err ? (night ? 0xfffcd34d : 0xff92400e) : tint;
+        float r = Math.min(11f, box.height() * .42f);
+        c.drawRoundRect(box, r, r, fill(bg));
+        stroke(c, box, r, 1f, bd);
+        BackgroundRunner.Active bgAct = BackgroundRunner.active;
+        boolean hasBar = dl || loading;
+        int pct = Transfer.current != null ? Transfer.current.progress
+                : bgAct != null ? bgAct.progress : 0;
+        float cy = hasBar ? box.centerY() - 2.6f : box.centerY();
+        icon(c, dl ? "download" : "info", box.left + 13f, cy, 13.5f, icCol);
+        text(c, msg, box.left + 24f, cy, 10.6f, Math.max(20f, box.width() - 32f), ink, bold, false);
+        if (hasBar) {
+            float tx = box.left + 10f, tw = Math.max(12f, box.width() - 20f), ty = box.bottom - 5.2f;
+            pill(c, tx, ty, tw, 2.8f, 1.4f, night ? 0xff2c3750 : button);
+            if (loading || (dl && pct <= 0)) {
+                float cyc = Motion.enabled() ? ((android.os.SystemClock.uptimeMillis() % 1300L) / 1300f) : 0.35f;
+                float pos = (float) (0.5 - 0.5 * Math.cos(cyc * Math.PI));
+                float seg = tw * 0.35f;
+                pill(c, tx + pos * (tw - seg), ty, seg, 2.8f, 1.4f, dl ? SEA : tint);
+                if (Motion.enabled())
+                    v.needsFrame = true;
+            } else {
+                pill(c, tx, ty, Math.max(5f, tw * Math.max(2, pct) / 100f), 2.8f, 1.4f, SEA);
+            }
+        }
     }
     void header(Canvas c) {
         Main m = v.m;
@@ -252,46 +323,22 @@ final class SoloGrid {
         if (scroll) {
             float y = (target - 2.4f) * .5f;
             brand(c, edge, y, .88f);
-            float srcW = 38;
             float brandEnd = Math.min(122, w * .32f);
-            if (v.hasBanner) {
-                boolean err = m.job == null && !m.errors.isEmpty() && m.notice.isEmpty();
-                int col = err ? night ? 0xfffcd34d : 0xff92400e : tint;
-                RectF sBox = new RectF(brandEnd, y - 18, w - edge, y + 18);
-                c.drawRoundRect(sBox, 12, 12, fill(err ? night ? 0xff42281a : 0xfffff4d7 : surface));
-                stroke(c, sBox, 12, 1f, err ? night ? 0xffb45309 : GOLD : border);
-                icon(c, m.job == null ? "info" : "download", brandEnd + 17, y, 16, col);
-                String message = m.banner();
-                if (message.startsWith("↓"))
-                    message = message.substring(1).trim();
-                text(c, message, brandEnd + 32, Transfer.current == null ? y : y - 4, 11.5f,
-                        sBox.width() - 40, ink, bold, false);
-                if (Transfer.current != null) {
-                    pill(c, brandEnd + 32, y + 8, sBox.width() - 46, 3, 2, button);
-                    pill(c, brandEnd + 32, y + 8, (sBox.width() - 46) * Transfer.current.progress / 100f, 3, 2, tint);
-                }
-            } else {
-                float sx = brandEnd + 4, sw = w - edge - srcW - 8 - sx;
-                RectF qBox = new RectF(sx, y - 18, sx + sw, y + 18);
-                c.drawRoundRect(qBox, 12, 12, fill(night ? 0xff1b2438 : WHITE));
-                if (night)
-                    stroke(c, qBox, 12, 1f, query ? tint : 0xff2b3854);
-                icon(c, "search", sx + 15, y, 15.5f, tint);
-                text(c, query ? m.query : "Zoek een spel…", sx + 30, y, 13f,
-                        query ? sw - 60 : sw - 38, query ? ink : soft, bold, false);
-                if (query) {
-                    float cx = sx + sw - 18;
-                    c.drawCircle(cx, y, 10, fill(button));
-                    c.save();
-                    c.rotate(45, cx, y);
-                    icon(c, "add", cx, y, 15, ink);
-                    c.restore();
-                }
-                RectF sBtn = new RectF(w - edge - srcW, y - 18, w - edge, y + 18);
-                boolean filtOn = m.hasActiveSortOrFilter();
-                c.drawRoundRect(sBtn, 12, 12, fill(filtOn ? SEA : (night ? 0xff1b2438 : 0x2effffff)));
-                stroke(c, sBtn, 12, 1.1f, filtOn ? SEA : (night ? 0xff2b3854 : 0x5cffffff));
-                icon(c, "menu", sBtn.centerX(), y, 16.5f, WHITE);
+            float sx = brandEnd + 4, sw = w - edge - sx;
+            RectF qBox = new RectF(sx, y - 18, sx + sw, y + 18);
+            c.drawRoundRect(qBox, 12, 12, fill(night ? 0xff1b2438 : WHITE));
+            if (night)
+                stroke(c, qBox, 12, 1f, query ? tint : 0xff2b3854);
+            icon(c, "search", sx + 15, y, 15.5f, tint);
+            text(c, query ? m.query : "Zoek een spel…", sx + 30, y, 13f,
+                    query ? sw - 60 : sw - 38, query ? ink : soft, bold, false);
+            if (query) {
+                float cx = sx + sw - 18;
+                c.drawCircle(cx, y, 10, fill(button));
+                c.save();
+                c.rotate(45, cx, y);
+                icon(c, "add", cx, y, 15, ink);
+                c.restore();
             }
             if (setupVisible) {
                 int kind = setupChipKind();
@@ -310,30 +357,38 @@ final class SoloGrid {
                         12f, 70, WHITE, black, true);
                 float textX = med.right + 10;
                 float textW = cta.left - textX - 8;
-                text(c, kind == 1 ? "Stap 1/2 · Log in bij TorBox" : "Stap 2/2 · Kies je ROM-map",
+                text(c, kind == 1 ? "Koppel je TorBox-account" : "Kies je ROM-map",
                         textX, bar.centerY() - 8, 13.4f, textW, ink, black, false);
                 text(c, kind == 1 ? "Eenmalig koppelen · direct in DuoShop"
-                                  : "Mappen worden automatisch aangemaakt",
+                                  : "Mappen per console worden vanzelf gebruikt",
                         textX, bar.centerY() + 8.5f, 11.2f, textW, soft, body, false);
             }
             float metaTop = setupVisible ? target + 122 : target + 58;
             float metaY = metaTop + 19f;
-            float filterW = 74;
+            float filterW = 84;
             float filterLeft = w - edge - filterW;
             float togW = 64;
             float togLeft = filterLeft - 8 - togW;
-            int total = m.rows.size();
-            String scopeLabel = Systems.entries.containsKey(m.filter) ? Systems.label(m.filter) : v.filterName();
-            String infoLine = ("Alles".equals(m.filter) ? "" : scopeLabel + "  ·  ")
-                    + String.format(Locale.forLanguageTag("nl-NL"), "%,d", total)
-                    + (total == 1 ? " spel" : " spellen")
-                    + (m.canLoadMoreBlue() ? " +" : "");
-            text(c, infoLine, edge, metaY, 12.8f, Math.max(40f, togLeft - edge - 10), soft, bold, false);
+            String statusMsg = m.banner();
+            if (!statusMsg.isEmpty() && togLeft - edge >= 92f) {
+                drawCompactStatus(c, new RectF(edge, metaY - 16, togLeft - 8, metaY + 16), statusMsg, false);
+            } else {
+                int total = m.rows.size();
+                String scopeLabel = Systems.entries.containsKey(m.filter) ? Systems.label(m.filter) : v.filterName();
+                String infoLine = ("Alles".equals(m.filter) ? "" : scopeLabel + "  ·  ")
+                        + String.format(Locale.forLanguageTag("nl-NL"), "%,d", total)
+                        + (total == 1 ? " spel" : " spellen")
+                        + (m.canLoadMoreBlue() ? " +" : "");
+                text(c, infoLine, edge, metaY, 12.8f, Math.max(40f, togLeft - edge - 10), soft, bold, false);
+            }
             viewToggle(c, new RectF(togLeft, metaY - 16, togLeft + togW, metaY + 16), v.togglePos(), false);
+            boolean filtOn = m.hasActiveSortOrFilter();
             RectF filterPill = new RectF(filterLeft, metaY - 16, w - edge, metaY + 16);
-            c.drawRoundRect(filterPill, 10, 10, fill(surface));
-            stroke(c, filterPill, 10, 1f, border);
-            text(c, "Filter ▾", filterPill.centerX(), metaY, 12.5f, filterW - 10, tint, black, true);
+            c.drawRoundRect(filterPill, 10, 10, fill(filtOn ? SEA : surface));
+            stroke(c, filterPill, 10, 1f, filtOn ? SEA : border);
+            icon(c, "menu", filterPill.left + 15, metaY, 13.5f, filtOn ? WHITE : tint);
+            text(c, filtOn ? "Filter •" : "Filter", filterPill.left + 52, metaY, 12.2f, filterW - 28,
+                    filtOn ? WHITE : ink, black, true);
             return;
         }
         float y = narrow ? target / 2 : filterY;
@@ -359,71 +414,63 @@ final class SoloGrid {
         text(c, filter, mid, filterY, 15, filterW - 76, ink, black, true);
         if (m.topFocus == 0)
             v.headerFocusRing(c, fBox, 12);
-        float available = w - edge - infoX;
-        if (v.hasBanner) {
-            boolean err = m.job == null && !m.errors.isEmpty() && m.notice.isEmpty();
-            int col = err ? night ? 0xfffcd34d : 0xff92400e : tint;
-            RectF sBox = new RectF(infoX, y - 17, infoX + available, y + 17);
-            c.drawRoundRect(sBox, 12, 12, fill(err ? night ? 0xff42281a : 0xfffff4d7 : (night ? 0xff1b2438 : WHITE)));
-            stroke(c, sBox, 12, 1f, err ? night ? 0xffb45309 : GOLD : (night ? 0xff2b3854 : 0x44ffffff));
-            icon(c, m.job == null ? "info" : "download", infoX + 18, y, 17, col);
-            String message = m.banner();
-            if (message.startsWith("↓"))
-                message = message.substring(1).trim();
-            text(c, message, infoX + 33, Transfer.current == null ? y : y - 4, 12, available - 42, ink,
-                    bold, false);
-            if (Transfer.current != null) {
-                pill(c, infoX + 33, y + 8, available - 48, 3, 2, button);
-                pill(c, infoX + 33, y + 8, (available - 48) * Transfer.current.progress / 100f, 3, 2, tint);
+        // ALWAYS render Search, Raster/Rij toggle, and Filter on Single-Screen Landscape —
+        // compact status pill fits cleanly into the middle slot (or bottom bar if narrow)!
+        int total = m.rows.size();
+        float size = sourceWidth();
+        float togRight = w - edge - size - 6;
+        float searchW = gamepad ? 52f : 38f;
+        boolean showSearch = !narrow && !query && infoX + searchW <= togRight - 60;
+        float countLeft = showSearch ? infoX + searchW + 6 : infoX;
+        boolean showToggle = togRight - 56 >= countLeft;
+        int togFocusIdx = query ? 3 : 2;
+        int filtFocusIdx = query ? 4 : 3;
+        if (showSearch) {
+            RectF sBtn = new RectF(infoX, y - 16, infoX + searchW, y + 16);
+            c.drawRoundRect(sBtn, 12, 12, fill(m.topFocus == 1 ? WHITE : (night ? 0xff1b2438 : 0x29ffffff)));
+            stroke(c, sBtn, 12, 1f, night ? 0xff2b3854 : 0x55ffffff);
+            if (gamepad) {
+                v.keycap(c, m.controls.mediaLabel(), infoX + 14.5f, y);
+                icon(c, "search", infoX + 38.5f, y, 15f, m.topFocus == 1 ? SEA : WHITE);
+            } else {
+                icon(c, "search", sBtn.centerX(), y, 16, m.topFocus == 1 ? SEA : WHITE);
             }
             if (m.topFocus == 1)
-                v.headerFocusRing(c, sBox, 12);
-        } else {
-            int total = m.rows.size();
-            float size = sourceWidth();
-            float togRight = w - edge - size - 6;
-            boolean showSearch = !narrow && !query && infoX + 38 <= togRight - 60;
-            float countLeft = showSearch ? infoX + 44 : infoX;
-            boolean showToggle = togRight - 56 >= countLeft;
-            if (showSearch) {
-                RectF sBtn = new RectF(infoX, y - 16, infoX + 38, y + 16);
-                c.drawRoundRect(sBtn, 12, 12, fill(m.topFocus == 1 ? WHITE : (night ? 0xff1b2438 : 0x29ffffff)));
-                stroke(c, sBtn, 12, 1f, night ? 0xff2b3854 : 0x55ffffff);
-                icon(c, "search", sBtn.centerX(), y, 16, m.topFocus == 1 ? SEA : WHITE);
-                if (m.topFocus == 1)
-                    v.headerFocusRing(c, sBtn, 12);
-            }
-            if (showToggle) {
-                RectF togR = new RectF(togRight - 56, y - 16, togRight, y + 16);
-                viewToggle(c, togR, v.togglePos(), true);
-                if (m.topFocus == 2)
-                    v.headerFocusRing(c, togR, 11);
-            }
-            float countAvail = (showToggle ? togRight - 60 : w - edge - size - 4) - countLeft;
-            if (countAvail >= 46) {
-                String count = String.format(Locale.forLanguageTag("nl-NL"), "%,d", total)
-                        + (total == 1 ? " spel" : " spellen")
-                        + (m.canLoadMoreBlue() ? " +" : "");
-                if (countAvail < 78)
-                    count = count.split(" ")[0];
-                text(c, count, countLeft + countAvail / 2, y, 13, countAvail - 4,
-                        night ? soft : 0xe6ffffff, bold, true);
-            }
-            RectF filterPill = new RectF(w - edge - size, y - 16, w - edge, y + 16);
-            boolean filtOn = m.hasActiveSortOrFilter();
-            c.drawRoundRect(filterPill, 12, 12, fill(m.topFocus == 3 ? WHITE
-                    : filtOn ? SEA : (night ? 0xff1b2438 : 0x29ffffff)));
-            stroke(c, filterPill, 12, 1f, filtOn ? SEA : (night ? 0xff2b3854 : 0x55ffffff));
-            if (m.controls.pad)
-                v.keycap(c, "L3", w - edge - size * .82f, y);
-            else
-                icon(c, "menu", w - edge - size * .81f, y, 14.5f,
-                        m.topFocus == 3 ? SEA : WHITE);
-            text(c, filtOn ? "Filter •" : "Filter", w - edge - size * (m.controls.pad ? .36f : .41f), y, 12.5f,
-                    size * (m.controls.pad ? .62f : .67f), m.topFocus == 3 ? SEA : WHITE, black, true);
-            if (m.topFocus == 3)
-                v.headerFocusRing(c, filterPill, 12);
+                v.headerFocusRing(c, sBtn, 12);
         }
+        if (showToggle) {
+            RectF togR = new RectF(togRight - 56, y - 16, togRight, y + 16);
+            viewToggle(c, togR, v.togglePos(), true);
+            if (m.topFocus == togFocusIdx)
+                v.headerFocusRing(c, togR, 11);
+        }
+        float countAvail = (showToggle ? togRight - 60 : w - edge - size - 4) - countLeft;
+        String statusMsg = m.banner();
+        if (!statusMsg.isEmpty() && countAvail >= 82f) {
+            drawCompactStatus(c, new RectF(countLeft, y - 16, countLeft + countAvail, y + 16), statusMsg, true);
+        } else if (countAvail >= 46) {
+            String count = String.format(Locale.forLanguageTag("nl-NL"), "%,d", total)
+                    + (total == 1 ? " spel" : " spellen")
+                    + (m.canLoadMoreBlue() ? " +" : "");
+            if (countAvail < 78)
+                count = count.split(" ")[0];
+            text(c, count, countLeft + countAvail / 2, y, 13, countAvail - 4,
+                    night ? soft : 0xe6ffffff, bold, true);
+        }
+        RectF filterPill = new RectF(w - edge - size, y - 16, w - edge, y + 16);
+        boolean filtOn = m.hasActiveSortOrFilter();
+        c.drawRoundRect(filterPill, 12, 12, fill(m.topFocus == filtFocusIdx ? WHITE
+                : filtOn ? SEA : (night ? 0xff1b2438 : 0x29ffffff)));
+        stroke(c, filterPill, 12, 1f, filtOn ? SEA : (night ? 0xff2b3854 : 0x55ffffff));
+        if (m.controls.pad)
+            v.keycap(c, "L3", w - edge - size * .82f, y);
+        else
+            icon(c, "menu", w - edge - size * .81f, y, 14.5f,
+                    m.topFocus == filtFocusIdx ? SEA : WHITE);
+        text(c, filtOn ? "Filter •" : "Filter", w - edge - size * (m.controls.pad ? .36f : .41f), y, 12.5f,
+                size * (m.controls.pad ? .62f : .67f), m.topFocus == filtFocusIdx ? SEA : WHITE, black, true);
+        if (m.topFocus == filtFocusIdx)
+            v.headerFocusRing(c, filterPill, 12);
         if (query) {
             RectF qBox = new RectF(queryX, queryY - 17, queryX + queryW, queryY + 17);
             c.drawRoundRect(qBox, 12, 12, fill(night ? 0xff1b2438 : WHITE));
@@ -680,43 +727,59 @@ final class SoloGrid {
     void dock(Canvas c) {
         Main m = v.m;
         int pages = pages();
-        if (pages > 1) {
+        float stripY = (bottom + navY - 29) / 2;
+        // On narrow single-screen landscape where the top header slot is too tight for a status pill,
+        // display the compact status/download pill cleanly in the bottom strip without hiding header controls.
+        float sw = sourceWidth();
+        float togRight = w - edge - sw - 6;
+        float searchW = gamepad ? 52f : 38f;
+        boolean showSearch = !narrow && m.query.isEmpty() && infoX + searchW <= togRight - 60;
+        float countLeft = showSearch ? infoX + searchW + 6 : infoX;
+        boolean showToggle = togRight - 56 >= countLeft;
+        float countAvail = (showToggle ? togRight - 60 : w - edge - sw - 4) - countLeft;
+        String narrowStatus = !scroll && countAvail < 82f ? m.banner() : "";
+        if (!narrowStatus.isEmpty()) {
+            float pw = Math.min(240f, w * .46f);
+            drawCompactStatus(c, new RectF(w / 2 - pw / 2, stripY - 13, w / 2 + pw / 2, stripY + 13),
+                    narrowStatus, false);
+        } else if (pages > 1) {
             arrow(c, false);
             arrow(c, true);
             int span = Math.min(pages, 7);
             int pos = v.page() - Math.max(0, Math.min(pages - span, v.page() - 3));
-            float y = (bottom + navY - 29) / 2;
-            String pageText = (!scroll && !v.hasBanner
+            String pageText = (!scroll
                     ? String.format(Locale.forLanguageTag("nl-NL"), "%,d", m.rows.size())
                             + (m.rows.size() == 1 ? " spel  ·  " : " spellen  ·  ")
                     : "")
                     + (v.page() + 1) + " / " + pages + (m.canLoadMoreBlue() ? " +" : "");
-            if (v.hasBanner || narrow)
-                text(c, pageText, w / 2, y, 11.5f, 136, soft, black, true);
+            if (narrow)
+                text(c, pageText, w / 2, stripY, 11.5f, 136, soft, black, true);
             else {
-                text(c, pageText, w / 2 + 82, y, 11.5f, 146, soft, black, true);
+                text(c, pageText, w / 2 + 82, stripY, 11.5f, 146, soft, black, true);
                 float x = w / 2 - 5 * span - 42;
                 for (int i = 0; i < span; i++) {
                     if (i == pos) {
-                        pill(c, x - 2, y - 2.4f, 16, 4.8f, 3, tint);
+                        pill(c, x - 2, stripY - 2.4f, 16, 4.8f, 3, tint);
                         x += 12;
                     } else
-                        c.drawCircle(x, y, 2.25f, fill(night ? 0xff495670 : 0xffbdb7aa));
+                        c.drawCircle(x, stripY, 2.25f, fill(night ? 0xff495670 : 0xffbdb7aa));
                     x += 10;
                 }
             }
         }
         if (gamepad) {
-            float y = (bottom + navY - 29) / 2;
             boolean favorite = m.game() != null && m.stars.contains(m.game().key());
-            boolean tight = narrow && pages > 1;
+            boolean tight = narrow && (pages > 1 || !narrowStatus.isEmpty());
             String action = m.focus >= 0 && !tight ? v.names[m.focus]
                     : m.rows.isEmpty() || m.focus >= 0 ? "Kiezen" : "Open";
-            float indent = tight ? 83 : edge + 8;
-            hint(c, "A", action, indent, y, SEA);
+            float indent = tight ? 72 : edge + 8;
+            hint(c, "A", action, indent, stripY, SEA);
+            if (!tight && w >= 520)
+                hint(c, "R3", m.focus >= 0 ? (v.listScroll() ? "Lijst" : "Spellen") : "Menu",
+                        indent + 78, stripY, 0xff2563eb);
             if (!m.rows.isEmpty())
                 hint(c, m.controls.favLabel(), favorite ? tight ? "Wis hart" : "Verwijder hartje" : "Favoriet",
-                        tight ? w - indent - 50 : w - edge - 105, y, 0xffe11d48);
+                        tight ? w - indent - 50 : w - edge - 105, stripY, 0xffe11d48);
         }
         if (scroll) {
             RectF dock = new RectF(0, h - 82, w, h);

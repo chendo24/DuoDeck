@@ -15,10 +15,10 @@ import org.json.*;
 /** Dedicated application update path. No catalog inputs, TorBox keys or ROM storage. */
 final class Updates {
     static final String REPO = "chendo24/DuoDeck", API = "https://api.github.com/repos/" + REPO;
-    static final String KEY = "release@api.github.com", APK = "DuoDeck.apk";
+    static final String KEY = "release@api.github.com", APK = "DuoShop.apk", LEGACY_APK = "DuoDeck.apk";
     static final String MANUAL = "https://github.com/" + REPO + "/releases/latest";
     static final String TOKEN = "https://github.com/settings/personal-access-tokens/"
-                                + "new?name=DuoDeck%20OTA&target_name=chendo24&contents=read";
+                                + "new?name=DuoShop%20OTA&target_name=chendo24&contents=read";
     static final int CAP = 48 * MB;
     static String version(Context c) {
         try {
@@ -45,8 +45,9 @@ final class Updates {
             if (s.isEmpty())
                 continue;
             boolean heading = s.startsWith("#");
-            s = s.replaceFirst("^#{1,6}\\s*", "");
+            s = s.replaceFirst("^#{1,6}\\s*", "").replaceFirst("^>\\s*", "");
             s = s.replace("**", "").replace("__", "").replace("`", "").replace("\\", "");
+            s = s.replaceAll("\\*([^\\s*][^*]*?[^\\s*])\\*", "$1");
             s = s.replaceAll("\\s+", " ").trim();
             if (s.isEmpty())
                 continue;
@@ -82,16 +83,25 @@ final class Updates {
                     "Geen stabiele release.");
             notes = formatNotes(j.optString("body", ""));
             JSONArray assets = j.getJSONArray("assets");
+            JSONObject legacyApk = null, legacySum = null;
             for (int n = 0; n < assets.length(); n++) {
                 JSONObject a = assets.getJSONObject(n);
-                if (APK.equals(a.optString("name"))) {
+                String nm = a.optString("name");
+                if (APK.equals(nm)) {
                     require(apk == null, "Dubbele APK.");
                     apk = a;
-                }
-                if ((APK + ".sha256").equals(a.optString("name"))) {
+                } else if ((APK + ".sha256").equals(nm)) {
                     require(checksum == null, "Dubbele controlesom.");
                     checksum = a;
+                } else if (LEGACY_APK.equals(nm)) {
+                    legacyApk = a;
+                } else if ((LEGACY_APK + ".sha256").equals(nm)) {
+                    legacySum = a;
                 }
+            }
+            if (apk == null && legacyApk != null) {
+                apk = legacyApk;
+                checksum = legacySum;
             }
             require(apk != null && checksum != null, "Onvolledige release.");
             for (JSONObject a : new JSONObject[] {apk, checksum}) {
@@ -178,7 +188,7 @@ final class Updates {
     static byte[] download(Net net, String token, Release rel) throws Exception {
         owner(data(net, token, false));
         String sum = new String(asset(net, token, rel.checksum), "US-ASCII").trim();
-        require(sum.matches("(?i)[a-f0-9]{64}  DuoDeck\\.apk"), "Ongeldige controlesom.");
+        require(sum.matches("(?i)[a-f0-9]{64}  Duo(?:Shop|Deck)\\.apk"), "Ongeldige controlesom.");
         byte[] apk = asset(net, token, rel.apk);
         require(Media.digest(apk).equalsIgnoreCase(sum.substring(0, 64)),
                 "SHA-256 wijkt af. Update gestopt.");
@@ -297,7 +307,7 @@ final class Updates {
                 });
             } else if (i == 1)
                 m.confirm("Handmatig bijwerken",
-                        "Open de nieuwste release op GitHub, kies DuoDeck.apk en open de APK. Android "
+                        "Open de nieuwste release op GitHub, kies DuoShop.apk en open de APK. Android "
                         + "controleert de ondertekening.",
                         "Browser", () -> browse(m, MANUAL));
             else if (i == 2)

@@ -112,9 +112,10 @@ final class Summary extends View {
             return;
         c.scale(dp, dp);
 
-        // Split store hero on dark atmospheric console backdrop
-        float artMaxW = Math.min(h - 14, w < 520 ? w * .30f : w * .28f);
-        RectF artArea = new RectF(5, 6, 5 + artMaxW, h - 10);
+        // Split store hero on dark atmospheric console backdrop (clean breathing room above the 3dp Famicom stripe)
+        float safeH = Math.max(50f, h - 5f);
+        float artMaxW = Math.min(safeH - 12, w < 520 ? w * .30f : w * .28f);
+        RectF artArea = new RectF(5, 5, 5 + artMaxW, safeH - 8);
         artwork(c, g, artArea);
 
         float x = artArea.right + (w < 520 ? 15 : 22);
@@ -129,11 +130,11 @@ final class Summary extends View {
                 || g.bytes > 0 || !g.region.equals("—");
 
         float badgeH = 21;
-        StaticLayout title = block(displayTitle(g), len, h * .46f, w < 520 ? 22 : 28, 3, WHITE, display);
+        StaticLayout title = block(displayTitle(g), len, safeH * .44f, w < 520 ? 22 : 28, 3, WHITE, display);
         float devH = dev.isEmpty() ? 0 : 18;
-        float chipsH = hasChips ? 26 : 0;
+        float chipsH = hasChips ? 24 : 0;
         float total = badgeH + 6 + title.getHeight() + devH + (devH > 0 ? 4 : 0) + chipsH;
-        float y = Math.max(4, (h - total) / 2);
+        float y = Math.max(4, (safeH - total) / 2);
 
         // Console pill + translucent source pill
         float bw = Showcase.drawChip(c, sys, x, y + badgeH / 2, badgeH, systemColor(g.system), 0x44ffffff, WHITE, black, false);

@@ -12,17 +12,117 @@ import org.json.*;
 
 /**
  * Scans the user's configured SAF ROM folders (ES-DE root subfolders + per-system overrides)
- * to automatically recognize games already present on device/SD storage—even if copied externally—
- * powers the in-app Bibliotheek (Library) overview, and safely deletes individual ROM files
- * or single-game disc folders directly from storage (so frontends like Cocoon / ES-DE update automatically).
+ * to automatically recognize genuine game ROM files already present on device/SD storage—strictly
+ * filtering out GPU drivers (Turnip/Adreno/Mesa), BIOS, sysdata, firmware, keys, saves, shaders,
+ * textures, frontend media, and multi-track .bin duplicates—powers the in-app Bibliotheek overview,
+ * and safely deletes individual ROM files or single-game disc folders directly from storage.
  */
 final class OwnedRoms {
     private static final Pattern TRAILING_ARTICLE = Pattern.compile("(?i),\\s+(?:the|a|an)(?=\\s*[:\\-–—]|$)");
     private static final Pattern LEADING_ARTICLE = Pattern.compile("(?i)^(?:the|a|an)\\s+");
-    private static final Pattern EXTRA_EXT = Pattern.compile(
-            "(?i)\\.(?:zip|7z|chd|rvz|wua|wbfs|wad|cso|pbp|nsp|xci|cia|3ds|cci|nds|dsi|gba|gbc|gb|sfc|smc|nes|fds|z64|n64|v64|iso|bin|cue|gdi|md|gen|smd|sms|gg|pce|a26|a52|a78|lnx|ngp|ngc|ws|wsc|col|int|vec|rom|dol|elf|gcm|vpk|pkg|xex|xiso)$");
+    private static final Pattern ANY_ROM_EXT = Pattern.compile(
+            "(?i)\\.(?:zip|7z|chd|rvz|wua|wud|wux|wbfs|wad|cso|zso|pbp|nsp|nsz|xci|xcz|cia|3ds|3dsx|cci|cxi|zcci|nds|dsi|ids|gba|agb|gbc|cgb|gb|dmg|sgb|sfc|smc|fig|swc|nes|fds|unf|unif|z64|n64|v64|ndd|iso|bin|cue|m3u|gdi|cdi|md|gen|smd|sms|gg|pce|sgx|a26|a52|a78|lnx|lyx|ngp|ngc|ngpc|ws|wsc|col|cv|int|vec|rom|dol|gcm|gcz|wia|vpk|xex|xiso|adf|adz|d64|t64|crt|tap|tzx|z80|st|msa|neo|min|pak|j64|jag|d88|dim|xdf)$");
+    private static final Pattern DISC_TRACK = Pattern.compile("(?i)\\s*\\(track\\s*\\d+\\)\\s*$");
+
+    /** Non-game subfolders commonly placed alongside or inside ROM trees (BIOS, GPU drivers, sysdata, saves, media). */
+    private static final Set<String> BLOCKED_DIR_EXACT = new HashSet<>(Arrays.asList(
+            "bios", "bioses", "firmware", "fw", "bootrom", "bootroms", "system", "sysdata", "sys",
+            "nand", "sdmc", "flash", "flash0", "flash1", "romfs", "exefs", "keys", "prodkeys",
+            "titlekeys", "aeskeys", "certs", "decryption",
+            "gpu", "gpus", "driver", "drivers", "gpudriver", "gpudrivers", "turnip", "adreno",
+            "mesa", "vulkan", "freedreno", "qualcomm", "shader", "shaders", "shadercache", "cache",
+            "caches", "pipeline", "pipelines",
+            "save", "saves", "savedata", "savestate", "savestates", "state", "states", "memcard",
+            "memcards", "memorycard", "memorycards", "srm", "battery", "config", "configs", "cfg",
+            "settings", "ini", "cheat", "cheats", "cht", "patch", "patches", "mod", "mods", "load",
+            "texture", "textures", "texturepack", "texturepacks", "hdtextures", "customtextures",
+            "overlay", "overlays", "bezel", "bezels", "border", "borders", "filter", "filters",
+            "palette", "palettes", "remap", "remaps", "input", "controller", "controllers",
+            "profile", "profiles", "log", "logs", "tmp", "temp", "backup", "backups", "trash",
+            "recycle", "recycled",
+            "media", "images", "img", "imgs", "art", "artwork", "cover", "covers", "boxart",
+            "box2dfront", "box3d", "screenshot", "screenshots", "snap", "snaps", "marquee",
+            "marquees", "wheel", "wheels", "logo", "logos", "video", "videos", "manual", "manuals",
+            "miximage", "miximages", "fanart", "titlescreen", "titlescreens", "scraped", "gamelist",
+            "downloadedimages", "downloadedmedia", "metadata", "esde", "cocoon", "daijisho",
+            "pegasus", "beacon", "launchbox", "android", "lostfound", "macosx",
+            "systemvolumeinformation",
+            "update", "updates", "dlc", "dlcs", "addon", "addons", "extra", "extras", "tool",
+            "tools", "util", "utils", "utilities", "app", "apps", "apk", "apks", "doc", "docs",
+            "documentation", "readme", "emulator", "emulators", "core", "cores", "retroarch",
+            "azahar", "citra", "dolphin", "nethersx2", "aethersx2", "duckstation", "ppsspp",
+            "yuzu", "sudachi", "ryujinx", "eden", "vita3k", "cemu", "melonds", "drastic",
+            "flycast", "redream"));
+
+    private static final Set<String> BLOCKED_DIR_TOKENS = new HashSet<>(Arrays.asList(
+            "bios", "bioses", "sysdata", "firmware", "bootrom", "bootroms", "turnip", "adreno",
+            "freedreno", "qualcomm", "vulkan", "mesa", "gpu", "gpudriver", "gpudrivers",
+            "driver", "drivers", "shader", "shaders", "shadercache", "savestate", "savestates",
+            "savedata", "memcard", "memcards", "sdmc", "nand", "romfs", "exefs", "keys",
+            "prodkeys", "titlekeys", "aeskeys", "texturepack", "texturepacks", "hdtextures",
+            "retroarch", "azahar", "citra", "nethersx2", "aethersx2", "duckstation", "sudachi",
+            "ryujinx", "vita3k", "cemu", "gamelist", "boxart", "screenshots", "metadata"));
+
+    /** Always-blocked non-game file patterns (GPU drivers, BIOS, firmware, keys, system dumps, shaders, frontend XML). */
+    private static final Pattern NON_GAME_FILE = Pattern.compile(
+            "(?i)(?:^|[._\\s\\-\\[\\(])(?:"
+                    + "turnip|adreno|freedreno|qualcomm|mesa|vulkan|adpkg|vkdriver|libvulkan"
+                    + "|gpu[._\\s\\-]?drivers?|weab[._\\-]?chan|kimchi|mrpurple|k11mch1"
+                    + "|bios\\d*|bioses|sysdata|firmware|bootrom|boot9|boot11|seeddb"
+                    + "|aes[._\\-]?keys|prod\\.keys|title\\.keys|keyfile"
+                    + "|scph[-_\\s]?\\d{3,5}|ps1[._\\-]?rom|ps2[._\\-]?rom|psxonpsp"
+                    + "|dc[._\\-]?boot|dc[._\\-]?flash|naomi[._\\-]?boot|awbios"
+                    + "|syscard\\d*|disksys|gba[._\\-]?bios|gb[._\\-]?bios|gbc[._\\-]?bios|sgb[._\\-]?bios"
+                    + "|dsi[._\\-]?bios|dsi[._\\-]?nand|sega[._\\-]?101|mpr[-_]17933|mpr[-_]18811|mpr[-_]19367"
+                    + "|saturn[._\\-]?bios|eu[._\\-]?mcd|jp[._\\-]?mcd|us[._\\-]?mcd|lynxboot|panafz\\d*|goldstar"
+                    + "|dsp[._\\-]?rom|dsp[._\\-]?coef|kickstart|kick\\d{2}|ps3updat"
+                    + "|shader[._\\s\\-]?cache|texture[._\\s\\-]?pack|hd[._\\s\\-]?textures?"
+                    + "|memcard|savestate|savedata|systeminfo|gamelist|readme|changelog"
+                    + ")(?:$|[._\\s\\-\\]\\)])");
+
+    private static final Pattern EXACT_NON_GAME_NAMES = Pattern.compile(
+            "(?i)^(?:ipl(?:_[a-z]{1,4})?\\.bin|rom[0-9]\\.bin|erom\\.bin|exec\\.bin|grom\\.bin"
+                    + "|neogeo\\.zip|neocdz\\.zip|qsound\\.zip|pgm\\.zip|skns\\.zip|ym2608\\.zip"
+                    + "|coleco\\.rom|o2rom\\.bin|5200\\.rom|7800bios\\.rom|tos\\.img"
+                    + "|gamecontrollerdb\\.txt|systeminfo\\.txt|gamelist\\.xml|metadata\\.pegasus\\.txt"
+                    + "|thumbs\\.db|desktop\\.ini)$");
+
+    /** Archive names like "v24.3.0-driver.zip" or "drivers-r18.zip" (without blocking the game "Driver (USA).chd"!). */
+    private static final Pattern ARCHIVE_DRIVER = Pattern.compile(
+            "(?i)(?:^|[._\\s\\-])drivers?(?:$|[._\\s\\-]).*\\.(?:zip|7z)$"
+                    + "|(?:v\\d+|r\\d+|rev\\d+|gpu|vk).*drivers?.*\\.(?:zip|7z)$");
+
+    private static final Set<String> DISC_SYSTEMS = new HashSet<>(Arrays.asList(
+            "PS1", "PS2", "DC", "Saturn", "MegaCD", "PCECD", "3DO", "CDi", "NeoCD", "PCFX", "CD32", "CDTV"));
+
+    private static final Map<String, Set<String>> EXTRA_SYSTEM_EXTS = new HashMap<>();
+    static {
+        EXTRA_SYSTEM_EXTS.put("Switch", new HashSet<>(Arrays.asList("nsp", "nsz", "xci", "xcz")));
+        EXTRA_SYSTEM_EXTS.put("3DS", new HashSet<>(Arrays.asList("3ds", "3dsx", "cia", "cci", "cxi", "zcci")));
+        EXTRA_SYSTEM_EXTS.put("WiiU", new HashSet<>(Arrays.asList("wua", "wud", "wux", "rpx")));
+        EXTRA_SYSTEM_EXTS.put("GC", new HashSet<>(Arrays.asList("gcm", "rvz", "gcz", "iso", "ciso", "dol", "wia")));
+        EXTRA_SYSTEM_EXTS.put("Wii", new HashSet<>(Arrays.asList("wbfs", "rvz", "gcz", "wia", "iso", "ciso", "wad", "dol")));
+        EXTRA_SYSTEM_EXTS.put("PSP", new HashSet<>(Arrays.asList("iso", "cso", "zso", "pbp", "chd")));
+        EXTRA_SYSTEM_EXTS.put("Vita", new HashSet<>(Arrays.asList("vpk", "iso")));
+        EXTRA_SYSTEM_EXTS.put("PS1", new HashSet<>(Arrays.asList("chd", "pbp", "cue", "bin", "iso", "img", "m3u")));
+        EXTRA_SYSTEM_EXTS.put("PS2", new HashSet<>(Arrays.asList("chd", "iso", "cso", "gz", "bin", "cue", "m3u")));
+        EXTRA_SYSTEM_EXTS.put("DC", new HashSet<>(Arrays.asList("chd", "gdi", "cdi", "cue", "bin", "m3u")));
+        EXTRA_SYSTEM_EXTS.put("Saturn", new HashSet<>(Arrays.asList("chd", "cue", "bin", "iso", "m3u")));
+        EXTRA_SYSTEM_EXTS.put("MegaCD", new HashSet<>(Arrays.asList("chd", "cue", "bin", "iso", "m3u")));
+        EXTRA_SYSTEM_EXTS.put("PCECD", new HashSet<>(Arrays.asList("chd", "cue", "bin", "iso", "m3u")));
+        EXTRA_SYSTEM_EXTS.put("Xbox", new HashSet<>(Arrays.asList("iso", "xiso")));
+        EXTRA_SYSTEM_EXTS.put("Xbox360", new HashSet<>(Arrays.asList("iso", "xex", "god")));
+        EXTRA_SYSTEM_EXTS.put("DS", new HashSet<>(Arrays.asList("nds", "dsi", "ids")));
+        EXTRA_SYSTEM_EXTS.put("GBA", new HashSet<>(Arrays.asList("gba", "agb")));
+        EXTRA_SYSTEM_EXTS.put("GBC", new HashSet<>(Arrays.asList("gbc", "cgb")));
+        EXTRA_SYSTEM_EXTS.put("GB", new HashSet<>(Arrays.asList("gb", "dmg", "sgb")));
+        EXTRA_SYSTEM_EXTS.put("SNES", new HashSet<>(Arrays.asList("sfc", "smc", "fig", "swc", "bs")));
+        EXTRA_SYSTEM_EXTS.put("NES", new HashSet<>(Arrays.asList("nes", "fds", "unf", "unif")));
+        EXTRA_SYSTEM_EXTS.put("N64", new HashSet<>(Arrays.asList("z64", "n64", "v64", "ndd")));
+    }
+
     private static final int MAX_FILES_PER_SYSTEM = 4000;
-    private static final int MAX_SUBDIR_FILES = 16;
+    private static final int MAX_SUBDIR_FILES = 24;
 
     static final class Entry {
         final String system;
@@ -69,7 +169,7 @@ final class OwnedRoms {
             return treeUri != null && docUri != null && !docId.isEmpty()
                     && !docId.equals(consoleFolderId)
                     && !name.isEmpty() && !name.startsWith(".")
-                    && (isFolder || isRomFile(system, name));
+                    && (isFolder ? !isNonGameDir(name) : isRomFile(system, name));
         }
     }
 
@@ -79,16 +179,76 @@ final class OwnedRoms {
         String s = raw.trim();
         if (Files.supported(s))
             return s.substring(0, s.lastIndexOf('.'));
-        return EXTRA_EXT.matcher(s).replaceFirst("");
+        return ANY_ROM_EXT.matcher(s).replaceFirst("");
     }
 
-    static boolean isRomFile(String system, String name) {
-        if (name == null || name.isEmpty() || name.startsWith(".")
-                || name.toLowerCase(Locale.ROOT).endsWith(".part"))
-            return false;
-        if (Systems.fits(system, name))
+    /** Returns true for non-game support directories (BIOS, sysdata, GPU drivers, saves, shaders, media, emulators). */
+    static boolean isNonGameDir(String dirName) {
+        if (dirName == null)
             return true;
-        return EXTRA_EXT.matcher(name).find();
+        String trimmed = dirName.trim();
+        if (trimmed.isEmpty() || trimmed.startsWith(".") || trimmed.startsWith("_"))
+            return true;
+        String lower = trimmed.toLowerCase(Locale.ROOT);
+        String compact = lower.replaceAll("[^a-z0-9]", "");
+        if (compact.isEmpty() || BLOCKED_DIR_EXACT.contains(compact))
+            return true;
+        for (String tok : lower.split("[^a-z0-9]+")) {
+            if (!tok.isEmpty() && BLOCKED_DIR_TOKENS.contains(tok))
+                return true;
+        }
+        return false;
+    }
+
+    /** Returns true for non-game files (Turnip/Adreno GPU drivers, BIOS, firmware, sysdata, keys, shaders, XML). */
+    static boolean isNonGameFile(String system, String name, long size) {
+        if (name == null)
+            return true;
+        String trimmed = name.trim();
+        if (trimmed.isEmpty() || trimmed.startsWith(".")
+                || trimmed.toLowerCase(Locale.ROOT).endsWith(".part"))
+            return true;
+        if (EXACT_NON_GAME_NAMES.matcher(trimmed).matches())
+            return true;
+        if (NON_GAME_FILE.matcher(trimmed).find())
+            return true;
+        if (ARCHIVE_DRIVER.matcher(trimmed).find())
+            return true;
+        // Guard against stray system BIOS .bin dumps inside disc folders (e.g. unnamed 512KB-4MB BIOS dumps)
+        String ext = Systems.ext(trimmed);
+        if ("bin".equals(ext) && DISC_SYSTEMS.contains(system)) {
+            String lower = trimmed.toLowerCase(Locale.ROOT);
+            if (lower.startsWith("bios") || lower.startsWith("rom") || lower.startsWith("scph")
+                    || lower.startsWith("ps1") || lower.startsWith("ps2") || lower.startsWith("ipl"))
+                return true;
+        }
+        return false;
+    }
+
+    /**
+     * Strictly validates that a filename is an authentic game ROM for the given console system.
+     * Enforces per-system extensions (never letting .bin pass inside 3DS/DS/GBA/SNES/Switch/GC/Wii)
+     * and excludes GPU drivers, BIOS, firmware, sysdata, keys, and support files.
+     */
+    static boolean isRomFile(String system, String name) {
+        return isRomFile(system, name, -1L);
+    }
+
+    static boolean isRomFile(String system, String name, long size) {
+        if (isNonGameFile(system, name, size))
+            return false;
+        String ext = Systems.ext(name);
+        if (ext.isEmpty())
+            return false;
+        if ("zip".equals(ext) || "7z".equals(ext))
+            return true;
+        Systems s = Systems.entries.get(system);
+        if (s != null && s.ext.contains(ext))
+            return true;
+        Set<String> extra = EXTRA_SYSTEM_EXTS.get(system);
+        if (extra != null && extra.contains(ext))
+            return true;
+        return Systems.UNKNOWN.equals(system) && ANY_ROM_EXT.matcher(name).find();
     }
 
     /**
@@ -157,7 +317,7 @@ final class OwnedRoms {
     }
 
     /**
-     * Full list of every individual ROM file / single-game disc subfolder on device/SD storage,
+     * Full list of every genuine ROM file / single-game disc subfolder on device/SD storage,
      * with exact SAF document URIs for safe deletion from Bibliotheek.
      */
     static List<Entry> scanAll(Context ctx, SharedPreferences prefs) {
@@ -176,6 +336,8 @@ final class OwnedRoms {
                 for (Map.Entry<String, String> sys : folders.known.entrySet()) {
                     String code = sys.getKey();
                     String dirName = sys.getValue();
+                    if (isNonGameDir(dirName))
+                        continue;
                     String dirId = Systems.childId(rootId, dirName);
                     scanFolder(cr, rootTree, dirId, code, Systems.location(dirId), byDocId, true);
                 }
@@ -276,8 +438,23 @@ final class OwnedRoms {
         }
     }
 
+    private static final class RawFile {
+        final String docId, name, ext;
+        final long size, mod;
+        RawFile(String docId, String name, long size, long mod) {
+            this.docId = docId;
+            this.name = name;
+            this.ext = Systems.ext(name);
+            this.size = size;
+            this.mod = mod;
+        }
+    }
+
     private static void scanFolder(ContentResolver cr, Uri tree, String parentDocId,
             String system, String folderLabel, Map<String, Entry> out, boolean descendDirs) {
+        List<RawFile> files = new ArrayList<>();
+        Set<String> cueKeys = new HashSet<>();
+        boolean discSys = DISC_SYSTEMS.contains(system);
         try (Cursor cur = cr.query(buildChildDocumentsUriUsingTree(tree, parentDocId),
                 new String[] {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
                         Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED},
@@ -294,24 +471,43 @@ final class OwnedRoms {
                 if (docId == null || name == null || name.isEmpty() || name.startsWith("."))
                     continue;
                 if (Document.MIME_TYPE_DIR.equals(mime)) {
-                    if (descendDirs)
+                    if (descendDirs && !isNonGameDir(name))
                         scanGameSubdir(cr, tree, parentDocId, docId, name, system, folderLabel, mod, out);
                     continue;
                 }
-                if (!isRomFile(system, name))
+                if (!isRomFile(system, name, size))
                     continue;
-                Uri docUri = buildDocumentUriUsingTree(tree, docId);
-                out.put(docId, new Entry(system, name, folderLabel, size,
-                        tree, docUri, docId, parentDocId, false, mod));
+                RawFile rf = new RawFile(docId, name, size, mod);
+                files.add(rf);
+                if (discSys && ("cue".equals(rf.ext) || "m3u".equals(rf.ext) || "gdi".equals(rf.ext))) {
+                    String ck = titleKey(name);
+                    if (!ck.isEmpty())
+                        cueKeys.add(ck);
+                }
             }
         } catch (Exception ignored) {
+            return;
+        }
+        // Collapse multi-track .bin files when a matching .cue / .m3u / .gdi sheet exists in the same folder
+        for (RawFile rf : files) {
+            if (discSys && "bin".equals(rf.ext) && !cueKeys.isEmpty()) {
+                String cleanStem = DISC_TRACK.matcher(stripExt(rf.name)).replaceFirst("").trim();
+                String bk = titleKey(cleanStem);
+                if (!bk.isEmpty() && cueKeys.contains(bk))
+                    continue;
+            }
+            Uri docUri = buildDocumentUriUsingTree(tree, rf.docId);
+            out.put(rf.docId, new Entry(system, rf.name, folderLabel, rf.size,
+                    tree, docUri, rf.docId, parentDocId, false, rf.mod));
         }
     }
 
-    /** Handles multi-file disc folders (e.g. PS1/DC CUE+BIN or multi-disc game folders). */
+    /** Handles genuine single-game disc subfolders (e.g. PS1/DC CUE+BIN or multi-disc game folders). */
     private static void scanGameSubdir(ContentResolver cr, Uri tree, String consoleFolderId,
             String subDocId, String dirName, String system, String folderLabel, long dirMod,
             Map<String, Entry> out) {
+        if (isNonGameDir(dirName))
+            return;
         try (Cursor cur = cr.query(buildChildDocumentsUriUsingTree(tree, subDocId),
                 new String[] {Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE},
                 null, null, null)) {
@@ -327,7 +523,7 @@ final class OwnedRoms {
                 if (Document.MIME_TYPE_DIR.equals(mime))
                     continue;
                 totalSize += Math.max(0L, size);
-                if (isRomFile(system, name))
+                if (isRomFile(system, name, size))
                     hasRom = true;
             }
             if (hasRom) {

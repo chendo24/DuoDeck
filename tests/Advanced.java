@@ -34,14 +34,14 @@ final class Advanced {
         return new JSONObject("{draft:false,prerelease:false,tag_name:'v2.4',body:'Update'}")
                 .put("assets",
                         new JSONArray()
-                                .put(asset(20, "DuoDeck.apk", size))
-                                .put(asset(21, "DuoDeck.apk.sha256", sum)));
+                                .put(asset(20, "DuoShop.apk", size))
+                                .put(asset(21, "DuoShop.apk.sha256", sum)));
     }
     static Reply data(byte[] b) {
         return new Reply(200, null, "application/octet-stream", b.length, new ByteArrayInputStream(b));
     }
     static String sum(byte[] b) {
-        return Media.digest(b) + "  DuoDeck.apk";
+        return Media.digest(b) + "  DuoShop.apk";
     }
     void transaction(Context c, Main m, Uri tree) throws Exception {
         String id = "cart-" + UUID.randomUUID();
@@ -129,9 +129,15 @@ final class Advanced {
         Updates.Release anonRel = Updates.latest(anonNet, null);
         t.ok(anonRel.newer("2.3") && !anonRel.newer("2.4") && !anonRel.newer("2.11"),
                 "stable upgrade version order");
-        Updates.Release fourPart = new Updates.Release(release(4, sum.length()).put("tag_name", "v0.7.0.1"));
-        t.ok(fourPart.newer("0.7.0.0") && !fourPart.newer("0.7.0.1") && !fourPart.newer("0.7.1.0"),
-                "4-part semantic versions (0.7.0.0 -> 0.7.0.1) accepted and ordered accurately");
+        Updates.Release fourPart = new Updates.Release(release(4, sum.length()).put("tag_name", "v0.7.0.2"));
+        t.ok(fourPart.newer("0.7.0.1") && !fourPart.newer("0.7.0.2") && !fourPart.newer("0.7.1.0"),
+                "4-part semantic versions (0.7.0.1 -> 0.7.0.2) accepted and ordered accurately");
+        // Verify backward compatibility with legacy DuoDeck.apk release assets as well as DuoShop.apk
+        Updates.Release legacyRel = new Updates.Release(
+                new JSONObject(rel.toString().replace("DuoShop.apk", "DuoDeck.apk")));
+        t.ok("DuoDeck.apk".equals(legacyRel.apk.optString("name"))
+                        && "DuoShop.apk".equals(fourPart.apk.optString("name")),
+                "Updates prefers DuoShop.apk while staying compatible with legacy DuoDeck.apk releases");
         // 0.7.0.1 Download Engine Contracts: DirectDownloader, DownloadMethod (Auto/Direct/TorBox only), DownloadQueue & native C++ 7z
         t.ok(DirectDownloader.isAllowedDirectHost("downloads.consoleroms.com")
                         && DirectDownloader.isAllowedDirectHost("s2.hexrom.com")
@@ -195,7 +201,7 @@ final class Advanced {
         t.rejected("release asset alias",
                 ()
                         -> new Updates.Release(
-                                new JSONObject(rel.toString().replace("DuoDeck.apk", "Alias.apk"))));
+                                new JSONObject(rel.toString().replace("DuoShop.apk", "Alias.apk"))));
         t.rejected("redirect different repo",
                 () -> Updates.redirect(redirectURL.replace("1507707308", "123"), FAKE));
         t.rejected("redirect host boundary",
