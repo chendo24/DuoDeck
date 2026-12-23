@@ -7,23 +7,24 @@ PASS 5  portrait chip bar is visible with Alle spellen chip
 PASS 6  scroll updates the controller anchor
 PASS 7  long touch changes the favourite without opening a download
 PASS 8  repeat long touch restores the favourite
-PASS 9  tap opens matching game store page with detail showcase and touch back button
-PASS 10  back control within thumb reach
-PASS 11  portrait to landscape preserves game without download
-PASS 12  rotating back restores touch controls
-PASS 13  selection retained after rotation
-PASS 14  short portrait lists keep all six options on screen
-PASS 15  Home restores the full 2-column scrolling shelf
-PASS 16  portrait More has full touch target
-PASS 17  controller X/Y cannot fall back to Delete/Space on a scrolled menu
-PASS 18  returning to first row does not hide More
-PASS 19  controller keys preserve the typed query and its focus
-PASS 20  clean test origin
-PASS 21  indexer prompt shows host, prevents screen captures and waits before saving
-PASS 22  single indexer saved, key only in vault and no query sent
-PASS 23  unkeyed source keeps removal accessible
-PASS 24  key prompt can be cancelled without a duplicate source
-PASS 25  in-app TorBox login wizard opens cleanly with FLAG_SECURE and no QR
-PASS 26  no account access or downloads in phone flow
-OK 26 tests
+PASS 9  tap opens matching game store page with detail showcase, no useless Meer button and touch back
+PASS 10  ambient blurred cover backdrop renders cleanly
+PASS 11  back control within thumb reach
+PASS 12  portrait to landscape preserves game without download
+PASS 13  rotating back restores touch controls
+PASS 14  selection retained after rotation
+PASS 15  short portrait lists keep all six options on screen
+PASS 16  Home restores the full 2-column scrolling shelf
+PASS 17  portrait More has full touch target
+PASS 18  controller X/Y cannot fall back to Delete/Space on a scrolled menu
+PASS 19  returning to first row does not hide More
+PASS 20  controller keys preserve the typed query and its focus
+PASS 21  clean test origin
+PASS 22  indexer prompt shows host, prevents screen captures and waits before saving
+PASS 23  single indexer saved, key only in vault and no query sent
+PASS 24  unkeyed source keeps removal accessible
+PASS 25  key prompt can be cancelled without a duplicate source
+PASS 26  in-app TorBox login wizard opens cleanly with FLAG_SECURE and no QR
+PASS 27  no account access or downloads in phone flow
+OK 27 tests
 

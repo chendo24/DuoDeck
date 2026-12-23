@@ -1,4 +1,4 @@
-DuoDeck 2.8.1   •   Android en Retroid Pocket Duo
+DuoDeck 2.9.0   •   Android en Retroid Pocket Duo
 
 Installeer dist/DuoDeck.apk over je bestaande versie (of update in de app
 via Instellingen > Updates > Controleren op updates). Zo behoud je al je
@@ -10,21 +10,21 @@ met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
 de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
 Of kopieer dist/DuoDeck.apk via USB naar Downloads en open hem.
 
-Nieuw in 2.8.1
-- Geen lege balk meer onderaan op echte Android-telefoons met gebaren- of
-  3-knopsnavigatie: de witte navigatiebalk loopt nu strak door tot aan de
-  onderrand van het scherm, met witte statusbalk-iconen bovenin.
-- Werkende Bronnen-knop op elke spelpagina: opent "Bronnen voor dit spel"
-  met actieve bron, andere uitgaven zoeken (met live melding), bronnen
-  beheren/toevoegen en eigen magnet/link gebruiken.
-- Strakkere uitlijning en knoppen op telefoon en landschap: gelijke
-  marges voor kopbalk, consolechips, stappenbanner en kaarten; gelijke
-  [Raster | Rij]- en Filter-knoppen met rand; + knop op zoekbalk-hoogte;
-  rustige spellen-teller onderin op enkel-scherm landschap.
-- Volledige knoppen- & stabiliteitsaudit: A-Z lettersprong scrolt ook op
-  telefoon, 3-knopsdialogen op smalle schermen vullen netjes de volle
-  breedte, lange subpagina-koppen clippen nooit meer, en een lopende
-  BlueRoms-paginering wordt veilig genegeerd als de bron wordt gewijzigd.
+Nieuw in 2.9.0
+- Veel mooiere spelafbeeldingen: elke spelhoes wordt volledig en scherp
+  getoond met afgeronde hoeken, zachte schaduw en subtiele glasrand boven
+  een geblurde ambient-achtergrond in de echte kleuren van de hoes (geen
+  lelijke blauwe zijbalken of vertroebelende scanlines op hoezen meer).
+- Geen harde afsnijdingen tijdens het scrollen: zachte vervagingsranden
+  boven en onder op de telefoongrid, consolebalk, spelpagina, screenshot-
+  carrousels en keuzelijsten.
+- Vloeiende Material Design 3 animaties & overgangen: zachte scherm-
+  overgangen bij openen/sluiten, verende klikfeedback op kaarten en
+  knoppen, glijdende focusring, geanimeerde paginawissels, schuivende
+  Raster/Rij-pil en vloeiende 220ms fade-in bij het laden van hoezen.
+- Opgeruimde spelpagina: zinloze "Meer"-knop rechtsonder op spelpagina's
+  en dubbele "Favoriet"-knop weggehaald; één volle Terug-knop onderin en
+  één overzichtelijke Bronnen | Map & opties balk.
 
 Aan de slag (in 2 simpele stappen)
 1. Tik op "Stap 1/2 · Log in bij TorBox" en log direct in binnen DuoDeck

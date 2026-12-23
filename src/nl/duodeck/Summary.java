@@ -48,24 +48,32 @@ final class Summary extends View {
     }
     void artwork(Canvas c, Game g, RectF area) {
         Bitmap b = Media.get(g);
+        int alpha = b == null ? 255 : Media.alpha(g);
+        boolean loading = b == null && Media.loading(g);
         RectF image = b == null ? new RectF(area) : fit(b, area);
         RectF frame = new RectF(image);
-        frame.inset(-3.5f, -3.5f);
-        shadow(c, frame, 12, 3.2f, 0x99000000);
+        frame.inset(-3f, -3f);
+        shadow(c, frame, 12, 4f, 0xb0000000);
         c.drawRoundRect(frame, 12, 12, fill(0xff141b2b));
-        stroke(c, frame, 12, 1.5f, 0x44ffffff);
         Path clip = new Path();
-        clip.addRoundRect(image, 9, 9, Path.Direction.CW);
+        clip.addRoundRect(image, 9.5f, 9.5f, Path.Direction.CW);
         c.save();
         c.clipPath(clip);
-        c.drawRect(image, gradient(image.left, image.top, image.right, image.bottom,
-                mix(0xff101626, accent(g), .36f), mix(0xff090d18, accent(g), .20f)));
         if (b == null) {
-            float s = Math.min(image.width(), image.height()) * .62f;
-            cartridge(c, g.system, image.centerX(), image.centerY(), s);
-        } else
-            c.drawBitmap(b, null, image, bitmapPaint);
+            drawArt(c, null, null, g.system, image, .06f, 255, loading, false);
+        } else {
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            if (alpha < 255)
+                p.setAlpha(alpha);
+            c.drawBitmap(b, null, image, p);
+            // Subtle glossy top highlight across box art
+            c.drawRect(image.left, image.top, image.right, image.top + image.height() * .20f,
+                    gradient(0, image.top, 0, image.top + image.height() * .20f, 0x28ffffff, 0x00ffffff));
+        }
         c.restore();
+        stroke(c, frame, 12, 1.3f, 0x58ffffff);
+        if (Motion.enabled() && (alpha < 255 || loading))
+            postInvalidateOnAnimation();
     }
     float chipRow(Canvas c, Game g, float startX, float cy, float maxW) {
         BlueRoms.Details d = g.blue == null ? null : g.blue.details;

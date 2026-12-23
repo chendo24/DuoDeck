@@ -28,6 +28,8 @@ final class ChipBar extends HorizontalScrollView {
         super(c);
         m = owner;
         setHorizontalScrollBarEnabled(false);
+        setHorizontalFadingEdgeEnabled(true);
+        setFadingEdgeLength(dp(26));
         setClipToPadding(false);
         setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
         strip = new LinearLayout(c);
@@ -139,6 +141,7 @@ final class ChipBar extends HorizontalScrollView {
         tv.setTextColor(active ? WHITE : ink);
         tv.setBackground(pill(active ? color : surface, active ? 0 : border));
         tv.setFocusable(false);
+        Motion.pressable(tv, .93f);
         tv.setOnClickListener(v -> {
             if (m.current == null || !m.current.isShowing())
                 action.run();

@@ -145,17 +145,22 @@ final class StoreDetail extends LinearLayout {
             addHeading(galleryTitle, String.valueOf(gallery.size()));
             HorizontalScrollView hs = new HorizontalScrollView(m);
             hs.setHorizontalScrollBarEnabled(false);
+            hs.setHorizontalFadingEdgeEnabled(true);
+            hs.setFadingEdgeLength(dp(26));
             hs.setClipToPadding(false);
+            hs.setPadding(0, dp(2), 0, dp(4));
             hs.setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
             LinearLayout row = ui.line(false);
-            int cardW = dp(216), cardH = dp(128);
+            row.setPadding(dp(2), 0, dp(16), 0);
+            int cardW = dp(224), cardH = dp(132);
             for (int i = 0; i < gallery.size(); i++) {
                 final String url = gallery.get(i);
                 final int idx = i;
                 FrameLayout frame = new FrameLayout(m);
-                frame.setBackground(ui.shape(mix(0xff101626, accent(g), .36f), 12, border));
-                frame.setOutlineProvider(roundOutline(12));
+                frame.setBackground(ui.shape(mix(0xff12192b, accent(g), .32f), 14, border));
+                frame.setOutlineProvider(roundOutline(14));
                 frame.setClipToOutline(true);
+                frame.setElevation(dp(3));
                 ImageView iv = new ImageView(m);
                 iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 iv.setTag("img:" + url);
@@ -165,7 +170,11 @@ final class StoreDetail extends LinearLayout {
                 else
                     Media.loadUrl(m, url, () -> updateImageTag(url));
                 frame.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+                View rim = new View(m);
+                rim.setBackground(ui.shape(0x00000000, 14, night ? 0x33ffffff : 0x260f172a));
+                frame.addView(rim, new FrameLayout.LayoutParams(-1, -1));
                 frame.setContentDescription(galleryTitle + " " + (i + 1) + " van " + gallery.size());
+                Motion.pressable(frame, .96f);
                 frame.setOnClickListener(v -> lightbox(gallery, idx, galleryTitle));
                 LayoutParams fp = new LayoutParams(cardW, cardH);
                 if (i > 0)
@@ -176,23 +185,11 @@ final class StoreDetail extends LinearLayout {
             addSection(hs, 16);
         }
 
-        // 3b. Compact 3-button Store Quick-Actions Strip (no settings rows cluttering top fold!)
+        // 3b. Clean 2-button Store Quick-Actions Strip (favorite lives once in the top-right hero corner!)
         if (m.store != null) {
-            boolean starred = m.stars.contains(m.store.base.key());
             LinearLayout qa = ui.line(false);
-            String[] qaLabels = {starred ? "♥ Bewaard" : "♡ Favoriet", "Bronnen", "Map & opties"};
-            int[] qaColors = {starred ? 0xffe11d48 : ink, ink, ink};
+            String[] qaLabels = {"Bronnen", "Map & opties"};
             Runnable[] qaRuns = {
-                () -> {
-                    if (m.store != null) {
-                        m.favorite(m.store.base);
-                        SoloPage p = SoloPage.get(m.current);
-                        if (p != null)
-                            p.updateFav();
-                        resetSignature();
-                        bind();
-                    }
-                },
                 () -> {
                     if (m.store != null)
                         m.store.sourcesSheet();
@@ -202,20 +199,21 @@ final class StoreDetail extends LinearLayout {
                         m.store.info();
                 }
             };
-            for (int i = 0; i < 3; i++) {
-                TextView btn = ui.label(qaLabels[i], black, 13, qaColors[i]);
+            for (int i = 0; i < 2; i++) {
+                TextView btn = ui.label(qaLabels[i], black, 13, ink);
                 btn.setGravity(Gravity.CENTER);
                 btn.setMinHeight(dp(48));
                 btn.setMinimumHeight(dp(48));
                 btn.setBackground(ui.shape(surface, 14, border));
-                btn.setPadding(dp(8), 0, dp(8), 0);
+                btn.setPadding(dp(12), 0, dp(12), 0);
                 btn.setSingleLine(true);
                 btn.setEllipsize(TextUtils.TruncateAt.END);
                 final int which = i;
+                Motion.pressable(btn, .95f);
                 btn.setOnClickListener(v -> qaRuns[which].run());
                 LayoutParams qp = new LayoutParams(0, -2, 1);
                 if (i > 0)
-                    qp.leftMargin = dp(8);
+                    qp.leftMargin = dp(10);
                 qa.addView(btn, qp);
             }
             addSection(qa, 16);
@@ -306,31 +304,40 @@ final class StoreDetail extends LinearLayout {
             addHeading("Meer op " + Systems.label(g.system), null);
             HorizontalScrollView hs = new HorizontalScrollView(m);
             hs.setHorizontalScrollBarEnabled(false);
+            hs.setHorizontalFadingEdgeEnabled(true);
+            hs.setFadingEdgeLength(dp(26));
             hs.setClipToPadding(false);
+            hs.setPadding(0, dp(2), 0, dp(4));
             hs.setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
             LinearLayout row = ui.line(false);
-            int cardW = dp(112), coverH = dp(112);
+            row.setPadding(dp(2), 0, dp(16), 0);
+            int cardW = dp(116), coverH = dp(116);
             for (int i = 0; i < d.related.size(); i++) {
                 final BlueRoms.Offer rel = d.related.get(i);
                 LinearLayout card = ui.line(true);
-                card.setBackground(ui.shape(surface, 12, border));
-                card.setOutlineProvider(roundOutline(12));
+                card.setBackground(ui.shape(surface, 13, border));
+                card.setOutlineProvider(roundOutline(13));
                 card.setClipToOutline(true);
+                card.setElevation(dp(2));
 
                 FrameLayout artWrap = new FrameLayout(m);
-                artWrap.setBackgroundColor(mix(0xff101626, systemColor(rel.system), .38f));
-                if (!rel.cover.isEmpty()) {
-                    ImageView iv = new ImageView(m);
-                    iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                    iv.setPadding(dp(4), dp(4), dp(4), dp(4));
-                    iv.setTag("img:" + rel.cover);
-                    Bitmap cached = Media.getUrl(rel.cover);
-                    if (cached != null)
-                        iv.setImageBitmap(cached);
-                    else
-                        Media.loadUrl(m, rel.cover, () -> updateImageTag(rel.cover));
-                    artWrap.addView(iv, new FrameLayout.LayoutParams(-1, -1));
-                }
+                View artView = new View(m) {
+                    @Override
+                    protected void onDraw(Canvas c) {
+                        RectF bay = new RectF(0, 0, getWidth(), getHeight());
+                        Bitmap b = Media.getUrl(rel.cover);
+                        int a = b == null ? 255 : Media.alphaUrl(rel.cover);
+                        boolean load = b == null && Media.loadingUrl(rel.cover);
+                        drawArt(c, b, Media.ambientUrl(rel.cover), rel.system, bay, .05f, a, load, true);
+                        if (Motion.enabled() && (a < 255 || load))
+                            postInvalidateOnAnimation();
+                    }
+                };
+                artView.setTag("art:" + rel.cover);
+                if (!rel.cover.isEmpty() && Media.getUrl(rel.cover) == null)
+                    Media.loadUrl(m, rel.cover, () -> updateImageTag(rel.cover));
+                artWrap.addView(artView, new FrameLayout.LayoutParams(-1, -1));
+
                 TextView badge = ui.label(shortCode(rel.system), black, 10, WHITE);
                 badge.setBackground(ui.shape(systemColor(rel.system), 8, 0));
                 badge.setPadding(dp(6), dp(2), dp(6), dp(2));
@@ -347,6 +354,7 @@ final class StoreDetail extends LinearLayout {
                 title.setPadding(dp(6), dp(5), dp(6), dp(6));
                 card.addView(title, new LayoutParams(-1, dp(42)));
 
+                Motion.pressable(card, .95f);
                 card.setOnClickListener(v -> {
                     Game nextGame = rel.game();
                     new Store(m, Store.singleGroup(nextGame)).open();
@@ -425,8 +433,16 @@ final class StoreDetail extends LinearLayout {
         if (b == null)
             return;
         View v = findViewWithTag("img:" + url);
-        if (v instanceof ImageView)
-            ((ImageView) v).setImageBitmap(b);
+        if (v instanceof ImageView) {
+            ImageView iv = (ImageView) v;
+            boolean fresh = iv.getDrawable() == null;
+            iv.setImageBitmap(b);
+            if (fresh)
+                Motion.fadeIn(iv);
+        }
+        View art = findViewWithTag("art:" + url);
+        if (art != null)
+            art.invalidate();
     }
 
     /** Full-screen child lightbox dialog without overwriting m.current or losing scroll position. */
@@ -484,12 +500,19 @@ final class StoreDetail extends LinearLayout {
             counter.setText(title + "  " + (idx[0] + 1) + " / " + urls.size());
             Bitmap b = Media.getUrl(u);
             image.setImageBitmap(b);
-            if (b == null)
+            if (b != null)
+                Motion.fadeIn(image);
+            else
                 Media.loadUrl(m, u, () -> {
-                    if (urls.get(idx[0]).equals(u))
+                    if (urls.get(idx[0]).equals(u)) {
                         image.setImageBitmap(Media.getUrl(u));
+                        Motion.fadeIn(image);
+                    }
                 });
         };
+        Motion.pressable(close, .94f);
+        Motion.pressable(prev, .95f);
+        Motion.pressable(next, .95f);
         prev.setOnClickListener(v -> {
             idx[0] = Math.floorMod(idx[0] - 1, urls.size());
             show.run();

@@ -694,7 +694,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (current != null)
             current.dismiss();
         AlertDialog d = b.create();
-        d.getWindow().setWindowAnimations(0);
+        int sheetAnim = getResources().getIdentifier("DeckSheetAnim", "style", getPackageName());
+        d.getWindow().setWindowAnimations(sheetAnim != 0 && !dual() && Motion.enabled() ? sheetAnim : 0);
         current = d;
         currentTitle = sheets.title;
         currentGame = sheets.game;
@@ -1937,10 +1938,14 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (listView() == list)
             return;
         prefs.edit().putBoolean("listView", list).apply();
-        if (primary != null)
+        if (primary != null) {
+            primary.animateToggle(list);
             primary.rebuild();
-        if (dual() && second != null)
+        }
+        if (dual() && second != null) {
+            second.animateToggle(list);
             second.rebuild();
+        }
         if (current != null && current == modeDialog && current.isShowing()) {
             SoloPage p = SoloPage.get(current);
             if (p != null) {

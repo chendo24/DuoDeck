@@ -332,6 +332,8 @@ final class Sheets {
             list.setPadding(dp(12), dp(6), dp(12), dp(6));
             list.setClipToPadding(false);
             list.setVerticalScrollBarEnabled(true);
+            list.setVerticalFadingEdgeEnabled(true);
+            list.setFadingEdgeLength(dp(20));
             list.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
             list.setDividerHeight(dp(1));
             list.post(() -> {
@@ -375,6 +377,7 @@ final class Sheets {
             btn.setMinWidth(dp(76));
             btn.setMinHeight(dp(48));
             btn.setMinimumHeight(dp(48));
+            Motion.pressable(btn, .95f);
             if (btn.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
                 ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) btn.getLayoutParams();
                 lp.setMargins(dp(4), dp(3), dp(4), dp(3));

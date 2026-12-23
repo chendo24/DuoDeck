@@ -105,8 +105,16 @@ final class PhoneChecks {
                             && page().back.isShown() && page().back.getWidth() > 0, "portrait game page");
             t.ok(m.currentGame.key().equals(key) && m.job == null && page().phone
                             && page().detail != null && page().detail.isShown()
+                            && page().more.getVisibility() == View.GONE
                             && !page().back.getText().toString().startsWith("B "),
-                    "tap opens matching game store page with detail showcase and touch back button");
+                    "tap opens matching game store page with detail showcase, no useless Meer button and touch back");
+            android.graphics.Bitmap probe = android.graphics.Bitmap.createBitmap(48, 64, android.graphics.Bitmap.Config.ARGB_8888);
+            probe.eraseColor(0xffe65520);
+            android.graphics.Bitmap blurred = Media.makeAmbient(probe);
+            t.ok(blurred != null && blurred.getWidth() == 36 && blurred.getHeight() == 36,
+                    "ambient blurred cover backdrop renders cleanly");
+            probe.recycle();
+            if (blurred != null) blurred.recycle();
             // Verify the Bronnen button on the game page actually opens the Bronnen sheet (never silent no-op!)
             ui(() -> m.store.sourcesSheet());
             t.awaitUi(() -> m.current != null && m.currentTitle.startsWith("Bronnen"),

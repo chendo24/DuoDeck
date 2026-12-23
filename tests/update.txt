@@ -14,12 +14,12 @@ DuoDeck release-installaties op Android 16 AVD
 2.7.0 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 2.8.0 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 2.8.1 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+2.9.0 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 
-Definitieve build 2.8.1:
-SHA-256 van dist/DuoDeck.apk  b7a3b246eaf767466fb8d8713426a9185d69de1e24dfcb17d2457d4d9afa165b
-Android 16 via adb install -r  versionName 2.8.1  versionCode 18  (381.827 bytes)
+Definitieve build 2.9.0:
+SHA-256 van dist/DuoDeck.apk  28e9b7e1af76c1b5153173effe65762c4000c52d1a938347d745815828f0496a
+Android 16 via adb install -r  versionName 2.9.0  versionCode 19  (390.158 bytes)
 De op Deck36 (emulator-5676) en DuoSolo26 (emulator-5680) teruggelezen base.apk-bestanden zijn bytegelijk aan dist/DuoDeck.apk.
 Uitlijning 16 KiB (zipalign -c -P 16 -v 4) en APK Signature Scheme v3 gecontroleerd.
-Suites op definitieve build: Deck36 dual OK 536 tests (incl. 5 live BlueRoms-checks), Deck36 single OK 520 tests (zonder display 1), DuoSolo26 phone OK 26 tests + volledige telefoon-knoppenaudit & gesture-inset verificatie.
-Live anonieme tokenloze GitHub-OTA-check op publieke release geverifieerd (SHA-256 + certificaat match).
+Suites op definitieve build: Deck36 dual OK 537 tests (incl. 5 live BlueRoms-checks + live tokenloze GitHub-OTA-check), Deck36 single OK 520 tests (zonder display 1), DuoSolo26 phone OK 27 tests + volledige telefoon-knoppenaudit & mid-scroll edge-fade verificatie.
 Live BlueRoms -> TorBox -> WebDAV -> ZIP-extractie end-to-end geverifieerd en direct opgeruimd (0 sleutels opgeslagen).

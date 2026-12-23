@@ -12,8 +12,20 @@ final class Showcase {
         c.drawRect(0, 0, w, h,
                 gradient(0, 0, w, h, night ? mix(0xff090c14, a, .12f) : 0xfff3f0e8,
                         night ? mix(0xff0f1524, a, .22f) : mix(0xffe9e4d9, a, .14f)));
-        c.drawCircle(w * .88f, h * .76f, w * .48f,
-                fill(night ? mix(0xff121828, a, .24f) : mix(0xffe6e0d2, a, .20f)));
+        Bitmap amb = Media.ambient(g);
+        if (amb != null) {
+            // Subtle ambient cover color glow behind the showcase stage
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            p.setAlpha(night ? 76 : 44);
+            c.drawBitmap(amb, null, fillCrop(amb, new RectF(0, 46, w, h)), p);
+            int baseBg = night ? 0xff090c14 : 0xfff3f0e8;
+            c.drawRect(0, 46, w, h, gradient(0, 46, w * .68f, 46,
+                    (0xe8 << 24) | (baseBg & 0x00ffffff),
+                    (0x48 << 24) | (baseBg & 0x00ffffff)));
+        } else {
+            c.drawCircle(w * .88f, h * .76f, w * .48f,
+                    fill(night ? mix(0xff121828, a, .24f) : mix(0xffe6e0d2, a, .20f)));
+        }
         // Subtle retro CRT header strip & Super Famicom 4-color top bar
         c.drawRect(0, 0, w, 46, gradient(0, 0, w, 46,
                 night ? 0xff121828 : 0xfffaf8f3,
@@ -86,16 +98,22 @@ final class Showcase {
         RectF frame = new RectF(nx - boxW / 2, h * .168f, nx + boxW / 2, h * .825f);
         c.save();
         if (image != null) {
+            int alpha = Media.alpha(g);
             RectF photo = fit(image, frame);
             frame.set(photo);
-            frame.inset(-8, -8);
-            shadow(c, frame, 18, 4.5f, night ? 0x70000000 : 0x381c2434);
+            frame.inset(-7, -7);
+            shadow(c, frame, 18, 5.5f, night ? 0x88000000 : 0x421c2434);
             c.drawRoundRect(frame, 18, 18, fill(surface));
-            stroke(c, frame, 18, 1.4f, border);
+            stroke(c, frame, 18, 1.4f, night ? 0x38ffffff : border);
             Path clip = new Path();
-            clip.addRoundRect(photo, 10, 10, Path.Direction.CW);
+            clip.addRoundRect(photo, 11, 11, Path.Direction.CW);
             c.clipPath(clip);
-            c.drawBitmap(image, null, photo, bitmapPaint);
+            Paint imgP = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            if (alpha < 255)
+                imgP.setAlpha(alpha);
+            c.drawBitmap(image, null, photo, imgP);
+            c.drawRect(photo.left, photo.top, photo.right, photo.top + photo.height() * .18f,
+                    gradient(0, photo.top, 0, photo.top + photo.height() * .18f, 0x24ffffff, 0x00ffffff));
         } else {
             shadow(c, frame, 23, 4.5f, night ? 0x60000000 : 0x2c1c2434);
             c.drawRoundRect(frame, 23, 23, fill(surface));
@@ -253,23 +271,29 @@ final class Showcase {
                     c.drawRoundRect(sr, 8, 8, fill(night ? 0xff141b2b : 0xffdcd6c8));
                     Bitmap shot = Media.getUrl(url);
                     if (shot != null) {
+                        int sAlpha = Media.alphaUrl(url);
                         c.save();
                         Path p = new Path();
-                        p.addRoundRect(sr, 8, 8, Path.Direction.CW);
+                        p.addRoundRect(sr, 9, 9, Path.Direction.CW);
                         c.clipPath(p);
-                        float scale = Math.max(sr.width() / shot.getWidth(), sr.height() / shot.getHeight());
-                        float dw = shot.getWidth() * scale, dh = shot.getHeight() * scale;
-                        RectF dst = new RectF(sr.centerX() - dw / 2, sr.centerY() - dh / 2,
-                                sr.centerX() + dw / 2, sr.centerY() + dh / 2);
-                        c.drawBitmap(shot, null, dst, bitmapPaint);
+                        Paint sp2 = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+                        if (sAlpha < 255)
+                            sp2.setAlpha(sAlpha);
+                        c.drawBitmap(shot, null, fillCrop(shot, sr), sp2);
+                        c.drawRect(sr.left, sr.top, sr.right, sr.top + sr.height() * .24f,
+                                gradient(0, sr.top, 0, sr.top + sr.height() * .24f, 0x22ffffff, 0x00ffffff));
                         c.restore();
+                        if (sAlpha < 255 && m.primary != null)
+                            m.primary.postInvalidateOnAnimation();
                     } else {
+                        if (Media.loadingUrl(url))
+                            shimmer(c, sr);
                         Media.loadUrl(m, url, () -> {
                             if (m.primary != null) m.primary.invalidate();
                             if (m.second != null) m.second.invalidate();
                         });
                     }
-                    stroke(c, sr, 8, 1f, border);
+                    stroke(c, sr, 9, 1f, night ? 0x33ffffff : border);
                 }
             }
         }

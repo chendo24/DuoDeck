@@ -28,6 +28,7 @@ final class TouchShelf extends GridView {
         setStretchMode(STRETCH_COLUMN_WIDTH);
         setGravity(Gravity.CENTER_HORIZONTAL);
         setClipToPadding(false);
+        setPadding(0, 0, 0, Math.round(18 * grid.v.getResources().getDisplayMetrics().density));
         setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
         setScrollBarStyle(SCROLLBARS_INSIDE_OVERLAY);
         setAdapter(adapter);
@@ -42,16 +43,41 @@ final class TouchShelf extends GridView {
             return true;
         });
         setOnScrollListener(new OnScrollListener() {
-            public void onScroll(AbsListView parent, int start, int count, int total) {}
+            int lastFadeBucket = -1;
+            public void onScroll(AbsListView parent, int start, int count, int total) {
+                int px = scrollOffsetPx();
+                int bucket = Math.min(12, px / 6) * 2 + (canScrollDown() ? 1 : 0);
+                if (bucket != lastFadeBucket) {
+                    lastFadeBucket = bucket;
+                    host.invalidate();
+                }
+            }
             public void onScrollStateChanged(AbsListView parent, int state) {
                 scrolling = state != SCROLL_STATE_IDLE;
                 if (!scrolling) {
                     remember();
+                    host.invalidate();
                     if (last >= data.size() - columns * 2 && m.canLoadMoreBlue())
                         m.loadMoreBlue();
                 }
             }
         });
+    }
+    int scrollOffsetPx() {
+        if (getChildCount() == 0 || cellHeight <= 0 || columns <= 0)
+            return 0;
+        int firstPos = getFirstVisiblePosition();
+        int top = getChildAt(0).getTop();
+        return Math.max(0, (firstPos / columns) * cellHeight - top);
+    }
+    boolean canScrollDown() {
+        if (getChildCount() == 0 || data.isEmpty())
+            return false;
+        int lastVis = getLastVisiblePosition();
+        if (lastVis < data.size() - 1)
+            return true;
+        View tail = getChildAt(getChildCount() - 1);
+        return tail != null && tail.getBottom() > getHeight() - 2;
     }
     boolean valid(int i) {
         return getParent() == host && host.mobile() && data == m.rows && i >= 0 && i < data.size()
@@ -192,13 +218,26 @@ final class TouchShelf extends GridView {
             if (position >= data.size())
                 return;
             Group group = data.get(position);
+            Game g = group.first();
             c.scale(host.scale, host.scale);
-            layout.card(c, group.first(), getWidth() / (2 * host.scale), getHeight() / (2 * host.scale),
+            layout.card(c, g, getWidth() / (2 * host.scale), getHeight() / (2 * host.scale),
                     m.controls.keys && m.focus < 0 && m.index == position, group.available());
+            if (Motion.enabled() && (Media.alpha(g) < 255 || Media.loading(g)))
+                postInvalidateOnAnimation();
         }
         @Override
         protected void dispatchSetPressed(boolean pressed) {
-            setAlpha(pressed ? .70f : 1);
+            if (!Motion.enabled()) {
+                setAlpha(pressed ? .84f : 1f);
+                return;
+            }
+            animate().cancel();
+            if (pressed)
+                animate().scaleX(.965f).scaleY(.965f).alpha(.93f)
+                        .setDuration(85).setInterpolator(Motion.STANDARD).start();
+            else
+                animate().scaleX(1f).scaleY(1f).alpha(1f)
+                        .setDuration(220).setInterpolator(Motion.SPRING).start();
         }
     }
 }

@@ -559,20 +559,9 @@ final class Store {
     void info() {
         List<String> opts = new ArrayList<>();
         List<Runnable> acts = new ArrayList<>();
-        opts.add("Bekijk gegevens\nVolledige bestandsnaam, herkomst en opslag.");
-        acts.add(() -> {
-            Scraper.Match match = Scraper.info(edition);
-            String summary = match.text.isEmpty() ? edition.description : match.text;
-            m.confirm("Spelgegevens",
-                    base.title + "\n" + Systems.label(base.system) + edition.locale() + "\n"
-                            + (selected == null ? edition.source : provider(selected)) + edition.release()
-                            + "\n" + fileLine() + "\n" + Systems.path(m.prefs, base.system) + "\nZIP   ·   "
-                            + (Systems.keep(m.prefs, base.system) ? "Bewaren" : "Automatisch uitpakken")
-                            + (edition.licence.equals("Niet opgegeven") ? "" : "\n" + edition.licence)
-                            + (match.id == 0 ? "" : "\nScreenScraper   ·   " + match.title)
-                            + (summary.isEmpty() ? "" : "\n\n" + summary),
-                    "Sluiten", () -> {});
-        });
+        opts.add("ROM-map en ZIP\n" + Systems.path(m.prefs, base.system)
+                + " · " + (Systems.keep(m.prefs, base.system) ? "ZIP bewaren" : "ZIP uitpakken"));
+        acts.add(() -> m.platforms.details(base.system));
         if (edition.guide && group.choices.size() > 1) {
             opts.add("Uitgaven   ·   " + group.choices.size() + "\nRegio, taal en versies in de titellijst");
             acts.add(() -> {
@@ -591,22 +580,23 @@ final class Store {
                 });
             });
         }
-        opts.add("Spel koppelen\nBekijk of wijzig de koppeling met ScreenScraper.");
+        opts.add("Spel koppelen (ScreenScraper)\nBekijk of wijzig de hoes- en beschrijvingskoppeling.");
         acts.add(() -> Scraper.pick(m, edition));
-        opts.add("ROM-map en ZIP\n" + Systems.path(m.prefs, base.system));
-        acts.add(() -> m.platforms.details(base.system));
-        if (hasSources() && (alternatives == -1 || offers.size() > 1)) {
-            opts.add("Andere bestanden zoeken\nDoorzoek je eigen bronnen.");
-            acts.add(() -> {
-                query();
-                show();
-            });
-        }
-        if (!saved() && (selected == null || !issue.isEmpty() || selected.link.startsWith("magnet:"))) {
-            opts.add("Zoekbronnen beheren\n" + connectHint());
-            acts.add(this::connect);
-        }
-        m.page("Spelinformatie", opts, Collections.emptySet(), i -> acts.get(i).run(), this::info);
+        opts.add("Volledige bestandsgegevens\nBekijk bestandsnaam, herkomst en opslagpad.");
+        acts.add(() -> {
+            Scraper.Match match = Scraper.info(edition);
+            String summary = match.text.isEmpty() ? edition.description : match.text;
+            m.confirm("Spelgegevens",
+                    base.title + "\n" + Systems.label(base.system) + edition.locale() + "\n"
+                            + (selected == null ? edition.source : provider(selected)) + edition.release()
+                            + "\n" + fileLine() + "\n" + Systems.path(m.prefs, base.system) + "\nZIP   ·   "
+                            + (Systems.keep(m.prefs, base.system) ? "Bewaren" : "Automatisch uitpakken")
+                            + (edition.licence.equals("Niet opgegeven") ? "" : "\n" + edition.licence)
+                            + (match.id == 0 ? "" : "\nScreenScraper   ·   " + match.title)
+                            + (summary.isEmpty() ? "" : "\n\n" + summary),
+                    "Sluiten", () -> {});
+        });
+        m.page("Map & opties", opts, Collections.emptySet(), i -> acts.get(i).run(), this::info);
     }
     void connect() {
         tried = false;

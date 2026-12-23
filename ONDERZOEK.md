@@ -1,5 +1,19 @@
 # Onderzoek DuoDeck
 
+## Versie 2.9.0
+
+### Ambient game-cover presentatie, vloeiende scroll-fades, M3 Motion & knoppen-opschoning
+
+Op basis van UI/UX-onderzoek naar Material Design 3 Motion Physics (Spatial vs. Effects specs), game-store box-art presentatie (PlayStation Store, Nintendo eShop, Steam) en Android scroll-edge compositing zijn vier grote kwaliteitsverbeteringen doorgevoerd:
+
+- **Ambient Gaussian-blur box-art (`Media.makeAmbient` + `Scene.drawArt`)**: voorheen werden staande en brede hoezen gecentreerd op een effen blauw vlak met scanlines over het artwork heen. Nu genereert `Media.makeAmbient()` per hoes een snelle 3-pass separable `36 × 36` bokeh-blur (met lichte verzadigingsboost, ~5 KB per hoes in `LruCache`). `Scene.drawArt()` klipt strak binnen `bay` (`clipRect(bay)`), vult alleen nagenoeg identieke beeldverhoudingen (`ratioDiff <= 1.12`) rand-tot-rand en plaatst alle overige staande/brede hoezen volledig en ongecropt met afgeronde hoeken, meerlaagse schaduw en subtiele glasrand over de zachte geblurde ambient-achtergrond. Scanlines blijven beperkt tot de retro kopbalken en liggen niet langer over gamehoezen. Ook de `SoloPage`-hero en het `Showcase`-bovenscherm gebruiken de subtiele ambient-blur van het actieve spel.
+- **Geen harde scroll cut-offs**: `DeckView.dispatchDraw()` tekent dynamische multi-stop boven- en onderfades (`Motion.drawEdgeFade` + `Motion.drawEdgeShadow`) die proportioneel meeschalen met `TouchShelf.scrollOffsetPx()` (met behoud van `TouchShelf.paddingTop == 0` voor de exacte `-28px` scrollcontracten in `PhoneChecks` en `18dp` onderpadding). `ChipBar`, `SoloPage.list`, `StoreDetail`-carrousels (met padding op de binnenste rij i.p.v. de `HorizontalScrollView` zodat de fade exact aan de rechterrand uitloopt), `Sheets`-lijsten en `Remote.choices` gebruiken native fading edges en Android stretch-overscroll.
+- **Material Design 3 animaties (`Motion.java` + `res/anim/sheet_enter.xml` / `sheet_exit.xml`)**:
+  - Native vensterovergangen (`DeckSheetAnim`: `250ms` Emphasized Decelerate enter met `3.5%` glide + `0.975 → 1.0` schaal; `160ms` exit) in plaats van `setWindowAnimations(0)` op enkel scherm/telefoon, en vloeiende `enterSubtle`-overgangen op dual-screen `Remote`/`ContextCard`.
+  - Tactile press-scale (`Motion.pressable`: `85ms` naar `0.95–0.97`, `220ms` `OvershootInterpolator` terug) op tegels, chips, screenshots, gerelateerde kaarten en actieknoppen.
+  - Geanimeerde focusring met vloeiende exponentiële interpolatie + subtiele `1.024×` kaartlift, horizontale paginawissel-slide (`230ms`), schuivende `[▦ | ☰]`-togglepil (`200ms`) en kritisch gedempte `220ms` cubic ease-out fade-in (`Media.alpha`) + zachte diagonal shimmer bij laden van hoezen. Respecteert overal `ValueAnimator.areAnimatorsEnabled()`.
+- **Overbodige knoppen opgeruimd**: de nutteloze `↓ Meer` / `↑ Begin`-knop op spelpagina's (`SoloPage` wanneer `game == true`) is verwijderd zodat **‹ Terug naar de winkel** altijd de volle breedte gebruikt; de dubbele `♡ Favoriet`-knop in `StoreDetail` is verwijderd (één vaste hartknop in de hero); en `Store.info()` (**Map & opties**) bevat geen dubbele bronacties meer.
+
 ## Versie 2.8.1
 
 ### Telefoon-insets, volledige knoppenaudit & productiekwaliteit

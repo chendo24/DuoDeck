@@ -322,7 +322,7 @@ final class SoloGrid {
                     + (total == 1 ? " spel" : " spellen")
                     + (m.canLoadMoreBlue() ? " +" : "");
             text(c, infoLine, edge, metaY, 12.8f, Math.max(40f, togLeft - edge - 10), soft, bold, false);
-            viewToggle(c, new RectF(togLeft, metaY - 16, togLeft + togW, metaY + 16), list, false);
+            viewToggle(c, new RectF(togLeft, metaY - 16, togLeft + togW, metaY + 16), v.togglePos(), false);
             RectF filterPill = new RectF(filterLeft, metaY - 16, w - edge, metaY + 16);
             c.drawRoundRect(filterPill, 10, 10, fill(surface));
             stroke(c, filterPill, 10, 1f, border);
@@ -373,7 +373,7 @@ final class SoloGrid {
             float togRight = w - edge - size - 6;
             boolean showToggle = togRight - 56 >= infoX;
             if (showToggle)
-                viewToggle(c, new RectF(togRight - 56, y - 16, togRight, y + 16), list, true);
+                viewToggle(c, new RectF(togRight - 56, y - 16, togRight, y + 16), v.togglePos(), true);
             float countAvail = (showToggle ? togRight - 60 : w - edge - size - 4) - infoX;
             if (countAvail >= 46) {
                 String count = String.format(Locale.forLanguageTag("nl-NL"), "%,d", total)
@@ -429,12 +429,39 @@ final class SoloGrid {
         header(c);
         if (m.rows.isEmpty())
             v.empty(c);
-        for (int i = v.first; !scroll && i < Math.min(v.first + v.per(), m.rows.size()); i++) {
-            int pos = i - v.first;
-            card(c, m.rows.get(i).first(), firstX() + (pos % v.cols + .5f) * column,
-                    firstY() + (pos / v.cols + .5f) * row,
-                    (gamepad || m.controls.keys) && m.focus < 0 && m.index == i,
-                    m.rows.get(i).available());
+        if (!scroll && !m.rows.isEmpty()) {
+            float slideX = v.pageSlideX();
+            int slideAlpha = v.pageSlideAlpha();
+            int layer = slideAlpha < 255 ? c.saveLayerAlpha(0, top - 10, w, bottom + 10, slideAlpha) : c.save();
+            if (slideX != 0f)
+                c.translate(slideX, 0);
+            int hotIdx = -1;
+            float hotX = 0, hotY = 0;
+            for (int i = v.first; i < Math.min(v.first + v.per(), m.rows.size()); i++) {
+                int pos = i - v.first;
+                float cx = firstX() + (pos % v.cols + .5f) * column;
+                float cy = firstY() + (pos / v.cols + .5f) * row;
+                boolean hot = (gamepad || m.controls.keys) && m.focus < 0 && m.index == i;
+                if (hot) {
+                    hotIdx = i;
+                    hotX = cx;
+                    hotY = cy;
+                    continue;
+                }
+                card(c, m.rows.get(i).first(), cx, cy, false, m.rows.get(i).available());
+            }
+            if (hotIdx >= 0) {
+                v.drawAnimatedFocus(c, hotX, hotY, cardW, cardH,
+                        list ? Math.min(12f, cardH * .22f) : Math.min(12f, Math.min(cardW, cardH) * .12f));
+                c.save();
+                if (!list && Motion.enabled())
+                    c.scale(1.024f, 1.024f, hotX, hotY);
+                card(c, m.rows.get(hotIdx).first(), hotX, hotY, true, m.rows.get(hotIdx).available());
+                c.restore();
+            } else {
+                v.resetFocusRing();
+            }
+            c.restoreToCount(layer);
         }
         dock(c);
     }
@@ -495,9 +522,10 @@ final class SoloGrid {
     void card(Canvas c, Game g, float x, float y, boolean hot, boolean available, float a, float b) {
         float r = Math.min(12f, Math.min(a, b) * .12f);
         RectF frame = new RectF(x - a / 2, y - b / 2, x + a / 2, y + b / 2);
-        if (hot)
-            v.ring(c, frame, r);
-        else {
+        if (hot) {
+            if (!v.focusReady)
+                v.ring(c, frame, r);
+        } else {
             // Hard retro cartridge bevel ledge underneath card
             c.drawRoundRect(frame.left, frame.top + 2.5f, frame.right, frame.bottom + 2.5f,
                     r, r, fill(night ? 0xff05070c : 0xffcbc4b4));
@@ -513,23 +541,13 @@ final class SoloGrid {
         Path clip = new Path();
         clip.addRoundRect(frame, r, r, Path.Direction.CW);
         c.clipPath(clip);
-        // Cinematic dark art stage tinted in the console's signature hardware color.
-        c.drawRect(picture, gradient(frame.left, frame.top, frame.right, picture.bottom,
-                mix(0xff101626, tone, .42f), mix(0xff090d18, tone, .24f)));
         Bitmap cover = Media.get(g);
-        if (cover != null) {
-            RectF inner = new RectF(picture);
-            inner.inset(Math.max(3, a * .03f), Math.max(3, picture.height() * .035f));
-            RectF photo = fit(cover, inner);
-            shadow(c, photo, 4, 2f, 0x80000000);
-            c.drawBitmap(cover, null, photo, cover.getWidth() < 90 ? pixel : bitmapPaint);
-        } else {
-            cartridge(c, g.system, x, picture.centerY(), Math.min(36, picture.height() * .74f));
-        }
-        // Subtle CRT scanlines + dark bottom scrim inside art bay
-        scanlines(c, frame.left, frame.top, a, picture.height(), 3f, 0x16000000);
-        c.drawRect(frame.left, picture.bottom - 20, frame.right, picture.bottom,
-                gradient(0, picture.bottom - 20, 0, picture.bottom, 0x00090d18, 0x88090d18));
+        int coverAlpha = cover == null ? 255 : Media.alpha(g);
+        boolean coverLoading = cover == null && Media.loading(g);
+        if (coverAlpha < 255 || coverLoading)
+            v.needsFrame = true;
+        drawArt(c, cover, Media.ambient(g), g.system, picture,
+                scroll ? .042f : .052f, coverAlpha, coverLoading, true);
         c.drawRect(frame.left, picture.bottom, frame.right, picture.bottom + 1f, fill(border));
         c.restore();
         float sub = scroll ? 11.2f : a >= 132 ? 10.6f : spacious ? 11.0f : labelH >= 44 ? 9.6f : 8.8f;

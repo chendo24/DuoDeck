@@ -3,6 +3,7 @@ import static nl.duodeck.Net.*;
 import static nl.duodeck.Catalog.Game;
 import android.content.Context;
 import android.graphics.*;
+import android.os.SystemClock;
 import android.util.LruCache;
 import java.io.*;
 import java.util.*;
@@ -23,7 +24,169 @@ final class Media {
             return b.getAllocationByteCount();
         }
     };
+    static final LruCache<String, Bitmap> blurs = new LruCache<>(96);
+    static final Map<String, Long> loadedAt = new ConcurrentHashMap<>();
     static final Map<String, Long> requests = new ConcurrentHashMap<>();
+    static final int FADE_MS = 220;
+
+    static void recordLoaded(String key, Bitmap b) {
+        if (b == null)
+            return;
+        images.put(key, b);
+        loadedAt.put(key, SystemClock.uptimeMillis());
+        try {
+            Bitmap amb = makeAmbient(b);
+            if (amb != null)
+                blurs.put(key, amb);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Fast 3-pass separable Gaussian-like bokeh backdrop (36x36) with subtle saturation boost. */
+    static Bitmap makeAmbient(Bitmap src) {
+        if (src == null || src.isRecycled() || src.getWidth() < 4 || src.getHeight() < 4)
+            return null;
+        final int w = 36, h = 36;
+        Bitmap small = Bitmap.createScaledBitmap(src, w, h, true);
+        if (small.getConfig() != Bitmap.Config.ARGB_8888) {
+            Bitmap copy = small.copy(Bitmap.Config.ARGB_8888, true);
+            if (small != src)
+                small.recycle();
+            small = copy;
+        }
+        int[] pix = new int[w * h];
+        int[] tmp = new int[w * h];
+        small.getPixels(pix, 0, w, 0, 0, w, h);
+        for (int pass = 0; pass < 3; pass++) {
+            // Horizontal 5-tap blur
+            for (int y = 0; y < h; y++) {
+                int row = y * w;
+                for (int x = 0; x < w; x++) {
+                    int r = 0, g = 0, b = 0;
+                    for (int k = -2; k <= 2; k++) {
+                        int sx = Math.max(0, Math.min(w - 1, x + k));
+                        int c = pix[row + sx];
+                        r += (c >> 16) & 0xff;
+                        g += (c >> 8) & 0xff;
+                        b += c & 0xff;
+                    }
+                    tmp[row + x] = 0xff000000 | ((r / 5) << 16) | ((g / 5) << 8) | (b / 5);
+                }
+            }
+            // Vertical 5-tap blur
+            for (int x = 0; x < w; x++) {
+                for (int y = 0; y < h; y++) {
+                    int r = 0, g = 0, b = 0;
+                    for (int k = -2; k <= 2; k++) {
+                        int sy = Math.max(0, Math.min(h - 1, y + k));
+                        int c = tmp[sy * w + x];
+                        r += (c >> 16) & 0xff;
+                        g += (c >> 8) & 0xff;
+                        b += c & 0xff;
+                    }
+                    pix[y * w + x] = 0xff000000 | ((r / 5) << 16) | ((g / 5) << 8) | (b / 5);
+                }
+            }
+        }
+        // Subtle saturation & rich atmospheric depth so foreground box art pops cleanly.
+        for (int i = 0; i < pix.length; i++) {
+            int c = pix[i];
+            float r = ((c >> 16) & 0xff) / 255f;
+            float g = ((c >> 8) & 0xff) / 255f;
+            float b = (c & 0xff) / 255f;
+            float luma = 0.299f * r + 0.587f * g + 0.114f * b;
+            r = Math.max(0f, Math.min(1f, (luma + (r - luma) * 1.24f) * 0.84f));
+            g = Math.max(0f, Math.min(1f, (luma + (g - luma) * 1.24f) * 0.84f));
+            b = Math.max(0f, Math.min(1f, (luma + (b - luma) * 1.24f) * 0.84f));
+            pix[i] = 0xff000000 | ((int) (r * 255f) << 16) | ((int) (g * 255f) << 8) | (int) (b * 255f);
+        }
+        Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        out.setPixels(pix, 0, w, 0, 0, w, h);
+        if (small != src)
+            small.recycle();
+        return out;
+    }
+
+    static Bitmap ambient(Game g) {
+        if (g == null)
+            return null;
+        String k = key(g);
+        Bitmap b = blurs.get(k);
+        if (b != null)
+            return b;
+        String base = id(g) + "_0";
+        b = blurs.get(base);
+        if (b != null)
+            return b;
+        Bitmap cover = get(g);
+        if (cover == null)
+            return null;
+        b = makeAmbient(cover);
+        if (b != null)
+            blurs.put(k, b);
+        return b;
+    }
+
+    static Bitmap ambientUrl(String url) {
+        if (url == null || url.isEmpty())
+            return null;
+        String k = urlKey(url);
+        Bitmap b = blurs.get(k);
+        if (b != null)
+            return b;
+        Bitmap cover = images.get(k);
+        if (cover == null)
+            return null;
+        b = makeAmbient(cover);
+        if (b != null)
+            blurs.put(k, b);
+        return b;
+    }
+
+    static int alphaForKey(String k) {
+        if (!Motion.enabled())
+            return 255;
+        Long t = loadedAt.get(k);
+        if (t == null)
+            return 255;
+        long dt = SystemClock.uptimeMillis() - t;
+        if (dt >= FADE_MS)
+            return 255;
+        if (dt <= 0)
+            return 0;
+        return Math.max(0, Math.min(255, Math.round(255f * Motion.easeOutCubic(dt / (float) FADE_MS))));
+    }
+
+    static int alpha(Game g) {
+        if (g == null)
+            return 255;
+        String k = key(g);
+        if (images.get(k) != null)
+            return alphaForKey(k);
+        return alphaForKey(id(g) + "_0");
+    }
+
+    static int alphaUrl(String url) {
+        return url == null || url.isEmpty() ? 255 : alphaForKey(urlKey(url));
+    }
+
+    static boolean loading(Game g) {
+        if (g == null || get(g) != null)
+            return false;
+        String k = key(g);
+        Long net = requests.get(k + "_net");
+        if (net != null && net == Long.MAX_VALUE)
+            return true;
+        Long loc = requests.get(k + "_local");
+        return loc != null && loc == Long.MAX_VALUE;
+    }
+
+    static boolean loadingUrl(String url) {
+        if (url == null || url.isEmpty() || getUrl(url) != null)
+            return false;
+        Long t = requests.get(urlKey(url) + "_url");
+        return t != null && t == Long.MAX_VALUE;
+    }
     static URI validate(String link) throws Exception {
         URI u = https(link);
         if (BlueRoms.picture(link) || BlueRoms.screenshot(link))
@@ -148,7 +311,7 @@ final class Media {
                         store(m, k, b);
                     }
                     if (b != null) {
-                        images.put(k, b);
+                        recordLoaded(k, b);
                         m.ui.post(() -> redraw(m));
                         requests.remove(task);
                         return;
@@ -203,7 +366,7 @@ final class Media {
                         store(m, k, b);
                     }
                     if (b != null) {
-                        images.put(k, b);
+                        recordLoaded(k, b);
                         m.ui.post(() -> {
                             if (Main.live == m && onReady != null)
                                 onReady.run();

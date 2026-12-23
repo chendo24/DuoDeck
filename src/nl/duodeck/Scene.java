@@ -334,6 +334,101 @@ final class Scene {
         r.inset(-s * b.getWidth() / 2, -s * b.getHeight() / 2);
         return r;
     }
+    static RectF fillCrop(Bitmap b, RectF box) {
+        float s = Math.max(box.width() / b.getWidth(), box.height() / b.getHeight());
+        RectF r = new RectF(box.centerX(), box.centerY(), box.centerX(), box.centerY());
+        r.inset(-s * b.getWidth() / 2, -s * b.getHeight() / 2);
+        return r;
+    }
+    /** Subtle diagonal glass shimmer while artwork is actively downloading. */
+    static void shimmer(Canvas c, RectF box) {
+        if (!Motion.enabled())
+            return;
+        float phase = (android.os.SystemClock.uptimeMillis() % 1350L) / 1350f;
+        float sweep = box.width() * 1.9f;
+        float cx = box.left - box.width() * 0.45f + sweep * phase;
+        float band = Math.max(18f, box.width() * 0.34f);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setShader(new LinearGradient(cx - band, box.top, cx + band, box.bottom,
+                new int[] {0x00ffffff, 0x1cffffff, 0x00ffffff},
+                new float[] {0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+        c.drawRect(box, p);
+    }
+    /**
+     * AAA store artwork stage: eliminates ugly flat letterbox sidebars across mixed box-art shapes.
+     * Close aspect matches fill edge-to-edge; taller/wider boxes float on a creamy Gaussian-blurred
+     * ambient cover backdrop with soft drop shadow, rounded corners and a subtle glass rim.
+     */
+    static void drawArt(Canvas c, Bitmap cover, Bitmap ambient, String system, RectF bay,
+            float insetFrac, int alpha, boolean loading, boolean bottomScrim) {
+        c.save();
+        c.clipRect(bay);
+        int tone = systemColor(system);
+        // Base console-tinted dark stage (visible while fading in or on cartridge fallback)
+        c.drawRect(bay, gradient(bay.left, bay.top, bay.right, bay.bottom,
+                mix(0xff131b2e, tone, .34f), mix(0xff090d18, tone, .18f)));
+        if (cover == null) {
+            // Soft centered radial spotlight behind retro cartridge
+            Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
+            glow.setShader(new RadialGradient(bay.centerX(), bay.centerY(),
+                    Math.max(10f, Math.max(bay.width(), bay.height()) * .62f),
+                    (0x38 << 24) | (mix(tone, WHITE, .22f) & 0x00ffffff), 0x00000000,
+                    Shader.TileMode.CLAMP));
+            c.drawRect(bay, glow);
+            if (loading)
+                shimmer(c, bay);
+            cartridge(c, system, bay.centerX(), bay.centerY(),
+                    Math.min(Math.min(bay.width(), bay.height()) * .72f, 44f));
+            c.restore();
+            return;
+        }
+        Paint imgPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        if (alpha < 255)
+            imgPaint.setAlpha(alpha);
+        float cw = Math.max(1f, cover.getWidth()), ch = Math.max(1f, cover.getHeight());
+        float bw = Math.max(1f, bay.width()), bh = Math.max(1f, bay.height());
+        float ratioDiff = Math.max((cw / ch) / (bw / bh), (bw / bh) / (cw / ch));
+        if (ratioDiff <= 1.12f) {
+            // Virtually identical aspect ratio: crisp edge-to-edge full-bleed cover with zero text cropped!
+            RectF dst = fillCrop(cover, bay);
+            c.drawBitmap(cover, null, dst, imgPaint);
+            // Subtle top specular sheen so cover feels glossy and crisp
+            c.drawRect(bay.left, bay.top, bay.right, bay.top + bh * .20f,
+                    gradient(0, bay.top, 0, bay.top + bh * .20f, 0x22ffffff, 0x00ffffff));
+        } else {
+            // Layer 1: Creamy full-bleed Gaussian-blurred ambient cover bokeh backdrop
+            Bitmap bg = ambient != null ? ambient : cover;
+            RectF bgDst = fillCrop(bg, bay);
+            c.drawBitmap(bg, null, bgDst, imgPaint);
+            // Layer 2: Soft atmospheric depth scrim so the crisp box art leaps forward
+            c.drawRect(bay, gradient(0, bay.top, 0, bay.bottom, 0x36080c16, 0x6c080c16));
+            // Layer 3: Crisp floating full box art with rounded corners, soft shadow and glass rim
+            float padX = Math.max(4.5f, bw * Math.max(insetFrac, .052f));
+            float padY = Math.max(4.5f, bh * Math.max(insetFrac, .056f));
+            RectF inner = new RectF(bay.left + padX, bay.top + padY, bay.right - padX, bay.bottom - padY);
+            RectF photo = fit(cover, inner);
+            float artR = Math.max(3.5f, Math.min(7.5f, Math.min(photo.width(), photo.height()) * .085f));
+            if (alpha > 40)
+                shadow(c, photo, artR, Math.max(1.8f, bh * .026f),
+                        (Math.round(0x88 * (alpha / 255f)) << 24));
+            c.save();
+            Path artClip = new Path();
+            artClip.addRoundRect(photo, artR, artR, Path.Direction.CW);
+            c.clipPath(artClip);
+            c.drawBitmap(cover, null, photo, imgPaint);
+            // Subtle top glossy highlight on the game case itself
+            c.drawRect(photo.left, photo.top, photo.right, photo.top + photo.height() * .16f,
+                    gradient(0, photo.top, 0, photo.top + photo.height() * .16f, 0x26ffffff, 0x00ffffff));
+            c.restore();
+            stroke(c, photo, artR, .95f, (Math.round(0x52 * (alpha / 255f)) << 24) | 0x00ffffff);
+        }
+        if (bottomScrim) {
+            float sh = Math.min(20f, bh * .24f);
+            c.drawRect(bay.left, bay.bottom - sh, bay.right, bay.bottom,
+                    gradient(0, bay.bottom - sh, 0, bay.bottom, 0x00080c16, 0x52080c16));
+        }
+        c.restore();
+    }
     static void text(Canvas c, String label, float x, float y, float size, float width, int color,
             Typeface font, boolean center) {
         TextPaint t = new TextPaint(1);
@@ -395,23 +490,18 @@ final class Scene {
         c.save();
         c.translate(dst.left, dst.top);
         c.scale(dst.width() / 100, dst.height() / 100);
-        int a = accent(g);
         Path path = new Path();
         path.addRoundRect(0, 0, 100, 100, 20, 20, Path.Direction.CW);
         c.clipPath(path);
         Bitmap b = Media.get(g);
-        // Cinematic dark art bay tinted in the console's signature hardware color.
-        c.drawRect(0, 0, 100, 100,
-                gradient(0, 0, 0, 72, mix(0xff101626, a, .42f), mix(0xff090d18, a, .24f)));
         if (b != null) {
-            RectF photo = fit(b, new RectF(4, 4, 96, 66));
-            shadow(c, photo, 4, 2.2f, 0x80000000);
-            c.drawBitmap(b, null, photo, bitmapPaint);
+            drawArt(c, b, Media.ambient(g), g.system, new RectF(0, 0, 100, 69), .055f,
+                    Media.alpha(g), false, true);
             c.drawRect(0, 69, 100, 100, fill(surface));
             c.drawRect(0, 69, 100, 70.2f, fill(border));
             lines(c, displayTitle(g), 50, 84.5f, 86, 28, 13.5f, 2, ink, black);
         } else {
-            cartridge(c, g.system, 50, 34, 42);
+            drawArt(c, null, null, g.system, new RectF(0, 0, 100, 62), .06f, 255, Media.loading(g), false);
             c.drawRect(0, 62, 100, 100, fill(surface));
             c.drawRect(0, 62, 100, 63.2f, fill(border));
             lines(c, displayTitle(g), 50, 81, 86, 32, 13.5f, 2, ink, black);
@@ -581,6 +671,10 @@ final class Scene {
         c.restore();
     }
     static void viewToggle(Canvas c, RectF box, boolean list, boolean onHeader) {
+        viewToggle(c, box, list ? 1f : 0f, onHeader);
+    }
+    static void viewToggle(Canvas c, RectF box, float pos, boolean onHeader) {
+        float t = Math.max(0f, Math.min(1f, pos));
         float r = Math.min(11f, box.height() * .38f);
         int bg = onHeader ? (night ? 0xff1b2438 : 0x26ffffff) : surface;
         int st = onHeader ? (night ? 0xff2b3854 : 0x44ffffff) : border;
@@ -588,15 +682,16 @@ final class Scene {
         stroke(c, box, r, 1f, st);
         float pad = 2.5f;
         float half = box.width() * .5f;
-        RectF active = new RectF(list ? box.left + half + 1f : box.left + pad, box.top + pad,
-                list ? box.right - pad : box.left + half - 1f, box.bottom - pad);
+        float pillW = half - pad - 1f;
+        float leftX = box.left + pad + t * (half - 1.5f);
+        RectF active = new RectF(leftX, box.top + pad, leftX + pillW, box.bottom - pad);
         int activeBg = onHeader ? (night ? SEA : WHITE) : SEA;
         c.drawRoundRect(active, Math.max(4f, r - 2.5f), Math.max(4f, r - 2.5f), fill(activeBg));
         float iconS = Math.min(14.5f, box.height() * .50f);
         int activeFg = onHeader ? (night ? WHITE : SEA) : WHITE;
         int idleFg = onHeader ? (night ? soft : 0xd8ffffff) : soft;
-        icon(c, "grid", box.left + half * .5f, box.centerY(), iconS, list ? idleFg : activeFg);
-        icon(c, "list", box.left + half * 1.5f, box.centerY(), iconS, list ? activeFg : idleFg);
+        icon(c, "grid", box.left + half * .5f, box.centerY(), iconS, mix(activeFg, idleFg, t));
+        icon(c, "list", box.left + half * 1.5f, box.centerY(), iconS, mix(idleFg, activeFg, t));
     }
     static void listCard(Canvas c, Main m, Game g, RectF frame, boolean hot, boolean available) {
         float h = frame.height(), r = Math.min(12f, h * .22f);
@@ -621,24 +716,15 @@ final class Scene {
         float pad = Math.max(5f, h * .10f);
         float artS = h - pad * 2f;
         RectF art = new RectF(frame.left + pad, frame.top + pad, frame.left + pad + artS, frame.bottom - pad);
-        float ar = Math.min(8f, artS * .18f);
+        float ar = Math.min(9f, artS * .19f);
         c.save();
         Path clip = new Path();
         clip.addRoundRect(art, ar, ar, Path.Direction.CW);
         c.clipPath(clip);
-        c.drawRect(art, gradient(art.left, art.top, art.right, art.bottom,
-                mix(0xff101626, tone, .42f), mix(0xff090d18, tone, .24f)));
         Bitmap cover = Media.get(g);
-        if (cover != null) {
-            RectF inner = new RectF(art);
-            inner.inset(2f, 2f);
-            RectF photo = fit(cover, inner);
-            c.drawBitmap(cover, null, photo, bitmapPaint);
-        } else {
-            cartridge(c, g.system, art.centerX(), art.centerY(), artS * .68f);
-        }
+        drawArt(c, cover, Media.ambient(g), g.system, art, .05f, Media.alpha(g), Media.loading(g), false);
         c.restore();
-        stroke(c, art, ar, .9f, border);
+        stroke(c, art, ar, .9f, night ? 0x33ffffff : border);
 
         // Right-side indicators (chevron, score pill, saved, fav)
         float rightCursor = frame.right - 10f;

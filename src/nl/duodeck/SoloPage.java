@@ -89,6 +89,7 @@ final class SoloPage extends LinearLayout {
             if (m.current == d && d.isShowing())
                 d.cancel();
         });
+        Motion.pressable(back, .95f);
         back.setFocusable(false);
         back.setContentDescription(d.getButton(-2).getText());
         back.setText((m.controls.pad ? "B   " : "‹   ") + d.getButton(-2).getText());
@@ -128,11 +129,13 @@ final class SoloPage extends LinearLayout {
             }
         });
         more.setFocusable(false);
+        Motion.pressable(more, .95f);
         bar.addView(more, ui.dp(88), ui.dp(48));
         fav = game ? ui.label("", black, 20, 0xffe11d48) : null;
         if (fav != null) {
             fav.setGravity(Gravity.CENTER);
             fav.setFocusable(false);
+            Motion.pressable(fav, .91f);
             fav.setBackground(ui.shape(0x26ffffff, 14, 0x44ffffff));
             fav.setOnClickListener(v -> {
                 if (m.current == dialog && m.currentGame != null) {
@@ -154,8 +157,11 @@ final class SoloPage extends LinearLayout {
         original.setVisibility(GONE);
         list.setSelector(android.R.color.transparent);
         list.setDivider(null);
-        list.setPadding(0, ui.dp(game ? 12 : 16), 0, ui.dp(16));
+        list.setPadding(0, ui.dp(game ? 12 : 16), 0, ui.dp(18));
         list.setClipToPadding(false);
+        list.setVerticalFadingEdgeEnabled(true);
+        list.setFadingEdgeLength(ui.dp(24));
+        list.setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
         detail = game ? new StoreDetail(owner) : null;
         if (detail != null)
             list.addFooterView(detail, null, false);
@@ -167,9 +173,19 @@ final class SoloPage extends LinearLayout {
             }
         });
         list.setOnScrollListener(new AbsListView.OnScrollListener() {
+            boolean wasTop, wasBot;
             public void onScrollStateChanged(AbsListView view, int state) {}
             public void onScroll(AbsListView view, int start, int count, int total) {
                 if (count < 1 || view.getHeight() == 0)
+                    return;
+                boolean canUp = view.canScrollVertically(-1);
+                boolean canDown = view.canScrollVertically(1);
+                if (canUp != wasTop || canDown != wasBot) {
+                    wasTop = canUp;
+                    wasBot = canDown;
+                    SoloPage.this.invalidate();
+                }
+                if (game)
                     return;
                 boolean partial = view.getChildAt(count - 1).getBottom() > view.getHeight();
                 boolean further = start + count < total || partial;
@@ -223,8 +239,10 @@ final class SoloPage extends LinearLayout {
     void positionActions(boolean handheld, int width) {
         phone = handheld;
         LinearLayout owner = (LinearLayout) back.getParent();
-        owner.removeView(back);
-        owner.removeView(more);
+        if (owner != null)
+            owner.removeView(back);
+        if (more.getParent() instanceof ViewGroup)
+            ((ViewGroup) more.getParent()).removeView(more);
         thumb.setVisibility(phone ? VISIBLE : GONE);
         String action = dialog.getButton(-2).getText().toString();
         int buttonHeight = ui.dp(48);
@@ -232,16 +250,24 @@ final class SoloPage extends LinearLayout {
         if (phone) {
             thumb.getLayoutParams().width = width;
             thumb.addView(back, new LayoutParams(0, buttonHeight, 1));
-            LayoutParams params = new LayoutParams(ui.dp(108), buttonHeight);
-            params.leftMargin = ui.dp(9);
-            thumb.addView(more, params);
+            if (!game) {
+                LayoutParams params = new LayoutParams(ui.dp(108), buttonHeight);
+                params.leftMargin = ui.dp(9);
+                thumb.addView(more, params);
+            } else {
+                more.setVisibility(GONE);
+            }
             if (!m.controls.pad && "Terug".equals(action) && m.nav.page != null && m.nav.page.parent == null)
                 action = "Terug naar de winkel";
         } else {
             bar.addView(back, 0, new LayoutParams(ui.dp(action.length() > 5 ? 119 : 100), buttonHeight));
-            LayoutParams moreLp = new LayoutParams(ui.dp(88), buttonHeight);
-            moreLp.leftMargin = ui.dp(8);
-            bar.addView(more, moreLp);
+            if (!game) {
+                LayoutParams moreLp = new LayoutParams(ui.dp(88), buttonHeight);
+                moreLp.leftMargin = ui.dp(8);
+                bar.addView(more, moreLp);
+            } else {
+                more.setVisibility(GONE);
+            }
         }
         back.setText((m.controls.pad ? "B   " : "‹   ") + action);
         back.setContentDescription(action);
@@ -365,10 +391,23 @@ final class SoloPage extends LinearLayout {
         if (game) {
             int tone = accent(m.currentGame);
             float heroBottom = getPaddingTop() + bar.getHeight() + (summary != null ? summary.getHeight() : 0) + ui.dp(6);
-            c.drawRect(0, 0, w, heroBottom, gradient(0, 0, w, heroBottom,
-                    mix(0xff111728, tone, .42f),
-                    mix(0xff0a0f1c, tone, .22f)));
-            scanlines(c, 0, 0, w, heroBottom, Math.max(3f, ui.dp(3)), 0x18000000);
+            Bitmap amb = Media.ambient(m.currentGame);
+            if (amb != null) {
+                c.save();
+                c.clipRect(0, 0, w, heroBottom);
+                RectF heroBox = new RectF(0, 0, w, heroBottom);
+                c.drawBitmap(amb, null, fillCrop(amb, heroBox), bitmapPaint);
+                // Atmospheric dark console-tinted scrim so white typography & cover pop
+                c.drawRect(0, 0, w, heroBottom, gradient(0, 0, 0, heroBottom,
+                        (0xb4 << 24) | (mix(0xff0b1020, tone, .34f) & 0x00ffffff),
+                        (0xde << 24) | (mix(0xff070b16, tone, .22f) & 0x00ffffff)));
+                c.restore();
+            } else {
+                c.drawRect(0, 0, w, heroBottom, gradient(0, 0, w, heroBottom,
+                        mix(0xff111728, tone, .42f),
+                        mix(0xff0a0f1c, tone, .22f)));
+            }
+            scanlines(c, 0, 0, w, heroBottom, Math.max(3f, ui.dp(3)), 0x12000000);
             famicomStripe(c, 0, heroBottom - ui.dp(3), w, ui.dp(3));
         } else {
             float headBottom = getPaddingTop() + bar.getHeight();
@@ -382,6 +421,17 @@ final class SoloPage extends LinearLayout {
             float barTop = thumb.getTop();
             c.drawRect(0, barTop, w, h, fill(surface));
             c.drawRect(0, barTop, w, barTop + ui.dp(1), fill(border));
+        }
+    }
+    @Override
+    protected void dispatchDraw(Canvas c) {
+        super.dispatchDraw(c);
+        int w = getWidth();
+        if (list != null && list.getHeight() > 0) {
+            if (list.canScrollVertically(-1))
+                Motion.drawEdgeShadow(c, 0, list.getTop(), w, ui.dp(9), true, .85f, night);
+            if (phone && thumb.getVisibility() == VISIBLE && list.canScrollVertically(1))
+                Motion.drawEdgeShadow(c, 0, thumb.getTop() - ui.dp(9), w, ui.dp(9), false, .85f, night);
         }
     }
     // The A badge follows the actual native ListView selection, never an inferred first action.
@@ -457,6 +507,7 @@ final class SoloPage extends LinearLayout {
             bg.addState(new int[] {android.R.attr.state_selected}, ui.shape(baseCol, 14, GOLD));
             bg.addState(new int[0], ui.shape(baseCol, 14, 0));
             cta.setBackground(bg);
+            Motion.pressable(cta, .97f);
 
             View glyph = new View(m) {
                 protected void onDraw(Canvas c) {

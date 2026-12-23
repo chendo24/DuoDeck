@@ -4,6 +4,7 @@ import static nl.duodeck.Scene.*;
 
 import android.content.Context;
 import android.graphics.*;
+import android.os.SystemClock;
 import android.view.*;
 import android.widget.*;
 import java.util.*;
@@ -27,7 +28,92 @@ final class DeckView extends FrameLayout {
     final String[] names = {"Home", "Systemen", "Favorieten", "Downloads", "Instellingen"};
     final int[] colors = {0xffd91e2a, 0xff0f9d6e, 0xffe11d48, 0xff6d5bd0, 0xff3b4a66};
     float downX, downY;
-    boolean swiping, hasBanner;
+    boolean swiping, hasBanner, needsFrame;
+    // Fluid M3 animations: page slide, view-toggle pill glide, and smooth focus cursor
+    float pageSlideFrom, toggleFrom, toggleTo;
+    long pageSlideAt, toggleAt, focusFrameMs;
+    float focusX, focusY, focusW, focusH;
+    boolean focusReady;
+    static final int PAGE_SLIDE_MS = 230, TOGGLE_MS = 200;
+
+    void animateToggle(boolean toList) {
+        float cur = togglePos();
+        toggleFrom = cur;
+        toggleTo = toList ? 1f : 0f;
+        toggleAt = SystemClock.uptimeMillis();
+        invalidate();
+    }
+    float togglePos() {
+        float target = m.listView() ? 1f : 0f;
+        if (!Motion.enabled() || toggleAt == 0)
+            return target;
+        long dt = SystemClock.uptimeMillis() - toggleAt;
+        if (dt >= TOGGLE_MS) {
+            toggleAt = 0;
+            return target;
+        }
+        needsFrame = true;
+        return toggleFrom + (toggleTo - toggleFrom) * Motion.emphasized(dt / (float) TOGGLE_MS);
+    }
+    void startPageSlide(int dir) {
+        if (!Motion.enabled() || dir == 0)
+            return;
+        pageSlideFrom = dir > 0 ? 44f : -44f;
+        pageSlideAt = SystemClock.uptimeMillis();
+        focusReady = false;
+    }
+    float pageSlideX() {
+        if (!Motion.enabled() || pageSlideAt == 0)
+            return 0f;
+        long dt = SystemClock.uptimeMillis() - pageSlideAt;
+        if (dt >= PAGE_SLIDE_MS) {
+            pageSlideAt = 0;
+            return 0f;
+        }
+        needsFrame = true;
+        return pageSlideFrom * (1f - Motion.emphasized(dt / (float) PAGE_SLIDE_MS));
+    }
+    int pageSlideAlpha() {
+        if (!Motion.enabled() || pageSlideAt == 0)
+            return 255;
+        long dt = SystemClock.uptimeMillis() - pageSlideAt;
+        if (dt >= PAGE_SLIDE_MS)
+            return 255;
+        return Math.round(255f * (0.58f + 0.42f * Motion.easeOutCubic(dt / (float) PAGE_SLIDE_MS)));
+    }
+    void resetFocusRing() {
+        focusReady = false;
+    }
+    void drawAnimatedFocus(Canvas c, float tx, float ty, float tw, float th, float r) {
+        long now = SystemClock.uptimeMillis();
+        if (!Motion.enabled() || !focusReady) {
+            focusX = tx;
+            focusY = ty;
+            focusW = tw;
+            focusH = th;
+            focusReady = true;
+            focusFrameMs = now;
+        } else {
+            float dt = Math.max(0.001f, Math.min(0.064f, (now - focusFrameMs) / 1000f));
+            focusFrameMs = now;
+            float k = 1f - (float) Math.exp(-dt * 22f);
+            focusX += (tx - focusX) * k;
+            focusY += (ty - focusY) * k;
+            focusW += (tw - focusW) * k;
+            focusH += (th - focusH) * k;
+            if (Math.abs(tx - focusX) + Math.abs(ty - focusY) + Math.abs(tw - focusW) > 0.4f)
+                needsFrame = true;
+            else {
+                focusX = tx;
+                focusY = ty;
+                focusW = tw;
+                focusH = th;
+            }
+        }
+        RectF dst = new RectF(focusX - focusW / 2, focusY - focusH / 2,
+                focusX + focusW / 2, focusY + focusH / 2);
+        ring(c, dst, r);
+    }
     DeckView(Context c, Main m, boolean secondary) {
         super(c);
         this.m = m;
@@ -162,10 +248,14 @@ final class DeckView extends FrameLayout {
     void selection(boolean scroll) {
         if (mode < 0)
             return;
-        if (first != page() * per()) {
-            first = page() * per();
-            if (!mobile())
+        int nextFirst = page() * per();
+        if (first != nextFirst) {
+            int dir = nextFirst > first ? 1 : -1;
+            first = nextFirst;
+            if (!mobile()) {
+                startPageSlide(dir);
                 buttons();
+            }
         }
         if (mobile()) {
             if (solo.phone != null) {
@@ -220,7 +310,9 @@ final class DeckView extends FrameLayout {
         if (split && mode == 1 && (m.current.getListView() != null || secondary)) {
             if (!(getChildAt(0) instanceof ContextCard) || ((ContextCard) getChildAt(0)).d != m.current) {
                 removeAllViews();
-                addView(new ContextCard(getContext(), m), -1, -1);
+                ContextCard card = new ContextCard(getContext(), m);
+                addView(card, -1, -1);
+                Motion.enterSubtle(card, 10f);
             }
             return;
         }
@@ -230,7 +322,9 @@ final class DeckView extends FrameLayout {
             solo.phone.snapshot();
         removeAllViews();
         if (companion) {
-            addView(new Remote(getContext(), m.current), -1, -1);
+            Remote rem = new Remote(getContext(), m.current);
+            addView(rem, -1, -1);
+            Motion.enterSubtle(rem, 12f);
             return;
         }
         if (mode == 0) {
@@ -305,9 +399,9 @@ final class DeckView extends FrameLayout {
             return true;
         });
         if (mode == 0 && !m.controls.pad) {
-            android.graphics.drawable.GradientDrawable mask = m.sheets.shape(WHITE, 22, 0);
+            android.graphics.drawable.GradientDrawable mask = m.sheets.shape(WHITE, 14, 0);
             slot.setBackground(new android.graphics.drawable.RippleDrawable(
-                    android.content.res.ColorStateList.valueOf(0x5922cda7), null, mask));
+                    android.content.res.ColorStateList.valueOf(0x36e60012), null, mask));
         }
     }
     @Override
@@ -354,6 +448,7 @@ final class DeckView extends FrameLayout {
     protected void onDraw(Canvas c) {
         if (mode < 0)
             return;
+        needsFrame = false;
         // Full-bleed edge-to-edge background covering cutout and gesture areas with zero letterbox bars.
         int fullW = getWidth(), fullH = getHeight();
         if (mode == 0) {
@@ -391,6 +486,8 @@ final class DeckView extends FrameLayout {
             float w = oldW / s, h = oldH / s;
             Showcase.backdrop(c, m.game(), w, h, slim);
             Showcase.draw(c, m, m.game(), w, h, 1, slim);
+            if (m.game() != null && (Media.alpha(m.game()) < 255 || Media.loading(m.game())))
+                needsFrame = true;
         } else {
             c.scale(scale, scale);
             c.clipRect(0, 0, width, height);
@@ -400,6 +497,33 @@ final class DeckView extends FrameLayout {
                 paintGrid(c);
         }
         c.restore();
+        if (needsFrame && Motion.enabled())
+            postInvalidateOnAnimation();
+    }
+    @Override
+    protected void dispatchDraw(Canvas c) {
+        super.dispatchDraw(c);
+        // Silky dynamic top & bottom edge fades over scrolling TouchShelf — eliminates hard cut-offs!
+        if (mode == 0 && solo.scroll && solo.phone != null && solo.phone.getParent() == this
+                && !m.rows.isEmpty()) {
+            float density = getResources().getDisplayMetrics().density;
+            int fullW = getWidth(), fullH = getHeight();
+            float shelfTop = getPaddingTop() + solo.top * scale;
+            float dockTop = fullH - getPaddingBottom() - 82f * scale;
+            int scrollPx = solo.phone.scrollOffsetPx();
+            float topStrength = Math.min(1f, scrollPx / (26f * density));
+            if (topStrength > 0.01f) {
+                int topCol = night ? 0xff0a0e18 : 0xfff1ede4;
+                Motion.drawEdgeFade(c, 0, shelfTop - 1f, fullW, 22f * density, topCol, true, topStrength);
+                Motion.drawEdgeShadow(c, 0, shelfTop, fullW, 6f * density, true, topStrength * .65f, night);
+            }
+            if (solo.phone.canScrollDown()) {
+                int botCol = night ? 0xff0d1220 : 0xffebe6dc;
+                float fadeH = 26f * density;
+                Motion.drawEdgeFade(c, 0, dockTop - fadeH, fullW, fadeH, botCol, false, .94f);
+                Motion.drawEdgeShadow(c, 0, dockTop - 8f * density, fullW, 8f * density, false, .85f, night);
+            }
+        }
     }
     void paintGrid(Canvas c) {
         int a = accent(m.game());
@@ -458,7 +582,7 @@ final class DeckView extends FrameLayout {
                 c.drawRoundRect(searchBtn, 11, 11, fill(night ? 0xff1b2438 : 0x26ffffff));
                 stroke(c, searchBtn, 11, 1f, night ? 0xff2b3854 : 0x44ffffff);
                 icon(c, "search", 205, 24.5f, 15, night ? tint : WHITE);
-                viewToggle(c, new RectF(228, 9, 286, 40), listProfile, true);
+                viewToggle(c, new RectF(228, 9, 286, 40), togglePos(), true);
                 int total = m.rows.size();
                 int pages = (total + per() - 1) / per();
                 float srcLeft = width - 96;
@@ -481,19 +605,56 @@ final class DeckView extends FrameLayout {
                 text(c, "Bronnen", srcLeft + 51, 24.5f, 11.8f, 54, WHITE, black, true);
             }
         }
+        float slideX = pageSlideX();
+        int slideAlpha = pageSlideAlpha();
+        int layer = slideAlpha < 255
+                ? c.saveLayerAlpha(0, top - 12, width, dockY - 34, slideAlpha) : c.save();
+        if (slideX != 0f)
+            c.translate(slideX, 0);
+        int hotIdx = -1;
+        float hotX = 0, hotY = 0;
         for (int i = first; i < Math.min(m.rows.size(), first + per()); i++) {
             int pos = i - first;
             float x = startX() + (pos % cols + .5f) * colStep;
             float y = startY() + (pos / cols + .5f) * rowStep;
             Game g = m.rows.get(i).first();
             boolean hot = m.focus < 0 && m.index == i;
+            if (hot) {
+                hotIdx = i;
+                hotX = x;
+                hotY = y;
+                continue;
+            }
             if (listProfile) {
                 RectF dst = new RectF(x - cardW / 2, y - cardH / 2, x + cardW / 2, y + cardH / 2);
-                listCard(c, m, g, dst, hot, m.rows.get(i).available());
+                listCard(c, m, g, dst, false, m.rows.get(i).available());
+                if (Media.alpha(g) < 255 || Media.loading(g))
+                    needsFrame = true;
             } else {
-                solo.card(c, g, x, y, hot, m.rows.get(i).available(), cardW, cardH);
+                solo.card(c, g, x, y, false, m.rows.get(i).available(), cardW, cardH);
             }
         }
+        if (hotIdx >= 0) {
+            Game hg = m.rows.get(hotIdx).first();
+            float r = listProfile ? Math.min(12f, cardH * .22f)
+                    : Math.min(12f, Math.min(cardW, cardH) * .12f);
+            drawAnimatedFocus(c, hotX, hotY, cardW, cardH, r);
+            c.save();
+            if (!listProfile && Motion.enabled())
+                c.scale(1.024f, 1.024f, hotX, hotY);
+            if (listProfile) {
+                RectF dst = new RectF(hotX - cardW / 2, hotY - cardH / 2, hotX + cardW / 2, hotY + cardH / 2);
+                listCard(c, m, hg, dst, true, m.rows.get(hotIdx).available());
+                if (Media.alpha(hg) < 255 || Media.loading(hg))
+                    needsFrame = true;
+            } else {
+                solo.card(c, hg, hotX, hotY, true, m.rows.get(hotIdx).available(), cardW, cardH);
+            }
+            c.restore();
+        } else {
+            resetFocusRing();
+        }
+        c.restoreToCount(layer);
         if (m.rows.isEmpty())
             empty(c);
         dock(c);

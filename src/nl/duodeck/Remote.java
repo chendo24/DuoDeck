@@ -121,6 +121,9 @@ final class Remote extends FrameLayout {
             choices.setDividerHeight(dp(8));
             choices.setPadding(0, dp(2), 0, dp(8));
             choices.setClipToPadding(false);
+            choices.setVerticalFadingEdgeEnabled(true);
+            choices.setFadingEdgeLength(dp(22));
+            choices.setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
             choices.post(() -> {
                 if (adapter != null)
                     adapter.notifyDataSetChanged();
@@ -505,6 +508,7 @@ final class Remote extends FrameLayout {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(48), 1);
         p.setMargins(dp(5), 0, dp(5), 0);
         row.addView(v, p);
+        Motion.pressable(v, .95f);
         v.setOnClickListener(x -> {
             if (valid())
                 action.run();
