@@ -141,7 +141,10 @@ final class StoreDetail extends LinearLayout {
         else if (d != null && d.covers.size() > 1)
             gallery.addAll(d.covers);
         if (!gallery.isEmpty()) {
-            addHeading(galleryTitle, String.valueOf(gallery.size()));
+            String galBadge = m.controls.pad
+                    ? gallery.size() + "  ·  " + m.controls.mediaLabel() + " Volledig scherm"
+                    : String.valueOf(gallery.size());
+            addHeading(galleryTitle, galBadge);
             HorizontalScrollView hs = new HorizontalScrollView(m);
             hs.setHorizontalScrollBarEnabled(false);
             hs.setHorizontalFadingEdgeEnabled(false);

@@ -54,6 +54,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     Sheets sheets;
     SoundEngine sound;
     Downloads downloadsMgr;
+    Library libraryMgr;
+    GameInfo gameInfoMgr;
     final Nav nav = new Nav(this);
     final Controls controls = new Controls(this);
     final Browser browser = new Browser(this);
@@ -936,6 +938,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
                     if (downloadsMgr != null && downloadsMgr.visible() && downloadsMgr.collapseIfExpanded())
                         return true;
+                    if (libraryMgr != null && libraryMgr.visible() && libraryMgr.collapseIfExpanded())
+                        return true;
                     playSfx(SoundEngine.BACK);
                     dlg.cancel();
                 }
@@ -944,6 +948,38 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             if (dual() && second != null && second.getChildAt(0) instanceof Remote) {
                 if (((Remote) second.getChildAt(0)).handleKey(event))
                     return true;
+            }
+            // Universal in-dialog shortcuts matching every on-screen button hint (Duo + Single-Screen)!
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                if (libraryMgr != null && libraryMgr.visible()
+                        && (code == KeyEvent.KEYCODE_BUTTON_L1 || code == KeyEvent.KEYCODE_BUTTON_R1)) {
+                    libraryMgr.cycleSystem(code == KeyEvent.KEYCODE_BUTTON_L1 ? -1 : 1);
+                    return true;
+                }
+                if (gameInfoMgr != null && gameInfoMgr.visible()) {
+                    if (code == KeyEvent.KEYCODE_BUTTON_L1 || code == KeyEvent.KEYCODE_BUTTON_R1) {
+                        gameInfoMgr.stepPhoto(code == KeyEvent.KEYCODE_BUTTON_L1 ? -1 : 1);
+                        return true;
+                    }
+                    if (controls.isMediaKey(code)) {
+                        gameInfoMgr.openLightbox();
+                        return true;
+                    }
+                    if (controls.isFavKey(code)) {
+                        gameInfoMgr.toggleFavorite();
+                        return true;
+                    }
+                }
+                if (store != null && store.visible()) {
+                    if (controls.isFavKey(code)) {
+                        store.toggleFavorite();
+                        return true;
+                    }
+                    if (controls.isMediaKey(code)) {
+                        MediaLightbox.openForGame(this, currentGame);
+                        return true;
+                    }
+                }
             }
             if (DisplayChoice.key(this, d, code, event))
                 return true;
@@ -1851,8 +1887,31 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (store != null)
             store.refresh();
         primary.status();
+        if (primary != null && primary.getChildAt(0) instanceof ContextCard)
+            primary.getChildAt(0).invalidate();
         if (dual())
             second.status();
+    }
+    /** On Duo, live downloads show prominently in the top-screen header bar so bottom controls never vanish! */
+    String shelfBanner() {
+        if (!dual())
+            return banner();
+        if (!notice.isEmpty())
+            return notice;
+        if (browser.here() && browser.loading)
+            return "Titels voor " + filter + " laden…";
+        if (browser.here() && !browser.error.isEmpty())
+            return (browser.items.isEmpty() ? "Lijst niet geladen" : "Eerdere lijst") + "   ·   Opnieuw";
+        if (blueLoadingMore)
+            return "Volgende pagina laden…";
+        if (pending > 0)
+            return "Catalogi laden…   " + pending + " resterend";
+        if (!errors.isEmpty() && errors.keySet().stream().anyMatch(copies::containsKey))
+            return "Offline lijst · verversen nodig   ·   " + rows.size();
+        if (!errors.isEmpty())
+            return errors.size() == 1 ? "1 bron offline   ·   Details"
+                                      : "Bronmeldingen (" + errors.size() + ")   ·   Details";
+        return "";
     }
     String banner() {
         if (!notice.isEmpty())
@@ -2134,6 +2193,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (second != null && second.listShelf != null)
             second.listShelf.setSelectionFromTop(0, 0);
     }
+    void library() {
+        Library.open(this);
+    }
     void tool(int which) {
         focus = -1;
         topFocus = -1;
@@ -2146,9 +2208,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 platforms.browse("");
                 break;
             case 2:
-                changeFilter(filter.equals("★") ? "Alles" : "★");
+                library();
                 break;
             case 3:
+                changeFilter(filter.equals("★") ? "Alles" : "★");
+                break;
+            case 4:
                 downloads();
                 break;
             default:
@@ -2162,6 +2227,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void back() {
         if (current != null && current.isShowing()) {
             if (downloadsMgr != null && downloadsMgr.visible() && downloadsMgr.collapseIfExpanded())
+                return;
+            if (libraryMgr != null && libraryMgr.visible() && libraryMgr.collapseIfExpanded())
                 return;
             playSfx(SoundEngine.BACK);
             current.cancel();
@@ -2189,7 +2256,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             moveTaskToBack(true);
     }
     int topFocusSlots() {
-        if (!banner().isEmpty())
+        if (!shelfBanner().isEmpty())
             return 2;
         if (!query.isEmpty())
             return 3;
@@ -2209,7 +2276,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     void activateTopFocus() {
         int slot = topFocus;
-        if (!banner().isEmpty()) {
+        if (!shelfBanner().isEmpty()) {
             topFocus = -1;
             playSfx(SoundEngine.OPEN);
             if (slot == 0)
@@ -2331,8 +2398,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     } else if (index - index % activeShelf.cols + activeShelf.cols >= rows.size()
                             || !activeShelf.mobile()
                                     && index % activeShelf.per() >= activeShelf.per() - activeShelf.cols) {
+                        int maxTab = activeShelf.tools.length - 1;
                         focus = activeShelf.cols <= 1 ? 0
-                                : Math.min(4, Math.round(index % activeShelf.cols * 4f / (activeShelf.cols - 1)));
+                                : Math.min(maxTab, Math.round(index % activeShelf.cols * (float) maxTab / (activeShelf.cols - 1)));
                         playSfx(SoundEngine.MOVE);
                         pick(index, false);
                     } else {
@@ -2356,7 +2424,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     playSfx(SoundEngine.MOVE);
                     redrawShelves();
                 } else if (focus >= 0) {
-                    focus = Math.floorMod(focus + delta, 5);
+                    focus = Math.floorMod(focus + delta, activeShelf.tools.length);
                     playSfx(SoundEngine.MOVE);
                     pick(index, false);
                 } else if (rows.isEmpty()) {
@@ -2458,8 +2526,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
 
     int libraryPage = 0;
     boolean canLoadMoreBlue() {
-        return BlueRoms.enabled(this) > 0 && blueHasMore && !blueLoadingMore && pending == 0
-                && !blueLoaded.isEmpty();
+        return BlueRoms.enabled(this) > 0 && blueHasMore && !blueLoadingMore && !shiftPending
+                && pending == 0 && !blueLoaded.isEmpty() && blueLoaded.equals(blueState());
     }
     void loadMoreBlue() {
         if (!canLoadMoreBlue())
@@ -2602,14 +2670,14 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void settings() {
         String methodSub = DownloadMethod.label(DownloadMethod.current(prefs))
                 + (DownloadMethod.askOnDownload(prefs) ? " · vragen bij download" : "");
-        String cloudSub = DownloadMethod.linkedSummary(vault);
+        String tbSub = vault.has(Vault.ACCOUNT) ? links.status() : "Optioneel · Direct Turbo werkt direct";
         String mapSub = prefs.contains("map." + Systems.ROOT)
                 ? visibleActiveSystems().size() + " consoles"
                         + (freeSpaceLabel().isEmpty() ? "" : " · " + freeSpaceLabel())
                 : "Kies je ROM-map";
         page("Instellingen",
                 Arrays.asList("Downloadmethode\n" + methodSub,
-                        "Cloud-accounts\n" + cloudSub,
+                        "TorBox\n" + tbSub,
                         "Bronnen\n" + activeRomSummary(),
                         "Opslag en uitpakken\n" + mapSub,
                         "Beeld en bediening\n" + (dual() ? "Duo" : "Eén scherm")
@@ -2620,7 +2688,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     if (i == 0)
                         downloadMethodMenu();
                     if (i == 1)
-                        cloudAccountsMenu();
+                        account();
                     if (i == 2)
                         sourcesSettings();
                     if (i == 3)
@@ -2641,10 +2709,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             String extra = "";
             if (DownloadMethod.TORBOX.equals(mId))
                 extra = vault.has(Vault.ACCOUNT) ? " · Gekoppeld" : " · Nog koppelen";
-            else if (DownloadMethod.REAL_DEBRID.equals(mId))
-                extra = vault.has(Vault.REAL_DEBRID) ? " · Gekoppeld" : " · Nog koppelen";
-            else if (DownloadMethod.ALL_DEBRID.equals(mId))
-                extra = vault.has(Vault.ALL_DEBRID) ? " · Gekoppeld" : " · Nog koppelen";
             opts.add(DownloadMethod.label(mId) + (active ? "   ·   Actief" : "")
                     + "\n" + DownloadMethod.summary(mId) + extra);
             acts.add(() -> {
@@ -2654,21 +2718,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     account(this::downloadMethodMenu);
                     return;
                 }
-                if (DownloadMethod.REAL_DEBRID.equals(mId) && !vault.has(Vault.REAL_DEBRID)) {
-                    TorBoxSetup.openDebrid(this, "Real-Debrid", RealDebrid.TOKEN_URL,
-                            Vault.REAL_DEBRID, 0xff22a06b, this::downloadMethodMenu);
-                    return;
-                }
-                if (DownloadMethod.ALL_DEBRID.equals(mId) && !vault.has(Vault.ALL_DEBRID)) {
-                    TorBoxSetup.openDebrid(this, "AllDebrid", AllDebrid.KEY_URL,
-                            Vault.ALL_DEBRID, 0xffd97706, this::downloadMethodMenu);
-                    return;
-                }
                 downloadMethodMenu();
             });
         }
         opts.add("Methode kiezen bij downloaden   ·   " + (ask ? "Aan" : "Uit")
-                + "\n" + (ask ? "Kies per spel tussen Direct, TorBox, Real-Debrid of AllDebrid"
+                + "\n" + (ask ? "Kies per spel tussen Automatisch, Direct Turbo of TorBox"
                         : "Standaard gebruikt DuoShop je gekozen methode"));
         acts.add(() -> {
             boolean next = !DownloadMethod.askOnDownload(prefs);
@@ -2677,60 +2731,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             downloadMethodMenu();
         });
         page("Downloadmethode", opts, Collections.emptySet(), i -> acts.get(i).run(), this::downloadMethodMenu);
-    }
-    void cloudAccountsMenu() {
-        List<String> opts = new ArrayList<>();
-        List<Runnable> acts = new ArrayList<>();
-        opts.add("TorBox   ·   " + (vault.has(Vault.ACCOUNT) ? links.status() : "Koppelen")
-                + "\nCloud-debrid met cache, seeders en downloadslots");
-        acts.add(this::account);
-        opts.add("Real-Debrid   ·   " + (vault.has(Vault.REAL_DEBRID) ? "Gekoppeld" : "Koppelen")
-                + "\nGrootste torrent-cache · snel bij zeldzame ROM's");
-        acts.add(() -> debridAccountAction("Real-Debrid", RealDebrid.TOKEN_URL, Vault.REAL_DEBRID, 0xff22a06b));
-        opts.add("AllDebrid   ·   " + (vault.has(Vault.ALL_DEBRID) ? "Gekoppeld" : "Koppelen")
-                + "\nSnelle Europese cloud-cache voor magnets en links");
-        acts.add(() -> debridAccountAction("AllDebrid", AllDebrid.KEY_URL, Vault.ALL_DEBRID, 0xffd97706));
-        page("Cloud-accounts", opts, Collections.emptySet(), i -> acts.get(i).run(), this::cloudAccountsMenu);
-    }
-    void debridAccountAction(String name, String url, String vaultKey, int brandColor) {
-        if (!vault.has(vaultKey)) {
-            TorBoxSetup.openDebrid(this, name, url, vaultKey, brandColor, this::cloudAccountsMenu);
-            return;
-        }
-        menu(name + "   ·   Gekoppeld",
-                Arrays.asList("Account controleren", "Sleutel wijzigen", "Account loskoppelen"),
-                i -> {
-                    if (i == 0) {
-                        doWork(name + " controleren…", "Abonnement en geldigheid worden opgehaald", () -> {
-                            String k = vault.get(vaultKey);
-                            if (Vault.REAL_DEBRID.equals(vaultKey)) {
-                                RealDebrid.Account a = new RealDebrid(net, k).verify();
-                                return "Status:  Verbonden en gecontroleerd ✓\nAccount:  " + a.username
-                                        + (a.email.isEmpty() ? "" : "\nE-mail:  " + a.email)
-                                        + "\nAbonnement:  " + a.statusText();
-                            } else {
-                                AllDebrid.Account a = new AllDebrid(net, k).verify();
-                                return "Status:  Verbonden en gecontroleerd ✓\nAccount:  " + a.username
-                                        + (a.email.isEmpty() ? "" : "\nE-mail:  " + a.email)
-                                        + "\nAbonnement:  " + a.statusText();
-                            }
-                        }, details -> {
-                            playSfx(SoundEngine.FAV_ON);
-                            confirm(name + " gecontroleerd ✓", details, "OK", this::cloudAccountsMenu);
-                        });
-                    } else if (i == 1) {
-                        TorBoxSetup.openDebrid(this, name, url, vaultKey, brandColor, this::cloudAccountsMenu);
-                    } else {
-                        confirm(name + " loskoppelen?",
-                                "Je API-sleutel wordt van dit apparaat verwijderd. Online bestanden blijven staan.",
-                                "Loskoppelen", () -> {
-                                    vault.remove(vaultKey);
-                                    playSfx(SoundEngine.BACK);
-                                    toast(name + " losgekoppeld");
-                                    cloudAccountsMenu();
-                                });
-                    }
-                });
     }
     void catalogues() {
         reload(true);

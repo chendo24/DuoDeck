@@ -129,10 +129,10 @@ final class Advanced {
         Updates.Release anonRel = Updates.latest(anonNet, null);
         t.ok(anonRel.newer("2.3") && !anonRel.newer("2.4") && !anonRel.newer("2.11"),
                 "stable upgrade version order");
-        Updates.Release fourPart = new Updates.Release(release(4, sum.length()).put("tag_name", "v0.7.0.0"));
-        t.ok(fourPart.newer("0.6.0.2") && !fourPart.newer("0.7.0.0") && !fourPart.newer("0.7.1.0"),
-                "4-part semantic versions (0.6.0.2 -> 0.7.0.0) accepted and ordered accurately");
-        // 0.7.0.0 Multi-Engine Contracts: DirectDownloader, RealDebrid, AllDebrid, DownloadMethod, DownloadQueue & native C++ 7z
+        Updates.Release fourPart = new Updates.Release(release(4, sum.length()).put("tag_name", "v0.7.0.1"));
+        t.ok(fourPart.newer("0.7.0.0") && !fourPart.newer("0.7.0.1") && !fourPart.newer("0.7.1.0"),
+                "4-part semantic versions (0.7.0.0 -> 0.7.0.1) accepted and ordered accurately");
+        // 0.7.0.1 Download Engine Contracts: DirectDownloader, DownloadMethod (Auto/Direct/TorBox only), DownloadQueue & native C++ 7z
         t.ok(DirectDownloader.isAllowedDirectHost("downloads.consoleroms.com")
                         && DirectDownloader.isAllowedDirectHost("s2.hexrom.com")
                         && DirectDownloader.isAllowedDirectHost("downloads.retrostic.com")
@@ -145,36 +145,11 @@ final class Advanced {
                         && DirectDownloader.parseTotalFromRange("bytes 0-1023/*") == -1L
                         && DirectDownloader.parseTotalFromRange(null) == -1L,
                 "DirectDownloader parses HTTP 206 Content-Range totals accurately");
-        t.ok(RealDebrid.isCdnHost("m12.download.real-debrid.com")
-                        && RealDebrid.isCdnHost("s1.rdb.so")
-                        && !RealDebrid.isCdnHost("evil.example")
-                        && AllDebrid.isCdnHost("s4.alldebrid.com")
-                        && AllDebrid.isCdnHost("dl.debrid.it")
-                        && !AllDebrid.isCdnHost("evil.example"),
-                "RealDebrid and AllDebrid enforce strict HTTPS CDN host allowlists");
-        Fake rdFake = new Fake(
-                json("{username:'tester',type:'premium',premium:86400}"),
-                json("{id:'RD123'}"),
-                json("{id:'RD123',status:'downloaded',progress:100,files:[{id:1,path:'/Game.gb',bytes:4}],links:['https://real-debrid.com/d/ABC']}"),
-                json("{download:'https://m12.download.real-debrid.com/d/ABC/Game.gb',filename:'Game.gb',filesize:4}"));
-        RealDebrid rd = new RealDebrid(new Net(rdFake), FAKE);
-        t.ok("tester".equals(rd.verify().username)
-                        && "RD123".equals(rd.addMagnet(MAG))
-                        && rd.info("RD123").ready()
-                        && rd.unrestrict("https://real-debrid.com/d/ABC").downloadUrl.contains("real-debrid.com")
-                        && rdFake.bearers.stream().allMatch(FAKE::equals),
-                "RealDebrid REST v1.0 verify, addMagnet, info and unrestrict flow cleanly");
-        Fake adFake = new Fake(
-                json("{status:'success',data:{user:{username:'aduser',isPremium:true}}}"),
-                json("{status:'success',data:{magnets:[{id:77}]}}"),
-                json("{status:'success',data:{magnets:{id:77,status:'Ready',statusCode:4,links:[{link:'https://alldebrid.com/f/1',filename:'Game.gb',size:4}]}}}"),
-                json("{status:'success',data:{link:'https://s4.alldebrid.com/dl/Game.gb',filename:'Game.gb',filesize:4}}"));
-        AllDebrid ad = new AllDebrid(new Net(adFake), FAKE);
-        t.ok("aduser".equals(ad.verify().username)
-                        && ad.uploadMagnet(MAG) == 77L
-                        && ad.status(77L).ready()
-                        && ad.unlock("https://alldebrid.com/f/1").downloadUrl.contains("alldebrid.com"),
-                "AllDebrid v4/v4.1 verify, uploadMagnet, status and unlock flow cleanly");
+        t.ok(DownloadMethod.ALL.size() == 3
+                        && DownloadMethod.AUTO.equals(DownloadMethod.ALL.get(0))
+                        && DownloadMethod.DIRECT.equals(DownloadMethod.ALL.get(1))
+                        && DownloadMethod.TORBOX.equals(DownloadMethod.ALL.get(2)),
+                "DownloadMethod exposes only Auto, Direct Turbo HTTPS and TorBox (no RealDebrid/AllDebrid)");
         SharedPreferences dmPrefs = c.getSharedPreferences("dm-test-fixture", 0);
         dmPrefs.edit().clear().commit();
         try {

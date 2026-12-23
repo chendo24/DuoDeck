@@ -76,9 +76,10 @@ final class SoloGrid {
             }
         }
         headerSize();
-        navStep = scroll ? w / 5f
-                : Math.min(gamepad ? 94 : 100, (w - (narrow ? 18 : Math.max(117, target * 2))) / 5);
-        navEdge = scroll ? 0 : (w - navStep * 5) / 2;
+        int tabs = v.tools.length;
+        navStep = scroll ? w / (float) tabs
+                : Math.min(gamepad ? 80 : 86, (w - (narrow ? 12 : Math.max(100, target * 2))) / (float) tabs);
+        navEdge = scroll ? 0 : (w - navStep * tabs) / 2;
         navY = scroll ? h - 41 : h - 38;
     }
     void headerSize() {
@@ -211,7 +212,7 @@ final class SoloGrid {
                 v.tile(i, firstX() + p % v.cols * column, firstY() + p / v.cols * row, column, row);
             }
         }
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < v.tools.length; i++) {
             int action = i;
             if (scroll)
                 v.gridHit(navEdge + i * navStep, h - 82, navStep, 82, v.names[i], () -> m.tool(action));
@@ -721,15 +722,15 @@ final class SoloGrid {
             RectF dock = new RectF(0, h - 82, w, h);
             c.drawRect(dock, fill(surface));
             c.drawRect(0, h - 82, w, h - 81, fill(border));
-            for (int i = 0; i < 5; i++) {
+            for (int i = 0; i < v.tools.length; i++) {
                 boolean hot = m.focus == i;
                 boolean activeSection = i == 0 && m.filter.equals("Alles") && m.query.isEmpty()
                         || i == 1 && Systems.entries.containsKey(m.filter)
-                        || i == 2 && m.filter.equals("★");
+                        || i == 3 && m.filter.equals("★");
                 float x = navEdge + navStep * (i + .5f);
                 float iconY = h - 52, labelY = h - 20;
                 if (hot || activeSection) {
-                    RectF ind = new RectF(x - 28, iconY - 15, x + 28, iconY + 15);
+                    RectF ind = new RectF(x - 24, iconY - 15, x + 24, iconY + 15);
                     c.drawRoundRect(ind, 15, 15, fill(hot ? SEA : (night ? 0xff36141e : 0xfffde8ea)));
                     if (hot) {
                         RectF rim = new RectF(ind);
@@ -739,10 +740,10 @@ final class SoloGrid {
                 }
                 int iconFg = hot ? WHITE : activeSection ? tint : soft;
                 int labelFg = hot ? (night ? WHITE : SEA) : activeSection ? tint : soft;
-                icon(c, v.tools[i], x, iconY, 23.5f, iconFg);
-                if (i == 3 && m.hasActiveDownload())
-                    c.drawCircle(x + 14, iconY - 10, 4.5f, fill(GOLD));
-                text(c, v.names[i], x, labelY, 11.8f, navStep - 4,
+                icon(c, v.tools[i], x, iconY, 22f, iconFg);
+                if (i == 4 && m.hasActiveDownload())
+                    c.drawCircle(x + 13, iconY - 10, 4.5f, fill(GOLD));
+                text(c, v.names[i], x, labelY, 10.4f, navStep - 3,
                         labelFg, hot || activeSection ? black : bold, true);
             }
             return;
@@ -751,14 +752,14 @@ final class SoloGrid {
         shadow(c, dock, 16, 2.5f, night ? 0x65000000 : 0x1e0f172a);
         c.drawRoundRect(dock, 16, 16, fill(surface));
         stroke(c, dock, 16, 1f, border);
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < v.tools.length; i++) {
             boolean hot = m.focus == i;
             boolean activeSection = i == 0 && m.filter.equals("Alles") && m.query.isEmpty()
                     || i == 1 && Systems.entries.containsKey(m.filter)
-                    || i == 2 && m.filter.equals("★");
+                    || i == 3 && m.filter.equals("★");
             float x = navEdge + navStep * (i + .5f);
             if (hot || activeSection) {
-                RectF ind = new RectF(x - 26, navY - 22, x + 26, navY + 4);
+                RectF ind = new RectF(x - 23, navY - 22, x + 23, navY + 4);
                 c.drawRoundRect(ind, 13, 13, fill(hot ? SEA : (night ? 0xff36141e : 0xfffde8ea)));
                 if (hot) {
                     RectF rim = new RectF(ind);
@@ -768,10 +769,10 @@ final class SoloGrid {
             }
             int iconFg = hot ? WHITE : activeSection ? tint : soft;
             int labelFg = hot ? (night ? WHITE : SEA) : activeSection ? tint : soft;
-            icon(c, v.tools[i], x, navY - 9, 22, iconFg);
-            if (i == 3 && m.hasActiveDownload())
-                c.drawCircle(x + 13, navY - 17, 4.5f, fill(GOLD));
-            text(c, v.names[i], x, navY + 15, 11.5f, navStep - 4,
+            icon(c, v.tools[i], x, navY - 9, 21, iconFg);
+            if (i == 4 && m.hasActiveDownload())
+                c.drawCircle(x + 12, navY - 17, 4.5f, fill(GOLD));
+            text(c, v.names[i], x, navY + 15, 10.4f, navStep - 3,
                     labelFg, hot || activeSection ? black : bold, true);
         }
     }

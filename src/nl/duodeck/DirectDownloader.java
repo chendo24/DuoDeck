@@ -35,10 +35,7 @@ final class DirectDownloader {
     }
 
     static boolean isAllowedCloudCdnHost(String host) {
-        if (host == null)
-            return false;
-        String h = host.toLowerCase(Locale.ROOT);
-        return Net.isCdn(h) || RealDebrid.isCdnHost(h) || AllDebrid.isCdnHost(h);
+        return host != null && Net.isCdn(host.toLowerCase(Locale.ROOT));
     }
 
     static boolean isAllowedDownloadHost(String host, boolean allowCloudCdn) {

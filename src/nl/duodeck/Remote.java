@@ -46,8 +46,9 @@ final class Remote extends FrameLayout {
     int kbRow = -1, kbCol = 0, kbMode = 0;
     boolean kbSearch;
 
-    // Bespoke Store Command Deck state (active when viewing a game detail page on Duo)
+    // Bespoke Store Command Deck & Dual-Screen GameInfo state
     boolean storeDeck;
+    boolean gameInfoDeck;
     int storeSlot = 0; // 0 = Hero CTA, 1 = Favoriet, 2 = Bronnen/Spelinfo, 3 = Map & opties
     int storeBackingRow = -1;
     LinearLayout storeBody;
@@ -106,7 +107,8 @@ final class Remote extends FrameLayout {
         AlertDialog d = m.current;
         SoloPage.sync(m);
         Window w = d.getWindow();
-        boolean hide = upper && d.getListView() != null;
+        boolean richDuo = m.gameInfoMgr != null && m.gameInfoMgr.visible();
+        boolean hide = upper && (d.getListView() != null || richDuo);
         WindowManager.LayoutParams p = w.getAttributes();
         w.getDecorView().setAlpha(hide ? 0 : 1);
         p.dimAmount = upper || SoloPage.get(d) != null ? 0 : .43f;
@@ -161,7 +163,8 @@ final class Remote extends FrameLayout {
     }
 
     int listGapPx(int count) {
-        if (Main.live != null && Main.live.downloadsMgr != null && Main.live.downloadsMgr.visible())
+        if (Main.live != null && ((Main.live.downloadsMgr != null && Main.live.downloadsMgr.visible())
+                || (Main.live.libraryMgr != null && Main.live.libraryMgr.visible())))
             return dp(3);
         return count >= 5 ? dp(4) : dp(6);
     }
@@ -186,19 +189,25 @@ final class Remote extends FrameLayout {
         boxBg.setStroke(dp(1.2f), border);
         box.setBackground(boxBg);
 
+        Main m = Main.live;
+        boolean isGameInfo = m != null && m.gameInfoMgr != null && m.gameInfoMgr.visible();
         int screenH = context.getResources().getDisplayMetrics().heightPixels;
         int confirmH = Math.min(dp(236), Math.max(dp(180), screenH - dp(24)));
-        LayoutParams layout = new LayoutParams(-1, d.getListView() == null ? confirmH : -1, Gravity.CENTER);
+        LayoutParams layout = new LayoutParams(-1, d.getListView() == null && !isGameInfo ? confirmH : -1, Gravity.CENTER);
         layout.setMargins(dp(10), dp(8), dp(10), dp(8));
         addView(box, layout);
 
         ListView list = d.getListView();
+        LinearLayout headerBar = new LinearLayout(context);
+        headerBar.setOrientation(LinearLayout.HORIZONTAL);
+        headerBar.setGravity(Gravity.CENTER_VERTICAL);
         header = label("", ink, 14.5f);
         header.setSingleLine(true);
         header.setEllipsize(TextUtils.TruncateAt.START);
         header.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(4), 0, dp(4), dp(2));
-        box.addView(header, -1, dp(26));
+        header.setPadding(dp(4), 0, dp(6), dp(2));
+        headerBar.addView(header, new LinearLayout.LayoutParams(0, dp(26), 1));
+        box.addView(headerBar, -1, dp(28));
 
         View stripe = new View(context) {
             protected void onDraw(Canvas c) {
@@ -214,13 +223,34 @@ final class Remote extends FrameLayout {
         row.setClipChildren(false);
         row.setClipToPadding(false);
 
-        Main m = Main.live;
-        boolean isStore = list != null && list.getCount() > 0 && m != null
+        boolean isStore = !isGameInfo && list != null && list.getCount() > 0 && m != null
                 && m.store != null && m.currentGame != null && m.versions == null
                 && m.store.edition == m.currentGame
                 && !"Kies bestand".equals(m.currentTitle) && !"Kies bron".equals(m.currentTitle);
 
-        if (isStore) {
+        if (isStore || isGameInfo) {
+            // Visible, clickable dynamic controller shortcut pill ([X] Foto's / [Y] Foto's) right in the header!
+            TextView mediaPill = label(m.controls.mediaLabel() + "  Foto's",
+                    night ? WHITE : SEA, 11.5f);
+            mediaPill.setPadding(dp(9), dp(2), dp(9), dp(2));
+            GradientDrawable mpBg = round(night ? 0xff2b161c : 0xffffeef0, 10);
+            mpBg.setStroke(dp(1), night ? 0xff6b2633 : 0xfff3aeb6);
+            mediaPill.setBackground(mpBg);
+            Motion.pressable(mediaPill, .94f);
+            mediaPill.setOnClickListener(v -> {
+                if (isGameInfo && m.gameInfoMgr != null)
+                    m.gameInfoMgr.openLightbox();
+                else
+                    MediaLightbox.openForGame(m, m.currentGame);
+            });
+            headerBar.addView(mediaPill, -2, dp(24));
+        }
+
+        if (isGameInfo) {
+            gameInfoDeck = true;
+            header.setText("Winkel   ›   " + Systems.label(m.gameInfoMgr.store.base.system) + "   ›   Spelgegevens");
+            box.addView(m.gameInfoMgr.buildDuoPanel(context), new LinearLayout.LayoutParams(-1, 0, 1));
+        } else if (isStore) {
             storeDeck = true;
             position = Math.max(0, Math.min(list.getCount() - 1, Math.max(m.option, list.getSelectedItemPosition())));
             storeBackingRow = position;
@@ -278,11 +308,13 @@ final class Remote extends FrameLayout {
 
             adapter = new BaseAdapter() {
                 public int getViewTypeCount() {
-                    return 3;
+                    return 4;
                 }
                 public int getItemViewType(int i) {
                     if (Main.live != null && Main.live.downloadsMgr != null && Main.live.downloadsMgr.visible())
                         return 1;
+                    if (Main.live != null && Main.live.libraryMgr != null && Main.live.libraryMgr.visible())
+                        return 3;
                     if (Main.live != null && dialog == Main.live.modeDialog && (i == 0 || i == 1))
                         return 2;
                     return 0;
@@ -309,6 +341,11 @@ final class Remote extends FrameLayout {
                         View dv = Main.live.downloadsMgr.buildRowView(context, i, hot, true);
                         dv.setTag(i);
                         return dv;
+                    }
+                    if (type == 3) {
+                        View lv = Main.live.libraryMgr.buildRowView(context, i, hot, true);
+                        lv.setTag(i);
+                        return lv;
                     }
                     int count = getCount();
                     int gap = listGapPx(count);
@@ -572,12 +609,12 @@ final class Remote extends FrameLayout {
             if (b != null && b.getVisibility() == VISIBLE) {
                 actionOrder.add(b);
                 buttons.put(b,
-                        button(row, ((choices != null || storeDeck) && id == -2 ? "B   " : "") + b.getText().toString(),
+                        button(row, ((choices != null || storeDeck || gameInfoDeck) && id == -2 ? "B   " : "") + b.getText().toString(),
                                 id == -1, () -> b.performClick()));
             }
         }
-        if (choices != null || storeDeck) {
-            accept = button(row, "A   Bevestigen", true, this::activate);
+        if (choices != null || storeDeck || gameInfoDeck) {
+            accept = button(row, gameInfoDeck ? "A   Openen" : "A   Bevestigen", true, this::activate);
             profile();
             // Skip leading disabled rows cleanly; if every row is disabled (e.g. empty Downloads), focus Terug directly!
             if (choices != null && adapter != null && !adapter.isEnabled(position)) {
@@ -793,12 +830,12 @@ final class Remote extends FrameLayout {
         LinearLayout bento = new LinearLayout(ctx);
         bento.setOrientation(LinearLayout.HORIZONTAL);
         boolean starred = m.stars.contains(st.base.key());
+        String favHint = m.controls.favLabel() + " · " + (starred ? "Bewaard ♥" : "Bewaar");
         String[][] tiles = {
-            {starred ? "liked" : "heart", starred ? "In favorieten" : "Favoriet",
-                    starred ? "Bewaard ♥" : "Bewaar"},
-            {st.offers.size() > 1 ? "search" : "screen",
+            {starred ? "liked" : "heart", starred ? "In favorieten" : "Favoriet", favHint},
+            {st.offers.size() > 1 ? "search" : "photo",
                     st.offers.size() > 1 ? "Bronnen · " + st.offers.size() : "Spelinfo",
-                    st.offers.size() > 1 ? "Kies bron" : "Details"},
+                    st.offers.size() > 1 ? "Kies bron" : "Foto's & info"},
             {"folder", "Map & opties", Systems.folder(g.system)}
         };
         for (int i = 0; i < 3; i++) {
@@ -871,10 +908,7 @@ final class Remote extends FrameLayout {
             LinearLayout strip = new LinearLayout(ctx);
             strip.setOrientation(LinearLayout.HORIZONTAL);
             if (!linked) {
-                String curMethod = DownloadMethod.current(m.prefs);
-                String cloudName = DownloadMethod.REAL_DEBRID.equals(curMethod) ? "Real-Debrid"
-                        : DownloadMethod.ALL_DEBRID.equals(curMethod) ? "AllDebrid" : "TorBox";
-                TextView tbChip = label(cloudName + " koppelen ›",
+                TextView tbChip = label("TorBox koppelen ›",
                         night ? 0xffc4b5fd : 0xff5b47c5, 11.5f);
                 tbChip.setBackground(round(night ? 0xff221c3a : 0xffede9fe, 11));
                 tbChip.setSingleLine(true);
@@ -883,12 +917,7 @@ final class Remote extends FrameLayout {
                 Motion.pressable(tbChip, .96f);
                 tbChip.setOnClickListener(v -> {
                     m.playSfx(SoundEngine.OPEN);
-                    if (DownloadMethod.REAL_DEBRID.equals(curMethod))
-                        TorBoxSetup.openDebrid(m, "Real-Debrid", RealDebrid.TOKEN_URL, Vault.REAL_DEBRID, 0xff22a06b, null);
-                    else if (DownloadMethod.ALL_DEBRID.equals(curMethod))
-                        TorBoxSetup.openDebrid(m, "AllDebrid", AllDebrid.KEY_URL, Vault.ALL_DEBRID, 0xffd97706, null);
-                    else
-                        m.account();
+                    m.account();
                 });
                 strip.addView(tbChip, new LinearLayout.LayoutParams(0, dp(32), 1));
             }
@@ -922,7 +951,7 @@ final class Remote extends FrameLayout {
     private boolean canAccept() {
         if (accept == null || accept.getVisibility() != VISIBLE)
             return false;
-        if (storeDeck)
+        if (storeDeck || gameInfoDeck)
             return true;
         return choices != null && adapter != null && position >= 0 && position < adapter.getCount()
                 && adapter.isEnabled(position);
@@ -930,6 +959,19 @@ final class Remote extends FrameLayout {
 
     private int footerCount() {
         return actionOrder.size() + (canAccept() ? 1 : 0);
+    }
+
+    void triggerFooter() {
+        triggerFocusedFooter();
+    }
+
+    void stepFooter(int delta) {
+        if (footerCount() > 0)
+            focusButton(Math.floorMod(buttonFocus + delta, footerCount()));
+    }
+
+    void enterFooter(int idx) {
+        focusButton(idx);
     }
 
     private void triggerFocusedFooter() {
@@ -951,10 +993,26 @@ final class Remote extends FrameLayout {
             return false;
         int k = e.getKeyCode();
         Main m = Main.live;
-        // Controller shortcut (X in Retro mode, Y in Xbox mode) on game detail screen opens MediaLightbox!
-        if (storeDeck && m != null && m.controls.isMediaKey(k)) {
-            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0)
-                MediaLightbox.openForGame(m, m.currentGame);
+        if (gameInfoDeck && m != null && m.gameInfoMgr != null && m.gameInfoMgr.visible())
+            return m.gameInfoMgr.handleDuoKey(e, this);
+        // Dynamic controller shortcuts on Game Detail screen: [Y] Favoriet & [X] Foto's!
+        if (storeDeck && m != null) {
+            if (m.controls.isMediaKey(k)) {
+                if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0)
+                    MediaLightbox.openForGame(m, m.currentGame);
+                return true;
+            }
+            if (m.controls.isFavKey(k)) {
+                if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && m.store != null)
+                    m.store.toggleFavorite();
+                return true;
+            }
+        }
+        // Library console-filter L1 / R1 cycling directly on Duo
+        if (m != null && m.libraryMgr != null && m.libraryMgr.visible()
+                && (k == KeyEvent.KEYCODE_BUTTON_L1 || k == KeyEvent.KEYCODE_BUTTON_R1)) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN)
+                m.libraryMgr.cycleSystem(k == KeyEvent.KEYCODE_BUTTON_L1 ? -1 : 1);
             return true;
         }
         // Controller-first tactile keyboard handling (2D D-pad + Y/L1 backspace + X/R1 space + L2 clear + Start submit; B ALWAYS exits!)
@@ -1276,14 +1334,18 @@ final class Remote extends FrameLayout {
         if (choices == null || adapter == null)
             return;
         boolean isDownloads = Main.live != null && Main.live.downloadsMgr != null && Main.live.downloadsMgr.visible();
-        if (isDownloads) {
+        boolean isLibrary = Main.live != null && Main.live.libraryMgr != null && Main.live.libraryMgr.visible();
+        if (isDownloads || isLibrary) {
             int first = choices.getFirstVisiblePosition();
             for (int c = 0; c < choices.getChildCount(); c++) {
                 View child = choices.getChildAt(c);
                 int idx = first + c;
                 if (idx >= 0 && idx < adapter.getCount()) {
                     boolean hot = adapter.isEnabled(idx) && idx == position && buttonFocus < 0;
-                    Main.live.downloadsMgr.applyHighlight(child, idx, hot);
+                    if (isDownloads)
+                        Main.live.downloadsMgr.applyHighlight(child, idx, hot);
+                    else
+                        Main.live.libraryMgr.applyHighlight(child, idx, hot);
                 }
             }
             return;
@@ -1798,6 +1860,8 @@ final class Remote extends FrameLayout {
         }
         if (storeDeck)
             rebuildStoreDeck();
+        if (gameInfoDeck && Main.live != null && Main.live.gameInfoMgr != null)
+            Main.live.gameInfoMgr.updateDuoFocusVisuals();
         if (choices != null)
             updateVisibleHighlights();
     }
@@ -1809,6 +1873,14 @@ final class Remote extends FrameLayout {
     void activate() {
         if (!valid())
             return;
+        if (gameInfoDeck && Main.live != null && Main.live.gameInfoMgr != null) {
+            GameInfo gi = Main.live.gameInfoMgr;
+            if (gi.focusZone == 0 && !gi.photos.isEmpty())
+                gi.openLightbox();
+            else if (gi.focusZone == 1 && gi.cardIndex >= 0 && gi.cardIndex < gi.quickCards.size())
+                gi.quickCards.get(gi.cardIndex).action.run();
+            return;
+        }
         if (storeDeck) {
             activateStoreSlot(storeSlot);
             return;
@@ -1818,7 +1890,8 @@ final class Remote extends FrameLayout {
             return;
         if (position < choices.getFirstVisiblePosition() || position > choices.getLastVisiblePosition())
             scrollChoiceIntoView(position, true);
-        boolean stayEnabled = Main.live != null && Main.live.downloadsMgr != null && Main.live.downloadsMgr.visible();
+        boolean stayEnabled = Main.live != null && ((Main.live.downloadsMgr != null && Main.live.downloadsMgr.visible())
+                || (Main.live.libraryMgr != null && Main.live.libraryMgr.visible()));
         if (!stayEnabled)
             choices.setEnabled(false);
         list.performItemClick(list.getChildAt(position - list.getFirstVisiblePosition()), position,

@@ -44,6 +44,12 @@ final class ContextCard extends View {
         if (a == MotionEvent.ACTION_UP) {
             float slop = 18f * getResources().getDisplayMetrics().density;
             if (Math.hypot(e.getX() - downX, e.getY() - downY) <= slop && lastScale > 0f) {
+                float ax = e.getX() / lastScale;
+                float ay = e.getY() / lastScale;
+                if (m.gameInfoMgr != null && m.gameInfoMgr.visible()) {
+                    m.gameInfoMgr.handleTopTap(ax, ay);
+                    return true;
+                }
                 Catalog.Game game = m.currentGame;
                 if (game != null) {
                     ListView list = d.getListView();
@@ -51,13 +57,9 @@ final class ContextCard extends View {
                             ? list.getSelectedItemPosition() : m.option;
                     if (m.versions != null && n < m.versions.size())
                         game = m.versions.get(n);
-                    float ax = e.getX() / lastScale;
-                    float ay = e.getY() / lastScale;
                     if (Showcase.handleTap(m, hits, game, ax, ay))
                         return true;
                 } else {
-                    float ax = e.getX() / lastScale;
-                    float ay = e.getY() / lastScale;
                     if (Showcase.handleTap(m, hits, null, ax, ay))
                         return true;
                 }
@@ -76,6 +78,16 @@ final class ContextCard extends View {
         ListView list = d.getListView();
         int n = list != null && list.getSelectedItemPosition() >= 0 ? list.getSelectedItemPosition()
                                                                     : m.option;
+        if (m.gameInfoMgr != null && m.gameInfoMgr.visible()) {
+            hits.clear();
+            m.gameInfoMgr.drawTopCard(c, w, h);
+            return;
+        }
+        if (m.libraryMgr != null && m.libraryMgr.visible()) {
+            hits.clear();
+            m.libraryMgr.drawTopCard(c, w, h, n, hits);
+            return;
+        }
         if (m.downloadsMgr != null && m.downloadsMgr.visible()) {
             hits.clear();
             m.downloadsMgr.drawTopCard(c, w, h, n);
@@ -129,20 +141,12 @@ final class ContextCard extends View {
                 hint = tips[n];
         } else if (title.equals("Downloadmethode")) {
             hint = action.startsWith("Automatisch")
-                    ? "Kiest vanzelf de snelste optie: Direct Turbo HTTPS of gecachete cloud."
+                    ? "Kiest vanzelf de snelste optie: Direct Turbo HTTPS of gecachete TorBox."
                     : action.startsWith("Direct")
                             ? "4 parallelle HTTPS-stromen met automatisch hervatten — geen account nodig."
                     : action.startsWith("TorBox")
                             ? "Downloads via TorBox cloud-CDN met cache, seeders en slot-telling."
-                    : action.startsWith("Real-Debrid")
-                            ? "Grootste torrent-cache voor snelle cloud-downloads van zeldzame ROM's."
-                    : action.startsWith("AllDebrid")
-                            ? "Snelle Europese cloud-debrid voor magnets en directe links."
-                    : "Zet aan om bij elke game zelf een downloadmethode te kiezen.";
-        } else if (title.equals("Cloud-accounts")) {
-            hint = action.startsWith("TorBox") ? "Koppel, controleer of ontkoppel je TorBox-account."
-                    : action.startsWith("Real-Debrid") ? "Koppel Real-Debrid in 10 sec via je API-token."
-                    : "Koppel AllDebrid in 10 sec via je API-sleutel.";
+                    : "Zet aan om bij elke game zelf tussen Direct Turbo of TorBox te kiezen.";
         } else if (title.equals("Bronnen")) {
             hint = action.startsWith("BlueRoms") ? BlueRoms.PLATFORMS.size() + " consoles · Covers, screenshots & hoge snelheid"
                     : action.startsWith("HexRom") ? "3DS, Wii, GameCube, PS2, PSP, GBA, N64 en meer · directe ZIP"

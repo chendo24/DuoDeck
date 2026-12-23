@@ -19,13 +19,19 @@ final class ListShelf extends ListView {
     List<Group> data = Collections.emptyList();
     int cellHeight, firstPos, firstOffset;
     int pendingPos = -1, pendingTop;
-    boolean hasPending, bound, scrolling;
+    boolean hasPending, bound, scrolling, loadMorePosted;
     String firstKey = "";
+    final Runnable loadMoreLater;
 
     ListShelf(DeckView view) {
         super(view.getContext());
         host = view;
         m = view.m;
+        loadMoreLater = () -> {
+            loadMorePosted = false;
+            if (bound && !m.shiftPending && getParent() == host && m.canLoadMoreBlue())
+                m.loadMoreBlue();
+        };
         setFocusable(false);
         setFocusableInTouchMode(false);
         setSelector(android.R.color.transparent);
@@ -59,8 +65,11 @@ final class ListShelf extends ListView {
                     lastFadeBucket = bucket;
                     host.invalidate();
                 }
-                if (bound && total > 0 && first + visible >= total - 5 && m.canLoadMoreBlue())
-                    m.loadMoreBlue();
+                if (bound && !m.shiftPending && !loadMorePosted && total > 0
+                        && first + visible >= total - 5 && m.canLoadMoreBlue()) {
+                    loadMorePosted = true;
+                    post(loadMoreLater);
+                }
             }
             public void onScrollStateChanged(AbsListView view, int state) {
                 if (state == SCROLL_STATE_TOUCH_SCROLL)
@@ -69,8 +78,11 @@ final class ListShelf extends ListView {
                 if (!scrolling) {
                     snapshot();
                     host.invalidate();
-                    if (getLastVisiblePosition() >= data.size() - 5 && m.canLoadMoreBlue())
-                        m.loadMoreBlue();
+                    if (bound && !m.shiftPending && !loadMorePosted
+                            && getLastVisiblePosition() >= data.size() - 5 && m.canLoadMoreBlue()) {
+                        loadMorePosted = true;
+                        post(loadMoreLater);
+                    }
                 }
             }
         });
@@ -106,6 +118,8 @@ final class ListShelf extends ListView {
 
     void attach(int leftPx, int topPx, int widthPx, int heightPx, int rowPx) {
         glide.cancel();
+        removeCallbacks(loadMoreLater);
+        loadMorePosted = false;
         boolean identical = data.size() == m.rows.size()
                 && (data.isEmpty() || data.get(0).first().key().equals(m.rows.get(0).first().key()));
         boolean wasDetached = getParent() != host || !isAttachedToWindow();
@@ -181,7 +195,11 @@ final class ListShelf extends ListView {
         super.onLayout(changed, l, t, r, b);
         if (hasPending && getChildCount() > 0 && getHeight() > 1 && cellHeight > 0) {
             hasPending = false;
-            scrollToRow(pendingPos, pendingTop);
+            final int pPos = pendingPos, pTop = pendingTop;
+            post(() -> {
+                if (getParent() == host && getChildCount() > 0 && getHeight() > 1 && cellHeight > 0)
+                    scrollToRow(pPos, pTop);
+            });
         }
     }
 
@@ -204,6 +222,8 @@ final class ListShelf extends ListView {
     @Override
     protected void onDetachedFromWindow() {
         glide.cancel();
+        removeCallbacks(loadMoreLater);
+        loadMorePosted = false;
         snapshot();
         bound = false;
         hasPending = false;

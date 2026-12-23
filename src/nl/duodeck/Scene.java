@@ -732,6 +732,36 @@ final class Scene {
                 a.lineTo(25, 13.5f);
                 c.drawPath(a, p);
                 break;
+            case "library":
+                // Clean retro game-case shelf icon (3 cases standing on a shelf)
+                c.drawRoundRect(4, 6, 10.5f, 23, 1.8f, 1.8f, p);
+                c.drawRoundRect(13, 6, 19.5f, 23, 1.8f, 1.8f, p);
+                a.moveTo(22.5f, 7);
+                a.lineTo(27.5f, 22.5f);
+                c.drawPath(a, p);
+                c.drawLine(3, 27, 29, 27, p);
+                break;
+            case "trash":
+                c.drawLine(5, 8, 27, 8, p);
+                c.drawLine(12, 5, 20, 5, p);
+                a.moveTo(8, 8);
+                a.lineTo(9.5f, 26);
+                a.lineTo(22.5f, 26);
+                a.lineTo(24, 8);
+                c.drawPath(a, p);
+                c.drawLine(13.5f, 13, 13.5f, 21.5f, p);
+                c.drawLine(18.5f, 13, 18.5f, 21.5f, p);
+                break;
+            case "photo":
+                c.drawRoundRect(3, 6, 29, 26, 3.5f, 3.5f, p);
+                c.drawCircle(11, 13, 2.2f, p);
+                a.moveTo(5.5f, 23);
+                a.lineTo(13.5f, 16);
+                a.lineTo(19, 20.5f);
+                a.lineTo(23, 17);
+                a.lineTo(27, 23);
+                c.drawPath(a, p);
+                break;
             default:
                 c.drawRoundRect(2, 7, 30, 25, 7, 7, p);
                 c.drawLine(7, 16, 13, 16, p);

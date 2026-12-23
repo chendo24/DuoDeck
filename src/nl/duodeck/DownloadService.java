@@ -99,7 +99,7 @@ public final class DownloadService extends Service {
                 && DownloadQueue.size(getApplicationContext()) > 0) {
             BackgroundRunner.pump(getApplicationContext());
         }
-        return START_STICKY;
+        return START_NOT_STICKY;
     }
 
     @Override

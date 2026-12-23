@@ -1,8 +1,8 @@
-DuoShop 0.7.0.0   •   Android en Retroid Pocket Duo
+DuoShop 0.7.0.1   •   Android en Retroid Pocket Duo
 
 Installeer dist/DuoDeck.apk over je bestaande versie (of werk vanuit
-0.6.0.2 direct bij via Instellingen > Updates > Controleren op updates;
-versionCode 25 met dezelfde persoonlijke ondertekeningssleutel behoudt al
+0.7.0.0 direct bij via Instellingen > Updates > Controleren op updates;
+versionCode 26 met dezelfde persoonlijke ondertekeningssleutel behoudt al
 je mappen, koppelingen en favorieten).
 
 Overzetten vanaf Windows (zonder GitHub op de Retroid)
@@ -11,33 +11,31 @@ met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
 de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
 Of kopieer dist/DuoDeck.apk via USB naar Downloads en open hem.
 
-Nieuw in 0.7.0.0
-- Meerdere razendsnelle downloadmethodes (ook zonder account!):
-  Automatisch (Aanbevolen), Direct (Turbo HTTPS met 4 parallelle stromen
-  + hervatten), TorBox, Real-Debrid en AllDebrid — in te stellen onder
-  Instellingen > Downloadmethode & Cloud-accounts, of optioneel per spel.
-- 5-10x sneller .7z-uitpakken via echte native C++ 7-Zip (16 KiB
-  uitgelijnd voor arm64-v8a & x86_64) + 2-thread 1 MiB SAF-pijplijn.
-- Echte achtergrond-downloads & persistente wachtrij: gaan naar Home,
-  scherm uitdoen of DuoShop wegswipen uit Recents onderbreekt downloads,
-  .7z-uitpakken en de wachtrij niet meer. 'In wachtrij zetten' voegt
-  spellen direct toe zonder 'Al een download bezig'-melding.
-- Spelhoes blijft voortaan altijd bewaard op voltooide downloads + grote,
-  overzichtelijke vernieuwde Downloads-weergave op het onderste scherm.
-- Zwarte fading-lijnen in Bronnen, Filter en alle andere lijsten opgelost.
-- Toetsenbord gefixt: geen Spatie-overlap meer, duidelijke dynamische
-  knop-hints ([Y] Wis, [X] Spatie, [L2] Leeg), B verlaat altijd het
-  toetsenbord, en dubbele UI-klik bij typen volledig verholpen.
-- Light Mode onderste balk gefixt: actieve knoptekst (zoals Downloads) is
-  nu haarscherp leesbaar in rood.
+Nieuw in 0.7.0.1
+- R1-crash in lijstmodus (Rij) vanuit 'Alle spellen' volledig opgelost.
+- Dubbel downloaden en dubbel uitpakken verholpen: zero-copy .zip/.7z
+  uitpakken + strenge atomaire deduplicatie in de achtergrond-engine.
+- Nieuwe Bibliotheek op de onderste balk: zie al je geinstalleerde spellen
+  met spelhoes & consolefilter en verwijder een spel rechtstreeks uit je
+  ROM-map (verdwijnt ook direct uit Cocoon / ES-DE).
+- Vernieuwde dual-screen Spelgegevens met interactieve fotogalerij: grote
+  cinemafoto + uitgebreid dossier boven, synchrone fotostrip + samenvatting
+  + verwante spellen onder (blader met L1/R1 of pijltjes).
+- Alle knop-hints zichtbaar en werkend: Y (favoriet) en X (Foto's) werken
+  nu direct op het detailscherm; foto #1 in de fotoviewer schuift niet meer
+  links uit beeld.
+- Real-Debrid & AllDebrid verwijderd (alleen Automatisch, Direct Turbo
+  HTTPS en TorBox), Downloads opgeschoond (geen instellingen meer onderaan),
+  Terug (B) in Downloads keert altijd terug naar Downloads, en op Duo staat
+  de download-voortgangsbalk nu bovenin naast je vrije ruimte zodat Filter
+  en Raster/Rij onderaan altijd zichtbaar blijven!
 
 Aan de slag
 1. Kies je ROMs-map: DuoShop maakt ontbrekende consolemappen automatisch
-   aan en herkent direct welke ROM's je al op je opslag hebt.
-2. Direct Turbo HTTPS werkt meteen zonder account! Wil je ook cloud-cache
-   gebruiken, koppel dan TorBox, Real-Debrid of AllDebrid in 1 scherm
-   onder Instellingen > Cloud-accounts.
+   aan en toont al je geinstalleerde spellen in Bibliotheek.
+2. Direct Turbo HTTPS werkt meteen zonder account! Wil je ook TorBox
+   gebruiken, koppel dat dan in 1 scherm onder Instellingen > TorBox.
 3. Blader met L1/R1 (consoles), L2/R2 (pagina's) of Filter (L3), open een
-   spel en tik op Download (of zet meerdere spellen direct in de wachtrij).
+   spel, druk op X voor foto's of Y voor favoriet, en tik op Download.
 
 DuoShop bevat geen ROM's en start of installeert geen spellen.

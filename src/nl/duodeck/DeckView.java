@@ -27,9 +27,9 @@ final class DeckView extends FrameLayout {
     float colStep, rowStep, cardW, cardH, top, left, dockY, dockStep, dockLeft;
     List<Catalog.Group> known;
     final Set<String> ambiguous = new HashSet<>();
-    final String[] tools = {"home", "pad", "liked", "download", "menu"};
-    final String[] names = {"Home", "Systemen", "Favorieten", "Downloads", "Instellingen"};
-    final int[] colors = {0xffd91e2a, 0xff0f9d6e, 0xffe11d48, 0xff6d5bd0, 0xff3b4a66};
+    final String[] tools = {"home", "pad", "library", "liked", "download", "menu"};
+    final String[] names = {"Home", "Systemen", "Bibliotheek", "Favorieten", "Downloads", "Instellingen"};
+    final int[] colors = {0xffd91e2a, 0xff0f9d6e, 0xff2563eb, 0xffe11d48, 0xff6d5bd0, 0xff3b4a66};
     float downX, downY;
     boolean swiping, hasBanner, needsFrame;
     // Fluid M3 animations: page slide, view-toggle pill glide, and critically-damped luminous select frame
@@ -41,7 +41,7 @@ final class DeckView extends FrameLayout {
     int activeHotIdx = -1, prevHotIdx = -1;
     float activeLift, prevLift;
     final float[] springTmp = new float[2];
-    boolean focusReady;
+    boolean focusReady, pendingRefresh;
     static final int PAGE_SLIDE_MS = 230, TOGGLE_MS = 200, FOCUS_GLEAM_MS = 950;
 
     void animateToggle(boolean toList) {
@@ -300,7 +300,7 @@ final class DeckView extends FrameLayout {
         top = (listProfile ? 51f : 56f) + (fieldH - rowStep * lines) * .5f;
         left = (width - colStep * cols) * .5f;
         dockY = height - 30f;
-        dockStep = Math.min(72f, (width - 106f) / tools.length);
+        dockStep = Math.min(68f, (width - 56f) / tools.length);
         dockLeft = (width - dockStep * (tools.length - 1)) * .5f;
         first = page() * per();
         refresh();
@@ -308,6 +308,16 @@ final class DeckView extends FrameLayout {
     void refresh() {
         if (mode < 0)
             return;
+        if (isInLayout()) {
+            if (!pendingRefresh) {
+                pendingRefresh = true;
+                post(() -> {
+                    pendingRefresh = false;
+                    refresh();
+                });
+            }
+            return;
+        }
         setBackgroundColor(panel);
         if (mode == 0 && (solo.list != m.listView() || solo.narrow && solo.spacious != solo.shortShelf(oldW, oldH)
                 || solo.scroll && solo.setupVisible != solo.showSetupBar()))
@@ -329,7 +339,7 @@ final class DeckView extends FrameLayout {
         selection(false);
     }
     void status() {
-        if (grid() && hasBanner != !m.banner().isEmpty())
+        if (grid() && hasBanner != !m.shelfBanner().isEmpty())
             refresh();
         invalidate();
     }
@@ -401,6 +411,16 @@ final class DeckView extends FrameLayout {
         return listProfile ? top : top + (lines - occupied) * rowStep * .5f;
     }
     void buttons() {
+        if (isInLayout()) {
+            if (!pendingRefresh) {
+                pendingRefresh = true;
+                post(() -> {
+                    pendingRefresh = false;
+                    refresh();
+                });
+            }
+            return;
+        }
         View busy = findViewWithTag("busyOverlay");
         if (busy != null && (m.busyDialog == null || !m.busyDialog.isShowing()))
             busy = null;
@@ -409,7 +429,8 @@ final class DeckView extends FrameLayout {
         boolean companion = split && secondary && mode == 2;
         if (!secondary && opened)
             Remote.sync(m, split && mode == 1);
-        if (split && mode == 1 && (m.current.getListView() != null || secondary)) {
+        boolean richDuo = m.gameInfoMgr != null && m.gameInfoMgr.visible();
+        if (split && mode == 1 && (m.current.getListView() != null || secondary || richDuo)) {
             if (!(getChildAt(0) instanceof ContextCard) || ((ContextCard) getChildAt(0)).d != m.current) {
                 removeAllViews();
                 ContextCard card = new ContextCard(getContext(), m);
@@ -462,7 +483,7 @@ final class DeckView extends FrameLayout {
         gridHit(5, 2, 42, 45, "Vorig systeem", () -> m.shift(-1));
         gridHit(47, 2, 95, 45, filterName(), m::filterMenu);
         gridHit(142, 2, 42, 45, "Volgend systeem", () -> m.shift(1));
-        hasBanner = !m.banner().isEmpty();
+        hasBanner = !m.shelfBanner().isEmpty();
         if (hasBanner)
             gridHit(186, 2, width - 186, 45, "Status", m::statusMenu);
         else if (m.query.isEmpty()) {
@@ -604,7 +625,7 @@ final class DeckView extends FrameLayout {
         return true;
     }
     int[] topFocusOrder() {
-        boolean bannerOn = !m.banner().isEmpty();
+        boolean bannerOn = !m.shelfBanner().isEmpty();
         boolean queryOn = !m.query.isEmpty();
         if (mode == 2) {
             if (bannerOn)
@@ -766,7 +787,7 @@ final class DeckView extends FrameLayout {
                 night ? 0xff0d1220 : 0xffc8001d));
         scanlines(c, 0, 0, width, 49, 3f, 0x16000000);
         famicomStripe(c, 0, 46.5f, width, 2.5f);
-        String banner = m.banner();
+        String banner = m.shelfBanner();
         RectF filterBox = new RectF(12, 9, 182, 40);
         c.drawRoundRect(filterBox, 12, 12, fill(night ? 0xff1b2438 : WHITE));
         if (night)
@@ -853,9 +874,12 @@ final class DeckView extends FrameLayout {
                 c.drawRoundRect(filterPill, 11, 11, fill(m.topFocus == 3 ? WHITE
                         : filtOn ? SEA : (night ? 0xff1b2438 : 0x26ffffff)));
                 stroke(c, filterPill, 11, 1f, filtOn ? SEA : (night ? 0xff2b3854 : 0x44ffffff));
-                icon(c, "menu", srcLeft + 15, 24.5f, 14,
-                        m.topFocus == 3 ? SEA : WHITE);
-                text(c, filtOn ? "Filter •" : "Filter", srcLeft + 51, 24.5f, 11.8f, 54,
+                if (m.controls.pad)
+                    keycap(c, "L3", srcLeft + 16, 24.5f);
+                else
+                    icon(c, "menu", srcLeft + 15, 24.5f, 14,
+                            m.topFocus == 3 ? SEA : WHITE);
+                text(c, filtOn ? "Filter •" : "Filter", srcLeft + (m.controls.pad ? 54 : 51), 24.5f, 11.8f, 52,
                         m.topFocus == 3 ? SEA : WHITE, black, true);
                 if (m.topFocus == 3)
                     headerFocusRing(c, filterPill, 11);
@@ -1101,9 +1125,9 @@ final class DeckView extends FrameLayout {
             boolean hot = m.focus == i;
             boolean activeSection = i == 0 && m.filter.equals("Alles") && m.query.isEmpty()
                     || i == 1 && Systems.entries.containsKey(m.filter)
-                    || i == 2 && m.filter.equals("★");
+                    || i == 3 && m.filter.equals("★");
             if (hot || activeSection) {
-                RectF ind = new RectF(x - 23, y - 21, x + 23, y + 3);
+                RectF ind = new RectF(x - 22, y - 21, x + 22, y + 3);
                 c.drawRoundRect(ind, 12, 12, fill(hot ? SEA : (night ? 0xff36141e : 0xfffde8ea)));
                 if (hot) {
                     RectF rim = new RectF(ind);
@@ -1113,10 +1137,10 @@ final class DeckView extends FrameLayout {
             }
             int iconFg = hot ? WHITE : activeSection ? tint : soft;
             int labelFg = hot ? (night ? WHITE : SEA) : activeSection ? tint : soft;
-            icon(c, tools[i], x, y - 9, 20f, iconFg);
-            if (i == 3 && m.hasActiveDownload())
+            icon(c, tools[i], x, y - 9, 19.5f, iconFg);
+            if (i == 4 && m.hasActiveDownload())
                 c.drawCircle(x + 12, y - 16, 4.5f, fill(GOLD));
-            text(c, names[i], x, y + 15, 11f, dockStep - 4,
+            text(c, names[i], x, y + 15, 10.4f, dockStep - 3,
                     labelFg, hot || activeSection ? black : bold, true);
             x += dockStep;
         }

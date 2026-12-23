@@ -222,12 +222,13 @@ final class MediaLightbox {
         filmScroll.setHorizontalFadingEdgeEnabled(false);
         filmScroll.setSoundEffectsEnabled(false);
         filmScroll.setSmoothScrollingEnabled(true);
+        filmScroll.setFillViewport(true);
         filmScroll.setClipToPadding(false);
-        filmScroll.setPadding(dp(18), dp(4), dp(18), dp(4));
         filmStrip = new LinearLayout(m);
         filmStrip.setOrientation(LinearLayout.HORIZONTAL);
-        filmStrip.setGravity(Gravity.CENTER_VERTICAL);
-        filmScroll.addView(filmStrip, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL));
+        filmStrip.setGravity(Gravity.CENTER);
+        filmStrip.setPadding(dp(18), dp(4), dp(18), dp(4));
+        filmScroll.addView(filmStrip, new FrameLayout.LayoutParams(-2, -1, Gravity.START | Gravity.CENTER_VERTICAL));
 
         if (urls.size() > 1) {
             buildFilmstrip();
@@ -346,9 +347,11 @@ final class MediaLightbox {
         }
         if (index >= 0 && index < thumbs.size()) {
             final View target = thumbs.get(index);
+            final int currentIdx = index;
             filmScroll.post(() -> {
                 if (active == this && target.getParent() == filmStrip) {
-                    int x = Math.max(0, target.getLeft() - filmScroll.getWidth() / 2 + target.getWidth() / 2);
+                    int x = currentIdx == 0 ? 0
+                            : Math.max(0, target.getLeft() - (filmScroll.getWidth() - target.getWidth()) / 2);
                     filmScroll.smoothScrollTo(x, 0);
                 }
             });

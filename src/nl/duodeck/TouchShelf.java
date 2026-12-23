@@ -64,7 +64,10 @@ final class TouchShelf extends GridView {
                     remember();
                     host.invalidate();
                     if (last >= data.size() - columns * 2 && m.canLoadMoreBlue())
-                        m.loadMoreBlue();
+                        post(() -> {
+                            if (bound && !m.shiftPending && m.canLoadMoreBlue())
+                                m.loadMoreBlue();
+                        });
                 }
             }
         });

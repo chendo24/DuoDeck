@@ -604,12 +604,12 @@ public final class Checks extends Instrumentation {
                 ok(m.index == m.rows.size() - 1, "cannot select empty tile beyond last result");
                 press(m, 20);
                 Set<Integer> dock = new HashSet<>();
-                for (int i = 0; i < 5; i++) {
+                for (int i = 0; i < 6; i++) {
                     dock.add(m.focus);
                     press(m, 22);
                 }
-                ok(dock.equals(new HashSet<>(Arrays.asList(0, 1, 2, 3, 4))),
-                        "entire bottom toolbar accessible from partial last row");
+                ok(dock.equals(new HashSet<>(Arrays.asList(0, 1, 2, 3, 4, 5))),
+                        "entire 6-tab bottom toolbar (incl. Bibliotheek) accessible from partial last row");
                 press(m, 19);
                 ok(m.focus == -1 && m.index == games.size() - 1, "up restores previous tile");
                 press(m, 20);
@@ -623,6 +623,15 @@ public final class Checks extends Instrumentation {
                 if (m.dual()) {
                     Remote sr = (Remote) m.second.getChildAt(0);
                     ok(sr.storeDeck && sr.storeSlot == 0, "Duo bottom screen renders bespoke Store Command Deck");
+                    // Regression #81: Pressing Y (favKeyCode) on Store detail screen toggles favorite live!
+                    String favKey = m.store.base.key();
+                    boolean beforeFav = m.stars.contains(favKey);
+                    press(m, m.controls.favKeyCode());
+                    ok(m.stars.contains(favKey) != beforeFav && m.store.visible(),
+                            "Y (favKey) shown in Store detail top-right toggles favorite live without closing Store");
+                    press(m, m.controls.favKeyCode());
+                    ok(m.stars.contains(favKey) == beforeFav,
+                            "second Y press restores favorite cleanly in Store detail");
                     press(m, 20);
                     ok(sr.storeSlot == 1, "Store Command Deck down moves from Hero CTA to Bento row");
                     press(m, 22);
@@ -645,6 +654,28 @@ public final class Checks extends Instrumentation {
                 }
                 press(m, 97);
                 ok(!m.current.isShowing(), "B closes game sheet");
+                // Regression #78: R1 in Rij (list) mode from Alle spellen with blueHasMore=true MUST NEVER crash!
+                m.setListView(true);
+                m.filter = "Alles";
+                m.blueHasMore = true;
+                m.blueLoaded = m.blueState();
+                m.pending = 0;
+                grid.refresh();
+                press(m, 103); // R1 -> shifts Alles -> first system while ListShelf lays out
+                ok(!"Alles".equals(m.filter) && m.shiftPending,
+                        "R1 in Rij list mode from Alle spellen switches console smoothly without layout crash");
+                m.setListView(false);
+                m.ui.removeCallbacks(m.shiftReload);
+                m.shiftPending = false;
+                m.blueHasMore = false;
+                m.blueLoadingMore = false;
+                m.browser.close();
+                m.filter = "Alles";
+                m.pending = 0;
+                m.notice = "";
+                m.errors.clear();
+                m.render();
+                grid.refresh();
                 press(m, 99);
                 ok(m.current.isShowing() && m.current.getButton(-1) != null, "X opens search input");
                 press(m, 97);
@@ -656,9 +687,9 @@ public final class Checks extends Instrumentation {
                 ok(m.current.isShowing() && m.current.getListView().getCount() == 6
                                 && "Instellingen".equals(m.currentTitle)
                                 && m.current.getListView().getItemAtPosition(0).toString().startsWith("Downloadmethode")
-                                && m.current.getListView().getItemAtPosition(1).toString().startsWith("Cloud-accounts")
+                                && m.current.getListView().getItemAtPosition(1).toString().startsWith("TorBox")
                                 && m.current.getListView().getItemAtPosition(2).toString().startsWith("Bronnen"),
-                        "Start opens streamlined 6-row settings with Downloadmethode, Cloud-accounts and Bronnen");
+                        "Start opens streamlined 6-row settings with Downloadmethode, TorBox and Bronnen");
                 press(m, 97);
                 // Regression #5: Dedicated Bronnen tab lists all 5 vetted ROM sources (no Internet Archive, no FMHY copy)
                 m.sourcesSettings();
@@ -695,6 +726,27 @@ public final class Checks extends Instrumentation {
                 holdJob.status = "Downloaden 50 %";
                 m.job = holdJob;
                 try {
+                    if (m.dual()) {
+                        m.notice = "";
+                        m.pending = 0;
+                        m.errors.clear();
+                        m.blueLoadingMore = false;
+                        String sb = m.shelfBanner(), bn = m.banner();
+                        ok(sb.isEmpty() && !bn.isEmpty(),
+                                "Duo bottom-screen shelfBanner stays empty during active download so Filter/Raster-Rij stay visible (sb=" + sb + " bn=" + bn + ")");
+                    }
+                    // Regression #83: BackgroundRunner.enqueue MUST refuse duplicating an already-active key!
+                    BackgroundRunner.startingKey = "GB active-runner";
+                    try {
+                        DownloadQueue.Entry dup = new DownloadQueue.Entry("dup1", "Active Runner", "GB",
+                                "GB active-runner", "BlueRoms", DownloadMethod.AUTO, "direct",
+                                "https://downloads.consoleroms.com/roms/a.zip", "", "",
+                                "a.zip", 100, true, "", "", false, false, -1, "", "", "", "", "", 0L);
+                        ok(BackgroundRunner.enqueue(m, dup, null) == 0 && DownloadQueue.size(m) == 0,
+                                "BackgroundRunner refuses re-enqueuing an actively downloading game (prevents double download/unpack)");
+                    } finally {
+                        BackgroundRunner.startingKey = "";
+                    }
                     int q1 = m.enqueueDownload(m.rows.get(0).first(), "Queue Test 1", "GB", "GB queuetest1", true, "");
                     int q2 = m.enqueueDownload(m.rows.get(0).first(), "Queue Test 2", "GB", "GB queuetest2", true, "");
                     ok(q1 == 1 && q2 == 2 && m.queueIndex("GB queuetest2") == 1
@@ -911,8 +963,8 @@ public final class Checks extends Instrumentation {
                         if ("method_settings".equals(r.actionId))
                             hasMethodRow = true;
                     }
-                    ok(hasClearAll && hasMethodRow,
-                            "Downloads exposes both quick Downloadmethode row and Voltooide downloads wissen action");
+                    ok(hasClearAll && !hasMethodRow,
+                            "Downloads exposes Voltooide downloads wissen cleanly with zero Downloadmethode clutter");
                     // Expand completed download row (index 1) and verify Uit lijst verwijderen action
                     m.downloadsMgr.handleClick(1);
                     boolean hasRemoveOne = false;
@@ -989,6 +1041,136 @@ public final class Checks extends Instrumentation {
             }
         });
         waitForIdleSync();
+        // Real async Looper Regression #80: Terug (B) on "Voltooide downloads wissen?" inside Downloads MUST return to Downloads (never Home)!
+        String prevHistAsync = m.prefs.getString("historyList", null);
+        try {
+            runOnMainSync(() -> {
+                m.prefs.edit().putString("historyList",
+                        "[{\"title\":\"Nav Test ROM\",\"system\":\"GBA\",\"file\":\"nav.gba\",\"size\":1024,\"path\":\"Roms > gba\"}]")
+                        .commit();
+                m.downloads();
+            });
+            awaitUi(() -> m.downloadsMgr != null && m.downloadsMgr.visible(), "Downloads opens cleanly with history");
+            runOnMainSync(() -> {
+                int clearIdx = -1;
+                for (int ri = 0; ri < m.downloadsMgr.rows.size(); ri++)
+                    if ("clear_history".equals(m.downloadsMgr.rows.get(ri).actionId))
+                        clearIdx = ri;
+                ok(clearIdx >= 0, "Downloads displays Voltooide downloads wissen row");
+                m.downloadsMgr.handleClick(clearIdx);
+            });
+            awaitUi(() -> "Voltooide downloads wissen?".equals(m.currentTitle),
+                    "Voltooide downloads wissen opens confirmation prompt");
+            runOnMainSync(() -> press(m, 97)); // B / Terug -> async OnCancelListener restores Downloads!
+            awaitUi(() -> m.downloadsMgr != null && m.downloadsMgr.visible() && "Downloads".equals(m.currentTitle),
+                    "Terug (B) on confirm prompt inside Downloads returns directly to Downloads (never Home)");
+            runOnMainSync(() -> press(m, 97));
+            awaitUi(() -> m.current == null || !m.current.isShowing(), "B closes Downloads back to Home");
+        } finally {
+            runOnMainSync(() -> {
+                if (prevHistAsync == null)
+                    m.prefs.edit().remove("historyList").commit();
+                else
+                    m.prefs.edit().putString("historyList", prevHistAsync).commit();
+                if (m.current != null && m.current.isShowing())
+                    m.current.dismiss();
+            });
+            waitForIdleSync();
+        }
+        // Real async Looper Regression #77: Bibliotheek (tab 2) lists installed ROMs and cancelling delete returns to Bibliotheek!
+        Map<String, OwnedRoms.Entry> savedOwnedAsync = m.owned;
+        String savedMapGb = m.prefs.getString("map.GB", null);
+        String savedMapRoot = m.prefs.getString("map." + Systems.ROOT, null);
+        try {
+            runOnMainSync(() -> {
+                m.prefs.edit().remove("map.GB").remove("map." + Systems.ROOT).commit();
+                OwnedRoms.Entry mockRom = new OwnedRoms.Entry("GBA", "Metroid Fusion (USA).gba",
+                        "Roms > gba", 8388608L, Uri.parse("content://mock/tree"), Uri.parse("content://mock/doc/1"),
+                        "primary:Roms/gba/Metroid.gba", "primary:Roms/gba", false, 0L);
+                m.owned = Collections.singletonMap(OwnedRoms.key("GBA", mockRom.name), mockRom);
+                m.tool(2);
+            });
+            awaitUi(() -> m.libraryMgr != null && m.libraryMgr.visible() && "Bibliotheek".equals(m.currentTitle),
+                    "Dock tab 2 opens Bibliotheek screen");
+            runOnMainSync(() -> {
+                int itemRow = -1;
+                for (int li = 0; li < m.libraryMgr.rows.size(); li++)
+                    if (m.libraryMgr.rows.get(li).item != null) {
+                        itemRow = li;
+                        break;
+                    }
+                ok(itemRow >= 0, "Bibliotheek displays installed ROM item");
+                m.libraryMgr.handleClick(itemRow);
+                int delRow = -1;
+                for (int li = 0; li < m.libraryMgr.rows.size(); li++)
+                    if ("delete_rom".equals(m.libraryMgr.rows.get(li).actionId))
+                        delRow = li;
+                ok(delRow >= 0, "Expanding Bibliotheek game reveals Spel verwijderen uit map action");
+                m.libraryMgr.handleClick(delRow);
+            });
+            awaitUi(() -> "Spel verwijderen?".equals(m.currentTitle),
+                    "Spel verwijderen opens clear confirmation prompt");
+            runOnMainSync(() -> press(m, 97));
+            awaitUi(() -> m.libraryMgr != null && m.libraryMgr.visible() && "Bibliotheek".equals(m.currentTitle),
+                    "Cancelling delete prompt returns cleanly to Bibliotheek");
+            runOnMainSync(() -> press(m, 97));
+            awaitUi(() -> m.current == null || !m.current.isShowing(), "B closes Bibliotheek cleanly");
+        } finally {
+            runOnMainSync(() -> {
+                SharedPreferences.Editor ed = m.prefs.edit();
+                if (savedMapGb != null) ed.putString("map.GB", savedMapGb);
+                if (savedMapRoot != null) ed.putString("map." + Systems.ROOT, savedMapRoot);
+                ed.commit();
+                m.owned = savedOwnedAsync;
+                if (m.current != null && m.current.isShowing())
+                    m.current.dismiss();
+            });
+            waitForIdleSync();
+        }
+        // Real async Looper Regression #79: Dual-screen GameInfo (Spelgegevens) photo gallery cycles L1/R1 & B returns to Store!
+        Store[] infoStoreBox = {null};
+        try {
+            runOnMainSync(() -> {
+                Game infoGame = new Game("Sly Cooper", "PS2", "BlueRoms");
+                infoGame.link = "https://example.test/sly.7z";
+                infoGame.bytes = 2400000000L;
+                infoGame.picture = "https://media.blueroms.ws/covers/sly.jpg";
+                BlueRoms.Offer slyOffer = new BlueRoms.Offer("Sly Cooper", "PS2", "", "https://example.test/sly.7z",
+                        infoGame.picture, "2002-09-23", "9.0", infoGame.bytes);
+                BlueRoms.Details slyDet = new BlueRoms.Details("Platformer", "Sucker Punch", "Sony", "9.0",
+                        "2002-09-23", "", "USA", "Sly.7z", "EN", "", "NetherSX2", infoGame.bytes,
+                        Collections.singletonList("Sly.iso"),
+                        Collections.singletonList("https://media.blueroms.ws/covers/sly.jpg"),
+                        Arrays.asList("https://media.blueroms.ws/screenshots/sly1.jpg",
+                                "https://media.blueroms.ws/screenshots/sly2.jpg"),
+                        Collections.emptyList());
+                slyOffer.details = slyDet;
+                infoGame.blue = slyOffer;
+                infoStoreBox[0] = new Store(m, Store.singleGroup(infoGame));
+                infoStoreBox[0].open();
+            });
+            awaitUi(() -> infoStoreBox[0] != null && infoStoreBox[0].visible(), "Store open for Spelgegevens test");
+            runOnMainSync(() -> infoStoreBox[0].infoDetails());
+            awaitUi(() -> m.gameInfoMgr != null && m.gameInfoMgr.visible()
+                            && "Spelgegevens".equals(m.currentTitle) && m.gameInfoMgr.photos.size() == 3,
+                    "Spelgegevens opens rich dual-screen photo dossier with screenshots + cover");
+            runOnMainSync(() -> {
+                press(m, 103); // R1 -> photo 1
+                ok(m.gameInfoMgr.photoIndex == 1, "R1 advances Spelgegevens cinema photo to index 1");
+                press(m, 102); // L1 -> photo 0
+                ok(m.gameInfoMgr.photoIndex == 0, "L1 steps Spelgegevens cinema photo back to index 0");
+                press(m, 97); // B -> async restore Store!
+            });
+            awaitUi(() -> infoStoreBox[0].visible(), "B from Spelgegevens returns cleanly to Store page");
+            runOnMainSync(() -> press(m, 97));
+            awaitUi(() -> m.current == null || !m.current.isShowing(), "B closes Store cleanly");
+        } finally {
+            runOnMainSync(() -> {
+                if (m.current != null && m.current.isShowing())
+                    m.current.dismiss();
+            });
+            waitForIdleSync();
+        }
         // Real async layout regression: Store Command Deck single-offer DPAD_LEFT/RIGHT NEVER skips Spelinfo!
         if (m.dual()) {
             Game soloOffer = new Game("Metal Gear Solid 2", "PS2", "BlueRoms");

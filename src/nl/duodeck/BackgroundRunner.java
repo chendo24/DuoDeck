@@ -30,7 +30,9 @@ final class BackgroundRunner {
     static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     static volatile Active active;
+    static volatile String startingKey = "";
     static volatile boolean running;
+    static final AtomicBoolean workerScheduled = new AtomicBoolean(false);
     static volatile Net overrideNet; // Only used in instrumentation tests with synthetic transport
 
     static final class Active {
@@ -62,15 +64,17 @@ final class BackgroundRunner {
 
         String summaryLine() {
             StringBuilder sb = new StringBuilder(phase);
-            if (progress > 0 || "Downloaden".equals(phase) || "Uitpakken".equals(phase))
+            boolean numericPhase = "Downloaden".equals(phase) || "Uitpakken".equals(phase)
+                    || "Opslaan".equals(phase) || "ZIP bewaren".equals(phase) || "7Z bewaren".equals(phase);
+            if (progress > 0 || numericPhase)
                 sb.append("  ").append(progress).append(" %");
-            if (totalBytes >= 100_000L && doneBytes > 0 && "Downloaden".equals(phase)) {
+            if (totalBytes >= 100_000L && doneBytes > 0 && numericPhase) {
                 String d = Main.size(doneBytes).replaceFirst("^[\\s·]+", "");
                 String tot = Main.size(totalBytes).replaceFirst("^[\\s·]+", "");
                 sb.append("  ·  ").append(d).append(" / ").append(tot);
             }
             String sp = Transfer.Task.formatSpeed(speedBps);
-            if (!sp.isEmpty() && ("Downloaden".equals(phase) || "Uitpakken".equals(phase)))
+            if (!sp.isEmpty() && numericPhase)
                 sb.append("  ·  ").append(sp);
             return sb.toString();
         }
@@ -81,19 +85,28 @@ final class BackgroundRunner {
     }
 
     static boolean isActiveKey(String key) {
+        if (key == null || key.isEmpty())
+            return false;
         Active a = active;
-        return a != null && key != null && key.equals(a.entry.key);
+        return (a != null && key.equals(a.entry.key)) || key.equals(startingKey);
     }
 
-    /** Adds an entry to the persistent queue and starts the background UIDT engine if idle. */
-    static int enqueue(Context context, DownloadQueue.Entry entry, Net netForTests) {
+    /** Atomically deduplicates against active & queued downloads and starts the background engine if idle. */
+    static synchronized int enqueue(Context context, DownloadQueue.Entry entry, Net netForTests) {
         Context app = context.getApplicationContext();
         if (netForTests != null && netForTests.transport != Net.HTTPS)
             overrideNet = netForTests;
+        // NEVER enqueue a duplicate of a game that is already actively downloading or starting!
+        if (isActiveKey(entry.key))
+            return 0;
+        int existing = DownloadQueue.indexOf(app, entry.key);
+        if (existing >= 0)
+            return existing + 1;
         int pos = DownloadQueue.add(app, entry);
         boolean busy = isRunning() || Transfer.current != null
                 || (Main.live != null && Main.live.job != null);
         if (!busy) {
+            startingKey = entry.key;
             pump(app);
         } else {
             refreshNotification(app, null, null);
@@ -172,6 +185,8 @@ final class BackgroundRunner {
     }
 
     private static void startOnWorker(Context app, Transfer service, JobParameters params) {
+        if (!workerScheduled.compareAndSet(false, true))
+            return;
         running = true;
         WORKER.execute(() -> {
             PowerManager.WakeLock wakeLock = null;
@@ -209,6 +224,7 @@ final class BackgroundRunner {
                         break;
                     Active cur = new Active(next);
                     active = cur;
+                    startingKey = "";
                     refreshNotification(app, service, params);
                     notifyUi();
                     try {
@@ -237,7 +253,9 @@ final class BackgroundRunner {
             } finally {
                 running = false;
                 active = null;
+                startingKey = "";
                 overrideNet = null;
+                workerScheduled.set(false);
                 if (wifiLock != null) {
                     try {
                         if (wifiLock.isHeld()) wifiLock.release();
@@ -308,26 +326,18 @@ final class BackgroundRunner {
                 cur.methodBadge = "TorBox";
                 return runViaTorBoxSubmit(app, net, vault, sp, tree, cur, resolved.url, prog);
             }
-            if (DownloadMethod.REAL_DEBRID.equals(method)) {
-                cur.methodBadge = "Real-Debrid";
-                return runViaRealDebrid(app, net, vault, sp, tree, cur, resolved.url, false, prog);
-            }
-            if (DownloadMethod.ALL_DEBRID.equals(method)) {
-                cur.methodBadge = "AllDebrid";
-                return runViaAllDebrid(app, net, vault, sp, tree, cur, resolved.url, false, prog);
-            }
             cur.methodBadge = "Direct Turbo";
             return transferDirectUrl(app, net, sp, tree, cur, resolved.url, resolved.fileName, false, prog);
         }
 
-        // 3. Magnet / BlueRoms entries -> Smart Multi-Engine Routing!
+        // 3. Magnet / BlueRoms entries -> Smart Routing (TorBox or Direct Turbo HTTPS)!
         if (DownloadMethod.DIRECT.equals(method)) {
             cur.methodBadge = "Direct Turbo";
             updatePhase(app, cur, "Directe spiegel zoeken…", service, params);
             ResolvedDirect mirror = findDirectMirror(app, net, sp, e.title, e.system);
             require(mirror != null,
                     "Geen directe spiegel gevonden voor " + e.title
-                            + ". Schakel naar Automatisch of koppel TorBox / Real-Debrid.");
+                            + ". Schakel naar Automatisch of koppel TorBox.");
             cur.sourceUsed = mirror.sourceName;
             cur.fileName = mirror.fileName;
             return transferDirectUrl(app, net, sp, tree, cur, mirror.url, mirror.fileName, false, prog);
@@ -341,20 +351,10 @@ final class BackgroundRunner {
             cur.methodBadge = "TorBox";
             return runViaTorBoxSubmit(app, net, vault, sp, tree, cur, magnet, prog);
         }
-        if (DownloadMethod.REAL_DEBRID.equals(method)) {
-            cur.methodBadge = "Real-Debrid";
-            return runViaRealDebrid(app, net, vault, sp, tree, cur, magnet, true, prog);
-        }
-        if (DownloadMethod.ALL_DEBRID.equals(method)) {
-            cur.methodBadge = "AllDebrid";
-            return runViaAllDebrid(app, net, vault, sp, tree, cur, magnet, true, prog);
-        }
 
         // AUTO MODE: Instant-First Smart Strategy!
         // Step A: If TorBox is linked and magnet is ALREADY CACHED -> instant TorBox CDN!
         boolean hasTb = vault.has(Vault.ACCOUNT);
-        boolean hasRd = vault.has(Vault.REAL_DEBRID);
-        boolean hasAd = vault.has(Vault.ALL_DEBRID);
         if (hasTb) {
             try {
                 Box box = new Box(net, vault.get(Vault.ACCOUNT));
@@ -366,7 +366,7 @@ final class BackgroundRunner {
             } catch (Exception ignored) {
             }
         }
-        // Step B: Not cached on TorBox (or no cloud linked) -> try fast Direct HTTPS mirror FIRST!
+        // Step B: Not cached on TorBox (or no TorBox linked) -> try fast Direct Turbo HTTPS mirror FIRST!
         if (net.transport == Net.HTTPS) {
             updatePhase(app, cur, "Snelle directe spiegel zoeken…", service, params);
             ResolvedDirect mirror = findDirectMirror(app, net, sp, e.title, e.system);
@@ -377,20 +377,12 @@ final class BackgroundRunner {
                 return transferDirectUrl(app, net, sp, tree, cur, mirror.url, mirror.fileName, false, prog);
             }
         }
-        // Step C: No direct mirror found -> use linked cloud service (Real-Debrid -> TorBox -> AllDebrid)!
-        if (hasRd) {
-            cur.methodBadge = "Real-Debrid";
-            return runViaRealDebrid(app, net, vault, sp, tree, cur, magnet, true, prog);
-        }
+        // Step C: No direct mirror found -> use TorBox if linked!
         if (hasTb) {
             cur.methodBadge = "TorBox";
             return runViaTorBoxSubmit(app, net, vault, sp, tree, cur, magnet, prog);
         }
-        if (hasAd) {
-            cur.methodBadge = "AllDebrid";
-            return runViaAllDebrid(app, net, vault, sp, tree, cur, magnet, true, prog);
-        }
-        throw new Problem("Geen directe spiegel gevonden. Koppel TorBox, Real-Debrid of AllDebrid bij Instellingen.");
+        throw new Problem("Geen directe spiegel gevonden. Koppel TorBox bij Instellingen › TorBox.");
     }
 
     static final class ResolvedDirect {
@@ -603,83 +595,6 @@ final class BackgroundRunner {
         }
     }
 
-    private static Archives.Saved runViaRealDebrid(Context app, Net net, Vault vault,
-            SharedPreferences sp, Uri tree, Active cur, String linkOrMagnet, boolean isMagnet,
-            Files.Progress prog) throws Exception {
-        String key = vault.get(Vault.REAL_DEBRID);
-        require(key != null, "Koppel eerst je Real-Debrid API-token bij Instellingen.");
-        RealDebrid rd = new RealDebrid(net, key);
-        String hosterLink;
-        if (isMagnet) {
-            prog.phase("Real-Debrid voorbereiden");
-            String id = rd.addMagnet(linkOrMagnet);
-            RealDebrid.TorrentInfo info = null;
-            int[] delays = {1500, 2500, 4000, 6000, 10000, 15000};
-            for (int attempt = 0; attempt < 360; attempt++) {
-                checkCancel(cur);
-                info = rd.info(id);
-                cur.seeds = info.seeders;
-                cur.cloudSpeed = info.speed;
-                require(!info.failed(), "Real-Debrid kon deze torrent niet verwerken (" + info.status + ").");
-                if (info.needsSelection()) {
-                    rd.selectFiles(id, RealDebrid.pickBestFileIds(info.files, cur.entry.system));
-                    sleepCancelable(cur, 1200);
-                    continue;
-                }
-                if (info.ready())
-                    break;
-                cur.phase = "Real-Debrid " + info.progress + " %";
-                cur.progress = info.progress;
-                prog.update(info.progress);
-                sleepCancelable(cur, delays[Math.min(attempt, delays.length - 1)]);
-            }
-            require(info != null && info.ready(), "Real-Debrid taak duurde te lang.");
-            hosterLink = info.links.get(0);
-        } else {
-            hosterLink = linkOrMagnet;
-        }
-        prog.phase("Link vrijgeven…");
-        RealDebrid.Unrestricted un = rd.unrestrict(hosterLink);
-        return transferDirectUrl(app, net, sp, tree, cur, un.downloadUrl, un.filename, true, prog);
-    }
-
-    private static Archives.Saved runViaAllDebrid(Context app, Net net, Vault vault,
-            SharedPreferences sp, Uri tree, Active cur, String linkOrMagnet, boolean isMagnet,
-            Files.Progress prog) throws Exception {
-        String key = vault.get(Vault.ALL_DEBRID);
-        require(key != null, "Koppel eerst je AllDebrid API-sleutel bij Instellingen.");
-        AllDebrid ad = new AllDebrid(net, key);
-        String hosterLink;
-        if (isMagnet) {
-            prog.phase("AllDebrid voorbereiden");
-            long id = ad.uploadMagnet(linkOrMagnet);
-            AllDebrid.MagnetStatus st = null;
-            int[] delays = {1500, 2500, 4000, 6000, 10000, 15000};
-            for (int attempt = 0; attempt < 360; attempt++) {
-                checkCancel(cur);
-                st = ad.status(id);
-                cur.seeds = st.seeders;
-                cur.cloudSpeed = st.speed;
-                require(!st.failed(), "AllDebrid kon deze torrent niet verwerken (" + st.status + ").");
-                if (st.ready())
-                    break;
-                cur.phase = "AllDebrid " + st.percent() + " %";
-                cur.progress = st.percent();
-                prog.update(st.percent());
-                sleepCancelable(cur, delays[Math.min(attempt, delays.length - 1)]);
-            }
-            require(st != null && st.ready(), "AllDebrid taak duurde te lang.");
-            AllDebrid.MagnetLink best = AllDebrid.pickBestLink(st.links, cur.entry.system);
-            require(best != null, "Geen downloadlink ontvangen van AllDebrid.");
-            hosterLink = best.link;
-        } else {
-            hosterLink = linkOrMagnet;
-        }
-        prog.phase("Link vrijgeven…");
-        AllDebrid.Unlocked un = ad.unlock(hosterLink);
-        return transferDirectUrl(app, net, sp, tree, cur, un.downloadUrl, un.filename, true, prog);
-    }
-
     private static Box.Item pickBestTorBoxItem(List<Box.Item> files, DownloadQueue.Entry e) {
         List<Box.Item> fit = new ArrayList<>();
         for (Box.Item f : files)
@@ -718,10 +633,14 @@ final class BackgroundRunner {
         r.expectedSha1 = Transfer.downloadDigest(item.name, cur.entry.expectedSha1, cur.entry.romSha1);
         r.romSha1 = cur.entry.romSha1;
         checkCancel(cur);
-        return zip ? Archives.unpack(app, tree, item, r, prog, system, keep)
-                : sevenZ ? Archives.unpack7z(app, tree, item, r, prog, system, keep)
-                : new Archives.Saved(Files.save(app.getContentResolver(), tree, item, r, prog),
-                        item.name, item.size > 0 ? item.size : Math.max(0L, r.size));
+        if (zip)
+            return Archives.unpack(app, tree, item, r, prog, system, keep);
+        if (sevenZ)
+            return Archives.unpack7z(app, tree, item, r, prog, system, keep);
+        if (r.localFile != null && r.localFile.exists())
+            prog.phase("Opslaan");
+        return new Archives.Saved(Files.save(app.getContentResolver(), tree, item, r, prog),
+                item.name, item.size > 0 ? item.size : Math.max(0L, r.size));
     }
 
     private static void recordSuccess(Context app, Active cur, Archives.Saved saved) {
@@ -793,32 +712,35 @@ final class BackgroundRunner {
                 cur.committing = true;
             }
             @Override
-            public void phase(String s) throws Exception {
+            public synchronized void phase(String s) throws Exception {
                 cur.phase = s;
+                cur.progress = 0;
                 cur.lastNotifMs = 0;
                 cur.doneBytes = 0;
                 cur.speedBps = 0;
                 cur.speedStartMs = SystemClock.elapsedRealtime();
                 cur.speedStartBytes = 0;
-                update(0);
+                refreshNotification(app, service, params);
+                notifyUi();
             }
             @Override
-            public void transferred(long done, long total) throws Exception {
-                cur.doneBytes = done;
+            public synchronized void transferred(long done, long total) throws Exception {
+                if (done > cur.doneBytes)
+                    cur.doneBytes = done;
                 if (total > 0)
                     cur.totalBytes = total;
                 long now = SystemClock.elapsedRealtime();
                 if (cur.speedStartMs == 0) {
                     cur.speedStartMs = now;
-                    cur.speedStartBytes = done;
+                    cur.speedStartBytes = cur.doneBytes;
                     return;
                 }
                 long dt = now - cur.speedStartMs;
                 if (dt >= 700) {
-                    cur.speedBps = Math.max(0L, (done - cur.speedStartBytes) * 1000L / dt);
+                    cur.speedBps = Math.max(0L, (cur.doneBytes - cur.speedStartBytes) * 1000L / dt);
                     if (dt >= 2500) {
                         cur.speedStartMs = now;
-                        cur.speedStartBytes = done;
+                        cur.speedStartBytes = cur.doneBytes;
                     }
                 }
             }
@@ -868,13 +790,16 @@ final class BackgroundRunner {
                 }
             }
             @Override
-            public void update(int pct) throws Exception {
+            public synchronized void update(int pct) throws Exception {
                 check();
+                int clamped = Math.max(0, Math.min(100, pct));
+                if (clamped < cur.progress && clamped > 0)
+                    return;
                 long now = SystemClock.elapsedRealtime();
-                if (now - cur.lastNotifMs < 350 && pct < 100 && pct > 0)
+                if (now - cur.lastNotifMs < 350 && clamped < 100 && clamped > 0)
                     return;
                 cur.lastNotifMs = now;
-                cur.progress = pct;
+                cur.progress = clamped;
                 refreshNotification(app, service, params);
                 notifyUi();
             }

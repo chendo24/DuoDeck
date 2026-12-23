@@ -31,13 +31,14 @@ final class Sheets {
     }
     static String symbol(String key) {
         String k = key.toLowerCase(Locale.ROOT);
+        if (k.startsWith("bibliotheek")) return "library";
+        if (k.startsWith("spel verwijderen") || k.contains("verwijderen uit map")) return "trash";
+        if (k.startsWith("foto")) return "photo";
         if (k.startsWith("blueroms")) return "badge:BR";
         if (k.startsWith("hexrom")) return "badge:HR";
         if (k.startsWith("consoleroms")) return "badge:CR";
         if (k.startsWith("retrostic")) return "badge:RS";
         if (k.startsWith("ps2 chd")) return "badge:PC";
-        if (k.startsWith("real-debrid")) return "badge:RD";
-        if (k.startsWith("alldebrid")) return "badge:AD";
         if (k.startsWith("direct (turbo")) return "download";
         if (k.startsWith("automatisch")) return "star";
         if (k.startsWith("methode kiezen")) return "menu";
@@ -112,13 +113,20 @@ final class Sheets {
         switch (s) {
             case "badge:BR":
                 return 0xff1c5bd6;
+            case "badge:HR":
+                return 0xff0ea5e9;
+            case "badge:CR":
+                return 0xff6d5bd0;
             case "badge:RS":
-            case "badge:RD":
                 return 0xff0f9d6e;
-            case "badge:AD":
-                return 0xffd97706;
-            case "badge:IA":
-                return 0xff4f46e5;
+            case "badge:PC":
+                return 0xff1c5bd6;
+            case "library":
+                return 0xff2563eb;
+            case "trash":
+                return SEA;
+            case "photo":
+                return 0xff0ea5e9;
             case "check":
                 return OK;
             case "download":

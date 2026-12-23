@@ -1,0 +1,1047 @@
+package nl.duodeck;
+import static nl.duodeck.Catalog.Game;
+import static nl.duodeck.Scene.*;
+
+import android.app.AlertDialog;
+import android.content.Context;
+import android.graphics.*;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.text.TextUtils;
+import android.view.*;
+import android.widget.*;
+import java.util.*;
+
+/**
+ * True Dual-Screen "Spelgegevens" (Game Dossier & Interactive Photo Gallery) for DuoShop.
+ * Top screen: huge framed cinema view of the currently selected screenshot/cover on an ambient
+ * blurred backdrop + deep structured dossier (developer, publisher, region, languages, emulator tip,
+ * archive contents & ROM-map status) + working [Y] favorite & [X] fullscreen cues.
+ * Bottom screen: synchronized interactive photo filmstrip (D-pad / L1 / R1 / touch), synopsis &
+ * archive contents card, and related games / quick actions strip.
+ */
+final class GameInfo {
+    static final String TITLE = "Spelgegevens";
+
+    static final class Photo {
+        final String url;
+        final String caption;
+        final boolean cover;
+
+        Photo(String url, String caption, boolean cover) {
+            this.url = url;
+            this.caption = caption;
+            this.cover = cover;
+        }
+    }
+
+    static final class QuickCard {
+        final String iconKey;
+        final String title;
+        final String subtitle;
+        final int accentColor;
+        final BlueRoms.Offer related;
+        final Runnable action;
+
+        QuickCard(String iconKey, String title, String subtitle, int accentColor,
+                BlueRoms.Offer related, Runnable action) {
+            this.iconKey = iconKey;
+            this.title = title;
+            this.subtitle = subtitle;
+            this.accentColor = accentColor;
+            this.related = related;
+            this.action = action;
+        }
+    }
+
+    final Main m;
+    final Store store;
+    final List<Photo> photos = new ArrayList<>();
+    final List<QuickCard> quickCards = new ArrayList<>();
+    final Showcase.HitMap topHits = new Showcase.HitMap();
+
+    AlertDialog dialog;
+    int photoIndex = 0;
+    int focusZone = 0; // 0 = photo filmstrip, 1 = quick/related cards, 2 = footer (owned by Remote.buttonFocus)
+    int cardIndex = 0;
+
+    // Live Duo bottom panel references
+    LinearLayout duoRoot;
+    HorizontalScrollView duoPhotoScroll;
+    LinearLayout duoPhotoStrip;
+    final List<FrameLayout> duoThumbViews = new ArrayList<>();
+    final List<ImageView> duoThumbImages = new ArrayList<>();
+    TextView duoGalleryCount;
+    LinearLayout duoQuickRow;
+    final List<View> duoQuickViews = new ArrayList<>();
+    LinearLayout soloBody;
+
+    GameInfo(Main owner, Store st) {
+        m = owner;
+        store = st;
+    }
+
+    static void open(Main m, Store store) {
+        if (m == null || store == null)
+            return;
+        GameInfo mgr = new GameInfo(m, store);
+        m.gameInfoMgr = mgr;
+        mgr.show();
+    }
+
+    boolean visible() {
+        if (m.gameInfoMgr != this || m.current == null || !m.current.isShowing())
+            return false;
+        return dialog == null ? TITLE.equals(m.currentTitle) : m.current == dialog;
+    }
+
+    Game game() {
+        return store.edition != null ? store.edition : store.base;
+    }
+
+    BlueRoms.Details details() {
+        Game g = game();
+        return g != null && g.blue != null ? g.blue.details : null;
+    }
+
+    void collectMediaAndCards() {
+        photos.clear();
+        quickCards.clear();
+        Game g = game();
+        BlueRoms.Details d = details();
+        Set<String> seenUrls = new LinkedHashSet<>();
+
+        // Prioritize live gameplay screenshots first so users immediately see real game footage,
+        // followed by high-res box art covers!
+        if (d != null && !d.screenshots.isEmpty()) {
+            for (int i = 0; i < d.screenshots.size(); i++) {
+                String u = d.screenshots.get(i);
+                if (u != null && !u.isEmpty() && seenUrls.add(u))
+                    photos.add(new Photo(u, "Schermafbeelding " + (i + 1), false));
+            }
+        }
+        if (d != null && !d.covers.isEmpty()) {
+            for (int i = 0; i < d.covers.size(); i++) {
+                String u = d.covers.get(i);
+                if (u != null && !u.isEmpty() && seenUrls.add(u))
+                    photos.add(new Photo(u, i == 0 ? "Spelhoes" : "Hoes " + (i + 1), true));
+            }
+        }
+        if (g != null && g.picture != null && !g.picture.isEmpty() && seenUrls.add(g.picture)) {
+            photos.add(0, new Photo(g.picture, "Spelhoes", true));
+        }
+
+        if (photoIndex >= photos.size())
+            photoIndex = Math.max(0, photos.size() - 1);
+
+        // Preload gallery images & related game covers asynchronously
+        for (int i = 0; i < Math.min(12, photos.size()); i++) {
+            String u = photos.get(i).url;
+            if (Media.getUrl(u) == null)
+                Media.loadUrl(m, u, this::onImageLoaded);
+        }
+
+        // Build bottom quick-action / related-game strip (up to 3 rich interactive cards)
+        if (d != null && !d.related.isEmpty()) {
+            for (int i = 0; i < Math.min(3, d.related.size()); i++) {
+                final BlueRoms.Offer rel = d.related.get(i);
+                if (rel.cover != null && !rel.cover.isEmpty() && Media.getUrl(rel.cover) == null)
+                    Media.loadUrl(m, rel.cover, this::onImageLoaded);
+                quickCards.add(new QuickCard("sys:" + rel.system,
+                        Scene.displayTitle(rel.game()),
+                        Systems.label(rel.system),
+                        systemColor(rel.system), rel, () -> {
+                    m.playSfx(SoundEngine.OPEN);
+                    new Store(m, Store.singleGroup(rel.game())).open();
+                }));
+            }
+        }
+        if (quickCards.isEmpty()) {
+            boolean hasMedia = !photos.isEmpty() || (g != null && Media.get(g) != null);
+            if (hasMedia) {
+                quickCards.add(new QuickCard("photo", "Volledig scherm",
+                        m.controls.mediaLabel() + " · Bekijk foto's groot",
+                        0xff0ea5e9, null, this::openLightbox));
+            }
+            boolean starred = m.stars.contains(store.base.key());
+            quickCards.add(new QuickCard(starred ? "liked" : "heart",
+                    starred ? "In favorieten" : "Favoriet",
+                    m.controls.favLabel() + (starred ? " · Bewaard ♥" : " · Bewaar spel"),
+                    0xffe11d48, null, this::toggleFavorite));
+            quickCards.add(new QuickCard("folder", "ROM-map & ZIP",
+                    Systems.folder(store.base.system),
+                    0xffd97706, null, () -> {
+                m.playSfx(SoundEngine.OPEN);
+                m.platforms.details(store.base.system);
+            }));
+        }
+        if (cardIndex >= quickCards.size())
+            cardIndex = Math.max(0, quickCards.size() - 1);
+        if (photos.isEmpty() && focusZone == 0 && !quickCards.isEmpty())
+            focusZone = 1;
+    }
+
+    void onDetailsLoaded() {
+        if (!visible())
+            return;
+        collectMediaAndCards();
+        rebuildDuoPanelContent();
+        rebuildSoloContent();
+        redrawTop();
+    }
+
+    private void onImageLoaded() {
+        if (!visible())
+            return;
+        for (int i = 0; i < duoThumbImages.size() && i < photos.size(); i++) {
+            Bitmap b = Media.getUrl(photos.get(i).url);
+            if (b != null)
+                duoThumbImages.get(i).setImageBitmap(b);
+        }
+        if (duoQuickRow != null)
+            duoQuickRow.invalidate();
+        if (soloBody != null)
+            rebuildSoloContent();
+        redrawTop();
+    }
+
+    private void show() {
+        collectMediaAndCards();
+        if (details() == null && game() != null && game().blue != null && !game().offline)
+            store.loadBlueDetails();
+
+        View soloView = buildSoloContainer();
+        AlertDialog.Builder b = m.dialog(TITLE).setView(soloView);
+        dialog = m.show(b, false);
+        if (m.nav.page != null)
+            m.nav.page.reopen = () -> GameInfo.open(m, store);
+        dialog.setOnDismissListener(d -> {
+            if (m.gameInfoMgr == this)
+                m.gameInfoMgr = null;
+            if (m.current == dialog) {
+                m.current = null;
+                m.currentGame = null;
+                m.versions = null;
+                m.nav.page = null;
+                m.primary.refresh();
+                if (m.second != null)
+                    m.second.refresh();
+            }
+        });
+    }
+
+    void selectPhoto(int idx, boolean sfx) {
+        if (photos.isEmpty())
+            return;
+        int next = Math.floorMod(idx, photos.size());
+        if (next == photoIndex && sfx)
+            return;
+        photoIndex = next;
+        if (sfx)
+            m.playSfx(SoundEngine.MOVE);
+        updateDuoFocusVisuals();
+        scrollDuoThumbIntoView();
+        redrawTop();
+    }
+
+    void stepPhoto(int delta) {
+        if (photos.size() <= 1)
+            return;
+        photoIndex = Math.floorMod(photoIndex + delta, photos.size());
+        m.playSfx(SoundEngine.TAB);
+        updateDuoFocusVisuals();
+        scrollDuoThumbIntoView();
+        redrawTop();
+    }
+
+    void toggleFavorite() {
+        store.toggleFavorite();
+        if (!visible())
+            return;
+        collectMediaAndCards();
+        rebuildDuoPanelContent();
+        rebuildSoloContent();
+        redrawTop();
+    }
+
+    void openLightbox() {
+        Game g = game();
+        List<String> urls = new ArrayList<>(photos.size());
+        for (Photo p : photos)
+            urls.add(p.url);
+        Bitmap fb = g != null ? Media.get(g) : null;
+        if (urls.isEmpty() && fb == null) {
+            m.toast("Geen afbeeldingen beschikbaar voor dit spel.");
+            return;
+        }
+        m.playSfx(SoundEngine.OPEN);
+        MediaLightbox.open(m, urls, Math.max(0, Math.min(Math.max(0, urls.size() - 1), photoIndex)),
+                g != null ? Scene.displayTitle(g) : TITLE, fb);
+    }
+
+    boolean handleTopTap(float ax, float ay) {
+        if (!topHits.cover.isEmpty() && topHits.cover.contains(ax, ay)) {
+            openLightbox();
+            return true;
+        }
+        if (!topHits.fav.isEmpty() && topHits.fav.contains(ax, ay)) {
+            toggleFavorite();
+            return true;
+        }
+        return Showcase.handleTap(m, topHits, game(), ax, ay);
+    }
+
+    void redrawTop() {
+        if (m.primary != null) {
+            m.primary.invalidate();
+            if (m.primary.getChildAt(0) instanceof ContextCard)
+                m.primary.getChildAt(0).invalidate();
+        }
+    }
+
+    private int dp(Context ctx, float n) {
+        return Math.round(n * ctx.getResources().getDisplayMetrics().density);
+    }
+
+    private GradientDrawable round(Context ctx, int color, float rDp, int strokeColor, float strokeDp) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(ctx, rDp));
+        if (strokeDp > 0 && strokeColor != 0)
+            d.setStroke(dp(ctx, strokeDp), strokeColor);
+        return d;
+    }
+
+    private Drawable focusFrame(Context ctx, int fillColor, float rDp) {
+        int outerRing = night ? WHITE : SEA;
+        int gapColor = night ? 0xff0c111d : WHITE;
+        GradientDrawable outer = round(ctx, outerRing, rDp, 0, 0);
+        GradientDrawable gap = round(ctx, gapColor, Math.max(4f, rDp - 1.8f), 0, 0);
+        GradientDrawable core = round(ctx, fillColor, Math.max(4f, rDp - 3.0f), 0, 0);
+        LayerDrawable layer = new LayerDrawable(new Drawable[] {outer, gap, core});
+        int o = dp(ctx, 2.0f);
+        int in = dp(ctx, 3.2f);
+        layer.setLayerInset(1, o, o, o, o);
+        layer.setLayerInset(2, in, in, in, in);
+        return layer;
+    }
+
+    // -------------------------------------------------------------------------
+    // DUO BOTTOM SCREEN PANEL (Mounted inside Remote)
+    // -------------------------------------------------------------------------
+
+    View buildDuoPanel(Context ctx) {
+        duoRoot = new LinearLayout(ctx);
+        duoRoot.setOrientation(LinearLayout.VERTICAL);
+        duoRoot.setPadding(dp(ctx, 2), dp(ctx, 2), dp(ctx, 2), dp(ctx, 4));
+        rebuildDuoPanelContent();
+        return duoRoot;
+    }
+
+    void rebuildDuoPanelContent() {
+        if (duoRoot == null)
+            return;
+        Context ctx = duoRoot.getContext();
+        duoRoot.removeAllViews();
+        duoThumbViews.clear();
+        duoThumbImages.clear();
+        duoQuickViews.clear();
+
+        Game g = game();
+        BlueRoms.Details d = details();
+        boolean pad = m.controls.pad || m.dual();
+
+        // 1. INTERACTIVE PHOTO FILMSTRIP SECTION
+        LinearLayout galHead = new LinearLayout(ctx);
+        galHead.setOrientation(LinearLayout.HORIZONTAL);
+        galHead.setGravity(Gravity.CENTER_VERTICAL);
+        galHead.setPadding(dp(ctx, 4), 0, dp(ctx, 4), dp(ctx, 4));
+
+        TextView galLbl = new TextView(ctx);
+        galLbl.setText(photos.isEmpty()
+                ? (store.blueLoading ? "Foto's laden…" : "Geen foto's")
+                : "Foto's & screenshots");
+        galLbl.setTypeface(black);
+        galLbl.setTextSize(12.5f);
+        galLbl.setTextColor(ink);
+        galHead.addView(galLbl, new LinearLayout.LayoutParams(0, -2, 1));
+
+        duoGalleryCount = new TextView(ctx);
+        duoGalleryCount.setTypeface(bold);
+        duoGalleryCount.setTextSize(11f);
+        duoGalleryCount.setTextColor(soft);
+        if (!photos.isEmpty()) {
+            duoGalleryCount.setText((photoIndex + 1) + " / " + photos.size()
+                    + (pad && photos.size() > 1 ? "  ·  L1 / R1" : ""));
+        }
+        galHead.addView(duoGalleryCount, -2, -2);
+        duoRoot.addView(galHead, new LinearLayout.LayoutParams(-1, -2));
+
+        if (!photos.isEmpty()) {
+            duoPhotoScroll = new HorizontalScrollView(ctx);
+            duoPhotoScroll.setHorizontalScrollBarEnabled(false);
+            duoPhotoScroll.setHorizontalFadingEdgeEnabled(false);
+            duoPhotoScroll.setFillViewport(true);
+            duoPhotoScroll.setClipToPadding(false);
+            duoPhotoScroll.setSoundEffectsEnabled(false);
+
+            duoPhotoStrip = new LinearLayout(ctx);
+            duoPhotoStrip.setOrientation(LinearLayout.HORIZONTAL);
+            duoPhotoStrip.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            duoPhotoStrip.setPadding(dp(ctx, 4), dp(ctx, 2), dp(ctx, 4), dp(ctx, 4));
+
+            int tw = dp(ctx, 102), th = dp(ctx, 64);
+            for (int i = 0; i < photos.size(); i++) {
+                final int pos = i;
+                final Photo p = photos.get(i);
+                FrameLayout cell = new FrameLayout(ctx);
+                cell.setPadding(dp(ctx, 3.5f), dp(ctx, 3.5f), dp(ctx, 3.5f), dp(ctx, 3.5f));
+
+                ImageView iv = new ImageView(ctx);
+                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                iv.setOutlineProvider(new ViewOutlineProvider() {
+                    @Override
+                    public void getOutline(View view, Outline outline) {
+                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(ctx, 8));
+                    }
+                });
+                iv.setClipToOutline(true);
+                Bitmap bmp = Media.getUrl(p.url);
+                if (bmp != null)
+                    iv.setImageBitmap(bmp);
+                else
+                    iv.setBackgroundColor(night ? 0xff162036 : 0xffe4dfd3);
+                cell.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+
+                // Small bottom-left tag ("Hoes" or "#1")
+                TextView tag = new TextView(ctx);
+                tag.setText(p.cover ? "Hoes" : "#" + (i + 1));
+                tag.setTypeface(black);
+                tag.setTextSize(9f);
+                tag.setTextColor(WHITE);
+                tag.setPadding(dp(ctx, 5), dp(ctx, 1), dp(ctx, 5), dp(ctx, 1));
+                tag.setBackground(round(ctx, 0xbb0a0f1c, 5, 0, 0));
+                FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+                tlp.leftMargin = dp(ctx, 4);
+                tlp.bottomMargin = dp(ctx, 4);
+                cell.addView(tag, tlp);
+
+                Motion.pressable(cell, .94f);
+                cell.setOnClickListener(v -> {
+                    boolean alreadySelected = (focusZone == 0 && photoIndex == pos);
+                    focusZone = 0;
+                    selectPhoto(pos, true);
+                    if (alreadySelected)
+                        openLightbox();
+                });
+
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(tw, th);
+                if (i > 0)
+                    clp.leftMargin = dp(ctx, 8);
+                duoPhotoStrip.addView(cell, clp);
+                duoThumbViews.add(cell);
+                duoThumbImages.add(iv);
+            }
+            duoPhotoScroll.addView(duoPhotoStrip, new FrameLayout.LayoutParams(-2, -1, Gravity.START | Gravity.CENTER_VERTICAL));
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, dp(ctx, 72));
+            slp.bottomMargin = dp(ctx, 6);
+            duoRoot.addView(duoPhotoScroll, slp);
+        }
+
+        // 2. DEEP INFO / SYNOPSIS / ARCHIVE FILES CARD (fills middle proportionally)
+        LinearLayout infoBox = new LinearLayout(ctx);
+        infoBox.setOrientation(LinearLayout.VERTICAL);
+        infoBox.setPadding(dp(ctx, 12), dp(ctx, 8), dp(ctx, 12), dp(ctx, 8));
+        infoBox.setBackground(round(ctx, surface, 13, border, 1f));
+
+        String desc = g != null && g.description != null ? g.description.trim() : "";
+        String filesLine = "";
+        if (d != null && !d.files.isEmpty()) {
+            StringBuilder fb = new StringBuilder();
+            fb.append("Pakket (").append(d.files.size()).append("): ");
+            for (int i = 0; i < Math.min(3, d.files.size()); i++) {
+                if (i > 0) fb.append("  ·  ");
+                fb.append(d.files.get(i));
+            }
+            if (d.files.size() > 3)
+                fb.append("  +").append(d.files.size() - 3);
+            filesLine = fb.toString();
+        } else if (g != null && !g.file.isEmpty()) {
+            filesLine = "Bestand: " + g.file + Main.size(g.bytes);
+        }
+
+        TextView descView = new TextView(ctx);
+        descView.setTypeface(body);
+        descView.setTextSize(11.8f);
+        descView.setTextColor(ink);
+        descView.setMaxLines(filesLine.isEmpty() ? 4 : 3);
+        descView.setEllipsize(TextUtils.TruncateAt.END);
+        if (!desc.isEmpty()) {
+            descView.setText(desc);
+        } else if (store.blueLoading) {
+            descView.setText("Uitgebreide spelgegevens, screenshots en archiefinhoud worden opgehaald…");
+            descView.setTextColor(soft);
+        } else {
+            StringBuilder fallback = new StringBuilder();
+            fallback.append(Systems.label(store.base.system));
+            if (g != null && !g.region.equals("—") && !g.region.isEmpty())
+                fallback.append("  ·  Regio: ").append(g.region);
+            if (g != null && !g.language.equals("—") && !g.language.isEmpty())
+                fallback.append("  ·  Talen: ").append(g.language);
+            fallback.append("\nMap: ").append(Systems.path(m.prefs, store.base.system))
+                    .append("  ·  ").append(Systems.keep(m.prefs, store.base.system)
+                            ? "Archief bewaren" : "Automatisch uitpakken");
+            descView.setText(fallback.toString());
+        }
+        infoBox.addView(descView, new LinearLayout.LayoutParams(-1, -2));
+
+        if (!filesLine.isEmpty()) {
+            TextView fView = new TextView(ctx);
+            fView.setText(filesLine);
+            fView.setTypeface(bold);
+            fView.setTextSize(10.5f);
+            fView.setTextColor(soft);
+            fView.setSingleLine(true);
+            fView.setEllipsize(TextUtils.TruncateAt.END);
+            fView.setPadding(0, dp(ctx, 4), 0, 0);
+            infoBox.addView(fView, new LinearLayout.LayoutParams(-1, -2));
+        }
+
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-1, 0, 1);
+        ilp.bottomMargin = dp(ctx, 6);
+        duoRoot.addView(infoBox, ilp);
+
+        // 3. RELATED GAMES OR QUICK ACTION STRIP
+        if (!quickCards.isEmpty()) {
+            boolean hasRelated = quickCards.get(0).related != null;
+            TextView qHead = new TextView(ctx);
+            qHead.setText(hasRelated ? "Meer op " + Systems.label(store.base.system) : "Snelle opties");
+            qHead.setTypeface(black);
+            qHead.setTextSize(11.5f);
+            qHead.setTextColor(soft);
+            qHead.setPadding(dp(ctx, 4), 0, dp(ctx, 4), dp(ctx, 3));
+            duoRoot.addView(qHead, new LinearLayout.LayoutParams(-1, -2));
+
+            duoQuickRow = new LinearLayout(ctx);
+            duoQuickRow.setOrientation(LinearLayout.HORIZONTAL);
+            for (int i = 0; i < quickCards.size(); i++) {
+                final int idx = i;
+                final QuickCard qc = quickCards.get(i);
+                LinearLayout tile = new LinearLayout(ctx);
+                tile.setOrientation(LinearLayout.HORIZONTAL);
+                tile.setGravity(Gravity.CENTER_VERTICAL);
+                tile.setPadding(dp(ctx, 8), dp(ctx, 6), dp(ctx, 8), dp(ctx, 6));
+
+                View thumb = new View(ctx) {
+                    protected void onDraw(Canvas c) {
+                        float s = getWidth(), h = getHeight();
+                        if (qc.related != null && qc.related.cover != null && !qc.related.cover.isEmpty()) {
+                            Bitmap bmp = Media.getUrl(qc.related.cover);
+                            if (bmp != null) {
+                                RectF dst = new RectF(0, 0, s, h);
+                                Path clip = new Path();
+                                clip.addRoundRect(dst, s * .22f, s * .22f, Path.Direction.CW);
+                                c.save();
+                                c.clipPath(clip);
+                                drawArt(c, bmp, Media.ambientUrl(qc.related.cover), qc.related.system, dst, .04f,
+                                        Media.alphaUrl(qc.related.cover), false, false);
+                                c.restore();
+                                return;
+                            }
+                        }
+                        c.drawRoundRect(0, 0, s, h, s * .28f, s * .28f, fill(qc.accentColor));
+                        icon(c, qc.iconKey, s / 2f, h / 2f, Math.min(s, h) * .56f, WHITE);
+                    }
+                };
+                tile.addView(thumb, dp(ctx, 32), dp(ctx, 32));
+
+                LinearLayout copy = new LinearLayout(ctx);
+                copy.setOrientation(LinearLayout.VERTICAL);
+                copy.setPadding(dp(ctx, 8), 0, 0, 0);
+                TextView t1 = new TextView(ctx);
+                t1.setText(qc.title);
+                t1.setTypeface(black);
+                t1.setTextSize(11.8f);
+                t1.setTextColor(ink);
+                t1.setSingleLine(true);
+                t1.setEllipsize(TextUtils.TruncateAt.END);
+                copy.addView(t1, -1, -2);
+                TextView t2 = new TextView(ctx);
+                t2.setText(qc.subtitle);
+                t2.setTypeface(body);
+                t2.setTextSize(10f);
+                t2.setTextColor(soft);
+                t2.setSingleLine(true);
+                t2.setEllipsize(TextUtils.TruncateAt.END);
+                copy.addView(t2, -1, -2);
+                tile.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
+
+                Motion.pressable(tile, .95f);
+                tile.setOnClickListener(v -> {
+                    focusZone = 1;
+                    cardIndex = idx;
+                    updateDuoFocusVisuals();
+                    qc.action.run();
+                });
+                LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, dp(ctx, 48), 1);
+                if (i > 0)
+                    tlp.leftMargin = dp(ctx, 6);
+                duoQuickRow.addView(tile, tlp);
+                duoQuickViews.add(tile);
+            }
+            duoRoot.addView(duoQuickRow, new LinearLayout.LayoutParams(-1, -2));
+        }
+        Motion.noFocusHighlight(duoRoot);
+        updateDuoFocusVisuals();
+        scrollDuoThumbIntoView();
+    }
+
+    void updateDuoFocusVisuals() {
+        if (duoRoot == null)
+            return;
+        Context ctx = duoRoot.getContext();
+        Remote rem = m.second != null && m.second.getChildAt(0) instanceof Remote
+                ? (Remote) m.second.getChildAt(0) : null;
+        boolean inFooter = rem != null && rem.buttonFocus >= 0;
+
+        if (duoGalleryCount != null && !photos.isEmpty()) {
+            boolean pad = m.controls.pad || m.dual();
+            duoGalleryCount.setText((photoIndex + 1) + " / " + photos.size()
+                    + (pad && photos.size() > 1 ? "  ·  L1 / R1" : ""));
+        }
+        for (int i = 0; i < duoThumbViews.size(); i++) {
+            FrameLayout cell = duoThumbViews.get(i);
+            boolean active = i == photoIndex;
+            boolean focused = !inFooter && focusZone == 0 && active;
+            if (focused) {
+                cell.setBackground(focusFrame(ctx, night ? 0xff2b161c : 0xffffeef0, 11));
+                cell.setAlpha(1f);
+            } else if (active) {
+                cell.setBackground(round(ctx, night ? 0xff1e293b : surface, 11, GOLD, 2f));
+                cell.setAlpha(1f);
+            } else {
+                cell.setBackground(round(ctx, night ? 0xff11192b : surface, 11, border, 1f));
+                cell.setAlpha(0.76f);
+            }
+        }
+        for (int i = 0; i < duoQuickViews.size(); i++) {
+            View tile = duoQuickViews.get(i);
+            boolean focused = !inFooter && focusZone == 1 && i == cardIndex;
+            if (focused)
+                tile.setBackground(focusFrame(ctx, night ? 0xff2b161c : 0xfffff1f2, 12));
+            else
+                tile.setBackground(round(ctx, surface, 12, border, 1f));
+        }
+    }
+
+    private void scrollDuoThumbIntoView() {
+        if (duoPhotoScroll == null || photoIndex < 0 || photoIndex >= duoThumbViews.size())
+            return;
+        final View target = duoThumbViews.get(photoIndex);
+        final int curIdx = photoIndex;
+        duoPhotoScroll.post(() -> {
+            if (visible() && target.getParent() == duoPhotoStrip) {
+                int x = curIdx == 0 ? 0
+                        : Math.max(0, target.getLeft() - (duoPhotoScroll.getWidth() - target.getWidth()) / 2);
+                duoPhotoScroll.smoothScrollTo(x, 0);
+            }
+        });
+    }
+
+    boolean handleDuoKey(KeyEvent e, Remote rem) {
+        int k = e.getKeyCode();
+        if (k == KeyEvent.KEYCODE_BUTTON_L1 || k == KeyEvent.KEYCODE_BUTTON_R1) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN)
+                stepPhoto(k == KeyEvent.KEYCODE_BUTTON_L1 ? -1 : 1);
+            return true;
+        }
+        if (m.controls.isMediaKey(k)) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0)
+                openLightbox();
+            return true;
+        }
+        if (m.controls.isFavKey(k)) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0)
+                toggleFavorite();
+            return true;
+        }
+        boolean isDpad = k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN
+                || k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT;
+        boolean isConfirm = k == KeyEvent.KEYCODE_BUTTON_A || k == KeyEvent.KEYCODE_ENTER
+                || k == KeyEvent.KEYCODE_DPAD_CENTER;
+        if (!isDpad && !isConfirm)
+            return false;
+        if (e.getAction() != KeyEvent.ACTION_DOWN)
+            return true;
+        if (isConfirm && e.getRepeatCount() > 0)
+            return true;
+
+        if (isConfirm) {
+            if (rem.buttonFocus >= 0) {
+                rem.triggerFooter();
+            } else if (focusZone == 0 && !photos.isEmpty()) {
+                openLightbox();
+            } else if (focusZone == 1 && cardIndex >= 0 && cardIndex < quickCards.size()) {
+                quickCards.get(cardIndex).action.run();
+            }
+            return true;
+        }
+        if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            int delta = k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1;
+            if (rem.buttonFocus >= 0) {
+                rem.stepFooter(delta);
+            } else if (focusZone == 0 && photos.size() > 1) {
+                selectPhoto(photoIndex + delta, true);
+            } else if (focusZone == 1 && quickCards.size() > 1) {
+                cardIndex = Math.floorMod(cardIndex + delta, quickCards.size());
+                m.playSfx(SoundEngine.MOVE);
+                updateDuoFocusVisuals();
+            }
+            return true;
+        }
+        if (k == KeyEvent.KEYCODE_DPAD_DOWN) {
+            if (rem.buttonFocus >= 0)
+                return true;
+            if (focusZone == 0 && !quickCards.isEmpty()) {
+                focusZone = 1;
+                m.playSfx(SoundEngine.MOVE);
+                updateDuoFocusVisuals();
+            } else {
+                rem.enterFooter(0);
+                updateDuoFocusVisuals();
+            }
+            return true;
+        }
+        if (k == KeyEvent.KEYCODE_DPAD_UP) {
+            if (rem.buttonFocus >= 0) {
+                rem.buttonFocus = -1;
+                focusZone = !quickCards.isEmpty() ? 1 : 0;
+                m.playSfx(SoundEngine.MOVE);
+                rem.focus();
+                updateDuoFocusVisuals();
+            } else if (focusZone == 1 && !photos.isEmpty()) {
+                focusZone = 0;
+                m.playSfx(SoundEngine.MOVE);
+                updateDuoFocusVisuals();
+            }
+            return true;
+        }
+        return true;
+    }
+
+    // -------------------------------------------------------------------------
+    // DUO TOP SCREEN SHOWCASE (Rendered inside ContextCard in 630x355 coords!)
+    // -------------------------------------------------------------------------
+
+    void drawTopCard(Canvas c, float w, float h) {
+        topHits.clear();
+        Game g = game();
+        BlueRoms.Details d = details();
+        Photo activePhoto = !photos.isEmpty() && photoIndex < photos.size() ? photos.get(photoIndex) : null;
+        Bitmap activeBmp = activePhoto != null ? Media.getUrl(activePhoto.url) : null;
+        if (activeBmp == null && g != null)
+            activeBmp = Media.get(g);
+        Bitmap amb = activePhoto != null ? Media.ambientUrl(activePhoto.url) : null;
+        if (amb == null && g != null)
+            amb = Media.ambient(g);
+
+        // 1. Ambient backdrop tinted by the CURRENTLY SELECTED photo!
+        int a = accent(g);
+        c.drawRect(0, 0, w, h,
+                gradient(0, 0, w, h, night ? mix(0xff090c14, a, .14f) : 0xfff3f0e8,
+                        night ? mix(0xff0f1524, a, .24f) : mix(0xffe9e4d9, a, .14f)));
+        if (amb != null) {
+            Paint ap = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            ap.setAlpha(night ? 82 : 46);
+            c.drawBitmap(amb, null, fillCrop(amb, new RectF(0, 46, w, h)), ap);
+            int baseBg = night ? 0xff090c14 : 0xfff3f0e8;
+            c.drawRect(0, 46, w, h, gradient(0, 46, w * .62f, 46,
+                    (0xeb << 24) | (baseBg & 0x00ffffff),
+                    (0x40 << 24) | (baseBg & 0x00ffffff)));
+        }
+        c.drawRect(0, 0, w, 46, gradient(0, 0, w, 46,
+                night ? 0xff121828 : 0xfffaf8f3,
+                night ? 0xff0d1220 : 0xfff2eee5));
+        scanlines(c, 0, 2.5f, w, 43.5f, 3f, night ? 0x1a000000 : 0x09000000);
+        c.drawRect(0, 45, w, 46, fill(border));
+        famicomStripe(c, 0, 0, w, 2.6f);
+
+        Showcase.drawTopBar(c, m, w, TITLE, g, topHits);
+
+        // 2. RIGHT HALF (54%): HUGE CINEMA PHOTO STAGE synced live with bottom gallery!
+        RectF stage = new RectF(w * .445f, h * .165f, w * .968f, h * .845f);
+        if (activeBmp != null) {
+            RectF photoRect = fit(activeBmp, stage);
+            RectF frame = new RectF(photoRect);
+            frame.inset(-6f, -6f);
+            shadow(c, frame, 16, 5f, night ? 0x88000000 : 0x3c1c2434);
+            c.drawRoundRect(frame, 16, 16, fill(surface));
+            stroke(c, frame, 16, 1.4f, night ? 0x38ffffff : border);
+            c.save();
+            Path clip = new Path();
+            clip.addRoundRect(photoRect, 10, 10, Path.Direction.CW);
+            c.clipPath(clip);
+            Paint ip = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            int alpha = activePhoto != null ? Media.alphaUrl(activePhoto.url) : Media.alpha(g);
+            if (alpha < 255) {
+                ip.setAlpha(alpha);
+                if (m.primary != null && m.primary.getChildAt(0) instanceof ContextCard)
+                    m.primary.getChildAt(0).postInvalidateOnAnimation();
+            }
+            c.drawBitmap(activeBmp, null, photoRect, ip);
+            c.restore();
+            topHits.cover.set(frame);
+            if (activePhoto != null)
+                topHits.coverUrl = activePhoto.url;
+        } else {
+            shadow(c, stage, 18, 4f, night ? 0x60000000 : 0x261c2434);
+            c.drawRoundRect(stage, 18, 18, fill(surface));
+            stroke(c, stage, 18, 1.3f, border);
+            if (activePhoto != null && Media.loadingUrl(activePhoto.url)) {
+                shimmer(c, stage);
+                if (m.primary != null && m.primary.getChildAt(0) instanceof ContextCard)
+                    m.primary.getChildAt(0).postInvalidateOnAnimation();
+            }
+            cartridge(c, store.base.system, stage.centerX(), stage.centerY() - 12, Math.min(stage.width() * .34f, h * .34f));
+            text(c, store.blueLoading ? "Afbeeldingen laden…" : "Geen afbeelding",
+                    stage.centerX(), stage.centerY() + h * .20f, 12.5f, stage.width() - 24, soft, bold, true);
+        }
+
+        // Caption & Controller Badges cleanly underneath the Cinema Photo Stage!
+        float barY = h * .912f;
+        String cap = activePhoto != null
+                ? activePhoto.caption + "  ·  " + (photoIndex + 1) + " / " + photos.size()
+                : Systems.label(store.base.system);
+        text(c, cap, stage.left + 4f, barY, 11.5f, stage.width() * .56f, soft, bold, false);
+
+        if (!photos.isEmpty() || activeBmp != null) {
+            String hintTxt = "Volledig scherm";
+            android.text.TextPaint hp = new android.text.TextPaint(1);
+            hp.setTypeface(black);
+            hp.setTextSize(10.5f);
+            float hw = hp.measureText(hintTxt) + 34f;
+            RectF hb = new RectF(stage.right - hw, barY - 11f, stage.right, barY + 11f);
+            c.drawRoundRect(hb, 11f, 11f, fill(night ? 0xff1b2438 : surface));
+            stroke(c, hb, 11f, 1f, border);
+            c.drawCircle(hb.left + 12f, barY, 7.6f, fill(SEA));
+            text(c, m.controls.mediaLabel(), hb.left + 12f, barY - .2f, 8.6f, 14f, WHITE, pixel, true);
+            text(c, hintTxt, hb.left + 24f, barY, 10.5f, hw - 28f, ink, black, false);
+        }
+
+        // 3. LEFT HALF (39%): GAME HEADER + DEEP SPELDOSSIER CARD
+        float lx = w * .035f, lw = w * .388f, y = h * .172f;
+        float cx = lx;
+        if (ConsoleIcons.get(store.base.system) != null) {
+            RectF plate = new RectF(cx, y - 11f, cx + 22f, y + 11f);
+            c.drawRoundRect(plate, 7, 7, fill(night ? mix(0xff1e273c, a, .25f) : mix(WHITE, a, .10f)));
+            stroke(c, plate, 7, 1f, mix(a, WHITE, .25f));
+            ConsoleIcons.draw(c, store.base.system, plate.centerX(), plate.centerY(), 17f);
+            cx += 26f;
+        }
+        cx += Showcase.drawChip(c, Systems.label(store.base.system), cx, y, 22, a, 0, WHITE, black, false) + 6f;
+        String rawScore = g != null && g.blue != null
+                ? (d != null && !d.score.isEmpty() ? d.score : g.blue.score) : "";
+        String score = formatBadgeScore(rawScore);
+        if (!score.isEmpty() && cx + 52f <= lx + lw) {
+            Showcase.drawChip(c, score, cx, y, 22,
+                    night ? 0xff3a2c12 : 0xfffef3c7, night ? 0xffb45309 : GOLD,
+                    night ? 0xfffcd34d : 0xff92400e, pixel, true);
+        }
+        y += 18f;
+
+        String titleText = g != null ? Scene.displayTitle(g) : store.base.title;
+        android.text.TextPaint tp = new android.text.TextPaint(1);
+        tp.setTypeface(display);
+        tp.setColor(ink);
+        tp.setTextSize(20.5f);
+        android.text.StaticLayout tl = android.text.StaticLayout.Builder
+                .obtain(titleText, 0, titleText.length(), tp, Math.max(1, (int) lw))
+                .setIncludePad(false).setMaxLines(2).setEllipsize(TextUtils.TruncateAt.END).build();
+        c.save();
+        c.translate(lx, y);
+        tl.draw(c);
+        c.restore();
+        y += tl.getHeight() + 8f;
+
+        // Structured Frosted Speldossier Card
+        RectF card = new RectF(lx, y, lx + lw, h * .93f);
+        c.drawRoundRect(card, 15, 15, fill(surface));
+        stroke(c, card, 15, 1.1f, border);
+
+        List<String[]> specs = buildSpecRows();
+        float sx = card.left + 12f, sw = card.width() - 24f;
+        float sy = card.top + 15f;
+        float availH = Math.max(40f, card.bottom - 10f - sy);
+        int maxRows = Math.min(specs.size(), Math.max(4, (int) (availH / 20f)));
+        float step = maxRows > 0 ? Math.min(24f, availH / maxRows) : 22f;
+        for (int i = 0; i < maxRows; i++) {
+            String[] sp = specs.get(i);
+            text(c, sp[0], sx, sy, 10.5f, 76f, soft, bold, false);
+            int valCol = "Status".equals(sp[0]) && sp[1].startsWith("✓") ? OK : ink;
+            text(c, sp[1], sx + 80f, sy, 11.2f, sw - 80f, valCol, black, false);
+            sy += step;
+        }
+    }
+
+    private List<String[]> buildSpecRows() {
+        Game g = game();
+        BlueRoms.Details d = details();
+        List<String[]> specs = new ArrayList<>();
+        if (store.saved())
+            specs.add(new String[] {"Status", "✓ Al in je ROM-map"});
+        if (d != null && !d.genre.isEmpty())
+            specs.add(new String[] {"Genre", d.genre});
+        String dev = d != null && !d.developer.isEmpty() ? d.developer : (g != null ? g.author : "");
+        if (!dev.isEmpty())
+            specs.add(new String[] {"Maker", dev});
+        if (d != null && !d.publisher.isEmpty() && !d.publisher.equalsIgnoreCase(dev))
+            specs.add(new String[] {"Uitgever", d.publisher});
+        String rawDate = d != null && !d.date.isEmpty() ? d.date
+                : (g != null && g.blue != null ? g.blue.date : "");
+        String prettyDate = BlueRoms.formatDate(rawDate);
+        if (!prettyDate.isEmpty())
+            specs.add(new String[] {"Jaar", prettyDate});
+        if (g != null && !g.region.equals("—") && !g.region.isEmpty())
+            specs.add(new String[] {"Regio", g.region});
+        if (g != null && !g.language.equals("—") && !g.language.isEmpty())
+            specs.add(new String[] {"Talen", g.language});
+        String sz = g != null && g.bytes > 0 ? Main.size(g.bytes).replaceFirst("^[\\s·]+", "") : "";
+        String fmt = g != null && !g.file.isEmpty() && g.file.contains(".")
+                ? Systems.ext(g.file).toUpperCase(Locale.ROOT) : "";
+        if (!sz.isEmpty() || !fmt.isEmpty())
+            specs.add(new String[] {"Formaat", sz + (!sz.isEmpty() && !fmt.isEmpty() ? "  ·  " : "") + fmt});
+        String src = store.selected != null ? Store.provider(store.selected) : (g != null ? g.source : "");
+        if (!src.isEmpty())
+            specs.add(new String[] {"Bron", src});
+        if (d != null && !d.emulator.isEmpty())
+            specs.add(new String[] {"Emulator", d.emulator});
+        specs.add(new String[] {"ROM-map", Systems.path(m.prefs, store.base.system)});
+        return specs;
+    }
+
+    // -------------------------------------------------------------------------
+    // SINGLE-SCREEN / PORTRAIT PHONE VIEW
+    // -------------------------------------------------------------------------
+
+    private View buildSoloContainer() {
+        ScrollView sv = new ScrollView(m);
+        sv.setVerticalScrollBarEnabled(false);
+        soloBody = new LinearLayout(m);
+        soloBody.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(m, 16);
+        soloBody.setPadding(pad, dp(m, 6), pad, dp(m, 14));
+        sv.addView(soloBody, new ViewGroup.LayoutParams(-1, -2));
+        rebuildSoloContent();
+        return sv;
+    }
+
+    void rebuildSoloContent() {
+        if (soloBody == null)
+            return;
+        soloBody.removeAllViews();
+        Game g = game();
+        BlueRoms.Details d = details();
+
+        // 1. Swipeable Photo Strip
+        if (!photos.isEmpty()) {
+            HorizontalScrollView hs = new HorizontalScrollView(m);
+            hs.setHorizontalScrollBarEnabled(false);
+            hs.setFillViewport(true);
+            LinearLayout strip = new LinearLayout(m);
+            strip.setOrientation(LinearLayout.HORIZONTAL);
+            strip.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            int cw = dp(m, 176), ch = dp(m, 108);
+            for (int i = 0; i < photos.size(); i++) {
+                final int pos = i;
+                final Photo p = photos.get(i);
+                FrameLayout f = new FrameLayout(m);
+                f.setBackground(round(m, surface, 12, border, 1f));
+                f.setOutlineProvider(new ViewOutlineProvider() {
+                    @Override
+                    public void getOutline(View view, Outline outline) {
+                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(m, 12));
+                    }
+                });
+                f.setClipToOutline(true);
+                ImageView iv = new ImageView(m);
+                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                Bitmap b = Media.getUrl(p.url);
+                if (b != null)
+                    iv.setImageBitmap(b);
+                else
+                    iv.setBackgroundColor(night ? 0xff162036 : 0xffe4dfd3);
+                f.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+                Motion.pressable(f, .95f);
+                f.setOnClickListener(v -> {
+                    photoIndex = pos;
+                    openLightbox();
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(cw, ch);
+                if (i > 0) lp.leftMargin = dp(m, 8);
+                strip.addView(f, lp);
+            }
+            hs.addView(strip, new FrameLayout.LayoutParams(-2, -1, Gravity.START | Gravity.CENTER_VERTICAL));
+            LinearLayout.LayoutParams hslp = new LinearLayout.LayoutParams(-1, dp(m, 114));
+            hslp.bottomMargin = dp(m, 12);
+            soloBody.addView(hs, hslp);
+        }
+
+        // 2. Structured Specs Card
+        LinearLayout card = new LinearLayout(m);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(round(m, surface, 14, border, 1f));
+        card.setPadding(dp(m, 14), dp(m, 8), dp(m, 14), dp(m, 8));
+        List<String[]> specs = buildSpecRows();
+        for (int i = 0; i < specs.size(); i++) {
+            if (i > 0) {
+                View div = new View(m);
+                div.setBackgroundColor(border);
+                card.addView(div, new LinearLayout.LayoutParams(-1, dp(m, 1)));
+            }
+            LinearLayout row = new LinearLayout(m);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setPadding(0, dp(m, 7), 0, dp(m, 7));
+            TextView k = new TextView(m);
+            k.setText(specs.get(i)[0]);
+            k.setTypeface(bold);
+            k.setTextSize(12.5f);
+            k.setTextColor(soft);
+            row.addView(k, new LinearLayout.LayoutParams(dp(m, 92), -2));
+            TextView v = new TextView(m);
+            v.setText(specs.get(i)[1]);
+            v.setTypeface(black);
+            v.setTextSize(13f);
+            v.setTextColor("Status".equals(specs.get(i)[0]) && specs.get(i)[1].startsWith("✓") ? OK : ink);
+            v.setGravity(Gravity.END);
+            row.addView(v, new LinearLayout.LayoutParams(0, -2, 1));
+            card.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        }
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
+        clp.bottomMargin = dp(m, 12);
+        soloBody.addView(card, clp);
+
+        // 3. Description & Archive Files
+        if (g != null && g.description != null && !g.description.trim().isEmpty()) {
+            TextView desc = new TextView(m);
+            desc.setText(g.description.trim());
+            desc.setTypeface(body);
+            desc.setTextSize(13.5f);
+            desc.setTextColor(ink);
+            desc.setPadding(dp(m, 4), 0, dp(m, 4), dp(m, 10));
+            soloBody.addView(desc, new LinearLayout.LayoutParams(-1, -2));
+        }
+        if (d != null && !d.files.isEmpty()) {
+            StringBuilder fb = new StringBuilder("Bestanden in pakket (").append(d.files.size()).append("):");
+            for (int i = 0; i < Math.min(8, d.files.size()); i++)
+                fb.append("\n• ").append(d.files.get(i));
+            TextView fv = new TextView(m);
+            fv.setText(fb.toString());
+            fv.setTypeface(body);
+            fv.setTextSize(12f);
+            fv.setTextColor(soft);
+            fv.setPadding(dp(m, 4), 0, dp(m, 4), dp(m, 6));
+            soloBody.addView(fv, new LinearLayout.LayoutParams(-1, -2));
+        }
+    }
+}

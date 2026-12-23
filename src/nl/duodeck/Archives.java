@@ -248,15 +248,30 @@ final class Archives {
     static Saved unpack(Context app, Uri tree, Box.Item f, Reply r, Files.Progress p, String system,
             boolean keep) throws Exception {
         require(f.size <= LIMIT, "ZIP groter dan 4 GiB. Kies een los bestand.");
-        File dir = new File(app.getCacheDir(), "zip");
-        dir.mkdirs();
-        Files.space(f.size, dir.getUsableSpace());
-        File tmp = File.createTempFile("box-", ".part", dir);
         ContentResolver cr = app.getContentResolver();
+        boolean ownTmp = r.localFile == null || !r.localFile.exists() || r.localFile.length() <= 0;
+        File tmp;
+        if (ownTmp) {
+            File dir = new File(app.getCacheDir(), "zip");
+            dir.mkdirs();
+            Files.space(f.size, dir.getUsableSpace());
+            tmp = File.createTempFile("box-", ".part", dir);
+        } else {
+            tmp = r.localFile;
+        }
         try {
-            p.phase("Downloaden");
-            try (OutputStream out = new FileOutputStream(tmp)) {
-                Files.copy(r, f.size, out, p, f.name);
+            if (ownTmp) {
+                p.phase("Downloaden");
+                try (OutputStream out = new BufferedOutputStream(new FileOutputStream(tmp), 512 * 1024)) {
+                    Files.copy(r, f.size, out, p, f.name);
+                }
+            } else {
+                byte[] head = new byte[256];
+                int got;
+                try (FileInputStream fis = new FileInputStream(tmp)) {
+                    got = fis.read(head);
+                }
+                Files.validate(head, Math.max(0, got), f.name);
             }
             p.check();
             p.phase("ZIP controleren");
@@ -286,9 +301,10 @@ final class Archives {
                             require(bytes == e.getSize(), BAD);
                         }
                     p.phase("ZIP bewaren");
+                    long sz = tmp.length();
                     try (InputStream in = new FileInputStream(tmp)) {
-                        return new Saved(Files.save(cr, tree, f, new Reply(200, null, null, f.size, in), p),
-                                f.name, f.size);
+                        return new Saved(Files.save(cr, tree, f, new Reply(200, null, null, sz, in), p),
+                                f.name, sz);
                     }
                 }
                 p.phase("Uitpakken");
@@ -319,6 +335,9 @@ final class Archives {
                         public void update(int n) throws Exception {
                             p.update(n);
                         }
+                        public void transferred(long done, long total) throws Exception {
+                            p.transferred(done, total);
+                        }
                         public void prepare(Uri tree, String name) throws Exception {
                             p.prepare(tree, name);
                         }
@@ -339,7 +358,8 @@ final class Archives {
         } catch (ZipException | EOFException e) {
             throw new Problem(BAD);
         } finally {
-            tmp.delete();
+            if (ownTmp)
+                tmp.delete();
         }
     }
 

@@ -1,5 +1,4 @@
-﻿
-PASS 1  single touch display without gamepad
+﻿PASS 1  single touch display without gamepad
 PASS 2  BlueRoms is active as default primary source
 PASS 3  touch shelf is a native virtualised 2-column grid
 PASS 4  window renders full edge-to-edge into display cutout
@@ -19,12 +18,6 @@ PASS 17  portrait More has full touch target
 PASS 18  controller X/Y cannot fall back to Delete/Space on a scrolled menu
 PASS 19  returning to first row does not hide More
 PASS 20  controller keys preserve the typed query and its focus
-PASS 21  clean test origin
-PASS 22  indexer prompt shows host, prevents screen captures and waits before saving
-PASS 23  single indexer saved, key only in vault and no query sent
-PASS 24  unkeyed source keeps removal accessible
-PASS 25  key prompt can be cancelled without a duplicate source
-PASS 26  in-app TorBox login wizard opens cleanly with FLAG_SECURE and no QR
-PASS 27  no account access or downloads in phone flow
-OK 27 tests
-
+PASS 21  in-app 1-screen TorBox API-key wizard opens cleanly with FLAG_SECURE and no device-code approval
+PASS 22  no account access or downloads in phone flow
+OK 22 tests

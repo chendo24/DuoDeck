@@ -1,4 +1,4 @@
-# Bronnen en downloadroute (DuoShop 0.7.0.0)
+# Bronnen en downloadroute (DuoShop 0.7.0.1)
 
 ## Vijf ingebouwde ROM-bronnen (los aan/uit te zetten)
 
@@ -16,27 +16,29 @@ Standaard kiest DuoShop automatisch de beste bron en toont die duidelijk op de d
 
 Via **Systemen** (of als aanvulling in het raster) haalt DuoShop op aanvraag openbare titellijsten op uit [Libretro Database](https://github.com/libretro/libretro-database/tree/master/metadat) voor **85 systemen** (`assets/indexes.txt`). Bladeren start nooit een download.
 
-## Vijf downloadmethodes, achtergrond-engine & native C++ `.7z`
+## Drie strakke downloadmethodes, achtergrond-engine & native C++ `.7z`
 
 Onder **Instellingen › Downloadmethode** kies je je standaard downloadroute (of zet **Methode kiezen bij downloaden** aan om per spel te kiezen):
 
 1. **Automatisch (Aanbevolen)**:
    - Directe ROM-bronnen (HexRom, ConsoleROMs, Retrostic, PS2 CHD) gebruiken direct **Direct Turbo HTTPS** (4 parallelle HTTP 206 Range-stromen + automatisch hervatten, geen account nodig!).
-   - Voor BlueRoms-magnets gebruikt DuoShop eerst je gekoppelde cloud-service (TorBox, Real-Debrid of AllDebrid) als het spel gecachet is — en schakelt bij een ongecachete magnet (of als je geen cloud-account hebt gekoppeld) automatisch over op een snelle directe spiegel van je actieve bronnen!
+   - Voor BlueRoms-magnets gebruikt DuoShop eerst **TorBox** als het spel gecachet is — en schakelt bij een ongecachete magnet (of als TorBox niet gekoppeld is) automatisch over op een snelle directe spiegel van je actieve bronnen!
 2. **Direct (Turbo HTTPS — zonder account)**: 4-stromen parallelle Range-download met automatisch hervatten bij wifi-dipjes, uitsluitend op strikt toegestane HTTPS-443 hosts met publieke-IP SSRF-controle (`DirectDownloader`).
 3. **TorBox** (`api.torbox.app` + `*.tb-cdn.{cx,io,pw,sh,st,to,earth}` + `webdav.torbox.app`): magnets, webdl, persoonlijke bibliotheek, live seeders/peers en beschikbare downloadslots.
-4. **Real-Debrid** (`api.real-debrid.com/rest/1.0` + `*.real-debrid.com` / `*.rdb.so` / `*.rdeb.io`): 1-scherm API-tokenkoppeling met zeer grote torrent-cache.
-5. **AllDebrid** (`api.alldebrid.com` + `*.alldebrid.com` / `*.alldebrid.org` / `*.debrid.it`): 1-scherm API-sleutelkoppeling als snel alternatief.
 
-### Achtergrond-downloads, persistente wachtrij & native C++ `.7z`
+### Achtergrond-downloads, persistente wachtrij & zero-copy `.zip`/`.7z`
 
-- **Overleeft Home & wegswipen**: `DownloadService` (`foregroundServiceType="dataSync"`, `stopWithTask="false"`, `START_STICKY`) met `PARTIAL_WAKE_LOCK` + `WifiLock` en `DownloadQueue` op schijf (zonder enige tokens/sleutels) houdt downloads, zwaar uitpakken en de wachtrij actief op Android 11–16.
-- **5–10× sneller `.7z`-uitpakken**: `lib7-Zip-JBinding.so` (native C++ 7-Zip `16.02-2.4`, 16 KiB-uitgelijnd voor `arm64-v8a` & `x86_64`) + 2-thread 1 MiB gebufferde SAF-schrijfpijplijn + zero-copy hergebruik van Turbo-`.7z`-bestanden (met zuivere Java-fallback via Apache Commons Compress & Tukaani XZ). Altijd met bescherming tegen zip-slip, verboden extensies en overschrijven; arcadesystemen bewaren hun `.zip` standaard intact.
+- **Overleeft Home & wegswipen zonder dubbele taken**: `DownloadService` (`foregroundServiceType="dataSync"`, `stopWithTask="false"`, `START_NOT_STICKY`) met `PARTIAL_WAKE_LOCK` + `WifiLock`, atomaire actieve-key deduplicatie en `DownloadQueue` op schijf (zonder enige tokens/sleutels) houdt downloads, zwaar uitpakken en de wachtrij actief op Android 11–16 — zonder dat een spel ooit twee keer gedownload of uitgepakt wordt.
+- **5–10× sneller `.7z`- en zero-copy `.zip`-uitpakken**: `lib7-Zip-JBinding.so` (native C++ 7-Zip `16.02-2.4`, 16 KiB-uitgelijnd voor `arm64-v8a` & `x86_64`) + 2-thread 1 MiB gebufferde SAF-schrijfpijplijn + zero-copy hergebruik van Turbo-downloads voor zowel `.zip` als `.7z` (met zuivere Java-fallback via Apache Commons Compress & Tukaani XZ). Altijd met bescherming tegen zip-slip, verboden extensies en overschrijven; arcadesystemen bewaren hun `.zip` standaard intact.
+
+## Bibliotheek & veilig ROM-beheer
+
+Via **Bibliotheek** op de onderste balk scant `OwnedRoms.scanAll` je ingestelde ROM-mappen (en matcht spelhoezen uit de winkel en je downloadgeschiedenis). Verwijderen via **Spel verwijderen uit map** wist na bevestiging uitsluitend het geselecteerde spelbestand via Android SAF (en weigert systeem- of hoofdmappen te verwijderen), waardoor het spel ook direct uit launchers zoals Cocoon of ES-DE verdwijnt.
 
 ## Afbeeldingen, lettertypen en privacy
 
-Hoezen en screenshots van de vijf ondersteunde bronnen worden lokaal gecachet (op spel-ID én URL-sleutel, zodat voltooide downloads direct hun spelhoes blijven tonen) zonder omleidingen en met strikte limiet op host, pad, bestandsgrootte en pixels. API-sleutels staan uitsluitend versleuteld in Android Keystore (`Vault`) en verlaten nooit hun eigen API-host. Back-up van appdata staat uit. **Chakra Petch** is lokaal meegeleverd onder de SIL Open Font License (`assets/chakrapetch-OFL.txt`).
+Hoezen en screenshots van de vijf ondersteunde bronnen worden lokaal gecachet (op spel-ID én URL-sleutel) zonder omleidingen en met strikte limiet op host, pad, bestandsgrootte en pixels. Je optionele TorBox API-sleutel staat uitsluitend versleuteld in Android Keystore (`Vault`) en verlaat nooit `api.torbox.app` / `webdav.torbox.app`. Back-up van appdata staat uit. **Chakra Petch** is lokaal meegeleverd onder de SIL Open Font License (`assets/chakrapetch-OFL.txt`).
 
 ## App-updates
 
-`chendo24/DuoDeck` is publiek, dus **Instellingen › Updates › Controleren op updates** werkt direct zonder GitHub-token en ondersteunt volledige 4-delige versienummers (`0.6.0.2` → `0.7.0.0`). DuoShop controleert repository-ID (`1507707308`), eigenaar (`29347681`), stabiele release-tag, exact één `release-assets.githubusercontent.com`-redirect, SHA-256 en de persoonlijke APK-ondertekening (`a68ae2e5…`).
+`chendo24/DuoDeck` is publiek, dus **Instellingen › Updates › Controleren op updates** werkt direct zonder GitHub-token en ondersteunt volledige 4-delige versienummers (`0.7.0.0` → `0.7.0.1`). DuoShop controleert repository-ID (`1507707308`), eigenaar (`29347681`), stabiele release-tag, exact één `release-assets.githubusercontent.com`-redirect, SHA-256 en de persoonlijke APK-ondertekening (`a68ae2e5…`).

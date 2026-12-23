@@ -15,6 +15,7 @@ final class Showcase {
         final RectF status = new RectF();
         final RectF fav = new RectF();
         final RectF crumb = new RectF();
+        final RectF download = new RectF();
         final List<RectF> shotRects = new ArrayList<>();
         final List<String> shotUrls = new ArrayList<>();
         String coverUrl = "";
@@ -26,6 +27,7 @@ final class Showcase {
             status.setEmpty();
             fav.setEmpty();
             crumb.setEmpty();
+            download.setEmpty();
             shotRects.clear();
             shotUrls.clear();
             coverUrl = "";
@@ -95,12 +97,6 @@ final class Showcase {
      * OR subtle free-storage readout + optional favorite heart on right.
      */
     static void drawTopBar(Canvas c, Main m, float w, String section, Game g, HitMap hits) {
-        shopLogo(c, 31, 23.5f, 25);
-        String crumb = (section == null || section.isEmpty()) ? "DuoShop" : "DuoShop   ›   " + section;
-        text(c, crumb, 51, 24, 15.5f, w * .48f, ink, display, false);
-        if (hits != null)
-            hits.crumb.set(10, 4, w * .48f, 44);
-
         boolean cloudLinked = DownloadMethod.hasAnyCloud(m.vault);
         String dlMethod = DownloadMethod.current(m.prefs);
         boolean needCloudChip = !cloudLinked && !DownloadMethod.AUTO.equals(dlMethod)
@@ -148,8 +144,57 @@ final class Showcase {
                         border, soft, bold, false);
                 if (hits != null)
                     hits.map.set(fl - 4, 4, rightEdge + 4, 44);
+                rightEdge = fl - 8;
             }
         }
+        // Live Download Progress Pill right in the TOP SCREEN header bar beside free storage —
+        // keeps ALL bottom-screen Filter / Raster-Rij / Search controls 100% visible at all times!
+        boolean showDlPill = m.hasActiveDownload() && !"Downloads".equals(section);
+        if (showDlPill) {
+            BackgroundRunner.Active bg = BackgroundRunner.active;
+            Transfer.Task tk = Transfer.current;
+            int pct = bg != null ? bg.progress : tk != null ? tk.progress : 0;
+            boolean indet = bg != null
+                    ? (bg.progress <= 0 && !"Downloaden".equals(bg.phase) && !"Uitpakken".equals(bg.phase) && !"Opslaan".equals(bg.phase))
+                    : (tk == null);
+            String phase = bg != null ? bg.phase : tk != null ? tk.phase : (m.job != null ? m.job.status : "Downloaden");
+            String dlTitle = bg != null ? bg.entry.title : tk != null ? tk.displayLabel() : (m.job != null ? m.job.title : "Download");
+            int qn = DownloadQueue.size(m);
+            String pctStr = !indet ? " " + pct + "%" : "";
+            String labelTxt = phase + pctStr + " · " + dlTitle + (qn > 0 ? " (+" + qn + ")" : "");
+            float pillW = Math.min(206f, Math.max(138f, rightEdge - 196f));
+            if (pillW >= 112f) {
+                float dlLeft = rightEdge - pillW;
+                RectF dlBox = new RectF(dlLeft, 8.5f, rightEdge, 39.5f);
+                c.drawRoundRect(dlBox, 11f, 11f, fill(night ? 0xff2b161c : 0xfffff1f2));
+                stroke(c, dlBox, 11f, 1.15f, night ? 0xffa82032 : SEA);
+                icon(c, "download", dlLeft + 13.5f, 21f, 13.5f, tint);
+                text(c, labelTxt, dlLeft + 24f, 19.5f, 10.2f, pillW - 32f, ink, black, false);
+                // Smooth embedded progress bar along the bottom edge of the top-bar pill
+                float trackL = dlLeft + 10f, trackW = pillW - 20f, trackY = 31.5f;
+                pill(c, trackL, trackY, trackW, 3.2f, 1.6f, night ? 0xff3b232a : 0xfff5d0d5);
+                if (indet) {
+                    float cyc = Motion.enabled() ? ((android.os.SystemClock.uptimeMillis() % 1300L) / 1300f) : 0.35f;
+                    float pos = (float) (0.5 - 0.5 * Math.cos(cyc * Math.PI));
+                    float seg = trackW * 0.35f;
+                    pill(c, trackL + pos * (trackW - seg), trackY, seg, 3.2f, 1.6f, SEA);
+                    if (Motion.enabled() && m.primary != null)
+                        m.primary.postInvalidateOnAnimation();
+                } else {
+                    pill(c, trackL, trackY, Math.max(6f, trackW * Math.max(2, pct) / 100f), 3.2f, 1.6f, SEA);
+                }
+                if (hits != null)
+                    hits.download.set(dlLeft - 4, 4, rightEdge + 4, 44);
+                rightEdge = dlLeft - 10f;
+            }
+        }
+
+        shopLogo(c, 31, 23.5f, 25);
+        String crumb = (section == null || section.isEmpty()) ? "DuoShop" : "DuoShop   ›   " + section;
+        float crumbMax = Math.max(96f, Math.min(w * .48f, rightEdge - 56f));
+        text(c, crumb, 51, 24, 15.5f, crumbMax, ink, display, false);
+        if (hits != null)
+            hits.crumb.set(10, 4, 51 + crumbMax, 44);
         if (g != null) {
             boolean starred = m.stars.contains(g.key());
             float hy = 24;
@@ -223,6 +268,28 @@ final class Showcase {
                 hits.cover.set(frame);
                 if (g != null && g.blue != null && !g.blue.cover.isEmpty())
                     hits.coverUrl = g.blue.cover;
+            }
+            // Clearly show dynamic controller media shortcut ([X] Foto's / [Y] Foto's) right on the cover in Detail view!
+            if (detail && g != null && (m.controls.pad || m.dual())) {
+                int mediaCount = 1;
+                if (g.blue != null && g.blue.details != null && !g.blue.details.screenshots.isEmpty())
+                    mediaCount = g.blue.details.screenshots.size() + (g.blue.details.covers.isEmpty() ? 0 : 1);
+                String mTxt = mediaCount > 1 ? "Foto's · " + mediaCount : "Foto's";
+                android.text.TextPaint mp = new android.text.TextPaint(1);
+                mp.setTypeface(black);
+                mp.setTextSize(10.5f);
+                float badgeWidth = mp.measureText(mTxt) + 34f;
+                float badgeH = 22f;
+                RectF mb = new RectF(photo.right - badgeWidth - 6f, photo.bottom - badgeH - 6f,
+                        photo.right - 6f, photo.bottom - 6f);
+                if (mb.left >= photo.left + 4f) {
+                    c.drawRoundRect(mb, 11f, 11f, fill(0xd80b1020));
+                    stroke(c, mb, 11f, 1f, 0x66ffffff);
+                    float kx = mb.left + 12f;
+                    c.drawCircle(kx, mb.centerY(), 7.8f, fill(SEA));
+                    text(c, m.controls.mediaLabel(), kx, mb.centerY() - .2f, 8.8f, 14f, WHITE, pixel, true);
+                    text(c, mTxt, mb.left + 24f, mb.centerY(), 10.5f, badgeWidth - 28f, WHITE, black, false);
+                }
             }
         } else {
             shadow(c, frame, 23, 4.5f, night ? 0x60000000 : 0x2c1c2434);
@@ -438,7 +505,7 @@ final class Showcase {
             pillBg = night ? 0xff252d40 : 0xff3b4a66;
             iconCol = 0xffcbd5e1;
             pillIcon = "info";
-        } else if (!linked) {
+        } else if (DownloadMethod.needsAccount(DownloadMethod.current(m.prefs), g, m.vault)) {
             state = "TorBox koppelen";
             pillBg = 0xff5b47c5;
             iconCol = 0xffffb020;
@@ -467,6 +534,11 @@ final class Showcase {
     static boolean handleTap(Main m, HitMap hits, Game g, float ax, float ay) {
         if (m == null || hits == null)
             return false;
+        if (!hits.download.isEmpty() && hits.download.contains(ax, ay)) {
+            m.playSfx(SoundEngine.OPEN);
+            m.downloads();
+            return true;
+        }
         if (!hits.torbox.isEmpty() && hits.torbox.contains(ax, ay)) {
             m.playSfx(SoundEngine.OPEN);
             m.account();

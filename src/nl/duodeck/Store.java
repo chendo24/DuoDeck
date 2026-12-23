@@ -221,6 +221,8 @@ final class Store {
                     for (int i = 0; i < Math.min(3, loaded.screenshots.size()); i++)
                         Media.loadUrl(m, loaded.screenshots.get(i), () -> Media.redraw(m));
                 }
+                if (m.gameInfoMgr != null && m.gameInfoMgr.visible())
+                    m.gameInfoMgr.onDetailsLoaded();
                 if (visible() && m.currentGame == target) {
                     android.view.View v = m.current.getWindow().getDecorView().findViewWithTag("summary");
                     if (v instanceof android.widget.TextView && !target.description.isEmpty()) {
@@ -669,33 +671,7 @@ final class Store {
         m.page("Map & opties", opts, Collections.emptySet(), i -> acts.get(i).run(), this::info);
     }
     void infoDetails() {
-        StringBuilder sb = new StringBuilder();
-        sb.append(base.title).append("\n").append(Systems.label(base.system)).append(edition.locale());
-        sb.append("\nBron: ").append(selected == null ? edition.source : provider(selected)).append(edition.release());
-        String fl = fileLine();
-        if (!fl.isEmpty())
-            sb.append("\nBestand: ").append(fl);
-        sb.append("\nMap: ").append(Systems.path(m.prefs, base.system));
-        sb.append("\nZIP: ").append(Systems.keep(m.prefs, base.system) ? "Bewaren" : "Automatisch uitpakken");
-        BlueRoms.Details d = edition.blue == null ? null : edition.blue.details;
-        if (d != null) {
-            if (!d.genre.isEmpty())
-                sb.append("\nGenre: ").append(d.genre);
-            if (!d.developer.isEmpty())
-                sb.append("\nOntwikkelaar: ").append(d.developer);
-            if (!d.publisher.isEmpty())
-                sb.append("\nUitgever: ").append(d.publisher);
-            if (!d.languages.isEmpty())
-                sb.append("\nTalen: ").append(d.languages);
-            if (!d.files.isEmpty()) {
-                sb.append("\n\nBestanden in pakket (").append(d.files.size()).append("):");
-                for (int i = 0; i < Math.min(8, d.files.size()); i++)
-                    sb.append("\n• ").append(d.files.get(i));
-            }
-        }
-        if (!edition.description.isEmpty())
-            sb.append("\n\n").append(edition.description);
-        m.confirm("Spelgegevens", sb.toString(), "Sluiten", () -> {});
+        GameInfo.open(m, this);
     }
     void connect() {
         infoDetails();
@@ -739,7 +715,7 @@ final class Store {
     void startChosenDownload(boolean allowSourcePrompt) {
         if (selected == null)
             return;
-        if (m.queueIndex(base.key()) >= 0) {
+        if (assigned() || m.queueIndex(base.key()) >= 0) {
             m.downloads();
             return;
         }
@@ -752,19 +728,13 @@ final class Store {
     void chooseMethodToDownload(boolean allowSourcePrompt) {
         List<String> opts = new ArrayList<>();
         List<String> methods = new ArrayList<>();
-        opts.add("Automatisch (Aanbevolen)\nSnelste route: Direct Turbo HTTPS of gecachete cloud");
+        opts.add("Automatisch (Aanbevolen)\nSnelste route: Direct Turbo HTTPS of gecachete TorBox");
         methods.add(DownloadMethod.AUTO);
         opts.add("Direct (Turbo HTTPS)\nGeen account nodig · 4-stromen + hervatten");
         methods.add(DownloadMethod.DIRECT);
         opts.add("TorBox   ·   " + (m.vault.has(Vault.ACCOUNT) ? "Gekoppeld" : "Koppelen")
                 + "\nVia TorBox cloud-CDN");
         methods.add(DownloadMethod.TORBOX);
-        opts.add("Real-Debrid   ·   " + (m.vault.has(Vault.REAL_DEBRID) ? "Gekoppeld" : "Koppelen")
-                + "\nVia Real-Debrid (grootste torrent-cache)");
-        methods.add(DownloadMethod.REAL_DEBRID);
-        opts.add("AllDebrid   ·   " + (m.vault.has(Vault.ALL_DEBRID) ? "Gekoppeld" : "Koppelen")
-                + "\nVia AllDebrid cloud");
-        methods.add(DownloadMethod.ALL_DEBRID);
         m.page("Kies downloadmethode", opts, Collections.emptySet(), i -> {
             String picked = methods.get(i);
             continueWithMethod(picked, allowSourcePrompt);
@@ -782,13 +752,7 @@ final class Store {
                     continueWithMethod(method, allowSourcePrompt);
                 }
             };
-            if (DownloadMethod.REAL_DEBRID.equals(method)) {
-                TorBoxSetup.openDebrid(m, "Real-Debrid", RealDebrid.TOKEN_URL, Vault.REAL_DEBRID, 0xff22a06b, resume);
-            } else if (DownloadMethod.ALL_DEBRID.equals(method)) {
-                TorBoxSetup.openDebrid(m, "AllDebrid", AllDebrid.KEY_URL, Vault.ALL_DEBRID, 0xffd97706, resume);
-            } else {
-                m.account(resume);
-            }
+            m.account(resume);
             return;
         }
         if (allowSourcePrompt && m.askSourceOnDownload()) {
@@ -953,13 +917,13 @@ final class Store {
     void begin(String system) {
         if (m.store != this)
             return;
-        String method = chosenMethod.isEmpty() ? DownloadMethod.current(m.prefs) : chosenMethod;
-        if (DownloadMethod.needsAccount(method, selected, m.vault))
-            return;
-        if (m.queueIndex(base.key()) >= 0) {
+        if (assigned() || m.queueIndex(base.key()) >= 0) {
             m.downloads();
             return;
         }
+        String method = chosenMethod.isEmpty() ? DownloadMethod.current(m.prefs) : chosenMethod;
+        if (DownloadMethod.needsAccount(method, selected, m.vault))
+            return;
         if (!Systems.hasFolder(system) || !m.platformVisible(system)) {
             issue = m.platformReason(system);
             show();
@@ -995,12 +959,10 @@ final class Store {
             show();
             return;
         }
-        // On real device HTTPS (or Direct / Real-Debrid / AllDebrid methods): run inside autonomous
-        // ForegroundService + UIDT BackgroundRunner so downloads, extraction & queue survive Home & swipe-away!
+        // On real device HTTPS (or Direct Turbo method): run inside autonomous
+        // ForegroundService + BackgroundRunner so downloads, extraction & queue survive Home & swipe-away!
         boolean useBgEngine = m.net.transport == Net.HTTPS
                 || DownloadMethod.DIRECT.equals(method)
-                || DownloadMethod.REAL_DEBRID.equals(method)
-                || DownloadMethod.ALL_DEBRID.equals(method)
                 || DownloadMethod.isDirectSource(selected);
         if (useBgEngine) {
             final String pinnedSha1 = romSha1;

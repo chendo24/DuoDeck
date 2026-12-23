@@ -222,14 +222,29 @@ final class PlatformChecks {
             t.ok(Systems.destination(c, prefs, "GB").equals(tree),
                     "override works once followRoot is explicitly turned off");
             prefs.edit().putBoolean("followRoot", true).putBoolean("hide.GBA", false).commit();
-            // Write synthetic file inside nds and read it back
+            // Write synthetic file inside nds, scan & safely delete via OwnedRoms (Bibliotheek engine)
             Box.Item sample = new Box.Item(new JSONObject().put("id", 0).put("name", "probe.nds").put("size", 4));
             Uri written = Files.save(cr, Systems.destination(c, prefs, "DS"), sample, Checks.bytes("TEST"), n -> {});
             try (InputStream in = cr.openInputStream(written)) {
                 t.ok(Arrays.equals(Net.read(in, 8), Net.utf("TEST")), "synthetic ROM saved inside nds and read back");
-            } finally {
-                deleteDocument(cr, written);
             }
+            List<OwnedRoms.Entry> libEntries = OwnedRoms.scanAll(c, prefs);
+            OwnedRoms.Entry foundProbe = null;
+            for (OwnedRoms.Entry oe : libEntries)
+                if ("DS".equals(oe.system) && "probe.nds".equals(oe.name))
+                    foundProbe = oe;
+            t.ok(foundProbe != null && foundProbe.canDelete() && "probe".equals(foundProbe.displayTitle()),
+                    "OwnedRoms.scanAll discovers SAF ROM with deletable docUri for Bibliotheek");
+            // Safety check: OwnedRoms.deleteEntry MUST refuse deleting the console folder itself!
+            OwnedRoms.Entry unsafeFolder = new OwnedRoms.Entry("DS", "nds", "nds", 0,
+                    tree, nds, foundProbe.consoleFolderId, foundProbe.consoleFolderId, true, 0L);
+            t.rejected("OwnedRoms refuses deleting a console directory", () -> OwnedRoms.deleteEntry(c, unsafeFolder));
+            OwnedRoms.deleteEntry(c, foundProbe);
+            boolean stillThere = false;
+            for (OwnedRoms.Entry oe : OwnedRoms.scanAll(c, prefs))
+                if ("DS".equals(oe.system) && "probe.nds".equals(oe.name))
+                    stillThere = true;
+            t.ok(!stillThere, "OwnedRoms.deleteEntry removes ROM cleanly from storage (and Cocoon/ES-DE folders)");
             // Lost permission / invalid URI
             prefs.edit().putString("map.Hoofdmap",
                     "content://com.android.externalstorage.documents/tree/FFFF-FFFF%3AROMs").commit();

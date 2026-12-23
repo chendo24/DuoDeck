@@ -236,7 +236,9 @@ final class Downloads {
     }
 
     boolean visible() {
-        return dialog != null && dialog.isShowing() && m.current == dialog && m.downloadsMgr == this;
+        if (m.downloadsMgr != this || m.current == null || !m.current.isShowing())
+            return false;
+        return dialog == null ? TITLE.equals(m.currentTitle) : m.current == dialog;
     }
 
     boolean collapseIfExpanded() {
@@ -398,16 +400,9 @@ final class Downloads {
             expandedId = null;
         if (entries.isEmpty()) {
             rows.add(new Row(null, false, "empty", "Nog geen downloads",
-                    "Kies een spel in de winkel — Direct Turbo werkt ook zonder account!",
+                    "Kies een spel in de winkel om te downloaden.",
                     "download", night ? 0xff283856 : 0xff475569));
         }
-        // Quick method & background status tile so the download panel feels purposeful & actionable!
-        int qCount = DownloadQueue.size(m);
-        rows.add(new Row(null, false, "method_settings",
-                "Downloadmethode   ·   " + DownloadMethod.label(DownloadMethod.current(m.prefs)),
-                (qCount > 0 ? qCount + " in wachtrij · " : "")
-                        + "Achtergrond-downloads actief ✓ · tik om methode te kiezen",
-                "sliders", 0xff2563eb));
         int histCount = 0;
         for (Entry e : entries)
             if (!e.active && !e.queued)
@@ -588,6 +583,8 @@ final class Downloads {
                 .setAdapter(adapter, (d, i) -> {});
         AlertDialog d = m.show(b, false);
         dialog = d;
+        if (m.nav.page != null)
+            m.nav.page.reopen = () -> open(m);
         ListView lv = d.getListView();
         if (lv != null) {
             lv.setOnItemClickListener((parent, view, position, id) -> handleClick(position));
@@ -598,6 +595,9 @@ final class Downloads {
                 m.downloadsMgr = null;
             if (m.current == d) {
                 m.current = null;
+                m.currentGame = null;
+                m.versions = null;
+                m.nav.page = null;
                 m.primary.refresh();
                 if (m.second != null)
                     m.second.refresh();
@@ -640,11 +640,6 @@ final class Downloads {
         if ("manual".equals(r.actionId)) {
             m.playSfx(SoundEngine.OPEN);
             m.manual();
-            return;
-        }
-        if ("method_settings".equals(r.actionId)) {
-            m.playSfx(SoundEngine.OPEN);
-            m.downloadMethodMenu();
             return;
         }
         if ("clear_history".equals(r.actionId)) {
@@ -985,8 +980,7 @@ final class Downloads {
             boolean direct = entry.methodBadge.startsWith("Direct");
             mBadge.setTextColor(WHITE);
             GradientDrawable mbg = new GradientDrawable();
-            mbg.setColor(direct ? 0xff0d9488 : entry.methodBadge.startsWith("Real") ? 0xff16a34a
-                    : entry.methodBadge.startsWith("All") ? 0xffd97706 : 0xff6d5bd0);
+            mbg.setColor(direct ? 0xff0d9488 : 0xff6d5bd0);
             mbg.setCornerRadius(6 * density);
             mBadge.setBackground(mbg);
             mBadge.setPadding(dp6, dp2, dp6, dp2);

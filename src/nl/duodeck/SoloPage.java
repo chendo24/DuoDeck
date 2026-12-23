@@ -145,9 +145,16 @@ final class SoloPage extends LinearLayout {
                     return;
                 Game keyGame = m.store != null ? m.store.base : m.currentGame;
                 boolean starred = m.stars.contains(keyGame.key());
-                float cx = getWidth() / 2f, cy = getHeight() / 2f;
-                float s = Math.min(getWidth(), getHeight()) * .54f;
-                icon(c, starred ? "liked" : "heart", cx, cy, s, starred ? 0xffff4554 : WHITE);
+                float w = getWidth(), h = getHeight(), cy = h / 2f;
+                if (m.controls.pad && w >= h * 1.25f) {
+                    float r = h * .28f, kx = w * .30f;
+                    c.drawCircle(kx, cy, r, fill(starred ? 0xffe11d48 : 0x33ffffff));
+                    text(c, m.controls.favLabel(), kx, cy - .5f, r * 1.05f, r * 1.8f, WHITE, pixel, true);
+                    icon(c, starred ? "liked" : "heart", w * .72f, cy, h * .48f, starred ? 0xffff4554 : WHITE);
+                } else {
+                    icon(c, starred ? "liked" : "heart", w / 2f, cy, Math.min(w, h) * .54f,
+                            starred ? 0xffff4554 : WHITE);
+                }
             }
         } : null;
         if (fav != null) {
@@ -164,7 +171,7 @@ final class SoloPage extends LinearLayout {
                     }
                 }
             });
-            bar.addView(fav, ui.dp(48), ui.dp(48));
+            bar.addView(fav, ui.dp(m.controls.pad ? 72 : 48), ui.dp(48));
             updateFav();
         }
         addView(bar, -1, -2);
