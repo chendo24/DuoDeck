@@ -1,4 +1,4 @@
-DuoDeck 2.6.2   •   Android en Retroid Pocket Duo
+DuoDeck 2.6.3   •   Android en Retroid Pocket Duo
 
 Installeer dist/DuoDeck.apk over je bestaande versie. Zo behoud je al je
 mappen, koppelingen, eigen indexers en favorieten.
@@ -9,12 +9,18 @@ met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
 de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
 Of kopieer dist/DuoDeck.apk via USB naar Downloads en open hem.
 
-Nieuw in 2.6.2
-- In-app updates werken nu direct zonder GitHub-token via Instellingen >
-  Updates > Controleren op updates (chendo24/DuoDeck is nu openbaar).
-  Een eigen GitHub-token is alleen nog optioneel bij een API-limiet.
+Nieuw in 2.6.3
+- Echt schermvullend (edge-to-edge) zonder witte balken boven of onder.
+- Grotere 2-koloms spelkaarten op staande telefoons.
+- Vaste rode Home-knop linksonder op elke weergave om direct terug te
+  keren naar Alle spellen.
+- Vaste Zoeken-knop bovenin plus horizontale consolebalk (Alle, A-Z,
+  consoles in eigen kleur en Meer...).
 
-Inbegrepen sinds 2.6.1
+Inbegrepen sinds 2.6.1 / 2.6.2
+- In-app updates werken direct zonder GitHub-token via Instellingen >
+  Updates > Controleren op updates (chendo24/DuoDeck is openbaar).
+  Een eigen GitHub-token is alleen nog optioneel bij een API-limiet.
 - BlueRoms staat standaard klaar als hoofdwinkel (zonder API-sleutel) met
   hoezen, scores, releasedatums en automatische /game/-spelinformatie.
 - No-Intro en Redump vullen onder Systemen ontbrekende titels aan zonder

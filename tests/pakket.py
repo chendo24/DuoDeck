@@ -58,5 +58,5 @@ if apk.exists():
 
 manifest = (ROOT / "AndroidManifest.xml").read_text(encoding="utf-8")
 assert "duodeck://packs" not in manifest, "retired deep link still in AndroidManifest.xml"
-assert 'versionName="2.6.2"' in manifest and 'versionCode="14"' in manifest
-print("OK DuoDeck 2.6.2 | 115 platforms | 101 ES-DE | 85 DAT indexes | zero retired bundles")
+assert 'versionName="2.6.3"' in manifest and 'versionCode="15"' in manifest
+print("OK DuoDeck 2.6.3 | 115 platforms | 101 ES-DE | 85 DAT indexes | zero retired bundles")

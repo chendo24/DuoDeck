@@ -543,6 +543,22 @@ final class Scene {
                 c.drawArc(10, 3, 22, 23, 180, 180, false, p);
                 c.drawLine(16, 19, 16, 22, p);
                 break;
+            case "home":
+                a.moveTo(4, 15);
+                a.lineTo(16, 5);
+                a.lineTo(28, 15);
+                c.drawPath(a, p);
+                a.reset();
+                a.moveTo(7, 13.5f);
+                a.lineTo(7, 26);
+                a.lineTo(13, 26);
+                a.lineTo(13, 19);
+                a.lineTo(19, 19);
+                a.lineTo(19, 26);
+                a.lineTo(25, 26);
+                a.lineTo(25, 13.5f);
+                c.drawPath(a, p);
+                break;
             default:
                 c.drawRoundRect(2, 7, 30, 25, 7, 7, p);
                 c.drawLine(7, 16, 13, 16, p);

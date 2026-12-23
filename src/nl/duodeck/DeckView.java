@@ -23,9 +23,9 @@ final class DeckView extends FrameLayout {
     float step, side, top, pad, left, dockY, dockStep, dockLeft;
     List<Catalog.Group> known;
     final Set<String> ambiguous = new HashSet<>();
-    final String[] tools = {"search", "liked", "pad", "download", "menu"};
-    final String[] names = {"Zoeken", "Favorieten", "Systemen", "Downloads", "Instellingen"};
-    final int[] colors = {0xff2563eb, 0xffe11d48, 0xff0f9d6e, 0xff6d5bd0, 0xff3b4a66};
+    final String[] tools = {"home", "pad", "liked", "download", "menu"};
+    final String[] names = {"Home", "Systemen", "Favorieten", "Downloads", "Instellingen"};
+    final int[] colors = {0xffd91e2a, 0xff0f9d6e, 0xffe11d48, 0xff6d5bd0, 0xff3b4a66};
     float downX, downY;
     boolean swiping, hasBanner;
     DeckView(Context c, Main m, boolean secondary) {
@@ -48,12 +48,14 @@ final class DeckView extends FrameLayout {
         Insets safe = insets.getInsets(WindowInsets.Type.displayCutout());
         if (!touch)
             return safe;
+        Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
         Insets gestures = insets.getInsets(WindowInsets.Type.mandatorySystemGestures());
         // The hidden three-button bar still reports a mandatory gesture area on some devices.
         // Leave room for the bottom gesture handle only, never for a hidden side bar.
         Insets buttons = insets.getInsetsIgnoringVisibility(WindowInsets.Type.tappableElement());
-        return Insets.of(safe.left, safe.top, safe.right,
-                Math.max(safe.bottom, buttons.bottom == 0 ? gestures.bottom : 0));
+        return Insets.of(Math.max(safe.left, bars.left), Math.max(safe.top, bars.top),
+                Math.max(safe.right, bars.right),
+                Math.max(Math.max(safe.bottom, bars.bottom), buttons.bottom == 0 ? gestures.bottom : 0));
     }
     boolean mobile() {
         return mode == 0 && solo.scroll;
@@ -224,7 +226,8 @@ final class DeckView extends FrameLayout {
         if (hasBanner)
             gridHit(216, 2, width - 216, 45, "Status", m::statusMenu);
         else if (m.query.isEmpty()) {
-            gridHit(216, 2, width - 323, 45, "Bladeren", m::filterMenu);
+            gridHit(214, 2, 38, 45, "Zoeken", m::search);
+            gridHit(252, 2, width - 359, 45, "Bladeren", m::filterMenu);
             gridHit(width - 107, 2, 107, 45, "Bronnen beheren", m::sourcesMenu);
         } else {
             gridHit(216, 2, width - 260, 45, "Zoekopdracht wijzigen", m::search);
@@ -329,7 +332,16 @@ final class DeckView extends FrameLayout {
     protected void onDraw(Canvas c) {
         if (mode < 0)
             return;
-        c.drawColor(panel);
+        // Full-bleed edge-to-edge background covering cutout and gesture areas with zero letterbox bars.
+        int fullW = getWidth(), fullH = getHeight();
+        if (mode == 0)
+            c.drawRect(0, 0, fullW, fullH, gradient(0, 0, fullW * .45f, fullH,
+                    night ? 0xff0e121b : 0xfff5f3ee,
+                    night ? 0xff141926 : 0xffeae7df));
+        else if (mode == 1)
+            Showcase.backdrop(c, m.game(), fullW, fullH, fullW < fullH * 1.28f);
+        else
+            c.drawColor(night ? 0xff0e121b : 0xfff5f3ee);
         c.save();
         c.translate(getPaddingLeft(), getPaddingTop());
         if (m.dual() && m.current != null && m.current.isShowing()) {
@@ -408,6 +420,11 @@ final class DeckView extends FrameLayout {
                 icon(c, "add", cx, 24.5f, 14, ink);
                 c.restore();
             } else {
+                // 1-tap Search pill on dual-screen bottom bar
+                RectF searchBtn = new RectF(214, 9, 250, 40);
+                c.drawRoundRect(searchBtn, 16, 16, fill(surface));
+                stroke(c, searchBtn, 16, 1f, border);
+                icon(c, "search", 232, 24.5f, 15, tint);
                 int total = m.rows.size();
                 int pages = (total + per() - 1) / per();
                 String note = String.format(java.util.Locale.forLanguageTag("nl-NL"), "%,d", total)
@@ -415,7 +432,7 @@ final class DeckView extends FrameLayout {
                         + (pages > 1 ? "   ·   " + (page() + 1) + " / " + pages
                                 + (m.canLoadMoreBlue() ? " +" : "")
                                 : m.canLoadMoreBlue() ? " +" : "");
-                text(c, note, (width + 105) / 2, 24.5f, 12.6f, width - 324, soft, bold, true);
+                text(c, note, (width + 148) / 2, 24.5f, 12.2f, width - 365, soft, bold, true);
                 sourcePill(c, width - 62, 24.5f, 92);
             }
         }
@@ -539,9 +556,9 @@ final class DeckView extends FrameLayout {
         stroke(c, box, 24, 1f, border);
         for (int i = 0; i < tools.length; i++) {
             boolean hot = m.focus == i;
-            boolean activeSection = i == 0 && !m.query.isEmpty()
-                    || i == 1 && m.filter.equals("★")
-                    || i == 2 && Systems.entries.containsKey(m.filter);
+            boolean activeSection = i == 0 && m.filter.equals("Alles") && m.query.isEmpty()
+                    || i == 1 && Systems.entries.containsKey(m.filter)
+                    || i == 2 && m.filter.equals("★");
             float mid = y - 6;
             float s = size * (hot ? 1.06f : 1);
             RectF dst = new RectF(x - s / 2, mid - s / 2, x + s / 2, mid + s / 2);

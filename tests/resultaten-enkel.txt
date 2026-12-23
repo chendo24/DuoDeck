@@ -1,4 +1,4 @@
-﻿
+
 PASS 1  system and DAT catalogues loaded
 PASS 2  canonical ES-DE folders and aliases
 PASS 3  101 platforms mapped to the supported directory template

@@ -74,8 +74,17 @@ final class PhoneChecks {
             t.awaitUi(() -> m.primary.mobile() && shelf().getChildCount() >= 4, "portrait shelf");
             TouchShelf grid = shelf();
             t.ok(grid.isShown() && grid.getChildCount() < grid.getCount()
-                            && grid.getCount() >= 50 && grid.getColumnWidth() > 0 && grid.getNumColumns() >= 2,
-                    "touch shelf is a native virtualised grid");
+                            && grid.getCount() >= 50 && grid.getColumnWidth() > m.primary.getWidth() * 2 / 5
+                            && grid.getNumColumns() == 2,
+                    "touch shelf is a native virtualised 2-column grid");
+            t.ok(m.getWindow().getAttributes().layoutInDisplayCutoutMode
+                            == WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS,
+                    "window renders full edge-to-edge into display cutout");
+            t.ok(m.primary.solo.chipBar != null && m.primary.solo.chipBar.isShown()
+                            && m.primary.solo.chipBar.strip.getChildCount() > 0
+                            && "Alle spellen".contentEquals(
+                                    m.primary.solo.chipBar.strip.getChildAt(0).getContentDescription()),
+                    "portrait chip bar is visible with Alle spellen chip");
             int first = grid.columns * 4, at = first + grid.columns + 1;
             ui(() -> grid.setSelectionFromTop(first, -28));
             t.awaitUi(() -> grid.getFirstVisiblePosition() == first && grid.getChildAt(0).getTop() == -28,
@@ -118,15 +127,13 @@ final class PhoneChecks {
             });
             t.awaitUi(() -> grid.getNumColumns() == 2 && grid.getCount() == 6 && grid.getChildCount() == 6,
                     "short SNES list");
-            t.ok(grid.getColumnWidth() > normalWidth && grid.getChildAt(5).getBottom() <= grid.getHeight(),
-                    "short portrait lists use bigger covers and keep six options on screen");
-            ui(() -> {
-                m.filter = "Alles";
-                m.render();
-            });
-            t.awaitUi(() -> grid.getNumColumns() == 3 && grid.getCount() >= 50, "long list restored");
+            t.ok(grid.getChildAt(5).getBottom() <= grid.getHeight(),
+                    "short portrait lists keep all six options on screen");
+            ui(() -> m.tool(0));
+            t.awaitUi(() -> "Alles".equals(m.filter) && m.query.isEmpty() && grid.getCount() >= 50,
+                    "Home tab returns immediately to all games");
             t.ok(!m.primary.solo.spacious && grid.getColumnWidth() == normalWidth,
-                    "changing the scope restores the long scrolling shelf");
+                    "Home restores the full 2-column scrolling shelf");
             pages();
             text();
             torznab();

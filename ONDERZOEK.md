@@ -1,5 +1,16 @@
 # Onderzoek DuoDeck
 
+## Versie 2.6.3
+
+### Schermvullend en telefoonnavigatie
+
+Na praktijkfeedback op `2.6.2` met een smalle moderne telefoon (`media_1798025608795_d25388c2.jpg`) zijn vier gerichte verbeteringen doorgevoerd:
+
+- **Edge-to-edge weergave**: `android:windowLayoutInDisplayCutoutMode=always` met transparante status- en navigatiebalken en `setDecorFitsSystemWindows(false)` haalt de witte letterbox-balken weg; `DeckView.onDraw()` schildert de achtergrond over het volledige venster voordat insets/padding worden toegepast, terwijl `!touch` dual-screen presentaties (`1280 × 960`) exact zonder systeembalk-padding blijven.
+- **2-koloms telefoonkaarten**: staande telefoons (`w < 540 dp`) gebruiken 2 ruime kolommen in plaats van 3 krappe kaarten, met grotere hoezen, `Fredoka`-titels en gouden pixelscores.
+- **Universele `Home`-tab**: het linkse dock-item is overal (`telefoon`, `landschap`, `Duo`) `Home` en reset filter, zoekopdracht, open browserweergave en scrollpositie in één tik naar `Alle spellen`.
+- **Top `Zoeken` & `ChipBar`**: op staande telefoons staan `Zoeken` bovenin en een schuifbare consolebalk (`Alle`, `A–Z`, max. 24 geprioriteerde consoles in eigen kleur en `Meer…`) direct onder de kop; in landschap en Duo staat een vrijstaande compacte zoekknop naast het filter.
+
 ## Versie 2.6.2
 
 ### Updates zonder GitHub-token

@@ -100,11 +100,26 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     int noticeId;
 
     static void fullscreen(Window w) {
+        if (w == null)
+            return;
+        WindowManager.LayoutParams lp = w.getAttributes();
+        if (lp.layoutInDisplayCutoutMode != WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS) {
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+            w.setAttributes(lp);
+        }
         w.setDecorFitsSystemWindows(false);
+        if (w.peekDecorView() == null)
+            return;
         WindowInsetsController c = w.getInsetsController();
         if (c != null) {
             c.hide(WindowInsets.Type.systemBars());
             c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            int light = Scene.night ? 0
+                    : WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                            | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            c.setSystemBarsAppearance(light,
+                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                            | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
         }
     }
     @Override
@@ -1521,18 +1536,27 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         else
             search();
     }
+    void goHome() {
+        focus = -1;
+        query = "";
+        browser.close();
+        changeFilter("Alles");
+        pick(0, true);
+        if (primary != null && primary.solo.phone != null)
+            primary.solo.phone.setSelectionFromTop(0, 0);
+    }
     void tool(int which) {
         focus = -1;
         pick(index, false);
         switch (which) {
             case 0:
-                search();
+                goHome();
                 break;
             case 1:
-                changeFilter(filter.equals("★") ? "Alles" : "★");
+                platforms.browse("");
                 break;
             case 2:
-                platforms.browse("");
+                changeFilter(filter.equals("★") ? "Alles" : "★");
                 break;
             case 3:
                 downloads();
@@ -1768,6 +1792,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     void applyTheme() {
         Scene.theme(Scene.dark(themeIndex(), getResources().getConfiguration()));
+        if (primary != null && getWindow() != null)
+            fullscreen(getWindow());
         if (primary != null)
             primary.invalidate();
         SoloPage page = SoloPage.get(current);

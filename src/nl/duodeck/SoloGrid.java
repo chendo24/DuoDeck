@@ -16,6 +16,7 @@ final class SoloGrid {
     TouchShelf phone;
     private static final Paint pixel = new Paint(Paint.ANTI_ALIAS_FLAG);
     final TextPaint systemText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    ChipBar chipBar;
 
     SoloGrid(DeckView view) {
         v = view;
@@ -33,20 +34,24 @@ final class SoloGrid {
         narrow = w < 506;
         scroll = !gamepad && height > width * 1.04f;
         target = Math.max(48, 48 * density / v.scale);
-        top = narrow ? Math.max(103, target * 2 + 5) : Math.max(55, target + 4);
-        bottom = h - (scroll ? 71 : narrow ? 111 : gamepad ? 93 : 82);
+        top = scroll ? Math.max(126, target + 78) : narrow ? Math.max(103, target * 2 + 5) : Math.max(55, target + 4);
+        bottom = h - (scroll ? 76 : narrow ? 111 : gamepad ? 93 : 82);
         spacious = narrow && shortShelf(width, height);
-        v.cols = spacious ? 2 : Math.max(3, Math.min(9, Math.round((w - 24) / 107)));
+        v.cols = scroll ? (w >= 540 ? 3 : 2) : spacious ? 2 : Math.max(3, Math.min(9, Math.round((w - 24) / 107)));
         v.lines = spacious ? 3 : Math.max(2, Math.min(8, Math.round((bottom - top) / 112)));
-        edge = Math.min(w * .028f, 20);
+        edge = scroll ? Math.min(w * .026f, 12) : Math.min(w * .028f, 20);
         column = (w - edge * 2) / v.cols;
         row = (bottom - top) / v.lines;
         if (scroll) {
-            row = spacious ? Math.min(column * 1.14f, (bottom - top) / 3) : Math.min(column * 1.19f, 139);
+            row = spacious ? Math.min(column * 1.18f, (bottom - top) / 3f)
+                    : Math.min(column * 1.24f, Math.min(224f, (bottom - top) / 2f));
             v.lines = Math.max(2, (int) ((bottom - top) / row));
+            cardW = column - 14;
+            cardH = row - 14;
+        } else {
+            cardW = Math.min(column - 14, row * 1.14f);
+            cardH = Math.min(row - 14, column * 1.12f);
         }
-        cardW = Math.min(column - 14, row * 1.14f);
-        cardH = Math.min(row - 14, column * 1.12f);
         headerSize();
         navStep = Math.min(gamepad ? 94 : 100, (w - (narrow ? 18 : Math.max(117, target * 2))) / 5);
         navEdge = (w - navStep * 5) / 2;
@@ -75,30 +80,65 @@ final class SoloGrid {
         headerSize();
         Main m = v.m;
         boolean query = !m.query.isEmpty();
-        if (narrow || !query)
-            v.gridHit(0, 0, narrow ? infoX : filterX, target, "DuoDeck · Naar de winkel", () -> {
-                m.query = "";
-                m.changeFilter("Alles");
-            });
-        if (gamepad) {
-            v.gridHit(filterX, filterY - 24, 48, 48, "Vorig systeem", () -> m.shift(-1));
-            v.gridHit(filterX + 48, filterY - 24, filterW - 96, 48, v.filterName(), m::filterMenu);
-            v.gridHit(filterX + filterW - 48, filterY - 24, 48, 48, "Volgend systeem", () -> m.shift(1));
-        } else
-            v.gridHit(filterX, filterY - target / 2, filterW, target,
-                    "Filter · " + v.filterName(), m::filterMenu);
-        v.hasBanner = !m.banner().isEmpty();
-        if (v.hasBanner)
-            v.gridHit(infoX, 0, w - infoX, target, "Status · " + m.banner(), m::statusMenu);
-        else
-            v.gridHit(w - edge - sourceWidth(), 0, sourceWidth() + edge, target,
-                    "Bronnen beheren", m::sourcesMenu);
-        if (query) {
-            v.gridHit(queryX, queryY - target / 2, queryW - target, target, "Zoeken · " + m.query, m::search);
-            v.gridHit(queryX + queryW - target, queryY - target / 2, target, target, "Zoekopdracht wissen", () -> {
-                m.focus = -1;
-                m.back();
-            });
+        if (scroll) {
+            float srcW = Math.min(88, sourceWidth());
+            float brandEnd = Math.min(132, w * .34f);
+            v.gridHit(0, 0, brandEnd, target, "DuoDeck · Naar Home", m::goHome);
+            v.hasBanner = !m.banner().isEmpty();
+            if (v.hasBanner) {
+                v.gridHit(brandEnd, 0, w - brandEnd, target, "Status · " + m.banner(), m::statusMenu);
+            } else {
+                float sx = brandEnd + 4, sw = w - edge - srcW - 6 - sx;
+                if (query) {
+                    v.gridHit(sx, 0, Math.max(36, sw - 34), target, "Zoeken · " + m.query, m::search);
+                    v.gridHit(sx + sw - 34, 0, 34, target, "Zoekopdracht wissen", () -> {
+                        m.focus = -1;
+                        m.back();
+                    });
+                } else {
+                    v.gridHit(sx, 0, sw, target, "Zoeken", m::search);
+                }
+                v.gridHit(w - edge - srcW, 0, srcW + edge, target, "Bronnen beheren", m::sourcesMenu);
+            }
+            if (chipBar == null)
+                chipBar = new ChipBar(v.getContext(), m);
+            if (chipBar.getParent() instanceof android.view.ViewGroup)
+                ((android.view.ViewGroup) chipBar.getParent()).removeView(chipBar);
+            android.widget.FrameLayout.LayoutParams cp = new android.widget.FrameLayout.LayoutParams(
+                    v.oldW, Math.round(46 * v.scale));
+            cp.topMargin = Math.round((target + 2) * v.scale);
+            v.addView(chipBar, cp);
+            chipBar.sync();
+            float metaY = target + 48;
+            float metaH = Math.max(24, top - metaY);
+            v.gridHit(w - 110, metaY, 110, metaH, "Filter · " + v.filterName(), m::filterMenu);
+        } else {
+            if (narrow || !query)
+                v.gridHit(0, 0, narrow ? infoX : Math.min(132, filterX), target, "DuoDeck · Naar Home", m::goHome);
+            if (gamepad) {
+                v.gridHit(filterX, filterY - 24, 48, 48, "Vorig systeem", () -> m.shift(-1));
+                v.gridHit(filterX + 48, filterY - 24, filterW - 96, 48, v.filterName(), m::filterMenu);
+                v.gridHit(filterX + filterW - 48, filterY - 24, 48, 48, "Volgend systeem", () -> m.shift(1));
+            } else
+                v.gridHit(filterX, filterY - target / 2, filterW, target,
+                        "Filter · " + v.filterName(), m::filterMenu);
+            v.hasBanner = !m.banner().isEmpty();
+            if (v.hasBanner)
+                v.gridHit(infoX, 0, w - infoX, target, "Status · " + m.banner(), m::statusMenu);
+            else
+                v.gridHit(w - edge - sourceWidth(), 0, sourceWidth() + edge, target,
+                        "Bronnen beheren", m::sourcesMenu);
+            if (query) {
+                v.gridHit(queryX, queryY - target / 2, queryW - target, target, "Zoeken · " + m.query, m::search);
+                v.gridHit(queryX + queryW - target, queryY - target / 2, target, target, "Zoekopdracht wissen", () -> {
+                    m.focus = -1;
+                    m.back();
+                });
+            } else if (!narrow && !v.hasBanner) {
+                float sx = filterX - 46;
+                if (sx >= edge + 118)
+                    v.gridHit(sx, 0, 40, target, "Zoeken", m::search);
+            }
         }
         if (m.rows.isEmpty())
             v.gridHit(0, top, w, bottom - top, "Bronnen of zoeken", m::emptyAction);
@@ -143,6 +183,57 @@ final class SoloGrid {
     void header(Canvas c) {
         Main m = v.m;
         boolean query = !m.query.isEmpty();
+        if (scroll) {
+            float y = target / 2;
+            brand(c, edge + 2, y, .92f);
+            float srcW = Math.min(88, sourceWidth());
+            float brandEnd = Math.min(132, w * .34f);
+            if (v.hasBanner) {
+                boolean err = m.job == null && !m.errors.isEmpty() && m.notice.isEmpty();
+                int col = err ? night ? 0xfffcd34d : 0xff92400e : tint;
+                RectF sBox = new RectF(brandEnd, y - 18, w - edge, y + 18);
+                c.drawRoundRect(sBox, 18, 18, fill(err ? night ? 0xff42281a : 0xfffff4d7 : surface));
+                stroke(c, sBox, 18, 1f, err ? night ? 0xffb45309 : GOLD : border);
+                icon(c, m.job == null ? "info" : "download", brandEnd + 18, y, 16, col);
+                String message = m.banner();
+                if (message.startsWith("↓"))
+                    message = message.substring(1).trim();
+                text(c, message, brandEnd + 33, Transfer.current == null ? y : y - 4, 11.5f,
+                        sBox.width() - 42, ink, bold, false);
+                if (Transfer.current != null) {
+                    pill(c, brandEnd + 33, y + 8, sBox.width() - 48, 3, 2, button);
+                    pill(c, brandEnd + 33, y + 8, (sBox.width() - 48) * Transfer.current.progress / 100f, 3, 2, tint);
+                }
+            } else {
+                float sx = brandEnd + 4, sw = w - edge - srcW - 6 - sx;
+                RectF qBox = new RectF(sx, y - 18, sx + sw, y + 18);
+                c.drawRoundRect(qBox, 18, 18, fill(surface));
+                stroke(c, qBox, 18, 1f, query ? tint : border);
+                icon(c, "search", sx + 16, y, 15, tint);
+                text(c, query ? m.query : "Zoeken", sx + 29, y, 12.5f,
+                        query ? sw - 60 : sw - 36, query ? ink : soft, bold, false);
+                if (query) {
+                    float cx = sx + sw - 18;
+                    c.drawCircle(cx, y, 10, fill(button));
+                    c.save();
+                    c.rotate(45, cx, y);
+                    icon(c, "add", cx, y, 15, ink);
+                    c.restore();
+                }
+                v.sourcePill(c, w - edge - srcW / 2, y, srcW);
+            }
+            // Context line right below ChipBar
+            float metaY = (target + 48 + top) / 2;
+            int total = m.rows.size();
+            String scopeLabel = Systems.entries.containsKey(m.filter) ? Systems.label(m.filter) : v.filterName();
+            String infoLine = scopeLabel + "  ·  "
+                    + String.format(Locale.forLanguageTag("nl-NL"), "%,d", total)
+                    + (total == 1 ? " spel" : " spellen")
+                    + (m.canLoadMoreBlue() ? " +" : "");
+            text(c, infoLine, edge + 4, metaY, 12, w - edge * 2 - 74, soft, bold, false);
+            text(c, "Filter ▾", w - edge - 30, metaY, 12, 60, tint, black, true);
+            return;
+        }
         float y = narrow ? target / 2 : filterY;
         if (narrow || !query)
             brand(c, edge + 5, y, 1);
@@ -204,6 +295,14 @@ final class SoloGrid {
             c.rotate(45, x, queryY);
             icon(c, "add", x, queryY, 17, ink);
             c.restore();
+        } else if (!narrow && !v.hasBanner) {
+            float sx = filterX - 46;
+            if (sx >= edge + 118) {
+                RectF sBtn = new RectF(sx, filterY - 18, sx + 38, filterY + 18);
+                c.drawRoundRect(sBtn, 18, 18, fill(surface));
+                stroke(c, sBtn, 18, 1f, border);
+                icon(c, "search", sBtn.centerX(), filterY, 16, tint);
+            }
         }
     }
     void draw(Canvas c) {
@@ -240,7 +339,7 @@ final class SoloGrid {
         TextPaint t = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         t.setColor(color);
         t.setTypeface(black);
-        float size = Math.min(spacious ? 15.4f : 13.4f, height * .47f);
+        float size = Math.min(spacious ? 15.8f : scroll && available >= 130 ? 15.4f : 13.4f, height * .47f);
         do {
             t.setTextSize(size);
             layout = StaticLayout.Builder.obtain(name, 0, name.length(), t, Math.max(1, (int) available))
@@ -281,7 +380,7 @@ final class SoloGrid {
             c.drawRoundRect(rim, r + 1, r + 1, fill(border));
         }
         int tone = accent(g), bg = hot ? mix(surface, tint, night ? .08f : .035f) : surface;
-        float labelH = Math.min(spacious ? 54 : 46, b * .51f);
+        float labelH = scroll ? Math.min(58, b * .31f) : Math.min(spacious ? 54 : 46, b * .51f);
         RectF picture = new RectF(frame.left, frame.top, frame.right, frame.bottom - labelH);
         c.drawRoundRect(frame, r, r, fill(bg));
         c.save();
@@ -304,8 +403,8 @@ final class SoloGrid {
         }
         c.drawRect(frame.left, picture.bottom, frame.right, picture.bottom + 1f, fill(border));
         c.restore();
-        float sub = spacious ? 11.4f : labelH >= 44 ? 9.8f : 9;
-        StaticLayout lines = title(g, ink, labelH - sub - 6, a - 10);
+        float sub = scroll ? 11.5f : spacious ? 11.4f : labelH >= 44 ? 9.8f : 9;
+        StaticLayout lines = title(g, ink, labelH - sub - 6, a - 12);
         c.save();
         c.translate(x - lines.getWidth() / 2f, picture.bottom + (labelH - sub - 4 - lines.getHeight()) / 2);
         lines.draw(c);
@@ -315,9 +414,11 @@ final class SoloGrid {
                 hot ? tint : soft, bold, true);
         boolean star = v.m.stars.contains(g.key());
         if (cover != null && a >= 76 && !Systems.entries.containsKey(v.m.filter))
-            consoleTag(c, g.system, frame.left + 4, frame.top + 4, Math.min(16, a * .16f));
+            consoleTag(c, g.system, frame.left + 4, frame.top + 4,
+                    scroll ? 18 : Math.min(16, a * .16f));
         if (g.blue != null && !g.blue.score.isEmpty() && picture.height() >= 48 && a >= 82)
-            scoreChip(c, g.blue.score, frame.right - 4, picture.bottom - 4, Math.min(15.5f, a * .14f));
+            scoreChip(c, g.blue.score, frame.right - 4, picture.bottom - 4,
+                    scroll ? 17.5f : Math.min(15.5f, a * .14f));
         if (hot && !star) {
             spark(c, frame.right - 1, frame.top + 1, 7.2f, night ? 0xffffd166 : GOLD);
             spark(c, frame.right - 9, frame.top - 4, 3.6f, WHITE);
@@ -403,9 +504,9 @@ final class SoloGrid {
         stroke(c, dock, 24, 1f, border);
         for (int i = 0; i < 5; i++) {
             boolean hot = m.focus == i;
-            boolean activeSection = i == 0 && !m.query.isEmpty()
-                    || i == 1 && m.filter.equals("★")
-                    || i == 2 && Systems.entries.containsKey(m.filter);
+            boolean activeSection = i == 0 && m.filter.equals("Alles") && m.query.isEmpty()
+                    || i == 1 && Systems.entries.containsKey(m.filter)
+                    || i == 2 && m.filter.equals("★");
             float x = navEdge + navStep * (i + .5f), y = navY - 7;
             int color = night && i == 4 ? 0xff4f6282 : v.colors[i];
             if (hot) {

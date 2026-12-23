@@ -96,6 +96,8 @@ final class TouchShelf extends GridView {
         lp.leftMargin = left;
         lp.topMargin = Math.round(layout.top * host.scale);
         host.addView(this, lp);
+        if (layout.chipBar != null)
+            layout.chipBar.sync();
         adapter.notifyDataSetChanged();
         setSelectionFromTop(target, dy);
         bound = true;
