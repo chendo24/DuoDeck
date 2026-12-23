@@ -64,7 +64,7 @@ final class Net {
                         && u.getPath().matches(
                                 torznab ? "/[a-zA-Z0-9_./-]*api/?" : "/[a-zA-Z0-9_./-]+\\.json")
                         && u.getRawPath().equals(u.getPath()) && !u.getPath().contains(".."),
-                torznab ? "Gebruik de Torznab-URL tot en met /api, zonder sleutel."
+                torznab ? "Gebruik de indexer-URL tot en met /api, zonder sleutel."
                         : "Gebruik een HTTPS-link naar een .json-bestand zonder parameters.");
         return u;
     }
@@ -116,6 +116,7 @@ final class Net {
     }
     static class Reply implements AutoCloseable {
         String retryAfter;
+        String expectedSha1 = "", romSha1 = "";
         final int status;
         final String location, type;
         final long size;
@@ -146,7 +147,7 @@ final class Net {
         c.setUseCaches(false);
         c.setConnectTimeout(12000);
         c.setReadTimeout(30000);
-        c.setRequestProperty("User-Agent", "DuoDeck/2.4.1 Android personal");
+        c.setRequestProperty("User-Agent", "DuoDeck/2.5 Android personal");
         c.setRequestProperty("Accept-Encoding", "identity");
         if (u.getHost().equals("api.github.com")
                 && u.getPath().matches("/repos/chendo24/DuoDeck/releases/assets/[0-9]+"))
@@ -154,8 +155,11 @@ final class Net {
         if ("webdav.torbox.app".equalsIgnoreCase(u.getHost())) {
             require(WebDav.origin(u) && body == null && type == null && bearer != null,
                     "Onveilig TorBox WebDAV-verzoek.");
-            c.setRequestProperty("Authorization",
-                    "Basic " + Base64.getEncoder().encodeToString(utf("torbox:" + bearer)));
+            c.setRequestProperty(
+                    "Authorization", "Basic " + Base64.getEncoder().encodeToString(utf("torbox:" + bearer)));
+        } else if (bearer != null && u.getPath().endsWith("/api/v1/indexer") && body == null
+                && u.getRawQuery() == null) {
+            c.setRequestProperty("X-Api-Key", bearer);
         } else if (bearer != null)
             c.setRequestProperty("Authorization", "Bearer " + bearer);
         try {
@@ -209,7 +213,7 @@ final class Net {
         } else {
             u = metadata(endpoint, torznab);
             if (torznab) {
-                require(key != null, "Voer eerst de Torznab-sleutel in.");
+                require(key != null, "Voer eerst de indexersleutel in.");
                 u = https(endpoint + "?t=search&limit=50&apikey=" + enc(key) + "&q=" + enc(query));
                 key = null;
             }

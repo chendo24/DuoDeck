@@ -18,7 +18,7 @@ final class Advanced {
         this.t = t;
     }
     static String repo = "{id:1507707308,full_name:'chendo24/"
-                         + "DuoDeck',private:true,visibility:'private',owner:{id:29347681,login:'chendo24'}}";
+            + "DuoDeck',private:true,visibility:'private',owner:{id:29347681,login:'chendo24'}}";
     static String redirectURL =
             "https://release-assets.githubusercontent.com/github-production-release-asset/1507707308/"
             + "12345678-9abc-4def-9123-456789012345?sig=test";
@@ -86,7 +86,7 @@ final class Advanced {
                 m.vault.put(Scraper.key(i), "fixture" + i);
             }
             Fake ss = new Fake(json("{response:{ssuser:{numid:42},jeux:[{id:31,systeme:{id:9},noms:[{region:'"
-                                    + "eu',text:'Voorbeeld'}]}]}}"),
+                                       + "eu',text:'Voorbeeld'}]}]}}"),
                     redirect("https://example.org"));
             m.net = new Net(ss);
             Scraper.Match match = Scraper.search(m, cart, false, cart.title).get(0);
@@ -120,9 +120,9 @@ final class Advanced {
                         && Sheets.symbol("Ververs voor beschikbaarheid").equals("search")
                         && Sheets.symbol("ScreenScraper").equals("screen"),
                 "distinct action icons for single and dual controls");
-        t.ok(Systems.entries.size() >= 88
+        t.ok(Systems.entries.size() >= 113
                         && Systems.entries.values().stream().filter(s -> s.scraper > 0).count() >= 79,
-                "88 platforms including Other, 79 verified ScreenScraper mappings");
+                "113 categories including Other, 79 verified ScreenScraper mappings");
         t.ok("GC".equals(Systems.canonical("GameCube")) && "PS1".equals(Systems.canonical("PSX"))
                         && "MD".equals(Systems.canonical("Genesis")),
                 "canonical aliases");
@@ -227,9 +227,10 @@ final class Advanced {
         try (InputStream in = t.getContext().getAssets().open("upgrade.apk")) {
             byte[] apk = read(in, Updates.CAP);
             String sum = sum(apk);
-            String tag = t.opts.getString("tag", "v2.4.1");
-            Net net = new Net(new Fake(json(repo), json(release(apk.length, sum.length()).put("tag_name", tag).toString()),
-                    json(repo), bytes(sum), redirect(redirectURL), data(apk)));
+            String tag = t.opts.getString("tag", "v2.5");
+            Net net = new Net(new Fake(json(repo),
+                    json(release(apk.length, sum.length()).put("tag_name", tag).toString()), json(repo),
+                    bytes(sum), redirect(redirectURL), data(apk)));
             Updates.Release r = Updates.latest(net, FAKE);
             t.ok(r.newer(Updates.version(c)), "OTA is a newer patch");
             File file = Updates.stage(c, r.tag, Updates.download(net, FAKE, r));
@@ -300,7 +301,17 @@ final class Advanced {
         String id = "zip-" + UUID.randomUUID();
         String name = id + ".gb";
         byte[] pack = zip("release/" + name, "TEST", "notes.txt", "ignored");
-        Archives.Saved s = save(c, tree, pack, "GB", p, false);
+        Box.Item item = new Box.Item(
+                new JSONObject().put("name", "sample.zip").put("id", 9).put("size", pack.length));
+        Reply modified = data(pack);
+        modified.romSha1 = "abcdefabcdefabcdefabcdefabcdefabcdefabcd";
+        t.rejected("wrong reference game hash in valid ZIP",
+                () -> Archives.unpack(c, tree, item, modified, p, "GB", false));
+        Files.checkDestinationName(cr, tree, name);
+        Reply verified = data(pack);
+        verified.romSha1 = "984816fd329622876e14907634264e6f332e9fb3";
+        Archives.Saved s = Archives.unpack(c, tree, item, verified, p, "GB", false);
+        t.ok(s.name.equals(name), "matching SHA-1 over extracted game, not over ZIP");
         try (InputStream in = cr.openInputStream(uri(s, 0))) {
             t.ok(s.name.equals(name) && Arrays.equals(read(in, 10), utf("TEST")),
                     "single ZIP flattened and SAF readback");
@@ -384,6 +395,26 @@ final class Advanced {
                 .putString("map.GB", tree.toString())
                 .commit();
         t.ok(Systems.destination(c, prefs, "GB").equals(tree), "console override before root");
+        if (!Files.parentId(tree).endsWith("/DuoDeckTest"))
+            throw new AssertionError("isolated test folder");
+        Files.checkDestinationName(cr, tree, "megadrive");
+        Files.checkDestinationName(cr, tree, "GENESIS");
+        Uri alias = createDocument(cr, Files.directory(tree), Document.MIME_TYPE_DIR, "GENESIS");
+        if (alias == null || !getDocumentId(alias).equals(Files.parentId(tree) + "/GENESIS"))
+            throw new AssertionError("test folder not created");
+        try {
+            t.ok(Systems.destination(c, prefs, "MD").equals(alias)
+                            && Systems.path(prefs, "MD").endsWith(" › GENESIS"),
+                    "reuse existing regional ES-DE directory with different casing");
+            Files.checkDestinationName(cr, tree, "megadrive");
+        } finally {
+            try (android.database.Cursor contents =
+                            cr.query(buildChildDocumentsUriUsingTree(tree, getDocumentId(alias)),
+                                    new String[] {"document_id"}, null, null, null)) {
+                if (contents != null && !contents.moveToFirst())
+                    deleteDocument(cr, alias);
+            }
+        }
         String code = "Test" + id.substring(4, 12);
         Systems.create(prefs, code, "NES");
         Uri child = Systems.destination(c, prefs, code);

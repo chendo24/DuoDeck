@@ -13,6 +13,7 @@ final class Systems {
     static final Map<String, String> aliases = new HashMap<>(), formats = new HashMap<>();
     static volatile List<String> all = Collections.emptyList();
     final String code, label;
+    final List<String> dirs;
     final int scraper;
     final Set<String> ext;
     final boolean zipped, custom;
@@ -25,6 +26,10 @@ final class Systems {
         code = f[0];
         label = f[1];
         scraper = Integer.parseInt(f[2]);
+        dirs = f.length < 7 || f[6].isEmpty() ? Collections.emptyList() : Arrays.asList(f[6].split(","));
+        for (String folder : dirs)
+            if (!folder.matches("[a-z0-9-]+"))
+                throw new IllegalStateException("Ongeldige systeemmap");
         ext = new HashSet<>(Arrays.asList(f[3].split(",")));
         ext.remove("");
         zipped = f[5].contains("!arcade");
@@ -54,6 +59,8 @@ final class Systems {
                 if (entries.containsKey(parent) && canonical(name) == null)
                     add(name, parent);
             }
+            for (Systems platform : entries.values())
+                for (String folder : platform.dirs) aliases.putIfAbsent(norm(folder), platform.code);
             publish();
         } catch (IOException e) {
             throw new IllegalStateException(e);
@@ -102,22 +109,46 @@ final class Systems {
     }
     static boolean keep(SharedPreferences p, String code) {
         Systems s = entries.get(code);
-        return p.getBoolean("keep." + code, s != null && s.zipped);
+        return p.getBoolean("keep." + code, (s != null && s.zipped) || !p.getBoolean("unzip", true));
+    }
+    static String folder(String code) {
+        Systems s = entries.get(code);
+        return s == null || s.dirs.isEmpty() ? code : s.dirs.get(0);
+    }
+    static String subfolder(SharedPreferences prefs, String code) {
+        String known = prefs.getString("child." + code, null);
+        Systems s = entries.get(code);
+        if (s != null && known != null
+                && (known.equalsIgnoreCase(folder(code)) || s.dirs.contains(known.toLowerCase(Locale.ROOT))))
+            return known;
+        return folder(code);
+    }
+    static void clearChildren(SharedPreferences p) {
+        SharedPreferences.Editor ed = p.edit();
+        for (String name : p.getAll().keySet())
+            if (name.startsWith("child."))
+                ed.remove(name);
+        ed.apply();
     }
     static String path(SharedPreferences prefs, String code) {
         String map = prefs.getString("map." + code, null), root = prefs.getString("map." + ROOT, null);
         if (map == null && root == null)
             return "Nog een map kiezen";
-        String raw = getTreeDocumentId(Uri.parse(map != null ? map : root)) + (map == null ? "/" + code : "");
+        String raw = getTreeDocumentId(Uri.parse(map != null ? map : root))
+                + (map == null ? "/" + subfolder(prefs, code) : "");
+        return location(raw);
+    }
+    static String location(String raw) {
         int colon = raw.indexOf(':');
         String device = raw.startsWith("primary:") ? "Interne opslag"
                                                    : ("SD " + raw.substring(0, Math.max(0, colon)));
         return device + " › " + raw.substring(colon + 1).replace("/", " › ");
     }
     static String target(SharedPreferences prefs, String code) {
-        return prefs.contains("map." + code)    ? "Eigen map"
-                : prefs.contains("map." + ROOT) ? "Via hoofdmap"
-                                                : "Nog niet gekoppeld";
+        return prefs.contains("map." + code) ? "Eigen map"
+                : prefs.contains("map." + ROOT)
+                ? (entries.containsKey(code) && !entries.get(code).dirs.isEmpty() ? "ES-DE" : "Via hoofdmap")
+                : "Nog niet gekoppeld";
     }
     static String policy(SharedPreferences prefs, String code) {
         Systems s = entries.get(code);
@@ -141,22 +172,43 @@ final class Systems {
         require(granted, "Toegang vervallen. Kies je ROM-map opnieuw.");
         if (map != null)
             return tree;
-        String id = getTreeDocumentId(tree);
+        String id = getTreeDocumentId(tree), preferred = folder(code);
+        List<String> options = entries.get(code).dirs;
+        if (options.isEmpty())
+            options = Collections.singletonList(preferred);
+        String found = null;
+        int rank = Integer.MAX_VALUE;
+        boolean conflict = false;
         try (Cursor list = cr.query(buildChildDocumentsUriUsingTree(tree, id),
                      new String[] {"document_id", "_display_name", "mime_type"}, null, null, null)) {
             require(list != null, "Hoofdmap niet beschikbaar.");
             while (list.moveToNext()) {
-                if (!code.equalsIgnoreCase(list.getString(1)))
-                    continue;
-                require(Document.MIME_TYPE_DIR.equals(list.getString(2))
-                                && list.getString(0).equalsIgnoreCase(id + "/" + code),
-                        "Kies een andere doelmap.");
-                return buildDocumentUriUsingTree(tree, list.getString(0));
+                String name = list.getString(1);
+                for (int i = 0; i < options.size(); i++) {
+                    if (!options.get(i).equalsIgnoreCase(name))
+                        continue;
+                    int priority = 2 * i + (options.get(i).equals(name) ? 0 : 1);
+                    if (priority >= rank)
+                        continue;
+                    rank = priority;
+                    conflict = !Document.MIME_TYPE_DIR.equals(list.getString(2))
+                            || !(id + "/" + name).equals(list.getString(0));
+                    found = name;
+                }
             }
         }
-        Uri child = createDocument(cr, Files.directory(tree), Document.MIME_TYPE_DIR, code);
-        require(child != null && getDocumentId(child).equalsIgnoreCase(id + "/" + code),
-                "Submap maken mislukt.");
+        require(!conflict, "De gewenste systeemmap is geen bruikbare map. Kies een eigen map.");
+        Uri child;
+        if (found != null) {
+            child = buildDocumentUriUsingTree(tree, id + "/" + found);
+        } else {
+            child = createDocument(cr, Files.directory(tree), Document.MIME_TYPE_DIR, preferred);
+            require(child != null && getDocumentId(child).equalsIgnoreCase(id + "/" + preferred),
+                    "Submap maken mislukt.");
+            found = preferred;
+        }
+        if (root.equals(p.getString("map." + ROOT, null)))
+            p.edit().putString("child." + code, found).apply();
         return child;
     }
 }

@@ -1,36 +1,69 @@
-# DuoDeck 2.4.1 voor de Retroid Pocket Duo
+# DuoDeck 2.5 voor de Retroid Pocket Duo
 
-[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v2.4.1/DuoDeck.apk) · [Privérelease en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v2.4.1) · [Eén scherm](screenshots/enkel.png) · [Donker thema](screenshots/duo-donker.png)
+[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v2.5/DuoDeck.apk) · [Privérelease en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v2.5) · [Eén scherm](screenshots/enkel.png) · [Donker thema](screenshots/duo-donker.png)
 
-![DuoDeck op twee Android-schermen](screenshots/duo.png)
+![Een winkel op twee Android-schermen](screenshots/duo.png)
 
-## Nieuw in 2.4.1
+[Spel kiezen](screenshots/duo-download.png) · [Tijdens downloaden](screenshots/duo-voortgang.png) · [Na uitpakken](screenshots/duo-opgeslagen.png) · [Integraties](screenshots/duo-integraties.png) · [ES-DE-map](screenshots/duo-map.png)
 
-TorBox geeft soms een downloadlink met je volledige accountsleutel terug. DuoDeck stuurt deze link nergens heen. Het controleert of precies één bestand bij je gekozen taak past en vraagt dat dan op bij de [officiële TorBox WebDAV-dienst](https://support.torbox.app/en/articles/14662867-torbox-webdav). Deze gebruikt dezelfde TorBox-sleutel via een beveiligde inlogheader. Als de map nog achterloopt, ververst DuoDeck één keer. Blijft het bestand afwezig, wacht dan ongeveer 15 minuten en kies in **Downloads** opnieuw opslaan. Zo ontstaat er geen tweede opdracht.
+## Van spel naar ROM-map
 
-**Alleen info** betekent dat die versie geen bruikbare downloadroute heeft. TorBox weigerde GitHub Raw-links in de praktijk. De app toont wel de titel en herkomst. Kies waar beschikbaar een andere versie, bijvoorbeeld een afzonderlijk bestand uit een GitHub-release. In [Homebrew Plus](HOMEBREW-PLUS.md) is Kakuro voor Game Boy een getest voorbeeld. Alles blijft via TorBox gaan.
+1. Open de privérelease met je GitHub-account. Installeer **DuoDeck.apk** over je bestaande versie. Zo behoud je mappen, koppelingen, bronnen en favorieten. Geef Android zo nodig tijdelijk toestemming voor installatie vanuit de browser of bestandsbeheerder.
+2. Kies bij een nieuwe installatie **Startpakket**. Je eigen bronnen blijven bij een update staan.
+3. Open **Instellingen › Integraties › TorBox**. Koppel je account één keer met een apparaatcode of je persoonlijke sleutel.
+4. Open **Instellingen › Opslag en uitpakken › Hoofdmap**. Selecteer de map `ROMs` van ES-DE op de handheld of op de SD-kaart. Laat de afzonderlijke systeemmappen op hun standaardinstelling.
+5. Kies onderaan een spel of open **Systemen** en kies bijvoorbeeld **Nintendo DS**. Je ziet boven de titel, de afbeelding en wat er over de uitgave bekend is. Open het spel en kies **Download**. Bij een duidelijke match volgt het opslaan automatisch. Een losse DS-ROM komt in `ROMs/nds/`. Een ZIP met één passend spel wordt uitgepakt en opgeruimd.
 
-## Beginnen
+Je ziet in de winkel eerst de spellen waarvoor al een bestand is gevonden. Wil je alleen die spellen zien, tik dan boven het raster op de actieve lijst en kies **Met bestand**. Dit filter laat ook treffers uit een zoekopdracht door. Een toegestane bronlink garandeert nog geen geslaagde overdracht.
 
-1. Meld je met toegang tot de privérepo aan op GitHub. Kies **DuoDeck.apk** en bevestig de Android-installatie. Geef de browser of bestandsbeheerder zo nodig tijdelijk toestemming om apps te installeren. Laat je bestaande versie staan om instellingen, mappen, bronnen en favorieten te behouden.
-2. Kies bij een nieuwe installatie **Startpakket**. Voeg voor [acht extra bronnen](HOMEBREW-PLUS.md) de link `duodeck://packs/homebrew-plus` toe in **Start → Bronnen → Bron toevoegen → Plak een bronlink**. Controleer het overzicht en kies **Toevoegen**. Het keuzemenu bevat ook **Homebrew Plus**. Een herhaalde import laat bestaande keuzes staan.
-3. Kies **Start → ROM-mappen → Hoofdmap kiezen**. Maak bijvoorbeeld een lokale map Games op het apparaat of de SD-kaart. Bij het bewaren maakt DuoDeck zo nodig Games/GB, Games/DS enzovoort. Kies **Alle systemen** voor een aparte map of ZIP-voorkeur. Een eigen systeemmap krijgt altijd voorrang. Geef de map opnieuw vrij als Android de toegang verliest.
-4. Koppel je persoonlijke account via **Start → TorBox**. Kies een spel en controleer de versie en het bestand. Bevestig eerst de opdracht aan TorBox en daarna de lokale opslag. Alleen eigen of toegestane bestanden. Bij een niet-ondersteunde link of host stopt de app.
-5. Bij een onderbreking kies je in **Downloads** opnieuw een bestand. DuoDeck vraagt een nieuw ticket op voor de bestaande opdracht. Lokale overdrachten beginnen dan bij nul. Op Android 14 en hoger kan de bevestigde overdracht op de achtergrond doorgaan. Laat de app voor ZIP-keuzes open. Houd op Android 11–13 de app tijdens het opslaan open.
+**Download** start de opdracht. Openen, zoeken, een uitgave kiezen en een favoriet markeren halen geen spel op. Ontbreekt het account, koppel dat dan eerst en kies opnieuw **Download**. Android kan om maptoegang of meldingen vragen. Bij meerdere mogelijke bestanden of een onbekend systeem vraagt DuoDeck om een keuze. Er loopt één lokale download tegelijk.
 
-Een alternatief voor installatie is USB of de losse Windows-zip. Pak de hele zip uit en open **Naar-Retroid.cmd** met Python 3 en Tk beschikbaar. Gebruik een vertrouwd privénetwerk. Alleen de APK is maximaal tien minuten via het getoonde willekeurige lokale HTTP-adres bereikbaar. Sluit het venster om eerder te stoppen. De overdrachtshulp is alleen voor de app.
+Via **Downloads** zie je de overdracht en kun je lokaal stoppen. Tijdens het wachten op verwerking houd je DuoDeck vooraan. Een begonnen bestandsoverdracht kan vanaf Android 14 op de achtergrond doorgaan. Houd voor een ZIP-keuze en op Android 11–13 de app open. Bij een onderbreking kun je de bestaande opdracht opnieuw controleren en een vers ticket opvragen. De lokale overdracht begint dan bij nul. Als de online map achterloopt, kan het tot ongeveer 15 minuten duren voordat de selectie zichtbaar is.
 
-## Je spellen herkennen
+Na het uitpakken laat **Opgeslagen** de werkelijke naam en map van het spel zien. Ook als je later een andere hoofdmap kiest, blijft de oude locatie herkenbaar zolang het bestand toegankelijk is.
 
-In de test gaven het startpakket en Homebrew Plus samen 274 unieke combinaties van titel en systeem, inclusief titels die alleen informatie bieden. Voor een deel kon de emulator zonder account een echt spelbeeld openen. De overige tegels tonen de titel en het systeem. Iedere afbeelding komt uit de betreffende bron of het makerproject. Het gaat om een mix van schermafbeeldingen, titelschermen, pictogrammen en hoezen. Het aantal kan veranderen. De app bevat geen ROM's of gegenereerde spelillustraties.
+Je kunt de APK ook via USB overzetten. Voor overdracht met Windows pak je de hele Windows-zip uit en open je **Naar-Retroid.cmd** met Python 3 en Tk beschikbaar. Gebruik een vertrouwd privénetwerk. Alleen de APK is maximaal tien minuten via het getoonde willekeurige lokale HTTP-adres bereikbaar. Sluit het venster om eerder te stoppen.
 
-**Start → ScreenScraper** biedt aanvullende metadata met eigen, geautoriseerde toegang. Vraag via het [ScreenScraper-forum](https://www.screenscraper.fr/webapi2.php) ontwikkelaarstoegang en toestemming voor privégebruik. Vul in de app je ontwikkelaars-ID en wachtwoord in, gevolgd door je persoonlijke gebruikersnaam en wachtwoord. Kies **Verbinding testen**. De gegevens worden versleuteld op het toestel bewaard.
+## Welke bronnen heb je nodig?
 
-Kies een spel → **ScreenScraper** → de juiste versie. Zoek op naam of, bij bekende bestandsgrootte en controlesom, op bestand. Controleer de spelnaam, het systeem en de vermelde identificatie. Bevestig de gewenste match of ga terug. Met **Koppeling wissen** herstel je de bronweergave. Een koppeling hoort bij die versie. De oorspronkelijke titel, de bestandsnaam en je favorieten blijven intact. Er is geen achtergrondscan van je ROM-mappen.
+| Je wilt | Ga naar |
+| --- | --- |
+| Titels van een systeem doorzoeken | **Systemen** op de onderste balk. De eerste keer wordt voor dat systeem de beschikbare titellijst opgehaald. |
+| Een eerder geladen lijst verversen | Tik op de systeemnaam boven aan het raster en kies **Ververs**. Bij lange lijsten is hier ook **Ga naar letter** te vinden. |
+| Meer vrijgegeven spellen | **Instellingen › Catalogus en bronnen › Bron toevoegen**. Kies [Homebrew Plus](HOMEBREW-PLUS.md), **Mojon Twins** of **Webmap scannen**. |
+| Eigen bibliotheek en zoekdiensten verbinden | **Instellingen › Integraties**. Kies TorBox voor je bibliotheek, Torznab voor torrentzoekers, Newznab voor nieuwsgroepen of Prowlarr voor meerdere indexers. |
+| Extra spelinformatie en hoezen | **Instellingen › Integraties › ScreenScraper**. De ingebouwde bronnen hebben ook eigen spelbeelden waarvoor geen sleutel nodig is. |
 
-## Systemen en archieven
+**Titel of bestand?** De openbare lijsten van [No-Intro en Redump bij Libretro](https://github.com/libretro/libretro-database) bieden metadata voor 85 systemen. De gecontroleerde momentopname bevatte 139.001 vermeldingen inclusief regio’s, revisies en meerdelige spellen. DuoDeck groepeert verwante uitgaven. Per systeem staan eigen spelbronnen vooraan. Er bestaat geen bron die voor elke titel een beschikbaar bestand garandeert. De winkel bevat geen ROM’s en start of installeert geen spellen.
 
-Er zijn 87 benoemde systemen en **Overig**. Alle 88 categorieën zijn doorzoekbaar, ook zonder spelbron. Je kunt zelf een systeem met de formaten van een bestaand systeem toevoegen. Bij 79 categorieën is een ScreenScraper-nummer bekend. De indeling geeft geen garantie dat er voor elk systeem spellen beschikbaar zijn of dat ze op de handheld draaien. DuoDeck voert niets uit.
+Kies je een titel zonder bestand, dan zoekt DuoDeck bij het openen in je ingestelde indexers en je ingeschakelde bibliotheek. Dat kun je bij **Automatisch zoeken** uitzetten. Als er alleen informatie is, zie je **Zoekbron koppelen**, **Bestanden zoeken** of het resultaat van de controle. Vinden je bronnen geen passend bestand, dan opent **Zoekbron toevoegen** meteen de juiste regel in Integraties. Met een actief Pro-account kun je daar ook een nieuwsgroepbron toevoegen. Bij twijfel kies je eerst **Kies bestand**. Bij een bestaand aanbod kun je via **Andere bestanden zoeken** of **Spelinformatie** alternatieven vinden. Controleer herkomst, systeem en uitgave. Gebruik alleen bestanden die je mag downloaden.
+
+Het geteste startpakket plus Homebrew Plus leverde samen 274 groepen van titel en systeem op. De nieuwe **Mojon Twins**-bron voegde 50 groepen toe voor vijf systemen. In die combinatie toonde **Met bestand** 246 van de 324 titelgroepen. De aantallen kunnen veranderen. **Webmap scannen** leest één niveau van een gekozen openbare HTTPS-bestandslijst. Het Libretro-voorbeeld bevat ook demo’s en testprogramma’s. Er wordt geen willekeurige website doorzocht. [Meer over de echte bronformaten](BRONNEN.md).
+
+Je kunt [acht extra bronnen](HOMEBREW-PLUS.md) ook met `duodeck://packs/homebrew-plus` toevoegen. Open de link of plak hem bij **Bron toevoegen › Plak een bronlink**. Controleer de lijst en kies **Toevoegen**. Een herhaalde import laat bestaande keuzes staan.
+
+### Integraties
+
+- **TorBox** is de enige route voor spelbestanden. DuoDeck maakt geen verbinding met peers, trackers of NNTP-servers. De oorspronkelijke website kan catalogusgegevens en spelbeelden leveren. Indexers leveren beschrijvingen. TorBox verwerkt de gekozen opdracht. Bij een ontbrekend of onveilig resultaat stopt DuoDeck.
+- **Nieuwsgroepen** is alleen beschikbaar na controle van een actief Pro-abonnement. Koppel een eigen Newznab-zoekdienst of kies Prowlarr. TorBox doet de verwerking. Je hebt in DuoDeck geen NNTP-instellingen nodig. Zelf een NZB kiezen kan ook via **Downloads › Toevoegen**. Het abonnement geeft geen toegang tot alle indexers.
+- **ScreenScraper** vereist eigen, geautoriseerde toegang. Vraag via de [officiële site](https://www.screenscraper.fr/webapi2.php) ontwikkelaarstoegang en toestemming voor privégebruik. Vul je ontwikkelaars-ID en wachtwoord in, gevolgd door je persoonlijke gebruikersnaam en wachtwoord. Kies **Verbinding testen**. Als **Automatisch ophalen** aan staat, zoekt de app bij het openen op systeem en waar mogelijk op bestand en controlesom. Bij meerdere treffers wordt niets stilzwijgend gekozen. Via **Spelinformatie › Spel koppelen** kun je handmatig kiezen of wissen. Een gemiste match blokkeert de download niet.
+- Gebruik voor elke dienst een eigen sleutel. Voer die alleen in het juiste veld in de app in. Android Keystore beschermt de lokale opslag. Controleer voordat je zoekt welke diensten je hebt ingeschakeld.
+
+## Mappen en archieven
+
+De 113 systeemkeuzes inclusief **Overig** hebben elk een eigen mapinstelling. Daarvan volgen 101 de aangeleverde [ES-DE-mappenlijst van Retro Game Corps](https://github.com/retrogamecorps/ES-DE-Directories/tree/main/ROMs). Voor de overige twaalf blijft de eigen systeemcode beschikbaar. Je kunt zelf extra systemen toevoegen met de formaten van een bestaand systeem. Voor 79 keuzes is een ScreenScraper-systeemnummer bekend.
+
+| Systeem | Automatische map binnen `ROMs` |
+| --- | --- |
+| Nintendo DS, Nintendo 3DS | `nds`, `n3ds` |
+| Game Boy, Color, Advance | `gb`, `gbc`, `gba` |
+| GameCube, Wii U | `gc`, `wiiu` |
+| PlayStation, PlayStation 2 | `psx`, `ps2` |
+| Mega Drive | `megadrive`, ook een bestaande `genesis` wordt herkend |
+
+Eigen systeemmappen gaan altijd voor. Bestaande bestanden in bijvoorbeeld een oude map `DS` worden niet verplaatst. Heb je zo’n map zelf gekoppeld, maak die uitzondering dan bij **Opslag en uitpakken › Per systeem** los om automatisch `nds` te gebruiken. Bij verloren toestemming of een ontbrekende kaart kies je de map opnieuw.
+
+**Opslag en uitpakken › ZIP uitpakken** staat standaard aan. Per systeem kun je een uitzondering instellen of teruggaan naar de standaard. Een ingeschakelde arcade-uitzondering blijft behouden.
 
 - **ZIP uitpakken** zet een enkel spel direct in de systeemmap. Je kiest één bestand als er meerdere passende spellen zijn. Een enkele CUE met bijbehorende BIN-, ISO- of IMG-tracks uit dezelfde map blijft samen in een eigen submap. Onveilige verwijzingen en bij elkaar horende bestanden met dubbele namen worden geweigerd.
 - **ZIP bewaren** houdt de gecontroleerde ZIP intact. Dit is onder meer de standaard voor arcade. 7z blijft altijd een archief. Kies bij een onduidelijk formaat als ZIP, ISO of BIN zelf een systeem wanneer de bron dat niet opgeeft.
@@ -39,7 +72,7 @@ Er zijn 87 benoemde systemen en **Overig**. Alle 88 categorieën zijn doorzoekba
 
 ## Updates in de app
 
-Open **Start → Updates**. Vanaf 2.4 zijn beide routes beschikbaar, ook zonder gekoppeld TorBox-account.
+Open **Instellingen › Updates**. Vanaf 2.4 zijn beide routes beschikbaar, ook zonder gekoppeld TorBox-account.
 
 - **Handmatig bijwerken** opent de [laatste privérelease](https://github.com/chendo24/DuoDeck/releases/latest) in je browser. Meld je aan bij GitHub, kies DuoDeck.apk en bevestig in Android. Een token in DuoDeck is dan overbodig.
 - **Token maken in browser** opent [de instellingen van GitHub](https://github.com/settings/personal-access-tokens/new?name=DuoDeck%20OTA&target_name=chendo24&contents=read). Kies de eigenaar chendo24 en **Only select repositories → DuoDeck**. Geef alleen **Contents → Read** plus de automatisch toegekende metadatarechten. Kies een vervaldatum en voer het token uitsluitend in via **GitHub-token instellen**.
@@ -47,7 +80,9 @@ Open **Start → Updates**. Vanaf 2.4 zijn beide routes beschikbaar, ook zonder 
 
 ## Schermen en bediening
 
-Activeer zo nodig het tweede scherm in de Retroid-snelinstellingen. **Start → Schermen** kiest automatisch detecteren, een display, omwisselen of één scherm. Bij schermverlies blijft het actieve venster op het overgebleven scherm beschikbaar. Android beheert de beveiligde tekstvelden en systeemkiezer. **Start → Thema** biedt licht, donker en systeem.
+Onder kies je een tegel, menu of actie. Boven zie je informatie bij de selectie. Het pad boven de knoppen laat zien waar je bent. Eén tik opent de gekozen tegel of actie. In een menu brengt **B** je terug naar de vorige keuze. Op het raster sluit je met **B** eerst een zoekopdracht en daarna de systeemlijst. Bij lange lijsten toont de teller je positie.
+
+Activeer zo nodig het tweede scherm in de Retroid-snelinstellingen. **Instellingen › Beeld en bediening › Schermen** kiest detecteren, een ander display, omwisselen of één scherm. Bij schermverlies blijft het actieve venster op het overgebleven scherm beschikbaar. **Thema** biedt licht, donker en systeem. Het onderste toetsenbord stuurt invoer rechtstreeks naar het veld op het hoofdscherm. Android verzorgt de systeemkiezer.
 
 | Knop | Functie |
 | --- | --- |
@@ -56,10 +91,10 @@ Activeer zo nodig het tweede scherm in de Retroid-snelinstellingen. **Start → 
 | L/R, L2/R2 | Systeem of pagina wisselen |
 | Start, Select | Instellingen of downloads |
 
-Tik in een keuzelijst op een rij om de details boven te zien. Tik op de gemarkeerde rij of kies **Bevestigen**. Met één scherm gebruik je de gewone Android-keuzelijst.
-
 | Onderdeel | Boven | Onder |
 | --- | --- | --- |
+| Instellingen | [Toelichting](screenshots/instellingen-boven.png) | [Categorieën](screenshots/instellingen-onder.png) |
+| Integraties | [Gegevens](screenshots/integraties-boven.png) | [Diensten](screenshots/integraties-onder.png) |
 | Spel | [Spelbeeld](screenshots/spel-boven.png) | [Acties](screenshots/spel-onder.png) |
 | Zoeken | [Invoer](screenshots/zoeken-boven.png) | [Toetsen](screenshots/zoeken-onder.png) |
 | Systemen | [Details](screenshots/systemen-boven.png) | [Lijst](screenshots/systemen-onder.png) |

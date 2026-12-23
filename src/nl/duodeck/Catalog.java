@@ -8,8 +8,10 @@ import org.json.*;
 import org.xmlpull.v1.*;
 
 final class Catalog {
+    static final java.util.regex.Pattern CLEAN = java.util.regex.Pattern.compile("[\\p{Cntrl}\\p{Cf}]+"),
+                                         PUNCT = java.util.regex.Pattern.compile("[^\\p{L}\\p{N}]");
     static String clean(String v, int max) {
-        String s = v.replaceAll("[\\p{Cntrl}\\p{Cf}]+", " ").trim();
+        String s = CLEAN.matcher(v).replaceAll(" ").trim();
         return s.substring(0, Math.min(max, s.length()));
     }
     static String field(JSONObject j, String key, String fallback) {
@@ -42,6 +44,17 @@ final class Catalog {
                     keys(j, "name type games");
                     games(j, this);
                     break;
+                case "folder":
+                    keys(j, "type name system url");
+                    WebFolder.folder(url);
+                    String console = Systems.canonical(required(j, "system"));
+                    require(console != null && !console.equals(Systems.UNKNOWN),
+                            "Kies een specifiek systeem.");
+                    break;
+                case "mojon":
+                    keys(j, "type name");
+                    require(Makers.NAME.equals(name), "Gebruik de officiële bronnaam.");
+                    break;
                 case "chip8":
                 case "openemu":
                     require(Plus.label(type).equals(name), "Gebruik de officiële bronnaam.");
@@ -50,16 +63,24 @@ final class Catalog {
                     keys(j, "type name");
                     break;
                 case "catalog":
+                case "newznab":
                 case "torznab":
                     keys(j, "name type url");
-                    metadata(url, type.equals("torznab"));
+                    metadata(url, indexer());
                     break;
                 default:
                     throw new Problem("Onbekend brontype.");
             }
             id = type + ":" + url + (url.isEmpty() && type.equals("inline") ? name : "");
         }
+        boolean indexer() {
+            return type.equals("torznab") || type.equals("newznab");
+        }
         String info() {
+            if (type.equals("folder"))
+                return data.optString("system") + "   ·   " + url;
+            if (type.equals("mojon"))
+                return "archive.org   ·   CC BY-NC-SA 3.0";
             if (Plus.index(type))
                 return type.equals("chip8") ? "JohnEarnest/chip8Archive" : "OpenEmu/OpenEmu-Update";
             if (type.equals("inline"))
@@ -72,6 +93,11 @@ final class Catalog {
         }
         List<Game> fetch(Net net, String key, String q) throws Exception {
             switch (type) {
+                case "folder":
+                    require(key == null, "Webmappen zijn altijd openbaar.");
+                    return WebFolder.fetch(net, this);
+                case "mojon":
+                    return Makers.fetch(net);
                 case "inline":
                     return games(data, this);
                 case "homebrew":
@@ -81,8 +107,10 @@ final class Catalog {
                 case "chip8":
                 case "openemu":
                     return Plus.fetch(net, this);
+                case "newznab":
                 case "torznab":
-                    return torznab(net.meta(url, key, q, true), name);
+                    require(!q.trim().isEmpty(), "Zoek eerst op titel.");
+                    return Indexer.parse(net.meta(url, key, q, true), this, name);
                 default:
                     JSONObject j = new JSONObject(net.meta(url, key, "", false));
                     keys(j, "version games");
@@ -147,10 +175,21 @@ final class Catalog {
         games(doc, s);
         return Collections.singletonList(s);
     }
+    static final java.util.regex.Pattern MARKS = java.util.regex.Pattern.compile("[\u0300-\u036f]"),
+                                         GAPS = java.util.regex.Pattern.compile("[^\\p{L}\\p{M}\\p{N}]+");
+    // Only the shop search folds accents and punctuation. File identification and saved keys remain exact.
+    static String searchText(String value) {
+        String normal =
+                java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD).toLowerCase(Locale.ROOT);
+        return GAPS.matcher(MARKS.matcher(normal).replaceAll("")).replaceAll(" ").trim();
+    }
     static class Game {
         final String title, system, key;
         String author, description, licence, region, language, art, version, source, link = "", file = "";
-        boolean offline;
+        boolean offline, guide;
+        String edition = "", searchLabel;
+        Indexer indexer;
+        Makers archive;
         String project = "", picture = "", crc32 = "", md5 = "", sha1 = "", mediaId;
         String locale() {
             return (region.equals("—") ? "" : "  ·  " + region)
@@ -162,7 +201,7 @@ final class Catalog {
             this.title = clean(title, 100);
             String canonical = Systems.canonical(system);
             this.system = system = canonical == null ? system : canonical;
-            key = system + " " + this.title.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
+            key = system + " " + PUNCT.matcher(this.title.toLowerCase(Locale.ROOT)).replaceAll("");
             this.source = source;
             author = "";
             description = "";
@@ -180,14 +219,15 @@ final class Catalog {
             }
         }
         boolean available() {
-            return !offline && (ref != null || !link.isEmpty());
+            return !offline && (ref != null || indexer != null || !link.isEmpty());
         }
         boolean unsupported() {
-            return !offline && ref == null && link.regionMatches(true, 0,
-                    "https://raw.githubusercontent.com/", 0, "https://raw.githubusercontent.com/".length());
+            return !offline && ref == null
+                    && link.regionMatches(true, 0, "https://raw.githubusercontent.com/", 0,
+                            "https://raw.githubusercontent.com/".length());
         }
         String key() {
-            return key;
+            return guide ? key + " [catalogus]" : key;
         }
         String release() {
             if (version.isEmpty())
@@ -198,11 +238,11 @@ final class Catalog {
             return system + "   /   " + source + release();
         }
         String status() {
-            return offline        ? "Offline info"
-                    : ref != null ? "Mijn TorBox"
+            return offline          ? "Offline info"
+                    : ref != null   ? "Gereed"
                     : unsupported() ? "Alleen info"
-                    : available() ? "Nog te controleren"
-                                  : "Alleen info";
+                    : available()   ? "Spelbestand"
+                                    : "Alleen info";
         }
     }
     static List<Game> games(JSONObject j, Source source) throws Exception {
@@ -213,7 +253,7 @@ final class Catalog {
             JSONObject x = a.getJSONObject(i);
             keys(x,
                     "title system author description license region language art version link size crc32 md5 "
-                    + "sha1");
+                            + "sha1");
             Game g = new Game(required(x, "title"), required(x, "system"), source.name);
             require(Files.SYSTEMS.contains(g.system) && !g.title.isEmpty(),
                     "Onbekend systeem of geen titel.");
@@ -323,49 +363,12 @@ final class Catalog {
         return list;
     }
     static List<Game> torznab(String xml, String label) throws Exception {
-        require(!xml.contains("<!DOCTYPE") && !xml.contains("<!ENTITY"), "Onveilig XML-document.");
-        XmlPullParser p = Xml.newPullParser();
-        p.setInput(new StringReader(xml));
-        List<Game> list = new ArrayList<>();
-        String title = null, link = null;
-        for (int e = p.getEventType(); e != XmlPullParser.END_DOCUMENT; e = p.next()) {
-            String tag = p.getName();
-            if (e == XmlPullParser.START_TAG) {
-                if ("item".equals(tag)) {
-                    title = "";
-                    link = null;
-                }
-                if (title == null)
-                    continue;
-                if ("title".equals(tag))
-                    title = p.nextText();
-                if ("attr".equals(tag) && "magneturl".equals(p.getAttributeValue(null, "name")))
-                    link = p.getAttributeValue(null, "value");
-                if ("link".equals(tag)) {
-                    String l = p.nextText();
-                    if (l.startsWith("magnet:?"))
-                        link = l;
-                }
-                if ("enclosure".equals(tag)) {
-                    String url = p.getAttributeValue(null, "url");
-                    if (url != null && url.startsWith("magnet:?"))
-                        link = url;
-                }
-            } else if (e == XmlPullParser.END_TAG && "item".equals(tag)) {
-                if (title != null && link != null && !title.isEmpty() && link.startsWith("magnet:?")) {
-                    Game g = new Game(title, "Overig", label);
-                    g.candidate(link);
-                    if (g.available())
-                        list.add(g);
-                }
-                title = null;
-                if (list.size() >= 50)
-                    break;
-            }
-        }
-        return list;
+        return Indexer.parse(xml, null, label);
     }
     static List<Game> library(JSONArray rows, boolean web) throws Exception {
+        return library(rows, web, false);
+    }
+    static List<Game> library(JSONArray rows, boolean web, boolean usenet) throws Exception {
         List<Game> result = new ArrayList<>();
         for (int i = 0; i < rows.length(); i++) {
             JSONObject j = rows.getJSONObject(i);
@@ -379,7 +382,7 @@ final class Catalog {
                             "Mijn TorBox");
                     g.file = f.name;
                     g.bytes = f.size;
-                    g.ref = new Box.Ref(web, id);
+                    g.ref = new Box.Ref(web, usenet, id);
                     result.add(g);
                 }
             } catch (Problem ignored) {
@@ -395,22 +398,22 @@ final class Catalog {
         }
         boolean available() {
             for (Game g : choices)
-                if (g.available())
+                if (g.available() && !g.unsupported())
                     return true;
             return false;
         }
     }
     static List<Group> filter(Collection<List<Game>> feeds, String q, String system, Set<String> stars) {
         Map<String, Group> rows = new LinkedHashMap<>();
-        String query = q.toLowerCase(Locale.ROOT);
+        String query = searchText(q);
         for (List<Game> feed : feeds)
             for (Game g : feed) {
                 if (system.equals("★") ? !stars.contains(g.key())
                                        : !system.equals("Alles") && !system.equals(g.system))
                     continue;
-                if (!(g.title + " " + g.author + " " + g.file + " " + g.system + " "
-                            + Systems.label(g.system))
-                                .toLowerCase(Locale.ROOT)
+                if (!query.isEmpty()
+                        && !searchText(g.title + " " + g.author + " " + g.file + " " + g.system + " "
+                                + Systems.label(g.system) + " " + Systems.folder(g.system))
                                 .contains(query))
                     continue;
                 Group row = rows.computeIfAbsent(g.key(), k -> new Group());

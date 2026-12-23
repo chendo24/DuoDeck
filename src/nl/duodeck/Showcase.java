@@ -22,14 +22,14 @@ final class Showcase {
         pill(c, 20, 31, 24, 11, 4, night ? 0xff456180 : NAVY);
         pill(c, 24, 21, 14, 4, 2, WHITE);
         c.drawCircle(38, 36, 2, fill(0xffffb947));
-        text(c, "DuoDeck", 51, 30, 20, 110, ink, display, false);
-        float boxW = w * .49f;
+        boolean detail = m.store != null && m.store.visible() && m.currentGame != null;
+        String where = m.nav.crumb();
+        text(c, "DuoDeck   ›   " + where, 51, 30, 16, w * .39f, ink, display, false);
+        float boxW = w * .50f;
         Bitmap image = Media.get(g);
         float nx = w * .724f, ny = h * .46f;
-        RectF frame = new RectF(nx - boxW / 2, h * .103f, nx + boxW / 2, h * .817f);
+        RectF frame = new RectF(nx - boxW / 2, h * .091f, nx + boxW / 2, h * .827f);
         c.save();
-        float s = .947f + .053f * t;
-        c.scale(s, s, nx, ny);
         if (image != null) {
             RectF photo = fit(image, frame);
             frame.set(photo);
@@ -55,29 +55,59 @@ final class Showcase {
         pill(c, x - sw / 2, y - 14, sw, 28, 14, mix(surface, a, .18f));
         text(c, sys, x, y, 14, sw - 14, ink, black, true);
         if (g == null) {
-            lines(c, m.sources.isEmpty() ? "Welkom!" : "Geen spellen", x, h * .445f, width, h * .25f, 40, 2,
-                    ink, display);
-            lines(c, m.sources.isEmpty() ? "Voeg je eerste bron toe" : "Pas de filters of zoekopdracht aan",
+            lines(c,
+                    m.browser.here() && m.browser.loading              ? "Laden…"
+                            : m.sources.isEmpty() && !m.browser.here() ? "Welkom!"
+                                                                       : "Geen spellen",
+                    x, h * .445f, width, h * .25f, 40, 2, ink, display);
+            lines(c,
+                    m.browser.here() && m.browser.loading ? Systems.label(m.filter)
+                            : m.sources.isEmpty()         ? "Voeg je eerste bron toe"
+                                                          : "Pas de filters of zoekopdracht aan",
                     x, h * .68f, width, 55, 17, 2, soft, bold);
             return;
         }
         Scraper.Match info = Scraper.info(g);
         lines(c, displayTitle(g), x, h * .421f, width, h * .26f, 40, 3, ink, display);
-        text(c, g.source + g.release(), x, h * .59f, 15, width, ink, black, true);
-        String by = info.id > 0 ? "ScreenScraper · " + info.title : g.author;
+        String from =
+                detail && m.store.selected != null ? Store.provider(m.store.selected) : Store.provider(g);
+        text(c, from + g.release(), x, h * .59f, 15, width, ink, black, true);
+        String by = info.id > 0 ? (info.year.isEmpty() ? "ScreenScraper" : info.year + " · ScreenScraper")
+                                : g.author;
+        if (from.equalsIgnoreCase(by))
+            by = !g.licence.equals("Niet opgegeven") ? g.licence : "";
         String loc = by + g.locale();
         text(c, loc.startsWith("  ·  ") ? loc.substring(5) : loc, x, h * .661f, 13, width, soft, bold, true);
         String summary = info.text.isEmpty() ? g.description : info.text;
+        if (detail && m.option > 0 && m.option < m.store.labels.size()) {
+            String[] label = m.store.labels.get(m.option).split("\n", 2);
+            if (label.length > 1)
+                summary = label[1];
+        }
+        if (detail && m.option == 0) {
+            if (m.store.assigned() && m.job.retry)
+                summary = m.job.status;
+            else if (!m.store.issue.isEmpty())
+                summary = m.store.issue;
+            else if (m.store.selected == null)
+                summary = m.store.message();
+        }
+        if (summary.isEmpty() && g.guide)
+            summary = "Titellijst van " + g.source + "   ·   "
+                    + (Scraper.hasHash(g) ? "Bestandsgegevens bekend" : "Spelgegevens");
         if (!summary.isEmpty())
-            lines(c, summary, x, h * .801f, width, h * .18f, 14, 3, ink, body);
-        if (!g.file.isEmpty())
-            text(c, g.file + Main.size(g.bytes), x, h * .935f, 12, width, soft, bold, true);
-        String state = m.local.contains(g.key()) ? "Op apparaat"
-                : g.available() && g.ref == null && !g.unsupported() ? "TorBox controleren"
-                                                 : g.status();
-        pill(c, nx - 87, h * .922f - 15, 174, 30, 16, 0xee222c44);
-        icon(c, "box", nx - 70, h * .922f, 16, MINT);
-        text(c, state, nx + 9, h * .922f, 13, 142, WHITE, bold, true);
+            lines(c, summary, x, h * .794f, width, h * .17f, 14, 3, ink, body);
+        String file = detail ? m.store.fileLine() : g.file + Main.size(g.bytes);
+        if (!file.isEmpty() && (!g.guide || detail))
+            text(c, file, x, h * .932f, 12, width, soft, bold, true);
+        if (detail && (m.store.selected != null || m.store.saved())) {
+            lines(c, m.store.destination(), nx, h * .927f, boxW, h * .109f, 14, 2, ink, black);
+        } else {
+            String state = m.local.contains(g.key()) ? "Op apparaat" : g.guide ? "Titellijst" : g.status();
+            pill(c, nx - 83, h * .922f - 15, 166, 30, 16, 0xee222c44);
+            icon(c, g.guide ? "info" : "box", nx - 65, h * .922f, 16, MINT);
+            text(c, state, nx + 9, h * .922f, 13, 134, WHITE, bold, true);
+        }
         if (m.stars.contains(g.key()))
             icon(c, "liked", w - 25, 24, 22, 0xffff4883);
     }

@@ -44,12 +44,15 @@ final class Media {
     }
     static URI validate(String link) throws Exception {
         URI u = https(link);
+        if (link.startsWith(Makers.ART) && Makers.reviewed.containsKey(link.substring(Makers.ART.length())))
+            return u;
         require((u.getHost().equals("raw.githubusercontent.com")
                         || u.getHost().equals("db.universal-team.net")
                                 && u.getPath().startsWith("/assets/images/"))
                         && u.getRawQuery() == null && u.getPort() == -1 && !u.getPath().contains("..")
                         && !u.getRawPath().matches("(?i).*%(2f|5c).*")
-                        && u.getPath().matches("(?i)/[a-z0-9_ ()+/.'-]{1,430}\\.(png|jpe?g|gif|webp)"),
+                        && u.getPath().matches(
+                                "(?i)/[a-z0-9_ ()+/.,!'\\[\\]$@%~-]{1,430}\\.(png|jpe?g|gif|webp)"),
                 "Onbekende beeldbron.");
         return u;
     }
@@ -73,7 +76,10 @@ final class Media {
         return id(g) + "_" + Scraper.info(g).id;
     }
     static Bitmap get(Game g) {
-        return g == null ? null : images.get(key(g));
+        if (g == null)
+            return null;
+        Bitmap image = images.get(key(g));
+        return image != null ? image : images.get(id(g) + "_0");
     }
     static Bitmap decode(Reply r) throws Exception {
         require(r.status == 200 && r.size <= 3 * MB && r.type.matches("image/(png|jpeg|gif|webp)"),
@@ -120,6 +126,8 @@ final class Media {
         if (Main.live != m)
             return;
         m.primary.invalidate();
+        if (m.current != null)
+            m.current.getWindow().getDecorView().invalidate();
         if (m.primary.getChildAt(0) instanceof ContextCard)
             m.primary.getChildAt(0).invalidate();
         if (m.second != null)
@@ -131,7 +139,8 @@ final class Media {
         String k = key(g);
         if (images.get(k) != null)
             return;
-        String url = pins.optString(g.link, g.picture);
+        String url = g.guide && Guide.all.containsKey(g.system) ? Guide.all.get(g.system).thumbnail(g.edition)
+                                                                : pins.optString(g.link, g.picture);
         boolean remote = !g.offline && !url.isEmpty() && Scraper.info(g).id == 0;
         String task = k + (remote ? "_net" : "_local");
         if (requests.getOrDefault(task, 0L) > System.currentTimeMillis())

@@ -1,4 +1,4 @@
-DuoDeck release-installatie op Android 16 AVD Deck36
+DuoDeck release-installaties op Android 16 AVD
 1.0   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 2.0   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 2.1   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
@@ -6,6 +6,8 @@ DuoDeck release-installatie op Android 16 AVD Deck36
 2.3   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 2.4   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 2.4.1 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
-SHA-256 van dist, dual-installatie en OTA-installatie  85dfc82f8b4f90688af3705541ded5323241efc575dd3a7953e8100e2c8f58ce
-Android 16 via adb en PackageInstaller   versionName 2.4.1  versionCode 10
-Afzonderlijk getest op twee schermen en één scherm.
+2.5   Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+SHA-256 van dist, twee adb-installaties en een OTA-installatie  01970cc10a89e54c5abcdffef643fb2bb4171b1b47f9e78ce1236ee8c6de75b3
+Android 16 via adb en PackageInstaller   versionName 2.5  versionCode 11
+De drie teruggelezen base.apk-bestanden zijn bytegelijk aan de distributie.
+Uitlijning 16 KiB en handtekening van de distributie gecontroleerd.

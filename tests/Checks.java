@@ -46,12 +46,15 @@ public final class Checks extends Instrumentation {
                 new Advanced(this).ota(c);
                 return;
             }
+            Guide.init(c);
+            Makers.init(c);
             if (Build.MODEL.contains("SDK") && FAKE.equals(new Vault(c).get(Vault.ACCOUNT))
                     && Transfer.prefs(c).getString("map.GB", "").contains("DuoDeckTest")) {
                 new Vault(c).remove(Vault.ACCOUNT);
                 Transfer.prefs(c).edit().remove("jobId").remove("local:GB flow").commit();
                 Transfer.recover(c);
             }
+            new StoreChecks(this).contracts(c);
             checkCatalog(c);
             checkPlus(c);
             checkBox();
@@ -459,9 +462,13 @@ public final class Checks extends Instrumentation {
             runOnMainSync(() -> {
                 Remote r = (Remote) m.second.getChildAt(0);
                 ok(r.isFocusableInTouchMode() && r.isFocused(), "companion keeps key focus");
-                android.view.ViewGroup card = (android.view.ViewGroup) r.getChildAt(0);
                 r.choices.performItemClick(r.choices.getChildAt(1), 1, 1);
             });
+            awaitUi(() -> picked[1] == 1, "touch selects a different visible row once");
+            ok(picked[0] == 1 && picked[2] == 0, "one tap opens the intended action only");
+            runOnMainSync(() -> press(m, 97));
+            awaitUi(() -> visibleRow(m, 1), "back restores selected row");
+            picked[1] = 0;
         } else
             runOnMainSync(() -> press(m, 20));
         awaitUi(() -> visibleRow(m, 1), "row two selected");
@@ -487,7 +494,10 @@ public final class Checks extends Instrumentation {
             press(m, 97);
         });
         waitForIdleSync();
-        runOnMainSync(() -> ok(m.current == null && picked[2] == 0, "B dismisses without confirming"));
+        awaitUi(() -> visibleRow(m, 1), "return from confirmation to selected row");
+        ok(picked[2] == 0, "B returns to parent without confirming");
+        runOnMainSync(() -> press(m, 97));
+        awaitUi(() -> m.current == null, "back to shop");
         setInTouchMode(true);
         runOnMainSync(m::search);
         waitForIdleSync();
@@ -599,7 +609,11 @@ public final class Checks extends Instrumentation {
                 ok(m.current.isShowing() && m.current.getButton(-1) != null, "Select opens downloads");
                 press(m, 97);
                 press(m, 108);
-                ok(m.current.isShowing() && m.current.getListView().getCount() >= 7, "Start opens settings");
+                ok(m.current.isShowing() && m.current.getListView().getCount() == 5
+                                && "Instellingen".equals(m.currentTitle)
+                                && m.current.getListView().getItemAtPosition(0).toString().startsWith(
+                                        "Integraties"),
+                        "Start opens grouped settings");
                 press(m, 97);
                 Game g = games.get(0);
                 g.version = "1.1";
@@ -753,6 +767,7 @@ public final class Checks extends Instrumentation {
     }
     static class Slow extends InputStream {
         int sent;
+        volatile boolean preview, paused;
         boolean closed;
         public int read() throws IOException {
             throw new IOException();
@@ -760,6 +775,10 @@ public final class Checks extends Instrumentation {
         public int read(byte[] b, int off, int len) throws IOException {
             if (closed || sent >= 4194304)
                 return -1;
+            if (preview && sent >= 1572864) {
+                paused = true;
+                for (int i = 0; i < 250 && preview && !closed; i++) SystemClock.sleep(100);
+            }
             SystemClock.sleep(120);
             int n = Math.min(4194304 - sent, len);
             Arrays.fill(b, off, off + n, (byte) 83);
@@ -771,22 +790,39 @@ public final class Checks extends Instrumentation {
         }
     }
     void checkCancel(Context c, Main m, Uri tree) throws Exception {
-        String name = "part-" + UUID.randomUUID() + ".gb";
+        String name = "Proefspel-" + UUID.randomUUID().toString().substring(0, 6) + ".gb";
         Box.Item file = new Box.Item(new JSONObject().put("id", 0).put("name", name).put("size", 4194304));
-        Fake f = new Fake(result("'https://a.tb-cdn.io/file'"),
-                new Reply(200, null, "application/octet-stream", file.size, new Slow()));
+        Slow stream = new Slow();
+        boolean preview = "yes".equals(opts.getString("pauseProgress"));
+        stream.preview = preview;
+        Fake f = new Fake(result(READY.replace("test.gb", name).replace("size:4}", "size:4194304}")),
+                result("'https://a.tb-cdn.io/file'"),
+                new Reply(200, null, "application/octet-stream", file.size, stream));
+        Game g = new Game("Proefdownload", "GB", "Testbron");
+        g.description = "Controle van de voortgang met lokale testgegevens.";
+        g.ref = new Box.Ref(true, 3);
+        g.file = name;
+        g.bytes = file.size;
+        Store store = new Store(m, StoreChecks.group(g));
         runOnMainSync(() -> {
             m.net = new Net(f);
-            Game g = new Game("Test", "GB", "Check");
-            m.job = m.new Job(g);
-            m.job.ref = new Box.Ref(true, 3);
-            m.job.store(file);
+            store.open();
         });
-        waitForIdleSync();
-        runOnMainSync(() -> m.current.getButton(-1).performClick());
+        awaitUi(() -> store.visible() && visibleRow(m, 0), "download action available");
+        tapChoice(m, 0);
         awaitUi(()
-                        -> Transfer.current != null && Transfer.current.progress > 0,
+                        -> Transfer.current != null && Transfer.current.progress > 0 && store.visible()
+                        && store.button().startsWith("Downloaden"),
                 "real user-initiated worker progress");
+        ok(store.labels.get(0).contains("%") && m.job.automatic, "visible percentage in the download action");
+        if (preview) {
+            awaitUi(() -> stream.paused, "preview barrier");
+            android.os.Bundle stage = new android.os.Bundle();
+            stage.putString("step", "preview");
+            sendStatus(2, stage);
+            SystemClock.sleep(19000);
+            stream.preview = false;
+        }
         if (Build.VERSION.SDK_INT >= 34) {
             runOnMainSync(() -> m.moveTaskToBack(true));
             awaitUi(() -> !m.started, "activity in the background");
@@ -808,7 +844,7 @@ public final class Checks extends Instrumentation {
         ok(ran[0], "Android UIDT service started on API 34+");
         ok(ran[1], "stale notification cannot cancel another transfer");
         awaitUi(() -> Transfer.current == null && m.job != null && !m.job.running, "worker stopped");
-        ok(f.urls.size() == 2 && f.urls.get(0).contains("requestdl"), "cancel never opens another download");
+        ok(f.urls.size() == 3 && f.urls.get(1).contains("requestdl"), "cancel never opens another download");
         ok(Transfer.prefs(c).getAll().keySet().stream().noneMatch(k -> k.startsWith("tmp:")),
                 "clean cancel removes part marker");
         Files.checkDestination(c.getContentResolver(), tree, file);
@@ -833,6 +869,7 @@ public final class Checks extends Instrumentation {
         try {
             awaitUi(() -> m.pending == 0 && m.started, "catalogue ready");
             checkNavigation(m);
+            new StoreChecks(this).navigation(m);
             if ("yes".equals(opts.getString("plus"))) {
                 List<Source> bundled = Plus.bundle();
                 runOnMainSync(() -> {
@@ -874,7 +911,7 @@ public final class Checks extends Instrumentation {
             });
             awaitUi(()
                             -> m.vault.has(Vault.ACCOUNT) && m.current != null
-                            && m.current.getButton(-1).getText().toString().equals("Naar TorBox"),
+                            && m.current.getButton(-1).getText().toString().equals("Download"),
                     "resume and confirm");
             ok(f.urls.size() == 1 && f.urls.get(0).contains("user/me"),
                     "account linked, choice resumed without automatic submission");
@@ -905,6 +942,7 @@ public final class Checks extends Instrumentation {
             }
             ok(!Transfer.local(c).contains(g.key()), "missing file no longer marked as saved");
             new Advanced(this).transaction(c, m, tree);
+            new StoreChecks(this).auto(c, m, tree);
             checkCancel(c, m, tree);
         } finally {
             runOnMainSync(() -> {
@@ -917,6 +955,7 @@ public final class Checks extends Instrumentation {
         }
     }
     void checkOnline() throws Exception {
+        new StoreChecks(this).online(getTargetContext());
         Net net = new Net(Net.HTTPS);
         List<Game> ud = universal(new JSONArray(net.meta(UDB, null, "", false)), "DB");
         ok(ud.size() > 80, "live Universal-DB metadata");
@@ -928,8 +967,11 @@ public final class Checks extends Instrumentation {
         ok(feeds.get(7).size() == 55 && feeds.get(7).stream().allMatch(Game::available),
                 "live CHIP-8 Archive JSON, 55 reviewed games");
         List<Group> groups = filter(feeds, "", "Alles", Collections.emptySet());
-        ok(groups.size() == 103 && groups.stream().allMatch(Group::available),
+        ok(groups.size() == 103 && groups.stream().allMatch(row -> row.first().available()),
                 "Homebrew Plus alone, 103 games by title and system");
+        ok(groups.stream().filter(Group::available).count() >= 40
+                        && groups.stream().filter(g -> g.first().unsupported()).noneMatch(Group::available),
+                "unsupported Raw URLs excluded from actionable offers");
         ok(groups.stream().map(group -> group.first().title).distinct().count() == 90,
                 "90 distinct title strings across 8 systems");
         ok(filter(feeds, "Delve", "DS", Collections.emptySet()).size() == 1,

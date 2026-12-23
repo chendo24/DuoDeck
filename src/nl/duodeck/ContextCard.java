@@ -46,91 +46,113 @@ final class ContextCard extends View {
         }
         String title = m.currentTitle;
         String detail = parts.length < 2 ? "" : parts[1];
-        String hint = title.equals("DuoDeck") ? "Pas de winkel en je schermen aan."
-                : title.startsWith("Systemen")
-                ? "Kies een systeem om de bibliotheek, opslag en ZIP-voorkeur te bekijken."
-                : title.startsWith("Updates")
-                ? "Controleer je eigen privérelease. Android vraagt toestemming voor de installatie."
-                : title.startsWith("Bronnen")
-                ? "Beheer je eigen catalogi. Alleen TorBox levert spelbestanden."
-                : title.contains("TorBox")
-                ? "Geen rechtstreekse downloads. Controleer je eigen account en rechten."
-                : title.contains("ScreenScraper") ? "Alleen voor eigen, toegestane toegang."
-                : title.contains("bestand") || title.contains("ZIP")
-                ? "Kies één spel. Je bevestigt de bestemming voor het opslaan."
-                : title.contains("Thema")  ? "De keuze geldt voor beide schermen."
-                : title.contains("Scherm") ? "De onderste helft is voor bediening. Boven vind je de details."
-                                           : "";
-        String action = parts[0], code = Systems.canonical(title);
-        if (title.equals("DuoDeck")) {
-            String[] help = {"Voeg een pakket toe of controleer de status per bron.",
-                    "Koppel je persoonlijke account om een spel op te halen.",
-                    "Kies een hoofdmap of geef elk systeem een eigen bestemming.",
-                    "Detecteer het tweede scherm of wissel presentatie en bediening om.",
-                    "Kies licht, donker of de kleurinstelling van Android.",
-                    "Vraag de volgende pagina op bij een actieve bron.",
-                    "Voeg één magnet, HTTPS-bestandslink of torrent toe via TorBox.",
-                    m.job == null ? m.prefs.getString("history", "Er is geen actieve overdracht.")
-                                  : m.job.status,
-                    "Bekijk de knoppen, ondersteunde bronnen en bestandsformaten.",
-                    "Koppel spelgegevens en beelden met je eigen geautoriseerde toegang.",
-                    "Bekijk de nieuwste privéversie op GitHub of werk handmatig bij."};
-            if (n < help.length)
-                detail = help[n];
-            hint = m.sources.size() + " bronnen   ·   " + m.rows.size() + " spellen in beeld";
-        }
-        if (title.startsWith("Systemen   ·") || title.startsWith("Kies systeem   ·")) {
+        String hint = "", action = parts[0].replace("＋   ", "").replace("☆   ", "").replace("★   ", "");
+        String code = Systems.canonical(title), glyph = Sheets.symbol(action);
+        String heading = action.split("   ·   ", 2)[0].trim();
+        boolean systems = title.startsWith("Systemen   ·") || title.startsWith("Systeemmappen   ·")
+                || title.startsWith("Kies systeem   ·");
+        if (systems) {
             String[] bits = action.split("   ·   ");
             String selected = Systems.canonical(bits[bits.length - 1]);
             if (selected != null) {
-                title = Systems.label(selected);
-                hint = Systems.policy(m.prefs, selected);
-            } else
-                hint = "Zoek op naam, afkorting of extensie.";
+                heading = Systems.label(selected);
+                glyph = "pad";
+                hint = Systems.path(m.prefs, selected);
+                if (hint.equals("Nog een map kiezen"))
+                    hint = "Map   ›   " + Systems.folder(selected);
+                if (title.startsWith("Systeemmappen") || title.startsWith("Kies systeem")) {
+                    detail = Systems.policy(m.prefs, selected);
+                }
+            }
+        } else if (title.equals("Instellingen")) {
+            String[] tips = {"Accounts en zoekdiensten",
+                    m.sources.size() + " eigen bronnen"
+                            + "   ·   " + Guide.all.size() + " online titellijsten",
+                    "Nintendo DS   ›   " + Systems.folder("DS") + "      PlayStation   ›   "
+                            + Systems.folder("PS1"),
+                    (m.dual() ? "Twee schermen" : "Eén scherm") + "   ·   " + Main.THEMES[m.themeIndex()],
+                    "DuoDeck   ·   " + Updates.version(m)};
+            if (n < tips.length)
+                hint = tips[n];
+        } else if (title.equals("Integraties")) {
+            String[] tips = {m.links.status(), "Alleen officiële toegang met eigen gegevens.",
+                    "Torznab   ·   " + m.links.count(false) + " actief",
+                    m.links.pro() ? "Newznab   ·   " + m.links.count(true) + " actief" : "Pro nodig",
+                    "Je zoekdiensten ontvangen de speltitel."};
+            if (n < tips.length)
+                hint = tips[n];
         } else if (code != null) {
             hint = Systems.policy(m.prefs, code);
             if (action.startsWith("Eigen ROM-map"))
                 hint = "Een eigen map krijgt voorrang op de hoofdmap.";
             if (action.startsWith("Eigen map los"))
-                hint = "Ook na loskoppelen blijven opgeslagen bestanden staan.";
+                hint = "Opgeslagen spellen blijven op hun plek.";
         } else if (title.startsWith("Updates")) {
-            hint = n == 0    ? "De APK moet dezelfde ondertekening hebben als de geïnstalleerde versie."
-                    : n == 1 ? "Selecteer alleen chendo24/DuoDeck en geef Contents uitsluitend leesrechten."
-                    : n == 2 ? "Opent de tokeninstellingen van GitHub. Kies daar alleen DuoDeck."
-                             : "Open de APK in Android en bevestig de installatie zelf.";
+            hint = n == 0    ? "De APK moet dezelfde ondertekening hebben."
+                    : n == 1 ? "Geef alleen leesrechten voor de inhoud van deze privérepo."
+                    : n == 2 ? "Kies op GitHub uitsluitend de repository DuoDeck."
+                             : "Bevestig de installatie zelf in Android.";
         } else if (title.equals("ScreenScraper"))
-            hint = "Kies een spel en controleer de match vóór het koppelen.";
+            hint = "Je kunt per spel een andere match kiezen.";
         else if (title.equals("TorBox koppelen"))
             detail = n == 0 ? "Bevestig de eenmalige code op tor.box/link."
-                            : "Je sleutel wordt lokaal versleuteld en alleen naar de TorBox-API gestuurd.";
-        else if (title.startsWith("ZIP   ·"))
-            hint = "Alleen een gekozen bestand uit je TorBox-account.";
-        else if (title.startsWith("Eén bestand") && m.job != null) {
-            title = m.job.title;
+                            : "Je sleutel wordt lokaal versleuteld en alleen bij TorBox gebruikt.";
+        else if (title.startsWith("ZIP   ·")) {
+            String system = title.substring("ZIP   ·   ".length());
+            hint = Systems.target(m.prefs, system) + "   ·   " + Systems.folder(system);
+        } else if (title.startsWith("Eén bestand") && m.job != null) {
+            heading = m.job.title;
             detail = action;
             hint = Systems.path(m.prefs, m.job.system);
-        } else if (title.equals("Thema"))
-            detail = n == 0  ? "Lichte panelen en donkere letters"
-                    : n == 1 ? "Donkere panelen en lichte letters"
-                             : "Automatisch met Android wisselen";
-        else if (title.startsWith("Schermen"))
+        } else if (title.equals("Thema")) {
+            detail = n == 0  ? "Lichte panelen en donkere letters."
+                    : n == 1 ? "Donkere panelen en lichte letters."
+                             : "Automatisch met Android wisselen.";
+            hint = "Je keuze geldt voor beide schermen.";
+        } else if (title.startsWith("Schermen"))
             detail = n == 0  ? "Zoek een beschikbaar tweede display."
-                    : n == 1 ? "Combineer de spelinformatie en bediening op één scherm."
+                    : n == 1 ? "Combineer spelinformatie en bediening op één scherm."
                              : "Kies welk scherm de bediening toont.";
-        Showcase.backdrop(c, null, w, h, false);
-        float x = w * .5f;
-        RectF frame = new RectF(w * .09f, h * .12f, w * .91f, h * .88f);
-        shadow(c, frame, 28, 5, 0x3821314d);
-        c.drawRoundRect(frame, 28, 28, fill(surface));
-        String glyph = Sheets.symbol(action);
-        icon(c, glyph, x, h * .238f, 37, night ? tint : Sheets.tone(glyph));
-        lines(c, title, x, h * .392f, w * .73f, h * .18f, 32, 2, ink, display);
-        if (detail.isEmpty())
+        else if (title.equals("Bronnen"))
+            hint = "Je kunt elke bron apart testen, pauzeren of verwijderen.";
+        else if (title.equals("Opslag en uitpakken")) {
+            hint = n == 0    ? "Een eigen systeemmap heeft altijd voorrang."
+                    : n == 1 ? "Na uitpakken ruimt DuoDeck de tijdelijke ZIP op."
+                             : "Opslag op het toestel of een SD-kaart.";
+        } else if (title.startsWith("TorBox   ·")) {
+            String[] tips = {"Werk je abonnement en de toegang tot nieuwsgroepen bij.",
+                    "Zoek tussen je eigen beschikbare spelbestanden.",
+                    "Laad de volgende honderd resultaten per soort.", "Je online bestanden blijven staan."};
+            if (n < tips.length)
+                detail = tips[n];
+        }
+        if (heading.isEmpty())
+            heading = title;
+        if (detail.isEmpty() && !hint.isEmpty()) {
             detail = hint;
-        if (detail.isEmpty())
-            detail = action.isEmpty() ? "Bevestig je keuze op het bedieningsscherm." : action;
-        lines(c, detail, x, h * .58f, w * .72f, h * .19f, 19, 4, ink, bold);
-        String footer = hint.isEmpty() || detail.equals(hint) ? "" : hint;
-        lines(c, footer, x, h * .76f, w * .68f, h * .12f, 14, 2, soft, bold);
+            hint = "";
+        } else if (detail.isEmpty()) {
+            detail = "Maak je keuze op het bedieningsscherm.";
+        }
+        Showcase.backdrop(c, null, w, h, false);
+        int color = Sheets.tone(glyph);
+        float x = w * .5f;
+        RectF frame = new RectF(w * .084f, h * .154f, w * .916f, h * .897f);
+        shadow(c, frame, 28, 4, 0x3021314d);
+        c.drawRoundRect(frame, 28, 28, fill(surface));
+        text(c, title.replace('\n', ' '), x, h * .076f, 16, w * .81f, soft, black, true);
+        float cy = h * .30f;
+        c.drawCircle(x, cy, 35, fill(mix(surface, color, .16f)));
+        c.drawCircle(x, cy, 28, gradient(x, cy - 25, x, cy + 25, mix(color, WHITE, .13f), color));
+        icon(c, glyph, x, cy, 32, WHITE);
+        spark(c, x - 42, cy - 13, 7, mix(color, WHITE, .15f));
+        spark(c, x + 43, cy + 9, 5, mix(color, WHITE, .30f));
+        lines(c, heading, x, h * .47f, w * .74f, h * .14f, 29, 2, ink, display);
+        lines(c, detail, x, h * (hint.isEmpty() ? .671f : .63f), w * .70f, h * .165f, 18, 3, ink, body);
+        if (!hint.isEmpty()) {
+            pill(c, x - w * .332f, h * .752f, w * .664f, h * .095f, 17,
+                    mix(surface, color, night ? .17f : .11f));
+            text(c, hint, x, h * .799f, 14, w * .61f, night ? ink : NAVY, bold, true);
+        }
     }
 }

@@ -19,14 +19,23 @@ final class Box {
         }
     }
     static class Ref {
-        final boolean web;
+        final boolean web, usenet;
         final long id;
         Ref(boolean web, long id) {
+            this(web, false, id);
+        }
+        Ref(boolean web, boolean usenet, long id) {
+            if (web && usenet)
+                throw new IllegalArgumentException();
             this.web = web;
+            this.usenet = usenet;
             this.id = id;
         }
+        String kind() {
+            return usenet ? "usenet" : web ? "webdl" : "torrent";
+        }
         String path() {
-            return web ? "webdl/" : "torrents/";
+            return usenet ? "usenet/" : web ? "webdl/" : "torrents/";
         }
     }
     static class Item {
@@ -58,7 +67,7 @@ final class Box {
             label = ready                      ? "Beschikbaar"
                     : finished                 ? "Bestanden voorbereiden"
                     : status.contains("queue") ? "In de wachtrij"
-                                               : "TorBox verwerkt";
+                                               : "Voorbereiden";
             JSONArray a = j.optJSONArray("files");
             if (ready && a != null)
                 for (int i = 0; i < a.length(); i++) try {
@@ -99,10 +108,46 @@ final class Box {
             return j.get("data");
         }
     }
-    void verify() throws Exception {
-        require(call("user/me?settings=false&download_stats=false&referral=false", null, null)
-                                instanceof JSONObject,
-                "Geen geldig account.");
+    static final class Plan {
+        final int number;
+        final long until;
+        Plan(JSONObject data) {
+            Object value = data.opt("plan");
+            number = value instanceof Integer ? (int) value : -1;
+            long time = Boolean.TRUE.equals(data.opt("is_subscribed")) ? Long.MAX_VALUE : 0;
+            if (!data.isNull("premium_expires_at")) {
+                try {
+                    time = java.time.OffsetDateTime.parse(data.getString("premium_expires_at"))
+                                   .toInstant()
+                                   .toEpochMilli();
+                } catch (Exception malformed) {
+                    time = 0;
+                }
+            }
+            until = time;
+        }
+        boolean pro() {
+            return number == 2 && until > System.currentTimeMillis();
+        }
+        String name() {
+            switch (number) {
+                case 0:
+                    return "Gratis";
+                case 1:
+                    return "Essential";
+                case 2:
+                    return pro() ? "Pro" : "Pro niet actief";
+                case 3:
+                    return "Standard";
+                default:
+                    return "Plan onbekend";
+            }
+        }
+    }
+    Plan verify() throws Exception {
+        Object data = call("user/me?settings=false&download_stats=false&referral=false", null, null);
+        require(data instanceof JSONObject, "Geen geldig account.");
+        return new Plan((JSONObject) data);
     }
     JSONObject start() throws Exception {
         return (JSONObject) call("user/auth/device/start?app=DuoDeck", null, null);
@@ -160,6 +205,23 @@ final class Box {
         require(id > 0, "Geen taaknummer ontvangen. Controleer Mijn TorBox.");
         return new Ref(web, id);
     }
+    Ref news(byte[] nzb, boolean preserve) throws Exception {
+        Indexer.checkNzb(nzb);
+        require(verify().pro(), "Nieuwsgroepen vereisen een actief Pro-abonnement.");
+        String b = "Deck" + UUID.randomUUID();
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        o.write(utf("--" + b + "\r\nContent-Disposition: form-data; name=\"post_processing\"\r\n\r\n"
+                + (preserve ? "1" : "-1") + "\r\n--" + b
+                + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"game.nzb\"\r\n"
+                + "Content-Type: application/x-nzb\r\n\r\n"));
+        o.write(nzb);
+        o.write(utf("\r\n--" + b + "--\r\n"));
+        JSONObject d = (JSONObject) call(
+                "usenet/createusenetdownload", "multipart/form-data; boundary=" + b, o.toByteArray());
+        long id = d.optLong("usenetdownload_id", d.optLong("usenet_id", -1));
+        require(id > 0, "Geen taaknummer ontvangen. Controleer je downloads.");
+        return new Ref(false, true, id);
+    }
     Boolean cached(String magnet) throws Exception {
         if (!magnet(magnet))
             return null;
@@ -181,6 +243,9 @@ final class Box {
         return (JSONArray) call(
                 (web ? "webdl" : "torrents") + "/mylist?files=true&limit=100&offset=" + offset, null, null);
     }
+    JSONArray newsLibrary(int offset) throws Exception {
+        return (JSONArray) call("usenet/mylist?files=true&limit=100&offset=" + offset, null, null);
+    }
     State state(Ref ref) throws Exception {
         require(ref.id > 0, "Onjuist taaknummer.");
         JSONObject j = (JSONObject) call(
@@ -192,8 +257,11 @@ final class Box {
         return (JSONArray) call("downloads/search?query=" + enc(name) + "&files=true&limit=50", null, null);
     }
     Reply open(Ref ref, Item choice) throws Exception {
-        String path = ref.path() + "requestdl?" + (ref.web ? "web_id" : "torrent_id") + "=" + ref.id
-                + "&file_id=" + choice.id + "&zip_link=false&redirect=false";
+        String path = ref.path() + "requestdl?"
+                + (ref.usenet             ? "usenet_id"
+                                : ref.web ? "web_id"
+                                          : "torrent_id")
+                + "=" + ref.id + "&file_id=" + choice.id + "&zip_link=false&redirect=false";
         require(ref.id > 0 && choice.id >= 0, "Onbekend bestand.");
         String url = (String) call(path, null, null);
         // The API can return the full account key in its initial CDN ticket.

@@ -78,6 +78,8 @@ final class Files {
         byte[] buf = new byte[65536];
         int n, last = -1;
         long total = 0;
+        java.security.MessageDigest digest =
+                reply.expectedSha1.isEmpty() ? null : java.security.MessageDigest.getInstance("SHA-1");
         BufferedInputStream stream = new BufferedInputStream(reply.in, 65536);
         stream.mark(256);
         int got = 0;
@@ -93,6 +95,8 @@ final class Files {
             progress.check();
             total += n;
             require(total <= expected, "Bestand groter dan gemeld.");
+            if (digest != null)
+                digest.update(buf, 0, n);
             out.write(buf, 0, n);
             int pct = (int) (total * 100 / expected);
             if (last != pct) {
@@ -100,7 +104,11 @@ final class Files {
                 progress.update(pct);
             }
         }
-        require(total == expected, "Onvolledig bestand. Probeer opnieuw via TorBox.");
+        require(total == expected, "Onvolledig bestand. Probeer opnieuw.");
+        if (digest != null)
+            require(reply.expectedSha1.equalsIgnoreCase(String.format(
+                            java.util.Locale.ROOT, "%040x", new java.math.BigInteger(1, digest.digest()))),
+                    "Bestand komt niet overeen met de gecontroleerde uitgave. Niets opgeslagen.");
         out.flush();
     }
     static void space(long size, long free) throws Exception {

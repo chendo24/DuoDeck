@@ -28,7 +28,16 @@ final class Sheets {
     }
     static String symbol(String key) {
         String k = key.toLowerCase(Locale.ROOT);
-        if (k.equals("screenscraper"))
+        if (k.startsWith("prowlarr") || k.startsWith("integraties") || k.contains("indexer")
+                || k.contains("newznab") || k.contains("nieuwsgroep"))
+            return "link";
+        if (k.equals("opgeslagen"))
+            return "check";
+        if (k.startsWith("opslag") || k.startsWith("hoofdmap"))
+            return "folder";
+        if (k.startsWith("catalog") || k.startsWith("blader"))
+            return "grid";
+        if (k.startsWith("screenscraper") || k.startsWith("spelinfo"))
             return "screen";
         if (k.startsWith("verder via torbox") || k.startsWith("kies uit mijn torbox"))
             return "download";
@@ -141,6 +150,16 @@ final class Sheets {
     View head(String title, Game g) {
         LinearLayout container = line(true);
         container.setPadding(margin, dp(19), margin, dp(12));
+        Nav.Page previous = m.nav.parent();
+        if (previous != null && previous.label.equals(Nav.label(title)))
+            previous = previous.parent;
+        if (previous != null || g != null) {
+            TextView path = label(m.nav.trail(previous, true), bold, 12, night ? MINT : SEA);
+            path.setSingleLine(true);
+            path.setEllipsize(TextUtils.TruncateAt.START);
+            path.setPadding(dp(1), 0, 0, dp(7));
+            container.addView(path, -1, -2);
+        }
         LinearLayout heading = line(false);
         container.addView(heading, -1, -2);
         {
@@ -158,15 +177,20 @@ final class Sheets {
                 meta += "   ·   " + g.region;
             if (!g.language.equals("—"))
                 meta += "   ·   " + g.language;
-            meta += "   ·   " + (g.licence.equals("Niet opgegeven") ? "Licentie onbekend" : g.licence);
+            if (!g.licence.equals("Niet opgegeven"))
+                meta += "   ·   " + g.licence;
             TextView detail = label(meta, bold, 13, soft);
             detail.setPadding(0, dp(5), 0, 0);
             detail.setMaxLines(2);
             labels.addView(detail, -1, -2);
         }
         heading.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
-        if (g != null && !g.description.isEmpty()) {
-            TextView desc = label(g.description, body, 15, soft);
+        if (g != null) {
+            TextView desc = label(
+                    Scraper.info(g).text.isEmpty() ? g.description : Scraper.info(g).text, body, 15, soft);
+            desc.setTag("summary");
+            if (desc.getText().length() == 0)
+                desc.setVisibility(View.GONE);
             desc.setMaxLines(3);
             desc.setEllipsize(TextUtils.TruncateAt.END);
             desc.setPadding(0, dp(13), 0, dp(2));
@@ -195,10 +219,19 @@ final class Sheets {
                         night ? android.R.style.Theme_Material_Dialog_Alert
                               : android.R.style.Theme_Material_Light_Dialog_Alert)
                 .setCustomTitle(head(title, game))
-                .setNegativeButton("Terug", null);
+                .setNegativeButton("Terug", (dialog, which) -> dialog.cancel());
     }
     BaseAdapter rows(List<String> labels, boolean games) {
+        return rows(labels, games, java.util.Collections.emptySet());
+    }
+    BaseAdapter rows(List<String> labels, boolean games, java.util.Set<Integer> disabled) {
         return new BaseAdapter() {
+            public boolean areAllItemsEnabled() {
+                return disabled.isEmpty();
+            }
+            public boolean isEnabled(int i) {
+                return !disabled.contains(i);
+            }
             public int getCount() {
                 return labels.size();
             }
@@ -211,6 +244,7 @@ final class Sheets {
             public View getView(int i, View recycled, ViewGroup root) {
                 LinearLayout row = line(false);
                 row.setPadding(dp(12), dp(7), dp(12), dp(7));
+                row.setAlpha(isEnabled(i) ? 1f : .52f);
                 row.setMinimumHeight(dp(48));
                 String[] parts = labels.get(i).split("\n", 2);
                 String name = parts[0].replace("＋   ", "").replace("★   ", "").replace("☆   ", "");

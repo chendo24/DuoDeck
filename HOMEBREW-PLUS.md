@@ -4,11 +4,11 @@
 
 `duodeck://packs/homebrew-plus`
 
-Installeer op de Retroid [DuoDeck 2.4.1](https://github.com/chendo24/DuoDeck/releases/tag/v2.4.1). Kies **DuoDeck.apk** en laat de oude installatie staan. Je hebt voor de release toegang tot de privérepo nodig. Het pakket zelf is ingebouwd en vraagt geen GitHub-account.
+Installeer op de Retroid [DuoDeck 2.5](https://github.com/chendo24/DuoDeck/releases/tag/v2.5). Kies **DuoDeck.apk** en laat de oude installatie staan. Je hebt voor de release toegang tot de privérepo nodig. Het pakket zelf is ingebouwd en vraagt geen GitHub-account.
 
-1. Open de koppeling met DuoDeck. Slikt een chat-app de koppeling in, kies dan **Start → Bronnen → Bron toevoegen → Plak een bronlink**. Je kunt in dat menu ook direct **Homebrew Plus** kiezen.
+1. Open de koppeling met DuoDeck. Slikt een chat-app de koppeling in, kies dan **Instellingen › Catalogus en bronnen › Bron toevoegen › Plak een bronlink**. Je kunt in dat menu ook direct **Homebrew Plus** kiezen.
 2. Bekijk de bronnen en kies **Toevoegen**. De knop **Terug** annuleert. Dezelfde link nogmaals openen laat alle bestaande bronnen, sleutels en uitgeschakelde bronnen intact.
-3. Zoek met **X** of blader met de schouderknoppen. Voor downloaden koppel je zelf TorBox. Controleer de voorwaarden en bevestig het spel en later de opslag van één bestand.
+3. Zoek met **X** of blader met de schouderknoppen. Voor downloaden koppel je zelf TorBox. Controleer de uitgave en kies **Download**. Bij één passend bestand gaat de opslag verder zonder tweede bevestiging.
 
 [QR voor de lokale pakketlink](screenshots/homebrew-plus-qr.png) · [Pakket als JSON](assets/homebrew-plus.json) · [Twee schermen](screenshots/duo-donker.png) · [Eén scherm](screenshots/plus-enkel.png)
 
@@ -36,7 +36,7 @@ Voor de overlap zijn de titels vergeleken met [Universal-DB](https://db.universa
 
 ## Hoe de indexen werken
 
-De zes makerselecties bevatten gecontroleerde verwijzingen naar 42 losse releasebestanden in 30 projecten. De selectie zelf verandert pas bij een pakketupdate. **Nieuwste versie zoeken** vraagt voor het geselecteerde project één keer anoniem [de actuele GitHub-release](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) op. De app controleert project, releasepagina, tag, status, bestandsnaam, systeem en grootte. Alleen dezelfde naam of een herkenbare vervanging van het versienummer komt in aanmerking. Een passende andere versie verschijnt in de geopende lijst en vereist de gewone bevestiging. Controleer bij een nieuwe versie ook de actuele voorwaarden van de maker. Geen permanente opslag van die nieuwe link. [GitHub vermeldt een limiet](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) van 60 anonieme API-aanvragen per IP-adres per uur. Bij het starten, zoeken en verversen van de catalogi gebruikt DuoDeck geen van deze aanvragen.
+De zes makerselecties bevatten gecontroleerde verwijzingen naar 42 losse releasebestanden in 30 projecten. De selectie zelf verandert pas bij een pakketupdate. **Zoek nieuwere versie** vraagt voor het geselecteerde project één keer anoniem [de actuele GitHub-release](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) op. De app controleert project, releasepagina, tag, status, bestandsnaam, systeem en grootte. Alleen dezelfde naam of een herkenbare vervanging van het versienummer komt in aanmerking. Een passende andere versie verschijnt in de geopende lijst en vereist de gewone bevestiging. Controleer bij een nieuwe versie ook de actuele voorwaarden van de maker. Geen permanente opslag van die nieuwe link. [GitHub vermeldt een limiet](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) van 60 anonieme API-aanvragen per IP-adres per uur. Bij het starten, zoeken en verversen van de catalogi gebruikt DuoDeck geen van deze aanvragen.
 
 Bij het openen van de winkel en bij verversen leest DuoDeck voor iedere ingeschakelde online index één openbaar metadatabestand. Alleen de gecontroleerde selectie uit [plus-selectie.json](assets/plus-selectie.json) komt in aanmerking. Verdwenen of gewijzigde koppelingen vallen weg. Bij uitval of een geheel lege geldige selectie blijft de laatste geslaagde kopie als offline informatie beschikbaar. De twee indexen zijn onafhankelijk. Onbekende titels worden pas na beoordeling in een volgende selectie toegelaten.
 
@@ -45,7 +45,7 @@ Bij het openen van de winkel en bij verversen leest DuoDeck voor iedere ingescha
 
 ## Waar TorBox over beslist
 
-De [TorBox-hosterlijst](https://api.torbox.app/v1/api/webdl/hosters) gaf GitHub als actief en noemt losse releasebestanden expliciet. De [wijzigingsgeschiedenis](https://api-docs.torbox.app/docs/changelog) bevestigt de GitHub-integratie. Daarom ontvangt de TorBox-API het exacte openbare releaseadres en voert DuoDeck geen HEAD of GET uit op het spelbestand. Een [gewone webdownload](https://api-docs.torbox.app/docs/web-downloads) moet direct bereikbaar zijn. De 61 paden van de twee andere indexen verwijzen naar `raw.githubusercontent.com`. Dat domein staat niet afzonderlijk in de geverifieerde hosterlijst. Bij de praktijktest weigerde TorBox deze host. Sinds 2.4.1 blijven de 61 titels in de catalogus als informatie. Bij een weigering, fout of onbekende downloadserver stopt de app. [De volledige route](BRONNEN.md) gebruikt voor spelbytes alleen geverifieerde TorBox-servers, waaronder de officiële WebDAV-dienst. De app installeert of start geen spel.
+De [TorBox-hosterlijst](https://api.torbox.app/v1/api/webdl/hosters) gaf GitHub als actief en noemt losse releasebestanden expliciet. De [wijzigingsgeschiedenis](https://api-docs.torbox.app/docs/changelog) bevestigt de GitHub-integratie. Daarom ontvangt de TorBox-API het exacte openbare releaseadres en voert DuoDeck geen HEAD of GET uit op het spelbestand. Een [gewone webdownload](https://api-docs.torbox.app/docs/web-downloads) moet direct bereikbaar zijn. De 61 paden van de twee andere indexen verwijzen naar `raw.githubusercontent.com`. Dat domein staat niet afzonderlijk in de geverifieerde hosterlijst. Bij de praktijktest weigerde TorBox deze host. Sinds 2.5 blijven de 61 titels in de catalogus als informatie. Bij een weigering, fout of onbekende downloadserver stopt de app. [De volledige route](BRONNEN.md) gebruikt voor spelbytes alleen geverifieerde TorBox-servers, waaronder de officiële WebDAV-dienst. De app installeert of start geen spel.
 
 ## Makers en herkomst
 
@@ -86,4 +86,4 @@ De titellinks openen de gecontroleerde releasepagina. De laatste kolom verwijst 
 
 ## Losse bestanden
 
-`python -I -B tests/pakket.py` maakt de QR-code en beide importbestanden in `dist`. Voor 2.4 kan het volledige JSON-bestand ook via de Android-bestandskiezer worden ingelezen. DuoDeck 2.2 kan de kleinere variant `homebrew-plus-22.json` als zeven lokale lijsten inlezen met 48 combinaties zonder automatische indexverversing, pakketlink of CHIP-8. De makerselecties worden bij latere import van Plus overgeslagen als ze al bestaan. Verwijder dan desgewenst de oude vaste lijst **OpenEmu 2.2**. Voor een nieuwe installatie is de ene pakketlink in 2.4 voldoende.
+`python -I -B tests/pakket.py` maakt de QR-code en beide importbestanden in `dist`. Voor 2.5 kan het volledige JSON-bestand ook via de Android-bestandskiezer worden ingelezen. DuoDeck 2.2 kan de kleinere variant `homebrew-plus-22.json` als zeven lokale lijsten inlezen met 48 combinaties zonder automatische indexverversing, pakketlink of CHIP-8. De makerselecties worden bij latere import van Plus overgeslagen als ze al bestaan. Verwijder dan desgewenst de oude vaste lijst **OpenEmu 2.2**. Voor een nieuwe installatie is de pakketlink in 2.5 voldoende.

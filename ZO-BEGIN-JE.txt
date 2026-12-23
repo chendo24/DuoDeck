@@ -1,6 +1,6 @@
-DuoDeck 2.4.1   •   Retroid Pocket Duo
+DuoDeck 2.5   •   Retroid Pocket Duo
 
-Open https://github.com/chendo24/DuoDeck/releases/tag/v2.4.1 terwijl je bent
+Open https://github.com/chendo24/DuoDeck/releases/tag/v2.5 terwijl je bent
 ingelogd op GitHub. Kies DuoDeck.apk en bevestig de Android-update.
 Laat de oude versie staan. Zo houd je favorieten, bronnen, sleutels en mappen.
 
@@ -10,23 +10,26 @@ Verbind beide apparaten met dezelfde vertrouwde wifi. Open de getoonde
 tijdelijke link op de Retroid. Alleen de APK is tien minuten via lokaal HTTP
 bereikbaar. Of kopieer dist/DuoDeck.apk via USB naar Downloads en open hem.
 
-1. Kies Startpakket of houd je bestaande bronnen. Voeg desgewenst met
-   duodeck://packs/homebrew-plus de acht aanvullende bronnen tegelijk toe.
-2. Druk Start → ROM-mappen → Hoofdmap kiezen. Kies bijvoorbeeld Games.
-   Bij opslag maakt de app zelf een submap per systeem. Eigen mappen
-   krijgen voorrang. Stel onder Alle systemen ook het ZIP-gedrag in.
-3. Druk Start → TorBox. Koppel je persoonlijke account in de app.
-   Selecteer een spel, controleer bron, versie en bestand, bevestig je keuze.
-   Een ZIP met meerdere spellen vraagt om één keuze. Arcade kan ZIP houden.
-4. Via Start → ScreenScraper kun je met eigen geautoriseerde gegevens
-   aanvullende spelinformatie koppelen. De ingebouwde bronnen hebben ook
-   eigen beelden waarvoor geen sleutel nodig is.
-5. Start → Updates biedt GitHub-controle met een eigen alleen-lezen token
-   voor DuoDeck. Of kies Handmatig bijwerken zonder token in de app.
+1. Kies Startpakket of houd je bestaande bronnen.
+2. Open Instellingen met Start. Koppel bij Integraties je TorBox-account.
+   Hier staan ook ScreenScraper, torrentzoekers, Prowlarr en nieuwsgroepen.
+   Nieuwsgroepen zijn beschikbaar met een geverifieerd Pro-abonnement.
+3. Kies Opslag en uitpakken, dan Hoofdmap. Selecteer de map ROMs van ES-DE.
+   De DS-map is nds, de 3DS-map n3ds en de PlayStation-map psx. Eigen
+   systeemmappen gaan voor. Een ZIP wordt standaard uitgepakt en opgeruimd.
+   Zet ZIP uitpakken uit om archieven te houden. Per systeem kun je afwijken.
+4. Kies onderin Systemen of een tegel. Bekijk de spelgegevens boven.
+   Druk op Download. Bij meerdere bestanden of onbekend systeem kies je zelf.
+   Bekijk voortgang en onderbroken taken bij Downloads.
+5. Voeg via Catalogus en bronnen, Bron toevoegen eventueel Homebrew Plus,
+   Mojon Twins of een webmap toe. Pakketlink voor acht extra bronnen
+   duodeck://packs/homebrew-plus
+6. Open Instellingen, Updates om handmatig of met een alleen-lezen GitHub-
+   token voor alleen deze privérepo naar een nieuwere versie te zoeken.
 
-Alleen info betekent dat deze versie geen ondersteunde download heeft.
-Als de TorBox-map achterloopt, probeer na ongeveer 15 minuten via Downloads
-opnieuw op te slaan. De app gebruikt dan dezelfde taak.
+Een titellijst geeft informatie. Beschikbaarheid hangt af van je bronnen.
+Als de online map achterloopt, probeer dan na ongeveer 15 minuten opnieuw
+via Downloads. De app gebruikt dan dezelfde taak.
 
 Spelbestanden komen uitsluitend via TorBox. Alleen voor eigen of toegestane
 spellen. De app installeert of start geen spellen en bevat geen ROM's.

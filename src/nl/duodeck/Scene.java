@@ -208,6 +208,12 @@ final class Scene {
                 c.drawLine(5, 16, 27, 16, p);
                 c.drawLine(16, 5, 16, 27, p);
                 break;
+            case "check":
+                a.moveTo(5, 16);
+                a.lineTo(13, 24);
+                a.lineTo(27, 8);
+                c.drawPath(a, p);
+                break;
             case "download":
                 c.drawLine(16, 4, 16, 20, p);
                 c.drawLine(9, 14, 16, 21, p);

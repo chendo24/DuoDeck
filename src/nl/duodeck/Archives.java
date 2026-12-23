@@ -128,7 +128,7 @@ final class Archives {
                             && n <= Math.max(1024 * 1024, z * 220),
                     "ZIP te groot of verdachte compressie.");
             require(!ext.matches("zip|7z|rar|tar|gz|apk|jar|exe|dll|so|msi|lnk|sh|ps1|bat|cmd|js|html?|vbs|"
-                                 + "scr|com|m3u8?|gdi|ccd|mds|chm|dex|xml"),
+                            + "scr|com|m3u8?|gdi|ccd|mds|chm|dex|xml"),
                     BAD);
             if (ext.matches("txt|nfo|md|pdf|png|jpe?g") || name.equalsIgnoreCase("LICENSE"))
                 continue;
@@ -167,7 +167,7 @@ final class Archives {
                     require(tracks.remove(match.group(1) == null ? match.group(2) : match.group(1)), BAD);
                 else
                     require(line.matches("(?i)(TRACK|INDEX|PREGAP|POSTGAP|FLAGS|CATALOG|ISRC|TITLE|PERFORMER|"
-                                         + "SONGWRITER|REM)\\s+[^\\p{Cntrl}]+"),
+                                    + "SONGWRITER|REM)\\s+[^\\p{Cntrl}]+"),
                             BAD);
             }
         }
@@ -325,8 +325,9 @@ final class Archives {
                             p.complete();
                         }
                     };
-                    Uri dest = Files.saveAs(cr, tree, name, selected.getSize(),
-                            new Reply(200, null, null, selected.getSize(), in), checked);
+                    Reply extracted = new Reply(200, null, null, selected.getSize(), in);
+                    extracted.expectedSha1 = r.romSha1;
+                    Uri dest = Files.saveAs(cr, tree, name, selected.getSize(), extracted, checked);
                     return new Saved(dest, name, selected.getSize());
                 }
             }

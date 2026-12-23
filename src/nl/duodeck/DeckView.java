@@ -2,11 +2,9 @@ package nl.duodeck;
 import static nl.duodeck.Catalog.Game;
 import static nl.duodeck.Scene.*;
 
-import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.*;
 import android.view.*;
-import android.view.animation.DecelerateInterpolator;
 import android.widget.*;
 import java.util.*;
 
@@ -21,12 +19,10 @@ final class DeckView extends FrameLayout {
     int cols = 5, lines = 3, first;
     float scale, width, height, heroW, heroH, gridX, gridY;
     float step, side, top, pad, left, dockY, dockStep, dockLeft;
-    String last = "";
+    List<Catalog.Group> known;
     final Set<String> ambiguous = new HashSet<>();
-    float phase = 1;
-    ValueAnimator animator;
-    final String[] tools = {"search", "liked", "add", "download", "menu"};
-    final String[] names = {"Zoeken", "Favorieten", "Link toevoegen", "Downloads", "Instellingen"};
+    final String[] tools = {"search", "liked", "pad", "download", "menu"};
+    final String[] names = {"Zoeken", "Favorieten", "Systemen", "Downloads", "Instellingen"};
     final int[] colors = {0xff478af3, 0xfffa6282, 0xff09b599, 0xff8364e5, 0xff304769};
     float downX, downY;
     boolean swiping, hasBanner;
@@ -88,7 +84,7 @@ final class DeckView extends FrameLayout {
         top = 50 + pad;
         left = (width - step * cols) / 2;
         dockY = height - 32;
-        dockStep = Math.min(53, (width - 128) / tools.length);
+        dockStep = Math.min(70, (width - 106) / tools.length);
         dockLeft = (width - dockStep * (tools.length - 1)) * .5f;
         first = page() * per();
         refresh();
@@ -97,9 +93,10 @@ final class DeckView extends FrameLayout {
         if (mode < 0)
             return;
         first = page() * per();
-        ambiguous.clear();
-        Map<String, String> platforms = new HashMap<>();
-        if (grid())
+        if (grid() && known != m.rows) {
+            known = m.rows;
+            ambiguous.clear();
+            Map<String, String> platforms = new HashMap<>();
             for (Catalog.Group row : m.rows) {
                 Game g = row.first();
                 String title = compactName(displayTitle(g)).toLowerCase(Locale.ROOT);
@@ -107,6 +104,7 @@ final class DeckView extends FrameLayout {
                 if (system != null && !system.equals(g.system))
                     ambiguous.add(title);
             }
+        }
         buttons();
         selection(false);
     }
@@ -126,20 +124,6 @@ final class DeckView extends FrameLayout {
         if (grid())
             for (int i = first; i < Math.min(first + per(), m.rows.size()); i++)
                 Media.load(m, m.rows.get(i).first());
-        String key = (m.game() == null ? "_" : m.game().key()) + "_" + m.focus;
-        if (!key.equals(last)) {
-            last = key;
-            if (animator != null)
-                animator.cancel();
-            animator = ValueAnimator.ofFloat(0, 1);
-            animator.setDuration(190);
-            animator.setInterpolator(new DecelerateInterpolator());
-            animator.addUpdateListener(v -> {
-                phase = (float) v.getAnimatedValue();
-                invalidate();
-            });
-            animator.start();
-        }
         for (int i = 0; i < getChildCount(); i++) {
             View v = getChildAt(i);
             if (v.getTag() instanceof Integer)
@@ -150,12 +134,6 @@ final class DeckView extends FrameLayout {
                                 : m.game().title + "  " + m.game().details() + "  " + m.game().status());
         }
         invalidate();
-    }
-    @Override
-    protected void onDetachedFromWindow() {
-        if (animator != null)
-            animator.cancel();
-        super.onDetachedFromWindow();
     }
     View hit(float x, float y, float w, float h, String label, Runnable action) {
         View v = new View(getContext());
@@ -225,17 +203,14 @@ final class DeckView extends FrameLayout {
             Game g = m.rows.get(i).first();
             View slot = gridHit(startX() + (i - first) % cols * step, startY() + (i - first) / cols * step,
                     step, step, g.title + " · " + g.system, () -> {
-                        boolean open = m.index == item && m.focus < 0;
                         m.focus = -1;
                         m.pick(item, false);
-                        if (open)
-                            m.open();
+                        m.open();
                     });
             slot.setTag(i);
             slot.setOnLongClickListener(v -> {
                 m.focus = -1;
                 m.pick(item, false);
-                m.open();
                 return true;
             });
         }
@@ -282,7 +257,7 @@ final class DeckView extends FrameLayout {
         return true;
     }
     String filterName() {
-        return m.filter.equals("Alles") ? "Alle spellen" : m.filter.equals("★") ? "Favorieten" : m.filter;
+        return m.filter.equals("Alles") ? "Alle spellen" : m.nav.crumb();
     }
     @Override
     protected void onDraw(Canvas c) {
@@ -304,7 +279,7 @@ final class DeckView extends FrameLayout {
             c.scale(s, s);
             float w = heroW / s, h = heroH / s;
             Showcase.backdrop(c, m.game(), w, h, slim);
-            Showcase.draw(c, m, m.game(), w, h, phase, slim);
+            Showcase.draw(c, m, m.game(), w, h, 1, slim);
             c.restore();
         }
         if (grid()) {
@@ -345,14 +320,17 @@ final class DeckView extends FrameLayout {
             }
         } else {
             if (!m.query.isEmpty()) {
-                icon(c, "search", width - 137, 24, 15, soft);
-                text(c, m.query, width - 122, 24, 14, 112, ink, bold, false);
+                icon(c, "search", 235, 24, 15, soft);
+                text(c, m.query, 251, 24, 14, width - 357, ink, bold, false);
+                text(c, m.rows.size() + (m.rows.size() == 1 ? " spel" : " spellen"), width - 57, 24, 13, 98,
+                        soft, bold, true);
             } else {
                 int total = m.rows.size();
                 int pages = (total + per() - 1) / per();
-                String note = total + (total == 1 ? " spel" : " spellen")
+                String note = String.format(java.util.Locale.forLanguageTag("nl-NL"), "%,d", total)
+                        + (total == 1 ? " spel" : " spellen")
                         + (pages > 1 ? "   ·   " + (page() + 1) + " / " + pages : "");
-                text(c, note, width - 92, 24, 13, 167, soft, bold, true);
+                text(c, note, width - 115, 24, 13, 216, soft, bold, true);
             }
         }
         for (int i = first; i < Math.min(m.rows.size(), first + per()); i++) {
@@ -360,7 +338,7 @@ final class DeckView extends FrameLayout {
             float x = startX() + (pos % cols + .5f) * step, y = startY() + (pos / cols + .5f) * step;
             Game g = m.rows.get(i).first();
             boolean hot = m.focus < 0 && m.index == i;
-            float s = side * (hot ? 1 + .047f * phase : 1);
+            float s = side * (hot ? 1.027f : 1);
             RectF dst = new RectF(x - s / 2, y - s / 2, x + s / 2, y + s / 2);
             float r = s * .215f;
             if (hot)
@@ -380,7 +358,7 @@ final class DeckView extends FrameLayout {
                         black, true);
             }
             if (hot && !m.stars.contains(g.key())) {
-                spark(c, dst.right + 2, dst.top + 3, 6 + phase * 2, WHITE);
+                spark(c, dst.right + 2, dst.top + 3, 8, WHITE);
                 spark(c, dst.right - 6, dst.top - 5, 3.8f, 0xffffd463);
             }
             if (m.local.contains(g.key())) {
@@ -404,15 +382,16 @@ final class DeckView extends FrameLayout {
     }
     void empty(Canvas c) {
         float x = width / 2, y = height * .46f;
-        boolean noSource = m.sources.isEmpty() && !m.libraryEnabled(), star = m.filter.equals("★");
+        boolean noSource = m.sources.isEmpty() && !m.libraryEnabled() && !m.browser.here(),
+                star = m.filter.equals("★");
         c.drawCircle(x, y - 38, 34, fill(WHITE));
         icon(c, noSource ? "folder" : star ? "liked" : "search", x, y - 38, 38, star ? 0xffea6688 : SEA);
         spark(c, x + 35, y - 65, 8, 0xffffb041);
         spark(c, x - 37, y - 22, 6, 0xff65aaf3);
-        String label = m.pending > 0 ? "Even laden…"
-                : noSource           ? "Je winkel begint hier"
-                : star               ? "Nog geen favorieten"
-                                     : "Geen spellen gevonden";
+        String label = m.pending > 0 || m.browser.here() && m.browser.loading ? "Even laden…"
+                : noSource                                                    ? "Je winkel begint hier"
+                : star                                                        ? "Nog geen favorieten"
+                                                                              : "Geen spellen gevonden";
         text(c, label, x, y + 14, 22, width - 36, ink, display, true);
         text(c,
                 noSource       ? "Voeg je eigen bronnen toe of kies het startpakket."
@@ -423,9 +402,10 @@ final class DeckView extends FrameLayout {
                 x, y + 39, 13, width - 30, soft, bold, true);
         pill(c, x - 68, y + 57, 136, 30, 16, SEA);
         text(c,
-                noSource       ? "Bronnen kiezen"
-                        : star ? "Alle spellen"
-                               : "Opnieuw zoeken",
+                noSource                                                             ? "Bronnen kiezen"
+                        : star || Main.WITH_FILE.equals(m.filter)                    ? "Alle spellen"
+                        : Systems.entries.containsKey(m.filter) && m.query.isEmpty() ? "Systeem beheren"
+                                                                                     : "Opnieuw zoeken",
                 x, y + 72, 13, 121, WHITE, black, true);
     }
     void keycap(Canvas c, String label, float x, float y) {
@@ -444,27 +424,25 @@ final class DeckView extends FrameLayout {
     }
     void dock(Canvas c) {
         float y = dockY, x = dockLeft;
-        float size = Math.min(34, dockStep * .68f);
-        RectF box = new RectF(x - dockStep * .56f, y - 24, width - x + dockStep * .56f, y + 24);
+        float size = Math.min(28, dockStep * .51f);
+        RectF box = new RectF(x - dockStep * .52f, y - 25, width - x + dockStep * .52f, y + 26);
         shadow(c, box, 24, 2.7f, 0x372d4b68);
         c.drawRoundRect(box, 24, 24, fill(surface));
         for (int i = 0; i < tools.length; i++) {
             boolean hot = m.focus == i;
+            float mid = y - 6;
             float s = size * (hot ? 1.06f : 1);
-            RectF dst = new RectF(x - s / 2, y - s / 2, x + s / 2, y + s / 2);
+            RectF dst = new RectF(x - s / 2, mid - s / 2, x + s / 2, mid + s / 2);
             if (hot)
                 ring(c, dst, s / 2);
             int color = night && i == 4 ? 0xff58779a : colors[i];
-            c.drawCircle(x, y + 1, s / 2, fill(mix(color, NAVY, .28f)));
-            c.drawCircle(
-                    x, y - 1, s / 2, gradient(x, y - s / 2, x, y + s / 2, mix(color, WHITE, .14f), color));
-            icon(c, tools[i], x, y - 1, s * .57f, WHITE);
+            c.drawCircle(x, mid + 1, s / 2, fill(mix(color, NAVY, .28f)));
+            c.drawCircle(x, mid - 1, s / 2,
+                    gradient(x, mid - s / 2, x, mid + s / 2, mix(color, WHITE, .14f), color));
+            icon(c, tools[i], x, mid - 1, s * .57f, WHITE);
             if (i == 3 && m.job != null)
-                c.drawCircle(x + 12, y - 13, 5, fill(0xffffb51c));
-            if (hot) {
-                pill(c, x - 51, y - 48, 102, 19, 10, NAVY);
-                text(c, names[i], x, y - 38, 11, 95, WHITE, bold, true);
-            }
+                c.drawCircle(x + 12, mid - 11, 5, fill(0xffffb51c));
+            text(c, names[i], x, y + 16, 10.1f, dockStep - 3, hot ? tint : ink, hot ? black : bold, true);
             x += dockStep;
         }
         float room = dockLeft - dockStep * .55f, leftX = room * .50f;

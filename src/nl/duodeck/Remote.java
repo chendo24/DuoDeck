@@ -33,11 +33,34 @@ final class Remote extends FrameLayout {
             p.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         w.setAttributes(p);
         if (d.getListView() == null) {
+            EditText field = w.getDecorView().findViewWithTag("input");
+            if (field != null)
+                field.setShowSoftInputOnFocus(!upper);
+            android.util.DisplayMetrics metrics = m.getResources().getDisplayMetrics();
+            int available = m.getWindowManager().getCurrentWindowMetrics().getBounds().width();
+            int width = Math.min(Math.round(metrics.density * (upper ? 648 : 504)),
+                    available - Math.round(metrics.density * 32));
+            if (w.getAttributes().width != width)
+                w.setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT);
+            TextView message = d.findViewById(android.R.id.message);
+            if (message != null)
+                message.setTextSize(upper ? 18 : 15);
             for (int i = -3; i < 0; i++) {
                 Button b = d.getButton(i);
                 if (b != null && b.getVisibility() == VISIBLE) {
                     b.setAlpha(upper ? 0 : 1);
                     b.setOnTouchListener(upper ? (v, e) -> true : null);
+                    // The button panel stays focusable for controller and B, including after display loss.
+                    View panel = b;
+                    while (panel.getParent() instanceof ViewGroup) {
+                        ViewGroup parent = (ViewGroup) panel.getParent();
+                        if (parent == w.getDecorView() || parent.findViewById(android.R.id.message) != null
+                                || parent.findViewWithTag("input") != null
+                                || parent.findViewWithTag("summary") != null)
+                            break;
+                        panel = parent;
+                    }
+                    panel.setAlpha(upper ? 0 : 1);
                 }
             }
         }
@@ -60,6 +83,11 @@ final class Remote extends FrameLayout {
         addView(box, layout);
         ListView list = d.getListView();
         TextView header = label("", ink, 19);
+        header.setSingleLine(true);
+        header.setEllipsize(android.text.TextUtils.TruncateAt.START);
+        header.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(6), 0, dp(6), dp(4));
+        header.setTextSize(16);
         box.addView(header, -1, dp(38));
         LinearLayout row = new LinearLayout(context);
         row.setGravity(Gravity.CENTER);
@@ -67,7 +95,7 @@ final class Remote extends FrameLayout {
             setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
             setFocusableInTouchMode(true);
             requestFocus();
-            position = Math.max(0, list.getSelectedItemPosition());
+            position = Math.max(Main.live.option, list.getSelectedItemPosition());
             header.setText(counter(position, list.getCount()));
             choices = new ListView(context);
             choices.setDivider(null);
@@ -78,6 +106,12 @@ final class Remote extends FrameLayout {
             });
             choices.setSelector(android.R.color.transparent);
             adapter = new BaseAdapter() {
+                public boolean isEnabled(int i) {
+                    return list.getAdapter().isEnabled(i);
+                }
+                public boolean areAllItemsEnabled() {
+                    return list.getAdapter().areAllItemsEnabled();
+                }
                 public int getCount() {
                     return list.getCount();
                 }
@@ -89,26 +123,28 @@ final class Remote extends FrameLayout {
                 }
                 public View getView(int i, View unused, ViewGroup parent) {
                     String[] parts = getItem(i).toString().split("\n", 2);
-                    boolean hot = i == position && !buttons.keySet().stream().anyMatch(Button::hasFocus);
+                    boolean hot = isEnabled(i) && i == position
+                            && !buttons.keySet().stream().anyMatch(Button::hasFocus);
                     LinearLayout line = new LinearLayout(context);
                     line.setGravity(Gravity.CENTER_VERTICAL);
+                    line.setAlpha(isEnabled(i) ? 1f : .52f);
                     int count = getCount();
                     int free = context.getResources().getDisplayMetrics().heightPixels - dp(194);
                     if (choices.getHeight() > 0)
                         free = choices.getHeight();
-                    int rows = Math.max(1, Math.min(count, free / dp(62)));
+                    int rows = Math.max(1, Math.min(count, (free + dp(4)) / dp(58)));
                     int cell = (free - (rows - 1) * dp(4)) / rows;
-                    line.setMinimumHeight(Math.max(dp(56), Math.min(dp(114), cell)));
-                    line.setPadding(dp(14), dp(9), dp(14), dp(9));
+                    line.setMinimumHeight(Math.max(dp(52), Math.min(dp(count == 3 ? 136 : 114), cell)));
+                    int pad = Math.max(dp(4), Math.min(dp(9), (cell - dp(38)) / 2));
+                    line.setPadding(dp(14), pad, dp(14), pad);
                     GradientDrawable shape = round(hot ? (night ? 0xff144c4d : 0xffd5fff1) : surface, 19);
                     if (hot)
                         shape.setStroke(dp(2), tint);
                     line.setBackground(shape);
                     String action = parts[0].replace("＋   ", "").replace("☆   ", "").replace("★   ", "");
-                    if (Main.live != null && Main.live.currentGame != null
-                            && (Main.live.versions == null || Main.live.versions.size() == 1) && i == 0)
-                        action = action.split("   ·   ")[0];
-                    String kind = Sheets.symbol(action);
+                    boolean primary = i == 0 && Main.live != null && Main.live.store != null
+                            && Main.live.store.visible();
+                    String kind = primary && Main.live.store.assigned() ? "download" : Sheets.symbol(action);
                     View glyph = new View(context) {
                         protected void onDraw(android.graphics.Canvas c) {
                             int mid = getWidth() / 2;
@@ -120,10 +156,28 @@ final class Remote extends FrameLayout {
                     TextView v = label(action, ink, 18);
                     v.setPadding(dp(15), 0, dp(6), 0);
                     v.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-                    v.setMaxLines(3);
+                    v.setMaxLines(2);
                     v.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                    line.addView(v, new LinearLayout.LayoutParams(0, -2, 1));
-                    line.addView(label("›", hot ? tint : soft, 22), dp(30), dp(34));
+                    if (primary && Main.live.store.assigned() && Transfer.current != null) {
+                        LinearLayout progress = new LinearLayout(context);
+                        progress.setOrientation(LinearLayout.VERTICAL);
+                        progress.addView(v, -1, -2);
+                        ProgressBar track =
+                                new ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal);
+                        track.setProgress(Transfer.current.progress);
+                        track.setProgressTintList(android.content.res.ColorStateList.valueOf(tint));
+                        LinearLayout.LayoutParams spec = new LinearLayout.LayoutParams(-1, dp(7));
+                        spec.setMargins(dp(15), dp(6), dp(20), 0);
+                        progress.addView(track, spec);
+                        line.addView(progress, new LinearLayout.LayoutParams(0, -2, 1));
+                    } else
+                        line.addView(v, new LinearLayout.LayoutParams(0, -2, 1));
+                    if (primary && (action.equals("Download") || Main.live.store.assigned())) {
+                        TextView go = label("›", WHITE, 21);
+                        go.setBackground(round(SEA, 18));
+                        line.addView(go, dp(36), dp(36));
+                    } else
+                        line.addView(label("›", hot ? tint : soft, 22), dp(30), dp(34));
                     return line;
                 }
             };
@@ -141,7 +195,12 @@ final class Remote extends FrameLayout {
                         last--;
                     if (position < first || position > last) {
                         int target = Math.max(first, Math.min(last, position));
-                        if (target < view.getCount())
+                        while (target <= last && !adapter.isEnabled(target)) target++;
+                        if (target > last) {
+                            target = last;
+                            while (target >= first && !adapter.isEnabled(target)) target--;
+                        }
+                        if (target >= first && target <= last && target < view.getCount())
                             Sheets.selectRow(list, target);
                     }
                 }
@@ -149,11 +208,10 @@ final class Remote extends FrameLayout {
             choices.setOnItemClickListener((v, child, i, id) -> {
                 if (!valid())
                     return;
-                if (i != position) {
-                    Sheets.selectRow(list, i);
-                    setPosition(i, header);
-                } else
+                if (adapter.isEnabled(i) && choices.isEnabled()) {
+                    position = i;
                     activate();
+                }
             });
             box.addView(choices, new LinearLayout.LayoutParams(-1, 0, 1));
             selection = new AdapterView.OnItemSelectedListener() {
@@ -166,48 +224,23 @@ final class Remote extends FrameLayout {
             };
             list.setOnItemSelectedListener(selection);
         } else {
-            header.setText("Jouw keuze");
+            header.setText(Main.live.nav.trail(Main.live.nav.page, true));
             String title = Main.live.currentTitle;
             TextView mid = label(title.startsWith("Zoek") ? "Voer je zoekopdracht in."
                             : title.startsWith("Welkom")
                             ? "Begin met het startpakket of voeg je eigen bron toe."
+                            : title.equals("Bronnen controleren") || title.equals("Homebrew Plus")
+                            ? "Je voegt alleen de lijst toe. Een spel download je zelf vanuit de winkel."
                             : title.startsWith("Lokaal") ? "Controleer de map en bestandsnaam boven."
                             : title.contains("toegang")  ? "Controleer de rechten voordat je verdergaat."
                                                          : "Bevestig of ga terug.",
                     soft, 18);
             mid.setTypeface(body);
-            if (title.startsWith("Zoek") && Main.live.editor != null) {
-                header.setText("Zoekopdracht");
-                EditText edit = Main.live.editor;
+            EditText edit = d.getWindow().getDecorView().findViewWithTag("input");
+            if (edit != null) {
                 layout.height = -1;
                 box.setLayoutParams(layout);
-                for (String letters :
-                        new String[] {"1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM", "⌫␣×"}) {
-                    LinearLayout keys = new LinearLayout(context);
-                    keys.setGravity(Gravity.CENTER);
-                    box.addView(keys, new LinearLayout.LayoutParams(-1, 0, 1));
-                    for (int i = 0; i < letters.length(); i++) {
-                        String k = letters.substring(i, i + 1);
-                        button(keys,
-                                k.equals("⌫")           ? "⌫"
-                                        : k.equals("␣") ? "Spatie"
-                                        : k.equals("×") ? "Wissen"
-                                                        : k,
-                                false, () -> {
-                                    int end = edit.getText().length();
-                                    if (k.equals("×"))
-                                        edit.setText("");
-                                    else if (k.equals("⌫")) {
-                                        if (end > 0)
-                                            edit.getText().delete(
-                                                    Character.offsetByCodePoints(edit.getText(), end, -1),
-                                                    end);
-                                    } else if (end < 80)
-                                        edit.append(
-                                                k.equals("␣") ? " " : k.toLowerCase(java.util.Locale.ROOT));
-                                });
-                    }
-                }
+                keys(context, box, edit, 0, title.startsWith("Zoek"));
             } else
                 box.addView(mid, new LinearLayout.LayoutParams(-1, 0, 1));
             android.view.View msg = d.findViewById(android.R.id.message);
@@ -239,6 +272,79 @@ final class Remote extends FrameLayout {
         dialog.getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener(listener);
         focus();
     }
+    /** Only keystrokes travel to the primary field. No copy of the value on the companion. */
+    void keys(Context context, LinearLayout box, EditText edit, int mode, boolean search) {
+        while (box.getChildCount() > 1 && "keys".equals(box.getChildAt(1).getTag())) box.removeViewAt(1);
+        String[] letters = mode == 2
+                ? new String[] {"1234567890", ":/-_.~?@#%", "!$&+*=;(),'", "[]{}|^\\<>\"", "⇧␣⚭⌫×"}
+                : new String[] {"1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM", search ? "⌫␣×" : "⇧␣⚭⌫×"};
+        int n = 1;
+        for (String line : letters) {
+            LinearLayout row = new LinearLayout(context);
+            row.setTag("keys");
+            row.setGravity(Gravity.CENTER);
+            box.addView(row, n++, new LinearLayout.LayoutParams(-1, 0, 1));
+            for (int i = 0; i < line.length(); i++) {
+                String k = line.substring(i, i + 1);
+                String title = k.equals("⌫") ? "⌫"
+                        : k.equals("␣")      ? "Spatie"
+                        : k.equals("×")      ? "Wissen"
+                        : k.equals("⚭")      ? (mode == 2 ? "ABC" : "!@#")
+                        : k.equals("⇧")      ? (mode == 1 ? "abc" : "ABC")
+                                             : k;
+                if (!search && mode == 0 && k.matches("[A-Z]"))
+                    title = k.toLowerCase(java.util.Locale.ROOT);
+                TextView key = button(row, title, false, () -> {
+                    if (k.equals("⇧") || k.equals("⚭")) {
+                        keys(context, box, edit, k.equals("⇧") ? (mode == 0 ? 1 : 0) : (mode == 2 ? 0 : 2),
+                                search);
+                        return;
+                    }
+                    android.text.Editable value = edit.getText();
+                    int start = Math.max(0, edit.getSelectionStart()),
+                        end = Math.max(start, edit.getSelectionEnd());
+                    if (k.equals("×"))
+                        value.clear();
+                    else if (k.equals("⌫")) {
+                        if (end > start)
+                            value.delete(start, end);
+                        else if (start > 0)
+                            value.delete(Character.offsetByCodePoints(value, start, -1), start);
+                    } else if (value.length() < (search ? 80 : 8192))
+                        value.replace(start, end,
+                                k.equals("␣")       ? " "
+                                        : mode == 0 ? k.toLowerCase(java.util.Locale.ROOT)
+                                                    : k);
+                });
+                LinearLayout.LayoutParams spec = (LinearLayout.LayoutParams) key.getLayoutParams();
+                spec.height = -1;
+                spec.setMargins(dp(3), dp(3), dp(3), dp(3));
+                key.setLayoutParams(spec);
+                key.setTextSize(line.length() > 10 ? 14 : 16);
+            }
+        }
+        if (!search) {
+            LinearLayout row = new LinearLayout(context);
+            row.setTag("keys");
+            row.setGravity(Gravity.CENTER);
+            box.addView(row, n, new LinearLayout.LayoutParams(-1, 0, 1));
+            TextView paste = button(row, "Plakken", false, () -> {
+                android.content.ClipboardManager clipboard =
+                        Main.live.getSystemService(android.content.ClipboardManager.class);
+                android.content.ClipData clip = clipboard.getPrimaryClip();
+                CharSequence raw =
+                        clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getText();
+                if (raw != null && raw.length() <= 8192) {
+                    edit.setText(raw.toString().trim());
+                    edit.setSelection(edit.length());
+                }
+            });
+            LinearLayout.LayoutParams spec = (LinearLayout.LayoutParams) paste.getLayoutParams();
+            spec.height = -1;
+            spec.setMargins(dp(3), dp(3), dp(3), dp(3));
+            paste.setLayoutParams(spec);
+        }
+    }
     void focus() {
         for (Button b : buttons.keySet()) {
             TextView v = buttons.get(b);
@@ -258,6 +364,8 @@ final class Remote extends FrameLayout {
         if (!valid())
             return;
         ListView list = dialog.getListView();
+        if (!choices.isEnabled() || !adapter.isEnabled(position))
+            return;
         if (position < choices.getFirstVisiblePosition() || position > choices.getLastVisiblePosition()) {
             choices.setSelection(position);
             return;
@@ -268,27 +376,40 @@ final class Remote extends FrameLayout {
     }
     String counter(int i, int count) {
         Main m = Main.live;
-        String t = m.currentGame != null                ? "Spelacties"
-                : m.currentTitle.equals("DuoDeck")      ? "Instellingen"
-                : m.currentTitle.startsWith("Systemen") ? "Systeemkeuze"
-                : m.currentTitle.startsWith("Updates")  ? "App bijwerken"
-                : m.currentTitle.contains("bestand")    ? "Bestanden"
-                                                        : "Opties";
-        if (m.currentTitle.startsWith("Systemen   ·") || m.currentTitle.startsWith("Kies systeem   ·"))
-            return "Systeemkeuze";
-        return t + "    ·    " + (i + 1) + " / " + count;
+        String trail = m.nav.trail(m.nav.page, true);
+        if (count < 8)
+            return trail;
+        ListView list = dialog.getListView();
+        int skip = 0;
+        if (list != null && list.getItemAtPosition(0).toString().startsWith("Zoek systeem"))
+            skip = list.getItemAtPosition(1).toString().equals("Alle systemen") ? 2 : 1;
+        String suffix = i < skip ? (count - skip) + " systemen" : (i - skip + 1) + " / " + (count - skip);
+        return trail + "     ·     " + suffix;
     }
     void setPosition(int i, TextView header) {
         if (!valid())
             return;
         position = i;
         Main.live.option = i;
+        if (Main.live.nav.page != null)
+            Main.live.nav.page.row = i;
         Main.live.primary.invalidate();
         if (Main.live.primary.getChildAt(0) instanceof ContextCard)
             Main.live.primary.getChildAt(0).invalidate();
         header.setText(counter(i, choices.getCount()));
-        if (i <= choices.getFirstVisiblePosition() || i >= choices.getLastVisiblePosition())
+        int first = choices.getFirstVisiblePosition();
+        View item = choices.getChildAt(i - first);
+        if (item != null) {
+            if (item.getTop() < 0)
+                choices.scrollListBy(item.getTop());
+            else if (item.getBottom() > choices.getHeight())
+                choices.scrollListBy(item.getBottom() - choices.getHeight());
+        } else if (i > first && choices.getChildCount() > 0) {
+            choices.setSelectionFromTop(
+                    i, Math.max(0, choices.getHeight() - choices.getChildAt(0).getHeight()));
+        } else {
             choices.setSelectionFromTop(i, 0);
+        }
         adapter.notifyDataSetChanged();
     }
     protected void onDetachedFromWindow() {

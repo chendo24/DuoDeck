@@ -1,5 +1,25 @@
 # Onderzoek DuoDeck
 
+## Versie 2.5
+
+### Plaats in de winkel
+
+De gevraagde indeling van [ES-DE Directories](https://github.com/retrogamecorps/ES-DE-Directories/tree/main/ROMs) is vastgelegd op [de gecontroleerde revisie](https://github.com/retrogamecorps/ES-DE-Directories/tree/956e8d9eadbf787a16942fcc7edff0c30d075918/ROMs). Het project bevat 183 submappen met systeeminformatie. Die omvatten ook varianten, andere bestandsformaten en systemen waarvoor DuoDeck geen gelijkwaardige opslagfunctie heeft. Alle namen in het zevende veld van [platforms.txt](assets/platforms.txt) zijn hiermee vergeleken. Het eerste pad is de standaard. Een bestaande gelijkwaardige map wordt hergebruikt. Daarmee krijgt bijvoorbeeld de zoeknaam DS de map `nds`. Er is geen reden om de spelidentiteit of de Android-toestemming te wijzigen. Het [Storage Access Framework](https://developer.android.com/training/data-storage/shared/documents-files) verzorgt blijvende maptoegang. Geen algemene opslagtoegang.
+
+Op de Pocket Duo geeft één vaste bediening onderaan rust. Het bovenste scherm laat de selectie en toelichting zien. De gemarkeerde onderliggende regel blijft bij teruggaan bewaard. Een nieuwe lijst krijgt geen vensteranimatie en er loopt geen doorlopende animatie bij selecteren. Android houdt de eigenaar van het invoerveld en het dialoogvenster op het primaire display. Bij schermverlies blijft dat venster bestaan.
+
+### Welke zoekvraag hoort waar?
+
+De [Libretro-database](https://github.com/libretro/libretro-database) bevat systeemlijsten voor iedere ondersteunde uitgave. De upstream-bestanden zijn naam- en hashinformatie. Het bijbehorende [voorbeeld voor DS-hoezen](https://github.com/libretro-thumbnails/Nintendo_-_Nintendo_DS) gebruikt de naam van de betreffende uitgave. Elke lijst wordt pas geladen bij openen van het systeem. Spelinhoud komt er niet uit. De [ScreenScraper API](https://www.screenscraper.fr/webapi2.php) kan met eigen toegang de selectie verfijnen. Een automatische match vereist het juiste systeem met bekende bestandidentificatie of één exacte naamtreffer zonder tegenstrijdige gegevens.
+
+Voor nieuwe echte kandidaatbestanden is gekozen voor door de makers vrijgegeven uitgaven. [Cheman van Mojon Twins](https://www.mojontwins.com/juegos_mojonos/cheman/) en [het NES-item bij Internet Archive](https://archive.org/details/NES-Cheman) zijn voorbeelden. De [metadata-API](https://archive.org/developers/md-read.html) maakt een controle per uitgave mogelijk zonder een ROM-bestand op te vragen. De bijgeleverde vaste lijst begrenst de resultaten van een live auteurszoekopdracht. Ook de [Libretro-NES-webmap](https://buildbot.libretro.com/assets/cores/Nintendo%20-%20Nintendo%20Entertainment%20System/) is getest door uitsluitend de HTML en linknamen te lezen.
+
+De [Newznab-specificatie](https://torznab.github.io/spec-1.3-draft/external/newznab/api.html), [Prowlarr-zoekdocumentatie](https://wiki.servarr.com/en/prowlarr/search) en [Prowlarr OpenAPI](https://github.com/Prowlarr/Prowlarr/blob/develop/src/Prowlarr.Api.V1/openapi.json) onderscheiden het zoekresultaat van de bijbehorende beschrijving. De app laat de indexer zoekwerk doen. Een descriptor blijft gebonden aan de gekozen indexer. Bij dubbelzinnige categorie of editie vraagt DuoDeck om een gebruikerskeuze.
+
+### Abonnement en bestand
+
+Volgens [TorBox user/me](https://api-docs.torbox.app/operations/get_user_data) is 2 het Pro-abonnement en is 3 Standard. Een vergelijking als “2 of hoger” zou de verkeerde opties vrijgeven. De app controleert actuele geldigheid. [De Usenet-API](https://api-docs.torbox.app/docs/usenet) en [createusenetdownload](https://api-docs.torbox.app/operations/create_usenet_download) beschrijven de NZB-upload, accountvoorwaarden en serververwerking. Voor ZIP bewaren blijft reparatie ingeschakeld. Een nieuw ticket voor een los bestand wordt pas na gereedmelding aangevraagd. De [TorBox-hosters](https://api.torbox.app/v1/api/webdl/hosters) vermeldden Archive.org als actief voor publiek bereikbare bestanden. Alleen een geslaagde taak en een gecontroleerde overdracht kunnen de daadwerkelijke beschikbaarheid bevestigen.
+
 ## Versie 2.4.1
 
 In de praktijktest bevatten zowel een gewone als een batchlink van TorBox de volledige accountsleutel in de query. De [API-documentatie](https://api-docs.torbox.app/docs/authentication) adviseert dergelijke links even vertrouwelijk te behandelen als de sleutel. Daarom blijft de CDN-blokkade actief. De [officiële WebDAV-handleiding](https://support.torbox.app/en/articles/14662867-torbox-webdav) beschrijft toegang met de API-sleutel en een cache van 15 minuten. We hebben een leesverzoek voor precies één geverifieerd bestand beproefd. Voor het verversen werkte `/refresh` met antwoord 303 naar de hoofdmap, die de app nooit volgt. De variant met een afsluitende slash gaf in deze proef HTTP 404. [Details van de controle](BRONNEN.md).

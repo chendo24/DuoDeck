@@ -1,0 +1,85 @@
+Arduboy|no-intro|Arduboy Inc - Arduboy
+A2600|no-intro|Atari - 2600
+A5200|no-intro|Atari - 5200
+A7800|no-intro|Atari - 7800
+A800|no-intro|Atari - 8-bit Family
+Jaguar|no-intro|Atari - Jaguar
+Lynx|no-intro|Atari - Lynx
+AtariST|no-intro|Atari - ST
+WSC|no-intro|Bandai - WonderSwan Color
+WS|no-intro|Bandai - WonderSwan
+PV1000|no-intro|Casio - PV-1000
+Coleco|no-intro|Coleco - ColecoVision
+C64|no-intro|Commodore - 64
+Amiga|no-intro|Commodore - Amiga
+Plus4|no-intro|Commodore - Plus-4
+VIC20|no-intro|Commodore - VIC-20
+Arcadia|no-intro|Emerson - Arcadia 2001
+SCV|no-intro|Epoch - Super Cassette Vision
+ChannelF|no-intro|Fairchild - Channel F
+SuperACan|no-intro|Funtech - Super Acan
+Vectrex|no-intro|GCE - Vectrex
+GP32|no-intro|GamePark - GP32
+GameMaster|no-intro|Hartung - Game Master
+Odyssey2|no-intro|Magnavox - Odyssey2
+Intellivision|no-intro|Mattel - Intellivision
+MSX|no-intro|Microsoft - MSX
+MSX2|no-intro|Microsoft - MSX2
+J2ME|no-intro|Mobile - J2ME
+PCE|no-intro|NEC - PC Engine - TurboGrafx 16
+SuperGrafx|no-intro|NEC - PC Engine SuperGrafx
+FDS|no-intro|Nintendo - Family Computer Disk System
+GBA|no-intro|Nintendo - Game Boy Advance
+GBC|no-intro|Nintendo - Game Boy Color
+GB|no-intro|Nintendo - Game Boy
+3DS|no-intro|Nintendo - Nintendo 3DS
+N64|no-intro|Nintendo - Nintendo 64
+N64DD|no-intro|Nintendo - Nintendo 64DD
+DS|no-intro|Nintendo - Nintendo DS
+NES|no-intro|Nintendo - Nintendo Entertainment System
+PokeMini|no-intro|Nintendo - Pokemon Mini
+Satellaview|no-intro|Nintendo - Satellaview
+Sufami|no-intro|Nintendo - Sufami Turbo
+SNES|no-intro|Nintendo - Super Nintendo Entertainment System
+VB|no-intro|Nintendo - Virtual Boy
+WiiU|no-intro|Nintendo - Wii U (Digital)
+Videopac|no-intro|Philips - Videopac+
+NGPC|no-intro|SNK - Neo Geo Pocket Color
+NGP|no-intro|SNK - Neo Geo Pocket
+32X|no-intro|Sega - 32X
+GG|no-intro|Sega - Game Gear
+SMS|no-intro|Sega - Master System - Mark III
+MD|no-intro|Sega - Mega Drive - Genesis
+Pico|no-intro|Sega - PICO
+SG1000|no-intro|Sega - SG-1000
+X1|no-intro|Sharp - X1
+X68000|no-intro|Sharp - X68000
+ZX|no-intro|Sinclair - ZX Spectrum +3
+Vita|no-intro|Sony - PlayStation Vita
+GameCom|no-intro|Tiger - Game.com
+CreatiVision|no-intro|VTech - CreatiVision
+VSmile|no-intro|VTech - V.Smile
+Supervision|no-intro|Watara - Supervision
+JaguarCD|redump|Atari - Jaguar CD
+CD32|redump|Commodore - CD32
+CDTV|redump|Commodore - CDTV
+FMTowns|redump|Fujitsu - FM Towns
+Xbox360|redump|Microsoft - Xbox 360
+Xbox|redump|Microsoft - Xbox
+PCECD|redump|NEC - PC Engine CD - TurboGrafx-CD
+PC98|redump|NEC - PC-98
+PCFX|redump|NEC - PC-FX
+GC|redump|Nintendo - GameCube
+Wii|redump|Nintendo - Wii
+CDi|redump|Philips - CD-i
+NeoCD|redump|SNK - Neo Geo CD
+DC|redump|Sega - Dreamcast
+MegaCD|redump|Sega - Mega-CD - Sega CD
+Naomi2|redump|Sega - Naomi 2
+Naomi|redump|Sega - Naomi
+Saturn|redump|Sega - Saturn
+PS2|redump|Sony - PlayStation 2
+PS3|redump|Sony - PlayStation 3
+PSP|redump|Sony - PlayStation Portable
+PS1|redump|Sony - PlayStation
+3DO|redump|The 3DO Company - 3DO

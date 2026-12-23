@@ -32,6 +32,7 @@ final class Scraper {
     static void init(Main m) {
         matches = m.getSharedPreferences("metadata", 0);
         cache.clear();
+        attempted.clear();
     }
     static Match info(Game g) {
         String id = Media.id(g);
@@ -42,6 +43,8 @@ final class Scraper {
                 JSONObject o = new JSONObject(matches.getString(id, "{}"));
                 x.title = o.optString("title");
                 x.text = o.optString("text");
+                x.year = o.optString("year");
+                x.verified = o.optBoolean("verified");
                 x.id = o.optInt("id");
             } catch (Exception ignored) {
             }
@@ -53,14 +56,17 @@ final class Scraper {
         String id = Media.id(g);
         SharedPreferences.Editor ed = matches.edit();
         if (match == null)
-            ed.remove(id);
+            ed.remove(id).putBoolean("manual." + id, true);
         else
-            ed.putString(id,
-                    new JSONObject()
-                            .put("id", match.id)
-                            .put("title", match.title)
-                            .put("text", match.text)
-                            .toString());
+            ed.remove("manual." + id)
+                    .putString(id,
+                            new JSONObject()
+                                    .put("id", match.id)
+                                    .put("title", match.title)
+                                    .put("text", match.text)
+                                    .put("verified", match.verified)
+                                    .put("year", match.year)
+                                    .toString());
         require(ed.commit(), "Koppeling niet bewaard.");
         cache.remove(id);
         Media.load(m, g);
@@ -198,27 +204,96 @@ final class Scraper {
             params += "&recherche=" + enc(term);
         return parse((JSONObject) call(m, hash ? "jeuInfos" : "jeuRecherche", params), g, hash);
     }
+    static final Map<String, Long> attempted = new HashMap<>();
+    static Match exact(List<Match> matches, Game g) {
+        Match found = null;
+        for (Match hit : matches) {
+            if (hasHash(g) ? !hit.verified : !hit.title.trim().equalsIgnoreCase(g.title.trim()))
+                continue;
+            if (found != null && found.id != hit.id)
+                return null;
+            found = hit;
+        }
+        return found;
+    }
+    static boolean picture(Main m, Game g, Match x) {
+        if (x.media.isEmpty())
+            return false;
+        try {
+            Bitmap b = (Bitmap) call(
+                    m, "mediaJeu", "&systemeid=" + system(g) + "&jeuid=" + x.id + "&media=" + enc(x.media));
+            String k = Media.id(g) + "_" + x.id;
+            Media.store(m, k, b);
+            Media.images.put(k, b);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+    static void auto(Main m, Game g) {
+        String id = Media.id(g);
+        if (!m.prefs.getBoolean("ssAuto", true) || !m.vault.has(key(3)) || info(g).id > 0
+                || matches.getBoolean("manual." + id, false)
+                || attempted.getOrDefault(id, 0L) > System.currentTimeMillis()
+                || !Systems.entries.containsKey(g.system) || Systems.entries.get(g.system).scraper == 0)
+            return;
+        attempted.put(id, System.currentTimeMillis() + 300000);
+        m.async(() -> {
+            try {
+                Match hit = exact(search(m, g, hasHash(g), g.title), g);
+                if (hit == null || m != Main.live || !m.prefs.getBoolean("ssAuto", true))
+                    return;
+                picture(m, g, hit);
+                m.ui.post(() -> {
+                    if (m != Main.live || info(g).id > 0 || !m.vault.has(key(3))
+                            || !m.prefs.getBoolean("ssAuto", true)
+                            || matches.getBoolean("manual." + id, false))
+                        return;
+                    try {
+                        save(m, g, hit);
+                        if (m.currentGame == g && m.current != null) {
+                            android.view.View v =
+                                    m.current.getWindow().getDecorView().findViewWithTag("summary");
+                            if (v instanceof android.widget.TextView && !hit.text.isEmpty()) {
+                                ((android.widget.TextView) v).setText(hit.text);
+                                v.setVisibility(android.view.View.VISIBLE);
+                            }
+                        }
+                    } catch (Exception ignored) {
+                    }
+                });
+            } catch (Exception unavailable) {
+                // A failed optional lookup never blocks or changes the chosen file.
+            }
+        });
+    }
     static void settings(Main m) {
         boolean ready = m.vault.has(key(3));
         List<String> rows = new ArrayList<>();
         rows.add("Eigen toegang instellen\nOntwikkelaars-ID en persoonlijk account");
         if (ready) {
             rows.add("Verbinding testen\nControleer je daglimiet");
+            rows.add("Automatisch ophalen   ·   " + (m.prefs.getBoolean("ssAuto", true) ? "Aan" : "Uit")
+                    + "\nZoek bij openen één exacte overeenkomst. Je kunt later zelf kiezen.");
             rows.add("Inloggegevens verwijderen");
         }
         rows.add("Hoe werkt koppelen?");
-        m.menu("ScreenScraper", rows, i -> {
+        m.page("ScreenScraper", rows, Collections.emptySet(), i -> {
             if (i == 0)
                 m.confirm("Toegang nodig",
                         "Gebruik alleen eigen, toegestane gegevens. Vraag ontwikkelaarstoegang via het "
-                        + "ScreenScraper-forum. Voor een privé-app is toestemming nodig. De vier velden "
-                        + "worden lokaal versleuteld.",
+                                + "ScreenScraper-forum. Voor een privé-app is toestemming nodig. De vier "
+                                + "velden "
+                                + "worden lokaal versleuteld. Bij het openen van een spel zoekt DuoDeck op "
+                                + "titel of controlegetal. Je kunt dit uitschakelen.",
                         "Invoeren", () -> credentials(m, new String[4], 0));
             else if (i == rows.size() - 1)
                 m.confirm("Koppelen",
-                        "Open een spel en kies ScreenScraper. Alleen op verzoek sturen we titel en systeem, "
-                        + "of een bestandsnaam met grootte en controlesom. Controleer elke match zelf. Je "
-                        + "kunt later de koppeling wissen.",
+                        "Bij het openen van een spel zoekt DuoDeck met het systeem en een controlegetal of "
+                                + "exacte titel. Meerdere treffers blijven ongekoppeld. Via Spelinformatie → "
+                                + "Spel koppelen "
+                                + "kun je zelf kiezen. Schakel Automatisch ophalen uit voor handmatige "
+                                + "controle.",
                         "Sluiten", () -> {});
             else if (i == 1)
                 m.doWork(() -> (JSONObject) call(m, "ssuserInfos", ""), r -> {
@@ -228,11 +303,14 @@ final class Scraper {
                                     + user.optString("maxrequestsperday", "onbekend"),
                             "Sluiten", () -> {});
                 });
-            else
+            else if (i == 2) {
+                m.prefs.edit().putBoolean("ssAuto", !m.prefs.getBoolean("ssAuto", true)).apply();
+                settings(m);
+            } else
                 m.confirm("Toegang wissen?", "Opgeslagen koppelingen blijven staan.", "Wissen", () -> {
                     for (int n = 0; n < 4; n++) m.vault.remove(key(n));
                 });
-        });
+        }, () -> settings(m));
     }
     static void credentials(Main m, String[] fields, int i) {
         m.input("ScreenScraper   ·   " + (i + 1) + " / 4", "", labels[i], true, v -> {
@@ -303,28 +381,11 @@ final class Scraper {
                 m.confirm("Klopt dit spel?",
                         g.title + "   ·   " + g.system + "\n" + g.file + "\n\n" + x.summary() + "\n" + x.text,
                         "Koppelen", () -> {
-                            m.doWork(
-                                    ()
-                                            -> {
-                                        if (x.media.isEmpty())
-                                            return false;
-                                        try {
-                                            Bitmap b = (Bitmap) call(m, "mediaJeu",
-                                                    "&systemeid=" + system(g) + "&jeuid=" + x.id
-                                                            + "&media=" + enc(x.media));
-                                            String k = Media.id(g) + "_" + x.id;
-                                            Media.store(m, k, b);
-                                            Media.images.put(k, b);
-                                            return true;
-                                        } catch (Exception e) {
-                                            return false;
-                                        }
-                                    },
-                                    image -> {
-                                        save(m, g, x);
-                                        m.toast(image ? "Spel en beeld gekoppeld"
-                                                      : "Tekst gekoppeld · geen spelbeeld");
-                                    });
+                            m.doWork(() -> picture(m, g, x), image -> {
+                                save(m, g, x);
+                                m.toast(image ? "Spel en beeld gekoppeld"
+                                              : "Tekst gekoppeld · geen spelbeeld");
+                            });
                         });
             });
         });

@@ -41,9 +41,10 @@ final class WebDav {
                         && !selected.name.equalsIgnoreCase(f.optString("short_name")))
                     continue;
                 require(result == null && task.getLong("id") == ref.id
-                                && (ref.web ? "webdl" : "torrent").equals(task.getString("download_type"))
-                                && new Box.State(task).ready && f.getLong("id") == selected.id
-                                && selected.name.equals(leaf) && selected.name.equals(new Box.Item(f).name)
+                                && ref.kind().equals(task.getString("download_type"))
+                                && new Box.State(task).ready&& f.getLong("id")
+                                        == selected.id&& selected.name.equals(leaf)
+                                && selected.name.equals(new Box.Item(f).name)
                                 && selected.size == f.getLong("size"),
                         MATCH);
                 String folder = task.getString("name");
@@ -74,8 +75,8 @@ final class WebDav {
         try {
             net.quota(r);
             // A successful explicit refresh can answer 303 to the root. Do not visit it.
-            boolean refreshed = u.toString().equals(BASE + "refresh") && r.status == 303
-                    && "/".equals(r.location);
+            boolean refreshed =
+                    u.toString().equals(BASE + "refresh") && r.status == 303 && "/".equals(r.location);
             require(refreshed || r.location == null && (r.status < 300 || r.status >= 400),
                     "TorBox WebDAV-omleiding geblokkeerd.");
             require(r.status != 401 && r.status != 403,
@@ -101,6 +102,7 @@ final class WebDav {
         if (binary(r) && r.size == choice.size)
             return r;
         r.close();
-        throw new Problem(r.status == 404 ? LATER : "TorBox WebDAV gaf geen passend bestand. Opslag gestopt.");
+        throw new Problem(
+                r.status == 404 ? LATER : "TorBox WebDAV gaf geen passend bestand. Opslag gestopt.");
     }
 }

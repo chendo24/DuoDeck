@@ -33,6 +33,10 @@ public final class Transfer extends JobService {
             throws Exception {
         require(current == null, "Er loopt al een download.");
         Task t = new Task(m.getApplicationContext(), m.net, ref, item, tree, key, system);
+        if (m.job != null && m.job.key.equals(key)) {
+            t.expectedSha1 = m.job.expectedSha1;
+            t.romSha1 = m.job.romSha1;
+        }
         current = t;
         if (Build.VERSION.SDK_INT < 34) {
             t.launch();
@@ -162,7 +166,8 @@ public final class Transfer extends JobService {
         final Box.Ref ref;
         final Box.Item file;
         Uri tree;
-        volatile String phase = "Opslaan";
+        volatile String phase = "Downloaden";
+        String expectedSha1 = "", romSha1 = "";
         String result;
         final String key, system, run = UUID.randomUUID().toString();
         String marker;
@@ -200,6 +205,10 @@ public final class Transfer extends JobService {
                     Archives.Saved saved;
                     try (Reply r = box.open(ref, file)) {
                         stream = r;
+                        r.expectedSha1 = !zip && !romSha1.isEmpty() && !Systems.ext(file.name).equals("7z")
+                                ? romSha1
+                                : expectedSha1;
+                        r.romSha1 = romSha1;
                         check();
                         saved = zip ? Archives.unpack(app, tree, file, r, this, system, keep)
                                     : new Archives.Saved(
@@ -213,10 +222,16 @@ public final class Transfer extends JobService {
                             prefs(app)
                                     .edit()
                                     .putString("history",
-                                            "Opgeslagen in " + system + "\n" + saved.name
-                                                    + Main.size(saved.size))
+                                            "Opgeslagen in " + Systems.path(prefs(app), system) + "\n"
+                                                    + saved.name + Main.size(saved.size))
                                     .remove("jobId")
+                                    .remove("jobDigest")
+                                    .remove("jobRomDigest")
                                     .remove("jobWeb")
+                                    .remove("jobNews")
+                                    .remove("jobAuto")
+                                    .remove("jobFile")
+                                    .remove("jobSize")
                                     .remove("jobTitle")
                                     .remove("jobDetail")
                                     .remove("jobSystem")
@@ -258,7 +273,9 @@ public final class Transfer extends JobService {
             CompletableFuture<Integer> answer = new CompletableFuture<>();
             main.post(() -> {
                 Main m = Main.live;
-                if (m == null || !m.active || current != this || cancelled || m.current != null) {
+                if (m == null || !m.active || current != this || cancelled
+                        || m.current != null
+                                && (m.store == null || !m.store.visible() || !m.store.assigned())) {
                     answer.complete(-1);
                     return;
                 }
@@ -340,6 +357,8 @@ public final class Transfer extends JobService {
                 m.toast(failure);
                 return;
             }
+            if (!key.isEmpty())
+                m.local.add(key);
             m.job.clear();
             m.refreshLocal();
             m.toast("Opgeslagen  ·  " + result);
@@ -354,7 +373,7 @@ public final class Transfer extends JobService {
             Notification n =
                     new Notification.Builder(app, CHANNEL)
                             .setSmallIcon(android.R.drawable.stat_sys_download)
-                            .setContentTitle("DuoDeck  ·  Via TorBox")
+                            .setContentTitle("DuoDeck  ·  " + system)
                             .setContentText(phase + "  " + progress + " %")
                             .setContentIntent(view)
                             .setOnlyAlertOnce(true)

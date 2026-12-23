@@ -22,7 +22,7 @@ final class Offline {
     }
     static boolean allowed(String id) {
         return "universal:".equals(id) || "homebrew:".equals(id) || "openemu:".equals(id)
-                || "chip8:".equals(id);
+                || "chip8:".equals(id) || "mojon:".equals(id);
     }
     static String safe(String value, int limit) {
         String s = clean(value, limit);
