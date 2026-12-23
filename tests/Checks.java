@@ -290,6 +290,17 @@ public final class Checks extends Instrumentation {
         ok(device.start().getString("code").equals("123456") && device.redeem("device") == null
                         && device.redeem("device").equals("test"),
                 "device code flow with pending answer");
+        ok(TorBoxSetup.verifyUrl("123456")
+                        .equals("https://torbox.app/oauth/device?app=DuoDeck&code=123456"),
+                "TorBox in-app URL prefills validated 6-digit code on hardcoded host");
+        rejected("invalid TorBox code rejected", () -> TorBoxSetup.verifyUrl("12a456"));
+        Intent tab = TorBoxSetup.inAppIntent("https://torbox.app/oauth/device?app=DuoDeck&code=123456", false);
+        ok(tab.getExtras() != null
+                        && tab.getExtras().containsKey("android.support.customtabs.extra.SESSION")
+                        && Intent.ACTION_VIEW.equals(tab.getAction()),
+                "TorBox login uses an in-app Custom Tab overlay intent");
+        rejected("untrusted TorBox redirect rejected",
+                () -> TorBoxSetup.inAppIntent("https://evil.example/oauth/device?code=123456", false));
         Fake lib = new Fake(result("[" + READY + "]"));
         List<Game> personal = library(new Box(new Net(lib), FAKE).library(true, 100), true);
         ok(personal.size() == 1 && personal.get(0).ref.web && lib.urls.get(0).endsWith("offset=100"),
@@ -798,7 +809,8 @@ public final class Checks extends Instrumentation {
         String history = pref.getString("history", null);
         String testName = "flow-" + UUID.randomUUID() + ".gb";
         String answer = READY.replace("test.gb", testName);
-        Fake f = new Fake(result("{}"), result("{webdownload_id:3}"), result(answer),
+        Fake f = new Fake(result("{code:'123456',device_code:'dev-tok',interval:5,expires_in:600}"),
+                result("{}"), result("{webdownload_id:3}"), result(answer),
                 result("'https://a.tb-cdn.io/test'"), redirect("https://b.tb-cdn.to/file"), bytes("TEST"));
         Main m = (Main) startActivitySync(new Intent(c, Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         try {
@@ -818,8 +830,12 @@ public final class Checks extends Instrumentation {
                 m.net = new Net(f);
                 m.candidate(g, null);
             });
-            awaitUi(() -> m.current != null && m.current.getListView() != null, "choose login");
-            tapChoice(m, 1);
+            awaitUi(() -> m.current != null && m.current.getButton(-3) != null
+                            && m.current.getButton(-1) != null && m.current.getButton(-1).isEnabled(),
+                    "in-app TorBox login wizard ready");
+            ok(f.urls.size() == 1 && f.urls.get(0).contains("user/auth/device/start?app=DuoDeck"),
+                    "TorBox wizard auto-starts device flow");
+            runOnMainSync(() -> m.current.getButton(-3).performClick());
             awaitUi(()
                             -> m.current != null
                             && m.current.getCurrentFocus() instanceof android.widget.EditText,
@@ -832,20 +848,20 @@ public final class Checks extends Instrumentation {
                             -> m.vault.has(Vault.ACCOUNT) && m.current != null
                             && m.current.getButton(-1).getText().toString().equals("Download"),
                     "resume and confirm");
-            ok(f.urls.size() == 1 && f.urls.get(0).contains("user/me"),
+            ok(f.urls.size() == 2 && f.urls.get(1).contains("user/me"),
                     "account linked, choice resumed without automatic submission");
             runOnMainSync(() -> m.current.getButton(-1).performClick());
             awaitUi(()
                             -> m.job != null && m.job.ready != null && m.current != null
                             && m.current.getListView() != null,
                     "file selection");
-            ok(f.urls.size() == 3, "explicit action, then create and status only");
+            ok(f.urls.size() == 4, "explicit action, then create and status only");
             tapChoice(m, 0);
             awaitUi(()
                             -> m.current != null
                             && "Opslaan".contentEquals(m.current.getButton(-1).getText()),
                     "save confirmation");
-            ok(f.urls.size() == 3, "no requestdl before confirming save");
+            ok(f.urls.size() == 4, "no requestdl before confirming save");
             runOnMainSync(() -> m.current.getButton(-1).performClick());
             awaitUi(()
                             -> m.job == null && pref.getString("history", "").contains(testName),
@@ -853,7 +869,7 @@ public final class Checks extends Instrumentation {
             Uri saved = android.provider.DocumentsContract.buildDocumentUriUsingTree(
                     tree, "primary:Documents/DuoDeckTest/" + testName);
             try (InputStream in = c.getContentResolver().openInputStream(saved)) {
-                ok(Arrays.equals(read(in, 10), utf("TEST")) && f.urls.size() == 6 && f.bearers.get(5) == null,
+                ok(Arrays.equals(read(in, 10), utf("TEST")) && f.urls.size() == 7 && f.bearers.get(6) == null,
                         "complete flow, CDN redirect through to SAF readback");
                 ok(Transfer.local(c).contains(g.key()), "saved marker verified against SAF size and name");
             } finally {

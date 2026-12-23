@@ -167,10 +167,14 @@ final class Store {
         loadBlueDetails();
         availability();
     }
+    static Group singleGroup(Game g) {
+        Group grp = new Group();
+        grp.choices.add(g);
+        return grp;
+    }
     void loadBlueDetails() {
         Game target = edition;
-        if (target == null || target.blue == null || target.offline || target.blue.details != null
-                || m.vault.has(Scraper.key(3)))
+        if (target == null || target.blue == null || target.offline || target.blue.details != null)
             return;
         BlueRoms.Offer offer = target.blue;
         m.async(() -> {
@@ -180,12 +184,22 @@ final class Store {
                     if (Main.live != m || m.store != this || edition != target)
                         return;
                     BlueRoms.applyDetails(target, details);
+                    if (!chosen && target.available()) {
+                        selected = target;
+                        chosen = true;
+                    }
                     if (visible() && m.currentGame == target) {
                         android.view.View v = m.current.getWindow().getDecorView().findViewWithTag("summary");
                         if (v instanceof android.widget.TextView && !target.description.isEmpty()) {
                             ((android.widget.TextView) v).setText(target.description);
                             v.setVisibility(android.view.View.VISIBLE);
                         }
+                        SoloPage page = SoloPage.get(dialog);
+                        if (page != null && page.summary != null)
+                            page.summary.update();
+                        if (page != null && page.detail != null)
+                            page.detail.bind();
+                        refresh();
                         Media.redraw(m);
                     }
                 });
@@ -305,7 +319,7 @@ final class Store {
         String system = assigned() ? m.job.system : base.system;
         String where;
         if (!m.vault.has(Vault.ACCOUNT))
-            where = "Eerst je account koppelen";
+            where = "Eenmalig inloggen in DuoDeck · alles gaat automatisch";
         else if (system.equals(Systems.UNKNOWN))
             where = "Kies bij Download het juiste systeem";
         else if (!m.prefs.contains("map." + system) && !m.prefs.contains("map." + Systems.ROOT))
@@ -330,7 +344,9 @@ final class Store {
         if (unsupportedBlue())
             return "Alleen info";
         if (selected != null)
-            return issue.isEmpty() ? "Download" : "Probeer opnieuw";
+            return !issue.isEmpty() ? "Probeer opnieuw"
+                    : !m.vault.has(Vault.ACCOUNT) ? "Inloggen & Download"
+                    : "Download";
         if (pending > 0)
             return "Bestanden zoeken…";
         if (!offers.isEmpty())
@@ -397,8 +413,8 @@ final class Store {
         if (offers.size() > 1)
             return "Andere uitgave   ·   " + offers.size() + "\nBekijk de verschillende bestanden.";
         return "Andere bestanden zoeken\n"
-                + (!tried                          ? "Doorzoek de gekoppelde bronnen."
-                                : missed.isEmpty() ? "Geen andere uitgave gevonden. Probeer opnieuw."
+                + (!tried                          ? "Doorzoek je gekoppelde bronnen."
+                                : missed.isEmpty() ? "Controleer opnieuw op andere uitgaven."
                                                    : "Niet bereikbaar   ·   " + String.join(", ", missed));
     }
     void alternatives() {
@@ -419,7 +435,12 @@ final class Store {
         labels.set(0, state);
         if (alternatives >= 0)
             labels.set(alternatives, other);
-        ((BaseAdapter) dialog.getListView().getAdapter()).notifyDataSetChanged();
+        BaseAdapter base = SoloPage.unwrap(dialog.getListView());
+        if (base != null)
+            base.notifyDataSetChanged();
+        SoloPage page = SoloPage.get(dialog);
+        if (page != null && page.detail != null)
+            page.detail.bind();
         if (m.second != null && m.second.getChildAt(0) instanceof Remote)
             ((Remote) m.second.getChildAt(0)).focus();
         Media.redraw(m);
@@ -442,17 +463,20 @@ final class Store {
         actions.clear();
         action(button() + "\n" + message(), this::primary);
         alternatives = -1;
-        if (chosen && !platformBlocked() && (offers.size() > 1 || hasSources() && !saved())) {
+        boolean pureTouchStore = !m.dual() && !m.controls.pad;
+        if (chosen && !platformBlocked() && (offers.size() > 1 || !pureTouchStore && hasSources() && !saved())) {
             alternatives = labels.size();
             action(otherLabel(), this::alternatives);
         }
-        action((m.stars.contains(base.key()) ? "Verwijder uit favorieten" : "Bewaar als favoriet")
-                        + "\nJe vindt deze titel bij het hartje in de winkel.",
-                () -> {
-                    m.favorite(base);
-                    show();
-                });
-        action("Spelinformatie\nBron, uitgave, bestandsnaam en bestemming", this::info);
+        if (!pureTouchStore) {
+            action((m.stars.contains(base.key()) ? "In favorieten" : "Bewaar als favoriet")
+                            + "\nSnelle toegang via het hartje.",
+                    () -> {
+                        m.favorite(base);
+                        show();
+                    });
+            action("Bestand, map & opties\n" + Systems.path(m.prefs, base.system) + " · ZIP · ScreenScraper", this::info);
+        }
         dialog = m.choices(Scene.displayTitle(edition), edition, labels, Collections.emptySet(),
                 i -> actions.get(i).run(), this::show);
         Scraper.auto(m, edition);
@@ -547,7 +571,12 @@ final class Store {
                     "Sluiten", () -> {});
         } else if (selected != null) {
             if (!m.vault.has(Vault.ACCOUNT)) {
-                m.account(this::show);
+                m.account(() -> {
+                    if (m.store == this) {
+                        show();
+                        primary();
+                    }
+                });
                 return;
             }
             if (base.system.equals(Systems.UNKNOWN)) {
@@ -581,7 +610,7 @@ final class Store {
             return;
         }
         if (!m.prefs.contains("map." + system) && !m.prefs.contains("map." + Systems.ROOT)) {
-            m.afterFolder = () -> m.scanRoot(false, () -> {
+            m.folderGuide(() -> {
                 if (m.store == this) {
                     if (m.platformVisible(system))
                         begin(system);
@@ -589,7 +618,6 @@ final class Store {
                         show();
                 }
             });
-            m.folder(Systems.ROOT);
             return;
         }
         if (selected == null || !selected.available() || selected.unsupported())

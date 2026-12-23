@@ -162,6 +162,41 @@ final class BlueRomsChecks {
                         && "2009-03-17".equals(parsed.date) && GBA_FRESH_TOKEN.equals(parsed.download),
                 "detail page extracts genre, developer, publisher, score, date and fresh token while ignoring comments");
 
+        // Full BlueRoms /game/ page: files, region, languages, revision, emulator, covers, screenshots, related
+        String richHtml = detailPage("Role-playing (RPG)", "Game Freak", "Nintendo", "9.6", "2004-09-16", GBA_FRESH_TOKEN)
+                .replace("</body>",
+                        "<div class=\"panel panel-default\"><div class=\"panel-heading\"><h3>How to Play</h3></div>"
+                        + "<div class=\"panel-body\"><div class=\"emulator-info\">Recommended Emulator: <a href=\"https://mgba.io/\">RetroArch</a> (core: mgba), great accuracy.<br>BIOS info</div></div></div>"
+                        + "<div class=\"panel panel-default\"><div class=\"panel-heading\"><h3>Game Files Information</h3></div>"
+                        + "<div class=\"panel-body\"><strong>Torrent Name:</strong> <br>Pokemon - Emerald Version (USA, Europe) (En,Fr,De,Es,It) (Rev 1)"
+                        + "<strong>Region:</strong> <br>USA"
+                        + "<strong>Files Size:</strong> <br>6.7MiB"
+                        + "<ul class=\"file-list\"><li><span class=\"file-name\">Pokemon - Emerald Version (USA, Europe).zip</span></li></ul></div></div>"
+                        + "<div class=\"panel panel-default\"><div class=\"panel-heading\"><h3>Covers</h3></div>"
+                        + "<div class=\"panel-body\"><img src=\"/static/game/686/imgs/covers/cover1.jpg\">"
+                        + "<img src=\"/static/game/686/imgs/covers/cover2.png\"></div></div>"
+                        + "<div class=\"panel panel-default\"><div class=\"panel-heading\"><h3>Screenshots</h3></div>"
+                        + "<div class=\"panel-body\"><img src=\"/static/game/686/imgs/screenshots/screenshot1.png\">"
+                        + "<img src=\"/static/game/686/imgs/screenshots/screenshot2.jpg\">"
+                        + "<img src=\"/static/game/686/imgs/screenshots/../evil.png\"></div></div>"
+                        + "<div class=\"related-games-heading text-center\"><h3 class=\"related-games-title\">You May Also Like</h3></div>"
+                        + "<div class=\"card\"><div class=\"card-image\"><a href=\"/game/gba/pokemon_ruby\"><img src=\"/static/game/687/imgs/covers/cover1.jpg\"></a></div>"
+                        + "<div class=\"card-body\"><h5 class=\"card-title\"><a href=\"/game/gba/pokemon_ruby\">Pok&#233;mon Ruby</a></h5></div></div>"
+                        + "</body>");
+        BlueRoms.Details rich = BlueRoms.parseDetails(richHtml);
+        t.ok("USA".equals(rich.region) && rich.torrentName.contains("Emerald Version")
+                        && "En, Fr, De, Es, It".equals(rich.languages) && "Rev 1".equals(rich.revision)
+                        && rich.bytes > 7_000_000 && rich.files.size() == 1
+                        && rich.emulator.contains("RetroArch (core: mgba)")
+                        && rich.covers.size() == 2 && rich.screenshots.size() == 2
+                        && rich.related.size() == 1 && "Pokémon Ruby".equals(rich.related.get(0).title)
+                        && "GBA".equals(rich.related.get(0).system),
+                "rich /game/ page extracts region, languages, revision, files, emulator, covers, screenshots and related games");
+        t.ok(BlueRoms.screenshot("https://www.blueroms.ws/static/game/686/imgs/screenshots/screenshot1.png")
+                        && !BlueRoms.screenshot("https://www.blueroms.ws/static/game/686/imgs/screenshots/../evil.png")
+                        && Media.validate("https://www.blueroms.ws/static/game/686/imgs/screenshots/screenshot2.jpg") != null,
+                "only strict BlueRoms screenshot paths pass Media.validate");
+
         // Lazy browse makes zero /download/ requests
         Checks.Fake lazyBrowse = new Checks.Fake(html(search(true,
                 card("gba", "pokemon_emerald_version", "Pokémon Emerald Version", "6.7MiB", GBA_TOKEN))));
@@ -262,6 +297,8 @@ final class BlueRomsChecks {
         BlueRoms.Details d = BlueRoms.details(net, first.blue);
         t.ok(!d.genre.isEmpty() || !d.developer.isEmpty() || !d.publisher.isEmpty() || !d.score.isEmpty(),
                 "LIVE BlueRoms: public /game/ page exposes metadata without visiting /download/");
+        t.ok(!d.region.isEmpty() || !d.files.isEmpty() || !d.screenshots.isEmpty(),
+                "LIVE BlueRoms: public /game/ page exposes region, files or screenshots");
         if (!first.picture.isEmpty()) {
             try (Reply cover = Net.HTTPS.send(Media.validate(first.picture), null, null, null)) {
                 t.ok(Media.decode(cover).getWidth() > 30, "LIVE BlueRoms: public cover image decodes cleanly");

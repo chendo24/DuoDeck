@@ -100,13 +100,13 @@ final class DeckView extends FrameLayout {
         float ratio = width / height;
         cols = ratio > 1.55f ? 6 : ratio > 1.14f ? 5 : 4;
         lines = ratio < .87f ? 4 : ratio > 1.73f ? 2 : 3;
-        float fieldH = height - 119;
+        float fieldH = height - 124;
         step = Math.min((width - 30) / cols, fieldH / lines);
         side = step * .782f;
         pad = (fieldH - step * lines) * .5f;
         top = 50 + pad;
         left = (width - step * cols) / 2;
-        dockY = height - 32;
+        dockY = height - 34;
         dockStep = Math.min(70, (width - 106) / tools.length);
         dockLeft = (width - dockStep * (tools.length - 1)) * .5f;
         first = page() * per();
@@ -116,7 +116,8 @@ final class DeckView extends FrameLayout {
         if (mode < 0)
             return;
         setBackgroundColor(panel);
-        if (mode == 0 && solo.narrow && solo.spacious != solo.shortShelf(oldW, oldH))
+        if (mode == 0 && (solo.narrow && solo.spacious != solo.shortShelf(oldW, oldH)
+                || solo.scroll && solo.setupVisible != solo.showSetupBar()))
             solo.measure(oldW, oldH);
         first = page() * per();
         if (mode == 2 && known != m.rows) {
@@ -136,7 +137,7 @@ final class DeckView extends FrameLayout {
     }
     void status() {
         if (grid() && hasBanner != !m.banner().isEmpty())
-            buttons();
+            refresh();
         invalidate();
     }
     void selection(boolean scroll) {
@@ -245,13 +246,13 @@ final class DeckView extends FrameLayout {
         }
         for (int i = 0; i < tools.length; i++) {
             int action = i;
-            gridHit(dockLeft + (i - .5f) * dockStep, dockY - 26, dockStep, 52, names[i], () -> {
+            gridHit(dockLeft + (i - .5f) * dockStep, dockY - 29, dockStep, 58, names[i], () -> {
                 m.focus = -1;
                 m.tool(action);
             });
         }
-        gridHit(0, dockY - 28, dockLeft - dockStep * .5f, 56, "Vorige pagina", () -> m.pageBy(-1));
-        gridHit(width - dockLeft + dockStep * .5f, dockY - 28, dockLeft - dockStep * .5f, 56,
+        gridHit(0, dockY - 29, dockLeft - dockStep * .5f, 58, "Vorige pagina", () -> m.pageBy(-1));
+        gridHit(width - dockLeft + dockStep * .5f, dockY - 29, dockLeft - dockStep * .5f, 58,
                 "Volgende pagina", () -> m.pageBy(1));
     }
     String label(Game g) {
@@ -334,14 +335,21 @@ final class DeckView extends FrameLayout {
             return;
         // Full-bleed edge-to-edge background covering cutout and gesture areas with zero letterbox bars.
         int fullW = getWidth(), fullH = getHeight();
-        if (mode == 0)
-            c.drawRect(0, 0, fullW, fullH, gradient(0, 0, fullW * .45f, fullH,
-                    night ? 0xff0e121b : 0xfff5f3ee,
-                    night ? 0xff141926 : 0xffeae7df));
-        else if (mode == 1)
+        if (mode == 0) {
+            c.drawRect(0, 0, fullW, fullH, gradient(0, 0, fullW * .35f, fullH,
+                    night ? 0xff090c14 : 0xfff3f0e8,
+                    night ? 0xff0f1524 : 0xffe9e4d9));
+            float bandH = getPaddingTop() + solo.target * scale;
+            c.drawRect(0, 0, fullW, bandH, gradient(0, 0, fullW, bandH,
+                    night ? 0xff121828 : 0xffe60012,
+                    night ? 0xff0d1220 : 0xffc8001d));
+            scanlines(c, 0, 0, fullW, bandH, Math.max(3f, 2.5f * scale), 0x16000000);
+            float sh = Math.max(3f, 2.4f * scale);
+            famicomStripe(c, 0, bandH - sh, fullW, sh);
+        } else if (mode == 1)
             Showcase.backdrop(c, m.game(), fullW, fullH, fullW < fullH * 1.28f);
         else
-            c.drawColor(night ? 0xff0e121b : 0xfff5f3ee);
+            c.drawColor(night ? 0xff090c14 : 0xfff3f0e8);
         c.save();
         c.translate(getPaddingLeft(), getPaddingTop());
         if (m.dual() && m.current != null && m.current.isShowing()) {
@@ -370,20 +378,20 @@ final class DeckView extends FrameLayout {
     void paintGrid(Canvas c) {
         int a = accent(m.game());
         c.drawRect(0, 0, width, height,
-                gradient(0, 0, width * .65f, height,
-                        night ? mix(0xff0e121b, a, .09f) : mix(0xfff5f3ee, a, .05f),
-                        night ? 0xff131926 : 0xffeceae3));
-        Paint dots = fill(night ? 0x109ea9bf : 0x0d1c2434);
-        for (int y = 4; y < height; y += 11)
-            for (int x = 5; x < width; x += 11) c.drawCircle(x, y, .72f, dots);
-        Paint bubble = fill(night ? 0x06ffffff : 0x45ffffff);
-        c.drawCircle(-8, height + 23, 123, bubble);
-        c.drawCircle(width + 52, -50, 182, bubble);
+                gradient(0, 0, width * .5f, height,
+                        night ? mix(0xff090c14, a, .10f) : 0xfff3f0e8,
+                        night ? 0xff0f1524 : 0xffe9e4d9));
+        // Clean crimson / obsidian top strip with CRT scanlines & Super Famicom 4-color stripe
+        c.drawRect(0, 0, width, 49, gradient(0, 0, width, 49,
+                night ? 0xff121828 : 0xffe60012,
+                night ? 0xff0d1220 : 0xffc8001d));
+        scanlines(c, 0, 0, width, 49, 3f, 0x16000000);
+        famicomStripe(c, 0, 46.5f, width, 2.5f);
         String banner = m.banner();
         RectF filterBox = new RectF(14, 9, 205, 40);
-        shadow(c, filterBox, 16, 1.5f, night ? 0x40000000 : 0x181c2434);
-        c.drawRoundRect(filterBox, 16, 16, fill(surface));
-        stroke(c, filterBox, 16, 1f, border);
+        c.drawRoundRect(filterBox, 12, 12, fill(night ? 0xff1b2438 : WHITE));
+        if (night)
+            stroke(c, filterBox, 12, 1f, 0xff2b3854);
         if (m.controls.pad) {
             keycap(c, "L", 32, 24.5f);
             keycap(c, "R", 187, 24.5f);
@@ -393,9 +401,9 @@ final class DeckView extends FrameLayout {
         if (!banner.isEmpty()) {
             boolean err = !m.errors.isEmpty() && m.job == null && m.notice.isEmpty();
             RectF statusBox = new RectF(216, 8, width - 11, 41);
-            c.drawRoundRect(statusBox, 17, 17,
-                    fill(err ? (night ? 0xff42281a : 0xfffff4d7) : surface));
-            stroke(c, statusBox, 17, 1f, err ? (night ? 0xffb45309 : 0xfff59e0b) : border);
+            c.drawRoundRect(statusBox, 12, 12,
+                    fill(err ? (night ? 0xff42281a : 0xfffff4d7) : (night ? 0xff1b2438 : WHITE)));
+            stroke(c, statusBox, 12, 1f, err ? (night ? 0xffb45309 : 0xfff59e0b) : (night ? 0xff2b3854 : 0x33ffffff));
             icon(c, m.job == null ? "info" : "download", 233, 24.5f, 17,
                     err ? (night ? 0xfffcd34d : 0xff92400e) : tint);
             text(c, banner, 248, Transfer.current == null ? 24.5f : 21, 12.5f, width - 270, ink, bold, false);
@@ -407,8 +415,7 @@ final class DeckView extends FrameLayout {
         } else {
             if (!m.query.isEmpty()) {
                 RectF qBox = new RectF(216, 9, width - 11, 40);
-                c.drawRoundRect(qBox, 16, 16, fill(surface));
-                stroke(c, qBox, 16, 1f, border);
+                c.drawRoundRect(qBox, 12, 12, fill(night ? 0xff1b2438 : WHITE));
                 icon(c, "search", 233, 24.5f, 15, tint);
                 text(c, m.query, 248, 24.5f, 13.5f, width - 368, ink, bold, false);
                 text(c, m.rows.size() + (m.rows.size() == 1 ? " spel" : " spellen"), width - 82, 24.5f,
@@ -422,9 +429,9 @@ final class DeckView extends FrameLayout {
             } else {
                 // 1-tap Search pill on dual-screen bottom bar
                 RectF searchBtn = new RectF(214, 9, 250, 40);
-                c.drawRoundRect(searchBtn, 16, 16, fill(surface));
-                stroke(c, searchBtn, 16, 1f, border);
-                icon(c, "search", 232, 24.5f, 15, tint);
+                c.drawRoundRect(searchBtn, 12, 12, fill(night ? 0xff1b2438 : 0x26ffffff));
+                stroke(c, searchBtn, 12, 1f, night ? 0xff2b3854 : 0x44ffffff);
+                icon(c, "search", 232, 24.5f, 15, night ? tint : WHITE);
                 int total = m.rows.size();
                 int pages = (total + per() - 1) / per();
                 String note = String.format(java.util.Locale.forLanguageTag("nl-NL"), "%,d", total)
@@ -432,8 +439,13 @@ final class DeckView extends FrameLayout {
                         + (pages > 1 ? "   ·   " + (page() + 1) + " / " + pages
                                 + (m.canLoadMoreBlue() ? " +" : "")
                                 : m.canLoadMoreBlue() ? " +" : "");
-                text(c, note, (width + 148) / 2, 24.5f, 12.2f, width - 365, soft, bold, true);
-                sourcePill(c, width - 62, 24.5f, 92);
+                text(c, note, (width + 148) / 2, 24.5f, 12.2f, width - 365,
+                        night ? soft : 0xe6ffffff, bold, true);
+                RectF srcPill = new RectF(width - 108, 9, width - 16, 40);
+                c.drawRoundRect(srcPill, 12, 12, fill(night ? 0xff2d141d : 0x26ffffff));
+                stroke(c, srcPill, 12, 1f, night ? 0xff7f2330 : 0x44ffffff);
+                icon(c, "add", width - 92, 24.5f, 14, WHITE);
+                text(c, "Bronnen", width - 55, 24.5f, 12, 62, WHITE, black, true);
             }
         }
         for (int i = first; i < Math.min(m.rows.size(), first + per()); i++) {
@@ -443,11 +455,11 @@ final class DeckView extends FrameLayout {
             boolean hot = m.focus < 0 && m.index == i;
             float s = side * (hot ? 1.027f : 1);
             RectF dst = new RectF(x - s / 2, y - s / 2, x + s / 2, y + s / 2);
-            float r = s * .215f;
+            float r = s * .14f;
             if (hot)
                 ring(c, dst, r);
             else {
-                shadow(c, dst, r, 2.2f, night ? 0x60000000 : 0x2a1c2434);
+                shadow(c, dst, r, 2.2f, night ? 0x60000000 : 0x240f172a);
                 RectF frame = new RectF(dst);
                 frame.inset(-1.2f, -1.2f);
                 c.drawRoundRect(frame, r + 1.2f, r + 1.2f, fill(border));
@@ -549,32 +561,27 @@ final class DeckView extends FrameLayout {
     }
     void dock(Canvas c) {
         float y = dockY, x = dockLeft;
-        float size = Math.min(28, dockStep * .51f);
-        RectF box = new RectF(x - dockStep * .52f, y - 25, width - x + dockStep * .52f, y + 26);
-        shadow(c, box, 24, 2.5f, night ? 0x55000000 : 0x221c2434);
-        c.drawRoundRect(box, 24, 24, fill(surface));
-        stroke(c, box, 24, 1f, border);
+        RectF box = new RectF(x - dockStep * .52f, y - 28, width - x + dockStep * .52f, y + 28);
+        shadow(c, box, 16, 2.5f, night ? 0x65000000 : 0x1e0f172a);
+        c.drawRoundRect(box, 16, 16, fill(surface));
+        stroke(c, box, 16, 1f, border);
         for (int i = 0; i < tools.length; i++) {
             boolean hot = m.focus == i;
             boolean activeSection = i == 0 && m.filter.equals("Alles") && m.query.isEmpty()
                     || i == 1 && Systems.entries.containsKey(m.filter)
                     || i == 2 && m.filter.equals("★");
-            float mid = y - 6;
-            float s = size * (hot ? 1.06f : 1);
-            RectF dst = new RectF(x - s / 2, mid - s / 2, x + s / 2, mid + s / 2);
-            if (hot)
-                ring(c, dst, s / 2);
-            int color = night && i == 4 ? 0xff4f6282 : colors[i];
-            c.drawCircle(x, mid + 1, s / 2, fill(mix(color, NAVY, .28f)));
-            c.drawCircle(x, mid - 1, s / 2,
-                    gradient(x, mid - s / 2, x, mid + s / 2, mix(color, WHITE, .14f), color));
-            icon(c, tools[i], x, mid - 1, s * .57f, WHITE);
+            if (hot || activeSection) {
+                RectF ind = new RectF(x - 23, y - 21, x + 23, y + 3);
+                c.drawRoundRect(ind, 12, 12, fill(night ? 0xff36141e : 0xfffde8ea));
+                if (hot)
+                    stroke(c, ind, 12, 1.8f, SEA);
+            }
+            int fg = hot || activeSection ? tint : soft;
+            icon(c, tools[i], x, y - 9, 20f, fg);
             if (i == 3 && m.job != null)
-                c.drawCircle(x + 12, mid - 11, 5, fill(GOLD));
-            text(c, names[i], x, y + 16, 10.1f, dockStep - 3,
-                    hot || activeSection ? tint : ink, hot || activeSection ? black : bold, true);
-            if (activeSection)
-                pill(c, x - 11, y + 22.5f, 22, 2.5f, 2, tint);
+                c.drawCircle(x + 12, y - 16, 4.5f, fill(GOLD));
+            text(c, names[i], x, y + 15, 11f, dockStep - 4,
+                    fg, hot || activeSection ? black : bold, true);
             x += dockStep;
         }
         float room = dockLeft - dockStep * .55f, leftX = room * .50f;
@@ -608,7 +615,7 @@ final class DeckView extends FrameLayout {
             float at = width / 2 - Math.min(total, 7) * 5f + 5;
             int idx = page() - Math.max(0, Math.min(total - 7, page() - 3));
             for (int i = 0; i < Math.min(total, 7); i++, at += 10)
-                c.drawCircle(at, y - 33, i == idx ? 3.2f : 2.1f,
+                c.drawCircle(at, y - 36, i == idx ? 3.2f : 2.1f,
                         fill(i == idx ? tint : night ? 0xff495670 : 0xffbdb7aa));
         }
     }

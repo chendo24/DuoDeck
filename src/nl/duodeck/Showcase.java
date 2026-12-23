@@ -10,14 +10,10 @@ final class Showcase {
     static void backdrop(Canvas c, Game g, float w, float h, boolean slim) {
         int a = accent(g);
         c.drawRect(0, 0, w, h,
-                gradient(0, 0, w, h, night ? mix(0xff0e121b, a, .10f) : 0xfff5f3ee,
-                        night ? mix(0xff141926, a, .18f) : mix(WHITE, a, .14f)));
+                gradient(0, 0, w, h, night ? mix(0xff090c14, a, .12f) : 0xfff2f4f8,
+                        night ? mix(0xff0f1524, a, .22f) : mix(WHITE, a, .12f)));
         c.drawCircle(w * .94f, h * .82f, w * .52f,
-                fill(night ? mix(0xff141926, a, .22f) : mix(0xfff5f3ee, a, .22f)));
-        c.drawCircle(w * .80f, h * .08f, w * .26f, fill(night ? 0x0affffff : 0x55ffffff));
-        Paint dots = fill(night ? 0x109ea9bf : 0x0c1c2434);
-        for (int x = 5; x < w; x += 11)
-            for (int y = 3; y < h; y += 11) c.drawCircle(x, y, .72f, dots);
+                fill(night ? mix(0xff121828, a, .22f) : mix(0xffe9edf5, a, .18f)));
     }
     static String cleanSummary(Game g, String summary) {
         if (summary == null || summary.isEmpty() || g.blue == null)
@@ -140,13 +136,14 @@ final class Showcase {
         c.restore();
         cursorY += titleBlock.getHeight() + 14;
 
-        // Compact metadata chip row (Score in gold pixel font + file size)
+        // Compact metadata chip row (Score in gold pixel font + file size + region)
         String rawScore = g.blue == null ? ""
                 : (g.blue.details != null && !g.blue.details.score.isEmpty()
                         ? g.blue.details.score
                         : g.blue.score);
         String score = formatBadgeScore(rawScore);
         String sizeLabel = Main.size(g.bytes).replaceFirst("^[\\s·]+", "");
+        String regionLabel = g.region.equals("—") ? "" : g.region;
         float chipX = leftEdge;
         if (!score.isEmpty()) {
             chipX += drawChip(c, score, chipX, cursorY + 11, 24,
@@ -158,7 +155,11 @@ final class Showcase {
             chipX += drawChip(c, sizeLabel, chipX, cursorY + 11, 24,
                     button, border, ink, bold, false) + 8;
         }
-        if (!score.isEmpty() || !sizeLabel.isEmpty())
+        if (!regionLabel.isEmpty() && chipX + 54 < leftEdge + width) {
+            chipX += drawChip(c, regionLabel, chipX, cursorY + 11, 24,
+                    surface, border, soft, bold, false) + 8;
+        }
+        if (!score.isEmpty() || !sizeLabel.isEmpty() || !regionLabel.isEmpty())
             cursorY += 34;
 
         Scraper.Match info = Scraper.info(g);
@@ -209,6 +210,9 @@ final class Showcase {
             c.restore();
         }
         String file = detail ? m.store.fileLine() : g.file;
+        if (file.isEmpty() && g.blue != null && g.blue.details != null && !g.blue.details.files.isEmpty())
+            file = g.blue.details.files.size() == 1 ? g.blue.details.files.get(0)
+                    : g.blue.details.files.size() + " bestanden · " + g.blue.details.files.get(0);
         if (!file.isEmpty() && (!g.guide || detail))
             text(c, file, leftEdge, h * .93f, 12, width, soft, bold, false);
 

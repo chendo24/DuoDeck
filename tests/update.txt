@@ -11,13 +11,15 @@ DuoDeck release-installaties op Android 16 AVD
 2.6.1 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 2.6.2 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 2.6.3 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+2.7.0 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 
-Definitieve build 2.6.3:
-SHA-256 van dist/DuoDeck.apk  6c5ccc4c896f0707b236ea65ee12c9e8600939af0fefe2a5c97ed50bff6b3f6d
-Android 16 via adb install -r  versionName 2.6.3  versionCode 15  (353.131 bytes)
+Definitieve build 2.7.0:
+SHA-256 van dist/DuoDeck.apk  50e452b96c06b2d93f06639058882202ea758810f8a2547df2216ecc5dabae83
+Android 16 via adb install -r  versionName 2.7.0  versionCode 16  (369.539 bytes)
 De op Deck36 (emulator-5676) en DuoSolo26 (emulator-5680) teruggelezen base.apk-bestanden zijn bytegelijk aan dist/DuoDeck.apk.
 Uitlijning 16 KiB (zipalign -c -P 16 -v 4) en APK Signature Scheme v3 gecontroleerd.
-Live anonieme tokenloze GitHub-OTA-check (PASS 369) op Deck36 geslaagd tegen publieke release v2.6.2 (SHA-256 + certificaat match).
+Live anonieme tokenloze GitHub-OTA-check (PASS 376) op Deck36 geslaagd tegen publieke release v2.6.3 (SHA-256 + certificaat match).
+Vijf live BlueRoms-checks (PASS 371-375) incl. regio, bestanden en schermafbeeldingen geslaagd.
 
 PackageInstaller OTA-verificatie (eerdere 2.6.1-kandidaat):
 Op DeckPack22 (emulator-5678) zijn de echte Android PackageInstaller-updates 2.6 -> 2.6.1 en 2.5 -> 2.6.1 (incl. bronmigratie vanaf Startpakket) geslaagd met exacte SHA-256-readback (Match=True) op de eerdere 2.6.1-kandidaat a43744586622671fc42a2c5f919bfac5d786b2e98f4ca87026f81c1739333413 (vóór de laatste Showcase/BlueRoms-tekstopmaak en de Nintendo eShop Classic UI-/lettertype-update).

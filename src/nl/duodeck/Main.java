@@ -64,7 +64,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     Job job;
     Store store;
     Set<String> local = new HashSet<>();
-    Runnable afterNotifications;
+    Runnable afterNotifications, authResume;
     void refreshLocal() {
         Context app = getApplicationContext();
         Transfer.io.execute(() -> {
@@ -385,6 +385,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         sync();
         if (job != null)
             job.resume();
+        if (authResume != null)
+            authResume.run();
     }
     @Override
     public void onPause() {
@@ -405,6 +407,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             live = null;
         generation++;
         authGeneration++;
+        authResume = null;
         if (current != null)
             current.dismiss();
         disconnect();
@@ -791,7 +794,33 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         FrameLayout wrap = new FrameLayout(this);
         int margin = (int) (getResources().getDisplayMetrics().density * 20);
         wrap.setPadding(margin, 0, margin, 0);
-        wrap.addView(edit, -1, -2);
+        if (secret && !dual()) {
+            LinearLayout fieldRow = sheets.line(false);
+            fieldRow.addView(edit, new LinearLayout.LayoutParams(0, -2, 1));
+            TextView paste = sheets.label("Plakken", Scene.black, 14, Scene.WHITE);
+            paste.setGravity(Gravity.CENTER);
+            paste.setBackground(sheets.shape(Scene.SEA, 14, 0));
+            paste.setPadding(sheets.dp(16), 0, sheets.dp(16), 0);
+            paste.setMinHeight(sheets.dp(48));
+            paste.setMinimumHeight(sheets.dp(48));
+            paste.setFocusable(false);
+            paste.setOnClickListener(v -> {
+                android.content.ClipboardManager cm = getSystemService(android.content.ClipboardManager.class);
+                ClipData clip = cm == null ? null : cm.getPrimaryClip();
+                CharSequence raw = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getText();
+                if (raw != null && raw.length() <= 8192) {
+                    edit.setText(raw.toString().trim());
+                    edit.setSelection(edit.length());
+                } else
+                    toast("Klembord is leeg.");
+            });
+            LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, -2);
+            pp.leftMargin = sheets.dp(8);
+            fieldRow.addView(paste, pp);
+            wrap.addView(fieldRow, -1, -2);
+        } else {
+            wrap.addView(edit, -1, -2);
+        }
         String button = title.startsWith("Zoek") ? "Zoeken"
                 : title.startsWith("Plak")       ? "Controleren"
                 : secret && title.startsWith("Koppel ") ? "Koppelen"
@@ -822,14 +851,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void welcome() {
         greeting = show(
                 dialog("Welkom bij DuoDeck")
-                        .setMessage("BlueRoms staat klaar als hoofdwinkel. No-Intro en Redump vullen "
-                                + "ontbrekende titels aan.\n\n"
-                                + "Koppel je TorBox-account en kies je ROM-hoofdmap bij Instellingen. "
+                        .setMessage("Kies je favoriete retrospellen uit BlueRoms. Log één keer in bij TorBox "
+                                + "en DuoDeck regelt de rest automatisch.\n\n"
                                 + "Download alleen spellen die je mag gebruiken.")
                         .setPositiveButton("Verder", (d, i) -> prefs.edit().putBoolean("introDone", true).apply())
-                        .setNeutralButton("Integraties", (d, i) -> {
+                        .setNeutralButton("TorBox koppelen", (d, i) -> {
                             prefs.edit().putBoolean("introDone", true).apply();
-                            links.menu();
+                            TorBoxSetup.open(this, null);
                         }),
                 false);
     }
@@ -1909,19 +1937,18 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void account() {
         account(null);
     }
+    void folderGuide(Runnable after) {
+        confirm("Kies je spellenmap",
+                "Selecteer de map waar je spellen opgeslagen worden (bijvoorbeeld je ES-DE-map 'ROMs'). "
+                        + "DuoDeck zet elk spel daarna automatisch in de juiste consolemap.",
+                "Map kiezen", () -> {
+                    afterFolder = () -> scanRoot(true, after);
+                    folder(Systems.ROOT);
+                });
+    }
     void account(Runnable onLinked) {
         if (!vault.has(Vault.ACCOUNT)) {
-            menu("TorBox koppelen", Arrays.asList(
-                    "Met apparaatcode\nBevestig de code op je telefoon bij tor.box/link.",
-                    "Persoonlijke API-sleutel invoeren\nDe sleutel blijft versleuteld op dit apparaat."),
-                    i -> {
-                        int id = ++authGeneration;
-                        if (i == 0)
-                            doWork(() -> new Box(net, null).start(), j -> device(j, id, onLinked));
-                        else
-                            input("Persoonlijke TorBox-sleutel", "", "Alleen voor api.torbox.app", true,
-                                    v -> connect(v, id, onLinked));
-                    });
+            TorBoxSetup.open(this, onLinked);
             return;
         }
         menu("TorBox   ·   " + links.status(),
@@ -2024,9 +2051,18 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 return;
             vault.put(Vault.ACCOUNT, key);
             links.account(ok);
-            toast("TorBox gekoppeld");
+            toast("TorBox gekoppeld ✓");
+            if (primary != null)
+                primary.refresh();
             if (onLinked != null) {
                 onLinked.run();
+                return;
+            }
+            if (!prefs.contains("map." + Systems.ROOT)) {
+                confirm("TorBox gekoppeld! ✓",
+                        "Je account (" + ok.name()
+                                + ") is klaar. Wil je nu meteen je ROMs-map kiezen zodat je direct spellen kunt downloaden?",
+                        "Kies ROM-map", () -> folderGuide(null));
                 return;
             }
             confirm("Mijn TorBox", "Ook je eigen beschikbare spelbestanden tussen de resultaten tonen?",

@@ -259,8 +259,10 @@ final class Remote extends FrameLayout {
             header.setText(Main.live.nav.trail(Main.live.nav.page, true));
             String title = Main.live.currentTitle;
             TextView mid = label(title.startsWith("Zoek") ? "Voer je zoekopdracht in."
+                            : title.contains("TorBox")
+                            ? "Tik op Inloggen met TorBox om direct op dit apparaat te koppelen."
                             : title.equals("Welkom bij DuoDeck")
-                            ? "BlueRoms staat klaar. Koppel je account bij Integraties."
+                            ? "BlueRoms staat klaar. Log één keer in bij TorBox."
                             : title.equals("Bronnen controleren") || title.equals("BlueRoms")
                             ? "Je voegt alleen de lijst toe. Een spel download je zelf vanuit de winkel."
                             : title.startsWith("Lokaal") ? "Controleer de map en bestandsnaam boven."

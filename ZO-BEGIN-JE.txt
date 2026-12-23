@@ -1,4 +1,4 @@
-DuoDeck 2.6.3   •   Android en Retroid Pocket Duo
+DuoDeck 2.7.0   •   Android en Retroid Pocket Duo
 
 Installeer dist/DuoDeck.apk over je bestaande versie. Zo behoud je al je
 mappen, koppelingen, eigen indexers en favorieten.
@@ -9,26 +9,29 @@ met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
 de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
 Of kopieer dist/DuoDeck.apk via USB naar Downloads en open hem.
 
-Nieuw in 2.6.3
-- Echt schermvullend (edge-to-edge) zonder witte balken boven of onder.
-- Grotere 2-koloms spelkaarten op staande telefoons.
-- Vaste rode Home-knop linksonder op elke weergave om direct terug te
-  keren naar Alle spellen.
-- Vaste Zoeken-knop bovenin plus horizontale consolebalk (Alle, A-Z,
-  consoles in eigen kleur en Meer...).
+Nieuw in 2.7.0
+- Volledige retro winkel-UI met CRT-scanlines, Super Famicom-kleurstreep
+  en donkere console-artbays met cartridge-bevel.
+- Eén uniform retro lettertype (Chakra Petch) door de hele app heen.
+- Consistente knoppen (48dp hoog, 14dp afronding), brede 48dp
+  "Log in bij TorBox"-balk en Material Design 3 navigatiebalk (80dp).
+- Uitgebreide spelpagina met Hero Band, grote Download-knop, Highlights,
+  veegbare schermafbeeldingen + lightbox, specificatietabel, emulator-tip
+  en "Meer op <Platform>"-carrousel.
+- 100% op je eigen apparaat inloggen bij TorBox (geen QR-code!): opent
+  direct in DuoDeck met vooringevulde code en keert vanzelf terug.
 
-Inbegrepen sinds 2.6.1 / 2.6.2
+Inbegrepen sinds 2.6.1 / 2.6.3
+- Echt schermvullend (edge-to-edge) met 2 ruime kolommen op telefoon,
+  vaste Home-knop, Zoeken bovenin en horizontale consolebalk (ChipBar).
 - In-app updates werken direct zonder GitHub-token via Instellingen >
   Updates > Controleren op updates (chendo24/DuoDeck is openbaar).
-  Een eigen GitHub-token is alleen nog optioneel bij een API-limiet.
 - BlueRoms staat standaard klaar als hoofdwinkel (zonder API-sleutel) met
   hoezen, scores, releasedatums en automatische /game/-spelinformatie.
 - No-Intro en Redump vullen onder Systemen ontbrekende titels aan zonder
   duplicaten.
 - Zichtbare platformen volgt automatisch de directe ES-DE-submappen in je
   gekozen ROMs-hoofdmap. Switch 2 en PS5 blijven informatief (Alleen info).
-- Nieuwe Nintendo eShop Classic interface met OLED-donker thema,
-  consolekleuren, pixel-badges en Fredoka + Silkscreen lettertypen.
 - Startpakket, Homebrew Plus en Magnetbronnen zijn verwijderd. Eigen
   Torznab-, Newznab- en Prowlarr-bronnen blijven onder Integraties staan.
 

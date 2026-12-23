@@ -36,7 +36,7 @@ final class ChipBar extends HorizontalScrollView {
     GradientDrawable pill(int bg, int strokeCol) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(bg);
-        d.setCornerRadius(dp(19));
+        d.setCornerRadius(dp(14));
         if (strokeCol != 0)
             d.setStroke(dp(1.2f), strokeCol);
         return d;
@@ -67,20 +67,21 @@ final class ChipBar extends HorizontalScrollView {
         View activeView = null;
 
         boolean homeActive = "Alles".equals(m.filter) && m.query.isEmpty();
-        TextView all = chip("Alle", "Alle spellen", homeActive, SEA, m::goHome);
+        TextView all = chip("Alle", "Alle spellen", homeActive, SEA, 0, m::goHome);
         strip.addView(all, chipLp());
         if (homeActive)
             activeView = all;
 
         if (letters) {
-            TextView az = chip("A–Z", "Ga naar letter", false, NAVY, m.browser::letters);
+            TextView az = chip("A–Z", "Ga naar letter", false, NAVY, 0, m.browser::letters);
             strip.addView(az, chipLp());
         }
 
         for (String code : shown) {
             boolean active = code.equals(m.filter);
             String shortLabel = shortCode(code);
-            TextView c = chip(shortLabel, Systems.label(code), active, systemColor(code),
+            int sysCol = systemColor(code);
+            TextView c = chip(shortLabel, Systems.label(code), active, sysCol, sysCol,
                     () -> m.browser.enter(code));
             strip.addView(c, chipLp());
             if (active)
@@ -88,7 +89,7 @@ final class ChipBar extends HorizontalScrollView {
         }
 
         if (visible.size() > shown.size() || visible.size() > 0) {
-            TextView more = chip("Meer…", "Alle systemen", false, NAVY, () -> m.platforms.browse(""));
+            TextView more = chip("Meer…", "Alle systemen", false, NAVY, 0, () -> m.platforms.browse(""));
             strip.addView(more, chipLp());
         }
 
@@ -103,22 +104,31 @@ final class ChipBar extends HorizontalScrollView {
     }
 
     LinearLayout.LayoutParams chipLp() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(36));
-        lp.setMargins(dp(3), 0, dp(3), 0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(40));
+        lp.setMargins(dp(4), 0, dp(4), 0);
         return lp;
     }
 
-    TextView chip(String label, String desc, boolean active, int color, Runnable action) {
+    TextView chip(String label, String desc, boolean active, int color, int dotColor, Runnable action) {
         TextView tv = new TextView(getContext());
         tv.setText(label);
         tv.setContentDescription(desc);
-        tv.setTypeface(black);
+        tv.setTypeface(active ? black : bold);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         tv.setIncludeFontPadding(false);
         tv.setGravity(Gravity.CENTER);
         tv.setSingleLine(true);
         tv.setPadding(dp(14), 0, dp(14), 0);
-        tv.setMinWidth(dp(48));
+        if (!active && dotColor != 0) {
+            GradientDrawable dot = new GradientDrawable();
+            dot.setShape(GradientDrawable.OVAL);
+            dot.setColor(dotColor);
+            dot.setSize(dp(8), dp(8));
+            tv.setCompoundDrawablesRelativeWithIntrinsicBounds(dot, null, null, null);
+            tv.setCompoundDrawablePadding(dp(7));
+            tv.setPadding(dp(12), 0, dp(14), 0);
+        }
+        tv.setMinWidth(dp(56));
         tv.setTextColor(active ? WHITE : ink);
         tv.setBackground(pill(active ? color : surface, active ? 0 : border));
         tv.setFocusable(false);

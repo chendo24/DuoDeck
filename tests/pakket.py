@@ -1,4 +1,4 @@
-"""Verify DuoDeck 2.6.1 assets, ES-DE mappings, APK checksum and removal of retired bundles."""
+"""Verify DuoDeck 2.7.0 assets, ES-DE mappings, APK checksum and removal of retired bundles."""
 import hashlib
 from pathlib import Path
 import re
@@ -18,13 +18,19 @@ RETIRED = (
     "assets/nunito-OFL.txt",
     "assets/lilitaone.ttf",
     "assets/lilitaone-OFL.txt",
+    "assets/fredoka.ttf",
+    "assets/fredoka-OFL.txt",
+    "assets/pixelifysans.ttf",
+    "assets/pixelifysans-OFL.txt",
+    "assets/silkscreen.ttf",
+    "assets/silkscreen-OFL.txt",
 )
 
 REQUIRED_FONTS = (
-    "assets/fredoka.ttf",
-    "assets/fredoka-OFL.txt",
-    "assets/silkscreen.ttf",
-    "assets/silkscreen-OFL.txt",
+    "assets/chakrapetch-medium.ttf",
+    "assets/chakrapetch-semibold.ttf",
+    "assets/chakrapetch-bold.ttf",
+    "assets/chakrapetch-OFL.txt",
 )
 
 platforms = (ASSETS / "platforms.txt").read_text(encoding="utf-8").splitlines()
@@ -58,5 +64,5 @@ if apk.exists():
 
 manifest = (ROOT / "AndroidManifest.xml").read_text(encoding="utf-8")
 assert "duodeck://packs" not in manifest, "retired deep link still in AndroidManifest.xml"
-assert 'versionName="2.6.3"' in manifest and 'versionCode="15"' in manifest
-print("OK DuoDeck 2.6.3 | 115 platforms | 101 ES-DE | 85 DAT indexes | zero retired bundles")
+assert 'versionName="2.7.0"' in manifest and 'versionCode="16"' in manifest
+print("OK DuoDeck 2.7.0 | 115 platforms | 101 ES-DE | 85 DAT indexes | zero retired bundles")

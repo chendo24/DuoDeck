@@ -1,5 +1,20 @@
 # Onderzoek DuoDeck
 
+## Versie 2.7.0
+
+### Retro game-store redesign, uniforme typografie & Material Design 3 maatvoering
+
+Na praktijkfeedback op `2.6.3` zijn de winkel, spelpagina en TorBox-koppeling grondig herwerkt:
+
+- **Eén uniforme retro-lettertypefamilie (`Chakra Petch`)**: eerder gemixte lettertypen (`Pixelify Sans` + `Silkscreen` + `Chakra Petch`) zijn vervangen door uitsluitend **Chakra Petch** (`chakrapetch-medium.ttf`, `chakrapetch-semibold.ttf`, `chakrapetch-bold.ttf` onder SIL OFL), zodat koppen, titels, consolebadges, scores, knoppen en navigatielabels één geheel vormen. De APK slonk daarmee van 414.875 naar **369.539 bytes**.
+- **Material Design 3 knoppen- & navigatiemaatvoering**:
+  - Alle standaardknoppen (`ChipBar`-strip, `Terug`/`Meer`/`♡`, `Favoriet`/`Bronnen`/`Map & opties`, dialoogknoppen, `Plakken`, retry en lightbox) volgen nu één **`48dp`**-hoogtestandaard met **`14dp`** afronding; alleen de primaire **`Inloggen & Download`**-actie gebruikt **`54dp`** nadruk.
+  - De kleine `TorBox inloggen ›`-pil op het telefoonscherm is vervangen door een brede **`48dp` actiebalk** met icoon, subtekst en **`Inloggen ›`**-knop.
+  - De onderste navigatiebalk volgt Material Design 3: `80dp` grondbalk op portret-telefoons met `23.5`-unit iconen, afgeronde actieve pil-indicator en `11.8`-unit labels (plus ruimere docks op landschap en Duo).
+- **Volledige spelwinkel-pagina (`StoreDetail`) & uitgebreidere BlueRoms `/game/`-parser**: de publieke `/game/<platform>/<slug>`-pagina levert nu regio, torrentnaam, talen, revisie, aanbevolen emulator, grootte, bestandsnamen (max. 16), hoezen (max. 6), schermafbeeldingen (max. 8) en gerelateerde titels (max. 8 onder `class="related-games-heading"`). `Media.validate()` accepteert uitsluitend strikte BlueRoms-screenshotpaden.
+- **100% op het apparaat zelf inloggen bij TorBox (geen QR-code)**: `TorBoxSetup` opent de vooringevulde, vastgecodeerde `https://torbox.app/oauth/device?app=DuoDeck&code=<code>` URL in een in-app **Chrome Custom Tab** (ruwe `Intent`-extras zonder extra AndroidX-afhankelijkheid), pollt automatisch op de achtergrond én direct bij `onResume()` (`m.authResume`), en keert na goedkeuring vanzelf terug naar de download.
+- **`TouchShelf` touch-mode scroll-fix**: in AOSP slaat `GridView.setSelectionFromTop()` in touch-mode soms `setNextSelectedPositionInt()` over. `TouchShelf` gebruikt nu een begrensde `scrollListBy()`-lus (`scrollToRow()`) bij `setSelectionFromTop()` en `onLayout()`, zodat programmatisch scrollen en `PhoneChecks` (`OK 26 tests`) altijd op de exacte rij en offset uitkomen.
+
 ## Versie 2.6.3
 
 ### Schermvullend en telefoonnavigatie

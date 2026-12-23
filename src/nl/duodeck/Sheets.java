@@ -126,10 +126,10 @@ final class Sheets {
         StateListDrawable b = new StateListDrawable();
         int bg = primary ? SEA : button;
         b.addState(new int[] {android.R.attr.state_pressed},
-                shape(primary ? 0xffb31620 : (night ? 0xff2e1920 : 0xfffde8ea), 22, SEA));
+                shape(primary ? 0xffb31620 : (night ? 0xff2e1920 : 0xfffde8ea), 14, SEA));
         b.addState(new int[] {android.R.attr.state_focused},
-                shape(primary ? 0xffc41824 : (night ? 0xff29171d : 0xffffe4e6), 22, tint));
-        b.addState(new int[0], shape(bg, 22, primary ? 0 : border));
+                shape(primary ? 0xffc41824 : (night ? 0xff29171d : 0xffffe4e6), 14, tint));
+        b.addState(new int[0], shape(bg, 14, primary ? 0 : border));
         return b;
     }
     TextView label(String name, Typeface face, int size, int color) {
@@ -350,15 +350,15 @@ final class Sheets {
             btn.setTextSize(14);
             btn.setTextColor(i == -1 ? WHITE : ink);
             btn.setBackground(choices(i == -1));
-            btn.setPadding(dp(14), 0, dp(14), 0);
-            btn.setMinimumWidth(dp(70));
-            btn.setMinWidth(dp(70));
-            btn.setMinHeight(dp(39));
-            btn.setMinimumHeight(dp(39));
+            btn.setPadding(dp(16), 0, dp(16), 0);
+            btn.setMinimumWidth(dp(72));
+            btn.setMinWidth(dp(72));
+            btn.setMinHeight(dp(48));
+            btn.setMinimumHeight(dp(48));
             if (btn.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
                 ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) btn.getLayoutParams();
                 lp.setMargins(dp(4), 0, dp(4), 0);
-                lp.height = dp(42);
+                lp.height = dp(48);
                 btn.setLayoutParams(lp);
             }
         }

@@ -99,13 +99,36 @@ final class BlueRoms {
     }
     static final class Details {
         final String genre, developer, publisher, score, date, download;
+        final String region, torrentName, languages, revision, emulator;
+        final long bytes;
+        final List<String> files, covers, screenshots;
+        final List<Offer> related;
         Details(String genre, String developer, String publisher, String score, String date, String download) {
+            this(genre, developer, publisher, score, date, download,
+                    "", "", "", "", "", 0,
+                    Collections.emptyList(), Collections.emptyList(),
+                    Collections.emptyList(), Collections.emptyList());
+        }
+        Details(String genre, String developer, String publisher, String score, String date, String download,
+                String region, String torrentName, String languages, String revision, String emulator,
+                long bytes, List<String> files, List<String> covers, List<String> screenshots,
+                List<Offer> related) {
             this.genre = genre;
             this.developer = developer;
             this.publisher = publisher;
             this.score = score;
             this.date = date;
             this.download = download;
+            this.region = region;
+            this.torrentName = torrentName;
+            this.languages = languages;
+            this.revision = revision;
+            this.emulator = emulator;
+            this.bytes = bytes;
+            this.files = Collections.unmodifiableList(files);
+            this.covers = Collections.unmodifiableList(covers);
+            this.screenshots = Collections.unmodifiableList(screenshots);
+            this.related = Collections.unmodifiableList(related);
         }
     }
     static final class Offer {
@@ -173,15 +196,22 @@ final class BlueRoms {
     static final Pattern HEADING = Pattern.compile(
             "(?s)<h4\\b[^>]{0,800}\\bclass=\"card-title[^\"]*\"[^>]{0,800}>\\s*<a\\s+href=\"/game/([a-z0-9]+)/([a-z0-9_.-]{1,250})\""
                     + "[^>]{0,400}>(.{1,600}?)</a>\\s*</h4>"),
+            RELATED_HEADING = Pattern.compile(
+            "(?s)<h[45]\\b[^>]{0,800}\\bclass=\"card-title[^\"]*\"[^>]{0,800}>\\s*<a\\s+href=\"/game/([a-z0-9]+)/([a-z0-9_.-]{1,250})\""
+                    + "[^>]{0,400}>(.{1,600}?)</a>\\s*</h[45]>"),
             FOOTER = Pattern.compile("<div\\b[^>]{0,512}\\bclass=\"card-footer\"[^>]{0,512}>\\s*<a\\s+href=\"([^\"]{1,1100})\""),
             COVER = Pattern.compile("<a\\s+href=\"/game/([a-z0-9]+/[a-z0-9_.-]{1,250})\"[^>]{0,300}>\\s*<img\\s+src=\"([^\"]{1,220})\""),
             PICTURE = Pattern.compile("/static/game/[0-9]{1,12}/imgs/covers/cover[0-9]{1,3}\\.(?:png|jpe?g|webp)"),
+            SCREENSHOT = Pattern.compile("/static/game/[0-9]{1,12}/imgs/screenshots/screenshot[0-9]{1,3}\\.(?:png|jpe?g|webp|gif)"),
             DATE = Pattern.compile("\\bRelease Date:\\s*([0-9]{4}-[0-9]{2}-[0-9]{2})\\b"),
             SCORE = Pattern.compile("\\bScore:\\s*([0-9]{1,2}(?:\\.[0-9])?)\\b"),
             SIZE = Pattern.compile("(?i)\\bSize:\\s*([0-9]+(?:[.,][0-9]+)?)\\s*([KMGTP]?i?B)\\b"),
             GAME_PATH = Pattern.compile("/game/[a-z0-9]+/[a-z0-9_.-]{1,250}"),
             DETAIL_PANEL = Pattern.compile("(?s)<div\\b[^>]{0,400}\\bclass=\"[^\"]*\\bpanel-body\\b[^\"]*\"[^>]{0,400}>(.{1,16384})"),
             DETAIL_FIELD = Pattern.compile("(?is)<strong>\\s*(Genre|Publisher|Developer|Release date):\\s*</strong>\\s*(?:<br\\s*/?>\\s*)?([^<]{1,200})"),
+            FILES_FIELD = Pattern.compile("(?is)<strong>\\s*(Torrent Name|Region|Files Size):\\s*</strong>\\s*(?:<br\\s*/?>\\s*)?([^<]{1,240})"),
+            FILE_ITEM = Pattern.compile("(?is)<span\\s+class=\"file-name\"[^>]*>\\s*([^<]{1,220}?)\\s*</span>"),
+            EMULATOR = Pattern.compile("(?is)Recommended Emulator:\\s*(.{1,400}?)(?:<br|</div|</p)"),
             DETAIL_SCORE = Pattern.compile("(?is)<span\\b[^>]{0,120}\\bclass=\"[^\"]*\\bscore-value\\b[^\"]*\"[^>]{0,120}>\\s*([0-9]{1,2}(?:\\.[0-9])?)\\s*</span>"),
             DETAIL_DOWNLOAD = Pattern.compile("(?is)<a\\s+href=\"(/download/[^\"]{1,1100})\""),
             COMMENT = Pattern.compile("(?s)<!--.*?-->"),
@@ -193,6 +223,9 @@ final class BlueRoms {
     static final String ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
     static boolean picture(String link) {
         return link.startsWith(BASE + "/static/game/") && PICTURE.matcher(link.substring(BASE.length())).matches();
+    }
+    static boolean screenshot(String link) {
+        return link.startsWith(BASE + "/static/game/") && SCREENSHOT.matcher(link.substring(BASE.length())).matches();
     }
     static String unescape(String raw) {
         Matcher m = ENTITY.matcher(raw);
@@ -292,7 +325,21 @@ final class BlueRoms {
             return "";
         return clean(value, 80);
     }
-    /** Parses only the first public panel-body of a /game/... page; comments are stripped first. */
+    static String panelAfter(String cleaned, String heading, int maxLen) {
+        int h = cleaned.indexOf(heading);
+        if (h < 0)
+            return "";
+        int body = cleaned.indexOf("panel-body", h);
+        if (body < 0 || body - h > 800)
+            return "";
+        int open = cleaned.indexOf('>', body);
+        if (open < 0)
+            return "";
+        int next = cleaned.indexOf("panel panel-default", open + 1);
+        int end = next > open ? Math.min(next, open + 1 + maxLen) : Math.min(cleaned.length(), open + 1 + maxLen);
+        return cleaned.substring(open + 1, end);
+    }
+    /** Parses public sections of a /game/... page; comments are stripped first. */
     static Details parseDetails(String html) {
         if (html == null || html.isEmpty())
             return new Details("", "", "", "", "", "");
@@ -325,7 +372,101 @@ final class BlueRoms {
             if (TOKEN.matcher(path).matches() && !dl.find())
                 download = path;
         }
-        return new Details(genre, developer, publisher, score, date, download);
+        String region = "", torrentName = "", languages = "", revision = "", emulator = "";
+        long bytes = 0;
+        List<String> files = new ArrayList<>();
+        String filesPanel = panelAfter(cleaned, "Game Files Information", 16000);
+        if (!filesPanel.isEmpty()) {
+            Matcher fm = FILES_FIELD.matcher(filesPanel);
+            while (fm.find()) {
+                String k = fm.group(1).toLowerCase(Locale.ROOT);
+                String v = unescape(fm.group(2)).replaceAll("\\s+", " ").trim();
+                if (v.isEmpty() || v.matches("(?i).*(?:https?://|magnet:|apikey=|token=|password=).*"))
+                    continue;
+                if (k.equals("torrent name") && torrentName.isEmpty())
+                    torrentName = clean(v, 160);
+                else if (k.equals("region") && region.isEmpty())
+                    region = clean(v, 40);
+                else if (k.equals("files size") && bytes == 0)
+                    bytes = size("Size: " + v);
+            }
+            if (!torrentName.isEmpty()) {
+                Matcher lang = Guide.LANGUAGE.matcher(torrentName);
+                if (lang.find())
+                    languages = lang.group().replace("(", "").replace(")", "").replace(",", ", ");
+                Matcher rev = Guide.RELEASE.matcher(torrentName);
+                if (rev.find())
+                    revision = clean(rev.group(1), 24);
+            }
+            Matcher fi = FILE_ITEM.matcher(filesPanel);
+            while (fi.find() && files.size() < 16) {
+                String f = clean(unescape(fi.group(1)).replaceAll("\\s+", " ").trim(), 180);
+                if (!f.isEmpty() && !f.contains("..") && !f.contains("://")
+                        && !f.toLowerCase(Locale.ROOT).contains("magnet:"))
+                    files.add(f);
+            }
+        }
+        String howPanel = panelAfter(cleaned, "How to Play", 4000);
+        if (!howPanel.isEmpty()) {
+            Matcher em = EMULATOR.matcher(howPanel);
+            if (em.find()) {
+                String e = clean(plain(em.group(1)).replaceAll("\\s+([,.;:])", "$1")
+                        .replaceAll("\\s*[.,;]+\\s*$", ""), 110);
+                if (!e.isEmpty() && !e.contains("://") && !e.toLowerCase(Locale.ROOT).contains("magnet:"))
+                    emulator = e;
+            }
+        }
+        List<String> covers = new ArrayList<>();
+        String covPanel = panelAfter(cleaned, "Covers", 12000);
+        if (!covPanel.isEmpty()) {
+            Matcher cm = PICTURE.matcher(covPanel);
+            Set<String> seenCov = new LinkedHashSet<>();
+            while (cm.find() && covers.size() < 6) {
+                String url = BASE + cm.group();
+                if (picture(url) && seenCov.add(url))
+                    covers.add(url);
+            }
+        }
+        List<String> screenshots = new ArrayList<>();
+        String ssPanel = panelAfter(cleaned, "Screenshots", 20000);
+        if (!ssPanel.isEmpty()) {
+            Matcher sm = SCREENSHOT.matcher(ssPanel);
+            Set<String> seenSs = new LinkedHashSet<>();
+            while (sm.find() && screenshots.size() < 8) {
+                String url = BASE + sm.group();
+                if (screenshot(url) && seenSs.add(url))
+                    screenshots.add(url);
+            }
+        }
+        List<Offer> related = new ArrayList<>();
+        int relIdx = cleaned.indexOf("class=\"related-games-heading");
+        if (relIdx < 0)
+            relIdx = cleaned.indexOf(">You May Also Like<");
+        if (relIdx >= 0) {
+            String relArea = cleaned.substring(relIdx, Math.min(cleaned.length(), relIdx + 30000));
+            Set<String> seenRel = new HashSet<>();
+            int start = relArea.indexOf("<div class=\"card\"");
+            for (int i = 0; start >= 0 && i < 12 && related.size() < 8; i++) {
+                int end = relArea.indexOf("<div class=\"card\"", start + 1);
+                String card = relArea.substring(start, Math.min(start + 6000, end < 0 ? relArea.length() : end));
+                start = end;
+                Matcher m = RELATED_HEADING.matcher(card);
+                if (!m.find())
+                    continue;
+                String platform = m.group(1), slug = m.group(2), name = title(m.group(3));
+                String system = PLATFORMS.get(platform);
+                String identity = platform + "/" + slug;
+                if (system == null || slug.contains("..") || name.isEmpty()
+                        || name.matches("(?i).*(?:https?://|magnet:|apikey=|token=).*") || !seenRel.add(identity))
+                    continue;
+                Matcher art = COVER.matcher(card);
+                String cover = art.find() && identity.equals(art.group(1)) && PICTURE.matcher(art.group(2)).matches()
+                        ? BASE + art.group(2) : "";
+                related.add(new Offer(name, system, "", identity, cover, "", "", 0));
+            }
+        }
+        return new Details(genre, developer, publisher, score, date, download,
+                region, torrentName, languages, revision, emulator, bytes, files, covers, screenshots, related);
     }
     static Details details(Net net, Offer offer) throws Exception {
         require(offer != null, "Onbekende uitgave.");
@@ -341,6 +482,18 @@ final class BlueRoms {
         String author = !d.developer.isEmpty() ? d.developer : d.publisher;
         if (!author.isEmpty())
             game.author = author;
+        if (game.region.equals("—") && !d.region.isEmpty())
+            game.region = d.region;
+        if (game.language.equals("—") && !d.languages.isEmpty())
+            game.language = d.languages;
+        if (game.version.isEmpty() && !d.revision.isEmpty())
+            game.version = d.revision;
+        if (game.bytes <= 0 && d.bytes > 0)
+            game.bytes = d.bytes;
+        if (game.file.isEmpty() && d.files.size() == 1)
+            game.file = d.files.get(0);
+        if (game.picture.isEmpty() && !d.covers.isEmpty())
+            game.picture = d.covers.get(0);
         List<String> parts = new ArrayList<>();
         if (!d.genre.isEmpty())
             parts.add(d.genre);

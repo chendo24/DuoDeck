@@ -104,8 +104,9 @@ final class PhoneChecks {
             t.awaitUi(() -> m.store != null && m.store.visible() && page() != null
                             && page().back.isShown() && page().back.getWidth() > 0, "portrait game page");
             t.ok(m.currentGame.key().equals(key) && m.job == null && page().phone
+                            && page().detail != null && page().detail.isShown()
                             && !page().back.getText().toString().startsWith("B "),
-                    "tap opens matching game page with touch back button, no transfer");
+                    "tap opens matching game store page with detail showcase and touch back button");
             int[] xy = new int[2];
             ui(() -> page().back.getLocationInWindow(xy));
             t.ok(xy[1] > .7f * m.primary.getHeight(), "back control within thumb reach");
@@ -137,6 +138,26 @@ final class PhoneChecks {
             pages();
             text();
             torznab();
+            Checks.Fake startFake = new Checks.Fake(
+                    Checks.result("{code:'123456',device_code:'dev-tok',interval:5,expires_in:600}"));
+            Net savedNet = m.net;
+            try {
+                ui(() -> {
+                    m.net = new Net(startFake);
+                    TorBoxSetup.open(m, null);
+                });
+                t.awaitUi(() -> m.current != null && m.current.getButton(-1) != null
+                                && m.current.getButton(-1).isEnabled(), "TorBox wizard ready");
+                t.ok("Inloggen bij TorBox".equals(m.currentTitle)
+                                && "Inloggen met TorBox".contentEquals(m.current.getButton(-1).getText())
+                                && (m.current.getWindow().getAttributes().flags
+                                        & WindowManager.LayoutParams.FLAG_SECURE) != 0,
+                        "in-app TorBox login wizard opens cleanly with FLAG_SECURE and no QR");
+                ui(() -> m.current.cancel());
+                t.awaitUi(() -> m.current == null && m.authResume == null, "TorBox wizard dismissed cleanly");
+            } finally {
+                ui(() -> m.net = savedNet);
+            }
             t.ok(m.job == null && !p.contains("jobId") && !m.vault.has(Vault.ACCOUNT),
                     "no account access or downloads in phone flow");
         } finally {

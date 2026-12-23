@@ -26,10 +26,19 @@ final class SoloPage extends LinearLayout {
     final LinearLayout bar, trail, thumb;
     final TextView back, path, title, more;
     final Summary summary;
+    final StoreDetail detail;
+    final TextView fav;
     final boolean game;
     int desk, high, rowHeight, gap;
     boolean compact, small, phone;
     int nextPage = -1;
+
+    static BaseAdapter unwrap(ListView list) {
+        ListAdapter a = list == null ? null : list.getAdapter();
+        if (a instanceof HeaderViewListAdapter)
+            a = ((HeaderViewListAdapter) a).getWrappedAdapter();
+        return a instanceof BaseAdapter ? (BaseAdapter) a : null;
+    }
 
     static SoloPage get(AlertDialog dialog) {
         ListView list = dialog == null ? null : dialog.getListView();
@@ -71,7 +80,7 @@ final class SoloPage extends LinearLayout {
             return insets;
         });
         bar = ui.line(false);
-        back = ui.label("", black, 15, ink);
+        back = ui.label("", black, 14, ink);
         back.setBackground(ui.choices(false));
         back.setGravity(Gravity.CENTER);
         back.setOnClickListener(v -> {
@@ -81,10 +90,12 @@ final class SoloPage extends LinearLayout {
         back.setFocusable(false);
         back.setContentDescription(d.getButton(-2).getText());
         back.setText((m.controls.pad ? "B   " : "‹   ") + d.getButton(-2).getText());
-        bar.addView(back, ui.dp(95), ui.dp(46));
+        bar.addView(back, ui.dp(100), ui.dp(48));
         trail = ui.line(true);
         trail.setPadding(ui.dp(17), 0, 0, 0);
-        String location = m.nav.trail(m.nav.page, game);
+        String location = game && m.currentGame != null
+                ? "Winkel   ›   " + Systems.label(m.currentGame.system)
+                : m.nav.trail(m.nav.page, game);
         if (!game && m.currentGame != null)
             location += "   ›   " + displayTitle(m.currentGame);
         path = ui.label(location, bold, game ? 16 : 13, tint);
@@ -115,7 +126,24 @@ final class SoloPage extends LinearLayout {
             }
         });
         more.setFocusable(false);
-        bar.addView(more, ui.dp(79), ui.dp(46));
+        bar.addView(more, ui.dp(88), ui.dp(48));
+        fav = game ? ui.label("", black, 20, 0xffe11d48) : null;
+        if (fav != null) {
+            fav.setGravity(Gravity.CENTER);
+            fav.setFocusable(false);
+            fav.setBackground(ui.shape(0x26ffffff, 14, 0x44ffffff));
+            fav.setOnClickListener(v -> {
+                if (m.current == dialog && m.currentGame != null) {
+                    Game g = m.store != null ? m.store.base : m.currentGame;
+                    m.favorite(g);
+                    updateFav();
+                    if (m.store != null)
+                        m.store.show();
+                }
+            });
+            bar.addView(fav, ui.dp(48), ui.dp(48));
+            updateFav();
+        }
         addView(bar, -1, -2);
         summary = game ? new Summary(owner) : null;
         if (summary != null)
@@ -125,6 +153,9 @@ final class SoloPage extends LinearLayout {
         list.setSelector(android.R.color.transparent);
         list.setDivider(null);
         list.setPadding(0, 0, 0, 0);
+        detail = game ? new StoreDetail(owner) : null;
+        if (detail != null)
+            list.addFooterView(detail, null, false);
         list.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             public void onNothingSelected(AdapterView<?> v) {}
             public void onItemSelected(AdapterView<?> v, View child, int i, long id) {
@@ -159,7 +190,7 @@ final class SoloPage extends LinearLayout {
         addView(list, new LayoutParams(-1, 0, 1));
         thumb = ui.line(false);
         thumb.setVisibility(GONE);
-        addView(thumb, -1, ui.dp(68));
+        addView(thumb, -1, ui.dp(64));
         content.addView(this, -1, -1);
         Window window = d.getWindow();
         window.setBackgroundDrawableResource(android.R.color.transparent);
@@ -168,11 +199,22 @@ final class SoloPage extends LinearLayout {
         colors();
         reselect(selected);
     }
+    void updateFav() {
+        if (fav == null || m.currentGame == null)
+            return;
+        Game keyGame = m.store != null ? m.store.base : m.currentGame;
+        boolean starred = m.stars.contains(keyGame.key());
+        fav.setText(starred ? "♥" : "♡");
+        fav.setTextColor(starred ? 0xffff4554 : WHITE);
+        fav.setContentDescription(starred ? "Verwijder uit favorieten" : "Bewaar als favoriet");
+    }
     void profile() {
         desk = 0;
         requestApplyInsets();
         requestLayout();
-        ((BaseAdapter) list.getAdapter()).notifyDataSetChanged();
+        BaseAdapter base = unwrap(list);
+        if (base != null)
+            base.notifyDataSetChanged();
     }
     void positionActions(boolean handheld, int width) {
         phone = handheld;
@@ -185,35 +227,61 @@ final class SoloPage extends LinearLayout {
         trail.setPadding(ui.dp(phone ? 4 : 17), 0, 0, 0);
         if (phone) {
             thumb.getLayoutParams().width = width;
-            thumb.addView(back, new LayoutParams(0, ui.dp(53), 1));
-            LayoutParams params = new LayoutParams(ui.dp(103), ui.dp(53));
+            thumb.addView(back, new LayoutParams(0, buttonHeight, 1));
+            LayoutParams params = new LayoutParams(ui.dp(108), buttonHeight);
             params.leftMargin = ui.dp(9);
             thumb.addView(more, params);
             if (!m.controls.pad && "Terug".equals(action) && m.nav.page != null && m.nav.page.parent == null)
                 action = "Terug naar de winkel";
         } else {
-            bar.addView(back, 0, new LayoutParams(ui.dp(action.length() > 5 ? 119 : 91), buttonHeight));
-            bar.addView(more, ui.dp(79), buttonHeight);
+            bar.addView(back, 0, new LayoutParams(ui.dp(action.length() > 5 ? 119 : 100), buttonHeight));
+            bar.addView(more, ui.dp(88), buttonHeight);
         }
         back.setText((m.controls.pad ? "B   " : "‹   ") + action);
         back.setContentDescription(action);
-        back.setTextColor(phone ? WHITE : ink);
-        back.setBackground(ui.choices(phone));
+        if (phone) {
+            boolean primaryBack = !game;
+            back.setTextColor(primaryBack ? WHITE : ink);
+            back.setBackground(ui.choices(primaryBack));
+        } else {
+            back.setTextColor(WHITE);
+            back.setBackground(ui.shape(0x26ffffff, 14, 0x44ffffff));
+        }
+        more.setTextColor(phone ? tint : WHITE);
+        more.setBackground(phone ? ui.shape(surface, 14, border) : ui.shape(0x26ffffff, 14, 0x44ffffff));
     }
     void colors() {
-        path.setTextColor(tint);
-        more.setTextColor(tint);
-        more.setBackground(ui.shape(surface, 22, 0));
-        title.setTextColor(ink);
-        back.setTextColor(phone ? WHITE : ink);
-        back.setBackground(ui.choices(phone));
-        ((BaseAdapter) list.getAdapter()).notifyDataSetChanged();
+        path.setTextColor(0xddffffff);
+        more.setTextColor(phone ? tint : WHITE);
+        more.setBackground(phone ? ui.shape(surface, 14, border) : ui.shape(0x26ffffff, 14, 0x44ffffff));
+        title.setTextColor(WHITE);
+        if (phone) {
+            boolean primaryBack = !game;
+            back.setTextColor(primaryBack ? WHITE : ink);
+            back.setBackground(ui.choices(primaryBack));
+        } else {
+            back.setTextColor(WHITE);
+            back.setBackground(ui.shape(0x26ffffff, 14, 0x44ffffff));
+        }
+        if (fav != null) {
+            fav.setBackground(ui.shape(0x26ffffff, 14, 0x44ffffff));
+            updateFav();
+        }
+        BaseAdapter base = unwrap(list);
+        if (base != null)
+            base.notifyDataSetChanged();
         if (summary != null)
             summary.invalidate();
+        if (detail != null) {
+            detail.resetSignature();
+            detail.bind();
+        }
         invalidate();
     }
     void reselect(int at) {
-        ((BaseAdapter) list.getAdapter()).notifyDataSetChanged();
+        BaseAdapter base = unwrap(list);
+        if (base != null)
+            base.notifyDataSetChanged();
         list.post(() -> {
             // Reparenting leaves ListView's old selected index intact even when focus has moved to
             // the dialog's back button. Restore the visible highlight, not only the numeric index.
@@ -227,6 +295,8 @@ final class SoloPage extends LinearLayout {
         int selected = list.getSelectedItemPosition();
         list.setOnItemSelectedListener(null);
         list.setOnScrollListener(null);
+        if (detail != null)
+            list.removeFooterView(detail);
         removeView(list);
         content.removeView(this);
         original.setVisibility(VISIBLE);
@@ -243,17 +313,18 @@ final class SoloPage extends LinearLayout {
         int pad = compact ? ui.dp(14) : small ? ui.dp(23) : Math.min(w / 13, ui.dp(62));
         int width = Math.min(w - 2 * pad, ui.dp(960));
         boolean handheld = h > w * 1.04f && h > ui.dp(510);
-        int head = ui.dp(game ? small || handheld ? 52 : 64 : small ? 66 : 88);
-        int tail = ui.dp(handheld ? 74 : small ? 9 : 16);
-        int story = game ? Math.max(0, Math.min((h - head - tail) * 47 / 100,
-                h - head - tail - ui.dp(small ? 166 : 218))) : 0;
+        int head = ui.dp(game ? small || handheld ? 52 : 60 : small ? 66 : 88);
+        int tail = ui.dp(handheld ? 70 : small ? 9 : 16);
+        int story = game ? (handheld ? Math.min(ui.dp(172), (h - head - tail) * 28 / 100)
+                : Math.min(ui.dp(168), (h - head - tail) * 34 / 100)) : 0;
         int available = Math.max(0, h - head - story - tail);
-        int number = Math.max(1, list.getCount());
+        BaseAdapter base = unwrap(list);
+        int number = Math.max(1, base == null ? list.getCount() : base.getCount());
         int space = ui.dp(small ? 5 : game ? 6 : 8);
-        int min = ui.dp(small && !game ? 49 : game ? 52 : compact ? 76 : 66);
+        int min = ui.dp(small && !game ? 49 : game ? 46 : compact ? 76 : 66);
         int visible = Math.max(1, Math.min(number, (available + space) / (min + space)));
         int ideal = (available + space) / visible - space;
-        int cell = Math.min(ui.dp(game ? 89 : 105), Math.max(min, ideal));
+        int cell = Math.min(ui.dp(game ? 50 : 105), Math.max(min, ideal));
         if (desk != w || high != h || gap != space || rowHeight != cell) {
             desk = w;
             high = h;
@@ -262,47 +333,47 @@ final class SoloPage extends LinearLayout {
             bar.getLayoutParams().width = width;
             bar.getLayoutParams().height = head;
             positionActions(handheld, width);
-            if (number > visible) {
+            if (!game && number > visible) {
                 more.setVisibility(VISIBLE);
                 more.setText(nextPage == 0 ? "↑  Begin" : "↓  Meer");
             }
             title.setTextSize(compact || small ? 21 : 26);
-            path.setTextSize(game ? 16 : 13);
+            path.setTextSize(game ? 15 : 13);
             if (summary != null) {
-                // A ZIP adds a line, and large fonts can wrap a destination. Measure the real actions,
-                // then give the heading the remaining space instead of cutting through a fourth button.
-                int need = 0;
-                for (int i = 0; i < Math.min(number, visible); i++) {
-                    View item = list.getAdapter().getView(i, null, list);
-                    item.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
-                            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-                    need += item.getMeasuredHeight() + (i == 0 ? 0 : space);
-                }
-                int flexible = Math.min(story, h - head - tail - need);
-                summary.getLayoutParams().height = Math.max(Math.min(story, ui.dp(small ? 86 : 140)), flexible);
+                summary.getLayoutParams().height = Math.max(ui.dp(small ? 86 : 124), story);
                 summary.getLayoutParams().width = width;
             }
             LayoutParams params = (LayoutParams) list.getLayoutParams();
             params.width = width;
             params.bottomMargin = tail - (phone ? thumb.getLayoutParams().height : 0);
             list.setDividerHeight(space);
-            ((BaseAdapter) list.getAdapter()).notifyDataSetChanged();
+            if (base != null)
+                base.notifyDataSetChanged();
         }
         super.onMeasure(ws, hs);
     }
     @Override
     protected void onDraw(Canvas c) {
         int w = getWidth(), h = getHeight();
-        int tone = game ? accent(m.currentGame) : SEA;
-        c.drawRect(0, 0, w, h, gradient(0, 0, w * .5f, h,
-                night ? mix(0xff0e121b, tone, .09f) : mix(0xfff5f3ee, tone, .05f),
-                night ? 0xff141926 : 0xffeae7df));
-        c.drawCircle(w, -h * .5f, h * 1.08f, fill(night ? 0x06ffffff : 0x45ffffff));
-        c.drawCircle(w * .05f, h * 1.15f, h * .53f, fill(night ? 0x05ff4554 : 0x26ffffff));
-        Paint dots = fill(night ? 0x0c9ea9bf : 0x0a1c2434);
-        int gap = Math.max(ui.dp(18), 1);
-        for (int y = gap / 2; y < h; y += gap)
-            for (int x = gap / 2; x < w; x += gap) c.drawCircle(x, y, ui.dp(1), dots);
+        c.drawRect(0, 0, w, h, gradient(0, 0, w * .35f, h,
+                night ? 0xff090c14 : 0xfff3f0e8,
+                night ? 0xff0f1524 : 0xffe9e4d9));
+        if (game) {
+            int tone = accent(m.currentGame);
+            float heroBottom = getPaddingTop() + bar.getHeight() + (summary != null ? summary.getHeight() : 0) + ui.dp(6);
+            c.drawRect(0, 0, w, heroBottom, gradient(0, 0, w, heroBottom,
+                    mix(0xff111728, tone, .42f),
+                    mix(0xff0a0f1c, tone, .22f)));
+            scanlines(c, 0, 0, w, heroBottom, Math.max(3f, ui.dp(3)), 0x18000000);
+            famicomStripe(c, 0, heroBottom - ui.dp(3), w, ui.dp(3));
+        } else {
+            float headBottom = getPaddingTop() + bar.getHeight();
+            c.drawRect(0, 0, w, headBottom, gradient(0, 0, w, headBottom,
+                    night ? 0xff121828 : 0xffe60012,
+                    night ? 0xff0d1220 : 0xffc8001d));
+            scanlines(c, 0, 0, w, headBottom, Math.max(3f, ui.dp(3)), 0x16000000);
+            famicomStripe(c, 0, headBottom - ui.dp(3), w, ui.dp(3));
+        }
     }
     // The A badge follows the actual native ListView selection, never an inferred first action.
     final class Cue extends View {
@@ -319,57 +390,116 @@ final class SoloPage extends LinearLayout {
         }
     }
     View row(int i, String label, boolean enabled) {
-        LinearLayout row = ui.line(false);
-        row.setMinimumHeight(rowHeight);
-        int px = ui.dp(compact || small ? 12 : 18), py = ui.dp(small ? 4 : game ? 7 : 9);
-        row.setPadding(px, py, px, py);
-        row.setAlpha(enabled ? 1f : .52f);
-        if (DisplayChoice.bind(m, dialog, i, row, false)) {
-            row.setBackground(ui.shape(surface, 18, border));
-            return row;
-        }
         String[] parts = label.split("\n", 2);
         String action = parts[0].replace("＋   ", "").replace("★   ", "").replace("☆   ", "");
         boolean primary = game && i == 0;
         boolean progress = primary && m.store != null && m.store.assigned() && Transfer.current != null;
-        boolean isDownload = primary && ("Download".equals(action) || "Probeer opnieuw".equals(action));
+        boolean isDownload = primary && ("Download".equals(action) || "Inloggen & Download".equals(action)
+                || "Probeer opnieuw".equals(action));
         boolean isSaved = primary && "Opgeslagen".equals(action);
+
+        // True Play Store / Nintendo eShop full-width solid primary CTA for Download / Opgeslagen
+        if (primary && (isDownload || isSaved) && !progress) {
+            LinearLayout wrap = ui.line(true);
+            wrap.setPadding(0, ui.dp(4), 0, ui.dp(4));
+            wrap.setAlpha(enabled ? 1f : .58f);
+
+            LinearLayout cta = ui.line(false);
+            cta.setMinimumHeight(ui.dp(54));
+            cta.setGravity(Gravity.CENTER);
+            cta.setPadding(ui.dp(18), ui.dp(10), ui.dp(18), ui.dp(10));
+            StateListDrawable bg = new StateListDrawable();
+            int baseCol = isSaved ? OK : SEA;
+            int pressCol = isSaved ? 0xff0b7a55 : 0xffb31620;
+            bg.addState(new int[] {android.R.attr.state_pressed}, ui.shape(pressCol, 14, 0));
+            bg.addState(new int[] {android.R.attr.state_selected}, ui.shape(baseCol, 14, GOLD));
+            bg.addState(new int[0], ui.shape(baseCol, 14, 0));
+            cta.setBackground(bg);
+
+            View glyph = new View(m) {
+                protected void onDraw(Canvas c) {
+                    icon(c, isSaved ? "check" : "download", getWidth() / 2f, getHeight() / 2f,
+                            Math.min(getWidth(), getHeight()) * .9f, WHITE);
+                }
+            };
+            cta.addView(glyph, ui.dp(24), ui.dp(24));
+
+            TextView ctaLabel = ui.label(isSaved ? "Opgeslagen op apparaat" : action, black, 17, WHITE);
+            ctaLabel.setGravity(Gravity.CENTER);
+            ctaLabel.setPadding(ui.dp(10), 0, ui.dp(6), 0);
+            ctaLabel.setSingleLine(true);
+            ctaLabel.setEllipsize(TextUtils.TruncateAt.END);
+            cta.addView(ctaLabel, new LayoutParams(-2, -2));
+
+            if (isDownload && m.currentGame != null && m.currentGame.bytes > 0) {
+                String sz = Main.size(m.currentGame.bytes).replaceFirst("^[\\s·]+", "");
+                TextView sizePill = ui.label(sz, bold, 12, WHITE);
+                sizePill.setBackground(ui.shape(0x33000000, 12, 0));
+                sizePill.setPadding(ui.dp(9), ui.dp(3), ui.dp(9), ui.dp(3));
+                LayoutParams sp = new LayoutParams(-2, -2);
+                sp.leftMargin = ui.dp(8);
+                cta.addView(sizePill, sp);
+            }
+            if (m.controls.pad && enabled) {
+                LayoutParams bp = new LayoutParams(ui.dp(26), ui.dp(26));
+                bp.leftMargin = ui.dp(8);
+                cta.addView(new Cue(), bp);
+            }
+            wrap.addView(cta, new LayoutParams(-1, -2));
+
+            if (parts.length > 1) {
+                String[] lines = parts[1].split("\n");
+                String subLine = (lines.length > 1 ? lines[lines.length - 1] : lines[0])
+                        .replace("   ·   ", " · ")
+                        .replaceAll("(?<=\\d) (?=(?:kB|MB|GB|TB)\\b)", "\u00a0");
+                TextView cap = ui.label(subLine, bold, 12, soft);
+                cap.setGravity(Gravity.CENTER);
+                cap.setPadding(ui.dp(8), ui.dp(6), ui.dp(8), ui.dp(2));
+                cap.setMaxLines(2);
+                cap.setEllipsize(TextUtils.TruncateAt.END);
+                wrap.addView(cap, new LayoutParams(-1, -2));
+            }
+            return wrap;
+        }
+
+        LinearLayout row = ui.line(false);
+        row.setMinimumHeight(game && !primary ? ui.dp(46) : rowHeight);
+        int px = ui.dp(compact || small ? 12 : 16);
+        int py = ui.dp(game && !primary ? 7 : small ? 4 : game ? 7 : 9);
+        row.setPadding(px, py, px, py);
+        row.setAlpha(enabled ? 1f : .52f);
+        if (DisplayChoice.bind(m, dialog, i, row, false)) {
+            row.setBackground(ui.shape(surface, 14, border));
+            return row;
+        }
         StateListDrawable style = new StateListDrawable();
-        int hover = night ? 0xff2b161c : 0xfffff1f2;
-        int restBg = isDownload ? (night ? 0xff261419 : 0xfffff5f5)
-                : isSaved ? (night ? 0xff10261e : 0xffecfdf5)
-                : surface;
-        int restBorder = isDownload ? SEA : isSaved ? OK : border;
-        style.addState(new int[] {android.R.attr.state_pressed}, ui.shape(hover, 18, tint));
-        style.addState(new int[] {android.R.attr.state_selected}, ui.shape(hover, 18, SEA));
-        style.addState(new int[0], ui.shape(restBg, 18, restBorder));
+        int hover = night ? 0xff2b161c : 0xfffde8ea;
+        style.addState(new int[] {android.R.attr.state_pressed}, ui.shape(hover, 14, tint));
+        style.addState(new int[] {android.R.attr.state_selected}, ui.shape(hover, 14, SEA));
+        style.addState(new int[0], ui.shape(surface, 14, border));
         row.setBackground(style);
         String glyph = progress ? "Download" : action;
-        int side = ui.dp(small ? 32 : compact ? 35 : game ? 38 : 40);
+        int side = ui.dp(game && !primary ? 30 : small ? 32 : compact ? 35 : game ? 38 : 40);
         row.addView(ui.new Glyph(glyph, null), side, side);
         LinearLayout copy = ui.line(true);
-        copy.setPadding(ui.dp(compact ? 11 : 15), 0, ui.dp(8), 0);
+        copy.setPadding(ui.dp(compact ? 11 : 14), 0, ui.dp(8), 0);
         boolean choice = "Zichtbare platformen".equals(m.currentTitle)
                 && (action.endsWith("   ·   Aan") || action.endsWith("   ·   Uit"));
         boolean on = choice && action.endsWith("   ·   Aan");
         String headline = choice ? action.split("   ·   ", 2)[0] : action;
-        TextView name = ui.label(headline, black, small ? 16 : compact ? 17 : 18,
-                isSaved ? OK : ink);
+        TextView name = ui.label(headline, black, game && !primary ? 15 : small ? 16 : compact ? 17 : 18, ink);
         if (choice)
             name.setContentDescription(action);
-        name.setMaxLines(primary ? 3 : 4);
+        name.setMaxLines(primary ? 3 : game ? 1 : 4);
         name.setEllipsize(TextUtils.TruncateAt.END);
-        boolean call = primary && !compact && !progress && parts.length > 1 && action.length() < 23;
-        if (!call)
-            copy.addView(name, -1, -2);
-        if (parts.length > 1 && (!game || primary || rowHeight >= ui.dp(73))) {
+        copy.addView(name, -1, -2);
+        if (parts.length > 1 && (!game || primary || rowHeight >= ui.dp(46))) {
             String line = parts[1];
             if (primary)
                 line = line.replace("   ·   ", " · ").replaceAll("(?<=\\d) (?=(?:kB|MB|GB|TB)\\b)", "\u00a0");
-            TextView detail = ui.label(line, call ? bold : body, small ? 13 : call ? 15 : 14,
-                    call ? ink : soft);
-            detail.setPadding(0, call ? 0 : ui.dp(2), 0, 0);
-            detail.setMaxLines(primary ? 5 : 4);
+            TextView detail = ui.label(line, body, game && !primary ? 12 : small ? 13 : 14, soft);
+            detail.setPadding(0, ui.dp(game && !primary ? 1 : 2), 0, 0);
+            detail.setMaxLines(primary ? 4 : game ? 1 : 4);
             detail.setEllipsize(TextUtils.TruncateAt.END);
             copy.addView(detail, -1, -2);
         }
@@ -380,22 +510,6 @@ final class SoloPage extends LinearLayout {
             copy.addView(line, -1, ui.dp(9));
         }
         row.addView(copy, new LayoutParams(0, -2, 1));
-        if (call) {
-            name.setGravity(Gravity.CENTER);
-            name.setTextColor(WHITE);
-            name.setBackground(ui.shape(isSaved ? OK : SEA, 24, 0));
-            name.setPadding(ui.dp(19), ui.dp(5), ui.dp(19), ui.dp(5));
-            name.setMinHeight(ui.dp(small ? 40 : 48));
-            name.setMinWidth(ui.dp(140));
-            name.setMaxWidth(ui.dp(215));
-            row.addView(name, -2, -2);
-        } else if (isDownload && compact && !progress) {
-            TextView go = ui.label("›", black, 20, WHITE);
-            go.setGravity(Gravity.CENTER);
-            go.setBackground(ui.shape(SEA, 16, 0));
-            go.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            row.addView(go, ui.dp(32), ui.dp(32));
-        }
         if (choice) {
             TextView state = ui.label(on ? "Aan" : "Uit", black, 13, on ? WHITE : soft);
             state.setGravity(Gravity.CENTER);
@@ -406,11 +520,11 @@ final class SoloPage extends LinearLayout {
         }
         if (m.controls.pad && enabled) {
             LayoutParams badge = new LayoutParams(ui.dp(28), ui.dp(28));
-            if (call || choice || (isDownload && compact && !progress))
+            if (choice)
                 badge.leftMargin = ui.dp(9);
             row.addView(new Cue(), badge);
-        } else if (!call && !choice && !(isDownload && compact && !progress) && enabled)
-            row.addView(ui.label("›", black, 22, isSaved ? OK : soft), ui.dp(15), -2);
+        } else if (!choice && enabled)
+            row.addView(ui.label("›", black, 20, soft), ui.dp(15), -2);
         return row;
     }
 }

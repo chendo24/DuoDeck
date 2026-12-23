@@ -7,7 +7,7 @@ PASS 5  portrait chip bar is visible with Alle spellen chip
 PASS 6  scroll updates the controller anchor
 PASS 7  long touch changes the favourite without opening a download
 PASS 8  repeat long touch restores the favourite
-PASS 9  tap opens matching game page with touch back button, no transfer
+PASS 9  tap opens matching game store page with detail showcase and touch back button
 PASS 10  back control within thumb reach
 PASS 11  portrait to landscape preserves game without download
 PASS 12  rotating back restores touch controls
@@ -23,5 +23,6 @@ PASS 21  indexer prompt shows host, prevents screen captures and waits before sa
 PASS 22  single indexer saved, key only in vault and no query sent
 PASS 23  unkeyed source keeps removal accessible
 PASS 24  key prompt can be cancelled without a duplicate source
-PASS 25  no account access or downloads in phone flow
-OK 25 tests
+PASS 25  in-app TorBox login wizard opens cleanly with FLAG_SECURE and no QR
+PASS 26  no account access or downloads in phone flow
+OK 26 tests

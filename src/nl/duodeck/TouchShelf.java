@@ -13,7 +13,8 @@ final class TouchShelf extends GridView {
     final Main m;
     List<Group> data = Collections.emptyList();
     int offset, columns, first, last, cellHeight;
-    boolean scrolling, bound;
+    int pendingPos = -1, pendingTop;
+    boolean scrolling, bound, hasPending;
     String firstKey = "";
     TouchShelf(SoloGrid grid) {
         super(grid.v.getContext());
@@ -83,7 +84,8 @@ final class TouchShelf extends GridView {
         boolean sameOrigin = first < data.size() && first >= 0 && data.get(first).first().key().equals(firstKey);
         int target = Math.max(0, m.index - m.index % n - n);
         int dy = 0;
-        if ((identical || sameOrigin) && n == columns && row == cellHeight && m.index >= first && m.index <= last) {
+        if ((identical || sameOrigin) && n == columns && row == cellHeight
+                && (m.index >= first && m.index <= last || identical && first > 0)) {
             target = first;
             dy = offset;
         }
@@ -102,6 +104,46 @@ final class TouchShelf extends GridView {
         setSelectionFromTop(target, dy);
         bound = true;
     }
+    private void scrollToRow(int position, int y) {
+        if (getChildCount() == 0 || getHeight() <= 1 || cellHeight <= 0 || columns <= 0 || data.isEmpty())
+            return;
+        int clamped = Math.max(0, Math.min(data.size() - 1, position));
+        int targetY = (clamped / columns) * cellHeight - y;
+        int maxStep = Math.max(1, getHeight() / 2);
+        for (int guard = 0; guard < 500; guard++) {
+            int currentY = (getFirstVisiblePosition() / columns) * cellHeight - getChildAt(0).getTop();
+            int delta = targetY - currentY;
+            if (delta == 0)
+                break;
+            int step = delta > 0 ? Math.min(delta, maxStep) : Math.max(delta, -maxStep);
+            int beforePos = getFirstVisiblePosition();
+            int beforeTop = getChildAt(0).getTop();
+            scrollListBy(step);
+            if (getChildCount() == 0
+                    || getFirstVisiblePosition() == beforePos && getChildAt(0).getTop() == beforeTop)
+                break;
+        }
+    }
+    @Override
+    public void setSelectionFromTop(int position, int y) {
+        if (getChildCount() > 0 && getHeight() > 1 && cellHeight > 0 && columns > 0 && !isLayoutRequested()) {
+            hasPending = false;
+            scrollToRow(position, y);
+            return;
+        }
+        pendingPos = position;
+        pendingTop = y;
+        hasPending = true;
+        super.setSelectionFromTop(position, y);
+    }
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        if (hasPending && getChildCount() > 0 && getHeight() > 1 && cellHeight > 0 && columns > 0) {
+            hasPending = false;
+            scrollToRow(pendingPos, pendingTop);
+        }
+    }
     void reveal(int pos) {
         if (!valid(pos) || scrolling)
             return;
@@ -116,6 +158,7 @@ final class TouchShelf extends GridView {
     protected void onDetachedFromWindow() {
         snapshot();
         bound = false;
+        hasPending = false;
         super.onDetachedFromWindow();
     }
     final BaseAdapter adapter = new BaseAdapter() {

@@ -11,7 +11,7 @@ final class SoloGrid {
     final DeckView v;
     float w, h, top, bottom, column, row, edge, cardW, cardH, filterX, filterY, filterW;
     float infoX, queryX, queryY, queryW, navEdge, navStep, navY;
-    boolean narrow, scroll, gamepad, spacious;
+    boolean narrow, scroll, gamepad, spacious, setupVisible;
     float target;
     TouchShelf phone;
     private static final Paint pixel = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -24,6 +24,9 @@ final class SoloGrid {
     boolean shortShelf(int width, int height) {
         return height > width * 1.44f && !v.m.rows.isEmpty() && v.m.rows.size() <= 6;
     }
+    boolean showSetupBar() {
+        return scroll && !v.hasBanner && setupChipKind() != 0 && !spacious;
+    }
     void measure(int width, int height) {
         float density = v.getResources().getDisplayMetrics().density;
         float unit = Math.min(width / 378f, height / (width > height * 1.53f ? 380f : 420f));
@@ -33,10 +36,12 @@ final class SoloGrid {
         gamepad = v.m.controls.pad;
         narrow = w < 506;
         scroll = !gamepad && height > width * 1.04f;
-        target = Math.max(48, 48 * density / v.scale);
-        top = scroll ? Math.max(126, target + 78) : narrow ? Math.max(103, target * 2 + 5) : Math.max(55, target + 4);
-        bottom = h - (scroll ? 76 : narrow ? 111 : gamepad ? 93 : 82);
+        target = Math.max(scroll ? 50 : 48, 48 * density / v.scale);
         spacious = narrow && shortShelf(width, height);
+        setupVisible = showSetupBar();
+        top = scroll ? (setupVisible ? Math.max(182, target + 132) : Math.max(132, target + 82))
+                : narrow ? Math.max(103, target * 2 + 5) : Math.max(55, target + 4);
+        bottom = h - (scroll ? 84 : narrow ? 114 : gamepad ? 96 : 86);
         v.cols = scroll ? (w >= 540 ? 3 : 2) : spacious ? 2 : Math.max(3, Math.min(9, Math.round((w - 24) / 107)));
         v.lines = spacious ? 3 : Math.max(2, Math.min(8, Math.round((bottom - top) / 112)));
         edge = scroll ? Math.min(w * .026f, 12) : Math.min(w * .028f, 20);
@@ -53,9 +58,10 @@ final class SoloGrid {
             cardH = Math.min(row - 14, column * 1.12f);
         }
         headerSize();
-        navStep = Math.min(gamepad ? 94 : 100, (w - (narrow ? 18 : Math.max(117, target * 2))) / 5);
-        navEdge = (w - navStep * 5) / 2;
-        navY = h - 35;
+        navStep = scroll ? w / 5f
+                : Math.min(gamepad ? 94 : 100, (w - (narrow ? 18 : Math.max(117, target * 2))) / 5);
+        navEdge = scroll ? 0 : (w - navStep * 5) / 2;
+        navY = scroll ? h - 41 : h - 38;
     }
     void headerSize() {
         filterW = narrow ? (v.m.query.isEmpty() ? w - edge * 2 : w * .51f) : Math.min(w * .363f, 237);
@@ -81,8 +87,8 @@ final class SoloGrid {
         Main m = v.m;
         boolean query = !m.query.isEmpty();
         if (scroll) {
-            float srcW = Math.min(88, sourceWidth());
-            float brandEnd = Math.min(132, w * .34f);
+            float srcW = 44;
+            float brandEnd = Math.min(126, w * .32f);
             v.gridHit(0, 0, brandEnd, target, "DuoDeck · Naar Home", m::goHome);
             v.hasBanner = !m.banner().isEmpty();
             if (v.hasBanner) {
@@ -105,13 +111,25 @@ final class SoloGrid {
             if (chipBar.getParent() instanceof android.view.ViewGroup)
                 ((android.view.ViewGroup) chipBar.getParent()).removeView(chipBar);
             android.widget.FrameLayout.LayoutParams cp = new android.widget.FrameLayout.LayoutParams(
-                    v.oldW, Math.round(46 * v.scale));
-            cp.topMargin = Math.round((target + 2) * v.scale);
+                    v.oldW, Math.round(48 * v.scale));
+            cp.topMargin = Math.round((target + 3) * v.scale);
             v.addView(chipBar, cp);
             chipBar.sync();
-            float metaY = target + 48;
-            float metaH = Math.max(24, top - metaY);
-            v.gridHit(w - 110, metaY, 110, metaH, "Filter · " + v.filterName(), m::filterMenu);
+            setupVisible = showSetupBar();
+            if (setupVisible) {
+                int kind = setupChipKind();
+                v.gridHit(edge, target + 53, w - edge * 2, 48,
+                        kind == 1 ? "TorBox inloggen" : "Kies ROM-map",
+                        () -> {
+                            if (setupChipKind() == 1)
+                                m.account();
+                            else
+                                m.folderGuide(null);
+                        });
+            }
+            float metaY = setupVisible ? target + 103 : target + 53;
+            float metaH = Math.max(26, top - metaY);
+            v.gridHit(w - 92, metaY, 92, metaH, "Filter · " + v.filterName(), m::filterMenu);
         } else {
             if (narrow || !query)
                 v.gridHit(0, 0, narrow ? infoX : Math.min(132, filterX), target, "DuoDeck · Naar Home", m::goHome);
@@ -154,7 +172,10 @@ final class SoloGrid {
         }
         for (int i = 0; i < 5; i++) {
             int action = i;
-            v.gridHit(navEdge + i * navStep, navY - 28, navStep, 56, v.names[i], () -> m.tool(action));
+            if (scroll)
+                v.gridHit(navEdge + i * navStep, h - 82, navStep, 82, v.names[i], () -> m.tool(action));
+            else
+                v.gridHit(navEdge + i * navStep, navY - 30, navStep, 60, v.names[i], () -> m.tool(action));
         }
         if (pages() > 1) {
             float y = narrow ? bottom - 2 : navY - 28;
@@ -170,30 +191,38 @@ final class SoloGrid {
         c.save();
         c.translate(x, y);
         c.scale(s, s);
-        pill(c, 0, -12, 24, 11, 4, SEA);
-        pill(c, 0, 1, 24, 11, 4, night ? 0xff3b4c68 : NAVY);
-        pill(c, 4, -9, 14, 4, 2, WHITE);
+        pill(c, 0, -12, 24, 11, 3.5f, WHITE);
+        pill(c, 0, 1, 24, 11, 3.5f, night ? 0xff3b4c68 : 0xff0f172a);
+        pill(c, 4, -9, 14, 4, 2, night ? 0xffe60012 : 0xffe60012);
         c.drawCircle(18, 6.5f, 2, fill(0xffffb020));
-        text(c, "DuoDeck", 31, 0, 21, 94, ink, display, false);
+        text(c, "DuoDeck", 31, 0, 21, 96, WHITE, display, false);
         c.restore();
     }
     float sourceWidth() {
         return Math.min(w - edge - infoX - 56, 93);
+    }
+    int setupChipKind() {
+        Main m = v.m;
+        if (!m.vault.has(Vault.ACCOUNT))
+            return 1;
+        if (!m.prefs.contains("map." + Systems.ROOT) && !Systems.entries.containsKey(m.filter))
+            return 2;
+        return 0;
     }
     void header(Canvas c) {
         Main m = v.m;
         boolean query = !m.query.isEmpty();
         if (scroll) {
             float y = target / 2;
-            brand(c, edge + 2, y, .92f);
-            float srcW = Math.min(88, sourceWidth());
-            float brandEnd = Math.min(132, w * .34f);
+            brand(c, edge + 2, y, .90f);
+            float srcW = 44;
+            float brandEnd = Math.min(126, w * .32f);
             if (v.hasBanner) {
                 boolean err = m.job == null && !m.errors.isEmpty() && m.notice.isEmpty();
                 int col = err ? night ? 0xfffcd34d : 0xff92400e : tint;
-                RectF sBox = new RectF(brandEnd, y - 18, w - edge, y + 18);
-                c.drawRoundRect(sBox, 18, 18, fill(err ? night ? 0xff42281a : 0xfffff4d7 : surface));
-                stroke(c, sBox, 18, 1f, err ? night ? 0xffb45309 : GOLD : border);
+                RectF sBox = new RectF(brandEnd, y - 19, w - edge, y + 19);
+                c.drawRoundRect(sBox, 14, 14, fill(err ? night ? 0xff42281a : 0xfffff4d7 : surface));
+                stroke(c, sBox, 14, 1f, err ? night ? 0xffb45309 : GOLD : border);
                 icon(c, m.job == null ? "info" : "download", brandEnd + 18, y, 16, col);
                 String message = m.banner();
                 if (message.startsWith("↓"))
@@ -206,12 +235,13 @@ final class SoloGrid {
                 }
             } else {
                 float sx = brandEnd + 4, sw = w - edge - srcW - 6 - sx;
-                RectF qBox = new RectF(sx, y - 18, sx + sw, y + 18);
-                c.drawRoundRect(qBox, 18, 18, fill(surface));
-                stroke(c, qBox, 18, 1f, query ? tint : border);
-                icon(c, "search", sx + 16, y, 15, tint);
-                text(c, query ? m.query : "Zoeken", sx + 29, y, 12.5f,
-                        query ? sw - 60 : sw - 36, query ? ink : soft, bold, false);
+                RectF qBox = new RectF(sx, y - 19, sx + sw, y + 19);
+                c.drawRoundRect(qBox, 14, 14, fill(night ? 0xff1b2438 : WHITE));
+                if (night)
+                    stroke(c, qBox, 14, 1f, query ? tint : 0xff2b3854);
+                icon(c, "search", sx + 15, y, 16, tint);
+                text(c, query ? m.query : "Zoek een spel…", sx + 31, y, 13f,
+                        query ? sw - 62 : sw - 40, query ? ink : soft, bold, false);
                 if (query) {
                     float cx = sx + sw - 18;
                     c.drawCircle(cx, y, 10, fill(button));
@@ -220,28 +250,53 @@ final class SoloGrid {
                     icon(c, "add", cx, y, 15, ink);
                     c.restore();
                 }
-                v.sourcePill(c, w - edge - srcW / 2, y, srcW);
+                RectF sBtn = new RectF(w - edge - srcW, y - 19, w - edge, y + 19);
+                c.drawRoundRect(sBtn, 14, 14, fill(night ? 0xff2e141d : 0x29ffffff));
+                stroke(c, sBtn, 14, 1f, night ? 0xff7f2330 : 0x55ffffff);
+                icon(c, "add", sBtn.centerX(), y, 19, WHITE);
             }
-            // Context line right below ChipBar
-            float metaY = (target + 48 + top) / 2;
+            if (setupVisible) {
+                int kind = setupChipKind();
+                RectF bar = new RectF(edge, target + 53, w - edge, target + 101);
+                int bg = kind == 1 ? (night ? 0xff221c3a : 0xffede9fe) : (night ? 0xff352812 : 0xfffef3c7);
+                int st = kind == 1 ? (night ? 0xff6d5bd0 : 0xffc4b5fd) : (night ? 0xffb45309 : GOLD);
+                int ac = kind == 1 ? 0xff6d5bd0 : 0xffd97706;
+                c.drawRoundRect(bar, 14, 14, fill(bg));
+                stroke(c, bar, 14, 1.2f, st);
+                RectF med = new RectF(bar.left + 8, bar.centerY() - 16, bar.left + 40, bar.centerY() + 16);
+                c.drawRoundRect(med, 10, 10, fill(ac));
+                icon(c, kind == 1 ? "box" : "folder", med.centerX(), med.centerY(), 18, WHITE);
+                RectF cta = new RectF(bar.right - 86, bar.centerY() - 15, bar.right - 8, bar.centerY() + 15);
+                c.drawRoundRect(cta, 10, 10, fill(ac));
+                text(c, kind == 1 ? "Inloggen ›" : "Kiezen ›", cta.centerX(), cta.centerY(),
+                        11.5f, 70, WHITE, black, true);
+                float textX = med.right + 10;
+                float textW = cta.left - textX - 8;
+                text(c, kind == 1 ? "Log in bij TorBox" : "Kies je ROM-map",
+                        textX, bar.centerY() - 7, 13.5f, textW, ink, black, false);
+                text(c, kind == 1 ? "Eenmalig koppelen · direct in DuoDeck"
+                                  : "Zet spellen automatisch in de juiste map",
+                        textX, bar.centerY() + 8, 11f, textW, soft, body, false);
+            }
+            float metaY = (setupVisible ? target + 103 + top : target + 53 + top) / 2f;
             int total = m.rows.size();
             String scopeLabel = Systems.entries.containsKey(m.filter) ? Systems.label(m.filter) : v.filterName();
-            String infoLine = scopeLabel + "  ·  "
+            String infoLine = ("Alles".equals(m.filter) ? "" : scopeLabel + "  ·  ")
                     + String.format(Locale.forLanguageTag("nl-NL"), "%,d", total)
                     + (total == 1 ? " spel" : " spellen")
                     + (m.canLoadMoreBlue() ? " +" : "");
-            text(c, infoLine, edge + 4, metaY, 12, w - edge * 2 - 74, soft, bold, false);
-            text(c, "Filter ▾", w - edge - 30, metaY, 12, 60, tint, black, true);
+            text(c, infoLine, edge + 4, metaY, 12.5f, w - edge * 2 - 74, soft, bold, false);
+            text(c, "Filter ▾", w - edge - 30, metaY, 13f, 64, tint, black, true);
             return;
         }
         float y = narrow ? target / 2 : filterY;
         if (narrow || !query)
             brand(c, edge + 5, y, 1);
         float mid = filterX + filterW / 2;
-        RectF fBox = new RectF(filterX, filterY - 19, filterX + filterW, filterY + 19);
-        shadow(c, fBox, 19, 1.4f, night ? 0x45000000 : 0x161c2434);
-        c.drawRoundRect(fBox, 19, 19, fill(surface));
-        stroke(c, fBox, 19, 1f, border);
+        RectF fBox = new RectF(filterX, filterY - 18, filterX + filterW, filterY + 18);
+        c.drawRoundRect(fBox, 12, 12, fill(night ? 0xff1b2438 : WHITE));
+        if (night)
+            stroke(c, fBox, 12, 1f, 0xff2b3854);
         if (gamepad) {
             v.keycap(c, "L", filterX + 22, filterY);
             v.keycap(c, "R", filterX + filterW - 22, filterY);
@@ -259,9 +314,9 @@ final class SoloGrid {
         if (v.hasBanner) {
             boolean err = m.job == null && !m.errors.isEmpty() && m.notice.isEmpty();
             int col = err ? night ? 0xfffcd34d : 0xff92400e : tint;
-            RectF sBox = new RectF(infoX, y - 18, infoX + available, y + 18);
-            c.drawRoundRect(sBox, 18, 18, fill(err ? night ? 0xff42281a : 0xfffff4d7 : surface));
-            stroke(c, sBox, 18, 1f, err ? night ? 0xffb45309 : GOLD : border);
+            RectF sBox = new RectF(infoX, y - 17, infoX + available, y + 17);
+            c.drawRoundRect(sBox, 12, 12, fill(err ? night ? 0xff42281a : 0xfffff4d7 : (night ? 0xff1b2438 : WHITE)));
+            stroke(c, sBox, 12, 1f, err ? night ? 0xffb45309 : GOLD : (night ? 0xff2b3854 : 0x44ffffff));
             icon(c, m.job == null ? "info" : "download", infoX + 18, y, 17, col);
             String message = m.banner();
             if (message.startsWith("↓"))
@@ -280,13 +335,21 @@ final class SoloGrid {
                     + (m.canLoadMoreBlue() ? " +" : "");
             if (available - size < 74)
                 count = count.split(" ")[0];
-            text(c, count, infoX + (available - size) / 2, y, 13, available - size - 4, soft, bold, true);
-            v.sourcePill(c, w - edge - size / 2, y, size);
+            text(c, count, infoX + (available - size) / 2, y, 13, available - size - 4,
+                    night ? soft : 0xe6ffffff, bold, true);
+            RectF srcPill = new RectF(w - edge - size, y - 16, w - edge, y + 16);
+            c.drawRoundRect(srcPill, 12, 12, fill(night ? 0xff2e141d : 0x29ffffff));
+            stroke(c, srcPill, 12, 1f, night ? 0xff7f2330 : 0x55ffffff);
+            if (m.controls.pad)
+                v.keycap(c, "L3", w - edge - size * .82f, y);
+            else
+                icon(c, "add", w - edge - size * .81f, y, 15, WHITE);
+            text(c, "Bronnen", w - edge - size * (m.controls.pad ? .36f : .41f), y, 12.5f,
+                    size * (m.controls.pad ? .62f : .67f), WHITE, black, true);
         }
         if (query) {
-            RectF qBox = new RectF(queryX, queryY - 18, queryX + queryW, queryY + 18);
-            c.drawRoundRect(qBox, 18, 18, fill(surface));
-            stroke(c, qBox, 18, 1f, border);
+            RectF qBox = new RectF(queryX, queryY - 17, queryX + queryW, queryY + 17);
+            c.drawRoundRect(qBox, 12, 12, fill(night ? 0xff1b2438 : WHITE));
             icon(c, "search", queryX + 18, queryY, 16, tint);
             text(c, m.query, queryX + 32, queryY, 13, queryW - 70, ink, bold, false);
             float x = queryX + queryW - 20;
@@ -298,23 +361,24 @@ final class SoloGrid {
         } else if (!narrow && !v.hasBanner) {
             float sx = filterX - 46;
             if (sx >= edge + 118) {
-                RectF sBtn = new RectF(sx, filterY - 18, sx + 38, filterY + 18);
-                c.drawRoundRect(sBtn, 18, 18, fill(surface));
-                stroke(c, sBtn, 18, 1f, border);
-                icon(c, "search", sBtn.centerX(), filterY, 16, tint);
+                RectF sBtn = new RectF(sx, filterY - 17, sx + 38, filterY + 17);
+                c.drawRoundRect(sBtn, 12, 12, fill(night ? 0xff1b2438 : 0x29ffffff));
+                stroke(c, sBtn, 12, 1f, night ? 0xff2b3854 : 0x55ffffff);
+                icon(c, "search", sBtn.centerX(), filterY, 16, WHITE);
             }
         }
     }
     void draw(Canvas c) {
         Main m = v.m;
-        c.drawRect(0, 0, w, h, gradient(0, 0, w * .45f, h,
-                night ? 0xff0e121b : 0xfff5f3ee,
-                night ? 0xff141926 : 0xffeae7df));
-        c.drawCircle(w * .9f, -h * .44f, h * .94f, fill(night ? 0x09ff4554 : 0x10d91e2a));
-        c.drawCircle(0, h + 45, Math.min(h, w) * .54f, fill(night ? 0x083b82f6 : 0x55ffffff));
-        Paint dots = fill(night ? 0x109ea9bf : 0x0b1c2434);
-        for (int y = 6; y < h; y += 11)
-            for (int x = 5; x < w; x += 11) c.drawCircle(x, y, .72f, dots);
+        c.drawRect(0, 0, w, h, gradient(0, 0, w * .35f, h,
+                night ? 0xff090c14 : 0xfff3f0e8,
+                night ? 0xff0f1524 : 0xffe9e4d9));
+        // Signature retro console top header band with CRT scanlines & Super Famicom stripe
+        c.drawRect(0, 0, w, target, gradient(0, 0, w, target,
+                night ? 0xff121828 : 0xffe60012,
+                night ? 0xff0d1220 : 0xffc8001d));
+        scanlines(c, 0, 0, w, target, 3f, 0x16000000);
+        famicomStripe(c, 0, target - 2.4f, w, 2.4f);
         header(c);
         if (m.rows.isEmpty())
             v.empty(c);
@@ -346,7 +410,7 @@ final class SoloGrid {
                              .setIncludePad(false)
                              .setMaxLines(2)
                              .setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED)
-                             .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                             .setAlignment(Layout.Alignment.ALIGN_NORMAL)
                              .setEllipsize(TextUtils.TruncateAt.END)
                              .build();
             if (layout.getHeight() <= height && layout.getEllipsisCount(layout.getLineCount() - 1) == 0)
@@ -359,6 +423,11 @@ final class SoloGrid {
     String systemLabel(Game g, boolean available, float sub, float space) {
         String system = !available && g.guide && v.m.browser.here()
                 ? g.system + " · Titellijst" : Systems.label(g.system);
+        if (scroll && g.bytes > 0 && space >= 110) {
+            String sz = Main.size(g.bytes).replaceFirst("^[\\s·]+", "");
+            if (!sz.isEmpty())
+                system = system + " · " + sz;
+        }
         systemText.setTypeface(bold);
         systemText.setTextSize(sub);
         float measured = systemText.measureText(system);
@@ -369,56 +438,73 @@ final class SoloGrid {
         return system;
     }
     void card(Canvas c, Game g, float x, float y, boolean hot, boolean available) {
-        float a = cardW, b = cardH, r = Math.min(a, b) * .17f;
+        float a = cardW, b = cardH, r = Math.min(12f, Math.min(a, b) * .12f);
         RectF frame = new RectF(x - a / 2, y - b / 2, x + a / 2, y + b / 2);
         if (hot)
             v.ring(c, frame, r);
         else {
-            shadow(c, frame, r, 2.2f, night ? 0x60000000 : 0x241c2434);
+            // Hard retro cartridge bevel ledge underneath card
+            c.drawRoundRect(frame.left, frame.top + 2.5f, frame.right, frame.bottom + 2.5f,
+                    r, r, fill(night ? 0xff05070c : 0xffcbc4b4));
             RectF rim = new RectF(frame);
             rim.inset(-1, -1);
             c.drawRoundRect(rim, r + 1, r + 1, fill(border));
         }
-        int tone = accent(g), bg = hot ? mix(surface, tint, night ? .08f : .035f) : surface;
-        float labelH = scroll ? Math.min(58, b * .31f) : Math.min(spacious ? 54 : 46, b * .51f);
+        int tone = accent(g), bg = hot ? mix(surface, tint, night ? .09f : .04f) : surface;
+        float labelH = scroll ? Math.min(58, b * .31f) : Math.min(spacious ? 54 : 46, b * .50f);
         RectF picture = new RectF(frame.left, frame.top, frame.right, frame.bottom - labelH);
         c.drawRoundRect(frame, r, r, fill(bg));
         c.save();
         Path clip = new Path();
         clip.addRoundRect(frame, r, r, Path.Direction.CW);
         c.clipPath(clip);
-        // Subtle recessed shelf bay tinted in the console's signature hardware color.
+        // Cinematic dark art stage tinted in the console's signature hardware color.
         c.drawRect(picture, gradient(frame.left, frame.top, frame.right, picture.bottom,
-                mix(surface, tone, night ? .22f : .14f),
-                mix(panel, tone, night ? .16f : .10f)));
+                mix(0xff101626, tone, .42f), mix(0xff090d18, tone, .24f)));
         Bitmap cover = Media.get(g);
         if (cover != null) {
             RectF inner = new RectF(picture);
-            inner.inset(Math.max(4, a * .06f), Math.max(3, picture.height() * .05f));
+            inner.inset(Math.max(3, a * .03f), Math.max(3, picture.height() * .035f));
             RectF photo = fit(cover, inner);
-            shadow(c, photo, 4, 2f, night ? 0x70000000 : 0x3a1c2434);
+            shadow(c, photo, 4, 2f, 0x80000000);
             c.drawBitmap(cover, null, photo, cover.getWidth() < 90 ? pixel : bitmapPaint);
         } else {
             cartridge(c, g.system, x, picture.centerY(), Math.min(36, picture.height() * .74f));
         }
+        // Subtle CRT scanlines + dark bottom scrim inside art bay
+        scanlines(c, frame.left, frame.top, a, picture.height(), 3f, 0x16000000);
+        c.drawRect(frame.left, picture.bottom - 20, frame.right, picture.bottom,
+                gradient(0, picture.bottom - 20, 0, picture.bottom, 0x00090d18, 0x88090d18));
         c.drawRect(frame.left, picture.bottom, frame.right, picture.bottom + 1f, fill(border));
         c.restore();
-        float sub = scroll ? 11.5f : spacious ? 11.4f : labelH >= 44 ? 9.8f : 9;
-        StaticLayout lines = title(g, ink, labelH - sub - 6, a - 12);
+        float sub = scroll ? 11.2f : spacious ? 11.0f : labelH >= 44 ? 9.6f : 8.8f;
+        float padL = 8f;
+        StaticLayout lines = title(g, ink, labelH - sub - 7, a - padL * 2);
         c.save();
-        c.translate(x - lines.getWidth() / 2f, picture.bottom + (labelH - sub - 4 - lines.getHeight()) / 2);
+        c.translate(frame.left + padL, picture.bottom + (labelH - sub - 5 - lines.getHeight()) / 2);
         lines.draw(c);
         c.restore();
-        String system = systemLabel(g, available, sub, a - (spacious ? 26 : 8));
-        text(c, system, x, frame.bottom - sub / 2 - (spacious ? 7 : 4), systemText.getTextSize(), a - 6,
-                hot ? tint : soft, bold, true);
+        String sz = scroll && g.bytes > 0 ? Main.size(g.bytes).replaceFirst("^[\\s·]+", "") : "";
+        float subY = frame.bottom - sub / 2 - (spacious ? 7 : 4.5f);
+        String sysOnly = !available && g.guide && v.m.browser.here()
+                ? g.system + " · Lijst" : Systems.label(g.system);
+        float sysMaxW = sz.isEmpty() ? a - padL * 2 : a - padL * 2 - 48;
+        text(c, sysOnly, frame.left + padL, subY, sub, sysMaxW, hot ? tint : soft, bold, false);
+        if (!sz.isEmpty()) {
+            android.text.TextPaint sp = new android.text.TextPaint(1);
+            sp.setTypeface(black);
+            sp.setTextSize(sub - .6f);
+            sp.setColor(tint);
+            sp.setTextAlign(Paint.Align.RIGHT);
+            c.drawText(sz, frame.right - padL, subY - (sp.ascent() + sp.descent()) * .5f, sp);
+        }
         boolean star = v.m.stars.contains(g.key());
         if (cover != null && a >= 76 && !Systems.entries.containsKey(v.m.filter))
             consoleTag(c, g.system, frame.left + 4, frame.top + 4,
-                    scroll ? 18 : Math.min(16, a * .16f));
+                    scroll ? 17.5f : Math.min(15.5f, a * .16f));
         if (g.blue != null && !g.blue.score.isEmpty() && picture.height() >= 48 && a >= 82)
             scoreChip(c, g.blue.score, frame.right - 4, picture.bottom - 4,
-                    scroll ? 17.5f : Math.min(15.5f, a * .14f));
+                    scroll ? 17f : Math.min(15.5f, a * .14f));
         if (hot && !star) {
             spark(c, frame.right - 1, frame.top + 1, 7.2f, night ? 0xffffd166 : GOLD);
             spark(c, frame.right - 9, frame.top - 4, 3.6f, WHITE);
@@ -498,31 +584,54 @@ final class SoloGrid {
                 hint(c, "Y", favorite ? tight ? "Wis hart" : "Verwijder hartje" : "Favoriet",
                         tight ? w - indent - 50 : w - edge - 105, y, 0xffe11d48);
         }
-        RectF dock = new RectF(navEdge, navY - 27, w - navEdge, navY + 27);
-        shadow(c, dock, 24, 2.5f, night ? 0x55000000 : 0x221c2434);
-        c.drawRoundRect(dock, 24, 24, fill(surface));
-        stroke(c, dock, 24, 1f, border);
+        if (scroll) {
+            RectF dock = new RectF(0, h - 82, w, h);
+            c.drawRect(dock, fill(surface));
+            c.drawRect(0, h - 82, w, h - 81, fill(border));
+            for (int i = 0; i < 5; i++) {
+                boolean hot = m.focus == i;
+                boolean activeSection = i == 0 && m.filter.equals("Alles") && m.query.isEmpty()
+                        || i == 1 && Systems.entries.containsKey(m.filter)
+                        || i == 2 && m.filter.equals("★");
+                float x = navEdge + navStep * (i + .5f);
+                float iconY = h - 52, labelY = h - 20;
+                if (hot || activeSection) {
+                    RectF ind = new RectF(x - 28, iconY - 15, x + 28, iconY + 15);
+                    c.drawRoundRect(ind, 15, 15, fill(night ? 0xff36141e : 0xfffde8ea));
+                    if (hot)
+                        stroke(c, ind, 15, 1.8f, SEA);
+                }
+                int fg = hot || activeSection ? tint : soft;
+                icon(c, v.tools[i], x, iconY, 23.5f, fg);
+                if (i == 3 && m.job != null)
+                    c.drawCircle(x + 14, iconY - 10, 4.5f, fill(GOLD));
+                text(c, v.names[i], x, labelY, 11.8f, navStep - 4,
+                        fg, hot || activeSection ? black : bold, true);
+            }
+            return;
+        }
+        RectF dock = new RectF(navEdge, navY - 30, w - navEdge, navY + 30);
+        shadow(c, dock, 16, 2.5f, night ? 0x65000000 : 0x1e0f172a);
+        c.drawRoundRect(dock, 16, 16, fill(surface));
+        stroke(c, dock, 16, 1f, border);
         for (int i = 0; i < 5; i++) {
             boolean hot = m.focus == i;
             boolean activeSection = i == 0 && m.filter.equals("Alles") && m.query.isEmpty()
                     || i == 1 && Systems.entries.containsKey(m.filter)
                     || i == 2 && m.filter.equals("★");
-            float x = navEdge + navStep * (i + .5f), y = navY - 7;
-            int color = night && i == 4 ? 0xff4f6282 : v.colors[i];
-            if (hot) {
-                pill(c, x - navStep / 2 + 1, navY - 26, navStep - 2, 52, 23, SEA);
-                pill(c, x - navStep / 2 + 3.5f, navY - 23.5f, navStep - 7, 47, 20,
-                        mix(surface, tint, night ? .20f : .08f));
+            float x = navEdge + navStep * (i + .5f);
+            if (hot || activeSection) {
+                RectF ind = new RectF(x - 26, navY - 22, x + 26, navY + 4);
+                c.drawRoundRect(ind, 13, 13, fill(night ? 0xff36141e : 0xfffde8ea));
+                if (hot)
+                    stroke(c, ind, 13, 1.8f, SEA);
             }
-            c.drawCircle(x, y + 1, 14, fill(mix(color, NAVY, .23f)));
-            c.drawCircle(x, y - 1, 14, gradient(x, y - 14, x, y + 14, mix(color, WHITE, .14f), color));
-            icon(c, v.tools[i], x, y - 1, 16, WHITE);
+            int fg = hot || activeSection ? tint : soft;
+            icon(c, v.tools[i], x, navY - 9, 22, fg);
             if (i == 3 && m.job != null)
-                c.drawCircle(x + 12, y - 11, 5, fill(GOLD));
-            text(c, v.names[i], x, navY + 15, 11, navStep - 5,
-                    hot || activeSection ? tint : ink, hot || activeSection ? black : bold, true);
-            if (activeSection && !hot)
-                pill(c, x - 11, navY + 23, 22, 2.5f, 2, tint);
+                c.drawCircle(x + 13, navY - 17, 4.5f, fill(GOLD));
+            text(c, v.names[i], x, navY + 15, 11.5f, navStep - 4,
+                    fg, hot || activeSection ? black : bold, true);
         }
     }
 }

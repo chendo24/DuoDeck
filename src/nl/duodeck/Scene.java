@@ -10,13 +10,13 @@ import java.util.*;
 
 /** Render verified game images or retro cartridge fallbacks, never substitute art by title. */
 final class Scene {
-    // Nintendo eShop Classic palette: warm ceramic canvas, crimson accent, eShop gold & emerald status.
-    static final int NAVY = 0xff1c2434, MUTED = 0xff5b667a, SEA = 0xffd91e2a, MINT = 0xffff5c6c,
+    // Retro flagship store palette: warm SNES/Game Boy ceramic light, arcade obsidian OLED dark, eShop crimson.
+    static final int NAVY = 0xff0f172a, MUTED = 0xff5a667a, SEA = 0xffe60012, MINT = 0xffff4554,
                      GOLD = 0xfff59e0b, OK = 0xff0f9d6e, WHITE = Color.WHITE;
     // The artwork palette stays fixed. Only surfaces, type and controls follow the theme.
     static boolean night;
-    static int ink = NAVY, soft = MUTED, panel = 0xfff5f3ee, surface = WHITE, tint = SEA,
-               button = 0xffe9e5dc, border = 0xffded9ce;
+    static int ink = NAVY, soft = MUTED, panel = 0xfff3f0e8, surface = WHITE, tint = SEA,
+               button = 0xffe6e1d5, border = 0xffd8d2c4;
     static boolean dark(int mode, android.content.res.Configuration config) {
         return mode == 1
                 || mode == 2
@@ -26,12 +26,25 @@ final class Scene {
     static void theme(boolean dark) {
         night = dark;
         ink = dark ? 0xfff4f6fb : NAVY;
-        soft = dark ? 0xff9ea9bf : MUTED;
-        panel = dark ? 0xff0e121b : 0xfff5f3ee;
-        surface = dark ? 0xff181e2c : WHITE;
-        tint = dark ? 0xffff4554 : SEA;
-        button = dark ? 0xff252d40 : 0xffe9e5dc;
-        border = dark ? 0xff2c364d : 0xffded9ce;
+        soft = dark ? 0xff94a3b8 : MUTED;
+        panel = dark ? 0xff090c14 : 0xfff3f0e8;
+        surface = dark ? 0xff141b2b : WHITE;
+        tint = dark ? 0xffff3b4e : SEA;
+        button = dark ? 0xff1e273c : 0xffe6e1d5;
+        border = dark ? 0xff26324b : 0xffd8d2c4;
+    }
+    static void scanlines(Canvas c, float x, float y, float w, float h, float step, int color) {
+        Paint p = new Paint();
+        p.setColor(color);
+        p.setStrokeWidth(1f);
+        for (float yy = y + step; yy < y + h; yy += step)
+            c.drawLine(x, yy, x + w, yy, p);
+    }
+    static void famicomStripe(Canvas c, float x, float y, float w, float h) {
+        int[] cols = {0xffe60012, 0xfff59e0b, 0xff0f9d6e, 0xff1d6fe2};
+        float seg = w / 4f;
+        for (int i = 0; i < 4; i++)
+            c.drawRect(x + i * seg, y, x + (i == 3 ? w : (i + 1) * seg + .5f), y + h, fill(cols[i]));
     }
     static final int[] colors = {0xffd91e2a, 0xff1d6fe2, 0xff0f9d6e, 0xff6c5ce7, 0xffea580c, 0xff009ac7,
             0xffc93384, 0xff2b8a57, 0xff5342b8, 0xffd97706, 0xff0066b2, 0xff475569};
@@ -41,19 +54,11 @@ final class Scene {
     static void fonts(Context c) {
         if (body != null)
             return;
-        body = new Typeface.Builder(c.getAssets(), "fredoka.ttf")
-                       .setFontVariationSettings("'wght' 450, 'wdth' 100")
-                       .build();
-        bold = new Typeface.Builder(c.getAssets(), "fredoka.ttf")
-                       .setFontVariationSettings("'wght' 600, 'wdth' 100")
-                       .build();
-        black = new Typeface.Builder(c.getAssets(), "fredoka.ttf")
-                        .setFontVariationSettings("'wght' 700, 'wdth' 100")
-                        .build();
-        display = new Typeface.Builder(c.getAssets(), "fredoka.ttf")
-                          .setFontVariationSettings("'wght' 700, 'wdth' 104")
-                          .build();
-        pixel = Typeface.createFromAsset(c.getAssets(), "silkscreen.ttf");
+        body = Typeface.createFromAsset(c.getAssets(), "chakrapetch-medium.ttf");
+        bold = Typeface.createFromAsset(c.getAssets(), "chakrapetch-semibold.ttf");
+        black = Typeface.createFromAsset(c.getAssets(), "chakrapetch-bold.ttf");
+        display = black;
+        pixel = black;
     }
     static void load(Main m) {
         fonts(m);
@@ -220,7 +225,7 @@ final class Scene {
         String code = shortCode(system);
         TextPaint t = new TextPaint(1);
         t.setTypeface(pixel);
-        t.setTextSize(h * .46f);
+        t.setTextSize(h * .55f);
         return Math.max(h * 1.45f, t.measureText(code) + h * .76f);
     }
     static float consoleTag(Canvas c, String system, float x, float y, float h) {
@@ -233,7 +238,7 @@ final class Scene {
         RectF rim = new RectF(r);
         rim.inset(.5f, .5f);
         stroke(c, rim, h / 2, 1f, 0x99ffffff);
-        text(c, code, r.centerX(), r.centerY(), h * .46f, w - 4, WHITE, pixel, true);
+        text(c, code, r.centerX(), r.centerY(), h * .55f, w - 4, WHITE, pixel, true);
         return w;
     }
     static void scoreChip(Canvas c, String rawScore, float right, float bottom, float h) {
@@ -242,14 +247,14 @@ final class Scene {
             return;
         TextPaint t = new TextPaint(1);
         t.setTypeface(pixel);
-        t.setTextSize(h * .45f);
+        t.setTextSize(h * .53f);
         float tw = t.measureText(score);
         float w = tw + h * 1.12f;
         RectF r = new RectF(right - w, bottom - h, right, bottom);
         c.drawRoundRect(r, h / 2, h / 2, fill(night ? 0xe61a2030 : 0xf2fffbeb));
         stroke(c, r, h / 2, .9f, night ? 0xffb45309 : 0xfff59e0b);
         starIcon(c, r.left + h * .46f, r.centerY(), h * .24f, GOLD);
-        text(c, score, r.left + h * .78f + tw / 2, r.centerY(), h * .45f, tw + 2,
+        text(c, score, r.left + h * .78f + tw / 2, r.centerY(), h * .53f, tw + 2,
                 night ? 0xfffcd34d : 0xff92400e, pixel, true);
     }
     static String formatBadgeScore(String raw) {
@@ -395,13 +400,12 @@ final class Scene {
         path.addRoundRect(0, 0, 100, 100, 20, 20, Path.Direction.CW);
         c.clipPath(path);
         Bitmap b = Media.get(g);
-        // Subtle recessed shelf bay tinted with the console's signature hardware color.
+        // Cinematic dark art bay tinted in the console's signature hardware color.
         c.drawRect(0, 0, 100, 100,
-                gradient(0, 0, 0, 72, mix(surface, a, night ? .20f : .14f),
-                        mix(panel, a, night ? .14f : .10f)));
+                gradient(0, 0, 0, 72, mix(0xff101626, a, .42f), mix(0xff090d18, a, .24f)));
         if (b != null) {
-            RectF photo = fit(b, new RectF(6, 5, 94, 65));
-            shadow(c, photo, 4, 2.2f, night ? 0x80000000 : 0x451c2434);
+            RectF photo = fit(b, new RectF(4, 4, 96, 66));
+            shadow(c, photo, 4, 2.2f, 0x80000000);
             c.drawBitmap(b, null, photo, bitmapPaint);
             c.drawRect(0, 69, 100, 100, fill(surface));
             c.drawRect(0, 69, 100, 70.2f, fill(border));

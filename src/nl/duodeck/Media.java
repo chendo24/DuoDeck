@@ -26,7 +26,7 @@ final class Media {
     static final Map<String, Long> requests = new ConcurrentHashMap<>();
     static URI validate(String link) throws Exception {
         URI u = https(link);
-        if (BlueRoms.picture(link))
+        if (BlueRoms.picture(link) || BlueRoms.screenshot(link))
             return u;
         require(u.getHost().equals("raw.githubusercontent.com")
                         && u.getRawPath().startsWith("/libretro-thumbnails/")
@@ -114,6 +114,8 @@ final class Media {
         SoloPage page = SoloPage.get(m.current);
         if (page != null && page.summary != null)
             page.summary.update();
+        if (page != null && page.detail != null)
+            page.detail.bind();
         if (m.current != null)
             m.current.getWindow().getDecorView().invalidate();
         if (m.primary.getChildAt(0) instanceof ContextCard)
@@ -165,6 +167,56 @@ final class Media {
                         m.shelf().selection(false);
                 }, 1000);
             }
+        }
+    }
+    static String urlKey(String url) {
+        return "url_" + digest(utf(url));
+    }
+    static Bitmap getUrl(String url) {
+        return url == null || url.isEmpty() ? null : images.get(urlKey(url));
+    }
+    static void loadUrl(Main m, String url, Runnable onReady) {
+        if (m == null || url == null || url.isEmpty())
+            return;
+        final URI checked;
+        try {
+            checked = validate(url);
+        } catch (Exception invalid) {
+            return;
+        }
+        String k = urlKey(url);
+        if (images.get(k) != null)
+            return;
+        String task = k + "_url";
+        if (requests.getOrDefault(task, 0L) > System.currentTimeMillis())
+            return;
+        requests.put(task, Long.MAX_VALUE);
+        try {
+            pool.execute(() -> {
+                try {
+                    File f = file(m, k);
+                    Bitmap b = f.isFile() ? BitmapFactory.decodeFile(f.getPath()) : null;
+                    if (b == null) {
+                        try (Reply r = Net.HTTPS.send(checked, null, null, null)) {
+                            b = decode(r);
+                        }
+                        store(m, k, b);
+                    }
+                    if (b != null) {
+                        images.put(k, b);
+                        m.ui.post(() -> {
+                            if (Main.live == m && onReady != null)
+                                onReady.run();
+                        });
+                        requests.remove(task);
+                        return;
+                    }
+                } catch (Exception ignored) {
+                }
+                requests.put(task, System.currentTimeMillis() + 90000);
+            });
+        } catch (RejectedExecutionException full) {
+            requests.remove(task);
         }
     }
 }
