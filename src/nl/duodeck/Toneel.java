@@ -18,6 +18,8 @@ final class Toneel {
     private float extra, vaart;
     private long laatst, gevraagd;
     private boolean vast;
+    /** The view that shows this page now; it hears it when new scenery has been cut out. */
+    private View gast;
     /** Where the box ended up, for taps. */
     final RectF doos = new RectF();
 
@@ -26,6 +28,12 @@ final class Toneel {
         String k = g == null ? "" : Media.key(g);
         if (k.equals(sleutel) && g != null == (nu != null)) {
             nu = g;
+            return;
+        }
+        if (nu != null && g != null && nu.system.equals(g.system) && Store.normalize(nu.title).equals(Store.normalize(g.title))) {
+            // another edition of the game that stands here already: the page stays open
+            nu = g;
+            sleutel = k;
             return;
         }
         vorig = nu;
@@ -68,24 +76,24 @@ final class Toneel {
         float hh = vak.height() * hoog, ww = vak.width() * breed;
         float voet = vak.top + vak.height() * .865f, cx = vak.left + vak.width() * x;
         float deelB = Math.min(ww, hh * .82f) / vak.width();
-        if (nu != null || decor == null) {
-            Decor nieuw = Decor.van(nu, w, h, x, deelB, () -> {
-                if (host != null)
-                    host.postInvalidateOnAnimation();
-            });
-            if (nieuw != null && nieuw != decor && !(decor == null && nuTijd - sinds < 800 && Decor.onzeker(nu))) {
-                boolean anders = decor != null && !decor.soort.equals(nieuw.soort);
-                if (anders) {
-                    // the details arrived and tell another story: fold this page and open the right one
-                    oud = decor;
-                    vouw = nuTijd;
-                }
-                decor = nieuw;
-                if (anders || open == 0)
-                    open = Math.max(nuTijd, vouw + DICHT + (anders ? 0 : WACHT));
-            } else if (nieuw != null && nieuw != decor && host != null)
-                Motion.straks(host, 120);
-        }
+        // asked every time: day and night, the ink and the size of the page change under it as well
+        gast = host;
+        Decor nieuw = Decor.van(nu, w, h, x, deelB, () -> {
+            if (gast != null)
+                gast.postInvalidateOnAnimation();
+        });
+        if (nieuw != null && nieuw != decor && !(decor == null && nuTijd - sinds < 800 && Decor.onzeker(nu))) {
+            boolean anders = decor != null && !decor.soort.equals(nieuw.soort);
+            if (anders) {
+                // the details arrived and tell another story: fold this page and open the right one
+                oud = decor;
+                vouw = nuTijd;
+            }
+            decor = nieuw;
+            if (anders || open == 0)
+                open = Math.max(nuTijd, vouw + DICHT + (anders ? 0 : WACHT));
+        } else if (nieuw != null && nieuw != decor && host != null)
+            Motion.straks(host, 120);
         boolean loopt = false;
         long t = nuTijd - sinds;
         RectF heel = new RectF(vak);
