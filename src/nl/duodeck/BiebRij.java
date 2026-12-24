@@ -149,8 +149,11 @@ final class BiebRij extends View {
     static void kop(Canvas c, String prent, String naam, String telling, float w, float hoog) {
         float cy = hoog / 2 - 1, x = 4, px = Papier.px(c);
         if (prent != null) {
-            Scene.icon(c, prent, x + 12, cy, 18, Papier.inkt);
-            x += 30;
+            if (prent.startsWith("sys:"))
+                console(c, prent.substring(4), x + 12, cy, 18, Scene.night);
+            else
+                Scene.icon(c, prent, x + 12, cy, 18, Papier.inkt);
+            x += 32;
         }
         float lijn = hoog - px * 4, van = 4, tot = w - px * 2;
         c.drawRect(van, lijn, tot, lijn + px, Scene.fill(Papier.rand));
@@ -161,10 +164,18 @@ final class BiebRij extends View {
         rechts(c, telling, w - 6, cy - 2, 14, Papier.inkt2, Scene.bold);
     }
     static float breed(String tekst, float maat, Typeface font) {
-        android.text.TextPaint t = new android.text.TextPaint(1);
+        android.text.TextPaint t = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG | Paint.LINEAR_TEXT_FLAG);
         t.setTypeface(font);
         t.setTextSize(maat);
         return t.measureText(tekst);
+    }
+    /** A small console picture; on a dark ground it lies on a slip of paper, for most consoles are black. */
+    static void console(Canvas c, String code, float cx, float cy, float maat, boolean donker) {
+        if (donker) {
+            float r = maat * .68f;
+            Papier.vlak(c, cx - r, cy - r, cx + r, cy + r, 4, Scene.fill(Scene.night ? Scene.mix(Papier.kaart, Papier.strook, .42f) : Papier.kaart));
+        }
+        Scene.icon(c, "sys:" + code, cx, cy, maat, Papier.inkt);
     }
     private static android.text.StaticLayout blok(String tekst, float ruim, float maat, int regels, int kleur, Typeface font) {
         android.text.TextPaint t = new android.text.TextPaint(1);

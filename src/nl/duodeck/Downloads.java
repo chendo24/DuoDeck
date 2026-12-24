@@ -895,7 +895,7 @@ final class Downloads {
             return deel > 0 && deel < 1 || stand == BiebBaan.RENT && deel >= 0;
         }
         String regel() {
-            return plak(kop, groot, snel);
+            return stand == BiebBaan.VALT ? groot : plak(kop, groot, snel);
         }
     }
     private static String plak(String... delen) {
@@ -965,12 +965,16 @@ final class Downloads {
                     b.slip = BiebBlad.MIS;
                     b.prent = "info";
                     b.deel = 0;
+                    b.groot = b.kop;
+                    b.kop = "Mislukt";
                 } else if (!j.running && j.ready != null) {
                     b.stand = BiebBaan.WACHT;
                     b.slip = BiebBlad.GOUD;
                     b.deel = 0;
                 }
             }
+            if (b.procent())
+                b.kop = b.kop.replaceAll("[\\s·:-]*\\d+\\s*%", "");
         } else if (e.paused) {
             b.stand = BiebBaan.SLAAPT;
             b.kop = "Gepauzeerd";
@@ -1038,6 +1042,12 @@ final class Downloads {
     private String uitleg(Row r, boolean duo) {
         if ("clear_history".equals(r.actionId))
             return "Je ROM-bestanden blijven veilig staan";
+        if ("open_game".equals(r.actionId) && samen(duo) && !r.entry.active && r.entry.fout.isEmpty())
+            return "Details, schermen en andere uitgaven";
+        if ("pause_bg".equals(r.actionId))
+            return "Later verder waar je was gebleven";
+        if (r.subtitle.startsWith("Breekt de huidige download af"))
+            return "De volgende in de wachtrij begint vanzelf";
         return "change_folder".equals(r.actionId) && samen(duo) && !(podium != null && podium.krap())
                 ? "Andere map kiezen, ZIP bewaren of uitpakken" : r.subtitle.replace("  ·  ", " · ");
     }
@@ -1167,7 +1177,7 @@ final class Downloads {
                 rand -= baan + 12;
             }
             BiebRij.titel(c, r.label, x, cy - 10, rand - x, tekst);
-            icon(c, "sys:" + e.system, x + 9, cy + 10, 15, bij);
+            BiebRij.console(c, e.system, x + 9, cy + 10, 15, Scene.night != aan);
             text(c, sub, x + 24, cy + 10, 15, rand - x - 24, bij, body, false);
             return straks;
         };
@@ -1216,7 +1226,7 @@ final class Downloads {
         String p = fout || !b.procent() ? "" : Math.round(b.stand == BiebBaan.RENT ? activeProgressPct() : b.deel * 100) + "%";
         if (p.isEmpty() && b.groot.isEmpty())
             return;
-        float maat = Math.min(18, groot * .42f), pb = p.isEmpty() ? 0 : BiebRij.breed(p, groot, display) + groot * .28f, rand = kaart ? 9 : 0;
+        float maat = Math.min(18, fout ? groot * .46f : groot * .42f), pb = p.isEmpty() ? 0 : BiebRij.breed(p, groot, display) + groot * .28f, rand = kaart ? 9 : 0;
         if (kaart) {
             float b1 = BiebRij.breed(b.groot, maat, fout ? body : bold), b2 = b.snel.isEmpty() ? 0 : BiebRij.breed(b.snel, maat, body);
             RectF k = new RectF(r.left, r.top, Math.min(r.right, r.left + rand * 2 + pb + Math.max(b1, b2) + 3), r.bottom);
@@ -1224,6 +1234,17 @@ final class Downloads {
             r = new RectF(k.left + rand, k.top, k.right - rand + 3, k.bottom);
         }
         float x = r.left + pb, cy = r.centerY();
+        if (!kaart && !p.isEmpty() && pb + BiebRij.breed(b.snel.isEmpty() ? b.groot : b.snel, maat, b.snel.isEmpty() ? bold : body) > r.width()) {
+            // a narrow page: the percentage first, the speed on a line of its own
+            boolean kort = b.snel.isEmpty();
+            float klein = 13.5f, een = r.top + r.height() * .30f, twee = r.top + r.height() * .80f;
+            text(c, p, r.left, een, groot * .72f, r.width(), Papier.inkt, display, false);
+            x = r.left + BiebRij.breed(p, groot * .72f, display) + 8;
+            if (!kort)
+                text(c, b.groot, x, een, klein, r.right - x, Papier.inkt, bold, false);
+            text(c, kort ? b.groot.replace(" bewaard", "") : b.snel, r.left, twee, klein, r.width(), Papier.inkt2, kort ? bold : body, false);
+            return;
+        }
         if (!p.isEmpty())
             text(c, p, r.left, cy, groot, pb + 4, Papier.inkt, display, false);
         if (b.snel.isEmpty())
@@ -1256,8 +1277,8 @@ final class Downloads {
         Beeld b = vulBlad(e);
         boolean breed = v.width() > v.height() * 1.15f;
         float px = Papier.px(c), groot = boven ? 46 : breed ? 32 : 36;
-        boolean telt = b.procent() || b.stand == BiebBaan.VALT || b.deel < 0;
-        float rij = boven ? 76 : breed ? 54 : Math.min(62, v.height() * .13f), onder = rij + (breed || !telt ? 10 : 10 + groot * 1.1f);
+        boolean telt = b.procent() || b.stand == BiebBaan.VALT;
+        float rij = boven ? 76 : breed ? 54 : Math.max(54, Math.min(62, v.height() * .13f)), onder = rij + (breed || !telt ? 10 : 10 + groot * 1.1f);
         RectF boek = new RectF(v.left, v.top, v.right, v.bottom - onder);
         blad.staart = onder;
         if (breed && telt) {
@@ -1275,7 +1296,7 @@ final class Downloads {
         Papier.vel(c, v.left, boek.bottom, v.right, v.bottom);
         Papier.spiraal(c, v.left, v.top, v.bottom, px * 8);
         c.drawRect(v.left + px * 9, boek.bottom, v.right, boek.bottom + px, fill(Papier.rand));
-        float x = boven ? Showcase.KANT : v.left + px * 14.5f, rand = v.right - (boven ? 16 : px * 4);
+        float x = boven ? Showcase.KANT : v.left + px * 16, rand = v.right - (boven ? 16 : px * 4);
         if (!breed && telt)
             cijfers(c, new RectF(x, boek.bottom + 6, rand, boek.bottom + 6 + groot * 1.05f), b, groot, false);
         long straks = BiebBaan.teken(c, new RectF(x, v.bottom - rij - 4, rand, v.bottom - (boven ? 8 : 6)), boven ? 24 : 21, b.deel, b.stand, true);
@@ -1293,14 +1314,14 @@ final class Downloads {
             if (groep(e) == 3) {
                 klaar++;
                 som += e.size;
-                if (e.resolved != null && dozen.size() < 10) {
+                if (e.resolved != null && dozen.size() < 15) {
                     dozen.add(e.resolved);
                     slips.add(shortCode(e.system));
                 }
             }
         float groot = boven ? 34 : 26, lees = boven ? 18 : 16, links = breed ? v.width() * (dozen.isEmpty() ? .62f : .36f) : v.width();
         String kop = klaar > 0 ? klaar + " opgeslagen" : "Nog geen downloads";
-        float y = Papier.titel(c, kop, v.left, v.top, links, v.height() * .4f, groot, 17, 3, 1) + 12;
+        float y = BiebBlad.kop(c, kop, v.left, v.top, links, v.height() * .4f, groot) + 12;
         if (klaar > 0) {
             if (som > 0)
                 Papier.etiket(c, maat(som), v.left, y + 11, boven ? 23 : 21, Papier.kaart, Papier.inkt);
@@ -1308,6 +1329,8 @@ final class Downloads {
             if (!dozen.isEmpty())
                 BiebBlad.planken(c, breed ? new RectF(v.left + links + 14, v.top + 2, v.right, v.bottom)
                                           : new RectF(v.left, y, v.right, v.bottom), dozen, slips);
+            if (breed && v.bottom - y > 70)
+                return BiebBlad.toeschouwer(c, v.left, v.bottom, links - 8, boven ? 4 : 3, true);
             return 0;
         }
         BiebRij.alinea(c, "Kies iets moois en het rent zo naar je ROM-map.", v.left, y, links, lees, 3, Papier.inkt, body);
@@ -1332,7 +1355,7 @@ final class Downloads {
                 return pagina(c, v, e, host, false, hits);
             float px = Papier.px(c);
             Papier.spiraal(c, v.left, v.top, v.bottom, px * 8);
-            return overzicht(c, new RectF(v.left + px * 14.5f, v.top + 12, v.right - px * 5, v.bottom - 10), false);
+            return overzicht(c, new RectF(v.left + px * 16, v.top + 12, v.right - px * 5, v.bottom - 10), false);
         }
     }
 }

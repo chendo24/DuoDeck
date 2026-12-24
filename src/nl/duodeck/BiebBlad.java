@@ -74,14 +74,18 @@ final class BiebBlad {
         c.save();
         c.clipRect(v);
         Papier.spiraal(c, v.left, v.top, v.bottom + staart, rug);
-        float x = boven ? v.left + Showcase.KANT : v.left + rug + px * 6.5f;
+        float x = boven ? v.left + Showcase.KANT : v.left + rug + px * 8;
         float breedte = (breed ? v.left + v.width() * (boven ? .475f : .50f) : v.right - px * 5) - x;
         float y = v.top + (boven ? 46 : 10), fh = boven ? 22 : 20, gat = 5;
         float in = Motion.enabled() ? Math.min(1, toneel.leeftijd() / 260f) : 1;
         boolean plaat = !fotos.isEmpty() && boven;
         float groot = boven ? plaat || midden != null ? 33 : 38 : breed ? 25 : 27, klein = boven ? 20 : 16;
-        float ruimte = v.height() * (boven ? plaat || midden != null ? .25f : .34f : breed ? .30f : .24f);
-        y = Papier.titel(c, titel, x, y, breedte, ruimte, groot, klein, 3, in) + (boven ? 11 : 9);
+        float ruimte = v.height() * (boven ? plaat || midden != null ? .25f : .34f : breed ? .27f : .24f);
+        // rather one smaller line than a lonely number below it
+        int spatie = titel.lastIndexOf(' ');
+        boolean eenzaam = spatie > 0 && titel.length() - spatie <= 4 && BiebRij.breed(titel.substring(0, spatie), groot, Scene.display) < breedte - groot;
+        float heel = !eenzaam ? 0 : groot * (breedte - 16) / Math.max(1, BiebRij.breed(titel, groot, Scene.display)) * .92f;
+        y = Papier.titel(c, titel, x, y, breedte, ruimte, heel < groot && heel > groot * .68f ? heel : groot, klein, 3, in) + (boven ? 11 : 9);
         // the foot of the left column is measured first, so the facts know where to stop
         float eind = v.bottom - (boven ? 8 : 8);
         RectF doos = toneel.doos;
@@ -89,7 +93,8 @@ final class BiebBlad {
         if (!hoog) {
             for (int i = onder.size() - 1; i >= 0; i--) {
                 Slip s = onder.get(i);
-                Papier.etiket(c, s.prent, s.tekst, x, eind - fh / 2, fh, s.vul(), s.inkt(), breedte + (boven ? 14 : 0));
+                float b = boven ? Math.max(breedte, doos.left - x - 10) : breedte;
+                Papier.etiket(c, s.prent, pas(s, fh, b), x, eind - fh / 2, fh, s.vul(), s.inkt(), b);
                 eind -= fh + gat;
             }
         } else
@@ -129,7 +134,7 @@ final class BiebBlad {
             int n = Math.min(onder.size(), Math.max(1, (int) ((v.bottom - 6 - Math.max(doos.bottom, v.top + v.height() * .8f)) / (fh + 4) + .3f)));
             float yy = v.bottom - 7 - n * (fh + 4) + 4;
             for (Slip s : onder.subList(0, n)) {
-                Papier.etiket(c, s.prent, s.tekst, x, yy + fh / 2, fh, s.vul(), s.inkt(), breedte);
+                Papier.etiket(c, s.prent, pas(s, fh, breedte), x, yy + fh / 2, fh, s.vul(), s.inkt(), breedte);
                 yy += fh + 4;
             }
         } else if (voet != null) {
@@ -141,6 +146,27 @@ final class BiebBlad {
         if (host != null && spel != null && (Media.alpha(spel) < 255 && Media.get(spel) != null || in < 1))
             host.postInvalidateOnAnimation();
     }
+    /** A folder keeps its end, a file name its extension. */
+    private static String pas(Slip s, float h, float ruim) {
+        String t = s.tekst;
+        if (Papier.etiketBreed(s.prent, t, h) <= ruim)
+            return t;
+        if ("folder".equals(s.prent)) {
+            int i = t.indexOf(" › ");
+            while (i > 0 && Papier.etiketBreed(s.prent, t, h) > ruim) {
+                t = "…" + s.tekst.substring(i);
+                i = s.tekst.indexOf(" › ", i + 1);
+            }
+            return t;
+        }
+        int punt = t.lastIndexOf('.'), kop = punt < 0 ? 0 : t.length() - punt > 6 ? 0 : punt;
+        if (kop == 0)
+            return t;
+        String staart = t.substring(kop);
+        while (kop > 6 && Papier.etiketBreed(s.prent, t, h) > ruim)
+            t = s.tekst.substring(0, --kop).trim() + "…" + staart;
+        return t;
+    }
     /** Up to three screenshots as instant photos, taped to the page. */
     private void fotos(Canvas c, Main m, float x, float y, float w, float eind, Showcase.HitMap hits) {
         float gat = 8, b = Math.min((w - gat * 2) / 3 + 6, (eind - y - 8) / .80f), ho = b * .80f;
@@ -151,7 +177,7 @@ final class BiebBlad {
             RectF r = new RectF(x + i * (b + gat), y + 4, x + i * (b + gat) + b, y + 4 + ho);
             Bitmap shot = Media.getUrl(url);
             float in = shot == null ? 1 : Media.alphaUrl(url) / 255f;
-            Papier.foto(c, shot, r, i == 0 ? -3f : i == 1 ? 2f : -1.5f, i == 0 ? Papier.accent : i == 1 ? 0xffffc62e : 0xff7fc8ff, in);
+            Papier.foto(c, shot, r, i == 0 ? -3f : i == 1 ? 2f : -1.5f, i == 0 ? Papier.accent : i == 1 ? Papier.GOUD : Papier.punt, in);
             if (hits != null) {
                 hits.shotRects.add(new RectF(r));
                 hits.shotUrls.add(url);
@@ -172,6 +198,8 @@ final class BiebBlad {
         c.drawRect(r.right - px * 4, r.top + px, r.right - px, r.bottom - px, Scene.fill(Papier.lijn));
         c.drawRect(r.left + px * 4, r.top + px, r.right - px * 4, r.top + px * 4, Scene.fill(Papier.punt));
     }
+    private static final Paint omtrek = new Paint();
+    private static int omtrekKleur;
     private static final Map<Bitmap, Integer> bodem = new WeakHashMap<>();
     /** A console that really stands on the shelf: empty rows below the picture do not count. */
     static void console(Canvas c, String code, float cx, float voet, float maat) {
@@ -195,28 +223,59 @@ final class BiebBlad {
             bodem.put(b, leeg = b.getHeight() - 1 - y);
         }
         float h = n * korrel / schaal, onder = voet + leeg * korrel / schaal, l = Papier.stipX(cx - h / 2), t = Papier.stipY(onder - h);
+        if (Scene.night) {
+            // a light outline, or a black console disappears in the dark
+            float d = korrel / schaal;
+            if (omtrekKleur != Papier.inkt2)
+                omtrek.setColorFilter(new android.graphics.PorterDuffColorFilter(omtrekKleur = Papier.inkt2, android.graphics.PorterDuff.Mode.SRC_IN));
+            for (int i = 0; i < 4; i++) {
+                float dx = i == 0 ? -d : i == 1 ? d : 0, dy = i == 2 ? -d : i == 3 ? d : 0;
+                Papier.punten(c, b, l + dx, t + dy, l + h + dx, t + h + dy, omtrek);
+            }
+        }
         Papier.punten(c, b, l, t, l + h, t + h, null);
     }
     /** Boxes on one or two rulers, each with a slip hanging below it. */
-    static void planken(Canvas c, RectF r, List<Catalog.Game> dozen, List<String> slips) {
-        float px = Papier.px(c);
+    static void planken(Canvas c, RectF kast, List<Catalog.Game> dozen, List<String> slips) {
+        float px = Papier.px(c), ruim = kast.width() - px * 14, hoog = kast.height() - px * 7;
+        int n = dozen.size(), kol = Math.max(2, Math.min(5, (int) (ruim / 78)));
+        // a few boxes stand larger, together in the middle
+        kol = Math.max(1, Math.min(kol, n));
+        int rij = Math.max(1, Math.min((n + kol - 1) / kol, (int) (hoog / 108)));
+        float cw = ruim / kol, bw = Math.min(150, cw * .78f), ch = hoog / rij, top = 40;
+        for (Catalog.Game g : dozen.subList(0, Math.min(n, kol * rij)))
+            if (g != null) {
+                Bitmap hoes = Media.get(g);
+                top = Math.max(top, Doos.maat(hoes != null ? hoes : Doos.hoes(g), bw, ch - 38)[1]);
+            }
+        ch = Math.min(ch, top + 48);
+        RectF r = new RectF(kast.left, Math.max(kast.top, kast.bottom - ch * rij - px * 7), kast.right, kast.bottom);
         kastwand(c, r);
-        RectF in = new RectF(r.left + px * 7, r.top + px * 5, r.right - px * 7, r.bottom - px * 2);
-        int n = dozen.size(), kol = Math.max(2, Math.min(5, (int) (in.width() / 78))), rij = in.height() > 170 && n > kol ? 2 : 1;
-        kol = Math.min(kol, Math.max(1, n));
-        float cw = in.width() / kol, ch = in.height() / rij;
         for (int i = 0; i < Math.min(n, kol * rij); i++) {
             Catalog.Game g = dozen.get(i);
-            float cx = in.left + (i % kol + .5f) * cw, voet = in.top + (i / kol + 1) * ch - 25;
+            float cx = r.left + px * 7 + (i % kol + .5f) * cw, voet = r.top + px * 5 + (i / kol + 1) * ch - 25;
             if (i % kol == 0)
                 Papier.liniaal(c, r.left + px * 3, voet, r.right - px * 3, px * 4);
             if (g != null)
-                Doos.teken(c, g, Media.get(g), cx, voet, Math.min(110, cw * .74f), Math.min(ch - 34, 130), Doos.DRAAI, Doos.KANTEL, 1, false);
+                Doos.teken(c, g, Media.get(g), cx, voet, bw, ch - 38, Doos.DRAAI, Doos.KANTEL, 1, false);
             String s = slips.get(i);
             if (!s.isEmpty()) {
                 float b = Math.min(cw - 4, Papier.etiketBreed(null, s, 17));
                 Papier.etiket(c, null, s, cx - b / 2, voet + 13, 17, Papier.kaart, Papier.inkt, b);
             }
         }
+    }
+    /** The title strips of a page without a game; rather one smaller line than a broken name. */
+    static float kop(Canvas c, String tekst, float x, float y, float breed, float hoog, float groot) {
+        float past = groot * (breed - 16) / Math.max(1, BiebRij.breed(tekst, groot, Scene.display));
+        return Papier.titel(c, tekst, x, y, breed, hoog, past < groot && past > groot * .68f ? past * .92f : groot, 17, 3, 1);
+    }
+    /** The pencil on its own little ruler, watching the shelves; returns the wait until the next picture. */
+    static long toeschouwer(Canvas c, float x, float onder, float breed, int keer, boolean blij) {
+        long nu = android.os.SystemClock.uptimeMillis(), tel = nu % 3600;
+        Papier.liniaal(c, x, onder - 13, x + breed, 10);
+        boolean knip = Motion.enabled() && tel < 180;
+        Papier.krabbel(c, knip ? "blink" : blij ? "cheer" : "idle", x + breed * .45f, onder - 13, 16 * Papier.px(c) * keer, false);
+        return knip ? 180 - tel : 3600 - tel;
     }
 }

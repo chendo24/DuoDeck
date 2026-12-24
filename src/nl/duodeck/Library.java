@@ -1245,7 +1245,7 @@ final class Library {
             BiebRij.titel(c, it.title, x, cy - 10, ruim, tekst);
             float bx = x;
             if (!groepen && availableSystems.size() > 1 && "Alles".equals(systemFilter)) {
-                icon(c, "sys:" + it.rom.system, x + 9, cy + 10, 15, bij);
+                BiebRij.console(c, it.rom.system, x + 9, cy + 10, 15, Scene.night != aan);
                 bx += 24;
             }
             text(c, samen ? it.rom.name : it.rom.name + " · " + it.rom.folder, bx, cy + 10, 15, x + ruim - bx, bij, body, false);
@@ -1334,7 +1334,10 @@ final class Library {
                     c.drawRect(t.left, lijn - px, t.right, lijn, fill(lijnkleur));
                 float cy = (t.top + px * 2 + lijn) / 2;
                 int k = dit ? tekst : Papier.inkt2;
-                icon(c, i == 0 ? "library" : "sys:" + ring.get(i), l + 18, cy, i == 0 ? 18 : 16, dit ? tekst : Papier.inkt);
+                if (i > 0)
+                    BiebRij.console(c, ring.get(i), l + 18, cy, 16, Scene.night != (dit && aan));
+                else
+                    icon(c, "library", l + 18, cy, 18, dit ? tekst : Papier.inkt);
                 String naam = i == 0 ? "Alles" : shortCode(ring.get(i));
                 float nb = BiebRij.breed(naam, 15, bold);
                 text(c, naam, l + 33, cy, 15, nb + 2, k, bold, false);
@@ -1384,9 +1387,10 @@ final class Library {
     private BiebRij sorteerrij(Context ctx, Row row, boolean hot, boolean duo) {
         boolean toetsen = toetsen();
         int nu = sortMode;
-        float[] begin = new float[SORT_LABELS.length + 1];
-        for (int i = 0; i < SORT_LABELS.length; i++)
-            begin[i + 1] = begin[i] + BiebRij.breed(SORT_LABELS[i], 15, bold) + 22;
+        String[] naam = SORT_LABELS.clone();
+        float[] begin = new float[naam.length + 1];
+        for (int i = 0; i < naam.length; i++)
+            begin[i + 1] = begin[i] + BiebRij.breed(naam[i], 15, bold) + 22;
         BiebRij v = new BiebRij(ctx, 44, duo, hot, row.toString());
         boolean[] gezet = {false};
         float kop = 34;
@@ -1399,25 +1403,31 @@ final class Library {
             if (toetsen)
                 rand -= Papier.toets(c, "L3", r.right - 20, cy, 20, false) + 10;
             float ruim = rand - kop;
-            v.bereik = Math.max(0, begin[SORT_LABELS.length] - ruim);
+            if (begin[naam.length] > ruim)
+                // no room for the whole sentence: one word says it as well
+                for (int i = 0; i < naam.length; i++) {
+                    naam[i] = naam[i].split(" ")[0];
+                    begin[i + 1] = begin[i] + BiebRij.breed(naam[i], 15, bold) + 22;
+                }
+            v.bereik = Math.max(0, begin[naam.length] - ruim);
             if (!gezet[0]) {
                 gezet[0] = true;
                 v.schuif = Math.max(0, Math.min(v.bereik, (begin[nu] + begin[nu + 1] - ruim) / 2));
             }
             c.save();
             c.clipRect(kop, 0, rand, h);
-            for (int i = 0; i < SORT_LABELS.length; i++) {
+            for (int i = 0; i < naam.length; i++) {
                 float l = kop + begin[i] - v.schuif, b = begin[i + 1] - begin[i];
                 boolean dit = i == nu;
                 if (dit)
                     Papier.vlak(c, new RectF(l + 2, r.top + 6, l + b - 2, r.bottom - 6), 6, aan ? Papier.accent : Papier.strook);
-                text(c, SORT_LABELS[i], l + b / 2, cy, 15, b, dit ? aan ? Papier.opAccent : Papier.strookTekst : Papier.rijTekst2(aan), bold, true);
+                text(c, naam[i], l + b / 2, cy, 15, b, dit ? aan ? Papier.opAccent : Papier.strookTekst : Papier.rijTekst2(aan), bold, true);
             }
             c.restore();
             return 0;
         };
         v.tik = (x, y) -> {
-            for (int i = 0; i < SORT_LABELS.length; i++)
+            for (int i = 0; i < naam.length; i++)
                 if (x >= kop + begin[i] - v.schuif && x < kop + begin[i + 1] - v.schuif) {
                     kiesVolgorde(i);
                     return true;
@@ -1506,7 +1516,7 @@ final class Library {
             }
             float px = Papier.px(c);
             Papier.spiraal(c, v.left, v.top, v.bottom, px * 8);
-            return overzicht(c, new RectF(v.left + px * 14.5f, v.top + 12, v.right - px * 5, v.bottom - 12), n, false);
+            return overzicht(c, new RectF(v.left + px * 16, v.top + 12, v.right - px * 5, v.bottom - 12), n, false);
         }
     }
 
@@ -1524,7 +1534,7 @@ final class Library {
                     ? "Alle spellen in je ROM-mappen komen hier vanzelf op de plank."
                     : "Kies je ROM-map en al je spellen staan hier op de plank.";
             float b = breed ? v.width() * .50f : v.width();
-            y = Papier.titel(c, kop, x, y, b, v.height() * .4f, groot, 17, 3, 1) + 14;
+            y = BiebBlad.kop(c, kop, x, y, b, v.height() * .4f, groot) + 14;
             y = BiebRij.alinea(c, uitleg, x, y, b, lees, 3, Papier.inkt, body) + 12;
             RectF kast = breed ? new RectF(v.left + v.width() * .56f, v.top + 4, v.right, v.bottom)
                                : new RectF(v.left, y, v.right, v.bottom);
@@ -1537,12 +1547,8 @@ final class Library {
             kop = sortMode == 0 ? "Per console" : SORT_LABELS[sortMode];
             uitleg = sortMode == 1 ? "De grootste bestanden staan vooraan." : sortMode == 2 ? "Op alfabet, alle consoles door elkaar."
                     : sortMode == 3 ? "Wat het laatst is bijgekomen staat vooraan." : "Elke console krijgt een eigen plank.";
-            if (sortMode != 0) {
-                plank = new ArrayList<>();
-                for (Row x2 : rows)
-                    if (x2.item != null && !x2.child)
-                        plank.add(x2.item);
-            }
+            if (sortMode != 0)
+                plank = opPlank();
         } else if ("make_m3u".equals(actie)) {
             kop = "Schijven bundelen";
             uitleg = "Een .m3u-lijst maakt van losse schijven weer een spel.";
@@ -1562,14 +1568,16 @@ final class Library {
                     som += Math.max(0, it.rom.size);
                 }
             kop = alles ? n + (n == 1 ? " spel" : " spellen") : Systems.label(systemFilter);
-            if (!alles)
+            if (!alles) {
+                plank = opPlank();
                 tel.add(n + (n == 1 ? " spel" : " spellen"));
+            }
             if (som > 0)
                 tel.add(maat(som));
             if (alles && availableSystems.size() > 1)
                 tel.add(availableSystems.size() + " consoles");
         }
-        y = Papier.titel(c, kop, x, y, links, v.height() * (breed ? .42f : .2f), groot, 17, 3, 1) + 11;
+        y = BiebBlad.kop(c, kop, x, y, links, v.height() * (breed ? .42f : .2f), groot) + 11;
         float fx = x;
         for (String t : tel) {
             float b = Papier.etiketBreed(null, t, boven ? 23 : 21);
@@ -1587,20 +1595,15 @@ final class Library {
         if (plank != null && !plank.isEmpty())
             planken(c, kast, plank);
         else
-            boekenkast(c, kast, "rescan".equals(actie) ? "" : systemFilter);
+            boekenkast(c, kast);
         if (breed && v.bottom - y > 70) {
             // the pencil keeps an eye on the collection
-            long nu = android.os.SystemClock.uptimeMillis();
-            float maat = 16 * Papier.px(c) * (boven ? 4 : 3);
-            Papier.liniaal(c, v.left, v.bottom - 13, v.left + links - 8, 10);
-            boolean knip = Motion.enabled() && nu % 3600 < 180;
-            Papier.krabbel(c, knip ? "blink" : "idle", v.left + links * .42f, v.bottom - 13, maat, false);
-            return knip ? 180 - nu % 3600 : 3600 - nu % 3600;
+            return BiebBlad.toeschouwer(c, v.left, v.bottom, links - 8, boven ? 4 : 3, false);
         }
         return 0;
     }
     /** Every console on its own piece of shelf, with as many spines beside it as there are games. */
-    private void boekenkast(Canvas c, RectF r, String actief) {
+    private void boekenkast(Canvas c, RectF r) {
         float px = Papier.px(c);
         BiebBlad.kastwand(c, r);
         RectF in = new RectF(r.left + px * 6, r.top + px * 5, r.right - px * 6, r.bottom - px * 2);
@@ -1638,19 +1641,28 @@ final class Library {
                 c.drawRect(bx + px * .75f, voet - bh + px * .75f, bx + dik - px * .75f, voet, fill(rug));
                 c.drawRect(bx + px * .75f, voet - bh * .74f, bx + dik - px * .75f, voet - bh * .74f + px * 1.5f, fill(Papier.op(rug)));
             }
-            boolean dit = code.equals(actief);
             String tekst = shortCode(code) + " · " + aantal;
+            if (Papier.etiketBreed(null, tekst, 17) > cw - 3)
+                tekst = shortCode(code);
             float b = Math.min(cw - 4, Papier.etiketBreed(null, tekst, 17));
             if (i % kol == 0)
                 Papier.liniaal(c, r.left + px * 3, voet, r.right - px * 3, px * 4);
-            Papier.etiket(c, null, tekst, x + (cw - b) / 2, voet + 12, 17, dit ? Papier.accent : Papier.kaart, dit ? Papier.opAccent : Papier.inkt, b);
+            Papier.etiket(c, null, tekst, x + (cw - b) / 2, voet + 12, 17, Papier.kaart, Papier.inkt, b);
         }
     }
     /** The first games in the chosen order, each with the thing they are sorted by. */
+    /** The games of the list below, in the same order. */
+    private List<Item> opPlank() {
+        List<Item> l = new ArrayList<>();
+        for (Row r : rows)
+            if (r.item != null && !r.child)
+                l.add(r.item);
+        return l;
+    }
     private void planken(Canvas c, RectF r, List<Item> spellen) {
         List<Game> dozen = new ArrayList<>();
         List<String> slips = new ArrayList<>();
-        for (Item it : spellen.subList(0, Math.min(10, spellen.size()))) {
+        for (Item it : spellen.subList(0, Math.min(15, spellen.size()))) {
             Matcher d = DISC.matcher(it.rom.name);
             dozen.add(it.resolved);
             slips.add(d.find() ? "Disc " + d.group(1) : sortMode == 3 ? shortCode(it.rom.system) : sortMode == 2

@@ -32,6 +32,9 @@ final class BiebPodium extends View {
         View v = d == null ? null : d.findViewById(android.R.id.content);
         if (!(v instanceof FrameLayout))
             return null;
+        // the rows draw their own selection
+        if (d.getListView() != null)
+            d.getListView().setSelector(android.R.color.transparent);
         BiebPodium p = new BiebPodium(m, d, (FrameLayout) v, maker);
         p.vloer.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() {
             public void onChildViewAdded(View ouder, View kind) {
