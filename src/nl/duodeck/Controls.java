@@ -153,6 +153,7 @@ final class Controls implements InputManager.InputDeviceListener {
         SoloPage page = SoloPage.get(m.current);
         if (page != null)
             page.profile();
+        m.invalidateTop(false);
     }
 
     void detect() {

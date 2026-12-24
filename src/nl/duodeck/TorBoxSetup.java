@@ -164,7 +164,16 @@ final class TorBoxSetup {
         // Subtle helper link to create a TorBox account inside the same Custom Tab
         TextView signup = ui.label("Nog geen TorBox-account? Gratis aanmaken ›", bold, 13, tint);
         signup.setGravity(Gravity.CENTER);
-        signup.setPadding(ui.dp(8), ui.dp(6), ui.dp(8), ui.dp(4));
+        signup.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
+        signup.setFocusable(true);
+        signup.setSoundEffectsEnabled(false);
+        android.graphics.drawable.StateListDrawable suBg = new android.graphics.drawable.StateListDrawable();
+        suBg.addState(new int[] {android.R.attr.state_focused},
+                ui.shape(night ? 0xff29171d : 0xffffe4e6, 12, tint));
+        suBg.addState(new int[] {android.R.attr.state_pressed},
+                ui.shape(night ? 0xff2e1920 : 0xfffde8ea, 12, SEA));
+        suBg.addState(new int[0], ui.shape(0x00000000, 12, 0));
+        signup.setBackground(suBg);
         signup.setOnClickListener(v -> launchInApp(m, SIGNUP_URL));
         root.addView(signup, new LinearLayout.LayoutParams(-1, -2));
         Motion.noFocusHighlight(scroller);
@@ -175,6 +184,7 @@ final class TorBoxSetup {
                         .setPositiveButton("Koppelen", (x, i) -> {})
                         .setNegativeButton("Terug", (x, i) -> x.cancel()),
                 true);
+        field.requestFocus();
 
         Runnable submit = () -> {
             String key = field.getText().toString().trim();
@@ -191,8 +201,15 @@ final class TorBoxSetup {
             }
             field.setText("");
             m.authResume = null;
+            Nav.Page back = m.nav.parent();
             d.dismiss();
-            m.connect(key, ++m.authGeneration, onLinked);
+            Nav.Page prev = m.nav.through;
+            m.nav.through = back;
+            try {
+                m.connect(key, ++m.authGeneration, onLinked);
+            } finally {
+                m.nav.through = prev;
+            }
         };
 
         Button connectBtn = d.getButton(-1);

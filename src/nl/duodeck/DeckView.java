@@ -398,7 +398,8 @@ final class DeckView extends FrameLayout {
         v.setSoundEffectsEnabled(false);
         v.setDefaultFocusHighlightEnabled(false);
         v.setOnClickListener(t -> {
-            if (m.current == null || !m.current.isShowing())
+            if ((m.current == null || !m.current.isShowing())
+                    && (m.busyDialog == null || !m.busyDialog.isShowing()))
                 action.run();
         });
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.round(w), Math.round(h));
@@ -486,6 +487,15 @@ final class DeckView extends FrameLayout {
             }
             return;
         }
+        // In Swapped Duo when a modal dialog is open on the primary display, onDraw paints only the
+        // modal backdrop; never re-attach interactive shelf/grid children underneath the dialog.
+        if (split && mode == 2) {
+            if (busy != null) {
+                addView(busy, -1, -1);
+                busy.invalidate();
+            }
+            return;
+        }
         if (mode == 0) {
             solo.buttons();
             if (busy != null) {
@@ -527,7 +537,10 @@ final class DeckView extends FrameLayout {
             float clearLeft = togLeft - 32f;
             gridHit(186, 2, Math.max(36, clearLeft - 186), 45, "Zoekopdracht wijzigen", m::search);
             gridHit(clearLeft, 2, 32, 45, "Zoekopdracht wissen", () -> {
+                m.focus = -1;
+                m.topFocus = -1;
                 m.query = "";
+                m.playSfx(SoundEngine.BACK);
                 m.renderScope();
             });
             gridHit(togLeft, 2, 29, 45, "Weergave: Raster", () -> m.setListView(false));
@@ -561,10 +574,15 @@ final class DeckView extends FrameLayout {
         }
         if (padHint && dockR3W > 0f)
             gridHit(dockR3Left, dockY - 28f, dockR3W, 56f, "R3 Menu", m::toggleDockFocus);
-        if (!listScroll()) {
-            float railW = Math.max(26f, left);
-            gridHit(0, top, railW, lines * rowStep, "Vorige pagina", () -> m.pageBy(-1));
-            gridHit(width - railW, top, railW, lines * rowStep, "Volgende pagina", () -> m.pageBy(1));
+        if (!listScroll() && !m.rows.isEmpty()) {
+            int pages = Math.max(1, (m.rows.size() + per() - 1) / per());
+            if (pages > 1 || m.canLoadMoreBlue()) {
+                float railW = Math.max(26f, left);
+                if (page() > 0)
+                    gridHit(0, top, railW, lines * rowStep, "Vorige pagina", () -> m.pageBy(-1));
+                if (page() + 1 < pages || m.canLoadMoreBlue())
+                    gridHit(width - railW, top, railW, lines * rowStep, "Volgende pagina", () -> m.pageBy(1));
+            }
         }
         if (busy != null) {
             addView(busy, -1, -1);
@@ -615,7 +633,8 @@ final class DeckView extends FrameLayout {
     }
     @Override
     public boolean onInterceptTouchEvent(MotionEvent e) {
-        if (!grid() || mobile() || listScroll() || m.current != null)
+        if (!grid() || mobile() || listScroll() || m.current != null
+                || (m.busyDialog != null && m.busyDialog.isShowing()))
             return false;
         int a = e.getActionMasked();
         if (a == MotionEvent.ACTION_DOWN) {
@@ -623,7 +642,8 @@ final class DeckView extends FrameLayout {
             downY = e.getY();
             swiping = false;
         } else if (a == MotionEvent.ACTION_MOVE) {
-            if (mode == 0 && (downY < solo.top * scale || downY > solo.bottom * scale))
+            float localDownY = downY - getPaddingTop();
+            if (mode == 0 && (localDownY < solo.top * scale || localDownY > solo.bottom * scale))
                 return false;
             float dx = Math.abs(e.getX() - downX), dy = Math.abs(e.getY() - downY);
             if ((mode != 0 || dx > dy) && Math.max(dx, dy) > 9 * scale) {
@@ -635,6 +655,8 @@ final class DeckView extends FrameLayout {
     }
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        if (m.busyDialog != null && m.busyDialog.isShowing())
+            return true;
         if (mode == 1 && (m.current == null || !m.current.isShowing())) {
             int a = e.getActionMasked();
             if (a == MotionEvent.ACTION_DOWN) {
@@ -812,6 +834,9 @@ final class DeckView extends FrameLayout {
         }
     }
     void headerFocusRing(Canvas c, RectF r, float radius) {
+        headerFocusRing(c, r, radius, false);
+    }
+    void headerFocusRing(Canvas c, RectF r, float radius, boolean onLight) {
         RectF rim = new RectF(r);
         rim.inset(-2.2f, -2.2f);
         float rr = radius + 2.2f;
@@ -819,9 +844,9 @@ final class DeckView extends FrameLayout {
         aura.setStyle(Paint.Style.STROKE);
         aura.setStrokeJoin(Paint.Join.ROUND);
         aura.setStrokeWidth(4.8f);
-        aura.setColor(night ? 0x36ff4763 : 0x42ffffff);
+        aura.setColor(onLight ? 0x2ee60012 : (night ? 0x36ff4763 : 0x42ffffff));
         c.drawRoundRect(rim, rr, rr, aura);
-        stroke(c, rim, rr, 2.1f, WHITE);
+        stroke(c, rim, rr, 2.1f, onLight ? SEA : WHITE);
     }
     void paintGrid(Canvas c) {
         int a = accent(m.game());

@@ -266,16 +266,39 @@ final class DownloadQueue {
         }
     }
 
+    /** Re-inserts a system-paused item at the head of the queue so it resumes first next time. */
+    static void prepend(Context app, Entry entry) {
+        if (entry == null)
+            return;
+        synchronized (LOCK) {
+            List<Entry> list = loadLocked(app);
+            list.removeIf(e -> entry.key.equals(e.key) || entry.id.equals(e.id));
+            list.add(0, entry);
+            saveLocked(app, list);
+        }
+    }
+
     static boolean remove(Context app, String keyOrId) {
         if (keyOrId == null || keyOrId.isEmpty())
             return false;
+        boolean removed;
+        boolean nowEmpty;
+        String newHeadKey;
         synchronized (LOCK) {
             List<Entry> list = loadLocked(app);
-            boolean removed = list.removeIf(e -> keyOrId.equals(e.key) || keyOrId.equals(e.id));
+            removed = list.removeIf(e -> keyOrId.equals(e.key) || keyOrId.equals(e.id));
             if (removed)
                 saveLocked(app, list);
-            return removed;
+            nowEmpty = list.isEmpty();
+            newHeadKey = nowEmpty ? "" : list.get(0).key;
         }
+        if (removed) {
+            if (nowEmpty)
+                BackgroundRunner.onQueueEmpty(app);
+            else
+                BackgroundRunner.onEntryRemoved(newHeadKey);
+        }
+        return removed;
     }
 
     static void clear(Context app) {

@@ -197,18 +197,38 @@ final class Box {
             }
         }
     }
+    private JSONObject callObject(String path, String type, byte[] body) throws Exception {
+        Object data = call(path, type, body);
+        require(data instanceof JSONObject, "Onverwacht antwoord van TorBox.");
+        return (JSONObject) data;
+    }
+    private JSONArray callArray(String path, String type, byte[] body) throws Exception {
+        Object data = call(path, type, body);
+        if (data == null || data == JSONObject.NULL)
+            return new JSONArray();
+        require(data instanceof JSONArray, "Onverwacht antwoord van TorBox.");
+        return (JSONArray) data;
+    }
+    private String callString(String path, String type, byte[] body) throws Exception {
+        Object data = call(path, type, body);
+        require(data instanceof String, "Onverwacht antwoord van TorBox.");
+        return (String) data;
+    }
     Plan verify() throws Exception {
         Object data = call("user/me?settings=false&download_stats=false&referral=false", null, null);
         require(data instanceof JSONObject, "Geen geldig account.");
         return new Plan((JSONObject) data);
     }
     JSONObject start() throws Exception {
-        return (JSONObject) call("user/auth/device/start?app=DuoShop", null, null);
+        return callObject("user/auth/device/start?app=DuoShop", null, null);
     }
     String redeem(String code) throws Exception {
         Object d = call("user/auth/device/token", "application/json",
                 utf(new JSONObject().put("device_code", code).toString()));
-        return d == null ? null : ((JSONObject) d).getString("access_token");
+        if (d == null || d == JSONObject.NULL)
+            return null;
+        require(d instanceof JSONObject, "Onverwacht antwoord van TorBox.");
+        return ((JSONObject) d).getString("access_token");
     }
     static boolean magnet(String link) throws Exception {
         if (link.startsWith("magnet:?")) {
@@ -235,7 +255,7 @@ final class Box {
         if (web) {
             // TorBox's GitHub hoster accepts individual public release assets.
             // Never contact the file URL here, including when TorBox refuses it.
-            d = (JSONObject) call(
+            d = callObject(
                     "webdl/createwebdownload", "application/x-www-form-urlencoded", utf("link=" + enc(link)));
         } else {
             String b = "Deck" + UUID.randomUUID();
@@ -252,7 +272,7 @@ final class Box {
                 o.write(torrent);
             }
             o.write(utf("\r\n--" + b + "--\r\n"));
-            d = (JSONObject) call(
+            d = callObject(
                     "torrents/createtorrent", "multipart/form-data; boundary=" + b, o.toByteArray());
         }
         long id = web ? d.optLong("webdownload_id", d.optLong("web_id", -1)) : d.optLong("torrent_id", -1);
@@ -270,7 +290,7 @@ final class Box {
                 + "Content-Type: application/x-nzb\r\n\r\n"));
         o.write(nzb);
         o.write(utf("\r\n--" + b + "--\r\n"));
-        JSONObject d = (JSONObject) call(
+        JSONObject d = callObject(
                 "usenet/createusenetdownload", "multipart/form-data; boundary=" + b, o.toByteArray());
         long id = d.optLong("usenetdownload_id", d.optLong("usenet_id", -1));
         require(id > 0, "Geen taaknummer ontvangen. Controleer je downloads.");
@@ -294,7 +314,7 @@ final class Box {
         return false;
     }
     JSONArray library(boolean web, int offset) throws Exception {
-        return (JSONArray) call(
+        return callArray(
                 (web ? "webdl" : "torrents") + "/mylist?files=true&limit=100&offset=" + offset, null, null);
     }
     /** Counts currently active TorBox download/seeding slots against the account's plan + add-on slot cap. */
@@ -320,21 +340,21 @@ final class Box {
         return new Slots(used, info.totalSlots());
     }
     JSONArray newsLibrary(int offset) throws Exception {
-        return (JSONArray) call("usenet/mylist?files=true&limit=100&offset=" + offset, null, null);
+        return callArray("usenet/mylist?files=true&limit=100&offset=" + offset, null, null);
     }
     State state(Ref ref) throws Exception {
         require(ref.id > 0, "Onjuist taaknummer.");
-        JSONObject j = (JSONObject) call(
+        JSONObject j = callObject(
                 ref.path() + "myitem?id=" + ref.id + "&files=true&bypass_cache=true", null, null);
         require(j.getLong("id") == ref.id, "Onjuist taaknummer.");
         return new State(j);
     }
     JSONArray matches(String name) throws Exception {
-        return (JSONArray) call("downloads/search?query=" + enc(name) + "&files=true&limit=50", null, null);
+        return callArray("downloads/search?query=" + enc(name) + "&files=true&limit=50", null, null);
     }
     JSONArray itemForDav(Ref ref) throws Exception {
         require(ref.id > 0, "Onjuist taaknummer.");
-        JSONObject j = (JSONObject) call(
+        JSONObject j = callObject(
                 ref.path() + "myitem?id=" + ref.id + "&files=true&bypass_cache=true", null, null);
         require(j.getLong("id") == ref.id, "Onjuist taaknummer.");
         if (!j.has("download_type") || j.isNull("download_type"))
@@ -348,7 +368,7 @@ final class Box {
                                           : "torrent_id")
                 + "=" + ref.id + "&file_id=" + choice.id + "&zip_link=false&redirect=false";
         require(ref.id > 0 && choice.id >= 0, "Onbekend bestand.");
-        String url = (String) call(path, null, null);
+        String url = callString(path, null, null);
         // The API can return the full account key in its initial CDN ticket.
         // Discard such a ticket. Never send or edit it, including on redirects.
         if (WebDav.privateTicket(url, key)) {

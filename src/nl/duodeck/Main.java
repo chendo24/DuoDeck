@@ -32,7 +32,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     int screen = -1, blocked = -1, focus = -1, topFocus = -1, index;
     boolean swapped, active, started;
     AlertDialog current, modeDialog, busyDialog;
+    LoadingOverlay.Handle busyHandle;
     void dismissBusy() {
+        if (busyHandle != null) {
+            LoadingOverlay.Handle h = busyHandle;
+            busyHandle = null;
+            h.dismiss();
+        }
         if (busyDialog != null) {
             try {
                 if (busyDialog.isShowing())
@@ -284,18 +290,22 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             links.check(false);
         if (sources.isEmpty() && !libraryEnabled() && !prefs.getBoolean("introDone", false))
             primary.post(this::welcome);
-        if (incoming != null && incoming.getBooleanExtra("openDownloads", false))
+        if (incoming != null && incoming.getBooleanExtra("openDownloads", false)) {
+            incoming.removeExtra("openDownloads");
             primary.post(this::downloads);
+        }
     }
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        if (intent != null && intent.getBooleanExtra("openDownloads", false))
+        if (intent != null && intent.getBooleanExtra("openDownloads", false)) {
+            intent.removeExtra("openDownloads");
             ui.post(() -> {
                 if (live == this && !isFinishing() && !isDestroyed())
                     downloads();
             });
+        }
     }
     void migrateSources() {
         String raw = prefs.getString("sources", "[]");
@@ -631,7 +641,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         sync();
         if (job != null)
             job.resume();
-        else if (DownloadQueue.size(this) > 0 && !BackgroundRunner.isRunning())
+        else if (DownloadQueue.size(this) > 0)
             BackgroundRunner.pump(this);
         if (authResume != null)
             authResume.run();
@@ -692,8 +702,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (sheets != null)
             sheets.metrics();
         applyTheme();
-        if (current != null && current.isShowing() && SoloPage.get(current) == null && sheets != null)
-            sheets.style(current);
+        if (busyHandle != null)
+            busyHandle.resize();
         ui.post(this::sync);
     }
     public void onDisplayAdded(int id) {
@@ -714,6 +724,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void disconnect() {
         screen = -1;
         second = null;
+        if (busyHandle != null && busyHandle.isDuo)
+            dismissBusy();
         if (presentation != null) {
             Presentation old = presentation;
             presentation = null;
@@ -725,7 +737,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (panel != null) {
             Panel old = panel;
             panel = null;
-            old.finishAndRemoveTask();
+            if (!old.isFinishing() && !old.isDestroyed())
+                old.finishAndRemoveTask();
         }
         if (started && !isDestroyed()) {
             if (primary != null)
@@ -748,14 +761,16 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void detach(Panel p) {
         if (p == panel) {
             blocked = screen;
-            panel = null;
             disconnect();
         }
     }
     void sync() {
-        if (!started || isDestroyed())
+        if (!started || isFinishing() || isDestroyed())
             return;
-        int local = getDisplay().getDisplayId(), preferred = prefs.getInt("display", -1);
+        Display curDisplay = getDisplay();
+        if (curDisplay == null)
+            return;
+        int local = curDisplay.getDisplayId(), preferred = prefs.getInt("display", -1);
         Display target = null;
         for (Display d : dm.getDisplays()) {
             int id = d.getDisplayId();
@@ -771,7 +786,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 target = d;
         }
         if (target == null || target.getDisplayId() == blocked) {
-            if (screen != -1)
+            if (screen != -1 || (primary != null && primary.mode != 0))
                 disconnect();
             return;
         }
@@ -782,7 +797,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         int id = screen;
         Presentation created = null;
         try {
-            Presentation p = new Presentation(this, target, android.R.style.Theme_Material_NoActionBar) {
+            int presTheme = Scene.night
+                    ? android.R.style.Theme_Material_NoActionBar
+                    : android.R.style.Theme_Material_Light_NoActionBar;
+            Presentation p = new Presentation(this, target, presTheme) {
                 @Override
                 public boolean dispatchKeyEvent(KeyEvent e) {
                     if (key(e))
@@ -837,7 +855,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
                 startActivity(i, ActivityOptions.makeBasic().setLaunchDisplayId(id).toBundle());
                 ui.postDelayed(() -> {
-                    if (screen == id && second == null) {
+                    if (live == this && started && !isFinishing() && !isDestroyed()
+                            && screen == id && second == null) {
                         blocked = id;
                         disconnect();
                         toast("Gebruik één scherm of activeer het tweede in Android.");
@@ -979,9 +998,18 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         }, 4500);
     }
     AlertDialog show(AlertDialog.Builder b, boolean secure) {
-        Nav.Page screen = nav.begin(sheets.title, sheets.game != null);
-        if (current != null)
-            current.dismiss();
+        String pageKey = sheets.game != null ? (store != null ? store.base.key() : sheets.game.key())
+                : (store != null && (GameInfo.TITLE.equals(sheets.title) || "Map & opties".equals(sheets.title)
+                        || "Bestand, map & opties".equals(sheets.title) || "Versies".equals(sheets.title)
+                        || "Kies downloadmethode".equals(sheets.title))
+                        ? store.base.key() : "");
+        Nav.Page screen = nav.begin(sheets.title, sheets.game != null, pageKey);
+        if (current != null) {
+            try {
+                current.dismiss();
+            } catch (Exception ignored) {
+            }
+        }
         AlertDialog d = b.create();
         int sheetAnim = getResources().getIdentifier("DeckSheetAnim", "style", getPackageName());
         d.getWindow().setWindowAnimations(sheetAnim != 0 && !dual() && Motion.enabled() ? sheetAnim : 0);
@@ -1105,21 +1133,29 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 return true;
             return false;
         });
-        if (!isFinishing() && !isDestroyed()) {
-            try {
-                d.show();
-                if (Build.VERSION.SDK_INT >= 33)
-                    d.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
-                sheets.style(d);
-                nav.focus(d, screen);
-            } catch (WindowManager.BadTokenException ignored) {
-                if (current == d) {
-                    current = null;
-                    currentGame = null;
-                    nav.page = null;
-                }
-                return d;
+        if (isFinishing() || isDestroyed()) {
+            if (current == d) {
+                current = null;
+                currentGame = null;
+                versions = null;
+                nav.page = null;
             }
+            return d;
+        }
+        try {
+            d.show();
+            if (Build.VERSION.SDK_INT >= 33)
+                d.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
+            sheets.style(d);
+            nav.focus(d, screen);
+        } catch (WindowManager.BadTokenException ignored) {
+            if (current == d) {
+                current = null;
+                currentGame = null;
+                versions = null;
+                nav.page = null;
+            }
+            return d;
         }
         primary.refresh();
         if (second != null)
@@ -1146,7 +1182,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                              }),
                 false);
         page[0] = nav.page;
-        nav.page.reopen = reopen != null ? reopen : () -> choices(title, game, items, disabled, action, null);
+        if (nav.page != null)
+            nav.page.reopen = reopen != null ? reopen : () -> choices(title, game, items, disabled, action, null);
         return d;
     }
     void confirm(String title, String detail, String ok, Runnable action) {
@@ -1191,7 +1228,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         FrameLayout wrap = new FrameLayout(this);
         int margin = (int) (getResources().getDisplayMetrics().density * 20);
         wrap.setPadding(margin, 0, margin, 0);
-        if (secret && !dual()) {
+        if (secret && (!dual() || swapped)) {
             LinearLayout fieldRow = sheets.line(false);
             fieldRow.addView(edit, new LinearLayout.LayoutParams(0, -2, 1));
             TextView paste = sheets.label("Plakken", Scene.black, 14, Scene.WHITE);
@@ -1530,7 +1567,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void feed(String id, int gen, Callable<List<Game>> load) {
         Source source = sources.stream().filter(s -> s.id.equals(id)).findFirst().orElse(null);
         boolean shared = source != null && Offline.allowed(id);
-        boolean browse = shared && blueQuery().isEmpty() && blueScope().isEmpty();
+        boolean browse = shared && query.isEmpty() && blueScope().isEmpty();
         Offline local = browse ? copies.get(id) : null;
         feeds.put(id, local != null ? local.games : Collections.emptyList());
         pending++;
@@ -2226,6 +2263,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 second.listShelf.redraw();
             if (second.getChildAt(0) instanceof Remote)
                 ((Remote) second.getChildAt(0)).rebuildStoreDeck();
+            else if (second.getChildAt(0) instanceof ContextCard)
+                second.getChildAt(0).invalidate();
             second.invalidate();
         }
         SoloPage page = SoloPage.get(current);
@@ -2358,6 +2397,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         back();
     }
     void back() {
+        if (busyDialog != null && busyDialog.isShowing())
+            return;
+        if (MediaLightbox.active != null) {
+            playSfx(SoundEngine.BACK);
+            MediaLightbox.active.dismiss();
+            return;
+        }
         if (current != null && current.isShowing()) {
             if (downloadsMgr != null && downloadsMgr.visible() && downloadsMgr.collapseIfExpanded())
                 return;
@@ -2473,6 +2519,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     boolean key(KeyEvent e) {
         controls.key(e);
+        if (busyDialog != null && busyDialog.isShowing())
+            return true;
         if (MediaLightbox.active != null && MediaLightbox.active.handleKey(e))
             return true;
         if (current != null && current.isShowing()) {
@@ -2694,7 +2742,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (blue == null)
             return;
         int gen = generation, next = bluePage + 1;
-        String loadedKey = blueLoaded, q = query, scope = blueScope();
+        String loadedKey = blueLoaded, q = blueQuery(), scope = blueScope();
         List<String> targets = scope.isEmpty() ? visibleBlueSystems() : Collections.singletonList(scope);
         if (targets.isEmpty())
             return;
@@ -2808,11 +2856,26 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         return Math.max(0, Math.min(2, prefs.getInt("theme", 2)));
     }
     void applyTheme() {
-        Scene.theme(Scene.dark(themeIndex(), getResources().getConfiguration()));
+        int mode = themeIndex();
+        Scene.theme(Scene.dark(mode, getResources().getConfiguration()));
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                UiModeManager um = getSystemService(UiModeManager.class);
+                if (um != null) {
+                    int want = mode == 0 ? UiModeManager.MODE_NIGHT_NO
+                            : mode == 1 ? UiModeManager.MODE_NIGHT_YES
+                            : UiModeManager.MODE_NIGHT_AUTO;
+                    um.setApplicationNightMode(want);
+                }
+            } catch (Exception ignored) {
+            }
+        }
         if (primary != null && getWindow() != null)
             fullscreen(getWindow());
         if (presentation != null && presentation.getWindow() != null)
             fullscreen(presentation.getWindow());
+        if (panel != null && panel.getWindow() != null)
+            fullscreen(panel.getWindow());
         if (primary != null) {
             primary.setBackgroundColor(Scene.panel);
             if (primary.solo.chipBar != null)
@@ -2834,10 +2897,17 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             second.invalidate();
         }
         SoloPage page = SoloPage.get(current);
+        boolean fullInfo = gameInfoMgr != null && gameInfoMgr.visible() && gameInfoMgr.soloFullScreenMounted;
         if (page != null)
             page.colors();
-        else if (current != null && current.isShowing() && sheets != null)
+        else if (fullInfo)
+            gameInfoMgr.refreshSoloTheme();
+        else if (current != null && current.isShowing() && sheets != null) {
             sheets.style(current);
+            BaseAdapter ad = SoloPage.unwrap(current.getListView());
+            if (ad != null)
+                ad.notifyDataSetChanged();
+        }
         if (dual() && current != null && current.isShowing()) {
             if (primary != null)
                 primary.rebuild();
@@ -2949,16 +3019,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             second.rebuild();
         }
         if (current != null && current == modeDialog && current.isShowing()) {
-            SoloPage p = SoloPage.get(current);
-            if (p != null) {
-                BaseAdapter b = SoloPage.unwrap(p.list);
-                if (b != null)
-                    b.notifyDataSetChanged();
-            }
+            BaseAdapter b = SoloPage.unwrap(current.getListView());
+            if (b != null)
+                b.notifyDataSetChanged();
             if (dual() && second != null && second.getChildAt(0) instanceof Remote)
                 ((Remote) second.getChildAt(0)).refreshList();
-            if (dual() && primary != null && primary.getChildAt(0) instanceof ContextCard)
-                primary.getChildAt(0).invalidate();
+            invalidateTop(false);
         }
     }
     void appearance() {
@@ -3111,7 +3177,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     }
                     if (i == 2)
                         more();
-                    if (i == 3 && Transfer.current != null) {
+                    if (i == 3 && (hasActiveDownload() || DownloadQueue.size(this) > 0)) {
                         downloads();
                         return;
                     }
@@ -3147,6 +3213,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         d.setOnDismissListener(x -> {
             if (current == d) {
                 current = null;
+                currentGame = null;
+                versions = null;
+                nav.page = null;
                 primary.refresh();
                 if (second != null)
                     second.refresh();
@@ -3231,9 +3300,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void picker(int request) {
         pickerBack = nav.parent();
         Intent i = new Intent(request == 13 ? Intent.ACTION_OPEN_DOCUMENT_TREE : Intent.ACTION_OPEN_DOCUMENT);
-        if (request == 15)
+        if (request == 15) {
             i.setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE);
-        else if (request != 13)
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        } else if (request != 13)
             i.setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
         i.putExtra(Intent.EXTRA_LOCAL_ONLY, true);
         try {
@@ -3275,7 +3345,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     sound.setCustomBgm(uri.toString());
                 }
                 toast("Eigen achtergrondmuziek ingesteld ✓");
-                audioSettings();
+                if (back != null)
+                    nav.restore(back);
+                else
+                    audioSettings();
                 return;
             }
             if (request == 13) {
@@ -3337,6 +3410,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                             systems(system -> candidate(new Game("Eigen torrent", system, "Lokaal"), bytes));
                     });
         } catch (Exception e) {
+            if (request == 13)
+                prefs.edit().remove("picker").apply();
+            if (current == null && back != null)
+                nav.restore(back);
             toast(message(e));
         }
     }
@@ -3385,7 +3462,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         + ("\n\nGebruik alleen een eigen, toegestane NZB. Je Pro-account verwerkt de "
                                 + "opdracht."),
                 "Download", () -> {
-                    if (job != null) {
+                    if (hasActiveDownload() || DownloadQueue.size(this) > 0) {
                         downloads();
                         return;
                     }
@@ -3474,7 +3551,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                  : "")
                 + "Je kiest daarna zelf één bestand.";
         confirm(g.title, text, g.ref == null ? "Download" : "Kies bestand", () -> {
-            if (job != null) {
+            if (hasActiveDownload() || DownloadQueue.size(this) > 0) {
                 downloads();
                 return;
             }
@@ -3538,9 +3615,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         }
         Job() {
             key = prefs.getString("jobKey", "");
-            running = Transfer.current != null;
-            if (running)
-                status = Transfer.current.summaryLine();
+            Transfer.Task curTask = Transfer.current;
+            running = curTask != null;
+            if (curTask != null)
+                status = curTask.summaryLine();
             title = prefs.getString("jobTitle", "Download");
             detail = prefs.getString("jobDetail", "");
             system = prefs.getString("jobSystem", "Overig");
@@ -3884,7 +3962,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             confirm("Lokaal bewaren?",
                     title + "   ·   " + system + "\n" + detail + "\n" + file.name + size(file.size)
                             + "\nMap   ·   " + Systems.path(prefs, system) + archive
-                            + (Build.VERSION.SDK_INT >= 34 && !prefs.getBoolean("asked", false)
+                            + (Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("asked", false)
                                                     && checkSelfPermission(
                                                                android.Manifest.permission.POST_NOTIFICATIONS)
                                                             != 0

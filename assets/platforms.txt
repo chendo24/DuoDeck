@@ -1,14 +1,14 @@
 GB|Game Boy|9|gb,dmg,sgb|game-boy|nintendo gameboy|gb
-GBC|Game Boy Color|10|gbc|game-boy-color|nintendo game boy color|gbc
-GBA|Game Boy Advance|12|gba|game-boy-advance|nintendo game boy advance|gba
+GBC|Game Boy Color|10|gbc,cgb|game-boy-color|nintendo game boy color|gbc
+GBA|Game Boy Advance|12|gba,agb|game-boy-advance|nintendo game boy advance|gba
 NES|Nintendo Entertainment System|3|nes,unf,unif|nes|famicom|nes,famicom
-SNES|Super Nintendo|4|sfc,smc,fig|super-nintendo|super famicom,snes,sfc|snes,snesna,sfc
+SNES|Super Nintendo|4|sfc,smc,fig,swc|super-nintendo|super famicom,snes,sfc|snes,snesna,sfc
 N64|Nintendo 64|14|z64,n64,v64|nintendo-64||n64
-DS|Nintendo DS|15|nds,dsi|nintendo-ds|nds,dsi|nds
+DS|Nintendo DS|15|nds,dsi,ids|nintendo-ds|nds,dsi|nds
 3DS|Nintendo 3DS|17|3ds,3dsx,cia,cci,cxi,zcci|nintendo-3ds|n3ds,ctr|n3ds
 GC|GameCube|13|gcm,rvz,gcz,iso,ciso,dol,wia|gamecube|nintendo gamecube,gcn|gc
 Wii|Nintendo Wii|16|wbfs,rvz,gcz,wia,iso,ciso,wad,dol|nintendo-wii|wii|wii
-WiiU|Wii U|18|wua,wud,wux|wii-u|nintendo wii u|wiiu
+WiiU|Wii U|18|wua,wud,wux,rpx|wii-u|nintendo wii u|wiiu
 Switch|Nintendo Switch|225|nsp,xci,nsz,xcz||nx|switch
 Switch2|Nintendo Switch 2|0|||switch 2,nintendo switch 2|
 VB|Virtual Boy|11|vb,vboy|nintendo-virtual-boy||virtualboy
@@ -16,14 +16,14 @@ PokeMini|Pokémon Mini|211|min|nintendo-pokemon-mini|pokemini|pokemini
 Satellaview|Satellaview|107|bs|||satellaview
 FDS|Famicom Disk System|106|fds|||fds
 PS1|PlayStation|57|pbp,chd,cue,iso,bin,img,m3u|playstation|psx,ps,playstation 1,sony playstation|psx
-PS2|PlayStation 2|58|chd,cso,iso,bin,cue|playstation-2|sony playstation 2|ps2
+PS2|PlayStation 2|58|chd,cso,iso,bin,cue,m3u,gz|playstation-2|sony playstation 2|ps2
 PS3|PlayStation 3|59|iso|ps3||ps3
 PS4|PlayStation 4|60|iso|playstation-4||ps4
 PS5|PlayStation 5|0|||ps5,ps 5|
 PSP|PlayStation Portable|61|cso,pbp,iso,zso,chd|playstation-portable|sony psp|psp
 Vita|PlayStation Vita|62|iso,vpk|ps-vita|psvita|psvita
 Xbox|Xbox|32|iso,xiso|xbox|microsoft xbox|xbox
-Xbox360|Xbox 360|33|iso|xbox-360|microsoft xbox 360|xbox360
+Xbox360|Xbox 360|33|iso,xex,god|xbox-360|microsoft xbox 360|xbox360
 XboxOne|Xbox One|34|iso|||
 MD|Mega Drive|1|md,gen,smd,bin|sega-genesis|sega megadrive,genesis,gen|megadrive,genesis,megadrivejp
 SMS|Master System|2|sms|sega-master-system||mastersystem,mark3
@@ -31,9 +31,9 @@ GG|Game Gear|21|gg|sega-game-gear||gamegear
 SG1000|SG-1000|109|sg|sega-sg-1000||sg-1000
 Pico|Sega Pico|250|bin|sega-pico||
 32X|Mega Drive 32X|19|32x,bin|32x|sega 32x|sega32x,sega32xna,sega32xjp
-MegaCD|Mega-CD|20|bin,cue,chd,iso|sega-cd||megacd,segacd,megacdjp
-Saturn|Sega Saturn|22|bin,cue,chd,iso|sega-saturn|ss|saturn,saturnjp
-DC|Dreamcast|23|gdi,cdi,chd,bin,cue|dreamcast|sega dreamcast|dreamcast
+MegaCD|Mega-CD|20|bin,cue,chd,iso,m3u|sega-cd||megacd,segacd,megacdjp
+Saturn|Sega Saturn|22|bin,cue,chd,iso,m3u|sega-saturn|ss|saturn,saturnjp
+DC|Dreamcast|23|gdi,cdi,chd,bin,cue,m3u|dreamcast|sega dreamcast|dreamcast
 Naomi|Sega Naomi|56|dat,bin,chd|sega-naomi|!arcade|naomi
 Naomi2|Sega Naomi 2|230|dat,bin,chd||!arcade|naomi2
 Lindbergh|Sega Lindbergh|0|iso|lindbergh|!arcade|
@@ -46,12 +46,12 @@ Jaguar|Atari Jaguar|27|j64,jag,rom|atari-jaguar||atarijaguar
 Lynx|Atari Lynx|28|lnx,lyx|||atarilynx
 AtariST|Atari ST|42|st,msa,stx|||atarist
 PCE|PC Engine|31|pce|turbografx|tg16,turbografx16|pcengine,tg16
-PCECD|PC Engine CD|114|cue,chd,bin,iso|turbografx-cd|tgcd|pcenginecd,tg-cd
-PCFX|PC-FX|72|cue,chd,bin|nec-pc-fx||pcfx
+PCECD|PC Engine CD|114|cue,chd,bin,iso,m3u|turbografx-cd|tgcd|pcenginecd,tg-cd
+PCFX|PC-FX|72|cue,chd,bin,m3u|nec-pc-fx||pcfx
 PC98|NEC PC-9801|208|d88,fdi,hdi,hdm|nec-pc-9801|pc9801|pc98
 NeoGeo|Neo Geo MVS|68|neo|neo-geo|!arcade,mvs|neogeo
 AES|Neo Geo AES|142|neo|neo-geo-aes|!arcade|neogeo
-NeoCD|Neo Geo CD|70|cue,chd,bin,iso|neo-geo-cd|neogeocd|neogeocd,neogeocdjp
+NeoCD|Neo Geo CD|70|cue,chd,bin,iso,m3u|neo-geo-cd|neogeocd|neogeocd,neogeocdjp
 NGP|Neo Geo Pocket|25|ngp|||ngp
 NGPC|Neo Geo Pocket Color|82|ngc,ngpc|snk-neo-geo-pocket-color||ngpc
 MAME|MAME|75|chd|mame|!arcade,arcade|mame,arcade
@@ -61,14 +61,14 @@ CPS2|Capcom Play System 2|7|chd||!arcade|cps2
 CPS3|Capcom Play System 3|8|chd||!arcade|cps3
 Atomiswave|Atomiswave|53|dat,bin||!arcade|atomiswave
 TeknoParrot|TeknoParrot|269|iso|teknoparrot|!arcade|
-3DO|3DO|29|chd,iso,bin,cue|3do||3do
-CDi|Philips CD-i|133|chd,cue,bin,iso|philips-cd-i||cdimono1
+3DO|3DO|29|chd,iso,bin,cue,m3u|3do||3do
+CDi|Philips CD-i|133|chd,cue,bin,iso,m3u|philips-cd-i||cdimono1
 Amiga|Amiga|64|adf,adz,ipf,hdf|amiga|commodore amiga|amiga,amiga1200,amiga600
 C64|Commodore 64|66|d64,t64,crt,tap|||c64
 CPC|Amstrad CPC|65|dsk,cdt,sna|||amstradcpc
 MSX|MSX|113|rom,mx1,dsk,cas|microsoft-msx||msx,msx1
 MSX2|MSX2|116|rom,mx2,dsk,cas|microsoft-msx2||msx2
-FMTowns|FM Towns Marty|253|cue,bin,iso,chd|fujitsu-fm-towns-marty|fmtowns|fmtowns
+FMTowns|FM Towns Marty|253|cue,bin,iso,chd,m3u|fujitsu-fm-towns-marty|fmtowns|fmtowns
 X1|Sharp X1|220|d88,2d,tap|sharp-x1||x1
 X68000|Sharp X68000|79|dim,xdf,hdm,d88|sharp-x68000||x68000
 WS|WonderSwan|45|ws|||wonderswan
@@ -91,8 +91,8 @@ N64DD|Nintendo 64DD|0|ndd,u1,bin,d64|||n64dd
 A800|Atari 800|0|atr,atx,car,bin,xfd|||atari800
 Arduboy|Arduboy Miniature Game System|0|arduboy|||arduboy
 Arcadia|Emerson Arcadia 2001|0|bin|||arcadia
-CD32|Commodore Amiga CD32|0|chd,cue,iso,bin|||amigacd32
-CDTV|Commodore CDTV|0|chd,cue,iso,bin|||cdtv
+CD32|Commodore Amiga CD32|0|chd,cue,iso,bin,m3u|||amigacd32
+CDTV|Commodore CDTV|0|chd,cue,iso,bin,m3u|||cdtv
 ChannelF|Fairchild Channel F|0|chf,bin|||channelf
 Coleco|Coleco ColecoVision|0|cv,col,rom,bin|||colecovision
 CreatiVision|VTech CreatiVision|0|bin,rom|||crvision
@@ -111,5 +111,5 @@ Vectrex|GCE Vectrex|0|vec,gam,vc,bin|||vectrex
 VIC20|Commodore VIC-20|0|crt,d64,bin,t64,tap|||vic20
 Videopac|Philips Videopac G7000|0|bin|||videopac
 VSmile|VTech V.Smile|0|bin|||vsmile
-JaguarCD|Atari Jaguar CD|0|bin,chd,cue,iso|||atarijaguarcd
+JaguarCD|Atari Jaguar CD|0|bin,chd,cue,iso,m3u|||atarijaguarcd
 Overig|Overig|0|rom,bin,iso,cue,chd||other|

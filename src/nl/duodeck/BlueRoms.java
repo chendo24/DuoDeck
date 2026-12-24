@@ -239,6 +239,28 @@ final class BlueRoms {
                 case "quot": value = "\""; break;
                 case "apos": value = "'"; break;
                 case "nbsp": value = " "; break;
+                case "ndash": value = "–"; break;
+                case "mdash": value = "—"; break;
+                case "rsquo": case "lsquo": value = "'"; break;
+                case "rdquo": case "ldquo": value = "\""; break;
+                case "hellip": value = "…"; break;
+                case "eacute": value = "é"; break;
+                case "egrave": value = "è"; break;
+                case "ecirc": value = "ê"; break;
+                case "uuml": value = "ü"; break;
+                case "ouml": value = "ö"; break;
+                case "auml": value = "ä"; break;
+                case "ntilde": value = "ñ"; break;
+                case "ccedil": value = "ç"; break;
+                case "aacute": value = "á"; break;
+                case "iacute": value = "í"; break;
+                case "oacute": value = "ó"; break;
+                case "uacute": value = "ú"; break;
+                case "trade": value = "™"; break;
+                case "reg": value = "®"; break;
+                case "copy": value = "©"; break;
+                case "times": value = "×"; break;
+                case "middot": value = "·"; break;
                 default:
                     value = m.group();
                     try {
@@ -348,6 +370,9 @@ final class BlueRoms {
         if (!panel.find())
             return new Details("", "", "", "", "", "");
         String section = panel.group(1);
+        int nextPanel = section.indexOf("panel panel-default");
+        if (nextPanel > 0)
+            section = section.substring(0, nextPanel);
         String genre = "", developer = "", publisher = "", date = "", score = "", download = "";
         Matcher field = DETAIL_FIELD.matcher(section);
         while (field.find()) {
@@ -715,7 +740,7 @@ final class BlueRoms {
             if (allowed.contains(g.system))
                 combined.games.add(g);
         combined.next = all.next;
-        if (page == 1 && !all.games.isEmpty() && combined.games.isEmpty())
+        if (!all.games.isEmpty() && combined.games.isEmpty())
             return browseMany(net, rawQuery, targets.subList(0, Math.min(4, targets.size())), page, pool);
         return combined;
     }

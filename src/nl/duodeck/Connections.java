@@ -44,14 +44,15 @@ final class Connections {
     final Runnable renewal = this::refreshIfNeeded;
     void refreshIfNeeded() {
         if (Main.live == m && m.active && !checking && m.vault.has(Vault.ACCOUNT)
-                && android.os.SystemClock.elapsedRealtime() - checked >= 14 * 60_000
-                && (m.libraryEnabled() || m.sources.stream().anyMatch(s -> s.type.equals("newznab"))))
+                && (failed || android.os.SystemClock.elapsedRealtime() - checked >= 14 * 60_000)
+                && (failed || (plan != null && plan.pro()) || m.libraryEnabled()
+                        || m.sources.stream().anyMatch(s -> s.type.equals("newznab"))))
             check(false);
     }
     void account(Box.Plan info) {
         reset();
         plan = info;
-        checked = android.os.SystemClock.elapsedRealtime();
+        checked = info != null ? android.os.SystemClock.elapsedRealtime() : 0L;
         if (info != null && info.pro())
             m.ui.postDelayed(renewal, 14 * 60_000);
     }
@@ -92,13 +93,16 @@ final class Connections {
             Box.Plan result = found;
             Box.Slots slotResult = foundSlots;
             m.ui.post(() -> {
+                if (gen != request)
+                    return;
                 boolean notifyUser = showResultOnFinish;
                 LoadingOverlay.Handle loader = pendingLoader;
                 pendingLoader = null;
                 showResultOnFinish = false;
+                checking = false;
                 if (loader != null)
                     loader.dismiss();
-                if (gen != request || Main.live != m || !m.vault.has(Vault.ACCOUNT))
+                if (Main.live != m || !m.vault.has(Vault.ACCOUNT))
                     return;
                 boolean prior = pro();
                 account(result);

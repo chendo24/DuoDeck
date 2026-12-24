@@ -52,13 +52,15 @@ final class StoreDetail extends LinearLayout {
         BlueRoms.Details d = g.blue == null ? null : g.blue.details;
         boolean linked = m.vault.has(Vault.ACCOUNT);
         String dest = Systems.path(m.prefs, g.system);
-        String zip = Systems.keep(m.prefs, g.system) ? "ZIP bewaren" : "ZIP uitpakken";
+        String arcKind = "7z".equals(Systems.ext(g.file)) ? "7Z" : "ZIP";
+        String zip = Systems.keep(m.prefs, g.system) ? arcKind + " bewaren" : arcKind + " uitpakken";
         boolean loading = g.blue != null && !g.offline && d == null;
 
         String nextSig = night + "|" + g.key() + "|" + (d != null) + "|" + loading + "|"
                 + g.bytes + "|" + g.region + "|"
                 + g.language + "|" + g.file + "|" + g.author + "|" + linked + "|" + dest + "|" + zip
-                + "|" + (m.store != null ? m.store.offers.size() : 0) + "|" + m.controls.pad + "|"
+                + "|" + (m.store != null ? m.store.offers.size() : 0)
+                + "|" + m.controls.pad + "|" + m.controls.xboxLayout() + "|"
                 + DownloadMethod.current(m.prefs)
                 + "|" + (d == null ? 0 : d.screenshots.size() + d.covers.size() * 10 + d.related.size() * 100);
         if (nextSig.equals(signature)) {
@@ -274,7 +276,10 @@ final class StoreDetail extends LinearLayout {
             specRow(specs, rowCount, "Talen", g.language, ink, null);
         String release = d != null && !d.torrentName.isEmpty() ? d.torrentName
                 : (g.guide && !g.edition.isEmpty() ? g.edition : "");
-        if (!release.isEmpty())
+        boolean singleDuplicateFile = d != null && d.files.size() == 1 && !release.isEmpty()
+                && (d.files.get(0).equalsIgnoreCase(release)
+                        || OwnedRoms.stripExt(d.files.get(0)).equalsIgnoreCase(OwnedRoms.stripExt(release)));
+        if (!release.isEmpty() && !singleDuplicateFile)
             specRow(specs, rowCount, "Bestand", release, ink, null);
         if (d != null && !d.files.isEmpty()) {
             String fText;
@@ -290,8 +295,8 @@ final class StoreDetail extends LinearLayout {
                     sb.append("\n… en ").append(d.files.size() - 3).append(" meer");
                 fText = sb.toString();
             }
-            specRow(specs, rowCount, "Bestanden", fText, ink, null);
-        } else if (!g.file.isEmpty()) {
+            specRow(specs, rowCount, d.files.size() == 1 ? "Bestand" : "Bestanden", fText, ink, null);
+        } else if (!g.file.isEmpty() && !g.file.equalsIgnoreCase(release)) {
             specRow(specs, rowCount, "Bestand", g.file, ink, null);
         }
         boolean hasFolder = m.prefs.contains("map." + g.system) || m.prefs.contains("map." + Systems.ROOT);
@@ -299,8 +304,8 @@ final class StoreDetail extends LinearLayout {
                 () -> {
                     if (!hasFolder)
                         m.folderGuide(() -> {
-                            resetSignature();
-                            bind();
+                            if (m.store != null)
+                                m.store.show();
                         });
                     else
                         m.platforms.details(g.system);

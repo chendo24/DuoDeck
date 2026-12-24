@@ -100,14 +100,18 @@ public final class Transfer extends JobService {
                     BackgroundRunner.stopActive(c, false);
                 return;
             }
-            if (current != null && current.run.equals(act))
-                current.cancel();
+            Task cur = current;
+            if (cur != null && cur.run.equals(act))
+                cur.cancel();
         }
     }
+    static final Object RECOVERY_LOCK = new Object();
+
     @Override
     public boolean onStartJob(JobParameters p) {
+        Context app = getApplicationContext();
+        Systems.init(app);
         if (p.getExtras().getBoolean("queue", false)) {
-            Context app = getApplicationContext();
             ensureChannels(app);
             if (!BackgroundRunner.canStartFromJob(app))
                 return false;
@@ -127,7 +131,7 @@ public final class Transfer extends JobService {
             return false;
         t.params = p;
         t.service = this;
-        ensureChannels(getApplicationContext());
+        ensureChannels(app);
         t.notification();
         t.launch();
         return true;
@@ -135,9 +139,7 @@ public final class Transfer extends JobService {
     @Override
     public boolean onStopJob(JobParameters p) {
         if (p.getExtras().getBoolean("queue", false)) {
-            // If DownloadService foreground service is holding process priority, keep running!
-            if (DownloadService.instance == null)
-                BackgroundRunner.stopActive(getApplicationContext(), false);
+            BackgroundRunner.onJobStopped(getApplicationContext(), p);
             return false;
         }
         Task t = current;
@@ -152,48 +154,57 @@ public final class Transfer extends JobService {
 
     /** Serialize with writes. Only remove the exact UUID-named temp child we recorded. */
     static void recover(Context c) {
-        // NEVER delete live staging/SAF .part files while BackgroundRunner or Transfer is actively downloading!
-        if (BackgroundRunner.isRunning() || current != null)
-            return;
-        DirectDownloader.cleanupCache(c);
-        File[] staged = new File(c.getCacheDir(), "zip").listFiles();
-        if (staged != null)
-            for (File f : staged)
-                if (f.getName().matches("box(?:7z)?-[0-9-]+[.]part"))
-                    f.delete();
-        SharedPreferences store = prefs(c);
-        ContentResolver cr = c.getContentResolver();
-        for (Map.Entry<String, ?> entry : store.getAll().entrySet()) {
-            String k = entry.getKey();
-            if (!k.startsWith("tmp:"))
-                continue;
-            String name = k.substring(4);
-            if (!name.matches("Duo(?:Shop|Deck)-[a-f0-9-]{36}\\.part"))
-                continue;
-            try {
-                Uri tree = Uri.parse((String) entry.getValue());
-                Files.directory(tree);
-                String parent = Files.parentId(tree);
-                Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parent);
-                try (Cursor rows = cr.query(
-                             children, new String[] {"document_id", "_display_name"}, null, null, null)) {
-                    if (rows == null)
-                        continue;
-                    while (rows.moveToNext()) {
-                        if (!name.equals(rows.getString(1)))
-                            continue;
-                        String id = rows.getString(0);
-                        require(id.equals(parent + (parent.endsWith(":") || parent.endsWith("/") ? "" : "/")
-                                        + name),
-                                "Map gewijzigd.");
-                        require(DocumentsContract.deleteDocument(
-                                        cr, DocumentsContract.buildDocumentUriUsingTree(tree, id)),
-                                "Map niet beschikbaar.");
-                        break;
-                    }
+        synchronized (RECOVERY_LOCK) {
+            // NEVER delete live staging/SAF .part files while BackgroundRunner or Transfer is actively downloading!
+            if (BackgroundRunner.isRunning() || current != null)
+                return;
+            DirectDownloader.cleanupCache(c);
+            File[] staged = new File(c.getCacheDir(), "zip").listFiles();
+            if (staged != null)
+                for (File f : staged) {
+                    if (BackgroundRunner.isRunning() || current != null)
+                        return;
+                    if (f.getName().matches("box(?:7z)?-[0-9-]+[.]part"))
+                        f.delete();
                 }
-                store.edit().remove(k).apply();
-            } catch (Exception unavailable) { /* Keep marker until the SD card is available again. */
+            SharedPreferences store = prefs(c);
+            ContentResolver cr = c.getContentResolver();
+            for (Map.Entry<String, ?> entry : store.getAll().entrySet()) {
+                if (BackgroundRunner.isRunning() || current != null)
+                    return;
+                String k = entry.getKey();
+                if (!k.startsWith("tmp:"))
+                    continue;
+                String name = k.substring(4);
+                if (!name.matches("Duo(?:Shop|Deck)-[a-f0-9-]{36}\\.part"))
+                    continue;
+                try {
+                    Uri tree = Uri.parse((String) entry.getValue());
+                    Files.directory(tree);
+                    String parent = Files.parentId(tree);
+                    Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parent);
+                    try (Cursor rows = cr.query(
+                                 children, new String[] {"document_id", "_display_name"}, null, null, null)) {
+                        if (rows == null)
+                            continue;
+                        while (rows.moveToNext()) {
+                            if (!name.equals(rows.getString(1)))
+                                continue;
+                            String id = rows.getString(0);
+                            require(id.equals(parent + (parent.endsWith(":") || parent.endsWith("/") ? "" : "/")
+                                            + name),
+                                    "Map gewijzigd.");
+                            if (BackgroundRunner.isRunning() || current != null)
+                                return;
+                            require(DocumentsContract.deleteDocument(
+                                            cr, DocumentsContract.buildDocumentUriUsingTree(tree, id)),
+                                    "Map niet beschikbaar.");
+                            break;
+                        }
+                    }
+                    store.edit().remove(k).apply();
+                } catch (Exception unavailable) { /* Keep marker until the SD card is available again. */
+                }
             }
         }
     }
@@ -453,23 +464,39 @@ public final class Transfer extends JobService {
                                         .setNegativeButton("Annuleren", (d, i) -> answer.complete(-1)),
                                 false);
                 dialog.setOnCancelListener(d -> answer.complete(-1));
+                dialog.setOnDismissListener(d -> {
+                    if (m.current == dialog) {
+                        m.current = null;
+                        m.currentGame = null;
+                        m.versions = null;
+                        m.nav.page = null;
+                        if (m.primary != null)
+                            m.primary.refresh();
+                        if (m.second != null)
+                            m.second.refresh();
+                    }
+                    answer.complete(-1);
+                });
                 answer.whenComplete((v, e) -> main.post(() -> {
                     if (dialog.isShowing())
                         dialog.dismiss();
                 }));
             });
+            int picked = -1;
             try {
                 for (int n = 0; n < 600; n++) {
                     check();
                     try {
-                        return answer.get(500, TimeUnit.MILLISECONDS);
+                        picked = answer.get(500, TimeUnit.MILLISECONDS);
+                        return picked;
                     } catch (TimeoutException timeout) {
                     }
                 }
                 throw new Problem("Geen keuze gemaakt. Kies het bestand opnieuw.");
             } finally {
                 answer.complete(-1);
-                phase("Uitpakken");
+                if (!cancelled && picked >= 0)
+                    phase("Uitpakken");
             }
         }
         public void update(int pct) throws Exception {
@@ -515,20 +542,22 @@ public final class Transfer extends JobService {
                 service = null;
             }
             cancelProgressNotification();
-            if (!BackgroundRunner.isRunning() && DownloadQueue.size(app) == 0)
-                DownloadService.stop(app);
             if (failure == null)
                 notifyCompleted();
             else if (!cancelled)
                 notifyFailed(failure);
             Main m = Main.live;
             if (m == null || m.job == null) {
-                if (failure == null && DownloadQueue.size(app) > 0)
+                if (DownloadQueue.size(app) > 0)
                     BackgroundRunner.pump(app);
+                else if (!BackgroundRunner.isRunning())
+                    DownloadService.stop(app);
                 return;
             }
             m.job.running = false;
             if (failure != null) {
+                if (!BackgroundRunner.isRunning())
+                    DownloadService.stop(app);
                 m.job.retry = true;
                 m.job.update(failure);
                 m.toast(failure);
@@ -542,6 +571,8 @@ public final class Transfer extends JobService {
             m.toast("Opgeslagen  ·  " + result);
             if (DownloadQueue.size(app) > 0)
                 BackgroundRunner.pump(app);
+            else if (!BackgroundRunner.isRunning())
+                DownloadService.stop(app);
         }
         String displayLabel() {
             String t = gameTitle != null && !gameTitle.isEmpty() ? gameTitle

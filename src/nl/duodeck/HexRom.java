@@ -136,7 +136,7 @@ final class HexRom {
         if (url == null)
             return "";
         return BlueRoms.unescape(url).trim()
-                .replace(" ", "%20").replace("[", "%5B").replace("]", "%5D")
+                .replace(" ", "%20").replace("'", "%27").replace("[", "%5B").replace("]", "%5D")
                 .replace("{", "%7B").replace("}", "%7D").replace("#", "%23");
     }
     static String safeFileFromUrl(String url) {
@@ -164,7 +164,7 @@ final class HexRom {
             return false;
         String tail = link.substring(BASE.length());
         return !tail.contains("..") && !tail.contains("?") && !tail.contains("spinner")
-                && tail.matches("(?i)/(?:wp-content/uploads|images)/[A-Za-z0-9_.%()+-/]{1,260}\\.(?:png|jpe?g|webp|gif)");
+                && tail.matches("(?i)/(?:wp-content/uploads|images)/[A-Za-z0-9_.%()+'!&~$@/-]{1,260}\\.(?:png|jpe?g|webp|gif)");
     }
 
     static final class Offer {
@@ -225,6 +225,10 @@ final class HexRom {
     }
 
     static List<Offer> parse(String html, String scope) {
+        return parse(html, scope, true);
+    }
+
+    static List<Offer> parse(String html, String scope, boolean isBrowse) {
         List<Offer> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         // 1. Parse clean <div class="custom-card"> entries (search & catalog pages)
@@ -245,7 +249,8 @@ final class HexRom {
             if (title.isEmpty() || title.matches("(?i).*(?:https?://|magnet:|apikey=|token=).*"))
                 continue;
             Matcher sm = CARD_SYS.matcher(block);
-            String sys = resolveSystem(sm.find() ? BlueRoms.title(sm.group(1)) : "", scope);
+            // On global search pages (isBrowse == false), never misassign untagged items to scope!
+            String sys = resolveSystem(sm.find() ? BlueRoms.title(sm.group(1)) : "", isBrowse ? scope : "");
             if (sys.isEmpty() || !Systems.hasFolder(sys))
                 continue;
             if (scope != null && !scope.isEmpty() && !scope.equals(sys))
@@ -263,8 +268,8 @@ final class HexRom {
                 genre = clean(BlueRoms.title(gm.group(1)), 42);
             out.add(new Offer(title, sys, slug, cover, genre));
         }
-        // 2. Also parse structured Schema.org ItemList JSON-LD on console browse pages!
-        if (out.isEmpty() && scope != null && !scope.isEmpty() && Systems.hasFolder(scope)) {
+        // 2. Also parse structured Schema.org ItemList JSON-LD on console browse pages ONLY!
+        if (isBrowse && out.isEmpty() && scope != null && !scope.isEmpty() && Systems.hasFolder(scope)) {
             Matcher jm = LD_JSON.matcher(html);
             while (jm.find() && out.size() < MAX_RESULTS) {
                 String raw = jm.group(1);
@@ -315,6 +320,8 @@ final class HexRom {
 
     static List<Game> fetch(Net net, String query, String scope, int page) throws Exception {
         String q = BlueRoms.query(query);
+        if (q.isEmpty() && query != null && !query.trim().isEmpty())
+            return Collections.emptyList();
         String url;
         if (!q.isEmpty()) {
             url = BASE + "/?s=" + enc(q);
@@ -324,7 +331,7 @@ final class HexRom {
                 return Collections.emptyList();
             url = BASE + "/roms/" + slug + (page > 1 ? "/page/" + page + "/" : "/");
         }
-        List<Offer> offers = parse(getHtml(net, url), scope);
+        List<Offer> offers = parse(getHtml(net, url), scope, q.isEmpty());
         List<Game> out = new ArrayList<>(offers.size());
         for (Offer o : offers)
             out.add(o.game());
@@ -334,6 +341,8 @@ final class HexRom {
     static List<Game> browseMany(Net net, String query, List<String> targets, int page, ExecutorService pool)
             throws Exception {
         String q = BlueRoms.query(query);
+        if (q.isEmpty() && query != null && !query.trim().isEmpty())
+            return Collections.emptyList();
         if (!q.isEmpty()) {
             List<Game> hits = fetch(net, q, null, 1);
             if (targets != null && !targets.isEmpty()) {
@@ -357,23 +366,26 @@ final class HexRom {
         if (pick.isEmpty())
             return Collections.emptyList();
         List<List<Game>> buckets = new ArrayList<>();
-        if (pool != null && pick.size() > 1) {
+        int ok = 0;
+        Exception firstErr = null;
+        if (pool != null && !pool.isShutdown() && pick.size() > 1) {
             List<Future<List<Game>>> futs = new ArrayList<>();
             for (String sys : pick)
-                futs.add(pool.submit(() -> {
-                    try {
-                        return fetch(net, "", sys, page);
-                    } catch (Exception ignored) {
-                        return Collections.emptyList();
-                    }
-                }));
+                futs.add(pool.submit(() -> fetch(net, "", sys, page)));
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(16);
             for (Future<List<Game>> f : futs) {
                 try {
                     long rem = Math.max(1L, deadline - System.nanoTime());
                     buckets.add(f.get(rem, TimeUnit.NANOSECONDS));
-                } catch (Exception ignored) {
+                    ok++;
+                } catch (ExecutionException ee) {
+                    if (firstErr == null)
+                        firstErr = ee.getCause() instanceof Exception ? (Exception) ee.getCause() : ee;
+                    buckets.add(Collections.emptyList());
+                } catch (Exception e) {
                     f.cancel(true);
+                    if (firstErr == null)
+                        firstErr = e;
                     buckets.add(Collections.emptyList());
                 }
             }
@@ -381,11 +393,16 @@ final class HexRom {
             for (String sys : pick) {
                 try {
                     buckets.add(fetch(net, "", sys, page));
-                } catch (Exception ignored) {
+                    ok++;
+                } catch (Exception e) {
+                    if (firstErr == null)
+                        firstErr = e;
                     buckets.add(Collections.emptyList());
                 }
             }
         }
+        if (ok == 0 && firstErr != null)
+            throw firstErr;
         List<Game> merged = new ArrayList<>();
         for (int idx = 0; merged.size() < MAX_RESULTS; idx++) {
             boolean any = false;

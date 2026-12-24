@@ -298,7 +298,8 @@ final class Catalog {
                     if (!matchesWords(hay, words))
                         continue;
                 }
-                Group row = rows.computeIfAbsent(g.key(), k -> new Group());
+                String groupKey = g.system + " " + Store.normalize(g.title) + (g.guide ? " [catalogus]" : "");
+                Group row = rows.computeIfAbsent(groupKey, k -> new Group());
                 if (g.offline && !row.choices.isEmpty() && row.first().available())
                     continue;
                 if (g.available())
@@ -307,7 +308,10 @@ final class Catalog {
                         : g.hexrom != null ? "hexrom:" + g.hexrom.identity()
                         : g.consoleroms != null ? "consoleroms:" + g.consoleroms.identity()
                         : g.retrostic != null ? "retrostic:" + g.retrostic.identity()
-                        : g.ps2chd != null ? "ps2chd:" + g.ps2chd.identity() : g.link;
+                        : g.ps2chd != null ? "ps2chd:" + g.ps2chd.identity()
+                        : g.ref != null ? "ref:" + g.ref.path() + ":" + g.ref.id + ":" + g.file
+                        : g.indexer != null ? "idx:" + g.indexer.sourceId + ":" + g.indexer.link + ":" + g.file
+                        : g.link;
                 if (!dedupe.isEmpty() && !row.links.add(dedupe))
                     continue;
                 if (!row.choices.isEmpty()

@@ -19,7 +19,7 @@ final class Store {
     final Game base;
     Game selected, edition, cacheHit;
     AlertDialog dialog;
-    int pending, request, alternatives = -1, favIndex = -1;
+    int pending, request, alternatives = -1, favIndex = -1, lastDuoSlot = 0;
     boolean tried, chosen, blueLoading, sourceSearched;
     String issue = "", cache = "";
     Store(Main m, Group group) {
@@ -388,9 +388,10 @@ final class Store {
                 return oe.folder;
             return "In je ROM-map";
         }
+        BackgroundRunner.Active bgAct = BackgroundRunner.active;
         String system = assigned()
                 ? (m.job != null ? m.job.system
-                        : BackgroundRunner.active != null ? BackgroundRunner.active.entry.system : base.system)
+                        : bgAct != null ? bgAct.entry.system : base.system)
                 : base.system;
         String where;
         if (selected != null && DownloadMethod.needsAccount(DownloadMethod.current(m.prefs), selected, m.vault))
@@ -500,6 +501,9 @@ final class Store {
                 return bg.methodBadge + " · " + bg.sourceUsed + " · actief op de achtergrond";
             return m.job != null && m.job.retry ? m.job.status : "Bekijk je download of stop de overdracht.";
         }
+        int qPos = m.queueIndex(base.key());
+        if (qPos >= 0)
+            return "Wachtrij #" + (qPos + 1) + " · start automatisch op de achtergrond";
         if (saved())
             return destination() + "\n" + fileLine();
         if (platformBlocked())
@@ -649,6 +653,7 @@ final class Store {
         }
     }
     void versions() {
+        m.store = this;
         List<Game> list = new ArrayList<>(offers);
         List<String> labels = new ArrayList<>();
         for (Game g : list) {
@@ -665,6 +670,7 @@ final class Store {
         m.versions = list;
     }
     void info() {
+        m.store = this;
         List<String> opts = new ArrayList<>();
         List<Runnable> acts = new ArrayList<>();
         opts.add("ROM-map en ZIP\n" + Systems.path(m.prefs, base.system)
@@ -699,7 +705,7 @@ final class Store {
         infoDetails();
     }
     void primary() {
-        if (assigned()) {
+        if (assigned() || m.queueIndex(base.key()) >= 0) {
             m.downloads();
         } else if (saved()) {
             OwnedRoms.Entry oe = ownedEntry();
@@ -748,6 +754,7 @@ final class Store {
         continueWithMethod(DownloadMethod.current(m.prefs), allowSourcePrompt);
     }
     void chooseMethodToDownload(boolean allowSourcePrompt) {
+        m.store = this;
         List<String> opts = new ArrayList<>();
         List<String> methods = new ArrayList<>();
         opts.add("Automatisch (Aanbevolen)\nSnelste route: Direct Turbo HTTPS of gecachete TorBox");
@@ -760,7 +767,7 @@ final class Store {
         m.page("Kies downloadmethode", opts, Collections.emptySet(), i -> {
             String picked = methods.get(i);
             continueWithMethod(picked, allowSourcePrompt);
-        }, this::show);
+        }, () -> chooseMethodToDownload(allowSourcePrompt));
     }
     String chosenMethod = "";
     void continueWithMethod(String method, boolean allowSourcePrompt) {
@@ -928,6 +935,7 @@ final class Store {
         });
     }
     void showSourcePicker() {
+        m.store = this;
         List<Game> list = new ArrayList<>(offers);
         if (list.isEmpty()) {
             beginForSelected();
@@ -949,7 +957,7 @@ final class Store {
         m.choices("Kies bron", edition, rows, Collections.emptySet(), n -> {
             select(list.get(n));
             beginForSelected();
-        }, this::show);
+        }, this::showSourcePicker);
         m.versions = list;
     }
     void begin(String system) {

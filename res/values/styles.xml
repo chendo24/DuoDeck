@@ -1,5 +1,5 @@
 <resources>
-<style name="Deck" parent="@android:style/Theme.Material.NoActionBar">
+<style name="Deck" parent="@android:style/Theme.Material.Light.NoActionBar">
 <item name="android:windowBackground">#F5F3EE</item>
 <item name="android:colorAccent">#D91E2A</item>
 <item name="android:fontFamily">sans</item>

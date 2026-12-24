@@ -214,11 +214,24 @@ final class Scene {
             case "Overig":
                 return "ROM";
             case "Atari2600":
+            case "A2600":
                 return "2600";
             case "Atari5200":
+            case "A5200":
                 return "5200";
             case "Atari7800":
+            case "A7800":
                 return "7800";
+            case "Xbox360":
+                return "X360";
+            case "MegaCD":
+                return "MCD";
+            case "PCECD":
+                return "PCCD";
+            case "Jaguar":
+                return "JAG";
+            case "AtariST":
+                return "ST";
             case "ScummVM":
                 return "SCUM";
             case "Amiga":
@@ -893,18 +906,20 @@ final class Scene {
                 ? g.system + " · Titellijst" : Systems.label(g.system);
         float subSize = Math.max(10.5f, Math.min(12.5f, h * .21f));
         if (!sz.isEmpty() && textX + textW - metaX > 90f) {
+            String szLabel = "·  " + sz;
             TextPaint szP = new TextPaint(1);
             szP.setTypeface(black);
             szP.setTextSize(subSize);
-            float szW = szP.measureText(sz) + 6f;
-            float sysAvail = Math.max(30f, textX + textW - metaX - szW - 10f);
+            float szW = szP.measureText(szLabel) + 4f;
+            float sysAvail = Math.max(30f, textX + textW - metaX - szW - 6f);
             text(c, sysName, metaX, subY, subSize, sysAvail, soft, bold, false);
-            float measuredSys = Math.min(sysAvail, cp.measureText(sysName) * (subSize / (pillH * .58f)));
             TextPaint sp2 = new TextPaint(1);
             sp2.setTypeface(bold);
             sp2.setTextSize(subSize);
             float realSysW = Math.min(sysAvail, sp2.measureText(sysName));
-            text(c, "·  " + sz, metaX + realSysW + 6f, subY, subSize, szW + 12f, tint, black, false);
+            float szLeft = metaX + realSysW + 6f;
+            float szMaxW = Math.max(1f, textX + textW - szLeft);
+            text(c, szLabel, szLeft, subY, subSize, szMaxW, tint, black, false);
         } else {
             text(c, sysName, metaX, subY, subSize, Math.max(30f, textX + textW - metaX), soft, bold, false);
         }

@@ -184,11 +184,17 @@ final class Media {
         if (g == null || get(g) != null)
             return false;
         String k = key(g);
-        Long net = requests.get(k + "_net");
-        if (net != null && net == Long.MAX_VALUE)
+        if (Long.valueOf(Long.MAX_VALUE).equals(requests.get(k + "_net"))
+                || Long.valueOf(Long.MAX_VALUE).equals(requests.get(k + "_local")))
             return true;
-        Long loc = requests.get(k + "_local");
-        return loc != null && loc == Long.MAX_VALUE;
+        if (g.picture != null && !g.picture.isEmpty()) {
+            String uk = urlKey(g.picture);
+            if (Long.valueOf(Long.MAX_VALUE).equals(requests.get(uk + "_net"))
+                    || Long.valueOf(Long.MAX_VALUE).equals(requests.get(uk + "_url"))
+                    || Long.valueOf(Long.MAX_VALUE).equals(requests.get(uk + "_local")))
+                return true;
+        }
+        return false;
     }
 
     static boolean loadingUrl(String url) {
@@ -208,7 +214,7 @@ final class Media {
                         && u.getRawQuery() == null && u.getPort() == -1 && !u.getPath().contains("..")
                         && !u.getRawPath().matches("(?i).*%(2f|5c).*")
                         && u.getPath().matches(
-                                "(?i)/[a-z0-9_ ()+/.,!'\\[\\]$@%~-]{1,430}\\.(png|jpe?g|gif|webp)"),
+                                "(?i)/[\\p{L}\\p{N}_ ()+/.,!'\\[\\]$@%~#;=^-]{1,430}\\.(png|jpe?g|gif|webp)"),
                 "Onbekende beeldbron.");
         return u;
     }
@@ -325,6 +331,26 @@ final class Media {
             throw new Problem("Afbeelding niet beschikbaar (HTTP " + r.status + ").");
         }
     }
+    static synchronized void storeAlias(Context c, String srcKey, String dstKey, Bitmap b) {
+        if (srcKey == null || dstKey == null || srcKey.equals(dstKey))
+            return;
+        File dst = file(c, dstKey);
+        if (dst.isFile())
+            return;
+        File src = file(c, srcKey);
+        if (src.isFile()) {
+            try {
+                dst.getParentFile().mkdirs();
+                android.system.Os.link(src.getPath(), dst.getPath());
+                return;
+            } catch (Throwable ignored) {
+            }
+        }
+        try {
+            store(c, dstKey, b);
+        } catch (Exception ignored) {
+        }
+    }
     static void load(Main m, Game g) {
         if (g == null)
             return;
@@ -364,7 +390,12 @@ final class Media {
                     }
                     if (b != null) {
                         recordLoaded(cacheKey, b);
-                        m.ui.post(() -> redraw(m));
+                        if (!cacheKey.equals(k)) {
+                            recordLoaded(k, b);
+                            storeAlias(m, cacheKey, k, b);
+                        }
+                        Main target = Main.live != null ? Main.live : m;
+                        target.ui.post(() -> redraw(target));
                         requests.remove(task);
                         return;
                     }
@@ -394,8 +425,11 @@ final class Media {
         List<Runnable> list = pendingCallbacks.remove(task);
         if (list == null || list.isEmpty())
             return;
-        m.ui.post(() -> {
-            if (Main.live != m)
+        Main target = Main.live != null ? Main.live : m;
+        if (target == null)
+            return;
+        target.ui.post(() -> {
+            if (Main.live != target)
                 return;
             for (Runnable r : list) {
                 try {
@@ -405,22 +439,24 @@ final class Media {
             }
         });
     }
-    static void loadUrl(Main m, String url, Runnable onReady) {
+    /**
+     * Loads a validated image URL asynchronously. Returns true when cached or queued/in-flight,
+     * and false when the URL is invalid or currently in error backoff (never triggers a draw spin loop).
+     */
+    static boolean loadUrl(Main m, String url, Runnable onReady) {
         if (m == null || url == null || url.isEmpty())
-            return;
+            return false;
         final URI checked;
         try {
             checked = validate(url);
         } catch (Exception invalid) {
-            if (onReady != null)
-                m.ui.post(() -> { if (Main.live == m) onReady.run(); });
-            return;
+            return false;
         }
         String k = urlKey(url);
         if (images.get(k) != null) {
             if (onReady != null)
                 m.ui.post(() -> { if (Main.live == m) onReady.run(); });
-            return;
+            return true;
         }
         String task = k + "_url";
         long state = requests.getOrDefault(task, 0L);
@@ -428,24 +464,23 @@ final class Media {
             if (onReady != null) {
                 pendingCallbacks.compute(task, (tk, list) -> {
                     if (list == null) list = new ArrayList<>();
-                    list.add(onReady);
+                    if (list.size() < 16)
+                        list.add(onReady);
                     return list;
                 });
                 // Guard against race where task finished right before compute()
                 if (requests.getOrDefault(task, 0L) != Long.MAX_VALUE)
                     firePending(m, task);
             }
-            return;
+            return true;
         }
-        if (state > System.currentTimeMillis()) {
-            if (onReady != null)
-                m.ui.post(() -> { if (Main.live == m) onReady.run(); });
-            return;
-        }
+        if (state > System.currentTimeMillis())
+            return false;
         if (onReady != null) {
             pendingCallbacks.compute(task, (tk, list) -> {
                 if (list == null) list = new ArrayList<>();
-                list.add(onReady);
+                if (list.size() < 16)
+                    list.add(onReady);
                 return list;
             });
         }
@@ -473,9 +508,11 @@ final class Media {
                 requests.put(task, System.currentTimeMillis() + 90000);
                 firePending(m, task);
             });
+            return true;
         } catch (RejectedExecutionException full) {
-            requests.remove(task);
-            firePending(m, task);
+            requests.put(task, System.currentTimeMillis() + 1000);
+            pendingCallbacks.remove(task);
+            return false;
         }
     }
 }

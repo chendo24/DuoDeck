@@ -221,6 +221,7 @@ final class Sheets {
             previous = previous.parent;
         if (previous != null || g != null) {
             TextView path = label(m.nav.trail(previous, true), bold, 12, night ? MINT : SEA);
+            path.setTag("head_path");
             path.setSingleLine(true);
             path.setEllipsize(TextUtils.TruncateAt.START);
             path.setPadding(dp(1), 0, 0, dp(7));
@@ -234,6 +235,7 @@ final class Sheets {
         LinearLayout labels = line(true);
         labels.setPadding(dp(13), 0, 0, 0);
         TextView headingText = label(title, display, g == null ? 23 : 22, ink);
+        headingText.setTag("head_title");
         headingText.setMaxLines(2);
         headingText.setEllipsize(TextUtils.TruncateAt.END);
         labels.addView(headingText, -1, -2);
@@ -246,6 +248,7 @@ final class Sheets {
             if (!g.licence.equals("Niet opgegeven"))
                 meta += "   ·   " + g.licence;
             TextView detail = label(meta, bold, 13, soft);
+            detail.setTag("head_meta");
             detail.setPadding(0, dp(5), 0, 0);
             detail.setMaxLines(2);
             labels.addView(detail, -1, -2);
@@ -269,6 +272,7 @@ final class Sheets {
                     : title.startsWith("Zoek")   ? "Zoek op spel, maker of systeem."
                                                  : "Kies een bron om deze te testen of te beheren.";
             TextView sub = label(info, body, 15, soft);
+            sub.setTag("head_sub");
             sub.setPadding(0, dp(12), 0, 0);
             container.addView(sub, -1, -2);
         }
@@ -357,6 +361,30 @@ final class Sheets {
         Motion.noFocusHighlight(w.getDecorView());
         w.setBackgroundDrawable(shape(panel, 20, border));
         w.setDimAmount(.46f);
+        View headRoot = w.getDecorView().findViewWithTag("heading");
+        if (headRoot != null) {
+            View hp = headRoot.findViewWithTag("head_path");
+            if (hp instanceof TextView)
+                ((TextView) hp).setTextColor(night ? MINT : SEA);
+            View ht = headRoot.findViewWithTag("head_title");
+            if (ht instanceof TextView)
+                ((TextView) ht).setTextColor(ink);
+            View hm = headRoot.findViewWithTag("head_meta");
+            if (hm instanceof TextView)
+                ((TextView) hm).setTextColor(soft);
+            View hs = headRoot.findViewWithTag("summary");
+            if (hs instanceof TextView)
+                ((TextView) hs).setTextColor(soft);
+            View hb = headRoot.findViewWithTag("brief");
+            if (hb instanceof TextView)
+                ((TextView) hb).setTextColor(ink);
+            View hsub = headRoot.findViewWithTag("head_sub");
+            if (hsub instanceof TextView)
+                ((TextView) hsub).setTextColor(soft);
+        }
+        View inp = w.getDecorView().findViewWithTag("input");
+        if (inp instanceof EditText)
+            styleInput((EditText) inp);
         Rect frame = m.getWindowManager().getCurrentWindowMetrics().getBounds();
         w.setLayout(Math.min(dp(504), frame.width() - dp(32)), WindowManager.LayoutParams.WRAP_CONTENT);
         int maxBodyH = Math.max(dp(160), frame.height() * 54 / 100);
@@ -528,10 +556,21 @@ final class Sheets {
         Button button = d.getButton(-1);
         if (button != null && button.getParent() instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) button.getParent();
-            group.setPadding(dp(12), dp(shortForm ? 4 : 10), dp(12), dp(shortForm ? 4 : 14));
-            group.setMinimumHeight(dp(shortForm ? 56 : 78));
-            if (group.getParent() instanceof ViewGroup)
-                ((ViewGroup) group.getParent()).setMinimumHeight(dp(shortForm ? 56 : 78));
+            int barH = dp(shortForm ? 56 : 72);
+            group.setPadding(dp(12), dp(shortForm ? 4 : 12), dp(12), dp(shortForm ? 4 : 12));
+            group.setMinimumHeight(barH);
+            if (group.getLayoutParams() != null) {
+                group.getLayoutParams().height = barH;
+                group.setLayoutParams(group.getLayoutParams());
+            }
+            if (group.getParent() instanceof ViewGroup) {
+                ViewGroup panel = (ViewGroup) group.getParent();
+                panel.setMinimumHeight(barH);
+                if (panel.getLayoutParams() != null) {
+                    panel.getLayoutParams().height = barH;
+                    panel.setLayoutParams(panel.getLayoutParams());
+                }
+            }
         }
     }
     static void keyboard(EditText edit) {

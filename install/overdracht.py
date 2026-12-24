@@ -112,7 +112,7 @@ def window():
         w = tk.Label(app, text=value, fg=color, bg="#f2f9fb", font=("Segoe UI", size), pady=4)
         w.pack()
         return w
-    label("DuoShop  •  0.7.0.4", 22, "#00786c").configure(font=("Segoe UI", 22, "bold"))
+    label("DuoShop  •  0.7.0.5", 22, "#00786c").configure(font=("Segoe UI", 22, "bold"))
     label("Verbind de Retroid met hetzelfde vertrouwde thuisnetwerk.\nAlleen de APK wordt tien minuten gedeeld via lokaal HTTP.")
     chosen = tk.StringVar(value=ips[0])
     if len(ips) > 1:
@@ -133,6 +133,8 @@ def window():
         try:
             server, url = serve(chosen.get())
         except OSError as exc:
+            qr.image = None
+            qr.config(image="")
             link.config(text=f"Kan netwerkadres niet starten: {exc}")
             return
         link.config(text=url)

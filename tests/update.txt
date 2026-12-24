@@ -24,9 +24,10 @@ DuoShop (pakket nl.duodeck) release-installaties op Android 16 AVD
 0.7.0.2 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 0.7.0.3 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 0.7.0.4 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+0.7.0.5 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 
-Definitieve build 0.7.0.4:
-SHA-256 van dist/DuoShop.apk  3277ee7e787bb854d259dd46df36c32858393da153e9d6d94ddee8402017bf69
-Android 16 via adb install -r  versionName 0.7.0.4  versionCode 29  (35.555.031 bytes / 33,91 MB)
-Uitlijning 16 KiB (zipalign -c -P 16 4), native C++ 7-Zip .so (arm64-v8a & x86_64, ZIP_STORED), voorwaartse ZIP-paden (0 backslashes) en APK Signature Scheme v3 gecontroleerd.
-Suites op 0.7.0.4: Deck36 dual OK 642 tests, Deck36 single OK 540 tests (navStep > 50 op alle 7 resoluties incl. geintegreerd R3-dockcompartiment), DuoSolo26 phone OK 26 tests — totaal 1.208/1.208 geslaagd.
+Definitieve build 0.7.0.5:
+SHA-256 van dist/DuoShop.apk  f29edb76ecd75482fa669ef538014f748374908263b859351ed419eebc908d2e
+Android 16 via adb install -r  versionName 0.7.0.5  versionCode 30  (35.555.031 bytes / 33,91 MB)
+Uitlijning 16 KiB (zipalign -c -P 16 4), javac -Xlint:all,-serial,-deprecation -Werror (0 waarschuwingen), native C++ 7-Zip .so (arm64-v8a & x86_64, ZIP_STORED), voorwaartse ZIP-paden (0 backslashes) en APK Signature Scheme v3 gecontroleerd.
+Suites op 0.7.0.5: Deck36 dual OK 662 tests, Deck36 single OK 556 tests, DuoSolo26 phone OK 26 tests — totaal 1.244/1.244 geslaagd (+ 350-event Monkey stress op beide emulators met 0 crashes/ANR's).

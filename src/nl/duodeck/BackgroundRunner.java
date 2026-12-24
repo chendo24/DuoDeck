@@ -32,6 +32,9 @@ final class BackgroundRunner {
     static volatile Active active;
     static volatile String startingKey = "";
     static volatile boolean running;
+    static volatile boolean stopLoop;
+    static volatile Transfer activeJobService;
+    static volatile JobParameters activeJobParams;
     static final AtomicBoolean workerScheduled = new AtomicBoolean(false);
     static volatile Net overrideNet; // Only used in instrumentation tests with synthetic transport
 
@@ -51,6 +54,7 @@ final class BackgroundRunner {
         volatile long cloudSpeed;
         volatile Reply openStream;
         volatile boolean committing;
+        volatile boolean pausedBySystem;
         long lastNotifMs, speedStartMs, speedStartBytes;
 
         Active(DownloadQueue.Entry e) {
@@ -113,13 +117,12 @@ final class BackgroundRunner {
         if (existing >= 0)
             return existing + 1;
         int pos = DownloadQueue.add(app, entry);
-        boolean busy = isRunning() || Transfer.current != null
+        boolean busy = (isRunning() && workerScheduled.get()) || active != null || Transfer.current != null
                 || (Main.live != null && Main.live.job != null);
         if (!busy) {
-            startingKey = entry.key;
             pump(app);
         } else {
-            refreshNotification(app, null, null);
+            refreshNotification(app);
             notifyUi();
         }
         return pos;
@@ -128,13 +131,38 @@ final class BackgroundRunner {
     /** Ensures the background queue runner is scheduled whenever pending items exist. */
     static synchronized void pump(Context context) {
         Context app = context.getApplicationContext();
-        if (running || active != null || Transfer.current != null)
+        if (active != null || Transfer.current != null)
             return;
         if (Main.live != null && Main.live.job != null)
             return;
-        if (DownloadQueue.size(app) == 0)
+        List<DownloadQueue.Entry> queued = DownloadQueue.all(app);
+        if (queued.isEmpty()) {
+            if (running && !workerScheduled.get()) {
+                synchronized (Transfer.RECOVERY_LOCK) {
+                    running = false;
+                    startingKey = "";
+                }
+            }
             return;
-        running = true;
+        }
+        if (running) {
+            // Upgrade a deferred UIDT job to an immediate FGS worker when possible (e.g., user returned to app)
+            if (!workerScheduled.get() && DownloadService.start(app)) {
+                try {
+                    JobScheduler js = app.getSystemService(JobScheduler.class);
+                    if (js != null)
+                        js.cancel(JOB_ID);
+                } catch (Exception ignored) {
+                }
+                startOnWorker(app, null, null);
+            }
+            return;
+        }
+        synchronized (Transfer.RECOVERY_LOCK) {
+            running = true;
+            stopLoop = false;
+            startingKey = queued.get(0).key;
+        }
         Transfer.ensureChannels(app);
         // Primary foreground anchor across Android 11–16: DownloadService (dataSync, stopWithTask=false)
         // Guarantees ONE crisp notification and survives offline 4+ GB .7z extraction + swipe-away without UIDT timeouts.
@@ -147,9 +175,8 @@ final class BackgroundRunner {
             try {
                 PersistableBundle extras = new PersistableBundle();
                 extras.putBoolean("queue", true);
-                List<DownloadQueue.Entry> all = DownloadQueue.all(app);
-                long est = all.isEmpty() || all.get(0).expectedBytes <= 0
-                        ? 50L * 1024L * 1024L : all.get(0).expectedBytes;
+                long est = queued.get(0).expectedBytes <= 0
+                        ? 50L * 1024L * 1024L : queued.get(0).expectedBytes;
                 JobInfo job = new JobInfo.Builder(JOB_ID, new ComponentName(app, Transfer.class))
                         .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                         .setEstimatedNetworkBytes(est, JobInfo.NETWORK_BYTES_UNKNOWN)
@@ -167,12 +194,78 @@ final class BackgroundRunner {
 
     /** Called by Transfer.onStartJob to check whether the UIDT job should actually run. */
     static synchronized boolean canStartFromJob(Context app) {
-        return !workerScheduled.get() && DownloadQueue.size(app) > 0;
+        if (workerScheduled.get())
+            return false;
+        if (DownloadQueue.size(app) > 0)
+            return true;
+        if (active == null) {
+            synchronized (Transfer.RECOVERY_LOCK) {
+                running = false;
+                startingKey = "";
+            }
+        }
+        return false;
+    }
+
+    /** Keeps startingKey aligned with the actual head entry when the deferred head item is removed. */
+    static synchronized void onEntryRemoved(String newHeadKey) {
+        if (active == null && !workerScheduled.get() && running && !startingKey.isEmpty()
+                && !startingKey.equals(newHeadKey)) {
+            synchronized (Transfer.RECOVERY_LOCK) {
+                startingKey = newHeadKey == null ? "" : newHeadKey;
+            }
+        }
+    }
+
+    /** Clears pending UIDT scheduling state when the last queued entry is removed before the worker starts. */
+    static synchronized void onQueueEmpty(Context context) {
+        Context app = context.getApplicationContext();
+        if (active != null || workerScheduled.get() || DownloadQueue.size(app) > 0)
+            return;
+        try {
+            JobScheduler js = app.getSystemService(JobScheduler.class);
+            if (js != null)
+                js.cancel(JOB_ID);
+        } catch (Exception ignored) {
+        }
+        synchronized (Transfer.RECOVERY_LOCK) {
+            running = false;
+            startingKey = "";
+        }
+        cancelNotification(app);
+        DownloadService.stop(app);
+        notifyUi();
     }
 
     /** Called by Transfer.onStartJob when our UIDT JobService launches! */
     static void onJobStarted(Transfer service, JobParameters params) {
         startOnWorker(service.getApplicationContext(), service, params);
+    }
+
+    /** Called by Transfer.onStopJob so we never touch stopped JobParameters or pop more items without FGS. */
+    static void onJobStopped(Context context, JobParameters params) {
+        synchronized (BackgroundRunner.class) {
+            if (activeJobParams == params) {
+                activeJobService = null;
+                activeJobParams = null;
+            }
+        }
+        if (DownloadService.instance == null) {
+            Active cur = active;
+            if (cur != null && !cur.committing)
+                cur.pausedBySystem = true;
+            stopLoop = true;
+            stopActive(context, false);
+        }
+    }
+
+    /** Called by DownloadService.onTimeout() on Android 15/16 to cleanly halt without clearing queued items. */
+    static void pauseForTimeout(Context context) {
+        Active cur = active;
+        if (cur != null && !cur.committing)
+            cur.pausedBySystem = true;
+        stopLoop = true;
+        stopActive(context, false);
     }
 
     /** Stops ONLY the currently running item (or entire queue if stopAll=true). */
@@ -219,14 +312,22 @@ final class BackgroundRunner {
         synchronized (BackgroundRunner.class) {
             if (!workerScheduled.compareAndSet(false, true))
                 return;
-            running = true;
+            synchronized (Transfer.RECOVERY_LOCK) {
+                running = true;
+                stopLoop = false;
+                activeJobService = service;
+                activeJobParams = params;
+            }
         }
         WORKER.execute(() -> {
             PowerManager.WakeLock wakeLock = null;
             WifiManager.WifiLock wifiLock = null;
             int completedCount = 0;
             String lastCompletedTitle = "";
+            boolean haltedBySystem = false;
             try {
+                // Ensure platform definitions are loaded even when Android cold-starts in the background!
+                Systems.init(app);
                 try {
                     PowerManager pm = app.getSystemService(PowerManager.class);
                     if (pm != null) {
@@ -251,23 +352,36 @@ final class BackgroundRunner {
                 Net net = overrideNet != null ? overrideNet : new Net(Net.HTTPS);
                 net.prefs = Transfer.prefs(app);
 
-                while (true) {
-                    DownloadQueue.Entry next = DownloadQueue.popNext(app);
-                    if (next == null)
-                        break;
-                    Active cur = new Active(next);
-                    active = cur;
-                    startingKey = "";
-                    refreshNotification(app, service, params);
+                while (!stopLoop) {
+                    Active cur;
+                    synchronized (BackgroundRunner.class) {
+                        if (stopLoop)
+                            break;
+                        DownloadQueue.Entry next = DownloadQueue.popNext(app);
+                        if (next == null)
+                            break;
+                        cur = new Active(next);
+                        active = cur;
+                        startingKey = "";
+                    }
+                    refreshNotification(app);
                     notifyUi();
                     try {
-                        Archives.Saved saved = executeEntry(app, net, cur, service, params);
+                        Archives.Saved saved = executeEntry(app, net, cur);
                         recordSuccess(app, cur, saved);
                         completedCount++;
                         lastCompletedTitle = cur.entry.title;
                         notifyItemDone(app, cur, saved);
                     } catch (Exception e) {
-                        if (!cur.cancelFlag.get()) {
+                        if (cur.pausedBySystem && !cur.committing) {
+                            DownloadQueue.prepend(app, cur.entry);
+                            notifyItemFailed(app, cur, "Gepauzeerd door Android — blijft bovenaan in de wachtrij.");
+                            MAIN.post(() -> {
+                                Main m = Main.live;
+                                if (m != null)
+                                    m.toast(cur.entry.title + ": gepauzeerd — blijft in de wachtrij.");
+                            });
+                        } else if (!cur.cancelFlag.get()) {
                             String why = message(e);
                             notifyItemFailed(app, cur, why);
                             MAIN.post(() -> {
@@ -277,14 +391,23 @@ final class BackgroundRunner {
                             });
                         }
                     } finally {
-                        active = null;
+                        synchronized (BackgroundRunner.class) {
+                            active = null;
+                        }
                         notifyUi();
                     }
                 }
+                haltedBySystem = stopLoop;
                 if (completedCount > 1)
                     notifyBatchDone(app, completedCount, lastCompletedTitle);
             } finally {
+                Transfer finSvc;
+                JobParameters finParams;
                 synchronized (BackgroundRunner.class) {
+                    finSvc = activeJobService;
+                    finParams = activeJobParams;
+                    activeJobService = null;
+                    activeJobParams = null;
                     running = false;
                     active = null;
                     startingKey = "";
@@ -304,24 +427,23 @@ final class BackgroundRunner {
                     }
                 }
                 cancelNotification(app);
-                if (Transfer.current == null && DownloadQueue.size(app) == 0)
+                if (Transfer.current == null)
                     DownloadService.stop(app);
-                if (service != null && params != null) {
+                if (finSvc != null && finParams != null) {
                     try {
-                        service.jobFinished(params, false);
+                        finSvc.jobFinished(finParams, false);
                     } catch (Exception ignored) {
                     }
                 }
                 notifyUi();
-                // Re-check in case an entry was enqueued in the exact microsecond we finished!
-                if (DownloadQueue.size(app) > 0)
+                // Re-check in case an entry was enqueued in the exact microsecond we finished (unless halted by OS timeout/job stop)
+                if (!haltedBySystem && DownloadQueue.size(app) > 0)
                     MAIN.post(() -> pump(app));
             }
         });
     }
 
-    private static Archives.Saved executeEntry(Context app, Net net, Active cur,
-            Transfer service, JobParameters params) throws Exception {
+    private static Archives.Saved executeEntry(Context app, Net net, Active cur) throws Exception {
         DownloadQueue.Entry e = cur.entry;
         SharedPreferences sp = Transfer.prefs(app);
         Vault vault = new Vault(app);
@@ -330,7 +452,7 @@ final class BackgroundRunner {
         require(Systems.enabled(sp, e.system), "Dit platform staat uit. Kijk bij Zichtbare platformen.");
         Uri tree = Systems.destination(app, sp, e.system);
 
-        Files.Progress prog = makeProgress(app, cur, service, params);
+        Files.Progress prog = makeProgress(app, cur);
 
         String method = e.method;
         if (method == null || method.isEmpty())
@@ -355,7 +477,7 @@ final class BackgroundRunner {
                 || "retrostic".equals(e.kind) || "ps2chd".equals(e.kind) || allowedRawDirect;
 
         if (isDirectKind) {
-            updatePhase(app, cur, "Downloadlink ophalen…", service, params);
+            updatePhase(app, cur, "Downloadlink ophalen…");
             ResolvedDirect resolved = resolveEntryDirectUrl(net, e);
             cur.fileName = resolved.fileName;
             if (DownloadMethod.AUTO.equals(method) || DownloadMethod.DIRECT.equals(method)) {
@@ -374,7 +496,7 @@ final class BackgroundRunner {
         // 3. Magnet / BlueRoms entries -> Smart Routing (TorBox or Direct Turbo HTTPS)!
         if (DownloadMethod.DIRECT.equals(method)) {
             cur.methodBadge = "Direct Turbo";
-            updatePhase(app, cur, "Directe spiegel zoeken…", service, params);
+            updatePhase(app, cur, "Directe spiegel zoeken…");
             ResolvedDirect mirror = findDirectMirror(app, net, sp, e.title, e.system);
             require(mirror != null,
                     "Geen directe spiegel gevonden voor " + e.title
@@ -384,7 +506,7 @@ final class BackgroundRunner {
             return transferDirectUrl(app, net, sp, tree, cur, mirror.url, mirror.fileName, false, prog);
         }
 
-        updatePhase(app, cur, "Magnet ophalen…", service, params);
+        updatePhase(app, cur, "Magnet ophalen…");
         String magnet = resolveEntryMagnet(net, e);
         checkCancel(cur);
 
@@ -409,7 +531,7 @@ final class BackgroundRunner {
         }
         // Step B: Not cached on TorBox (or no TorBox linked) -> try fast Direct Turbo HTTPS mirror FIRST!
         if (net.transport == Net.HTTPS) {
-            updatePhase(app, cur, "Snelle directe spiegel zoeken…", service, params);
+            updatePhase(app, cur, "Snelle directe spiegel zoeken…");
             ResolvedDirect mirror = findDirectMirror(app, net, sp, e.title, e.system);
             if (mirror != null) {
                 cur.methodBadge = "Direct Turbo";
@@ -524,7 +646,7 @@ final class BackgroundRunner {
                 for (Catalog.Game g : Retrostic.fetch(net, q, system, 1)) {
                     if (Store.sameTitleMatch(base, g)) {
                         String u = Retrostic.resolveDownload(net, g);
-                        String fn = Files.safe(https(u).getPath());
+                        String fn = g.file.isEmpty() ? Files.safe(https(u).getPath()) : g.file;
                         return new ResolvedDirect(u, fn, Retrostic.NAME);
                     }
                 }
@@ -706,11 +828,15 @@ final class BackgroundRunner {
         boolean sevenZ = Systems.ext(item.name).equals("7z");
         boolean archive = zip || sevenZ;
         boolean keep = Systems.keep(sp, system);
-        if (!archive || keep)
-            Files.checkDestination(app.getContentResolver(), tree, item);
-        if (zip)
+        if (!archive || keep) {
+            if (r.size < 0)
+                Files.checkDestinationName(app.getContentResolver(), tree, item.name);
+            else
+                Files.checkDestination(app.getContentResolver(), tree, item);
+        }
+        if (r.size >= 0 && zip)
             require(item.size <= Archives.LIMIT, "ZIP groter dan 4 GiB.");
-        if (sevenZ)
+        if (r.size >= 0 && sevenZ)
             require(item.size <= Archives.TOTAL, "7Z groter dan 8 GiB.");
         r.expectedSha1 = Transfer.downloadDigest(item.name, cur.entry.expectedSha1, cur.entry.romSha1);
         r.romSha1 = cur.entry.romSha1;
@@ -770,7 +896,7 @@ final class BackgroundRunner {
         });
     }
 
-    private static Files.Progress makeProgress(Context app, Active cur, Transfer service, JobParameters params) {
+    private static Files.Progress makeProgress(Context app, Active cur) {
         return new Files.Progress() {
             String marker;
             @Override
@@ -802,7 +928,7 @@ final class BackgroundRunner {
                 cur.speedBps = 0;
                 cur.speedStartMs = SystemClock.elapsedRealtime();
                 cur.speedStartBytes = 0;
-                refreshNotification(app, service, params);
+                refreshNotification(app);
                 notifyUi();
             }
             @Override
@@ -832,21 +958,14 @@ final class BackgroundRunner {
                     return -1;
                 // When running unattended in background/swiped away, auto-pick the exact title match cleanly!
                 Main m = Main.live;
-                if (m == null || !m.active) {
-                    Catalog.Game target = new Catalog.Game(cur.entry.title, cur.entry.system, "");
-                    for (int i = 0; i < games.size(); i++) {
-                        String leaf = games.get(i).split("\n", 2)[0];
-                        if (Store.sameName(target, new Catalog.Game(leaf, cur.entry.system, "")))
-                            return i;
-                    }
-                    return 0;
-                }
+                if (m == null || !m.active)
+                    return autoPickGame(games, cur);
                 phase("Kies één spel");
                 CompletableFuture<Integer> answer = new CompletableFuture<>();
                 MAIN.post(() -> {
                     Main live = Main.live;
                     if (live == null || !live.active || cur.cancelFlag.get()) {
-                        answer.complete(0);
+                        answer.complete(cur.cancelFlag.get() ? -1 : autoPickGame(games, cur));
                         return;
                     }
                     AlertDialog dialog = live.show(live.dialog("Archief   ·   " + cur.entry.system)
@@ -854,6 +973,20 @@ final class BackgroundRunner {
                                     .setNegativeButton("Annuleren", (d, i) -> answer.complete(-1)),
                             false);
                     dialog.setOnCancelListener(d -> answer.complete(-1));
+                    dialog.setOnDismissListener(d -> {
+                        if (live.current == dialog) {
+                            live.current = null;
+                            live.currentGame = null;
+                            live.versions = null;
+                            live.nav.page = null;
+                            if (live.primary != null)
+                                live.primary.refresh();
+                            if (live.second != null)
+                                live.second.refresh();
+                        }
+                        if (!answer.isDone())
+                            answer.complete(cur.cancelFlag.get() ? -1 : autoPickGame(games, cur));
+                    });
                     answer.whenComplete((v, err) -> MAIN.post(() -> {
                         if (dialog.isShowing())
                             dialog.dismiss();
@@ -869,10 +1002,10 @@ final class BackgroundRunner {
                         } catch (TimeoutException ignored) {
                         }
                     }
-                    picked = 0;
-                    return 0;
+                    picked = autoPickGame(games, cur);
+                    return picked;
                 } finally {
-                    answer.complete(0);
+                    answer.complete(autoPickGame(games, cur));
                     if (!cur.cancelFlag.get() && picked >= 0)
                         phase("Uitpakken");
                 }
@@ -888,17 +1021,28 @@ final class BackgroundRunner {
                     return;
                 cur.lastNotifMs = now;
                 cur.progress = clamped;
-                refreshNotification(app, service, params);
+                refreshNotification(app);
                 notifyUi();
             }
         };
     }
 
-    private static void updatePhase(Context app, Active cur, String phase,
-            Transfer service, JobParameters params) {
+    private static int autoPickGame(List<String> games, Active cur) {
+        if (games.isEmpty())
+            return -1;
+        Catalog.Game target = new Catalog.Game(cur.entry.title, cur.entry.system, "");
+        for (int i = 0; i < games.size(); i++) {
+            String leaf = games.get(i).split("\n", 2)[0];
+            if (Store.sameName(target, new Catalog.Game(leaf, cur.entry.system, "")))
+                return i;
+        }
+        return 0;
+    }
+
+    private static void updatePhase(Context app, Active cur, String phase) {
         cur.phase = phase;
         cur.lastNotifMs = 0;
-        refreshNotification(app, service, params);
+        refreshNotification(app);
         notifyUi();
     }
 
@@ -928,12 +1072,18 @@ final class BackgroundRunner {
         });
     }
 
-    static void refreshNotification(Context app, Transfer service, JobParameters params) {
+    static void refreshNotification(Context app) {
         Active cur = active;
         if (cur == null)
             return;
         if (Build.VERSION.SDK_INT < 34 && !Transfer.canNotify(app))
             return;
+        Transfer service;
+        JobParameters params;
+        synchronized (BackgroundRunner.class) {
+            service = activeJobService;
+            params = activeJobParams;
+        }
         try {
             Transfer.ensureChannels(app);
             Notification n = DownloadService.buildCurrentNotification(app);

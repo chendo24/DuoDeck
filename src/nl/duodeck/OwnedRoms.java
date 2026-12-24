@@ -20,6 +20,9 @@ import org.json.*;
 final class OwnedRoms {
     private static final Pattern TRAILING_ARTICLE = Pattern.compile("(?i),\\s+(?:the|a|an)(?=\\s*[:\\-–—]|$)");
     private static final Pattern LEADING_ARTICLE = Pattern.compile("(?i)^(?:the|a|an)\\s+");
+    private static final Pattern TRAILING_TAGS = Pattern.compile("\\s*(?:(?:\\([^()]*\\)|\\[[^\\[\\]]*\\])\\s*)+$");
+    private static final Pattern COMPOUND_ROM_EXT = Pattern.compile(
+            "(?i)\\.(?:iso\\.gz|bin\\.gz|xiso\\.iso|nkit\\.iso|nkit\\.gcz)$");
     private static final Pattern ANY_ROM_EXT = Pattern.compile(
             "(?i)\\.(?:zip|7z|chd|rvz|wua|wud|wux|wbfs|wad|cso|zso|pbp|nsp|nsz|xci|xcz|cia|3ds|3dsx|cci|cxi|zcci|nds|dsi|ids|gba|agb|gbc|cgb|gb|dmg|sgb|sfc|smc|fig|swc|bs|nes|fds|unf|unif|z64|n64|v64|ndd|iso|bin|cue|m3u|gdi|cdi|md|gen|smd|sms|gg|pce|sgx|a26|a52|a78|lnx|lyx|ngp|ngc|ngpc|ws|wsc|col|cv|int|vec|rom|dol|gcm|gcz|wia|ciso|rpx|god|gz|vpk|xex|xiso|adf|adz|d64|t64|crt|tap|tzx|z80|st|msa|neo|min|pak|j64|jag|d88|dim|xdf)$");
     private static final Pattern DISC_TRACK = Pattern.compile("(?i)\\s*(?:\\(track\\s*\\d+\\)|track\\s*\\d+)\\s*$");
@@ -65,22 +68,36 @@ final class OwnedRoms {
             "retroarch", "azahar", "citra", "nethersx2", "aethersx2", "duckstation", "sudachi",
             "ryujinx", "vita3k", "cemu", "gamelist", "boxart", "screenshots", "metadata"));
 
-    /** Always-blocked non-game file patterns (GPU drivers, BIOS, firmware, keys, system dumps, shaders, frontend XML). */
+    /** Always-blocked non-game file patterns (BIOS, firmware, sysdata, keys, system dumps, shaders, frontend XML). */
     private static final Pattern NON_GAME_FILE = Pattern.compile(
             "(?i)(?:^|[._\\s\\-\\[\\(])(?:"
-                    + "turnip|adreno|freedreno|qualcomm|mesa|vulkan|adpkg|vkdriver|libvulkan"
-                    + "|gpu[._\\s\\-]?drivers?|weab[._\\-]?chan|kimchi|mrpurple|k11mch1"
-                    + "|bios\\d*|bioses|sysdata|firmware|bootrom|boot9|boot11|seeddb"
+                    + "bios\\d*|bioses|sysdata|firmware|bootrom|boot9|boot11|seeddb"
                     + "|aes[._\\-]?keys|prod\\.keys|title\\.keys|keyfile"
                     + "|scph[-_\\s]?\\d{3,5}|ps1[._\\-]?rom|ps2[._\\-]?rom|psxonpsp"
                     + "|dc[._\\-]?boot|dc[._\\-]?flash|naomi[._\\-]?boot|awbios"
                     + "|syscard\\d*|disksys|gba[._\\-]?bios|gb[._\\-]?bios|gbc[._\\-]?bios|sgb[._\\-]?bios"
                     + "|dsi[._\\-]?bios|dsi[._\\-]?nand|sega[._\\-]?101|mpr[-_]17933|mpr[-_]18811|mpr[-_]19367"
-                    + "|saturn[._\\-]?bios|eu[._\\-]?mcd|jp[._\\-]?mcd|us[._\\-]?mcd|lynxboot|panafz\\d*|goldstar"
-                    + "|dsp[._\\-]?rom|dsp[._\\-]?coef|kickstart|kick\\d{2}|ps3updat"
+                    + "|saturn[._\\-]?bios|eu[._\\-]?mcd|jp[._\\-]?mcd|us[._\\-]?mcd|lynxboot|panafz\\d*"
+                    + "|dsp[._\\-]?rom|dsp[._\\-]?coef|kick\\d{2}|ps3updat"
                     + "|shader[._\\s\\-]?cache|texture[._\\s\\-]?pack|hd[._\\s\\-]?textures?"
                     + "|memcard|savestate|savedata|systeminfo|gamelist|readme|changelog"
                     + ")(?:$|[._\\s\\-\\]\\)])");
+
+    /** GPU driver keywords scoped to archive/driver extensions so games like "Turnip Boy Commits Tax Evasion.nsp" pass. */
+    private static final Pattern DRIVER_KEYWORD_FILE = Pattern.compile(
+            "(?i)(?:^|[._\\s\\-\\[\\(])(?:"
+                    + "turnip(?!\\s+boy)|adreno|freedreno|qualcomm|mesa|vulkan|adpkg|vkdriver|libvulkan"
+                    + "|gpu[._\\s\\-]?drivers?|weab[._\\-]?chan|kimchi|mrpurple|k11mch1"
+                    + ")(?:$|[._\\s\\-\\]\\)])");
+
+    /** Amiga Kickstart & 3DO Goldstar BIOS names scoped to BIOS extensions (never blocks C64 Kickstart.d64). */
+    private static final Pattern SCOPED_BIOS_FILE = Pattern.compile(
+            "(?i)(?:^|[._\\s\\-\\[\\(])(?:kickstart|goldstar)(?:$|[._\\s\\-\\]\\)])");
+
+    private static final Set<String> DRIVER_EXTS = new HashSet<>(
+            Arrays.asList("zip", "7z", "adpkg", "so", "apk", "img", "bin"));
+    private static final Set<String> SCOPED_BIOS_EXTS = new HashSet<>(
+            Arrays.asList("rom", "bin", "zip", "7z"));
 
     private static final Pattern EXACT_NON_GAME_NAMES = Pattern.compile(
             "(?i)^(?:ipl(?:_[a-z]{1,4})?\\.bin|rom[0-9]\\.bin|erom\\.bin|exec\\.bin|grom\\.bin"
@@ -94,10 +111,11 @@ final class OwnedRoms {
             "(?i)(?:(?:v\\d+(?:\\.\\d+)?|r\\d+|rev\\d+|gpu|vk|turnip|adreno|mesa|vulkan|freedreno|qualcomm).*drivers?"
                     + "|drivers?[._\\s\\-]+(?:v\\d+|r\\d+|rev\\d+|gpu|vk|turnip|adreno|mesa|vulkan|pack|android)).*\\.(?:zip|7z)$");
 
-    /** Utility/support archives or Switch/3DS/WiiU Update/DLC packages that are NOT standalone games. */
+    /** Utility/support archives or Switch/3DS/WiiU Update/DLC packages (Switch non-...000 title IDs) that are NOT standalone games. */
     private static final Pattern UPDATE_OR_DLC_FILE = Pattern.compile(
             "(?i)(?:\\[\\s*(?:upd|update|dlc)\\s*\\]|\\(\\s*(?:upd|update|dlc)\\s*\\)"
-                    + "|(?:^|[._\\s\\-])(?:v\\d+\\s*[\\(\\[]?(?:upd|update|dlc)|\\[0100[0-9a-f]{12}\\]\\[v[1-9]\\d*\\]))");
+                    + "|(?:^|[._\\s\\-])v\\d+\\s*[\\(\\[]?(?:upd|update|dlc)"
+                    + "|\\[0100[0-9a-f]{9}(?!000)[0-9a-f]{3}\\])");
     private static final Pattern UTILITY_ARCHIVE = Pattern.compile(
             "(?i)^(?:saves?|cheats?|mods?|patch(?:es)?|overlays?|bezels?|configs?|backups?|bios(?:es)?|firmware|drivers)(?:[._\\s\\-].*)?\\.(?:zip|7z)$");
 
@@ -145,14 +163,22 @@ final class OwnedRoms {
         final String consoleFolderId;
         final boolean isFolder;
         final long lastModified;
+        final List<Uri> extraDocUris;
 
         Entry(String system, String name, String folder, long size) {
-            this(system, name, folder, size, null, null, "", "", false, 0L);
+            this(system, name, folder, size, null, null, "", "", false, 0L, Collections.emptyList());
         }
 
         Entry(String system, String name, String folder, long size,
                 Uri treeUri, Uri docUri, String docId, String consoleFolderId,
                 boolean isFolder, long lastModified) {
+            this(system, name, folder, size, treeUri, docUri, docId, consoleFolderId,
+                    isFolder, lastModified, Collections.emptyList());
+        }
+
+        Entry(String system, String name, String folder, long size,
+                Uri treeUri, Uri docUri, String docId, String consoleFolderId,
+                boolean isFolder, long lastModified, List<Uri> extraDocUris) {
             this.system = system;
             this.name = name;
             this.folder = folder;
@@ -163,6 +189,8 @@ final class OwnedRoms {
             this.consoleFolderId = consoleFolderId == null ? "" : consoleFolderId;
             this.isFolder = isFolder;
             this.lastModified = lastModified;
+            this.extraDocUris = extraDocUris == null || extraDocUris.isEmpty()
+                    ? Collections.emptyList() : Collections.unmodifiableList(new ArrayList<>(extraDocUris));
         }
 
         String fileLine() {
@@ -171,7 +199,7 @@ final class OwnedRoms {
 
         String displayTitle() {
             String stem = stripExt(name).replace('_', ' ').trim();
-            String cleaned = Guide.title(stem);
+            String cleaned = TRAILING_TAGS.matcher(Guide.title(stem)).replaceFirst("").trim();
             return cleaned.isEmpty() ? stem : cleaned;
         }
 
@@ -187,6 +215,9 @@ final class OwnedRoms {
         if (raw == null)
             return "";
         String s = raw.trim();
+        String compound = COMPOUND_ROM_EXT.matcher(s).replaceFirst("");
+        if (!compound.equals(s))
+            return compound;
         if (Files.supported(s))
             return s.substring(0, s.lastIndexOf('.'));
         return ANY_ROM_EXT.matcher(s).replaceFirst("");
@@ -222,6 +253,11 @@ final class OwnedRoms {
             return true;
         if (NON_GAME_FILE.matcher(trimmed).find())
             return true;
+        String ext = Systems.ext(trimmed);
+        if (DRIVER_EXTS.contains(ext) && DRIVER_KEYWORD_FILE.matcher(trimmed).find())
+            return true;
+        if (SCOPED_BIOS_EXTS.contains(ext) && SCOPED_BIOS_FILE.matcher(trimmed).find())
+            return true;
         if (ARCHIVE_DRIVER.matcher(trimmed).find())
             return true;
         if (UTILITY_ARCHIVE.matcher(trimmed).matches())
@@ -231,7 +267,6 @@ final class OwnedRoms {
                 && UPDATE_OR_DLC_FILE.matcher(trimmed).find())
             return true;
         // Guard against stray system BIOS .bin dumps inside disc folders (without blocking "Romance of the Three Kingdoms"!)
-        String ext = Systems.ext(trimmed);
         if ("bin".equals(ext) && DISC_SYSTEMS.contains(system)) {
             String lower = trimmed.toLowerCase(Locale.ROOT);
             if (lower.startsWith("bios") || lower.matches("rom[0-9].*") || lower.startsWith("scph")
@@ -276,7 +311,7 @@ final class OwnedRoms {
         if (raw == null || raw.isEmpty())
             return "";
         String stem = stripExt(raw).replace('_', ' ').trim();
-        String base = Guide.title(stem);
+        String base = TRAILING_TAGS.matcher(Guide.title(stem)).replaceFirst("").trim();
         if (base.isEmpty())
             base = stem;
         base = TRAILING_ARTICLE.matcher(base).replaceAll("");
@@ -357,8 +392,10 @@ final class OwnedRoms {
                     if (sys == null)
                         continue;
                     // Scan ALL existing ES-DE alias directories (e.g. megadrive + genesis, snes + sfc, nes + famicom)
-                    // while skipping any directory already claimed by an earlier canonical system (prevents AES overwriting NeoGeo!)
-                    for (String alias : sys.dirs) {
+                    // and custom user systems (which use their own code as folder name under Hoofdmap).
+                    List<String> aliases = sys.dirs.isEmpty() && sys.custom
+                            ? Collections.singletonList(code) : sys.dirs;
+                    for (String alias : aliases) {
                         String dirName = folders.direct.get(alias.toLowerCase(Locale.ROOT));
                         if (dirName == null || isNonGameDir(dirName))
                             continue;
@@ -426,6 +463,17 @@ final class OwnedRoms {
             }
         }
         require(deleted, "Verwijderen mislukt. Controleer of je opslag of SD-kaart beschrijfbaar is.");
+        // Also delete collapsed companion disc files (e.g., .bin tracks or multi-disc sheets bundled under .cue/.m3u)
+        for (Uri companion : e.extraDocUris) {
+            if (companion == null || companion.equals(e.docUri))
+                continue;
+            try {
+                String compId = getDocumentId(companion);
+                if (compId != null && !compId.equals(treeRootId) && !compId.equals(e.consoleFolderId))
+                    deleteDocument(cr, companion);
+            } catch (Exception ignored) {
+            }
+        }
         clearReceiptsFor(ctx, e);
         return true;
     }
@@ -480,9 +528,10 @@ final class OwnedRoms {
     private static void scanFolder(ContentResolver cr, Uri tree, String parentDocId,
             String system, String folderLabel, Map<String, Entry> out, boolean descendDirs) {
         List<RawFile> files = new ArrayList<>();
-        Set<String> cueKeys = new HashSet<>();
-        Set<String> m3uKeys = new HashSet<>();
-        boolean hasAnySheet = false;
+        Map<String, RawFile> cueParent = new HashMap<>();
+        Map<String, RawFile> m3uParent = new HashMap<>();
+        RawFile soleSheet = null;
+        int sheetTotal = 0;
         boolean discSys = DISC_SYSTEMS.contains(system);
         try (Cursor cur = cr.query(buildChildDocumentsUriUsingTree(tree, parentDocId),
                 new String[] {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
@@ -509,47 +558,79 @@ final class OwnedRoms {
                 RawFile rf = new RawFile(docId, name, size, mod);
                 files.add(rf);
                 if (discSys && ("cue".equals(rf.ext) || "m3u".equals(rf.ext) || "gdi".equals(rf.ext))) {
-                    hasAnySheet = true;
-                    String ck = titleKey(name);
-                    if (!ck.isEmpty()) {
-                        cueKeys.add(ck);
-                        if ("m3u".equals(rf.ext))
-                            m3uKeys.add(ck);
+                    sheetTotal++;
+                    soleSheet = sheetTotal == 1 ? rf : null;
+                    String stem = stripExt(name).trim();
+                    String exactStem = stem.toLowerCase(Locale.ROOT);
+                    if (!exactStem.isEmpty())
+                        cueParent.putIfAbsent(exactStem, rf);
+                    if ("m3u".equals(rf.ext)) {
+                        String m3uKey = DISC_NUM_TAG.matcher(stem).replaceAll(" ")
+                                .replaceAll("\\s+", " ").trim().toLowerCase(Locale.ROOT);
+                        if (!m3uKey.isEmpty())
+                            m3uParent.putIfAbsent(m3uKey, rf);
                     }
                 }
             }
         } catch (Exception ignored) {
             return;
         }
-        // Collapse multi-track .bin files (including Dreamcast track01.bin) and .m3u sibling discs!
+        // Collapse multi-track .bin files (including Dreamcast track01.bin) and .m3u sibling discs,
+        // summing companion byte sizes into the exact matching parent sheet without cross-game/disc/region collisions!
+        Map<String, Long> extraBytes = new HashMap<>();
+        Map<String, List<Uri>> extraUris = new HashMap<>();
+        List<RawFile> kept = new ArrayList<>(files.size());
         for (RawFile rf : files) {
-            if (discSys && "bin".equals(rf.ext) && hasAnySheet) {
+            RawFile parent = null;
+            if (discSys && "bin".equals(rf.ext) && sheetTotal > 0) {
                 String stem = stripExt(rf.name).trim();
-                if (TRACK_ONLY_BIN.matcher(stem).matches())
-                    continue;
-                String cleanStem = DISC_TRACK.matcher(stem).replaceFirst("").trim();
-                String bk = titleKey(cleanStem);
-                if (!bk.isEmpty() && cueKeys.contains(bk))
-                    continue;
+                if (TRACK_ONLY_BIN.matcher(stem).matches()) {
+                    // Only attach generic track01.bin when this folder has a SINGLE unambiguous sheet!
+                    parent = soleSheet;
+                } else {
+                    String exactBinStem = DISC_TRACK.matcher(stem).replaceFirst("")
+                            .trim().toLowerCase(Locale.ROOT);
+                    if (!exactBinStem.isEmpty())
+                        parent = cueParent.get(exactBinStem);
+                }
             }
-            if (discSys && !m3uKeys.isEmpty() && !"m3u".equals(rf.ext)) {
-                String noDisc = DISC_NUM_TAG.matcher(stripExt(rf.name)).replaceAll(" ").trim();
-                String mk = titleKey(noDisc);
-                if (!mk.isEmpty() && m3uKeys.contains(mk))
-                    continue;
+            if (parent == null && discSys && !m3uParent.isEmpty() && !"m3u".equals(rf.ext)) {
+                String m3uKey = DISC_NUM_TAG.matcher(stripExt(rf.name)).replaceAll(" ")
+                        .replaceAll("\\s+", " ").trim().toLowerCase(Locale.ROOT);
+                if (!m3uKey.isEmpty())
+                    parent = m3uParent.get(m3uKey);
             }
+            if (parent != null && !parent.docId.equals(rf.docId)) {
+                // If this collapsed sheet is itself collapsed into an .m3u, roll up directly to the matching .m3u
+                if (discSys && !m3uParent.isEmpty() && !"m3u".equals(parent.ext)) {
+                    String pKey = DISC_NUM_TAG.matcher(stripExt(parent.name)).replaceAll(" ")
+                            .replaceAll("\\s+", " ").trim().toLowerCase(Locale.ROOT);
+                    RawFile m3u = m3uParent.get(pKey);
+                    if (m3u != null)
+                        parent = m3u;
+                }
+                extraBytes.put(parent.docId, extraBytes.getOrDefault(parent.docId, 0L) + Math.max(0L, rf.size));
+                extraUris.computeIfAbsent(parent.docId, k -> new ArrayList<>())
+                        .add(buildDocumentUriUsingTree(tree, rf.docId));
+                continue;
+            }
+            kept.add(rf);
+        }
+        for (RawFile rf : kept) {
             Uri docUri = buildDocumentUriUsingTree(tree, rf.docId);
-            out.put(rf.docId, new Entry(system, rf.name, folderLabel, rf.size,
-                    tree, docUri, rf.docId, parentDocId, false, rf.mod));
+            long totalSize = Math.max(0L, rf.size) + extraBytes.getOrDefault(rf.docId, 0L);
+            List<Uri> companions = extraUris.getOrDefault(rf.docId, Collections.emptyList());
+            out.put(rf.docId, new Entry(system, rf.name, folderLabel, totalSize,
+                    tree, docUri, rf.docId, parentDocId, false, rf.mod, companions));
         }
     }
 
     /**
      * Handles subfolders inside a console directory:
-     * - On disc systems, collapses a true single-game disc folder (one .cue/.gdi/.m3u or one shared game title)
-     *   into a single deletable disc-folder entry.
-     * - For user organization subfolders (e.g. gba/Pokemon/, snes/RPGs/) containing multiple distinct games,
-     *   recurses 1 level so every individual ROM is listed and deletable independently (NEVER deletes whole collection!).
+     * - On disc systems, collapses a true single-game disc folder ONLY when it has zero nested
+     *   subdirectories, zero non-ROM files, was not truncated, and has exactly one sheet & one game title.
+     * - Otherwise recurses 1 level so every individual ROM is listed and deletable independently
+     *   without ever risking deleting user collections, saves, or nested subfolders!
      */
     private static void scanGameSubdir(ContentResolver cr, Uri tree, String consoleFolderId,
             String subDocId, String dirName, String system, String folderLabel, long dirMod,
@@ -568,14 +649,22 @@ final class OwnedRoms {
                 return;
             int seen = 0;
             long totalSize = 0L;
-            boolean hasRom = false;
+            boolean hasRom = false, hasSubdir = false, hasNonRom = false, truncated = false;
             int sheetCount = 0;
             Set<String> distinctGames = new HashSet<>();
-            while (cur.moveToNext() && ++seen <= MAX_SUBDIR_FILES) {
+            while (cur.moveToNext()) {
+                if (++seen > MAX_SUBDIR_FILES) {
+                    truncated = true;
+                    break;
+                }
                 String name = cur.getString(0);
                 String mime = cur.getString(1);
                 long size = cur.isNull(2) ? 0L : cur.getLong(2);
-                if (Document.MIME_TYPE_DIR.equals(mime))
+                if (Document.MIME_TYPE_DIR.equals(mime)) {
+                    hasSubdir = true;
+                    continue;
+                }
+                if (name == null || name.isEmpty() || name.startsWith("."))
                     continue;
                 totalSize += Math.max(0L, size);
                 if (isRomFile(system, name, size)) {
@@ -589,12 +678,14 @@ final class OwnedRoms {
                         if (!gk.isEmpty())
                             distinctGames.add(gk);
                     }
+                } else {
+                    hasNonRom = true;
                 }
             }
             if (!hasRom)
                 return;
-            // Only collapse as a single-game disc folder if it represents ONE game (1 sheet or 1 distinct title)!
-            boolean singleGameDiscFolder = distinctGames.size() <= 1 && sheetCount <= 1;
+            boolean singleGameDiscFolder = !hasSubdir && !hasNonRom && !truncated
+                    && sheetCount == 1 && distinctGames.size() == 1;
             if (singleGameDiscFolder) {
                 Uri subUri = buildDocumentUriUsingTree(tree, subDocId);
                 out.put(subDocId, new Entry(system, dirName, folderLabel + " › " + dirName, totalSize,

@@ -95,7 +95,7 @@ final class ListShelf extends ListView {
 
     @Override
     public void setSelectionFromTop(int position, int y) {
-        if (glide != null)
+        if (glide != null && !glide.hopping)
             glide.cancel();
         super.setSelectionFromTop(position, y);
     }

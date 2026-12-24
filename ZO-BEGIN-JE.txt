@@ -1,6 +1,6 @@
-DuoShop 0.7.0.4   •   Android en Retroid Pocket Duo
+DuoShop 0.7.0.5   •   Android en Retroid Pocket Duo
 
-Installeer dist/DuoShop.apk over je bestaande versie (versionCode 29 met
+Installeer dist/DuoShop.apk over je bestaande versie (versionCode 30 met
 dezelfde persoonlijke ondertekeningssleutel behoudt al je mappen,
 koppelingen en favorieten). Via Instellingen > Updates > Controleren op
 updates werk je ook direct vanuit de app bij naar de nieuwste versie.
@@ -11,12 +11,17 @@ met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
 de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
 Of kopieer dist/DuoShop.apk via USB naar Downloads en open hem.
 
-Nieuw in 0.7.0.4
-- R3-knop (Menu / Lijst / Spellen) volledig geintegreerd aan de rechterkant
-  van de onderste menubalk (naast Instellingen) met subtiele scheidingslijn,
-  tactiele keycap en richtings-chevron. Niets zweeft meer over de
-  spellenlijst en de lijst krijgt extra verticale ruimte (Duo & een scherm).
-- Inclusief alle 75+ stabiliteits-, UI-, download- en bronfixes uit 0.7.0.3.
+Nieuw in 0.7.0.5
+- Grote 4-pass zero-bug stabiliteits- en engine-hardening (120+ fixes):
+  robuustere achtergrond-wachtrij & Android 14-16 UIDT/FGS-hervatting,
+  nul NPE-races bij voltooide downloads en Windows-paden in .7z CUE+BIN.
+- Veiligere Bibliotheek: exacte per-disc/regio isolatie bij verwijderen van
+  .cue/.gdi/.m3u + .bin tracks, betere Switch base/update/DLC-filtering en
+  selectiebehoud bij herscannen.
+- Strakkere audio, navigatie & UI: lekvrije crossfade-BGM, stabiele
+  Spelgegevens/gerelateerde-spellen back-stack, heldere lege-staat/Favorieten
+  headers, 2600/X360 badges en direct thema-contrast op Duo, Swapped Duo en
+  telefoon.
 
 Aan de slag
 1. Kies je ROMs-map: DuoShop maakt ontbrekende consolemappen automatisch

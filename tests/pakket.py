@@ -1,4 +1,4 @@
-"""Verify DuoShop 0.7.0.4 assets, native 7-Zip libs, console icons, audio pack, ES-DE mappings, APK checksum and removal of retired bundles."""
+"""Verify DuoShop 0.7.0.5 assets, native 7-Zip libs, console icons, audio pack, ES-DE mappings, APK checksum and removal of retired bundles."""
 import hashlib
 from pathlib import Path
 import zipfile
@@ -87,5 +87,5 @@ if apk.exists():
 
 manifest = (ROOT / "AndroidManifest.xml").read_text(encoding="utf-8")
 assert "duodeck://packs" not in manifest, "retired deep link still in AndroidManifest.xml"
-assert 'versionName="0.7.0.4"' in manifest and 'versionCode="29"' in manifest
-print("OK DuoShop 0.7.0.4 | native C++ 7z | 115 platforms | 101 ES-DE | 85 DAT indexes | 114 console icons | UI SFX + crossfade BGM")
+assert 'versionName="0.7.0.5"' in manifest and 'versionCode="30"' in manifest
+print("OK DuoShop 0.7.0.5 | native C++ 7z | 115 platforms | 101 ES-DE | 85 DAT indexes | 114 console icons | UI SFX + crossfade BGM")

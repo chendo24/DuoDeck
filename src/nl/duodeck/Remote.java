@@ -32,6 +32,8 @@ final class Remote extends FrameLayout {
     int lastListHeight;
     TextView header;
     TextView accept;
+    TextView mediaPill;
+    boolean autoFooterFocus;
     BaseAdapter adapter;
     ViewTreeObserver.OnGlobalFocusChangeListener listener;
     final Map<Button, TextView> buttons = new HashMap<>();
@@ -119,6 +121,13 @@ final class Remote extends FrameLayout {
             p.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         w.setAttributes(p);
         if (d.getListView() == null) {
+            boolean soloFullInfo = m.gameInfoMgr != null && m.gameInfoMgr.visible()
+                    && m.gameInfoMgr.soloFullScreenMounted;
+            if (soloFullInfo) {
+                if (!upper)
+                    m.gameInfoMgr.mountSoloFullScreen();
+                return;
+            }
             EditText field = w.getDecorView().findViewWithTag("input");
             if (field != null) {
                 m.sheets.form(d, field, upper);
@@ -231,7 +240,7 @@ final class Remote extends FrameLayout {
 
         if (isStore || isGameInfo) {
             // Visible, clickable dynamic controller shortcut pill ([X] Foto's / [Y] Foto's) right in the header!
-            TextView mediaPill = label(m.controls.mediaLabel() + "  Foto's",
+            mediaPill = label(m.controls.mediaLabel() + "  Foto's",
                     night ? WHITE : SEA, 11.5f);
             mediaPill.setPadding(dp(9), dp(2), dp(9), dp(2));
             GradientDrawable mpBg = round(night ? 0xff2b161c : 0xffffeef0, 10);
@@ -256,7 +265,7 @@ final class Remote extends FrameLayout {
             storeDeck = true;
             position = Math.max(0, Math.min(list.getCount() - 1, Math.max(m.option, list.getSelectedItemPosition())));
             storeBackingRow = position;
-            storeSlot = listRowToStoreSlot(position);
+            storeSlot = position == 0 && m.store.lastDuoSlot == 2 ? 2 : listRowToStoreSlot(position);
             header.setText("Winkel   ›   " + Systems.label(m.currentGame.system));
             storeBody = new LinearLayout(context);
             storeBody.setOrientation(LinearLayout.VERTICAL);
@@ -287,7 +296,19 @@ final class Remote extends FrameLayout {
             position = Math.max(0, Math.min(list.getCount() - 1,
                     Math.max(m != null ? m.option : 0, list.getSelectedItemPosition())));
             header.setText(counter(position, list.getCount()));
-            choices = new ListView(context);
+            choices = new ListView(context) {
+                @Override
+                protected void dispatchDraw(Canvas c) {
+                    super.dispatchDraw(c);
+                    int w = getWidth(), h = getHeight();
+                    if (w <= 0 || h <= 0)
+                        return;
+                    if (canScrollVertically(-1))
+                        Motion.drawEdgeFade(c, 0, 0, w, dp(14), panel, true, .90f);
+                    if (canScrollVertically(1))
+                        Motion.drawEdgeFade(c, 0, h - dp(16), w, dp(16), panel, false, .92f);
+                }
+            };
             choices.setDivider(null);
             choices.setDividerHeight(listGapPx(list.getCount()));
             choices.setPadding(dp(2), dp(2), dp(2), dp(4));
@@ -507,6 +528,11 @@ final class Remote extends FrameLayout {
                         }
                         if (target >= first && target <= last && target < view.getCount()) {
                             position = target;
+                            if (Main.live != null) {
+                                Main.live.option = target;
+                                if (Main.live.nav.page != null)
+                                    Main.live.nav.page.row = target;
+                            }
                             Sheets.selectRow(list, target);
                             header.setText(counter(target, list.getCount()));
                             updateVisibleHighlights();
@@ -628,10 +654,13 @@ final class Remote extends FrameLayout {
                 int firstEn = findEnabled(position, 1);
                 if (firstEn < 0)
                     firstEn = findEnabled(position - 1, -1);
-                if (firstEn >= 0)
+                if (firstEn >= 0) {
                     position = firstEn;
-                else if (!actionOrder.isEmpty())
+                    autoFooterFocus = false;
+                } else if (!actionOrder.isEmpty()) {
                     buttonFocus = 0;
+                    autoFooterFocus = true;
+                }
             }
         } else if (!actionOrder.isEmpty()) {
             // If an on-screen controller keyboard is active, start focus right on the keyboard (Q)!
@@ -697,6 +726,8 @@ final class Remote extends FrameLayout {
         Main m = Main.live;
         if (m != null) {
             m.option = rowIdx;
+            if (m.store != null)
+                m.store.lastDuoSlot = storeSlot;
             if (m.nav.page != null)
                 m.nav.page.row = rowIdx;
         }
@@ -744,8 +775,9 @@ final class Remote extends FrameLayout {
 
         // 1. HERO ACTION CARD (Full-width elevated Crimson/Emerald CTA or Live Progress)
         BackgroundRunner.Active bgAct = BackgroundRunner.active;
+        Transfer.Task t = Transfer.current;
         boolean bgMatch = bgAct != null && st.base.key().equals(bgAct.entry.key);
-        boolean isProgress = st.assigned() && (Transfer.current != null || bgMatch);
+        boolean isProgress = st.assigned() && (t != null || bgMatch);
         String btnText = st.button();
         boolean isSaved = !isProgress && "Opgeslagen".equals(btnText);
         boolean isDownload = !isProgress && !isSaved && ("Download".equals(btnText)
@@ -793,7 +825,7 @@ final class Remote extends FrameLayout {
         heroCopy.setOrientation(LinearLayout.VERTICAL);
         heroCopy.setPadding(dp(12), 0, dp(8), 0);
         String headline = isProgress
-                ? (bgMatch ? bgAct.summary() : Transfer.current.summaryLine())
+                ? (bgMatch ? bgAct.summary() : t.summaryLine())
                 : isSaved ? "Al in je ROM-map" : btnText;
         TextView heroTitle = label(headline, solidHero ? WHITE : ink, 17);
         heroTitle.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
@@ -803,7 +835,7 @@ final class Remote extends FrameLayout {
 
         String subLine = isProgress
                 ? (bgMatch ? (!bgAct.fileName.isEmpty() ? bgAct.fileName : bgAct.entry.title)
-                        : Transfer.current.file.name)
+                        : t.file.name)
                 : st.downloadSubtitle().replace("\n", "  ·  ");
         TextView heroSub = label(subLine, solidHero ? 0xe6ffffff : soft, 11.5f);
         heroSub.setTypeface(body);
@@ -830,7 +862,7 @@ final class Remote extends FrameLayout {
 
         if (isProgress) {
             Downloads.SmoothBar pb = new Downloads.SmoothBar(ctx);
-            pb.update(bgMatch ? bgAct.progress : Transfer.current.progress, bgMatch && bgAct.indeterminate());
+            pb.update(bgMatch ? bgAct.progress : t.progress, bgMatch && bgAct.indeterminate());
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, dp(7));
             plp.topMargin = dp(8);
             hero.addView(pb, plp);
@@ -994,13 +1026,18 @@ final class Remote extends FrameLayout {
     private void triggerFocusedFooter() {
         Main m = Main.live;
         if (buttonFocus == actionOrder.size() && canAccept()) {
-            m.playSfx(SoundEngine.SELECT);
+            boolean selfSfx = storeDeck || gameInfoDeck
+                    || (m != null && ((m.downloadsMgr != null && m.downloadsMgr.visible())
+                            || (m.libraryMgr != null && m.libraryMgr.visible())));
+            if (!selfSfx && m != null)
+                m.playSfx(SoundEngine.SELECT);
             activate();
             return;
         }
         if (buttonFocus >= 0 && buttonFocus < actionOrder.size()) {
             Button target = actionOrder.get(buttonFocus);
-            m.playSfx(target == dialog.getButton(-2) ? SoundEngine.BACK : SoundEngine.SELECT);
+            if (m != null)
+                m.playSfx(target == dialog.getButton(-2) ? SoundEngine.BACK : SoundEngine.SELECT);
             target.performClick();
         }
     }
@@ -1339,6 +1376,7 @@ final class Remote extends FrameLayout {
         if (idx < 0 || idx >= max)
             return;
         buttonFocus = idx;
+        autoFooterFocus = false;
         if (Main.live != null)
             Main.live.playSfx(SoundEngine.MOVE);
         if (idx < actionOrder.size()) {
@@ -1433,8 +1471,34 @@ final class Remote extends FrameLayout {
             choices.setDividerHeight(listGapPx(count));
             adapter.notifyDataSetChanged();
             if (count > 0) {
-                if (findEnabled(0, 1) < 0 && !actionOrder.isEmpty())
-                    buttonFocus = 0;
+                int firstEnabled = findEnabled(0, 1);
+                if (firstEnabled < 0) {
+                    if (!actionOrder.isEmpty()) {
+                        buttonFocus = 0;
+                        autoFooterFocus = true;
+                    }
+                } else {
+                    if (!adapter.isEnabled(position)) {
+                        int snap = findEnabled(position, 1);
+                        if (snap < 0)
+                            snap = findEnabled(position - 1, -1);
+                        if (snap >= 0)
+                            position = snap;
+                    }
+                    if (autoFooterFocus && buttonFocus >= 0) {
+                        buttonFocus = -1;
+                        autoFooterFocus = false;
+                    }
+                    Main m = Main.live;
+                    if (m != null) {
+                        m.option = position;
+                        if (m.nav.page != null)
+                            m.nav.page.row = position;
+                    }
+                    ListView backing = dialog.getListView();
+                    if (backing != null && position >= 0 && position < backing.getCount())
+                        Sheets.selectRow(backing, position);
+                }
                 if (position < first || position > choices.getLastVisiblePosition())
                     scrollChoiceIntoView(position, true);
                 else
@@ -1716,7 +1780,7 @@ final class Remote extends FrameLayout {
                 String title = k.equals("⌫") ? ("[" + favLbl + "]  ⌫ Wis")
                         : k.equals("␣")      ? ("[" + spLbl + "]  Spatie")
                         : k.equals("×")      ? "[L2]  Leeg"
-                        : k.equals("⚭")      ? (mode == 2 ? "ABC" : "!@#")
+                        : k.equals("⚭")      ? (mode == 2 ? "abc" : "!@#")
                         : k.equals("⇧")      ? (mode == 1 ? "abc" : "ABC")
                                              : k;
                 if (!search && mode == 0 && k.matches("[A-Z]"))
@@ -1733,7 +1797,7 @@ final class Remote extends FrameLayout {
                     if (Main.live != null)
                         Main.live.playSfx(k.equals("⌫") || k.equals("×") ? SoundEngine.BACK : SoundEngine.MOVE);
                     if (k.equals("⇧") || k.equals("⚭")) {
-                        int nextMode = k.equals("⇧") ? (mode == 0 ? 1 : 0) : (mode == 2 ? 0 : 2);
+                        int nextMode = k.equals("⇧") ? (mode == 1 ? 0 : 1) : (mode == 2 ? 0 : 2);
                         keys(context, box, edit, nextMode, search);
                         kbRow = Math.min(rowNum, kbGrid.size() - 1);
                         kbCol = Math.min(colNum, kbGrid.get(kbRow).size() - 1);
@@ -1803,13 +1867,22 @@ final class Remote extends FrameLayout {
     }
 
     void profile() {
-        if (accept == null || !valid())
+        if (!valid())
             return;
-        boolean pad = Main.live.controls.pad;
-        accept.setVisibility(pad ? VISIBLE : GONE);
-        Button back = dialog.getButton(-2);
-        if (buttons.containsKey(back))
-            buttons.get(back).setText((pad ? "B   " : "‹   ") + back.getText());
+        Main m = Main.live;
+        boolean pad = m.controls.pad;
+        if (mediaPill != null)
+            mediaPill.setText(m.controls.mediaLabel() + "  Foto's");
+        if (activeEdit != null && kbBox != null)
+            keys(getContext(), kbBox, activeEdit, kbMode, kbSearch);
+        if (accept != null) {
+            accept.setVisibility(pad ? VISIBLE : GONE);
+            Button back = dialog.getButton(-2);
+            if (buttons.containsKey(back))
+                buttons.get(back).setText((pad ? "B   " : "‹   ") + back.getText());
+        }
+        if (buttonFocus >= footerCount())
+            buttonFocus = footerCount() - 1;
         focus();
     }
 

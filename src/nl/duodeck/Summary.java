@@ -28,7 +28,7 @@ final class Summary extends View {
         TextPaint t = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         t.setColor(color);
         t.setTypeface(face);
-        float min = size * .66f;
+        float min = Math.max(11f, size * .54f);
         StaticLayout layout;
         do {
             t.setTextSize(size);
@@ -129,21 +129,25 @@ final class Summary extends View {
         boolean hasChips = (g.blue != null && (!g.blue.score.isEmpty() || d != null && !d.score.isEmpty()))
                 || g.bytes > 0 || !g.region.equals("—");
 
-        boolean tightHero = safeH < 108f;
+        boolean tightHero = safeH < 114f;
         float badgeH = tightHero ? 18f : 21f;
         float gap = tightHero ? 3f : 5f;
+        float chipsH = hasChips ? (tightHero ? 21f : 24f) : 0;
+        float devH = dev.isEmpty() ? 0 : (tightHero ? 15f : 18f);
+        float maxTitleH = Math.max(18f, safeH - badgeH - gap - chipsH - (chipsH > 0 ? gap : 0) - 2f);
         StaticLayout title = block(displayTitle(g), len,
-                safeH * (tightHero ? .34f : .44f),
+                Math.min(safeH * (tightHero ? .34f : .44f), maxTitleH),
                 tightHero ? 18f : (w < 520 ? 22 : 28),
                 tightHero ? 2 : 3, WHITE, display);
-        float devH = dev.isEmpty() ? 0 : (tightHero ? 15f : 18f);
-        float chipsH = hasChips ? (tightHero ? 21f : 24f) : 0;
-        if (tightHero && devH > 0 && badgeH + gap + title.getHeight() + gap + devH + gap + chipsH > safeH) {
+        if (devH > 0 && badgeH + gap + title.getHeight() + gap + devH + (chipsH > 0 ? gap + chipsH : 0) > safeH) {
             dev = "";
             devH = 0;
         }
+        if (badgeH + gap + title.getHeight() + (chipsH > 0 ? gap + chipsH : 0) > safeH) {
+            title = block(displayTitle(g), len, maxTitleH, tightHero ? 16f : 20f, 1, WHITE, display);
+        }
         float total = badgeH + gap + title.getHeight() + (devH > 0 ? gap + devH : 0) + (chipsH > 0 ? gap + chipsH : 0);
-        float y = Math.max(3, (safeH - total) / 2);
+        float y = Math.max(2, (safeH - total) / 2);
 
         // Console pill + translucent source pill
         float bw = Showcase.drawChip(c, sys, x, y + badgeH / 2, badgeH, systemColor(g.system), 0x44ffffff, WHITE, black, false);

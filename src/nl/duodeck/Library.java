@@ -82,6 +82,7 @@ final class Library {
     String expandedId = null;
     boolean scanning = false;
     boolean enriching = false;
+    int scanGen = 0;
     long totalBytes = 0L;
     AlertDialog dialog;
     BaseAdapter adapter;
@@ -91,7 +92,13 @@ final class Library {
     }
 
     static void open(Main m) {
+        open(m, "Alles");
+    }
+
+    static void open(Main m, String initialFilter) {
         Library mgr = new Library(m);
+        if (initialFilter != null && !initialFilter.isEmpty())
+            mgr.systemFilter = initialFilter;
         m.libraryMgr = mgr;
         mgr.show();
     }
@@ -298,8 +305,9 @@ final class Library {
     // ---- Smart strict title matching for external ROMs against BlueRoms / HexRom / ConsoleROMs ----
 
     private static Set<String> wordTokens(String raw) {
-        String clean = Guide.title(OwnedRoms.stripExt(raw).replace('_', ' '));
-        String norm = Catalog.searchText(clean);
+        String clean = OwnedRoms.stripExt(raw).replace('_', ' ')
+                .replaceAll("\\s*(?:(?:\\([^()]*\\)|\\[[^\\[\\]]*\\])\\s*)+$", "").trim();
+        String norm = Catalog.searchText(Guide.title(clean));
         Set<String> out = new LinkedHashSet<>();
         for (String w : norm.split("\\s+")) {
             if (w.length() >= 2 && !w.equals("the") && !w.equals("and") && !w.equals("of"))
@@ -315,8 +323,9 @@ final class Library {
     }
 
     private static Set<String> numberTokens(String raw) {
-        String clean = Guide.title(OwnedRoms.stripExt(raw).replace('_', ' '));
-        String norm = Catalog.searchText(clean);
+        String clean = OwnedRoms.stripExt(raw).replace('_', ' ')
+                .replaceAll("\\s*(?:(?:\\([^()]*\\)|\\[[^\\[\\]]*\\])\\s*)+$", "").trim();
+        String norm = Catalog.searchText(Guide.title(clean));
         Set<String> out = new HashSet<>();
         Matcher mm = NUMBER_TOK.matcher(norm);
         while (mm.find())
@@ -493,12 +502,13 @@ final class Library {
         }
         if (todo.isEmpty())
             return;
+        final int gen = scanGen;
         enriching = true;
         m.subPool.execute(() -> {
             try {
                 loadMetaCache(app);
                 for (Item it : todo) {
-                    if (Main.live != m || m.libraryMgr != this)
+                    if (Main.live != m || m.libraryMgr != this || gen != scanGen)
                         return;
                     String k = OwnedRoms.key(it.rom.system, it.rom.name);
                     if (k.isEmpty())
@@ -508,7 +518,7 @@ final class Library {
                         Game matched = res.game;
                         saveMetaEntry(app, k, serializeMeta(matched));
                         m.ui.post(() -> {
-                            if (Main.live != m || m.libraryMgr != this)
+                            if (Main.live != m || m.libraryMgr != this || gen != scanGen)
                                 return;
                             it.resolved = matched;
                             it.title = Scene.displayTitle(matched);
@@ -534,7 +544,10 @@ final class Library {
                     }
                 }
             } finally {
-                m.ui.post(() -> enriching = false);
+                m.ui.post(() -> {
+                    if (gen == scanGen)
+                        enriching = false;
+                });
             }
         });
     }
@@ -665,6 +678,8 @@ final class Library {
         if (scanning)
             return;
         scanning = true;
+        enriching = false;
+        final int gen = ++scanGen;
         rebuildRows();
         Context app = m.getApplicationContext();
         m.async(() -> {
@@ -680,7 +695,7 @@ final class Library {
             }
             m.ui.post(() -> {
                 m.owned = idx.isEmpty() ? Collections.emptyMap() : Collections.unmodifiableMap(idx);
-                if (Main.live != m || m.libraryMgr != this)
+                if (Main.live != m || m.libraryMgr != this || gen != scanGen)
                     return;
                 scanning = false;
                 populateFromScan(fresh);
@@ -703,6 +718,13 @@ final class Library {
     }
 
     private void rebuildRows() {
+        String prevItemId = null;
+        String prevActionId = null;
+        if (adapter != null && m.option >= 0 && m.option < rows.size()) {
+            Row cur = rows.get(m.option);
+            prevItemId = cur.item != null ? cur.item.id : null;
+            prevActionId = cur.actionId;
+        }
         rows.clear();
         if (availableSystems.size() > 1) {
             int shownCount = 0;
@@ -770,8 +792,32 @@ final class Library {
                     "Ververst je ROM-mappen en spellen-metadata", "search", 0xff2563eb));
         }
 
-        if (adapter != null)
+        int matchedRow = -1;
+        if (adapter != null) {
             adapter.notifyDataSetChanged();
+            if (prevActionId != null && !rows.isEmpty()) {
+                for (int ri = 0; ri < rows.size(); ri++) {
+                    Row candidate = rows.get(ri);
+                    String cId = candidate.item != null ? candidate.item.id : null;
+                    if (Objects.equals(prevItemId, cId) && Objects.equals(prevActionId, candidate.actionId)) {
+                        matchedRow = ri;
+                        m.option = ri;
+                        if (m.nav.page != null)
+                            m.nav.page.row = ri;
+                        break;
+                    }
+                }
+            }
+            if (matchedRow >= 0 && matchedRow < rows.size() && adapter.isEnabled(matchedRow)) {
+                if (m.dual() && !m.swapped && m.second != null && m.second.getChildAt(0) instanceof Remote) {
+                    ((Remote) m.second.getChildAt(0)).position = matchedRow;
+                } else if (dialog != null && dialog.getListView() != null) {
+                    ListView lv = dialog.getListView();
+                    if (lv.getSelectedItemPosition() >= 0 && lv.getSelectedItemPosition() != matchedRow)
+                        Sheets.selectRow(lv, matchedRow);
+                }
+            }
+        }
         refreshViews();
     }
 
@@ -836,7 +882,7 @@ final class Library {
         AlertDialog.Builder b = m.dialog(TITLE).setAdapter(adapter, null);
         dialog = m.show(b, false);
         if (m.nav.page != null)
-            m.nav.page.reopen = () -> Library.open(m);
+            m.nav.page.reopen = () -> Library.open(m, systemFilter);
         ListView list = dialog.getListView();
         if (list != null) {
             list.setOnItemClickListener((p, v, i, id) -> handleClick(i));
@@ -861,6 +907,9 @@ final class Library {
     void handleClick(int index) {
         if (index < 0 || index >= rows.size())
             return;
+        m.option = index;
+        if (m.nav.page != null)
+            m.nav.page.row = index;
         Row row = rows.get(index);
         if ("empty".equals(row.actionId) || "scanning".equals(row.actionId))
             return;
@@ -968,13 +1017,15 @@ final class Library {
                 m.local = nextLocal;
             }
             m.refreshLocal();
-            Library.open(m);
+            Library.open(m, systemFilter);
         });
     }
 
     private void syncSelection(int pos) {
         int clamped = Math.max(0, Math.min(Math.max(0, rows.size() - 1), pos));
         m.option = clamped;
+        if (m.nav.page != null)
+            m.nav.page.row = clamped;
         if (dialog != null && dialog.getListView() != null)
             Sheets.selectRow(dialog.getListView(), clamped);
         if (m.second != null && m.second.getChildAt(0) instanceof Remote)
@@ -1167,7 +1218,10 @@ final class Library {
             sub.setTypeface(body);
             sub.setTextSize(12f);
             sub.setTextColor(soft);
-            sub.setSingleLine(true);
+            if (item == null)
+                sub.setMaxLines(2);
+            else
+                sub.setSingleLine(true);
             sub.setEllipsize(TextUtils.TruncateAt.END);
             sub.setPadding(0, dp(ctx, 2), 0, 0);
             texts.addView(sub, -1, -2);
@@ -1373,7 +1427,8 @@ final class Library {
                 } else {
                     if (Media.loadingUrl(u))
                         shimmer(c, sr);
-                    Media.loadUrl(m, u, this::refreshTopScreen);
+                    else
+                        Media.loadUrl(m, u, this::refreshTopScreen);
                 }
                 stroke(c, sr, 8, 1f, night ? 0x33ffffff : border);
             }

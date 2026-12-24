@@ -52,7 +52,7 @@ final class Motion {
         final AbsListView list;
         final Runnable onStep;
         int targetPos = -1, lookaheadPx, topPx;
-        boolean toTopMode, running;
+        boolean toTopMode, running, hopping;
         float carry;
         long lastMs;
         Runnable doneCallback;
@@ -172,18 +172,28 @@ final class Motion {
                 // If target is far off-screen (> 8 rows away), close the gap cleanly and wait 1 frame for layout!
                 if (targetPos > last + hopMargin) {
                     int hop = Math.max(first, targetPos - 3 * numCols);
-                    if (list instanceof android.widget.ListView)
-                        ((android.widget.ListView) list).setSelectionFromTop(hop, Math.max(0, h - rowH * 2));
-                    else
-                        list.setSelection(hop);
+                    hopping = true;
+                    try {
+                        if (list instanceof android.widget.ListView)
+                            ((android.widget.ListView) list).setSelectionFromTop(hop, Math.max(0, h - rowH * 2));
+                        else
+                            list.setSelection(hop);
+                    } finally {
+                        hopping = false;
+                    }
                     list.postOnAnimation(this);
                     return;
                 } else if (targetPos < first - hopMargin) {
                     int hop = Math.min(count - 1, targetPos + 3 * numCols);
-                    if (list instanceof android.widget.ListView)
-                        ((android.widget.ListView) list).setSelectionFromTop(hop, rowH);
-                    else
-                        list.setSelection(hop);
+                    hopping = true;
+                    try {
+                        if (list instanceof android.widget.ListView)
+                            ((android.widget.ListView) list).setSelectionFromTop(hop, rowH);
+                        else
+                            list.setSelection(hop);
+                    } finally {
+                        hopping = false;
+                    }
                     list.postOnAnimation(this);
                     return;
                 }
@@ -197,13 +207,23 @@ final class Motion {
                     }
                     if (toTopMode) {
                         dy = child.getTop() - topPx;
-                    } else if (child.getTop() < margin) {
-                        dy = child.getTop() - margin;
-                    } else if (child.getBottom() > h - margin) {
-                        dy = child.getBottom() - (h - margin);
+                    } else if (child.getHeight() >= h) {
+                        // Variable-height row taller than viewport: align top edge cleanly without oscillation
+                        dy = child.getTop();
+                        if (Math.abs(dy) <= 2f) {
+                            finish();
+                            return;
+                        }
                     } else {
-                        finish();
-                        return;
+                        int effMargin = Math.min(margin, Math.max(0, (h - child.getHeight()) / 2));
+                        if (child.getTop() < effMargin) {
+                            dy = child.getTop() - effMargin;
+                        } else if (child.getBottom() > h - effMargin) {
+                            dy = child.getBottom() - (h - effMargin);
+                        } else {
+                            finish();
+                            return;
+                        }
                     }
                 } else if (targetPos > last) {
                     View tail = list.getChildAt(list.getChildCount() - 1);

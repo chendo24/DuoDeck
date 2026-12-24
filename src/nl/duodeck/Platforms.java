@@ -88,13 +88,12 @@ final class Platforms {
             actions.add(() -> {
                 m.prefs.edit().putBoolean("followRoot", !follow).apply();
                 if (!follow) {
-                    Nav.Page back = m.nav.page;
                     m.scanRoot(true, () -> {
-                        if (m.current != null && "Zichtbare platformen".equals(m.currentTitle))
+                        if (m.current != null && m.current.isShowing()
+                                && "Zichtbare platformen".equals(m.currentTitle))
                             visibleMenu(query);
-                        else if (back != null)
-                            m.nav.restore(back);
                     });
+                    visibleMenu(query);
                 } else {
                     m.onPlatformsChanged();
                     visibleMenu(query);
@@ -109,13 +108,12 @@ final class Platforms {
                                     : " · " + state.folders.conflicts.size() + " conflict");
             labels.add("Hoofdmap opnieuw scannen   ·   " + status + "\n" + path(m.prefs, ROOT));
             actions.add(() -> {
-                Nav.Page back = m.nav.page;
                 m.scanRoot(true, () -> {
-                    if (m.current != null && "Zichtbare platformen".equals(m.currentTitle))
+                    if (m.current != null && m.current.isShowing()
+                            && "Zichtbare platformen".equals(m.currentTitle))
                         visibleMenu(query);
-                    else if (back != null)
-                        m.nav.restore(back);
                 });
+                visibleMenu(query);
             });
             if (state != null && !state.loading && !state.ready) {
                 labels.add("Hoofdmap kiezen\n" + state.error);
@@ -333,7 +331,8 @@ final class Platforms {
             labels.add(label(code) + (label(code).equals(code) ? "" : "   ·   " + code) + "\n"
                     + state + "   ·   " + target(m.prefs, code) + "\n" + path(m.prefs, code));
         }
-        m.menu((action == null ? "Systeemmappen" : "Kies systeem") + "   ·   " + codes.size(), labels, i -> {
+        m.page((action == null ? "Systeemmappen" : "Kies systeem") + "   ·   " + codes.size(),
+                labels, Collections.emptySet(), i -> {
             if (i == 0) {
                 m.input("Zoek systeem", query, "Bijvoorbeeld PS2 of GameCube", false, v -> list(v, action));
                 return;
@@ -351,7 +350,7 @@ final class Platforms {
                 } catch (Exception e) {
                     m.toast(message(e));
                 }
-        });
+        }, () -> list(query, action));
     }
     void details(String code) {
         Systems s = entries.get(code);

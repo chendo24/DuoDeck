@@ -429,7 +429,7 @@ final class Updates {
                 return;
             }
             final boolean[] installing = {false};
-            final Nav.Page backPage = m.nav.page;
+            final Nav.Page backPage = m.nav.parent();
             AlertDialog d = m.show(
                     m.dialog("DuoShop " + r.tag)
                             .setMessage(
@@ -452,6 +452,9 @@ final class Updates {
                     file.delete();
                 if (m.current == d) {
                     m.current = null;
+                    m.currentGame = null;
+                    m.versions = null;
+                    m.nav.page = null;
                     m.primary.refresh();
                     if (m.second != null)
                         m.second.refresh();

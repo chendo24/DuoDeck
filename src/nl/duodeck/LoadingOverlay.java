@@ -27,10 +27,12 @@ final class LoadingOverlay {
         final Runnable showTask;
         AlertDialog dialog;
         View companionOverlay;
-        boolean closed;
+        boolean closed, isDuo;
 
         Handle(Main owner, String title, String subtitle, long delayMs) {
             m = owner;
+            m.dismissBusy();
+            m.busyHandle = this;
             showTask = () -> {
                 if (closed || Main.live != m || !m.active || m.isFinishing() || m.isDestroyed())
                     return;
@@ -44,9 +46,9 @@ final class LoadingOverlay {
 
         private void showNow(String title, String subtitle) {
             try {
-                m.dismissBusy();
                 Context ctx = m;
                 boolean duo = m.dual() && m.second != null;
+                isDuo = duo;
 
                 View primaryContent;
                 if (duo) {
@@ -109,11 +111,34 @@ final class LoadingOverlay {
             }
         }
 
+        void resize() {
+            if (closed || dialog == null || !dialog.isShowing())
+                return;
+            Window w = dialog.getWindow();
+            if (w == null)
+                return;
+            try {
+                if (isDuo) {
+                    w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
+                    Main.fullscreen(w);
+                } else {
+                    Sheets ui = m.sheets;
+                    Rect bounds = m.getWindowManager().getCurrentWindowMetrics().getBounds();
+                    int maxW = Math.min(ui.dp(376), bounds.width() - ui.dp(36));
+                    int cardH = Math.min(ui.dp(316), bounds.height() - ui.dp(48));
+                    w.setLayout(maxW, cardH);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
         void dismiss() {
             if (closed)
                 return;
             closed = true;
             m.ui.removeCallbacks(showTask);
+            if (m.busyHandle == this)
+                m.busyHandle = null;
             if (companionOverlay != null) {
                 try {
                     if (companionOverlay.getParent() instanceof ViewGroup)

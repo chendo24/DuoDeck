@@ -107,10 +107,22 @@ final class DirectDownloader {
         }
     }
 
+    static boolean isBlockedContentType(String cleanCt) {
+        return cleanCt.contains("html") || cleanCt.contains("json") || cleanCt.contains("xml")
+                || cleanCt.startsWith("text/") || cleanCt.contains("msdownload")
+                || cleanCt.contains("executable") || cleanCt.contains("package-archive");
+    }
+
     /** Resolves safe redirects (max 4) and probes Content-Length + HTTP 206 Range support. */
     static Probe probe(String rawUrl, boolean allowCloudCdn) throws Exception {
+        return probe(rawUrl, allowCloudCdn, null);
+    }
+
+    static Probe probe(String rawUrl, boolean allowCloudCdn, AtomicBoolean cancelFlag) throws Exception {
         URI u = validateUrl(rawUrl, allowCloudCdn);
         for (int hops = 0; hops <= 4; hops++) {
+            if (cancelFlag != null && cancelFlag.get())
+                throw new InterruptedIOException();
             HttpsURLConnection c = openConn(u, 0, 0);
             try {
                 int code = c.getResponseCode();
@@ -120,9 +132,7 @@ final class DirectDownloader {
                 }
                 String ct = c.getContentType();
                 String cleanCt = ct == null ? "" : ct.split(";")[0].trim().toLowerCase(Locale.ROOT);
-                require(!(cleanCt.contains("html") || cleanCt.contains("json") || cleanCt.contains("xml")
-                                || cleanCt.startsWith("text/") || cleanCt.contains("msdownload")
-                                || cleanCt.contains("executable") || cleanCt.contains("package-archive")),
+                require(!isBlockedContentType(cleanCt),
                         "Downloadserver gaf een ongeldig bestandstype terug (" + cleanCt + ").");
                 if (code == 206) {
                     String cr = c.getHeaderField("Content-Range");
@@ -193,7 +203,7 @@ final class DirectDownloader {
             throw new Problem("Te veel omleidingen.");
         }
 
-        Probe p = probe(rawUrl, allowCloudCdn);
+        Probe p = probe(rawUrl, allowCloudCdn, cancelFlag);
         if (preflight != null && p.totalBytes > 0)
             preflight.check(p.totalBytes);
         long freeCache = app.getCacheDir().getUsableSpace();
@@ -245,10 +255,27 @@ final class DirectDownloader {
         long chunkSize = (totalBytes + streams - 1) / streams;
         AtomicLong done = new AtomicLong(0);
         AtomicReference<Throwable> error = new AtomicReference<>();
+        Set<HttpsURLConnection> activeConns = Collections.newSetFromMap(new ConcurrentHashMap<>());
         ExecutorService exec = Executors.newFixedThreadPool(streams);
         List<Future<?>> futures = new ArrayList<>();
         if (progress != null)
             progress.phase("Downloaden");
+        Thread cancelWatch = null;
+        AtomicBoolean parallelDone = new AtomicBoolean(false);
+        if (cancelFlag != null) {
+            cancelWatch = new Thread(() -> {
+                while (!parallelDone.get()) {
+                    if (cancelFlag.get() || error.get() != null) {
+                        for (HttpsURLConnection ac : activeConns) {
+                            try { ac.disconnect(); } catch (Exception ignored) {}
+                        }
+                        break;
+                    }
+                    try { Thread.sleep(150); } catch (InterruptedException ie) { break; }
+                }
+            }, "TurboCancelWatch");
+            cancelWatch.start();
+        }
         try {
             for (int s = 0; s < streams; s++) {
                 final long start = s * chunkSize;
@@ -266,16 +293,21 @@ final class DirectDownloader {
                         HttpsURLConnection conn = null;
                         try {
                             conn = openConn(uri, cursor, end);
+                            activeConns.add(conn);
+                            if ((cancelFlag != null && cancelFlag.get()) || error.get() != null)
+                                return;
                             int code = conn.getResponseCode();
                             if (code != 206 && !(code == 200 && cursor == 0 && end == totalBytes - 1))
                                 throw new IOException("Range geweigerd (HTTP " + code + ")");
                             String chunkCt = conn.getContentType();
                             String cleanChunkCt = chunkCt == null ? "" : chunkCt.split(";")[0].trim().toLowerCase(Locale.ROOT);
-                            if (cleanChunkCt.contains("html") || cleanChunkCt.contains("xml") || cleanChunkCt.startsWith("text/"))
+                            if (isBlockedContentType(cleanChunkCt))
                                 throw new IOException("Ongeldig chunk-type: " + cleanChunkCt);
                             if (code == 206) {
                                 String cr = conn.getHeaderField("Content-Range");
-                                if (cr == null || !cr.trim().toLowerCase(Locale.ROOT).startsWith("bytes " + cursor + "-"))
+                                long crTotal = parseTotalFromRange(cr);
+                                if (cr == null || !cr.trim().toLowerCase(Locale.ROOT).startsWith("bytes " + cursor + "-")
+                                        || (crTotal > 0 && crTotal != totalBytes))
                                     throw new IOException("Ongeldige Content-Range: " + cr);
                             }
                             try (InputStream in = conn.getInputStream();
@@ -311,8 +343,10 @@ final class DirectDownloader {
                                 return;
                             }
                         } finally {
-                            if (conn != null)
+                            if (conn != null) {
+                                activeConns.remove(conn);
                                 conn.disconnect();
+                            }
                         }
                     }
                 }));
@@ -320,6 +354,12 @@ final class DirectDownloader {
             for (Future<?> f : futures)
                 f.get();
         } finally {
+            parallelDone.set(true);
+            for (HttpsURLConnection ac : activeConns) {
+                try { ac.disconnect(); } catch (Exception ignored) {}
+            }
+            if (cancelWatch != null)
+                cancelWatch.interrupt();
             exec.shutdownNow();
         }
         if (cancelFlag != null && cancelFlag.get())
@@ -369,7 +409,9 @@ final class DirectDownloader {
                 if (offset > 0) {
                     require(code == 206, "Hervatten geweigerd (HTTP " + code + ").");
                     String cr = c.getHeaderField("Content-Range");
-                    require(cr != null && cr.trim().toLowerCase(Locale.ROOT).startsWith("bytes " + offset + "-"),
+                    long crTotal = parseTotalFromRange(cr);
+                    require(cr != null && cr.trim().toLowerCase(Locale.ROOT).startsWith("bytes " + offset + "-")
+                                    && (knownTotal <= 0 || crTotal <= 0 || crTotal == knownTotal),
                             "Ongeldige Content-Range bij hervatten.");
                 } else {
                     require(code == 200 || code == 206, "Download mislukt (HTTP " + code + ").");
@@ -378,7 +420,7 @@ final class DirectDownloader {
                 }
                 String ct = c.getContentType();
                 String cleanCt = ct == null ? "" : ct.split(";")[0].trim().toLowerCase(Locale.ROOT);
-                require(!(cleanCt.contains("html") || cleanCt.contains("xml") || cleanCt.startsWith("text/")),
+                require(!isBlockedContentType(cleanCt),
                         "Downloadserver gaf een ongeldig bestandstype terug.");
                 InputStream is = c.getInputStream();
                 synchronized (connLock) {
@@ -448,14 +490,8 @@ final class DirectDownloader {
                         return n;
                     }
                     if (n == -1) {
-                        if (knownTotal > 0 && pos < knownTotal && canResume && attempt < MAX_RETRIES) {
-                            try {
-                                Thread.sleep(800L * (attempt + 1));
-                                openAt(pos);
-                                continue;
-                            } catch (Exception ignored) {
-                            }
-                        }
+                        if (knownTotal > 0 && pos < knownTotal && canResume && attempt < MAX_RETRIES)
+                            throw new IOException("Verbinding vroegtijdig afgebroken op " + pos + "/" + knownTotal);
                         return -1;
                     }
                 } catch (Exception io) {

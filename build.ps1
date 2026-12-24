@@ -12,7 +12,10 @@ function Invoke-BuildStep($exe) {
 $keys="$env:LOCALAPPDATA/DuoDeckSigning"
 New-Item -ItemType Directory -Force $keys,build,dist | Out-Null
 if (!(Test-Path "$keys/release.jks")) {
-    $password=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(36))
+    $bytes = New-Object byte[] 36
+    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+    $password=[Convert]::ToBase64String($bytes)
     ConvertTo-SecureString $password -AsPlainText -Force | ConvertFrom-SecureString | Set-Content "$keys/local.dpapi"
     $env:DECK_PASS=$password
     try {

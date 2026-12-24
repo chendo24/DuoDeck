@@ -32,7 +32,9 @@ final class WebDav {
         String result = null;
         for (int i = 0; i < matches.length(); i++) {
             JSONObject task = matches.getJSONObject(i);
-            JSONArray files = task.getJSONArray("files");
+            JSONArray files = task.optJSONArray("files");
+            if (files == null)
+                continue;
             for (int n = 0; n < files.length(); n++) {
                 JSONObject f = files.getJSONObject(n);
                 String path = f.getString("name");

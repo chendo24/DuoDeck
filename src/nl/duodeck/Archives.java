@@ -258,14 +258,17 @@ final class Archives {
     }
     static Saved unpack(Context app, Uri tree, Box.Item f, Reply r, Files.Progress p, String system,
             boolean keep) throws Exception {
-        require(f.size <= LIMIT, "ZIP groter dan 4 GiB. Kies een los bestand.");
+        boolean unknownLen = r.size < 0;
+        if (!unknownLen)
+            require(f.size <= LIMIT, "ZIP groter dan 4 GiB. Kies een los bestand.");
         ContentResolver cr = app.getContentResolver();
         boolean ownTmp = r.localFile == null || !r.localFile.exists() || r.localFile.length() <= 0;
         File tmp;
         if (ownTmp) {
             File dir = new File(app.getCacheDir(), "zip");
             dir.mkdirs();
-            Files.space(f.size, dir.getUsableSpace());
+            if (!unknownLen)
+                Files.space(f.size, dir.getUsableSpace());
             tmp = File.createTempFile("box-", ".part", dir);
         } else {
             tmp = r.localFile;
@@ -274,8 +277,9 @@ final class Archives {
             if (ownTmp) {
                 p.phase("Downloaden");
                 try (OutputStream out = new BufferedOutputStream(new FileOutputStream(tmp), 512 * 1024)) {
-                    Files.copy(r, f.size, out, p, f.name);
+                    Files.copy(r, unknownLen ? -1L : f.size, out, p, f.name);
                 }
+                require(tmp.length() > 0 && tmp.length() <= LIMIT, "ZIP groter dan 4 GiB. Kies een los bestand.");
             } else {
                 byte[] head = new byte[256];
                 int got;
@@ -328,7 +332,7 @@ final class Archives {
                     p.phase("ZIP bewaren");
                     long sz = tmp.length();
                     try (InputStream in = new FileInputStream(tmp)) {
-                        return new Saved(Files.save(cr, tree, f, new Reply(200, null, null, sz, in), p),
+                        return new Saved(Files.saveAs(cr, tree, f.name, sz, new Reply(200, null, null, sz, in), p),
                                 f.name, sz);
                     }
                 }
@@ -417,14 +421,17 @@ final class Archives {
      */
     static Saved unpack7z(Context app, Uri tree, Box.Item f, Reply r, Files.Progress p, String system,
             boolean keep) throws Exception {
-        require(f.size <= TOTAL, "7Z groter dan 8 GiB. Kies een los bestand.");
+        boolean unknownLen = r.size < 0;
+        if (!unknownLen)
+            require(f.size <= TOTAL, "7Z groter dan 8 GiB. Kies een los bestand.");
         ContentResolver cr = app.getContentResolver();
         boolean ownTmp = r.localFile == null || !r.localFile.exists() || r.localFile.length() <= 0;
         File tmp;
         if (ownTmp) {
             File dir = new File(app.getCacheDir(), "zip");
             dir.mkdirs();
-            Files.space(f.size, dir.getUsableSpace());
+            if (!unknownLen)
+                Files.space(f.size, dir.getUsableSpace());
             tmp = File.createTempFile("box7z-", ".part", dir);
         } else {
             tmp = r.localFile;
@@ -433,8 +440,9 @@ final class Archives {
             if (ownTmp) {
                 p.phase("Downloaden");
                 try (OutputStream out = new BufferedOutputStream(new FileOutputStream(tmp), 512 * 1024)) {
-                    Files.copy(r, f.size, out, p, f.name);
+                    Files.copy(r, unknownLen ? -1L : f.size, out, p, f.name);
                 }
+                require(tmp.length() > 0 && tmp.length() <= TOTAL, "7Z groter dan 8 GiB. Kies een los bestand.");
             } else {
                 byte[] head = new byte[256];
                 int got;
@@ -463,24 +471,42 @@ final class Archives {
                 try (SevenZFile check7z = SevenZFile.builder().setFile(tmp).get()) {
                     long totalUnpacked = 0;
                     int entryCount = 0;
+                    Set<String> seenNames = new HashSet<>();
+                    byte[] vbuf = new byte[65536];
                     SevenZArchiveEntry e;
                     while ((e = check7z.getNextEntry()) != null) {
                         p.check();
-                        if (e.isDirectory())
-                            continue;
                         require(++entryCount <= FILES, BAD7Z);
-                        require(e.getSize() >= 0 && (totalUnpacked += e.getSize()) <= TOTAL, BAD7Z);
                         String nm = e.getName();
-                        require(nm != null && !nm.startsWith("/") && !nm.contains("\\") && !nm.contains(".."), BAD7Z);
-                        String ext = Systems.ext(leaf(nm));
-                        require(!ext.matches("apk|dex|exe|bat|cmd|sh|so|msi|dll|scr|vbs|js|jar"), BAD7Z);
+                        require(nm != null && !nm.isEmpty(), BAD7Z);
+                        String norm = nm.replace('\\', '/');
+                        if (e.isDirectory()) {
+                            leaf(norm.endsWith("/") ? norm.substring(0, norm.length() - 1) : norm);
+                            continue;
+                        }
+                        long szEntry = e.getSize();
+                        require(szEntry >= 0 && szEntry <= TOTAL && (totalUnpacked += szEntry) <= TOTAL, BAD7Z);
+                        String lf = leaf(norm);
+                        require(seenNames.add(java.text.Normalizer.normalize(lf, java.text.Normalizer.Form.NFC)
+                                        .toLowerCase(Locale.ROOT)), BAD7Z);
+                        String ext = Systems.ext(lf);
+                        require(!ext.matches("zip|7z|rar|tar|gz|apk|jar|exe|dll|so|msi|lnk|sh|ps1|bat|cmd|js|"
+                                + "html?|vbs|scr|com|m3u8?|gdi|ccd|mds|chm|dex|xml"), BAD7Z);
+                        // Stream-verify actual payload readability & CRC (rejects encrypted or corrupt data streams!)
+                        long gotBytes = 0;
+                        int nr;
+                        while ((nr = check7z.read(vbuf)) >= 0) {
+                            p.check();
+                            require((gotBytes += nr) <= szEntry, BAD7Z);
+                        }
+                        require(gotBytes == szEntry, BAD7Z);
                     }
                     require(entryCount > 0, BAD7Z);
                 }
                 p.phase("7Z bewaren");
                 long sz = tmp.length();
                 try (InputStream in = new FileInputStream(tmp)) {
-                    return new Saved(Files.save(cr, tree, f, new Reply(200, null, null, sz, in), p),
+                    return new Saved(Files.saveAs(cr, tree, f.name, sz, new Reply(200, null, null, sz, in), p),
                             f.name, sz);
                 }
             }
@@ -633,14 +659,17 @@ final class Archives {
                                     throw new SevenZipException("Bestand groter dan gemeld.");
                                 if (digest != null)
                                     digest.update(data, 0, data.length);
-                                byte[] copy = Arrays.copyOf(data, data.length);
-                                while (!ring.offer(copy, 200, java.util.concurrent.TimeUnit.MILLISECONDS)) {
-                                    p.check();
-                                    Throwable we2 = writeErr.get();
-                                    if (we2 != null)
-                                        throw new SevenZipException(we2);
-                                    if (!writer.isAlive())
-                                        throw new SevenZipException("Schrijftaak onverwacht gestopt.");
+                                // Slice large native LZMA2 callbacks into 512 KiB chunks to cap queued Java heap at 4 MiB!
+                                for (int off = 0; off < data.length; off += 524288) {
+                                    byte[] copy = Arrays.copyOfRange(data, off, Math.min(data.length, off + 524288));
+                                    while (!ring.offer(copy, 200, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                                        p.check();
+                                        Throwable we2 = writeErr.get();
+                                        if (we2 != null)
+                                            throw new SevenZipException(we2);
+                                        if (!writer.isAlive())
+                                            throw new SevenZipException("Schrijftaak onverwacht gestopt.");
+                                    }
                                 }
                                 p.transferred(written[0], expected);
                                 int pct = (int) (written[0] * 100L / expected);
@@ -740,8 +769,9 @@ final class Archives {
                 for (SevenZArchiveEntry e : seven.getEntries()) {
                     p.check();
                     require(++count <= 256, "Te veel bestanden of ongeldig 7Z-archief.");
-                    String path = e.getName();
-                    require(path != null && !path.isEmpty(), BAD7Z);
+                    String rawPath = e.getName();
+                    require(rawPath != null && !rawPath.isEmpty(), BAD7Z);
+                    String path = rawPath.replace('\\', '/');
                     if (e.isDirectory()) {
                         leaf(path.endsWith("/") ? path.substring(0, path.length() - 1) : path);
                         continue;
@@ -769,30 +799,33 @@ final class Archives {
                     }
                 if (keep) {
                     p.phase("7Z bewaren");
+                    long sz = tmp.length();
                     try (InputStream in = new FileInputStream(tmp)) {
-                        return new Saved(Files.save(cr, tree, f, new Reply(200, null, null, f.size, in), p),
-                                f.name, f.size);
+                        return new Saved(Files.saveAs(cr, tree, f.name, sz, new Reply(200, null, null, sz, in), p),
+                                f.name, sz);
                     }
                 }
                 p.phase("Uitpakken");
                 if (cue != null) {
-                    require(Systems.fits(system, cue.getName()),
+                    require(Systems.fits(system, cue.getName().replace('\\', '/')),
                             "Deze disc past niet bij het gekozen systeem.");
                     return tracks7z(cr, tree, seven, items, cue, p);
                 }
                 List<String> options = new ArrayList<>();
                 List<SevenZArchiveEntry> games = new ArrayList<>();
-                for (SevenZArchiveEntry e : items)
-                    if (Systems.fits(system, e.getName())) {
+                for (SevenZArchiveEntry e : items) {
+                    String normPath = e.getName().replace('\\', '/');
+                    if (Systems.fits(system, normPath)) {
                         games.add(e);
-                        options.add(leaf(e.getName()) + "\n" + system + Main.size(e.getSize()) + "   ·   "
+                        options.add(leaf(normPath) + "\n" + system + Main.size(e.getSize()) + "   ·   "
                                 + Systems.path(Transfer.prefs(app), system));
                     }
+                }
                 require(!games.isEmpty(), "Geen spel voor " + system + " in deze 7Z.");
                 int choice = games.size() == 1 ? 0 : p.choose(options);
                 require(choice >= 0 && choice < games.size(), "Geen spel gekozen.");
                 SevenZArchiveEntry selected = games.get(choice);
-                String name = leaf(selected.getName());
+                String name = leaf(selected.getName().replace('\\', '/'));
                 try (InputStream in = seven.getInputStream(selected)) {
                     Reply extracted = new Reply(200, null, null, selected.getSize(), in);
                     extracted.expectedSha1 = r.romSha1;
@@ -804,13 +837,14 @@ final class Archives {
 
     private static Saved tracks7z(ContentResolver cr, Uri tree, SevenZFile seven,
             List<SevenZArchiveEntry> items, SevenZArchiveEntry cue, Files.Progress p) throws Exception {
-        String cuePath = cue.getName(), prefix = cuePath.substring(0, cuePath.lastIndexOf('/') + 1);
+        String cuePath = cue.getName().replace('\\', '/'), prefix = cuePath.substring(0, cuePath.lastIndexOf('/') + 1);
         require(cue.getSize() <= 65536 && items.size() > 1, BAD7Z);
         Set<String> tracks = new HashSet<>();
         for (SevenZArchiveEntry e : items)
             if (e != cue) {
-                String name = leaf(e.getName());
-                require(e.getName().equals(prefix + name) && Systems.ext(name).matches("bin|iso|img"), BAD7Z);
+                String ep = e.getName().replace('\\', '/');
+                String name = leaf(ep);
+                require(ep.equals(prefix + name) && Systems.ext(name).matches("bin|iso|img"), BAD7Z);
                 tracks.add(name);
             }
         try (InputStream in = seven.getInputStream(cue)) {
@@ -834,7 +868,7 @@ final class Archives {
             }
         }
         require(tracks.isEmpty(), BAD7Z);
-        String name = leaf(cue.getName());
+        String name = leaf(cuePath);
         String folder = leaf(name.substring(0, name.length() - 4));
         long total = 0, done = 0;
         for (SevenZArchiveEntry e : items)
@@ -849,7 +883,7 @@ final class Archives {
         try {
             for (SevenZArchiveEntry e : items) {
                 p.check();
-                String file = leaf(e.getName());
+                String file = leaf(e.getName().replace('\\', '/'));
                 Uri dest = createDocument(cr, dir, "application/octet-stream", file);
                 require(dest != null && getDocumentId(dest).equals(getDocumentId(dir) + "/" + file),
                         "Tracknaam gewijzigd.");
@@ -874,7 +908,7 @@ final class Archives {
             p.complete();
             Saved record = new Saved(folder + "/" + name);
             for (SevenZArchiveEntry e : items) {
-                String file = leaf(e.getName());
+                String file = leaf(e.getName().replace('\\', '/'));
                 record.add(buildDocumentUriUsingTree(tree, getDocumentId(saved) + "/" + file), file,
                         e.getSize());
             }

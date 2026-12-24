@@ -345,7 +345,7 @@ final class Downloads {
                 String genre = item.optString("genre", "");
                 String date = item.optString("date", "");
                 String method = item.optString("method", "");
-                Entry e = new Entry("hist:" + i + ":" + tm, t, sys, f, p, k, sz, tm,
+                Entry e = new Entry("hist:" + tm + ":" + k + ":" + f, t, sys, f, p, k, sz, tm,
                         false, false, 0, i, method);
                 Game resolved = resolveGame(k, t, sys);
                 // Preserve persisted cover art, score, genre & source even after changing consoles/restarting app!
@@ -678,18 +678,22 @@ final class Downloads {
                 expandedId = null;
                 m.toast("Download gestopt.");
                 rebuildRows();
+                syncSelection(Math.min(i, Math.max(0, rows.size() - 1)));
                 break;
             case "clear_queue":
                 DownloadQueue.clear(m);
                 expandedId = null;
                 m.toast("Wachtrij geleegd ✓");
                 rebuildRows();
+                syncSelection(Math.min(i, Math.max(0, rows.size() - 1)));
                 break;
             case "stop_transfer":
-                if (Transfer.current != null) {
-                    Transfer.current.cancel();
+                Transfer.Task curTask = Transfer.current;
+                if (curTask != null) {
+                    curTask.cancel();
                     m.toast("Download gestopt.");
                     rebuildRows();
+                    syncSelection(Math.min(i, Math.max(0, rows.size() - 1)));
                 }
                 break;
             case "resume_job":
@@ -723,7 +727,15 @@ final class Downloads {
                 break;
             case "open_game":
                 if (e.resolved != null) {
-                    new Store(m, Store.singleGroup(e.resolved)).open();
+                    Game target = e.resolved;
+                    if (target.blue != null && (target.blue.identity == null || target.blue.identity.isEmpty())) {
+                        Game clean = new Game(target.title, target.system, target.source);
+                        clean.file = target.file;
+                        clean.bytes = target.bytes;
+                        clean.picture = target.picture;
+                        target = clean;
+                    }
+                    new Store(m, Store.singleGroup(target)).open();
                 }
                 break;
             case "remove_queued":
@@ -1061,7 +1073,10 @@ final class Downloads {
         sub.setText(r.subtitle);
         sub.setTextSize(isHero ? (onCompanion ? 12.5f : 13.5f) : (onCompanion ? 11.5f : 12.5f));
         sub.setTextColor(isHero ? tint : (entry != null && entry.queued ? (night ? 0xfffcd34d : 0xff92400e) : soft));
-        sub.setSingleLine(true);
+        if (entry == null)
+            sub.setMaxLines(2);
+        else
+            sub.setSingleLine(true);
         sub.setEllipsize(TextUtils.TruncateAt.END);
         sub.setIncludeFontPadding(false);
         sub.setPadding(0, dp4, 0, 0);
@@ -1108,10 +1123,14 @@ final class Downloads {
 
     /** Renders the big top-screen Download Showcase on Retroid Pocket Duo (`ContextCard`). */
     void drawTopCard(Canvas c, float w, float h, int rowIdx) {
+        drawTopCard(c, w, h, rowIdx, null);
+    }
+
+    void drawTopCard(Canvas c, float w, float h, int rowIdx, Showcase.HitMap hits) {
         Entry e = selectedEntry(rowIdx);
         Game g = e != null ? e.resolved : null;
         Showcase.backdrop(c, g, w, h, false);
-        Showcase.drawTopBar(c, m, w, "Downloads", null, null);
+        Showcase.drawTopBar(c, m, w, "Downloads", null, hits);
 
         if (e == null) {
             float cx = w * .5f, cy = h * .50f;
@@ -1154,12 +1173,14 @@ final class Downloads {
         }
 
         // Left half: Big Title + Game Metadata Pills + Progress & Specs
+        BackgroundRunner.Active bgAct = BackgroundRunner.active;
+        Transfer.Task curTask = Transfer.current;
         float leftX = w * .048f, colW = w * .46f, y = h * .185f;
         int sysCol = systemColor(e.system);
         float bw = Showcase.drawChip(c, Systems.label(e.system), leftX, y, 23, sysCol, 0, WHITE, black, false);
         String badge = e.active
-                ? (BackgroundRunner.active != null ? "● " + BackgroundRunner.active.methodBadge
-                        : Transfer.current != null ? "● Downloaden" : "● Actieve taak")
+                ? (bgAct != null ? "● " + bgAct.methodBadge
+                        : curTask != null ? "● Downloaden" : "● Actieve taak")
                 : e.queued ? "⏳ Wachtrij #" + e.queuePos
                 : "✓ Opgeslagen";
         int badgeBg = e.active ? (night ? 0xff3b1820 : 0xfffde8ea)
@@ -1167,8 +1188,8 @@ final class Downloads {
         int badgeFg = e.active ? SEA : e.queued ? (night ? 0xfffcd34d : 0xff92400e) : OK;
         float xCur = leftX + bw + 7;
         xCur += Showcase.drawChip(c, badge, xCur, y, 23, badgeBg, 0, badgeFg, black, false) + 7;
-        String srcPill = (e.active && BackgroundRunner.active != null && !BackgroundRunner.active.sourceUsed.isEmpty())
-                ? BackgroundRunner.active.sourceUsed
+        String srcPill = (e.active && bgAct != null && !bgAct.sourceUsed.isEmpty())
+                ? bgAct.sourceUsed
                 : (g != null && g.source != null && !g.source.isEmpty() && !"Downloads".equals(g.source) ? g.source : "");
         if (!srcPill.isEmpty() && xCur + 64 <= leftX + colW) {
             Showcase.drawChip(c, srcPill, xCur, y, 23,
@@ -1265,21 +1286,20 @@ final class Downloads {
         specs.add(new String[] {"Bestand", e.file.isEmpty() ? "—" : e.file});
         specs.add(new String[] {"Grootte", e.size > 0 ? Main.size(e.size).replaceFirst("^[\\s·]+", "") : "Onbekend"});
         specs.add(new String[] {"Doelmap", e.path.isEmpty() ? Systems.path(m.prefs, e.system) : e.path});
-        BackgroundRunner.Active bgAct = BackgroundRunner.active;
         if (e.active && bgAct != null && bgAct.seeds >= 0) {
             String swarm = bgAct.seeds + (bgAct.seeds == 1 ? " seeder" : " seeders")
                     + (bgAct.peers >= 0 ? "  ·  " + bgAct.peers + (bgAct.peers == 1 ? " peer" : " peers") : "");
             if (bgAct.cloudSpeed > 0)
                 swarm += "  ·  " + Transfer.Task.formatSpeed(bgAct.cloudSpeed);
             specs.add(new String[] {"Swarm", swarm});
-        } else if (e.active && m.job != null && m.job.seeds >= 0 && Transfer.current == null) {
+        } else if (e.active && m.job != null && m.job.seeds >= 0 && curTask == null) {
             String swarm = m.job.seeds + (m.job.seeds == 1 ? " seeder" : " seeders")
                     + (m.job.peers >= 0 ? "  ·  " + m.job.peers + (m.job.peers == 1 ? " peer" : " peers") : "");
             if (m.job.torboxSpeed > 0)
                 swarm += "  ·  " + Transfer.Task.formatSpeed(m.job.torboxSpeed);
             specs.add(new String[] {"TorBox", swarm});
         }
-        if (e.active && m.links.slots != null && Transfer.current == null && bgAct == null) {
+        if (e.active && m.links.slots != null && curTask == null && bgAct == null) {
             specs.add(new String[] {"Slots", m.links.slots.free() + " van " + m.links.slots.total + " vrij"});
         } else if (!e.methodBadge.isEmpty()) {
             specs.add(new String[] {"Methode", e.methodBadge + " · "

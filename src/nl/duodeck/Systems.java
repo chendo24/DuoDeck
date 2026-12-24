@@ -51,7 +51,7 @@ final class Systems {
                 if (!s.isEmpty())
                     new Systems(s.split("\\|", -1), false);
             for (String e :
-                    new String[] {"zip", "7z", "bin", "cue", "chd", "iso", "img", "rom", "pbp", "cso"})
+                    new String[] {"zip", "7z", "bin", "cue", "chd", "iso", "img", "rom", "pbp", "cso", "m3u"})
                 formats.put(e, UNKNOWN);
             SharedPreferences p = c.getSharedPreferences("deck", 0);
             for (String name : new TreeSet<>(p.getStringSet("customSystems", Collections.emptySet()))) {
@@ -233,6 +233,8 @@ final class Systems {
         }
         Folders finish() {
             for (String code : all) {
+                if (!hasFolder(code))
+                    continue;
                 Systems s = entries.get(code);
                 List<String> options = s.dirs.isEmpty() ? Collections.singletonList(code) : s.dirs;
                 for (String candidate : options) {

@@ -25,7 +25,7 @@ final class Vault {
                 java.security.Key existing = ks.getKey(ALIAS, null);
                 if (existing instanceof SecretKey)
                     return (SecretKey) existing;
-            } catch (Exception broken) {
+            } catch (java.security.UnrecoverableKeyException broken) {
                 if (!recreateOnFailure)
                     throw broken;
             }
@@ -56,7 +56,14 @@ final class Vault {
                 require(!data.equals(existingAcc), "Gebruik een aparte bronsleutel.");
             }
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-            c.init(Cipher.ENCRYPT_MODE, secret(true));
+            try {
+                c.init(Cipher.ENCRYPT_MODE, secret(true));
+            } catch (KeyPermanentlyInvalidatedException invalidated) {
+                KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+                ks.load(null);
+                ks.deleteEntry(ALIAS);
+                c.init(Cipher.ENCRYPT_MODE, secret(true));
+            }
             c.updateAAD(utf(id));
             String raw =
                     Base64.encodeToString(c.getIV(), 2) + "." + Base64.encodeToString(c.doFinal(utf(data)), 2);
@@ -78,7 +85,8 @@ final class Vault {
                 c.init(Cipher.DECRYPT_MODE, secret(false), new GCMParameterSpec(128, Base64.decode(parts[0], 2)));
                 c.updateAAD(utf(id));
                 return new String(c.doFinal(Base64.decode(parts[1], 2)), "UTF-8");
-            } catch (java.security.GeneralSecurityException | IllegalArgumentException broken) {
+            } catch (BadPaddingException | java.security.InvalidKeyException
+                    | java.security.UnrecoverableKeyException | IllegalArgumentException broken) {
                 prefs.edit().remove(id).commit();
                 return null;
             }

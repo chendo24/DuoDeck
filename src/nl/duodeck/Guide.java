@@ -23,7 +23,7 @@ final class Guide {
                          RELEASE = Pattern.compile(
                                  "(?i)\\((Rev [^)]*|v[0-9.]+|Demo|Beta[^)]*|Proto[^)]*|Disc [^)]*)\\)"),
                          END = Pattern.compile(" (?:\\([^()]*\\)\\s*)+$"),
-                         THUMB = Pattern.compile("[&*/:\\x60<>?\\\\|]");
+                         THUMB = Pattern.compile("[&*/:\"\\x60<>?\\\\|]");
     final String code, kind, system, repo;
     Guide(String[] values) {
         code = values[0];
@@ -100,7 +100,7 @@ final class Guide {
                     game = true;
                     label = region = rom = "";
                     parts = 0;
-                } else if (game && line.startsWith("rom ")) {
+                } else if (game && (line.startsWith("rom ") || line.startsWith("rom("))) {
                     if (parts++ == 0)
                         rom = line;
                 } else if (game && line.equals(")")) {

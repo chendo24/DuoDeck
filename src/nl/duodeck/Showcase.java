@@ -164,8 +164,9 @@ final class Showcase {
             int qn = DownloadQueue.size(m);
             String pctStr = !indet ? " " + pct + "%" : "";
             String labelTxt = phase + pctStr + " · " + dlTitle + (qn > 0 ? " (+" + qn + ")" : "");
-            float pillW = Math.min(206f, Math.max(138f, rightEdge - 196f));
-            if (pillW >= 112f) {
+            float maxPill = Math.min(206f, rightEdge - 196f);
+            if (maxPill >= 112f) {
+                float pillW = maxPill;
                 float dlLeft = rightEdge - pillW;
                 RectF dlBox = new RectF(dlLeft, 8.5f, rightEdge, 39.5f);
                 c.drawRoundRect(dlBox, 11f, 11f, fill(night ? 0xff2b161c : 0xfffff1f2));
@@ -225,8 +226,8 @@ final class Showcase {
                         float pos = (float) (0.5 - 0.5 * Math.cos(cyc * Math.PI));
                         float seg = trackW * 0.35f;
                         pill(c, trackL + pos * (trackW - seg), trackY, seg, 2.8f, 1.4f, tint);
-                        if (Motion.enabled() && m.primary != null)
-                            m.primary.postInvalidateOnAnimation();
+                        if (Motion.enabled())
+                            m.invalidateTop(true);
                     }
                     if (hits != null)
                         hits.topStatus.set(stLeft - 4, 4, rightEdge + 4, 44);
@@ -242,8 +243,8 @@ final class Showcase {
         if (hits != null)
             hits.crumb.set(10, 4, 51 + crumbMax, 44);
         if (g != null) {
-            Game favKeyGame = (m.store != null && (m.store.visible()
-                    || (m.gameInfoMgr != null && m.gameInfoMgr.visible()))) ? m.store.base : g;
+            Game favKeyGame = m.gameInfoMgr != null && m.gameInfoMgr.visible() ? m.gameInfoMgr.store.base
+                    : (m.store != null && m.store.visible() ? m.store.base : g);
             boolean starred = m.stars.contains(favKeyGame.key());
             float hy = 24;
             if (showFavKey) {
@@ -362,18 +363,34 @@ final class Showcase {
         }
         c.restore();
         if (g == null) {
+            boolean loadingNow = m.pending > 0 || m.shiftPending || (m.browser.here() && m.browser.loading);
+            boolean inFavs = "★".equals(m.filter) && !m.browser.here();
+            boolean inWithFile = Main.WITH_FILE.equals(m.filter) && !m.browser.here();
+            boolean hasSysFilter = Systems.entries.containsKey(m.filter);
+            String emptyChip = inFavs ? "Favorieten"
+                    : inWithFile ? "Met bestand"
+                    : hasSysFilter ? Systems.label(m.filter) : "Winkel";
+            String emptyTitle = loadingNow ? "Laden…"
+                    : m.sources.isEmpty() && !m.browser.here() ? "Welkom!"
+                    : inFavs && m.query.isEmpty() ? "Nog geen favorieten"
+                    : "Geen spellen";
+            String emptySub = loadingNow
+                    ? (hasSysFilter ? Systems.label(m.filter)
+                            : inFavs ? "Favorieten worden geladen"
+                            : inWithFile ? "Spellen met bestand worden geladen"
+                            : "Catalogus wordt opgehaald")
+                    : m.sources.isEmpty() && !m.browser.here() ? "Voeg je eerste bron toe"
+                    : inFavs && m.query.isEmpty()
+                            ? "Markeer een spel met " + m.controls.favLabel()
+                            : "Pas de filters of zoekopdracht aan";
             float cy = h * .23f;
-            drawChip(c, "Bibliotheek", x - 52, cy, 26, button, border, ink, black, false);
-            lines(c,
-                    m.browser.here() && m.browser.loading              ? "Laden…"
-                            : m.sources.isEmpty() && !m.browser.here() ? "Welkom!"
-                                                                       : "Geen spellen",
-                    x, h * .445f, width, h * .25f, 38, 2, ink, display);
-            lines(c,
-                    m.browser.here() && m.browser.loading ? Systems.label(m.filter)
-                            : m.sources.isEmpty()         ? "Voeg je eerste bron toe"
-                                                          : "Pas de filters of zoekopdracht aan",
-                    x, h * .67f, width, 55, 16.5f, 2, soft, bold);
+            android.text.TextPaint cp = new android.text.TextPaint(1);
+            cp.setTypeface(black);
+            cp.setTextSize(26f * .54f);
+            float chipW = cp.measureText(emptyChip) + 26f * .85f;
+            drawChip(c, emptyChip, x - chipW / 2f, cy, 26, button, border, ink, black, false);
+            lines(c, emptyTitle, x, h * .445f, width, h * .25f, 38, 2, ink, display);
+            lines(c, emptySub, x, h * .67f, width, 55, 16.5f, 2, soft, bold);
             return;
         }
         float cursorY = h * .175f;
@@ -508,20 +525,37 @@ final class Showcase {
                     } else {
                         if (Media.loadingUrl(url))
                             shimmer(c, sr);
-                        Media.loadUrl(m, url, () -> m.invalidateTop(false));
+                        else
+                            Media.loadUrl(m, url, () -> m.invalidateTop(false));
                     }
                     stroke(c, sr, 9, 1f, night ? 0x33ffffff : border);
                 }
             }
         }
-        // Helpful ROM-shopper tip at bottom-left (recommended emulator or language info — never raw noisy filenames!)
+        // Helpful ROM-shopper tip at bottom-left (recommended emulator or language info — up to 2 crisp lines!)
         String tip = "";
         if (bd != null && !bd.emulator.isEmpty())
             tip = "Tip: " + bd.emulator;
         else if (!g.language.equals("—") && !g.language.isEmpty())
             tip = "Talen: " + g.language;
-        if (!tip.isEmpty())
-            text(c, tip, leftEdge, h * .93f, 11.8f, width, soft, bold, false);
+        if (!tip.isEmpty()) {
+            int maxTipLines = hasShots ? 1 : 2;
+            android.text.TextPaint tp = new android.text.TextPaint(1);
+            tp.setTypeface(bold);
+            tp.setTextSize(11.4f);
+            tp.setColor(soft);
+            android.text.StaticLayout tipLayout = android.text.StaticLayout.Builder
+                    .obtain(tip, 0, tip.length(), tp, Math.max(1, (int) width))
+                    .setIncludePad(false)
+                    .setMaxLines(maxTipLines)
+                    .setEllipsize(android.text.TextUtils.TruncateAt.END)
+                    .build();
+            float tipY = Math.max(cursorY + 4f, h * .965f - tipLayout.getHeight());
+            c.save();
+            c.translate(leftEdge, tipY);
+            tipLayout.draw(c);
+            c.restore();
+        }
 
         // Truly useful ROM & Device status pill beneath cover art (ZERO meaningless "Uitgave"!)
         boolean isSaved = m.isOwned(g);

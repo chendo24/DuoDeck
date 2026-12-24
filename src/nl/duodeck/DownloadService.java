@@ -33,19 +33,17 @@ public final class DownloadService extends Service {
     static void stop(Context context) {
         Context app = context.getApplicationContext();
         MAIN.post(() -> {
-            if (BackgroundRunner.isRunning() || Transfer.current != null || DownloadQueue.size(app) > 0)
+            if (BackgroundRunner.isRunning() || Transfer.current != null)
                 return;
             DownloadService inst = instance;
             if (inst != null) {
+                // Never call stopSelf() before onStartCommand() has promoted to foreground (Android 12-16 crash)!
+                if (inst.lastStartId <= 0 || !inst.foregrounded)
+                    return;
                 try {
-                    if (inst.foregrounded) {
-                        inst.foregrounded = false;
-                        inst.stopForeground(STOP_FOREGROUND_REMOVE);
-                    }
-                    if (inst.lastStartId > 0)
-                        inst.stopSelf(inst.lastStartId);
-                    else
-                        inst.stopSelf();
+                    inst.foregrounded = false;
+                    inst.stopForeground(STOP_FOREGROUND_REMOVE);
+                    inst.stopSelf(inst.lastStartId);
                 } catch (Exception ignored) {
                 }
             }
@@ -74,7 +72,8 @@ public final class DownloadService extends Service {
             } catch (Exception ignored) {
             }
         }
-        if (inst == null && Transfer.canNotify(app)) {
+        if (inst == null && (BackgroundRunner.isRunning() || Transfer.current != null)
+                && !BackgroundRunner.stopLoop && Transfer.canNotify(app)) {
             try {
                 NotificationManager nm = app.getSystemService(NotificationManager.class);
                 if (nm != null)
@@ -96,7 +95,9 @@ public final class DownloadService extends Service {
     public void onCreate() {
         super.onCreate();
         instance = this;
-        Transfer.ensureChannels(getApplicationContext());
+        Context app = getApplicationContext();
+        Systems.init(app);
+        Transfer.ensureChannels(app);
     }
 
     @Override
@@ -125,10 +126,19 @@ public final class DownloadService extends Service {
             stopSelf(startId);
             return START_NOT_STICKY;
         }
-        // If items exist in persistent queue (e.g. after system restart), resume draining automatically!
-        if (!BackgroundRunner.isRunning() && Transfer.current == null
-                && DownloadQueue.size(getApplicationContext()) > 0) {
+        // If items exist in persistent queue (e.g. after system restart or deferred UIDT), resume draining automatically!
+        if ((!BackgroundRunner.isRunning() || !BackgroundRunner.workerScheduled.get())
+                && Transfer.current == null && DownloadQueue.size(getApplicationContext()) > 0) {
             BackgroundRunner.pump(getApplicationContext());
+            if (!BackgroundRunner.isRunning() && Transfer.current == null) {
+                foregrounded = false;
+                try {
+                    stopForeground(STOP_FOREGROUND_REMOVE);
+                } catch (Exception ignored) {
+                }
+                stopSelf(startId);
+                return START_NOT_STICKY;
+            }
         }
         return START_NOT_STICKY;
     }
@@ -141,26 +151,27 @@ public final class DownloadService extends Service {
                 || DownloadQueue.size(getApplicationContext()) > 0) {
             if (foregrounded)
                 updateNotification(getApplicationContext(), buildCurrentNotification(getApplicationContext()));
-        } else {
+        } else if (lastStartId > 0 && foregrounded) {
             foregrounded = false;
             try {
                 stopForeground(STOP_FOREGROUND_REMOVE);
             } catch (Exception ignored) {
             }
-            stopSelf();
+            stopSelf(lastStartId);
         }
     }
 
     @Override
     public void onTimeout(int startId, int fgsType) {
-        // Android 15/16 6-hour dataSync FGS safeguard: cleanly remove FGS notification so no dead ongoing notif remains
+        // Android 15/16 6-hour dataSync FGS safeguard: halt active loop cleanly and stop unconditionally!
         foregrounded = false;
+        BackgroundRunner.pauseForTimeout(getApplicationContext());
         try {
             stopForeground(STOP_FOREGROUND_REMOVE);
             NotificationManager nm = getSystemService(NotificationManager.class);
             if (nm != null)
                 nm.cancel(FG_ID);
-            stopSelf(startId);
+            stopSelf();
         } catch (Exception ignored) {
         }
     }

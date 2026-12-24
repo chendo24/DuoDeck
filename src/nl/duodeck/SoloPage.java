@@ -129,7 +129,7 @@ final class SoloPage extends LinearLayout {
                     return;
                 }
                 boolean hadFocus = !list.isInTouchMode();
-                listGlide.toTop(target, 0, hadFocus ? () -> {
+                listGlide.toTop(target, list.getPaddingTop(), hadFocus ? () -> {
                     if (dialog == m.current && dialog.isShowing() && !list.isInTouchMode()
                             && target < list.getCount() && list.getAdapter().isEnabled(target))
                         Sheets.selectRow(list, target);
@@ -277,6 +277,8 @@ final class SoloPage extends LinearLayout {
         }
         requestApplyInsets();
         requestLayout();
+        if (detail != null)
+            detail.bind();
         BaseAdapter base = unwrap(list);
         if (base != null)
             base.notifyDataSetChanged();
@@ -561,9 +563,10 @@ final class SoloPage extends LinearLayout {
         String action = parts[0].replace("＋   ", "").replace("★   ", "").replace("☆   ", "");
         boolean primary = game && i == 0;
         BackgroundRunner.Active bgAct = BackgroundRunner.active;
+        Transfer.Task t = Transfer.current;
         boolean bgMatch = bgAct != null && m.store != null && m.store.base.key().equals(bgAct.entry.key);
         boolean progress = primary && m.store != null && m.store.assigned()
-                && (Transfer.current != null || bgMatch);
+                && (t != null || bgMatch);
         boolean isDownload = primary && ("Download".equals(action) || "Inloggen & Download".equals(action)
                 || "In wachtrij zetten".equals(action) || "Probeer opnieuw".equals(action));
         boolean isSaved = primary && "Opgeslagen".equals(action);
@@ -577,11 +580,11 @@ final class SoloPage extends LinearLayout {
             top.addView(ui.new Glyph("Download", null), ui.dp(36), ui.dp(36));
             LinearLayout copy = ui.line(true);
             copy.setPadding(ui.dp(12), 0, ui.dp(8), 0);
-            String liveSum = bgMatch ? bgAct.summary() : Transfer.current.summaryLine();
+            String liveSum = bgMatch ? bgAct.summary() : t.summaryLine();
             String liveFile = bgMatch
                     ? (!bgAct.fileName.isEmpty() ? bgAct.fileName : bgAct.entry.title)
-                    : Transfer.current.file.name;
-            int livePct = bgMatch ? bgAct.progress : Transfer.current.progress;
+                    : t.file.name;
+            int livePct = bgMatch ? bgAct.progress : t.progress;
             boolean liveIndet = bgMatch && bgAct.indeterminate();
             TextView liveTitle = ui.label(liveSum, black, 15, ink);
             liveTitle.setSingleLine(true);
@@ -612,7 +615,23 @@ final class SoloPage extends LinearLayout {
             wrap.setPadding(0, ui.dp(4), 0, ui.dp(4));
             wrap.setAlpha(enabled ? 1f : .58f);
 
-            LinearLayout cta = ui.line(false);
+            LinearLayout cta = new LinearLayout(m) {
+                @Override
+                protected void dispatchSetPressed(boolean pressed) {
+                    super.dispatchSetPressed(pressed);
+                    if (!Motion.enabled())
+                        return;
+                    animate().cancel();
+                    if (pressed)
+                        animate().scaleX(.97f).scaleY(.97f)
+                                .setDuration(85).setInterpolator(Motion.STANDARD).start();
+                    else
+                        animate().scaleX(1f).scaleY(1f)
+                                .setDuration(220).setInterpolator(Motion.SPRING).start();
+                }
+            };
+            cta.setOrientation(LinearLayout.HORIZONTAL);
+            cta.setDuplicateParentStateEnabled(true);
             cta.setMinimumHeight(ui.dp(54));
             cta.setGravity(Gravity.CENTER);
             cta.setPadding(ui.dp(18), ui.dp(10), ui.dp(18), ui.dp(10));
@@ -623,7 +642,6 @@ final class SoloPage extends LinearLayout {
             bg.addState(new int[] {android.R.attr.state_selected}, ui.shape(baseCol, 14, GOLD));
             bg.addState(new int[0], ui.shape(baseCol, 14, 0));
             cta.setBackground(bg);
-            Motion.pressable(cta, .97f);
 
             View glyph = new View(m) {
                 protected void onDraw(Canvas c) {

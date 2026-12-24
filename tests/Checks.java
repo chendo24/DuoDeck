@@ -63,16 +63,32 @@ public final class Checks extends Instrumentation {
                 finishPassed();
                 return;
             }
+            if (Build.MODEL.contains("SDK")) {
+                SharedPreferences sp = Transfer.prefs(c);
+                SharedPreferences.Editor ed = sp.edit()
+                        .putBoolean("on." + BlueRoms.ID, true)
+                        .putBoolean("on." + HexRom.ID, true)
+                        .putBoolean("on." + ConsoleRoms.ID, true)
+                        .putBoolean("on." + Retrostic.ID, true)
+                        .putBoolean("on." + Ps2Chd.ID, true)
+                        .putBoolean("askSource", false)
+                        .putBoolean("hideOwned", false)
+                        .putInt("sort", 0)
+                        .putInt("theme", 2)
+                        .putString("genreFilter", "")
+                        .putString("filter", "Alles");
+                if (FAKE.equals(new Vault(c).get(Vault.ACCOUNT))
+                        && sp.getString("map.GB", "").contains("DuoDeckTest")) {
+                    new Vault(c).remove(Vault.ACCOUNT);
+                    ed.remove("jobId").remove("local:GB flow");
+                }
+                ed.commit();
+                Transfer.recover(c);
+            }
             if ("yes".equals(opts.getString("phone"))) {
                 new PhoneChecks(this).run(c);
                 finishPassed();
                 return;
-            }
-            if (Build.MODEL.contains("SDK") && FAKE.equals(new Vault(c).get(Vault.ACCOUNT))
-                    && Transfer.prefs(c).getString("map.GB", "").contains("DuoDeckTest")) {
-                new Vault(c).remove(Vault.ACCOUNT);
-                Transfer.prefs(c).edit().remove("jobId").remove("local:GB flow").commit();
-                Transfer.recover(c);
             }
             new StoreChecks(this).contracts(c);
             new PlatformChecks(this).unit(c);
@@ -1053,7 +1069,14 @@ public final class Checks extends Instrumentation {
                         "LoadingOverlay dismisses cleanly on both screens");
                 // Regression #6: L1 / R1 cycles logically through all visible consoles without shrinking!
                 String origFilter = m.filter;
+                Map<String, Boolean> origSourceOn = new HashMap<>();
                 try {
+                    for (Source src : m.sources) {
+                        if (src.builtinRomSite()) {
+                            origSourceOn.put(src.id, m.prefs.getBoolean("on." + src.id, true));
+                            m.prefs.edit().putBoolean("on." + src.id, true).commit();
+                        }
+                    }
                     m.filter = "Alles";
                     m.render();
                     int totalSystems = m.cycleFilters().size();
@@ -1070,6 +1093,8 @@ public final class Checks extends Instrumentation {
                         press(m, 102); // L1
                     ok("Alles".equals(m.filter), "L1 reverses cleanly back to Alles");
                 } finally {
+                    for (Map.Entry<String, Boolean> e : origSourceOn.entrySet())
+                        m.prefs.edit().putBoolean("on." + e.getKey(), e.getValue()).commit();
                     m.ui.removeCallbacks(m.shiftReload);
                     m.shiftPending = false;
                     m.browser.close();

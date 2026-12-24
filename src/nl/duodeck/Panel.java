@@ -15,14 +15,17 @@ public final class Panel extends Activity {
         target = getIntent().getIntExtra("screen", -1);
         owner = Main.live;
         if (!valid()) {
-            finish();
+            finishAndRemoveTask();
             return;
         }
-        Main.fullscreen(getWindow());
         deck = new DeckView(this, owner, true);
         setContentView(deck);
+        Main.fullscreen(getWindow());
         if (Build.VERSION.SDK_INT >= 33)
-            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, () -> owner.back());
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, () -> {
+                if (valid())
+                    owner.back();
+            });
     }
     boolean valid() {
         return owner != null && Main.live == owner && getDisplay() != null
@@ -31,21 +34,42 @@ public final class Panel extends Activity {
     @Override
     public void onResume() {
         super.onResume();
-        if (valid())
+        if (valid()) {
             owner.attach(this);
+            Main.fullscreen(getWindow());
+        } else {
+            finishAndRemoveTask();
+        }
+    }
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus)
+            Main.fullscreen(getWindow());
+    }
+    @Override
+    public void onBackPressed() {
+        if (valid())
+            owner.back();
         else
-            finish();
+            super.onBackPressed();
+    }
+    @Override
+    public void onStop() {
+        if (!isChangingConfigurations() && owner != null)
+            owner.detach(this);
+        super.onStop();
     }
     @Override
     public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
         if (!valid()) {
-            finish();
+            finishAndRemoveTask();
             return;
         }
         Main.fullscreen(getWindow());
         if (deck != null)
-            deck.invalidate();
+            deck.rebuild();
     }
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {

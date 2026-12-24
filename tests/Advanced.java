@@ -129,10 +129,10 @@ final class Advanced {
         Updates.Release anonRel = Updates.latest(anonNet, null);
         t.ok(anonRel.newer("2.3") && !anonRel.newer("2.4") && !anonRel.newer("2.11"),
                 "stable upgrade version order");
-        Updates.Release fourPart = new Updates.Release(release(4, sum.length()).put("tag_name", "v0.7.0.4"));
-        t.ok(fourPart.newer("0.7.0.3") && !fourPart.newer("0.7.0.4") && !fourPart.newer("0.7.1.0")
+        Updates.Release fourPart = new Updates.Release(release(4, sum.length()).put("tag_name", "v0.7.0.5"));
+        t.ok(fourPart.newer("0.7.0.4") && !fourPart.newer("0.7.0.5") && !fourPart.newer("0.7.1.0")
                         && !fourPart.newer("?"),
-                "4-part semantic versions (0.7.0.3 -> 0.7.0.4) accepted and invalid current version rejected");
+                "4-part semantic versions (0.7.0.4 -> 0.7.0.5) accepted and invalid current version rejected");
         // Verify backward compatibility with legacy DuoDeck.apk release assets as well as DuoShop.apk
         Updates.Release legacyRel = new Updates.Release(
                 new JSONObject(rel.toString().replace("DuoShop.apk", "DuoDeck.apk")));
@@ -180,6 +180,80 @@ final class Advanced {
         }
         t.ok(Archives.native7zReady(),
                 "Native C++ 7-Zip (lib7-Zip-JBinding.so, 16 KiB aligned) loads cleanly on Android ABI");
+        // 0.7.0.5 Hardening Regression Checks (OwnedRoms, Files, Box, Scrapers, Catalog, Media, Scene, Guide, Systems)
+        t.ok(OwnedRoms.isRomFile("Switch", "Zelda [01007EF00011E000][v65536].nsp")
+                        && !OwnedRoms.isRomFile("Switch", "Zelda [01007EF00011E800][v65536].nsp")
+                        && !OwnedRoms.isRomFile("Switch", "Zelda DLC [01007EF00011E001][v0].nsp"),
+                "OwnedRoms keeps revised Switch base ...000 games and excludes ...800 updates & ...001 DLCs");
+        t.ok(OwnedRoms.isRomFile("Switch", "Turnip Boy Commits Tax Evasion.nsp")
+                        && OwnedRoms.isRomFile("C64", "Kickstart.d64")
+                        && !OwnedRoms.isRomFile("Switch", "mesa_turnip_v25.1.0.zip")
+                        && !OwnedRoms.isRomFile("Amiga", "kickstart.rom"),
+                "OwnedRoms scopes GPU driver & BIOS keywords without false-blocking real game titles");
+        t.ok("supermarioworld".equals(OwnedRoms.titleKey("Super Mario World (USA) [!].sfc"))
+                        && "Final Fantasy X".equals(OwnedRoms.stripExt("Final Fantasy X.iso.gz"))
+                        && "Super Mario World".equals(new OwnedRoms.Entry("SNES", "Super Mario World (USA) [!].sfc", "", 1).displayTitle()),
+                "OwnedRoms strips bracket tags and compound .iso.gz extensions cleanly");
+        t.ok("2600".equals(Scene.shortCode("A2600")) && "5200".equals(Scene.shortCode("A5200"))
+                        && "7800".equals(Scene.shortCode("A7800")) && "X360".equals(Scene.shortCode("Xbox360")),
+                "Scene.shortCode displays crisp 4-char console badges (A2600 -> 2600, Xbox360 -> X360)");
+        t.ok(Systems.fits("PS2", "Metal Gear.m3u") && Systems.fits("WiiU", "Mario.rpx")
+                        && Systems.fits("Xbox360", "Halo.xex") && Systems.fits("GBA", "Zelda.agb"),
+                "Systems supports m3u, rpx, xex and agb ROM extensions");
+        Files.validate(new byte[] {'P', 'K', 3, 4}, 4, "game.vpk");
+        Files.validate(new byte[] {'P', 'K', 3, 4}, 4, "game.arduboy");
+        t.ok("new-geo".equals(ConsoleRoms.SCOPES.get("NeoGeo"))
+                        && "NeoGeo".equals(ConsoleRoms.PLATFORMS.get("new-geo"))
+                        && "NeoGeo".equals(ConsoleRoms.PLATFORMS.get("neo-geo")),
+                "ConsoleRoms preserves live /roms/new-geo scope and parses both new-geo and neo-geo");
+        String hexSearchHtml = "<div class=\"custom-card\"><a href=\"https://hexrom.com/untagged-game/\">"
+                + "<h2>Untagged Game</h2></a></div>";
+        t.ok(HexRom.parse(hexSearchHtml, "GBA", false).isEmpty()
+                        && HexRom.parse(hexSearchHtml, "GBA", true).size() == 1,
+                "HexRom search mode never misassigns untagged games to scope while browse mode keeps them");
+        t.ok("A – B 'C' é ™".equals(BlueRoms.unescape("A &ndash; B &rsquo;C&rsquo; &eacute; &trade;")),
+                "BlueRoms.unescape decodes common typographic & accented HTML entities");
+        Game p1 = new Game("Pokémon Emerald", "GBA", "BlueRoms");
+        p1.link = "https://example.org/a.zip";
+        Game p2 = new Game("Pokemon Emerald", "GBA", "HexRom");
+        p2.link = "https://example.org/b.zip";
+        List<Group> mergedPokemon = Catalog.filter(
+                Arrays.asList(Arrays.asList(p1, p2)), "", "GBA", Collections.emptySet());
+        t.ok(mergedPokemon.size() == 1 && mergedPokemon.get(0).choices.size() == 2,
+                "Catalog.filter merges accent-folded titles (Pokémon + Pokemon) into one multi-source group");
+        Media.validate("https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Game_Boy_Advance/master/Named_Boxarts/Pok%C3%A9mon%20Emerald%20%231.png");
+        t.ok(!Media.loadUrl(null, "https://evil.example/a.png", null),
+                "Media.loadUrl returns false cleanly for invalid URLs without spinning");
+        t.ok(!Guide.all.get("GBA").thumbnail("Game \"Special\" Edition").contains("\""),
+                "Guide.thumbnail sanitizes quotes cleanly");
+        t.ok(new Box(new Net(new Fake(json("{success:true,data:null}"))), FAKE).library(false, 0).length() == 0,
+                "Box safely handles JSONObject.NULL data responses without throwing JSONException");
+        // Pass 2 Hardening Regression Checks (BackgroundRunner UIDT deadlock, DownloadQueue.prepend, SoundEngine focus)
+        DownloadQueue.clear(c);
+        BackgroundRunner.running = true;
+        BackgroundRunner.startingKey = "uidt-deadlock-key";
+        t.ok(!BackgroundRunner.canStartFromJob(c) && !BackgroundRunner.running
+                        && BackgroundRunner.startingKey.isEmpty(),
+                "BackgroundRunner.canStartFromJob clears stale UIDT state when queue was emptied");
+        DownloadQueue.Entry q1 = new DownloadQueue.Entry("q1", "First Game", "GBA", "gba:first", "BlueRoms",
+                DownloadMethod.AUTO, "direct", "", "", "", "first.gba", 1024, true, "", "", false, false, -1,
+                "", "", "", "", "", 1L);
+        DownloadQueue.Entry q2 = new DownloadQueue.Entry("q2", "Paused Game", "GBA", "gba:paused", "BlueRoms",
+                DownloadMethod.AUTO, "direct", "", "", "", "paused.gba", 1024, true, "", "", false, false, -1,
+                "", "", "", "", "", 2L);
+        DownloadQueue.add(c, q1);
+        DownloadQueue.prepend(c, q2);
+        List<DownloadQueue.Entry> qList = DownloadQueue.all(c);
+        t.ok(qList.size() == 2 && "gba:paused".equals(qList.get(0).key) && "gba:first".equals(qList.get(1).key),
+                "DownloadQueue.prepend re-inserts system-paused item at head ahead of queued entries");
+        BackgroundRunner.running = true;
+        BackgroundRunner.startingKey = "gba:paused";
+        DownloadQueue.remove(c, "gba:paused");
+        t.ok(DownloadQueue.size(c) == 1 && "gba:first".equals(BackgroundRunner.startingKey),
+                "DownloadQueue.remove shifts deferred startingKey to new head entry without blocking removed game");
+        DownloadQueue.remove(c, "gba:first");
+        t.ok(DownloadQueue.size(c) == 0 && !BackgroundRunner.running && BackgroundRunner.startingKey.isEmpty(),
+                "DownloadQueue.remove clears idle UIDT scheduling state when last queued entry is removed");
         t.ok(Arrays.equals(Updates.download(anonNet, null, anonRel), file) && anonFake.urls.size() == 6
                         && anonFake.bearers.get(0) == null && anonFake.bearers.get(4) == null
                         && anonFake.bearers.get(5) == null,
@@ -390,6 +464,38 @@ final class Advanced {
             } finally {
                 deleteDocument(cr, uri(s7Local, 0));
             }
+            // Verify Windows-separator (\) subfolder CUE+BIN .7z archive extracts cleanly!
+            File tmp7Cue = File.createTempFile("test7zcue-", ".7z", c.getCacheDir());
+            try {
+                String cueId = "wincue-" + id.substring(4, 12);
+                try (org.apache.commons.compress.archivers.sevenz.SevenZOutputFile outCue =
+                        new org.apache.commons.compress.archivers.sevenz.SevenZOutputFile(tmp7Cue)) {
+                    org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry ce =
+                            new org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry();
+                    ce.setName("WinDir\\" + cueId + ".cue");
+                    outCue.putArchiveEntry(ce);
+                    outCue.write(utf("FILE \"track.bin\" BINARY\n  TRACK 01 MODE1/2352\n  INDEX 01 00:00:00"));
+                    outCue.closeArchiveEntry();
+                    org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry be =
+                            new org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry();
+                    be.setName("WinDir\\track.bin");
+                    outCue.putArchiveEntry(be);
+                    outCue.write(utf("WIN7Z-TRACK"));
+                    outCue.closeArchiveEntry();
+                }
+                byte[] pack7Cue = read(new FileInputStream(tmp7Cue), 1024 * 1024);
+                Box.Item item7Cue = new Box.Item(
+                        new JSONObject().put("name", "wincue.7z").put("id", 11).put("size", pack7Cue.length));
+                Archives.Saved s7Cue = Archives.unpack7z(c, tree, item7Cue, data(pack7Cue), p, "PS1", false);
+                try (InputStream in = cr.openInputStream(uri(s7Cue, 1))) {
+                    t.ok(s7Cue.rows.length() == 2 && Arrays.equals(read(in, 20), utf("WIN7Z-TRACK")),
+                            "Windows-backslash subfolder CUE+BIN .7z extracts cleanly to SAF");
+                } finally {
+                    deleteDocument(cr, buildDocumentUriUsingTree(tree, Files.parentId(tree) + "/" + cueId));
+                }
+            } finally {
+                tmp7Cue.delete();
+            }
         } finally {
             tmp7.delete();
         }
@@ -429,6 +535,15 @@ final class Advanced {
             t.ok(in.read() == 'P' && in.read() == 'K', "arcade ZIP kept intact");
         } finally {
             deleteDocument(cr, uri(s, 0));
+        }
+        // Verify unknown-length streaming ZIP (r.size == -1L, Transfer-Encoding: chunked) extracts cleanly!
+        Box.Item chunkedItem = new Box.Item(new JSONObject().put("name", id + "-chunked.zip").put("size", pack.length).put("id", 7));
+        Archives.Saved sChunked = Archives.unpack(c, tree, chunkedItem,
+                new Reply(200, null, "application/zip", -1L, new ByteArrayInputStream(pack)), p, "GB", false);
+        try (InputStream in = cr.openInputStream(uri(sChunked, 0))) {
+            t.ok(Arrays.equals(read(in, 16), utf("TEST")), "unknown-length chunked ZIP stream extracts cleanly");
+        } finally {
+            deleteDocument(cr, uri(sChunked, 0));
         }
         SharedPreferences prefs = c.getSharedPreferences("isolated-maps", 0);
         prefs.edit()
@@ -477,6 +592,58 @@ final class Advanced {
         } finally {
             deleteDocument(cr, child);
             prefs.edit().clear().commit();
+        }
+        // Pass 2 OwnedRoms SAF Multi-Disc & Cross-Region Companion Isolation Regression Test
+        Uri psxDir = createDocument(cr, Files.directory(tree), Document.MIME_TYPE_DIR, "psx");
+        if (psxDir == null)
+            throw new AssertionError("psx test dir not created");
+        SharedPreferences ownPrefs = c.getSharedPreferences("isolated-owned", 0);
+        try {
+            String[] testFiles = {
+                "FF7 (USA) (Disc 1).cue", "FF7 (USA) (Disc 1).bin",
+                "FF7 (USA) (Disc 2).cue", "FF7 (USA) (Disc 2).bin",
+                "RE (USA).cue", "RE (USA).bin",
+                "RE (Europe).cue", "RE (Europe).bin",
+                "track01.bin"
+            };
+            for (String fn : testFiles) {
+                Uri f = createDocument(cr, psxDir, "application/octet-stream", fn);
+                try (OutputStream os = cr.openOutputStream(f, "w")) {
+                    os.write(utf("DATA-" + fn));
+                }
+            }
+            ownPrefs.edit().clear().putString("map.Hoofdmap", tree.toString()).commit();
+            List<OwnedRoms.Entry> inv = OwnedRoms.scanAll(c, ownPrefs);
+            OwnedRoms.Entry d1 = null, d2 = null, reUs = null, reEu = null;
+            for (OwnedRoms.Entry e : inv) {
+                if (!"PS1".equals(e.system))
+                    continue;
+                if ("FF7 (USA) (Disc 1).cue".equals(e.name)) d1 = e;
+                else if ("FF7 (USA) (Disc 2).cue".equals(e.name)) d2 = e;
+                else if ("RE (USA).cue".equals(e.name)) reUs = e;
+                else if ("RE (Europe).cue".equals(e.name)) reEu = e;
+            }
+            t.ok(d1 != null && d2 != null && reUs != null && reEu != null
+                            && d1.extraDocUris.size() == 1 && d2.extraDocUris.size() == 1
+                            && reUs.extraDocUris.size() == 1 && reEu.extraDocUris.size() == 1,
+                    "OwnedRoms isolates companion .bin tracks per exact disc & region without grabbing track01.bin");
+            OwnedRoms.deleteEntry(c, d1);
+            List<OwnedRoms.Entry> afterDel = OwnedRoms.scanAll(c, ownPrefs);
+            boolean hasD1 = false, hasD2 = false, hasReUs = false, hasReEu = false, hasTrack01 = false;
+            for (OwnedRoms.Entry e : afterDel) {
+                if (!"PS1".equals(e.system))
+                    continue;
+                if ("FF7 (USA) (Disc 1).cue".equals(e.name)) hasD1 = true;
+                else if ("FF7 (USA) (Disc 2).cue".equals(e.name) && e.extraDocUris.size() == 1) hasD2 = true;
+                else if ("RE (USA).cue".equals(e.name) && e.extraDocUris.size() == 1) hasReUs = true;
+                else if ("RE (Europe).cue".equals(e.name) && e.extraDocUris.size() == 1) hasReEu = true;
+                else if ("track01.bin".equals(e.name)) hasTrack01 = true;
+            }
+            t.ok(!hasD1 && hasD2 && hasReUs && hasReEu && hasTrack01,
+                    "OwnedRoms.delete removes only Disc 1 + its .bin without destroying Disc 2, other regions, or track01.bin");
+        } finally {
+            deleteDocument(cr, psxDir);
+            ownPrefs.edit().clear().commit();
         }
         t.rejected("lost tree grant", () -> Systems.destination(c, prefs, "GB"));
     }

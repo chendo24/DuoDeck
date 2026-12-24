@@ -158,6 +158,8 @@ final class Ps2Chd {
         if (!supported("PS2"))
             return Collections.emptyList();
         String q = BlueRoms.query(query);
+        if (q.isEmpty() && query != null && !query.trim().isEmpty())
+            return Collections.emptyList();
         if (!q.isEmpty()) {
             String[] words = searchText(q).split("\\s+");
             List<Game> out = new ArrayList<>();

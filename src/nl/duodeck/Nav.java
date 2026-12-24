@@ -8,13 +8,18 @@ import java.util.List;
 final class Nav {
     static final class Page {
         final String label;
+        final String gameKey;
         final Page parent;
         int row;
         int scrollPos, scrollTop;
         boolean hasScroll;
         Runnable reopen;
         Page(String label, Page parent) {
+            this(label, "", parent);
+        }
+        Page(String label, String gameKey, Page parent) {
             this.label = label;
+            this.gameKey = gameKey == null ? "" : gameKey;
             this.parent = parent;
         }
     }
@@ -63,6 +68,9 @@ final class Nav {
         return page.reopen == null ? page.parent : page;
     }
     Page begin(String title, boolean game) {
+        return begin(title, game, "");
+    }
+    Page begin(String title, boolean game, String gameKey) {
         serial++;
         SoloPage activeSolo = SoloPage.get(m.current);
         if (restoring == null && page != null && activeSolo != null && activeSolo.list != null
@@ -85,7 +93,9 @@ final class Nav {
                 }
             }
         }
-        String name = game && !title.equals("Kies bestand") ? "Spel" : label(title);
+        String name = game && !title.equals("Kies bestand") && !title.equals("Kies bron")
+                ? "Spel" : label(title);
+        String gKey = gameKey != null ? gameKey : "";
         Page parent = parent();
         int row = restoring == null ? 0 : restoring.row;
         int sPos = restoring == null ? 0 : restoring.scrollPos;
@@ -93,7 +103,7 @@ final class Nav {
         boolean sHas = restoring != null && restoring.hasScroll;
         if (restoring == null) {
             for (Page p = parent; p != null; p = p.parent)
-                if (p.label.equals(name)) {
+                if (p.label.equals(name) && p.gameKey.equals(gKey)) {
                     row = p.row;
                     sPos = p.scrollPos;
                     sTop = p.scrollTop;
@@ -102,7 +112,7 @@ final class Nav {
                     break;
                 }
         }
-        page = new Page(name, parent);
+        page = new Page(name, gKey, parent);
         page.row = row;
         page.scrollPos = sPos;
         page.scrollTop = sTop;

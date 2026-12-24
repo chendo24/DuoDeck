@@ -35,7 +35,7 @@ final class SoundEngine {
     private int bgmDurationMs;
     private AudioManager audioManager;
     private AudioFocusRequest focusRequest;
-    private boolean foreground, ducked, focusHeld, released, crossfading;
+    private boolean foreground, ducked, focusHeld, released, crossfading, fading;
     private float currentGain = 0f;
     private long lastPlayAt, xfadeStartMs, xfadeDurMs;
     private int lastPlayId = -1;
@@ -48,6 +48,7 @@ final class SoundEngine {
         if (change == AudioManager.AUDIOFOCUS_LOSS) {
             pauseBgm(true);
         } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+            focusHeld = false;
             pauseBgm(false);
         } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
             ducked = true;
@@ -182,6 +183,13 @@ final class SoundEngine {
         if (focusHeld)
             return true;
         try {
+            if (focusRequest != null) {
+                try {
+                    audioManager.abandonAudioFocusRequest(focusRequest);
+                } catch (Exception ignored) {
+                }
+                focusRequest = null;
+            }
             AudioAttributes attrs = new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_GAME)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
@@ -193,6 +201,11 @@ final class SoundEngine {
                     .build();
             int res = audioManager.requestAudioFocus(focusRequest);
             focusHeld = res == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+            if (focusHeld) {
+                ducked = false;
+            } else if (res != AudioManager.AUDIOFOCUS_REQUEST_DELAYED) {
+                focusRequest = null;
+            }
             return focusHeld;
         } catch (Exception ignored) {
             return true;
@@ -200,12 +213,13 @@ final class SoundEngine {
     }
 
     private void abandonFocus() {
-        if (audioManager != null && focusRequest != null && focusHeld) {
+        if (audioManager != null && focusRequest != null) {
             try {
                 audioManager.abandonAudioFocusRequest(focusRequest);
             } catch (Exception ignored) {
             }
         }
+        focusRequest = null;
         focusHeld = false;
     }
 
@@ -223,15 +237,19 @@ final class SoundEngine {
                     mp.setDataSource(app, Uri.parse(custom));
                     mp.setLooping(false);
                     mp.setOnErrorListener((m, what, extra) -> {
-                        stopBgm();
+                        if (m == bgm || m == bgmNext)
+                            stopBgm();
                         return true;
                     });
                     mp.prepare();
                     mp.setVolume(0f, 0f);
                     loaded = true;
                     return mp;
-                } catch (Exception ignored) {
-                    prefs.edit().remove("bgmUri").apply();
+                } catch (Exception e) {
+                    // Only erase custom BGM URI on permanent permission revocation or malformed URI,
+                    // never on transient storage/IO glitches (e.g., SD card remounting).
+                    if (e instanceof SecurityException || e instanceof IllegalArgumentException)
+                        prefs.edit().remove("bgmUri").apply();
                     try {
                         mp.reset();
                         mp.setAudioAttributes(new AudioAttributes.Builder()
@@ -247,7 +265,8 @@ final class SoundEngine {
                     mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
                     mp.setLooping(false);
                     mp.setOnErrorListener((m, what, extra) -> {
-                        stopBgm();
+                        if (m == bgm || m == bgmNext)
+                            stopBgm();
                         return true;
                     });
                     mp.prepare();
@@ -313,16 +332,27 @@ final class SoundEngine {
         }
     };
 
+    private void scheduleDelayedCrossfadeAfterSeek() {
+        ui.removeCallbacks(crossfadeWatch);
+        if (released || !foreground || !bgmEnabled() || bgm == null || crossfading)
+            return;
+        int overlap = overlapMs();
+        if (overlap <= 0)
+            return;
+        long wait = Math.max(1000L, bgmDurationMs - overlap - 180L);
+        ui.postDelayed(crossfadeWatch, wait);
+    }
+
     private void beginCrossfade(int durMs) {
         if (released || !foreground || !bgmEnabled() || bgm == null || crossfading)
             return;
         MediaPlayer next = createDeck();
         if (next == null) {
-            // Fallback: clean restart if deck creation failed
+            // Fallback: enable native seamless looping without recursive crossfade scheduling
             try {
-                bgm.seekTo(0);
-                bgm.start();
-                scheduleCrossfadeCheck();
+                bgm.setLooping(true);
+                if (!bgm.isPlaying())
+                    bgm.start();
             } catch (Exception ignored) {
             }
             return;
@@ -354,7 +384,7 @@ final class SoundEngine {
             float t = Math.max(0f, Math.min(1f, elapsed / (float) xfadeDurMs));
             // Smoothstep + equal-power trigonometric crossfade so ending fades gently while start swells seamlessly!
             float s = t * t * (3f - 2f * t);
-            float master = currentGain > 0f ? currentGain : targetGain();
+            float master = fading ? Math.max(0f, currentGain) : (currentGain > 0f ? currentGain : targetGain());
             float outVol = master * (float) Math.cos(s * Math.PI * 0.5);
             float inVol = master * (float) Math.sin(s * Math.PI * 0.5);
             try {
@@ -384,17 +414,7 @@ final class SoundEngine {
             currentGain = master;
             try {
                 bgm.setVolume(master, master);
-                bgmDurationMs = Math.max(0, bgm.getDuration());
-                bgm.setOnCompletionListener(mp -> {
-                    if (mp == bgm && !released && foreground && bgmEnabled() && !crossfading) {
-                        try {
-                            mp.seekTo(0);
-                            mp.start();
-                            scheduleCrossfadeCheck();
-                        } catch (Exception ignored) {
-                        }
-                    }
-                });
+                attachCompletionListener(bgm);
             } catch (Exception ignored) {
             }
             scheduleCrossfadeCheck();
@@ -404,6 +424,11 @@ final class SoundEngine {
     private static void releaseDeck(MediaPlayer mp) {
         if (mp == null)
             return;
+        try {
+            mp.setOnCompletionListener(null);
+            mp.setOnErrorListener(null);
+        } catch (Exception ignored) {
+        }
         try {
             if (mp.isPlaying())
                 mp.stop();
@@ -425,20 +450,7 @@ final class SoundEngine {
                 MediaPlayer mp = createDeck();
                 if (mp == null)
                     return;
-                bgmDurationMs = Math.max(0, mp.getDuration());
-                if (bgmDurationMs < 6000)
-                    mp.setLooping(true);
-                else
-                    mp.setOnCompletionListener(done -> {
-                        if (done == bgm && !released && foreground && bgmEnabled() && !crossfading) {
-                            try {
-                                done.seekTo(0);
-                                done.start();
-                                scheduleCrossfadeCheck();
-                            } catch (Exception ignored) {
-                            }
-                        }
-                    });
+                attachCompletionListener(mp);
                 currentGain = 0f;
                 bgm = mp;
             }
@@ -461,6 +473,7 @@ final class SoundEngine {
             bgmDurationMs = Math.max(0, mp.getDuration());
             if (bgmDurationMs < 6000) {
                 mp.setLooping(true);
+                mp.setOnCompletionListener(null);
             } else {
                 mp.setLooping(false);
                 mp.setOnCompletionListener(done -> {
@@ -468,7 +481,7 @@ final class SoundEngine {
                         try {
                             done.seekTo(0);
                             done.start();
-                            scheduleCrossfadeCheck();
+                            scheduleDelayedCrossfadeAfterSeek();
                         } catch (Exception ignored) {
                         }
                     }
@@ -480,6 +493,7 @@ final class SoundEngine {
 
     private void pauseBgm(boolean releaseFocus) {
         ui.removeCallbacks(fadeTick);
+        fading = false;
         ui.removeCallbacks(crossfadeWatch);
         ui.removeCallbacks(crossfadeTick);
         if (crossfading && bgmNext != null) {
@@ -499,15 +513,19 @@ final class SoundEngine {
             } catch (Exception ignored) {
             }
         }
-        if (releaseFocus)
+        if (releaseFocus) {
+            ducked = false;
             abandonFocus();
+        }
     }
 
     private void stopBgm() {
         ui.removeCallbacks(fadeTick);
+        fading = false;
         ui.removeCallbacks(crossfadeWatch);
         ui.removeCallbacks(crossfadeTick);
         crossfading = false;
+        ducked = false;
         releaseDeck(bgmNext);
         bgmNext = null;
         releaseDeck(bgm);
@@ -521,8 +539,10 @@ final class SoundEngine {
     private long fadeBeginMs, fadeDurationMs;
     private final Runnable fadeTick = new Runnable() {
         public void run() {
-            if (released || bgm == null)
+            if (released || bgm == null) {
+                fading = false;
                 return;
+            }
             long dt = SystemClock.uptimeMillis() - fadeBeginMs;
             float t = fadeDurationMs <= 0 ? 1f : Math.min(1f, dt / (float) fadeDurationMs);
             currentGain = fadeStart + (fadeEnd - fadeStart) * t;
@@ -530,11 +550,15 @@ final class SoundEngine {
                 try {
                     bgm.setVolume(currentGain, currentGain);
                 } catch (Exception ignored) {
+                    fading = false;
                     return;
                 }
             }
-            if (t < 1f)
+            if (t < 1f) {
                 ui.postDelayed(this, 24);
+            } else {
+                fading = false;
+            }
         }
     };
 
@@ -544,6 +568,7 @@ final class SoundEngine {
         fadeEnd = goal;
         fadeBeginMs = SystemClock.uptimeMillis();
         fadeDurationMs = ms;
+        fading = ms > 0;
         ui.post(fadeTick);
     }
 

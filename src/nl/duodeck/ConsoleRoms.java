@@ -44,7 +44,8 @@ final class ConsoleRoms {
         p.put("sega-saturn", "Saturn");
         p.put("sega-dreamcast", "DC");
         p.put("mame", "MAME");
-        p.put("new-geo", "NeoGeo");
+        p.put("new-geo", "NeoGeo"); // ConsoleROMs's live URL is literally /roms/new-geo
+        p.put("neo-geo", "NeoGeo"); // Parse alias in case ConsoleROMs ever adds /roms/neo-geo
         p.put("neo-geo-pocket", "NGP");
         p.put("turbografx16", "PCE");
         p.put("atari-2600", "A2600");
@@ -178,6 +179,8 @@ final class ConsoleRoms {
 
     static List<Game> fetch(Net net, String query, String scope, int page) throws Exception {
         String q = BlueRoms.query(query);
+        if (q.isEmpty() && query != null && !query.trim().isEmpty())
+            return Collections.emptyList();
         String url;
         if (!q.isEmpty()) {
             url = BASE + "/search?search_term_string=" + enc(q);
@@ -197,6 +200,8 @@ final class ConsoleRoms {
     static List<Game> browseMany(Net net, String query, List<String> targets, int page, ExecutorService pool)
             throws Exception {
         String q = BlueRoms.query(query);
+        if (q.isEmpty() && query != null && !query.trim().isEmpty())
+            return Collections.emptyList();
         if (!q.isEmpty()) {
             List<Game> hits = fetch(net, q, null, 1);
             if (targets != null && !targets.isEmpty()) {
@@ -220,23 +225,26 @@ final class ConsoleRoms {
         if (pick.isEmpty())
             return Collections.emptyList();
         List<List<Game>> buckets = new ArrayList<>();
-        if (pool != null && pick.size() > 1) {
+        int ok = 0;
+        Exception firstErr = null;
+        if (pool != null && !pool.isShutdown() && pick.size() > 1) {
             List<Future<List<Game>>> futs = new ArrayList<>();
             for (String sys : pick)
-                futs.add(pool.submit(() -> {
-                    try {
-                        return fetch(net, "", sys, page);
-                    } catch (Exception ignored) {
-                        return Collections.emptyList();
-                    }
-                }));
+                futs.add(pool.submit(() -> fetch(net, "", sys, page)));
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(16);
             for (Future<List<Game>> f : futs) {
                 try {
                     long rem = Math.max(1L, deadline - System.nanoTime());
                     buckets.add(f.get(rem, TimeUnit.NANOSECONDS));
-                } catch (Exception ignored) {
+                    ok++;
+                } catch (ExecutionException ee) {
+                    if (firstErr == null)
+                        firstErr = ee.getCause() instanceof Exception ? (Exception) ee.getCause() : ee;
+                    buckets.add(Collections.emptyList());
+                } catch (Exception e) {
                     f.cancel(true);
+                    if (firstErr == null)
+                        firstErr = e;
                     buckets.add(Collections.emptyList());
                 }
             }
@@ -244,11 +252,16 @@ final class ConsoleRoms {
             for (String sys : pick) {
                 try {
                     buckets.add(fetch(net, "", sys, page));
-                } catch (Exception ignored) {
+                    ok++;
+                } catch (Exception e) {
+                    if (firstErr == null)
+                        firstErr = e;
                     buckets.add(Collections.emptyList());
                 }
             }
         }
+        if (ok == 0 && firstErr != null)
+            throw firstErr;
         List<Game> merged = new ArrayList<>();
         for (int idx = 0; merged.size() < MAX_RESULTS; idx++) {
             boolean any = false;

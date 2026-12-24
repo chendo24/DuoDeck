@@ -68,8 +68,9 @@ final class MediaLightbox {
         Bitmap direct = Media.get(g);
         if (gallery.isEmpty() && direct == null)
             return false;
+        Bitmap fb = gallery.isEmpty() || (g.picture != null && g.picture.equals(gallery.get(0))) ? direct : null;
         m.playSfx(SoundEngine.OPEN);
-        open(m, gallery, 0, displayTitle(g), direct);
+        open(m, gallery, 0, displayTitle(g), fb);
         return true;
     }
 
@@ -389,7 +390,7 @@ final class MediaLightbox {
                 dragging = false;
                 float threshold = stage.getWidth() * 0.16f;
                 if (action == MotionEvent.ACTION_UP && (Math.abs(dragX) > threshold || Math.abs(vx) > dp(420))) {
-                    int dir = (dragX < 0 || (Math.abs(dragX) < threshold && vx < 0)) ? 1 : -1;
+                    int dir = (Math.abs(dragX) >= threshold ? dragX < 0 : vx < 0) ? 1 : -1;
                     step(dir);
                 } else {
                     photoView.animate().translationX(0f).alpha(1f).scaleX(1f).scaleY(1f)
@@ -494,7 +495,7 @@ final class MediaLightbox {
                 photoView.setImageBitmap(null);
                 spinnerWrap.setVisibility(View.VISIBLE);
             }
-            Media.loadUrl(m, u, () -> {
+            boolean started = Media.loadUrl(m, u, () -> {
                 if (active == this && index < urls.size() && u.equals(urls.get(index))) {
                     Bitmap loaded = Media.getUrl(u);
                     spinnerWrap.setVisibility(View.GONE);
@@ -507,6 +508,11 @@ final class MediaLightbox {
                     }
                 }
             });
+            if (!started) {
+                spinnerWrap.setVisibility(View.GONE);
+                if (fallback != null && index == 0)
+                    applyBitmap(fallback, 0);
+            }
         }
     }
 

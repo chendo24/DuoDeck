@@ -72,7 +72,8 @@ final class Files {
         boolean zip = n >= 4 && bytes[0] == 'P' && bytes[1] == 'K' && bytes[2] == 3 && bytes[3] == 4;
         boolean seven = n >= 6 && bytes[0] == 55 && bytes[1] == 122 && bytes[2] == (byte) 188
                 && bytes[3] == (byte) 175 && bytes[4] == 39 && bytes[5] == 28;
-        require(zip == suffix.endsWith(".zip") && seven == suffix.endsWith(".7z"),
+        boolean zipContainer = suffix.endsWith(".zip") || suffix.endsWith(".vpk") || suffix.endsWith(".arduboy");
+        require(zip == zipContainer && seven == suffix.endsWith(".7z"),
                 "Onverwacht archief of beschadigd bestand.");
     }
     static void copy(Reply reply, long expected, OutputStream out, Progress progress, String name)

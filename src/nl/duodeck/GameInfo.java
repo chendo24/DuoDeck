@@ -80,6 +80,8 @@ final class GameInfo {
     LinearLayout duoQuickRow;
     final List<View> duoQuickViews = new ArrayList<>();
     LinearLayout soloBody;
+    View soloPageRoot, soloFavBtn;
+    TextView soloBackBtn;
 
     GameInfo(Main owner, Store st) {
         m = owner;
@@ -211,6 +213,7 @@ final class GameInfo {
     }
 
     private void show() {
+        m.store = store;
         collectMediaAndCards();
         if (details() == null && game() != null && game().blue != null && !game().offline)
             store.loadBlueDetails();
@@ -268,6 +271,8 @@ final class GameInfo {
         collectMediaAndCards();
         rebuildDuoPanelContent();
         rebuildSoloContent();
+        if (soloFavBtn != null)
+            soloFavBtn.invalidate();
         redrawTop();
     }
 
@@ -438,6 +443,13 @@ final class GameInfo {
                 Motion.pressable(cell, .94f);
                 cell.setOnClickListener(v -> {
                     boolean alreadySelected = (focusZone == 0 && photoIndex == pos);
+                    if (m.second != null && m.second.getChildAt(0) instanceof Remote) {
+                        Remote rem = (Remote) m.second.getChildAt(0);
+                        if (rem.buttonFocus >= 0) {
+                            rem.buttonFocus = -1;
+                            rem.focus();
+                        }
+                    }
                     focusZone = 0;
                     selectPhoto(pos, true);
                     if (alreadySelected)
@@ -485,8 +497,16 @@ final class GameInfo {
         descView.setTextColor(ink);
         descView.setMaxLines(filesLine.isEmpty() ? 4 : 3);
         descView.setEllipsize(TextUtils.TruncateAt.END);
+        String emuTip = d != null && !d.emulator.isEmpty() ? "Emulator-tip: " + d.emulator : "";
+        String mapInfo = "Map: " + Systems.folder(store.base.system) + "  ·  "
+                + (Systems.keep(m.prefs, store.base.system) ? "Archief bewaren" : "Automatisch uitpakken");
         if (!desc.isEmpty()) {
-            descView.setText(desc);
+            StringBuilder full = new StringBuilder(desc);
+            if (!emuTip.isEmpty())
+                full.append('\n').append(emuTip);
+            else
+                full.append('\n').append(mapInfo);
+            descView.setText(full.toString());
         } else if (store.blueLoading) {
             descView.setText("Uitgebreide spelgegevens, screenshots en archiefinhoud worden opgehaald…");
             descView.setTextColor(soft);
@@ -497,9 +517,7 @@ final class GameInfo {
                 fallback.append("  ·  Regio: ").append(g.region);
             if (g != null && !g.language.equals("—") && !g.language.isEmpty())
                 fallback.append("  ·  Talen: ").append(g.language);
-            fallback.append("\nMap: ").append(Systems.path(m.prefs, store.base.system))
-                    .append("  ·  ").append(Systems.keep(m.prefs, store.base.system)
-                            ? "Archief bewaren" : "Automatisch uitpakken");
+            fallback.append('\n').append(!emuTip.isEmpty() ? emuTip : mapInfo);
             descView.setText(fallback.toString());
         }
         infoBox.addView(descView, new LinearLayout.LayoutParams(-1, -2));
@@ -539,7 +557,7 @@ final class GameInfo {
                 LinearLayout tile = new LinearLayout(ctx);
                 tile.setOrientation(LinearLayout.HORIZONTAL);
                 tile.setGravity(Gravity.CENTER_VERTICAL);
-                tile.setPadding(dp(ctx, 8), dp(ctx, 6), dp(ctx, 8), dp(ctx, 6));
+                tile.setPadding(dp(ctx, 8), dp(ctx, 5), dp(ctx, 8), dp(ctx, 5));
 
                 View thumb = new View(ctx) {
                     protected void onDraw(Canvas c) {
@@ -571,8 +589,9 @@ final class GameInfo {
                 TextView t1 = new TextView(ctx);
                 t1.setText(qc.title);
                 t1.setTypeface(black);
-                t1.setTextSize(11.8f);
+                t1.setTextSize(11.6f);
                 t1.setTextColor(ink);
+                t1.setIncludeFontPadding(false);
                 t1.setSingleLine(true);
                 t1.setEllipsize(TextUtils.TruncateAt.END);
                 copy.addView(t1, -1, -2);
@@ -583,18 +602,26 @@ final class GameInfo {
                 t2.setTextColor(soft);
                 t2.setSingleLine(true);
                 t2.setEllipsize(TextUtils.TruncateAt.END);
+                t2.setPadding(0, dp(ctx, 1), 0, dp(ctx, 1));
                 copy.addView(t2, -1, -2);
                 tile.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
 
                 tile.setSoundEffectsEnabled(false);
                 Motion.pressable(tile, .95f);
                 tile.setOnClickListener(v -> {
+                    if (m.second != null && m.second.getChildAt(0) instanceof Remote) {
+                        Remote rem = (Remote) m.second.getChildAt(0);
+                        if (rem.buttonFocus >= 0) {
+                            rem.buttonFocus = -1;
+                            rem.focus();
+                        }
+                    }
                     focusZone = 1;
                     cardIndex = idx;
                     updateDuoFocusVisuals();
                     qc.action.run();
                 });
-                LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, dp(ctx, 48), 1);
+                LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, dp(ctx, 54), 1);
                 if (i > 0)
                     tlp.leftMargin = dp(ctx, 6);
                 duoQuickRow.addView(tile, tlp);
@@ -935,8 +962,15 @@ final class GameInfo {
     // -------------------------------------------------------------------------
 
     void mountSoloFullScreen() {
-        if (soloFullScreenMounted || dialog == null || dialog.getWindow() == null)
+        if (dialog == null || dialog.getWindow() == null)
             return;
+        if (soloFullScreenMounted) {
+            Window w = dialog.getWindow();
+            w.setBackgroundDrawableResource(android.R.color.transparent);
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            Main.fullscreen(w);
+            return;
+        }
         ViewGroup content = dialog.findViewById(android.R.id.content);
         if (content == null || soloBody == null || !(soloBody.getParent() instanceof ScrollView))
             return;
@@ -999,7 +1033,7 @@ final class GameInfo {
         titles.addView(heading, -1, -2);
         head.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
 
-        View favBtn = new View(m) {
+        soloFavBtn = new View(m) {
             @Override
             protected void onDraw(Canvas c) {
                 boolean starred = m.stars.contains(store.base.key());
@@ -1007,16 +1041,17 @@ final class GameInfo {
                         Math.min(getWidth(), getHeight()) * .54f, starred ? 0xffff4554 : WHITE);
             }
         };
-        favBtn.setBackground(ui.shape(0x26ffffff, 14, 0x44ffffff));
-        favBtn.setSoundEffectsEnabled(false);
-        Motion.pressable(favBtn, .92f);
-        favBtn.setOnClickListener(v -> {
-            toggleFavorite();
-            v.invalidate();
-        });
+        android.graphics.drawable.StateListDrawable favBg = new android.graphics.drawable.StateListDrawable();
+        favBg.addState(new int[] {android.R.attr.state_focused}, ui.shape(0x44ffffff, 14, WHITE));
+        favBg.addState(new int[] {android.R.attr.state_pressed}, ui.shape(0x44ffffff, 14, WHITE));
+        favBg.addState(new int[0], ui.shape(0x26ffffff, 14, 0x44ffffff));
+        soloFavBtn.setBackground(favBg);
+        soloFavBtn.setSoundEffectsEnabled(false);
+        Motion.pressable(soloFavBtn, .92f);
+        soloFavBtn.setOnClickListener(v -> toggleFavorite());
         LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(dp(m, 44), dp(m, 44));
         flp.leftMargin = dp(m, 10);
-        head.addView(favBtn, flp);
+        head.addView(soloFavBtn, flp);
         page.addView(head, new LinearLayout.LayoutParams(-1, -2));
 
         // 2. Full-Height Scrollable Content (weight = 1 -> NEVER clips bottom footer!)
@@ -1028,25 +1063,41 @@ final class GameInfo {
         // 3. Clean Full-Width Thumb-Reach Footer Bar
         LinearLayout foot = ui.line(false);
         foot.setPadding(dp(m, 16), dp(m, 10), dp(m, 16), dp(m, 10));
-        TextView backBtn = ui.label((m.controls.pad ? "B   " : "‹   ") + "Terug", black, 15, ink);
-        backBtn.setGravity(Gravity.CENTER);
-        backBtn.setBackground(ui.choices(false));
-        backBtn.setMinHeight(dp(m, 48));
-        backBtn.setSoundEffectsEnabled(false);
-        Motion.pressable(backBtn, .96f);
-        backBtn.setOnClickListener(v -> {
+        soloBackBtn = ui.label((m.controls.pad ? "B   " : "‹   ") + "Terug", black, 15, ink);
+        soloBackBtn.setGravity(Gravity.CENTER);
+        soloBackBtn.setBackground(ui.choices(false));
+        soloBackBtn.setMinHeight(dp(m, 48));
+        soloBackBtn.setSoundEffectsEnabled(false);
+        Motion.pressable(soloBackBtn, .96f);
+        soloBackBtn.setOnClickListener(v -> {
             if (dialog != null && dialog.isShowing())
                 dialog.cancel();
         });
-        foot.addView(backBtn, new LinearLayout.LayoutParams(-1, dp(m, 48)));
+        foot.addView(soloBackBtn, new LinearLayout.LayoutParams(-1, dp(m, 48)));
         page.addView(foot, new LinearLayout.LayoutParams(-1, dp(m, 68)));
 
+        soloPageRoot = page;
         content.addView(page, new FrameLayout.LayoutParams(-1, -1));
         Motion.noFocusHighlight(page);
         Window w = dialog.getWindow();
         w.setBackgroundDrawableResource(android.R.color.transparent);
         w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         Main.fullscreen(w);
+    }
+
+    void refreshSoloTheme() {
+        if (!soloFullScreenMounted || dialog == null || !dialog.isShowing())
+            return;
+        if (soloBackBtn != null) {
+            soloBackBtn.setTextColor(ink);
+            soloBackBtn.setBackground(m.sheets.choices(false));
+        }
+        if (soloFavBtn != null)
+            soloFavBtn.invalidate();
+        rebuildSoloContent();
+        if (soloPageRoot != null)
+            soloPageRoot.invalidate();
+        mountSoloFullScreen();
     }
 
     private View buildSoloContainer() {
@@ -1083,7 +1134,13 @@ final class GameInfo {
                 final int pos = i;
                 final Photo p = photos.get(i);
                 FrameLayout f = new FrameLayout(m);
-                f.setBackground(round(m, night ? 0xff0d1322 : 0xff161c2a, 12, border, 1f));
+                android.graphics.drawable.StateListDrawable fBg = new android.graphics.drawable.StateListDrawable();
+                fBg.addState(new int[] {android.R.attr.state_focused},
+                        round(m, night ? 0xff0d1322 : 0xff161c2a, 12, tint, 2.5f));
+                fBg.addState(new int[0],
+                        round(m, night ? 0xff0d1322 : 0xff161c2a, 12, border, 1f));
+                f.setBackground(fBg);
+                f.setPadding(dp(m, 2), dp(m, 2), dp(m, 2), dp(m, 2));
                 f.setOutlineProvider(new ViewOutlineProvider() {
                     @Override
                     public void getOutline(View view, Outline outline) {

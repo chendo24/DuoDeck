@@ -10,6 +10,7 @@ final class ContextCard extends View {
     final Main m;
     final AlertDialog d;
     final Showcase.HitMap hits = new Showcase.HitMap();
+    final ListView observedList;
     float lastScale = 1f;
     float downX, downY;
 
@@ -21,14 +22,30 @@ final class ContextCard extends View {
         setFocusable(false);
         setDefaultFocusHighlightEnabled(false);
         ListView list = d.getListView();
-        if (list != null && m.swapped)
+        if (list != null && m.swapped) {
+            observedList = list;
             list.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
                 public void onNothingSelected(android.widget.AdapterView<?> a) {
                 }
                 public void onItemSelected(android.widget.AdapterView<?> a, View child, int n, long id) {
+                    if (m.current == d && n >= 0) {
+                        m.option = n;
+                        if (m.nav.page != null)
+                            m.nav.page.row = n;
+                    }
                     invalidate();
                 }
             });
+        } else {
+            observedList = null;
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        if (observedList != null)
+            observedList.setOnItemSelectedListener(null);
+        super.onDetachedFromWindow();
     }
 
     @Override
@@ -77,7 +94,7 @@ final class ContextCard extends View {
     }
 
     protected void onDraw(Canvas c) {
-        if (m.current != d)
+        if (m.current != d || getWidth() <= 0 || getHeight() <= 0)
             return;
         float scale = Math.min(getWidth() / 630f, getHeight() / 355f), w = getWidth() / scale,
               h = getHeight() / scale;
@@ -85,7 +102,7 @@ final class ContextCard extends View {
         c.scale(scale, scale);
         ListView list = d.getListView();
         int n = list != null && list.getSelectedItemPosition() >= 0 ? list.getSelectedItemPosition()
-                                                                    : m.option;
+                                                                    : Math.max(0, m.option);
         if (m.gameInfoMgr != null && m.gameInfoMgr.visible()) {
             hits.clear();
             m.gameInfoMgr.drawTopCard(c, w, h);
@@ -98,11 +115,11 @@ final class ContextCard extends View {
         }
         if (m.downloadsMgr != null && m.downloadsMgr.visible()) {
             hits.clear();
-            m.downloadsMgr.drawTopCard(c, w, h, n);
+            m.downloadsMgr.drawTopCard(c, w, h, n, hits);
             return;
         }
-        String[] parts = (list == null || n >= list.getCount() ? "" : list.getItemAtPosition(n).toString())
-                                 .split("\n", 2);
+        Object itemObj = list == null || n < 0 || n >= list.getCount() ? null : list.getItemAtPosition(n);
+        String[] parts = (itemObj == null ? "" : itemObj.toString()).split("\n", 2);
         Catalog.Game game = m.currentGame;
         if (game != null) {
             if (m.versions != null && n < m.versions.size())
