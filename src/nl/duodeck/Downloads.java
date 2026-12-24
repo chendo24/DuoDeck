@@ -1273,7 +1273,8 @@ final class Downloads {
             if (groep == 2 && b.stand == BiebBaan.WACHT && !"wifi".equals(b.prent))
                 text(c, "" + e.queuePos, n.centerX(), n.centerY() + 2, 24, 30, inkt, display, true);
             else
-                Papier.prent(c, b.prent, n.centerX(), n.centerY() + 2, 20, inkt, Scene.mix(inkt, vul, .35f), Scene.mix(inkt, vul, .7f));
+                Papier.prent(c, b.prent, n.centerX(), n.centerY() + 2, 20, inkt,
+                        "info".equals(b.prent) ? Papier.op(inkt) : Scene.mix(inkt, vul, .35f), Scene.mix(inkt, vul, .7f));
             if (e.resolved != null)
                 Doos.teken(c, e.resolved, Media.get(e.resolved), k.left + 70, k.bottom - px * 2.5f, 38, k.height() - 11, Doos.DRAAI, Doos.KANTEL, 1, false);
             float x = k.left + 98;
