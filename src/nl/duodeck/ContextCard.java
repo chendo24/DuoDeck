@@ -347,6 +347,8 @@ final class ContextCard extends View {
                     : k.startsWith("Formaten") ? "Welke bestanden DuoShop herkent en in welke map ze komen."
                     : k.startsWith("Eigen map los") ? "De console gebruikt daarna weer je hoofdmap." : "";
         switch (t) {
+            case "Archief":
+                return "Hier zitten meer spellen in. Kies het spel dat je wilt; de rest wordt niet uitgepakt.";
             case "Systemen":
             case "Systeemmappen":
             case "Kies systeem":

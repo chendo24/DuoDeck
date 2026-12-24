@@ -68,8 +68,10 @@ final class MediaLightbox {
                 if (!gallery.contains(c))
                     gallery.add(c);
         }
-        if (g.picture != null && !g.picture.isEmpty() && !gallery.contains(g.picture))
+        if (g.picture != null && !g.picture.isEmpty()) {
+            gallery.remove(g.picture);
             gallery.add(0, g.picture);
+        }
         Bitmap direct = Media.get(g);
         if (gallery.isEmpty() && direct == null)
             return false;

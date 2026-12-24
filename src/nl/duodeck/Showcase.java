@@ -80,7 +80,7 @@ final class Showcase {
         boolean hasRoot = m.prefs.contains("map." + Systems.ROOT);
         float right = w - 14, cy = 25, h = 23, left = KANT;
         if (section != null && !section.isEmpty())
-            left += Papier.etiket(c, "tas", section, KANT, cy, h, Papier.strook, Papier.strookTekst, w * .42f) + 8;
+            left += Papier.etiket(c, section.startsWith("Downloads") ? "download" : "tas", section, KANT, cy, h, Papier.strook, Papier.strookTekst, w * .42f) + 8;
         else
             left = w * .40f;
         // the open work page of this game has these as buttons and notes of its own
@@ -598,6 +598,9 @@ final class Showcase {
                 gallery.add(hits.coverUrl);
             if (g.blue != null && g.blue.details != null && !g.blue.details.screenshots.isEmpty())
                 gallery.addAll(g.blue.details.screenshots);
+            // first what was tapped: the source may start with the back or the disc
+            if (g.picture != null && gallery.remove(g.picture))
+                gallery.add(0, g.picture);
             Bitmap direct = Media.get(g);
             if (!gallery.isEmpty() || direct != null) {
                 openLightbox(m, gallery, 0, displayTitle(g), direct);
