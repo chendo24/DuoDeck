@@ -2335,7 +2335,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             downloads();
             return;
         }
-        if (errors.isEmpty()) {
+        // a tap opens what the line says: a message goes before a source that is offline
+        if (errors.isEmpty() || !notice.isEmpty()) {
             if (!notice.isEmpty())
                 show(dialog("Melding").setMessage(notice), false);
             else if (pending == 0)
