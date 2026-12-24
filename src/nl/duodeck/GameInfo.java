@@ -1485,6 +1485,11 @@ final class GameInfo {
                     toonSoloFoto(false);
                     openLightbox();
                 });
+                // back up at the photos their heading comes along
+                f.setOnFocusChangeListener((v, in) -> {
+                    if (in && soloBody.getParent() instanceof ScrollView)
+                        soloBody.post(() -> ((ScrollView) soloBody.getParent()).smoothScrollTo(0, 0));
+                });
                 strip.addView(f, new LinearLayout.LayoutParams(dp(m, photos.get(i).cover ? laag ? 92 : 112 : laag ? 146 : 184), -1));
                 soloShotViews.add(f);
             }
