@@ -1360,7 +1360,11 @@ final class Downloads {
             r = new RectF(k.left + rand, k.top, k.right - rand + 3, k.bottom);
         }
         float x = r.left + pb, cy = r.centerY();
-        if (!kaart && !p.isEmpty() && pb + BiebRij.breed(b.snel.isEmpty() ? b.groot : b.snel, maat, b.snel.isEmpty() ? bold : body) > r.width()) {
+        String langst = b.snel.isEmpty() ? b.groot : b.snel;
+        // letters on whole screen pixels turn out a little wider than they measure
+        float over = (r.width() - pb) * .96f;
+        while (!kaart && !fout && maat > 13 && BiebRij.breed(langst, maat, b.snel.isEmpty() ? bold : body) > over) maat -= .5f;
+        if (!kaart && !p.isEmpty() && BiebRij.breed(langst, maat, b.snel.isEmpty() ? bold : body) > over) {
             // a narrow page: the percentage first, the speed on a line of its own
             boolean kort = b.snel.isEmpty();
             float klein = 13.5f, een = r.top + r.height() * .30f, twee = r.top + r.height() * .80f;
