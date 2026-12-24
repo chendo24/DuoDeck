@@ -1,6 +1,6 @@
-DuoShop 0.8.0.1   •   Android en Retroid Pocket Duo
+DuoShop 0.8.0.2   •   Android en Retroid Pocket Duo
 
-Installeer dist/DuoShop.apk over je bestaande versie (versionCode 33 met
+Installeer dist/DuoShop.apk over je bestaande versie (versionCode 34 met
 dezelfde persoonlijke ondertekeningssleutel behoudt al je mappen,
 koppelingen en favorieten). Via Instellingen > Updates > Controleren op
 updates werk je ook direct vanuit de app bij naar de nieuwste versie.
@@ -11,18 +11,14 @@ met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
 de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
 Of kopieer dist/DuoShop.apk via USB naar Downloads en open hem.
 
-Nieuw in 0.8.0.1
-- BIOS-sectie volledig verwijderd voor een schonere, snellere UI.
-- Back-up & herstel: exporteer/importeer favorieten en voorkeuren naar een
-  lokaal JSON-bestand zonder API-sleutels, tokens of map-URI's.
-- Bibliotheek opslagtools (sorteer op console/grootte/A-Z/nieuwste + GB per
-  console) en opslagwaarschuwing voor het downloaden (ook op microSD).
-- Automatische multi-disc .m3u-afspeellijsten bij CD/DVD-spellen en 1-tik
-  knop in Bibliotheek.
-- Pauzeren/Hervatten van directe downloads, wachtrij-prioriteit en optie
-  Alleen via Wi-Fi onder Instellingen > Downloadmethode.
-- Regio-voorkeur (USA/Europa/Japan) & regio-filter, recente zoekchips,
-  Verras me! en directe-download badge (bliksem) + filter.
+Nieuw in 0.8.0.2
+- Bliksem-badge verwijderd van spelkaarten en -rijen voor een rustigere UI
+  met volledige ruimte voor platformnamen (filter Alleen directe downloads
+  blijft beschikbaar onder Filter).
+- BIOS-sectie volledig verwijderd; Back-up & herstel, Bibliotheek
+  opslagtools, multi-disc .m3u, Pauzeren/Hervatten, wachtrij-prioriteit,
+  Alleen via Wi-Fi, Regio-voorkeur/-filter, recente zoekchips en Verras me!
+  blijven allemaal aanwezig.
 
 Aan de slag
 1. Kies je ROMs-map: DuoShop maakt ontbrekende consolemappen automatisch

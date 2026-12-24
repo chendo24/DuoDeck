@@ -325,7 +325,7 @@ final class TouchShelf extends GridView {
             c.scale(host.scale, host.scale);
             layout.card(c, g, getWidth() / (2 * host.scale), getHeight() / (2 * host.scale),
                     m.controls.keys && m.focus < 0 && m.topFocus < 0 && m.index == position,
-                    group.available(), Main.hasDirectOffer(group));
+                    group.available());
             if (Motion.enabled() && (Media.alpha(g) < 255 || Media.loading(g)))
                 postInvalidateOnAnimation();
         }

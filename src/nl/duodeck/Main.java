@@ -1941,7 +1941,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         opts.add("Regio   ·   " + RegionPref.FILTER_LABELS[Math.max(0, Math.min(3, regionFilter))]
                 + "\nFilter spellen op USA, Europa of Japan");
         acts.add(this::regionFilterMenu);
-        opts.add("Alleen directe downloads (⚡)   ·   " + (directOnly ? "Aan" : "Uit")
+        opts.add("Alleen directe downloads   ·   " + (directOnly ? "Aan" : "Uit")
                 + "\nToon alleen spellen via directe Turbo HTTPS-bronnen");
         acts.add(() -> {
             directOnly = !directOnly;

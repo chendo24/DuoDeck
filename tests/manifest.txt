@@ -1,4 +1,4 @@
-﻿package: name='nl.duodeck' versionCode='33' versionName='0.8.0.1' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+﻿package: name='nl.duodeck' versionCode='34' versionName='0.8.0.2' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
 minSdkVersion:'30'
 targetSdkVersion:'36'
 uses-permission: name='android.permission.INTERNET'

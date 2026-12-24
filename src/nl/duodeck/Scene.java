@@ -807,23 +807,7 @@ final class Scene {
         icon(c, "grid", box.left + half * .5f, box.centerY(), iconS, mix(activeFg, idleFg, t));
         icon(c, "list", box.left + half * 1.5f, box.centerY(), iconS, mix(idleFg, activeFg, t));
     }
-    /** Crisp white vector lightning bolt (never relies on missing font glyphs or color emoji fallback). */
-    static void boltIcon(Canvas c, float cx, float cy, float size, int color) {
-        float s = size * 0.5f;
-        Path p = new Path();
-        p.moveTo(cx + s * 0.14f, cy - s * 0.92f);
-        p.lineTo(cx - s * 0.56f, cy + s * 0.08f);
-        p.lineTo(cx - s * 0.04f, cy + s * 0.08f);
-        p.lineTo(cx - s * 0.18f, cy + s * 0.92f);
-        p.lineTo(cx + s * 0.56f, cy - s * 0.10f);
-        p.lineTo(cx + s * 0.04f, cy - s * 0.10f);
-        p.close();
-        c.drawPath(p, fill(color));
-    }
     static void listCard(Canvas c, Main m, Game g, RectF frame, boolean hot, boolean available) {
-        listCard(c, m, g, frame, hot, available, DownloadMethod.isDirectSource(g));
-    }
-    static void listCard(Canvas c, Main m, Game g, RectF frame, boolean hot, boolean available, boolean direct) {
         float h = frame.height(), r = Math.min(12f, h * .22f);
         if (hot) {
             shadow(c, frame, r, 2.8f, night ? 0x70000000 : 0x330f172a);
@@ -917,12 +901,6 @@ final class Scene {
         text(c, code, pillR.centerX(), subY, pillH * .58f, pillW - 4, WHITE, pixel, true);
 
         float metaX = pillR.right + 7f;
-        if (direct && textX + textW - metaX > 66f) {
-            RectF zap = new RectF(metaX, subY - pillH / 2f, metaX + pillH, subY + pillH / 2f);
-            c.drawRoundRect(zap, pillH * .45f, pillH * .45f, fill(0xff0d9488));
-            boltIcon(c, zap.centerX(), subY, pillH * .66f, WHITE);
-            metaX = zap.right + 6f;
-        }
         String sz = g.bytes > 0 ? Main.size(g.bytes).replaceFirst("^[\\s·]+", "") : "";
         String sysName = !available && g.guide && m.browser.here()
                 ? g.system + " · Titellijst" : Systems.label(g.system);

@@ -1019,15 +1019,14 @@ final class DeckView extends FrameLayout {
                     settleY = y;
                     continue;
                 }
-                solo.card(c, m.rows.get(i).first(), x, y, false, m.rows.get(i).available(),
-                        Main.hasDirectOffer(m.rows.get(i)), cardW, cardH);
+                solo.card(c, m.rows.get(i).first(), x, y, false, m.rows.get(i).available(), cardW, cardH);
             }
             if (settleIdx >= 0) {
                 float sLift = 1f + (CARD_LIFT - 1f) * prevLift;
                 c.save();
                 c.scale(sLift, sLift, settleX, settleY);
                 solo.card(c, m.rows.get(settleIdx).first(), settleX, settleY, false,
-                        m.rows.get(settleIdx).available(), Main.hasDirectOffer(m.rows.get(settleIdx)), cardW, cardH);
+                        m.rows.get(settleIdx).available(), cardW, cardH);
                 c.restore();
             }
             if (hotIdx >= 0) {
@@ -1037,8 +1036,7 @@ final class DeckView extends FrameLayout {
                 c.save();
                 if (lift != 1f)
                     c.scale(lift, lift, hotX, hotY);
-                solo.card(c, hg, hotX, hotY, true, m.rows.get(hotIdx).available(),
-                        Main.hasDirectOffer(m.rows.get(hotIdx)), cardW, cardH);
+                solo.card(c, hg, hotX, hotY, true, m.rows.get(hotIdx).available(), cardW, cardH);
                 c.restore();
                 float targetLift = Motion.enabled() ? CARD_LIFT : 1f;
                 drawAnimatedFocus(c, hotX, hotY, cardW * targetLift, cardH * targetLift, r * targetLift);

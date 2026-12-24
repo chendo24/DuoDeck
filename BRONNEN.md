@@ -1,4 +1,4 @@
-# Bronnen en downloadroute (DuoShop 0.8.0.1)
+# Bronnen en downloadroute (DuoShop 0.8.0.2)
 
 ## Vijf ingebouwde ROM-bronnen (los aan/uit te zetten)
 
@@ -10,7 +10,7 @@ Onder **Instellingen › Bronnen** schakel je elke bron afzonderlijk **Aan** of 
 4. **Retrostic** (`www.retrostic.com`) — 26 consoles · Directe `downloads.retrostic.com/roms/*.zip`-links met HTTP 206 Range.
 5. **PS2 CHD** (`ps2chd.com`) — PlayStation 2 · Compacte directe `download.ps2chd.com/chdps2emu/*.chd`-bestanden (direct speelbaar).
 
-Standaard kiest DuoShop automatisch de beste bron (met weging voor je gekozen **Regio-voorkeur**) en toont die duidelijk op de downloadknop (`Direct Turbo · Via ConsoleROMs`, `Via BlueRoms`, enz.). Direct downloadbare spellen krijgen in de winkel een crisp witte bliksem-badge (`⚡`) en zijn direct te filteren via **Filter › Alleen directe downloads (`⚡`)**. Zet je **Instellingen › Bronnen › Bron kiezen bij downloaden** aan, dan doorzoekt DuoShop alle ingeschakelde bronnen parallel en toont per spel alle gevonden bronnen met bestandsgrootte.
+Standaard kiest DuoShop automatisch de beste bron (met weging voor je gekozen **Regio-voorkeur**) en toont die duidelijk op de downloadknop (`Direct Turbo · Via ConsoleROMs`, `Via BlueRoms`, enz.). Via **Filter › Alleen directe downloads** filter je desgewenst direct op spellen van directe bronnen. Zet je **Instellingen › Bronnen › Bron kiezen bij downloaden** aan, dan doorzoekt DuoShop alle ingeschakelde bronnen parallel en toont per spel alle gevonden bronnen met bestandsgrootte.
 
 ## Aanvullende titellijsten: No-Intro & Redump
 
@@ -43,4 +43,4 @@ Onder **Instellingen › Downloadmethode** kies je je standaard downloadroute, s
 
 ## App-updates
 
-`chendo24/DuoDeck` is publiek, dus **Instellingen › Updates › Controleren op updates** werkt direct zonder GitHub-token en ondersteunt volledige 4-delige versienummers (`0.8.0.1` → nieuwer). DuoShop streamt de APK direct naar schijf (zonder geheugenpiek), zoekt primair naar `DuoShop.apk` (met terugval op `DuoDeck.apk` voor oudere releases) en controleert repository-ID (`1507707308`), eigenaar (`29347681`), stabiele release-tag, exact één `release-assets.githubusercontent.com`-redirect, SHA-256 en de persoonlijke APK-ondertekening (`a68ae2e5…`).
+`chendo24/DuoDeck` is publiek, dus **Instellingen › Updates › Controleren op updates** werkt direct zonder GitHub-token en ondersteunt volledige 4-delige versienummers (`0.8.0.2` → nieuwer). DuoShop streamt de APK direct naar schijf (zonder geheugenpiek), zoekt primair naar `DuoShop.apk` (met terugval op `DuoDeck.apk` voor oudere releases) en controleert repository-ID (`1507707308`), eigenaar (`29347681`), stabiele release-tag, exact één `release-assets.githubusercontent.com`-redirect, SHA-256 en de persoonlijke APK-ondertekening (`a68ae2e5…`).

@@ -191,7 +191,7 @@ final class ContextCard extends View {
             hint = action.startsWith("Verras me") ? "Opent direct een top-beoordeeld spel dat je nog niet hebt."
                     : action.startsWith("Genre") ? "Toon alleen spellen in één gekozen genre."
                     : action.startsWith("Regio") ? "Toon alleen USA-, Europa- of Japan-uitgaven."
-                    : action.startsWith("Alleen directe") ? "Toon alleen spellen met directe Turbo HTTPS-download (⚡)."
+                    : action.startsWith("Alleen directe") ? "Toon alleen spellen met directe Turbo HTTPS-download."
                     : action.startsWith("Alleen nog niet") ? "Verbergt spellen die al in je ROM-map staan."
                     : action.startsWith("Alle filters") ? "Zet sortering en filters terug naar standaard."
                     : "Sorteert de huidige spellenlijst direct opnieuw.";

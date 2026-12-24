@@ -290,7 +290,7 @@ final class ListShelf extends ListView {
             RectF card = new RectF(6f, 4.5f, lw - 6f, lh - 4.5f);
             boolean hot = m.focus < 0 && m.topFocus < 0 && m.index == position
                     && (m.dual() || m.controls.pad || m.controls.keys);
-            listCard(c, m, g, card, hot, group.available(), Main.hasDirectOffer(group));
+            listCard(c, m, g, card, hot, group.available());
             if (Motion.enabled() && (Media.alpha(g) < 255 || Media.loading(g)))
                 postInvalidateOnAnimation();
         }

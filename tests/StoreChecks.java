@@ -307,9 +307,9 @@ final class StoreChecks {
             t.ok(m.currentTitle.startsWith("Opslag"), "global ZIP switch keeps row and location");
         } finally {
             if (had)
-                m.prefs.edit().putBoolean("unzip", old).apply();
+                m.prefs.edit().putBoolean("unzip", old).commit();
             else
-                m.prefs.edit().remove("unzip").apply();
+                m.prefs.edit().remove("unzip").commit();
         }
         back(m);
         t.awaitUi(() -> m.currentTitle.equals("Instellingen") && t.visibleRow(m, 3), "return to storage row");

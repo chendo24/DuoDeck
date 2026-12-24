@@ -1,26 +1,27 @@
-# DuoShop 0.8.0.1 voor Android en de Retroid Pocket Duo
+# DuoShop 0.8.0.2 voor Android en de Retroid Pocket Duo
 
-[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v0.8.0.1/DuoShop.apk) · [Release en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v0.8.0.1) · [Duo Rij-weergave](screenshots/onder-rij.png) · [Duo spel boven](screenshots/duo-spel-boven.png) · [Duo Store Command Deck](screenshots/duo-spel-onder.png) · [Telefoon](screenshots/telefoon.png) · [Spelpagina telefoon](screenshots/telefoon-spel.png) · [Eén scherm](screenshots/enkel.png) · [OLED-donker](screenshots/enkel-donker.png) · [Duo donker](screenshots/duo-donker.png)
+[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v0.8.0.2/DuoShop.apk) · [Release en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v0.8.0.2) · [Duo Rij-weergave](screenshots/onder-rij.png) · [Duo spel boven](screenshots/duo-spel-boven.png) · [Duo Store Command Deck](screenshots/duo-spel-onder.png) · [Telefoon](screenshots/telefoon.png) · [Spelpagina telefoon](screenshots/telefoon-spel.png) · [Eén scherm](screenshots/enkel.png) · [OLED-donker](screenshots/enkel-donker.png) · [Duo donker](screenshots/duo-donker.png)
 
 ![DuoShop op twee Android-schermen](screenshots/duo.png)
 
 [Spelpagina landschap](screenshots/spel-enkel.png) · [Schermmodus & Weergave](screenshots/schermmodus.png) · [Zichtbare platformen](screenshots/zichtbare-platformen.png) · [Instellingen boven](screenshots/instellingen-boven.png) · [Instellingen onder](screenshots/instellingen-onder.png)
 
-## Wat is er nieuw in 0.8.0.1?
+## Wat is er nieuw in 0.8.0.2?
 
+- **Rustigere spelkaarten zonder bliksem-badge**: het groene bliksem-icoontje op spelkaarten en -rijen is verwijderd zodat titels en platformnamen overal ruim en zonder verwarring staan; het filter **Alleen directe downloads** blijft gewoon beschikbaar onder **Filter (`L3`)**.
 - **Schonere UI zonder BIOS-sectie**: de BIOS-sectie is volledig verwijderd uit Bibliotheek, Instellingen en spelpagina's voor een strakkere, snellere en directere winkel- en bibliotheekervaring.
 - **Lokale Back-up & herstel (zonder geheimen)**: exporteer en importeer al je favorieten en app-instellingen als één lokaal JSON-bestand via **Instellingen › Opslag en uitpakken › Back-up & herstel** — strikt zonder API-sleutels, tokens of map-URI's.
 - **Bibliotheek opslagtools & vrije-ruimtewaarschuwing**: sorteer je **Bibliotheek** op *Console*, *Grootste eerst*, *A–Z* of *Nieuwste eerst* (via **`L3`** of sorteerrij), bekijk het GB-totaal per console en krijg vóór het downloaden direct een waarschuwing als je gekozen ROM-map (ook op microSD) bijna vol is.
 - **Automatische multi-disc `.m3u`-afspeellijsten**: maakt en werkt automatisch `<Spel (Regio)>.m3u` bij zodra een tweede disc van een CD/DVD-systeem wordt opgeslagen (o.a. PS1, PS2, PS3, Dreamcast, Saturn, GameCube, PSP, Mega-CD, 3DO), met strikte regioscheiding en een 1-tik knop **Multi-disc .m3u maken** in **Bibliotheek**.
 - **Pauzeren/Hervatten, wachtrij-prioriteit & Alleen via Wi-Fi**: pauzeer en hervat directe Turbo-downloads precies waar je gebleven was (HTTP 206 Range chunk-cursors), schuif wachtrij-items direct naar voren en zet **Instellingen › Downloadmethode › Alleen via Wi-Fi** aan zodat netwerkdownloads buiten wifi automatisch pauzeren en weer hervatten zodra wifi terug is.
 - **Regio-voorkeur & regio-filter**: stel onder **Instellingen › Bronnen › Regio-voorkeur** je voorkeur in (*Automatisch*, *USA 60Hz NTSC*, *Europa / NL PAL* of *Japan*) voor automatische regio-sortering bij spellen en spiegels, of filter direct op regio via **Filter (`L3`)**.
-- **Sneller zoeken & ontdekken**: laatste 6 recente zoekopdrachten als snelkeuze-chips in **Zoeken**, **Verras me!** in het Filter-menu, een groene bliksem-badge (`⚡`) op spellen met directe Turbo HTTPS-download en het filter **Alleen directe downloads (`⚡`)**.
+- **Sneller zoeken & ontdekken**: laatste 6 recente zoekopdrachten als snelkeuze-chips in **Zoeken**, **Verras me!** en **Alleen directe downloads** in het Filter-menu.
 
-> **Direct bijwerken:** open **Instellingen › Updates › Controleren op updates** om direct naar `0.8.0.1` bij te werken met behoud van al je mappen, favorieten en TorBox-koppeling.
+> **Direct bijwerken:** open **Instellingen › Updates › Controleren op updates** om direct naar `0.8.0.2` bij te werken met behoud van al je mappen, favorieten en TorBox-koppeling.
 
 ## Van spel naar ROM-map
 
-1. Installeer `dist/DuoShop.apk` (`versionCode 33`, dezelfde persoonlijke ondertekeningssleutel behoudt je mappen, koppelingen en favorieten).
+1. Installeer `dist/DuoShop.apk` (`versionCode 34`, dezelfde persoonlijke ondertekeningssleutel behoudt je mappen, koppelingen en favorieten).
 2. **BlueRoms**, **HexRom**, **ConsoleROMs**, **Retrostic** en **PS2 CHD** staan direct klaar als ROM-bronnen; via **Instellingen › Bronnen** schakel je elke bron naar wens **Aan** of **Uit**, kies je je **Regio-voorkeur** en bepaal je of je bij het downloaden zelf een bron wilt kiezen.
 3. Kies je voorkeur onder **Instellingen › Downloadmethode** (standaard **Automatisch** — **Direct Turbo HTTPS** werkt meteen zonder account!, optioneel **Alleen via Wi-Fi**) of koppel optioneel **TorBox** in één scherm onder **Instellingen › TorBox**.
 4. Kies eenmalig je `ROMs`-hoofdmap. Is de map nog leeg, dan maakt DuoShop met één tik alle benodigde consolemappen automatisch aan en herkent direct welke ROM's je al hebt (beheer je spellen daarna in **Bibliotheek** met opslagoverzicht, multi-disc `.m3u` en veilig verwijderen).
@@ -38,7 +39,7 @@ Voor overdracht vanaf Windows pak je `dist/DuoShop-Windows.zip` uit en start je 
 | Favorieten & instellingen lokaal back-uppen of herstellen (zonder geheimen) | **Instellingen › Opslag en uitpakken › Back-up & herstel** |
 | Vanuit een lange spellenlijst direct naar de onderste balk springen | Druk op **`R3`** (`[R3] Menu` / `[R3] Lijst`) |
 | Snel zoeken met de controller (incl. recente zoekchips) | Druk op **`X`** (Retro) / **`Y`** (Xbox) op Home of tik op **`[X] 🔍`** |
-| Sorteren, op regio of directe downloads (`⚡`) filteren of een willekeurig spel kiezen | **Filter** rechtsboven (of druk op **`L3`**, inclusief **Verras me!**) |
+| Sorteren, op regio of directe downloads filteren of een willekeurig spel kiezen | **Filter** rechtsboven (of druk op **`L3`**, inclusief **Verras me!**) |
 | Downloads pauzeren/hervatten, wachtrij prioriteren of voortgang volgen | **Downloads** op de onderste balk (of `Select`, of tik op de voortgangspil bovenin) |
 | Downloadmethode of **Alleen via Wi-Fi** instellen | **Instellingen › Downloadmethode** |
 | ROM-bronnen, **Regio-voorkeur** of bronkeuze instellen | **Instellingen › Bronnen** (*BlueRoms*, *HexRom*, *ConsoleROMs*, *Retrostic*, *PS2 CHD*) |
