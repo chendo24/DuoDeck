@@ -1,6 +1,6 @@
 # Onderzoek DuoDeck
 
-## Ruitjespapier (na 0.8.0.2)
+## Versie 0.9.0.0 (ruitjespapier)
 
 - **Waarom papier**: de winkels en menu's uit de DS-tijd voelden tastbaar door dikke randen, harde schaduwen, knoppen die echt indrukken en twee schermen met elk een eigen taak. DuoShop neemt dat gevoel over met eigen vormen: schriftpapier, linialen, tabbladen, plakband en een eigen figuurtje. Er zitten geen logo's, figuren, muziek of letters van Nintendo in.
 - **Eén korrel**: `Papier.px` rekent uit hoe groot een papieren pixel is op dit scherm; randen, prenten en schaduwen vallen op hele pixels. Letters schuiven naar de dichtstbijzijnde maat waarop hun streepjes hele schermpixels zijn (`Scene.scherp`).
