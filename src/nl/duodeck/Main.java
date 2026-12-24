@@ -759,8 +759,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void disconnect() {
         screen = -1;
         second = null;
-        if (busyHandle != null && busyHandle.isDuo)
-            dismissBusy();
         if (presentation != null) {
             Presentation old = presentation;
             presentation = null;
@@ -782,6 +780,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 gameInfoMgr.mountSoloFullScreen();
             if (modeDialog != null)
                 refreshModeMenu();
+            // what is being waited for goes on, so the waiting page does too
+            if (busyHandle != null)
+                busyHandle.volg();
         }
     }
     void attach(Panel p) {
@@ -792,6 +793,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         refreshModeMenu();
         primary.rebuild();
         second.rebuild();
+        if (busyHandle != null)
+            busyHandle.volg();
     }
     void detach(Panel p) {
         if (p == panel) {
@@ -869,6 +872,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 p.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
             primary.rebuild();
             other.rebuild();
+            if (busyHandle != null)
+                busyHandle.volg();
         } catch (RuntimeException e) {
             if (presentation != null) {
                 try {

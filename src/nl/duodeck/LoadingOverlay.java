@@ -22,6 +22,7 @@ final class LoadingOverlay {
 
     static final class Handle {
         final Main m;
+        final String title, subtitle;
         final Runnable showTask;
         AlertDialog dialog;
         View companionOverlay;
@@ -29,12 +30,14 @@ final class LoadingOverlay {
 
         Handle(Main owner, String title, String subtitle, long delayMs) {
             m = owner;
+            this.title = title;
+            this.subtitle = subtitle;
             m.dismissBusy();
             m.busyHandle = this;
             showTask = () -> {
                 if (closed || Main.live != m || !m.active || m.isFinishing() || m.isDestroyed())
                     return;
-                showNow(title, subtitle);
+                showNow();
             };
             if (delayMs <= 0)
                 showTask.run();
@@ -42,7 +45,7 @@ final class LoadingOverlay {
                 m.ui.postDelayed(showTask, delayMs);
         }
 
-        private void showNow(String title, String subtitle) {
+        private void showNow() {
             try {
                 Context ctx = m;
                 boolean duo = m.dual() && m.second != null;
@@ -130,6 +133,14 @@ final class LoadingOverlay {
             }
         }
 
+        /** A second screen came or went: the same waiting page again, for the screens there are now. */
+        void volg() {
+            if (closed || dialog == null || isDuo == m.dual() && (!isDuo || companionOverlay != null && companionOverlay.getParent() == m.second))
+                return;
+            weg();
+            showNow();
+        }
+
         void dismiss() {
             if (closed)
                 return;
@@ -137,6 +148,10 @@ final class LoadingOverlay {
             m.ui.removeCallbacks(showTask);
             if (m.busyHandle == this)
                 m.busyHandle = null;
+            weg();
+        }
+
+        private void weg() {
             if (companionOverlay != null) {
                 try {
                     if (companionOverlay.getParent() instanceof ViewGroup)
