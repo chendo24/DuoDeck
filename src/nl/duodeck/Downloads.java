@@ -38,6 +38,8 @@ final class Downloads {
         final int historyIndex;
         final String methodBadge;
         Game resolved;
+        /** Why this download broke off, or empty. */
+        String fout = "";
 
         Entry(String id, String title, String system, String file, String path, String key,
                 long size, long time, boolean active, boolean queued, boolean paused, long pausedBytes,
@@ -85,6 +87,35 @@ final class Downloads {
         }
     }
 
+    /** A download that broke off. Kept until it is tried again or taken off the list; not saved. */
+    private static final class Mislukt {
+        final DownloadQueue.Entry opdracht;
+        final String reden;
+        final long tijd = System.currentTimeMillis();
+        Mislukt(DownloadQueue.Entry opdracht, String reden) {
+            this.opdracht = opdracht;
+            this.reden = reden == null || reden.isEmpty() ? "Download mislukt." : reden;
+        }
+    }
+    private static final List<Mislukt> mislukt = new ArrayList<>();
+    static void mislukt(DownloadQueue.Entry e, String reden) {
+        synchronized (mislukt) {
+            mislukt.removeIf(x -> x.opdracht.key.equals(e.key));
+            mislukt.add(0, new Mislukt(e, reden));
+            while (mislukt.size() > 5) mislukt.remove(mislukt.size() - 1);
+        }
+    }
+    static void vergeet(String key) {
+        synchronized (mislukt) {
+            mislukt.removeIf(x -> key == null || x.opdracht.key.equals(key));
+        }
+    }
+    private static List<Mislukt> misluktNu() {
+        synchronized (mislukt) {
+            return new ArrayList<>(mislukt);
+        }
+    }
+
     final Main m;
     final List<Entry> entries = new ArrayList<>();
     final List<Row> rows = new ArrayList<>();
@@ -95,10 +126,7 @@ final class Downloads {
     private String lastStructure = "";
     private static final Pattern PCT_NUM = Pattern.compile("(\\d{1,3})\\s*%");
 
-    /**
-     * Silky 60fps wall-clock progress bar that NEVER jumps back or stutters on adapter refreshes.
-     * Supports both smooth indeterminate comet glide and eased determinate fill with luminous sheen.
-     */
+    /** Progress as a filling ruler. Glides to each new value and never jumps back on a refresh. */
     static final class SmoothBar extends View {
         float displayPct = -1f;
         float targetPct = 0f;
@@ -129,68 +157,20 @@ final class Downloads {
             float w = getWidth(), h = getHeight();
             if (w <= 0f || h <= 0f)
                 return;
-            float r = h * 0.5f;
             long now = SystemClock.uptimeMillis();
-            if (lastFrameMs == 0L)
-                lastFrameMs = now;
-            float dt = Math.max(0.001f, Math.min(0.064f, (now - lastFrameMs) / 1000f));
+            if (!indeterminate)
+                displayPct = glij(displayPct, targetPct, now - lastFrameMs);
             lastFrameMs = now;
-
-            // Track
-            pill(c, 0, 0, w, h, r, button);
-
-            if (indeterminate) {
-                // Silky continuous comet wave driven strictly by global wall clock — NEVER resets!
-                float cycle = Motion.enabled() ? ((now % 1350L) / 1350f) : 0.35f;
-                float eased = (float) (0.5 - 0.5 * Math.cos(cycle * Math.PI));
-                float segW = Math.max(h * 2.5f, w * 0.34f);
-                float startX = -segW + eased * (w + segW);
-                c.save();
-                Path clip = new Path();
-                Papier.rondom(c, clip, 0, 0, w, h, r, r);
-                c.clipPath(clip);
-                Paint comet = new Paint(Paint.ANTI_ALIAS_FLAG);
-                comet.setShader(new LinearGradient(startX, 0, startX + segW, 0,
-                        new int[] {0x00ff3b4e, SEA, 0xffff808a, 0x00ff3b4e},
-                        new float[] {0f, 0.35f, 0.72f, 1f}, Shader.TileMode.CLAMP));
-                Papier.vlak(c, startX, 0, startX + segW, h, r, r, comet);
-                c.restore();
-                if (Motion.enabled())
-                    postInvalidateOnAnimation();
-                return;
-            }
-
-            // Smooth exponential interpolation toward targetPct (never jumps backwards or snaps harshly)
-            if (Motion.enabled() && Math.abs(targetPct - displayPct) > 0.15f) {
-                float k = 1f - (float) Math.exp(-dt * 9.5f);
-                displayPct += (targetPct - displayPct) * k;
-            } else {
-                displayPct = targetPct;
-            }
-
-            float fillW = Math.max(displayPct > 0.2f ? h : 0f, w * (displayPct / 100f));
-            if (fillW > 0f) {
-                c.save();
-                Path clip = new Path();
-                Papier.rondom(c, clip, 0, 0, fillW, h, r, r);
-                c.clipPath(clip);
-                c.drawRect(0, 0, fillW, h, gradient(0, 0, fillW, 0, SEA, 0xffff5c6c));
-                // Subtle gliding highlight sheen across active bar (global wall clock!)
-                if (Motion.enabled() && displayPct < 99.5f) {
-                    float sheenT = (now % 1600L) / 1600f;
-                    float sheenW = Math.max(h * 3f, w * 0.22f);
-                    float sx = -sheenW + sheenT * (fillW + sheenW * 1.4f);
-                    Paint sp = new Paint(Paint.ANTI_ALIAS_FLAG);
-                    sp.setShader(new LinearGradient(sx, 0, sx + sheenW, 0,
-                            new int[] {0x00ffffff, 0x55ffffff, 0x00ffffff},
-                            new float[] {0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
-                    c.drawRect(sx, 0, sx + sheenW, h, sp);
-                }
-                c.restore();
-            }
-            if (Motion.enabled() && (Math.abs(targetPct - displayPct) > 0.15f || displayPct < 99.5f))
-                postInvalidateOnAnimation();
+            BiebBaan.lat(c, new RectF(0, 0, w, h), indeterminate ? -1 : displayPct / 100f, Papier.accent, false);
+            if (Motion.enabled() && (indeterminate || Math.abs(targetPct - displayPct) > .15f))
+                postInvalidateDelayed(indeterminate ? 90 : 50);
         }
+    }
+    /** One step from the shown value to the real one. */
+    private static float glij(float van, float naar, long ms) {
+        if (!Motion.enabled() || van < 0 || Math.abs(naar - van) <= .15f)
+            return naar;
+        return van + (naar - van) * (1f - (float) Math.exp(-Math.max(1, Math.min(250, ms)) / 1000f * 6f));
     }
 
     int activeProgressPct() {
@@ -318,6 +298,21 @@ final class Downloads {
             entries.add(e);
         }
         List<DownloadQueue.Entry> qList = DownloadQueue.all(m);
+        for (Mislukt x : misluktNu()) {
+            DownloadQueue.Entry q = x.opdracht;
+            if (BackgroundRunner.isActiveKey(q.key) || DownloadQueue.indexOf(m, q.key) >= 0) {
+                vergeet(q.key);
+                continue;
+            }
+            Entry e = new Entry("fout:" + q.key, q.title, q.system, q.expectedFile, Systems.path(m.prefs, q.system), q.key,
+                    q.expectedBytes, x.tijd, false, false, false, 0L, 0, -1, DownloadMethod.shortBadge(q.method));
+            e.fout = x.reden;
+            Game live = resolveGame(q.key, q.title, q.system);
+            e.resolved = live != null && !live.picture.isEmpty() ? live : q.toDisplayGame();
+            if (e.resolved != null)
+                Media.load(m, e.resolved);
+            entries.add(e);
+        }
         int unpausedPos = 0;
         for (int qi = 0; qi < qList.size(); qi++) {
             DownloadQueue.Entry qj = qList.get(qi);
@@ -387,7 +382,8 @@ final class Downloads {
         for (Entry e : entries) {
             if (e.id.equals(expandedId))
                 expandedStillExists = true;
-            String sub = e.active ? activeStatusLine()
+            String sub = !e.fout.isEmpty() ? "Mislukt  ·  " + e.fout
+                    : e.active ? activeStatusLine()
                     : e.paused ? "⏸ Gepauzeerd"
                             + (e.pausedBytes > 0 ? "  ·  " + Main.size(e.pausedBytes).replaceFirst("^[\\s·]+", "") + " bewaard" : "")
                             + (e.size > 0 ? " / " + Main.size(e.size).replaceFirst("^[\\s·]+", "") : "")
@@ -398,9 +394,11 @@ final class Downloads {
                             + (e.size > 0 ? Main.size(e.size) : "")
                             + (e.path.isEmpty() ? "" : "  ·  " + e.path);
             rows.add(new Row(e, false, "toggle", e.title, sub, "sys:" + e.system,
-                    e.active ? SEA : e.paused ? 0xff2563eb : e.queued ? GOLD : OK));
+                    BiebBaan.kleur(stand(e))));
             if (e.id.equals(expandedId)) {
-                if (e.active)
+                if (!e.fout.isEmpty())
+                    addFailedActions(e);
+                else if (e.active)
                     addActiveActions(e);
                 else if (e.queued)
                     addQueuedActions(e);
@@ -413,16 +411,16 @@ final class Downloads {
         if (entries.isEmpty()) {
             rows.add(new Row(null, false, "empty", "Nog geen downloads",
                     "Kies een spel in de winkel om te downloaden.",
-                    "download", night ? 0xff283856 : 0xff475569));
+                    "download", Papier.inkt2));
         }
         int histCount = 0;
         for (Entry e : entries)
-            if (!e.active && !e.queued)
+            if (!e.active && !e.queued && e.fout.isEmpty())
                 histCount++;
         if (histCount > 0) {
             rows.add(new Row(null, false, "clear_history",
                     "Voltooide downloads wissen   ·   " + histCount,
-                    "Maakt de downloadlijst leeg — je ROM-bestanden blijven veilig staan", "info", SEA));
+                    "Maakt de downloadlijst leeg — je ROM-bestanden blijven veilig staan", "trash", Papier.MIS));
         }
         lastStructure = structureSignature();
         if (adapter != null)
@@ -445,13 +443,13 @@ final class Downloads {
             sb.append(',').append(qe.id).append(':').append(qe.paused ? 'P' : 'Q');
         sb.append('|').append(BackgroundRunner.wifiOnlyEnabled(m) && !BackgroundRunner.isWifiOrUnmetered(m) ? "W1" : "W0");
         sb.append('|').append(m.prefs.getString("historyList", "[]").length());
+        for (Mislukt x : misluktNu())
+            sb.append('!').append(x.opdracht.key).append(x.tijd);
         return sb.toString();
     }
 
     private void updateActiveInPlace() {
         String status = activeStatusLine();
-        int pct = activeProgressPct();
-        boolean indet = activeIndeterminate();
         for (int i = 0; i < rows.size(); i++) {
             Row r = rows.get(i);
             if (!r.child && r.entry != null && r.entry.active) {
@@ -459,24 +457,19 @@ final class Downloads {
                 break;
             }
         }
-        updateListInPlace(dialog != null ? dialog.getListView() : null, status, pct, indet);
+        ververs(dialog != null ? dialog.getListView() : null);
         if (m.second != null && m.second.getChildAt(0) instanceof Remote)
-            updateListInPlace(((Remote) m.second.getChildAt(0)).choices, status, pct, indet);
+            ververs(((Remote) m.second.getChildAt(0)).choices);
+        if (podium != null)
+            podium.invalidate();
         m.invalidateTop(false);
     }
 
-    private void updateListInPlace(ListView lv, String status, int pct, boolean indet) {
-        if (lv == null)
-            return;
-        for (int c = 0; c < lv.getChildCount(); c++) {
-            View child = lv.getChildAt(c);
-            View sub = child.findViewWithTag("dlSub");
-            if (sub instanceof TextView)
-                ((TextView) sub).setText(status);
-            View bar = child.findViewWithTag("dlBar");
-            if (bar instanceof SmoothBar)
-                ((SmoothBar) bar).update(pct, indet);
-        }
+    /** The running row reads its numbers while drawing, so the list never has to be rebuilt for them. */
+    private static void ververs(ListView lijst) {
+        for (int i = 0; lijst != null && i < lijst.getChildCount(); i++)
+            if (lijst.getChildAt(i) instanceof BiebRij && ((BiebRij) lijst.getChildAt(i)).levend)
+                lijst.getChildAt(i).invalidate();
     }
 
     private String activeStatusLine() {
@@ -493,39 +486,39 @@ final class Downloads {
         if (BackgroundRunner.active != null) {
             if (!BackgroundRunner.active.committing) {
                 rows.add(new Row(e, true, "pause_bg", "Pauzeren (voortgang bewaren)",
-                        "Bewaar gedownloade data en hervat later waar je was gebleven", "download", 0xffd97706));
+                        "Bewaar gedownloade data en hervat later waar je was gebleven", "pause", Papier.GOUD));
             }
             rows.add(new Row(e, true, "stop_bg", "Download stoppen",
-                    "Breekt de huidige download af (volgende in wachtrij start automatisch)", "info", SEA));
+                    "Breekt de huidige download af (volgende in wachtrij start automatisch)", "trash", Papier.MIS));
             int qn = DownloadQueue.size(m);
             if (qn > 0) {
                 rows.add(new Row(e, true, "clear_queue", "Wachtrij legen   ·   " + qn,
-                        "Verwijdert alle wachtende spellen uit de wachtrij", "info", 0xffd97706));
+                        "Verwijdert alle wachtende spellen uit de wachtrij", "list", Papier.GOUD));
             }
         } else {
             Main.Job j = m.job;
             Transfer.Task t = Transfer.current;
             if (t != null) {
                 rows.add(new Row(e, true, "stop_transfer", "Download stoppen",
-                        "Breekt de huidige overdracht veilig af", "info", SEA));
+                        "Breekt de huidige overdracht veilig af", "trash", Papier.MIS));
             } else if (j != null) {
                 if (j.ready != null && !j.running) {
                     rows.add(new Row(e, true, "resume_job",
                             j.retry ? "Opnieuw opslaan" : j.pinned() ? "Opslaan" : "Bestand kiezen",
-                            "Ga verder met opslaan op dit apparaat", "download", OK));
+                            "Ga verder met opslaan op dit apparaat", j.retry ? "refresh" : "download", Papier.GOED));
                 } else if (!j.running && j.ref != null) {
                     rows.add(new Row(e, true, "poll_job", "Status vernieuwen",
-                            "Controleer voortgang bij TorBox", "search", 0xff2563eb));
+                            "Controleer voortgang bij TorBox", "refresh", Papier.accent));
                 }
                 rows.add(new Row(e, true, "stop_job", "Lokale taak stoppen",
-                        "Stopt de taak in DuoShop (online TorBox blijft staan)", "info", SEA));
+                        "Stopt de taak in DuoShop (online TorBox blijft staan)", "trash", Papier.MIS));
             }
         }
         rows.add(new Row(e, true, "change_folder", "ROM-map wijzigen",
-                "Huidige map: " + Systems.path(m.prefs, e.system), "folder", 0xffd97706));
+                "Huidige map: " + Systems.path(m.prefs, e.system), "folder", Papier.GOUD));
         if (e.resolved != null && e.resolved.available()) {
             rows.add(new Row(e, true, "open_game", "Spelpagina openen",
-                    "Bekijk spelinfo, screenshots en uitgaven", "screen", 0xff3b4a66));
+                    "Bekijk spelinfo, screenshots en uitgaven", "tas", Papier.accent));
         }
     }
 
@@ -535,39 +528,54 @@ final class Downloads {
                     e.pausedBytes > 0
                             ? "Gaat direct verder vanaf " + Main.size(e.pausedBytes).replaceFirst("^[\\s·]+", "")
                             : "Zet dit spel weer bovenaan en hervat de download",
-                    "download", OK));
+                    "play", Papier.GOED));
         } else if (e.queuePos >= 2) {
             rows.add(new Row(e, true, "prioritize_queued", "Nu als volgende (prioriteit)",
-                    "Verplaatst dit spel naar plek #1 in de wachtrij", "download", 0xff2563eb));
+                    "Verplaatst dit spel naar plek #1 in de wachtrij", "start", Papier.accent));
         }
         rows.add(new Row(e, true, "remove_queued",
                 e.paused ? "Gepauzeerde download verwijderen" : "Uit wachtrij verwijderen",
                 e.paused ? "Verwijdert dit spel en eventuele tijdelijke data" : "Annuleert deze wachtrij-opdracht",
-                "info", SEA));
+                "trash", Papier.MIS));
         rows.add(new Row(e, true, "change_folder", "ROM-map wijzigen",
-                "Huidige map: " + Systems.path(m.prefs, e.system), "folder", 0xffd97706));
+                "Huidige map: " + Systems.path(m.prefs, e.system), "folder", Papier.GOUD));
         if (e.resolved != null) {
             rows.add(new Row(e, true, "open_game", "Spel bekijken in winkel",
-                    Systems.label(e.system), "screen", 0xff2563eb));
+                    Systems.label(e.system), "tas", Papier.accent));
         }
+    }
+
+    private void addFailedActions(Entry e) {
+        rows.add(new Row(e, true, "retry_failed", "Probeer opnieuw",
+                "Zet deze download weer in de wachtrij", "refresh", Papier.GOED));
+        rows.add(new Row(e, true, "change_folder", "ROM-map wijzigen",
+                "Huidige map: " + Systems.path(m.prefs, e.system), "folder", Papier.GOUD));
+        if (e.resolved != null) {
+            rows.add(new Row(e, true, "open_game", "Spel bekijken in winkel",
+                    "Kies een andere uitgave of bron", "tas", Papier.accent));
+        }
+        rows.add(new Row(e, true, "remove_failed", "Uit lijst verwijderen",
+                "Verwijdert deze melding", "trash", Papier.MIS));
     }
 
     private void addHistoryActions(Entry e) {
         if (e.resolved != null) {
             rows.add(new Row(e, true, "open_game", "Spel bekijken in winkel",
-                    Systems.label(e.system) + (e.file.isEmpty() ? "" : "  ·  " + e.file), "screen", 0xff2563eb));
+                    Systems.label(e.system) + (e.file.isEmpty() ? "" : "  ·  " + e.file), "tas", Papier.accent));
         }
         rows.add(new Row(e, true, "change_folder", "ROM-map & ZIP-opties",
                 Systems.path(m.prefs, e.system) + "  ·  "
                         + (Systems.keep(m.prefs, e.system) ? "ZIP bewaren" : "ZIP uitpakken"),
-                "folder", 0xffd97706));
+                "folder", Papier.GOUD));
         rows.add(new Row(e, true, "remove_history", "Uit lijst verwijderen",
-                "Verwijdert deze regel — je ROM-bestand blijft veilig staan", "info", SEA));
+                "Verwijdert deze regel — je ROM-bestand blijft veilig staan", "trash", Papier.MIS));
     }
 
     private void refreshViews() {
         if (m.second != null && m.second.getChildAt(0) instanceof Remote)
             ((Remote) m.second.getChildAt(0)).refreshList();
+        if (podium != null)
+            podium.postInvalidate();
         m.invalidateTop(false);
     }
 
@@ -615,6 +623,7 @@ final class Downloads {
                 .setAdapter(adapter, (d, i) -> {});
         AlertDialog d = m.show(b, false);
         dialog = d;
+        podium = BiebPodium.hang(m, d, new Naast());
         if (m.nav.page != null)
             m.nav.page.reopen = () -> open(m);
         ListView lv = d.getListView();
@@ -719,6 +728,25 @@ final class Downloads {
                 expandedId = null;
                 rebuildRows();
                 syncSelection(0);
+                break;
+            case "retry_failed":
+                for (Mislukt x : misluktNu())
+                    if (x.opdracht.key.equals(e.key)) {
+                        vergeet(e.key);
+                        BackgroundRunner.enqueue(m, x.opdracht, m.net);
+                        m.status();
+                        break;
+                    }
+                expandedId = null;
+                rebuildRows();
+                syncSelection(0);
+                break;
+            case "remove_failed":
+                vergeet(e.key);
+                expandedId = null;
+                rebuildRows();
+                syncSelection(Math.min(i, Math.max(0, rows.size() - 1)));
+                m.toast("Verwijderd uit lijst");
                 break;
             case "prioritize_queued":
                 if (DownloadQueue.moveToFront(m, e.key))
@@ -848,532 +876,486 @@ final class Downloads {
         return rows.get(idx).entry;
     }
 
-    /** Updates a visible Download row's focus border in-place WITHOUT rebuilding or jumping ListView! */
-    void applyHighlight(View v, int i, boolean hot) {
-        if (v == null || i < 0 || i >= rows.size())
-            return;
-        Row r = rows.get(i);
-        float density = v.getResources().getDisplayMetrics().density;
-        if (r.child) {
-            View card = v instanceof ViewGroup && ((ViewGroup) v).getChildCount() > 0
-                    ? ((ViewGroup) v).getChildAt(0) : v;
-            Papier.Blad bg = new Papier.Blad();
-            bg.setCornerRadius(11 * density);
-            bg.setColor(hot ? (night ? 0xff2b161c : 0xfffff1f2) : (night ? 0xff111726 : 0xfffaf8f3));
-            bg.setStroke(Math.round((hot ? 2f : 1f) * density), hot ? tint : border);
-            card.setBackground(bg);
-            View tv = card.findViewWithTag("dlTitle");
-            if (tv instanceof TextView && r.tintColor == SEA)
-                ((TextView) tv).setTextColor(night ? (hot ? 0xffffe4e6 : 0xffff808a) : 0xffc81020);
-            View arrow = card.findViewWithTag("dlArrow");
-            if (arrow instanceof TextView)
-                ((TextView) arrow).setTextColor(hot ? tint : soft);
-            return;
+    // ---- Drawing: every download is a race on a ruler ----
+
+    private final BiebBlad blad = new BiebBlad();
+    private BiebPodium podium;
+    private float getoond = -1;
+    private long getoondOp;
+
+    /** What the drawings have to know about one download. */
+    private static final class Beeld {
+        int stand = BiebBaan.WACHT;
+        /** 0..1, or below 0 while the length is not known. */
+        float deel;
+        /** What is going on, how much there is, how fast it goes, and a line about the source. */
+        String kop = "", groot = "", snel = "", bron = "", prent = "download";
+        int slip = BiebBlad.KAART;
+        boolean procent() {
+            return deel > 0 && deel < 1 || stand == BiebBaan.RENT && deel >= 0;
         }
-        boolean expanded = r.entry != null && r.entry.id.equals(expandedId);
-        Papier.Blad bg = new Papier.Blad();
-        bg.setCornerRadius(13 * density);
-        bg.setColor(hot ? (night ? 0xff2b161c : 0xfffff1f2)
-                : expanded ? (night ? 0xff192236 : 0xfffffbf5) : surface);
-        bg.setStroke(Math.round((hot ? 2f : expanded ? 1.5f : 1f) * density),
-                hot ? tint : expanded ? (r.entry.active ? SEA : GOLD) : border);
-        v.setBackground(bg);
-        View chev = v.findViewWithTag("dlArrow");
-        if (chev instanceof TextView)
-            ((TextView) chev).setTextColor(hot || expanded ? tint : soft);
+        String regel() {
+            return stand == BiebBaan.VALT ? groot : plak(kop, groot, snel);
+        }
+    }
+    private static String plak(String... delen) {
+        StringBuilder b = new StringBuilder();
+        for (String d : delen)
+            if (d != null && !d.isEmpty())
+                b.append(b.length() > 0 ? " · " : "").append(d);
+        return b.toString();
+    }
+    private static String maat(long bytes) {
+        return bytes > 0 ? Main.size(bytes).replaceFirst("^[\\s·]+", "") : "";
+    }
+    /** "1,84 van 4,39 GB": the unit only once when both have the same. */
+    private static String van(long deel, long heel) {
+        String a = maat(deel), b = maat(heel);
+        int i = a.lastIndexOf(' ');
+        return b.isEmpty() ? a : a.isEmpty() ? b : (i > 0 && b.endsWith(a.substring(i)) ? a.substring(0, i) : a) + " van " + b;
+    }
+    private static String nog(long rest, long perSeconde) {
+        if (rest <= 0 || perSeconde <= 0)
+            return "";
+        long s = rest / perSeconde;
+        return s < 60 ? "nog " + Math.max(1, s) + " sec" : s < 3600 ? "nog " + (s + 30) / 60 + " min"
+                : s < 86400 ? "nog " + s / 3600 + " u " + s % 3600 / 60 + " min" : "";
+    }
+    private static String helpers(int seeds, int peers, long snel) {
+        return seeds < 0 ? "" : plak(seeds + (seeds == 1 ? " seeder" : " seeders"),
+                peers >= 0 ? peers + (peers == 1 ? " peer" : " peers") : "", snel > 0 ? Transfer.Task.formatSpeed(snel) : "");
+    }
+    /** Progress that glides instead of jumping, the same everywhere on the screen. */
+    private float vloeiend() {
+        float doel = activeProgressPct();
+        long nu = SystemClock.uptimeMillis();
+        getoond = getoond < 0 || doel < getoond - 15 ? doel : glij(getoond, doel, nu - getoondOp);
+        getoondOp = nu;
+        return getoond / 100f;
+    }
+    private Beeld beeld(Entry e) {
+        Beeld b = new Beeld();
+        if (!e.fout.isEmpty()) {
+            b.stand = BiebBaan.VALT;
+            b.kop = "Mislukt";
+            b.groot = e.fout;
+            b.prent = "info";
+            b.slip = BiebBlad.MIS;
+        } else if (e.active) {
+            BackgroundRunner.Active bg = BackgroundRunner.active;
+            Transfer.Task t = Transfer.current;
+            Main.Job j = m.job;
+            b.stand = BiebBaan.RENT;
+            b.slip = BiebBlad.ACCENT;
+            b.deel = activeIndeterminate() ? -1 : vloeiend();
+            if (bg != null || t != null) {
+                long klaar = bg != null ? bg.doneBytes : t.doneBytes, heel = bg != null ? bg.totalBytes : t.totalBytes,
+                     snel = bg != null ? bg.speedBps : t.speedBytesPerSec;
+                b.kop = bg != null ? bg.phase : t.phase;
+                b.groot = klaar > 0 && b.deel >= 0 ? van(klaar, heel) : maat(heel);
+                b.snel = b.deel >= 0 ? plak(Transfer.Task.formatSpeed(snel), nog(heel - klaar, snel)) : "";
+                if (bg != null)
+                    b.bron = helpers(bg.seeds, bg.peers, bg.cloudSpeed);
+            } else if (j != null) {
+                b.kop = j.status == null ? "Voorbereiden…" : j.status;
+                b.groot = maat(j.expectedBytes);
+                b.bron = helpers(j.seeds, j.peers, j.torboxSpeed);
+                if (j.retry) {
+                    b.stand = BiebBaan.VALT;
+                    b.slip = BiebBlad.MIS;
+                    b.prent = "info";
+                    b.deel = 0;
+                    b.groot = b.kop;
+                    b.kop = "Mislukt";
+                } else if (!j.running && j.ready != null) {
+                    b.stand = BiebBaan.WACHT;
+                    b.slip = BiebBlad.GOUD;
+                    b.deel = 0;
+                }
+            }
+            if (b.procent())
+                b.kop = b.kop.replaceAll("[\\s·:-]*\\d+\\s*%", "");
+        } else if (e.paused) {
+            b.stand = BiebBaan.SLAAPT;
+            b.kop = "Gepauzeerd";
+            b.deel = e.size > 0 ? Math.min(.99f, e.pausedBytes / (float) e.size) : 0;
+            b.groot = e.pausedBytes > 0 ? van(e.pausedBytes, e.size) + " bewaard" : maat(e.size);
+            b.prent = "pause";
+            b.slip = BiebBlad.GOUD;
+        } else if (e.queued) {
+            boolean wifi = BackgroundRunner.wifiOnlyEnabled(m) && !BackgroundRunner.isWifiOrUnmetered(m);
+            b.kop = wifi ? "Wacht op Wi-Fi" : e.queuePos <= 1 ? "Als volgende aan de beurt" : "Nummer " + e.queuePos + " in de wachtrij";
+            b.groot = maat(e.size);
+            b.prent = wifi ? "wifi" : "list";
+            b.slip = wifi ? BiebBlad.GOUD : BiebBlad.KAART;
+        } else {
+            b.stand = BiebBaan.KLAAR;
+            b.deel = 1;
+            b.kop = "Opgeslagen";
+            b.groot = maat(e.size);
+            b.prent = "check";
+            b.slip = BiebBlad.GOED;
+        }
+        return b;
+    }
+    private int stand(Entry e) {
+        return !e.fout.isEmpty() ? BiebBaan.VALT : e.active ? BiebBaan.RENT : e.paused ? BiebBaan.SLAAPT : e.queued ? BiebBaan.WACHT : BiebBaan.KLAAR;
     }
 
-    /** Custom sleek accordion row rendered identically in both SoloPage and Remote (Duo bottom). */
+    private boolean samen(boolean duo) {
+        return duo || m.dual() || podium != null && podium.zichtbaar();
+    }
+    private boolean toetsen() {
+        return m.controls.pad || m.dual();
+    }
+    private void podiumVers() {
+        if (podium != null)
+            podium.postInvalidate();
+    }
+
+    void applyHighlight(View v, int i, boolean hot) {
+        if (v instanceof BiebRij)
+            ((BiebRij) v).hot(hot);
+    }
+
+    /** One row, the same on both screens of a dual device and on a single screen. */
     View buildRowView(Context ctx, int i, boolean hot, boolean onCompanion) {
         Row r = i >= 0 && i < rows.size() ? rows.get(i) : null;
-        float density = ctx.getResources().getDisplayMetrics().density;
-        int dp2 = Math.round(2 * density), dp4 = Math.round(4 * density), dp6 = Math.round(6 * density),
-            dp8 = Math.round(8 * density), dp10 = Math.round(10 * density), dp12 = Math.round(12 * density);
         if (r == null)
             return new View(ctx);
-
-        if (r.child) {
-            // Indented compact accordion child action row — fits cleanly on Duo without clipping or scroll!
-            LinearLayout wrap = new LinearLayout(ctx);
-            wrap.setOrientation(LinearLayout.HORIZONTAL);
-            wrap.setGravity(Gravity.CENTER_VERTICAL);
-            wrap.setPadding(Math.round((onCompanion ? 14 : 20) * density),
-                    onCompanion ? dp2 : dp4, 0, onCompanion ? dp2 : dp4);
-
-            LinearLayout card = new LinearLayout(ctx);
-            card.setOrientation(LinearLayout.HORIZONTAL);
-            card.setGravity(Gravity.CENTER_VERTICAL);
-            card.setMinimumHeight(Math.round((onCompanion ? 38 : 46) * density));
-            card.setPadding(dp10, onCompanion ? dp4 : dp8, dp10, onCompanion ? dp4 : dp8);
-
-            if (onCompanion) {
-                Papier.Blad bg = new Papier.Blad();
-                bg.setCornerRadius(11 * density);
-                bg.setColor(hot ? (night ? 0xff2b161c : 0xfffff1f2) : (night ? 0xff111726 : 0xfffaf8f3));
-                bg.setStroke(Math.round((hot ? 2f : 1f) * density), hot ? tint : border);
-                card.setBackground(bg);
-            } else {
-                android.graphics.drawable.StateListDrawable stBg = new android.graphics.drawable.StateListDrawable();
-                Papier.Blad sel = new Papier.Blad();
-                sel.setCornerRadius(11 * density);
-                sel.setColor(night ? 0xff2b161c : 0xfffde8ea);
-                sel.setStroke(Math.round(2f * density), SEA);
-                Papier.Blad norm = new Papier.Blad();
-                norm.setCornerRadius(11 * density);
-                norm.setColor(night ? 0xff111726 : 0xfffaf8f3);
-                norm.setStroke(Math.round(1f * density), border);
-                stBg.addState(new int[] {android.R.attr.state_selected}, sel);
-                stBg.addState(new int[] {android.R.attr.state_pressed}, sel);
-                stBg.addState(new int[0], norm);
-                card.setBackground(stBg);
-            }
-
-            // Colored accent rail bar on left
-            View rail = new View(ctx);
-            Papier.Blad railBg = new Papier.Blad();
-            railBg.setColor(r.tintColor);
-            railBg.setCornerRadius(3 * density);
-            rail.setBackground(railBg);
-            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
-                    Math.round(3.5f * density), Math.round((onCompanion ? 20 : 26) * density));
-            rlp.rightMargin = dp8;
-            card.addView(rail, rlp);
-
-            View iconV = new View(ctx) {
-                protected void onDraw(Canvas c) {
-                    int iconTint = r.tintColor == SEA && night ? 0xffff7b89 : r.tintColor;
-                    icon(c, r.glyph, getWidth() / 2f, getHeight() / 2f,
-                            Math.min(getWidth(), getHeight()) * .78f, iconTint);
-                }
-            };
-            int ic = Math.round((onCompanion ? 18 : 22) * density);
-            card.addView(iconV, ic, ic);
-
-            LinearLayout copy = new LinearLayout(ctx);
-            copy.setOrientation(LinearLayout.VERTICAL);
-            copy.setPadding(dp8, 0, dp4, 0);
-            TextView title = new TextView(ctx);
-            title.setTag("dlTitle");
-            title.setTypeface(black);
-            title.setText(r.label);
-            title.setTextSize(onCompanion ? 13f : 14f);
-            // High-contrast readable destructive red on dark OLED & light cream!
-            int labelCol = r.tintColor == SEA
-                    ? (night ? (hot ? 0xffffe4e6 : 0xffff808a) : 0xffc81020)
-                    : ink;
-            title.setTextColor(labelCol);
-            title.setSingleLine(true);
-            title.setEllipsize(TextUtils.TruncateAt.END);
-            title.setIncludeFontPadding(false);
-            copy.addView(title, -1, -2);
-            if (r.subtitle != null && !r.subtitle.isEmpty()) {
-                TextView sub = new TextView(ctx);
-                sub.setTypeface(body);
-                sub.setText(r.subtitle);
-                sub.setTextSize(onCompanion ? 10.5f : 11.5f);
-                sub.setTextColor(soft);
-                sub.setSingleLine(true);
-                sub.setEllipsize(TextUtils.TruncateAt.END);
-                sub.setIncludeFontPadding(false);
-                copy.addView(sub, -1, -2);
-            }
-            card.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
-
-            TextView arrow = new TextView(ctx);
-            arrow.setTag("dlArrow");
-            arrow.setTypeface(black);
-            arrow.setText("›");
-            arrow.setTextSize(17);
-            arrow.setTextColor(hot ? tint : soft);
-            card.addView(arrow, -2, -2);
-
-            wrap.addView(card, new LinearLayout.LayoutParams(-1, -2));
-            return wrap;
-        }
-
-        // Parent download card (Hero Active Card vs Substantial Queued/History Card)
-        final Entry entry = r.entry;
-        boolean isHero = entry != null && entry.active;
-        LinearLayout card = new LinearLayout(ctx);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setSoundEffectsEnabled(false);
-        int minH = isHero
-                ? (onCompanion ? 108 : 124)
-                : (entry != null ? (onCompanion ? 64 : 74) : (onCompanion ? 54 : 60));
-        card.setMinimumHeight(Math.round(minH * density));
-        int hPad = Math.round((isHero ? 14 : 12) * density);
-        int vPad = Math.round((isHero ? 12 : (onCompanion ? 9 : 11)) * density);
-        card.setPadding(hPad, vPad, hPad, vPad);
-        boolean expanded = entry != null && entry.id.equals(expandedId);
-        float rad = (isHero ? 16 : 14) * density;
-        if (onCompanion) {
-            Papier.Blad bg = new Papier.Blad();
-            bg.setCornerRadius(rad);
-            bg.setColor(hot ? (night ? 0xff2b161c : 0xfffff1f2)
-                    : expanded ? (night ? 0xff192236 : 0xfffffbf5) : surface);
-            bg.setStroke(Math.round((hot ? 2.2f : expanded ? 1.6f : 1f) * density),
-                    hot ? tint : expanded ? (isHero ? SEA : GOLD) : border);
-            card.setBackground(bg);
-        } else {
-            android.graphics.drawable.StateListDrawable stBg = new android.graphics.drawable.StateListDrawable();
-            Papier.Blad sel = new Papier.Blad();
-            sel.setCornerRadius(rad);
-            sel.setColor(night ? 0xff2b161c : 0xfffde8ea);
-            sel.setStroke(Math.round(2.2f * density), SEA);
-            Papier.Blad norm = new Papier.Blad();
-            norm.setCornerRadius(rad);
-            norm.setColor(expanded ? (night ? 0xff192236 : 0xfffffbf5) : surface);
-            norm.setStroke(Math.round((expanded ? 1.6f : 1f) * density),
-                    expanded ? (isHero ? SEA : GOLD) : border);
-            stBg.addState(new int[] {android.R.attr.state_selected}, sel);
-            stBg.addState(new int[] {android.R.attr.state_pressed}, sel);
-            stBg.addState(new int[0], norm);
-            card.setBackground(stBg);
-        }
-
-        LinearLayout top = new LinearLayout(ctx);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-
-        // Cover art or retro console icon (large commanding artwork for Hero & substantial thumbnails for list!)
-        View thumb = new View(ctx) {
-            protected void onDraw(Canvas c) {
-                float w = getWidth(), h = getHeight();
-                if (entry != null && entry.resolved != null) {
-                    Bitmap b = Media.get(entry.resolved);
-                    if (b != null) {
-                        RectF dst = new RectF(0, 0, w, h);
-                        Path clip = new Path();
-                        Papier.rondom(c, clip, dst, w * .18f, w * .18f);
-                        c.save();
-                        c.clipPath(clip);
-                        drawArt(c, b, Media.ambient(entry.resolved), entry.system, dst, .04f,
-                                Media.alpha(entry.resolved), false, false);
-                        c.restore();
-                        stroke(c, dst, w * .18f, 1.2f, night ? 0x33ffffff : border);
-                        return;
-                    }
-                }
-                if (r.glyph.startsWith("sys:") && ConsoleIcons.get(r.glyph.substring(4)) != null) {
-                    int col = systemColor(r.glyph.substring(4));
-                    RectF box = new RectF(1, 1, w - 1, h - 1);
-                    Papier.vlak(c, box, w * .24f, w * .24f,
-                            fill(night ? mix(0xff1e273c, col, .22f) : mix(WHITE, col, .10f)));
-                    stroke(c, box, w * .24f, Math.max(1.2f, w * .04f), mix(col, WHITE, .25f));
-                    ConsoleIcons.draw(c, r.glyph.substring(4), w / 2f, h / 2f, w * .74f);
-                } else {
-                    int col = r.tintColor;
-                    Papier.vlak(c, 0, 0, w, h, w * .26f, w * .26f, fill(col));
-                    icon(c, r.glyph, w / 2f, h / 2f, w * .56f, WHITE);
-                }
-            }
-        };
-        int thumbS = Math.round((isHero ? (onCompanion ? 58 : 66) : (entry != null ? (onCompanion ? 44 : 50) : 36)) * density);
-        top.addView(thumb, thumbS, thumbS);
-
-        LinearLayout copy = new LinearLayout(ctx);
-        copy.setOrientation(LinearLayout.VERTICAL);
-        copy.setPadding(dp12, 0, dp8, 0);
-
-        LinearLayout titleRow = new LinearLayout(ctx);
-        titleRow.setOrientation(LinearLayout.HORIZONTAL);
-        titleRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = new TextView(ctx);
-        title.setTypeface(black);
-        title.setText(r.label);
-        title.setTextSize(isHero ? (onCompanion ? 16.5f : 17.5f) : (onCompanion ? 14.5f : 15.5f));
-        title.setTextColor(ink);
-        title.setSingleLine(true);
-        title.setEllipsize(TextUtils.TruncateAt.END);
-        title.setIncludeFontPadding(false);
-        titleRow.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        if (entry != null && !entry.methodBadge.isEmpty()) {
-            TextView mBadge = new TextView(ctx);
-            mBadge.setTypeface(black);
-            mBadge.setText(entry.methodBadge);
-            mBadge.setTextSize(9.5f);
-            boolean direct = entry.methodBadge.startsWith("Direct");
-            mBadge.setTextColor(WHITE);
-            Papier.Blad mbg = new Papier.Blad();
-            mbg.setColor(direct ? 0xff0d9488 : 0xff6d5bd0);
-            mbg.setCornerRadius(6 * density);
-            mBadge.setBackground(mbg);
-            mBadge.setPadding(dp6, dp2, dp6, dp2);
-            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-2, -2);
-            mlp.leftMargin = dp6;
-            titleRow.addView(mBadge, mlp);
-        }
-        if (entry != null && !entry.system.isEmpty()) {
-            TextView sysBadge = new TextView(ctx);
-            sysBadge.setTypeface(black);
-            sysBadge.setText(shortCode(entry.system));
-            sysBadge.setTextSize(9.5f);
-            sysBadge.setTextColor(WHITE);
-            Papier.Blad sbg = new Papier.Blad();
-            sbg.setColor(systemColor(entry.system));
-            sbg.setCornerRadius(6 * density);
-            sysBadge.setBackground(sbg);
-            sysBadge.setPadding(dp6, dp2, dp6, dp2);
-            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, -2);
-            slp.leftMargin = dp6;
-            titleRow.addView(sysBadge, slp);
-        }
-        copy.addView(titleRow, -1, -2);
-
-        TextView sub = new TextView(ctx);
-        if (isHero)
-            sub.setTag("dlSub");
-        sub.setTypeface(isHero ? bold : body);
-        sub.setText(r.subtitle);
-        sub.setTextSize(isHero ? (onCompanion ? 12.5f : 13.5f) : (onCompanion ? 11.5f : 12.5f));
-        sub.setTextColor(isHero ? tint : (entry != null && entry.queued ? (night ? 0xfffcd34d : 0xff92400e) : soft));
-        if (entry == null)
-            sub.setMaxLines(2);
+        BiebRij v;
+        if (r.child || r.entry == null && !"empty".equals(r.actionId)) {
+            v = BiebRij.actie(ctx, onCompanion, hot, toetsen(), r.child, r.glyph, r.label.replace("   ·   ", " · "),
+                    uitleg(r, onCompanion), soort(r.actionId));
+        } else if (r.entry == null)
+            v = leegrij(ctx, r, onCompanion);
+        else if (r.entry.active)
+            v = loopbaan(ctx, r, hot, onCompanion);
         else
-            sub.setSingleLine(true);
-        sub.setEllipsize(TextUtils.TruncateAt.END);
-        sub.setIncludeFontPadding(false);
-        sub.setPadding(0, dp4, 0, 0);
-        copy.addView(sub, -1, -2);
-        if (isHero) {
-            int qn = DownloadQueue.size(m);
-            TextView cue = new TextView(ctx);
-            cue.setTypeface(body);
-            cue.setText((expanded ? "Tik / A om opties in te klappen" : "Tik / A voor opties (stoppen, ROM-map)")
-                    + (qn > 0 ? "  ·  +" + qn + " in wachtrij" : ""));
-            cue.setTextSize(10.5f);
-            cue.setTextColor(soft);
-            cue.setSingleLine(true);
-            cue.setEllipsize(TextUtils.TruncateAt.END);
-            cue.setPadding(0, dp2, 0, 0);
-            copy.addView(cue, -1, -2);
+            v = briefje(ctx, i, hot, onCompanion);
+        v.gekozen = this::podiumVers;
+        if (!onCompanion && i == m.option)
+            podiumVers();
+        return v;
+    }
+    /** The explanation of a button; short where the page beside it already shows the folder. */
+    private String uitleg(Row r, boolean duo) {
+        if ("clear_history".equals(r.actionId))
+            return "Je ROM-bestanden blijven veilig staan";
+        if ("open_game".equals(r.actionId) && samen(duo) && !r.entry.active && r.entry.fout.isEmpty())
+            return "Details, schermen en andere uitgaven";
+        if ("pause_bg".equals(r.actionId))
+            return "Later verder waar je was gebleven";
+        if (r.subtitle.startsWith("Breekt de huidige download af"))
+            return "De volgende in de wachtrij begint vanzelf";
+        return "change_folder".equals(r.actionId) && samen(duo) && !(podium != null && podium.krap())
+                ? "Andere map kiezen, ZIP bewaren of uitpakken" : r.subtitle.replace("  ·  ", " · ");
+    }
+    private static int soort(String actie) {
+        switch (actie) {
+            case "resume_paused": case "resume_job": case "retry_failed":
+                return BiebRij.HOOFD;
+            case "stop_bg": case "stop_transfer": case "stop_job": case "remove_queued": case "remove_history": case "remove_failed":
+            case "clear_queue": case "clear_history":
+                return BiebRij.WEG;
+            default:
+                return BiebRij.GEWOON;
         }
-        top.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
-
-        // Right expand/collapse indicator
-        TextView chevron = new TextView(ctx);
-        chevron.setTag("dlArrow");
-        chevron.setTypeface(black);
-        chevron.setText(entry != null ? (expanded ? "▴" : "▾") : "›");
-        chevron.setTextSize(entry != null ? 19 : 21);
-        chevron.setTextColor(hot || expanded ? tint : soft);
-        chevron.setGravity(Gravity.CENTER);
-        top.addView(chevron, Math.round(26 * density), Math.round(26 * density));
-
-        card.addView(top, -1, -2);
-
-        // Plump 10dp silky 60fps wall-clock progress bar underneath Hero active download card!
-        if (isHero) {
-            SmoothBar bar = new SmoothBar(ctx);
-            bar.setTag("dlBar");
-            bar.update(activeProgressPct(), activeIndeterminate());
-            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, Math.round(10 * density));
-            plp.topMargin = dp10;
-            card.addView(bar, plp);
-        }
-        Motion.noFocusHighlight(card);
-        return card;
+    }
+    private BiebRij leegrij(Context ctx, Row r, boolean duo) {
+        boolean samen = samen(duo);
+        BiebRij v = new BiebRij(ctx, samen ? 62 : 84, true, false, r.toString());
+        v.tekenaar = (c, w, h, aan) -> {
+            float px = Papier.px(c);
+            RectF k = new RectF(px, 2, w - px * 2, h - 3);
+            Papier.kaart(c, k, 9, Papier.kaart, Papier.rand, 1);
+            icon(c, "tas", k.left + 28, k.centerY(), 30, Papier.inkt);
+            float x = k.left + 56, ruim = k.right - 12 - x;
+            if (!samen)
+                text(c, r.label, x, k.centerY() - 13, 18, ruim, Papier.inkt, black, false);
+            BiebRij.regels(c, r.subtitle, x, k.centerY() + (samen ? 0 : 13), ruim, 16, 2, samen ? Papier.inkt : Papier.inkt2, body);
+            return 0;
+        };
+        return v;
+    }
+    /** The running download: a wide row with the whole race on it. */
+    private BiebRij loopbaan(Context ctx, Row r, boolean hot, boolean duo) {
+        Entry e = r.entry;
+        boolean open = e.id.equals(expandedId), samen = samen(duo), toetsen = toetsen();
+        BiebRij v = new BiebRij(ctx, samen ? 112 : 124, duo, hot, r.toString());
+        v.levend = true;
+        v.tekenaar = (c, w, h, aan) -> {
+            float px = Papier.px(c);
+            RectF k = new RectF(px, 2, w - px * 2, h - 3);
+            BiebRij.vel(c, k, aan, open);
+            Beeld b = beeld(e);
+            if (e.resolved != null)
+                Doos.teken(c, e.resolved, Media.get(e.resolved), k.left + 45, k.bottom - 8, 62, k.height() - 18, Doos.DRAAI, Doos.KANTEL, 1, false);
+            float x = k.left + 88, rand = k.right - 14;
+            int tekst = Papier.rijTekst(aan), bij = Papier.rijTekst2(aan);
+            if (aan && samen) {
+                float vrij = rand - BiebRij.knop(c, open ? "Sluiten" : "Opties", rand, k.top + 23, toetsen) - 10;
+                BiebRij.kopregel(c, r.label, x, k.top + 26, vrij - x, tekst);
+                return BiebBaan.teken(c, new RectF(x, k.top + 48, rand, k.bottom - 11), 18, b.deel, b.stand, false, true);
+            }
+            String proc = b.procent() ? activeProgressPct() + "%" : "";
+            BiebRij.hoek(c, rand - 5, k.top + 21, open, bij);
+            float vrij = rand - 22;
+            if (open && samen) {
+                BiebRij.kopregel(c, r.label, x, k.top + 26, vrij - x, tekst);
+                return BiebBaan.teken(c, new RectF(x, k.top + 48, rand, k.bottom - 11), 18, b.deel, b.stand, false);
+            }
+            if (!proc.isEmpty())
+                vrij -= BiebRij.rechts(c, proc, vrij, k.top + 21, 27, tekst, display) + 10;
+            float tb = Math.min(vrij - x, BiebRij.breed(r.label, 18, black));
+            if (!e.methodBadge.isEmpty()) {
+                float eb = Papier.etiketBreed(null, e.methodBadge, 18);
+                if (tb + eb + 10 > vrij - x)
+                    tb = Math.max(80, vrij - x - eb - 10);
+                if (tb + eb + 9 <= vrij - x)
+                    Papier.etiket(c, null, e.methodBadge, x + tb + 8, k.top + 20, 18, aan ? Papier.strook : Papier.papier, tekst, eb);
+            }
+            text(c, r.label, x, k.top + 20, 18, tb + 2, tekst, black, false);
+            text(c, b.regel(), x, k.top + 41, 15, rand - x, bij, body, false);
+            return BiebBaan.teken(c, new RectF(x, k.top + 52, rand, k.bottom - 9), 16, b.deel, b.stand, true, aan);
+        };
+        return v;
+    }
+    /** Waiting, sleeping, broken off or done: a small note on the row tells which. */
+    private BiebRij briefje(Context ctx, int i, boolean hot, boolean duo) {
+        Row r = rows.get(i);
+        Entry e = r.entry;
+        boolean open = e.id.equals(expandedId), samen = samen(duo), toetsen = toetsen();
+        int groep = groep(e), tel = 0;
+        int vorige = i - 1;
+        while (vorige >= 0 && rows.get(vorige).child) vorige--;
+        boolean eerste = vorige < 0 || rows.get(vorige).entry == null || groep(rows.get(vorige).entry) != groep;
+        for (Entry x : entries)
+            if (groep(x) == groep)
+                tel++;
+        String naam = groep == 1 ? "Mislukt" : groep == 2 ? "Wachtrij" : "Klaar", telling = "" + tel;
+        float kop = eerste ? 34 : 0;
+        Beeld b = beeld(e);
+        String sub = groep == 1 ? e.fout : groep == 2 ? plak(b.stand == BiebBaan.SLAAPT || "wifi".equals(b.prent) ? b.kop : "", b.groot, e.methodBadge)
+                : plak(b.groot, e.methodBadge, e.path);
+        BiebRij v = new BiebRij(ctx, kop + 64, duo, hot, r.toString());
+        v.tekenaar = (c, w, h, aan) -> {
+            float px = Papier.px(c);
+            if (kop > 0)
+                BiebRij.kop(c, groep == 1 ? "info" : groep == 2 ? "list" : "check", naam, telling, w, kop);
+            RectF k = new RectF(px, kop + 2, w - px * 2, h - 3);
+            BiebRij.vel(c, k, aan, open);
+            int tekst = Papier.rijTekst(aan), bij = Papier.rijTekst2(aan);
+            float cy = k.centerY(), rand = k.right - 13;
+            // the note, stuck on with a piece of tape
+            RectF n = new RectF(k.left + 10, cy - 16, k.left + 42, cy + 18);
+            int vul = b.slip == BiebBlad.KAART ? Papier.kaart : new BiebBlad.Slip(null, "", b.slip).vul(), inkt = Papier.op(vul);
+            Papier.kaart(c, n, 2, vul, Papier.rand, 1);
+            Papier.tape(c, n.centerX(), n.top, 18, 7, -4, b.slip == BiebBlad.GOUD ? Papier.accent : Papier.GOUD);
+            if (groep == 2 && b.stand == BiebBaan.WACHT && !"wifi".equals(b.prent))
+                text(c, "" + e.queuePos, n.centerX(), n.centerY() + 2, 24, 30, inkt, display, true);
+            else
+                Papier.prent(c, b.prent, n.centerX(), n.centerY() + 2, 20, inkt, Scene.mix(inkt, vul, .35f), Scene.mix(inkt, vul, .7f));
+            if (e.resolved != null)
+                Doos.teken(c, e.resolved, Media.get(e.resolved), k.left + 70, k.bottom - px * 2.5f, 38, k.height() - 11, Doos.DRAAI, Doos.KANTEL, 1, false);
+            float x = k.left + 98;
+            if (aan && samen) {
+                rand -= BiebRij.knop(c, open ? "Sluiten" : "Opties", rand, cy, toetsen) + 10;
+                BiebRij.kopregel(c, r.label, x, cy, rand - x, tekst);
+                return 0;
+            }
+            BiebRij.hoek(c, rand - 5, cy, open, bij);
+            rand -= 24;
+            if (open && samen) {
+                BiebRij.kopregel(c, r.label, x, cy, rand - x, tekst);
+                return 0;
+            }
+            long straks = 0;
+            if ((b.stand == BiebBaan.SLAAPT && b.deel > 0 || b.stand == BiebBaan.VALT) && w > 400) {
+                float baan = Math.min(150, w * .24f);
+                straks = BiebBaan.teken(c, new RectF(rand - baan, k.top + 5, rand, k.bottom - 9), 12, b.deel, b.stand, true, aan);
+                rand -= baan + 12;
+            }
+            BiebRij.titel(c, r.label, x, cy - 10, rand - x, tekst);
+            BiebRij.console(c, e.system, x + 9, cy + 10, 15, Scene.night != aan);
+            text(c, sub, x + 24, cy + 10, 15, rand - x - 24, bij, body, false);
+            return straks;
+        };
+        return v;
+    }
+    private static int groep(Entry e) {
+        return e.active ? 0 : !e.fout.isEmpty() ? 1 : e.queued ? 2 : 3;
     }
 
-    /** Renders the big top-screen Download Showcase on Retroid Pocket Duo (`ContextCard`). */
+    /** Fills the pop-up page with everything known about this download. */
+    private Beeld vulBlad(Entry e) {
+        Game g = e.resolved;
+        if (g != null && Media.get(g) == null)
+            Media.load(m, g);
+        Beeld b = beeld(e);
+        BackgroundRunner.Active bg = e.active ? BackgroundRunner.active : null;
+        blad.leeg(g, e.title);
+        if (!e.system.isEmpty())
+            blad.feit("sys:" + e.system, Systems.label(e.system), BiebBlad.KAART);
+        blad.feit(null, e.methodBadge.isEmpty() ? "" : e.methodBadge, BiebBlad.KAART);
+        String bron = bg != null && !bg.sourceUsed.isEmpty() ? bg.sourceUsed
+                : g != null && g.source != null && !"Downloads".equals(g.source) ? g.source : "";
+        if (!bron.equalsIgnoreCase(e.methodBadge))
+            blad.feit(null, bron, BiebBlad.STIL);
+        if (!b.procent())
+            blad.feit(null, e.size > 0 ? maat(e.size) : "", BiebBlad.KAART);
+        blad.feit("link", b.bron, BiebBlad.KAART);
+        if (e.active && m.links.slots != null && Transfer.current == null && bg == null)
+            blad.feit(null, m.links.slots.free() + " van " + m.links.slots.total + " plekken vrij", BiebBlad.KAART);
+        if (g != null) {
+            blad.feit(null, g.blue != null && !g.blue.date.isEmpty() ? BlueRoms.formatDate(g.blue.date) : "", BiebBlad.STIL);
+            blad.feit(null, Main.genreOf(g), BiebBlad.STIL);
+            blad.score = g.blue != null ? formatBadgeScore(g.blue.score) : "";
+        }
+        boolean heel = Systems.keep(m.prefs, e.system);
+        if (!e.file.isEmpty())
+            blad.onder.add(new BiebBlad.Slip("box", e.file, BiebBlad.KAART));
+        blad.onder.add(new BiebBlad.Slip("folder", plak(e.path.isEmpty() ? Systems.path(m.prefs, e.system) : e.path,
+                heel ? "ZIP bewaren" : b.stand == BiebBaan.KLAAR ? "" : "uitpakken"), BiebBlad.KAART));
+        blad.voet = new BiebBlad.Slip(b.prent, b.kop, b.slip);
+        return b;
+    }
+    /** The big figures: how far, how much, how fast; or why it went wrong. */
+    private void cijfers(Canvas c, RectF r, Beeld b, float groot, boolean kaart) {
+        boolean fout = b.stand == BiebBaan.VALT;
+        String p = fout || !b.procent() ? "" : Math.round(b.stand == BiebBaan.RENT ? activeProgressPct() : b.deel * 100) + "%";
+        if (p.isEmpty() && b.groot.isEmpty())
+            return;
+        float maat = Math.min(18, fout ? groot * .46f : groot * .42f), pb = p.isEmpty() ? 0 : BiebRij.breed(p, groot, display) + groot * .28f, rand = kaart ? 9 : 0;
+        if (kaart) {
+            float b1 = BiebRij.breed(b.groot, maat, fout ? body : bold), b2 = b.snel.isEmpty() ? 0 : BiebRij.breed(b.snel, maat, body);
+            RectF k = new RectF(r.left, r.top, Math.min(r.right, r.left + rand * 2 + pb + Math.max(b1, b2) + 3), r.bottom);
+            Papier.kaart(c, k, 6, Papier.kaart, Papier.rand, 2);
+            r = new RectF(k.left + rand, k.top, k.right - rand + 3, k.bottom);
+        }
+        float x = r.left + pb, cy = r.centerY();
+        if (!kaart && !p.isEmpty() && pb + BiebRij.breed(b.snel.isEmpty() ? b.groot : b.snel, maat, b.snel.isEmpty() ? bold : body) > r.width()) {
+            // a narrow page: the percentage first, the speed on a line of its own
+            boolean kort = b.snel.isEmpty();
+            float klein = 13.5f, een = r.top + r.height() * .30f, twee = r.top + r.height() * .80f;
+            text(c, p, r.left, een, groot * .72f, r.width(), Papier.inkt, display, false);
+            x = r.left + BiebRij.breed(p, groot * .72f, display) + 8;
+            if (!kort)
+                text(c, b.groot, x, een, klein, r.right - x, Papier.inkt, bold, false);
+            text(c, kort ? b.groot.replace(" bewaard", "") : b.snel, r.left, twee, klein, r.width(), Papier.inkt2, kort ? bold : body, false);
+            return;
+        }
+        if (!p.isEmpty())
+            text(c, p, r.left, cy, groot, pb + 4, Papier.inkt, display, false);
+        if (b.snel.isEmpty())
+            BiebRij.regels(c, b.groot, x, cy, r.right - x, maat, 2, Papier.inkt, fout ? body : bold);
+        else {
+            text(c, b.groot, x, cy - maat * .56f, maat, r.right - x, Papier.inkt, bold, false);
+            text(c, b.snel, x, cy + maat * .62f, maat, r.right - x, Papier.inkt2, body, false);
+        }
+    }
+
+    /** Renders the upper screen without tap areas. */
     void drawTopCard(Canvas c, float w, float h, int rowIdx) {
         drawTopCard(c, w, h, rowIdx, null);
     }
-
+    /** The upper screen: the box in its own scenery, and under it the whole race on one long ruler. */
     void drawTopCard(Canvas c, float w, float h, int rowIdx, Showcase.HitMap hits) {
         Entry e = selectedEntry(rowIdx);
-        Game g = e != null ? e.resolved : null;
-        Showcase.backdrop(c, g, w, h, false);
-        Showcase.drawTopBar(c, m, w, "Downloads", null, hits);
-
+        View host = Showcase.gastheer(m);
+        long straks;
         if (e == null) {
-            float cx = w * .5f, cy = h * .50f;
-            c.drawCircle(cx, cy - 34, 34, fill(surface));
-            stroke(c, new RectF(cx - 34, cy - 68, cx + 34, cy), 34, 1.5f, border);
-            icon(c, "download", cx, cy - 34, 34, tint);
-            text(c, "Downloads", cx, cy + 20, 26, w * .7f, ink, display, true);
-            text(c, "Kies een spel in de winkel om te downloaden.",
-                    cx, cy + 50, 14.5f, w * .74f, soft, body, true);
-            return;
+            Showcase.backdrop(c, null, w, h, false);
+            straks = overzicht(c, new RectF(Showcase.KANT, 46, w - 16, h - 12), true);
+        } else
+            straks = pagina(c, new RectF(0, 0, w, h), e, host, true, hits);
+        Showcase.drawTopBar(c, m, w, TITLE, null, hits);
+        if (straks > 0 && host != null && Motion.enabled())
+            host.postInvalidateDelayed(straks);
+    }
+    private long pagina(Canvas c, RectF v, Entry e, View host, boolean boven, Showcase.HitMap hits) {
+        Beeld b = vulBlad(e);
+        boolean breed = v.width() > v.height() * 1.15f;
+        float px = Papier.px(c), groot = boven ? 46 : breed ? 32 : 36;
+        boolean telt = b.procent() || b.stand == BiebBaan.VALT;
+        float rij = boven ? 76 : breed ? 54 : Math.max(54, Math.min(62, v.height() * .13f)), onder = rij + (breed || !telt ? 10 : 10 + groot * 1.1f);
+        RectF boek = new RectF(v.left, v.top, v.right, v.bottom - onder);
+        blad.staart = onder;
+        if (breed && telt) {
+            float mh = groot * 1.08f;
+            blad.middenHoog = mh + 10;
+            blad.midden = (cc, vrij) -> {
+                float my = Math.min(vrij.top, vrij.bottom - mh - 5);
+                cijfers(cc, new RectF(vrij.left, my, vrij.right + (boven ? 14 : 0), my + mh), b, groot, true);
+            };
         }
-
-        // Right half: BIG Game Cover Art (auto-fetched & showcased on ambient bokeh stage!)
-        float boxW = w * .42f;
-        float nx = w * .755f, ny = h * .525f;
-        RectF frame = new RectF(nx - boxW / 2, h * .18f, nx + boxW / 2, h * .85f);
-        if (g != null && Media.get(g) == null)
-            Media.load(m, g);
-        Bitmap img = g != null ? Media.get(g) : null;
-        if (img != null) {
-            RectF photo = fit(img, frame);
-            RectF outer = new RectF(photo);
-            outer.inset(-7, -7);
-            shadow(c, outer, 18, 5f, night ? 0x88000000 : 0x3c1c2434);
-            Papier.vlak(c, outer, 18, 18, fill(surface));
-            stroke(c, outer, 18, 1.4f, night ? 0x38ffffff : border);
-            c.save();
-            Path clip = new Path();
-            Papier.rondom(c, clip, photo, 11, 11);
-            c.clipPath(clip);
-            c.drawBitmap(img, null, photo, bitmapPaint);
-            c.restore();
-        } else {
-            shadow(c, frame, 20, 4f, night ? 0x60000000 : 0x261c2434);
-            Papier.vlak(c, frame, 20, 20, fill(surface));
-            stroke(c, frame, 20, 1.4f, border);
-            if (!ConsoleIcons.draw(c, e.system, nx, ny - 14, Math.min(boxW * .52f, h * .38f)))
-                cartridge(c, e.system, nx, ny - 14, Math.min(boxW * .44f, h * .34f));
-            text(c, Systems.label(e.system), nx, ny + h * .22f, 13.5f, boxW - 22, soft, bold, true);
-        }
-
-        // Left half: Big Title + Game Metadata Pills + Progress & Specs
-        BackgroundRunner.Active bgAct = BackgroundRunner.active;
-        Transfer.Task curTask = Transfer.current;
-        float leftX = w * .048f, colW = w * .46f, y = h * .185f;
-        int sysCol = systemColor(e.system);
-        float bw = Showcase.drawChip(c, Systems.label(e.system), leftX, y, 23, sysCol, 0, WHITE, black, false);
-        boolean waitingWifi = BackgroundRunner.wifiOnlyEnabled(m) && !BackgroundRunner.isWifiOrUnmetered(m);
-        String badge = e.active
-                ? (bgAct != null ? "● " + bgAct.methodBadge
-                        : curTask != null ? "● Downloaden" : "● Actieve taak")
-                : e.paused ? "⏸ Gepauzeerd"
-                : e.queued ? (waitingWifi ? "Wacht op Wi-Fi" : "⏳ Wachtrij #" + e.queuePos)
-                : "✓ Opgeslagen";
-        int badgeBg = e.active ? (night ? 0xff3b1820 : 0xfffde8ea)
-                : e.paused ? (night ? 0xff162646 : 0xffdbeafe)
-                : e.queued ? (night ? 0xff3a2c12 : 0xfffef3c7) : (night ? 0xff132a22 : 0xffe6f7f0);
-        int badgeFg = e.active ? SEA
-                : e.paused ? (night ? 0xff93c5fd : 0xff1d4ed8)
-                : e.queued ? (night ? 0xfffcd34d : 0xff92400e) : OK;
-        float xCur = leftX + bw + 7;
-        xCur += Showcase.drawChip(c, badge, xCur, y, 23, badgeBg, 0, badgeFg, black, false) + 7;
-        String srcPill = (e.active && bgAct != null && !bgAct.sourceUsed.isEmpty())
-                ? bgAct.sourceUsed
-                : (g != null && g.source != null && !g.source.isEmpty() && !"Downloads".equals(g.source) ? g.source : "");
-        if (!srcPill.isEmpty() && xCur + 64 <= leftX + colW) {
-            Showcase.drawChip(c, srcPill, xCur, y, 23,
-                    night ? 0xff1b2438 : button, border, soft, bold, false);
-        }
-        y += 20;
-
-        // Title
-        android.text.TextPaint tp = new android.text.TextPaint(1);
-        tp.setTypeface(display);
-        tp.setColor(ink);
-        tp.setTextSize(24);
-        android.text.StaticLayout tl = android.text.StaticLayout.Builder
-                .obtain(e.title, 0, e.title.length(), tp, Math.max(1, (int) colW))
-                .setIncludePad(false).setMaxLines(2).setEllipsize(TextUtils.TruncateAt.END).build();
+        blad.teken(c, m, boek, host, boven, hits);
+        // the strip below the page carries the race
         c.save();
-        c.translate(leftX, y);
-        tl.draw(c);
+        c.clipRect(v.left, boek.bottom, v.right, v.bottom);
+        Papier.vel(c, v.left, boek.bottom, v.right, v.bottom);
+        Papier.spiraal(c, v.left, v.top, v.bottom, px * 8);
+        c.drawRect(v.left + px * 9, boek.bottom, v.right, boek.bottom + px, fill(Papier.rand));
+        float x = boven ? Showcase.KANT : v.left + px * 16, rand = v.right - (boven ? 16 : px * 4);
+        if (!breed && telt)
+            cijfers(c, new RectF(x, boek.bottom + 6, rand, boek.bottom + 6 + groot * 1.05f), b, groot, false);
+        long straks = BiebBaan.teken(c, new RectF(x, v.bottom - rij - 4, rand, v.bottom - (boven ? 8 : 6)), boven ? 24 : 21, b.deel, b.stand, true);
         c.restore();
-        y += tl.getHeight() + 8;
-
-        // Game info line (rating ★, genre, year & format) right under the title!
-        String score = g != null && g.blue != null ? formatBadgeScore(g.blue.score) : "";
-        String meta = "";
-        if (g != null) {
-            StringBuilder mb = new StringBuilder();
-            if (g.blue != null && g.blue.details != null && !g.blue.details.genre.isEmpty())
-                mb.append(g.blue.details.genre);
-            else if (g.hexrom != null && !g.hexrom.genre.isEmpty())
-                mb.append(g.hexrom.genre);
-            else if (g.ps2chd != null && !g.ps2chd.genreSlug.isEmpty())
-                mb.append(Character.toUpperCase(g.ps2chd.genreSlug.charAt(0)))
-                        .append(g.ps2chd.genreSlug.substring(1));
-            String dt = g.blue != null && !g.blue.date.isEmpty() ? BlueRoms.formatDate(g.blue.date) : "";
-            if (!dt.isEmpty()) {
-                if (mb.length() > 0) mb.append("  ·  ");
-                mb.append(dt);
+        return straks;
+    }
+    /** Nothing is chosen: an empty track that invites, or the boxes that already came in. */
+    private long overzicht(Canvas c, RectF v, boolean boven) {
+        boolean breed = v.width() > v.height() * 1.15f;
+        List<Game> dozen = new ArrayList<>();
+        List<String> slips = new ArrayList<>();
+        long som = 0;
+        int klaar = 0;
+        for (Entry e : entries)
+            if (groep(e) == 3) {
+                klaar++;
+                som += e.size;
+                if (e.resolved != null && dozen.size() < 15) {
+                    dozen.add(e.resolved);
+                    slips.add(shortCode(e.system));
+                }
             }
-            if (mb.length() == 0 && g.description != null && !g.description.isEmpty())
-                mb.append(Showcase.cleanSummary(g, g.description));
-            meta = mb.toString();
+        float groot = boven ? 34 : 26, lees = boven ? 18 : 16, links = breed ? v.width() * (dozen.isEmpty() ? .62f : .36f) : v.width();
+        String kop = klaar > 0 ? klaar + " opgeslagen" : "Nog geen downloads";
+        float y = BiebBlad.kop(c, kop, v.left, v.top, links, v.height() * .4f, groot) + 12;
+        if (klaar > 0) {
+            if (som > 0)
+                Papier.etiket(c, maat(som), v.left, y + 11, boven ? 23 : 21, Papier.kaart, Papier.inkt);
+            y += 34;
+            if (!dozen.isEmpty())
+                BiebBlad.planken(c, breed ? new RectF(v.left + links + 14, v.top + 2, v.right, v.bottom)
+                                          : new RectF(v.left, y, v.right, v.bottom), dozen, slips);
+            if (breed && v.bottom - y > 70)
+                return BiebBlad.toeschouwer(c, v.left, v.bottom, links - 8, boven ? 4 : 3, true);
+            return 0;
         }
-        if (!score.isEmpty() || !meta.isEmpty()) {
-            float mx = leftX;
-            if (!score.isEmpty()) {
-                mx += Showcase.drawChip(c, score, mx, y + 9, 20,
-                        night ? 0xff3a2c12 : 0xfffef3c7, night ? 0xffb45309 : GOLD,
-                        night ? 0xfffcd34d : 0xff92400e, pixel, true) + 8;
-            }
-            if (!meta.isEmpty())
-                text(c, meta, mx, y + 9, 11.8f, Math.max(40f, leftX + colW - mx), soft, bold, false);
-            y += 24;
-        } else {
-            y += 6;
+        BiebRij.alinea(c, "Kies iets moois en het rent zo naar je ROM-map.", v.left, y, links, lees, 3, Papier.inkt, body);
+        float hoog = Math.min(v.height() * .5f, boven ? 130 : 110);
+        return BiebBaan.teken(c, new RectF(v.left, v.bottom - hoog, v.right, v.bottom), boven ? 26 : 22, 0, BiebBaan.WACHT, true);
+    }
+    /** The same page beside or above the list on a device with one screen. */
+    private final class Naast implements BiebPodium.Maker {
+        private Entry nu() {
+            return selectedEntry(podium == null ? m.option : podium.keuze());
         }
-
-        // Progress Card (for active) OR Saved Summary Card (for history)
-        RectF infoCard = new RectF(leftX, y, leftX + colW, h * .89f);
-        Papier.vlak(c, infoCard, 16, 16, fill(surface));
-        stroke(c, infoCard, 16, 1.2f, border);
-        float ix = infoCard.left + 14, iw = infoCard.width() - 28, iy = infoCard.top + 17;
-
-        if (e.active) {
-            int pct = activeProgressPct();
-            boolean indet = activeIndeterminate();
-            String stateText = activeStatusLine();
-            text(c, stateText, ix, iy, 13.5f, iw, SEA, black, false);
-            iy += 17;
-            // Silky track + wall-clock smooth progress bar
-            pill(c, ix, iy, iw, 8.5f, 4.25f, button);
-            if (indet) {
-                float cycle = Motion.enabled() ? ((SystemClock.uptimeMillis() % 1350L) / 1350f) : 0.35f;
-                float eased = (float) (0.5 - 0.5 * Math.cos(cycle * Math.PI));
-                float segW = iw * 0.34f;
-                float sx = ix - segW + eased * (iw + segW);
-                c.save();
-                Path clip = new Path();
-                Papier.rondom(c, clip, ix, iy, ix + iw, iy + 8.5f, 4.25f, 4.25f);
-                c.clipPath(clip);
-                Paint comet = new Paint(Paint.ANTI_ALIAS_FLAG);
-                comet.setShader(new LinearGradient(sx, iy, sx + segW, iy,
-                        new int[] {0x00ff3b4e, SEA, 0xffff808a, 0x00ff3b4e},
-                        new float[] {0f, 0.35f, 0.72f, 1f}, Shader.TileMode.CLAMP));
-                Papier.vlak(c, sx, iy, sx + segW, iy + 8.5f, 4.25f, 4.25f, comet);
-                c.restore();
-                if (Motion.enabled())
-                    m.invalidateTop(true);
-            } else if (pct > 0) {
-                pill(c, ix, iy, Math.max(10f, iw * pct / 100f), 8.5f, 4.25f, SEA);
-            }
-            iy += 22;
+        public Game spel() {
+            Entry e = nu();
+            return e == null ? null : e.resolved;
         }
-        List<String[]> specs = new ArrayList<>();
-        specs.add(new String[] {"Bestand", e.file.isEmpty() ? "—" : e.file});
-        specs.add(new String[] {"Grootte", e.size > 0 ? Main.size(e.size).replaceFirst("^[\\s·]+", "") : "Onbekend"});
-        specs.add(new String[] {"Doelmap", e.path.isEmpty() ? Systems.path(m.prefs, e.system) : e.path});
-        if (e.active && bgAct != null && bgAct.seeds >= 0) {
-            String swarm = bgAct.seeds + (bgAct.seeds == 1 ? " seeder" : " seeders")
-                    + (bgAct.peers >= 0 ? "  ·  " + bgAct.peers + (bgAct.peers == 1 ? " peer" : " peers") : "");
-            if (bgAct.cloudSpeed > 0)
-                swarm += "  ·  " + Transfer.Task.formatSpeed(bgAct.cloudSpeed);
-            specs.add(new String[] {"Swarm", swarm});
-        } else if (e.active && m.job != null && m.job.seeds >= 0 && curTask == null) {
-            String swarm = m.job.seeds + (m.job.seeds == 1 ? " seeder" : " seeders")
-                    + (m.job.peers >= 0 ? "  ·  " + m.job.peers + (m.job.peers == 1 ? " peer" : " peers") : "");
-            if (m.job.torboxSpeed > 0)
-                swarm += "  ·  " + Transfer.Task.formatSpeed(m.job.torboxSpeed);
-            specs.add(new String[] {"TorBox", swarm});
+        public Toneel toneel() {
+            return blad.toneel;
         }
-        if (e.active && m.links.slots != null && curTask == null && bgAct == null) {
-            specs.add(new String[] {"Slots", m.links.slots.free() + " van " + m.links.slots.total + " vrij"});
-        } else if (!e.methodBadge.isEmpty()) {
-            specs.add(new String[] {"Methode", e.methodBadge + " · "
-                    + (Systems.keep(m.prefs, e.system) ? "archief bewaren" : "auto-uitpakken")});
-        } else {
-            specs.add(new String[] {"Archief", Systems.keep(m.prefs, e.system)
-                    ? "ZIP/7Z bewaren" : "ZIP/7Z automatisch uitpakken"});
-        }
-        float rowGap = Math.max(15.5f, Math.min(20f, (infoCard.bottom - 10f - iy) / Math.max(1, specs.size())));
-        for (String[] sp : specs) {
-            if (iy > infoCard.bottom - 9)
-                break;
-            text(c, sp[0], ix, iy, 11.0f, 70, soft, bold, false);
-            text(c, sp[1], ix + 74, iy, 11.6f, iw - 74, ink, black, false);
-            iy += rowGap;
+        public long teken(Canvas c, RectF v, View host, Showcase.HitMap hits) {
+            Entry e = nu();
+            if (e != null)
+                return pagina(c, v, e, host, false, hits);
+            float px = Papier.px(c);
+            Papier.spiraal(c, v.left, v.top, v.bottom, px * 8);
+            return overzicht(c, new RectF(v.left + px * 16, v.top + 12, v.right - px * 5, v.bottom - 10), false);
         }
     }
 }
