@@ -532,7 +532,9 @@ final class SoloPage extends ViewGroup {
             return;
         float l = getPaddingLeft() + marge, r = getWidth() - getPaddingRight() - marge;
         Papier.liniaal(c, l, ly, r - px, px * 5);
-        Papier.krabbel(c, "idle", l + vak * 1.6f, ly, vak * 2, false);
+        // under a page of its own (library, downloads) he already stands up there
+        if (((MarginLayoutParams) getLayoutParams()).topMargin == 0)
+            Papier.krabbel(c, "idle", l + vak * 1.6f, ly, vak * 2, false);
         String prent = Zijblad.prent(Zijblad.titel(m.currentTitle)[0]);
         float maat = prent.startsWith("sys:") ? vak * 1.4f : vak * 2, voet = maat * (prent.startsWith("sys:") ? .5f : .44f);
         icon(c, prent, r - vak * 1.6f, ly - voet, maat, Papier.inkt);

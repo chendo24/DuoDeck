@@ -1276,7 +1276,11 @@ final class Library {
             Papier.kaart(c, r, 9, Papier.kaart, Papier.rand, 1);
             long nu = android.os.SystemClock.uptimeMillis();
             boolean leeft = Motion.enabled();
-            Papier.krabbel(c, zoekt ? leeft && nu / 130 % 2 == 0 ? "runa" : "runb" : "idle", r.left + 32, r.bottom - px * 2, 40, false);
+            if (samen)
+                // the pencil himself stands on the shelves of the page
+                icon(c, zoekt ? "search" : "boeken", r.left + 32, r.centerY(), 30, Papier.inkt);
+            else
+                Papier.krabbel(c, zoekt ? leeft && nu / 130 % 2 == 0 ? "runa" : "runb" : "idle", r.left + 32, r.bottom - px * 2, 40, false);
             float x = r.left + 64, cy = r.centerY(), ruim = r.right - 12 - x;
             if (samen)
                 BiebRij.regels(c, row.subtitle, x, cy, ruim, 16, 2, Papier.inkt, body);
@@ -1284,7 +1288,7 @@ final class Library {
                 text(c, row.label, x, cy - 16, 18, ruim, Papier.inkt, black, false);
                 BiebRij.regels(c, row.subtitle, x, cy + 14, ruim, 15, 2, Papier.inkt2, body);
             }
-            return zoekt ? 130 : 0;
+            return zoekt && !samen ? 130 : 0;
         };
         return v;
     }
@@ -1547,12 +1551,12 @@ final class Library {
         if (allItems.isEmpty()) {
             boolean map = hasAnyRomFolder();
             String kop = scanning ? "Bibliotheek scannen…" : map ? "Nog geen spellen gevonden" : "Je game-bibliotheek";
-            String uitleg = scanning ? "Je ROM-mappen worden nagekeken op spellen." : map
-                    ? "Alle spellen in je ROM-mappen komen hier vanzelf op de plank."
-                    : "Kies je ROM-map en al je spellen staan hier op de plank.";
+            // the line in the list already says what happens; only the choice of a folder needs a word here
+            String uitleg = scanning || map ? "" : "Kies je ROM-map en al je spellen staan hier op de plank.";
             float b = breed ? v.width() * .50f : v.width();
             y = BiebBlad.kop(c, kop, x, y, b, v.height() * .4f, groot) + 14;
-            y = BiebRij.alinea(c, uitleg, x, y, b, lees, 3, Papier.inkt, body) + 12;
+            if (!uitleg.isEmpty())
+                y = BiebRij.alinea(c, uitleg, x, y, b, lees, 3, Papier.inkt, body) + 12;
             RectF kast = breed ? new RectF(v.left + v.width() * .56f, v.top + 4, v.right, v.bottom)
                                : new RectF(v.left, y, v.right, v.bottom);
             return legeKast(c, kast, scanning);
@@ -1709,7 +1713,7 @@ final class Library {
         for (int i = 0; i < rij; i++)
             Papier.liniaal(c, r.left + px * 3, r.top + px * 4 + (i + 1) * ch - px * 7, r.right - px * 3, px * 5);
         int plank = zoekt && leeft ? (int) (nu / 2600 % rij) : rij - 1;
-        float voet = r.top + px * 4 + (plank + 1) * ch - px * 7, van = r.left + maat * .6f, tot = r.right - maat * .6f;
+        float voet = r.top + px * 4 + (plank + 1) * ch - px * 7, van = r.left + maat * .6f, tot = r.right - maat * (zoekt ? .95f : .6f);
         float deel = zoekt ? leeft ? nu % 2600 / 2600f : .5f : .3f, x = Papier.stipX(van + deel * (tot - van));
         boolean knip = leeft && nu % 3600 < 180;
         Papier.krabbel(c, zoekt ? leeft && nu / 130 % 2 == 0 ? "runa" : "runb" : knip ? "blink" : "idle", x, voet, maat, false);
