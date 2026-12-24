@@ -174,7 +174,8 @@ final class Remote extends FrameLayout {
 
     int listGapPx(int count) {
         if (Main.live != null && ((Main.live.downloadsMgr != null && Main.live.downloadsMgr.visible())
-                || (Main.live.libraryMgr != null && Main.live.libraryMgr.visible())))
+                || (Main.live.libraryMgr != null && Main.live.libraryMgr.visible())
+                || (Main.live.biosMgr != null && Main.live.biosMgr.visible())))
             return dp(3);
         return count >= 5 ? dp(4) : dp(6);
     }
@@ -331,13 +332,15 @@ final class Remote extends FrameLayout {
 
             adapter = new BaseAdapter() {
                 public int getViewTypeCount() {
-                    return 4;
+                    return 5;
                 }
                 public int getItemViewType(int i) {
                     if (Main.live != null && Main.live.downloadsMgr != null && Main.live.downloadsMgr.visible())
                         return 1;
                     if (Main.live != null && Main.live.libraryMgr != null && Main.live.libraryMgr.visible())
                         return 3;
+                    if (Main.live != null && Main.live.biosMgr != null && Main.live.biosMgr.visible())
+                        return 4;
                     if (Main.live != null && dialog == Main.live.modeDialog && (i == 0 || i == 1))
                         return 2;
                     return 0;
@@ -369,6 +372,11 @@ final class Remote extends FrameLayout {
                         View lv = Main.live.libraryMgr.buildRowView(context, i, hot, true);
                         lv.setTag(i);
                         return lv;
+                    }
+                    if (type == 4) {
+                        View bv = Main.live.biosMgr.buildRowView(context, i, hot, true);
+                        bv.setTag(i);
+                        return bv;
                     }
                     int count = getCount();
                     int gap = listGapPx(count);
@@ -947,10 +955,23 @@ final class Remote extends FrameLayout {
         bentoLp.bottomMargin = dp(8);
         storeBody.addView(bento, bentoLp);
 
-        // 3. COMPACT ACTION STRIP — only shown when active method needs cloud setup OR ROM-map still missing
+        // 3. COMPACT ACTION STRIP — render storage warning AND any missing setup chips (never hide setup behind warning!)
         boolean linked = !DownloadMethod.needsAccount(
                 DownloadMethod.current(m.prefs), st.selected != null ? st.selected : g, m.vault);
         boolean hasFolder = m.prefs.contains("map." + g.system) || m.prefs.contains("map." + Systems.ROOT);
+        String spaceWarn = m.storageWarning(g);
+        if (!spaceWarn.isEmpty()) {
+            TextView warnChip = label("⚠ " + spaceWarn,
+                    night ? 0xfffcd34d : 0xff92400e, 11f);
+            warnChip.setBackground(round(night ? 0xff352812 : 0xfffef3c7, 10));
+            warnChip.setSingleLine(true);
+            warnChip.setEllipsize(TextUtils.TruncateAt.END);
+            warnChip.setPadding(dp(8), 0, dp(8), 0);
+            LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-1, dp(26));
+            if (!linked || !hasFolder)
+                wlp.bottomMargin = dp(5);
+            storeBody.addView(warnChip, wlp);
+        }
         if (!linked || !hasFolder) {
             LinearLayout strip = new LinearLayout(ctx);
             strip.setOrientation(LinearLayout.HORIZONTAL);
@@ -967,7 +988,7 @@ final class Remote extends FrameLayout {
                     m.playSfx(SoundEngine.OPEN);
                     m.account();
                 });
-                strip.addView(tbChip, new LinearLayout.LayoutParams(0, dp(32), 1));
+                strip.addView(tbChip, new LinearLayout.LayoutParams(0, dp(30), 1));
             }
             if (!hasFolder) {
                 TextView mapChip = label("ROM-map kiezen ›",
@@ -982,7 +1003,7 @@ final class Remote extends FrameLayout {
                     m.playSfx(SoundEngine.OPEN);
                     m.folderGuide(null);
                 });
-                LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, dp(32), 1);
+                LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, dp(30), 1);
                 if (!linked)
                     mlp.leftMargin = dp(8);
                 strip.addView(mapChip, mlp);
@@ -1062,12 +1083,18 @@ final class Remote extends FrameLayout {
                 return true;
             }
         }
-        // Library console-filter L1 / R1 cycling directly on Duo
-        if (m != null && m.libraryMgr != null && m.libraryMgr.visible()
-                && (k == KeyEvent.KEYCODE_BUTTON_L1 || k == KeyEvent.KEYCODE_BUTTON_R1)) {
-            if (e.getAction() == KeyEvent.ACTION_DOWN)
-                m.libraryMgr.cycleSystem(k == KeyEvent.KEYCODE_BUTTON_L1 ? -1 : 1);
-            return true;
+        // Library console-filter L1 / R1 cycling & L3 sort cycling directly on Duo
+        if (m != null && m.libraryMgr != null && m.libraryMgr.visible()) {
+            if (k == KeyEvent.KEYCODE_BUTTON_L1 || k == KeyEvent.KEYCODE_BUTTON_R1) {
+                if (e.getAction() == KeyEvent.ACTION_DOWN)
+                    m.libraryMgr.cycleSystem(k == KeyEvent.KEYCODE_BUTTON_L1 ? -1 : 1);
+                return true;
+            }
+            if (k == KeyEvent.KEYCODE_BUTTON_THUMBL) {
+                if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0)
+                    m.libraryMgr.cycleSort();
+                return true;
+            }
         }
         // Controller-first tactile keyboard handling (2D D-pad + Y/L1 backspace + X/R1 space + L2 clear + Start submit; B ALWAYS exits!)
         if (choices == null && !storeDeck && activeEdit != null && !kbGrid.isEmpty()) {
@@ -1295,7 +1322,8 @@ final class Remote extends FrameLayout {
                 triggerFocusedFooter();
             } else if (adapter.isEnabled(position)) {
                 boolean customList = (m.downloadsMgr != null && m.downloadsMgr.visible())
-                        || (m.libraryMgr != null && m.libraryMgr.visible());
+                        || (m.libraryMgr != null && m.libraryMgr.visible())
+                        || (m.biosMgr != null && m.biosMgr.visible());
                 if (!customList)
                     m.playSfx(SoundEngine.SELECT);
                 activate();
@@ -1393,7 +1421,8 @@ final class Remote extends FrameLayout {
             return;
         boolean isDownloads = Main.live != null && Main.live.downloadsMgr != null && Main.live.downloadsMgr.visible();
         boolean isLibrary = Main.live != null && Main.live.libraryMgr != null && Main.live.libraryMgr.visible();
-        if (isDownloads || isLibrary) {
+        boolean isBios = Main.live != null && Main.live.biosMgr != null && Main.live.biosMgr.visible();
+        if (isDownloads || isLibrary || isBios) {
             int first = choices.getFirstVisiblePosition();
             for (int c = 0; c < choices.getChildCount(); c++) {
                 View child = choices.getChildAt(c);
@@ -1402,8 +1431,10 @@ final class Remote extends FrameLayout {
                     boolean hot = adapter.isEnabled(idx) && idx == position && buttonFocus < 0;
                     if (isDownloads)
                         Main.live.downloadsMgr.applyHighlight(child, idx, hot);
-                    else
+                    else if (isLibrary)
                         Main.live.libraryMgr.applyHighlight(child, idx, hot);
+                    else
+                        Main.live.biosMgr.applyHighlight(child, idx, hot);
                 }
             }
             return;
@@ -1710,6 +1741,48 @@ final class Remote extends FrameLayout {
                 && box.getChildAt(insertAt - 1).getTag() == null && !actionOrder.isEmpty())
             insertAt--;
 
+        // Recent search chips strip right above Duo keyboard ONLY for store game searches (preserves kbGrid indices!)
+        if (search && Main.live != null && Main.live.currentTitle.startsWith("Zoek in ")) {
+            List<String> rec = Main.live.recentSearches();
+            if (!rec.isEmpty()) {
+                HorizontalScrollView hs = new HorizontalScrollView(context);
+                hs.setTag("keys");
+                hs.setHorizontalScrollBarEnabled(false);
+                LinearLayout strip = new LinearLayout(context);
+                strip.setOrientation(LinearLayout.HORIZONTAL);
+                strip.setGravity(Gravity.CENTER_VERTICAL);
+                for (int ri = 0; ri < rec.size(); ri++) {
+                    final String term = rec.get(ri);
+                    TextView chip = label(term, ink, 11.5f);
+                    chip.setTypeface(bold);
+                    GradientDrawable cbg = round(night ? 0xff1b253c : surface, 10);
+                    cbg.setStroke(dp(1), border);
+                    chip.setBackground(cbg);
+                    chip.setPadding(dp(10), dp(3), dp(10), dp(3));
+                    chip.setSingleLine(true);
+                    chip.setSoundEffectsEnabled(false);
+                    Motion.pressable(chip, .95f);
+                    chip.setOnClickListener(v -> {
+                        if (!valid())
+                            return;
+                        edit.setText(term);
+                        edit.setSelection(term.length());
+                        Button pos = dialog.getButton(-1);
+                        if (pos != null && pos.getVisibility() == VISIBLE)
+                            pos.performClick();
+                    });
+                    LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, dp(26));
+                    if (ri > 0)
+                        clp.leftMargin = dp(5);
+                    strip.addView(chip, clp);
+                }
+                hs.addView(strip, -2, dp(28));
+                LinearLayout.LayoutParams hslp = new LinearLayout.LayoutParams(-1, dp(28));
+                hslp.bottomMargin = dp(3);
+                box.addView(hs, insertAt++, hslp);
+            }
+        }
+
         LinearLayout bar = new LinearLayout(context);
         bar.setTag("keys");
         bar.setOrientation(LinearLayout.HORIZONTAL);
@@ -2003,7 +2076,8 @@ final class Remote extends FrameLayout {
         if (position < choices.getFirstVisiblePosition() || position > choices.getLastVisiblePosition())
             scrollChoiceIntoView(position, true);
         boolean stayEnabled = Main.live != null && ((Main.live.downloadsMgr != null && Main.live.downloadsMgr.visible())
-                || (Main.live.libraryMgr != null && Main.live.libraryMgr.visible()));
+                || (Main.live.libraryMgr != null && Main.live.libraryMgr.visible())
+                || (Main.live.biosMgr != null && Main.live.biosMgr.visible()));
         if (!stayEnabled)
             choices.setEnabled(false);
         list.performItemClick(list.getChildAt(position - list.getFirstVisiblePosition()), position,

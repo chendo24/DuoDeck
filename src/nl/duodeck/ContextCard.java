@@ -113,6 +113,11 @@ final class ContextCard extends View {
             m.libraryMgr.drawTopCard(c, w, h, n, hits);
             return;
         }
+        if (m.biosMgr != null && m.biosMgr.visible()) {
+            hits.clear();
+            m.biosMgr.drawTopCard(c, w, h, n, hits);
+            return;
+        }
         if (m.downloadsMgr != null && m.downloadsMgr.visible()) {
             hits.clear();
             m.downloadsMgr.drawTopCard(c, w, h, n, hits);
@@ -173,6 +178,8 @@ final class ContextCard extends View {
                             ? "4 parallelle HTTPS-stromen met automatisch hervatten — geen account nodig."
                     : action.startsWith("TorBox")
                             ? "Downloads via TorBox cloud-CDN met cache, seeders en slot-telling."
+                    : action.startsWith("Alleen via Wi-Fi")
+                            ? "Pauzeert downloads automatisch op mobiel internet en hervat op Wi-Fi."
                     : "Zet aan om bij elke game zelf tussen Direct Turbo of TorBox te kiezen.";
         } else if (title.equals("Bronnen")) {
             hint = action.startsWith("BlueRoms") ? BlueRoms.PLATFORMS.size() + " consoles · Covers, screenshots & hoge snelheid"
@@ -182,12 +189,21 @@ final class ContextCard extends View {
                     : action.startsWith("PS2 CHD") ? "PlayStation 2 in compact CHD-formaat · direct speelbaar"
                     : action.startsWith("Bron kiezen")
                             ? "Standaard kiest DuoShop automatisch. Zet aan om zelf te kiezen bij Download."
+                    : action.startsWith("Regio-voorkeur")
+                            ? "Geeft voorrang aan USA (60Hz NTSC), Europa (PAL) of Japan bij meerdere uitgaven."
                     : "Vernieuwt alle ingeschakelde ROM-bronnen direct.";
         } else if (title.equals("Sorteren & filteren")) {
-            hint = action.startsWith("Genre") ? "Toon alleen spellen in één gekozen genre."
+            hint = action.startsWith("Verras me") ? "Opent direct een top-beoordeeld spel dat je nog niet hebt."
+                    : action.startsWith("Genre") ? "Toon alleen spellen in één gekozen genre."
+                    : action.startsWith("Regio") ? "Toon alleen USA-, Europa- of Japan-uitgaven."
+                    : action.startsWith("Alleen directe") ? "Toon alleen spellen met directe Turbo HTTPS-download (⚡)."
                     : action.startsWith("Alleen nog niet") ? "Verbergt spellen die al in je ROM-map staan."
                     : action.startsWith("Alle filters") ? "Zet sortering en filters terug naar standaard."
                     : "Sorteert de huidige spellenlijst direct opnieuw.";
+        } else if (title.equals("Back-up & herstel")) {
+            hint = "Slaat alleen favorieten en instellingen op — nooit API-sleutels of wachtwoorden.";
+        } else if (title.equals("Regio-voorkeur") || title.equals("Regio")) {
+            hint = "NTSC (USA) draait op 60Hz; Europa (PAL) heeft vaker Nederlandse of Europese talen.";
         } else if (title.equals("Knoppenindeling")) {
             hint = "Past knop-hints (Y/X) en sneltoetsen dynamisch aan je controller aan.";
         } else if (title.equals("BlueRoms & catalogus")) {
@@ -248,6 +264,8 @@ final class ContextCard extends View {
             hint = n == 0    ? "Een eigen systeemmap heeft altijd voorrang."
                     : n == 1 ? "Bepaal welke consoles zichtbaar zijn."
                     : n == 2 ? "Na uitpakken ruimt DuoShop de tijdelijke ZIP op."
+                    : n == 4 ? "Controleert lokaal welke BIOS-bestanden klaarstaan — nooit downloads."
+                    : n == 5 ? "Exporteer of herstel je favorieten en instellingen (zonder sleutels)."
                              : "Opslag op het toestel of een SD-kaart.";
         } else if (title.startsWith("TorBox   ·")) {
             String[] tips = {"Controleer direct je verbinding, abonnement en geldigheid.",

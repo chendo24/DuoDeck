@@ -33,14 +33,16 @@ final class Downloads {
         final long time;
         final boolean active;
         final boolean queued;
+        final boolean paused;
+        final long pausedBytes;
         final int queuePos;
         final int historyIndex;
         final String methodBadge;
         Game resolved;
 
         Entry(String id, String title, String system, String file, String path, String key,
-                long size, long time, boolean active, boolean queued, int queuePos, int historyIndex,
-                String methodBadge) {
+                long size, long time, boolean active, boolean queued, boolean paused, long pausedBytes,
+                int queuePos, int historyIndex, String methodBadge) {
             this.id = id;
             this.title = title;
             this.system = system;
@@ -51,6 +53,8 @@ final class Downloads {
             this.time = time;
             this.active = active;
             this.queued = queued;
+            this.paused = paused;
+            this.pausedBytes = Math.max(0L, pausedBytes);
             this.queuePos = queuePos;
             this.historyIndex = historyIndex;
             this.methodBadge = methodBadge == null ? "" : methodBadge;
@@ -295,7 +299,7 @@ final class Downloads {
         if (bg != null) {
             Entry e = new Entry("active_bg", bg.entry.title, bg.entry.system, bg.fileName,
                     Systems.path(m.prefs, bg.entry.system), bg.entry.key, bg.totalBytes,
-                    System.currentTimeMillis(), true, false, 0, -1, bg.methodBadge);
+                    System.currentTimeMillis(), true, false, false, 0L, 0, -1, bg.methodBadge);
             Game live = resolveGame(bg.entry.key, bg.entry.title, bg.entry.system);
             e.resolved = (live != null && !live.picture.isEmpty()) ? live : bg.displayGame;
             if (e.resolved != null)
@@ -308,18 +312,23 @@ final class Downloads {
             long sz = t != null ? t.totalBytes : j.expectedBytes;
             Entry e = new Entry("active", j.title, j.system, file,
                     Systems.path(m.prefs, j.system), j.key, sz, System.currentTimeMillis(),
-                    true, false, 0, -1, "TorBox");
+                    true, false, false, 0L, 0, -1, "TorBox");
             e.resolved = j.game != null ? j.game : resolveGame(j.key, j.title, j.system);
             if (e.resolved != null)
                 Media.load(m, e.resolved);
             entries.add(e);
         }
         List<DownloadQueue.Entry> qList = DownloadQueue.all(m);
+        int unpausedPos = 0;
         for (int qi = 0; qi < qList.size(); qi++) {
             DownloadQueue.Entry qj = qList.get(qi);
+            int qPos = qj.paused ? 0 : (++unpausedPos);
+            long pBytes = qj.paused
+                    ? Math.max(qj.pausedBytes, DirectDownloader.savedPartialBytes(DownloadQueue.partialFile(m, qj.id)))
+                    : 0L;
             Entry e = new Entry("queue:" + qj.key, qj.title, qj.system, qj.expectedFile,
                     Systems.path(m.prefs, qj.system), qj.key, qj.expectedBytes,
-                    qj.addedAt, false, true, qi + 1, -1, DownloadMethod.shortBadge(qj.method));
+                    qj.addedAt, false, true, qj.paused, pBytes, qPos, -1, DownloadMethod.shortBadge(qj.method));
             Game live = resolveGame(qj.key, qj.title, qj.system);
             e.resolved = (live != null && !live.picture.isEmpty()) ? live : qj.toDisplayGame();
             if (e.resolved != null)
@@ -346,7 +355,7 @@ final class Downloads {
                 String date = item.optString("date", "");
                 String method = item.optString("method", "");
                 Entry e = new Entry("hist:" + tm + ":" + k + ":" + f, t, sys, f, p, k, sz, tm,
-                        false, false, 0, i, method);
+                        false, false, false, 0L, 0, i, method);
                 Game resolved = resolveGame(k, t, sys);
                 // Preserve persisted cover art, score, genre & source even after changing consoles/restarting app!
                 if (resolved == null || (resolved.picture.isEmpty() && !pic.isEmpty())) {
@@ -375,18 +384,22 @@ final class Downloads {
         loadEntries();
         rows.clear();
         boolean expandedStillExists = false;
+        boolean waitingWifi = BackgroundRunner.wifiOnlyEnabled(m) && !BackgroundRunner.isWifiOrUnmetered(m);
         for (Entry e : entries) {
             if (e.id.equals(expandedId))
                 expandedStillExists = true;
             String sub = e.active ? activeStatusLine()
-                    : e.queued ? "Wachtrij #" + e.queuePos
+                    : e.paused ? "⏸ Gepauzeerd"
+                            + (e.pausedBytes > 0 ? "  ·  " + Main.size(e.pausedBytes).replaceFirst("^[\\s·]+", "") + " bewaard" : "")
+                            + (e.size > 0 ? " / " + Main.size(e.size).replaceFirst("^[\\s·]+", "") : "")
+                    : e.queued ? (waitingWifi ? "Wacht op Wi-Fi" : "Wachtrij #" + e.queuePos)
                             + (e.methodBadge.isEmpty() ? "" : "  ·  " + e.methodBadge)
                             + (e.size > 0 ? Main.size(e.size) : "")
                     : "Opgeslagen ✓"
                             + (e.size > 0 ? Main.size(e.size) : "")
                             + (e.path.isEmpty() ? "" : "  ·  " + e.path);
             rows.add(new Row(e, false, "toggle", e.title, sub, "sys:" + e.system,
-                    e.active ? SEA : e.queued ? GOLD : OK));
+                    e.active ? SEA : e.paused ? 0xff2563eb : e.queued ? GOLD : OK));
             if (e.id.equals(expandedId)) {
                 if (e.active)
                     addActiveActions(e);
@@ -427,7 +440,11 @@ final class Downloads {
         sb.append('|').append(m.job != null ? "J1:" + (m.job.ready != null) + ":" + m.job.running : "J0");
         sb.append('|').append(Transfer.current != null ? "T1" : "T0");
         sb.append('|').append(expandedId == null ? "" : expandedId);
-        sb.append('|').append(DownloadQueue.size(m));
+        List<DownloadQueue.Entry> ql = DownloadQueue.all(m);
+        sb.append('|').append(ql.size());
+        for (DownloadQueue.Entry qe : ql)
+            sb.append(',').append(qe.id).append(':').append(qe.paused ? 'P' : 'Q');
+        sb.append('|').append(BackgroundRunner.wifiOnlyEnabled(m) && !BackgroundRunner.isWifiOrUnmetered(m) ? "W1" : "W0");
         sb.append('|').append(m.prefs.getString("historyList", "[]").length());
         return sb.toString();
     }
@@ -475,6 +492,10 @@ final class Downloads {
 
     private void addActiveActions(Entry e) {
         if (BackgroundRunner.active != null) {
+            if (!BackgroundRunner.active.committing) {
+                rows.add(new Row(e, true, "pause_bg", "Pauzeren (voortgang bewaren)",
+                        "Bewaar gedownloade data en hervat later waar je was gebleven", "download", 0xffd97706));
+            }
             rows.add(new Row(e, true, "stop_bg", "Download stoppen",
                     "Breekt de huidige download af (volgende in wachtrij start automatisch)", "info", SEA));
             int qn = DownloadQueue.size(m);
@@ -510,8 +531,20 @@ final class Downloads {
     }
 
     private void addQueuedActions(Entry e) {
-        rows.add(new Row(e, true, "remove_queued", "Uit wachtrij verwijderen",
-                "Annuleert deze wachtrij-opdracht", "info", SEA));
+        if (e.paused) {
+            rows.add(new Row(e, true, "resume_paused", "Hervatten",
+                    e.pausedBytes > 0
+                            ? "Gaat direct verder vanaf " + Main.size(e.pausedBytes).replaceFirst("^[\\s·]+", "")
+                            : "Zet dit spel weer bovenaan en hervat de download",
+                    "download", OK));
+        } else if (e.queuePos >= 2) {
+            rows.add(new Row(e, true, "prioritize_queued", "Nu als volgende (prioriteit)",
+                    "Verplaatst dit spel naar plek #1 in de wachtrij", "download", 0xff2563eb));
+        }
+        rows.add(new Row(e, true, "remove_queued",
+                e.paused ? "Gepauzeerde download verwijderen" : "Uit wachtrij verwijderen",
+                e.paused ? "Verwijdert dit spel en eventuele tijdelijke data" : "Annuleert deze wachtrij-opdracht",
+                "info", SEA));
         rows.add(new Row(e, true, "change_folder", "ROM-map wijzigen",
                 "Huidige map: " + Systems.path(m.prefs, e.system), "folder", 0xffd97706));
         if (e.resolved != null) {
@@ -673,6 +706,28 @@ final class Downloads {
             return;
         m.playSfx(SoundEngine.SELECT);
         switch (r.actionId) {
+            case "pause_bg":
+                if (BackgroundRunner.pauseActive(m)) {
+                    expandedId = null;
+                    rebuildRows();
+                    syncSelection(0);
+                } else {
+                    m.toast("Kan nu niet pauzeren tijdens het opslaan.");
+                }
+                break;
+            case "resume_paused":
+                BackgroundRunner.resumePaused(m, e.key);
+                expandedId = null;
+                rebuildRows();
+                syncSelection(0);
+                break;
+            case "prioritize_queued":
+                if (DownloadQueue.moveToFront(m, e.key))
+                    m.toast("Staat nu als volgende in de wachtrij ✓");
+                expandedId = null;
+                rebuildRows();
+                syncSelection(0);
+                break;
             case "stop_bg":
                 BackgroundRunner.stopActive(m, false);
                 expandedId = null;
@@ -1178,14 +1233,19 @@ final class Downloads {
         float leftX = w * .048f, colW = w * .46f, y = h * .185f;
         int sysCol = systemColor(e.system);
         float bw = Showcase.drawChip(c, Systems.label(e.system), leftX, y, 23, sysCol, 0, WHITE, black, false);
+        boolean waitingWifi = BackgroundRunner.wifiOnlyEnabled(m) && !BackgroundRunner.isWifiOrUnmetered(m);
         String badge = e.active
                 ? (bgAct != null ? "● " + bgAct.methodBadge
                         : curTask != null ? "● Downloaden" : "● Actieve taak")
-                : e.queued ? "⏳ Wachtrij #" + e.queuePos
+                : e.paused ? "⏸ Gepauzeerd"
+                : e.queued ? (waitingWifi ? "Wacht op Wi-Fi" : "⏳ Wachtrij #" + e.queuePos)
                 : "✓ Opgeslagen";
         int badgeBg = e.active ? (night ? 0xff3b1820 : 0xfffde8ea)
+                : e.paused ? (night ? 0xff162646 : 0xffdbeafe)
                 : e.queued ? (night ? 0xff3a2c12 : 0xfffef3c7) : (night ? 0xff132a22 : 0xffe6f7f0);
-        int badgeFg = e.active ? SEA : e.queued ? (night ? 0xfffcd34d : 0xff92400e) : OK;
+        int badgeFg = e.active ? SEA
+                : e.paused ? (night ? 0xff93c5fd : 0xff1d4ed8)
+                : e.queued ? (night ? 0xfffcd34d : 0xff92400e) : OK;
         float xCur = leftX + bw + 7;
         xCur += Showcase.drawChip(c, badge, xCur, y, 23, badgeBg, 0, badgeFg, black, false) + 7;
         String srcPill = (e.active && bgAct != null && !bgAct.sourceUsed.isEmpty())

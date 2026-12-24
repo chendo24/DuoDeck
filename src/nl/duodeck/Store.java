@@ -29,6 +29,11 @@ final class Store {
         for (Game g : group.choices)
             if (g.available() && !g.unsupported())
                 add(g);
+        if (offers.size() > 1) {
+            int pref = RegionPref.current(m.prefs);
+            offers.sort(Comparator.comparingInt((Game g) -> RegionPref.rank(g, pref))
+                    .thenComparingInt(g -> DownloadMethod.isDirectSource(g) ? 0 : 1));
+        }
         if (!offers.isEmpty()) {
             selected = offers.get(0);
             edition = selected;
@@ -143,11 +148,13 @@ final class Store {
         if (--pending == 0) {
             if (!chosen && offers.size() == 1 && automatic(offers.get(0)))
                 select(offers.get(0));
-            if (!chosen && offers.size() > 1)
-                offers.sort(Comparator.comparingInt(g
-                        -> g.ref != null                              ? 0
-                                : g.indexer != null && g.indexer.news ? 2
-                                                                      : 1));
+            if (!chosen && offers.size() > 1) {
+                int pref = RegionPref.current(m.prefs);
+                offers.sort(Comparator
+                        .comparingInt((Game g) -> g.ref != null ? 0
+                                : g.indexer != null && g.indexer.news ? 2 : 1)
+                        .thenComparingInt(g -> RegionPref.rank(g, pref)));
+            }
             boolean notifyUser = userSearched;
             userSearched = false;
             refresh();
@@ -409,6 +416,23 @@ final class Store {
     String sourceLabel() {
         return selected != null ? provider(selected) : provider(edition);
     }
+    private DownloadQueue.Entry queuedEntry() {
+        for (DownloadQueue.Entry qe : DownloadQueue.all(m))
+            if (base.key().equals(qe.key))
+                return qe;
+        return null;
+    }
+    private int unpausedQueueRank() {
+        int rank = 0;
+        for (DownloadQueue.Entry qe : DownloadQueue.all(m)) {
+            if (qe.paused)
+                continue;
+            rank++;
+            if (base.key().equals(qe.key))
+                return rank;
+        }
+        return -1;
+    }
     String downloadSubtitle() {
         if (assigned()) {
             BackgroundRunner.Active bg = BackgroundRunner.active;
@@ -416,9 +440,15 @@ final class Store {
                 return bg.methodBadge + " · " + bg.sourceUsed;
             return m.job != null && m.job.retry ? m.job.status : "Bekijk voortgang";
         }
-        int qPos = m.queueIndex(base.key());
-        if (qPos >= 0)
-            return "Wachtrij #" + (qPos + 1) + " · start automatisch op de achtergrond";
+        DownloadQueue.Entry qe = queuedEntry();
+        if (qe != null) {
+            if (qe.paused)
+                return "Gepauzeerd · open Downloads om te hervatten";
+            int rank = unpausedQueueRank();
+            boolean waitWifi = BackgroundRunner.wifiOnlyEnabled(m) && !BackgroundRunner.isWifiOrUnmetered(m);
+            return waitWifi ? "Wacht op Wi-Fi · hervat automatisch"
+                    : "Wachtrij #" + Math.max(1, rank) + " · start automatisch op de achtergrond";
+        }
         if (saved()) {
             OwnedRoms.Entry oe = ownedEntry();
             return oe != null && !m.local.contains(base.key())
@@ -463,9 +493,13 @@ final class Store {
                 return m.job.retry ? "Bekijk download" : m.job.status;
             return "Voorbereiden…";
         }
-        int qPos = m.queueIndex(base.key());
-        if (qPos >= 0)
-            return "In wachtrij (#" + (qPos + 1) + ")";
+        DownloadQueue.Entry qe = queuedEntry();
+        if (qe != null) {
+            if (qe.paused)
+                return "Gepauzeerd";
+            int rank = unpausedQueueRank();
+            return "In wachtrij (#" + Math.max(1, rank) + ")";
+        }
         if (saved())
             return "Opgeslagen";
         if (platformBlocked())
@@ -501,9 +535,15 @@ final class Store {
                 return bg.methodBadge + " · " + bg.sourceUsed + " · actief op de achtergrond";
             return m.job != null && m.job.retry ? m.job.status : "Bekijk je download of stop de overdracht.";
         }
-        int qPos = m.queueIndex(base.key());
-        if (qPos >= 0)
-            return "Wachtrij #" + (qPos + 1) + " · start automatisch op de achtergrond";
+        DownloadQueue.Entry qe = queuedEntry();
+        if (qe != null) {
+            if (qe.paused)
+                return "Gepauzeerd · tik om Downloads te openen";
+            int rank = unpausedQueueRank();
+            boolean waitWifi = BackgroundRunner.wifiOnlyEnabled(m) && !BackgroundRunner.isWifiOrUnmetered(m);
+            return waitWifi ? "Wacht op Wi-Fi · hervat automatisch"
+                    : "Wachtrij #" + Math.max(1, rank) + " · start automatisch op de achtergrond";
+        }
         if (saved())
             return destination() + "\n" + fileLine();
         if (platformBlocked())
@@ -565,6 +605,7 @@ final class Store {
         else
             infoDetails();
     }
+    String lastEnvSig = "";
     void refresh() {
         if (!visible())
             return;
@@ -574,14 +615,20 @@ final class Store {
         }
         String state = button() + "\n" + message();
         String other = otherLabel();
-        if (state.equals(labels.get(0)) && (alternatives == -1 || other.equals(labels.get(alternatives))))
+        String envSig = m.storageWarning(edition) + "|" + BiosCheck.storeStatus(m.biosSnapshot, base.system);
+        boolean labelsSame = state.equals(labels.get(0)) && (alternatives == -1 || other.equals(labels.get(alternatives)));
+        boolean envSame = envSig.equals(lastEnvSig);
+        if (labelsSame && envSame)
             return;
-        labels.set(0, state);
-        if (alternatives >= 0)
-            labels.set(alternatives, other);
-        BaseAdapter base = SoloPage.unwrap(dialog.getListView());
-        if (base != null)
-            base.notifyDataSetChanged();
+        lastEnvSig = envSig;
+        if (!labelsSame) {
+            labels.set(0, state);
+            if (alternatives >= 0)
+                labels.set(alternatives, other);
+            BaseAdapter base = SoloPage.unwrap(dialog.getListView());
+            if (base != null)
+                base.notifyDataSetChanged();
+        }
         SoloPage page = SoloPage.get(dialog);
         if (page != null && page.detail != null)
             page.detail.bind();
@@ -676,6 +723,11 @@ final class Store {
         opts.add("ROM-map en ZIP\n" + Systems.path(m.prefs, base.system)
                 + " · " + (Systems.keep(m.prefs, base.system) ? "ZIP bewaren" : "ZIP uitpakken"));
         acts.add(() -> m.platforms.details(base.system));
+        if (BiosCheck.SPEC_MAP.containsKey(base.system)) {
+            opts.add("BIOS-sectie   ·   " + Systems.label(base.system) + "\n"
+                    + BiosCheck.storeStatus(m.biosSnapshot, base.system));
+            acts.add(() -> BiosCheck.open(m, base.system));
+        }
         if (edition.guide && group.choices.size() > 1) {
             opts.add("Versies   ·   " + group.choices.size() + "\nRegio, taal en versies");
             acts.add(() -> {

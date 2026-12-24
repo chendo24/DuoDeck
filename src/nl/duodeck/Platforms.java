@@ -26,6 +26,10 @@ final class Platforms {
                         : visible + (visible == 1 ? " platform actief · volgt hoofdmap"
                                 : " platformen actief · volgt hoofdmap"))
                 : visible + " platformen actief · handmatige keuze";
+        BiosCheck.Snapshot bios = m.biosSnapshot;
+        String biosLine = bios != null
+                ? bios.readyRequired + " van " + bios.totalRequired + " vereiste consoles klaar"
+                : "Controleer lokale BIOS-bestanden voor PS1, PS2, Dreamcast, Saturn e.a.";
         m.page("Opslag en uitpakken",
                 Arrays.asList("Hoofdmap   ·   " + (root == null ? "Kiezen" : "Wijzigen") + "\n"
                                 + (root == null ? "Kies de map ROMs. Alleen aanwezige ES-DE-mappen "
@@ -39,6 +43,8 @@ final class Platforms {
                                                         + "gelden."),
                         "Per systeem   ·   " + folderSystemCount()
                                 + "\nKies een andere ROM-map of stel een uitzondering voor ZIP in.",
+                        "BIOS-sectie\n" + biosLine,
+                        "Back-up & herstel\nFavorieten en instellingen veilig exporteren of terugzetten.",
                         "Eigen systeem toevoegen\nGebruik de formaten van een bestaand systeem.",
                         "Hoe werken de mappen?\nBekijk uitleg over ES-DE-mappen en zichtbare platformen."),
                 Collections.emptySet(), i -> {
@@ -56,12 +62,16 @@ final class Platforms {
                     if (i == 3)
                         list("", null);
                     if (i == 4)
+                        BiosCheck.open(m);
+                    if (i == 5)
+                        Backup.menu(m);
+                    if (i == 6)
                         m.input("Eigen systeem", "", "Naam van je systeem", false, v -> listTemplates("", s -> {
                             create(m.prefs, v, s);
                             m.onPlatformsChanged();
                             details(v);
                         }));
-                    if (i == 5)
+                    if (i == 7)
                         m.confirm("ROM-mappen",
                                 "Wijs ROMs aan als hoofdmap. Standaard volgt DuoShop precies de bekende "
                                         + "ES-DE-submappen die daarin staan, zoals nds, gba, n3ds en psx. "

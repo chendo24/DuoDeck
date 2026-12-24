@@ -80,12 +80,23 @@ final class DirectDownloader {
         final long totalBytes;
         final boolean rangeSupported;
         final String contentType;
-        Probe(URI finalUri, long totalBytes, boolean rangeSupported, String contentType) {
+        final String identity;
+        Probe(URI finalUri, long totalBytes, boolean rangeSupported, String contentType, String identity) {
             this.finalUri = finalUri;
             this.totalBytes = totalBytes;
             this.rangeSupported = rangeSupported;
             this.contentType = contentType;
+            this.identity = identity == null ? "" : identity;
         }
+    }
+
+    static String sourceIdentity(URI uri, String etag, String lastModified) {
+        String host = uri == null || uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
+        String path = uri == null || uri.getRawPath() == null ? "" : uri.getRawPath();
+        String ver = etag != null && !etag.trim().isEmpty() ? etag.trim()
+                : (lastModified != null && !lastModified.trim().isEmpty() ? lastModified.trim() : "");
+        ver = ver.replaceAll("[\\r\\n]+", "");
+        return ver.isEmpty() ? (host + path) : (host + path + "|" + ver);
     }
 
     interface Preflight {
@@ -134,19 +145,20 @@ final class DirectDownloader {
                 String cleanCt = ct == null ? "" : ct.split(";")[0].trim().toLowerCase(Locale.ROOT);
                 require(!isBlockedContentType(cleanCt),
                         "Downloadserver gaf een ongeldig bestandstype terug (" + cleanCt + ").");
+                String id = sourceIdentity(u, c.getHeaderField("ETag"), c.getHeaderField("Last-Modified"));
                 if (code == 206) {
                     String cr = c.getHeaderField("Content-Range");
                     long total = parseTotalFromRange(cr);
                     if (total <= 0)
-                        return new Probe(u, -1L, false, cleanCt);
+                        return new Probe(u, -1L, false, cleanCt, id);
                     require(total <= MAX_DIRECT_BYTES, "Bestand groter dan 8 GiB.");
-                    return new Probe(u, total, true, cleanCt);
+                    return new Probe(u, total, true, cleanCt, id);
                 }
                 if (code == 200) {
                     long total = c.getContentLengthLong();
                     require(total <= MAX_DIRECT_BYTES, "Bestand groter dan 8 GiB.");
                     // Server ignored `Range: bytes=0-0` with HTTP 200 -> do NOT attempt parallel Range streams!
-                    return new Probe(u, total, false, cleanCt);
+                    return new Probe(u, total, false, cleanCt, id);
                 }
                 throw new Problem("Downloadserver niet beschikbaar (HTTP " + code + ").");
             } finally {
@@ -185,6 +197,17 @@ final class DirectDownloader {
     static Reply open(Context app, Net net, String rawUrl, boolean allowCloudCdn,
             Files.Progress progress, AtomicBoolean cancelFlag, Preflight preflight,
             boolean needsDoubleSpace) throws Exception {
+        return open(app, net, rawUrl, allowCloudCdn, progress, cancelFlag, preflight,
+                needsDoubleSpace, null, null);
+    }
+
+    /**
+     * Opens a verified Reply stream, optionally preserving & resuming chunk progress in `resumeFile`
+     * when `preservePartial` is set during a user pause!
+     */
+    static Reply open(Context app, Net net, String rawUrl, boolean allowCloudCdn,
+            Files.Progress progress, AtomicBoolean cancelFlag, Preflight preflight,
+            boolean needsDoubleSpace, File resumeFile, AtomicBoolean preservePartial) throws Exception {
         URI initial = validateUrl(rawUrl, allowCloudCdn);
         if (net != null && net.transport != Net.HTTPS) {
             URI u = initial;
@@ -207,59 +230,248 @@ final class DirectDownloader {
         if (preflight != null && p.totalBytes > 0)
             preflight.check(p.totalBytes);
         long freeCache = app.getCacheDir().getUsableSpace();
-        long minFreeCache = (needsDoubleSpace ? p.totalBytes * 2L : p.totalBytes) + 128L * 1024L * 1024L;
-        boolean useTurbo = p.rangeSupported && p.totalBytes >= TURBO_MIN_BYTES
-                && freeCache > minFreeCache;
-        if (useTurbo) {
-            File turboDir = new File(app.getCacheDir(), "turbo");
-            turboDir.mkdirs();
-            File tmp = File.createTempFile("turbo-", ".bin", turboDir);
+        long existingBytes = resumeFile != null ? savedPartialBytes(resumeFile) : 0L;
+        long neededBytes = Math.max(0L, p.totalBytes - existingBytes);
+        long minFreeCache = (needsDoubleSpace ? neededBytes + p.totalBytes : neededBytes) + 128L * 1024L * 1024L;
+        boolean canStageResumable = p.rangeSupported && p.totalBytes > 0 && freeCache > minFreeCache
+                && (p.totalBytes >= TURBO_MIN_BYTES || resumeFile != null);
+        if (canStageResumable) {
+            final File dest;
+            if (resumeFile != null) {
+                File parent = resumeFile.getParentFile();
+                if (parent != null)
+                    parent.mkdirs();
+                dest = resumeFile;
+            } else {
+                File turboDir = new File(app.getCacheDir(), "turbo");
+                turboDir.mkdirs();
+                dest = File.createTempFile("turbo-", ".bin", turboDir);
+            }
+            int streamCount = p.totalBytes >= TURBO_MIN_BYTES ? TURBO_STREAMS : 1;
             try {
-                downloadParallel(p.finalUri, p.totalBytes, tmp, progress, cancelFlag);
-                FileInputStream fis = new FileInputStream(tmp) {
+                downloadParallel(p.finalUri, p.totalBytes, dest, streamCount, progress, cancelFlag,
+                        resumeFile != null, p.identity);
+                deleteMeta(dest);
+                FileInputStream fis = new FileInputStream(dest) {
                     @Override
                     public void close() throws IOException {
                         try {
                             super.close();
                         } finally {
-                            tmp.delete();
+                            dest.delete();
+                            deleteMeta(dest);
                         }
                     }
                 };
                 Reply rep = new Reply(200, null, p.contentType, p.totalBytes, fis);
-                rep.localFile = tmp;
+                rep.localFile = dest;
                 return rep;
             } catch (Exception e) {
-                tmp.delete();
+                boolean keepPartial = resumeFile != null && preservePartial != null && preservePartial.get();
+                if (!keepPartial) {
+                    dest.delete();
+                    deleteMeta(dest);
+                }
                 if (cancelFlag != null && cancelFlag.get())
                     throw e;
+                if (progress != null)
+                    progress.check();
                 // Graceful fallback to single-stream resumable HTTPS (including on SocketTimeoutException!)
                 if (!(e instanceof InterruptedIOException) || e instanceof SocketTimeoutException) {
                     if (progress != null)
                         progress.phase("Downloaden");
-                    return openResumableStream(p.finalUri, p.totalBytes, p.rangeSupported, p.contentType, cancelFlag);
+                    return openResumableStream(p.finalUri, p.totalBytes, p.rangeSupported, p.contentType,
+                            cancelFlag, progress);
                 }
                 throw e;
             }
         }
-        return openResumableStream(p.finalUri, p.totalBytes, p.rangeSupported, p.contentType, cancelFlag);
+        return openResumableStream(p.finalUri, p.totalBytes, p.rangeSupported, p.contentType, cancelFlag, progress);
     }
 
-    /** Downloads a file into `dest` using 4 concurrent HTTP 206 Range streams with per-chunk retry. */
+    static File metaFile(File dest) {
+        return new File(dest.getPath() + ".meta");
+    }
+
+    static void deleteMeta(File dest) {
+        if (dest == null)
+            return;
+        try {
+            File m = metaFile(dest);
+            if (m.exists())
+                m.delete();
+            File tmp = new File(m.getPath() + ".tmp");
+            if (tmp.exists())
+                tmp.delete();
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Returns how many verified bytes are already saved in a paused partial file (0 if none). */
+    static long savedPartialBytes(File dest) {
+        if (dest == null || !dest.exists())
+            return 0L;
+        File meta = metaFile(dest);
+        if (!meta.exists())
+            return 0L;
+        try {
+            List<String> lines = readMetaLines(meta);
+            if (lines.size() < 5 || !"v2".equals(lines.get(0)))
+                return 0L;
+            long total = Long.parseLong(lines.get(1));
+            int streams = Integer.parseInt(lines.get(2));
+            if (total <= 0 || streams < 1 || streams > 8 || dest.length() != total || lines.size() < 4 + streams)
+                return 0L;
+            long sum = 0L;
+            for (int i = 0; i < streams; i++) {
+                String[] parts = lines.get(4 + i).split(":");
+                if (parts.length != 3)
+                    return 0L;
+                long s = Long.parseLong(parts[0]);
+                long c = Long.parseLong(parts[1]);
+                long e = Long.parseLong(parts[2]);
+                if (s < 0 || c < s || c > e + 1 || e >= total)
+                    return 0L;
+                sum += (c - s);
+            }
+            return sum;
+        } catch (Exception ignored) {
+            return 0L;
+        }
+    }
+
+    private static List<String> readMetaLines(File meta) throws IOException {
+        List<String> out = new ArrayList<>();
+        try (BufferedReader br = new BufferedReader(new FileReader(meta))) {
+            String line;
+            while ((line = br.readLine()) != null)
+                out.add(line.trim());
+        }
+        return out;
+    }
+
+    private static synchronized void writeMeta(File dest, long totalBytes, String sourceId,
+            long[] starts, AtomicLong[] cursors, long[] ends) {
+        try {
+            File meta = metaFile(dest);
+            File tmp = new File(meta.getPath() + ".tmp");
+            try (FileWriter fw = new FileWriter(tmp)) {
+                fw.write("v2\n");
+                fw.write(Long.toString(totalBytes));
+                fw.write('\n');
+                fw.write(Integer.toString(starts.length));
+                fw.write('\n');
+                fw.write(sourceId == null ? "" : sourceId);
+                fw.write('\n');
+                for (int i = 0; i < starts.length; i++) {
+                    fw.write(Long.toString(starts[i]));
+                    fw.write(':');
+                    fw.write(Long.toString(cursors[i].get()));
+                    fw.write(':');
+                    fw.write(Long.toString(ends[i]));
+                    fw.write('\n');
+                }
+            }
+            if (!tmp.renameTo(meta)) {
+                meta.delete();
+                tmp.renameTo(meta);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    static long[] loadResumeCursors(File dest, long totalBytes, String expectedSourceId,
+            long[] starts, long[] ends) {
+        File meta = metaFile(dest);
+        if (!dest.exists() || !meta.exists() || dest.length() != totalBytes)
+            return null;
+        try {
+            List<String> lines = readMetaLines(meta);
+            if (lines.size() < 4 + starts.length || !"v2".equals(lines.get(0)))
+                return null;
+            if (Long.parseLong(lines.get(1)) != totalBytes)
+                return null;
+            if (Integer.parseInt(lines.get(2)) != starts.length)
+                return null;
+            String savedId = lines.get(3);
+            if (expectedSourceId == null || expectedSourceId.isEmpty() || !expectedSourceId.equals(savedId))
+                return null;
+            long[] out = new long[starts.length];
+            for (int i = 0; i < starts.length; i++) {
+                String[] parts = lines.get(4 + i).split(":");
+                if (parts.length != 3)
+                    return null;
+                long s = Long.parseLong(parts[0]);
+                long c = Long.parseLong(parts[1]);
+                long e = Long.parseLong(parts[2]);
+                if (s != starts[i] || e != ends[i] || c < s || c > e + 1)
+                    return null;
+                out[i] = c;
+            }
+            return out;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    /** Downloads a file into `dest` using concurrent HTTP 206 Range streams with exact pause/resume state. */
     static void downloadParallel(URI uri, long totalBytes, File dest,
             Files.Progress progress, AtomicBoolean cancelFlag) throws Exception {
-        try (RandomAccessFile raf = new RandomAccessFile(dest, "rw")) {
-            raf.setLength(totalBytes);
-        }
-        int streams = TURBO_STREAMS;
+        downloadParallel(uri, totalBytes, dest, TURBO_STREAMS, progress, cancelFlag, false,
+                sourceIdentity(uri, null, null));
+    }
+
+    static void downloadParallel(URI uri, long totalBytes, File dest, int requestedStreams,
+            Files.Progress progress, AtomicBoolean cancelFlag, boolean trackResumeMeta,
+            String sourceId) throws Exception {
+        int streams = Math.max(1, Math.min(TURBO_STREAMS, requestedStreams));
         long chunkSize = (totalBytes + streams - 1) / streams;
-        AtomicLong done = new AtomicLong(0);
+        int actualStreams = 0;
+        for (int s = 0; s < streams; s++)
+            if (s * chunkSize <= totalBytes - 1)
+                actualStreams++;
+        long[] starts = new long[actualStreams];
+        long[] ends = new long[actualStreams];
+        AtomicLong[] cursors = new AtomicLong[actualStreams];
+        for (int s = 0; s < actualStreams; s++) {
+            starts[s] = s * chunkSize;
+            ends[s] = Math.min(totalBytes - 1, starts[s] + chunkSize - 1);
+        }
+        long[] resumed = trackResumeMeta ? loadResumeCursors(dest, totalBytes, sourceId, starts, ends) : null;
+        long initialDone = 0L;
+        if (resumed != null) {
+            for (int s = 0; s < actualStreams; s++) {
+                cursors[s] = new AtomicLong(resumed[s]);
+                initialDone += (resumed[s] - starts[s]);
+            }
+        } else {
+            deleteMeta(dest);
+            try (RandomAccessFile raf = new RandomAccessFile(dest, "rw")) {
+                raf.setLength(totalBytes);
+            }
+            for (int s = 0; s < actualStreams; s++)
+                cursors[s] = new AtomicLong(starts[s]);
+            if (trackResumeMeta)
+                writeMeta(dest, totalBytes, sourceId, starts, cursors, ends);
+        }
+
+        AtomicLong done = new AtomicLong(initialDone);
+        AtomicLong lastMetaFlush = new AtomicLong(initialDone);
         AtomicReference<Throwable> error = new AtomicReference<>();
         Set<HttpsURLConnection> activeConns = Collections.newSetFromMap(new ConcurrentHashMap<>());
-        ExecutorService exec = Executors.newFixedThreadPool(streams);
+        ExecutorService exec = Executors.newFixedThreadPool(actualStreams);
         List<Future<?>> futures = new ArrayList<>();
-        if (progress != null)
+        if (progress != null) {
             progress.phase("Downloaden");
+            if (initialDone > 0) {
+                progress.transferred(initialDone, totalBytes);
+                progress.update((int) Math.min(100, initialDone * 100L / totalBytes));
+            }
+        }
+        if (initialDone == totalBytes) {
+            exec.shutdownNow();
+            return;
+        }
         Thread cancelWatch = null;
         AtomicBoolean parallelDone = new AtomicBoolean(false);
         if (cancelFlag != null) {
@@ -277,13 +489,13 @@ final class DirectDownloader {
             cancelWatch.start();
         }
         try {
-            for (int s = 0; s < streams; s++) {
-                final long start = s * chunkSize;
-                final long end = Math.min(totalBytes - 1, start + chunkSize - 1);
-                if (start > end)
-                    break;
+            for (int s = 0; s < actualStreams; s++) {
+                final int idx = s;
+                final long end = ends[s];
+                if (cursors[idx].get() > end)
+                    continue;
                 futures.add(exec.submit(() -> {
-                    long cursor = start;
+                    long cursor = cursors[idx].get();
                     int attempts = 0;
                     byte[] buf = new byte[32768];
                     while (cursor <= end) {
@@ -292,6 +504,8 @@ final class DirectDownloader {
                             return;
                         HttpsURLConnection conn = null;
                         try {
+                            if (progress != null)
+                                progress.check();
                             conn = openConn(uri, cursor, end);
                             activeConns.add(conn);
                             if ((cancelFlag != null && cancelFlag.get()) || error.get() != null)
@@ -320,7 +534,12 @@ final class DirectDownloader {
                                         return;
                                     out.write(buf, 0, n);
                                     cursor += n;
+                                    cursors[idx].set(cursor);
                                     long nowDone = done.addAndGet(n);
+                                    if (trackResumeMeta && nowDone - lastMetaFlush.get() >= 262_144L) {
+                                        lastMetaFlush.set(nowDone);
+                                        writeMeta(dest, totalBytes, sourceId, starts, cursors, ends);
+                                    }
                                     if (progress != null) {
                                         progress.transferred(nowDone, totalBytes);
                                         progress.update((int) Math.min(100, nowDone * 100L / totalBytes));
@@ -361,6 +580,8 @@ final class DirectDownloader {
             if (cancelWatch != null)
                 cancelWatch.interrupt();
             exec.shutdownNow();
+            if (trackResumeMeta && dest.exists() && done.get() < totalBytes)
+                writeMeta(dest, totalBytes, sourceId, starts, cursors, ends);
         }
         if (cancelFlag != null && cancelFlag.get())
             throw new InterruptedIOException();
@@ -376,7 +597,12 @@ final class DirectDownloader {
     /** Single-stream HTTPS Reply with automatic HTTP 206 Range resume on transient Wi-Fi drops. */
     static Reply openResumableStream(URI uri, long totalBytes, boolean rangeSupported,
             String contentType, AtomicBoolean cancelFlag) throws Exception {
-        ResumingStream stream = new ResumingStream(uri, totalBytes, rangeSupported, cancelFlag);
+        return openResumableStream(uri, totalBytes, rangeSupported, contentType, cancelFlag, null);
+    }
+
+    static Reply openResumableStream(URI uri, long totalBytes, boolean rangeSupported,
+            String contentType, AtomicBoolean cancelFlag, Files.Progress progress) throws Exception {
+        ResumingStream stream = new ResumingStream(uri, totalBytes, rangeSupported, cancelFlag, progress);
         stream.openAt(0);
         return new Reply(200, null, contentType, stream.knownTotal, stream);
     }
@@ -385,6 +611,7 @@ final class DirectDownloader {
         final URI uri;
         final boolean canResume;
         final AtomicBoolean cancelFlag;
+        final Files.Progress progress;
         final Object connLock = new Object();
         long knownTotal;
         long pos;
@@ -392,16 +619,20 @@ final class DirectDownloader {
         volatile InputStream inner;
         volatile boolean closed;
 
-        ResumingStream(URI uri, long totalBytes, boolean canResume, AtomicBoolean cancelFlag) {
+        ResumingStream(URI uri, long totalBytes, boolean canResume, AtomicBoolean cancelFlag,
+                Files.Progress progress) {
             this.uri = uri;
             this.knownTotal = totalBytes;
             this.canResume = canResume;
             this.cancelFlag = cancelFlag;
+            this.progress = progress;
         }
 
         void openAt(long offset) throws Exception {
             if (closed || (cancelFlag != null && cancelFlag.get()))
                 throw new InterruptedIOException();
+            if (progress != null)
+                progress.check();
             closeConn();
             HttpsURLConnection c = openConn(uri, offset > 0 ? offset : -1, -1);
             try {

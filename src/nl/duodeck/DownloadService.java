@@ -115,9 +115,9 @@ public final class DownloadService extends Service {
             }
         } catch (Exception ignored) {
         }
-        // If there is nothing running and no queued work left, shut down cleanly AFTER promoting to foreground!
+        // If there is nothing running and no unpaused queued work left, shut down cleanly AFTER promoting to foreground!
         if (!BackgroundRunner.isRunning() && Transfer.current == null
-                && DownloadQueue.size(getApplicationContext()) == 0) {
+                && !DownloadQueue.hasUnpaused(getApplicationContext())) {
             foregrounded = false;
             try {
                 stopForeground(STOP_FOREGROUND_REMOVE);
@@ -128,7 +128,7 @@ public final class DownloadService extends Service {
         }
         // If items exist in persistent queue (e.g. after system restart or deferred UIDT), resume draining automatically!
         if ((!BackgroundRunner.isRunning() || !BackgroundRunner.workerScheduled.get())
-                && Transfer.current == null && DownloadQueue.size(getApplicationContext()) > 0) {
+                && Transfer.current == null && DownloadQueue.hasUnpaused(getApplicationContext())) {
             BackgroundRunner.pump(getApplicationContext());
             if (!BackgroundRunner.isRunning() && Transfer.current == null) {
                 foregrounded = false;
@@ -148,7 +148,7 @@ public final class DownloadService extends Service {
         // User swiped DuoShop away from Recents: DO NOT cancel active downloads, extraction, or queue!
         // Keep existing foreground notification updated via notify() without calling startForeground() from background.
         if (BackgroundRunner.isRunning() || Transfer.current != null
-                || DownloadQueue.size(getApplicationContext()) > 0) {
+                || DownloadQueue.hasUnpaused(getApplicationContext())) {
             if (foregrounded)
                 updateNotification(getApplicationContext(), buildCurrentNotification(getApplicationContext()));
         } else if (lastStartId > 0 && foregrounded) {
@@ -200,7 +200,7 @@ public final class DownloadService extends Service {
                 app, FG_ID, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         if (bg != null) {
-            int queued = DownloadQueue.size(app);
+            int queued = DownloadQueue.unpausedSize(app);
             String title = bg.entry.title + "  ·  " + Systems.label(bg.entry.system);
             String summary = bg.summaryLine() + (queued > 0 ? "  ·  +" + queued + " in wachtrij" : "");
             String folder = Systems.path(Transfer.prefs(app), bg.entry.system);
@@ -223,7 +223,7 @@ public final class DownloadService extends Service {
                     .build();
         }
         if (tk != null) {
-            int queued = DownloadQueue.size(app);
+            int queued = DownloadQueue.unpausedSize(app);
             String title = tk.displayLabel() + "  ·  " + Systems.label(tk.system);
             String summary = tk.summaryLine() + (queued > 0 ? "  ·  +" + queued + " in wachtrij" : "");
             String folder = Systems.path(Transfer.prefs(app), tk.system);

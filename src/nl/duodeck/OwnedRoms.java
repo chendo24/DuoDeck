@@ -120,7 +120,7 @@ final class OwnedRoms {
             "(?i)^(?:saves?|cheats?|mods?|patch(?:es)?|overlays?|bezels?|configs?|backups?|bios(?:es)?|firmware|drivers)(?:[._\\s\\-].*)?\\.(?:zip|7z)$");
 
     private static final Set<String> DISC_SYSTEMS = new HashSet<>(Arrays.asList(
-            "PS1", "PS2", "DC", "Saturn", "MegaCD", "PCECD", "3DO", "CDi", "NeoCD", "PCFX",
+            "PS1", "PS2", "PS3", "GC", "PSP", "DC", "Saturn", "MegaCD", "PCECD", "3DO", "CDi", "NeoCD", "PCFX",
             "CD32", "CDTV", "FMTowns", "JaguarCD"));
 
     private static final Map<String, Set<String>> EXTRA_SYSTEM_EXTS = new HashMap<>();
@@ -128,9 +128,10 @@ final class OwnedRoms {
         EXTRA_SYSTEM_EXTS.put("Switch", new HashSet<>(Arrays.asList("nsp", "nsz", "xci", "xcz")));
         EXTRA_SYSTEM_EXTS.put("3DS", new HashSet<>(Arrays.asList("3ds", "3dsx", "cia", "cci", "cxi", "zcci")));
         EXTRA_SYSTEM_EXTS.put("WiiU", new HashSet<>(Arrays.asList("wua", "wud", "wux", "rpx")));
-        EXTRA_SYSTEM_EXTS.put("GC", new HashSet<>(Arrays.asList("gcm", "rvz", "gcz", "iso", "ciso", "dol", "wia")));
+        EXTRA_SYSTEM_EXTS.put("GC", new HashSet<>(Arrays.asList("gcm", "rvz", "gcz", "iso", "ciso", "dol", "wia", "m3u")));
         EXTRA_SYSTEM_EXTS.put("Wii", new HashSet<>(Arrays.asList("wbfs", "rvz", "gcz", "wia", "iso", "ciso", "wad", "dol")));
-        EXTRA_SYSTEM_EXTS.put("PSP", new HashSet<>(Arrays.asList("iso", "cso", "zso", "pbp", "chd")));
+        EXTRA_SYSTEM_EXTS.put("PSP", new HashSet<>(Arrays.asList("iso", "cso", "zso", "pbp", "chd", "m3u")));
+        EXTRA_SYSTEM_EXTS.put("PS3", new HashSet<>(Arrays.asList("iso", "m3u")));
         EXTRA_SYSTEM_EXTS.put("Vita", new HashSet<>(Arrays.asList("vpk", "iso")));
         EXTRA_SYSTEM_EXTS.put("PS1", new HashSet<>(Arrays.asList("chd", "pbp", "cue", "bin", "iso", "img", "m3u")));
         EXTRA_SYSTEM_EXTS.put("PS2", new HashSet<>(Arrays.asList("chd", "iso", "cso", "gz", "bin", "cue", "m3u")));
@@ -565,8 +566,7 @@ final class OwnedRoms {
                     if (!exactStem.isEmpty())
                         cueParent.putIfAbsent(exactStem, rf);
                     if ("m3u".equals(rf.ext)) {
-                        String m3uKey = DISC_NUM_TAG.matcher(stem).replaceAll(" ")
-                                .replaceAll("\\s+", " ").trim().toLowerCase(Locale.ROOT);
+                        String m3uKey = Playlists.m3uKey(rf.name);
                         if (!m3uKey.isEmpty())
                             m3uParent.putIfAbsent(m3uKey, rf);
                     }
@@ -595,16 +595,14 @@ final class OwnedRoms {
                 }
             }
             if (parent == null && discSys && !m3uParent.isEmpty() && !"m3u".equals(rf.ext)) {
-                String m3uKey = DISC_NUM_TAG.matcher(stripExt(rf.name)).replaceAll(" ")
-                        .replaceAll("\\s+", " ").trim().toLowerCase(Locale.ROOT);
+                String m3uKey = Playlists.m3uKey(rf.name);
                 if (!m3uKey.isEmpty())
                     parent = m3uParent.get(m3uKey);
             }
             if (parent != null && !parent.docId.equals(rf.docId)) {
                 // If this collapsed sheet is itself collapsed into an .m3u, roll up directly to the matching .m3u
                 if (discSys && !m3uParent.isEmpty() && !"m3u".equals(parent.ext)) {
-                    String pKey = DISC_NUM_TAG.matcher(stripExt(parent.name)).replaceAll(" ")
-                            .replaceAll("\\s+", " ").trim().toLowerCase(Locale.ROOT);
+                    String pKey = Playlists.m3uKey(parent.name);
                     RawFile m3u = m3uParent.get(pKey);
                     if (m3u != null)
                         parent = m3u;

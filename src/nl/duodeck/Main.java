@@ -61,7 +61,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     SoundEngine sound;
     Downloads downloadsMgr;
     Library libraryMgr;
+    BiosCheck biosMgr;
     GameInfo gameInfoMgr;
+    volatile BiosCheck.Snapshot biosSnapshot;
     final Nav nav = new Nav(this);
     final Controls controls = new Controls(this);
     final Browser browser = new Browser(this);
@@ -119,16 +121,49 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             return "";
         return Main.size(b).replaceFirst("^[\\s·]+", "") + " vrij";
     }
+    /** Pre-download space check: warns when free space is below estimated download + extraction headroom. */
+    String storageWarning(Game g) {
+        if (g == null || isOwned(g) || freeStorageBytes <= 0L || g.bytes <= 0L)
+            return "";
+        String ext = Systems.ext(g.file);
+        boolean archive = "zip".equals(ext) || "7z".equals(ext);
+        boolean unpack = archive && !Systems.keep(prefs, g.system);
+        long needed = unpack ? (long) (g.bytes * 2.15) : (long) (g.bytes * 1.10);
+        needed = Math.max(needed, g.bytes + 64L * 1024L * 1024L);
+        if (freeStorageBytes >= needed)
+            return "";
+        return "Weinig opslag: ~" + Main.size(needed).replaceFirst("^[\\s·]+", "")
+                + " nodig · nog " + freeSpaceLabel();
+    }
     static long queryFreeStorage(Context app, SharedPreferences p) {
         try {
             String root = p == null ? null : p.getString("map." + Systems.ROOT, null);
             if (root != null) {
-                String docId = DocumentsContract.getTreeDocumentId(Uri.parse(root));
+                Uri tree = Uri.parse(root);
+                String docId = DocumentsContract.getTreeDocumentId(tree);
                 int colon = docId.indexOf(':');
                 String vol = colon > 0 ? docId.substring(0, colon) : "";
+                if (!vol.isEmpty() && tree.getAuthority() != null) {
+                    String[] cols = {
+                            DocumentsContract.Root.COLUMN_ROOT_ID,
+                            DocumentsContract.Root.COLUMN_AVAILABLE_BYTES};
+                    try (android.database.Cursor cur = app.getContentResolver().query(
+                            DocumentsContract.buildRootsUri(tree.getAuthority()), cols, null, null, null)) {
+                        if (cur != null) {
+                            while (cur.moveToNext()) {
+                                if (vol.equalsIgnoreCase(cur.getString(0)) && !cur.isNull(1)) {
+                                    long avail = cur.getLong(1);
+                                    if (avail > 0L)
+                                        return avail;
+                                }
+                            }
+                        }
+                    } catch (Exception ignored) {
+                    }
+                }
                 if (!vol.isEmpty() && !"primary".equalsIgnoreCase(vol) && vol.matches("[A-Za-z0-9_-]{3,32}")) {
                     File sd = new File("/storage/" + vol);
-                    if (sd.exists() && sd.canRead()) {
+                    if (sd.exists()) {
                         StatFs st = new StatFs(sd.getPath());
                         return st.getAvailableBytes();
                     }
@@ -174,11 +209,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             SharedPreferences sp = Transfer.prefs(app);
             Set<String> saved = Transfer.local(app);
             Map<String, OwnedRoms.Entry> scanned = OwnedRoms.scan(app, sp);
+            BiosCheck.Snapshot biosSnap = BiosCheck.scan(app, sp);
             long freeBytes = queryFreeStorage(app, sp);
             ui.post(() -> {
                 if (live == this) {
                     local = saved;
                     owned = scanned;
+                    biosSnapshot = biosSnap;
                     freeStorageBytes = freeBytes;
                     if (hideOwned)
                         render();
@@ -641,7 +678,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         sync();
         if (job != null)
             job.resume();
-        else if (DownloadQueue.size(this) > 0)
+        else if (DownloadQueue.hasUnpaused(this))
             BackgroundRunner.pump(this);
         if (authResume != null)
             authResume.run();
@@ -961,7 +998,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         nav.through = previous;
                     }
                 });
-            } catch (Exception e) {
+            } catch (Throwable t) {
+                Exception e = t instanceof Exception ? (Exception) t : new Problem("Bewerking mislukt.");
                 ui.post(() -> {
                     loader.dismiss();
                     if (live == this && !isFinishing() && !isDestroyed() && screen == nav.serial)
@@ -1051,6 +1089,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         return true;
                     if (libraryMgr != null && libraryMgr.visible() && libraryMgr.collapseIfExpanded())
                         return true;
+                    if (biosMgr != null && biosMgr.visible() && biosMgr.collapseIfExpanded())
+                        return true;
                     playSfx(SoundEngine.BACK);
                     dlg.cancel();
                 }
@@ -1062,10 +1102,15 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             }
             // Universal in-dialog shortcuts matching every on-screen button hint (Duo + Single-Screen)!
             if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-                if (libraryMgr != null && libraryMgr.visible()
-                        && (code == KeyEvent.KEYCODE_BUTTON_L1 || code == KeyEvent.KEYCODE_BUTTON_R1)) {
-                    libraryMgr.cycleSystem(code == KeyEvent.KEYCODE_BUTTON_L1 ? -1 : 1);
-                    return true;
+                if (libraryMgr != null && libraryMgr.visible()) {
+                    if (code == KeyEvent.KEYCODE_BUTTON_L1 || code == KeyEvent.KEYCODE_BUTTON_R1) {
+                        libraryMgr.cycleSystem(code == KeyEvent.KEYCODE_BUTTON_L1 ? -1 : 1);
+                        return true;
+                    }
+                    if (code == KeyEvent.KEYCODE_BUTTON_THUMBL) {
+                        libraryMgr.cycleSort();
+                        return true;
+                    }
                 }
                 if (gameInfoMgr != null && gameInfoMgr.visible()) {
                     if (code == KeyEvent.KEYCODE_BUTTON_L1 || code == KeyEvent.KEYCODE_BUTTON_R1) {
@@ -1254,6 +1299,50 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             pp.leftMargin = sheets.dp(8);
             fieldRow.addView(paste, pp);
             wrap.addView(fieldRow, -1, -2);
+        } else if (search && title.startsWith("Zoek in ") && (!dual() || swapped) && !recentSearches().isEmpty()) {
+            LinearLayout col = sheets.line(true);
+            col.addView(edit, -1, -2);
+            HorizontalScrollView hs = new HorizontalScrollView(this);
+            hs.setFocusable(false);
+            hs.setFocusableInTouchMode(false);
+            hs.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+            hs.setHorizontalScrollBarEnabled(false);
+            hs.setPadding(0, sheets.dp(8), 0, 0);
+            LinearLayout chips = sheets.line(false);
+            List<String> rec = recentSearches();
+            for (int ri = 0; ri < rec.size(); ri++) {
+                final String term = rec.get(ri);
+                TextView chip = sheets.label(term, Scene.bold, 12, Scene.ink);
+                chip.setBackground(sheets.shape(Scene.button, 12, Scene.border));
+                chip.setPadding(sheets.dp(11), sheets.dp(5), sheets.dp(11), sheets.dp(5));
+                chip.setSingleLine(true);
+                chip.setFocusable(false);
+                chip.setTag("recentChip:" + ri);
+                chip.setOnClickListener(v -> {
+                    edit.setText(term);
+                    edit.setSelection(term.length());
+                    if (current != null && current.isShowing() && current.getButton(-1) != null)
+                        current.getButton(-1).performClick();
+                });
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
+                if (ri > 0)
+                    clp.leftMargin = sheets.dp(6);
+                chips.addView(chip, clp);
+            }
+            TextView clr = sheets.label("×", Scene.black, 12, Scene.soft);
+            clr.setBackground(sheets.shape(Scene.surface, 12, Scene.border));
+            clr.setPadding(sheets.dp(10), sheets.dp(5), sheets.dp(10), sheets.dp(5));
+            clr.setFocusable(false);
+            clr.setOnClickListener(v -> {
+                clearRecentSearches();
+                hs.setVisibility(View.GONE);
+            });
+            LinearLayout.LayoutParams xlp = new LinearLayout.LayoutParams(-2, -2);
+            xlp.leftMargin = sheets.dp(6);
+            chips.addView(clr, xlp);
+            hs.addView(chips, -2, -2);
+            col.addView(hs, -1, -2);
+            wrap.addView(col, -1, -2);
         } else {
             wrap.addView(edit, -1, -2);
         }
@@ -1408,6 +1497,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             playSfx(next ? SoundEngine.FAV_ON : SoundEngine.FAV_OFF);
             sourcesSettings();
         });
+        int regPref = RegionPref.current(prefs);
+        opts.add("Regio-voorkeur   ·   " + RegionPref.shortLabel(regPref)
+                + "\nGeeft voorrang aan jouw gewenste regio (USA 60Hz, Europa of Japan)");
+        acts.add(this::regionPrefMenu);
         opts.add("Bronnen verversen\nLijsten nu bijwerken");
         acts.add(() -> {
             if (activeRomSourceCount() == 0) {
@@ -1419,6 +1512,19 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             toast("Bronnen worden ververst…");
         });
         page("Bronnen", opts, Collections.emptySet(), i -> acts.get(i).run(), this::sourcesSettings);
+    }
+    void regionPrefMenu() {
+        int cur = RegionPref.current(prefs);
+        List<String> opts = new ArrayList<>();
+        for (int i = 0; i < RegionPref.LABELS.length; i++)
+            opts.add(RegionPref.LABELS[i] + (cur == i ? "   ·   Actief" : ""));
+        page("Regio-voorkeur", opts, Collections.emptySet(), i -> {
+            RegionPref.set(prefs, i);
+            playSfx(SoundEngine.SELECT);
+            if (browser.here())
+                browser.resortRegions();
+            sourcesSettings();
+        }, this::regionPrefMenu);
     }
     int legacyCount() {
         try {
@@ -1654,12 +1760,84 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     String extraLoaded = "";
     int sortMode = 0; // 0=Populair, 1=Hoogste rating, 2=Naam A-Z, 3=Kleinste eerst, 4=Grootste eerst
     String genreFilter = "";
+    int regionFilter = 0; // 0=Alle, 1=USA, 2=Europa, 3=Japan
     boolean hideOwned = false;
+    boolean directOnly = false;
+    static final String RECENT_SEARCH_KEY = "recentSearches";
     static final String[] SORT_NAMES = {
         "Populair (standaard)", "Hoogste rating (★)", "Naam (A → Z)", "Kleinste eerst", "Grootste eerst"
     };
     boolean hasActiveSortOrFilter() {
-        return sortMode != 0 || !genreFilter.isEmpty() || hideOwned;
+        return sortMode != 0 || !genreFilter.isEmpty() || regionFilter != 0 || hideOwned || directOnly;
+    }
+    static boolean hasDirectOffer(Group grp) {
+        if (grp == null)
+            return false;
+        for (Game c : grp.choices)
+            if (DownloadMethod.isDirectSource(c))
+                return true;
+        return false;
+    }
+    List<String> recentSearches() {
+        List<String> out = new ArrayList<>();
+        if (prefs == null)
+            return out;
+        try {
+            JSONArray arr = new JSONArray(prefs.getString(RECENT_SEARCH_KEY, "[]"));
+            for (int i = 0; i < arr.length() && out.size() < 6; i++) {
+                Object raw = arr.opt(i);
+                if (!(raw instanceof String))
+                    continue;
+                String s = clean((String) raw, 80);
+                if (s.length() >= 2 && !out.contains(s))
+                    out.add(s);
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+    void recordSearch(String term) {
+        if (prefs == null || term == null)
+            return;
+        String clean = term.trim();
+        if (clean.length() < 2)
+            return;
+        List<String> list = recentSearches();
+        list.removeIf(s -> s.equalsIgnoreCase(clean));
+        list.add(0, clean);
+        while (list.size() > 6)
+            list.remove(list.size() - 1);
+        JSONArray arr = new JSONArray();
+        for (String s : list)
+            arr.put(s);
+        prefs.edit().putString(RECENT_SEARCH_KEY, arr.toString()).apply();
+    }
+    void clearRecentSearches() {
+        if (prefs != null)
+            prefs.edit().remove(RECENT_SEARCH_KEY).apply();
+    }
+    void surpriseMe() {
+        if (rows.isEmpty()) {
+            toast("Geen spellen om uit te kiezen.");
+            return;
+        }
+        List<Integer> topUnowned = new ArrayList<>();
+        List<Integer> anyUnowned = new ArrayList<>();
+        for (int i = 0; i < rows.size(); i++) {
+            Group g = rows.get(i);
+            if (!isOwned(g.first())) {
+                anyUnowned.add(i);
+                if (ratingOf(g) >= 8.0)
+                    topUnowned.add(i);
+            }
+        }
+        List<Integer> poolIdx = !topUnowned.isEmpty() ? topUnowned : anyUnowned;
+        int pickedIdx = !poolIdx.isEmpty()
+                ? poolIdx.get(new Random().nextInt(poolIdx.size()))
+                : new Random().nextInt(rows.size());
+        playSfx(SoundEngine.FAV_ON);
+        pick(pickedIdx, true);
+        new Store(this, rows.get(pickedIdx)).open();
     }
     static double ratingOf(Game g) {
         if (g == null || g.blue == null)
@@ -1747,6 +1925,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void sortFilterMenu() {
         List<String> opts = new ArrayList<>();
         List<Runnable> acts = new ArrayList<>();
+        opts.add("Verras me!\nOpen een willekeurig top-beoordeeld spel dat je nog niet hebt");
+        acts.add(this::surpriseMe);
         for (int i = 0; i < SORT_NAMES.length; i++) {
             final int modeIdx = i;
             opts.add(SORT_NAMES[i] + (sortMode == i ? "   ·   Actief" : ""));
@@ -1764,6 +1944,18 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 + "\n" + (genres.isEmpty() ? "Blader eerst door een console voor genres"
                         : genres.size() + " genres beschikbaar"));
         acts.add(this::genreMenu);
+        opts.add("Regio   ·   " + RegionPref.FILTER_LABELS[Math.max(0, Math.min(3, regionFilter))]
+                + "\nFilter spellen op USA, Europa of Japan");
+        acts.add(this::regionFilterMenu);
+        opts.add("Alleen directe downloads (⚡)   ·   " + (directOnly ? "Aan" : "Uit")
+                + "\nToon alleen spellen via directe Turbo HTTPS-bronnen");
+        acts.add(() -> {
+            directOnly = !directOnly;
+            playSfx(directOnly ? SoundEngine.FAV_ON : SoundEngine.FAV_OFF);
+            followFirst = true;
+            render();
+            sortFilterMenu();
+        });
         opts.add("Alleen nog niet in ROM-map   ·   " + (hideOwned ? "Aan" : "Uit")
                 + "\nVerberg spellen die je al op je opslag hebt");
         acts.add(() -> {
@@ -1778,7 +1970,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             acts.add(() -> {
                 sortMode = 0;
                 genreFilter = "";
+                regionFilter = 0;
                 hideOwned = false;
+                directOnly = false;
                 playSfx(SoundEngine.BACK);
                 followFirst = true;
                 render();
@@ -1787,6 +1981,19 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             });
         }
         page("Sorteren & filteren", opts, Collections.emptySet(), i -> acts.get(i).run(), this::sortFilterMenu);
+    }
+    void regionFilterMenu() {
+        List<String> opts = new ArrayList<>();
+        for (int i = 0; i < RegionPref.FILTER_LABELS.length; i++)
+            opts.add(RegionPref.FILTER_LABELS[i] + (regionFilter == i ? "   ·   Actief" : ""));
+        page("Regio", opts, Collections.emptySet(), i -> {
+            regionFilter = i;
+            playSfx(SoundEngine.SELECT);
+            followFirst = true;
+            render();
+            if (current != null && current.isShowing())
+                current.dismiss();
+        }, this::regionFilterMenu);
     }
     void genreMenu() {
         List<String> opts = new ArrayList<>();
@@ -1990,6 +2197,14 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             rows = new ArrayList<>(rows);
             rows.removeIf(grp -> !matchesGenre(grp, gf));
         }
+        if (regionFilter != 0) {
+            rows = new ArrayList<>(rows);
+            rows.removeIf(grp -> !RegionPref.matchesFilter(grp, regionFilter));
+        }
+        if (directOnly) {
+            rows = new ArrayList<>(rows);
+            rows.removeIf(grp -> !hasDirectOffer(grp));
+        }
         if (hideOwned) {
             rows = new ArrayList<>(rows);
             rows.removeIf(grp -> isOwned(grp.first()));
@@ -2154,6 +2369,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                                                    : filter),
                 query, "Titel, maker of bestandsnaam", false, v -> {
                     query = clean(v, 80);
+                    if (!query.isEmpty())
+                        recordSearch(query);
                     focus = -1;
                     topFocus = -1;
                     followFirst = true;
@@ -2410,6 +2627,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             if (downloadsMgr != null && downloadsMgr.visible() && downloadsMgr.collapseIfExpanded())
                 return;
             if (libraryMgr != null && libraryMgr.visible() && libraryMgr.collapseIfExpanded())
+                return;
+            if (biosMgr != null && biosMgr.visible() && biosMgr.collapseIfExpanded())
                 return;
             playSfx(SoundEngine.BACK);
             current.cancel();
@@ -2991,6 +3210,18 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             playSfx(next ? SoundEngine.FAV_ON : SoundEngine.FAV_OFF);
             downloadMethodMenu();
         });
+        boolean wifiOnly = prefs.getBoolean("wifiOnly", false);
+        opts.add("Alleen via Wi-Fi   ·   " + (wifiOnly ? "Aan" : "Uit")
+                + "\n" + (wifiOnly ? "Downloads pauzeren op mobiel internet en hervatten op Wi-Fi"
+                        : "Downloadt zowel via Wi-Fi als mobiel internet"));
+        acts.add(() -> {
+            boolean next = !prefs.getBoolean("wifiOnly", false);
+            prefs.edit().putBoolean("wifiOnly", next).apply();
+            playSfx(next ? SoundEngine.FAV_ON : SoundEngine.FAV_OFF);
+            if (!next && DownloadQueue.hasUnpaused(this))
+                BackgroundRunner.pump(this);
+            downloadMethodMenu();
+        });
         page("Downloadmethode", opts, Collections.emptySet(), i -> acts.get(i).run(), this::downloadMethodMenu);
     }
     void catalogues() {
@@ -3353,12 +3584,55 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     audioSettings();
                 return;
             }
+            if (request == Backup.REQ_EXPORT) {
+                doWork("Back-up maken…", "Favorieten en instellingen worden veilig opgeslagen", () -> {
+                    JSONObject snap = Backup.buildJson(this, prefs, stars);
+                    Backup.writeToUri(getContentResolver(), uri, snap);
+                    return stars.size();
+                }, count -> {
+                    toast("Back-up opgeslagen ✓ (" + count + " favorieten)");
+                    if (back != null)
+                        nav.restore(back);
+                });
+                return;
+            }
+            if (request == Backup.REQ_IMPORT) {
+                doWork("Back-up lezen…", "Bestand wordt gecontroleerd",
+                        () -> Backup.readFromUri(getContentResolver(), uri),
+                        summary -> confirm("Back-up terugzetten?",
+                                "Gevonden: " + summary.favorites + " favorieten en " + summary.settings
+                                        + " instellingen.\n\nJe bestaande favorieten worden samengevoegd. "
+                                        + "API-sleutels en ROM-mappen blijven ongewijzigd.",
+                                "Terugzetten", () -> {
+                                    int total = Backup.apply(prefs, stars, summary);
+                                    applyTheme();
+                                    if (sound != null) {
+                                        sound.setBgmEnabled(sound.bgmEnabled());
+                                        sound.setBgmVolumePercent(sound.bgmVolumePercent());
+                                    }
+                                    if (primary != null)
+                                        primary.rebuild();
+                                    if (dual() && second != null)
+                                        second.rebuild();
+                                    if (browser.here())
+                                        browser.resortRegions();
+                                    if (Systems.follows(prefs) && !followsReady())
+                                        scanRoot(false, () -> reload(true));
+                                    else
+                                        reload(true);
+                                    if (!BackgroundRunner.wifiOnlyEnabled(this) && DownloadQueue.hasUnpaused(this))
+                                        BackgroundRunner.pump(this);
+                                    toast("Back-up teruggezet ✓ (" + total + " favorieten)");
+                                }));
+                return;
+            }
             if (request == 13) {
                 Files.directory(uri);
                 int rw = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
                 getContentResolver().takePersistableUriPermission(uri, rw);
                 String old = prefs.getString("map." + folderSystem, null);
                 boolean isRoot = Systems.ROOT.equals(folderSystem);
+                boolean isBios = "BIOS".equals(folderSystem);
                 if (isRoot)
                     Systems.clearChildren(prefs);
                 prefs.edit().putString("map." + folderSystem, uri.toString()).remove("picker").apply();
@@ -3368,11 +3642,15 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     } catch (Exception ignored) {
                     }
                 toast(isRoot ? "Hoofdmap ingesteld"
-                             : "Map voor " + folderSystem + " ingesteld");
+                        : isBios ? "BIOS-map ingesteld ✓"
+                        : "Map voor " + folderSystem + " ingesteld");
                 refreshLocal();
                 if (isRoot)
                     scanRoot(true, cont);
-                else {
+                else if (isBios) {
+                    if (cont != null)
+                        cont.run();
+                } else {
                     onPlatformsChanged();
                     if (cont != null)
                         cont.run();
@@ -3587,7 +3865,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             status();
     }
     void startNextQueued() {
-        if (job == null && DownloadQueue.size(this) > 0)
+        if (job == null && DownloadQueue.hasUnpaused(this))
             BackgroundRunner.pump(this);
     }
     final class Job {
@@ -3660,7 +3938,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     .remove("jobKey")
                     .apply();
             Main.this.status();
-            if (DownloadQueue.size(Main.this) > 0)
+            if (DownloadQueue.hasUnpaused(Main.this))
                 ui.post(Main.this::startNextQueued);
         }
         void fail(Exception e) {

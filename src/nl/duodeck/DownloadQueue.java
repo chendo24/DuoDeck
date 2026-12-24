@@ -26,6 +26,8 @@ final class DownloadQueue {
         final long refId;
         final String picture, score, genre, releaseDate, description;
         final long addedAt;
+        final boolean paused;
+        final long pausedBytes;
 
         Entry(String id, String title, String system, String key, String source, String method,
                 String kind, String link, String arg1, String arg2,
@@ -34,6 +36,19 @@ final class DownloadQueue {
                 boolean refWeb, boolean refNews, long refId,
                 String picture, String score, String genre, String releaseDate, String description,
                 long addedAt) {
+            this(id, title, system, key, source, method, kind, link, arg1, arg2,
+                    expectedFile, expectedBytes, approxSize, expectedSha1, romSha1,
+                    refWeb, refNews, refId, picture, score, genre, releaseDate, description,
+                    addedAt, false, 0L);
+        }
+
+        Entry(String id, String title, String system, String key, String source, String method,
+                String kind, String link, String arg1, String arg2,
+                String expectedFile, long expectedBytes, boolean approxSize,
+                String expectedSha1, String romSha1,
+                boolean refWeb, boolean refNews, long refId,
+                String picture, String score, String genre, String releaseDate, String description,
+                long addedAt, boolean paused, long pausedBytes) {
             this.id = id != null && !id.isEmpty() ? id : UUID.randomUUID().toString();
             this.title = title == null ? "" : title;
             this.system = system == null ? "" : system;
@@ -58,6 +73,15 @@ final class DownloadQueue {
             this.releaseDate = releaseDate == null ? "" : releaseDate;
             this.description = description == null ? "" : description;
             this.addedAt = addedAt > 0 ? addedAt : System.currentTimeMillis();
+            this.paused = paused;
+            this.pausedBytes = Math.max(0L, pausedBytes);
+        }
+
+        Entry withPaused(boolean isPaused, long savedBytes) {
+            return new Entry(id, title, system, key, source, method, kind, link, arg1, arg2,
+                    expectedFile, expectedBytes, approxSize, expectedSha1, romSha1,
+                    refWeb, refNews, refId, picture, score, genre, releaseDate, description,
+                    addedAt, isPaused, isPaused ? Math.max(0L, savedBytes) : 0L);
         }
 
         static Entry fromGame(Catalog.Game g, String title, String system, String key,
@@ -157,7 +181,9 @@ final class DownloadQueue {
                     .put("genre", genre)
                     .put("releaseDate", releaseDate)
                     .put("description", description)
-                    .put("addedAt", addedAt);
+                    .put("addedAt", addedAt)
+                    .put("paused", paused)
+                    .put("pausedBytes", pausedBytes);
         }
 
         static Entry fromJson(JSONObject j) {
@@ -185,7 +211,9 @@ final class DownloadQueue {
                     j.optString("genre", ""),
                     j.optString("releaseDate", ""),
                     j.optString("description", ""),
-                    j.optLong("addedAt", System.currentTimeMillis()));
+                    j.optLong("addedAt", System.currentTimeMillis()),
+                    j.optBoolean("paused", false),
+                    j.optLong("pausedBytes", 0L));
         }
     }
 
@@ -230,6 +258,76 @@ final class DownloadQueue {
         }
     }
 
+    static int unpausedSize(Context app) {
+        synchronized (LOCK) {
+            int n = 0;
+            for (Entry e : loadLocked(app))
+                if (!e.paused)
+                    n++;
+            return n;
+        }
+    }
+
+    static boolean hasUnpaused(Context app) {
+        return unpausedSize(app) > 0;
+    }
+
+    static Entry peekNextUnpaused(Context app) {
+        synchronized (LOCK) {
+            for (Entry e : loadLocked(app))
+                if (!e.paused)
+                    return e;
+            return null;
+        }
+    }
+
+    static java.io.File partialFile(Context app, String entryId) {
+        String safe = (entryId == null ? "" : entryId).replaceAll("[^A-Za-z0-9_-]", "");
+        if (safe.isEmpty())
+            safe = "item";
+        if (safe.length() > 64)
+            safe = safe.substring(0, 64);
+        java.io.File dir = new java.io.File(app.getApplicationContext().getCacheDir(), "paused");
+        dir.mkdirs();
+        return new java.io.File(dir, safe + ".part");
+    }
+
+    static void deletePartialFile(Context app, String entryId) {
+        if (app == null || entryId == null || entryId.isEmpty())
+            return;
+        try {
+            java.io.File f = partialFile(app, entryId);
+            if (f.exists())
+                f.delete();
+            java.io.File meta = new java.io.File(f.getPath() + ".meta");
+            if (meta.exists())
+                meta.delete();
+            java.io.File tmp = new java.io.File(meta.getPath() + ".tmp");
+            if (tmp.exists())
+                tmp.delete();
+        } catch (Exception ignored) {
+        }
+    }
+
+    static void cleanupOrphanPartials(Context app) {
+        try {
+            Set<String> live = new HashSet<>();
+            for (Entry e : all(app))
+                live.add(partialFile(app, e.id).getName());
+            java.io.File dir = new java.io.File(app.getApplicationContext().getCacheDir(), "paused");
+            java.io.File[] files = dir.listFiles();
+            if (files == null)
+                return;
+            for (java.io.File f : files) {
+                String n = f.getName();
+                String base = n.endsWith(".meta") ? n.substring(0, n.length() - 5) : n;
+                if (!live.contains(base))
+                    f.delete();
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
     static int indexOf(Context app, String key) {
         if (key == null || key.isEmpty())
             return -1;
@@ -255,18 +353,22 @@ final class DownloadQueue {
         }
     }
 
+    /** Pops the first non-paused entry for background execution (leaves paused entries untouched). */
     static Entry popNext(Context app) {
         synchronized (LOCK) {
             List<Entry> list = loadLocked(app);
-            if (list.isEmpty())
-                return null;
-            Entry first = list.remove(0);
-            saveLocked(app, list);
-            return first;
+            for (int i = 0; i < list.size(); i++) {
+                if (!list.get(i).paused) {
+                    Entry first = list.remove(i);
+                    saveLocked(app, list);
+                    return first;
+                }
+            }
+            return null;
         }
     }
 
-    /** Re-inserts a system-paused item at the head of the queue so it resumes first next time. */
+    /** Re-inserts a paused/system-paused item at the head of the queue. */
     static void prepend(Context app, Entry entry) {
         if (entry == null)
             return;
@@ -278,32 +380,111 @@ final class DownloadQueue {
         }
     }
 
+    /** Moves a queued item to index 0 so it downloads next with top priority. */
+    static boolean moveToFront(Context app, String keyOrId) {
+        if (keyOrId == null || keyOrId.isEmpty())
+            return false;
+        String newHeadKey = "";
+        boolean moved = false;
+        synchronized (LOCK) {
+            List<Entry> list = loadLocked(app);
+            int idx = -1;
+            for (int i = 0; i < list.size(); i++) {
+                Entry e = list.get(i);
+                if (keyOrId.equals(e.key) || keyOrId.equals(e.id)) {
+                    idx = i;
+                    break;
+                }
+            }
+            if (idx > 0) {
+                Entry picked = list.remove(idx);
+                list.add(0, picked);
+                saveLocked(app, list);
+                moved = true;
+            }
+            for (Entry e : list) {
+                if (!e.paused) {
+                    newHeadKey = e.key;
+                    break;
+                }
+            }
+        }
+        if (moved)
+            BackgroundRunner.onEntryRemoved(newHeadKey);
+        return moved;
+    }
+
+    /** Unpauses an entry and promotes it to the front of the queue so it resumes immediately. */
+    static boolean resume(Context app, String keyOrId) {
+        if (keyOrId == null || keyOrId.isEmpty())
+            return false;
+        String resumedKey = null;
+        synchronized (LOCK) {
+            List<Entry> list = loadLocked(app);
+            int idx = -1;
+            for (int i = 0; i < list.size(); i++) {
+                Entry e = list.get(i);
+                if (keyOrId.equals(e.key) || keyOrId.equals(e.id)) {
+                    idx = i;
+                    break;
+                }
+            }
+            if (idx < 0)
+                return false;
+            Entry e = list.remove(idx);
+            Entry unpaused = e.withPaused(false, 0L);
+            list.add(0, unpaused);
+            saveLocked(app, list);
+            resumedKey = unpaused.key;
+        }
+        BackgroundRunner.onEntryRemoved(resumedKey);
+        return true;
+    }
+
     static boolean remove(Context app, String keyOrId) {
         if (keyOrId == null || keyOrId.isEmpty())
             return false;
-        boolean removed;
-        boolean nowEmpty;
-        String newHeadKey;
+        List<String> removedIds = new ArrayList<>();
+        boolean nowNoUnpaused;
+        String newHeadKey = "";
         synchronized (LOCK) {
             List<Entry> list = loadLocked(app);
-            removed = list.removeIf(e -> keyOrId.equals(e.key) || keyOrId.equals(e.id));
-            if (removed)
+            Iterator<Entry> it = list.iterator();
+            while (it.hasNext()) {
+                Entry e = it.next();
+                if (keyOrId.equals(e.key) || keyOrId.equals(e.id)) {
+                    removedIds.add(e.id);
+                    it.remove();
+                }
+            }
+            if (!removedIds.isEmpty())
                 saveLocked(app, list);
-            nowEmpty = list.isEmpty();
-            newHeadKey = nowEmpty ? "" : list.get(0).key;
+            for (Entry e : list) {
+                if (!e.paused) {
+                    newHeadKey = e.key;
+                    break;
+                }
+            }
+            nowNoUnpaused = newHeadKey.isEmpty();
         }
-        if (removed) {
-            if (nowEmpty)
+        for (String rid : removedIds)
+            deletePartialFile(app, rid);
+        if (!removedIds.isEmpty()) {
+            if (nowNoUnpaused)
                 BackgroundRunner.onQueueEmpty(app);
             else
                 BackgroundRunner.onEntryRemoved(newHeadKey);
         }
-        return removed;
+        return !removedIds.isEmpty();
     }
 
     static void clear(Context app) {
+        List<Entry> prev;
         synchronized (LOCK) {
+            prev = loadLocked(app);
             prefs(app).edit().remove(PREF_KEY).commit();
         }
+        for (Entry e : prev)
+            deletePartialFile(app, e.id);
     }
 }

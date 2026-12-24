@@ -32,6 +32,11 @@ final class Sheets {
     static String symbol(String key) {
         String k = key.toLowerCase(Locale.ROOT);
         if (k.startsWith("bibliotheek")) return "library";
+        if (k.startsWith("bios")) return "pad";
+        if (k.startsWith("back-up") || k.startsWith("backup")) return "folder";
+        if (k.startsWith("verras me")) return "star";
+        if (k.startsWith("regio")) return "screen";
+        if (k.startsWith("alleen via wi-fi") || k.startsWith("alleen directe")) return "download";
         if (k.startsWith("spel verwijderen") || k.contains("verwijderen uit map")) return "trash";
         if (k.startsWith("foto")) return "photo";
         if (k.startsWith("blueroms")) return "badge:BR";

@@ -254,6 +254,180 @@ final class Advanced {
         DownloadQueue.remove(c, "gba:first");
         t.ok(DownloadQueue.size(c) == 0 && !BackgroundRunner.running && BackgroundRunner.startingKey.isEmpty(),
                 "DownloadQueue.remove clears idle UIDT scheduling state when last queued entry is removed");
+
+        // 0.8.0.0 Feature Suite Regression Checks:
+        // 1. BiosCheck canonical codes & file matching (strictly local-only, 0 URLs)
+        boolean allBiosCanonical = !BiosCheck.SPECS.isEmpty();
+        for (BiosCheck.Spec bs : BiosCheck.SPECS)
+            if (!Systems.entries.containsKey(bs.system))
+                allBiosCanonical = false;
+        t.ok(allBiosCanonical, "Every BiosCheck.SPECS system code matches canonical assets/platforms.txt");
+        t.ok(BiosCheck.SPEC_MAP.get("PS1").matchesFile("scph5501.bin", 524288)
+                        && !BiosCheck.SPEC_MAP.get("PS1").matchesFile("scph39001.bin", 4194304)
+                        && !BiosCheck.SPEC_MAP.get("PS1").matchesFile("scph5501.bin", 0)
+                        && !BiosCheck.SPEC_MAP.get("PS1").matchesFile("readme.txt", 1024)
+                        && BiosCheck.SPEC_MAP.get("PS2").matchesFile("scph39001.bin", 4194304)
+                        && !BiosCheck.SPEC_MAP.get("PS2").matchesFile("scph5501.bin", 524288)
+                        && BiosCheck.SPEC_MAP.get("DC").matchesFile("dc_boot.bin", 2097152)
+                        && BiosCheck.SPEC_MAP.get("NeoGeo").matchesFile("neogeo.zip", 1500000)
+                        && BiosCheck.SPEC_MAP.get("Switch").matchesFile("prod.keys", 16384),
+                "BiosCheck strictly separates PS1 (4-digit) vs PS2 (5-digit) BIOS files without cross-matching");
+
+        // 2. Backup JSON round-trip + STRICT zero-secret verification
+        SharedPreferences bp1 = c.getSharedPreferences("isolated-backup-1", 0);
+        SharedPreferences bp2 = c.getSharedPreferences("isolated-backup-2", 0);
+        try {
+            bp1.edit().clear()
+                    .putBoolean("unzip", false)
+                    .putInt("regionPref", RegionPref.USA)
+                    .putString("downloadMethod", DownloadMethod.DIRECT)
+                    .putInt("controllerLayout", Controls.LAYOUT_XBOX)
+                    .putBoolean("wifiOnly", true)
+                    .putInt("theme", 1)
+                    .putInt("libSort", 2)
+                    .putBoolean("keep.PS1", true)
+                    .putBoolean("hide.WiiU", true)
+                    .putBoolean("on." + HexRom.ID, false)
+                    .putString("star.GBA zelda", "{\"title\":\"Zelda\",\"system\":\"GBA\"}")
+                    .putString("recentSearches", "[\"zelda\",\"mario\"]")
+                    .putString("map.Hoofdmap", "content://secret-root/tree/primary:ROMs")
+                    .putString("map.GB", "content://secret-gb/tree/primary:GB")
+                    .putString("torbox_key", "tb_super_secret_token_999")
+                    .commit();
+            Set<String> srcStars = new HashSet<>(Arrays.asList("GBA zelda", "PS1 mgs"));
+            JSONObject exported = Backup.buildJson(c, bp1, srcStars);
+            String jsonText = exported.toString();
+            t.ok(!jsonText.contains("secret-root") && !jsonText.contains("secret-gb")
+                            && !jsonText.contains("tb_super_secret_token_999")
+                            && !jsonText.contains("map.Hoofdmap") && !jsonText.contains("torbox_key"),
+                    "Backup.buildJson strictly excludes all SAF URIs, API keys, and unknown secret prefs");
+            Backup.Summary parsed = Backup.parse(jsonText);
+            t.ok(parsed.favorites == 2 && parsed.settings >= 10, "Backup.parse validates schema & counts");
+            bp2.edit().clear().commit();
+            Set<String> dstStars = new HashSet<>(Collections.singleton("SNES chrono"));
+            int totalFavs = Backup.apply(bp2, dstStars, parsed);
+            t.ok(totalFavs == 3 && dstStars.contains("GBA zelda") && dstStars.contains("PS1 mgs")
+                            && dstStars.contains("SNES chrono")
+                            && !bp2.getBoolean("unzip", true)
+                            && bp2.getInt("regionPref", 0) == RegionPref.USA
+                            && DownloadMethod.DIRECT.equals(DownloadMethod.current(bp2))
+                            && bp2.getInt("controllerLayout", 0) == Controls.LAYOUT_XBOX
+                            && bp2.getBoolean("wifiOnly", false)
+                            && bp2.getInt("theme", 2) == 1
+                            && bp2.getInt("libSort", 0) == 2
+                            && bp2.getBoolean("keep.PS1", false)
+                            && bp2.getBoolean("hide.WiiU", false)
+                            && !bp2.getBoolean("on." + HexRom.ID, true)
+                            && !bp2.contains("map.Hoofdmap") && !bp2.contains("torbox_key"),
+                    "Backup.apply merges favorites and restores downloadMethod, controllerLayout, and non-secret prefs cleanly");
+            t.rejected("Backup.parse rejects non-DuoShop JSON", () -> Backup.parse("{\"format\":\"other\",\"version\":1}"));
+            t.rejected("Backup.parse rejects future schema version", () -> Backup.parse("{\"format\":\"duoshop-backup\",\"version\":99}"));
+            t.rejected("Backup.parse rejects invalid JSON", () -> Backup.parse("{not-json"));
+            StringBuilder deepJson = new StringBuilder();
+            for (int di = 0; di < 40; di++) deepJson.append('[');
+            for (int di = 0; di < 40; di++) deepJson.append(']');
+            t.rejected("Backup.parse rejects deeply nested JSON before StackOverflow", () -> Backup.parse(deepJson.toString()));
+        } finally {
+            bp1.edit().clear().commit();
+            bp2.edit().clear().commit();
+        }
+
+        // 3. RegionPref ranking & filtering
+        Game rUsa = new Game("Super Metroid", "SNES", "BlueRoms");
+        rUsa.region = "USA";
+        Game rEur = new Game("Super Metroid", "SNES", "BlueRoms");
+        rEur.region = "Europe";
+        Game rJpn = new Game("Super Metroid", "SNES", "BlueRoms");
+        rJpn.region = "Japan";
+        t.ok(RegionPref.rank(rUsa, RegionPref.USA) < RegionPref.rank(rEur, RegionPref.USA)
+                        && RegionPref.rank(rEur, RegionPref.EUROPE) < RegionPref.rank(rUsa, RegionPref.EUROPE)
+                        && RegionPref.rank(rJpn, RegionPref.JAPAN) < RegionPref.rank(rUsa, RegionPref.JAPAN)
+                        && RegionPref.rank(rEur, RegionPref.AUTO) < RegionPref.rank(rJpn, RegionPref.AUTO),
+                "RegionPref.rank orders USA/Europe/Japan accurately per user preference");
+        Group gUsaOnly = new Group();
+        gUsaOnly.choices.add(rUsa);
+        Group gEurOnly = new Group();
+        gEurOnly.choices.add(rEur);
+        t.ok(RegionPref.matchesFilter(gUsaOnly, RegionPref.USA)
+                        && !RegionPref.matchesFilter(gEurOnly, RegionPref.USA)
+                        && RegionPref.matchesFilter(gEurOnly, RegionPref.EUROPE)
+                        && !RegionPref.matchesFilter(gUsaOnly, RegionPref.JAPAN),
+                "RegionPref.matchesFilter filters USA/Europe/Japan game groups accurately");
+        Game dukeUsa = new Game("Duke Nukem 3D", "N64", "BlueRoms");
+        dukeUsa.region = "USA";
+        Game musashiJp = new Game("Brave Fencer Musashi", "PS1", "BlueRoms");
+        musashiJp.region = "Japan";
+        Group gDuke = new Group(); gDuke.choices.add(dukeUsa);
+        Group gMusashi = new Group(); gMusashi.choices.add(musashiJp);
+        t.ok(!RegionPref.matchesFilter(gDuke, RegionPref.EUROPE)
+                        && !RegionPref.matchesFilter(gMusashi, RegionPref.USA),
+                "RegionPref word boundaries never misclassify 'Duke' as UK/Europe or 'Musashi' as USA");
+
+        // 4. Playlists multi-disc parsing, region isolation, format priority & dotfile defense
+        t.ok(Playlists.discNumber("Final Fantasy VII (USA) (Disc 1).chd") == 1
+                        && Playlists.discNumber("Final Fantasy VII (USA) (Disc 2 of 3).chd") == 2
+                        && Playlists.discNumber("Metal Gear Solid (Europe) (CD 1).cue") == 1
+                        && Playlists.discNumber("Super Mario 64 (USA).z64") == -1
+                        && Playlists.extPriority("game.cue") < Playlists.extPriority("game.img")
+                        && Playlists.baseWithoutDisc("(Disc 1) .hidden.chd").isEmpty()
+                        && !Playlists.isSafePlaylistName("..m3u")
+                        && Systems.fits("GC", "Resident Evil 4.m3u")
+                        && Systems.fits("PSP", "Trails.m3u")
+                        && OwnedRoms.isRomFile("GC", "Resident Evil 4.m3u"),
+                "Playlists parses (Disc N of M), prioritizes .cue over .img, blocks dotfiles, and supports GC/PSP/PS3 .m3u");
+        String bUsa = Playlists.baseWithoutDisc("Final Fantasy VII (USA) (Disc 1).chd");
+        String bUsa2 = Playlists.baseWithoutDisc("Final Fantasy VII (USA) (Disc 2).chd");
+        String bEur = Playlists.baseWithoutDisc("Final Fantasy VII (Europe) (Disc 1).chd");
+        t.ok(bUsa.equals(bUsa2) && !bUsa.equals(bEur) && bUsa.contains("USA") && bEur.contains("Europe"),
+                "Playlists.baseWithoutDisc groups same-region discs and NEVER mixes USA with Europe");
+
+        // 5. DownloadQueue pause/resume, moveToFront & DirectDownloader partial .meta round-trip
+        DownloadQueue.clear(c);
+        DownloadQueue.Entry dq1 = new DownloadQueue.Entry("dq1", "Alpha", "GBA", "gba:alpha", "HexRom",
+                DownloadMethod.DIRECT, "direct", "", "", "", "alpha.zip", 10_000_000, true, "", "", false, false, -1,
+                "", "", "", "", "", 1L);
+        DownloadQueue.Entry dq2 = new DownloadQueue.Entry("dq2", "Beta", "GBA", "gba:beta", "HexRom",
+                DownloadMethod.DIRECT, "direct", "", "", "", "beta.zip", 10_000_000, true, "", "", false, false, -1,
+                "", "", "", "", "", 2L);
+        DownloadQueue.Entry dq3 = new DownloadQueue.Entry("dq3", "Gamma", "GBA", "gba:gamma", "HexRom",
+                DownloadMethod.DIRECT, "direct", "", "", "", "gamma.zip", 10_000_000, true, "", "", false, false, -1,
+                "", "", "", "", "", 3L);
+        DownloadQueue.add(c, dq1);
+        DownloadQueue.add(c, dq2);
+        DownloadQueue.add(c, dq3);
+        t.ok(DownloadQueue.moveToFront(c, "gba:gamma")
+                        && "gba:gamma".equals(DownloadQueue.all(c).get(0).key),
+                "DownloadQueue.moveToFront promotes queued entry to #1 priority");
+        DownloadQueue.prepend(c, dq1.withPaused(true, 4_000_000L));
+        t.ok(DownloadQueue.size(c) == 3 && DownloadQueue.unpausedSize(c) == 2,
+                "DownloadQueue distinguishes paused items from unpaused queued count");
+        DownloadQueue.Entry popped = DownloadQueue.popNext(c);
+        t.ok(popped != null && "gba:gamma".equals(popped.key) && DownloadQueue.size(c) == 2,
+                "DownloadQueue.popNext skips paused entries and pops first unpaused entry");
+        t.ok(DownloadQueue.resume(c, "gba:alpha")
+                        && !DownloadQueue.all(c).get(0).paused
+                        && "gba:alpha".equals(DownloadQueue.all(c).get(0).key),
+                "DownloadQueue.resume unpauses entry and moves it to #1 priority");
+        File pFile = DownloadQueue.partialFile(c, "dq1");
+        try {
+            try (RandomAccessFile raf = new RandomAccessFile(pFile, "rw")) {
+                raf.setLength(1000L);
+            }
+            String srcId = "downloads.consoleroms.com/rom.zip|etag-123";
+            try (FileWriter fw = new FileWriter(DirectDownloader.metaFile(pFile))) {
+                fw.write("v2\n1000\n2\n" + srcId + "\n0:250:499\n500:700:999\n");
+            }
+            long savedPart = DirectDownloader.savedPartialBytes(pFile);
+            long[] curRes = DirectDownloader.loadResumeCursors(pFile, 1000L, srcId, new long[] {0L, 500L}, new long[] {499L, 999L});
+            t.ok(savedPart == 450L && curRes != null && curRes[0] == 250L && curRes[1] == 700L
+                            && DirectDownloader.loadResumeCursors(pFile, 2000L, srcId, new long[] {0L, 500L}, new long[] {499L, 999L}) == null
+                            && DirectDownloader.loadResumeCursors(pFile, 1000L, "other.host/other.zip", new long[] {0L, 500L}, new long[] {499L, 999L}) == null,
+                    "DirectDownloader v2 .meta binds resume cursors to source identity & rejects size/mirror mismatches");
+        } finally {
+            DownloadQueue.clear(c);
+        }
+        t.ok(!pFile.exists() && !DirectDownloader.metaFile(pFile).exists(),
+                "DownloadQueue.clear deletes paused partial and .meta files cleanly");
         t.ok(Arrays.equals(Updates.download(anonNet, null, anonRel), file) && anonFake.urls.size() == 6
                         && anonFake.bearers.get(0) == null && anonFake.bearers.get(4) == null
                         && anonFake.bearers.get(5) == null,
@@ -641,9 +815,66 @@ final class Advanced {
             }
             t.ok(!hasD1 && hasD2 && hasReUs && hasReEu && hasTrack01,
                     "OwnedRoms.delete removes only Disc 1 + its .bin without destroying Disc 2, other regions, or track01.bin");
+            // 0.8.0.0 SAF Multi-Disc .m3u Auto-Creation & Region Isolation Regression Test
+            String[] m3uTestFiles = {
+                "Metal Gear Solid (USA) (Disc 1).chd",
+                "Metal Gear Solid (USA) (Disc 2).chd",
+                "Metal Gear Solid (Europe) (Disc 1).chd"
+            };
+            for (String fn : m3uTestFiles) {
+                Uri f = createDocument(cr, psxDir, "application/octet-stream", fn);
+                try (OutputStream os = cr.openOutputStream(f, "w")) {
+                    os.write(utf("CHD-" + fn));
+                }
+            }
+            String createdM3u = Playlists.autoCreateIfMultiDisc(c, psxDir, "PS1",
+                    "Metal Gear Solid (USA) (Disc 2).chd");
+            t.ok("Metal Gear Solid (USA).m3u".equals(createdM3u),
+                    "Playlists.autoCreateIfMultiDisc creates USA .m3u when 2nd USA disc is saved");
+            String m3uContent = "";
+            try (android.database.Cursor cur = cr.query(
+                    buildChildDocumentsUriUsingTree(psxDir, getDocumentId(psxDir)),
+                    new String[] {"document_id", "_display_name"}, null, null, null)) {
+                while (cur != null && cur.moveToNext()) {
+                    if ("Metal Gear Solid (USA).m3u".equals(cur.getString(1))) {
+                        Uri u = buildDocumentUriUsingTree(psxDir, cur.getString(0));
+                        try (InputStream is = cr.openInputStream(u)) {
+                            m3uContent = new String(read(is, 4096), "UTF-8");
+                        }
+                    }
+                }
+            }
+            t.ok(m3uContent.contains("Metal Gear Solid (USA) (Disc 1).chd")
+                            && m3uContent.contains("Metal Gear Solid (USA) (Disc 2).chd")
+                            && !m3uContent.contains("Europe"),
+                    "Generated .m3u lists USA Disc 1 & Disc 2 in order without mixing Europe disc");
         } finally {
             deleteDocument(cr, psxDir);
             ownPrefs.edit().clear().commit();
+        }
+        // 0.8.0.0 SAF BIOS-sectie Read-Only Scanner Regression Test
+        Uri biosDir = createDocument(cr, Files.directory(tree), Document.MIME_TYPE_DIR, "bios");
+        if (biosDir == null)
+            throw new AssertionError("bios test dir not created");
+        SharedPreferences biosPrefs = c.getSharedPreferences("isolated-bios", 0);
+        try {
+            for (String fn : new String[] {"scph5501.bin", "dc_boot.bin"}) {
+                Uri f = createDocument(cr, biosDir, "application/octet-stream", fn);
+                try (OutputStream os = cr.openOutputStream(f, "w")) {
+                    os.write(utf("DUMMY-BIOS-CHECK-" + fn));
+                }
+            }
+            biosPrefs.edit().clear().putString("map.Hoofdmap", tree.toString()).commit();
+            BiosCheck.Snapshot snap = BiosCheck.scan(c, biosPrefs);
+            t.ok(snap.get("PS1") != null && snap.get("PS1").ready()
+                            && snap.get("DC") != null && snap.get("DC").ready()
+                            && snap.get("PS2") != null && !snap.get("PS2").ready()
+                            && BiosCheck.storeStatus(snap, "PS1").contains("✓")
+                            && BiosCheck.storeStatus(snap, "PS2").contains("niet gevonden"),
+                    "BiosCheck.scan detects local SAF BIOS files under ROMs/bios accurately without false positives");
+        } finally {
+            deleteDocument(cr, biosDir);
+            biosPrefs.edit().clear().commit();
         }
         t.rejected("lost tree grant", () -> Systems.destination(c, prefs, "GB"));
     }

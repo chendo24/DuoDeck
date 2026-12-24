@@ -6,7 +6,7 @@ SNES|Super Nintendo|4|sfc,smc,fig,swc|super-nintendo|super famicom,snes,sfc|snes
 N64|Nintendo 64|14|z64,n64,v64|nintendo-64||n64
 DS|Nintendo DS|15|nds,dsi,ids|nintendo-ds|nds,dsi|nds
 3DS|Nintendo 3DS|17|3ds,3dsx,cia,cci,cxi,zcci|nintendo-3ds|n3ds,ctr|n3ds
-GC|GameCube|13|gcm,rvz,gcz,iso,ciso,dol,wia|gamecube|nintendo gamecube,gcn|gc
+GC|GameCube|13|gcm,rvz,gcz,iso,ciso,dol,wia,m3u|gamecube|nintendo gamecube,gcn|gc
 Wii|Nintendo Wii|16|wbfs,rvz,gcz,wia,iso,ciso,wad,dol|nintendo-wii|wii|wii
 WiiU|Wii U|18|wua,wud,wux,rpx|wii-u|nintendo wii u|wiiu
 Switch|Nintendo Switch|225|nsp,xci,nsz,xcz||nx|switch
@@ -17,10 +17,10 @@ Satellaview|Satellaview|107|bs|||satellaview
 FDS|Famicom Disk System|106|fds|||fds
 PS1|PlayStation|57|pbp,chd,cue,iso,bin,img,m3u|playstation|psx,ps,playstation 1,sony playstation|psx
 PS2|PlayStation 2|58|chd,cso,iso,bin,cue,m3u,gz|playstation-2|sony playstation 2|ps2
-PS3|PlayStation 3|59|iso|ps3||ps3
+PS3|PlayStation 3|59|iso,m3u|ps3||ps3
 PS4|PlayStation 4|60|iso|playstation-4||ps4
 PS5|PlayStation 5|0|||ps5,ps 5|
-PSP|PlayStation Portable|61|cso,pbp,iso,zso,chd|playstation-portable|sony psp|psp
+PSP|PlayStation Portable|61|cso,pbp,iso,zso,chd,m3u|playstation-portable|sony psp|psp
 Vita|PlayStation Vita|62|iso,vpk|ps-vita|psvita|psvita
 Xbox|Xbox|32|iso,xiso|xbox|microsoft xbox|xbox
 Xbox360|Xbox 360|33|iso,xex,god|xbox-360|microsoft xbox 360|xbox360

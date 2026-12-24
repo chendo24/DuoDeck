@@ -767,7 +767,9 @@ final class SoloPage extends LinearLayout {
         h.glyph.setKind(glyphKind);
 
         boolean choice = ("Zichtbare platformen".equals(m.currentTitle)
-                || "Bronnen".equals(m.currentTitle))
+                || "Bronnen".equals(m.currentTitle)
+                || "Downloadmethode".equals(m.currentTitle)
+                || "Sorteren & filteren".equals(m.currentTitle))
                 && (action.endsWith("   ·   Aan") || action.endsWith("   ·   Uit"));
         boolean on = choice && action.endsWith("   ·   Aan");
         String headline = choice ? action.split("   ·   ", 2)[0] : action;

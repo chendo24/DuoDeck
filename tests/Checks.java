@@ -73,9 +73,13 @@ public final class Checks extends Instrumentation {
                         .putBoolean("on." + Ps2Chd.ID, true)
                         .putBoolean("askSource", false)
                         .putBoolean("hideOwned", false)
+                        .putBoolean("wifiOnly", false)
                         .putBoolean("listView", false)
+                        .putInt("regionPref", 0)
+                        .putInt("libSort", 0)
                         .putInt("sort", 0)
                         .putInt("theme", 2)
+                        .putString("recentSearches", "[]")
                         .putString("genreFilter", "")
                         .putString("filter", "Alles");
                 if (FAKE.equals(new Vault(c).get(Vault.ACCOUNT))
@@ -756,19 +760,68 @@ public final class Checks extends Instrumentation {
                                 && m.current.getListView().getItemAtPosition(2).toString().startsWith("Bronnen"),
                         "Start opens streamlined 6-row settings with Downloadmethode, TorBox and Bronnen");
                 press(m, 97);
-                // Regression #5: Dedicated Bronnen tab lists all 5 vetted ROM sources (no Internet Archive, no FMHY copy)
+                // Regression #5: Dedicated Bronnen tab lists all 5 vetted ROM sources + Bron kiezen + Regio-voorkeur
                 m.sourcesSettings();
-                ok("Bronnen".equals(m.currentTitle) && m.current.getListView().getCount() == 7
+                ok("Bronnen".equals(m.currentTitle) && m.current.getListView().getCount() == 8
                                 && m.current.getListView().getItemAtPosition(0).toString().contains("BlueRoms")
                                 && m.current.getListView().getItemAtPosition(1).toString().contains("HexRom")
                                 && m.current.getListView().getItemAtPosition(2).toString().contains("ConsoleROMs")
                                 && m.current.getListView().getItemAtPosition(3).toString().contains("Retrostic")
                                 && m.current.getListView().getItemAtPosition(4).toString().contains("PS2 CHD")
                                 && m.current.getListView().getItemAtPosition(5).toString().contains("Bron kiezen bij downloaden")
+                                && m.current.getListView().getItemAtPosition(6).toString().contains("Regio-voorkeur")
                                 && !m.askSourceOnDownload(),
-                        "Bronnen tab lists BlueRoms, HexRom, ConsoleROMs, Retrostic, PS2 CHD and opt-in Bron kiezen");
+                        "Bronnen tab lists all 5 ROM sources, opt-in Bron kiezen and Regio-voorkeur");
                 press(m, 97);
-                // Regression #5a: Dynamic Retro vs Xbox controller layout + Sort/Filter + multi-game downloadQueue!
+                // 0.8.0.0 UI regressions: Wi-Fi-only toggle, Opslag BIOS+Backup rows, BIOS accordion, Storage warning, Recent search chips, Verras me!
+                m.downloadMethodMenu();
+                boolean hasWifiRow = false;
+                for (int wi = 0; wi < m.current.getListView().getCount(); wi++)
+                    if (m.current.getListView().getItemAtPosition(wi).toString().contains("Alleen via Wi-Fi"))
+                        hasWifiRow = true;
+                ok("Downloadmethode".equals(m.currentTitle) && hasWifiRow,
+                        "Downloadmethode includes Alleen via Wi-Fi toggle");
+                press(m, 97);
+                m.platforms.home();
+                boolean hasBiosOpt = false, hasBackupOpt = false;
+                for (int pi = 0; pi < m.current.getListView().getCount(); pi++) {
+                    String s = m.current.getListView().getItemAtPosition(pi).toString();
+                    if (s.contains("BIOS-sectie")) hasBiosOpt = true;
+                    if (s.contains("Back-up & herstel")) hasBackupOpt = true;
+                }
+                ok("Opslag en uitpakken".equals(m.currentTitle) && hasBiosOpt && hasBackupOpt,
+                        "Opslag en uitpakken exposes BIOS-sectie and Back-up & herstel");
+                press(m, 97);
+                BiosCheck.open(m);
+                ok(m.biosMgr != null && m.biosMgr.visible() && m.biosMgr.rows.size() >= 18,
+                        "BIOS-sectie opens cleanly with all console BIOS specs");
+                int biosBefore = m.biosMgr.rows.size();
+                m.biosMgr.handleClick(1);
+                ok(m.biosMgr != null && m.biosMgr.visible() && m.biosMgr.expandedSys != null
+                                && m.biosMgr.rows.size() > biosBefore,
+                        "BIOS-sectie expands console accordion in-place without dismissing dialog");
+                press(m, 97);
+                ok(m.biosMgr != null && m.biosMgr.visible() && m.biosMgr.expandedSys == null,
+                        "B collapses expanded BIOS console before exiting BIOS-sectie");
+                press(m, 97);
+                ok(m.biosMgr == null || !m.biosMgr.visible(), "Second B closes BIOS-sectie cleanly");
+                long savedFree = m.freeStorageBytes;
+                m.freeStorageBytes = 100L * 1024L * 1024L;
+                Game bigZip = new Game("Big Disc Game", "PS2", "BlueRoms");
+                bigZip.file = "Big.zip";
+                bigZip.bytes = 500L * 1024L * 1024L;
+                ok(!m.storageWarning(bigZip).isEmpty(), "Main.storageWarning warns when free space < download+unpack size");
+                m.freeStorageBytes = 50L * 1024L * 1024L * 1024L;
+                ok(m.storageWarning(bigZip).isEmpty(), "Main.storageWarning stays silent when plenty of free space exists");
+                m.freeStorageBytes = savedFree;
+                m.clearRecentSearches();
+                for (String rs : new String[] {"zelda", "mario", "metroid", "kirby", "castlevania", "pokemon", "chrono", "Zelda"})
+                    m.recordSearch(rs);
+                List<String> recent = m.recentSearches();
+                ok(recent.size() == 6 && "Zelda".equals(recent.get(0)) && !"mario".equals(recent.get(5)),
+                        "Recent searches deduplicate case-insensitively and cap cleanly at 6 chips");
+                m.clearRecentSearches();
+                // Regression #5a: Dynamic Retro vs Xbox controller layout + Sort/Filter + Verras me! + multi-game downloadQueue!
                 ok(!Controls.isXboxDescriptor("Retroid Pocket Controller", 0x057e)
                                 && Controls.isXboxDescriptor("Xbox Wireless Controller", 0x045e)
                                 && "Y".equals(m.controls.favLabel()) && "X".equals(m.controls.mediaLabel()),
@@ -780,9 +833,22 @@ public final class Checks extends Instrumentation {
                         "Xbox controller layout switches UI labels & keys dynamically to X=fav / Y=search+media");
                 m.controls.setLayoutMode(Controls.LAYOUT_AUTO);
                 m.sortFilterMenu();
-                ok("Sorteren & filteren".equals(m.currentTitle) && m.current.getListView().getCount() >= 7,
-                        "Top-right Filter opens Sorteren & filteren menu (rating, A-Z, size, genre, unowned)");
+                boolean hasSurprise = false, hasRegFilter = false, hasDirectToggle = false;
+                for (int fi = 0; fi < m.current.getListView().getCount(); fi++) {
+                    String s = m.current.getListView().getItemAtPosition(fi).toString();
+                    if (s.startsWith("Verras me!")) hasSurprise = true;
+                    if (s.startsWith("Regio")) hasRegFilter = true;
+                    if (s.contains("Alleen directe downloads")) hasDirectToggle = true;
+                }
+                ok("Sorteren & filteren".equals(m.currentTitle) && m.current.getListView().getCount() >= 10
+                                && hasSurprise && hasRegFilter && hasDirectToggle,
+                        "Top-right Filter opens Sorteren & filteren with Verras me!, Regio, and Alleen directe downloads");
                 press(m, 97);
+                if (!m.rows.isEmpty()) {
+                    m.surpriseMe();
+                    ok(m.store != null && m.store.visible(), "Verras me! picks a game and opens its Store page");
+                    press(m, 97);
+                }
                 // Regression #5a-2: Multi-game persistent DownloadQueue while active download runs (NEVER blocks with "Al een download bezig"!)
                 Main.Job holdJob = m.new Job();
                 holdJob.title = "Active Runner";

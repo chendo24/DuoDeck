@@ -129,13 +129,10 @@ final class Browser {
         for (Game g : data) g.searchLabel = searchText(g.edition + " " + g.file);
         List<Group> groups =
                 Catalog.filter(Collections.singleton(data), "", src.code, Collections.emptySet());
+        int regionPref = RegionPref.current(m.prefs);
         for (Group row : groups)
             if (row.choices.size() > 1)
-                row.choices.sort(Comparator.comparingInt(g
-                        -> g.region.contains("Netherlands")   ? 0
-                                : g.region.contains("Europe") ? 1
-                                : g.region.contains("World")  ? 2
-                                                              : 3));
+                row.choices.sort(Comparator.comparingInt(g -> RegionPref.rank(g, regionPref)));
         long stamp = src.file(m).lastModified();
         m.ui.post(() -> {
             if (gen != generation || Main.live != m)
@@ -148,6 +145,16 @@ final class Browser {
             if (here())
                 m.render();
         });
+    }
+    void resortRegions() {
+        if (!here() || items.isEmpty())
+            return;
+        int pref = RegionPref.current(m.prefs);
+        for (Group row : items)
+            if (row.choices.size() > 1)
+                row.choices.sort(Comparator.comparingInt(g -> RegionPref.rank(g, pref)));
+        filtered = null;
+        m.render();
     }
     List<Group> combine(List<Group> live, String query) {
         if (!here() || items.isEmpty())

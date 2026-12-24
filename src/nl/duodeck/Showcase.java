@@ -561,8 +561,8 @@ final class Showcase {
         boolean isSaved = m.isOwned(g);
         boolean activeDl = detail && m.store != null && m.store.assigned();
         boolean infoOnly = g.guide || (g.blue != null && !BlueRoms.playable(g.system));
-        boolean lowSpace = !isSaved && linked && m.freeStorageBytes > 0L && g.bytes > 0L
-                && m.freeStorageBytes < Math.max(g.bytes * 2L, g.bytes + 64L * 1024L * 1024L);
+        String spaceWarn = m.storageWarning(g);
+        boolean lowSpace = !isSaved && !spaceWarn.isEmpty();
         String folderShort = Systems.folder(g.system);
         String state;
         int pillBg;

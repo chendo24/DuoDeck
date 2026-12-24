@@ -281,6 +281,39 @@ final class PhoneChecks {
             });
             pages();
             text();
+            // 0.8.0.0 Portrait Phone UI checks: recent search chips, BIOS-sectie accordion, and Verras me!
+            ui(() -> {
+                m.clearRecentSearches();
+                m.recordSearch("Zelda");
+                m.recordSearch("Metroid");
+                m.search();
+            });
+            t.awaitUi(() -> m.current != null && m.current.getWindow().getDecorView().findViewWithTag("recentChip:0") != null,
+                    "Portrait Search dialog renders tappable recent search chips");
+            ui(() -> {
+                View chip = m.current.getWindow().getDecorView().findViewWithTag("recentChip:0");
+                t.ok(chip instanceof TextView && "Metroid".contentEquals(((TextView) chip).getText()),
+                        "Most recent search chip appears first in Portrait Search dialog");
+                m.current.cancel();
+                m.clearRecentSearches();
+            });
+            t.awaitUi(() -> m.current == null, "Search dialog closed cleanly");
+            ui(() -> BiosCheck.open(m));
+            t.awaitUi(() -> m.biosMgr != null && m.biosMgr.visible() && m.biosMgr.rows.size() >= 18,
+                    "Portrait BIOS-sectie opens cleanly");
+            ui(() -> {
+                int before = m.biosMgr.rows.size();
+                m.biosMgr.handleClick(1);
+                t.ok(m.biosMgr != null && m.biosMgr.visible() && m.biosMgr.expandedSys != null
+                                && m.biosMgr.rows.size() > before,
+                        "Portrait BIOS-sectie expands console accordion in-place");
+                m.current.cancel();
+            });
+            t.awaitUi(() -> m.current == null, "Portrait BIOS-sectie closed cleanly");
+            ui(m::surpriseMe);
+            t.awaitUi(() -> m.store != null && m.store.visible(), "Portrait Verras me! opens Store detail");
+            ui(() -> m.current.cancel());
+            t.awaitUi(() -> m.current == null, "Portrait Verras me! Store closed cleanly");
             try {
                 ui(() -> TorBoxSetup.open(m, null));
                 t.awaitUi(() -> m.current != null && m.current.getButton(-1) != null

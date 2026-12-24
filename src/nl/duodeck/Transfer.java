@@ -66,6 +66,11 @@ public final class Transfer extends JobService {
                 t.gameDate = m.job.game.blue != null && m.job.game.blue.date != null ? m.job.game.blue.date : "";
             }
         }
+        boolean wifiOnly = m.net.transport == Net.HTTPS && BackgroundRunner.wifiOnlyEnabled(m);
+        if (wifiOnly && !BackgroundRunner.isWifiOrUnmetered(m)) {
+            current = null;
+            throw new Problem("Wacht op Wi-Fi (Alleen via Wi-Fi staat aan).");
+        }
         current = t;
         ensureChannels(m.getApplicationContext());
         if (Build.VERSION.SDK_INT < 34) {
@@ -78,7 +83,7 @@ public final class Transfer extends JobService {
             PersistableBundle extras = new PersistableBundle();
             extras.putString("run", t.run);
             JobInfo job = new JobInfo.Builder(ID, new ComponentName(m, Transfer.class))
-                                  .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                                  .setRequiredNetworkType(wifiOnly ? JobInfo.NETWORK_TYPE_UNMETERED : JobInfo.NETWORK_TYPE_ANY)
                                   .setEstimatedNetworkBytes(item.size, JobInfo.NETWORK_BYTES_UNKNOWN)
                                   .setExtras(extras)
                                   .setUserInitiated(true)
@@ -159,6 +164,7 @@ public final class Transfer extends JobService {
             if (BackgroundRunner.isRunning() || current != null)
                 return;
             DirectDownloader.cleanupCache(c);
+            DownloadQueue.cleanupOrphanPartials(c);
             File[] staged = new File(c.getCacheDir(), "zip").listFiles();
             if (staged != null)
                 for (File f : staged) {
@@ -385,6 +391,8 @@ public final class Transfer extends JobService {
                     if (!key.isEmpty())
                         edit.putString("local:" + key, saved.record());
                     edit.commit();
+                    if (tree != null)
+                        Playlists.autoCreateIfMultiDisc(app, tree, system, saved.name);
                     main.post(() -> finish(null));
                 } catch (Exception e) {
                     String why =
@@ -429,6 +437,10 @@ public final class Transfer extends JobService {
             update(0);
         }
         public void transferred(long done, long total) throws Exception {
+            if (net.transport == Net.HTTPS && !committing && "Downloaden".equals(phase)
+                    && BackgroundRunner.wifiOnlyEnabled(app) && !BackgroundRunner.isWifiOrUnmetered(app)) {
+                throw new Problem("Wacht op Wi-Fi (Alleen via Wi-Fi staat aan).");
+            }
             doneBytes = done;
             totalBytes = total;
             long now = SystemClock.elapsedRealtime();
@@ -548,7 +560,7 @@ public final class Transfer extends JobService {
                 notifyFailed(failure);
             Main m = Main.live;
             if (m == null || m.job == null) {
-                if (DownloadQueue.size(app) > 0)
+                if (DownloadQueue.hasUnpaused(app))
                     BackgroundRunner.pump(app);
                 else if (!BackgroundRunner.isRunning())
                     DownloadService.stop(app);
@@ -569,7 +581,7 @@ public final class Transfer extends JobService {
             m.refreshLocal();
             m.playSfx(SoundEngine.FAV_ON);
             m.toast("Opgeslagen  ·  " + result);
-            if (DownloadQueue.size(app) > 0)
+            if (DownloadQueue.hasUnpaused(app))
                 BackgroundRunner.pump(app);
             else if (!BackgroundRunner.isRunning())
                 DownloadService.stop(app);

@@ -557,13 +557,15 @@ final class SoloGrid {
                     settleY = cy;
                     continue;
                 }
-                card(c, m.rows.get(i).first(), cx, cy, false, m.rows.get(i).available());
+                card(c, m.rows.get(i).first(), cx, cy, false, m.rows.get(i).available(),
+                        Main.hasDirectOffer(m.rows.get(i)));
             }
             if (settleIdx >= 0) {
                 float sLift = 1f + (DeckView.CARD_LIFT - 1f) * v.prevLift;
                 c.save();
                 c.scale(sLift, sLift, settleX, settleY);
-                card(c, m.rows.get(settleIdx).first(), settleX, settleY, false, m.rows.get(settleIdx).available());
+                card(c, m.rows.get(settleIdx).first(), settleX, settleY, false,
+                        m.rows.get(settleIdx).available(), Main.hasDirectOffer(m.rows.get(settleIdx)));
                 c.restore();
             }
             if (hotIdx >= 0) {
@@ -573,7 +575,8 @@ final class SoloGrid {
                 c.save();
                 if (lift != 1f)
                     c.scale(lift, lift, hotX, hotY);
-                card(c, m.rows.get(hotIdx).first(), hotX, hotY, true, m.rows.get(hotIdx).available());
+                card(c, m.rows.get(hotIdx).first(), hotX, hotY, true, m.rows.get(hotIdx).available(),
+                        Main.hasDirectOffer(m.rows.get(hotIdx)));
                 c.restore();
                 v.drawAnimatedFocus(c, hotX, hotY, cardW * targetLift, cardH * targetLift, r * targetLift);
             } else {
@@ -630,14 +633,20 @@ final class SoloGrid {
         return system;
     }
     void card(Canvas c, Game g, float x, float y, boolean hot, boolean available) {
+        card(c, g, x, y, hot, available, DownloadMethod.isDirectSource(g));
+    }
+    void card(Canvas c, Game g, float x, float y, boolean hot, boolean available, boolean direct) {
         if (list) {
             RectF frame = new RectF(x - cardW / 2, y - cardH / 2, x + cardW / 2, y + cardH / 2);
-            listCard(c, v.m, g, frame, hot, available);
+            listCard(c, v.m, g, frame, hot, available, direct);
             return;
         }
-        card(c, g, x, y, hot, available, cardW, cardH);
+        card(c, g, x, y, hot, available, direct, cardW, cardH);
     }
     void card(Canvas c, Game g, float x, float y, boolean hot, boolean available, float a, float b) {
+        card(c, g, x, y, hot, available, DownloadMethod.isDirectSource(g), a, b);
+    }
+    void card(Canvas c, Game g, float x, float y, boolean hot, boolean available, boolean direct, float a, float b) {
         float r = Math.min(12f, Math.min(a, b) * .12f);
         RectF frame = new RectF(x - a / 2, y - b / 2, x + a / 2, y + b / 2);
         if (hot) {
@@ -693,9 +702,16 @@ final class SoloGrid {
         if (sp != null)
             c.drawText(sz, frame.right - padL, subY - (sp.ascent() + sp.descent()) * .5f, sp);
         boolean star = v.m.stars.contains(g.key());
+        float tagEnd = frame.left + 4f;
+        float tagH = scroll ? 17.5f : Math.min(15.5f, a * .16f);
         if (cover != null && a >= 76 && !Systems.entries.containsKey(v.m.filter))
-            consoleTag(c, g.system, frame.left + 4, frame.top + 4,
-                    scroll ? 17.5f : Math.min(15.5f, a * .16f));
+            tagEnd += consoleTag(c, g.system, frame.left + 4, frame.top + 4, tagH) + 3.5f;
+        if (direct && a >= 76 && tagEnd + tagH < frame.right - (star ? 26f : 8f)) {
+            RectF zap = new RectF(tagEnd, frame.top + 4f, tagEnd + tagH, frame.top + 4f + tagH);
+            c.drawRoundRect(zap, tagH / 2f, tagH / 2f, fill(0xe60d9488));
+            stroke(c, zap, tagH / 2f, .8f, 0x88ffffff);
+            boltIcon(c, zap.centerX(), zap.centerY(), tagH * .64f, WHITE);
+        }
         if (g.blue != null && !g.blue.score.isEmpty() && picture.height() >= 48 && a >= 82)
             scoreChip(c, g.blue.score, frame.right - 5, picture.bottom - 5,
                     scroll ? 17f : Math.min(15.5f, a * .14f));

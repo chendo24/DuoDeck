@@ -56,9 +56,12 @@ final class StoreDetail extends LinearLayout {
         String zip = Systems.keep(m.prefs, g.system) ? arcKind + " bewaren" : arcKind + " uitpakken";
         boolean loading = g.blue != null && !g.offline && d == null;
 
+        String spaceWarn = m.storageWarning(g);
+        String biosNote = BiosCheck.storeStatus(m.biosSnapshot, g.system);
         String nextSig = night + "|" + g.key() + "|" + (d != null) + "|" + loading + "|"
                 + g.bytes + "|" + g.region + "|"
                 + g.language + "|" + g.file + "|" + g.author + "|" + linked + "|" + dest + "|" + zip
+                + "|" + spaceWarn + "|" + biosNote
                 + "|" + (m.store != null ? m.store.offers.size() : 0)
                 + "|" + m.controls.pad + "|" + m.controls.xboxLayout() + "|"
                 + DownloadMethod.current(m.prefs)
@@ -69,6 +72,18 @@ final class StoreDetail extends LinearLayout {
         }
         signature = nextSig;
         removeAllViews();
+
+        // 0. Pre-download storage warning banner ONLY when free space is tight
+        if (!spaceWarn.isEmpty()) {
+            LinearLayout warnCard = ui.line(false);
+            warnCard.setGravity(Gravity.CENTER_VERTICAL);
+            warnCard.setBackground(ui.shape(night ? 0xff3a2612 : 0xfffef3c7, 14, night ? 0xffb45309 : GOLD));
+            warnCard.setPadding(dp(12), dp(9), dp(12), dp(9));
+            TextView wTxt = ui.label("⚠  " + spaceWarn, bold, 12, night ? 0xfffcd34d : 0xff92400e);
+            wTxt.setMaxLines(2);
+            warnCard.addView(wTxt, new LayoutParams(0, -2, 1));
+            addSection(warnCard, 10);
+        }
 
         // 1. Subtle loading pill while BlueRoms /game/ metadata loads
         if (loading) {
@@ -310,6 +325,13 @@ final class StoreDetail extends LinearLayout {
                     else
                         m.platforms.details(g.system);
                 });
+        if (!biosNote.isEmpty()) {
+            BiosCheck.Status bSt = m.biosSnapshot == null ? null : m.biosSnapshot.get(g.system);
+            int bCol = bSt != null && bSt.ready() ? OK
+                    : (BiosCheck.SPEC_MAP.get(g.system) != null && BiosCheck.SPEC_MAP.get(g.system).required)
+                            ? (night ? 0xfffcd34d : 0xffb45309) : soft;
+            specRow(specs, rowCount, "BIOS", biosNote + " ›", bCol, () -> BiosCheck.open(m, g.system));
+        }
         if (d != null && !d.emulator.isEmpty())
             specRow(specs, rowCount, "Emulator-tip", d.emulator, ink, null);
         else if ("7z".equals(Systems.ext(g.file)))

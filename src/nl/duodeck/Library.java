@@ -73,13 +73,16 @@ final class Library {
         }
     }
 
+    static final String[] SORT_LABELS = {"Console", "Grootste eerst", "A–Z", "Nieuwste eerst"};
     final Main m;
     final List<Item> allItems = new ArrayList<>();
     final List<String> availableSystems = new ArrayList<>();
     final List<Row> rows = new ArrayList<>();
+    final List<Playlists.MultiDiscSet> missingPlaylists = new ArrayList<>();
     final Set<String> detailsRequested = new HashSet<>();
     String systemFilter = "Alles";
     String expandedId = null;
+    int sortMode = 0;
     boolean scanning = false;
     boolean enriching = false;
     int scanGen = 0;
@@ -89,6 +92,16 @@ final class Library {
 
     Library(Main owner) {
         m = owner;
+        sortMode = Math.max(0, Math.min(SORT_LABELS.length - 1, m.prefs.getInt("libSort", 0)));
+    }
+
+    void cycleSort() {
+        sortMode = (sortMode + 1) % SORT_LABELS.length;
+        m.prefs.edit().putInt("libSort", sortMode).apply();
+        expandedId = null;
+        m.playSfx(SoundEngine.TAB);
+        rebuildRows();
+        syncSelection(0);
     }
 
     static void open(Main m) {
@@ -726,22 +739,56 @@ final class Library {
             prevActionId = cur.actionId;
         }
         rows.clear();
-        if (availableSystems.size() > 1) {
-            int shownCount = 0;
-            for (Item it : allItems)
-                if ("Alles".equals(systemFilter) || systemFilter.equals(it.rom.system))
-                    shownCount++;
-            String filterLbl = "Alles".equals(systemFilter)
-                    ? "Alle consoles   ·   " + allItems.size()
-                    : Systems.label(systemFilter) + "   ·   " + shownCount;
-            rows.add(new Row(null, false, "cycle_system", "Filter   ·   " + filterLbl,
-                    "Tik of druk op L1 / R1 om per console te filteren", "sliders", 0xff2563eb));
-        }
+        missingPlaylists.clear();
+        List<OwnedRoms.Entry> rawEntries = new ArrayList<>(allItems.size());
+        for (Item it : allItems)
+            rawEntries.add(it.rom);
+        missingPlaylists.addAll(Playlists.findMissingSets(rawEntries));
 
-        boolean expandedStillExists = false;
+        List<Item> shown = new ArrayList<>(allItems.size());
+        long shownBytes = 0L;
         for (Item it : allItems) {
             if (!"Alles".equals(systemFilter) && !systemFilter.equals(it.rom.system))
                 continue;
+            shown.add(it);
+            shownBytes += Math.max(0L, it.rom.size);
+        }
+        if (sortMode == 1) {
+            shown.sort((a, b) -> {
+                int cmp = Long.compare(b.rom.size, a.rom.size);
+                return cmp != 0 ? cmp : a.title.compareToIgnoreCase(b.title);
+            });
+        } else if (sortMode == 2) {
+            shown.sort((a, b) -> a.title.compareToIgnoreCase(b.title));
+        } else if (sortMode == 3) {
+            shown.sort((a, b) -> {
+                int cmp = Long.compare(b.rom.lastModified, a.rom.lastModified);
+                return cmp != 0 ? cmp : a.title.compareToIgnoreCase(b.title);
+            });
+        }
+
+        if (availableSystems.size() > 1) {
+            String sizePart = shownBytes > 0 ? Main.size(shownBytes) : "";
+            String filterLbl = "Alles".equals(systemFilter)
+                    ? "Alle consoles   ·   " + allItems.size() + sizePart
+                    : Systems.label(systemFilter) + "   ·   " + shown.size() + sizePart;
+            rows.add(new Row(null, false, "cycle_system", "Filter   ·   " + filterLbl,
+                    "Tik of druk op L1 / R1 om per console te filteren", "sliders", 0xff2563eb));
+        }
+        if (shown.size() > 1) {
+            rows.add(new Row(null, false, "cycle_sort",
+                    "Sorteren   ·   " + SORT_LABELS[sortMode],
+                    "Tik of druk op L3 · Console, Grootste eerst, A–Z of Nieuwste", "sliders", 0xff6d5bd0));
+        }
+        if (!missingPlaylists.isEmpty()) {
+            int n = missingPlaylists.size();
+            rows.add(new Row(null, false, "make_m3u",
+                    "Multi-disc .m3u maken   ·   " + n + (n == 1 ? " spel" : " spellen"),
+                    "Bundelt losse Disc 1/2/3-bestanden automatisch voor Cocoon & ES-DE", "folder", OK));
+        }
+
+        boolean expandedStillExists = false;
+        for (Item it : shown) {
             if (it.id.equals(expandedId))
                 expandedStillExists = true;
             String scoreTag = it.resolved != null && it.resolved.blue != null
@@ -791,6 +838,12 @@ final class Library {
                                     + (totalBytes > 0 ? Main.size(totalBytes) : "")),
                     "Ververst je ROM-mappen en spellen-metadata", "search", 0xff2563eb));
         }
+        BiosCheck.Snapshot bSnap = m.biosSnapshot;
+        String biosSub = bSnap != null && bSnap.hasFolder
+                ? bSnap.readyRequired + " van " + bSnap.totalRequired + " vereiste consoles klaar"
+                : "Controleer lokaal welke BIOS-bestanden je consoles verwachten";
+        rows.add(new Row(null, false, "open_bios", "BIOS-sectie",
+                biosSub, "pad", 0xff0f9d6e));
 
         int matchedRow = -1;
         if (adapter != null) {
@@ -933,6 +986,16 @@ final class Library {
             case "cycle_system":
                 cycleSystem(1);
                 break;
+            case "cycle_sort":
+                cycleSort();
+                break;
+            case "make_m3u":
+                createMissingPlaylists();
+                break;
+            case "open_bios":
+                m.playSfx(SoundEngine.OPEN);
+                BiosCheck.open(m, "Alles".equals(systemFilter) ? null : systemFilter);
+                break;
             case "delete_rom":
                 if (row.item != null)
                     confirmDelete(row.item);
@@ -979,6 +1042,30 @@ final class Library {
             default:
                 break;
         }
+    }
+
+    private void createMissingPlaylists() {
+        List<Playlists.MultiDiscSet> sets = new ArrayList<>(missingPlaylists);
+        if (sets.isEmpty())
+            return;
+        m.doWork(".m3u playlists maken…",
+                sets.size() == 1 ? sets.get(0).playlistName : sets.size() + " multi-disc spellen", () -> {
+            int okCount = 0;
+            for (Playlists.MultiDiscSet s : sets) {
+                try {
+                    Playlists.createSet(m.getApplicationContext(), s);
+                    okCount++;
+                } catch (Exception ignored) {
+                }
+            }
+            return okCount;
+        }, count -> {
+            m.playSfx(SoundEngine.FAV_ON);
+            m.toast(count == 1 ? "1 multi-disc .m3u aangemaakt ✓"
+                    : count + " multi-disc .m3u playlists aangemaakt ✓");
+            if (visible())
+                scanAsync(false);
+        });
     }
 
     void confirmDelete(Item item) {

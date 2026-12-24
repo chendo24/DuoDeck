@@ -5,6 +5,9 @@ import static nl.duodeck.Net.*;
 import android.app.*;
 import android.app.job.*;
 import android.content.*;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.net.wifi.WifiManager;
 import android.os.*;
@@ -43,6 +46,9 @@ final class BackgroundRunner {
         final Catalog.Game displayGame;
         final String runId = UUID.randomUUID().toString();
         final AtomicBoolean cancelFlag = new AtomicBoolean(false);
+        final AtomicBoolean pausedByUser = new AtomicBoolean(false);
+        final AtomicBoolean pausedByWifi = new AtomicBoolean(false);
+        final AtomicBoolean preservePartial = new AtomicBoolean(false);
         volatile String phase = "Voorbereiden";
         volatile String methodBadge;
         volatile String sourceUsed;
@@ -128,21 +134,59 @@ final class BackgroundRunner {
         return pos;
     }
 
-    /** Ensures the background queue runner is scheduled whenever pending items exist. */
+    static boolean wifiOnlyEnabled(Context app) {
+        return Transfer.prefs(app).getBoolean("wifiOnly", false);
+    }
+
+    /** True when the active network is Wi-Fi, Ethernet, or unmetered (or synthetic test transport is active). */
+    static boolean isWifiOrUnmetered(Context app) {
+        if (overrideNet != null)
+            return true;
+        try {
+            ConnectivityManager cm = app.getApplicationContext().getSystemService(ConnectivityManager.class);
+            if (cm == null)
+                return true;
+            Network activeNet = cm.getActiveNetwork();
+            if (activeNet == null)
+                return false;
+            NetworkCapabilities nc = cm.getNetworkCapabilities(activeNet);
+            if (nc == null)
+                return false;
+            return nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                    || nc.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                    || nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
+        } catch (Exception ignored) {
+            return true;
+        }
+    }
+
+    /** Ensures the background queue runner is scheduled whenever pending unpaused items exist. */
     static synchronized void pump(Context context) {
         Context app = context.getApplicationContext();
         if (active != null || Transfer.current != null)
             return;
         if (Main.live != null && Main.live.job != null)
             return;
-        List<DownloadQueue.Entry> queued = DownloadQueue.all(app);
-        if (queued.isEmpty()) {
+        DownloadQueue.Entry next = DownloadQueue.peekNextUnpaused(app);
+        if (next == null) {
             if (running && !workerScheduled.get()) {
                 synchronized (Transfer.RECOVERY_LOCK) {
                     running = false;
                     startingKey = "";
                 }
             }
+            return;
+        }
+        boolean wifiOnly = wifiOnlyEnabled(app);
+        if (wifiOnly && !isWifiOrUnmetered(app)) {
+            if (running && !workerScheduled.get()) {
+                synchronized (Transfer.RECOVERY_LOCK) {
+                    running = false;
+                    startingKey = "";
+                }
+            }
+            scheduleWifiDeferredJob(app, next);
+            notifyUi();
             return;
         }
         if (running) {
@@ -161,7 +205,7 @@ final class BackgroundRunner {
         synchronized (Transfer.RECOVERY_LOCK) {
             running = true;
             stopLoop = false;
-            startingKey = queued.get(0).key;
+            startingKey = next.key;
         }
         Transfer.ensureChannels(app);
         // Primary foreground anchor across Android 11–16: DownloadService (dataSync, stopWithTask=false)
@@ -175,10 +219,10 @@ final class BackgroundRunner {
             try {
                 PersistableBundle extras = new PersistableBundle();
                 extras.putBoolean("queue", true);
-                long est = queued.get(0).expectedBytes <= 0
-                        ? 50L * 1024L * 1024L : queued.get(0).expectedBytes;
+                long est = next.expectedBytes <= 0
+                        ? 50L * 1024L * 1024L : next.expectedBytes;
                 JobInfo job = new JobInfo.Builder(JOB_ID, new ComponentName(app, Transfer.class))
-                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                        .setRequiredNetworkType(wifiOnly ? JobInfo.NETWORK_TYPE_UNMETERED : JobInfo.NETWORK_TYPE_ANY)
                         .setEstimatedNetworkBytes(est, JobInfo.NETWORK_BYTES_UNKNOWN)
                         .setExtras(extras)
                         .setUserInitiated(true)
@@ -192,12 +236,87 @@ final class BackgroundRunner {
         startOnWorker(app, null, null);
     }
 
+    private static void scheduleWifiDeferredJob(Context app, DownloadQueue.Entry next) {
+        JobScheduler js = app.getSystemService(JobScheduler.class);
+        if (js == null)
+            return;
+        PersistableBundle extras = new PersistableBundle();
+        extras.putBoolean("queue", true);
+        if (Build.VERSION.SDK_INT >= 34) {
+            try {
+                long est = next != null && next.expectedBytes > 0
+                        ? next.expectedBytes : 50L * 1024L * 1024L;
+                JobInfo uidt = new JobInfo.Builder(JOB_ID, new ComponentName(app, Transfer.class))
+                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED)
+                        .setEstimatedNetworkBytes(est, JobInfo.NETWORK_BYTES_UNKNOWN)
+                        .setExtras(extras)
+                        .setUserInitiated(true)
+                        .build();
+                if (js.schedule(uidt) == JobScheduler.RESULT_SUCCESS)
+                    return;
+            } catch (Exception ignored) {
+                // Background UIDT scheduling rejected on API 34-36 -> fall through to standard unmetered job!
+            }
+        }
+        try {
+            JobInfo std = new JobInfo.Builder(JOB_ID, new ComponentName(app, Transfer.class))
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED)
+                    .setExtras(extras)
+                    .build();
+            js.schedule(std);
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Pauses the currently running download while preserving Direct Turbo partial progress on disk! */
+    static boolean pauseActive(Context context) {
+        Active cur = active;
+        if (cur == null || cur.committing)
+            return false;
+        cur.pausedByUser.set(true);
+        cur.preservePartial.set(true);
+        cur.cancelFlag.set(true);
+        Reply r = cur.openStream;
+        if (r != null) {
+            new Thread(() -> {
+                try {
+                    r.close();
+                } catch (Exception ignored) {
+                }
+            }, "PauseBgStream").start();
+        }
+        return true;
+    }
+
+    /** Unpauses a paused entry, prioritizes it to the front, and immediately resumes downloading. */
+    static void resumePaused(Context context, String keyOrId) {
+        Context app = context.getApplicationContext();
+        if (DownloadQueue.resume(app, keyOrId)) {
+            if (wifiOnlyEnabled(app) && !isWifiOrUnmetered(app)) {
+                DownloadQueue.Entry next = DownloadQueue.peekNextUnpaused(app);
+                scheduleWifiDeferredJob(app, next);
+                MAIN.post(() -> {
+                    Main m = Main.live;
+                    if (m != null)
+                        m.toast("Wacht op Wi-Fi (Alleen via Wi-Fi staat aan)");
+                });
+                notifyUi();
+                return;
+            }
+            pump(app);
+            notifyUi();
+        }
+    }
+
     /** Called by Transfer.onStartJob to check whether the UIDT job should actually run. */
     static synchronized boolean canStartFromJob(Context app) {
         if (workerScheduled.get())
             return false;
-        if (DownloadQueue.size(app) > 0)
+        if (DownloadQueue.hasUnpaused(app)) {
+            if (wifiOnlyEnabled(app) && !isWifiOrUnmetered(app))
+                return false;
             return true;
+        }
         if (active == null) {
             synchronized (Transfer.RECOVERY_LOCK) {
                 running = false;
@@ -217,10 +336,10 @@ final class BackgroundRunner {
         }
     }
 
-    /** Clears pending UIDT scheduling state when the last queued entry is removed before the worker starts. */
+    /** Clears pending UIDT scheduling state when the last unpaused queued entry is removed before the worker starts. */
     static synchronized void onQueueEmpty(Context context) {
         Context app = context.getApplicationContext();
-        if (active != null || workerScheduled.get() || DownloadQueue.size(app) > 0)
+        if (active != null || workerScheduled.get() || DownloadQueue.hasUnpaused(app))
             return;
         try {
             JobScheduler js = app.getSystemService(JobScheduler.class);
@@ -244,6 +363,7 @@ final class BackgroundRunner {
 
     /** Called by Transfer.onStopJob so we never touch stopped JobParameters or pop more items without FGS. */
     static void onJobStopped(Context context, JobParameters params) {
+        Context app = context.getApplicationContext();
         synchronized (BackgroundRunner.class) {
             if (activeJobParams == params) {
                 activeJobService = null;
@@ -252,8 +372,13 @@ final class BackgroundRunner {
         }
         if (DownloadService.instance == null) {
             Active cur = active;
-            if (cur != null && !cur.committing)
-                cur.pausedBySystem = true;
+            if (cur != null && !cur.committing) {
+                cur.preservePartial.set(true);
+                if (wifiOnlyEnabled(app) && !isWifiOrUnmetered(app))
+                    cur.pausedByWifi.set(true);
+                else
+                    cur.pausedBySystem = true;
+            }
             stopLoop = true;
             stopActive(context, false);
         }
@@ -262,8 +387,10 @@ final class BackgroundRunner {
     /** Called by DownloadService.onTimeout() on Android 15/16 to cleanly halt without clearing queued items. */
     static void pauseForTimeout(Context context) {
         Active cur = active;
-        if (cur != null && !cur.committing)
+        if (cur != null && !cur.committing) {
+            cur.preservePartial.set(true);
             cur.pausedBySystem = true;
+        }
         stopLoop = true;
         stopActive(context, false);
     }
@@ -308,6 +435,19 @@ final class BackgroundRunner {
         }
     }
 
+    /** True once download bytes are already staged locally or offline verification/extraction/SAF-saving is underway. */
+    private static boolean isLocalOnly(Active a) {
+        if (a == null)
+            return false;
+        if (a.openStream != null && a.openStream.localFile != null)
+            return true;
+        String ph = a.phase;
+        return "ZIP controleren".equals(ph) || "7Z controleren".equals(ph)
+                || "Uitpakken".equals(ph) || "Kies één spel".equals(ph)
+                || "Opslaan".equals(ph) || "ZIP bewaren".equals(ph)
+                || "7Z bewaren".equals(ph);
+    }
+
     private static void startOnWorker(Context app, Transfer service, JobParameters params) {
         synchronized (BackgroundRunner.class) {
             if (!workerScheduled.compareAndSet(false, true))
@@ -322,12 +462,46 @@ final class BackgroundRunner {
         WORKER.execute(() -> {
             PowerManager.WakeLock wakeLock = null;
             WifiManager.WifiLock wifiLock = null;
+            ConnectivityManager cm = null;
+            ConnectivityManager.NetworkCallback wifiCallback = null;
             int completedCount = 0;
             String lastCompletedTitle = "";
             boolean haltedBySystem = false;
+            boolean deferForWifi = false;
+            DownloadQueue.Entry wifiDeferredEntry = null;
             try {
                 // Ensure platform definitions are loaded even when Android cold-starts in the background!
                 Systems.init(app);
+                try {
+                    if (overrideNet == null) {
+                        cm = app.getSystemService(ConnectivityManager.class);
+                        if (cm != null) {
+                            wifiCallback = new ConnectivityManager.NetworkCallback() {
+                                private void checkWifi() {
+                                    Active a = active;
+                                    if (a != null && !a.committing && !a.pausedByUser.get()
+                                            && !isLocalOnly(a)
+                                            && wifiOnlyEnabled(app) && !isWifiOrUnmetered(app)) {
+                                        a.pausedByWifi.set(true);
+                                        a.preservePartial.set(true);
+                                        a.cancelFlag.set(true);
+                                        Reply r = a.openStream;
+                                        if (r != null) {
+                                            new Thread(() -> {
+                                                try { r.close(); } catch (Exception ignored) {}
+                                            }, "WifiDropClose").start();
+                                        }
+                                    }
+                                }
+                                @Override public void onLost(Network n) { checkWifi(); }
+                                @Override public void onCapabilitiesChanged(Network n, NetworkCapabilities nc) { checkWifi(); }
+                            };
+                            cm.registerDefaultNetworkCallback(wifiCallback);
+                        }
+                    }
+                } catch (Exception ignored) {
+                    wifiCallback = null;
+                }
                 try {
                     PowerManager pm = app.getSystemService(PowerManager.class);
                     if (pm != null) {
@@ -353,6 +527,15 @@ final class BackgroundRunner {
                 net.prefs = Transfer.prefs(app);
 
                 while (!stopLoop) {
+                    if (wifiOnlyEnabled(app) && !isWifiOrUnmetered(app)) {
+                        DownloadQueue.Entry waiting = DownloadQueue.peekNextUnpaused(app);
+                        if (waiting != null) {
+                            deferForWifi = true;
+                            wifiDeferredEntry = waiting;
+                            haltedBySystem = true;
+                        }
+                        break;
+                    }
                     Active cur;
                     synchronized (BackgroundRunner.class) {
                         if (stopLoop)
@@ -368,12 +551,46 @@ final class BackgroundRunner {
                     notifyUi();
                     try {
                         Archives.Saved saved = executeEntry(app, net, cur);
-                        recordSuccess(app, cur, saved);
+                        DownloadQueue.deletePartialFile(app, cur.entry.id);
+                        Uri destTree = null;
+                        try {
+                            destTree = Systems.destination(app, Transfer.prefs(app), cur.entry.system);
+                        } catch (Exception ignored) {
+                        }
+                        recordSuccess(app, destTree, cur, saved);
                         completedCount++;
                         lastCompletedTitle = cur.entry.title;
                         notifyItemDone(app, cur, saved);
                     } catch (Exception e) {
-                        if (cur.pausedBySystem && !cur.committing) {
+                        if (!cur.committing && !cur.pausedByUser.get() && !isLocalOnly(cur)
+                                && !(e instanceof Problem)
+                                && wifiOnlyEnabled(app) && !isWifiOrUnmetered(app)) {
+                            cur.pausedByWifi.set(true);
+                        }
+                        if (cur.pausedByUser.get() && !cur.committing) {
+                            long savedBytes = DirectDownloader.savedPartialBytes(
+                                    DownloadQueue.partialFile(app, cur.entry.id));
+                            DownloadQueue.prepend(app, cur.entry.withPaused(true, savedBytes));
+                            String note = savedBytes > 0
+                                    ? cur.entry.title + ": gepauzeerd (" + Main.size(savedBytes).replaceFirst("^[\\s·]+", "") + " bewaard)"
+                                    : cur.entry.title + ": gepauzeerd";
+                            MAIN.post(() -> {
+                                Main m = Main.live;
+                                if (m != null)
+                                    m.toast(note);
+                            });
+                        } else if (cur.pausedByWifi.get() && !cur.committing) {
+                            DownloadQueue.prepend(app, cur.entry.withPaused(false, 0L));
+                            deferForWifi = true;
+                            wifiDeferredEntry = cur.entry;
+                            haltedBySystem = true;
+                            MAIN.post(() -> {
+                                Main m = Main.live;
+                                if (m != null)
+                                    m.toast(cur.entry.title + ": wacht op Wi-Fi");
+                            });
+                            break;
+                        } else if (cur.pausedBySystem && !cur.committing) {
                             DownloadQueue.prepend(app, cur.entry);
                             notifyItemFailed(app, cur, "Gepauzeerd door Android — blijft bovenaan in de wachtrij.");
                             MAIN.post(() -> {
@@ -382,6 +599,7 @@ final class BackgroundRunner {
                                     m.toast(cur.entry.title + ": gepauzeerd — blijft in de wachtrij.");
                             });
                         } else if (!cur.cancelFlag.get()) {
+                            DownloadQueue.deletePartialFile(app, cur.entry.id);
                             String why = message(e);
                             notifyItemFailed(app, cur, why);
                             MAIN.post(() -> {
@@ -389,6 +607,8 @@ final class BackgroundRunner {
                                 if (m != null)
                                     m.toast(cur.entry.title + ": " + why);
                             });
+                        } else {
+                            DownloadQueue.deletePartialFile(app, cur.entry.id);
                         }
                     } finally {
                         synchronized (BackgroundRunner.class) {
@@ -397,10 +617,17 @@ final class BackgroundRunner {
                         notifyUi();
                     }
                 }
-                haltedBySystem = stopLoop;
+                if (stopLoop)
+                    haltedBySystem = true;
                 if (completedCount > 1)
                     notifyBatchDone(app, completedCount, lastCompletedTitle);
             } finally {
+                if (cm != null && wifiCallback != null) {
+                    try {
+                        cm.unregisterNetworkCallback(wifiCallback);
+                    } catch (Exception ignored) {
+                    }
+                }
                 Transfer finSvc;
                 JobParameters finParams;
                 synchronized (BackgroundRunner.class) {
@@ -436,9 +663,14 @@ final class BackgroundRunner {
                     }
                 }
                 notifyUi();
-                // Re-check in case an entry was enqueued in the exact microsecond we finished (unless halted by OS timeout/job stop)
-                if (!haltedBySystem && DownloadQueue.size(app) > 0)
+                if (deferForWifi && DownloadQueue.hasUnpaused(app)) {
+                    if (isWifiOrUnmetered(app))
+                        MAIN.post(() -> pump(app));
+                    else
+                        scheduleWifiDeferredJob(app, wifiDeferredEntry);
+                } else if (!haltedBySystem && DownloadQueue.hasUnpaused(app)) {
                     MAIN.post(() -> pump(app));
+                }
             }
         });
     }
@@ -614,53 +846,70 @@ final class BackgroundRunner {
         String q = Store.searchQuery(title);
         if (q.isEmpty() || system == null || system.isEmpty())
             return null;
+        final int regionPref = RegionPref.current(sp);
         Catalog.Game base = new Catalog.Game(title, system, "");
         // Order by verified live speed: ConsoleROMs (4 MB/s) -> PS2 CHD -> Retrostic (1.5 MB/s) -> HexRom (Turbo)
         List<Callable<ResolvedDirect>> tasks = new ArrayList<>();
         if (sp.getBoolean("on." + ConsoleRoms.ID, true) && ConsoleRoms.supported(system)) {
             tasks.add(() -> {
-                for (Catalog.Game g : ConsoleRoms.fetch(net, q, system, 1)) {
-                    if (Store.sameTitleMatch(base, g)) {
-                        String u = ConsoleRoms.resolveDownload(net, g);
-                        String fn = g.file.isEmpty() ? Files.safe(https(u).getPath()) : g.file;
-                        return new ResolvedDirect(u, fn, ConsoleRoms.NAME);
-                    }
+                List<Catalog.Game> hits = new ArrayList<>();
+                for (Catalog.Game g : ConsoleRoms.fetch(net, q, system, 1))
+                    if (Store.sameTitleMatch(base, g))
+                        hits.add(g);
+                if (!hits.isEmpty()) {
+                    hits.sort((a, b) -> Integer.compare(RegionPref.rank(a, regionPref), RegionPref.rank(b, regionPref)));
+                    Catalog.Game g = hits.get(0);
+                    String u = ConsoleRoms.resolveDownload(net, g);
+                    String fn = g.file.isEmpty() ? Files.safe(https(u).getPath()) : g.file;
+                    return new ResolvedDirect(u, fn, ConsoleRoms.NAME);
                 }
                 return null;
             });
         }
         if (sp.getBoolean("on." + Ps2Chd.ID, true) && Ps2Chd.supported(system)) {
             tasks.add(() -> {
-                for (Catalog.Game g : Ps2Chd.fetch(net, q, system, 1)) {
-                    if (Store.sameTitleMatch(base, g)) {
-                        String u = Ps2Chd.resolveDownload(net, g);
-                        String fn = g.file.isEmpty() ? Files.safe(https(u).getPath()) : g.file;
-                        return new ResolvedDirect(u, fn, Ps2Chd.NAME);
-                    }
+                List<Catalog.Game> hits = new ArrayList<>();
+                for (Catalog.Game g : Ps2Chd.fetch(net, q, system, 1))
+                    if (Store.sameTitleMatch(base, g))
+                        hits.add(g);
+                if (!hits.isEmpty()) {
+                    hits.sort((a, b) -> Integer.compare(RegionPref.rank(a, regionPref), RegionPref.rank(b, regionPref)));
+                    Catalog.Game g = hits.get(0);
+                    String u = Ps2Chd.resolveDownload(net, g);
+                    String fn = g.file.isEmpty() ? Files.safe(https(u).getPath()) : g.file;
+                    return new ResolvedDirect(u, fn, Ps2Chd.NAME);
                 }
                 return null;
             });
         }
         if (sp.getBoolean("on." + Retrostic.ID, true) && Retrostic.supported(system)) {
             tasks.add(() -> {
-                for (Catalog.Game g : Retrostic.fetch(net, q, system, 1)) {
-                    if (Store.sameTitleMatch(base, g)) {
-                        String u = Retrostic.resolveDownload(net, g);
-                        String fn = g.file.isEmpty() ? Files.safe(https(u).getPath()) : g.file;
-                        return new ResolvedDirect(u, fn, Retrostic.NAME);
-                    }
+                List<Catalog.Game> hits = new ArrayList<>();
+                for (Catalog.Game g : Retrostic.fetch(net, q, system, 1))
+                    if (Store.sameTitleMatch(base, g))
+                        hits.add(g);
+                if (!hits.isEmpty()) {
+                    hits.sort((a, b) -> Integer.compare(RegionPref.rank(a, regionPref), RegionPref.rank(b, regionPref)));
+                    Catalog.Game g = hits.get(0);
+                    String u = Retrostic.resolveDownload(net, g);
+                    String fn = g.file.isEmpty() ? Files.safe(https(u).getPath()) : g.file;
+                    return new ResolvedDirect(u, fn, Retrostic.NAME);
                 }
                 return null;
             });
         }
         if (sp.getBoolean("on." + HexRom.ID, true) && HexRom.supported(system)) {
             tasks.add(() -> {
-                for (Catalog.Game g : HexRom.fetch(net, q, system, 1)) {
-                    if (Store.sameTitleMatch(base, g)) {
-                        String u = HexRom.resolveDownload(net, g);
-                        String fn = g.file.isEmpty() ? Files.safe(https(u).getPath()) : g.file;
-                        return new ResolvedDirect(u, fn, HexRom.NAME);
-                    }
+                List<Catalog.Game> hits = new ArrayList<>();
+                for (Catalog.Game g : HexRom.fetch(net, q, system, 1))
+                    if (Store.sameTitleMatch(base, g))
+                        hits.add(g);
+                if (!hits.isEmpty()) {
+                    hits.sort((a, b) -> Integer.compare(RegionPref.rank(a, regionPref), RegionPref.rank(b, regionPref)));
+                    Catalog.Game g = hits.get(0);
+                    String u = HexRom.resolveDownload(net, g);
+                    String fn = g.file.isEmpty() ? Files.safe(https(u).getPath()) : g.file;
+                    return new ResolvedDirect(u, fn, HexRom.NAME);
                 }
                 return null;
             });
@@ -710,6 +959,7 @@ final class BackgroundRunner {
         if (!archive || keep)
             Files.checkDestinationName(app.getContentResolver(), tree, name);
         prog.phase("Downloaden");
+        File resumeFile = DownloadQueue.partialFile(app, cur.entry.id);
         try (Reply r = DirectDownloader.open(app, net, url, allowCloudCdn, prog, cur.cancelFlag,
                 total -> {
                     if (total > 0) {
@@ -721,7 +971,7 @@ final class BackgroundRunner {
                         if (!archive || keep)
                             Files.checkSpace(app.getContentResolver(), tree, total);
                     }
-                }, !archive || keep)) {
+                }, !archive || keep, resumeFile, cur.preservePartial)) {
             cur.openStream = r;
             long exactSize = r.size > 0 ? r.size : -1L;
             if (exactSize > 0)
@@ -851,9 +1101,10 @@ final class BackgroundRunner {
                 item.name, item.size > 0 ? item.size : Math.max(0L, r.size));
     }
 
-    private static void recordSuccess(Context app, Active cur, Archives.Saved saved) {
+    private static void recordSuccess(Context app, Uri tree, Active cur, Archives.Saved saved) {
         SharedPreferences sp = Transfer.prefs(app);
         String system = cur.entry.system;
+        String m3uName = tree != null ? Playlists.autoCreateIfMultiDisc(app, tree, system, saved.name) : null;
         String historyEntry = "Opgeslagen in " + Systems.path(sp, system) + "\n"
                 + saved.name + Main.size(saved.size);
         JSONArray recent = new JSONArray();
@@ -883,6 +1134,9 @@ final class BackgroundRunner {
         if (!cur.entry.key.isEmpty())
             ed.putString("local:" + cur.entry.key, saved.record());
         ed.commit();
+        final String toastMsg = m3uName != null
+                ? "Opgeslagen ✓  ·  " + saved.name + "  (+ " + m3uName + ")"
+                : "Opgeslagen ✓  ·  " + saved.name;
         MAIN.post(() -> {
             Main m = Main.live;
             if (m != null) {
@@ -890,7 +1144,7 @@ final class BackgroundRunner {
                     m.local.add(cur.entry.key);
                 m.refreshLocal();
                 m.playSfx(SoundEngine.FAV_ON);
-                m.toast("Opgeslagen ✓  ·  " + saved.name);
+                m.toast(toastMsg);
                 m.status();
             }
         });
@@ -901,6 +1155,14 @@ final class BackgroundRunner {
             String marker;
             @Override
             public void check() throws InterruptedIOException {
+                if (wifiOnlyEnabled(app) && !isWifiOrUnmetered(app) && !cur.committing
+                        && !cur.pausedByUser.get() && !isLocalOnly(cur)
+                        && "Downloaden".equals(cur.phase)) {
+                    cur.pausedByWifi.set(true);
+                    cur.preservePartial.set(true);
+                    cur.cancelFlag.set(true);
+                    throw new InterruptedIOException("Wi-Fi verbroken");
+                }
                 checkCancel(cur);
             }
             @Override
@@ -926,13 +1188,21 @@ final class BackgroundRunner {
                 cur.lastNotifMs = 0;
                 cur.doneBytes = 0;
                 cur.speedBps = 0;
-                cur.speedStartMs = SystemClock.elapsedRealtime();
-                cur.speedStartBytes = 0;
+                cur.speedStartMs = 0L;
+                cur.speedStartBytes = 0L;
                 refreshNotification(app);
                 notifyUi();
             }
             @Override
             public synchronized void transferred(long done, long total) throws Exception {
+                if (wifiOnlyEnabled(app) && !isWifiOrUnmetered(app) && !cur.committing
+                        && !cur.pausedByUser.get() && !isLocalOnly(cur)
+                        && "Downloaden".equals(cur.phase)) {
+                    cur.pausedByWifi.set(true);
+                    cur.preservePartial.set(true);
+                    cur.cancelFlag.set(true);
+                    throw new InterruptedIOException("Wi-Fi verbroken");
+                }
                 if (done > cur.doneBytes)
                     cur.doneBytes = done;
                 if (total > 0)
