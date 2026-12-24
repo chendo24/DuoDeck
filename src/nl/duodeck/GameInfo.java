@@ -285,6 +285,14 @@ final class GameInfo {
             return;
         zetFoto(Math.floorMod(photoIndex + delta, photos.size()), SoundEngine.TAB);
     }
+    /** The large photo was turned over: the same one is chosen here. */
+    void volg(String url) {
+        for (int i = 0; i < photos.size(); i++)
+            if (i != photoIndex && photos.get(i).url.equals(url)) {
+                zetFoto(i, -1);
+                return;
+            }
+    }
     private void zetFoto(int next, int geluid) {
         photoIndex = next;
         bladert = true;
@@ -622,7 +630,7 @@ final class GameInfo {
                 Papier.kniplijn(c, new RectF(r.left - px, r.top - px, r.right + px, r.bottom + px), Papier.accent,
                         Motion.enabled() ? SystemClock.uptimeMillis() / 110 % 6 / 6f : 0);
                 if (Motion.enabled())
-                    Motion.straks(this, 110);
+                    Motion.sier(this, 110);
             } else if (active)
                 Papier.rand(c, new RectF(r.left - px / 2, r.top - px / 2, r.right + px / 2, r.bottom + px / 2), 0, px, Papier.accent);
             if (laadt && Motion.enabled())
@@ -639,7 +647,7 @@ final class GameInfo {
         }
         @Override
         protected void onDraw(Canvas c) {
-            float d = getResources().getDisplayMetrics().density, w = getWidth() / d, cy = getHeight() / d / 2, r = w;
+            float d = getResources().getDisplayMetrics().density, w = getWidth() / d, cy = getHeight() / d / 2, r = w - Papier.korrel / d;
             c.scale(d, d);
             if (!photos.isEmpty()) {
                 boolean toetsen = (m.controls.pad || m.dual()) && photos.size() > 1;
@@ -785,6 +793,11 @@ final class GameInfo {
                 final int pos = i;
                 Polaroid cel = new Polaroid(ctx, i, photos.get(i));
                 cel.setOnClickListener(v -> {
+                    if (MediaLightbox.active != null && MediaLightbox.active.urls.size() == photos.size()) {
+                        // the photos lie large on the other screen: bring this one up there
+                        MediaLightbox.active.jumpTo(pos);
+                        return;
+                    }
                     boolean alreadySelected = focusZone == 0 && photoIndex == pos;
                     verlaatVoet();
                     focusZone = 0;

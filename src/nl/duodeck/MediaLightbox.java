@@ -266,6 +266,9 @@ final class MediaLightbox {
         index = pos;
         m.playSfx(SoundEngine.TAB);
         render(dir);
+        // the page these photos came from turns along, also on the other screen
+        if (m.gameInfoMgr != null && m.gameInfoMgr.visible())
+            m.gameInfoMgr.volg(urls.get(pos));
     }
 
     private void render(int slideDir) {
@@ -323,6 +326,7 @@ final class MediaLightbox {
     boolean handleKey(KeyEvent e) {
         if (active != this || !dialog.isShowing())
             return false;
+        m.invoer();
         m.controls.key(e);
         int k = e.getKeyCode();
         if (e.getAction() != KeyEvent.ACTION_DOWN)
@@ -897,7 +901,7 @@ final class MediaLightbox {
                         c.drawRect(w - px, 0, w, h, fill(Papier.opAccent));
                         Papier.kniplijn(c, k, Papier.accent, Motion.enabled() ? SystemClock.uptimeMillis() / 110 % 6 / 6f : 0);
                         if (Motion.enabled())
-                            Motion.straks(this, 110);
+                            Motion.sier(this, 110);
                     }
                 }
             };

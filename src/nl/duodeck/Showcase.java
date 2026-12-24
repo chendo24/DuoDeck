@@ -373,8 +373,8 @@ final class Showcase {
         // progress, folder and warnings stand on the work page beside it
         if (!detail) {
             drawState(c, m, g, false, v.left + v.width() * bx, v.bottom - 16, breed ? x : v.left + rug + px * 2, v.right - px * 2, hits);
-            // with a finger the box is the button; say so
-            if (!m.controls.pad) {
+            // with a finger the box is the button; say so (on Spelgegevens the game is open already)
+            if (!m.controls.pad && (hits == null || !hits.kaal)) {
                 float b = Papier.etiketBreed("stylus", "Open", 22), r = Math.min(v.right - px * 3, box.right + 12);
                 Papier.etiket(c, "stylus", "Open", r - b, box.bottom - 24, 22, Papier.accent, Papier.opAccent, b);
             }

@@ -624,7 +624,7 @@ final class Schrift {
                 if (hoofd) {
                     Papier.kniplijn(c, q, Papier.opAccent, fase * 2);
                     if (Motion.enabled())
-                        Motion.straks(this, 100);
+                        Motion.sier(this, 100);
                 } else {
                     q.inset(px / 2, px / 2);
                     Papier.rand(c, q, px * 2, px, Papier.accent);

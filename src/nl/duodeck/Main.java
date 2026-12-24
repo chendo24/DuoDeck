@@ -1074,6 +1074,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             }
         });
         d.setOnKeyListener((dlg, code, event) -> {
+            invoer();
             controls.key(event);
             SoloPage activePage = SoloPage.get(d);
             if (activePage != null && event.getAction() == KeyEvent.ACTION_DOWN)

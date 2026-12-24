@@ -495,7 +495,7 @@ final class Papier {
         if (b != null)
             return b;
         int[] v = new int[256];
-        for (int i = 0; i < 256; i++)
+        for (int i = 0; i < Math.min(256, s.length()); i++)
             switch (s.charAt(i)) {
                 case 'k': v[i] = k; break;
                 case 'a':

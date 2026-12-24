@@ -450,4 +450,10 @@ final class Motion {
         w.om = wanneer;
         v.postDelayed(w, ms);
     }
+    /** The same for mere decoration: that lies still once nobody has touched anything for a while. */
+    static void sier(android.view.View v, long ms) {
+        Main m = Main.live;
+        if (m == null || SystemClock.uptimeMillis() - m.laatsteInvoer < 25000)
+            straks(v, ms);
+    }
 }
