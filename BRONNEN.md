@@ -39,7 +39,7 @@ Onder **Instellingen › Downloadmethode** kies je je standaard downloadroute, s
 ## Back-up, afbeeldingen, lettertypen en privacy
 
 - **Geheimvrije lokale Back-up & herstel (`Backup`)**: onder **Instellingen › Opslag en uitpakken › Back-up & herstel** exporteer en importeer je favorieten en niet-geheime voorkeuren via Android SAF naar/vanuit JSON. `Backup` raakt nooit `Vault`, API-sleutels, tokens of Android SAF `map.*`-URI's aan en beschermt tegen diep geneste JSON of controlekarakters.
-- Hoezen en screenshots van de vijf ondersteunde bronnen worden lokaal gecachet (op spel-ID én URL-sleutel) zonder omleidingen en met strikte limiet op host, pad, bestandsgrootte en pixels. Je optionele TorBox API-sleutel staat uitsluitend versleuteld in Android Keystore (`Vault`) en verlaat nooit `api.torbox.app` / `webdav.torbox.app`. Back-up van appdata naar de cloud staat uit. **Chakra Petch** is lokaal meegeleverd onder de SIL Open Font License (`assets/chakrapetch-OFL.txt`).
+- Hoezen en screenshots van de vijf ondersteunde bronnen worden lokaal gecachet (op spel-ID én URL-sleutel) zonder omleidingen en met strikte limiet op host, pad, bestandsgrootte en pixels. Je optionele TorBox API-sleutel staat uitsluitend versleuteld in Android Keystore (`Vault`) en verlaat nooit `api.torbox.app` / `webdav.torbox.app`. Back-up van appdata naar de cloud staat uit. De letters (**Duo Schrift**, bewerkt uit Jersey en Handjet) zijn lokaal meegeleverd onder de SIL Open Font License (`assets/schrift-OFL.txt`).
 
 ## App-updates
 

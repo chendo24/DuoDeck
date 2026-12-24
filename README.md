@@ -6,6 +6,19 @@
 
 [Spelpagina landschap](screenshots/spel-enkel.png) · [Schermmodus & Weergave](screenshots/schermmodus.png) · [Zichtbare platformen](screenshots/zichtbare-platformen.png) · [Instellingen boven](screenshots/instellingen-boven.png) · [Instellingen onder](screenshots/instellingen-onder.png)
 
+## Nieuw in de broncode: ruitjespapier
+
+De hele app is opnieuw getekend als een schrift uit de DS-tijd. Dit zit in de broncode en nog niet in de release hieronder; bouw hem zelf met `build.ps1` (zie [Tests en zelf bouwen](TESTS.md)).
+
+- **Uitklapboek met diepte**: het gekozen spel staat als echt doosje op een pop-uppagina met lagen papier erachter en ervoor. Sleep over het doosje en het draait mee, ook naar de achterkant.
+- **Decor voor elk spel**: genre en titel bepalen de omgeving (stad met palmen voor *San Andreas*, een kasteel, een circuit, een ruimteschip en meer), de kleuren komen van de hoes. Een onbekende ROM uit je eigen map krijgt een bureau in de kleur van zijn console.
+- **Elk scherm beweegt voor zichzelf**: er loopt geen animatie over het scharnier. Bladzijden klappen, letters rollen uit en potloodje **Krabbel** loopt binnen één scherm.
+- **Eén scherm hoort er helemaal bij**: op een liggende of vierkante handheld staat de pop-uppagina naast de plank, op een telefoon met controller erboven. Met alleen aanraken werkt alles hetzelfde.
+- **Niets dubbel**: wat boven staat, staat onder niet nog een keer. De gekozen hoes draait om en laat zien wat **A** en de favorietknop doen.
+- **Voortgang als liniaal**: bij een download loopt Krabbel over de centimeters naar de finish.
+- **Inktkleur** kiezen onder **Instellingen › Beeld en bediening**, voor dag en nacht.
+- Alles valt stil als je animaties in Android uitzet, en de plank rust vanzelf als je even niets doet.
+
 ## Wat is er nieuw in 0.8.0.2?
 
 - **Rustigere spelkaarten zonder bliksem-badge**: het groene bliksem-icoontje op spelkaarten en -rijen is verwijderd zodat titels en platformnamen overal ruim en zonder verwarring staan; het filter **Alleen directe downloads** blijft gewoon beschikbaar onder **Filter (`L3`)**.
@@ -59,4 +72,4 @@ Voor overdracht vanaf Windows pak je `dist/DuoShop-Windows.zip` uit en start je 
 
 [Bronnen en downloadroute](BRONNEN.md) · [Tests en zelf bouwen](TESTS.md) · [Onderzoek](ONDERZOEK.md)
 
-De meegeleverde lettertypefamilie **Chakra Petch** (Medium, SemiBold en Bold) komt van [Google Fonts](https://github.com/google/fonts/tree/main/ofl/chakrapetch) onder de SIL Open Font License (`assets/chakrapetch-OFL.txt`). De 114 retro console-icoontjes vallen onder CC-BY-4.0 (`assets/console-icons-LICENSE.txt`). Native C++ `.7z`-ondersteuning gebruikt 7-Zip-JBinding-4Android (LGPL-2.1+), met zuivere Java-fallback via Apache Commons Compress (Apache-2.0) en Tukaani XZ for Java (Public Domain). DuoShop bevat geen ROM's en start of installeert geen spellen.
+De meegeleverde letters **Duo Schrift Titel** en **Duo Schrift Knop** zijn aangepaste versies van [Jersey](https://github.com/scfried/soft-type-jersey) (The Soft Type Project Authors), **Duo Schrift Tekst** is een aangepaste versie van [Handjet](https://github.com/rosettatype/Handjet) (The Handjet Project Authors), alle drie onder de SIL Open Font License (`assets/schrift-OFL.txt`). De pixelprenten in `assets/prenten.txt` en alle decors zijn eigen werk. De 114 retro console-icoontjes vallen onder CC-BY-4.0 (`assets/console-icons-LICENSE.txt`). Native C++ `.7z`-ondersteuning gebruikt 7-Zip-JBinding-4Android (LGPL-2.1+), met zuivere Java-fallback via Apache Commons Compress (Apache-2.0) en Tukaani XZ for Java (Public Domain). DuoShop bevat geen ROM's en start of installeert geen spellen.

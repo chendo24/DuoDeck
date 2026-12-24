@@ -126,8 +126,10 @@ final class Showcase {
             }
         }
         float ruimte = Math.min(214, right - left - 6);
-        if (m.hasActiveDownload() && !"Downloads".equals(section)) {
-            if (ruimte >= 112)
+        boolean hieronder = g != null && m.store != null && m.store.visible() && m.currentGame != null && m.store.assigned();
+        if (m.hasActiveDownload() && m.notice.isEmpty()) {
+            // unless the page below follows it already
+            if (!hieronder && !"Downloads".equals(section) && ruimte >= 112)
                 drawRun(c, m, right - ruimte, ruimte, hits);
         } else if (g != null || !laadt(m))
             drawNews(c, m, right, ruimte, hits);
@@ -254,17 +256,10 @@ final class Showcase {
             if (g.blue != null && !g.blue.cover.isEmpty())
                 hits.coverUrl = g.blue.cover;
         }
-        if (detail && (m.controls.pad || m.dual())) {
-            int n = shots.isEmpty() ? 1 : shots.size() + (bd.covers.isEmpty() ? 0 : 1);
-            String s = n > 1 ? "Foto's · " + n : "Foto's";
-            float b = Papier.etiketBreed("photo", s, 22), l = Math.min(w - b - 30, box.right - b * .55f), ly = box.top + 14;
-            Papier.etiket(c, "photo", s, l, ly, 22, Papier.kaart, Papier.inkt, b);
-            Papier.toets(c, m.controls.mediaLabel(), l + b + 11, ly, 18, true);
-            if (hits != null)
-                hits.cover.union(l, ly - 14, l + b + 24, ly + 14);
-        }
-        drawState(c, m, g, detail, w * bx, h - 19, w * bx - 125, Math.min(w - 6, w * bx + 125), hits);
-        String tip = bd != null && !bd.emulator.isEmpty() ? "Tip: " + bd.emulator
+        // the work page below has the button for the pictures and, while this game comes in, the progress
+        if (!detail || !m.store.assigned())
+            drawState(c, m, g, detail, w * bx, h - 19, w * bx - 125, Math.min(w - 6, w * bx + 125), hits);
+        String tip = bd != null && !bd.emulator.isEmpty() ? "Tip: " + bd.emulator.split("[,;(]| - ")[0].trim()
                 : !g.language.equals("—") && !g.language.isEmpty() ? "Talen: " + g.language : "";
         if (!tip.isEmpty())
             Papier.etiket(c, null, tip, x, h - 19, 22, Papier.kaart, Papier.inkt2, breedte + 14);

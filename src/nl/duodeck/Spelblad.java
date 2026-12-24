@@ -929,14 +929,21 @@ final class Spelblad {
         Fotoknop(Context c, Main m) {
             super(c);
             this.m = m;
-            zet("photo", m.controls.mediaLabel(), "Foto's");
+            zet("photo", m.controls.mediaLabel(), naam());
             setContentDescription("Foto's");
         }
         @Override
         public void setText(CharSequence tekst, BufferType soort) {
             super.setText(tekst, soort);
             if (m != null)
-                zet("photo", m.controls.mediaLabel(), "Foto's");
+                zet("photo", m.controls.mediaLabel(), naam());
+        }
+        /** With the number, once it is known. */
+        private String naam() {
+            Catalog.Game g = m.currentGame;
+            BlueRoms.Details d = g == null || g.blue == null ? null : g.blue.details;
+            int n = d == null || d.screenshots.isEmpty() ? 0 : d.screenshots.size() + (d.covers.isEmpty() ? 0 : 1);
+            return n > 1 ? "Foto's · " + n : "Foto's";
         }
     }
     /** The picture in front of a row; writes itself in negative together with the row. */

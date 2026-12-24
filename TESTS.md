@@ -13,6 +13,10 @@ De definitieve APK heet `dist/DuoShop.apk` met pakketnaam `nl.duodeck`, app-naam
 | Telefoon (`DuoSolo26`, `emulator-5680`) | **OK 31 tests** (`-e phone yes` op de definitieve binary `f664b121…`, 1080 × 2400 portret) + live visuele controle dat het bliksem-icoon volledig weg is van alle tegels en lijstkaarten. |
 | Lint- & pakketchecks | `javac -Xlint:all,-serial,-deprecation -Werror`: **0 waarschuwingen**. `tests/pakket.py`: **OK** (`0.8.0.2` / `versionCode 34`). `install/overdracht.py --selftest`: **OK**. `zipalign -c -P 16 4`: **OK**. |
 
+## Ruitjespapier (broncode na `0.8.0.2`)
+
+De cijfers hierboven horen bij de uitgebrachte APK. Voor de nieuwe tekenlaag zijn dezelfde tests gedraaid in Robolectric (Android 16, zonder toestel en zonder netwerk): twee schermen, één scherm en telefoon, plus alle groepen zonder scherm. De tests die internet, echte SAF-mappen of een GitHub-update nodig hebben zijn daarbij overgeslagen; draai die met `build.ps1 -Tests` op een emulator of toestel. Snelheid, aanraken en scherpte op de echte Retroid Pocket Duo zijn nog niet gemeten.
+
 ## Grenzen van de proef
 
 Geen fysieke Retroid Pocket Duo en geen fysieke SD-kaart gebruikt tijdens deze geautomatiseerde tests. Op de emulators is geen echte TorBox-sleutel opgeslagen.
