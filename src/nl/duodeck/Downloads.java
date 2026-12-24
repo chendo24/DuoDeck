@@ -1354,8 +1354,12 @@ final class Downloads {
             }
             BiebRij.titel(c, r.label, x, cy - 10, rand - x, tekst);
             BiebRij.console(c, e.system, x + 9, cy + 10, 15, Scene.night != aan);
-            // beside the ruler of a paused game there is not always room for the way it came in
-            String regel = groep == 2 && b.stand == BiebBaan.SLAAPT && BiebRij.breed(sub, 15, body) > rand - x - 24 ? plak(b.kop, b.groot) : sub;
+            // whole parts give way: how it is fetched, then what the note with the bars already says
+            String regel = sub;
+            if (groep == 2)
+                for (String[] weg : new String[][] {{" · " + e.methodBadge, ""}, {"Gepauzeerd · ", ""}, {" bewaard", ""}})
+                    if (BiebRij.breed(regel, 15, body) > rand - x - 24)
+                        regel = regel.replace(weg[0], weg[1]);
             text(c, regel, x + 24, cy + 10, 15, rand - x - 24, bij, body, false);
             return straks;
         };

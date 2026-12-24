@@ -284,7 +284,7 @@ final class Showcase {
             fotos(c, m, g, box, x + breedte + 22, w - 8, box.top + 4, hits);
         // the work page has the progress, the folder and every state
         if (kiest(m) ? krap(m, g) : !detail)
-            drawState(c, m, g, w * bx, h - 19, w * bx - 125, Math.min(w - 6, w * bx + 125), false);
+            drawState(c, m, g, w * bx, h - 19, w * bx - 125, Math.min(w - 6, w * bx + 125), false, null);
         String tip = bd != null && !bd.emulator.isEmpty() ? "Tip: " + bd.emulator.split("[,;(]| - ")[0].trim()
                 : !g.language.equals("—") && !g.language.isEmpty() ? "Talen: " + g.language : "";
         if (!tip.isEmpty())
@@ -380,7 +380,7 @@ final class Showcase {
         if (!detail) {
             if (!kiest(m) || krap(m, g))
                 drawState(c, m, g, v.left + v.width() * bx, v.bottom - 16, breed ? x : v.left + rug + px * 2, v.right - px * 2,
-                        hits != null && hits.kaal);
+                        hits != null && hits.kaal, zonderMap(m, g, host) ? hits : null);
             // with a finger the box is the button; say so (on Spelgegevens the game is open already)
             if (!m.controls.pad && (hits == null || !hits.kaal)) {
                 float b = Papier.etiketBreed("stylus", "Open", 22), r = Math.min(v.right - px * 3, box.right + 12);
@@ -403,6 +403,9 @@ final class Showcase {
     /** The way to the pictures: a label on the box, with its key when there is a controller. */
     private static void fotos(Canvas c, Main m, Game g, RectF box, float van, float tot, float y, HitMap hits) {
         int n = MediaLightbox.aantal(g);
+        // no button that can only say that there is nothing
+        if (n == 0 && Media.get(g) == null && MediaLightbox.buildGallery(g).isEmpty())
+            return;
         String s = n > 1 ? "Foto's · " + n : "Foto's", toets = m.controls.pad ? m.controls.mediaLabel() : null;
         float b = Papier.etiketBreed("photo", s, 20), extra = toets == null ? 0 : 22;
         float l = Math.max(van, Math.min(tot - b - extra, box.right - b * .6f));
@@ -470,8 +473,15 @@ final class Showcase {
                 m.invalidateTop(true);
         }
     }
-    /** Where this game stands on this device, on a label at the foot of the box. It only tells. */
-    private static void drawState(Canvas c, Main m, Game g, float cx, float cy, float van, float tot, boolean kaal) {
+    /** The shelf page has no bar for messages: there the label at the foot of the box asks for the folder. */
+    private static boolean zonderMap(Main m, Game g, View host) {
+        return host instanceof Podium && !heeftMap(m, g);
+    }
+    private static boolean heeftMap(Main m, Game g) {
+        return m.prefs.contains("map." + Systems.ROOT) || m.prefs.contains("map." + g.system);
+    }
+    /** Where this game stands on this device, on a label at the foot of the box. */
+    private static void drawState(Canvas c, Main m, Game g, float cx, float cy, float van, float tot, boolean kaal, HitMap vraag) {
         boolean bezit = m.isOwned(g);
         String krap = bezit ? "" : m.storageWarning(g), tekst, prent;
         int vul = Papier.kaart, kleur = Papier.inkt;
@@ -490,6 +500,13 @@ final class Showcase {
             kleur = 0xff10142a;
         } else if (kaal)
             return; // the facts beside it name the folder
+        else if (vraag != null) {
+            tekst = "ROM-map kiezen";
+            prent = "folder";
+            vul = Papier.GOUD;
+            kleur = 0xff10142a;
+        } else if (!heeftMap(m, g))
+            return; // the bar asks for the folder already
         else {
             tekst = "Map: " + Systems.folder(g.system) + (Systems.keep(m.prefs, g.system) ? "" : " · uitpakken");
             prent = "folder";
@@ -500,6 +517,8 @@ final class Showcase {
         b = Math.min(ruimte, b);
         cx = Math.max(van + b / 2, Math.min(tot - b / 2, cx));
         Papier.etiket(c, prent, tekst, cx - b / 2, cy, 24, vul, kleur, b);
+        if (vraag != null && "folder".equals(prent))
+            vraag.map.set(cx - b / 2 - 10, cy - 22, cx + b / 2 + 10, cy + 22);
     }
     /** No game to show: heading, explanation and the one button that helps. */
     static String[] leeg(Main m) {
