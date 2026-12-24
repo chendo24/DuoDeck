@@ -596,6 +596,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         if (n == 0 && result.conflicts.isEmpty() && active) {
                             if (!unchanged)
                                 onPlatformsChanged(beforeBlue);
+                            meldingWeg();
                             confirm("Nieuwe spellenmap klaarzetten",
                                     "Deze map bevat nog geen losse consolemappen (zoals snes, gba of ps2).\n\n"
                                             + "Wil je dat DuoShop alle benodigde consolemappen automatisch aanmaakt?",
@@ -613,7 +614,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     }
                 } else {
                     rootState = new Systems.RootState(uri, false, false, failure, null);
-                    if (notify)
+                    // the empty shelf gives this reason itself; an open page covers it
+                    if (notify && current != null && current.isShowing())
                         toast(failure);
                 }
                 if (!unchanged)
@@ -1024,14 +1026,23 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void toast(String msg) {
         notice = msg;
         int n = ++noticeId;
+        melding.bij();
         if (primary != null)
             status();
         ui.postDelayed(() -> {
-            if (n == noticeId) {
-                notice = "";
-                status();
-            }
+            if (n == noticeId)
+                meldingWeg();
         }, 4500);
+    }
+    final Melding melding = new Melding(this);
+    void meldingWeg() {
+        notice = "";
+        melding.bij();
+        status();
+    }
+    /** The message as the line on the shelf has to tell it; empty while a slip already does. */
+    String bericht() {
+        return melding.hangt() ? "" : notice;
     }
     AlertDialog show(AlertDialog.Builder b, boolean secure) {
         String pageKey = sheets.game != null ? (store != null ? store.base.key() : sheets.game.key())
@@ -1068,6 +1079,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 currentGame = null;
                 versions = null;
                 nav.page = null;
+                melding.bij();
                 primary.refresh();
                 if (second != null)
                     second.refresh();
@@ -1201,6 +1213,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             }
             return d;
         }
+        melding.bij();
         primary.refresh();
         if (second != null)
             second.refresh();
@@ -2243,12 +2256,21 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 index = i;
                 break;
             }
-        if (pending == 0 && followsReady() && !(browser.here() && browser.loading && browser.items.isEmpty()))
+        if (pending == 0 && followsReady() && !(browser.here() && browser.loading && browser.items.isEmpty())) {
             restore = "";
+            if (!shiftPending && bladWens > 0) {
+                int stap = bladStap(), blad = Math.min(bladWens, (rows.size() - 1) / stap);
+                if (blad > index / stap)
+                    index = blad * stap;
+                bladWens = 0;
+            }
+        }
         prefs.edit().putString("filter", filter).putString("query", query).apply();
         primary.refresh();
         if (dual())
             second.refresh();
+        if (pending == 0 && platforms.geteld != null)
+            platforms.geteld.run();
     }
     static void prioritize(List<Group> groups, boolean onlyFiles) {
         if (onlyFiles)
@@ -2301,8 +2323,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         return "";
     }
     String banner() {
-        if (!notice.isEmpty())
-            return notice;
+        if (!bericht().isEmpty())
+            return bericht();
         BackgroundRunner.Active bg = BackgroundRunner.active;
         if (bg != null) {
             int q = DownloadQueue.size(this);
@@ -2327,6 +2349,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         return "";
     }
     void statusMenu() {
+        // a tap opens what the line says: a message goes before a download or a source that is offline
+        if (!bericht().isEmpty()) {
+            String tekst = notice;
+            meldingWeg();
+            show(dialog("Melding").setMessage(tekst), false);
+            return;
+        }
         if (job == null && browser.here() && !browser.error.isEmpty()) {
             confirm("Titellijst " + filter, browser.error, "Opnieuw", () -> browser.load(filter, true));
             return;
@@ -2335,11 +2364,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             downloads();
             return;
         }
-        // a tap opens what the line says: a message goes before a source that is offline
-        if (errors.isEmpty() || !notice.isEmpty()) {
-            if (!notice.isEmpty())
-                show(dialog("Melding").setMessage(notice), false);
-            else if (pending == 0)
+        if (errors.isEmpty()) {
+            if (pending == 0)
                 search();
             return;
         }
@@ -2357,6 +2383,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     void pick(int next, boolean scroll) {
         followFirst = false;
+        bladWens = 0;
         restore = "";
         if (!rows.isEmpty())
             index = Math.max(0, Math.min(rows.size() - 1, next));
@@ -2400,6 +2427,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         focus = -1;
         topFocus = -1;
         followFirst = true;
+        bladWens = 0;
         filter = value;
         if (Systems.entries.containsKey(value))
             browser.load(value, false);
@@ -2439,6 +2467,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         focus = -1;
         topFocus = -1;
         followFirst = true;
+        bladWens = 0;
         filter = next;
         shiftPending = true;
         render();
@@ -2498,7 +2527,28 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     DeckView shelf() {
         return dual() && !swapped ? second : primary;
     }
+    /** Page asked for while the shelf was still being filled; it opens as soon as the games are there. */
+    int bladWens;
     void pageBy(int delta) {
+        int stap = bladStap(), hier = index / stap;
+        boolean vult = shiftPending || pending > 0, kan = delta < 0 ? hier > 0 : (hier + 1) * stap < rows.size();
+        int wens = vult ? Math.max(0, Math.max(bladWens, hier) + delta) : 0;
+        if (vult && !kan) {
+            focus = -1;
+            topFocus = -1;
+            bladWens = wens;
+            redrawShelves();
+            return;
+        }
+        blader(delta);
+        bladWens = wens;
+    }
+    /** Games between one page and the next. */
+    private int bladStap() {
+        DeckView s = shelf();
+        return Math.max(1, s.listScroll() ? Math.max(4, s.lines) : s.per());
+    }
+    private void blader(int delta) {
         DeckView s = shelf();
         focus = -1;
         topFocus = -1;
@@ -2775,6 +2825,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (e.getRepeatCount() > 0 && (k < 19 || k > 22))
             return KeyEvent.isGamepadButton(k);
         DeckView activeShelf = shelf();
+        if (k != KeyEvent.KEYCODE_BUTTON_L2 && k != KeyEvent.KEYCODE_BUTTON_R2
+                && k != KeyEvent.KEYCODE_DPAD_LEFT && k != KeyEvent.KEYCODE_DPAD_RIGHT)
+            bladWens = 0;
         switch (k) {
             case KeyEvent.KEYCODE_DPAD_UP:
                 if (topFocus >= 0)
@@ -3274,17 +3327,22 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             second.animateToggle(list);
             second.rebuild();
         }
-        if (current != null && current == modeDialog && current.isShowing()) {
-            BaseAdapter b = SoloPage.unwrap(current.getListView());
-            if (b != null)
-                b.notifyDataSetChanged();
-            SoloPage blad = SoloPage.get(current);
-            if (blad != null)
-                blad.bind();
-            if (dual() && second != null && second.getChildAt(0) instanceof Remote)
-                ((Remote) second.getChildAt(0)).refreshList();
-            invalidateTop(false);
-        }
+        if (current != null && current == modeDialog)
+            herlees();
+    }
+    /** Reads the rows of the open page again, without opening it anew. */
+    void herlees() {
+        if (current == null || !current.isShowing())
+            return;
+        BaseAdapter b = SoloPage.unwrap(current.getListView());
+        if (b != null)
+            b.notifyDataSetChanged();
+        SoloPage blad = SoloPage.get(current);
+        if (blad != null)
+            blad.bind();
+        if (dual() && second != null && second.getChildAt(0) instanceof Remote)
+            ((Remote) second.getChildAt(0)).refreshList();
+        invalidateTop(false);
     }
     void appearance() {
         modeTwo = dual();

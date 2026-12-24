@@ -113,6 +113,10 @@ final class SoloGrid {
             v.blad.raakvlakken();
         }
     }
+    /** Room for the line with news on a phone, left of the two buttons. */
+    float meldRuimte() {
+        return w - edge * 2 - 84 - 8 - 64 - 8;
+    }
     private float meta() {
         return setupVisible ? target + 122 : target + 58;
     }
@@ -215,7 +219,7 @@ final class SoloGrid {
         if (setupVisible)
             begin(c, setupChipKind() == 1);
         float my = meta() + 19, fl = w - edge - 84, tl = fl - 8 - 64;
-        String nieuws = m.hasActiveDownload() && m.notice.isEmpty() ? "↓ " + Showcase.haalt(m) : m.banner();
+        String nieuws = m.hasActiveDownload() && m.bericht().isEmpty() ? "↓ " + Showcase.haalt(m) : m.banner();
         if (!nieuws.isEmpty() && tl - edge >= 92) {
             boolean laadt = m.pending > 0 || m.blueLoadingMore || m.browser.here() && m.browser.loading;
             Plank.nieuws(c, v, nieuws, new RectF(edge, my - 16, tl - 8, my + 16), laadt);

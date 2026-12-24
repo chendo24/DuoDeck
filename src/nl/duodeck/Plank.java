@@ -194,10 +194,23 @@ final class Plank {
             text(c, in ? v.listScroll() ? "Lijst" : "Plank" : "Menu", b.centerX(), b.bottom - maat * .82f, maat, r3 - px * 3, Papier.inkt, bold, true);
         }
     }
+    /** The place where the second line of a high label begins, or -1 when the text stands on one line. */
+    private static int knip(String s, float ruimte, float hoog, float maat) {
+        int knip = hoog < 28 || breed(s, maat) <= ruimte ? -1 : s.lastIndexOf(' ');
+        while (knip > 0 && breed(s.substring(0, knip), 12.5f) > ruimte) knip = s.lastIndexOf(' ', knip - 1);
+        return knip;
+    }
+    /** Whether a label of this size can tell all of it. */
+    static boolean past(String ruw, float breed, float hoog) {
+        String s = ruw.replace("   ·   ", " · ").replace("   ", " ");
+        float maat = Math.min(15, hoog * .68f), ruimte = breed - hoog * 1.14f - 5;
+        int knip = knip(s, ruimte, hoog, maat);
+        return knip > 0 ? breed(s.substring(knip + 1), 12.5f) <= ruimte + 2 : breed(s, maat) <= ruimte;
+    }
     /** A slip with news: loading, downloading or something that went wrong. */
     static void nieuws(Canvas c, DeckView v, String ruw, RectF vak, boolean laadt) {
         Main m = v.m;
-        boolean haalt = ruw.startsWith("↓"), fout = !haalt && !laadt && !m.errors.isEmpty() && m.notice.isEmpty();
+        boolean haalt = ruw.startsWith("↓"), fout = !haalt && !laadt && !m.errors.isEmpty() && m.bericht().isEmpty();
         String s = (haalt ? ruw.substring(1).trim() : ruw).replace("   ·   ", " · ").replace("   ", " ");
         float px = Papier.px(c), maat = Math.min(15, vak.height() * .68f), kop = vak.height() * (ruw.isEmpty() ? 1.12f : 1.14f);
         float w = ruw.isEmpty() ? kop : Math.min(vak.width(), kop + breed(s, maat) + 10);
@@ -218,8 +231,7 @@ final class Plank {
         } else
             icon(c, "info", x, cy, vak.height() * .72f, kleur);
         float ruimte = r.width() - kop - 5;
-        int knip = haalt || vak.height() < 28 || breed(s, maat) <= ruimte ? -1 : s.lastIndexOf(' ');
-        while (knip > 0 && breed(s.substring(0, knip), 12.5f) > ruimte) knip = s.lastIndexOf(' ', knip - 1);
+        int knip = haalt ? -1 : knip(s, ruimte, vak.height(), maat);
         if (knip > 0) {
             // the high label of a phone has room for a second line
             text(c, s.substring(0, knip), r.left + kop, cy - 6.5f, 12.5f, ruimte + 2, kleur, bold, false);
