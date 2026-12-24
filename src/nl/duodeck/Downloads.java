@@ -321,7 +321,7 @@ final class Downloads {
         entries.clear();
         BackgroundRunner.Active bg = BackgroundRunner.active;
         if (bg != null) {
-            Entry e = new Entry("active_bg", bg.entry.title, bg.entry.system, bg.fileName,
+            Entry e = new Entry("active_bg:" + bg.entry.id, bg.entry.title, bg.entry.system, bg.fileName,
                     Systems.path(m.prefs, bg.entry.system), bg.entry.key, bg.totalBytes,
                     System.currentTimeMillis(), true, false, false, 0L, 0, -1, bg.methodBadge);
             Game live = resolveGame(bg.entry.key, bg.entry.title, bg.entry.system);
@@ -334,7 +334,7 @@ final class Downloads {
             Transfer.Task t = Transfer.current;
             String file = t != null ? t.file.name : j.expected;
             long sz = t != null ? t.totalBytes : j.expectedBytes;
-            Entry e = new Entry("active", j.title, j.system, file,
+            Entry e = new Entry("active:" + j.key, j.title, j.system, file,
                     Systems.path(m.prefs, j.system), j.key, sz, System.currentTimeMillis(),
                     true, false, false, 0L, 0, -1, "TorBox");
             e.stuk = t == null && taakMislukt(j);
@@ -438,6 +438,7 @@ final class Downloads {
     }
 
     private void rebuildRows() {
+        Row was = adapter != null && m.option >= 0 && m.option < rows.size() ? rows.get(m.option) : null;
         loadEntries();
         rows.clear();
         boolean expandedStillExists = false;
@@ -486,9 +487,48 @@ final class Downloads {
                     "Maakt de downloadlijst leeg — je ROM-bestanden blijven veilig staan", "trash", Papier.MIS));
         }
         lastStructure = structureSignature();
-        if (adapter != null)
+        if (adapter != null) {
             adapter.notifyDataSetChanged();
+            if (was != null) {
+                int oud = m.option;
+                volg(was);
+                refreshViews();
+                // the row it went to has to be in sight as well
+                Remote r = m.second != null && m.second.getChildAt(0) instanceof Remote ? (Remote) m.second.getChildAt(0) : null;
+                if (r != null && m.option != oud && r.buttonFocus < 0 && visible())
+                    r.jumpTo(m.option);
+                return;
+            }
+        }
         refreshViews();
+    }
+    /** The list moved on by itself: stay with the same game, so a press never hits its neighbour. */
+    private void volg(Row was) {
+        int doel = -1;
+        for (int i = 0; i < rows.size() && doel < 0; i++) {
+            Row r = rows.get(i);
+            if (r.actionId.equals(was.actionId) && (was.entry == null ? r.entry == null : r.entry != null && r.entry.id.equals(was.entry.id)))
+                doel = i;
+        }
+        // a race that is run makes room for the next one
+        if (doel < 0 && was.entry != null && !(was.entry.active && entries.size() > 0 && entries.get(0).active))
+            for (int i = 0; i < rows.size() && doel < 0; i++) {
+                Entry e = rows.get(i).entry;
+                if (e != null && !rows.get(i).child && (e.id.equals(was.entry.id) || !e.key.isEmpty() && e.key.equals(was.entry.key)))
+                    doel = i;
+            }
+        if (doel < 0)
+            doel = was.entry != null && was.entry.active ? 0 : Math.max(0, Math.min(rows.size() - 1, m.option));
+        m.option = doel;
+        if (m.nav.page != null && visible())
+            m.nav.page.row = doel;
+        if (m.dual() && !m.swapped && m.second != null && m.second.getChildAt(0) instanceof Remote)
+            ((Remote) m.second.getChildAt(0)).position = doel;
+        else if (dialog != null && dialog.getListView() != null) {
+            int nu = dialog.getListView().getSelectedItemPosition();
+            if (nu >= 0 && nu != doel)
+                Sheets.selectRow(dialog.getListView(), doel);
+        }
     }
 
     private String structureSignature() {
@@ -771,6 +811,9 @@ final class Downloads {
                 }
             }
             syncSelection(headerPos);
+            int onder = headerPos;
+            while (onder + 1 < rows.size() && rows.get(onder + 1).child) onder++;
+            BiebRij.toonGroep(m, dialog, headerPos, onder);
             return;
         }
         Entry e = r.entry;
@@ -1108,6 +1151,8 @@ final class Downloads {
             return "Je ROM-bestanden blijven veilig staan";
         if ("open_game".equals(r.actionId) && samen(duo) && !r.entry.active && r.entry.fout.isEmpty())
             return "Details, schermen en andere uitgaven";
+        if ("remove_history".equals(r.actionId))
+            return "Je ROM-bestand blijft veilig staan";
         if ("pause_bg".equals(r.actionId))
             return "Later verder waar je was gebleven";
         if (r.subtitle.startsWith("Breekt de huidige download af"))
@@ -1299,6 +1344,9 @@ final class Downloads {
             return;
         float maat = Math.min(18, fout ? groot * .46f : groot * .42f), pb = p.isEmpty() ? 0 : BiebRij.breed(p, groot, display) + groot * .28f, rand = kaart ? 9 : 0;
         if (kaart) {
+            // rather a little smaller than a figure without its end
+            float ruim = r.width() - rand * 2 - pb;
+            while (!fout && maat > 11.5f && Math.max(BiebRij.breed(b.groot, maat, bold), BiebRij.breed(b.snel, maat, body)) > ruim) maat -= .5f;
             float b1 = BiebRij.breed(b.groot, maat, fout ? body : bold), b2 = b.snel.isEmpty() ? 0 : BiebRij.breed(b.snel, maat, body);
             RectF k = new RectF(r.left, r.top, Math.min(r.right, r.left + rand * 2 + pb + Math.max(b1, b2) + 3), r.bottom);
             Papier.kaart(c, k, 6, Papier.kaart, Papier.rand, 2);
@@ -1364,7 +1412,7 @@ final class Downloads {
             blad.middenHoog = mh + 10;
             blad.midden = (cc, vrij) -> {
                 float my = Math.min(vrij.top, vrij.bottom - mh - 5);
-                cijfers(cc, new RectF(vrij.left, my, vrij.right + (boven ? 14 : 0), my + mh), b, groot, true);
+                cijfers(cc, new RectF(vrij.left, my, vrij.right + (boven ? 14 : 18), my + mh), b, groot, true);
             };
         }
         blad.teken(c, m, boek, host, boven, hits);

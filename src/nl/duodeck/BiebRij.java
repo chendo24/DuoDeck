@@ -126,6 +126,24 @@ final class BiebRij extends View {
         }
     }
 
+    /** Glides until an opened row and the buttons under it are all in sight; a long group starts at the top. */
+    static void toonGroep(Main m, android.app.AlertDialog d, int kop, int laatste) {
+        boolean onder = m.dual() && !m.swapped && m.second != null && m.second.getChildAt(0) instanceof Remote;
+        Remote r = onder ? (Remote) m.second.getChildAt(0) : null;
+        SoloPage p = onder ? null : SoloPage.get(d);
+        ListView l = onder ? r.choices : d == null ? null : d.getListView();
+        if (l == null || laatste <= kop)
+            return;
+        Motion.ListGlide g = onder ? r.choicesGlide : p == null ? null : p.listGlide;
+        float een = eenheid(m);
+        if (g == null)
+            l.smoothScrollToPosition(laatste);
+        else if ((100 + (laatste - kop) * 62) * een < l.getHeight())
+            g.reveal(laatste, Math.round(12 * een));
+        else
+            g.toTop(kop, l.getPaddingTop(), null);
+    }
+
     // ---- Pieces that both lists share ----
 
     /** Paper of a row. The chosen one is written in negative with an edge in the owner's colour. */

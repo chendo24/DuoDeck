@@ -406,22 +406,19 @@ final class Library {
         return map;
     }
 
-    private Game resolveGame(OwnedRoms.Entry rom, Map<String, JSONObject> historyMeta, JSONObject diskMeta) {
+    /** The store by title key, made once for a whole scan: a thousand files times a long list takes seconds. */
+    private static void opSleutel(Map<String, Game> uit, Collection<Game> spellen, Set<String> consoles) {
+        for (Game g : spellen)
+            if (consoles.contains(g.system))
+                uit.putIfAbsent(OwnedRoms.key(g.system, g.title), g);
+    }
+    private Game resolveGame(OwnedRoms.Entry rom, Map<String, Game> winkel, Map<String, Game> kopie,
+            Map<String, JSONObject> historyMeta, JSONObject diskMeta) {
         String k = OwnedRoms.key(rom.system, rom.name);
         // 1. Live store rows / feeds / offline cache (richest live object)
-        if (!k.isEmpty()) {
-            for (Catalog.Group grp : m.rows) {
-                Game g = grp.first();
-                if (rom.system.equals(g.system) && k.equals(OwnedRoms.key(g.system, g.title)))
-                    return g;
-            }
-            for (List<Game> feed : m.feeds.values()) {
-                for (Game g : feed) {
-                    if (rom.system.equals(g.system) && k.equals(OwnedRoms.key(g.system, g.title)))
-                        return g;
-                }
-            }
-        }
+        Game live = k.isEmpty() ? null : winkel.get(k);
+        if (live != null)
+            return live;
         // 2. Persistent Bibliotheek metadata cache (BEFORE stripped m.copies offline snapshots!)
         if (!k.isEmpty() && diskMeta != null && diskMeta.has(k)) {
             Game cached = deserializeMeta(rom, diskMeta.optJSONObject(k));
@@ -436,14 +433,9 @@ final class Library {
                 return fromHist;
         }
         // 4. Fallback to stripped offline catalogue titles (if no richer metadata exists yet)
-        if (!k.isEmpty()) {
-            for (Offline off : m.copies.values()) {
-                for (Game g : off.games) {
-                    if (rom.system.equals(g.system) && k.equals(OwnedRoms.key(g.system, g.title)))
-                        return g;
-                }
-            }
-        }
+        Game bewaard = k.isEmpty() ? null : kopie.get(k);
+        if (bewaard != null)
+            return bewaard;
         Game plain = new Game(rom.displayTitle(), rom.system, "Op opslag");
         plain.file = rom.name;
         plain.bytes = rom.size;
@@ -457,15 +449,27 @@ final class Library {
         Set<String> sysSet = new LinkedHashSet<>();
         Map<String, JSONObject> histMeta = loadHistoryMeta();
         JSONObject diskMeta = getMetaSnapshot();
+        for (OwnedRoms.Entry rom : scanned)
+            sysSet.add(rom.system);
+        Map<String, Game> winkel = new HashMap<>(), kopie = new HashMap<>();
+        List<Game> eerste = new ArrayList<>();
+        for (Catalog.Group grp : m.rows)
+            eerste.add(grp.first());
+        opSleutel(winkel, eerste, sysSet);
+        for (List<Game> feed : m.feeds.values())
+            opSleutel(winkel, feed, sysSet);
+        for (Offline off : m.copies.values())
+            opSleutel(kopie, off.games, sysSet);
+        int hoezen = 0;
         for (OwnedRoms.Entry rom : scanned) {
-            Game resolved = resolveGame(rom, histMeta, diskMeta);
+            Game resolved = resolveGame(rom, winkel, kopie, histMeta, diskMeta);
             String title = resolved != null && !resolved.title.isEmpty()
                     ? Scene.displayTitle(resolved) : rom.displayTitle();
             String src = resolved != null ? resolved.source : "";
-            if (resolved != null && !resolved.picture.isEmpty())
+            // the first pages at once, the others when their row comes into view
+            if (resolved != null && !resolved.picture.isEmpty() && hoezen++ < 40)
                 Media.load(m, resolved);
             allItems.add(new Item(rom, title, resolved, src));
-            sysSet.add(rom.system);
             totalBytes += rom.size;
         }
         availableSystems.addAll(sysSet);
@@ -964,6 +968,9 @@ final class Library {
                 }
             }
             syncSelection(target);
+            int kop = Math.max(0, rows.get(target).child ? target - 1 : target), onder = kop;
+            while (onder + 1 < rows.size() && rows.get(onder + 1).child) onder++;
+            BiebRij.toonGroep(m, dialog, kop, onder);
             return;
         }
         switch (row.actionId) {
@@ -1663,7 +1670,6 @@ final class Library {
                 Papier.etiket(c, null, tekst, x + (cw - b) / 2, voet + 12, 17, Papier.kaart, Papier.inkt, b);
         }
     }
-    /** The first games in the chosen order, each with the thing they are sorted by. */
     /** The games of the list below, in the same order. */
     private List<Item> opPlank() {
         List<Item> l = new ArrayList<>();
@@ -1672,11 +1678,14 @@ final class Library {
                 l.add(r.item);
         return l;
     }
+    /** The first of them on the shelves, each with the thing they are sorted by. */
     private void planken(Canvas c, RectF r, List<Item> spellen) {
         List<Game> dozen = new ArrayList<>();
         List<String> slips = new ArrayList<>();
         for (Item it : spellen.subList(0, Math.min(15, spellen.size()))) {
             Matcher d = DISC.matcher(it.rom.name);
+            if (it.resolved != null && !it.resolved.picture.isEmpty() && Media.get(it.resolved) == null)
+                Media.load(m, it.resolved);
             dozen.add(it.resolved);
             slips.add(d.find() ? "Disc " + d.group(1) : sortMode == 3 ? shortCode(it.rom.system) : sortMode == 2
                     ? it.title.substring(0, Math.min(1, it.title.length())).toUpperCase(Locale.ROOT) : maat(it.rom.size));
