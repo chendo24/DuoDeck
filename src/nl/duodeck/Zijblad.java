@@ -1,0 +1,332 @@
+package nl.duodeck;
+
+import static nl.duodeck.Scene.*;
+
+import android.graphics.*;
+import android.os.SystemClock;
+import android.text.*;
+import android.view.View;
+import android.widget.*;
+
+/**
+ * The left page beside a list on a device with one screen: where you are, what the chosen row does, and
+ * Krabbel on his ruler with the picture of that row. Never shows anything the list already says.
+ */
+final class Zijblad extends View {
+    final Main m;
+    final SoloPage blad;
+    private final float d;
+    private String[] uitleg = {"", ""};
+    private String kop = "", tel = "", pad = "", sleutel = "";
+
+    Zijblad(Main m, SoloPage blad) {
+        super(m);
+        this.m = m;
+        this.blad = blad;
+        d = m.getResources().getDisplayMetrics().density;
+        setFocusable(false);
+        setAccessibilityHeading(true);
+        bind();
+    }
+    void bind() {
+        String[] t = titel(m.currentTitle);
+        kop = t[0];
+        tel = t[1];
+        pad = blad.pad();
+        int n = m.option;
+        ListAdapter a = blad.list.getAdapter();
+        Object o = a == null || n < 0 || n >= a.getCount() ? null : a.getItem(n);
+        String regel = o instanceof String ? (String) o : "";
+        // without a controller no row is chosen yet, so the page itself is explained
+        boolean kies = m.controls.pad;
+        uitleg = uitleg(m, m.currentTitle, kies ? n : -1, kies ? regel : "");
+        String nu = kop + tel + pad + uitleg[0] + uitleg[1] + m.freeSpaceLabel() + night;
+        if (nu.equals(sleutel))
+            return;
+        sleutel = nu;
+        setContentDescription(kop + (uitleg[1].isEmpty() ? "" : ". " + uitleg[1]));
+        invalidate();
+    }
+    /** "Systemen   ·   12" becomes a heading and a count. */
+    static String[] titel(String t) {
+        String[] s = t.replace('\n', ' ').split("   ·   ", 2);
+        return new String[] {s[0].trim(), s.length > 1 ? s[1].trim() : ""};
+    }
+    @Override
+    protected void onDraw(Canvas c) {
+        float px = Papier.px(c), w = getWidth(), h = getHeight(), rug = px * 8;
+        Papier.vel(c, 0, 0, w, h);
+        Papier.spiraal(c, 0, 0, h, rug);
+        c.drawRect(w - px, 0, w, h, fill(Papier.rand));
+        float l = rug + 16 * d, r = w - 14 * d, b = r - l;
+        boolean laag = h < 400 * d, smal = b < 210 * d;
+        long nu = SystemClock.uptimeMillis();
+        boolean leef = Motion.enabled();
+
+        // Krabbel and the picture of the chosen row, on a ruler at the foot of the page
+        float ly = h - (laag ? 30 : 44) * d, vak = 16 * px, k = laag ? vak * 1.5f : vak * 2;
+        Papier.liniaal(c, l, ly, r - px * 2, px * 5);
+        String prent = uitleg[0];
+        float groot = Math.round(Math.min(b * .42f, (laag ? 64 : 112) * d) / vak * 2) / 2f * vak;
+        float px0 = r - groot / 2 - 8 * d;
+        RectF kaart = new RectF(px0 - groot * .62f, ly - groot * 1.16f, px0 + groot * .62f, ly);
+        if (kaart.right > r)
+            kaart.offset(r - kaart.right, 0);
+        Papier.kaart(c, kaart, 6 * d, Papier.kaart, Papier.rand, 0);
+        c.drawRect(kaart.left + px * 2, kaart.bottom - px * 2, kaart.right - px * 2, kaart.bottom - px, fill(Papier.map));
+        icon(c, prent, kaart.centerX(), kaart.centerY(), prent.startsWith("sys:") ? groot * .66f : prent.startsWith("badge:") ? groot * .5f : groot * .78f, Papier.inkt);
+        float kx = l + k * .55f;
+        boolean bezig = m.hasActiveDownload() && "Downloads".equals(kop);
+        String pose = !leef ? "idle" : bezig ? nu / 120 % 2 == 0 ? "runa" : "runb" : nu % 3700 < 150 ? "blink" : "idle";
+        if (kaart.left - kx > k * .4f) {
+            Papier.krabbel(c, pose, kx, ly, k, false);
+            if (leef && isShown())
+                postInvalidateDelayed(bezig ? 120 : nu % 3700 < 150 ? 150 - nu % 3700 : 3700 - nu % 3700);
+        }
+
+        // where you are
+        float y = (laag ? 17 : 24) * d;
+        if (!pad.isEmpty())
+            text(c, pad, l, y, 15 * d, b, Papier.inkt2, bold, false);
+        y = Papier.titel(c, kop, l, y + 14 * d, b, h * .3f, (laag ? 25 : smal ? 27 : 33) * d, 18 * d, 3, 1) + 11 * d;
+        if (!tel.isEmpty()) {
+            Papier.etiket(c, null, tel, l, y + 11 * d, 23 * d, Papier.kaart, Papier.inkt, b);
+            y += 32 * d;
+        }
+
+        // what it does, on a note held by tape
+        float tot = ly - Math.max(kaart.height(), k) - 14 * d;
+        if (!uitleg[1].isEmpty() && tot - y > 44 * d) {
+            y += 9 * d;
+            float maat = (laag || smal ? 15 : 17) * d;
+            StaticLayout blok;
+            do {
+                TextPaint t = new TextPaint(1);
+                t.setTypeface(bold);
+                t.setTextSize(maat);
+                t.setColor(Papier.inkt);
+                blok = StaticLayout.Builder.obtain(uitleg[1], 0, uitleg[1].length(), t, Math.max(1, (int) (b - 26 * d)))
+                               .setIncludePad(false).setLineSpacing(3 * d, 1).build();
+                maat -= d * .5f;
+            } while (blok.getHeight() + 28 * d > tot - y && maat > 13 * d);
+            RectF note = new RectF(l, y, r - px * 2, Math.min(tot, y + blok.getHeight() + 28 * d));
+            Papier.kaart(c, note, 4 * d, Papier.kaart, Papier.rand, 2);
+            Papier.tape(c, note.centerX(), note.top, Math.min(76 * d, b * .4f), 14 * d, -2, Papier.accent);
+            c.save();
+            c.clipRect(note);
+            c.translate(note.left + 13 * d, note.top + 16 * d);
+            blok.draw(c);
+            c.restore();
+            y = note.bottom;
+        }
+        String vrij = m.freeSpaceLabel();
+        if (!vrij.isEmpty() && ("Downloads".equals(kop) || "Bibliotheek".equals(kop)) && tot - y > 32 * d)
+            Papier.etiket(c, "folder", vrij, l, y + 22 * d, 24 * d, Papier.kaart, Papier.inkt, b);
+    }
+
+    /** Picture and explanation for a row (n is -1 when no row is chosen: then for the page itself). */
+    static String[] uitleg(Main m, String titel, int n, String regel) {
+        String actie = regel.split("\n", 2)[0].replace("＋   ", "").replace("★   ", "").replace("☆   ", "").trim();
+        String hoofd = actie.split("   ·   ", 2)[0].trim(), kop = titel(titel)[0];
+        String prent = actie.isEmpty() ? prent(kop) : Sheets.symbol(actie), t = "";
+        if ("grid".equals(prent))
+            prent = prent(kop);
+        String code = Systems.canonical(kop);
+        if (kop.equals("Systemen") || kop.equals("Systeemmappen") || kop.equals("Kies systeem")) {
+            String[] stuk = actie.split("   ·   ");
+            String sys = stuk.length == 0 ? null : Systems.canonical(stuk[stuk.length - 1]);
+            if (sys == null && stuk.length > 0)
+                sys = Systems.canonical(stuk[0]);
+            if (sys != null) {
+                prent = "sys:" + sys;
+                t = kop.equals("Systemen") ? "Map: " + Systems.folder(sys) : Systems.policy(m.prefs, sys);
+            } else
+                t = kop.equals("Systemen") ? "Kies een systeem en zie alleen de spellen daarvan."
+                        : kop.equals("Kies systeem") ? "Voor welk systeem is dit bestand?" : "Geef een systeem een eigen map, of volg de hoofdmap.";
+        } else if (kop.equals("Instellingen")) {
+            String[] tips = {DownloadMethod.summary(DownloadMethod.current(m.prefs)), DownloadMethod.linkedSummary(m.vault), m.activeRomSummary(),
+                    m.prefs.contains("map." + Systems.ROOT) ? m.visibleActiveSystems().size() + " consoles" : "Kies eerst je ROM-map",
+                    (m.dual() ? "Duo" : "Eén scherm") + " · " + Main.THEMES[m.themeIndex()], "DuoShop " + Updates.version(m)};
+            t = n >= 0 && n < tips.length ? tips[n] : "Downloaden, bronnen, je ROM-map en hoe alles eruitziet.";
+        } else if (kop.equals("Downloadmethode"))
+            t = actie.startsWith("Automatisch") ? "Kiest vanzelf de snelste weg: rechtstreeks of via TorBox als het bestand daar al klaarstaat."
+                    : actie.startsWith("Direct") ? "Vier stromen tegelijk die vanzelf hervatten. Je hebt geen account nodig."
+                    : actie.startsWith("TorBox") ? "Haalt het bestand via de TorBox-cloud, met cache en seeders."
+                    : actie.startsWith("Alleen via Wi-Fi") ? "Pauzeert downloads op mobiel internet en gaat verder op Wi-Fi."
+                    : actie.isEmpty() ? "Kies hoe DuoShop spellen ophaalt." : "Zet aan om bij elk spel zelf te kiezen: Direct of TorBox.";
+        else if (kop.equals("Bronnen"))
+            t = actie.startsWith("BlueRoms") ? BlueRoms.PLATFORMS.size() + " consoles, met hoezen en schermafbeeldingen."
+                    : actie.startsWith("HexRom") ? "3DS, Wii, GameCube, PS2, PSP, GBA, N64 en meer."
+                    : actie.startsWith("ConsoleROMs") ? "51 retroconsoles, rechtstreeks als ZIP."
+                    : actie.startsWith("Retrostic") ? Retrostic.PLATFORMS.size() + " retroconsoles, rechtstreeks als ZIP."
+                    : actie.startsWith("PS2 CHD") ? "PlayStation 2 in klein CHD-formaat, meteen speelbaar."
+                    : actie.startsWith("Bron kiezen") ? "DuoShop kiest zelf de beste bron. Zet aan om bij Download zelf te kiezen."
+                    : actie.startsWith("Regio-voorkeur") ? "Welke uitgave voorgaat als er meer zijn: USA, Europa of Japan."
+                    : actie.isEmpty() ? "Hier komen de spellen vandaan. Zet aan wat je wilt gebruiken." : "Vernieuwt alle bronnen die aanstaan.";
+        else if (kop.equals("Sorteren & filteren"))
+            t = actie.startsWith("Verras me") ? "Opent een goed beoordeeld spel dat je nog niet hebt."
+                    : actie.startsWith("Genre") ? "Toon alleen spellen in één genre."
+                    : actie.startsWith("Regio") ? "Toon alleen uitgaven voor USA, Europa of Japan."
+                    : actie.startsWith("Alleen directe") ? "Toon alleen spellen die rechtstreeks te downloaden zijn."
+                    : actie.startsWith("Alleen nog niet") ? "Verbergt spellen die al in je ROM-map staan."
+                    : actie.startsWith("Alle filters") ? "Zet volgorde en filters terug."
+                    : actie.isEmpty() ? "Bepaal wat er op de plank staat en in welke volgorde." : "Zet de plank meteen in deze volgorde.";
+        else if (kop.equals("Back-up & herstel"))
+            t = "Bewaart je favorieten en instellingen. Sleutels en wachtwoorden gaan nooit mee.";
+        else if (kop.equals("Regio-voorkeur") || kop.equals("Regio"))
+            t = "USA draait op 60 Hz. Europa heeft vaker Nederlands of andere Europese talen.";
+        else if (kop.equals("Knoppenindeling"))
+            t = "Zo kloppen de letters op het scherm met de knoppen op je controller.";
+        else if (kop.equals("BlueRoms & catalogus")) {
+            String[] tips = {"Haalt de nieuwste spellen op van BlueRoms.", "Laadt de volgende pagina spellen van BlueRoms.", "No-Intro en Redump vullen extra consoles aan."};
+            t = n >= 0 && n < tips.length ? tips[n] : "De lijst met spellen verversen of aanvullen.";
+        } else if (kop.equals("Updates"))
+            t = n == 0 ? "Controleert versie, SHA-256 en handtekening voor je installeert."
+                    : n == 1 ? "Opent de nieuwste uitgave in je browser."
+                    : n == 2 ? "Alleen nodig als je tegen de limiet van GitHub aanloopt."
+                    : n == 3 ? "Verwijdert je GitHub-token van dit toestel." : "Houd DuoShop bij de tijd.";
+        else if (kop.equals("Geluid en muziek"))
+            t = "Geluidjes bij de knoppen en muziek op de achtergrond.";
+        else if (kop.equals("Thema"))
+            t = n == 0 ? "Licht ruitjespapier met donkere inkt." : n == 1 ? "Zwart papier met lichte inkt." : "Wisselt mee met Android.";
+        else if (kop.equals("Zichtbare platformen")) {
+            if (prent.startsWith("sys:"))
+                t = Systems.follows(m.prefs) ? "Volgt je ES-DE-hoofdmap." : "Jij kiest wat er in de winkel staat.";
+            else if (actie.startsWith("Hoofdmap volgen"))
+                t = Systems.follows(m.prefs) ? "Alleen systemen met een eigen submap in de hoofdmap zijn zichtbaar." : "Je kiest zelf welke consoles zichtbaar zijn.";
+            else if (actie.startsWith("Hoofdmap opnieuw"))
+                t = "Bekijkt opnieuw welke submappen er in je hoofdmap staan.";
+            else if (actie.contains("Mapconflict"))
+                t = "Pas de mapnaam in je hoofdmap aan.";
+            else
+                t = "Kies welke consoles je in de winkel ziet.";
+        } else if (kop.equals("Opslag en uitpakken"))
+            t = n == 0 ? "Een eigen systeemmap gaat altijd voor."
+                    : n == 1 ? "Bepaal welke consoles zichtbaar zijn."
+                    : n == 2 ? "Na het uitpakken ruimt DuoShop de tijdelijke ZIP op."
+                    : n == 4 ? "Bewaar of herstel je favorieten en instellingen." : "Waar je spellen terechtkomen, op het toestel of een SD-kaart.";
+        else if (kop.equals("TorBox")) {
+            String[] tips = {"Controleert je verbinding, abonnement en geldigheid.", "Toon of verberg je eigen TorBox-bibliotheek in de winkel.",
+                    "Laadt de volgende honderd resultaten per soort.", "Je online bestanden blijven gewoon staan."};
+            t = n >= 0 && n < tips.length ? tips[n] : "Je gekoppelde account.";
+        } else if (kop.equals("ZIP")) {
+            String sys = titel(titel)[1];
+            prent = "sys:" + sys;
+            t = Systems.target(m.prefs, sys) + " · " + Systems.folder(sys);
+        } else if (kop.startsWith("Eén bestand") && m.job != null)
+            t = m.job.title + "\n" + Systems.path(m.prefs, m.job.system);
+        else if (kop.equals("Downloads"))
+            t = m.hasActiveDownload() ? "Kies een regel om te pauzeren, te stoppen of iets voor te laten gaan." : "Hier zie je wat er loopt, wacht en klaar is.";
+        else if (kop.equals("Bibliotheek"))
+            t = "Alles wat al in je ROM-map staat.";
+        else if (kop.equals("Ga naar letter"))
+            t = "Spring meteen naar de spellen met deze letter.";
+        else if (kop.equals("Tweede scherm kiezen"))
+            t = "Op dit scherm komt de uitklappagina van je spel.";
+        else if (m.modeDialog != null && m.modeDialog == m.current)
+            t = n == 0 ? "Eén scherm toont alles naast elkaar. Duo gebruikt je tweede scherm erbij." : n == 1 ? "Raster toont grote hoezen. Rij toont een lijst met meer gegevens."
+                    : "Kies schermen, weergave, thema en knoppen.";
+        else if (code != null) {
+            prent = "sys:" + code;
+            t = actie.startsWith("Eigen ROM-map") ? "Een eigen map gaat voor op de hoofdmap."
+                    : actie.startsWith("Eigen map los") ? "Opgeslagen spellen blijven op hun plek." : Systems.policy(m.prefs, code);
+        }
+        if (t.isEmpty() && !hoofd.isEmpty() && n >= 0 && regel.contains("\n"))
+            t = "";
+        return new String[] {prent, t};
+    }
+    /** The picture that belongs to a page as a whole. */
+    static String prent(String kop) {
+        switch (kop) {
+            case "Instellingen":
+                return "gear";
+            case "Downloads":
+            case "Downloadmethode":
+                return "download";
+            case "Bibliotheek":
+                return "library";
+            case "Systemen":
+            case "Systeemmappen":
+            case "Kies systeem":
+            case "Kies basissysteem":
+            case "Zichtbare platformen":
+            case "Knoppenindeling":
+                return "pad";
+            case "Sorteren & filteren":
+            case "Ga naar letter":
+                return "list";
+            case "Kies bestand":
+            case "Kies bron":
+            case "Versies":
+            case "Eén bestand kiezen":
+                return "download";
+            case "Map & opties":
+            case "Opslag en uitpakken":
+            case "ZIP":
+            case "Back-up & herstel":
+                return "folder";
+            case "Bronnen":
+                return "link";
+            case "Updates":
+            case "BlueRoms & catalogus":
+            case "Meer laden":
+                return "refresh";
+            case "Geluid en muziek":
+                return "sound";
+            case "Thema":
+                return "moon";
+            case "TorBox":
+                return "box";
+            default:
+                String code = Systems.canonical(kop);
+                if (code != null)
+                    return "sys:" + code;
+                String s = Sheets.symbol(kop);
+                return "grid".equals(s) ? "menu" : s;
+        }
+    }
+
+    /** The heading above a list: a folder tab with a picture, and the path you came along. */
+    static final class Kop extends View {
+        final Main m;
+        final SoloPage blad;
+        private final float d;
+        Kop(Main m, SoloPage blad) {
+            super(m);
+            this.m = m;
+            this.blad = blad;
+            d = m.getResources().getDisplayMetrics().density;
+            setFocusable(false);
+            setAccessibilityHeading(true);
+            setContentDescription(m.currentTitle);
+        }
+        @Override
+        protected void onDraw(Canvas c) {
+            float px = Papier.px(c), w = getWidth(), h = getHeight(), kant = blad.marge, onder = h - px * 2;
+            boolean laag = h < 70 * d;
+            String[] t = titel(m.currentTitle);
+            float ty = laag ? 7 * d : 32 * d, th = onder - ty, ic = 16 * px * (16 * px < 23 * d ? 1 : .75f);
+            float maat = Math.min((laag ? 25 : 29) * d, th * .74f), max = w - kant * 2 - ic - 34 * d;
+            while (maat > 17 * d && Spelblad.breed(t[0], maat, display) > max)
+                maat -= d;
+            float tw = Math.min(max, Spelblad.breed(t[0], maat, display) + 4), r = kant + ic + 32 * d + tw;
+            String pad = blad.pad();
+            if (!laag)
+                text(c, pad, kant, 18 * d, 15 * d, w - kant * 2, Papier.inkt2, bold, false);
+            else if (r + 60 * d < w - kant)
+                text(c, pad, r + 12 * d, ty + th / 2, 15 * d, w - kant - r - 12 * d, Papier.inkt2, bold, false);
+            // the tab stands on the ink line
+            c.save();
+            c.clipRect(0, 0, w, onder);
+            RectF tab = new RectF(kant, ty, r, onder + 12 * d);
+            Papier.vlak(c, tab, 9 * d, Papier.strook);
+            c.drawRect(kant, ty + px * 4, kant + px * 2, onder, fill(Papier.accent));
+            c.restore();
+            icon(c, prent(t[0]), kant + 13 * d + ic / 2, ty + th / 2, ic, Papier.strookTekst);
+            text(c, t[0], kant + 21 * d + ic, ty + th / 2, maat, tw, Papier.strookTekst, display, false);
+            if (!t[1].isEmpty() && r + 40 * d < w - kant && !laag)
+                Papier.etiket(c, null, t[1], r + 10 * d, ty + th / 2, 24 * d, Papier.kaart, Papier.inkt, w - kant - r - 10 * d);
+            c.drawRect(0, onder, w, h, fill(Papier.strook));
+        }
+    }
+}

@@ -54,8 +54,7 @@ final class Remote extends FrameLayout {
     int storeSlot = 0; // 0 = Hero CTA, 1 = Favoriet, 2 = Bronnen/Spelinfo, 3 = Map & opties
     int storeBackingRow = -1;
     LinearLayout storeBody;
-    View heroCard;
-    final View[] bentoCards = new View[3];
+    Spelblad.Dek werkblad;
 
     static final class ChoiceHolder {
         final LinearLayout root;
@@ -238,22 +237,15 @@ final class Remote extends FrameLayout {
                 && !"Kies bestand".equals(m.currentTitle) && !"Kies bron".equals(m.currentTitle);
 
         if (isStore || isGameInfo) {
-            // Visible, clickable dynamic controller shortcut pill ([X] Foto's / [Y] Foto's) right in the header!
-            mediaPill = label(m.controls.mediaLabel() + "  Foto's",
-                    night ? WHITE : SEA, 11.5f);
-            mediaPill.setPadding(dp(9), dp(2), dp(9), dp(2));
-            Papier.Blad mpBg = round(night ? 0xff2b161c : 0xffffeef0, 10);
-            mpBg.setStroke(dp(1), night ? 0xff6b2633 : 0xfff3aeb6);
-            mediaPill.setBackground(mpBg);
-            mediaPill.setSoundEffectsEnabled(false);
-            Motion.pressable(mediaPill, .94f);
+            // Foto's with the key that opens them, right in the header
+            mediaPill = new Spelblad.Fotoknop(context, m);
             mediaPill.setOnClickListener(v -> {
                 if (isGameInfo && m.gameInfoMgr != null)
                     m.gameInfoMgr.openLightbox();
                 else
                     MediaLightbox.openForGame(m, m.currentGame);
             });
-            headerBar.addView(mediaPill, -2, dp(24));
+            headerBar.addView(mediaPill, -2, dp(28));
         }
 
         if (isGameInfo) {
@@ -265,13 +257,23 @@ final class Remote extends FrameLayout {
             position = Math.max(0, Math.min(list.getCount() - 1, Math.max(m.option, list.getSelectedItemPosition())));
             storeBackingRow = position;
             storeSlot = position == 0 && m.store.lastDuoSlot == 2 ? 2 : listRowToStoreSlot(position);
-            header.setText("Winkel   ›   " + Systems.label(m.currentGame.system));
+            // the console stands on the pop-up page above, so this path only tells where you are
+            header.setText(m.nav.trail(m.nav.page, true));
             storeBody = new LinearLayout(context);
             storeBody.setOrientation(LinearLayout.VERTICAL);
             storeBody.setGravity(Gravity.CENTER_VERTICAL);
-            storeBody.setPadding(dp(2), dp(2), dp(2), dp(4));
+            storeBody.setPadding(0, 0, 0, dp(6));
             box.addView(storeBody, new LinearLayout.LayoutParams(-1, 0, 1));
             rebuildStoreDeck();
+            if (Spelblad.nieuw(m)) {
+                // the page turns inside its own screen; everything on it already works
+                Spelblad.slaOm(storeBody);
+                post(() -> {
+                    animate().cancel();
+                    setAlpha(1);
+                    setTranslationY(0);
+                });
+            }
             selection = new AdapterView.OnItemSelectedListener() {
                 public void onNothingSelected(AdapterView<?> v) {
                 }
@@ -742,6 +744,7 @@ final class Remote extends FrameLayout {
         if (!valid() || m == null || m.store == null)
             return;
         Store st = m.store;
+        Spelblad.duw(slot);
         if (slot == 0) {
             m.playSfx(SoundEngine.SELECT);
             ListView list = dialog.getListView();
@@ -767,241 +770,14 @@ final class Remote extends FrameLayout {
         Main m = Main.live;
         if (!storeDeck || storeBody == null || m == null || m.store == null || m.currentGame == null)
             return;
-        Context ctx = getContext();
-        Store st = m.store;
-        Catalog.Game g = m.currentGame;
-        storeBody.removeAllViews();
-
-        // 1. HERO ACTION CARD (Full-width elevated Crimson/Emerald CTA or Live Progress)
-        BackgroundRunner.Active bgAct = BackgroundRunner.active;
-        Transfer.Task t = Transfer.current;
-        boolean bgMatch = bgAct != null && st.base.key().equals(bgAct.entry.key);
-        boolean isProgress = st.assigned() && (t != null || bgMatch);
-        String btnText = st.button();
-        boolean isSaved = !isProgress && "Opgeslagen".equals(btnText);
-        boolean isDownload = !isProgress && !isSaved && ("Download".equals(btnText)
-                || "Inloggen & Download".equals(btnText) || "In wachtrij zetten".equals(btnText)
-                || "Probeer opnieuw".equals(btnText));
-        boolean heroHot = storeSlot == 0 && buttonFocus < 0;
-
-        LinearLayout hero = new LinearLayout(ctx);
-        hero.setOrientation(LinearLayout.VERTICAL);
-        hero.setPadding(dp(14), dp(10), dp(14), dp(10));
-        int heroBg = isProgress ? surface : isSaved ? OK : isDownload ? SEA : (night ? 0xff1b2438 : surface);
-        boolean solidHero = isSaved || isDownload;
-        if (heroHot)
-            hero.setBackground(focusFrame(heroBg, 15,
-                    night ? WHITE : (solidHero ? 0xff0f172a : SEA),
-                    night ? 0xff0c111d : WHITE));
-        else {
-            Papier.Blad heroShape = round(heroBg, 15);
-            heroShape.setStroke(dp(1), solidHero ? heroBg : border);
-            hero.setBackground(heroShape);
-        }
-        hero.setSoundEffectsEnabled(false);
-        Motion.pressable(hero, .97f);
-        hero.setOnClickListener(v -> {
-            syncStoreSelection(0);
-            activateStoreSlot(0);
-        });
-
-        LinearLayout heroTop = new LinearLayout(ctx);
-        heroTop.setOrientation(LinearLayout.HORIZONTAL);
-        heroTop.setGravity(Gravity.CENTER_VERTICAL);
-
-        View heroIcon = new View(ctx) {
-            protected void onDraw(Canvas c) {
-                float s = getWidth(), mid = s / 2f;
-                Papier.vlak(c, 0, 0, s, s, s * .30f, s * .30f,
-                        fill(solidHero ? 0x33000000 : Sheets.tone(isProgress ? "download" : Sheets.symbol(btnText))));
-                icon(c, isProgress ? "download" : isSaved ? "check" : Sheets.symbol(btnText),
-                        mid, mid, s * .56f, WHITE);
-            }
-        };
-        heroTop.addView(heroIcon, dp(38), dp(38));
-
-        LinearLayout heroCopy = new LinearLayout(ctx);
-        heroCopy.setOrientation(LinearLayout.VERTICAL);
-        heroCopy.setPadding(dp(12), 0, dp(8), 0);
-        String headline = isProgress
-                ? (bgMatch ? bgAct.summary() : t.summaryLine())
-                : isSaved ? "Al in je ROM-map" : btnText;
-        TextView heroTitle = label(headline, solidHero ? WHITE : ink, 17);
-        heroTitle.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        heroTitle.setSingleLine(true);
-        heroTitle.setEllipsize(TextUtils.TruncateAt.END);
-        heroCopy.addView(heroTitle, -1, -2);
-
-        String subLine = isProgress
-                ? (bgMatch ? (!bgAct.fileName.isEmpty() ? bgAct.fileName : bgAct.entry.title)
-                        : t.file.name)
-                : st.downloadSubtitle().replace("\n", "  ·  ");
-        TextView heroSub = label(subLine, solidHero ? 0xe6ffffff : soft, 11.5f);
-        heroSub.setTypeface(body);
-        heroSub.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        heroSub.setSingleLine(true);
-        heroSub.setEllipsize(TextUtils.TruncateAt.END);
-        heroSub.setPadding(0, dp(1.5f), 0, 0);
-        heroCopy.addView(heroSub, -1, -2);
-        heroTop.addView(heroCopy, new LinearLayout.LayoutParams(0, -2, 1));
-
-        if (isProgress) {
-            TextView stop = label("Stoppen", WHITE, 12.5f);
-            stop.setBackground(round(SEA, 11));
-            stop.setPadding(dp(10), dp(5), dp(10), dp(5));
-            heroTop.addView(stop, -2, -2);
-        } else if (g.bytes > 0) {
-            String sz = Main.size(g.bytes).replaceFirst("^[\\s·]+", "");
-            TextView szPill = label(sz, solidHero ? WHITE : ink, 12.5f);
-            szPill.setBackground(round(solidHero ? 0x33000000 : Scene.button, 11));
-            szPill.setPadding(dp(10), dp(4), dp(10), dp(4));
-            heroTop.addView(szPill, -2, -2);
-        }
-        hero.addView(heroTop, -1, -2);
-
-        if (isProgress) {
-            Downloads.SmoothBar pb = new Downloads.SmoothBar(ctx);
-            pb.update(bgMatch ? bgAct.progress : t.progress, bgMatch && bgAct.indeterminate());
-            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, dp(7));
-            plp.topMargin = dp(8);
-            hero.addView(pb, plp);
-        }
-        heroCard = hero;
-        LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(-1, -2);
-        heroLp.bottomMargin = dp(8);
-        storeBody.addView(hero, heroLp);
-
-        // 2. 3-TILE HORIZONTAL BENTO ACTION GRID (proportional weight=1 so it ALWAYS fits cleanly!)
-        LinearLayout bento = new LinearLayout(ctx);
-        bento.setOrientation(LinearLayout.HORIZONTAL);
-        boolean starred = m.stars.contains(st.base.key());
-        String favHint = m.controls.favLabel() + " · " + (starred ? "Bewaard ♥" : "Bewaar");
-        String[][] tiles = {
-            {starred ? "liked" : "heart", starred ? "In favorieten" : "Favoriet", favHint},
-            {st.offers.size() > 1 ? "search" : "photo",
-                    st.offers.size() > 1 ? "Bronnen · " + st.offers.size() : "Spelinfo",
-                    st.offers.size() > 1 ? "Kies bron" : "Foto's & info"},
-            {"folder", "Map & opties", Systems.folder(g.system)}
-        };
-        for (int i = 0; i < 3; i++) {
-            final int slotIdx = i + 1;
-            boolean hot = storeSlot == slotIdx && buttonFocus < 0;
-            String iconKey = tiles[i][0];
-            int accentCol = i == 0 ? 0xffe11d48 : i == 1 ? 0xff2563eb : 0xffd97706;
-
-            LinearLayout tile = new LinearLayout(ctx);
-            tile.setOrientation(LinearLayout.VERTICAL);
-            tile.setGravity(Gravity.CENTER);
-            tile.setPadding(dp(6), dp(8), dp(6), dp(8));
-            int tileBg = hot ? (night ? 0xff2b161c : 0xfffff1f2)
-                    : (i == 0 && starred ? (night ? 0xff24131c : 0xfffff5f7) : surface);
-            if (hot)
-                tile.setBackground(focusFrame(tileBg, 14,
-                        night ? WHITE : SEA,
-                        night ? 0xff0c111d : WHITE));
-            else {
-                Papier.Blad shape = round(tileBg, 14);
-                shape.setStroke(dp(1), i == 0 && starred ? 0xfff43f5e : border);
-                tile.setBackground(shape);
-            }
-
-            View med = new View(ctx) {
-                protected void onDraw(Canvas c) {
-                    float s = getWidth(), mid = s / 2f;
-                    boolean fillHeart = iconKey.equals("liked");
-                    int bgC = fillHeart ? 0xffe11d48
-                            : iconKey.equals("heart") ? (night ? 0xff26324b : 0xffeae4d8) : accentCol;
-                    Papier.vlak(c, 0, 0, s, s, s * .34f, s * .34f, fill(bgC));
-                    icon(c, iconKey, mid, mid, s * .56f,
-                            iconKey.equals("heart") ? (night ? WHITE : 0xffe11d48) : WHITE);
-                }
-            };
-            tile.addView(med, dp(34), dp(34));
-
-            TextView tLabel = label(tiles[i][1], hot ? (night ? WHITE : SEA) : ink, 13);
-            tLabel.setSingleLine(true);
-            tLabel.setEllipsize(TextUtils.TruncateAt.END);
-            tLabel.setPadding(0, dp(5), 0, dp(1));
-            tile.addView(tLabel, -1, -2);
-
-            TextView tSub = label(tiles[i][2], soft, 10.5f);
-            tSub.setTypeface(body);
-            tSub.setSingleLine(true);
-            tSub.setEllipsize(TextUtils.TruncateAt.END);
-            tile.addView(tSub, -1, -2);
-
-            tile.setSoundEffectsEnabled(false);
-            Motion.pressable(tile, .95f);
-            tile.setOnClickListener(v -> {
-                syncStoreSelection(slotIdx);
-                activateStoreSlot(slotIdx);
+        if (werkblad == null) {
+            werkblad = new Spelblad.Dek(getContext(), m, slot -> {
+                syncStoreSelection(slot);
+                activateStoreSlot(slot);
             });
-            bentoCards[i] = tile;
-            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, -1, 1);
-            if (i > 0)
-                tlp.leftMargin = dp(8);
-            bento.addView(tile, tlp);
+            storeBody.addView(werkblad, new LinearLayout.LayoutParams(-1, 0, 1));
         }
-        LinearLayout.LayoutParams bentoLp = new LinearLayout.LayoutParams(-1, 0, 1);
-        bentoLp.bottomMargin = dp(8);
-        storeBody.addView(bento, bentoLp);
-
-        // 3. COMPACT ACTION STRIP — render storage warning AND any missing setup chips (never hide setup behind warning!)
-        boolean linked = !DownloadMethod.needsAccount(
-                DownloadMethod.current(m.prefs), st.selected != null ? st.selected : g, m.vault);
-        boolean hasFolder = m.prefs.contains("map." + g.system) || m.prefs.contains("map." + Systems.ROOT);
-        String spaceWarn = m.storageWarning(g);
-        if (!spaceWarn.isEmpty()) {
-            TextView warnChip = label("⚠ " + spaceWarn,
-                    night ? 0xfffcd34d : 0xff92400e, 11f);
-            warnChip.setBackground(round(night ? 0xff352812 : 0xfffef3c7, 10));
-            warnChip.setSingleLine(true);
-            warnChip.setEllipsize(TextUtils.TruncateAt.END);
-            warnChip.setPadding(dp(8), 0, dp(8), 0);
-            LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-1, dp(26));
-            if (!linked || !hasFolder)
-                wlp.bottomMargin = dp(5);
-            storeBody.addView(warnChip, wlp);
-        }
-        if (!linked || !hasFolder) {
-            LinearLayout strip = new LinearLayout(ctx);
-            strip.setOrientation(LinearLayout.HORIZONTAL);
-            if (!linked) {
-                TextView tbChip = label("TorBox koppelen ›",
-                        night ? 0xffc4b5fd : 0xff5b47c5, 11.5f);
-                tbChip.setBackground(round(night ? 0xff221c3a : 0xffede9fe, 11));
-                tbChip.setSingleLine(true);
-                tbChip.setEllipsize(TextUtils.TruncateAt.END);
-                tbChip.setPadding(dp(8), 0, dp(8), 0);
-                tbChip.setSoundEffectsEnabled(false);
-                Motion.pressable(tbChip, .96f);
-                tbChip.setOnClickListener(v -> {
-                    m.playSfx(SoundEngine.OPEN);
-                    m.account();
-                });
-                strip.addView(tbChip, new LinearLayout.LayoutParams(0, dp(30), 1));
-            }
-            if (!hasFolder) {
-                TextView mapChip = label("ROM-map kiezen ›",
-                        night ? 0xfffcd34d : 0xff92400e, 11.5f);
-                mapChip.setBackground(round(night ? 0xff352812 : 0xfffef3c7, 11));
-                mapChip.setSingleLine(true);
-                mapChip.setEllipsize(TextUtils.TruncateAt.END);
-                mapChip.setPadding(dp(8), 0, dp(8), 0);
-                mapChip.setSoundEffectsEnabled(false);
-                Motion.pressable(mapChip, .96f);
-                mapChip.setOnClickListener(v -> {
-                    m.playSfx(SoundEngine.OPEN);
-                    m.folderGuide(null);
-                });
-                LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, dp(30), 1);
-                if (!linked)
-                    mlp.leftMargin = dp(8);
-                strip.addView(mapChip, mlp);
-            }
-            storeBody.addView(strip, new LinearLayout.LayoutParams(-1, -2));
-        }
-        Motion.noFocusHighlight(storeBody);
+        werkblad.zet(storeSlot, buttonFocus < 0);
     }
 
     // -------------------------------------------------------------------------

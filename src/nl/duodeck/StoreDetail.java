@@ -2,15 +2,20 @@ package nl.duodeck;
 import static nl.duodeck.Catalog.Game;
 import static nl.duodeck.Scene.*;
 
-import android.app.AlertDialog;
 import android.graphics.*;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.*;
 import android.widget.*;
 import java.util.*;
 
-/** Rich scrollable Nintendo eShop / Play Store showcase footer for SoloPage game pages. */
+/**
+ * The rest of a game page on one screen, below the actions: photos taped to the paper, what is known
+ * about this copy, and more games on a shelf. Title, year, genre, size, region and score stand on the
+ * pop-up page already and are not repeated here.
+ */
 final class StoreDetail extends LinearLayout {
+    private static final int[] TAPE = {0, Papier.GOUD, 0xff7fc8ff, Papier.GOED};
     final Main m;
     final Sheets ui;
     String signature = "";
@@ -20,21 +25,13 @@ final class StoreDetail extends LinearLayout {
         m = owner;
         ui = owner.sheets;
         setOrientation(VERTICAL);
-        setPadding(0, ui.dp(10), 0, ui.dp(18));
+        setPadding(0, ui.dp(4), 0, ui.dp(12));
+        setClipChildren(false);
         bind();
     }
 
     private int dp(float v) {
         return ui.dp(v);
-    }
-
-    private ViewOutlineProvider roundOutline(float radiusDp) {
-        return new ViewOutlineProvider() {
-            @Override
-            public void getOutline(View view, Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(radiusDp));
-            }
-        };
     }
 
     void resetSignature() {
@@ -55,13 +52,10 @@ final class StoreDetail extends LinearLayout {
         String zip = Systems.keep(m.prefs, g.system) ? arcKind + " bewaren" : arcKind + " uitpakken";
         boolean loading = g.blue != null && !g.offline && d == null;
 
-        String spaceWarn = m.storageWarning(g);
-        String nextSig = night + "|" + g.key() + "|" + (d != null) + "|" + loading + "|"
-                + g.bytes + "|" + g.region + "|"
+        String nextSig = night + "|" + Papier.accent + "|" + g.key() + "|" + (d != null) + "|" + loading + "|"
                 + g.language + "|" + g.file + "|" + g.author + "|" + linked + "|" + dest + "|" + zip
-                + "|" + spaceWarn
                 + "|" + (m.store != null ? m.store.offers.size() : 0)
-                + "|" + m.controls.pad + "|" + m.controls.xboxLayout() + "|"
+                + "|" + m.controls.pad + "|"
                 + DownloadMethod.current(m.prefs)
                 + "|" + (d == null ? 0 : d.screenshots.size() + d.covers.size() * 10 + d.related.size() * 100);
         if (nextSig.equals(signature)) {
@@ -71,229 +65,84 @@ final class StoreDetail extends LinearLayout {
         signature = nextSig;
         removeAllViews();
 
-        // 0. Pre-download storage warning banner ONLY when free space is tight
-        if (!spaceWarn.isEmpty()) {
-            LinearLayout warnCard = ui.line(false);
-            warnCard.setGravity(Gravity.CENTER_VERTICAL);
-            warnCard.setBackground(ui.shape(night ? 0xff3a2612 : 0xfffef3c7, 14, night ? 0xffb45309 : GOLD));
-            warnCard.setPadding(dp(12), dp(9), dp(12), dp(9));
-            TextView wTxt = ui.label("⚠  " + spaceWarn, bold, 12, night ? 0xfffcd34d : 0xff92400e);
-            wTxt.setMaxLines(2);
-            warnCard.addView(wTxt, new LayoutParams(0, -2, 1));
-            addSection(warnCard, 10);
-        }
+        // 1. What is still on its way
+        if (loading)
+            addSection(new Laadstrook(), -1, dp(46), 10);
 
-        // 1. Subtle loading pill while BlueRoms /game/ metadata loads
-        if (loading) {
-            LinearLayout loadCard = ui.line(false);
-            loadCard.setGravity(Gravity.CENTER_VERTICAL);
-            loadCard.setBackground(ui.shape(surface, 16, border));
-            loadCard.setPadding(dp(14), dp(10), dp(14), dp(10));
-            ProgressBar pb = new ProgressBar(m);
-            pb.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(tint));
-            loadCard.addView(pb, dp(18), dp(18));
-            TextView txt = ui.label("Spelgegevens en schermafbeeldingen laden…", bold, 12, soft);
-            txt.setPadding(dp(10), 0, 0, 0);
-            loadCard.addView(txt, new LayoutParams(0, -2, 1));
-            addSection(loadCard, 8);
-        }
-
-        // 2. 4-Column Store Highlights Strip
-        List<String[]> stats = new ArrayList<>();
-        String rawScore = g.blue != null
-                ? (d != null && !d.score.isEmpty() ? d.score : g.blue.score) : "";
-        String score = formatBadgeScore(rawScore);
-        if (!score.isEmpty())
-            stats.add(new String[] {score, "Score", "gold"});
-        String sizeLabel = Main.size(g.bytes).replaceFirst("^[\\s·]+", "");
-        if (!sizeLabel.isEmpty())
-            stats.add(new String[] {sizeLabel, "Grootte", ""});
-        if (!g.region.equals("—") && !g.region.isEmpty())
-            stats.add(new String[] {g.region, "Regio", ""});
-        else
-            stats.add(new String[] {shortCode(g.system), "Platform", ""});
-        String rawDate = d != null && !d.date.isEmpty() ? d.date : g.blue != null ? g.blue.date : "";
-        if (rawDate.length() >= 4)
-            stats.add(new String[] {rawDate.substring(0, 4), "Jaar", ""});
-        else if (!g.file.isEmpty() && g.file.contains("."))
-            stats.add(new String[] {Systems.ext(g.file).toUpperCase(Locale.ROOT), "Formaat", ""});
-
-        if (stats.size() >= 2) {
-            LinearLayout strip = ui.line(false);
-            strip.setBackground(ui.shape(surface, 14, border));
-            strip.setPadding(dp(6), dp(12), dp(6), dp(12));
-            for (int i = 0; i < stats.size(); i++) {
-                if (i > 0) {
-                    View div = new View(m);
-                    div.setBackgroundColor(border);
-                    strip.addView(div, new LayoutParams(dp(1), dp(30)));
-                }
-                String[] st = stats.get(i);
-                LinearLayout col = ui.line(true);
-                col.setGravity(Gravity.CENTER);
-                boolean isGold = "gold".equals(st[2]);
-                boolean isSize = "Grootte".equals(st[1]);
-                TextView val = ui.label(isGold ? "★ " + st[0] : st[0],
-                        black, 14,
-                        isGold ? (night ? 0xfffcd34d : 0xffb45309) : ink);
-                val.setGravity(Gravity.CENTER);
-                val.setSingleLine(true);
-                val.setEllipsize(TextUtils.TruncateAt.END);
-                col.addView(val, -1, -2);
-                TextView lbl = ui.label(st[1], bold, 11, soft);
-                lbl.setGravity(Gravity.CENTER);
-                lbl.setPadding(0, dp(3), 0, 0);
-                col.addView(lbl, -1, -2);
-                strip.addView(col, new LayoutParams(0, -2, 1));
-            }
-            addSection(strip, 16);
-        }
-
-        // 3. Schermafbeeldingen Carousel (falls back to extra covers if no screenshots exist)
+        // 2. Photos, taped to the page (extra covers when there are no screenshots)
         List<String> gallery = new ArrayList<>();
-        final String galleryTitle = d != null && !d.screenshots.isEmpty() ? "Schermafbeeldingen"
-                : "Hoezen";
+        final String galleryTitle = d != null && !d.screenshots.isEmpty() ? "Schermafbeeldingen" : "Hoezen";
         if (d != null && !d.screenshots.isEmpty())
             gallery.addAll(d.screenshots);
         else if (d != null && d.covers.size() > 1)
             gallery.addAll(d.covers);
         if (!gallery.isEmpty()) {
-            String galBadge = m.controls.pad
-                    ? gallery.size() + "  ·  " + m.controls.mediaLabel() + " Volledig scherm"
-                    : String.valueOf(gallery.size());
-            addHeading(galleryTitle, galBadge);
-            HorizontalScrollView hs = new Motion.FadingHScroll(m, 0, 28f);
-            hs.setHorizontalScrollBarEnabled(false);
-            hs.setHorizontalFadingEdgeEnabled(false);
-            hs.setClipToPadding(false);
-            hs.setPadding(0, dp(2), 0, dp(4));
-            hs.setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
-            LinearLayout row = ui.line(false);
-            row.setPadding(dp(2), 0, dp(20), 0);
-            int cardW = dp(200), cardH = dp(136);
+            addHeading(galleryTitle, String.valueOf(gallery.size()));
+            LinearLayout row = strip(12);
             for (int i = 0; i < gallery.size(); i++) {
-                final String url = gallery.get(i);
                 final int idx = i;
-                FrameLayout frame = new FrameLayout(m);
-                frame.setBackground(ui.shape(mix(0xff0d1322, accent(g), .26f), 14, border));
-                frame.setOutlineProvider(roundOutline(14));
-                frame.setClipToOutline(true);
-                frame.setElevation(dp(3));
-                // Uncropped full-frame retro screenshot over dark blurred ambient backdrop (never slices 4:3 titles!)
-                View shotView = new View(m) {
-                    @Override
-                    protected void onDraw(Canvas c) {
-                        float vw = getWidth(), vh = getHeight();
-                        RectF box = new RectF(0, 0, vw, vh);
-                        Bitmap bmp = Media.getUrl(url);
-                        if (bmp != null) {
-                            Bitmap amb = Media.ambientUrl(url);
-                            if (amb != null) {
-                                Paint ap = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-                                ap.setAlpha(155);
-                                c.drawBitmap(amb, null, fillCrop(amb, box), ap);
-                                c.drawRect(box, fill(0x66080c16));
-                            }
-                            Paint ip = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-                            int al = Media.alphaUrl(url);
-                            if (al < 255) {
-                                ip.setAlpha(al);
-                                if (Motion.enabled())
-                                    postInvalidateOnAnimation();
-                            }
-                            c.drawBitmap(bmp, null, fit(bmp, box), ip);
-                        } else if (Media.loadingUrl(url)) {
-                            shimmer(c, box);
-                            if (Motion.enabled())
-                                postInvalidateOnAnimation();
-                        }
-                    }
-                };
-                shotView.setTag("img:" + url);
-                if (Media.getUrl(url) == null)
-                    Media.loadUrl(m, url, () -> updateImageTag(url));
-                frame.addView(shotView, new FrameLayout.LayoutParams(-1, -1));
-                View rim = new View(m);
-                rim.setBackground(ui.shape(0x00000000, 14, night ? 0x33ffffff : 0x260f172a));
-                frame.addView(rim, new FrameLayout.LayoutParams(-1, -1));
-                frame.setContentDescription(galleryTitle + " " + (i + 1) + " van " + gallery.size());
-                frame.setSoundEffectsEnabled(false);
-                Motion.pressable(frame, .96f);
-                frame.setOnClickListener(v -> lightbox(gallery, idx, galleryTitle));
-                LayoutParams fp = new LayoutParams(cardW, cardH);
+                Polaroid foto = new Polaroid(gallery.get(i), i);
+                foto.setContentDescription(galleryTitle + " " + (i + 1) + " van " + gallery.size());
+                foto.setOnClickListener(v -> lightbox(gallery, idx, galleryTitle));
+                LayoutParams fp = new LayoutParams(dp(186), dp(148));
                 if (i > 0)
-                    fp.leftMargin = dp(10);
-                row.addView(frame, fp);
+                    fp.leftMargin = dp(6);
+                row.addView(foto, fp);
             }
-            hs.addView(row, new ViewGroup.LayoutParams(-2, -2));
-            addSection(hs, 16);
         }
 
-        // 3b. Clean 2-button Store Quick-Actions Strip (favorite lives once in the top-right hero corner!)
+        // 3. Paper buttons for what is not a row above
         if (m.store != null) {
-            LinearLayout qa = ui.line(false);
-            String firstLabel = m.store.offers.size() > 1 ? "Bronnen · " + m.store.offers.size() : "Spelgegevens";
-            String[] qaLabels = {firstLabel, "Map & opties"};
-            Runnable[] qaRuns = {
-                () -> {
-                    if (m.store != null)
-                        m.store.sourcesSheet();
-                },
-                () -> {
-                    if (m.store != null)
-                        m.store.info();
+            LinearLayout qa = new LinearLayout(m);
+            Spelblad.Knop info = new Spelblad.Knop(m, 12);
+            info.tegel("info", "Spelinfo", "Foto's & info", "", false);
+            info.setOnClickListener(v -> {
+                if (m.store != null) {
+                    m.playSfx(SoundEngine.OPEN);
+                    m.store.infoDetails();
                 }
-            };
-            for (int i = 0; i < 2; i++) {
-                TextView btn = ui.label(qaLabels[i], black, 13, ink);
-                btn.setGravity(Gravity.CENTER);
-                btn.setMinHeight(dp(48));
-                btn.setMinimumHeight(dp(48));
-                btn.setBackground(ui.shape(surface, 14, border));
-                btn.setPadding(dp(12), 0, dp(12), 0);
-                btn.setSingleLine(true);
-                btn.setEllipsize(TextUtils.TruncateAt.END);
-                final int which = i;
-                btn.setSoundEffectsEnabled(false);
-                Motion.pressable(btn, .95f);
-                btn.setOnClickListener(v -> qaRuns[which].run());
-                LayoutParams qp = new LayoutParams(0, -2, 1);
-                if (i > 0)
-                    qp.leftMargin = dp(10);
-                qa.addView(btn, qp);
+            });
+            qa.addView(info, new LayoutParams(0, -1, 1));
+            if (!m.controls.pad) {
+                Spelblad.Knop map = new Spelblad.Knop(m, 13);
+                map.tegel("folder", "Map & opties", Systems.folder(g.system), "", false);
+                map.setOnClickListener(v -> {
+                    if (m.store != null) {
+                        m.playSfx(SoundEngine.OPEN);
+                        m.store.info();
+                    }
+                });
+                LayoutParams mp = new LayoutParams(0, -1, 1);
+                mp.leftMargin = dp(10);
+                qa.addView(map, mp);
             }
-            addSection(qa, 16);
+            addSection(qa, -1, dp(62), 18);
         }
 
-        // 4. Over dit spel & Spelgegevens Card
+        // 4. Over dit spel
         addHeading("Over dit spel", null);
-
         LinearLayout specs = ui.line(true);
-        specs.setBackground(ui.shape(surface, 14, border));
-        specs.setPadding(dp(14), dp(4), dp(14), dp(4));
+        specs.setBackground(new Papier.Blad(Papier.kaart, Papier.rand, dp(6), 1));
+        specs.setPadding(dp(15), dp(5), dp(17), dp(8));
         int[] rowCount = {0};
-        specRow(specs, rowCount, "Platform", Systems.label(g.system), ink, null);
-        if (d != null && !d.genre.isEmpty())
-            specRow(specs, rowCount, "Genre", d.genre, ink, null);
         String dev = d != null && !d.developer.isEmpty() ? d.developer : g.author;
         if (!dev.isEmpty())
-            specRow(specs, rowCount, "Ontwikkelaar", dev, ink, null);
+            specRow(specs, rowCount, "Ontwikkelaar", dev, null);
         if (d != null && !d.publisher.isEmpty())
-            specRow(specs, rowCount, "Uitgever", d.publisher, ink, null);
+            specRow(specs, rowCount, "Uitgever", d.publisher, null);
+        String rawDate = d != null && !d.date.isEmpty() ? d.date : g.blue != null ? g.blue.date : "";
         String formattedDate = BlueRoms.formatDate(rawDate);
-        if (!formattedDate.isEmpty())
-            specRow(specs, rowCount, "Uitgebracht", formattedDate, ink, null);
-        if (!g.region.equals("—") && !g.region.isEmpty())
-            specRow(specs, rowCount, "Regio", g.region, ink, null);
+        if (formattedDate.length() > 4)
+            specRow(specs, rowCount, "Uitgebracht", formattedDate, null);
         if (!g.language.equals("—") && !g.language.isEmpty())
-            specRow(specs, rowCount, "Talen", g.language, ink, null);
+            specRow(specs, rowCount, "Talen", g.language, null);
         String release = d != null && !d.torrentName.isEmpty() ? d.torrentName
                 : (g.guide && !g.edition.isEmpty() ? g.edition : "");
         boolean singleDuplicateFile = d != null && d.files.size() == 1 && !release.isEmpty()
                 && (d.files.get(0).equalsIgnoreCase(release)
                         || OwnedRoms.stripExt(d.files.get(0)).equalsIgnoreCase(OwnedRoms.stripExt(release)));
         if (!release.isEmpty() && !singleDuplicateFile)
-            specRow(specs, rowCount, "Bestand", release, ink, null);
+            specRow(specs, rowCount, "Bestand", release, null);
         if (d != null && !d.files.isEmpty()) {
             String fText;
             if (d.files.size() == 1)
@@ -308,12 +157,12 @@ final class StoreDetail extends LinearLayout {
                     sb.append("\n… en ").append(d.files.size() - 3).append(" meer");
                 fText = sb.toString();
             }
-            specRow(specs, rowCount, d.files.size() == 1 ? "Bestand" : "Bestanden", fText, ink, null);
+            specRow(specs, rowCount, d.files.size() == 1 ? "Bestand" : "Bestanden", fText, null);
         } else if (!g.file.isEmpty() && !g.file.equalsIgnoreCase(release)) {
-            specRow(specs, rowCount, "Bestand", g.file, ink, null);
+            specRow(specs, rowCount, "Bestand", g.file, null);
         }
         boolean hasFolder = m.prefs.contains("map." + g.system) || m.prefs.contains("map." + Systems.ROOT);
-        specRow(specs, rowCount, "Opslagmap", dest + " · " + zip + " ›", tint,
+        specRow(specs, rowCount, "Opslagmap", dest + " · " + zip,
                 () -> {
                     if (!hasFolder)
                         m.folderGuide(() -> {
@@ -324,25 +173,22 @@ final class StoreDetail extends LinearLayout {
                         m.platforms.details(g.system);
                 });
         if (d != null && !d.emulator.isEmpty())
-            specRow(specs, rowCount, "Emulator-tip", d.emulator, ink, null);
+            specRow(specs, rowCount, "Emulator-tip", d.emulator, null);
         else if ("7z".equals(Systems.ext(g.file)))
             specRow(specs, rowCount, "Archief",
                     Systems.keep(m.prefs, g.system)
                             ? "7Z-archief blijft behouden voor " + Systems.label(g.system) + "."
                             : "7Z-archief wordt automatisch uitgepakt voor " + Systems.label(g.system) + ".",
-                    soft, null);
+                    null);
         String dlMethod = DownloadMethod.current(m.prefs);
-        if (linked && DownloadMethod.TORBOX.equals(dlMethod))
-            specRow(specs, rowCount, "Methode", "TorBox · Gekoppeld ✓", OK, null);
-        else if (DownloadMethod.DIRECT.equals(dlMethod))
-            specRow(specs, rowCount, "Methode", "Direct (Turbo HTTPS)", OK, null);
-        else if (linked)
-            specRow(specs, rowCount, "Methode", "Automatisch · Direct & TorBox ✓", OK, null);
-        else
-            specRow(specs, rowCount, "Methode", "Automatisch · Direct (Turbo HTTPS)", OK, null);
-        addSection(specs, 16);
+        specRow(specs, rowCount, "Methode",
+                linked && DownloadMethod.TORBOX.equals(dlMethod) ? "TorBox · Gekoppeld ✓"
+                        : DownloadMethod.DIRECT.equals(dlMethod) ? "Direct (Turbo HTTPS)"
+                        : linked ? "Automatisch · Direct & TorBox ✓" : "Automatisch · Direct (Turbo HTTPS)",
+                null);
+        addSection(specs, -1, -2, 18);
 
-        // 5. Misschien ook leuk / Meer op <Platform> Carousel
+        // 5. More games, standing on a ruler
         if (d != null && !d.related.isEmpty()) {
             boolean allSame = true;
             for (BlueRoms.Offer rel : d.related)
@@ -351,115 +197,73 @@ final class StoreDetail extends LinearLayout {
                     break;
                 }
             addHeading(allSame ? "Meer op " + Systems.label(g.system) : "Misschien ook leuk", null);
-            HorizontalScrollView hs = new Motion.FadingHScroll(m, 0, 28f);
-            hs.setHorizontalScrollBarEnabled(false);
-            hs.setHorizontalFadingEdgeEnabled(false);
-            hs.setClipToPadding(false);
-            hs.setPadding(0, dp(2), 0, dp(4));
-            hs.setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
-            LinearLayout row = ui.line(false);
-            row.setPadding(dp(2), 0, dp(20), 0);
-            int cardW = dp(116), coverH = dp(116);
+            LinearLayout row = strip(4);
             for (int i = 0; i < d.related.size(); i++) {
                 final BlueRoms.Offer rel = d.related.get(i);
-                LinearLayout card = ui.line(true);
-                card.setBackground(ui.shape(surface, 13, border));
-                card.setOutlineProvider(roundOutline(13));
-                card.setClipToOutline(true);
-                card.setElevation(dp(2));
-
-                FrameLayout artWrap = new FrameLayout(m);
-                View artView = new View(m) {
-                    @Override
-                    protected void onDraw(Canvas c) {
-                        RectF bay = new RectF(0, 0, getWidth(), getHeight());
-                        Bitmap b = Media.getUrl(rel.cover);
-                        int a = b == null ? 255 : Media.alphaUrl(rel.cover);
-                        boolean load = b == null && Media.loadingUrl(rel.cover);
-                        drawArt(c, b, Media.ambientUrl(rel.cover), rel.system, bay, .05f, a, load, true);
-                        if (Motion.enabled() && (a < 255 || load))
-                            postInvalidateOnAnimation();
-                    }
-                };
-                artView.setTag("art:" + rel.cover);
-                if (!rel.cover.isEmpty() && Media.getUrl(rel.cover) == null)
-                    Media.loadUrl(m, rel.cover, () -> updateImageTag(rel.cover));
-                artWrap.addView(artView, new FrameLayout.LayoutParams(-1, -1));
-
-                TextView badge = ui.label(shortCode(rel.system), black, 10, WHITE);
-                badge.setBackground(ui.shape(systemColor(rel.system), 8, 0));
-                badge.setPadding(dp(6), dp(2), dp(6), dp(2));
-                FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-2, -2);
-                bp.leftMargin = dp(5);
-                bp.topMargin = dp(5);
-                artWrap.addView(badge, bp);
-                card.addView(artWrap, new LayoutParams(-1, coverH));
-
-                TextView title = ui.label(displayTitle(rel.game()), black, 11, ink);
-                title.setMaxLines(2);
-                title.setEllipsize(TextUtils.TruncateAt.END);
-                title.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.CENTER_VERTICAL);
-                title.setPadding(dp(6), dp(5), dp(6), dp(6));
-                card.addView(title, new LayoutParams(-1, dp(42)));
-
-                card.setSoundEffectsEnabled(false);
-                Motion.pressable(card, .95f);
-                card.setOnClickListener(v -> {
-                    Game nextGame = rel.game();
-                    new Store(m, Store.singleGroup(nextGame)).open();
-                });
-                LayoutParams cp = new LayoutParams(cardW, -2);
-                if (i > 0)
-                    cp.leftMargin = dp(10);
-                row.addView(card, cp);
+                Plankspel spel = new Plankspel(rel, i == 0, i == d.related.size() - 1);
+                spel.setContentDescription(displayTitle(rel.game()) + " · " + Systems.label(rel.system));
+                spel.setOnClickListener(v -> new Store(m, Store.singleGroup(rel.game())).open());
+                row.addView(spel, new LayoutParams(dp(122), dp(178)));
             }
-            hs.addView(row, new ViewGroup.LayoutParams(-2, -2));
-            addSection(hs, 6);
         }
+    }
+
+    /** A strip that scrolls sideways, as wide as the page itself. */
+    private LinearLayout strip(int onder) {
+        HorizontalScrollView hs = new HorizontalScrollView(m);
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.setHorizontalFadingEdgeEnabled(false);
+        hs.setOverScrollMode(OVER_SCROLL_NEVER);
+        LinearLayout row = new LinearLayout(m);
+        hs.addView(row, new ViewGroup.LayoutParams(-2, -2));
+        addSection(hs, -1, -2, onder);
+        return row;
     }
 
     private void addHeading(String title, String badge) {
         LinearLayout head = ui.line(false);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView tv = ui.label(title, display, 16, ink);
+        TextView tv = ui.label(title, display, 20, Papier.inkt);
         head.addView(tv, new LayoutParams(-2, -2));
         if (badge != null && !badge.isEmpty()) {
-            TextView pill = ui.label(badge, bold, 11, soft);
-            pill.setBackground(ui.shape(button, 10, border));
-            pill.setPadding(dp(9), dp(2), dp(9), dp(2));
+            TextView pill = ui.label(badge, bold, 14, Papier.inkt);
+            pill.setBackground(new Papier.Blad(Papier.kaart, Papier.rand, dp(5), 0));
+            pill.setPadding(dp(8), dp(2), dp(8), dp(2));
             LayoutParams bp = new LayoutParams(-2, -2);
-            bp.leftMargin = dp(8);
+            bp.leftMargin = dp(9);
             head.addView(pill, bp);
         }
-        addSection(head, 8);
+        addSection(head, -1, -2, 8);
     }
 
-    private void addSection(View v, int bottomMarginDp) {
-        LayoutParams lp = new LayoutParams(-1, -2);
+    private void addSection(View v, int w, int h, int bottomMarginDp) {
+        LayoutParams lp = new LayoutParams(w, h);
         lp.bottomMargin = dp(bottomMarginDp);
         addView(v, lp);
     }
 
-    private void specRow(LinearLayout parent, int[] count, String label, String value, int valueColor,
-            Runnable tap) {
+    private void specRow(LinearLayout parent, int[] count, String label, String value, Runnable tap) {
         if (count[0] > 0) {
             View div = new View(m);
-            div.setBackgroundColor(border);
-            parent.addView(div, new LayoutParams(-1, dp(1)));
+            div.setBackgroundColor(Papier.lijn);
+            parent.addView(div, new LayoutParams(-1, Math.round(Papier.korrel)));
         }
         count[0]++;
         LinearLayout row = ui.line(false);
         row.setGravity(Gravity.TOP);
         row.setPadding(0, dp(10), 0, dp(10));
-        TextView k = ui.label(label, bold, 12, soft);
-        k.setPadding(0, dp(1), dp(10), 0);
-        row.addView(k, new LayoutParams(dp(106), -2));
-        TextView v = ui.label(value, bold, 13, valueColor);
-        v.setGravity(Gravity.END);
+        row.setMinimumHeight(dp(tap == null ? 0 : 48));
+        TextView k = ui.label(label, bold, 15, Papier.inkt2);
+        k.setPadding(0, 0, dp(10), 0);
+        row.addView(k, new LayoutParams(dp(108), -2));
+        TextView v = ui.label(value, bold, 16, tap == null ? Papier.inkt : Papier.accentTekst);
+        v.setLineSpacing(dp(2), 1);
         v.setMaxLines(6);
         v.setEllipsize(TextUtils.TruncateAt.END);
         row.addView(v, new LayoutParams(0, -2, 1));
         if (tap != null) {
+            Spelblad.Prentje pijl = new Spelblad.Prentje(m);
+            pijl.zet("next");
+            row.addView(pijl, dp(18), dp(18));
             row.setSoundEffectsEnabled(false);
             row.setOnClickListener(x -> tap.run());
         }
@@ -478,28 +282,133 @@ final class StoreDetail extends LinearLayout {
     }
 
     private void updateImageTag(String url) {
-        if (url == null || url.isEmpty())
-            return;
-        Bitmap b = Media.getUrl(url);
-        if (b == null)
+        if (url == null || url.isEmpty() || Media.getUrl(url) == null)
             return;
         View v = findViewWithTag("img:" + url);
-        if (v instanceof ImageView) {
-            ImageView iv = (ImageView) v;
-            boolean fresh = iv.getDrawable() == null;
-            iv.setImageBitmap(b);
-            if (fresh)
-                Motion.fadeIn(iv);
-        } else if (v != null) {
+        if (v != null)
             v.invalidate();
-        }
         View art = findViewWithTag("art:" + url);
         if (art != null)
             art.invalidate();
     }
 
-    /** Full-screen cinematic MediaLightbox without overwriting m.current or losing scroll position. */
+    /** Full-screen MediaLightbox without overwriting m.current or losing the scroll position. */
     private void lightbox(List<String> urls, int start, String title) {
         MediaLightbox.open(m, urls, start, title, null);
+    }
+
+    /** Runs across a strip of squared paper until the details have arrived. */
+    private final class Laadstrook extends View {
+        Laadstrook() {
+            super(m);
+            setContentDescription("Spelgegevens en schermafbeeldingen laden");
+        }
+        @Override
+        protected void onDraw(Canvas c) {
+            float px = Papier.px(c), w = getWidth(), h = getHeight(), maat = 16 * px, lat = h - px * 7;
+            long nu = SystemClock.uptimeMillis();
+            boolean loop = Motion.enabled();
+            Papier.balk(c, new RectF(0, lat, w, lat + px * 5), -1, Papier.accent);
+            float x = loop ? nu % 4200 / 4200f * (w + maat * 2) - maat : w * .8f;
+            text(c, "Foto's en gegevens komen eraan…", 0, lat / 2, dp(16), w - maat, Papier.inkt2, bold, false);
+            Papier.krabbel(c, nu / 120 % 2 == 0 ? "runa" : "runb", x, lat, maat, false);
+            if (loop && isShown())
+                postInvalidateDelayed(60);
+        }
+    }
+
+    /** One instant photo, slightly crooked. */
+    private final class Polaroid extends View {
+        final String url;
+        final int nr;
+        Polaroid(String url, int nr) {
+            super(m);
+            this.url = url;
+            this.nr = nr;
+            setTag("img:" + url);
+            setSoundEffectsEnabled(false);
+            if (Media.getUrl(url) == null)
+                Media.loadUrl(m, url, () -> updateImageTag(url));
+        }
+        @Override
+        protected void drawableStateChanged() {
+            super.drawableStateChanged();
+            invalidate();
+        }
+        @Override
+        protected void onDraw(Canvas c) {
+            float px = Papier.px(c);
+            Bitmap b = Media.getUrl(url);
+            float in = b == null ? 1 : Media.alphaUrl(url) / 255f, groei = isPressed() ? .96f : 1;
+            RectF r = new RectF(dp(6), dp(11), getWidth() - dp(9), getHeight() - dp(9));
+            c.scale(groei, groei, r.centerX(), r.centerY());
+            Papier.foto(c, b, r, new float[] {-1.6f, 1.2f, -.7f, 1.8f}[nr % 4], nr % 4 == 0 ? Papier.accent : TAPE[nr % 4], in);
+            if (b == null && Media.loadingUrl(url)) {
+                Papier.balk(c, new RectF(r.left + dp(14), r.bottom - px * 5, r.right - dp(14), r.bottom - px * 2), -1, Papier.accent);
+                if (Motion.enabled())
+                    postInvalidateDelayed(90);
+            }
+            if (in < 1)
+                postInvalidateOnAnimation();
+        }
+    }
+
+    /** A cover on its piece of the ruler, with its name below. */
+    private final class Plankspel extends View {
+        final BlueRoms.Offer rel;
+        final boolean eerste, laatste;
+        Plankspel(BlueRoms.Offer rel, boolean eerste, boolean laatste) {
+            super(m);
+            this.rel = rel;
+            this.eerste = eerste;
+            this.laatste = laatste;
+            setTag("art:" + rel.cover);
+            setSoundEffectsEnabled(false);
+            if (!rel.cover.isEmpty() && Media.getUrl(rel.cover) == null)
+                Media.loadUrl(m, rel.cover, () -> updateImageTag(rel.cover));
+        }
+        @Override
+        protected void drawableStateChanged() {
+            super.drawableStateChanged();
+            invalidate();
+        }
+        @Override
+        protected void onDraw(Canvas c) {
+            float px = Papier.px(c), w = getWidth(), lat = Math.round(dp(122) / px) * px, lh = px * 5;
+            Bitmap b = Media.getUrl(rel.cover);
+            boolean load = b == null && Media.loadingUrl(rel.cover);
+            int a = b == null ? 255 : Media.alphaUrl(rel.cover);
+            float v = b == null ? .74f : Math.max(.5f, Math.min(1.5f, b.getWidth() / (float) b.getHeight()));
+            float ho = Math.min(dp(112), dp(104) / v), br = ho * v, l = Math.round((w - br) / 2 / px) * px;
+            RectF r = new RectF(l, lat - ho, l + br, lat);
+            // the ruler runs on through all the games
+            c.save();
+            c.clipRect(0, 0, w, getHeight());
+            Papier.liniaal(c, eerste ? 0 : -px * 16 * 4, lat, laatste ? w - px * 3 : w + px * 16, lh);
+            c.restore();
+            c.save();
+            if (isPressed())
+                c.scale(.95f, .95f, r.centerX(), r.bottom);
+            c.drawRect(r.right, r.top + px, r.right + px * 2, r.bottom, fill(Papier.rand));
+            c.drawRect(r.left - px, r.top - px, r.right + px, r.bottom, fill(Papier.rand));
+            if (b != null) {
+                c.drawRect(r, fill(Papier.kaart));
+                Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
+                p.setAlpha(a);
+                c.drawBitmap(b, null, r, p);
+            } else {
+                c.drawRect(r, fill(mix(Papier.kaart, systemColor(rel.system), .22f)));
+                Papier.console(c, rel.system, r.centerX(), r.centerY(), br * .62f);
+            }
+            c.restore();
+            if (!rel.system.equals(m.currentGame == null ? "" : m.currentGame.system))
+                Papier.etiket(c, null, shortCode(rel.system), r.left - px, r.top + dp(7), dp(18), Papier.strook, Papier.strookTekst, br);
+            lines(c, displayTitle(rel.game()), w / 2, lat + lh + dp(22), w - dp(12), dp(36), dp(15), 2, Papier.inkt, bold);
+            if ((a < 255 || load) && Motion.enabled())
+                if (load)
+                    postInvalidateDelayed(120);
+                else
+                    postInvalidateOnAnimation();
+        }
     }
 }
