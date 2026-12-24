@@ -299,16 +299,21 @@ final class ContextCard extends View {
             detail = "Zo zien de knoppen, de rug van het schrift en Krabbel eruit.";
         }
         List<String> labels = new ArrayList<>();
-        String console = glyph.startsWith("sys:") && code == null && !title.startsWith("ZIP") ? glyph.substring(4) : null;
-        if (console != null) {
-            // the console itself: how many games there are and where they go
-            Integer n2 = aantal().get(console);
+        String console = uitleg.isEmpty() && glyph.startsWith("sys:") && code == null && !title.startsWith("ZIP") ? glyph.substring(4) : null;
+        if (console != null && title.equals("Kies basissysteem")) {
+            detail = "Je nieuwe systeem krijgt dezelfde formaten.";
+            hint = "";
+        } else if (console != null && !action.contains("Mapconflict")) {
+            // Where a game for this console ends up and what happens to its ZIP. No number of games: the feeds
+            // only hold what was fetched for the filter or the search of this moment.
+            String rij = parts.length > 1 ? parts[1] : "", waar = Systems.path(m.prefs, console);
+            boolean map = !waar.equals("Nog een map kiezen");
             int eigen = m.ownedCount(console);
-            hint = title.startsWith("Systeemmappen") || title.startsWith("Kies systeem") ? detail : "";
-            detail = n2 == null ? "Nog geen spellen gevonden in je bronnen." : n2 + (n2 == 1 ? " spel" : " spellen") + " in de winkel.";
-            if (parts.length < 2 || !parts[1].contains("Map: "))
+            detail = Systems.policy(m.prefs, console);
+            hint = map && !rij.contains(waar) ? waar : "";
+            if (!map && !rij.contains("Map: "))
                 labels.add("folder|Map: " + Systems.subfolder(m.prefs, console));
-            if (eigen > 0)
+            if (eigen > 0 && !rij.contains(" in je map"))
                 labels.add("check|" + eigen + (eigen == 1 ? " spel" : " spellen") + " in je map");
         }
         lees(heading + (heading.endsWith("?") ? " " : ". ") + regel(detail));
@@ -329,16 +334,7 @@ final class ContextCard extends View {
         return n == 1;
     }
     private static String regel(String s) {
-        return s.replace("\n", " · ").replace('\u00a0', ' ').replaceAll(" {2,}", " ").replace("· ·", "·").trim();
-    }
-    private Map<String, Integer> tel;
-    /** Titles per console, counted once per page. */
-    private Map<String, Integer> aantal() {
-        if (tel == null) {
-            tel = new HashMap<>();
-            for (Catalog.Group g : Catalog.filter(m.feeds.values(), "", "Alles", m.stars, s -> true)) tel.merge(g.first().system, 1, Integer::sum);
-        }
-        return tel;
+        return s.replace("\n", " · ").replace('\u00a0', ' ').replaceAll(" {2,}", " ").replace("· ·", "·").trim().replace(" · ", "\u00a0· ");
     }
 
     /** What a row is good for, in other words than the row itself already uses. Empty when there is nothing to add. */
