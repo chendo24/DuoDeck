@@ -11,7 +11,7 @@
 De hele app is opnieuw getekend als een schrift uit de DS-tijd. Dit zit in de broncode en nog niet in de release hieronder; bouw hem zelf met `build.ps1` (zie [Tests en zelf bouwen](TESTS.md)).
 
 - **Uitklapboek met diepte**: het gekozen spel staat als echt doosje op een pop-uppagina met lagen papier erachter en ervoor. Sleep over het doosje en het draait mee, ook naar de achterkant.
-- **Decor voor elk spel**: genre en titel bepalen de omgeving (stad met palmen voor *San Andreas*, een kasteel, een circuit, een ruimteschip en meer), de kleuren komen van de hoes. Een onbekende ROM uit je eigen map krijgt een bureau in de kleur van zijn console.
+- **Decor voor elk spel**: genre en titel bepalen de omgeving (stad met palmen voor *San Andreas*, een kasteel, een circuit, een ruimteschip en meer), de kleuren komen van de hoes. Is het genre niet bekend, zoals bij veel eigen ROM's, dan staat het doosje in een papieren winkeltje met een markies in de kleur van zijn console. Dat gaat vanzelf, ook bij honderden ROM's.
 - **Elk scherm beweegt voor zichzelf**: er loopt geen animatie over het scharnier. Bladzijden klappen, letters rollen uit en potloodje **Krabbel** loopt binnen één scherm.
 - **Eén scherm hoort er helemaal bij**: op een liggende of vierkante handheld staat de pop-uppagina naast de plank, op een telefoon met controller erboven. Met alleen aanraken werkt alles hetzelfde.
 - **Niets dubbel**: wat boven staat, staat onder niet nog een keer. De gekozen hoes draait om en laat zien wat **A** en de favorietknop doen.

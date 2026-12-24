@@ -16,7 +16,7 @@ final class Toneel {
     private long sinds, vouw, open;
     private Decor decor, oud;
     private float extra, vaart;
-    private long laatst;
+    private long laatst, gevraagd;
     private boolean vast;
     /** Where the box ended up, for taps. */
     final RectF doos = new RectF();
@@ -106,6 +106,11 @@ final class Toneel {
         if (nu != null) {
             float val = !beweeg ? 1 : Math.min(1, t / 120f), rijs = !beweeg ? 1 : Math.max(0, Math.min(1, (t - 90) / 420f));
             Bitmap hoes = Media.get(nu);
+            if (hoes == null && Main.live != null && nuTijd - Math.max(gevraagd, sinds) > 1500) {
+                // the covers on a full shelf may have pushed this one out
+                gevraagd = nuTijd;
+                Media.load(Main.live, nu);
+            }
             float[] m = Doos.maat(hoes, ww, hh);
             if (rijs <= 0 && vorig != null)
                 Doos.teken(c, vorig, Media.get(vorig), cx, voet + val * hh * .10f, ww, hh, hoek, Doos.KANTEL + val * val * 62, 1 - val * .9f, false);

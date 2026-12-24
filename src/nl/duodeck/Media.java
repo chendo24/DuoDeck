@@ -19,17 +19,28 @@ final class Media {
     static boolean retry;
     static final ThreadPoolExecutor pool = new ThreadPoolExecutor(3, 3, 0, TimeUnit.MILLISECONDS,
             new ArrayBlockingQueue<>(64), new ThreadPoolExecutor.AbortPolicy());
-    static final LruCache<String, Bitmap> images = new LruCache<String, Bitmap>(32 * MB) {
+    /** Room for every cover on a full shelf, the box above it and its pictures. */
+    private static final int RUIMTE = (int) Math.max(32 * MB, Math.min(72 * MB, Runtime.getRuntime().maxMemory() / 4));
+    static final LruCache<String, Bitmap> images = new LruCache<String, Bitmap>(RUIMTE) {
         protected int sizeOf(String k, Bitmap b) {
             return b.getAllocationByteCount();
         }
     };
     static final LruCache<String, Bitmap> blurs = new LruCache<>(96);
     static final Map<String, Long> loadedAt = new ConcurrentHashMap<>();
+    /** A second name for a picture in images, so that one picture takes up its room only once. */
+    private static final Map<String, String> ook = new ConcurrentHashMap<>();
     static final Map<String, Long> requests = new ConcurrentHashMap<>();
     static final Map<String, List<Runnable>> pendingCallbacks = new ConcurrentHashMap<>();
     static final int FADE_MS = 220;
 
+    private static Bitmap beeld(String key) {
+        Bitmap b = images.get(key);
+        if (b != null)
+            return b;
+        String echt = ook.get(key);
+        return echt == null ? null : images.get(echt);
+    }
     static void recordLoaded(String key, Bitmap b) {
         if (b == null)
             return;
@@ -171,7 +182,7 @@ final class Media {
                 return alphaForKey(uk);
         }
         String k = key(g);
-        if (images.get(k) != null)
+        if (beeld(k) != null)
             return alphaForKey(k);
         return alphaForKey(id(g) + "_0");
     }
@@ -245,7 +256,7 @@ final class Media {
     static Bitmap get(Game g) {
         if (g == null)
             return null;
-        Bitmap image = images.get(key(g));
+        Bitmap image = beeld(key(g));
         if (image != null)
             return image;
         image = images.get(id(g) + "_0");
@@ -391,7 +402,8 @@ final class Media {
                     if (b != null) {
                         recordLoaded(cacheKey, b);
                         if (!cacheKey.equals(k)) {
-                            recordLoaded(k, b);
+                            ook.put(k, cacheKey);
+                            loadedAt.put(k, SystemClock.uptimeMillis());
                             storeAlias(m, cacheKey, k, b);
                         }
                         Main target = Main.live != null ? Main.live : m;

@@ -63,6 +63,7 @@ final class Decor {
     static {
         SOORTEN.put("stad", Decor::stad);
         SOORTEN.put("bureau", Decor::bureau);
+        SOORTEN.put("winkel", DecorWinkel::winkel);
         DecorBuiten.voegToe(SOORTEN);
         DecorBinnen.voegToe(SOORTEN);
     }
@@ -133,11 +134,11 @@ final class Decor {
 
     /** True while the title says nothing and the details that would tell are still on their way. */
     static boolean onzeker(Catalog.Game g) {
-        return g != null && g.blue != null && g.blue.details == null && soort(g).equals("bureau");
+        return g != null && g.blue != null && g.blue.details == null && soort(g).equals("winkel");
     }
     static String soort(Catalog.Game g) {
         if (g == null)
-            return "bureau";
+            return "winkel";
         String titel = " " + g.title.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").trim() + " ";
         String genre = Main.genreOf(g).toLowerCase(Locale.ROOT);
         String uitTitel = "", uitGenre = "";
@@ -173,7 +174,7 @@ final class Decor {
         boolean breed = uitGenre.isEmpty() || Arrays.asList("stad", "jungle", "heuvels", "kasteel", "sport", "race")
                                                       .contains(uitGenre);
         String uit = breed && !uitTitel.isEmpty() ? uitTitel : uitGenre;
-        return SOORTEN.containsKey(uit) ? uit : "bureau";
+        return SOORTEN.containsKey(uit) ? uit : "winkel";
     }
 
     // ---- Making and keeping pages ----
