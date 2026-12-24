@@ -99,6 +99,7 @@ final class BiebPodium extends View {
             naast.topMargin = boven;
             p.setLayoutParams(naast);
         }
+        p.naast(maat > 0);
         SoloPage bij = p;
         // this page already stays clear of the camera on the edge that the two share
         p.setOnApplyWindowInsetsListener((v, in) -> {

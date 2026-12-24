@@ -40,6 +40,8 @@ final class SoloPage extends ViewGroup {
     int desk, high, rowHeight, gap;
     boolean compact, small, phone;
     int nextPage = -1;
+    /** The page of the chosen game stands beside this one (library, downloads): no page of our own then. */
+    boolean naast;
     /** Side margin of the work page, the fold, and where the bar at the foot begins. */
     int marge, vouw, balk;
     private boolean omslag;
@@ -285,6 +287,16 @@ final class SoloPage extends ViewGroup {
         if (summary != null && !summary.detail)
             summary.update();
     }
+    void naast(boolean ja) {
+        if (naast == ja)
+            return;
+        naast = ja;
+        if (uitleg != null)
+            uitleg.setVisibility(ja ? GONE : VISIBLE);
+        desk = 0;
+        requestLayout();
+        invalidate();
+    }
     void updateFav() {
         if (summary != null)
             summary.invalidate();
@@ -391,7 +403,7 @@ final class SoloPage extends ViewGroup {
         if (fav != null)
             fav.setVisibility(m.controls.pad ? GONE : VISIBLE);
         int ox = getPaddingLeft(), oy = getPaddingTop();
-        boolean kop1 = kop != null && (phone || summary != null);
+        boolean kop1 = kop != null && (phone || naast || summary != null);
         if (kop != null)
             kop.setVisibility(kop1 ? VISIBLE : GONE);
         int knopH = ui.dp(small && !phone ? 44 : 48);
@@ -431,11 +443,12 @@ final class SoloPage extends ViewGroup {
             vast(list, ox, oy + boven, w, h - boven - balkH);
             return;
         }
-        vouw = Summary.maat(m, w, h, true);
+        vouw = naast ? 0 : Summary.maat(m, w, h, true);
         marge = ui.dp(small ? 14 : 18);
         int l = ox + vouw, b = w - vouw;
         vast(summary, ox, oy, vouw, h);
-        vast(uitleg, ox, oy, vouw, h);
+        if (!naast)
+            vast(uitleg, ox, oy, vouw, h);
         if (game) {
             vast(fav, ox + vouw - ui.dp(60), oy, ui.dp(60), ui.dp(small ? 48 : 56));
             vast.setVisibility(GONE);
@@ -483,7 +496,7 @@ final class SoloPage extends ViewGroup {
             cell = ui.dp(small ? 48 : 54);
         else {
             // a short list may grow into the room there is, a long one keeps a calm size
-            int voet = ui.dp(small ? 58 : 72), kopH = ui.dp(handheld ? 84 : summary != null ? small ? 50 : 88 : 10);
+            int voet = ui.dp(small ? 58 : 72), kopH = ui.dp(handheld ? 84 : summary != null || naast ? small ? 50 : 88 : 10);
             int vrij = h - voet - kopH - ui.dp(22), min = ui.dp(small ? 47 : compact ? 60 : 56);
             int zicht = Math.max(1, Math.min(number, (vrij + space) / (min + space)));
             cell = Math.max(min, Math.min(ui.dp(small ? 58 : 74), (vrij + space) / zicht - space));
@@ -520,8 +533,8 @@ final class SoloPage extends ViewGroup {
         Papier.vel(c, 0, 0, getWidth(), getHeight());
         if (vouw > 0)
             c.drawRect(x, 0, x + px, getHeight(), fill(Papier.schaduw));
-        else if (!game)
-            leegte(c, px);
+        else if (!game && !naast)
+            leegte(c, px); // Krabbel already stands on the page beside this one
     }
     /** A short list on a phone leaves room: Krabbel keeps it company on his ruler. */
     private void leegte(Canvas c, float px) {
