@@ -104,18 +104,30 @@ final class DownloadQueue {
                     System.currentTimeMillis());
         }
 
-        /** Reconstructs a lightweight display Game for Downloads cover art & UI preview. */
+        /** Reconstructs a display Game for Downloads cover art & Store preview using the true source kind. */
         Catalog.Game toDisplayGame() {
             Catalog.Game g = new Catalog.Game(title, system, source);
             g.file = expectedFile;
             g.bytes = expectedBytes;
             g.picture = picture;
             g.description = description;
-            if (!score.isEmpty() || !releaseDate.isEmpty() || !genre.isEmpty()) {
+            if ("hexrom".equals(kind) && !arg1.isEmpty()) {
+                g.hexrom = new HexRom.Offer(title, system, arg1, picture, genre);
+            } else if ("consoleroms".equals(kind) && !arg1.isEmpty() && !arg2.isEmpty()) {
+                g.consoleroms = new ConsoleRoms.Offer(title, system, arg1, arg2, picture);
+            } else if ("retrostic".equals(kind) && !arg1.isEmpty() && !arg2.isEmpty()) {
+                g.retrostic = new Retrostic.Offer(title, system, arg1, arg2, picture, "");
+            } else if ("ps2chd".equals(kind) && !arg1.isEmpty() && !arg2.isEmpty()) {
+                g.ps2chd = new Ps2Chd.Offer(title, arg1, arg2, picture, expectedBytes);
+            } else if ("blueroms".equals(kind) && !arg1.isEmpty()) {
                 BlueRoms.Offer bo = new BlueRoms.Offer(title, system, arg2, arg1, picture, releaseDate, score, expectedBytes);
                 if (!genre.isEmpty())
                     bo.details = new BlueRoms.Details(genre, "", "", score, releaseDate, arg2);
                 g.blue = bo;
+            } else if ("torbox_ref".equals(kind) && refId > 0) {
+                g.ref = new Box.Ref(refWeb, refNews, refId);
+            } else if (!link.isEmpty()) {
+                g.link = link;
             }
             return g;
         }

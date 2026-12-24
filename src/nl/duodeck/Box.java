@@ -222,8 +222,9 @@ final class Box {
         if (release(u))
             return false;
         String p = u.getPath().toLowerCase(Locale.ROOT);
-        require(!u.getHost().equalsIgnoreCase("github.com") && Files.supported(p) && !p.contains("..")
-                        && !p.contains("\\") && !u.getHost().endsWith("torbox.app") && !isCdn(u.getHost()),
+        String hostLow = u.getHost().toLowerCase(Locale.ROOT);
+        require(!hostLow.equals("github.com") && Files.supported(p) && !p.contains("..")
+                        && !p.contains("\\") && !hostLow.endsWith("torbox.app") && !isCdn(hostLow),
                 "Gebruik een directe HTTPS-bestandslink. Geen webpagina, omleiding of .torrent-URL.");
         return false;
     }
@@ -279,10 +280,10 @@ final class Box {
         if (!magnet(magnet))
             return null;
         java.util.regex.Matcher m =
-                java.util.regex.Pattern.compile("(?i)[?&]xt=urn:btih:([0-9a-f]{40})(?:&|$)").matcher(magnet);
+                java.util.regex.Pattern.compile("(?i)[?&]xt=urn:btih:([0-9a-f]{40}|[a-z2-7]{32})(?:&|$)").matcher(magnet);
         if (!m.find())
             return null;
-        String hash = m.group(1).toLowerCase(Locale.ROOT);
+        String hash = BlueRoms.hexHash(m.group(1));
         Object result = call("torrents/checkcached?format=list&list_files=false&hash=" + hash, null, null);
         if (!(result instanceof JSONArray))
             return null;
@@ -300,8 +301,13 @@ final class Box {
     Slots slots(Plan plan) throws Exception {
         Plan info = plan != null ? plan : verify();
         int used = 0;
-        for (boolean web : new boolean[] {false, true}) {
-            Object raw = call((web ? "webdl" : "torrents") + "/mylist?files=false&limit=100&offset=0", null, null);
+        List<String> kinds = new ArrayList<>();
+        kinds.add("torrents");
+        kinds.add("webdl");
+        if (info.pro())
+            kinds.add("usenet");
+        for (String kind : kinds) {
+            Object raw = call(kind + "/mylist?files=false&limit=100&offset=0&bypass_cache=true", null, null);
             if (raw instanceof JSONArray) {
                 JSONArray arr = (JSONArray) raw;
                 for (int i = 0; i < arr.length(); i++) {

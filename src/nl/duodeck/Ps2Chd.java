@@ -70,7 +70,7 @@ final class Ps2Chd {
             SIZE = Pattern.compile("<span class=\"size\">([0-9]+(?:\\.[0-9]+)?)\\s*(GB|MB)</span>",
                     Pattern.CASE_INSENSITIVE),
             TITLE = Pattern.compile("(?s)<h3 class=\"gt\">([^<]{1,180})</h3>"),
-            DIRECT_DL = Pattern.compile("(https://download\\.ps2chd\\.com/[^\"'<>\\s]{1,500}\\.chd)",
+            DIRECT_DL = Pattern.compile("(https://download\\.ps2chd\\.com/[^\"'<>]{1,500}\\.chd)",
                     Pattern.CASE_INSENSITIVE);
 
     static long parseBytes(String block) {
@@ -126,18 +126,24 @@ final class Ps2Chd {
     }
 
     private static List<String> lettersFor(String q) {
-        List<String> out = new ArrayList<>(2);
+        List<String> out = new ArrayList<>(3);
         String s = searchText(q);
         if (s.isEmpty())
             return out;
         char c0 = Character.toUpperCase(s.charAt(0));
         out.add(c0 >= 'A' && c0 <= 'Z' ? String.valueOf(c0) : "0");
-        // If query begins with "the " / "a ", also inspect the main word's letter bucket
-        if (s.startsWith("the ") && s.length() > 4) {
-            char c1 = Character.toUpperCase(s.charAt(4));
+        // If query begins with "the " / "a " / "an ", also inspect the main word's letter bucket
+        String rest = s.startsWith("the ") ? s.substring(4)
+                : s.startsWith("an ") ? s.substring(3)
+                : s.startsWith("a ") ? s.substring(2) : "";
+        if (!rest.isEmpty()) {
+            char c1 = Character.toUpperCase(rest.charAt(0));
             String alt = c1 >= 'A' && c1 <= 'Z' ? String.valueOf(c1) : "0";
             if (!out.contains(alt))
                 out.add(alt);
+        } else if (!out.contains("T")) {
+            // Also check bucket "T" for "The ..." titles when user omits "The" (e.g. "Simpsons", "Godfather", "Warriors")
+            out.add("T");
         }
         return out;
     }
@@ -156,24 +162,34 @@ final class Ps2Chd {
             String[] words = searchText(q).split("\\s+");
             List<Game> out = new ArrayList<>();
             Set<String> seen = new HashSet<>();
+            Exception lastErr = null;
+            boolean anyOk = false;
             for (String letter : lettersFor(q)) {
                 String url = BASE + "/games?letter=" + enc(letter);
-                for (Offer o : parse(getHtml(net, url))) {
-                    String hay = searchText(o.title);
-                    boolean match = true;
-                    for (String w : words) {
-                        if (w.length() > 0 && !hay.contains(w)) {
-                            match = false;
-                            break;
+                try {
+                    String html = getHtml(net, url);
+                    anyOk = true;
+                    for (Offer o : parse(html)) {
+                        String hay = searchText(o.title);
+                        boolean match = true;
+                        for (String w : words) {
+                            if (w.length() > 0 && !hay.contains(w)) {
+                                match = false;
+                                break;
+                            }
+                        }
+                        if (match && seen.add(o.identity())) {
+                            out.add(o.game());
+                            if (out.size() >= MAX_RESULTS)
+                                return out;
                         }
                     }
-                    if (match && seen.add(o.identity())) {
-                        out.add(o.game());
-                        if (out.size() >= MAX_RESULTS)
-                            return out;
-                    }
+                } catch (Exception e) {
+                    lastErr = e;
                 }
             }
+            if (!anyOk && lastErr != null)
+                throw lastErr;
             return out;
         }
         // Browse PS2 CHD A-Z catalog
@@ -195,13 +211,13 @@ final class Ps2Chd {
         String html = getHtml(net, BASE + "/" + o.genreSlug + "/" + o.slug + "/download");
         Matcher dm = DIRECT_DL.matcher(html);
         require(dm.find(), "Geen directe CHD-downloadlink gevonden bij PS2 CHD.");
-        String direct = dm.group(1).trim();
+        String direct = HexRom.encodePathSpaces(dm.group(1));
         java.net.URI checked = https(direct);
         require(DL_HOST.equalsIgnoreCase(checked.getHost()), "Onbekende downloadserver van PS2 CHD.");
         Box.magnet(direct);
-        int slash = direct.lastIndexOf('/');
-        if (slash > 0 && slash + 1 < direct.length())
-            g.file = Files.safe(android.net.Uri.decode(direct.substring(slash + 1)));
+        String fn = HexRom.safeFileFromUrl(direct);
+        if (!fn.isEmpty())
+            g.file = fn;
         return direct;
     }
 }

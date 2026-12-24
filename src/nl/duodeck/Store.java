@@ -164,19 +164,24 @@ final class Store {
     void select(Game offer) {
         selected = offer;
         chosen = true;
+        blueLoading = false;
         cache = "";
         cacheHit = null;
         issue = "";
         Game known = identified(offer);
         if (known != null)
             edition = known;
-        else if (offer.blue != null) {
+        else if (offer.blue != null || offer.hexrom != null || offer.consoleroms != null
+                || offer.retrostic != null || offer.ps2chd != null) {
             edition = offer;
+            if ((edition.picture == null || edition.picture.isEmpty()) && base.picture != null && !base.picture.isEmpty())
+                edition.picture = base.picture;
         } else {
             // Avoid attributing a reference hash or region to a different file.
             edition = new Game(base.title, base.system, provider(offer));
             edition.file = offer.file;
             edition.bytes = offer.bytes;
+            edition.picture = base.picture;
             edition.guide = base.guide;
             edition.description = "Controleer de bestandsnaam. Deze uitgave is niet bevestigd.";
         }
@@ -205,8 +210,11 @@ final class Store {
             }
             BlueRoms.Details loaded = details;
             m.ui.post(() -> {
-                if (Main.live != m || m.store != this || edition != target)
+                if (Main.live != m || m.store != this || edition != target) {
+                    if (m.store == this && edition != target)
+                        blueLoading = false;
                     return;
+                }
                 blueLoading = false;
                 if (loaded != null) {
                     BlueRoms.applyDetails(target, loaded);
@@ -450,7 +458,9 @@ final class Store {
             BackgroundRunner.Active bg = BackgroundRunner.active;
             if (bg != null && base.key().equals(bg.entry.key))
                 return bg.summaryLine();
-            return m.job != null && m.job.retry ? "Bekijk download" : m.job.status;
+            if (m.job != null)
+                return m.job.retry ? "Bekijk download" : m.job.status;
+            return "Voorbereiden…";
         }
         int qPos = m.queueIndex(base.key());
         if (qPos >= 0)
@@ -554,6 +564,10 @@ final class Store {
     void refresh() {
         if (!visible())
             return;
+        if (alternatives == -1 && chosen && !platformBlocked() && offers.size() > 1) {
+            show();
+            return;
+        }
         String state = button() + "\n" + message();
         String other = otherLabel();
         if (state.equals(labels.get(0)) && (alternatives == -1 || other.equals(labels.get(alternatives))))
@@ -602,8 +616,7 @@ final class Store {
             page.updateFav();
         if (m.second != null && m.second.getChildAt(0) instanceof Remote)
             ((Remote) m.second.getChildAt(0)).rebuildStoreDeck();
-        if (m.primary != null && m.primary.getChildAt(0) instanceof ContextCard)
-            m.primary.getChildAt(0).invalidate();
+        m.invalidateTop(false);
         Media.redraw(m);
     }
     void show() {
@@ -625,6 +638,15 @@ final class Store {
         }
         dialog = m.choices(Scene.displayTitle(edition), edition, labels, Collections.emptySet(),
                 i -> actions.get(i).run(), this::show);
+        android.widget.ListView lv = dialog.getListView();
+        if (lv != null) {
+            final Nav.Page storePage = m.nav.page;
+            lv.setOnItemClickListener((av, view, idx, id) -> {
+                if (m.current != dialog || idx < 0 || idx >= actions.size())
+                    return;
+                m.nav.selected(storePage, idx, i -> actions.get(i).run());
+            });
+        }
     }
     void versions() {
         List<Game> list = new ArrayList<>(offers);
@@ -787,7 +809,15 @@ final class Store {
         return s.isEmpty() ? title.trim() : s;
     }
 
-    /** Normalized cross-source title match (tolerates regions/punctuation/articles while guarding sequels). */
+    private static final java.util.regex.Pattern TRAILING_NUM =
+            java.util.regex.Pattern.compile("([0-9]+)$");
+
+    private static String trailingNumber(String s) {
+        java.util.regex.Matcher m = TRAILING_NUM.matcher(s);
+        return m.find() ? m.group(1) : "";
+    }
+
+    /** Normalized cross-source title match (tolerates regions/punctuation/articles while strictly guarding sequels & subtitles). */
     static boolean sameTitleMatch(Game base, Game cand) {
         if (sameName(base, cand))
             return true;
@@ -797,14 +827,14 @@ final class Store {
             return false;
         if (bk.equals(ck))
             return true;
-        // Handle games with long colon/dash subtitles where one archive omits the subtitle (without matching sequels!)
+        // Only allow core match when ONE side omits the subtitle after ':' / '-' (NEVER match two different subtitles like Budokai 3 vs Budokai Tenkaichi 3!)
         String baseCore = OwnedRoms.titleKey(base.title.split("[:\\-–—]", 2)[0]);
         String candCore = OwnedRoms.titleKey(cand.title.split("[:\\-–—]", 2)[0]);
-        if (baseCore.length() >= 8 && baseCore.equals(candCore)) {
-            // Ensure trailing numeric/Roman sequel token matches if present on either side
-            String bn = bk.replaceAll("^.*?(?=[0-9]+$)", "");
-            String cn = ck.replaceAll("^.*?(?=[0-9]+$)", "");
-            if (bn.equals(cn))
+        boolean basePlain = bk.equals(baseCore);
+        boolean candPlain = ck.equals(candCore);
+        if (baseCore.length() >= 8 && baseCore.equals(candCore) && (basePlain ^ candPlain)) {
+            if (trailingNumber(bk).equals(trailingNumber(ck))
+                    && Library.sequelTokens(base.title).equals(Library.sequelTokens(cand.title)))
                 return true;
         }
         return false;
@@ -849,16 +879,17 @@ final class Store {
             showSourcePicker();
             return;
         }
-        sourceSearched = true;
         String term = searchQuery(base.title);
         String sys = base.system;
         m.doWork("Alle bronnen doorzoeken…", Scene.displayTitle(base), () -> {
             List<java.util.concurrent.Future<List<Game>>> futs = new ArrayList<>();
+            java.util.concurrent.atomic.AtomicInteger completedOk = new java.util.concurrent.atomic.AtomicInteger(0);
             for (Source s : extra) {
                 futs.add(m.subPool.submit(() -> {
                     List<Game> matched = new ArrayList<>();
                     try {
                         List<Game> hits = m.fetch(s, term, sys);
+                        completedOk.incrementAndGet();
                         for (Game g : hits) {
                             if (g.available() && !g.unsupported()
                                     && (g.system.equals(sys) || g.system.equals(Systems.UNKNOWN))
@@ -874,16 +905,23 @@ final class Store {
                 }));
             }
             List<Game> found = new ArrayList<>();
+            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(11);
             for (java.util.concurrent.Future<List<Game>> f : futs) {
                 try {
-                    found.addAll(f.get(9, java.util.concurrent.TimeUnit.SECONDS));
+                    long rem = Math.max(1L, deadline - System.nanoTime());
+                    found.addAll(f.get(rem, java.util.concurrent.TimeUnit.NANOSECONDS));
                 } catch (Exception ignored) {
+                    f.cancel(true);
                 }
             }
-            return found;
-        }, found -> {
+            return new Object[] {found, completedOk.get() > 0};
+        }, res -> {
             if (m.store != this)
                 return;
+            @SuppressWarnings("unchecked")
+            List<Game> found = (List<Game>) res[0];
+            if ((Boolean) res[1])
+                sourceSearched = true;
             for (Game g : found)
                 add(g);
             showSourcePicker();
@@ -922,8 +960,13 @@ final class Store {
             return;
         }
         String method = chosenMethod.isEmpty() ? DownloadMethod.current(m.prefs) : chosenMethod;
-        if (DownloadMethod.needsAccount(method, selected, m.vault))
+        if (DownloadMethod.needsAccount(method, selected, m.vault)) {
+            m.account(() -> {
+                if (m.store == this)
+                    begin(system);
+            });
             return;
+        }
         if (!Systems.hasFolder(system) || !m.platformVisible(system)) {
             issue = m.platformReason(system);
             show();
@@ -967,12 +1010,14 @@ final class Store {
         if (useBgEngine) {
             final String pinnedSha1 = romSha1;
             m.notificationOption(() -> {
-                if (m.store != this && Main.live != m)
+                if (m.store != this || Main.live != m)
                     return;
                 m.enqueueDownload(selected, base.title, system, base.key(), method, approx, pinnedSha1);
                 m.playSfx(SoundEngine.SELECT);
-                if (m.store == this && visible())
+                if (visible())
                     refresh();
+                else
+                    show();
             });
             return;
         }

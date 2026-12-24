@@ -60,6 +60,10 @@ final class GameInfo {
     final List<Photo> photos = new ArrayList<>();
     final List<QuickCard> quickCards = new ArrayList<>();
     final Showcase.HitMap topHits = new Showcase.HitMap();
+    final RectF fullscreenPillRect = new RectF();
+    final List<View> duoQuickThumbs = new ArrayList<>();
+    final List<View> soloShotViews = new ArrayList<>();
+    boolean soloFullScreenMounted;
 
     AlertDialog dialog;
     int photoIndex = 0;
@@ -199,10 +203,10 @@ final class GameInfo {
             if (b != null)
                 duoThumbImages.get(i).setImageBitmap(b);
         }
-        if (duoQuickRow != null)
-            duoQuickRow.invalidate();
-        if (soloBody != null)
-            rebuildSoloContent();
+        for (View v : duoQuickThumbs)
+            v.invalidate();
+        for (View v : soloShotViews)
+            v.invalidate();
         redrawTop();
     }
 
@@ -214,7 +218,7 @@ final class GameInfo {
         View soloView = buildSoloContainer();
         AlertDialog.Builder b = m.dialog(TITLE).setView(soloView);
         dialog = m.show(b, false);
-        if (!m.dual())
+        if (!m.dual() || m.swapped)
             mountSoloFullScreen();
         if (m.nav.page != null)
             m.nav.page.reopen = () -> GameInfo.open(m, store);
@@ -283,6 +287,10 @@ final class GameInfo {
     }
 
     boolean handleTopTap(float ax, float ay) {
+        if (!fullscreenPillRect.isEmpty() && fullscreenPillRect.contains(ax, ay)) {
+            openLightbox();
+            return true;
+        }
         if (!topHits.cover.isEmpty() && topHits.cover.contains(ax, ay)) {
             openLightbox();
             return true;
@@ -295,11 +303,7 @@ final class GameInfo {
     }
 
     void redrawTop() {
-        if (m.primary != null) {
-            m.primary.invalidate();
-            if (m.primary.getChildAt(0) instanceof ContextCard)
-                m.primary.getChildAt(0).invalidate();
-        }
+        m.invalidateTop(false);
     }
 
     private int dp(Context ctx, float n) {
@@ -349,6 +353,7 @@ final class GameInfo {
         duoThumbViews.clear();
         duoThumbImages.clear();
         duoQuickViews.clear();
+        duoQuickThumbs.clear();
 
         Game g = game();
         BlueRoms.Details d = details();
@@ -429,6 +434,7 @@ final class GameInfo {
                 tlp.bottomMargin = dp(ctx, 4);
                 cell.addView(tag, tlp);
 
+                cell.setSoundEffectsEnabled(false);
                 Motion.pressable(cell, .94f);
                 cell.setOnClickListener(v -> {
                     boolean alreadySelected = (focusZone == 0 && photoIndex == pos);
@@ -557,6 +563,7 @@ final class GameInfo {
                     }
                 };
                 tile.addView(thumb, dp(ctx, 32), dp(ctx, 32));
+                duoQuickThumbs.add(thumb);
 
                 LinearLayout copy = new LinearLayout(ctx);
                 copy.setOrientation(LinearLayout.VERTICAL);
@@ -579,6 +586,7 @@ final class GameInfo {
                 copy.addView(t2, -1, -2);
                 tile.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
 
+                tile.setSoundEffectsEnabled(false);
                 Motion.pressable(tile, .95f);
                 tile.setOnClickListener(v -> {
                     focusZone = 1;
@@ -788,8 +796,7 @@ final class GameInfo {
             int alpha = activePhoto != null ? Media.alphaUrl(activePhoto.url) : Media.alpha(g);
             if (alpha < 255) {
                 ip.setAlpha(alpha);
-                if (m.primary != null && m.primary.getChildAt(0) instanceof ContextCard)
-                    m.primary.getChildAt(0).postInvalidateOnAnimation();
+                m.invalidateTop(true);
             }
             c.drawBitmap(activeBmp, null, photoRect, ip);
             c.restore();
@@ -802,8 +809,7 @@ final class GameInfo {
             stroke(c, stage, 18, 1.3f, border);
             if (activePhoto != null && Media.loadingUrl(activePhoto.url)) {
                 shimmer(c, stage);
-                if (m.primary != null && m.primary.getChildAt(0) instanceof ContextCard)
-                    m.primary.getChildAt(0).postInvalidateOnAnimation();
+                m.invalidateTop(true);
             }
             cartridge(c, store.base.system, stage.centerX(), stage.centerY() - 12, Math.min(stage.width() * .34f, h * .34f));
             text(c, store.blueLoading ? "Afbeeldingen laden…" : "Geen afbeelding",
@@ -817,6 +823,7 @@ final class GameInfo {
                 : Systems.label(store.base.system);
         text(c, cap, stage.left + 4f, barY, 11.5f, stage.width() * .56f, soft, bold, false);
 
+        fullscreenPillRect.setEmpty();
         if (!photos.isEmpty() || activeBmp != null) {
             String hintTxt = "Volledig scherm";
             android.text.TextPaint hp = new android.text.TextPaint(1);
@@ -824,6 +831,7 @@ final class GameInfo {
             hp.setTextSize(10.5f);
             float hw = hp.measureText(hintTxt) + 34f;
             RectF hb = new RectF(stage.right - hw, barY - 11f, stage.right, barY + 11f);
+            fullscreenPillRect.set(hb.left - 8f, hb.top - 8f, hb.right + 8f, hb.bottom + 8f);
             c.drawRoundRect(hb, 11f, 11f, fill(night ? 0xff1b2438 : surface));
             stroke(c, hb, 11f, 1f, border);
             c.drawCircle(hb.left + 12f, barY, 7.6f, fill(SEA));
@@ -926,12 +934,13 @@ final class GameInfo {
     // SINGLE-SCREEN / PORTRAIT PHONE FULL-SCREEN VIEW (Matches SoloPage!)
     // -------------------------------------------------------------------------
 
-    private void mountSoloFullScreen() {
-        if (dialog == null || dialog.getWindow() == null)
+    void mountSoloFullScreen() {
+        if (soloFullScreenMounted || dialog == null || dialog.getWindow() == null)
             return;
         ViewGroup content = dialog.findViewById(android.R.id.content);
         if (content == null || soloBody == null || !(soloBody.getParent() instanceof ScrollView))
             return;
+        soloFullScreenMounted = true;
         ScrollView sv = (ScrollView) soloBody.getParent();
         if (sv.getParent() instanceof ViewGroup)
             ((ViewGroup) sv.getParent()).removeView(sv);
@@ -999,6 +1008,7 @@ final class GameInfo {
             }
         };
         favBtn.setBackground(ui.shape(0x26ffffff, 14, 0x44ffffff));
+        favBtn.setSoundEffectsEnabled(false);
         Motion.pressable(favBtn, .92f);
         favBtn.setOnClickListener(v -> {
             toggleFavorite();
@@ -1022,6 +1032,7 @@ final class GameInfo {
         backBtn.setGravity(Gravity.CENTER);
         backBtn.setBackground(ui.choices(false));
         backBtn.setMinHeight(dp(m, 48));
+        backBtn.setSoundEffectsEnabled(false);
         Motion.pressable(backBtn, .96f);
         backBtn.setOnClickListener(v -> {
             if (dialog != null && dialog.isShowing())
@@ -1054,6 +1065,7 @@ final class GameInfo {
         if (soloBody == null)
             return;
         soloBody.removeAllViews();
+        soloShotViews.clear();
         Game g = game();
         BlueRoms.Details d = details();
 
@@ -1108,6 +1120,8 @@ final class GameInfo {
                     }
                 };
                 f.addView(shot, new FrameLayout.LayoutParams(-1, -1));
+                soloShotViews.add(shot);
+                f.setSoundEffectsEnabled(false);
                 Motion.pressable(f, .95f);
                 f.setOnClickListener(v -> {
                     photoIndex = pos;

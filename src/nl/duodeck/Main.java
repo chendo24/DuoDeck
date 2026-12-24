@@ -78,6 +78,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     Runnable afterFolder;
     Systems.RootState rootState;
     int rootScanGen;
+    boolean rootScanning;
+    String rootScanningUri = "";
     String bluePlatformsLoaded = "";
     int bluePage = 1;
     boolean blueHasMore, blueLoadingMore;
@@ -141,10 +143,28 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         }
     }
     Runnable afterNotifications, authResume;
+    DeckView topDeck() {
+        return dual() && swapped ? second : primary;
+    }
+    void invalidateTop(boolean onAnim) {
+        DeckView top = topDeck();
+        if (top == null)
+            return;
+        if (onAnim) {
+            top.postInvalidateOnAnimation();
+            if (top.getChildAt(0) instanceof ContextCard)
+                top.getChildAt(0).postInvalidateOnAnimation();
+        } else {
+            top.invalidate();
+            if (top.getChildAt(0) instanceof ContextCard)
+                top.getChildAt(0).invalidate();
+        }
+    }
     void refreshLocal() {
         Context app = getApplicationContext();
         Transfer.io.execute(() -> {
-            Transfer.recover(app);
+            if (!BackgroundRunner.isRunning() && Transfer.current == null)
+                Transfer.recover(app);
             SharedPreferences sp = Transfer.prefs(app);
             Set<String> saved = Transfer.local(app);
             Map<String, OwnedRoms.Entry> scanned = OwnedRoms.scan(app, sp);
@@ -154,7 +174,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     local = saved;
                     owned = scanned;
                     freeStorageBytes = freeBytes;
-                    status();
+                    if (hideOwned)
+                        render();
+                    else
+                        status();
                 }
             });
         });
@@ -269,7 +292,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         super.onNewIntent(intent);
         setIntent(intent);
         if (intent != null && intent.getBooleanExtra("openDownloads", false))
-            ui.post(this::downloads);
+            ui.post(() -> {
+                if (live == this && !isFinishing() && !isDestroyed())
+                    downloads();
+            });
     }
     void migrateSources() {
         String raw = prefs.getString("sources", "[]");
@@ -407,6 +433,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     List<String> visiblePlatforms() {
         return Systems.visibleList(prefs, rootState);
     }
+    String visibleKey() {
+        return String.join(",", visiblePlatforms());
+    }
     List<String> visibleBlueSystems() {
         List<String> out = new ArrayList<>();
         for (String code : visiblePlatforms())
@@ -468,6 +497,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void scanRoot(boolean notify, Runnable after) {
         if (!Systems.follows(prefs)) {
             rootScanGen++;
+            rootScanning = false;
+            rootScanningUri = "";
             rootState = null;
             if (after != null)
                 after.run();
@@ -476,12 +507,16 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         String uri = prefs.getString("map." + Systems.ROOT, null);
         if (uri == null) {
             rootScanGen++;
+            rootScanning = false;
+            rootScanningUri = "";
             rootState = null;
             if (after != null)
                 after.run();
             return;
         }
         int gen = ++rootScanGen;
+        rootScanning = true;
+        rootScanningUri = uri;
         String beforeBlue = bluePlatformsLoaded;
         Systems.RootState prev = rootState;
         boolean keep = prev != null && prev.ready && Objects.equals(prev.uri, uri);
@@ -498,6 +533,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             Systems.Folders result = found;
             String failure = err;
             ui.post(() -> {
+                if (gen == rootScanGen) {
+                    rootScanning = false;
+                    rootScanningUri = "";
+                }
                 if (live != this || gen != rootScanGen || !Systems.follows(prefs)
                         || !Objects.equals(uri, prefs.getString("map." + Systems.ROOT, null)))
                     return;
@@ -550,8 +589,17 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             browser.close();
             filter = "Alles";
         }
-        if (BlueRoms.enabled(this) > 0
-                && (!Objects.equals(priorBlueKey, visibleBlueKey()) || !blueLoaded.equals(blueState())))
+        boolean hasExtra = false;
+        for (Source s : sources)
+            if (enabled(s) && (HexRom.is(s) || ConsoleRoms.is(s) || Retrostic.is(s) || Ps2Chd.is(s))) {
+                hasExtra = true;
+                break;
+            }
+        boolean blueChanged = BlueRoms.enabled(this) > 0
+                && (!Objects.equals(priorBlueKey, visibleBlueKey()) || !blueLoaded.equals(blueState()));
+        boolean extraChanged = hasExtra
+                && (generation == 0 || feeds.isEmpty() || !extraLoaded.equals(extraState()));
+        if (blueChanged || extraChanged)
             reload(false);
         else
             render();
@@ -574,8 +622,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         controls.detect();
         links.refreshIfNeeded();
         refreshLocal();
-        if (Systems.follows(prefs))
-            scanRoot(false);
+        if (Systems.follows(prefs)) {
+            String curRoot = prefs.getString("map." + Systems.ROOT, null);
+            if (!rootScanning || !Objects.equals(curRoot, rootScanningUri))
+                scanRoot(false);
+        }
         blocked = -1;
         sync();
         if (job != null)
@@ -588,6 +639,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     @Override
     public void onPause() {
         active = false;
+        if (job != null)
+            ui.removeCallbacks(job.retryPoll);
         if (sound != null)
             sound.onPause();
         super.onPause();
@@ -607,10 +660,17 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         generation++;
         authGeneration++;
         authResume = null;
-        if (MediaLightbox.active != null)
+        if (MediaLightbox.active != null && MediaLightbox.active.m == this)
             MediaLightbox.active.dismiss();
-        if (current != null)
-            current.dismiss();
+        AlertDialog oldCur = current;
+        current = null;
+        modeDialog = null;
+        if (oldCur != null) {
+            try {
+                oldCur.dismiss();
+            } catch (Exception ignored) {
+            }
+        }
         dismissBusy();
         disconnect();
         if (sound != null)
@@ -632,6 +692,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (sheets != null)
             sheets.metrics();
         applyTheme();
+        if (current != null && current.isShowing() && SoloPage.get(current) == null && sheets != null)
+            sheets.style(current);
         ui.post(this::sync);
     }
     public void onDisplayAdded(int id) {
@@ -655,17 +717,24 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (presentation != null) {
             Presentation old = presentation;
             presentation = null;
-            old.dismiss();
+            try {
+                old.dismiss();
+            } catch (Exception ignored) {
+            }
         }
         if (panel != null) {
             Panel old = panel;
             panel = null;
             old.finishAndRemoveTask();
         }
-        if (primary != null)
-            primary.rebuild();
-        if (modeDialog != null)
-            refreshModeMenu();
+        if (started && !isDestroyed()) {
+            if (primary != null)
+                primary.rebuild();
+            if (gameInfoMgr != null && gameInfoMgr.visible())
+                gameInfoMgr.mountSoloFullScreen();
+            if (modeDialog != null)
+                refreshModeMenu();
+        }
     }
     void attach(Panel p) {
         if (p.target != screen)
@@ -711,6 +780,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         disconnect();
         screen = target.getDisplayId();
         int id = screen;
+        Presentation created = null;
         try {
             Presentation p = new Presentation(this, target, android.R.style.Theme_Material_NoActionBar) {
                 @Override
@@ -727,6 +797,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     back();
                 }
             };
+            created = p;
             DeckView other = new DeckView(p.getContext(), this, true);
             p.setContentView(other);
             p.setOnDismissListener(d -> {
@@ -737,8 +808,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 }
             });
             p.show();
-            fullscreen(p.getWindow());
             presentation = p;
+            fullscreen(p.getWindow());
             second = other;
             refreshModeMenu();
             if (Build.VERSION.SDK_INT >= 33)
@@ -747,8 +818,16 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             other.rebuild();
         } catch (RuntimeException e) {
             if (presentation != null) {
-                presentation.dismiss();
+                try {
+                    presentation.dismiss();
+                } catch (Exception ignored) {
+                }
                 presentation = null;
+            } else if (created != null) {
+                try {
+                    created.dismiss();
+                } catch (Exception ignored) {
+                }
             }
             second = null;
             try {
@@ -838,6 +917,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         doWork(title, subtitle, true, work, done);
     }
     <T> void doWork(String title, String subtitle, boolean immediate, Callable<T> work, Receive<T> done) {
+        if (isFinishing() || isDestroyed())
+            return;
         Nav.Page back = nav.parent();
         int screen = nav.serial;
         LoadingOverlay.Handle loader = immediate
@@ -848,7 +929,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 T result = work.call();
                 ui.post(() -> {
                     loader.dismiss();
-                    if (live != this || back != null && screen != nav.serial)
+                    if (live != this || isFinishing() || isDestroyed()
+                            || back != null && screen != nav.serial)
                         return;
                     Nav.Page previous = nav.through;
                     nav.through = back;
@@ -863,7 +945,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             } catch (Exception e) {
                 ui.post(() -> {
                     loader.dismiss();
-                    if (live == this && screen == nav.serial)
+                    if (live == this && !isFinishing() && !isDestroyed() && screen == nav.serial)
                         showWorkError(back, screen, e);
                 });
             }
@@ -934,7 +1016,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 activePage.listGlide.cancel();
             if (MediaLightbox.active != null && MediaLightbox.active.handleKey(event))
                 return true;
-            if (code == KeyEvent.KEYCODE_BUTTON_B) {
+            if (code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BACK
+                    || code == KeyEvent.KEYCODE_ESCAPE) {
                 if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
                     if (downloadsMgr != null && downloadsMgr.visible() && downloadsMgr.collapseIfExpanded())
                         return true;
@@ -984,7 +1067,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             if (DisplayChoice.key(this, d, code, event))
                 return true;
             // Fix single-screen last-row DPAD_DOWN padding stall so 1 press moves straight to Terug!
-            if (!dual() && event.getAction() == KeyEvent.ACTION_DOWN) {
+            if (!(dual() && !swapped) && event.getAction() == KeyEvent.ACTION_DOWN) {
                 ListView lv = d.getListView();
                 if (lv != null && lv.hasFocus() && code == KeyEvent.KEYCODE_DPAD_DOWN) {
                     int sel = lv.getSelectedItemPosition();
@@ -1009,8 +1092,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)
                     playSfx(SoundEngine.MOVE);
                 else if ((code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_ENTER
-                        || code == KeyEvent.KEYCODE_DPAD_CENTER) && event.getRepeatCount() == 0)
-                    playSfx(SoundEngine.SELECT);
+                        || code == KeyEvent.KEYCODE_DPAD_CENTER) && event.getRepeatCount() == 0) {
+                    View focused = d.getCurrentFocus();
+                    if ((lv == null || !lv.hasFocus()) && !(focused instanceof EditText))
+                        playSfx(SoundEngine.SELECT);
+                }
             }
             // Android's Generic.kcm turns an unhandled Y into Space and X into Delete.
             // Neither should submit a choice or edit a secret when a dialog has focus.
@@ -1019,9 +1105,22 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 return true;
             return false;
         });
-        d.show();
-        sheets.style(d);
-        nav.focus(d, screen);
+        if (!isFinishing() && !isDestroyed()) {
+            try {
+                d.show();
+                if (Build.VERSION.SDK_INT >= 33)
+                    d.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
+                sheets.style(d);
+                nav.focus(d, screen);
+            } catch (WindowManager.BadTokenException ignored) {
+                if (current == d) {
+                    current = null;
+                    currentGame = null;
+                    nav.page = null;
+                }
+                return d;
+            }
+        }
         primary.refresh();
         if (second != null)
             second.refresh();
@@ -1524,13 +1623,46 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         return sortMode != 0 || !genreFilter.isEmpty() || hideOwned;
     }
     static double ratingOf(Game g) {
-        if (g == null || g.blue == null || g.blue.score == null || g.blue.score.isEmpty())
+        if (g == null || g.blue == null)
+            return -1.0;
+        String raw = g.blue.details != null && g.blue.details.score != null && !g.blue.details.score.isEmpty()
+                ? g.blue.details.score : g.blue.score;
+        if (raw == null || raw.isEmpty())
             return -1.0;
         try {
-            return Double.parseDouble(g.blue.score.trim().replace(',', '.'));
+            return Double.parseDouble(raw.trim().replace(',', '.'));
         } catch (NumberFormatException ignored) {
             return -1.0;
         }
+    }
+    static double ratingOf(Group grp) {
+        double best = -1.0;
+        if (grp == null)
+            return best;
+        for (Game c : grp.choices)
+            best = Math.max(best, ratingOf(c));
+        return best;
+    }
+    static long bytesOf(Group grp, boolean max) {
+        if (grp == null)
+            return 0L;
+        long best = max ? 0L : Long.MAX_VALUE;
+        boolean found = false;
+        for (Game c : grp.choices) {
+            if (c.bytes <= 0L)
+                continue;
+            found = true;
+            best = max ? Math.max(best, c.bytes) : Math.min(best, c.bytes);
+        }
+        return found ? best : (max ? 0L : Long.MAX_VALUE);
+    }
+    static boolean matchesGenre(Group grp, String gfLower) {
+        if (grp == null || gfLower.isEmpty())
+            return true;
+        for (Game c : grp.choices)
+            if (genreOf(c).toLowerCase(Locale.ROOT).contains(gfLower))
+                return true;
+        return false;
     }
     static String genreOf(Game g) {
         if (g == null)
@@ -1556,7 +1688,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 String raw = genreOf(g);
                 if (raw.isEmpty())
                     continue;
-                for (String part : raw.split("[,/]")) {
+                for (String part : raw.split("[,/·]")) {
                     String clean = part.trim();
                     if (clean.length() >= 3 && clean.length() <= 32)
                         counts.put(clean, counts.getOrDefault(clean, 0) + 1);
@@ -1636,9 +1768,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 current.dismiss();
         }, this::genreMenu);
     }
+    String extraState() {
+        return searchScope() + "\n" + blueScope() + "\n" + visibleKey();
+    }
     void renderScope() {
         if (sourceQuery.equals(searchScope()) && blueLoaded.equals(blueState())
-                && extraLoaded.equals(sourceQuery + "\n" + blueScope()))
+                && extraLoaded.equals(extraState()))
             render();
         else
             reload(false);
@@ -1661,13 +1796,16 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         feeds.clear();
         errors.clear();
         if (Systems.follows(prefs) && rootState != null && rootState.loading) {
+            blueLoaded = "";
+            extraLoaded = "";
+            bluePlatformsLoaded = "";
             render();
             return;
         }
         sourceQuery = searchScope();
         String q = sourceQuery;
         String blueKey = blueState(), blueQ = blueQuery(), blueSystem = blueScope();
-        String scopeState = q + "\n" + blueSystem;
+        String scopeState = q + "\n" + blueSystem + "\n" + visibleKey();
         List<String> blueTargets = blueSystem.isEmpty()
                 ? visibleBlueSystems() : Collections.singletonList(blueSystem);
         List<String> extraTargets = blueSystem.isEmpty()
@@ -1811,7 +1949,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (!genreFilter.isEmpty()) {
             String gf = genreFilter.toLowerCase(Locale.ROOT);
             rows = new ArrayList<>(rows);
-            rows.removeIf(grp -> !genreOf(grp.first()).toLowerCase(Locale.ROOT).contains(gf));
+            rows.removeIf(grp -> !matchesGenre(grp, gf));
         }
         if (hideOwned) {
             rows = new ArrayList<>(rows);
@@ -1822,7 +1960,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         else if (sortMode == 1) {
             rows = new ArrayList<>(rows);
             rows.sort((a, b) -> {
-                int cmp = Double.compare(ratingOf(b.first()), ratingOf(a.first()));
+                int cmp = Double.compare(ratingOf(b), ratingOf(a));
                 return cmp != 0 ? cmp : a.first().title.compareToIgnoreCase(b.first().title);
             });
         } else if (sortMode == 2) {
@@ -1831,15 +1969,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         } else if (sortMode == 3) {
             rows = new ArrayList<>(rows);
             rows.sort((a, b) -> {
-                long sa = a.first().bytes > 0 ? a.first().bytes : Long.MAX_VALUE;
-                long sb = b.first().bytes > 0 ? b.first().bytes : Long.MAX_VALUE;
-                int cmp = Long.compare(sa, sb);
+                int cmp = Long.compare(bytesOf(a, false), bytesOf(b, false));
                 return cmp != 0 ? cmp : a.first().title.compareToIgnoreCase(b.first().title);
             });
         } else if (sortMode == 4) {
             rows = new ArrayList<>(rows);
             rows.sort((a, b) -> {
-                int cmp = Long.compare(b.first().bytes, a.first().bytes);
+                int cmp = Long.compare(bytesOf(b, true), bytesOf(a, true));
                 return cmp != 0 ? cmp : a.first().title.compareToIgnoreCase(b.first().title);
             });
         }
@@ -1886,11 +2022,21 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void status() {
         if (store != null)
             store.refresh();
-        primary.status();
-        if (primary != null && primary.getChildAt(0) instanceof ContextCard)
-            primary.getChildAt(0).invalidate();
-        if (dual())
+        if (primary != null) {
+            primary.status();
+            if (primary.listShelf != null)
+                primary.listShelf.redraw();
+            if (primary.solo.phone != null)
+                primary.solo.phone.redraw();
+        }
+        if (dual() && second != null) {
             second.status();
+            if (second.listShelf != null)
+                second.listShelf.redraw();
+            if (second.solo.phone != null)
+                second.solo.phone.redraw();
+        }
+        invalidateTop(false);
     }
     /** Header buttons (Search, Raster/Rij, Filter) are NEVER replaced by status banners on Duo or Solo! */
     String shelfBanner() {
@@ -1969,10 +2115,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                                                    : filter),
                 query, "Titel, maker of bestandsnaam", false, v -> {
                     query = clean(v, 80);
+                    focus = -1;
+                    topFocus = -1;
                     followFirst = true;
                     restore = "";
                     if (browser.here()) {
-                        focus = -1;
                         renderScope();
                         return;
                     }
@@ -2007,8 +2154,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     boolean shiftPending;
     final Runnable shiftReload = () -> {
         shiftPending = false;
-        if (live == this && !isFinishing())
+        if (live == this && !isFinishing() && !isDestroyed()) {
+            if (Systems.entries.containsKey(filter))
+                browser.load(filter, false);
             renderScope();
+        }
     };
     void shift(int n) {
         List<String> ring = cycleFilters();
@@ -2109,12 +2259,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             pick(index, false);
     }
     void filterMenu() {
-        int visibleCount = visibleBlueSystems().size();
+        int visibleCount = visibleActiveSystems().size();
         List<String> options =
-                new ArrayList<>(Arrays.asList("Alle spellen\nAlle BlueRoms-spellen doorbladeren",
+                new ArrayList<>(Arrays.asList("Alle spellen\nAlle beschikbare spellen doorbladeren",
                         "Favorieten",
                         "Blader per systeem   ·   " + visibleCount
-                                + "\nKies een console om alle BlueRoms-spellen te bekijken."));
+                                + "\nKies een console om alle beschikbare spellen te bekijken."));
         List<Runnable> actions = new ArrayList<>(Arrays.asList(() -> {
             query = "";
             changeFilter("Alles");
@@ -2127,11 +2277,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 + "\nBeheer je hoofdmap en schakel consoles aan of uit.");
         actions.add(() -> platforms.visibleMenu(""));
         if (canLoadMoreBlue() || libraryEnabled()) {
-            options.add("Meer spellen laden\nVolgende pagina ophalen van BlueRoms.");
+            options.add("Meer spellen laden\nVolgende pagina ophalen.");
             actions.add(this::more);
         }
         for (String value : filters.subList(3, filters.size())) {
-            options.add(Systems.label(value) + "\nBlueRoms · " + value);
+            options.add(Systems.label(value) + "\n" + value);
             actions.add(() -> changeFilter(value));
         }
         page("Bladeren", options, Collections.emptySet(), i -> actions.get(i).run(), this::filterMenu);
@@ -2343,22 +2493,28 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     playSfx(SoundEngine.MOVE);
                     pick(index, true);
                 } else if (rows.isEmpty()) {
-                    topFocus = 0;
-                    playSfx(SoundEngine.MOVE);
-                    redrawShelves();
-                } else if (activeShelf.listScroll()) {
-                    if (index <= 0) {
+                    if (!activeShelf.mobile()) {
                         topFocus = 0;
                         playSfx(SoundEngine.MOVE);
                         redrawShelves();
+                    }
+                } else if (activeShelf.listScroll()) {
+                    if (index <= 0) {
+                        if (!activeShelf.mobile()) {
+                            topFocus = 0;
+                            playSfx(SoundEngine.MOVE);
+                            redrawShelves();
+                        }
                     } else {
                         playSfx(SoundEngine.MOVE);
                         pick(index - 1, true);
                     }
                 } else if ((activeShelf.mobile() ? index : index % activeShelf.per()) < activeShelf.cols) {
-                    topFocus = 0;
-                    playSfx(SoundEngine.MOVE);
-                    redrawShelves();
+                    if (!activeShelf.mobile()) {
+                        topFocus = 0;
+                        playSfx(SoundEngine.MOVE);
+                        redrawShelves();
+                    }
                 } else {
                     playSfx(SoundEngine.MOVE);
                     pick(index - activeShelf.cols, true);
@@ -2544,48 +2700,52 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             return;
         blueLoadingMore = true;
         status();
-        doWork(() -> {
+        async(() -> {
+            BlueRoms.Page page = null;
+            Exception err = null;
             try {
-                return BlueRoms.browseMany(net, q, targets, next, subPool);
+                page = BlueRoms.browseMany(net, q, targets, next, subPool);
             } catch (Exception e) {
-                ui.post(() -> {
-                    if (gen == generation && live == this) {
-                        blueLoadingMore = false;
-                        status();
-                    }
-                });
-                throw e;
+                err = e;
             }
-        }, page -> {
-            if (gen != generation || live != this || !loadedKey.equals(blueLoaded)
-                    || !sources.contains(blue) || !enabled(blue)) {
+            BlueRoms.Page result = page;
+            Exception failure = err;
+            ui.post(() -> {
+                if (gen != generation || live != this)
+                    return;
                 blueLoadingMore = false;
-                status();
-                return;
-            }
-            blueLoadingMore = false;
-            bluePage = next;
-            blueHasMore = page.next;
-            List<Game> current = new ArrayList<>(feeds.getOrDefault(blue.id, Collections.emptyList()));
-            Set<String> seen = new HashSet<>();
-            for (Game g : current)
-                if (g.blue != null)
-                    seen.add(g.blue.identity);
-            int added = 0;
-            for (Game g : page.games)
-                if (g.blue == null || seen.add(g.blue.identity)) {
-                    current.add(g);
-                    added++;
+                if (failure != null) {
+                    status();
+                    toast(message(failure));
+                    return;
                 }
-            int before = rows.size();
-            restore = game() == null ? "" : game().key();
-            followFirst = false;
-            feeds.put(blue.id, current);
-            render();
-            if (added > 0)
-                toast("Pagina " + next + " geladen  ·  " + Math.max(0, rows.size() - before) + " nieuwe titels");
-            else
-                toast("Geen nieuwe titels op pagina " + next + ".");
+                if (!loadedKey.equals(blueLoaded) || !sources.contains(blue) || !enabled(blue)) {
+                    status();
+                    return;
+                }
+                bluePage = next;
+                blueHasMore = result.next;
+                List<Game> curList = new ArrayList<>(feeds.getOrDefault(blue.id, Collections.emptyList()));
+                Set<String> seen = new HashSet<>();
+                for (Game g : curList)
+                    if (g.blue != null)
+                        seen.add(g.blue.identity);
+                int added = 0;
+                for (Game g : result.games)
+                    if (g.blue == null || seen.add(g.blue.identity)) {
+                        curList.add(g);
+                        added++;
+                    }
+                int before = rows.size();
+                restore = game() == null ? "" : game().key();
+                followFirst = false;
+                feeds.put(blue.id, curList);
+                render();
+                if (added > 0)
+                    toast("Pagina " + next + " geladen  ·  " + Math.max(0, rows.size() - before) + " nieuwe titels");
+                else
+                    toast("Geen nieuwe titels op pagina " + next + ".");
+            });
         });
     }
     void more() {
@@ -2651,13 +2811,40 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         Scene.theme(Scene.dark(themeIndex(), getResources().getConfiguration()));
         if (primary != null && getWindow() != null)
             fullscreen(getWindow());
-        if (primary != null)
+        if (presentation != null && presentation.getWindow() != null)
+            fullscreen(presentation.getWindow());
+        if (primary != null) {
+            primary.setBackgroundColor(Scene.panel);
+            if (primary.solo.chipBar != null)
+                primary.solo.chipBar.sync();
+            if (primary.solo.phone != null)
+                primary.solo.phone.redraw();
+            if (primary.listShelf != null)
+                primary.listShelf.redraw();
             primary.invalidate();
+        }
+        if (second != null) {
+            second.setBackgroundColor(Scene.panel);
+            if (second.solo.chipBar != null)
+                second.solo.chipBar.sync();
+            if (second.solo.phone != null)
+                second.solo.phone.redraw();
+            if (second.listShelf != null)
+                second.listShelf.redraw();
+            second.invalidate();
+        }
         SoloPage page = SoloPage.get(current);
         if (page != null)
             page.colors();
-        if (second != null)
-            second.invalidate();
+        else if (current != null && current.isShowing() && sheets != null)
+            sheets.style(current);
+        if (dual() && current != null && current.isShowing()) {
+            if (primary != null)
+                primary.rebuild();
+            if (second != null)
+                second.rebuild();
+        }
+        invalidateTop(false);
     }
     void chooseTheme() {
         List<String> names = new ArrayList<>();
@@ -2741,7 +2928,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     boolean modeTwo;
     void refreshModeMenu() {
         ui.post(() -> {
-            if (current != null && current == modeDialog && current.isShowing() && modeTwo != dual())
+            if (started && !isFinishing() && !isDestroyed()
+                    && current != null && current == modeDialog && current.isShowing() && modeTwo != dual())
                 appearance();
         });
     }
@@ -2780,7 +2968,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         options.add("Schermmodus\nIn Duo staan de spelgegevens boven en de knoppen beneden.");
         actions.add(() -> setDuo(!duoMode()));
         options.add("Weergave\nKies grote tegels (Raster) of spellen onder elkaar (Rij).");
-        actions.add(() -> setListView(!listView()));
+        actions.add(() -> {
+            setListView(!listView());
+            appearance();
+        });
         if (dual()) {
             options.add("Boven en onder wisselen\nVerplaats het raster en de bediening naar het andere scherm.");
             actions.add(() -> {
@@ -2898,7 +3089,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         confirm("Kies je spellenmap",
                 "Selecteer je ROMs-map. DuoShop zet elk spel daarna automatisch in de juiste consolemap.",
                 "Map kiezen", () -> {
-                    afterFolder = () -> scanRoot(true, after);
+                    afterFolder = after;
                     folder(Systems.ROOT);
                 });
     }
@@ -3321,7 +3512,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             BackgroundRunner.pump(this);
     }
     final class Job {
-        String title, system, status = "Voorbereiden…", detail = "", expected = "";
+        String title, system, status = "Voorbereiden…", detail = "";
+        volatile String expected = "";
         boolean automatic, approxSize, newsFile, cacheHit, torboxCached;
         long expectedBytes, torboxSpeed, torboxEta;
         int seeds = -1, peers = -1;
@@ -3333,6 +3525,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         Box.State ready;
         String key;
         Game game;
+        final Runnable retryPoll = () -> {
+            if (active && job == this && live == Main.this)
+                resume();
+        };
         Job(Game g) {
             game = g;
             key = g.key();
@@ -3364,6 +3560,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         }
         void clear() {
             cancelled = true;
+            ui.removeCallbacks(retryPoll);
             if (job != this)
                 return;
             job = null;
@@ -3423,6 +3620,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     Box box = accountBox();
                     byte[] data = torrent;
                     String link = g.link;
+                    String resolvedFile = g.file;
                     if (g.blue != null) {
                         ui.post(() -> {
                             if (job == this && live == Main.this && !cancelled)
@@ -3435,23 +3633,27 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                 update("Downloadlink ophalen…");
                         });
                         link = HexRom.resolveDownload(net, g);
-                        expected = g.file;
+                        resolvedFile = g.file;
                     } else if (g.consoleroms != null) {
                         ui.post(() -> {
                             if (job == this && live == Main.this && !cancelled)
                                 update("Downloadlink ophalen…");
                         });
                         link = ConsoleRoms.resolveDownload(net, g);
-                        expected = g.file;
+                        resolvedFile = g.file;
                     } else if (g.retrostic != null) {
                         ui.post(() -> {
                             if (job == this && live == Main.this && !cancelled)
                                 update("Downloadlink ophalen…");
                         });
                         link = Retrostic.resolveDownload(net, g);
-                        try {
-                            expected = Files.safe(https(link).getPath());
-                        } catch (Exception ignored) {
+                        if (g.file != null && !g.file.isEmpty())
+                            resolvedFile = g.file;
+                        else {
+                            try {
+                                resolvedFile = Files.safe(https(link).getPath());
+                            } catch (Exception ignored) {
+                            }
                         }
                     } else if (g.ps2chd != null) {
                         ui.post(() -> {
@@ -3459,7 +3661,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                 update("CHD-link ophalen…");
                         });
                         link = Ps2Chd.resolveDownload(net, g);
-                        expected = g.file;
+                        resolvedFile = g.file;
                     }
                     if (g.indexer != null) {
                         require(index != null && (!g.indexer.news || links.pro()),
@@ -3475,9 +3677,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     Box.Ref id = g.ref != null ? g.ref
                             : news             ? box.news(data, Systems.keep(prefs, system))
                                                : box.submit(link, data);
+                    final String finalExpected = resolvedFile == null ? "" : resolvedFile;
                     ui.post(() -> {
                         if (job != this || live != Main.this)
                             return;
+                        expected = finalExpected;
                         ref = id;
                         running = false;
                         prefs.edit()
@@ -3511,6 +3715,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         void poll() {
             if (job != this || running || !started || ref == null)
                 return;
+            ui.removeCallbacks(retryPoll);
             running = true;
             update("Status opvragen…");
             async(() -> {
@@ -3540,10 +3745,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                 if (net.transport == Net.HTTPS && pollAttempt < 2) {
                                     pollAttempt++;
                                     update("Bestanden opvragen…");
-                                    ui.postDelayed(() -> {
-                                        if (active && job == this)
-                                            resume();
-                                    }, 2000);
+                                    ui.removeCallbacks(retryPoll);
+                                    ui.postDelayed(retryPoll, 2000);
                                     return;
                                 }
                                 update("Geen ondersteund los bestand");
@@ -3558,10 +3761,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                             int[] delays = {2000, 3000, 5000, 8000, 12000, 15000};
                             long waitMs = delays[Math.min(pollAttempt++, delays.length - 1)];
                             update(st.label + "  " + st.percent + " %");
-                            ui.postDelayed(() -> {
-                                if (active && job == this)
-                                    resume();
-                            }, waitMs);
+                            ui.removeCallbacks(retryPoll);
+                            ui.postDelayed(retryPoll, waitMs);
                         }
                     });
                 } catch (Exception e) {

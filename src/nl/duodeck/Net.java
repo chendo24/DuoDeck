@@ -104,7 +104,7 @@ final class Net {
         try {
             long n = Long.parseLong(r.retryAfter.trim());
             if (n >= 0 && n <= Integer.MAX_VALUE)
-                seconds = Math.max(1, n);
+                seconds = Math.min(3600L, Math.max(1L, n));
         } catch (Exception ignored) {
         }
         waitUntil = Math.max(waitUntil, System.currentTimeMillis() + seconds * 1000);
@@ -146,7 +146,7 @@ final class Net {
         c.setUseCaches(false);
         c.setConnectTimeout(12000);
         c.setReadTimeout(30000);
-        c.setRequestProperty("User-Agent", "DuoShop/0.7.0.2 Android personal");
+        c.setRequestProperty("User-Agent", "DuoShop/0.7.0.3 Android personal");
         c.setRequestProperty("Accept-Encoding", "identity");
         if (u.getHost().equals("api.github.com")
                 && u.getPath().matches("/repos/chendo24/DuoDeck/releases/assets/[0-9]+"))
@@ -243,7 +243,11 @@ final class Net {
             r.close();
             require(Arrays.asList(301, 302, 303, 307, 308).contains(r.status) && r.location != null,
                     "Geen geldig bestand van TorBox (HTTP " + r.status + ").");
-            u = cdn(u.resolve(new URI(r.location)).toString(), key);
+            try {
+                u = cdn(u.resolve(new URI(DirectDownloader.encodeRedirectLocation(r.location))).toString(), key);
+            } catch (java.net.URISyntaxException e) {
+                throw new Problem("Ongeldige omleiding van TorBox.");
+            }
         }
         throw new Problem("Te veel omleidingen.");
     }

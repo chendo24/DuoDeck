@@ -1,4 +1,4 @@
-# Bronnen en downloadroute (DuoShop 0.7.0.2)
+# Bronnen en downloadroute (DuoShop 0.7.0.3)
 
 ## Vijf ingebouwde ROM-bronnen (los aan/uit te zetten)
 
@@ -41,4 +41,4 @@ Hoezen en screenshots van de vijf ondersteunde bronnen worden lokaal gecachet (o
 
 ## App-updates
 
-`chendo24/DuoDeck` is publiek, dus **Instellingen › Updates › Controleren op updates** werkt direct zonder GitHub-token en ondersteunt volledige 4-delige versienummers (`0.7.0.2` → nieuwer). DuoShop zoekt primair naar `DuoShop.apk` (met terugval op `DuoDeck.apk` voor oudere releases) en controleert repository-ID (`1507707308`), eigenaar (`29347681`), stabiele release-tag, exact één `release-assets.githubusercontent.com`-redirect, SHA-256 en de persoonlijke APK-ondertekening (`a68ae2e5…`).
+`chendo24/DuoDeck` is publiek, dus **Instellingen › Updates › Controleren op updates** werkt direct zonder GitHub-token en ondersteunt volledige 4-delige versienummers (`0.7.0.3` → nieuwer). DuoShop streamt de APK direct naar schijf (zonder geheugenpiek), zoekt primair naar `DuoShop.apk` (met terugval op `DuoDeck.apk` voor oudere releases) en controleert repository-ID (`1507707308`), eigenaar (`29347681`), stabiele release-tag, exact één `release-assets.githubusercontent.com`-redirect, SHA-256 en de persoonlijke APK-ondertekening (`a68ae2e5…`).

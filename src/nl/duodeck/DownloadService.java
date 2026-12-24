@@ -14,6 +14,9 @@ import android.os.*;
 public final class DownloadService extends Service {
     static final int FG_ID = 66225;
     static volatile DownloadService instance;
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private volatile boolean foregrounded;
+    private volatile int lastStartId;
 
     static boolean start(Context context) {
         Context app = context.getApplicationContext();
@@ -28,19 +31,31 @@ public final class DownloadService extends Service {
     }
 
     static void stop(Context context) {
-        DownloadService inst = instance;
-        if (inst != null) {
-            try {
-                inst.stopForeground(STOP_FOREGROUND_REMOVE);
-                inst.stopSelf();
+        Context app = context.getApplicationContext();
+        MAIN.post(() -> {
+            if (BackgroundRunner.isRunning() || Transfer.current != null || DownloadQueue.size(app) > 0)
                 return;
+            DownloadService inst = instance;
+            if (inst != null) {
+                try {
+                    if (inst.foregrounded) {
+                        inst.foregrounded = false;
+                        inst.stopForeground(STOP_FOREGROUND_REMOVE);
+                    }
+                    if (inst.lastStartId > 0)
+                        inst.stopSelf(inst.lastStartId);
+                    else
+                        inst.stopSelf();
+                } catch (Exception ignored) {
+                }
+            }
+            try {
+                NotificationManager nm = app.getSystemService(NotificationManager.class);
+                if (nm != null)
+                    nm.cancel(FG_ID);
             } catch (Exception ignored) {
             }
-        }
-        try {
-            context.getApplicationContext().stopService(new Intent(context.getApplicationContext(), DownloadService.class));
-        } catch (Exception ignored) {
-        }
+        });
     }
 
     static void updateNotification(Context context, Notification n) {
@@ -48,14 +63,18 @@ public final class DownloadService extends Service {
             return;
         Context app = context.getApplicationContext();
         DownloadService inst = instance;
-        if (inst != null) {
+        if (inst != null && inst.foregrounded) {
+            // Update existing foreground notification via NotificationManager.notify() — NEVER re-call startForeground() every 350ms!
             try {
-                inst.promote(n);
-                return;
+                NotificationManager nm = app.getSystemService(NotificationManager.class);
+                if (nm != null) {
+                    nm.notify(FG_ID, n);
+                    return;
+                }
             } catch (Exception ignored) {
             }
         }
-        if (Transfer.canNotify(app)) {
+        if (inst == null && Transfer.canNotify(app)) {
             try {
                 NotificationManager nm = app.getSystemService(NotificationManager.class);
                 if (nm != null)
@@ -70,6 +89,7 @@ public final class DownloadService extends Service {
             startForeground(FG_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
         else
             startForeground(FG_ID, n);
+        foregrounded = true;
     }
 
     @Override
@@ -82,16 +102,27 @@ public final class DownloadService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         instance = this;
+        lastStartId = startId;
         Notification n = buildCurrentNotification(getApplicationContext());
         try {
-            promote(n);
+            if (!foregrounded) {
+                promote(n);
+            } else {
+                NotificationManager nm = getSystemService(NotificationManager.class);
+                if (nm != null)
+                    nm.notify(FG_ID, n);
+            }
         } catch (Exception ignored) {
         }
-        // If there is nothing running and no queued work left, shut down cleanly
+        // If there is nothing running and no queued work left, shut down cleanly AFTER promoting to foreground!
         if (!BackgroundRunner.isRunning() && Transfer.current == null
                 && DownloadQueue.size(getApplicationContext()) == 0) {
-            stopForeground(STOP_FOREGROUND_REMOVE);
-            stopSelf();
+            foregrounded = false;
+            try {
+                stopForeground(STOP_FOREGROUND_REMOVE);
+            } catch (Exception ignored) {
+            }
+            stopSelf(startId);
             return START_NOT_STICKY;
         }
         // If items exist in persistent queue (e.g. after system restart), resume draining automatically!
@@ -105,31 +136,38 @@ public final class DownloadService extends Service {
     @Override
     public void onTaskRemoved(Intent rootIntent) {
         // User swiped DuoShop away from Recents: DO NOT cancel active downloads, extraction, or queue!
-        // Keep foreground notification pinned so Android preserves process priority until queue completes.
+        // Keep existing foreground notification updated via notify() without calling startForeground() from background.
         if (BackgroundRunner.isRunning() || Transfer.current != null
                 || DownloadQueue.size(getApplicationContext()) > 0) {
+            if (foregrounded)
+                updateNotification(getApplicationContext(), buildCurrentNotification(getApplicationContext()));
+        } else {
+            foregrounded = false;
             try {
-                promote(buildCurrentNotification(getApplicationContext()));
+                stopForeground(STOP_FOREGROUND_REMOVE);
             } catch (Exception ignored) {
             }
-        } else {
-            stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
         }
     }
 
     @Override
     public void onTimeout(int startId, int fgsType) {
-        // Android 15/16 6-hour dataSync FGS safeguard: gracefully release FGS without crashing
+        // Android 15/16 6-hour dataSync FGS safeguard: cleanly remove FGS notification so no dead ongoing notif remains
+        foregrounded = false;
         try {
-            stopForeground(STOP_FOREGROUND_DETACH);
-            stopSelf();
+            stopForeground(STOP_FOREGROUND_REMOVE);
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm != null)
+                nm.cancel(FG_ID);
+            stopSelf(startId);
         } catch (Exception ignored) {
         }
     }
 
     @Override
     public void onDestroy() {
+        foregrounded = false;
         if (instance == this)
             instance = null;
         super.onDestroy();

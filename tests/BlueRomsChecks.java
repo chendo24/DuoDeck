@@ -109,7 +109,7 @@ final class BlueRomsChecks {
                 "Switch 2 and PS5 remain info-only until storage formats exist");
         t.ok(BlueRoms.query(" Pokémon - Emerald Version (USA, Europe) ").equals("pokemon emerald version")
                         && BlueRoms.query("The Legend of Zelda: The Minish Cap").equals("the legend of zelda the minish cap")
-                        && BlueRoms.query("Yoshi's Island [Rev 1]").equals("yoshi s island")
+                        && BlueRoms.query("Yoshi's Island [Rev 1]").equals("yoshis island")
                         && BlueRoms.query(" (USA) ").isEmpty(),
                 "search terms are accent-folded words without punctuation or region tags");
         t.ok(BlueRoms.searchUrl("pokemon emerald", "GBA", 1)

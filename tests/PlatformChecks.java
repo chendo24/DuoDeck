@@ -165,9 +165,17 @@ final class PlatformChecks {
             try (FileOutputStream out = new FileOutputStream(blueFile)) {
                 out.write(Net.utf(oldJson.toString()));
             }
+            File hexFile = new File(folder, "hexrom.catalogue-v1");
+            try (FileOutputStream out = new FileOutputStream(hexFile)) {
+                out.write(Net.utf(oldJson.toString()));
+            }
+            File crFile = new File(folder, "consoleroms.catalogue-v1");
+            try (FileOutputStream out = new FileOutputStream(crFile)) {
+                out.write(Net.utf(oldJson.toString()));
+            }
             Offline.cleanupLegacy(isolated, prefs, Collections.singleton(starred.key()));
-            t.ok(!oldFile.exists() && blueFile.exists(),
-                    "legacy catalogue cache removed while BlueRoms cache stays");
+            t.ok(!oldFile.exists() && blueFile.exists() && hexFile.exists() && crFile.exists(),
+                    "legacy catalogue cache removed while all built-in ROM source caches stay");
             String savedStar = prefs.getString("star." + starred.key(), "");
             JSONObject obj = new JSONObject(savedStar);
             t.ok(obj.length() == 2 && starred.title.equals(obj.getString("title"))

@@ -58,6 +58,8 @@ final class StoreDetail extends LinearLayout {
         String nextSig = night + "|" + g.key() + "|" + (d != null) + "|" + loading + "|"
                 + g.bytes + "|" + g.region + "|"
                 + g.language + "|" + g.file + "|" + g.author + "|" + linked + "|" + dest + "|" + zip
+                + "|" + (m.store != null ? m.store.offers.size() : 0) + "|" + m.controls.pad + "|"
+                + DownloadMethod.current(m.prefs)
                 + "|" + (d == null ? 0 : d.screenshots.size() + d.covers.size() * 10 + d.related.size() * 100);
         if (nextSig.equals(signature)) {
             refreshLoadedImages(g, d);
@@ -200,6 +202,7 @@ final class StoreDetail extends LinearLayout {
                 rim.setBackground(ui.shape(0x00000000, 14, night ? 0x33ffffff : 0x260f172a));
                 frame.addView(rim, new FrameLayout.LayoutParams(-1, -1));
                 frame.setContentDescription(galleryTitle + " " + (i + 1) + " van " + gallery.size());
+                frame.setSoundEffectsEnabled(false);
                 Motion.pressable(frame, .96f);
                 frame.setOnClickListener(v -> lightbox(gallery, idx, galleryTitle));
                 LayoutParams fp = new LayoutParams(cardW, cardH);
@@ -236,6 +239,7 @@ final class StoreDetail extends LinearLayout {
                 btn.setSingleLine(true);
                 btn.setEllipsize(TextUtils.TruncateAt.END);
                 final int which = i;
+                btn.setSoundEffectsEnabled(false);
                 Motion.pressable(btn, .95f);
                 btn.setOnClickListener(v -> qaRuns[which].run());
                 LayoutParams qp = new LayoutParams(0, -2, 1);
@@ -322,7 +326,13 @@ final class StoreDetail extends LinearLayout {
 
         // 5. Misschien ook leuk / Meer op <Platform> Carousel
         if (d != null && !d.related.isEmpty()) {
-            addHeading("Meer op " + Systems.label(g.system), null);
+            boolean allSame = true;
+            for (BlueRoms.Offer rel : d.related)
+                if (!g.system.equals(rel.system)) {
+                    allSame = false;
+                    break;
+                }
+            addHeading(allSame ? "Meer op " + Systems.label(g.system) : "Misschien ook leuk", null);
             HorizontalScrollView hs = new Motion.FadingHScroll(m, 0, 28f);
             hs.setHorizontalScrollBarEnabled(false);
             hs.setHorizontalFadingEdgeEnabled(false);
@@ -374,6 +384,7 @@ final class StoreDetail extends LinearLayout {
                 title.setPadding(dp(6), dp(5), dp(6), dp(6));
                 card.addView(title, new LayoutParams(-1, dp(42)));
 
+                card.setSoundEffectsEnabled(false);
                 Motion.pressable(card, .95f);
                 card.setOnClickListener(v -> {
                     Game nextGame = rel.game();
@@ -430,8 +441,10 @@ final class StoreDetail extends LinearLayout {
         v.setMaxLines(6);
         v.setEllipsize(TextUtils.TruncateAt.END);
         row.addView(v, new LayoutParams(0, -2, 1));
-        if (tap != null)
+        if (tap != null) {
+            row.setSoundEffectsEnabled(false);
             row.setOnClickListener(x -> tap.run());
+        }
         parent.addView(row, new LayoutParams(-1, -2));
     }
 

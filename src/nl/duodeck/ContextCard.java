@@ -50,6 +50,14 @@ final class ContextCard extends View {
                     m.gameInfoMgr.handleTopTap(ax, ay);
                     return true;
                 }
+                if (m.libraryMgr != null && m.libraryMgr.visible()) {
+                    ListView list = d.getListView();
+                    int n = list != null && list.getSelectedItemPosition() >= 0
+                            ? list.getSelectedItemPosition() : m.option;
+                    Library.Item it = m.libraryMgr.selectedItem(n);
+                    if (Showcase.handleTap(m, hits, it != null ? it.resolved : null, ax, ay))
+                        return true;
+                }
                 Catalog.Game game = m.currentGame;
                 if (game != null) {
                     ListView list = d.getListView();
@@ -102,6 +110,8 @@ final class ContextCard extends View {
             Media.load(m, game);
             Showcase.backdrop(c, game, w, h, false);
             Showcase.draw(c, m, game, w, h, 1, false, hits);
+            if (Motion.enabled() && (Media.alpha(game) < 255 || Media.loading(game)))
+                postInvalidateOnAnimation();
             return;
         }
         hits.clear();

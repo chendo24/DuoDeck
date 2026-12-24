@@ -159,9 +159,10 @@ final class Browser {
             else {
                 filtered = new ArrayList<>();
                 String term = searchText(query);
+                String[] words = term.isEmpty() ? new String[0] : term.split("\\s+");
                 for (Group row : items)
                     for (Game g : row.choices)
-                        if (g.searchLabel.contains(term)) {
+                        if (matchesWords(g.searchLabel, words)) {
                             filtered.add(row);
                             break;
                         }

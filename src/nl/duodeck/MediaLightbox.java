@@ -157,6 +157,7 @@ final class MediaLightbox {
         closeBtn.setPadding(dp(16), 0, dp(16), 0);
         closeBtn.setMinimumHeight(dp(44));
         closeBtn.setFocusable(false);
+        closeBtn.setSoundEffectsEnabled(false);
         Motion.pressable(closeBtn, .94f);
         closeBtn.setOnClickListener(v -> {
             m.playSfx(SoundEngine.BACK);
@@ -295,6 +296,7 @@ final class MediaLightbox {
                 });
             cell.addView(iv, new FrameLayout.LayoutParams(-1, -1));
             cell.setFocusable(false);
+            cell.setSoundEffectsEnabled(false);
             Motion.pressable(cell, .93f);
             cell.setOnClickListener(v -> jumpTo(pos));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(tw, th);
@@ -495,11 +497,13 @@ final class MediaLightbox {
             Media.loadUrl(m, u, () -> {
                 if (active == this && index < urls.size() && u.equals(urls.get(index))) {
                     Bitmap loaded = Media.getUrl(u);
+                    spinnerWrap.setVisibility(View.GONE);
                     if (loaded != null) {
-                        spinnerWrap.setVisibility(View.GONE);
                         applyBitmap(loaded, 0);
                         if (index < thumbImgs.size())
                             thumbImgs.get(index).setImageBitmap(loaded);
+                    } else if (fallback != null && index == 0) {
+                        applyBitmap(fallback, 0);
                     }
                 }
             });

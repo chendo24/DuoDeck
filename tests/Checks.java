@@ -1508,7 +1508,7 @@ public final class Checks extends Instrumentation {
                 result("{webdownload_id:3}"), result(answer),
                 result("'https://a.tb-cdn.io/test'"), redirect("https://b.tb-cdn.to/file"), bytes("TEST"),
                 result("{plan:2,is_subscribed:true,email:'user@example.test'}"),
-                result("[{id:1,active:true},{id:2,active:false}]"), result("[]"));
+                result("[{id:1,active:true},{id:2,active:false}]"), result("[]"), result("[]"));
         Main m = (Main) startActivitySync(new Intent(c, Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         try {
             awaitUi(() -> m.pending == 0 && m.started, "catalogue ready");

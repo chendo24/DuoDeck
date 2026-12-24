@@ -88,6 +88,25 @@ final class DirectDownloader {
         }
     }
 
+    interface Preflight {
+        void check(long totalBytes) throws Exception;
+    }
+
+    static String encodeRedirectLocation(String loc) throws Problem {
+        require(loc != null && !loc.isEmpty() && !loc.matches("(?s).*[\\p{Cntrl}].*"),
+                "Ongeldige omleiding.");
+        return loc.replace(" ", "%20").replace("[", "%5B").replace("]", "%5D")
+                .replace("{", "%7B").replace("}", "%7D");
+    }
+
+    static URI resolveRedirect(URI base, String loc, boolean allowCloudCdn) throws Problem {
+        try {
+            return validateUrl(base.resolve(new URI(encodeRedirectLocation(loc))).toString(), allowCloudCdn);
+        } catch (URISyntaxException e) {
+            throw new Problem("Ongeldige omleidingslink.");
+        }
+    }
+
     /** Resolves safe redirects (max 4) and probes Content-Length + HTTP 206 Range support. */
     static Probe probe(String rawUrl, boolean allowCloudCdn) throws Exception {
         URI u = validateUrl(rawUrl, allowCloudCdn);
@@ -96,9 +115,7 @@ final class DirectDownloader {
             try {
                 int code = c.getResponseCode();
                 if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
-                    String loc = c.getHeaderField("Location");
-                    require(loc != null && !loc.isEmpty(), "Ongeldige omleiding.");
-                    u = validateUrl(u.resolve(new URI(loc)).toString(), allowCloudCdn);
+                    u = resolveRedirect(u, c.getHeaderField("Location"), allowCloudCdn);
                     continue;
                 }
                 String ct = c.getContentType();
@@ -111,15 +128,15 @@ final class DirectDownloader {
                     String cr = c.getHeaderField("Content-Range");
                     long total = parseTotalFromRange(cr);
                     if (total <= 0)
-                        total = c.getContentLengthLong();
+                        return new Probe(u, -1L, false, cleanCt);
                     require(total <= MAX_DIRECT_BYTES, "Bestand groter dan 8 GiB.");
-                    return new Probe(u, total, total > 0, cleanCt);
+                    return new Probe(u, total, true, cleanCt);
                 }
                 if (code == 200) {
                     long total = c.getContentLengthLong();
-                    boolean ar = "bytes".equalsIgnoreCase(c.getHeaderField("Accept-Ranges"));
                     require(total <= MAX_DIRECT_BYTES, "Bestand groter dan 8 GiB.");
-                    return new Probe(u, total, ar && total > 0, cleanCt);
+                    // Server ignored `Range: bytes=0-0` with HTTP 200 -> do NOT attempt parallel Range streams!
+                    return new Probe(u, total, false, cleanCt);
                 }
                 throw new Problem("Downloadserver niet beschikbaar (HTTP " + code + ").");
             } finally {
@@ -152,25 +169,37 @@ final class DirectDownloader {
      */
     static Reply open(Context app, Net net, String rawUrl, boolean allowCloudCdn,
             Files.Progress progress, AtomicBoolean cancelFlag) throws Exception {
+        return open(app, net, rawUrl, allowCloudCdn, progress, cancelFlag, null, false);
+    }
+
+    static Reply open(Context app, Net net, String rawUrl, boolean allowCloudCdn,
+            Files.Progress progress, AtomicBoolean cancelFlag, Preflight preflight,
+            boolean needsDoubleSpace) throws Exception {
         URI initial = validateUrl(rawUrl, allowCloudCdn);
         if (net != null && net.transport != Net.HTTPS) {
             URI u = initial;
             for (int hops = 0; hops <= 4; hops++) {
                 Reply r = net.transport.send(u, null, null, null);
-                if (binary(r))
+                if (binary(r)) {
+                    if (preflight != null && r.size > 0)
+                        preflight.check(r.size);
                     return r;
+                }
                 r.close();
                 require(Arrays.asList(301, 302, 303, 307, 308).contains(r.status) && r.location != null,
                         "Geen geldig bestand van directe bron (HTTP " + r.status + ").");
-                u = validateUrl(u.resolve(new URI(r.location)).toString(), allowCloudCdn);
+                u = resolveRedirect(u, r.location, allowCloudCdn);
             }
             throw new Problem("Te veel omleidingen.");
         }
 
         Probe p = probe(rawUrl, allowCloudCdn);
+        if (preflight != null && p.totalBytes > 0)
+            preflight.check(p.totalBytes);
         long freeCache = app.getCacheDir().getUsableSpace();
+        long minFreeCache = (needsDoubleSpace ? p.totalBytes * 2L : p.totalBytes) + 128L * 1024L * 1024L;
         boolean useTurbo = p.rangeSupported && p.totalBytes >= TURBO_MIN_BYTES
-                && freeCache > p.totalBytes + 128L * 1024L * 1024L;
+                && freeCache > minFreeCache;
         if (useTurbo) {
             File turboDir = new File(app.getCacheDir(), "turbo");
             turboDir.mkdirs();
@@ -194,9 +223,12 @@ final class DirectDownloader {
                 tmp.delete();
                 if (cancelFlag != null && cancelFlag.get())
                     throw e;
-                // Graceful fallback to single-stream resumable HTTPS if parallel sockets were rejected
-                if (!(e instanceof InterruptedIOException))
+                // Graceful fallback to single-stream resumable HTTPS (including on SocketTimeoutException!)
+                if (!(e instanceof InterruptedIOException) || e instanceof SocketTimeoutException) {
+                    if (progress != null)
+                        progress.phase("Downloaden");
                     return openResumableStream(p.finalUri, p.totalBytes, p.rangeSupported, p.contentType, cancelFlag);
+                }
                 throw e;
             }
         }
@@ -237,6 +269,15 @@ final class DirectDownloader {
                             int code = conn.getResponseCode();
                             if (code != 206 && !(code == 200 && cursor == 0 && end == totalBytes - 1))
                                 throw new IOException("Range geweigerd (HTTP " + code + ")");
+                            String chunkCt = conn.getContentType();
+                            String cleanChunkCt = chunkCt == null ? "" : chunkCt.split(";")[0].trim().toLowerCase(Locale.ROOT);
+                            if (cleanChunkCt.contains("html") || cleanChunkCt.contains("xml") || cleanChunkCt.startsWith("text/"))
+                                throw new IOException("Ongeldig chunk-type: " + cleanChunkCt);
+                            if (code == 206) {
+                                String cr = conn.getHeaderField("Content-Range");
+                                if (cr == null || !cr.trim().toLowerCase(Locale.ROOT).startsWith("bytes " + cursor + "-"))
+                                    throw new IOException("Ongeldige Content-Range: " + cr);
+                            }
                             try (InputStream in = conn.getInputStream();
                                  RandomAccessFile out = new RandomAccessFile(dest, "rw")) {
                                 out.seek(cursor);
@@ -254,6 +295,8 @@ final class DirectDownloader {
                                     }
                                 }
                             }
+                            if (cursor <= end && error.get() == null && !(cancelFlag != null && cancelFlag.get()))
+                                throw new IOException("Chunk vroegtijdig afgebroken op " + cursor + "/" + end);
                         } catch (Throwable t) {
                             attempts++;
                             if (attempts > MAX_RETRIES || (cancelFlag != null && cancelFlag.get())) {
@@ -302,10 +345,11 @@ final class DirectDownloader {
         final URI uri;
         final boolean canResume;
         final AtomicBoolean cancelFlag;
+        final Object connLock = new Object();
         long knownTotal;
         long pos;
-        HttpsURLConnection conn;
-        InputStream inner;
+        volatile HttpsURLConnection conn;
+        volatile InputStream inner;
         volatile boolean closed;
 
         ResumingStream(URI uri, long totalBytes, boolean canResume, AtomicBoolean cancelFlag) {
@@ -316,33 +360,62 @@ final class DirectDownloader {
         }
 
         void openAt(long offset) throws Exception {
+            if (closed || (cancelFlag != null && cancelFlag.get()))
+                throw new InterruptedIOException();
             closeConn();
-            conn = openConn(uri, offset > 0 ? offset : -1, -1);
-            int code = conn.getResponseCode();
-            if (offset > 0) {
-                require(code == 206, "Hervatten geweigerd (HTTP " + code + ").");
-            } else {
-                require(code == 200 || code == 206, "Download mislukt (HTTP " + code + ").");
-                if (knownTotal <= 0)
-                    knownTotal = conn.getContentLengthLong();
+            HttpsURLConnection c = openConn(uri, offset > 0 ? offset : -1, -1);
+            try {
+                int code = c.getResponseCode();
+                if (offset > 0) {
+                    require(code == 206, "Hervatten geweigerd (HTTP " + code + ").");
+                    String cr = c.getHeaderField("Content-Range");
+                    require(cr != null && cr.trim().toLowerCase(Locale.ROOT).startsWith("bytes " + offset + "-"),
+                            "Ongeldige Content-Range bij hervatten.");
+                } else {
+                    require(code == 200 || code == 206, "Download mislukt (HTTP " + code + ").");
+                    if (knownTotal <= 0)
+                        knownTotal = c.getContentLengthLong();
+                }
+                String ct = c.getContentType();
+                String cleanCt = ct == null ? "" : ct.split(";")[0].trim().toLowerCase(Locale.ROOT);
+                require(!(cleanCt.contains("html") || cleanCt.contains("xml") || cleanCt.startsWith("text/")),
+                        "Downloadserver gaf een ongeldig bestandstype terug.");
+                InputStream is = c.getInputStream();
+                synchronized (connLock) {
+                    if (closed || (cancelFlag != null && cancelFlag.get())) {
+                        try { is.close(); } catch (Exception ignored) {}
+                        c.disconnect();
+                        throw new InterruptedIOException();
+                    }
+                    conn = c;
+                    inner = is;
+                }
+            } catch (Exception e) {
+                c.disconnect();
+                throw e;
             }
-            inner = conn.getInputStream();
         }
 
         private void closeConn() {
-            if (inner != null) {
-                try {
-                    inner.close();
-                } catch (Exception ignored) {
-                }
+            InputStream oldIn;
+            HttpsURLConnection oldConn;
+            synchronized (connLock) {
+                oldIn = inner;
+                oldConn = conn;
                 inner = null;
+                conn = null;
             }
-            if (conn != null) {
+            if (oldIn != null) {
                 try {
-                    conn.disconnect();
+                    oldIn.close();
                 } catch (Exception ignored) {
                 }
-                conn = null;
+            }
+            if (oldConn != null) {
+                try {
+                    oldConn.disconnect();
+                } catch (Exception ignored) {
+                }
             }
         }
 
@@ -355,11 +428,21 @@ final class DirectDownloader {
 
         @Override
         public int read(byte[] b, int off, int len) throws IOException {
+            if (len == 0)
+                return 0;
+            IOException lastErr = null;
             for (int attempt = 0; attempt <= MAX_RETRIES; attempt++) {
                 if (closed || (cancelFlag != null && cancelFlag.get()))
                     throw new InterruptedIOException();
                 try {
-                    int n = inner.read(b, off, len);
+                    InputStream curIn = inner;
+                    if (curIn == null) {
+                        openAt(pos);
+                        curIn = inner;
+                        if (curIn == null)
+                            throw new InterruptedIOException();
+                    }
+                    int n = curIn.read(b, off, len);
                     if (n > 0) {
                         pos += n;
                         return n;
@@ -375,19 +458,23 @@ final class DirectDownloader {
                         }
                         return -1;
                     }
-                } catch (IOException io) {
+                } catch (Exception io) {
+                    IOException wrapped = io instanceof IOException ? (IOException) io : new IOException(io);
+                    lastErr = wrapped;
                     if (closed || (cancelFlag != null && cancelFlag.get())
                             || !canResume || pos <= 0 || attempt >= MAX_RETRIES)
-                        throw io;
+                        throw wrapped;
+                    closeConn();
                     try {
                         Thread.sleep(1000L * (attempt + 1));
-                        openAt(pos);
-                    } catch (Exception retryFail) {
-                        if (attempt >= MAX_RETRIES - 1)
-                            throw io;
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        throw new InterruptedIOException();
                     }
                 }
             }
+            if (lastErr != null)
+                throw lastErr;
             return -1;
         }
 

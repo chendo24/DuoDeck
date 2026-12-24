@@ -387,6 +387,7 @@ final class DeckView extends FrameLayout {
         View v = new View(getContext());
         v.setContentDescription(label);
         v.setFocusable(false);
+        v.setSoundEffectsEnabled(false);
         v.setDefaultFocusHighlightEnabled(false);
         v.setOnClickListener(t -> {
             if (m.current == null || !m.current.isShowing())
@@ -443,7 +444,8 @@ final class DeckView extends FrameLayout {
             }
             return;
         }
-        if (companion && getChildAt(0) instanceof Remote && ((Remote) getChildAt(0)).dialog == m.current) {
+        if (companion && getChildAt(0) instanceof Remote && ((Remote) getChildAt(0)).dialog == m.current
+                && ((Remote) getChildAt(0)).nightTheme == night) {
             if (busy != null)
                 busy.bringToFront();
             return;
@@ -452,11 +454,12 @@ final class DeckView extends FrameLayout {
             solo.phone.snapshot();
         if (listShelf != null && listShelf.getParent() == this)
             listShelf.snapshot();
-        boolean keepList = !companion && grid() && listScroll() && !m.rows.isEmpty()
+        boolean keepList = !opened && !companion && grid() && listScroll() && !m.rows.isEmpty()
                 && listShelf != null && listShelf.getParent() == this;
-        boolean keepPhone = !companion && mode == 0 && solo.scroll && !m.rows.isEmpty()
-                && solo.phone != null && solo.phone.getParent() == this;
-        boolean keepChips = !companion && mode == 0 && solo.scroll
+        boolean keepPhone = !opened && !companion && mode == 0 && solo.scroll && !m.rows.isEmpty()
+                && solo.phone != null && solo.phone.getParent() == this
+                && (solo.phone.columns <= 0 || solo.phone.columns == cols);
+        boolean keepChips = !opened && !companion && mode == 0 && solo.scroll
                 && solo.chipBar != null && solo.chipBar.getParent() == this;
         for (int i = getChildCount() - 1; i >= 0; i--) {
             View ch = getChildAt(i);
@@ -862,15 +865,16 @@ final class DeckView extends FrameLayout {
                 headerFocusRing(c, togBox, 11);
             RectF filterPill = new RectF(srcLeft, 9, width - 12, 40);
             boolean filtOn = m.hasActiveSortOrFilter();
-            c.drawRoundRect(filterPill, 11, 11, fill(m.topFocus == 4 ? WHITE
+            boolean pillLight = m.topFocus == 4 || (filtOn && !night);
+            c.drawRoundRect(filterPill, 11, 11, fill(pillLight ? WHITE
                     : filtOn ? SEA : (night ? 0xff1b2438 : 0x26ffffff)));
-            stroke(c, filterPill, 11, 1f, filtOn ? SEA : (night ? 0xff2b3854 : 0x44ffffff));
+            stroke(c, filterPill, 11, 1f, pillLight ? WHITE : filtOn ? SEA : (night ? 0xff2b3854 : 0x44ffffff));
             if (m.controls.pad)
                 keycap(c, "L3", srcLeft + 16, 24.5f);
             else
-                icon(c, "menu", srcLeft + 15, 24.5f, 14, m.topFocus == 4 ? SEA : WHITE);
+                icon(c, "menu", srcLeft + 15, 24.5f, 14, pillLight ? SEA : WHITE);
             text(c, filtOn ? "Filter •" : "Filter", srcLeft + (m.controls.pad ? 54 : 51), 24.5f, 11.8f, 52,
-                    m.topFocus == 4 ? SEA : WHITE, black, true);
+                    pillLight ? SEA : WHITE, black, true);
             if (m.topFocus == 4)
                 headerFocusRing(c, filterPill, 11);
         } else {
@@ -931,15 +935,16 @@ final class DeckView extends FrameLayout {
             }
             RectF filterPill = new RectF(srcLeft, 9, width - 12, 40);
             boolean filtOn = m.hasActiveSortOrFilter();
-            c.drawRoundRect(filterPill, 11, 11, fill(m.topFocus == 3 ? WHITE
+            boolean pillLight = m.topFocus == 3 || (filtOn && !night);
+            c.drawRoundRect(filterPill, 11, 11, fill(pillLight ? WHITE
                     : filtOn ? SEA : (night ? 0xff1b2438 : 0x26ffffff)));
-            stroke(c, filterPill, 11, 1f, filtOn ? SEA : (night ? 0xff2b3854 : 0x44ffffff));
+            stroke(c, filterPill, 11, 1f, pillLight ? WHITE : filtOn ? SEA : (night ? 0xff2b3854 : 0x44ffffff));
             if (m.controls.pad)
                 keycap(c, "L3", srcLeft + 16, 24.5f);
             else
-                icon(c, "menu", srcLeft + 15, 24.5f, 14, m.topFocus == 3 ? SEA : WHITE);
+                icon(c, "menu", srcLeft + 15, 24.5f, 14, pillLight ? SEA : WHITE);
             text(c, filtOn ? "Filter •" : "Filter", srcLeft + (m.controls.pad ? 54 : 51), 24.5f, 11.8f, 52,
-                    m.topFocus == 3 ? SEA : WHITE, black, true);
+                    pillLight ? SEA : WHITE, black, true);
             if (m.topFocus == 3)
                 headerFocusRing(c, filterPill, 11);
         }

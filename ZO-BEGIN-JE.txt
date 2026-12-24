@@ -1,11 +1,9 @@
-DuoShop 0.7.0.2   •   Android en Retroid Pocket Duo
+DuoShop 0.7.0.3   •   Android en Retroid Pocket Duo
 
-Installeer dist/DuoShop.apk over je bestaande versie (versionCode 27 met
+Installeer dist/DuoShop.apk over je bestaande versie (versionCode 28 met
 dezelfde persoonlijke ondertekeningssleutel behoudt al je mappen,
-koppelingen en favorieten). Omdat de APK in 0.7.0.2 hernoemd is van
-DuoDeck.apk naar DuoShop.apk installeer je deze versie eenmalig handmatig;
-vanaf 0.7.0.2 werkt Instellingen > Updates > Controleren op updates weer
-volledig automatisch met DuoShop.apk.
+koppelingen en favorieten). Vanaf 0.7.0.2 werkt Instellingen > Updates >
+Controleren op updates volledig automatisch met DuoShop.apk.
 
 Overzetten vanaf Windows (zonder GitHub op de Retroid)
 Pak dist/DuoShop-Windows.zip volledig uit. Start Naar-Retroid.cmd op je pc
@@ -13,24 +11,23 @@ met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
 de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
 Of kopieer dist/DuoShop.apk via USB naar Downloads en open hem.
 
-Nieuw in 0.7.0.2
-- Statusmeldingen ('Catalogi laden...', downloads) nemen nooit meer de
-  bovenbalk over: Zoeken, Raster/Rij en Filter blijven altijd bereikbaar
-  op zowel Duo als telefoon/enkel scherm.
-- Rij-lijstmodus scrolt weer in een vloeiende lijn door alle spellen
-  zonder om de 4 items terug omhoog te springen.
-- Zoekknop toont dynamisch [X]/[Y] en met R3 spring je vanuit een lange
-  lijst direct naar de onderste menubalk ([R3] Menu / [R3] Lijst).
-- Bibliotheek herkent alleen echte spellen (geen BIOS, sysdata, GPU/Turnip
-  drivers of dubbele .bin-tracks) en koppelt automatisch spelhoes,
-  console-icoon, score, genre, emulator-tip en screenshots.
-- Alles consequent hernoemd naar DuoShop (DuoShop.apk & Windows-bundel)
-  en standaard app-thema op Systeem (geen witte lichtflits in dark mode).
-- Grote telefoon- & enkel-scherm UI-polijstronde: geen dubbel filter-icoon,
-  geen tekst over de Famicom-balk, volledig-scherm Spelgegevens, nooit meer
-  afgesneden Sluiten/Terug-knoppen, foto's zonder zwevende pijlen, exacte
-  scrollpositie behouden bij Terug vanuit Bronnen/Opties, en vloeiende
-  randvervaging op alle horizontale carrousels.
+Nieuw in 0.7.0.3
+- Telefoon Raster <-> Rij opgelost: bij het wisselen van tegels naar lijst
+  blijven er nooit meer tegels achter de lijst staan (licht & donker).
+- Grote multi-agent full-app bugrun met 75+ geverifieerde fixes door de
+  hele app:
+  * UI & Focus: omgekeerde Duo-schermen, live thema-/rotatiewissel zonder
+    witte-op-witte rijen, volledige ChipBar voor alle actieve bronconsoles,
+    duidelijke enkel-scherm focusringen en nul dubbele systeemklikgeluiden.
+  * Downloads & Opslag: Android 14-16 ForegroundService-stabiliteit,
+    SD-kaart hoofdmap-ondersteuning, ringbuffer deadlock-fixes, SHA-1 bij
+    zero-copy Turbo-archieven, UTF-8 BOM .cue, redirect-encoding en
+    geheugenzuinige streaming OTA-updates.
+  * Bronnen, Bibliotheek & Zoeken: strenge subtitel-/vervolgdeelbeveiliging
+    (geen verkeerde ROM's of spinoff-metadata), betere OwnedRoms-filtering
+    (Driver & Romance blijven zichtbaar; [UPD]/[DLC] & track01.bin weg),
+    veilig scannen van eigen submappen, offline-cachebehoud voor alle
+    ingebouwde bronnen, apostrof-/meerwoordzoeken en stabiele audiofocus.
 
 Aan de slag
 1. Kies je ROMs-map: DuoShop maakt ontbrekende consolemappen automatisch

@@ -22,6 +22,7 @@ import java.util.*;
  */
 final class Remote extends FrameLayout {
     final AlertDialog dialog;
+    final boolean nightTheme = night;
     final float density;
     int position;
     int buttonFocus = -1;
@@ -236,6 +237,7 @@ final class Remote extends FrameLayout {
             GradientDrawable mpBg = round(night ? 0xff2b161c : 0xffffeef0, 10);
             mpBg.setStroke(dp(1), night ? 0xff6b2633 : 0xfff3aeb6);
             mediaPill.setBackground(mpBg);
+            mediaPill.setSoundEffectsEnabled(false);
             Motion.pressable(mediaPill, .94f);
             mediaPill.setOnClickListener(v -> {
                 if (isGameInfo && m.gameInfoMgr != null)
@@ -444,10 +446,12 @@ final class Remote extends FrameLayout {
 
                     boolean showSub = parts.length > 1 && cell >= dp(43);
                     h.title.setText(headline);
+                    h.title.setTextColor(ink);
                     h.title.setTextSize(compactRow ? 13.5f : 15f);
                     h.title.setMaxLines(showSub ? 1 : 2);
                     if (showSub) {
                         h.sub.setText(parts[1].replace("\n", "  ·  "));
+                        h.sub.setTextColor(soft);
                         h.sub.setTextSize(compactRow ? 10.5f : 11.5f);
                         h.sub.setVisibility(VISIBLE);
                     } else {
@@ -564,7 +568,7 @@ final class Remote extends FrameLayout {
                             () -> TorBoxSetup.launchInApp(Main.live, TorBoxSetup.SETTINGS_URL));
                     GradientDrawable tbBg = round(0xff6d5bd0, 12);
                     openTb.setBackground(tbBg);
-                    button(quick, "Sleutel plakken", false, () -> {
+                    TextView pasteTb = button(quick, "Sleutel plakken", false, () -> {
                         try {
                             android.content.ClipboardManager cm =
                                     Main.live.getSystemService(android.content.ClipboardManager.class);
@@ -584,6 +588,9 @@ final class Remote extends FrameLayout {
                             Main.live.toast("Klembord kon niet worden gelezen.");
                         }
                     });
+                    openTb.setTag("quick");
+                    pasteTb.setTag("quick");
+                    quick.setTag("tbQuickRow");
                 }
                 keys(context, box, edit, 0, title.startsWith("Zoek"));
             } else
@@ -736,11 +743,14 @@ final class Remote extends FrameLayout {
         storeBody.removeAllViews();
 
         // 1. HERO ACTION CARD (Full-width elevated Crimson/Emerald CTA or Live Progress)
-        boolean isProgress = st.assigned() && Transfer.current != null;
+        BackgroundRunner.Active bgAct = BackgroundRunner.active;
+        boolean bgMatch = bgAct != null && st.base.key().equals(bgAct.entry.key);
+        boolean isProgress = st.assigned() && (Transfer.current != null || bgMatch);
         String btnText = st.button();
         boolean isSaved = !isProgress && "Opgeslagen".equals(btnText);
         boolean isDownload = !isProgress && !isSaved && ("Download".equals(btnText)
-                || "Inloggen & Download".equals(btnText) || "Probeer opnieuw".equals(btnText));
+                || "Inloggen & Download".equals(btnText) || "In wachtrij zetten".equals(btnText)
+                || "Probeer opnieuw".equals(btnText));
         boolean heroHot = storeSlot == 0 && buttonFocus < 0;
 
         LinearLayout hero = new LinearLayout(ctx);
@@ -757,6 +767,7 @@ final class Remote extends FrameLayout {
             heroShape.setStroke(dp(1), solidHero ? heroBg : border);
             hero.setBackground(heroShape);
         }
+        hero.setSoundEffectsEnabled(false);
         Motion.pressable(hero, .97f);
         hero.setOnClickListener(v -> {
             syncStoreSelection(0);
@@ -781,7 +792,8 @@ final class Remote extends FrameLayout {
         LinearLayout heroCopy = new LinearLayout(ctx);
         heroCopy.setOrientation(LinearLayout.VERTICAL);
         heroCopy.setPadding(dp(12), 0, dp(8), 0);
-        String headline = isProgress ? Transfer.current.summaryLine()
+        String headline = isProgress
+                ? (bgMatch ? bgAct.summary() : Transfer.current.summaryLine())
                 : isSaved ? "Al in je ROM-map" : btnText;
         TextView heroTitle = label(headline, solidHero ? WHITE : ink, 17);
         heroTitle.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
@@ -789,7 +801,9 @@ final class Remote extends FrameLayout {
         heroTitle.setEllipsize(TextUtils.TruncateAt.END);
         heroCopy.addView(heroTitle, -1, -2);
 
-        String subLine = isProgress ? Transfer.current.file.name
+        String subLine = isProgress
+                ? (bgMatch ? (!bgAct.fileName.isEmpty() ? bgAct.fileName : bgAct.entry.title)
+                        : Transfer.current.file.name)
                 : st.downloadSubtitle().replace("\n", "  ·  ");
         TextView heroSub = label(subLine, solidHero ? 0xe6ffffff : soft, 11.5f);
         heroSub.setTypeface(body);
@@ -816,7 +830,7 @@ final class Remote extends FrameLayout {
 
         if (isProgress) {
             Downloads.SmoothBar pb = new Downloads.SmoothBar(ctx);
-            pb.update(Transfer.current.progress, false);
+            pb.update(bgMatch ? bgAct.progress : Transfer.current.progress, bgMatch && bgAct.indeterminate());
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, dp(7));
             plp.topMargin = dp(8);
             hero.addView(pb, plp);
@@ -885,6 +899,7 @@ final class Remote extends FrameLayout {
             tSub.setEllipsize(TextUtils.TruncateAt.END);
             tile.addView(tSub, -1, -2);
 
+            tile.setSoundEffectsEnabled(false);
             Motion.pressable(tile, .95f);
             tile.setOnClickListener(v -> {
                 syncStoreSelection(slotIdx);
@@ -914,6 +929,7 @@ final class Remote extends FrameLayout {
                 tbChip.setSingleLine(true);
                 tbChip.setEllipsize(TextUtils.TruncateAt.END);
                 tbChip.setPadding(dp(8), 0, dp(8), 0);
+                tbChip.setSoundEffectsEnabled(false);
                 Motion.pressable(tbChip, .96f);
                 tbChip.setOnClickListener(v -> {
                     m.playSfx(SoundEngine.OPEN);
@@ -928,6 +944,7 @@ final class Remote extends FrameLayout {
                 mapChip.setSingleLine(true);
                 mapChip.setEllipsize(TextUtils.TruncateAt.END);
                 mapChip.setPadding(dp(8), 0, dp(8), 0);
+                mapChip.setSoundEffectsEnabled(false);
                 Motion.pressable(mapChip, .96f);
                 mapChip.setOnClickListener(v -> {
                     m.playSfx(SoundEngine.OPEN);
@@ -1240,7 +1257,10 @@ final class Remote extends FrameLayout {
             if (buttonFocus >= 0) {
                 triggerFocusedFooter();
             } else if (adapter.isEnabled(position)) {
-                m.playSfx(SoundEngine.SELECT);
+                boolean customList = (m.downloadsMgr != null && m.downloadsMgr.visible())
+                        || (m.libraryMgr != null && m.libraryMgr.visible());
+                if (!customList)
+                    m.playSfx(SoundEngine.SELECT);
                 activate();
             } else if (!actionOrder.isEmpty()) {
                 buttonFocus = 0;
@@ -1470,11 +1490,8 @@ final class Remote extends FrameLayout {
 
     private void redrawTop() {
         Main m = Main.live;
-        if (m == null || m.primary == null)
-            return;
-        m.primary.invalidate();
-        if (m.primary.getChildAt(0) instanceof ContextCard)
-            m.primary.getChildAt(0).invalidate();
+        if (m != null)
+            m.invalidateTop(false);
     }
 
     private static int projectCol(int col, int fromLen, int toLen) {
@@ -1575,7 +1592,7 @@ final class Remote extends FrameLayout {
 
     private static boolean isSpecialKey(Object tag) {
         return "⌫".equals(tag) || "␣".equals(tag) || "×".equals(tag)
-                || "⚭".equals(tag) || "⇧".equals(tag) || "paste".equals(tag);
+                || "⚭".equals(tag) || "⇧".equals(tag) || "paste".equals(tag) || "quick".equals(tag);
     }
 
     private void updateKbHighlights() {
@@ -1668,9 +1685,20 @@ final class Remote extends FrameLayout {
         edit.addTextChangedListener(kbWatcher);
         updateKbPreview();
 
+        View tbQuickRow = box.findViewWithTag("tbQuickRow");
+        if (tbQuickRow instanceof LinearLayout) {
+            LinearLayout qr = (LinearLayout) tbQuickRow;
+            List<TextView> qRow = new ArrayList<>(qr.getChildCount());
+            for (int qi = 0; qi < qr.getChildCount(); qi++)
+                if (qr.getChildAt(qi) instanceof TextView)
+                    qRow.add((TextView) qr.getChildAt(qi));
+            if (!qRow.isEmpty())
+                kbGrid.add(qRow);
+        }
         String[] letters = mode == 2
                 ? new String[] {"1234567890", ":/-_.~?@#%", "!$&+*=;(),'", "[]{}|^\\<>\"", "⇧␣⚭⌫×"}
                 : new String[] {"1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM", search ? "⌫␣×" : "⇧␣⚭⌫×"};
+        int kbOffset = kbGrid.size();
         for (int rIdx = 0; rIdx < letters.length; rIdx++) {
             String line = letters[rIdx];
             LinearLayout row = new LinearLayout(context);
@@ -1679,7 +1707,7 @@ final class Remote extends FrameLayout {
             box.addView(row, insertAt++, new LinearLayout.LayoutParams(-1, 0, 1));
             List<TextView> rowKeys = new ArrayList<>(line.length());
             kbGrid.add(rowKeys);
-            final int rowNum = rIdx;
+            final int rowNum = rIdx + kbOffset;
             for (int i = 0; i < line.length(); i++) {
                 final int colNum = i;
                 String k = line.substring(i, i + 1);
@@ -1695,9 +1723,12 @@ final class Remote extends FrameLayout {
                     title = k.toLowerCase(Locale.ROOT);
                 final TextView[] holder = new TextView[1];
                 TextView key = button(row, title, false, () -> {
+                    boolean leftFooter = buttonFocus >= 0;
                     kbRow = rowNum;
                     kbCol = colNum;
                     buttonFocus = -1;
+                    if (leftFooter)
+                        focus();
                     Motion.haptic(holder[0], true);
                     if (Main.live != null)
                         Main.live.playSfx(k.equals("⌫") || k.equals("×") ? SoundEngine.BACK : SoundEngine.MOVE);
@@ -1710,6 +1741,7 @@ final class Remote extends FrameLayout {
                         return;
                     }
                     applyKbChar(edit, k, mode, search);
+                    updateKbHighlights();
                     flashKeycap(holder[0], rowNum, colNum);
                 });
                 holder[0] = key;
@@ -1734,16 +1766,23 @@ final class Remote extends FrameLayout {
             kbGrid.add(pasteRow);
             final TextView[] pHolder = new TextView[1];
             TextView paste = button(row, "Plakken uit klembord", false, () -> {
+                boolean leftFooter = buttonFocus >= 0;
+                kbRow = pasteRowIdx;
+                kbCol = 0;
+                buttonFocus = -1;
+                if (leftFooter)
+                    focus();
                 Motion.haptic(pHolder[0], true);
                 if (Main.live != null) Main.live.playSfx(SoundEngine.SELECT);
                 android.content.ClipboardManager clipboard =
-                        Main.live.getSystemService(android.content.ClipboardManager.class);
-                android.content.ClipData clip = clipboard.getPrimaryClip();
+                        Main.live == null ? null : Main.live.getSystemService(android.content.ClipboardManager.class);
+                android.content.ClipData clip = clipboard == null ? null : clipboard.getPrimaryClip();
                 CharSequence raw =
                         clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getText();
                 if (raw != null && raw.length() <= 8192) {
                     edit.setText(raw.toString().trim());
                     edit.setSelection(edit.length());
+                    updateKbHighlights();
                     flashKeycap(pHolder[0], pasteRowIdx, 0);
                 }
             });

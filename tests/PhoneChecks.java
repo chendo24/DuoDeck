@@ -214,10 +214,27 @@ final class PhoneChecks {
             t.awaitUi(() -> m.listView() && shelf() != null && shelf().getNumColumns() == 1
                             && shelf().getChildCount() > 0,
                     "Rij mode switches portrait phone to 1-column full-width list");
+            ui(() -> {
+                int touchCount = 0;
+                for (int ci = 0; ci < m.primary.getChildCount(); ci++)
+                    if (m.primary.getChildAt(ci) instanceof TouchShelf)
+                        touchCount++;
+                t.ok(touchCount == 1 && m.primary.listShelf == null
+                                && shelf().getParent() == m.primary && shelf().columns == 1,
+                        "switching Raster -> Rij leaves exactly ONE TouchShelf attached (no overlapping tiles behind list)");
+            });
             ui(() -> m.setListView(false));
             t.awaitUi(() -> !m.listView() && shelf() != null && shelf().getNumColumns() == 2
                             && shelf().getChildCount() > 0,
                     "Raster mode restores 2-column portrait phone grid");
+            ui(() -> {
+                int touchCount = 0;
+                for (int ci = 0; ci < m.primary.getChildCount(); ci++)
+                    if (m.primary.getChildAt(ci) instanceof TouchShelf)
+                        touchCount++;
+                t.ok(touchCount == 1 && shelf().getParent() == m.primary && shelf().columns == 2,
+                        "switching Rij -> Raster leaves exactly ONE 2-column TouchShelf attached");
+            });
             pages();
             text();
             try {

@@ -24,6 +24,7 @@ final class TouchShelf extends GridView {
         m = host.m;
         setFocusable(false);
         setFocusableInTouchMode(false);
+        setSoundEffectsEnabled(false);
         setSelector(android.R.color.transparent);
         setVerticalScrollBarEnabled(true);
         setStretchMode(STRETCH_COLUMN_WIDTH);
@@ -210,6 +211,7 @@ final class TouchShelf extends GridView {
     }
     @Override
     public void setSelectionFromTop(int position, int y) {
+        glide.cancel();
         if (getChildCount() > 0 && getHeight() > 1 && cellHeight > 0 && columns > 0 && !isLayoutRequested()) {
             hasPending = false;
             scrollToRow(position, y);
@@ -263,6 +265,10 @@ final class TouchShelf extends GridView {
         }
         public View getView(int i, View convert, ViewGroup parent) {
             Tile tile = convert instanceof Tile ? (Tile) convert : new Tile();
+            tile.animate().cancel();
+            tile.setScaleX(1f);
+            tile.setScaleY(1f);
+            tile.setAlpha(1f);
             tile.position = i;
             Game g = getItem(i).first();
             tile.setContentDescription(host.label(g));
@@ -276,6 +282,7 @@ final class TouchShelf extends GridView {
                 tile.setLayoutParams(new GridView.LayoutParams(-1, cellHeight));
             }
             Media.load(m, g);
+            tile.invalidate();
             return tile;
         }
     };
@@ -293,7 +300,7 @@ final class TouchShelf extends GridView {
             Game g = group.first();
             c.scale(host.scale, host.scale);
             layout.card(c, g, getWidth() / (2 * host.scale), getHeight() / (2 * host.scale),
-                    m.controls.keys && m.focus < 0 && m.index == position, group.available());
+                    m.controls.keys && m.focus < 0 && m.topFocus < 0 && m.index == position, group.available());
             if (Motion.enabled() && (Media.alpha(g) < 255 || Media.loading(g)))
                 postInvalidateOnAnimation();
         }

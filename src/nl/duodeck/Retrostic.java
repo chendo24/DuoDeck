@@ -105,7 +105,7 @@ final class Retrostic {
             IMG_SRC = Pattern.compile("data-src=\"(/img/[^\"]{1,220}\\.(?:png|jpe?g|webp|gif))\""),
             REGION = Pattern.compile("itemprop=\"gameLocation\"\\s+content=\"([A-Za-z0-9 ,/-]{1,24})\""),
             SESSION = Pattern.compile("name=\"session\"\\s+value=\"([A-Za-z0-9_-]{4,80})\""),
-            DIRECT_DL = Pattern.compile("(https://downloads\\.retrostic\\.com/roms/[^\"'<>\\s]{1,500}\\.(?:zip|7z|rar|nes|sfc|smc|z64|n64|gb|gbc|gba|nds|iso|chd|bin|pbp|cso))",
+            DIRECT_DL = Pattern.compile("(https://downloads\\.retrostic\\.com/roms/[^\"'<>]{1,500}\\.(?:zip|7z|nes|sfc|smc|z64|n64|gb|gbc|gba|nds|iso|chd|bin|pbp|cso))",
                     Pattern.CASE_INSENSITIVE);
 
     static String getHtml(Net net, String url) throws Exception {
@@ -219,10 +219,13 @@ final class Retrostic {
                         return Collections.emptyList();
                     }
                 }));
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(16);
             for (Future<List<Game>> f : futs) {
                 try {
-                    buckets.add(f.get(15, TimeUnit.SECONDS));
+                    long rem = Math.max(1L, deadline - System.nanoTime());
+                    buckets.add(f.get(rem, TimeUnit.NANOSECONDS));
                 } catch (Exception ignored) {
+                    f.cancel(true);
                     buckets.add(Collections.emptyList());
                 }
             }
@@ -273,10 +276,13 @@ final class Retrostic {
         }
         Matcher dm = DIRECT_DL.matcher(replyHtml);
         require(dm.find(), "Geen directe downloadlink gevonden bij Retrostic.");
-        String direct = dm.group(1);
+        String direct = HexRom.encodePathSpaces(dm.group(1));
         java.net.URI checked = https(direct);
         require(DL_HOST.equalsIgnoreCase(checked.getHost()), "Onbekende downloadserver van Retrostic.");
         Box.magnet(direct); // Validates direct HTTPS + supported ROM/ZIP extension!
+        String fn = HexRom.safeFileFromUrl(direct);
+        if (!fn.isEmpty())
+            g.file = fn;
         return direct;
     }
 }

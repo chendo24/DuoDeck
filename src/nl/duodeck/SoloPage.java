@@ -95,6 +95,7 @@ final class SoloPage extends LinearLayout {
         });
         Motion.pressable(back, .95f);
         back.setFocusable(false);
+        back.setSoundEffectsEnabled(false);
         back.setContentDescription(d.getButton(-2).getText());
         back.setText((m.controls.pad ? "B   " : "‹   ") + d.getButton(-2).getText());
         bar.addView(back, ui.dp(100), ui.dp(48));
@@ -136,6 +137,7 @@ final class SoloPage extends LinearLayout {
             }
         });
         more.setFocusable(false);
+        more.setSoundEffectsEnabled(false);
         Motion.pressable(more, .95f);
         bar.addView(more, ui.dp(88), ui.dp(48));
         fav = game ? new View(owner) {
@@ -159,6 +161,7 @@ final class SoloPage extends LinearLayout {
         } : null;
         if (fav != null) {
             fav.setFocusable(false);
+            fav.setSoundEffectsEnabled(false);
             Motion.pressable(fav, .91f);
             fav.setBackground(ui.shape(0x26ffffff, 14, 0x44ffffff));
             fav.setOnClickListener(v -> {
@@ -264,6 +267,14 @@ final class SoloPage extends LinearLayout {
     }
     void profile() {
         desk = 0;
+        if (fav != null && fav.getLayoutParams() != null) {
+            int wantW = ui.dp(m.controls.pad ? 72 : 48);
+            if (fav.getLayoutParams().width != wantW) {
+                fav.getLayoutParams().width = wantW;
+                fav.requestLayout();
+            }
+            fav.invalidate();
+        }
         requestApplyInsets();
         requestLayout();
         BaseAdapter base = unwrap(list);
@@ -524,7 +535,9 @@ final class SoloPage extends LinearLayout {
         final Remote.ChoiceGlyph glyph;
         final TextView name, detail, state, chev;
         final Cue cue;
-        RowHolder(LinearLayout r, Remote.ChoiceGlyph g, TextView n, TextView d, TextView s, Cue q, TextView c) {
+        boolean dark;
+        RowHolder(LinearLayout r, Remote.ChoiceGlyph g, TextView n, TextView d, TextView s, Cue q, TextView c,
+                boolean isDark) {
             root = r;
             glyph = g;
             name = n;
@@ -532,13 +545,25 @@ final class SoloPage extends LinearLayout {
             state = s;
             cue = q;
             chev = c;
+            dark = isDark;
         }
+    }
+    private StateListDrawable rowSelector() {
+        StateListDrawable style = new StateListDrawable();
+        int hover = night ? 0xff2b161c : 0xfffde8ea;
+        style.addState(new int[] {android.R.attr.state_pressed}, ui.shape(hover, 14, tint));
+        style.addState(new int[] {android.R.attr.state_selected}, ui.shape(hover, 14, SEA));
+        style.addState(new int[0], ui.shape(surface, 14, border));
+        return style;
     }
     View row(int i, String label, boolean enabled, View recycled) {
         String[] parts = label.split("\n", 2);
         String action = parts[0].replace("＋   ", "").replace("★   ", "").replace("☆   ", "");
         boolean primary = game && i == 0;
-        boolean progress = primary && m.store != null && m.store.assigned() && Transfer.current != null;
+        BackgroundRunner.Active bgAct = BackgroundRunner.active;
+        boolean bgMatch = bgAct != null && m.store != null && m.store.base.key().equals(bgAct.entry.key);
+        boolean progress = primary && m.store != null && m.store.assigned()
+                && (Transfer.current != null || bgMatch);
         boolean isDownload = primary && ("Download".equals(action) || "Inloggen & Download".equals(action)
                 || "In wachtrij zetten".equals(action) || "Probeer opnieuw".equals(action));
         boolean isSaved = primary && "Opgeslagen".equals(action);
@@ -552,11 +577,17 @@ final class SoloPage extends LinearLayout {
             top.addView(ui.new Glyph("Download", null), ui.dp(36), ui.dp(36));
             LinearLayout copy = ui.line(true);
             copy.setPadding(ui.dp(12), 0, ui.dp(8), 0);
-            TextView liveTitle = ui.label(Transfer.current.summaryLine(), black, 15, ink);
+            String liveSum = bgMatch ? bgAct.summary() : Transfer.current.summaryLine();
+            String liveFile = bgMatch
+                    ? (!bgAct.fileName.isEmpty() ? bgAct.fileName : bgAct.entry.title)
+                    : Transfer.current.file.name;
+            int livePct = bgMatch ? bgAct.progress : Transfer.current.progress;
+            boolean liveIndet = bgMatch && bgAct.indeterminate();
+            TextView liveTitle = ui.label(liveSum, black, 15, ink);
             liveTitle.setSingleLine(true);
             liveTitle.setEllipsize(TextUtils.TruncateAt.END);
             copy.addView(liveTitle, -1, -2);
-            TextView liveSub = ui.label(Transfer.current.file.name, body, 12, soft);
+            TextView liveSub = ui.label(liveFile, body, 12, soft);
             liveSub.setSingleLine(true);
             liveSub.setEllipsize(TextUtils.TruncateAt.MIDDLE);
             liveSub.setPadding(0, ui.dp(2), 0, 0);
@@ -569,7 +600,7 @@ final class SoloPage extends LinearLayout {
             top.addView(stopPill, -2, -2);
             card.addView(top, -1, -2);
             Downloads.SmoothBar barProg = new Downloads.SmoothBar(m);
-            barProg.update(Transfer.current.progress, false);
+            barProg.update(livePct, liveIndet);
             LayoutParams bp = new LayoutParams(-1, ui.dp(8));
             bp.topMargin = ui.dp(10);
             card.addView(barProg, bp);
@@ -648,7 +679,7 @@ final class SoloPage extends LinearLayout {
             row.setPadding(px, py, px, py);
             row.setAlpha(enabled ? 1f : .52f);
             if (DisplayChoice.bind(m, dialog, i, row, false)) {
-                row.setBackground(ui.shape(surface, 14, border));
+                row.setBackground(rowSelector());
                 return row;
             }
         }
@@ -656,14 +687,14 @@ final class SoloPage extends LinearLayout {
         RowHolder h;
         if (recycled != null && recycled.getTag() instanceof RowHolder) {
             h = (RowHolder) recycled.getTag();
+            if (h.dark != night) {
+                h.dark = night;
+                h.root.setBackground(rowSelector());
+                h.chev.setTextColor(soft);
+            }
         } else {
             LinearLayout row = ui.line(false);
-            StateListDrawable style = new StateListDrawable();
-            int hover = night ? 0xff2b161c : 0xfffde8ea;
-            style.addState(new int[] {android.R.attr.state_pressed}, ui.shape(hover, 14, tint));
-            style.addState(new int[] {android.R.attr.state_selected}, ui.shape(hover, 14, SEA));
-            style.addState(new int[0], ui.shape(surface, 14, border));
-            row.setBackground(style);
+            row.setBackground(rowSelector());
 
             Remote.ChoiceGlyph glyph = new Remote.ChoiceGlyph(m);
             row.addView(glyph, ui.dp(38), ui.dp(38));
@@ -692,7 +723,7 @@ final class SoloPage extends LinearLayout {
             TextView chev = ui.label("›", black, 20, soft);
             row.addView(chev, ui.dp(15), -2);
 
-            h = new RowHolder(row, glyph, name, detail, state, cue, chev);
+            h = new RowHolder(row, glyph, name, detail, state, cue, chev, night);
             row.setTag(h);
         }
 

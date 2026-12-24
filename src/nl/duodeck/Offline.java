@@ -13,8 +13,8 @@ import org.json.*;
 /** Only anonymous public browse metadata. Never persist a raw response, magnet, token or candidate. */
 final class Offline {
     private static final Pattern REJECT = Pattern.compile("(?i)(://|^//"
-            + "|www\\.|magnet:|https?%|[@?=&\\\\]|(?:token|bearer|apikey|password|signature)"
-            + "\\b|[a-z0-9_-]{40})");
+            + "|www\\.|magnet:|https?%|[@=\\\\]|[?&][a-z0-9_]+="
+            + "|(?:token|bearer|apikey|password|signature)\\s*[:=]|[a-z0-9_-]{40})");
     final List<Game> games;
     final long time;
     Offline(List<Game> games, long time) {
@@ -74,9 +74,7 @@ final class Offline {
         if (dir == null)
             return;
         File[] files = dir.listFiles((d, name) -> name.endsWith(".catalogue-v1")
-                && !"blueroms.catalogue-v1".equals(name)
-                && !"retrostic.catalogue-v1".equals(name)
-                && !"archive.catalogue-v1".equals(name));
+                && !allowed(name.substring(0, name.length() - ".catalogue-v1".length()) + ":"));
         if (files == null)
             return;
         SharedPreferences.Editor ed = prefs.edit();

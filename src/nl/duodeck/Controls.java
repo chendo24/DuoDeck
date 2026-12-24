@@ -169,8 +169,10 @@ final class Controls implements InputManager.InputDeviceListener {
             m.primary.solo.phone.remember();
         pad = connected;
         keys = false;
-        if (!pad)
+        if (!pad) {
             m.focus = -1;
+            m.topFocus = -1;
+        }
         m.primary.rebuild();
         if (m.second != null)
             m.second.rebuild();
@@ -208,7 +210,15 @@ final class Controls implements InputManager.InputDeviceListener {
     void touch() {
         if (keys && !pad) {
             keys = false;
-            m.shelf().invalidate();
+            m.topFocus = -1;
+            DeckView sh = m.shelf();
+            if (sh != null) {
+                sh.invalidate();
+                if (sh.listShelf != null)
+                    sh.listShelf.redraw();
+                if (sh.solo != null && sh.solo.phone != null)
+                    sh.solo.phone.redraw();
+            }
         }
     }
 }

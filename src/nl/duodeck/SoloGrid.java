@@ -222,8 +222,11 @@ final class SoloGrid {
         if (m.rows.isEmpty())
             v.gridHit(0, top, w, bottom - top, "BlueRoms of zoeken", m::emptyAction);
         if (scroll && !m.rows.isEmpty()) {
-            if (phone == null || phone.columns > 0 && phone.columns != v.cols)
+            if (phone == null || phone.columns > 0 && phone.columns != v.cols) {
+                if (phone != null && phone.getParent() instanceof android.view.ViewGroup)
+                    ((android.view.ViewGroup) phone.getParent()).removeView(phone);
                 phone = new TouchShelf(this);
+            }
             phone.attach();
         } else if (v.listScroll() && !m.rows.isEmpty()) {
             if (v.listShelf == null)
@@ -248,7 +251,7 @@ final class SoloGrid {
                 v.gridHit(navEdge + i * navStep, navY - 30, navStep, 60, v.names[i], () -> m.tool(action));
         }
         if (pages() > 1) {
-            float sideW = Math.max(30f, edge);
+            float sideW = Math.max(18f, Math.min(30f, edge));
             if (v.page() > 0)
                 v.gridHit(0, top, sideW, bottom - top, "Vorige pagina", () -> m.pageBy(-1));
             if (v.page() + 1 < pages() || m.canLoadMoreBlue())
@@ -459,16 +462,16 @@ final class SoloGrid {
         }
         RectF filterPill = new RectF(w - edge - size, y - 16, w - edge, y + 16);
         boolean filtOn = m.hasActiveSortOrFilter();
-        c.drawRoundRect(filterPill, 12, 12, fill(m.topFocus == filtFocusIdx ? WHITE
+        boolean pillLight = m.topFocus == filtFocusIdx || (filtOn && !night);
+        c.drawRoundRect(filterPill, 12, 12, fill(pillLight ? WHITE
                 : filtOn ? SEA : (night ? 0xff1b2438 : 0x29ffffff)));
-        stroke(c, filterPill, 12, 1f, filtOn ? SEA : (night ? 0xff2b3854 : 0x55ffffff));
+        stroke(c, filterPill, 12, 1f, pillLight ? WHITE : filtOn ? SEA : (night ? 0xff2b3854 : 0x55ffffff));
         if (m.controls.pad)
             v.keycap(c, "L3", w - edge - size * .82f, y);
         else
-            icon(c, "menu", w - edge - size * .81f, y, 14.5f,
-                    m.topFocus == filtFocusIdx ? SEA : WHITE);
+            icon(c, "menu", w - edge - size * .81f, y, 14.5f, pillLight ? SEA : WHITE);
         text(c, filtOn ? "Filter •" : "Filter", w - edge - size * (m.controls.pad ? .36f : .41f), y, 12.5f,
-                size * (m.controls.pad ? .62f : .67f), m.topFocus == filtFocusIdx ? SEA : WHITE, black, true);
+                size * (m.controls.pad ? .62f : .67f), pillLight ? SEA : WHITE, black, true);
         if (m.topFocus == filtFocusIdx)
             v.headerFocusRing(c, filterPill, 12);
         if (query) {
@@ -752,7 +755,7 @@ final class SoloGrid {
                             + (m.rows.size() == 1 ? " spel  ·  " : " spellen  ·  ")
                     : "")
                     + (v.page() + 1) + " / " + pages + (m.canLoadMoreBlue() ? " +" : "");
-            if (narrow)
+            if (narrow || (gamepad && w < 610))
                 text(c, pageText, w / 2, stripY, 11.5f, 136, soft, black, true);
             else {
                 text(c, pageText, w / 2 + 82, stripY, 11.5f, 146, soft, black, true);
@@ -769,17 +772,17 @@ final class SoloGrid {
         }
         if (gamepad) {
             boolean favorite = m.game() != null && m.stars.contains(m.game().key());
-            boolean tight = narrow && (pages > 1 || !narrowStatus.isEmpty());
+            boolean tight = (narrow || w < 610) && (pages > 1 || !narrowStatus.isEmpty());
             String action = m.focus >= 0 && !tight ? v.names[m.focus]
                     : m.rows.isEmpty() || m.focus >= 0 ? "Kiezen" : "Open";
-            float indent = tight ? 72 : edge + 8;
+            float indent = tight ? Math.max(edge + 8, 56) : edge + 8;
             hint(c, "A", action, indent, stripY, SEA);
-            if (!tight && w >= 520)
+            if (!tight && w >= 610)
                 hint(c, "R3", m.focus >= 0 ? (v.listScroll() ? "Lijst" : "Spellen") : "Menu",
                         indent + 78, stripY, 0xff2563eb);
             if (!m.rows.isEmpty())
                 hint(c, m.controls.favLabel(), favorite ? tight ? "Wis hart" : "Verwijder hartje" : "Favoriet",
-                        tight ? w - indent - 50 : w - edge - 105, stripY, 0xffe11d48);
+                        tight ? w - indent - 54 : w - edge - 105, stripY, 0xffe11d48);
         }
         if (scroll) {
             RectF dock = new RectF(0, h - 82, w, h);

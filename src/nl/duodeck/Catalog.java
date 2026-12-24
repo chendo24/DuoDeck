@@ -101,12 +101,20 @@ final class Catalog {
         }
     }
     static final java.util.regex.Pattern MARKS = java.util.regex.Pattern.compile("[\u0300-\u036f]"),
+                                         APOST = java.util.regex.Pattern.compile("['’`]+"),
                                          GAPS = java.util.regex.Pattern.compile("[^\\p{L}\\p{M}\\p{N}]+");
-    // Only the shop search folds accents and punctuation. File identification and saved keys remain exact.
+    // Only the shop search folds accents, apostrophes and punctuation. File identification and saved keys remain exact.
     static String searchText(String value) {
         String normal =
                 java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD).toLowerCase(Locale.ROOT);
-        return GAPS.matcher(MARKS.matcher(normal).replaceAll("")).replaceAll(" ").trim();
+        String stripped = APOST.matcher(MARKS.matcher(normal).replaceAll("")).replaceAll("");
+        return GAPS.matcher(stripped).replaceAll(" ").trim();
+    }
+    static boolean matchesWords(String haystack, String[] words) {
+        for (String w : words)
+            if (!w.isEmpty() && !haystack.contains(w))
+                return false;
+        return true;
     }
     static class Game {
         final String title, system, key;
@@ -276,6 +284,7 @@ final class Catalog {
             java.util.function.Predicate<String> allow) {
         Map<String, Group> rows = new LinkedHashMap<>();
         String query = searchText(q);
+        String[] words = query.isEmpty() ? new String[0] : query.split("\\s+");
         for (List<Game> feed : feeds)
             for (Game g : feed) {
                 if (allow != null && !allow.test(g.system))
@@ -283,11 +292,12 @@ final class Catalog {
                 if (system.equals("★") ? !stars.contains(g.key())
                                        : !system.equals("Alles") && !system.equals(g.system))
                     continue;
-                if (!query.isEmpty()
-                        && !searchText(g.title + " " + g.author + " " + g.file + " " + g.system + " "
-                                + Systems.label(g.system) + " " + Systems.folder(g.system))
-                                .contains(query))
-                    continue;
+                if (words.length > 0) {
+                    String hay = searchText(g.title + " " + g.author + " " + g.file + " " + g.system + " "
+                            + Systems.label(g.system) + " " + Systems.folder(g.system));
+                    if (!matchesWords(hay, words))
+                        continue;
+                }
                 Group row = rows.computeIfAbsent(g.key(), k -> new Group());
                 if (g.offline && !row.choices.isEmpty() && row.first().available())
                     continue;

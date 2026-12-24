@@ -39,8 +39,13 @@ public final class Panel extends Activity {
     @Override
     public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
-        if (!valid())
+        if (!valid()) {
             finish();
+            return;
+        }
+        Main.fullscreen(getWindow());
+        if (deck != null)
+            deck.invalidate();
     }
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {

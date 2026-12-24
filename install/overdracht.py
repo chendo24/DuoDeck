@@ -48,7 +48,14 @@ class SendApk(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         if self.command == "GET":
-            self.wfile.write(APK)
+            self.connection.settimeout(60)
+            mv = memoryview(APK)
+            try:
+                for off in range(0, len(mv), 65536):
+                    self.wfile.write(mv[off:off + 65536])
+                self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, TimeoutError, OSError):
+                pass
 
     do_HEAD = do_GET
 
@@ -86,8 +93,12 @@ def selftest():
 def window():
     import tkinter as tk
     from tkinter import ttk, messagebox
-    ips = sorted({item[4][0] for item in socket.getaddrinfo(socket.gethostname(), 0, socket.AF_INET)
-                  if local(item[4][0])}, key=lambda ip: not ip.startswith("192.168."))
+    try:
+        infos = socket.getaddrinfo(socket.gethostname(), 0, socket.AF_INET)
+    except socket.gaierror:
+        infos = []
+    ips = sorted({item[4][0] for item in infos if local(item[4][0])},
+                 key=lambda ip: not ip.startswith("192.168."))
     app = tk.Tk()
     app.title("DuoShop  •  APK naar je Retroid")
     app.configure(bg="#f2f9fb", padx=28, pady=18)
@@ -95,12 +106,13 @@ def window():
     if not ips:
         app.withdraw()
         messagebox.showwarning("DuoShop", "Geen privénetwerk gevonden. Gebruik wifi of kopieer dist/DuoShop.apk via USB.")
+        app.destroy()
         return
     def label(value, size=11, color="#20314a"):
         w = tk.Label(app, text=value, fg=color, bg="#f2f9fb", font=("Segoe UI", size), pady=4)
         w.pack()
         return w
-    label("DuoShop  •  0.7.0.2", 22, "#00786c").configure(font=("Segoe UI", 22, "bold"))
+    label("DuoShop  •  0.7.0.3", 22, "#00786c").configure(font=("Segoe UI", 22, "bold"))
     label("Verbind de Retroid met hetzelfde vertrouwde thuisnetwerk.\nAlleen de APK wordt tien minuten gedeeld via lokaal HTTP.")
     chosen = tk.StringVar(value=ips[0])
     if len(ips) > 1:
@@ -114,9 +126,15 @@ def window():
     def reset(*_):
         nonlocal server
         if server:
-            server.shutdown()
-            server.server_close()
-        server, url = serve(chosen.get())
+            old = server
+            server = None
+            old.shutdown()
+            old.server_close()
+        try:
+            server, url = serve(chosen.get())
+        except OSError as exc:
+            link.config(text=f"Kan netwerkadres niet starten: {exc}")
+            return
         link.config(text=url)
         qr.image = tk.PhotoImage(data=qr_data(url))
         qr.config(image=qr.image)

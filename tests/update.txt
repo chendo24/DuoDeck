@@ -22,9 +22,10 @@ DuoShop (pakket nl.duodeck) release-installaties op Android 16 AVD
 0.7.0.0 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 0.7.0.1 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 0.7.0.2 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+0.7.0.3 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 
-Definitieve build 0.7.0.2:
-SHA-256 van dist/DuoShop.apk  a946d44bc9579e1524dfe683b35aac36c391a328b8aa981900b3e8efd1b242bb
-Android 16 via adb install -r  versionName 0.7.0.2  versionCode 27  (35.538.647 bytes / 33,89 MB)
+Definitieve build 0.7.0.3:
+SHA-256 van dist/DuoShop.apk  c88104124d2ee7d0b527f3d3d5d01fe29f391a35dca89239570c42a9edf451fd
+Android 16 via adb install -r  versionName 0.7.0.3  versionCode 28  (35.555.031 bytes / 33,91 MB)
 Uitlijning 16 KiB (zipalign -c -P 16 4), native C++ 7-Zip .so (arm64-v8a & x86_64, ZIP_STORED), voorwaartse ZIP-paden (0 backslashes) en APK Signature Scheme v3 gecontroleerd.
-Suites op 0.7.0.2: Deck36 dual OK 634 tests (incl. 10-staps vloeiende Rij-scroll zonder 4-items terugsprong, R3-dock sprong, nooit verborgen header-knoppen tijdens pending/downloads, strenge OwnedRoms niet-spel filtering, vervolgdeel-veilige Library.bestMatch metadata-matching, echte SAF scanAll + deleteEntry, Duo <-> Enkel focusoverdracht, native C++ 7-Zip, live BlueRoms & live GitHub-OTA), Deck36 single OK 532 tests (incl. scrollpositie- + rijfocus-herstel bij Terug), DuoSolo26 phone OK 24 tests (incl. randloos Spelgegevens & niet-afgesneden Sluiten-knop) — totaal 1.190/1.190 geslaagd.
+Suites op 0.7.0.3: Deck36 dual OK 642 tests (incl. 4-agent bugrun regressietests voor cross-source subtitel-matching, Library spinoff-guard, OwnedRoms Driver/Romance/[UPD]/[DLC]/SD-root, Files.validate leading-NUL, DirectDownloader redirect-encoding, Offline.cleanupLegacy, Pro 3-endpoint slots, Updates.newer, echte SAF scanAll + deleteEntry, native C++ 7-Zip, live BlueRoms & live GitHub-OTA), Deck36 single OK 540 tests (incl. Spelgegevens L1/R1 & scrollpositie-herstel), DuoSolo26 phone OK 26 tests (incl. exact 1 TouchShelf bij Raster <-> Rij zonder achterblijvende tegels, randloos Spelgegevens & niet-afgesneden Sluiten-knop) — totaal 1.208/1.208 geslaagd.

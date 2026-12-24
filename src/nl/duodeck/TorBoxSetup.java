@@ -114,7 +114,12 @@ final class TorBoxSetup {
         openSettings.setGravity(Gravity.CENTER);
         openSettings.setMinHeight(ui.dp(48));
         openSettings.setMinimumHeight(ui.dp(48));
-        openSettings.setBackground(ui.shape(0xff6d5bd0, 14, 0));
+        openSettings.setSoundEffectsEnabled(false);
+        android.graphics.drawable.StateListDrawable osBg = new android.graphics.drawable.StateListDrawable();
+        osBg.addState(new int[] {android.R.attr.state_focused}, ui.shape(0xff5b47c5, 14, GOLD));
+        osBg.addState(new int[] {android.R.attr.state_pressed}, ui.shape(0xff4c38b0, 14, 0));
+        osBg.addState(new int[0], ui.shape(0xff6d5bd0, 14, 0));
+        openSettings.setBackground(osBg);
         openSettings.setPadding(ui.dp(14), 0, ui.dp(14), 0);
         Motion.pressable(openSettings, .96f);
         steps.addView(openSettings, new LinearLayout.LayoutParams(-1, ui.dp(48)));
@@ -145,7 +150,8 @@ final class TorBoxSetup {
         pasteBtn.setGravity(Gravity.CENTER);
         pasteBtn.setMinHeight(ui.dp(48));
         pasteBtn.setMinimumHeight(ui.dp(48));
-        pasteBtn.setBackground(ui.shape(SEA, 14, 0));
+        pasteBtn.setSoundEffectsEnabled(false);
+        pasteBtn.setBackground(ui.choices(true));
         pasteBtn.setPadding(ui.dp(16), 0, ui.dp(16), 0);
         Motion.pressable(pasteBtn, .95f);
         LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, ui.dp(53));
@@ -248,6 +254,9 @@ final class TorBoxSetup {
                 m.authResume = null;
             if (m.current == d) {
                 m.current = null;
+                m.currentGame = null;
+                m.versions = null;
+                m.nav.page = null;
                 m.primary.refresh();
                 if (m.second != null)
                     m.second.refresh();

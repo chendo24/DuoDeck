@@ -30,7 +30,8 @@ final class Files {
                         && DocumentsContract.isTreeUri(tree),
                 "Kies een lokale map op het toestel of de SD-kaart.");
         String root = DocumentsContract.getTreeDocumentId(tree), id = parentId(tree);
-        require((id.equals(root) || id.startsWith(root + "/")) && !id.contains("/../") && !id.endsWith("/.."),
+        String prefix = root.endsWith(":") || root.endsWith("/") ? root : root + "/";
+        require((id.equals(root) || id.startsWith(prefix)) && !id.contains("/../") && !id.endsWith("/.."),
                 "Onveilige map.");
         return DocumentsContract.buildDocumentUriUsingTree(tree, id);
     }
@@ -60,12 +61,13 @@ final class Files {
         if (n < 2)
             return;
         String suffix = name.toLowerCase(Locale.ROOT);
+        boolean pe = bytes[0] == 'M' && bytes[1] == 'Z';
+        boolean dex = n >= 4 && bytes[0] == 'd' && bytes[1] == 'e' && bytes[2] == 'x' && bytes[3] == '\n';
         String header = new String(bytes, 0, Math.min(n, 256), java.nio.charset.StandardCharsets.ISO_8859_1)
                                 .trim()
                                 .toLowerCase(Locale.ROOT);
-        require(!(header.startsWith("<html") || header.startsWith("<!doctype html")
-                        || header.startsWith("<?xml") || header.startsWith("dex\n")
-                        || header.startsWith("mz")),
+        require(!(pe || dex || header.startsWith("<html") || header.startsWith("<!doctype html")
+                        || header.startsWith("<?xml")),
                 "Onverwacht bestandsformaat. Niets bewaard.");
         boolean zip = n >= 4 && bytes[0] == 'P' && bytes[1] == 'K' && bytes[2] == 3 && bytes[3] == 4;
         boolean seven = n >= 6 && bytes[0] == 55 && bytes[1] == 122 && bytes[2] == (byte) 188
@@ -75,17 +77,21 @@ final class Files {
     }
     static void copy(Reply reply, long expected, OutputStream out, Progress progress, String name)
             throws Exception {
-        require(expected > 0 && expected <= MAX && (reply.size < 0 || reply.size == expected),
+        boolean unknownLen = expected < 0;
+        long limit = unknownLen ? MAX : expected;
+        require((unknownLen || (expected > 0 && expected <= MAX))
+                        && (reply.size < 0 || unknownLen || reply.size == expected),
                 "Bestandsgrootte wijkt af. Opslag gestopt.");
-        final int chunkCap = expected >= 2L * 1024L * 1024L ? 524288 : 131072;
+        final int chunkCap = (unknownLen || expected >= 2L * 1024L * 1024L) ? 524288 : 131072;
         byte[] head = new byte[256];
         java.security.MessageDigest digest =
                 reply.expectedSha1.isEmpty() ? null : java.security.MessageDigest.getInstance("SHA-1");
         BufferedInputStream stream = new BufferedInputStream(reply.in, chunkCap);
         stream.mark(256);
         int got = 0;
-        while (got < Math.min(256, expected)) {
-            int r = stream.read(head, got, (int) Math.min(256, expected) - got);
+        int headTarget = (int) Math.min(256, limit);
+        while (got < headTarget) {
+            int r = stream.read(head, got, headTarget - got);
             if (r < 0)
                 break;
             got += r;
@@ -93,9 +99,9 @@ final class Files {
         validate(head, got, name);
         stream.reset();
 
-        // For files >= 2 MiB: 2-thread producer-consumer 512 KiB ring + 1 MiB BufferedOutputStream
+        // For files >= 2 MiB (or unknown chunked length): 2-thread producer-consumer 512 KiB ring + 1 MiB BufferedOutputStream
         // overlaps CPU decompression (LZMA2/Deflate) with SAF/SD-card flash I/O and cuts syscalls 16x!
-        if (expected >= 2L * 1024L * 1024L) {
+        if (unknownLen || expected >= 2L * 1024L * 1024L) {
             final byte[] EOF = new byte[0];
             final java.util.concurrent.ArrayBlockingQueue<byte[]> queue =
                     new java.util.concurrent.ArrayBlockingQueue<>(6);
@@ -134,7 +140,7 @@ final class Files {
                         throw new IOException(we);
                     }
                     total += n;
-                    require(total <= expected, "Bestand groter dan gemeld.");
+                    require(total <= limit, "Bestand groter dan gemeld.");
                     if (digest != null)
                         digest.update(buf, 0, n);
                     byte[] copyChunk = (n == buf.length) ? buf : Arrays.copyOf(buf, n);
@@ -147,15 +153,22 @@ final class Files {
                             if (we2 instanceof Exception) throw (Exception) we2;
                             throw new IOException(we2);
                         }
+                        if (!writer.isAlive())
+                            throw new IOException("Schrijftaak onverwacht gestopt.");
                     }
-                    progress.transferred(total, expected);
-                    int pct = (int) (total * 100 / expected);
-                    if (last != pct) {
-                        last = pct;
-                        progress.update(pct);
+                    progress.transferred(total, unknownLen ? -1L : expected);
+                    if (!unknownLen) {
+                        int pct = (int) (total * 100 / expected);
+                        if (last != pct) {
+                            last = pct;
+                            progress.update(pct);
+                        }
                     }
                 }
-                queue.put(EOF);
+                while (writeErr.get() == null && writer.isAlive()
+                        && !queue.offer(EOF, 200, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                    progress.check();
+                }
                 writer.join();
             } catch (Throwable t) {
                 abort.set(true);
@@ -175,7 +188,7 @@ final class Files {
                 if (we instanceof Exception) throw (Exception) we;
                 throw new IOException(we);
             }
-            require(total == expected, "Onvolledig bestand. Probeer opnieuw.");
+            require(unknownLen ? total > 0 : total == expected, "Onvolledig bestand. Probeer opnieuw.");
             if (digest != null)
                 require(reply.expectedSha1.equalsIgnoreCase(String.format(
                                 java.util.Locale.ROOT, "%040x", new java.math.BigInteger(1, digest.digest()))),
@@ -213,16 +226,35 @@ final class Files {
         require(free < 0 || size <= free, "Te weinig vrije opslagruimte. Kies een andere map.");
     }
     static void checkSpace(ContentResolver cr, Uri tree, long size) throws Exception {
+        if (size <= 0)
+            return;
         String root = DocumentsContract.getTreeDocumentId(tree).split(":")[0];
+        boolean checked = false;
         String[] cols = {
                 DocumentsContract.Root.COLUMN_ROOT_ID, DocumentsContract.Root.COLUMN_AVAILABLE_BYTES};
         try (Cursor c = cr.query(
                      DocumentsContract.buildRootsUri(tree.getAuthority()), cols, null, null, null)) {
             if (c != null)
                 while (c.moveToNext())
-                    if (root.equalsIgnoreCase(c.getString(0)) && !c.isNull(1))
+                    if (root.equalsIgnoreCase(c.getString(0)) && !c.isNull(1)) {
                         space(size, c.getLong(1));
+                        checked = true;
+                    }
         } catch (SecurityException | IllegalArgumentException ignored) {
+        }
+        if (!checked) {
+            try {
+                File vol = "primary".equalsIgnoreCase(root)
+                        ? android.os.Environment.getExternalStorageDirectory()
+                        : new File("/storage/" + root);
+                if (vol != null && vol.exists()) {
+                    android.os.StatFs sf = new android.os.StatFs(vol.getAbsolutePath());
+                    space(size, sf.getAvailableBytes());
+                }
+            } catch (Problem p) {
+                throw p;
+            } catch (Exception ignored) {
+            }
         }
     }
     static void checkDestination(ContentResolver cr, Uri tree, Box.Item item) throws Exception {

@@ -374,6 +374,10 @@ final class Sheets {
             if (mp instanceof ScrollView) {
                 final ScrollView msgScroll = (ScrollView) mp;
                 msgScroll.setVerticalScrollBarEnabled(true);
+                if (msgScroll.getLayoutParams() != null) {
+                    msgScroll.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                    msgScroll.requestLayout();
+                }
                 msgScroll.post(() -> {
                     if (d.isShowing() && msgScroll.getMeasuredHeight() > maxBodyH
                             && msgScroll.getLayoutParams() != null) {
@@ -387,6 +391,10 @@ final class Sheets {
         if (customPanel instanceof ViewGroup && ((ViewGroup) customPanel).getChildCount() > 0) {
             View child = ((ViewGroup) customPanel).getChildAt(0);
             if (child instanceof ScrollView) {
+                if (child.getLayoutParams() != null) {
+                    child.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                    child.requestLayout();
+                }
                 child.post(() -> {
                     if (d.isShowing() && child.getMeasuredHeight() > maxBodyH && child.getLayoutParams() != null) {
                         child.getLayoutParams().height = maxBodyH;

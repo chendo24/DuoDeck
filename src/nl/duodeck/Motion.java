@@ -166,23 +166,26 @@ final class Motion {
                 int rowH = Math.max(48, list.getChildAt(0).getHeight());
                 int margin = toTopMode ? 0 : Math.min(lookaheadPx, Math.max(0, (h - rowH) / 2));
 
-                // If target is far off-screen (> 8 rows away), close the gap cleanly so arrival glides smoothly!
-                if (targetPos > last + 8) {
-                    int hop = Math.max(first, targetPos - 3);
+                int numCols = list instanceof android.widget.GridView
+                        ? Math.max(1, ((android.widget.GridView) list).getNumColumns()) : 1;
+                int hopMargin = 8 * numCols;
+                // If target is far off-screen (> 8 rows away), close the gap cleanly and wait 1 frame for layout!
+                if (targetPos > last + hopMargin) {
+                    int hop = Math.max(first, targetPos - 3 * numCols);
                     if (list instanceof android.widget.ListView)
                         ((android.widget.ListView) list).setSelectionFromTop(hop, Math.max(0, h - rowH * 2));
                     else
                         list.setSelection(hop);
-                    first = list.getFirstVisiblePosition();
-                    last = list.getLastVisiblePosition();
-                } else if (targetPos < first - 8) {
-                    int hop = Math.min(count - 1, targetPos + 3);
+                    list.postOnAnimation(this);
+                    return;
+                } else if (targetPos < first - hopMargin) {
+                    int hop = Math.min(count - 1, targetPos + 3 * numCols);
                     if (list instanceof android.widget.ListView)
                         ((android.widget.ListView) list).setSelectionFromTop(hop, rowH);
                     else
                         list.setSelection(hop);
-                    first = list.getFirstVisiblePosition();
-                    last = list.getLastVisiblePosition();
+                    list.postOnAnimation(this);
+                    return;
                 }
 
                 float dy;
@@ -204,13 +207,13 @@ final class Motion {
                     }
                 } else if (targetPos > last) {
                     View tail = list.getChildAt(list.getChildCount() - 1);
-                    int rowsBeyond = targetPos - last;
+                    int rowsBeyond = Math.max(1, (targetPos - last + numCols - 1) / numCols);
                     dy = (tail.getBottom() - (h - margin)) + rowsBeyond * rowH;
                     if (dy < 8f)
                         dy = rowH;
                 } else {
                     View head = list.getChildAt(0);
-                    int rowsBefore = first - targetPos;
+                    int rowsBefore = Math.max(1, (first - targetPos + numCols - 1) / numCols);
                     dy = (head.getTop() - margin) - rowsBefore * rowH;
                     if (dy > -8f)
                         dy = -rowH;

@@ -15,7 +15,9 @@ if (!(Test-Path "$keys/release.jks")) {
     $password=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(36))
     ConvertTo-SecureString $password -AsPlainText -Force | ConvertFrom-SecureString | Set-Content "$keys/local.dpapi"
     $env:DECK_PASS=$password
-    Invoke-BuildStep keytool -genkeypair -keystore "$keys/release.jks" -alias duodeck "-storepass:env" DECK_PASS "-keypass:env" DECK_PASS -keyalg RSA -keysize 3072 -dname "CN=DuoDeck Personal" -validity 12000 -storetype PKCS12
+    try {
+        Invoke-BuildStep keytool -genkeypair -keystore "$keys/release.jks" -alias duodeck "-storepass:env" DECK_PASS "-keypass:env" DECK_PASS -keyalg RSA -keysize 3072 -dname "CN=DuoDeck Personal" -validity 12000 -storetype PKCS12
+    } finally { Remove-Item Env:DECK_PASS -ErrorAction SilentlyContinue }
 }
 $secret=Get-Content "$keys/local.dpapi" | ConvertTo-SecureString
 $env:DECK_PASS=[Net.NetworkCredential]::new('', $secret).Password
@@ -54,8 +56,7 @@ try {
         $d8Inputs = @("$b/code.jar")
         if ($id -eq 'DuoShop' -and $libJars.Count -gt 0) { $d8Inputs += $libJars }
         Invoke-BuildStep d8 --release --min-api 30 --lib $android --output "$b/dex" @d8Inputs
-        $dexFiles = @(Get-ChildItem "$b/dex" -Filter "classes*.dex" | ForEach-Object { $_.Name })
-        Invoke-BuildStep jar uf "$b/base.apk" -C "$b/dex" @dexFiles
+        Invoke-BuildStep jar uf "$b/base.apk" -C "$b/dex" .
         # Normalize Windows aapt2 subdirectory backslashes AND bundle 16 KiB-aligned native .so libraries (ZIP_STORED)
         if ($id -eq 'DuoShop' -and (Test-Path "jniLibs")) {
             Invoke-BuildStep python -c "import os, pathlib, zipfile; src=r'$b/base.apk'; tmp=src+'.norm'; zout=zipfile.ZipFile(tmp,'w'); zin=zipfile.ZipFile(src,'r'); [zout.writestr(zipfile.ZipInfo(i.filename.replace(chr(92),'/'), i.date_time), zin.read(i.filename), compress_type=i.compress_type) for i in zin.infolist()]; zin.close(); [zout.writestr(zipfile.ZipInfo('lib/' + p.relative_to('jniLibs').as_posix()), p.read_bytes(), compress_type=zipfile.ZIP_STORED) for p in sorted(pathlib.Path('jniLibs').rglob('*.so'))]; zout.close(); os.replace(tmp, src)"

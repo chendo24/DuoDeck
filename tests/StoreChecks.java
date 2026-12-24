@@ -101,6 +101,49 @@ final class StoreChecks {
         t.ok(Store.sameName(a, new Game("Title (Europe).nds", "DS", "Index"))
                         && !Store.sameName(a, new Game("Title 2.nds", "DS", "Index")),
                 "no silent substitution of a sequel");
+        // 0.7.0.3 multi-agent audit regression tests
+        t.ok(!Store.sameTitleMatch(new Game("Dragon Ball Z: Budokai 3", "PS2", "BlueRoms"),
+                        new Game("Dragon Ball Z: Budokai Tenkaichi 3", "PS2", "HexRom"))
+                        && !Store.sameTitleMatch(new Game("Pokemon: Ruby Version", "GBA", "BlueRoms"),
+                                new Game("Pokemon: Sapphire Version", "GBA", "HexRom"))
+                        && Store.sameTitleMatch(new Game("The Legend of Zelda: The Minish Cap", "GBA", "BlueRoms"),
+                                new Game("Legend of Zelda, The - The Minish Cap (Europe)", "GBA", "ConsoleROMs")),
+                "cross-source title match rejects different subtitles while matching region/article variants");
+        Game smw = new Game("Super Mario World", "SNES", "BlueRoms");
+        Game smwYoshi = new Game("Super Mario World: Yoshi's Island", "SNES", "BlueRoms");
+        t.ok(Library.bestMatch("SNES", "Super Mario World (USA).sfc",
+                        Collections.singletonList(smwYoshi)) == null
+                        && Library.bestMatch("SNES", "Super Mario World (USA).sfc",
+                                Arrays.asList(smwYoshi, smw)) == smw,
+                "Library.bestMatch rejects subtitle spinoff mismatch and matches exact game");
+        t.ok(Catalog.searchText("Luigi's Mansion").equals("luigis mansion")
+                        && Catalog.matchesWords("super mario world gba", new String[] {"mario", "gba"})
+                        && !Catalog.matchesWords("super mario world gba", new String[] {"zelda", "gba"}),
+                "searchText folds apostrophes cleanly and matchesWords supports multi-word queries");
+        t.ok(HexRom.supported("Xbox360") && ConsoleRoms.supported("MegaCD"),
+                "HexRom Xbox360 and ConsoleROMs MegaCD use canonical system codes");
+        t.ok(OwnedRoms.isRomFile("PS1", "Driver (USA).zip")
+                        && !OwnedRoms.isRomFile("PS1", "turnip-v24.3.0-driver.zip")
+                        && !OwnedRoms.isRomFile("Switch", "Zelda [UPD].nsp")
+                        && !OwnedRoms.isRomFile("Switch", "Zelda [DLC].nsp")
+                        && OwnedRoms.isRomFile("PS1", "Romance of the Three Kingdoms.bin")
+                        && !OwnedRoms.isRomFile("PS1", "rom0.bin")
+                        && !OwnedRoms.isNonGameDir("driver")
+                        && OwnedRoms.isNonGameDir("gpu_drivers")
+                        && OwnedRoms.isNonGameDir("bios"),
+                "OwnedRoms keeps authentic games (Driver, Romance) while filtering drivers, updates, DLC and BIOS");
+        t.ok("1234-5678:".equals(android.provider.DocumentsContract.getDocumentId(
+                        Files.directory(Uri.parse("content://com.android.externalstorage.documents/tree/1234-5678%3A")))),
+                "Files.directory preserves SD-card root volume IDs ending with ':'");
+        byte[] romWithLeadingNullsAndMz = new byte[] {0, 0, 0, 0, 'M', 'Z', 0x10, 0x20};
+        Files.validate(romWithLeadingNullsAndMz, romWithLeadingNullsAndMz.length, "cart.gb");
+        byte[] peHeader = new byte[] {'M', 'Z', 0x90 - 256, 0};
+        t.rejected("Files.validate still rejects PE executable header at offset 0",
+                () -> Files.validate(peHeader, peHeader.length, "cart.gb"));
+        String encUrl = DirectDownloader.encodeRedirectLocation("https://s1.hexrom.com/rom/Game [USA] (Rev 1).zip");
+        t.ok(encUrl.contains("%20") && encUrl.contains("%5B") && encUrl.contains("%5D")
+                        && new java.net.URI(encUrl).getHost().equals("s1.hexrom.com"),
+                "DirectDownloader encodes spaces and brackets in redirect Location headers");
         for (String data :
                 new String[] {"{}", "{plan:0}", "{plan:1,is_subscribed:true}", "{plan:3,is_subscribed:true}",
                         "{plan:'2',is_subscribed:true}", "{plan:2,is_subscribed:false}",

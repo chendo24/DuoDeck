@@ -180,8 +180,8 @@ final class Showcase {
                     float pos = (float) (0.5 - 0.5 * Math.cos(cyc * Math.PI));
                     float seg = trackW * 0.35f;
                     pill(c, trackL + pos * (trackW - seg), trackY, seg, 3.2f, 1.6f, SEA);
-                    if (Motion.enabled() && m.primary != null)
-                        m.primary.postInvalidateOnAnimation();
+                    if (Motion.enabled())
+                        m.invalidateTop(true);
                 } else {
                     pill(c, trackL, trackY, Math.max(6f, trackW * Math.max(2, pct) / 100f), 3.2f, 1.6f, SEA);
                 }
@@ -242,7 +242,9 @@ final class Showcase {
         if (hits != null)
             hits.crumb.set(10, 4, 51 + crumbMax, 44);
         if (g != null) {
-            boolean starred = m.stars.contains(g.key());
+            Game favKeyGame = (m.store != null && (m.store.visible()
+                    || (m.gameInfoMgr != null && m.gameInfoMgr.visible()))) ? m.store.base : g;
+            boolean starred = m.stars.contains(favKeyGame.key());
             float hy = 24;
             if (showFavKey) {
                 RectF favPill = new RectF(w - 60, hy - 13, w - 12, hy + 13);
@@ -345,8 +347,7 @@ final class Showcase {
                 boolean loadingNow = m.pending > 0 || m.shiftPending || (m.browser.here() && m.browser.loading);
                 if (loadingNow) {
                     LoadingOverlay.drawGameParade(c, nx, ny - 6, Math.min(boxW * .66f, h * .46f));
-                    if (m.primary != null)
-                        m.primary.postInvalidateOnAnimation();
+                    m.invalidateTop(true);
                 } else {
                     shopLogo(c, nx, ny - 26, 56);
                     text(c, "DuoShop", nx, ny + 26, 24, boxW - 25, ink, display, true);
@@ -502,15 +503,12 @@ final class Showcase {
                         c.drawRect(sr.left, sr.top, sr.right, sr.top + sr.height() * .24f,
                                 gradient(0, sr.top, 0, sr.top + sr.height() * .24f, 0x22ffffff, 0x00ffffff));
                         c.restore();
-                        if (sAlpha < 255 && m.primary != null)
-                            m.primary.postInvalidateOnAnimation();
+                        if (sAlpha < 255)
+                            m.invalidateTop(true);
                     } else {
                         if (Media.loadingUrl(url))
                             shimmer(c, sr);
-                        Media.loadUrl(m, url, () -> {
-                            if (m.primary != null) m.primary.invalidate();
-                            if (m.second != null) m.second.invalidate();
-                        });
+                        Media.loadUrl(m, url, () -> m.invalidateTop(false));
                     }
                     stroke(c, sr, 9, 1f, night ? 0x33ffffff : border);
                 }
@@ -537,7 +535,11 @@ final class Showcase {
         int iconCol;
         String pillIcon;
         if (activeDl) {
-            state = m.job != null ? m.job.status : "Downloaden…";
+            BackgroundRunner.Active bgAct = BackgroundRunner.active;
+            if (bgAct != null && m.store != null && m.store.base.key().equals(bgAct.entry.key))
+                state = bgAct.summary();
+            else
+                state = m.job != null ? m.job.status : "Downloaden…";
             pillBg = SEA;
             iconCol = WHITE;
             pillIcon = "download";
@@ -616,7 +618,8 @@ final class Showcase {
                 List<String> all = g != null && g.blue != null && g.blue.details != null
                         && !g.blue.details.screenshots.isEmpty()
                         ? g.blue.details.screenshots : hits.shotUrls;
-                openLightbox(m, all, i, displayTitle(g) + "  ·  Schermafbeeldingen", null);
+                String shotTitle = (g != null ? displayTitle(g) + "  ·  " : "") + "Schermafbeeldingen";
+                openLightbox(m, all, i, shotTitle, null);
                 return true;
             }
         }
@@ -637,7 +640,9 @@ final class Showcase {
         }
         if (g != null && !hits.status.isEmpty() && hits.status.contains(ax, ay)) {
             m.playSfx(SoundEngine.OPEN);
-            if (!m.vault.has(Vault.ACCOUNT))
+            if (m.store != null && m.store.visible() && m.store.assigned())
+                m.downloads();
+            else if (DownloadMethod.needsAccount(DownloadMethod.current(m.prefs), g, m.vault))
                 m.account();
             else if (m.store != null && m.store.visible())
                 m.store.info();

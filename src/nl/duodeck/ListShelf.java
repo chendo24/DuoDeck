@@ -93,6 +93,13 @@ final class ListShelf extends ListView {
         return Math.max(0, getFirstVisiblePosition() * cellHeight - getChildAt(0).getTop());
     }
 
+    @Override
+    public void setSelectionFromTop(int position, int y) {
+        if (glide != null)
+            glide.cancel();
+        super.setSelectionFromTop(position, y);
+    }
+
     boolean canScrollDown() {
         if (getChildCount() == 0 || data.isEmpty())
             return false;
@@ -222,6 +229,10 @@ final class ListShelf extends ListView {
         }
         public View getView(int i, View convert, ViewGroup parent) {
             RowView rv = convert instanceof RowView ? (RowView) convert : new RowView();
+            rv.animate().cancel();
+            rv.setScaleX(1f);
+            rv.setScaleY(1f);
+            rv.setAlpha(1f);
             rv.position = i;
             Game g = getItem(i).first();
             rv.setContentDescription(host.label(g));
@@ -235,6 +246,7 @@ final class ListShelf extends ListView {
                 rv.setLayoutParams(new AbsListView.LayoutParams(-1, cellHeight));
             }
             Media.load(m, g);
+            rv.invalidate();
             return rv;
         }
     };

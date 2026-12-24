@@ -639,7 +639,7 @@ final class BlueRoms {
             if (scope == null || scope.isEmpty() || scope.equals(item.system))
                 result.games.add(item.game());
         }
-        if (parsed.isEmpty() && (terms.isEmpty() || html.contains("class=\"card-title")))
+        if (parsed.isEmpty() && ((terms.isEmpty() && page == 1) || html.contains("class=\"card-title")))
             throw new Problem("Geen geldige spellenlijst van BlueRoms. Probeer het later opnieuw.");
         result.next = !parsed.isEmpty() && page < 10000
                 && html.contains("href=\"/search?page=" + (page + 1) + "&");

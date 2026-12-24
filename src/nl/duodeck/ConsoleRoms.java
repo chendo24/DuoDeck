@@ -40,7 +40,7 @@ final class ConsoleRoms {
         p.put("sega-master-system", "SMS");
         p.put("sega-game-gear", "GG");
         p.put("sega-32x", "32X");
-        p.put("sega-cd", "SegaCD");
+        p.put("sega-cd", "MegaCD");
         p.put("sega-saturn", "Saturn");
         p.put("sega-dreamcast", "DC");
         p.put("mame", "MAME");
@@ -111,7 +111,7 @@ final class ConsoleRoms {
             IMG_SRC = Pattern.compile("<img[^>]+src=\"(https://www\\.consoleroms\\.com/img/[^\"]{1,220}\\.(?:png|jpe?g|webp|gif))\""),
             IMG_ALT = Pattern.compile("<img[^>]+alt=\"([^\"]{1,180})\""),
             DIRECT_DL = Pattern.compile(
-                    "(https://downloads\\.consoleroms\\.com/roms/[^\"'<>]{1,500}\\.(?:zip|7z|rar|nes|sfc|smc|z64|n64|gb|gbc|gba|nds|iso|chd|bin|pbp|cso))",
+                    "(https://downloads\\.consoleroms\\.com/roms/[^\"'<>]{1,500}\\.(?:zip|7z|nes|sfc|smc|z64|n64|gb|gbc|gba|nds|iso|chd|bin|pbp|cso))",
                     Pattern.CASE_INSENSITIVE);
 
     static String getHtml(Net net, String url) throws Exception {
@@ -230,10 +230,13 @@ final class ConsoleRoms {
                         return Collections.emptyList();
                     }
                 }));
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(16);
             for (Future<List<Game>> f : futs) {
                 try {
-                    buckets.add(f.get(14, TimeUnit.SECONDS));
+                    long rem = Math.max(1L, deadline - System.nanoTime());
+                    buckets.add(f.get(rem, TimeUnit.NANOSECONDS));
                 } catch (Exception ignored) {
+                    f.cancel(true);
                     buckets.add(Collections.emptyList());
                 }
             }
@@ -272,13 +275,13 @@ final class ConsoleRoms {
         String html = getHtml(net, BASE + "/roms/" + o.consoleSlug + "/" + o.romSlug + "/download");
         Matcher dm = DIRECT_DL.matcher(html);
         require(dm.find(), "Geen directe downloadlink gevonden bij ConsoleROMs.");
-        String direct = dm.group(1).trim().replace(" ", "%20").replace("[", "%5B").replace("]", "%5D");
+        String direct = HexRom.encodePathSpaces(dm.group(1));
         java.net.URI checked = https(direct);
         require(DL_HOST.equalsIgnoreCase(checked.getHost()), "Onbekende downloadserver van ConsoleROMs.");
         Box.magnet(direct);
-        int slash = direct.lastIndexOf('/');
-        if (slash > 0 && slash + 1 < direct.length())
-            g.file = Files.safe(android.net.Uri.decode(direct.substring(slash + 1)));
+        String fn = HexRom.safeFileFromUrl(direct);
+        if (!fn.isEmpty())
+            g.file = fn;
         return direct;
     }
 }

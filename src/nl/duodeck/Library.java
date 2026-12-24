@@ -28,7 +28,9 @@ final class Library {
     private static final String META_FILE = "lib_meta.json";
     private static final long MISS_TTL_MS = 24L * 60L * 60L * 1000L;
     private static final int MAX_ENRICH_PER_OPEN = 16;
-    private static final Pattern NUMBER_TOK = Pattern.compile("\\b(?:\\d+|ii|iii|iv|v|vi|vii|viii|ix|x|xi|xii|dx|ds|3d|64|2d)\\b");
+    private static final Pattern NUMBER_TOK = Pattern.compile(
+            "\\b(?:\\d+|i|ii|iii|iv|v|vi|vii|viii|ix|x|xi|xii|zero|dx|ds|3d|64|2d|advance|ultra|ex|sp|hd|turbo|deluxe|plus|remix)\\b");
+    private static volatile JSONObject memMetaCache;
 
     static final class Item {
         final String id;
@@ -136,17 +138,57 @@ final class Library {
 
     // ---- Persistent local metadata cache (title, poster cover, score, genre, date, emulator, screenshots) ----
 
+    private static JSONObject getMetaSnapshot() {
+        JSONObject cached = memMetaCache;
+        return cached != null ? cached : new JSONObject();
+    }
+
     private static synchronized JSONObject loadMetaCache(Context app) {
+        if (memMetaCache != null)
+            return memMetaCache;
         if (app == null)
             return new JSONObject();
         File f = new File(app.getFilesDir(), META_FILE);
-        if (!f.isFile())
-            return new JSONObject();
+        if (!f.isFile()) {
+            memMetaCache = new JSONObject();
+            return memMetaCache;
+        }
         try {
             byte[] bytes = new AtomicFile(f).readFully();
-            return new JSONObject(new String(bytes, StandardCharsets.UTF_8));
+            memMetaCache = new JSONObject(new String(bytes, StandardCharsets.UTF_8));
+            return memMetaCache;
         } catch (Exception ignored) {
-            return new JSONObject();
+            memMetaCache = new JSONObject();
+            return memMetaCache;
+        }
+    }
+
+    private static synchronized void clearMissEntries(Context app) {
+        if (app == null)
+            return;
+        try {
+            JSONObject all = loadMetaCache(app);
+            List<String> misses = new ArrayList<>();
+            Iterator<String> it = all.keys();
+            while (it.hasNext()) {
+                String k = it.next();
+                JSONObject o = all.optJSONObject(k);
+                if (o != null && o.optBoolean("miss", false))
+                    misses.add(k);
+            }
+            if (misses.isEmpty())
+                return;
+            for (String k : misses)
+                all.remove(k);
+            AtomicFile af = new AtomicFile(new File(app.getFilesDir(), META_FILE));
+            FileOutputStream fos = af.startWrite();
+            try {
+                fos.write(all.toString().getBytes(StandardCharsets.UTF_8));
+                af.finishWrite(fos);
+            } catch (Exception e) {
+                af.failWrite(fos);
+            }
+        } catch (Exception ignored) {
         }
     }
 
@@ -232,7 +274,7 @@ final class Library {
         g.file = rom.name;
         g.bytes = rom.size;
         g.picture = pic;
-        if (!score.isEmpty() || !genre.isEmpty() || !date.isEmpty() || !blueId.isEmpty() || !emulator.isEmpty()) {
+        if (!blueId.isEmpty() || !score.isEmpty() || !genre.isEmpty() || !date.isEmpty() || !emulator.isEmpty()) {
             BlueRoms.Offer bo = new BlueRoms.Offer(g.title, rom.system, blueDl, blueId, pic, date, score, rom.size);
             List<String> shots = new ArrayList<>();
             JSONArray sa = o.optJSONArray("shots");
@@ -266,6 +308,10 @@ final class Library {
                 out.add(w);
         }
         return out;
+    }
+
+    static Set<String> sequelTokens(String raw) {
+        return numberTokens(raw);
     }
 
     private static Set<String> numberTokens(String raw) {
@@ -310,10 +356,9 @@ final class Library {
                         shared++;
                 int maxSz = Math.max(wantWords.size(), candWords.size());
                 float ratio = shared / (float) maxSz;
-                if (ratio >= 0.72f && (shared >= 2 || (wantWords.size() == 1 && candWords.size() == 1)))
+                // Require strict symmetric word overlap (>= 0.85) so base games NEVER cross-match subtitled spin-offs/sequels!
+                if (ratio >= 0.85f && (shared >= 2 || (wantWords.size() == 1 && candWords.size() == 1)))
                     sc = Math.round(ratio * 700f);
-                else if (shared == wantWords.size() && wantWords.size() >= 2 && candWords.size() <= wantWords.size() + 2)
-                    sc = 520;
             }
             if (sc > 0) {
                 if (cand.picture != null && !cand.picture.isEmpty())
@@ -365,14 +410,8 @@ final class Library {
                         return g;
                 }
             }
-            for (Offline off : m.copies.values()) {
-                for (Game g : off.games) {
-                    if (rom.system.equals(g.system) && k.equals(OwnedRoms.key(g.system, g.title)))
-                        return g;
-                }
-            }
         }
-        // 2. Persistent Bibliotheek metadata cache (instant 0 ms matched poster, score, genre, screenshots!)
+        // 2. Persistent Bibliotheek metadata cache (BEFORE stripped m.copies offline snapshots!)
         if (!k.isEmpty() && diskMeta != null && diskMeta.has(k)) {
             Game cached = deserializeMeta(rom, diskMeta.optJSONObject(k));
             if (cached != null)
@@ -384,6 +423,15 @@ final class Library {
             Game fromHist = deserializeMeta(rom, hist);
             if (fromHist != null)
                 return fromHist;
+        }
+        // 4. Fallback to stripped offline catalogue titles (if no richer metadata exists yet)
+        if (!k.isEmpty()) {
+            for (Offline off : m.copies.values()) {
+                for (Game g : off.games) {
+                    if (rom.system.equals(g.system) && k.equals(OwnedRoms.key(g.system, g.title)))
+                        return g;
+                }
+            }
         }
         Game plain = new Game(rom.displayTitle(), rom.system, "Op opslag");
         plain.file = rom.name;
@@ -397,7 +445,7 @@ final class Library {
         totalBytes = 0L;
         Set<String> sysSet = new LinkedHashSet<>();
         Map<String, JSONObject> histMeta = loadHistoryMeta();
-        JSONObject diskMeta = loadMetaCache(m.getApplicationContext());
+        JSONObject diskMeta = getMetaSnapshot();
         for (OwnedRoms.Entry rom : scanned) {
             Game resolved = resolveGame(rom, histMeta, diskMeta);
             String title = resolved != null && !resolved.title.isEmpty()
@@ -414,12 +462,21 @@ final class Library {
             systemFilter = "Alles";
     }
 
+    private static final class LookupResult {
+        final Game game;
+        final boolean confirmedMiss;
+        LookupResult(Game game, boolean confirmedMiss) {
+            this.game = game;
+            this.confirmedMiss = confirmedMiss;
+        }
+    }
+
     /** Gently enriches unmatched local ROMs in the background with matching posters & metadata (cached to disk). */
     private void enrichMissingAsync() {
         if (enriching || allItems.isEmpty() || !visible())
             return;
         Context app = m.getApplicationContext();
-        JSONObject diskMeta = loadMetaCache(app);
+        JSONObject diskMeta = getMetaSnapshot();
         long now = System.currentTimeMillis();
         List<Item> todo = new ArrayList<>();
         Item focused = selectedItem(m.option);
@@ -439,14 +496,16 @@ final class Library {
         enriching = true;
         m.subPool.execute(() -> {
             try {
+                loadMetaCache(app);
                 for (Item it : todo) {
                     if (Main.live != m || m.libraryMgr != this)
                         return;
                     String k = OwnedRoms.key(it.rom.system, it.rom.name);
                     if (k.isEmpty())
                         continue;
-                    Game matched = lookupRemoteMeta(it.rom);
-                    if (matched != null) {
+                    LookupResult res = lookupRemoteMeta(it.rom);
+                    if (res.game != null) {
+                        Game matched = res.game;
                         saveMetaEntry(app, k, serializeMeta(matched));
                         m.ui.post(() -> {
                             if (Main.live != m || m.libraryMgr != this)
@@ -458,7 +517,7 @@ final class Library {
                                 Media.load(m, matched);
                             rebuildRows();
                         });
-                    } else {
+                    } else if (res.confirmedMiss) {
                         JSONObject miss = new JSONObject();
                         try {
                             miss.put("miss", true);
@@ -495,20 +554,22 @@ final class Library {
         return true;
     }
 
-    private Game lookupRemoteMeta(OwnedRoms.Entry rom) {
+    private LookupResult lookupRemoteMeta(OwnedRoms.Entry rom) {
         String q = BlueRoms.query(rom.displayTitle());
         if (q.length() < 2)
-            return null;
+            return new LookupResult(null, true);
+        boolean anyReachable = false;
         // 1. BlueRoms (highest quality covers, ratings, release dates & screenshots)
         if (BlueRoms.supported(rom.system)) {
             try {
                 BlueRoms.Page p = BlueRoms.browse(m.net, q, rom.system, 1);
+                anyReachable = true;
                 Game hit = bestMatch(rom.system, rom.name, p.games);
                 if (hit != null) {
                     hit.file = rom.name;
                     if (hit.bytes <= 0)
                         hit.bytes = rom.size;
-                    return hit;
+                    return new LookupResult(hit, false);
                 }
             } catch (Exception ignored) {
             }
@@ -517,12 +578,13 @@ final class Library {
         if (HexRom.supported(rom.system)) {
             try {
                 List<Game> hits = HexRom.fetch(m.net, q, rom.system, 1);
+                anyReachable = true;
                 Game hit = bestMatch(rom.system, rom.name, hits);
                 if (hit != null) {
                     hit.file = rom.name;
                     if (hit.bytes <= 0)
                         hit.bytes = rom.size;
-                    return hit;
+                    return new LookupResult(hit, false);
                 }
             } catch (Exception ignored) {
             }
@@ -531,12 +593,13 @@ final class Library {
         if (ConsoleRoms.supported(rom.system)) {
             try {
                 List<Game> hits = ConsoleRoms.fetch(m.net, q, rom.system, 1);
+                anyReachable = true;
                 Game hit = bestMatch(rom.system, rom.name, hits);
                 if (hit != null) {
                     hit.file = rom.name;
                     if (hit.bytes <= 0)
                         hit.bytes = rom.size;
-                    return hit;
+                    return new LookupResult(hit, false);
                 }
             } catch (Exception ignored) {
             }
@@ -560,13 +623,14 @@ final class Library {
                         g.file = rom.name;
                         g.bytes = rom.size;
                         g.picture = thumbUrl;
-                        return g;
+                        return new LookupResult(g, false);
                     }
                 } catch (Exception ignored) {
                 }
             }
         }
-        return null;
+        // Only cache a 24h miss when at least one remote source was actually reachable!
+        return new LookupResult(null, anyReachable);
     }
 
     /** Lazily loads full BlueRoms details (genre, emulator tip & gameplay screenshots) for the highlighted game. */
@@ -604,6 +668,9 @@ final class Library {
         rebuildRows();
         Context app = m.getApplicationContext();
         m.async(() -> {
+            loadMetaCache(app);
+            if (showToast)
+                clearMissEntries(app);
             List<OwnedRoms.Entry> fresh = OwnedRoms.scanAll(app, Transfer.prefs(app));
             Map<String, OwnedRoms.Entry> idx = new HashMap<>(fresh.size() * 2);
             for (OwnedRoms.Entry e : fresh) {
@@ -748,6 +815,9 @@ final class Library {
                 return i;
             }
             public boolean areAllItemsEnabled() {
+                for (Row r : rows)
+                    if ("empty".equals(r.actionId) || "scanning".equals(r.actionId))
+                        return false;
                 return true;
             }
             public boolean isEnabled(int i) {
@@ -821,7 +891,26 @@ final class Library {
             case "open_store":
                 if (row.item != null && row.item.resolved != null) {
                     m.playSfx(SoundEngine.OPEN);
-                    new Store(m, Store.singleGroup(row.item.resolved)).open();
+                    Game target = row.item.resolved;
+                    // Don't feed a fake BlueRoms.Offer (empty identity) or stub Details into Store!
+                    if (target.blue != null && (target.blue.identity == null || target.blue.identity.isEmpty())) {
+                        Game clean = new Game(target.title, target.system, target.source);
+                        clean.file = target.file;
+                        clean.bytes = target.bytes;
+                        clean.picture = target.picture;
+                        target = clean;
+                    } else if (target.blue != null && target.blue.details != null
+                            && target.blue.details.developer.isEmpty() && target.blue.details.files.isEmpty()) {
+                        Game fresh = new Game(target.title, target.system, target.source);
+                        fresh.file = target.file;
+                        fresh.bytes = target.bytes;
+                        fresh.picture = target.picture;
+                        fresh.blue = new BlueRoms.Offer(target.title, target.system,
+                                target.blue.download, target.blue.identity, target.picture,
+                                target.blue.date, target.blue.score, target.bytes);
+                        target = fresh;
+                    }
+                    new Store(m, Store.singleGroup(target)).open();
                 }
                 break;
             case "folder_opts":
@@ -866,6 +955,18 @@ final class Library {
                     ? " (" + Main.size(item.rom.size).replaceFirst("^[\\s·]+", "") + " vrijgemaakt)"
                     : "";
             m.toast(item.title + " verwijderd ✓" + freed);
+            // Immediately drop deleted entry from in-memory owned/local maps so Library doesn't flash it back!
+            String delKey = OwnedRoms.key(item.rom.system, item.rom.name);
+            if (!delKey.isEmpty() && m.owned.containsKey(delKey)) {
+                Map<String, OwnedRoms.Entry> nextOwned = new HashMap<>(m.owned);
+                nextOwned.remove(delKey);
+                m.owned = nextOwned.isEmpty() ? Collections.emptyMap() : Collections.unmodifiableMap(nextOwned);
+            }
+            if (!delKey.isEmpty() && m.local.contains(delKey)) {
+                Set<String> nextLocal = new HashSet<>(m.local);
+                nextLocal.remove(delKey);
+                m.local = nextLocal;
+            }
             m.refreshLocal();
             Library.open(m);
         });
@@ -888,11 +989,7 @@ final class Library {
     }
 
     private void refreshTopScreen() {
-        if (m.primary != null) {
-            m.primary.invalidate();
-            if (m.primary.getChildAt(0) instanceof ContextCard)
-                m.primary.getChildAt(0).invalidate();
-        }
+        m.invalidateTop(false);
     }
 
     private int dp(Context ctx, float n) {
@@ -924,6 +1021,18 @@ final class Library {
         }
     }
 
+    private android.graphics.drawable.StateListDrawable soloRowBg(Context ctx, boolean child, boolean expanded) {
+        android.graphics.drawable.StateListDrawable st = new android.graphics.drawable.StateListDrawable();
+        float r = child ? 11f : 14f;
+        int selBg = child ? (night ? 0xff2f1a24 : 0xffffeef0) : (night ? 0xff2b161c : 0xfffde8ea);
+        int normBg = child ? (night ? 0xff131b2c : 0xfff3efe6)
+                : expanded ? (night ? 0xff1a2235 : 0xfffaf6ee) : surface;
+        st.addState(new int[] {android.R.attr.state_selected}, round(ctx, selBg, r, SEA, 2.1f));
+        st.addState(new int[] {android.R.attr.state_pressed}, round(ctx, selBg, r, tint, 2.1f));
+        st.addState(new int[0], round(ctx, normBg, r, expanded ? SEA : border, 1.1f));
+        return st;
+    }
+
     View buildRowView(Context ctx, int i, boolean hot, boolean duo) {
         Row row = rows.get(i);
         if (row.child) {
@@ -932,7 +1041,10 @@ final class Library {
             wrap.setGravity(Gravity.CENTER_VERTICAL);
             wrap.setPadding(dp(ctx, duo ? 22 : 26), dp(ctx, 7), dp(ctx, 12), dp(ctx, 7));
             wrap.setMinimumHeight(dp(ctx, duo ? 48 : 52));
-            applyHighlight(wrap, i, hot);
+            if (duo)
+                applyHighlight(wrap, i, hot);
+            else
+                wrap.setBackground(soloRowBg(ctx, true, false));
 
             View badge = new View(ctx) {
                 protected void onDraw(Canvas c) {
@@ -986,7 +1098,10 @@ final class Library {
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(dp(ctx, 13), dp(ctx, 10), dp(ctx, 13), dp(ctx, 10));
         card.setMinimumHeight(dp(ctx, item != null ? (duo ? 66 : 70) : (duo ? 58 : 62)));
-        applyHighlight(card, i, hot);
+        if (duo)
+            applyHighlight(card, i, hot);
+        else
+            card.setBackground(soloRowBg(ctx, false, expanded));
 
         int thumbSize = dp(ctx, item != null ? (duo ? 46 : 50) : 38);
         View thumb = new View(ctx) {
@@ -1148,8 +1263,8 @@ final class Library {
                 hits.cover.set(outer);
                 hits.coverUrl = g.picture == null ? "" : g.picture;
             }
-            if (Motion.enabled() && al < 255 && m.primary != null)
-                m.primary.postInvalidateOnAnimation();
+            if (Motion.enabled() && al < 255)
+                m.invalidateTop(true);
         } else {
             shadow(c, frame, 20, 4f, night ? 0x60000000 : 0x261c2434);
             c.drawRoundRect(frame, 20, 20, fill(surface));

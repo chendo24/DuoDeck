@@ -66,12 +66,15 @@ final class MagnetChecks {
         if (corrupt)
             game.sha1 = sha1;
         boolean needPlan = !cached && m.links.plan == null;
+        boolean proPlan = needPlan || (m.links.plan != null && m.links.plan.pro());
         Fake api = new Fake(result(cached ? "[{hash:'" + HASH + "'}]" : "[]"));
         if (!cached) {
             if (needPlan)
                 api.replies.add(result("{plan:2,is_subscribed:true,email:'user@example.test'}"));
             api.replies.add(result("[{id:1,active:true}]"));
             api.replies.add(result("[]"));
+            if (proPlan)
+                api.replies.add(result("[]"));
         }
         api.replies.add(result("{torrent_id:71}"));
         api.replies.add(result(state(filename, game.bytes, duplicate)));
@@ -96,7 +99,7 @@ final class MagnetChecks {
                 new Store(m, StoreChecks.group(game)).open();
             });
             t.awaitUi(() -> m.store.visible() && t.visibleRow(m, 0) && !m.store.cache.isEmpty(), "cache check");
-            int preCount = cached ? 1 : (needPlan ? 4 : 3);
+            int preCount = cached ? 1 : 3 + (needPlan ? 1 : 0) + (proPlan ? 1 : 0);
             t.ok(api.urls.size() == preCount && api.urls.get(0).contains("checkcached?")
                             && (cached ? m.store.cache.equals("Direct beschikbaar")
                                        : m.store.cache.startsWith("Eerst ophalen")

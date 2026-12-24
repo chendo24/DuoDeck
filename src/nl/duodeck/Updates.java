@@ -94,12 +94,14 @@ final class Updates {
                     require(checksum == null, "Dubbele controlesom.");
                     checksum = a;
                 } else if (LEGACY_APK.equals(nm)) {
+                    require(legacyApk == null, "Dubbele APK.");
                     legacyApk = a;
                 } else if ((LEGACY_APK + ".sha256").equals(nm)) {
+                    require(legacySum == null, "Dubbele controlesom.");
                     legacySum = a;
                 }
             }
-            if (apk == null && legacyApk != null) {
+            if ((apk == null || checksum == null) && legacyApk != null && legacySum != null) {
                 apk = legacyApk;
                 checksum = legacySum;
             }
@@ -113,6 +115,8 @@ final class Updates {
             }
         }
         boolean newer(String installed) {
+            if (installed == null || !installed.matches("[0-9]+(\\.[0-9]+)*(-.*)?"))
+                return false;
             String[] a = tag.substring(1).split("\\."), b = installed.split("-", 2)[0].split("\\.");
             int len = Math.max(a.length, b.length);
             for (int i = 0; i < len; i++) {
@@ -201,6 +205,83 @@ final class Updates {
         require(a != null && b != null && a.length == 1 && b.length == 1 && a[0].equals(b[0]),
                 "Ondertekening wijkt af. Update gestopt.");
     }
+    static File readAssetToFile(Context c, Reply r, JSONObject a) throws Exception {
+        long size = a.getLong("size");
+        require(r.status == 200 && (r.size < 0 || r.size == size) && !r.type.contains("html"),
+                "GitHub-download geweigerd.");
+        File f = File.createTempFile("update-", ".apk", c.getCacheDir());
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            long total = 0;
+            byte[] buf = new byte[65536];
+            try (FileOutputStream out = new FileOutputStream(f)) {
+                int n;
+                while ((n = r.in.read(buf)) != -1) {
+                    total += n;
+                    require(total <= size, "Onvolledig of gewijzigd releasebestand.");
+                    md.update(buf, 0, n);
+                    out.write(buf, 0, n);
+                }
+                out.getFD().sync();
+            }
+            String hex = String.format(Locale.ROOT, "%064x", new java.math.BigInteger(1, md.digest()));
+            require(total == size
+                            && (a.isNull("digest") || ("sha256:" + hex).equalsIgnoreCase(a.optString("digest"))),
+                    "Onvolledig of gewijzigd releasebestand.");
+            return f;
+        } catch (Exception e) {
+            f.delete();
+            throw e;
+        }
+    }
+    static File downloadAndStage(Context c, Net net, String token, Release rel) throws Exception {
+        owner(data(net, token, false));
+        String sum = new String(asset(net, token, rel.checksum), "US-ASCII").trim();
+        require(sum.matches("(?i)[a-f0-9]{64}  Duo(?:Shop|Deck)\\.apk"), "Ongeldige controlesom.");
+        long id = rel.apk.getLong("id");
+        require(id > 0, "Onbekend bestand.");
+        File f;
+        URI target = null;
+        try (Reply r = net.transport.send(https(API + "/releases/assets/" + id), token, null, null)) {
+            if (r.status == 200) {
+                f = readAssetToFile(c, r, rel.apk);
+            } else {
+                require(r.status == 302 && r.location != null, "GitHub-download geweigerd.");
+                target = redirect(r.location, token);
+                f = null;
+            }
+        }
+        if (f == null) {
+            try (Reply r = net.transport.send(target, null, null, null)) {
+                f = readAssetToFile(c, r, rel.apk);
+            }
+        }
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[65536];
+            try (InputStream in = new FileInputStream(f)) {
+                int n;
+                while ((n = in.read(buf)) != -1)
+                    md.update(buf, 0, n);
+            }
+            String hex = String.format(Locale.ROOT, "%064x", new java.math.BigInteger(1, md.digest()));
+            require(hex.equalsIgnoreCase(sum.substring(0, 64)), "SHA-256 wijkt af. Update gestopt.");
+            verifyStagedFile(c, rel.tag, f);
+            return f;
+        } catch (Exception e) {
+            f.delete();
+            throw e;
+        }
+    }
+    static void verifyStagedFile(Context c, String tag, File f) throws Exception {
+        PackageManager pm = c.getPackageManager();
+        PackageInfo cur = pm.getPackageInfo(c.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
+        PackageInfo next = pm.getPackageArchiveInfo(f.getPath(), PackageManager.GET_SIGNING_CERTIFICATES);
+        require(next != null && next.signingInfo != null, "Geen geldige Android-update.");
+        verify(next.packageName, tag, next.versionName, cur.getLongVersionCode(),
+                next.getLongVersionCode(), cur.signingInfo.getApkContentsSigners(),
+                next.signingInfo.getApkContentsSigners());
+    }
     static File stage(Context c, String tag, byte[] apk) throws Exception {
         File f = File.createTempFile("update-", ".apk", c.getCacheDir());
         try {
@@ -208,13 +289,7 @@ final class Updates {
                 out.write(apk);
                 out.getFD().sync();
             }
-            PackageManager pm = c.getPackageManager();
-            PackageInfo cur = pm.getPackageInfo(c.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
-            PackageInfo next = pm.getPackageArchiveInfo(f.getPath(), PackageManager.GET_SIGNING_CERTIFICATES);
-            require(next != null && next.signingInfo != null, "Geen geldige Android-update.");
-            verify(next.packageName, tag, next.versionName, cur.getLongVersionCode(),
-                    next.getLongVersionCode(), cur.signingInfo.getApkContentsSigners(),
-                    next.signingInfo.getApkContentsSigners());
+            verifyStagedFile(c, tag, f);
             return f;
         } catch (Exception e) {
             f.delete();
@@ -223,6 +298,12 @@ final class Updates {
     }
     static void install(Context c, File f) throws Exception {
         PackageInstaller pi = c.getPackageManager().getPackageInstaller();
+        try {
+            for (PackageInstaller.SessionInfo si : pi.getMySessions())
+                if (!si.isCommitted())
+                    try { pi.abandonSession(si.getSessionId()); } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
         PackageInstaller.SessionParams p =
                 new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         p.setAppPackageName("nl.duodeck");
@@ -243,7 +324,10 @@ final class Updates {
                     c, session, callback, Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
             s.commit(reply.getIntentSender());
         } catch (Exception e) {
-            pi.abandonSession(session);
+            try {
+                pi.abandonSession(session);
+            } catch (Exception ignored) {
+            }
             throw e;
         } finally {
             f.delete();
@@ -338,28 +422,46 @@ final class Updates {
             return;
         }
         m.doWork("Update downloaden…", "APK wordt opgehaald en gecontroleerd op SHA-256",
-                () -> stage(m, r.tag, download(m.net, token(m), r)), file -> {
+                () -> downloadAndStage(m, m.net, token(m), r), file -> {
             if (!m.active || m.current != null) {
                 file.delete();
                 m.toast("Probeer opnieuw vanuit Updates.");
                 return;
             }
+            final boolean[] installing = {false};
+            final Nav.Page backPage = m.nav.page;
             AlertDialog d = m.show(
                     m.dialog("DuoShop " + r.tag)
                             .setMessage(
                                     "SHA-256, versie en ondertekening kloppen. Open de Android-installatie?")
                             .setPositiveButton("Installeren",
-                                    (a, i)
-                                            -> m.doWork(
-                                                    ()
-                                                            -> {
-                                                        install(m, file);
-                                                        return true;
-                                                    },
-                                                    v -> {}))
-                            .setNegativeButton("Annuleren", (a, i) -> file.delete()),
+                                    (a, i) -> {
+                                        installing[0] = true;
+                                        m.doWork(() -> {
+                                            install(m, file);
+                                            return true;
+                                        }, v -> {});
+                                    })
+                            .setNegativeButton("Annuleren", (a, i) -> {
+                                file.delete();
+                                a.cancel();
+                            }),
                     false);
-            d.setOnCancelListener(a -> file.delete());
+            d.setOnDismissListener(a -> {
+                if (!installing[0])
+                    file.delete();
+                if (m.current == d) {
+                    m.current = null;
+                    m.primary.refresh();
+                    if (m.second != null)
+                        m.second.refresh();
+                }
+            });
+            d.setOnCancelListener(a -> {
+                file.delete();
+                if (m.current == d)
+                    m.nav.restore(backPage);
+            });
         });
     }
 }

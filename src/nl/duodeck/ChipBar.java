@@ -53,7 +53,7 @@ final class ChipBar extends Motion.FadingHScroll {
     }
 
     void sync() {
-        List<String> visible = new ArrayList<>(m.visibleBlueSystems());
+        List<String> visible = new ArrayList<>(m.visibleActiveSystems());
         visible.sort(Comparator
                 .comparingInt((String s) -> Main.CONSOLE_ORDER.contains(s) ? Main.CONSOLE_ORDER.indexOf(s) : 50)
                 .thenComparing(Systems::label, String.CASE_INSENSITIVE_ORDER));
@@ -144,6 +144,7 @@ final class ChipBar extends Motion.FadingHScroll {
         tv.setTextColor(active ? WHITE : ink);
         tv.setBackground(pill(active ? color : surface, active ? 0 : border));
         tv.setFocusable(false);
+        tv.setSoundEffectsEnabled(false);
         Motion.pressable(tv, .93f);
         tv.setOnClickListener(v -> {
             if (m.current == null || !m.current.isShowing()) {

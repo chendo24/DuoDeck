@@ -10,7 +10,8 @@ final class Connections {
     volatile Box.Plan plan;
     volatile Box.Slots slots;
     volatile long checked;
-    boolean checking, failed;
+    boolean checking, failed, showResultOnFinish;
+    LoadingOverlay.Handle pendingLoader;
     int request;
     Connections(Main m) {
         this.m = m;
@@ -34,7 +35,11 @@ final class Connections {
         ++request;
         plan = null;
         slots = null;
-        failed = checking = false;
+        failed = checking = showResultOnFinish = false;
+        if (pendingLoader != null) {
+            pendingLoader.dismiss();
+            pendingLoader = null;
+        }
     }
     final Runnable renewal = this::refreshIfNeeded;
     void refreshIfNeeded() {
@@ -51,11 +56,21 @@ final class Connections {
             m.ui.postDelayed(renewal, 14 * 60_000);
     }
     void check(boolean direct) {
-        if (checking || !m.vault.has(Vault.ACCOUNT))
+        if (!m.vault.has(Vault.ACCOUNT))
             return;
+        if (checking) {
+            if (direct) {
+                showResultOnFinish = true;
+                if (pendingLoader == null)
+                    pendingLoader = LoadingOverlay.show(m, "TorBox-account controleren…",
+                            "Verbinding, abonnement en geldigheid worden opgehaald");
+            }
+            return;
+        }
         int gen = ++request;
         checking = true;
-        LoadingOverlay.Handle loader = direct
+        showResultOnFinish = direct;
+        pendingLoader = direct
                 ? LoadingOverlay.show(m, "TorBox-account controleren…",
                         "Verbinding, abonnement en geldigheid worden opgehaald")
                 : null;
@@ -77,6 +92,10 @@ final class Connections {
             Box.Plan result = found;
             Box.Slots slotResult = foundSlots;
             m.ui.post(() -> {
+                boolean notifyUser = showResultOnFinish;
+                LoadingOverlay.Handle loader = pendingLoader;
+                pendingLoader = null;
+                showResultOnFinish = false;
                 if (loader != null)
                     loader.dismiss();
                 if (gen != request || Main.live != m || !m.vault.has(Vault.ACCOUNT))
@@ -87,7 +106,7 @@ final class Connections {
                 failed = result == null;
                 if (pro() != prior && (m.libraryEnabled() || !m.query.isEmpty()))
                     m.reload(true);
-                if (direct) {
+                if (notifyUser) {
                     if (failed) {
                         m.confirm("TorBox-controle mislukt",
                                 "DuoShop kon je TorBox-account niet bereiken:\n\n" + error

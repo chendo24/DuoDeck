@@ -17,6 +17,7 @@ import org.json.*;
 /** One TorBox object in, one game out. Members never become paths on the host. */
 final class Archives {
     static final long LIMIT = 4L * 1024 * MB - 1, TOTAL = 8L * 1024 * MB;
+    static final int FILES = 512;
     static final String BAD = "ZIP beschadigd of onveilig. Niets uitgepakt.";
     static final class Saved {
         final JSONArray rows = new JSONArray();
@@ -161,6 +162,8 @@ final class Archives {
             crc(cue, in);
             require(data.length == cue.getSize(), BAD);
             String raw = new String(data, "UTF-8");
+            if (raw.startsWith("\uFEFF"))
+                raw = raw.substring(1);
             require(!raw.contains("\ufffd") && !raw.contains("\u0000"), BAD);
             Pattern file = Pattern.compile("(?i)FILE\\s+(?:\"([^\"]+)\"|([^\\s\"]+))\\s+BINARY");
             for (String line : raw.split("[\\r\\n]+")) {
@@ -190,6 +193,9 @@ final class Archives {
         public void check() throws Exception {
             parent.check();
         }
+        public void transferred(long d, long t) throws Exception {
+            parent.transferred(base + d, total);
+        }
         public void update(int pct) throws Exception {
             parent.update((int) ((100 * base + n * pct) / total));
         }
@@ -217,6 +223,11 @@ final class Archives {
                 try (OutputStream out = cr.openOutputStream(dest, "w");
                         CheckedInputStream in = new CheckedInputStream(zip.getInputStream(e), new CRC32())) {
                     require(out != null, "Geen toegang tot ROM-map.");
+                    if (done == 0 && out instanceof FileOutputStream) {
+                        android.system.StructStatVfs stat =
+                                android.system.Os.fstatvfs(((FileOutputStream) out).getFD());
+                        Files.space(total, stat.f_bavail * stat.f_frsize);
+                    }
                     Files.copy(new Reply(200, null, null, e.getSize(), in), e.getSize(), out,
                             new Step(p, done, e.getSize(), total), file);
                     crc(e, in);
@@ -272,6 +283,20 @@ final class Archives {
                     got = fis.read(head);
                 }
                 Files.validate(head, Math.max(0, got), f.name);
+                if (!r.expectedSha1.isEmpty()) {
+                    java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-1");
+                    byte[] hbuf = new byte[65536];
+                    try (InputStream fis = new FileInputStream(tmp)) {
+                        int n;
+                        while ((n = fis.read(hbuf)) != -1) {
+                            p.check();
+                            md.update(hbuf, 0, n);
+                        }
+                    }
+                    require(r.expectedSha1.equalsIgnoreCase(String.format(
+                                    Locale.ROOT, "%040x", new java.math.BigInteger(1, md.digest()))),
+                            "Bestand komt niet overeen met de gecontroleerde uitgave. Niets opgeslagen.");
+                }
             }
             p.check();
             p.phase("ZIP controleren");
@@ -417,9 +442,41 @@ final class Archives {
                     got = fis.read(head);
                 }
                 Files.validate(head, Math.max(0, got), f.name);
+                if (!r.expectedSha1.isEmpty()) {
+                    java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-1");
+                    byte[] hbuf = new byte[65536];
+                    try (InputStream fis = new FileInputStream(tmp)) {
+                        int n;
+                        while ((n = fis.read(hbuf)) != -1) {
+                            p.check();
+                            md.update(hbuf, 0, n);
+                        }
+                    }
+                    require(r.expectedSha1.equalsIgnoreCase(String.format(
+                                    Locale.ROOT, "%040x", new java.math.BigInteger(1, md.digest()))),
+                            "Bestand komt niet overeen met de gecontroleerde uitgave. Niets opgeslagen.");
+                }
             }
             p.check();
             if (keep) {
+                p.phase("7Z controleren");
+                try (SevenZFile check7z = SevenZFile.builder().setFile(tmp).get()) {
+                    long totalUnpacked = 0;
+                    int entryCount = 0;
+                    SevenZArchiveEntry e;
+                    while ((e = check7z.getNextEntry()) != null) {
+                        p.check();
+                        if (e.isDirectory())
+                            continue;
+                        require(++entryCount <= FILES, BAD7Z);
+                        require(e.getSize() >= 0 && (totalUnpacked += e.getSize()) <= TOTAL, BAD7Z);
+                        String nm = e.getName();
+                        require(nm != null && !nm.startsWith("/") && !nm.contains("\\") && !nm.contains(".."), BAD7Z);
+                        String ext = Systems.ext(leaf(nm));
+                        require(!ext.matches("apk|dex|exe|bat|cmd|sh|so|msi|dll|scr|vbs|js|jar"), BAD7Z);
+                    }
+                    require(entryCount > 0, BAD7Z);
+                }
                 p.phase("7Z bewaren");
                 long sz = tmp.length();
                 try (InputStream in = new FileInputStream(tmp)) {
@@ -526,6 +583,8 @@ final class Archives {
                         ? null : java.security.MessageDigest.getInstance("SHA-1");
                 final long[] written = {0L};
                 final int[] lastPct = {-1};
+                final byte[] headBuf = new byte[256];
+                final int[] headLen = {0};
                 final boolean[] validated = {false};
 
                 try (OutputStream rawOut = cr.openOutputStream(part, "w")) {
@@ -561,8 +620,13 @@ final class Archives {
                                 if (data == null || data.length == 0)
                                     return 0;
                                 if (!validated[0]) {
-                                    Files.validate(data, Math.min(data.length, 256), target);
-                                    validated[0] = true;
+                                    int take = Math.min(data.length, headBuf.length - headLen[0]);
+                                    System.arraycopy(data, 0, headBuf, headLen[0], take);
+                                    headLen[0] += take;
+                                    if (headLen[0] >= Math.min(256, expected)) {
+                                        Files.validate(headBuf, headLen[0], target);
+                                        validated[0] = true;
+                                    }
                                 }
                                 written[0] += data.length;
                                 if (written[0] > expected)
@@ -575,6 +639,8 @@ final class Archives {
                                     Throwable we2 = writeErr.get();
                                     if (we2 != null)
                                         throw new SevenZipException(we2);
+                                    if (!writer.isAlive())
+                                        throw new SevenZipException("Schrijftaak onverwacht gestopt.");
                                 }
                                 p.transferred(written[0], expected);
                                 int pct = (int) (written[0] * 100L / expected);
@@ -589,7 +655,12 @@ final class Archives {
                                 throw new SevenZipException(t);
                             }
                         });
-                        ring.put(EOF);
+                        if (!validated[0] && headLen[0] > 0)
+                            Files.validate(headBuf, headLen[0], target);
+                        while (writeErr.get() == null && writer.isAlive()
+                                && !ring.offer(EOF, 200, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                            p.check();
+                        }
                         writer.join();
                         Throwable we = writeErr.get();
                         if (we != null) {
@@ -746,6 +817,8 @@ final class Archives {
             byte[] data = read(in, 65536);
             require(data.length == cue.getSize(), BAD7Z);
             String raw = new String(data, "UTF-8");
+            if (raw.startsWith("\uFEFF"))
+                raw = raw.substring(1);
             require(!raw.contains("\ufffd") && !raw.contains("\u0000"), BAD7Z);
             Pattern file = Pattern.compile("(?i)FILE\\s+(?:\"([^\"]+)\"|([^\\s\"]+))\\s+BINARY");
             for (String line : raw.split("[\\r\\n]+")) {
@@ -783,6 +856,11 @@ final class Archives {
                 try (OutputStream out = cr.openOutputStream(dest, "w");
                         InputStream in = seven.getInputStream(e)) {
                     require(out != null, "Geen toegang tot ROM-map.");
+                    if (done == 0 && out instanceof FileOutputStream) {
+                        android.system.StructStatVfs stat =
+                                android.system.Os.fstatvfs(((FileOutputStream) out).getFD());
+                        Files.space(total, stat.f_bavail * stat.f_frsize);
+                    }
                     Files.copy(new Reply(200, null, null, e.getSize(), in), e.getSize(), out,
                             new Step(p, done, e.getSize(), total), file);
                 }

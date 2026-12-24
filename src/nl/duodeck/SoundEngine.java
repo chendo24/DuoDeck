@@ -40,14 +40,15 @@ final class SoundEngine {
     private long lastPlayAt, xfadeStartMs, xfadeDurMs;
     private int lastPlayId = -1;
 
+    private final java.util.Set<Integer> loadedIds = java.util.Collections.newSetFromMap(
+            new java.util.concurrent.ConcurrentHashMap<>());
     private final AudioManager.OnAudioFocusChangeListener focusListener = change -> {
         if (released)
             return;
         if (change == AudioManager.AUDIOFOCUS_LOSS) {
-            focusHeld = false;
-            pauseBgm();
+            pauseBgm(true);
         } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-            pauseBgm();
+            pauseBgm(false);
         } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
             ducked = true;
             applyBgmGain();
@@ -75,6 +76,7 @@ final class SoundEngine {
             pool.setOnLoadCompleteListener((sp, sampleId, status) -> {
                 if (status != 0)
                     return;
+                loadedIds.add(sampleId);
                 for (int i = 0; i < sounds.length; i++)
                     if (sounds[i] == sampleId)
                         ready[i] = true;
@@ -147,7 +149,7 @@ final class SoundEngine {
         lastPlayAt = now;
         lastPlayId = id;
         int sid = sounds[id];
-        if (sid != 0 && ready[id]) {
+        if (sid != 0 && (ready[id] || loadedIds.contains(sid))) {
             float v = VOLUMES[id];
             try {
                 pool.play(sid, v, v, 1, 0, 1.0f);
@@ -164,7 +166,7 @@ final class SoundEngine {
 
     void onPause() {
         foreground = false;
-        pauseBgm();
+        pauseBgm(true);
     }
 
     private float targetGain() {
@@ -219,9 +221,25 @@ final class SoundEngine {
             if (custom != null && !custom.isEmpty()) {
                 try {
                     mp.setDataSource(app, Uri.parse(custom));
+                    mp.setLooping(false);
+                    mp.setOnErrorListener((m, what, extra) -> {
+                        stopBgm();
+                        return true;
+                    });
+                    mp.prepare();
+                    mp.setVolume(0f, 0f);
                     loaded = true;
+                    return mp;
                 } catch (Exception ignored) {
                     prefs.edit().remove("bgmUri").apply();
+                    try {
+                        mp.reset();
+                        mp.setAudioAttributes(new AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_GAME)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                                .build());
+                    } catch (Exception ignored2) {
+                    }
                 }
             }
             if (!loaded) {
@@ -237,13 +255,6 @@ final class SoundEngine {
                     return mp;
                 }
             }
-            mp.setLooping(false);
-            mp.setOnErrorListener((m, what, extra) -> {
-                stopBgm();
-                return true;
-            });
-            mp.prepare();
-            mp.setVolume(0f, 0f);
             return mp;
         } catch (Exception ignored) {
             try {
@@ -443,7 +454,31 @@ final class SoundEngine {
         }
     }
 
-    private void pauseBgm() {
+    private void attachCompletionListener(MediaPlayer mp) {
+        if (mp == null)
+            return;
+        try {
+            bgmDurationMs = Math.max(0, mp.getDuration());
+            if (bgmDurationMs < 6000) {
+                mp.setLooping(true);
+            } else {
+                mp.setLooping(false);
+                mp.setOnCompletionListener(done -> {
+                    if (done == bgm && !released && foreground && bgmEnabled() && !crossfading) {
+                        try {
+                            done.seekTo(0);
+                            done.start();
+                            scheduleCrossfadeCheck();
+                        } catch (Exception ignored) {
+                        }
+                    }
+                });
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void pauseBgm(boolean releaseFocus) {
         ui.removeCallbacks(fadeTick);
         ui.removeCallbacks(crossfadeWatch);
         ui.removeCallbacks(crossfadeTick);
@@ -453,6 +488,7 @@ final class SoundEngine {
             bgm = bgmNext;
             bgmNext = null;
             crossfading = false;
+            attachCompletionListener(bgm);
         }
         if (bgm != null) {
             try {
@@ -463,7 +499,8 @@ final class SoundEngine {
             } catch (Exception ignored) {
             }
         }
-        abandonFocus();
+        if (releaseFocus)
+            abandonFocus();
     }
 
     private void stopBgm() {
@@ -511,8 +548,11 @@ final class SoundEngine {
     }
 
     private void applyBgmGain() {
-        if (bgm != null && !released)
-            fadeTo(targetGain(), 180);
+        try {
+            if (bgm != null && !released && foreground && bgm.isPlaying())
+                fadeTo(targetGain(), 180);
+        } catch (Exception ignored) {
+        }
     }
 
     void release() {

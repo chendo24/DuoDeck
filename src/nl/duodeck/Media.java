@@ -27,6 +27,7 @@ final class Media {
     static final LruCache<String, Bitmap> blurs = new LruCache<>(96);
     static final Map<String, Long> loadedAt = new ConcurrentHashMap<>();
     static final Map<String, Long> requests = new ConcurrentHashMap<>();
+    static final Map<String, List<Runnable>> pendingCallbacks = new ConcurrentHashMap<>();
     static final int FADE_MS = 220;
 
     static void recordLoaded(String key, Bitmap b) {
@@ -54,6 +55,8 @@ final class Media {
                 small.recycle();
             small = copy;
         }
+        if (small == null)
+            return null;
         int[] pix = new int[w * h];
         int[] tmp = new int[w * h];
         small.getPixels(pix, 0, w, 0, 0, w, h);
@@ -110,12 +113,14 @@ final class Media {
     static Bitmap ambient(Game g) {
         if (g == null)
             return null;
+        String uk = g.picture != null && !g.picture.isEmpty() ? urlKey(g.picture) : null;
+        if (uk != null) {
+            Bitmap ub = blurs.get(uk);
+            if (ub != null)
+                return ub;
+        }
         String k = key(g);
         Bitmap b = blurs.get(k);
-        if (b != null)
-            return b;
-        String base = id(g) + "_0";
-        b = blurs.get(base);
         if (b != null)
             return b;
         Bitmap cover = get(g);
@@ -123,7 +128,7 @@ final class Media {
             return null;
         b = makeAmbient(cover);
         if (b != null)
-            blurs.put(k, b);
+            blurs.put(uk != null ? uk : k, b);
         return b;
     }
 
@@ -160,6 +165,11 @@ final class Media {
     static int alpha(Game g) {
         if (g == null)
             return 255;
+        if (g.picture != null && !g.picture.isEmpty()) {
+            String uk = urlKey(g.picture);
+            if (images.get(uk) != null)
+                return alphaForKey(uk);
+        }
         String k = key(g);
         if (images.get(k) != null)
             return alphaForKey(k);
@@ -296,8 +306,7 @@ final class Media {
             page.list.invalidateViews();
         if (m.current != null)
             m.current.getWindow().getDecorView().invalidate();
-        if (m.primary.getChildAt(0) instanceof ContextCard)
-            m.primary.getChildAt(0).invalidate();
+        m.invalidateTop(false);
         if (m.second != null) {
             m.second.invalidate();
             if (m.second.listShelf != null)
@@ -325,37 +334,41 @@ final class Media {
         String url = g.guide && Guide.all.containsKey(g.system) ? Guide.all.get(g.system).thumbnail(g.edition)
                                                                 : g.picture;
         boolean remote = !g.offline && !url.isEmpty();
-        String task = k + (remote ? "_net" : "_local");
+        boolean useUrlKey = !g.picture.isEmpty() && !g.guide && !g.offline;
+        String cacheKey = useUrlKey ? urlKey(url) : k;
+        String task = cacheKey + (remote ? "_net" : "_local");
         if (requests.getOrDefault(task, 0L) > System.currentTimeMillis())
             return;
         requests.put(task, Long.MAX_VALUE);
         try {
             pool.execute(() -> {
                 try {
-                    File f = file(m, k);
+                    File f = file(m, cacheKey);
                     Bitmap b = f.isFile() ? BitmapFactory.decodeFile(f.getPath()) : null;
-                    if (b == null && !url.isEmpty()) {
+                    if (b == null && !cacheKey.equals(k)) {
+                        File kf = file(m, k);
+                        if (kf.isFile())
+                            b = BitmapFactory.decodeFile(kf.getPath());
+                    }
+                    if (b == null && !url.isEmpty() && !cacheKey.equals(urlKey(url))) {
                         File uf = file(m, urlKey(url));
                         if (uf.isFile())
                             b = BitmapFactory.decodeFile(uf.getPath());
                     }
                     if (b == null && remote) {
                         b = fetchImage(validate(url));
-                        store(m, k, b);
                         try {
-                            store(m, urlKey(url), b);
+                            store(m, cacheKey, b);
                         } catch (Exception ignored) {
                         }
                     }
                     if (b != null) {
-                        recordLoaded(k, b);
-                        if (!url.isEmpty())
-                            recordLoaded(urlKey(url), b);
+                        recordLoaded(cacheKey, b);
                         m.ui.post(() -> redraw(m));
                         requests.remove(task);
                         return;
                     }
-                } catch (Exception ignored) {
+                } catch (Throwable ignored) {
                 }
                 requests.put(task, System.currentTimeMillis() + 90000);
             });
@@ -377,6 +390,21 @@ final class Media {
     static Bitmap getUrl(String url) {
         return url == null || url.isEmpty() ? null : images.get(urlKey(url));
     }
+    private static void firePending(Main m, String task) {
+        List<Runnable> list = pendingCallbacks.remove(task);
+        if (list == null || list.isEmpty())
+            return;
+        m.ui.post(() -> {
+            if (Main.live != m)
+                return;
+            for (Runnable r : list) {
+                try {
+                    r.run();
+                } catch (Exception ignored) {
+                }
+            }
+        });
+    }
     static void loadUrl(Main m, String url, Runnable onReady) {
         if (m == null || url == null || url.isEmpty())
             return;
@@ -384,14 +412,43 @@ final class Media {
         try {
             checked = validate(url);
         } catch (Exception invalid) {
+            if (onReady != null)
+                m.ui.post(() -> { if (Main.live == m) onReady.run(); });
             return;
         }
         String k = urlKey(url);
-        if (images.get(k) != null)
+        if (images.get(k) != null) {
+            if (onReady != null)
+                m.ui.post(() -> { if (Main.live == m) onReady.run(); });
             return;
+        }
         String task = k + "_url";
-        if (requests.getOrDefault(task, 0L) > System.currentTimeMillis())
+        long state = requests.getOrDefault(task, 0L);
+        if (state == Long.MAX_VALUE) {
+            if (onReady != null) {
+                pendingCallbacks.compute(task, (tk, list) -> {
+                    if (list == null) list = new ArrayList<>();
+                    list.add(onReady);
+                    return list;
+                });
+                // Guard against race where task finished right before compute()
+                if (requests.getOrDefault(task, 0L) != Long.MAX_VALUE)
+                    firePending(m, task);
+            }
             return;
+        }
+        if (state > System.currentTimeMillis()) {
+            if (onReady != null)
+                m.ui.post(() -> { if (Main.live == m) onReady.run(); });
+            return;
+        }
+        if (onReady != null) {
+            pendingCallbacks.compute(task, (tk, list) -> {
+                if (list == null) list = new ArrayList<>();
+                list.add(onReady);
+                return list;
+            });
+        }
         requests.put(task, Long.MAX_VALUE);
         try {
             pool.execute(() -> {
@@ -400,23 +457,25 @@ final class Media {
                     Bitmap b = f.isFile() ? BitmapFactory.decodeFile(f.getPath()) : null;
                     if (b == null) {
                         b = fetchImage(checked);
-                        store(m, k, b);
+                        try {
+                            store(m, k, b);
+                        } catch (Exception ignored) {
+                        }
                     }
                     if (b != null) {
                         recordLoaded(k, b);
-                        m.ui.post(() -> {
-                            if (Main.live == m && onReady != null)
-                                onReady.run();
-                        });
                         requests.remove(task);
+                        firePending(m, task);
                         return;
                     }
-                } catch (Exception ignored) {
+                } catch (Throwable ignored) {
                 }
                 requests.put(task, System.currentTimeMillis() + 90000);
+                firePending(m, task);
             });
         } catch (RejectedExecutionException full) {
             requests.remove(task);
+            firePending(m, task);
         }
     }
 }

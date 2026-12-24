@@ -188,13 +188,17 @@ final class Platforms {
         } else {
             List<String> codes = new ArrayList<>();
             for (String code : all)
-                if (BlueRoms.playable(code) && matches(code, folder(code), q, query))
+                if (hasFolder(code) && matches(code, folder(code), q, query))
                     codes.add(code);
             sortCodes(codes, query, null);
             for (String code : codes) {
                 boolean on = enabled(m.prefs, code);
+                String extra = BlueRoms.playable(code) ? "BlueRoms"
+                        : (HexRom.supported(code) || ConsoleRoms.supported(code) || Retrostic.supported(code)
+                                || Ps2Chd.supported(code)) ? "ROM-bronnen"
+                        : Guide.all.containsKey(code) ? "Titellijst" : "Eigen bron";
                 labels.add(label(code) + "   ·   " + (on ? "Aan" : "Uit") + "\nMap: " + folder(code)
-                        + "   ·   BlueRoms");
+                        + "   ·   " + extra);
                 actions.add(() -> {
                     m.prefs.edit().putBoolean("hide." + code, on).apply();
                     m.onPlatformsChanged();

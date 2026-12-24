@@ -129,34 +129,43 @@ final class Summary extends View {
         boolean hasChips = (g.blue != null && (!g.blue.score.isEmpty() || d != null && !d.score.isEmpty()))
                 || g.bytes > 0 || !g.region.equals("—");
 
-        float badgeH = 21;
-        StaticLayout title = block(displayTitle(g), len, safeH * .44f, w < 520 ? 22 : 28, 3, WHITE, display);
-        float devH = dev.isEmpty() ? 0 : 18;
-        float chipsH = hasChips ? 24 : 0;
-        float total = badgeH + 6 + title.getHeight() + devH + (devH > 0 ? 4 : 0) + chipsH;
-        float y = Math.max(4, (safeH - total) / 2);
+        boolean tightHero = safeH < 108f;
+        float badgeH = tightHero ? 18f : 21f;
+        float gap = tightHero ? 3f : 5f;
+        StaticLayout title = block(displayTitle(g), len,
+                safeH * (tightHero ? .34f : .44f),
+                tightHero ? 18f : (w < 520 ? 22 : 28),
+                tightHero ? 2 : 3, WHITE, display);
+        float devH = dev.isEmpty() ? 0 : (tightHero ? 15f : 18f);
+        float chipsH = hasChips ? (tightHero ? 21f : 24f) : 0;
+        if (tightHero && devH > 0 && badgeH + gap + title.getHeight() + gap + devH + gap + chipsH > safeH) {
+            dev = "";
+            devH = 0;
+        }
+        float total = badgeH + gap + title.getHeight() + (devH > 0 ? gap + devH : 0) + (chipsH > 0 ? gap + chipsH : 0);
+        float y = Math.max(3, (safeH - total) / 2);
 
         // Console pill + translucent source pill
         float bw = Showcase.drawChip(c, sys, x, y + badgeH / 2, badgeH, systemColor(g.system), 0x44ffffff, WHITE, black, false);
         if (!src.isEmpty() && bw + 72 < len)
             Showcase.drawChip(c, src, x + bw + 6, y + badgeH / 2, badgeH - 1, 0x24ffffff, 0x44ffffff, 0xe6ffffff, bold, false);
-        y += badgeH + 6;
+        y += badgeH + gap;
 
         // Pixelify Sans bold white title
         c.save();
         c.translate(x, y);
         title.draw(c);
         c.restore();
-        y += title.getHeight() + 4;
+        y += title.getHeight() + gap;
 
         // Developer / genre line
         if (!dev.isEmpty()) {
-            text(c, dev, x, y + 7, 13, len, 0xffffb4bc, bold, false);
-            y += devH + 4;
+            text(c, dev, x, y + devH * .44f, tightHero ? 11.5f : 13, len, 0xffffb4bc, bold, false);
+            y += devH + gap;
         }
 
         // Compact highlights chips (score, size, region)
         if (hasChips)
-            chipRow(c, g, x, y + 11, len);
+            chipRow(c, g, x, y + chipsH * .48f, len);
     }
 }

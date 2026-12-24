@@ -55,7 +55,7 @@ final class HexRom {
         p.put("atari-jaguar", "Jaguar");
         p.put("wonderswan", "WS");
         p.put("microsoft-xbox", "Xbox");
-        p.put("xbox-360", "X360");
+        p.put("xbox-360", "Xbox360");
         p.put("commodore-64", "C64");
         p.put("amiga-500", "Amiga");
         PLATFORMS = Collections.unmodifiableMap(p);
@@ -104,7 +104,19 @@ final class HexRom {
         l.put("turbografx-16", "PCE");
         l.put("wonderswan", "WS");
         l.put("microsoft xbox", "Xbox");
-        l.put("xbox 360", "X360");
+        l.put("xbox 360", "Xbox360");
+        l.put("mame 0.37b11", "MAME");
+        l.put("atari 2600", "A2600");
+        l.put("atari 5200 supersystem", "A5200");
+        l.put("atari 7800 prosystem", "A7800");
+        l.put("atari lynx", "Lynx");
+        l.put("atari jaguar", "Jaguar");
+        l.put("nintendo famicom disk system", "FDS");
+        l.put("famicom disk system", "FDS");
+        l.put("amiga 500", "Amiga");
+        l.put("commodore 64", "C64");
+        l.put("neo geo pocket", "NGP");
+        l.put("neo geo pocket color", "NGPC");
         LABEL_MAP = Collections.unmodifiableMap(l);
     }
 
@@ -121,7 +133,31 @@ final class HexRom {
         return SCOPES.containsKey(system) && Systems.hasFolder(system);
     }
     static String encodePathSpaces(String url) {
-        return url == null ? "" : url.trim().replace(" ", "%20").replace("[", "%5B").replace("]", "%5D");
+        if (url == null)
+            return "";
+        return BlueRoms.unescape(url).trim()
+                .replace(" ", "%20").replace("[", "%5B").replace("]", "%5D")
+                .replace("{", "%7B").replace("}", "%7D").replace("#", "%23");
+    }
+    static String safeFileFromUrl(String url) {
+        try {
+            int slash = url.lastIndexOf('/');
+            if (slash <= 0 || slash + 1 >= url.length())
+                return "";
+            String decoded = android.net.Uri.decode(url.substring(slash + 1))
+                    .replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}\\p{Cf}]+", "_")
+                    .trim();
+            if (decoded.length() > 148) {
+                int dot = decoded.lastIndexOf('.');
+                if (dot > 0 && decoded.length() - dot <= 8)
+                    decoded = decoded.substring(0, 148 - (decoded.length() - dot)) + decoded.substring(dot);
+                else
+                    decoded = decoded.substring(0, 148);
+            }
+            return Files.safe(decoded);
+        } catch (Exception ignored) {
+            return "";
+        }
     }
     static boolean picture(String link) {
         if (link == null || !link.startsWith(BASE + "/"))
@@ -161,7 +197,7 @@ final class HexRom {
             CARD_SYS = Pattern.compile("(?s)<p>([^<]{1,80})</p>"),
             CARD_LINK = Pattern.compile("<a[^>]+href=\"https://hexrom\\.com/([a-z0-9-]{2,140})/\""),
             DL_LINK = Pattern.compile(
-                    "href=\"(https://s[0-9]{1,3}\\.hexrom\\.com/rom/[^\"]{1,500}\\.(?:zip|7z|rar|iso|chd|cia|3ds|nds|gba|gbc|gb|nes|sfc|z64))\"",
+                    "href=\"(https://s[0-9]{1,3}\\.hexrom\\.com/rom/[^\"]{1,500}\\.(?:zip|7z|iso|chd|cia|3ds|nds|gba|gbc|gb|nes|sfc|z64))\"",
                     Pattern.CASE_INSENSITIVE);
 
     static String resolveSystem(String raw, String fallback) {
@@ -173,6 +209,7 @@ final class HexRom {
             String canon = Systems.canonical(raw.trim());
             if (canon != null)
                 return canon;
+            return "";
         }
         return fallback != null ? fallback : "";
     }
@@ -330,10 +367,13 @@ final class HexRom {
                         return Collections.emptyList();
                     }
                 }));
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(16);
             for (Future<List<Game>> f : futs) {
                 try {
-                    buckets.add(f.get(14, TimeUnit.SECONDS));
+                    long rem = Math.max(1L, deadline - System.nanoTime());
+                    buckets.add(f.get(rem, TimeUnit.NANOSECONDS));
                 } catch (Exception ignored) {
+                    f.cancel(true);
                     buckets.add(Collections.emptyList());
                 }
             }
@@ -401,9 +441,9 @@ final class HexRom {
         String host = checked.getHost() == null ? "" : checked.getHost().toLowerCase(Locale.ROOT);
         require(host.matches("s[0-9]{1,3}\\.hexrom\\.com"), "Onbekende downloadserver van HexRom.");
         Box.magnet(best);
-        int slash = best.lastIndexOf('/');
-        if (slash > 0 && slash + 1 < best.length())
-            g.file = Files.safe(android.net.Uri.decode(best.substring(slash + 1)));
+        String fn = safeFileFromUrl(best);
+        if (!fn.isEmpty())
+            g.file = fn;
         return best;
     }
 }

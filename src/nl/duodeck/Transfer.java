@@ -21,7 +21,7 @@ import org.json.*;
  */
 public final class Transfer extends JobService {
     static final ExecutorService io = Executors.newSingleThreadExecutor();
-    static final int ID = 66221, DONE_ID = 66222;
+    static final int ID = 66221, DONE_ID = 66400, FAIL_ID = 66500;
     static final String CHANNEL = "duodeck-downloads", CHANNEL_DONE = "duodeck-done";
     static final Handler main = new Handler(Looper.getMainLooper());
     static volatile Task current;
@@ -107,7 +107,18 @@ public final class Transfer extends JobService {
     @Override
     public boolean onStartJob(JobParameters p) {
         if (p.getExtras().getBoolean("queue", false)) {
-            ensureChannels(getApplicationContext());
+            Context app = getApplicationContext();
+            ensureChannels(app);
+            if (!BackgroundRunner.canStartFromJob(app))
+                return false;
+            if (Build.VERSION.SDK_INT >= 34) {
+                try {
+                    setNotification(p, BackgroundRunner.NOTIF_ID,
+                            DownloadService.buildCurrentNotification(app),
+                            JOB_END_NOTIFICATION_POLICY_REMOVE);
+                } catch (Exception ignored) {
+                }
+            }
             BackgroundRunner.onJobStarted(this, p);
             return true;
         }
@@ -141,11 +152,14 @@ public final class Transfer extends JobService {
 
     /** Serialize with writes. Only remove the exact UUID-named temp child we recorded. */
     static void recover(Context c) {
+        // NEVER delete live staging/SAF .part files while BackgroundRunner or Transfer is actively downloading!
+        if (BackgroundRunner.isRunning() || current != null)
+            return;
         DirectDownloader.cleanupCache(c);
         File[] staged = new File(c.getCacheDir(), "zip").listFiles();
         if (staged != null)
             for (File f : staged)
-                if (f.getName().matches("box-[0-9-]+[.]part"))
+                if (f.getName().matches("box(?:7z)?-[0-9-]+[.]part"))
                     f.delete();
         SharedPreferences store = prefs(c);
         ContentResolver cr = c.getContentResolver();
@@ -428,7 +442,8 @@ public final class Transfer extends JobService {
                 Main m = Main.live;
                 if (m == null || !m.active || current != this || cancelled
                         || m.current != null
-                                && (m.store == null || !m.store.visible() || !m.store.assigned())) {
+                                && (m.store == null || !m.store.visible() || !m.store.assigned())
+                                && (m.downloadsMgr == null || !m.downloadsMgr.visible())) {
                     answer.complete(-1);
                     return;
                 }
@@ -536,8 +551,11 @@ public final class Transfer extends JobService {
         void cancelProgressNotification() {
             try {
                 NotificationManager nm = app.getSystemService(NotificationManager.class);
-                if (nm != null)
+                if (nm != null) {
                     nm.cancel(ID);
+                    if (DownloadService.instance == null)
+                        nm.cancel(DownloadService.FG_ID);
+                }
             } catch (Exception ignored) {
             }
         }
@@ -581,7 +599,7 @@ public final class Transfer extends JobService {
                         .putExtra("openDownloads", true)
                         .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
                 PendingIntent view = PendingIntent.getActivity(
-                        app, DONE_ID + 1, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                        app, FAIL_ID, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                 Notification n = new Notification.Builder(app, CHANNEL_DONE)
                         .setSmallIcon(android.R.drawable.stat_notify_error)
                         .setContentTitle("Download onderbroken  ·  " + displayLabel())
@@ -590,7 +608,7 @@ public final class Transfer extends JobService {
                         .setContentIntent(view)
                         .setAutoCancel(true)
                         .build();
-                nm.notify(DONE_ID + 1, n);
+                nm.notify(FAIL_ID + Math.abs(run.hashCode() % 100), n);
             } catch (Exception ignored) {
             }
         }
@@ -625,8 +643,9 @@ public final class Transfer extends JobService {
                                 .build();
                 if (Build.VERSION.SDK_INT >= 34 && service != null)
                     service.setNotification(params, ID, n, JOB_END_NOTIFICATION_POLICY_REMOVE);
-                DownloadService.updateNotification(app, n);
-                if (Build.VERSION.SDK_INT < 34 && DownloadService.instance == null && canNotify(app)) {
+                if (DownloadService.instance != null)
+                    DownloadService.updateNotification(app, n);
+                else if (Build.VERSION.SDK_INT < 34 && canNotify(app)) {
                     NotificationManager nm = app.getSystemService(NotificationManager.class);
                     if (nm != null)
                         nm.notify(ID, n);

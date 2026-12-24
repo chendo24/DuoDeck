@@ -62,6 +62,16 @@ final class BackgroundRunner {
             totalBytes = e.expectedBytes;
         }
 
+        String summary() {
+            return summaryLine();
+        }
+
+        boolean indeterminate() {
+            boolean numericPhase = "Downloaden".equals(phase) || "Uitpakken".equals(phase)
+                    || "Opslaan".equals(phase) || "ZIP bewaren".equals(phase) || "7Z bewaren".equals(phase);
+            return !numericPhase && progress <= 0;
+        }
+
         String summaryLine() {
             StringBuilder sb = new StringBuilder(phase);
             boolean numericPhase = "Downloaden".equals(phase) || "Uitpakken".equals(phase)
@@ -155,6 +165,11 @@ final class BackgroundRunner {
         startOnWorker(app, null, null);
     }
 
+    /** Called by Transfer.onStartJob to check whether the UIDT job should actually run. */
+    static synchronized boolean canStartFromJob(Context app) {
+        return !workerScheduled.get() && DownloadQueue.size(app) > 0;
+    }
+
     /** Called by Transfer.onStartJob when our UIDT JobService launches! */
     static void onJobStarted(Transfer service, JobParameters params) {
         startOnWorker(service.getApplicationContext(), service, params);
@@ -163,8 +178,15 @@ final class BackgroundRunner {
     /** Stops ONLY the currently running item (or entire queue if stopAll=true). */
     static void stopActive(Context context, boolean stopAll) {
         Context app = context.getApplicationContext();
-        if (stopAll)
+        if (stopAll) {
             DownloadQueue.clear(app);
+            try {
+                JobScheduler js = app.getSystemService(JobScheduler.class);
+                if (js != null)
+                    js.cancel(JOB_ID);
+            } catch (Exception ignored) {
+            }
+        }
         Active cur = active;
         if (cur != null && !cur.committing) {
             cur.cancelFlag.set(true);
@@ -178,16 +200,27 @@ final class BackgroundRunner {
                 }, "StopBgStream").start();
             }
         }
-        if (stopAll && !isRunning()) {
-            cancelNotification(app);
-            notifyUi();
+        if (stopAll) {
+            synchronized (BackgroundRunner.class) {
+                if (active == null && !workerScheduled.get()) {
+                    running = false;
+                    startingKey = "";
+                }
+            }
+            if (!isRunning()) {
+                cancelNotification(app);
+                DownloadService.stop(app);
+                notifyUi();
+            }
         }
     }
 
     private static void startOnWorker(Context app, Transfer service, JobParameters params) {
-        if (!workerScheduled.compareAndSet(false, true))
-            return;
-        running = true;
+        synchronized (BackgroundRunner.class) {
+            if (!workerScheduled.compareAndSet(false, true))
+                return;
+            running = true;
+        }
         WORKER.execute(() -> {
             PowerManager.WakeLock wakeLock = null;
             WifiManager.WifiLock wifiLock = null;
@@ -251,11 +284,13 @@ final class BackgroundRunner {
                 if (completedCount > 1)
                     notifyBatchDone(app, completedCount, lastCompletedTitle);
             } finally {
-                running = false;
-                active = null;
-                startingKey = "";
-                overrideNet = null;
-                workerScheduled.set(false);
+                synchronized (BackgroundRunner.class) {
+                    running = false;
+                    active = null;
+                    startingKey = "";
+                    overrideNet = null;
+                    workerScheduled.set(false);
+                }
                 if (wifiLock != null) {
                     try {
                         if (wifiLock.isHeld()) wifiLock.release();
@@ -308,10 +343,16 @@ final class BackgroundRunner {
                     new Box.Ref(e.refWeb, e.refNews, e.refId), prog);
         }
 
-        // 2. Direct ROM site entries (HexRom, ConsoleROMs, Retrostic, PS2 CHD, direct HTTPS URL)
+        // 2. Direct ROM site entries (HexRom, ConsoleROMs, Retrostic, PS2 CHD, allowlisted direct HTTPS URL)
+        boolean allowedRawDirect = false;
+        if ("direct".equals(e.kind) && e.link.startsWith("https://")) {
+            try {
+                allowedRawDirect = DirectDownloader.isAllowedDirectHost(https(e.link).getHost());
+            } catch (Exception ignored) {
+            }
+        }
         boolean isDirectKind = "hexrom".equals(e.kind) || "consoleroms".equals(e.kind)
-                || "retrostic".equals(e.kind) || "ps2chd".equals(e.kind)
-                || ("direct".equals(e.kind) && e.link.startsWith("https://"));
+                || "retrostic".equals(e.kind) || "ps2chd".equals(e.kind) || allowedRawDirect;
 
         if (isDirectKind) {
             updatePhase(app, cur, "Downloadlink ophalen…", service, params);
@@ -411,6 +452,7 @@ final class BackgroundRunner {
             Catalog.Game g = new Catalog.Game(e.title, e.system, Retrostic.NAME);
             g.retrostic = new Retrostic.Offer(e.title, e.system, e.arg1, e.arg2, e.picture, "");
             url = Retrostic.resolveDownload(net, g);
+            if (!g.file.isEmpty()) file = g.file;
         } else if ("ps2chd".equals(e.kind) && !e.arg1.isEmpty() && !e.arg2.isEmpty()) {
             Catalog.Game g = new Catalog.Game(e.title, e.system, Ps2Chd.NAME);
             g.ps2chd = new Ps2Chd.Offer(e.title, e.arg1, e.arg2, e.picture, e.expectedBytes);
@@ -422,7 +464,11 @@ final class BackgroundRunner {
             try {
                 file = Files.safe(https(url).getPath());
             } catch (Exception ignored) {
-                file = Files.safe(e.title + ".zip");
+                String cleanTitle = e.title.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}\\p{Cf}]+", " ")
+                        .replaceAll("\\s+", " ").trim();
+                if (cleanTitle.isEmpty()) cleanTitle = "game";
+                if (cleanTitle.length() > 140) cleanTitle = cleanTitle.substring(0, 140).trim();
+                file = Files.safe(cleanTitle + ".zip");
             }
         }
         return new ResolvedDirect(url, file, e.source);
@@ -508,15 +554,18 @@ final class BackgroundRunner {
                     return null;
                 }
             }));
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(18);
         for (Future<ResolvedDirect> f : futs) {
             try {
-                ResolvedDirect res = f.get(15, TimeUnit.SECONDS);
+                long rem = Math.max(1L, deadline - System.nanoTime());
+                ResolvedDirect res = f.get(rem, TimeUnit.NANOSECONDS);
                 if (res != null) {
                     for (Future<ResolvedDirect> other : futs)
                         if (other != f) other.cancel(true);
                     return res;
                 }
             } catch (Exception ignored) {
+                f.cancel(true);
             }
         }
         return null;
@@ -526,20 +575,46 @@ final class BackgroundRunner {
             Active cur, String url, String rawFileName, boolean allowCloudCdn, Files.Progress prog)
             throws Exception {
         checkCancel(cur);
-        String name = Files.safe(rawFileName);
+        String name = (rawFileName == null || rawFileName.isEmpty()) ? "" : Files.safe(rawFileName);
         if (name.isEmpty())
             name = Files.safe(https(url).getPath());
         cur.fileName = name;
+        String system = cur.entry.system;
+        boolean zip = Systems.ext(name).equals("zip");
+        boolean sevenZ = Systems.ext(name).equals("7z");
+        boolean archive = zip || sevenZ;
+        boolean keep = Systems.keep(sp, system);
+        // Pre-flight destination name check BEFORE downloading multi-GB files!
+        if (!archive || keep)
+            Files.checkDestinationName(app.getContentResolver(), tree, name);
         prog.phase("Downloaden");
-        try (Reply r = DirectDownloader.open(app, net, url, allowCloudCdn, prog, cur.cancelFlag)) {
+        try (Reply r = DirectDownloader.open(app, net, url, allowCloudCdn, prog, cur.cancelFlag,
+                total -> {
+                    if (total > 0) {
+                        cur.totalBytes = total;
+                        if (zip)
+                            require(total <= Archives.LIMIT, "ZIP groter dan 4 GiB.");
+                        if (sevenZ)
+                            require(total <= Archives.TOTAL, "7Z groter dan 8 GiB.");
+                        if (!archive || keep)
+                            Files.checkSpace(app.getContentResolver(), tree, total);
+                    }
+                }, !archive || keep)) {
             cur.openStream = r;
-            long size = r.size > 0 ? r.size : cur.entry.expectedBytes;
-            if (size > 0)
-                cur.totalBytes = size;
+            long exactSize = r.size > 0 ? r.size : -1L;
+            if (exactSize > 0)
+                cur.totalBytes = exactSize;
+            if (!archive && exactSize < 0) {
+                r.expectedSha1 = Transfer.downloadDigest(name, cur.entry.expectedSha1, cur.entry.romSha1);
+                r.romSha1 = cur.entry.romSha1;
+                Uri savedUri = Files.saveAs(app.getContentResolver(), tree, name, -1L, r, prog);
+                return new Archives.Saved(savedUri, name, Math.max(0L, cur.doneBytes));
+            }
+            long itemSize = exactSize > 0 ? exactSize : Math.max(1L, cur.entry.expectedBytes);
             Box.Item item = new Box.Item(new JSONObject()
                     .put("id", 0)
                     .put("name", name)
-                    .put("size", Math.max(0L, size)));
+                    .put("size", itemSize));
             return saveStreamToSaf(app, sp, tree, cur, item, r, prog);
         } finally {
             cur.openStream = null;
@@ -564,6 +639,7 @@ final class BackgroundRunner {
         require(key != null, "Koppel eerst je TorBox-account bij Instellingen.");
         Box box = new Box(net, key);
         Box.State ready = null;
+        int emptyReadyCount = 0;
         int[] delays = {2000, 3000, 5000, 8000, 12000, 15000};
         for (int attempt = 0; attempt < 360; attempt++) {
             checkCancel(cur);
@@ -574,6 +650,12 @@ final class BackgroundRunner {
             if (st.ready && !st.files.isEmpty()) {
                 ready = st;
                 break;
+            }
+            if (st.ready && st.files.isEmpty()) {
+                emptyReadyCount++;
+                require(emptyReadyCount <= 2, "Geen ondersteund los bestand.");
+            } else {
+                emptyReadyCount = 0;
             }
             cur.phase = st.label;
             cur.progress = st.percent;
@@ -752,9 +834,11 @@ final class BackgroundRunner {
                 Main m = Main.live;
                 if (m == null || !m.active) {
                     Catalog.Game target = new Catalog.Game(cur.entry.title, cur.entry.system, "");
-                    for (int i = 0; i < games.size(); i++)
-                        if (Store.sameName(target, new Catalog.Game(games.get(i), cur.entry.system, "")))
+                    for (int i = 0; i < games.size(); i++) {
+                        String leaf = games.get(i).split("\n", 2)[0];
+                        if (Store.sameName(target, new Catalog.Game(leaf, cur.entry.system, "")))
                             return i;
+                    }
                     return 0;
                 }
                 phase("Kies één spel");
@@ -775,18 +859,22 @@ final class BackgroundRunner {
                             dialog.dismiss();
                     }));
                 });
+                int picked = -1;
                 try {
                     for (int n = 0; n < 300; n++) {
                         check();
                         try {
-                            return answer.get(500, TimeUnit.MILLISECONDS);
+                            picked = answer.get(500, TimeUnit.MILLISECONDS);
+                            return picked;
                         } catch (TimeoutException ignored) {
                         }
                     }
+                    picked = 0;
                     return 0;
                 } finally {
                     answer.complete(0);
-                    phase("Uitpakken");
+                    if (!cur.cancelFlag.get() && picked >= 0)
+                        phase("Uitpakken");
                 }
             }
             @Override
@@ -861,8 +949,11 @@ final class BackgroundRunner {
     private static void cancelNotification(Context app) {
         try {
             NotificationManager nm = app.getSystemService(NotificationManager.class);
-            if (nm != null)
+            if (nm != null) {
                 nm.cancel(NOTIF_ID);
+                if (DownloadService.instance == null)
+                    nm.cancel(DownloadService.FG_ID);
+            }
         } catch (Exception ignored) {
         }
     }

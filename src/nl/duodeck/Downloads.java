@@ -421,7 +421,9 @@ final class Downloads {
     private String structureSignature() {
         StringBuilder sb = new StringBuilder();
         BackgroundRunner.Active bg = BackgroundRunner.active;
-        sb.append(bg != null ? "B1:" + bg.entry.id : "B0");
+        sb.append(bg != null
+                ? "B1:" + bg.entry.id + ":" + bg.methodBadge + ":" + bg.fileName + ":" + bg.totalBytes + ":" + bg.sourceUsed
+                : "B0");
         sb.append('|').append(m.job != null ? "J1:" + (m.job.ready != null) + ":" + m.job.running : "J0");
         sb.append('|').append(Transfer.current != null ? "T1" : "T0");
         sb.append('|').append(expandedId == null ? "" : expandedId);
@@ -444,8 +446,7 @@ final class Downloads {
         updateListInPlace(dialog != null ? dialog.getListView() : null, status, pct, indet);
         if (m.second != null && m.second.getChildAt(0) instanceof Remote)
             updateListInPlace(((Remote) m.second.getChildAt(0)).choices, status, pct, indet);
-        if (m.primary != null && m.primary.getChildAt(0) instanceof ContextCard)
-            m.primary.getChildAt(0).invalidate();
+        m.invalidateTop(false);
     }
 
     private void updateListInPlace(ListView lv, String status, int pct, boolean indet) {
@@ -535,8 +536,7 @@ final class Downloads {
     private void refreshViews() {
         if (m.second != null && m.second.getChildAt(0) instanceof Remote)
             ((Remote) m.second.getChildAt(0)).refreshList();
-        if (m.primary != null && m.primary.getChildAt(0) instanceof ContextCard)
-            m.primary.getChildAt(0).invalidate();
+        m.invalidateTop(false);
     }
 
     private void syncSelection(int target) {
@@ -734,24 +734,39 @@ final class Downloads {
                 m.toast("Uit wachtrij verwijderd");
                 break;
             case "remove_history":
-                removeHistoryAt(e.historyIndex);
+                removeHistoryEntry(e);
                 expandedId = null;
                 rebuildRows();
-                syncSelection(Math.min(i, rows.size() - 1));
+                syncSelection(Math.min(i, Math.max(0, rows.size() - 1)));
                 m.toast("Verwijderd uit lijst");
                 break;
         }
     }
 
-    private void removeHistoryAt(int idx) {
-        if (idx < 0)
+    private void removeHistoryEntry(Entry target) {
+        if (target == null)
             return;
         try {
             JSONArray old = new JSONArray(m.prefs.getString("historyList", "[]"));
             JSONArray next = new JSONArray();
-            for (int i = 0; i < old.length(); i++)
-                if (i != idx)
-                    next.put(old.get(i));
+            boolean removed = false;
+            for (int i = 0; i < old.length(); i++) {
+                JSONObject o = old.optJSONObject(i);
+                if (!removed && o != null
+                        && o.optLong("time", -1L) == target.time
+                        && target.file.equals(o.optString("file", ""))
+                        && target.key.equals(o.optString("key", ""))) {
+                    removed = true;
+                    continue;
+                }
+                next.put(old.get(i));
+            }
+            if (!removed && target.historyIndex >= 0 && target.historyIndex < old.length()) {
+                next = new JSONArray();
+                for (int i = 0; i < old.length(); i++)
+                    if (i != target.historyIndex)
+                        next.put(old.get(i));
+            }
             if (next.length() == 0)
                 m.prefs.edit().remove("historyList").remove("history").apply();
             else
@@ -825,11 +840,27 @@ final class Downloads {
             card.setMinimumHeight(Math.round((onCompanion ? 38 : 46) * density));
             card.setPadding(dp10, onCompanion ? dp4 : dp8, dp10, onCompanion ? dp4 : dp8);
 
-            GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(11 * density);
-            bg.setColor(hot ? (night ? 0xff2b161c : 0xfffff1f2) : (night ? 0xff111726 : 0xfffaf8f3));
-            bg.setStroke(Math.round((hot ? 2f : 1f) * density), hot ? tint : border);
-            card.setBackground(bg);
+            if (onCompanion) {
+                GradientDrawable bg = new GradientDrawable();
+                bg.setCornerRadius(11 * density);
+                bg.setColor(hot ? (night ? 0xff2b161c : 0xfffff1f2) : (night ? 0xff111726 : 0xfffaf8f3));
+                bg.setStroke(Math.round((hot ? 2f : 1f) * density), hot ? tint : border);
+                card.setBackground(bg);
+            } else {
+                android.graphics.drawable.StateListDrawable stBg = new android.graphics.drawable.StateListDrawable();
+                GradientDrawable sel = new GradientDrawable();
+                sel.setCornerRadius(11 * density);
+                sel.setColor(night ? 0xff2b161c : 0xfffde8ea);
+                sel.setStroke(Math.round(2f * density), SEA);
+                GradientDrawable norm = new GradientDrawable();
+                norm.setCornerRadius(11 * density);
+                norm.setColor(night ? 0xff111726 : 0xfffaf8f3);
+                norm.setStroke(Math.round(1f * density), border);
+                stBg.addState(new int[] {android.R.attr.state_selected}, sel);
+                stBg.addState(new int[] {android.R.attr.state_pressed}, sel);
+                stBg.addState(new int[0], norm);
+                card.setBackground(stBg);
+            }
 
             // Colored accent rail bar on left
             View rail = new View(ctx);
@@ -908,13 +939,31 @@ final class Downloads {
         int vPad = Math.round((isHero ? 12 : (onCompanion ? 9 : 11)) * density);
         card.setPadding(hPad, vPad, hPad, vPad);
         boolean expanded = entry != null && entry.id.equals(expandedId);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius((isHero ? 16 : 14) * density);
-        bg.setColor(hot ? (night ? 0xff2b161c : 0xfffff1f2)
-                : expanded ? (night ? 0xff192236 : 0xfffffbf5) : surface);
-        bg.setStroke(Math.round((hot ? 2.2f : expanded ? 1.6f : 1f) * density),
-                hot ? tint : expanded ? (isHero ? SEA : GOLD) : border);
-        card.setBackground(bg);
+        float rad = (isHero ? 16 : 14) * density;
+        if (onCompanion) {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(rad);
+            bg.setColor(hot ? (night ? 0xff2b161c : 0xfffff1f2)
+                    : expanded ? (night ? 0xff192236 : 0xfffffbf5) : surface);
+            bg.setStroke(Math.round((hot ? 2.2f : expanded ? 1.6f : 1f) * density),
+                    hot ? tint : expanded ? (isHero ? SEA : GOLD) : border);
+            card.setBackground(bg);
+        } else {
+            android.graphics.drawable.StateListDrawable stBg = new android.graphics.drawable.StateListDrawable();
+            GradientDrawable sel = new GradientDrawable();
+            sel.setCornerRadius(rad);
+            sel.setColor(night ? 0xff2b161c : 0xfffde8ea);
+            sel.setStroke(Math.round(2.2f * density), SEA);
+            GradientDrawable norm = new GradientDrawable();
+            norm.setCornerRadius(rad);
+            norm.setColor(expanded ? (night ? 0xff192236 : 0xfffffbf5) : surface);
+            norm.setStroke(Math.round((expanded ? 1.6f : 1f) * density),
+                    expanded ? (isHero ? SEA : GOLD) : border);
+            stBg.addState(new int[] {android.R.attr.state_selected}, sel);
+            stBg.addState(new int[] {android.R.attr.state_pressed}, sel);
+            stBg.addState(new int[0], norm);
+            card.setBackground(stBg);
+        }
 
         LinearLayout top = new LinearLayout(ctx);
         top.setOrientation(LinearLayout.HORIZONTAL);
@@ -1205,8 +1254,8 @@ final class Downloads {
                         new float[] {0f, 0.35f, 0.72f, 1f}, Shader.TileMode.CLAMP));
                 c.drawRoundRect(sx, iy, sx + segW, iy + 8.5f, 4.25f, 4.25f, comet);
                 c.restore();
-                if (Motion.enabled() && m.primary != null && m.primary.getChildAt(0) instanceof ContextCard)
-                    m.primary.getChildAt(0).postInvalidateOnAnimation();
+                if (Motion.enabled())
+                    m.invalidateTop(true);
             } else if (pct > 0) {
                 pill(c, ix, iy, Math.max(10f, iw * pct / 100f), 8.5f, 4.25f, SEA);
             }
