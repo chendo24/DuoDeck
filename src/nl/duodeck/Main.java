@@ -1773,6 +1773,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     void clearFilters() {
         sortMode = 0;
+        toonWeer();
+    }
+    /** Drops everything that hides games; the chosen order stays. */
+    private void toonWeer() {
         genreFilter = "";
         regionFilter = 0;
         hideOwned = false;
@@ -2559,8 +2563,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             platforms.visibleMenu("");
             return;
         }
+        if (Showcase.laadt(this))
+            return; // the page only says that it is loading: there is no button yet
         if (verbergt()) {
-            clearFilters();
+            toonWeer();
             return;
         }
         if (Systems.entries.containsKey(filter) && query.isEmpty()) {
