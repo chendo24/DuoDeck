@@ -1163,8 +1163,10 @@ final class Downloads {
             return "Later verder waar je was gebleven";
         if (r.subtitle.startsWith("Breekt de huidige download af"))
             return "De volgende in de wachtrij begint vanzelf";
+        // a running download goes straight to the folder picker, the others to the page with the ZIP choice as well
         return "change_folder".equals(r.actionId) && samen(duo) && !(podium != null && podium.krap())
-                ? "Andere map kiezen, ZIP bewaren of uitpakken" : r.subtitle.replace("  ·  ", " · ");
+                ? r.entry.active ? "Andere map kiezen voor deze console" : "Andere map kiezen, ZIP bewaren of uitpakken"
+                : r.subtitle.replace("  ·  ", " · ");
     }
     private static int soort(String actie) {
         switch (actie) {
