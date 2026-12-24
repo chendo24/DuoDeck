@@ -554,6 +554,8 @@ final class Schrift {
         String toets = "", ook = "";
         /** Shows the A key while this button has the cursor. */
         boolean metA;
+        /** Leaves the A key out while another button has the cursor, because A would press that one. */
+        boolean zonderA;
         /** Rest position: the pressed one of a pair stays down. */
         float rust;
         int vul;
@@ -644,6 +646,8 @@ final class Schrift {
             }
             if (t.isEmpty() && metA && gekozen)
                 t = "A";
+            else if (zonderA && t.equals("A"))
+                t = "";
             boolean pijl = t.equals("‹");
             float voor = t.isEmpty() ? 0 : (pijl ? 14 * d : Papier.toetsBreed(t, th)) + gat;
             float achter = ook.isEmpty() ? 0 : Papier.toetsBreed(ook, th) + gat;

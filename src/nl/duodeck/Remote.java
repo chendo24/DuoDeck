@@ -1637,7 +1637,8 @@ final class Remote extends FrameLayout {
                 rowKeys.add(key);
             }
         }
-        if (!search) {
+        // the page of TorBox already has a paste key of its own, above the keys
+        if (!search && tbQuickRow == null) {
             final int pasteRowIdx = kbGrid.size();
             LinearLayout row = new LinearLayout(context);
             row.setTag("keys");
@@ -1665,7 +1666,8 @@ final class Remote extends FrameLayout {
                     edit.setSelection(edit.length());
                     updateKbHighlights();
                     flashKeycap(pHolder[0], pasteRowIdx, 0);
-                }
+                } else if (Main.live != null)
+                    Main.live.toast(raw == null ? "Je klembord is leeg." : "Deze tekst is te lang om te plakken.");
             });
             pHolder[0] = paste;
             paste.setTag("paste");
@@ -1734,6 +1736,10 @@ final class Remote extends FrameLayout {
         if (accept != null && accept.getVisibility() == VISIBLE) {
             boolean enabled = canAccept();
             boolean acceptFocused = enabled && buttonFocus == actionOrder.size();
+            if (accept instanceof Schrift.Knop && ((Schrift.Knop) accept).zonderA != (buttonFocus >= 0 && !acceptFocused)) {
+                ((Schrift.Knop) accept).zonderA ^= true;
+                accept.invalidate();
+            }
             styleFooterButton(accept, true, acceptFocused, !enabled);
         }
         if (storeDeck)

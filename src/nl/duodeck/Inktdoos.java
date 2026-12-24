@@ -186,7 +186,8 @@ final class Inktdoos extends View {
         float px = Papier.px(c), w = getWidth(), h = getHeight(), d = getResources().getDisplayMetrics().density;
         if (w <= 0 || h <= 0)
             return;
-        float voor = Math.min(30 * d, h * .15f), tussen = Math.min(10 * d, h * .04f);
+        // the name of the pencil is printed on the front, so that never gets smaller than its letters
+        float voor = Math.min(30 * d, Math.max(20 * d, h * .15f)), tussen = Math.min(10 * d, h * .04f);
         kolom = Math.round((w - px * 2) / KOLOMMEN);
         float rijH = (h - voor * 2 - tussen - px * 2) / 2;
         rij = Math.round(rijH + voor + tussen / 2);

@@ -139,7 +139,7 @@ final class Zijblad extends View {
                 sys = Systems.canonical(stuk[0]);
             if (sys != null) {
                 prent = "sys:" + sys;
-                t = kop.equals("Systemen") ? "Map: " + Systems.folder(sys) : Systems.policy(m.prefs, sys);
+                t = kop.equals("Systemen") ? "Laat alleen de spellen van deze console zien." : Systems.policy(m.prefs, sys);
             } else
                 t = kop.equals("Systemen") ? "Kies een systeem en zie alleen de spellen daarvan."
                         : kop.equals("Kies systeem") ? "Voor welk systeem is dit bestand?" : "Geef een systeem een eigen map, of volg de hoofdmap.";
@@ -237,8 +237,10 @@ final class Zijblad extends View {
                     : actie.startsWith("ZIP") ? "Uitpakken laat alleen de spelbestanden over." : "Regel hier de map en de ZIP van dit systeem.";
         } else if (kop.equals("Bladeren"))
             t = "Kies wat er op de plank staat.";
-        if (t.isEmpty() && !hoofd.isEmpty() && n >= 0 && regel.contains("\n"))
-            t = "";
+        // a chosen row gets the words that also stand on the upper screen of a pair, never the row once more
+        String eigen = n < 0 || m.modeDialog != null && m.modeDialog == m.current && n < 2 ? "" : ContextCard.uitleg(titel, hoofd, "");
+        if (!eigen.isEmpty())
+            t = eigen;
         return new String[] {prent, t};
     }
     /** Picture for a row; a few rows deserve a clearer one than their words suggest. */

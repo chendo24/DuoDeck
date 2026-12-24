@@ -1325,9 +1325,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     clp.leftMargin = sheets.dp(6);
                 chips.addView(chip, clp);
             }
-            TextView clr = sheets.label("×", Scene.black, 12, Scene.soft);
-            clr.setBackground(sheets.shape(Scene.surface, 12, Scene.border));
-            clr.setPadding(sheets.dp(10), sheets.dp(5), sheets.dp(10), sheets.dp(5));
+            TextView clr = sheets.label("Wis lijst", Scene.bold, 12, Scene.soft);
+            clr.setTag("recentWis");
+            clr.setContentDescription("Recente zoektermen wissen");
             clr.setFocusable(false);
             clr.setOnClickListener(v -> {
                 clearRecentSearches();
@@ -3161,7 +3161,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void chooseTheme() {
         List<String> names = new ArrayList<>();
         for (int i = 0; i < THEMES.length; i++)
-            names.add(THEMES[i] + (i == themeIndex() ? "  ·  Actief" : ""));
+            names.add(THEMES[i] + (i == themeIndex() ? "   ·   Actief" : ""));
         menu("Thema", names, i -> {
             prefs.edit().putInt("theme", i).apply();
             applyTheme();
