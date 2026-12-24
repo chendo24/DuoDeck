@@ -85,7 +85,7 @@ final class Vault {
                 c.init(Cipher.DECRYPT_MODE, secret(false), new GCMParameterSpec(128, Base64.decode(parts[0], 2)));
                 c.updateAAD(utf(id));
                 return new String(c.doFinal(Base64.decode(parts[1], 2)), "UTF-8");
-            } catch (BadPaddingException | java.security.InvalidKeyException
+            } catch (Problem | BadPaddingException | java.security.InvalidKeyException
                     | java.security.UnrecoverableKeyException | IllegalArgumentException broken) {
                 prefs.edit().remove(id).commit();
                 return null;

@@ -49,13 +49,10 @@ final class DirectDownloader {
         return u;
     }
 
-    /** Rejects private/loopback DNS answers before opening any socket (SSRF defense). */
+    /** Rejects private/loopback/CGNAT/reserved DNS answers before opening any socket (SSRF defense). */
     private static void verifyPublicHost(String host) throws Exception {
         for (InetAddress addr : InetAddress.getAllByName(host)) {
-            require(!(addr.isAnyLocalAddress() || addr.isLoopbackAddress() || addr.isSiteLocalAddress()
-                            || addr.isLinkLocalAddress() || addr.isMulticastAddress()
-                            || (addr instanceof Inet6Address && (addr.getAddress()[0] & 254) == 252)),
-                    "Lokale serveradressen worden niet ondersteund.");
+            require(Net.isPublicAddress(addr), "Lokale serveradressen worden niet ondersteund.");
         }
     }
 
@@ -131,41 +128,69 @@ final class DirectDownloader {
 
     static Probe probe(String rawUrl, boolean allowCloudCdn, AtomicBoolean cancelFlag) throws Exception {
         URI u = validateUrl(rawUrl, allowCloudCdn);
-        for (int hops = 0; hops <= 4; hops++) {
-            if (cancelFlag != null && cancelFlag.get())
-                throw new InterruptedIOException();
-            HttpsURLConnection c = openConn(u, 0, 0);
-            try {
-                int code = c.getResponseCode();
-                if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
-                    u = resolveRedirect(u, c.getHeaderField("Location"), allowCloudCdn);
-                    continue;
+        final AtomicReference<HttpsURLConnection> liveConn = new AtomicReference<>();
+        final AtomicBoolean probeDone = new AtomicBoolean(false);
+        Thread watch = null;
+        if (cancelFlag != null) {
+            watch = new Thread(() -> {
+                while (!probeDone.get()) {
+                    if (cancelFlag.get()) {
+                        HttpsURLConnection lc = liveConn.get();
+                        if (lc != null) {
+                            try { lc.disconnect(); } catch (Exception ignored) {}
+                        }
+                        break;
+                    }
+                    try { Thread.sleep(100); } catch (InterruptedException ie) { break; }
                 }
-                String ct = c.getContentType();
-                String cleanCt = ct == null ? "" : ct.split(";")[0].trim().toLowerCase(Locale.ROOT);
-                require(!isBlockedContentType(cleanCt),
-                        "Downloadserver gaf een ongeldig bestandstype terug (" + cleanCt + ").");
-                String id = sourceIdentity(u, c.getHeaderField("ETag"), c.getHeaderField("Last-Modified"));
-                if (code == 206) {
-                    String cr = c.getHeaderField("Content-Range");
-                    long total = parseTotalFromRange(cr);
-                    if (total <= 0)
-                        return new Probe(u, -1L, false, cleanCt, id);
-                    require(total <= MAX_DIRECT_BYTES, "Bestand groter dan 8 GiB.");
-                    return new Probe(u, total, true, cleanCt, id);
-                }
-                if (code == 200) {
-                    long total = c.getContentLengthLong();
-                    require(total <= MAX_DIRECT_BYTES, "Bestand groter dan 8 GiB.");
-                    // Server ignored `Range: bytes=0-0` with HTTP 200 -> do NOT attempt parallel Range streams!
-                    return new Probe(u, total, false, cleanCt, id);
-                }
-                throw new Problem("Downloadserver niet beschikbaar (HTTP " + code + ").");
-            } finally {
-                c.disconnect();
-            }
+            }, "ProbeCancelWatch");
+            watch.start();
         }
-        throw new Problem("Te veel omleidingen bij directe download.");
+        try {
+            for (int hops = 0; hops <= 4; hops++) {
+                if (cancelFlag != null && cancelFlag.get())
+                    throw new InterruptedIOException();
+                HttpsURLConnection c = openConn(u, 0, 0);
+                liveConn.set(c);
+                try {
+                    if (cancelFlag != null && cancelFlag.get())
+                        throw new InterruptedIOException();
+                    int code = c.getResponseCode();
+                    if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                        u = resolveRedirect(u, c.getHeaderField("Location"), allowCloudCdn);
+                        continue;
+                    }
+                    String ct = c.getContentType();
+                    String cleanCt = ct == null ? "" : ct.split(";")[0].trim().toLowerCase(Locale.ROOT);
+                    require(!isBlockedContentType(cleanCt),
+                            "Downloadserver gaf een ongeldig bestandstype terug (" + cleanCt + ").");
+                    String id = sourceIdentity(u, c.getHeaderField("ETag"), c.getHeaderField("Last-Modified"));
+                    if (code == 206) {
+                        String cr = c.getHeaderField("Content-Range");
+                        long total = parseTotalFromRange(cr);
+                        if (total <= 0)
+                            return new Probe(u, -1L, false, cleanCt, id);
+                        require(total <= MAX_DIRECT_BYTES, "Bestand groter dan 8 GiB.");
+                        return new Probe(u, total, true, cleanCt, id);
+                    }
+                    if (code == 200) {
+                        long total = c.getContentLengthLong();
+                        require(total <= MAX_DIRECT_BYTES, "Bestand groter dan 8 GiB.");
+                        // Server ignored `Range: bytes=0-0` with HTTP 200 -> do NOT attempt parallel Range streams!
+                        return new Probe(u, total, false, cleanCt, id);
+                    }
+                    throw new Problem("Downloadserver niet beschikbaar (HTTP " + code + ").");
+                } finally {
+                    liveConn.compareAndSet(c, null);
+                    c.disconnect();
+                }
+            }
+            throw new Problem("Te veel omleidingen bij directe download.");
+        } finally {
+            probeDone.set(true);
+            if (watch != null)
+                watch.interrupt();
+        }
     }
 
     static long parseTotalFromRange(String cr) {
@@ -251,15 +276,19 @@ final class DirectDownloader {
             try {
                 downloadParallel(p.finalUri, p.totalBytes, dest, streamCount, progress, cancelFlag,
                         resumeFile != null, p.identity);
-                deleteMeta(dest);
+                final boolean ownedByCaller = resumeFile != null;
                 FileInputStream fis = new FileInputStream(dest) {
                     @Override
                     public void close() throws IOException {
                         try {
                             super.close();
                         } finally {
-                            dest.delete();
-                            deleteMeta(dest);
+                            // Resumable staged files are cleaned up deterministically by the caller AFTER extraction finishes,
+                            // never on an async pause/stop close that would wipe a finished multi-GB download!
+                            if (!ownedByCaller && (preservePartial == null || !preservePartial.get())) {
+                                dest.delete();
+                                deleteMeta(dest);
+                            }
                         }
                     }
                 };
@@ -267,15 +296,24 @@ final class DirectDownloader {
                 rep.localFile = dest;
                 return rep;
             } catch (Exception e) {
+                // Run progress.check() BEFORE deciding whether to delete partial bytes so Wi-Fi loss sets preservePartial first!
+                Exception checkErr = null;
+                if (progress != null) {
+                    try {
+                        progress.check();
+                    } catch (Exception ce) {
+                        checkErr = ce;
+                    }
+                }
                 boolean keepPartial = resumeFile != null && preservePartial != null && preservePartial.get();
                 if (!keepPartial) {
                     dest.delete();
                     deleteMeta(dest);
                 }
+                if (checkErr != null)
+                    throw checkErr;
                 if (cancelFlag != null && cancelFlag.get())
                     throw e;
-                if (progress != null)
-                    progress.check();
                 // Graceful fallback to single-stream resumable HTTPS (including on SocketTimeoutException!)
                 if (!(e instanceof InterruptedIOException) || e instanceof SocketTimeoutException) {
                     if (progress != null)
@@ -550,7 +588,8 @@ final class DirectDownloader {
                                 throw new IOException("Chunk vroegtijdig afgebroken op " + cursor + "/" + end);
                         } catch (Throwable t) {
                             attempts++;
-                            if (attempts > MAX_RETRIES || (cancelFlag != null && cancelFlag.get())) {
+                            if (attempts > MAX_RETRIES || (cancelFlag != null && cancelFlag.get())
+                                    || error.get() != null) {
                                 error.compareAndSet(null, t);
                                 return;
                             }
@@ -580,7 +619,12 @@ final class DirectDownloader {
             if (cancelWatch != null)
                 cancelWatch.interrupt();
             exec.shutdownNow();
-            if (trackResumeMeta && dest.exists() && done.get() < totalBytes)
+            try {
+                exec.awaitTermination(3, TimeUnit.SECONDS);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+            }
+            if (trackResumeMeta && dest.exists())
                 writeMeta(dest, totalBytes, sourceId, starts, cursors, ends);
         }
         if (cancelFlag != null && cancelFlag.get())

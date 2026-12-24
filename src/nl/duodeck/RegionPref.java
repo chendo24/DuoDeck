@@ -55,22 +55,23 @@ final class RegionPref {
         return SHORT[clamp(mode)];
     }
 
-    private static final java.util.regex.Pattern P_USA = java.util.regex.Pattern.compile(
-            "(?:^|[^a-z0-9])(?:usa|u\\.s\\.|u\\.s\\.a\\.|ntsc-u|north america|u)(?:[^a-z0-9]|$)");
-    private static final java.util.regex.Pattern P_USA_TEXT = java.util.regex.Pattern.compile(
-            "(?:^|[^a-z0-9])(?:usa|u\\.s\\.|u\\.s\\.a\\.|ntsc-u|north america)(?:[^a-z0-9]|$)|\\(u\\)");
+    private static final java.util.regex.Pattern P_USA_WORD = java.util.regex.Pattern.compile(
+            "(?:^|[^a-z0-9])(?:usa|us|u\\.s\\.|u\\.s\\.a\\.|ntsc-u|north america)(?:[^a-z0-9]|$)");
     private static final java.util.regex.Pattern P_NL = java.util.regex.Pattern.compile(
             "(?:^|[^a-z0-9])(?:netherlands|dutch|nl)(?:[^a-z0-9]|$)");
-    private static final java.util.regex.Pattern P_EUROPE = java.util.regex.Pattern.compile(
-            "(?:^|[^a-z0-9])(?:europe|eur|eu|netherlands|dutch|pal|uk|france|germany|spain|italy)(?:[^a-z0-9]|$)|\\(e\\)");
-    private static final java.util.regex.Pattern P_JAPAN = java.util.regex.Pattern.compile(
-            "(?:^|[^a-z0-9])(?:japan|jpn|jp|ntsc-j)(?:[^a-z0-9]|$)|\\(j\\)");
-    private static final java.util.regex.Pattern P_WORLD = java.util.regex.Pattern.compile(
-            "(?:^|[^a-z0-9])world(?:[^a-z0-9]|$)|\\(w\\)");
+    private static final java.util.regex.Pattern P_EUROPE_WORD = java.util.regex.Pattern.compile(
+            "(?:^|[^a-z0-9])(?:europe|eur|eu|netherlands|dutch|nl|pal|uk|u\\.k\\.|france|germany|spain|italy)(?:[^a-z0-9]|$)");
+    private static final java.util.regex.Pattern P_JAPAN_WORD = java.util.regex.Pattern.compile(
+            "(?:^|[^a-z0-9])(?:japan|jpn|jp|ntsc-j)(?:[^a-z0-9]|$)");
+    private static final java.util.regex.Pattern P_WORLD_WORD = java.util.regex.Pattern.compile(
+            "(?:^|[^a-z0-9])world(?:[^a-z0-9]|$)");
     private static final java.util.regex.Pattern P_TAGS = java.util.regex.Pattern.compile(
             "[(\\[]([^)\\]]+)[)\\]]");
+    /** Matches standalone GoodTools/No-Intro short region tag tokens only (e.g. (U), (E, U), (UE), (JUE)), never (Wii U) or (U.K.). */
+    private static final java.util.regex.Pattern P_SHORT_GROUP = java.util.regex.Pattern.compile(
+            "^[uejw](?:\\s*[,/\\s]+\\s*[uejw])*$|^(?:ue|eu|ju|uj|je|ej|jue|uje|eju|uej|jeu|euj)$");
 
-    /** Extracts explicit region field + parenthesized/bracketed release tags first, falling back to full text only if no tags exist. */
+    /** Extracts explicit region field + parenthesized/bracketed release tags only — never guesses from raw untagged titles. */
     private static String regionHaystack(Catalog.Game g) {
         if (g == null)
             return "";
@@ -83,33 +84,68 @@ final class RegionPref {
         java.util.regex.Matcher tm = P_TAGS.matcher(combined);
         while (tm.find())
             sb.append('(').append(tm.group(1)).append(") ");
-        if (sb.length() > 0)
-            return sb.toString().toLowerCase(Locale.ROOT);
-        return combined.toLowerCase(Locale.ROOT);
+        return sb.toString().toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean hasShortRegionCode(String hay, char code) {
+        if (hay == null || hay.isEmpty())
+            return false;
+        java.util.regex.Matcher tm = P_TAGS.matcher(hay);
+        while (tm.find()) {
+            String tag = tm.group(1).trim().toLowerCase(Locale.ROOT);
+            if (P_SHORT_GROUP.matcher(tag).matches() && tag.indexOf(code) >= 0)
+                return true;
+        }
+        return false;
     }
 
     static boolean isUsa(String hay) {
         if (hay == null || hay.isEmpty())
             return false;
-        return hay.contains("(") ? P_USA.matcher(hay).find() : P_USA_TEXT.matcher(hay).find();
+        String low = hay.toLowerCase(Locale.ROOT);
+        return P_USA_WORD.matcher(low).find() || hasShortRegionCode(low, 'u');
     }
 
     static boolean isEurope(String hay) {
-        return hay != null && !hay.isEmpty() && P_EUROPE.matcher(hay).find();
+        if (hay == null || hay.isEmpty())
+            return false;
+        String low = hay.toLowerCase(Locale.ROOT);
+        return P_EUROPE_WORD.matcher(low).find() || hasShortRegionCode(low, 'e');
     }
 
     static boolean isJapan(String hay) {
-        return hay != null && !hay.isEmpty() && P_JAPAN.matcher(hay).find();
+        if (hay == null || hay.isEmpty())
+            return false;
+        String low = hay.toLowerCase(Locale.ROOT);
+        return P_JAPAN_WORD.matcher(low).find() || hasShortRegionCode(low, 'j');
     }
 
     static boolean isWorld(String hay) {
-        return hay != null && !hay.isEmpty() && P_WORLD.matcher(hay).find();
+        if (hay == null || hay.isEmpty())
+            return false;
+        String low = hay.toLowerCase(Locale.ROOT);
+        return P_WORLD_WORD.matcher(low).find() || hasShortRegionCode(low, 'w');
     }
 
     /** Lower score = higher priority for the selected region preference. */
     static int rank(Catalog.Game g, int pref) {
         String hay = regionHaystack(g);
         return rankText(hay, pref);
+    }
+
+    /** Ranks a ROM filename or URL by its parenthesized/bracketed region tags (never false-matching title words like "World"). */
+    static int rankFileName(String fileOrUrl, int pref) {
+        if (fileOrUrl == null || fileOrUrl.isEmpty())
+            return rankText("", pref);
+        String leaf = fileOrUrl;
+        int slash = leaf.lastIndexOf('/');
+        if (slash >= 0 && slash + 1 < leaf.length())
+            leaf = leaf.substring(slash + 1);
+        StringBuilder tags = new StringBuilder();
+        java.util.regex.Matcher tm = P_TAGS.matcher(leaf);
+        while (tm.find())
+            tags.append('(').append(tm.group(1)).append(") ");
+        return rankText(tags.toString(), pref);
     }
 
     static int rankText(String raw, int pref) {
@@ -151,18 +187,28 @@ final class RegionPref {
         return 4;
     }
 
+    /** Checks whether a single Catalog.Game matches the active Filter-menu region filter (0 = all). */
+    static boolean matchesGameFilter(Catalog.Game g, int regionFilter) {
+        int f = clamp(regionFilter);
+        if (f == 0 || g == null)
+            return true;
+        String hay = regionHaystack(g);
+        if (f == USA)
+            return isUsa(hay) || isWorld(hay);
+        if (f == EUROPE)
+            return isEurope(hay) || isWorld(hay);
+        if (f == JAPAN)
+            return isJapan(hay) || isWorld(hay);
+        return true;
+    }
+
     /** Checks whether a Catalog.Group matches the active Filter-menu region filter (0 = all). */
     static boolean matchesFilter(Catalog.Group group, int regionFilter) {
         int f = clamp(regionFilter);
         if (f == 0 || group == null)
             return true;
         for (Catalog.Game g : group.choices) {
-            String hay = regionHaystack(g);
-            if (f == USA && (isUsa(hay) || isWorld(hay)))
-                return true;
-            if (f == EUROPE && (isEurope(hay) || isWorld(hay)))
-                return true;
-            if (f == JAPAN && isJapan(hay))
+            if (matchesGameFilter(g, f))
                 return true;
         }
         return false;

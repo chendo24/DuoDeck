@@ -115,17 +115,21 @@ final class Updates {
             }
         }
         boolean newer(String installed) {
-            if (installed == null || !installed.matches("[0-9]+(\\.[0-9]+)*(-.*)?"))
+            if (installed == null || !installed.matches("[0-9]{1,9}(\\.[0-9]{1,9})*(-.*)?"))
                 return false;
-            String[] a = tag.substring(1).split("\\."), b = installed.split("-", 2)[0].split("\\.");
-            int len = Math.max(a.length, b.length);
-            for (int i = 0; i < len; i++) {
-                int x = i < a.length ? Integer.parseInt(a[i]) : 0,
-                    y = i < b.length ? Integer.parseInt(b[i]) : 0;
-                if (x != y)
-                    return x > y;
+            try {
+                String[] a = tag.substring(1).split("\\."), b = installed.split("-", 2)[0].split("\\.");
+                int len = Math.max(a.length, b.length);
+                for (int i = 0; i < len; i++) {
+                    int x = i < a.length ? Integer.parseInt(a[i]) : 0,
+                        y = i < b.length ? Integer.parseInt(b[i]) : 0;
+                    if (x != y)
+                        return x > y;
+                }
+                return installed.contains("-");
+            } catch (NumberFormatException e) {
+                return false;
             }
-            return installed.contains("-");
         }
     }
     static URI redirect(String link, String token) throws Exception {
@@ -134,8 +138,7 @@ final class Updates {
                         && u.getRawPath().matches(
                                 "/github-production-release-asset/1507707308/[A-Fa-f0-9-]{36}")
                         && u.getQuery() != null
-                        && (token == null || token.isEmpty()
-                                || (!link.contains(token) && !u.getQuery().contains(token))),
+                        && (token == null || token.isEmpty() || !containsSecret(link, token)),
                 "Onbekende GitHub-downloadserver. Update gestopt.");
         return u;
     }
@@ -146,7 +149,7 @@ final class Updates {
         byte[] b = read(r.in, size);
         require(b.length == size
                         && (a.isNull("digest")
-                                || ("sha256:" + Media.digest(b)).equals(a.optString("digest"))),
+                                || ("sha256:" + Media.digest(b)).equalsIgnoreCase(a.optString("digest"))),
                 "Onvolledig of gewijzigd releasebestand.");
         return b;
     }
@@ -192,7 +195,8 @@ final class Updates {
     static byte[] download(Net net, String token, Release rel) throws Exception {
         owner(data(net, token, false));
         String sum = new String(asset(net, token, rel.checksum), "US-ASCII").trim();
-        require(sum.matches("(?i)[a-f0-9]{64}  Duo(?:Shop|Deck)\\.apk"), "Ongeldige controlesom.");
+        String expectedName = java.util.regex.Pattern.quote(rel.apk.getString("name"));
+        require(sum.matches("(?i)[a-f0-9]{64}  " + expectedName), "Ongeldige controlesom.");
         byte[] apk = asset(net, token, rel.apk);
         require(Media.digest(apk).equalsIgnoreCase(sum.substring(0, 64)),
                 "SHA-256 wijkt af. Update gestopt.");
@@ -237,7 +241,8 @@ final class Updates {
     static File downloadAndStage(Context c, Net net, String token, Release rel) throws Exception {
         owner(data(net, token, false));
         String sum = new String(asset(net, token, rel.checksum), "US-ASCII").trim();
-        require(sum.matches("(?i)[a-f0-9]{64}  Duo(?:Shop|Deck)\\.apk"), "Ongeldige controlesom.");
+        String expectedName = java.util.regex.Pattern.quote(rel.apk.getString("name"));
+        require(sum.matches("(?i)[a-f0-9]{64}  " + expectedName), "Ongeldige controlesom.");
         long id = rel.apk.getLong("id");
         require(id > 0, "Onbekend bestand.");
         File f;
@@ -277,7 +282,8 @@ final class Updates {
         PackageManager pm = c.getPackageManager();
         PackageInfo cur = pm.getPackageInfo(c.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
         PackageInfo next = pm.getPackageArchiveInfo(f.getPath(), PackageManager.GET_SIGNING_CERTIFICATES);
-        require(next != null && next.signingInfo != null, "Geen geldige Android-update.");
+        require(cur != null && cur.signingInfo != null && next != null && next.signingInfo != null,
+                "Geen geldige Android-update.");
         verify(next.packageName, tag, next.versionName, cur.getLongVersionCode(),
                 next.getLongVersionCode(), cur.signingInfo.getApkContentsSigners(),
                 next.signingInfo.getApkContentsSigners());
@@ -421,8 +427,14 @@ final class Updates {
                     });
             return;
         }
+        final File[] stagedRef = {null};
         m.doWork("Update downloaden…", "APK wordt opgehaald en gecontroleerd op SHA-256",
-                () -> downloadAndStage(m, m.net, token(m), r), file -> {
+                () -> {
+                    File f = downloadAndStage(m, m.net, token(m), r);
+                    stagedRef[0] = f;
+                    return f;
+                }, file -> {
+            stagedRef[0] = null;
             if (!m.active || m.current != null) {
                 file.delete();
                 m.toast("Probeer opnieuw vanuit Updates.");
@@ -436,6 +448,10 @@ final class Updates {
                                     "SHA-256, versie en ondertekening kloppen. Open de Android-installatie?")
                             .setPositiveButton("Installeren",
                                     (a, i) -> {
+                                        if (m.isFinishing() || m.isDestroyed() || m.pool.isShutdown()) {
+                                            file.delete();
+                                            return;
+                                        }
                                         installing[0] = true;
                                         m.doWork(() -> {
                                             install(m, file);
@@ -447,6 +463,10 @@ final class Updates {
                                 a.cancel();
                             }),
                     false);
+            if (d == null) {
+                file.delete();
+                return;
+            }
             d.setOnDismissListener(a -> {
                 if (!installing[0])
                     file.delete();
@@ -465,6 +485,9 @@ final class Updates {
                 if (m.current == d)
                     m.nav.restore(backPage);
             });
+        }, () -> {
+            if (stagedRef[0] != null)
+                stagedRef[0].delete();
         });
     }
 }

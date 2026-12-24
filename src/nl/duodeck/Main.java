@@ -593,20 +593,33 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     rootState = new Systems.RootState(uri, false, true, "", result);
                     if (notify) {
                         int n = result.known.size();
-                        if (n == 0 && result.conflicts.isEmpty() && active) {
+                        if (n == 0 && result.conflicts.isEmpty() && started && !isFinishing() && !isDestroyed()) {
                             if (!unchanged)
                                 onPlatformsChanged(beforeBlue);
                             meldingWeg();
-                            confirm("Nieuwe spellenmap klaarzetten",
-                                    "Deze map bevat nog geen losse consolemappen (zoals snes, gba of ps2).\n\n"
-                                            + "Wil je dat DuoShop alle benodigde consolemappen automatisch aanmaakt?",
-                                    "Ja, maak mappen aan", () -> {
+                            boolean[] finished = {false};
+                            Runnable runAfter = () -> {
+                                if (!finished[0]) {
+                                    finished[0] = true;
+                                    if (after != null)
+                                        after.run();
+                                }
+                            };
+                            AlertDialog prompt = show(dialog("Nieuwe spellenmap klaarzetten")
+                                    .setMessage("Deze map bevat nog geen losse consolemappen (zoals snes, gba of ps2).\n\n"
+                                            + "Wil je dat DuoShop alle benodigde consolemappen automatisch aanmaakt?")
+                                    .setPositiveButton("Ja, maak mappen aan", (d, i) -> {
                                         prefs.edit().putBoolean("followRoot", false).apply();
                                         onPlatformsChanged(beforeBlue);
                                         toast("Consolemappen worden automatisch aangemaakt ✓");
-                                        if (after != null)
-                                            after.run();
-                                    });
+                                        runAfter.run();
+                                    }), false);
+                            Nav.Page prevParent = nav.page != null ? nav.page.parent : null;
+                            prompt.setOnCancelListener(d -> {
+                                if (current == prompt)
+                                    nav.restore(prevParent);
+                                runAfter.run();
+                            });
                             return;
                         }
                         toast(n == 0 ? "Geen bekende systeemmappen gevonden"
@@ -963,20 +976,27 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         // Dismissing a touched Presentation otherwise leaves the gamepad on the other launcher's window.
         // Only a deliberate change from the in-app switch may bring this existing task back to the front.
         if (leavingSecond && started && !isFinishing()) {
-            try {
-                startActivity(new Intent(this, Main.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                        ActivityOptions.makeBasic().setLaunchDisplayId(getDisplay().getDisplayId()).toBundle());
-            } catch (RuntimeException ignored) {
-                toast("Tik op het hoofdscherm voor de controller.");
+            Display cur = getDisplay();
+            if (cur != null) {
+                try {
+                    startActivity(new Intent(this, Main.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                            ActivityOptions.makeBasic().setLaunchDisplayId(cur.getDisplayId()).toBundle());
+                } catch (RuntimeException ignored) {
+                    toast("Tik op het hoofdscherm voor de controller.");
+                }
             }
         }
     }
     void choosePanel() {
+        Display cur = getDisplay();
+        if (cur == null)
+            return;
+        int curId = cur.getDisplayId();
         ArrayList<String> labels = new ArrayList<>();
         ArrayList<Integer> ids = new ArrayList<>();
         for (Display d : dm.getDisplays()) {
             int id = d.getDisplayId();
-            if (id == getDisplay().getDisplayId() || !d.isValid() || d.getState() != Display.STATE_ON)
+            if (id == curId || !d.isValid() || d.getState() != Display.STATE_ON)
                 continue;
             ids.add(id);
             labels.add(d.getName() + "   ·   " + id + (id == screen ? "   ·   Actief" : ""));
@@ -1004,14 +1024,24 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             pool.submit(work);
     }
     <T> void doWork(Callable<T> work, Receive<T> done) {
-        doWork("Even laden…", "Verbinding maken, een ogenblik geduld.", false, work, done);
+        doWork("Even laden…", "Verbinding maken, een ogenblik geduld.", false, work, done, null);
     }
     <T> void doWork(String title, String subtitle, Callable<T> work, Receive<T> done) {
-        doWork(title, subtitle, true, work, done);
+        doWork(title, subtitle, true, work, done, null);
+    }
+    <T> void doWork(String title, String subtitle, Callable<T> work, Receive<T> done, Runnable onAbandoned) {
+        doWork(title, subtitle, true, work, done, onAbandoned);
     }
     <T> void doWork(String title, String subtitle, boolean immediate, Callable<T> work, Receive<T> done) {
-        if (isFinishing() || isDestroyed())
+        doWork(title, subtitle, immediate, work, done, null);
+    }
+    <T> void doWork(String title, String subtitle, boolean immediate, Callable<T> work, Receive<T> done,
+            Runnable onAbandoned) {
+        if (isFinishing() || isDestroyed()) {
+            if (onAbandoned != null)
+                onAbandoned.run();
             return;
+        }
         Nav.Page back = nav.parent();
         int screen = nav.serial;
         LoadingOverlay.Handle loader = immediate
@@ -1022,9 +1052,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 T result = work.call();
                 ui.post(() -> {
                     loader.dismiss();
-                    if (live != this || isFinishing() || isDestroyed()
-                            || back != null && screen != nav.serial)
+                    if (live != this || isFinishing() || isDestroyed() || screen != nav.serial) {
+                        if (onAbandoned != null)
+                            onAbandoned.run();
                         return;
+                    }
                     Nav.Page previous = nav.through;
                     nav.through = back;
                     try {
@@ -1041,6 +1073,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     loader.dismiss();
                     if (live == this && !isFinishing() && !isDestroyed() && screen == nav.serial)
                         showWorkError(back, screen, e);
+                    else if (onAbandoned != null)
+                        onAbandoned.run();
                 });
             }
         });
@@ -1082,6 +1116,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         return melding.hangt() ? "" : notice;
     }
     AlertDialog show(AlertDialog.Builder b, boolean secure) {
+        if (MediaLightbox.active != null && MediaLightbox.active.m == this)
+            MediaLightbox.active.dismiss();
         String pageKey = sheets.game != null ? (store != null ? store.base.key() : sheets.game.key())
                 : (store != null && (GameInfo.TITLE.equals(sheets.title) || "Map & opties".equals(sheets.title)
                         || "Bestand, map & opties".equals(sheets.title) || "Versies".equals(sheets.title)
@@ -1149,6 +1185,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 if (((Remote) second.getChildAt(0)).handleKey(event))
                     return true;
             }
+            if (gameInfoMgr != null && gameInfoMgr.visible() && gameInfoMgr.handleSoloKey(event))
+                return true;
             // Universal in-dialog shortcuts matching every on-screen button hint (Duo + Single-Screen)!
             if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
                 if (libraryMgr != null && libraryMgr.visible()) {
@@ -1211,12 +1249,37 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         }
                     }
                 }
-                if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)
-                    playSfx(SoundEngine.MOVE);
-                else if ((code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_ENTER
+                if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    boolean moved = true;
+                    if (lv != null && lv.hasFocus()) {
+                        int sel = lv.getSelectedItemPosition();
+                        ListAdapter ad = lv.getAdapter();
+                        moved = false;
+                        if (ad != null && sel >= 0) {
+                            int step = code == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : -1;
+                            for (int n = sel + step; n >= 0 && n < ad.getCount(); n += step) {
+                                if (ad.isEnabled(n)) {
+                                    moved = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if (moved)
+                        playSfx(SoundEngine.MOVE);
+                } else if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    View focused = d.getCurrentFocus();
+                    if (focused instanceof Button || klinktZelf(focused))
+                        playSfx(SoundEngine.MOVE);
+                } else if ((code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_ENTER
                         || code == KeyEvent.KEYCODE_DPAD_CENTER) && event.getRepeatCount() == 0) {
                     View focused = d.getCurrentFocus();
-                    if ((lv == null || !lv.hasFocus()) && !(focused instanceof EditText))
+                    if (focused != null && (focused == d.getButton(-2)
+                            || gameInfoMgr != null && focused == gameInfoMgr.soloBackBtn))
+                        playSfx(SoundEngine.BACK);
+                    // a photo and the heart of Spelgegevens sound when they are pressed
+                    else if ((lv == null || !lv.hasFocus()) && !(focused instanceof EditText) && !klinktZelf(focused)
+                            && !(focused instanceof GameInfo.Polaroid) && !(focused instanceof GameInfo.Hart))
                         playSfx(SoundEngine.SELECT);
                 }
             }
@@ -1259,6 +1322,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             second.refresh();
         return d;
     }
+    /** The small buttons beside a field sound when they are pressed; the key itself stays silent, so it is heard once. */
+    private static boolean klinktZelf(View v) {
+        String tag = v != null && v.getTag() instanceof String ? (String) v.getTag() : "";
+        return tag.startsWith("recent") || tag.equals("plakken");
+    }
     AlertDialog.Builder dialog(String title) {
         return sheets.builder(title, null);
     }
@@ -1274,8 +1342,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         AlertDialog d = show(sheets.builder(title, game)
                                      .setAdapter(sheets.rows(items, game != null, disabled),
                                              (dialog, i) -> {
-                                                 if (!disabled.contains(i) && current == dialog)
+                                                 if (!disabled.contains(i) && current == dialog) {
+                                                     long tok = sound != null ? sound.lastPlayToken() : 0L;
                                                      nav.selected(page[0], i, action);
+                                                     if (sound != null && sound.lastPlayToken() == tok)
+                                                         playSfx(SoundEngine.SELECT);
+                                                 }
                                              }),
                 false);
         page[0] = nav.page;
@@ -1334,8 +1406,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             paste.setPadding(sheets.dp(16), 0, sheets.dp(16), 0);
             paste.setMinHeight(sheets.dp(48));
             paste.setMinimumHeight(sheets.dp(48));
-            paste.setFocusable(false);
+            paste.setTag("plakken");
+            paste.setFocusable(controls.pad);
+            paste.setSoundEffectsEnabled(false);
             paste.setOnClickListener(v -> {
+                playSfx(SoundEngine.SELECT);
                 android.content.ClipboardManager cm = getSystemService(android.content.ClipboardManager.class);
                 ClipData clip = cm == null ? null : cm.getPrimaryClip();
                 CharSequence raw = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getText();
@@ -1355,20 +1430,22 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             HorizontalScrollView hs = new HorizontalScrollView(this);
             hs.setFocusable(false);
             hs.setFocusableInTouchMode(false);
-            hs.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+            hs.setDescendantFocusability(controls.pad
+                    ? ViewGroup.FOCUS_AFTER_DESCENDANTS : ViewGroup.FOCUS_BLOCK_DESCENDANTS);
             hs.setHorizontalScrollBarEnabled(false);
             hs.setPadding(0, sheets.dp(8), 0, 0);
             LinearLayout chips = sheets.line(false);
             List<String> rec = recentSearches();
             for (int ri = 0; ri < rec.size(); ri++) {
                 final String term = rec.get(ri);
-                TextView chip = sheets.label(term, Scene.bold, 12, Scene.ink);
-                chip.setBackground(sheets.shape(Scene.button, 12, Scene.border));
-                chip.setPadding(sheets.dp(11), sheets.dp(5), sheets.dp(11), sheets.dp(5));
+                // Sheets.style draws it, with or without the cursor
+                TextView chip = sheets.label(term, Scene.bold, 15, Scene.ink);
                 chip.setSingleLine(true);
-                chip.setFocusable(false);
+                chip.setFocusable(controls.pad);
+                chip.setSoundEffectsEnabled(false);
                 chip.setTag("recentChip:" + ri);
                 chip.setOnClickListener(v -> {
+                    playSfx(SoundEngine.SELECT);
                     edit.setText(term);
                     edit.setSelection(term.length());
                     if (current != null && current.isShowing() && current.getButton(-1) != null)
@@ -1379,11 +1456,14 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     clp.leftMargin = sheets.dp(6);
                 chips.addView(chip, clp);
             }
-            TextView clr = sheets.label("Wis lijst", Scene.bold, 12, Scene.soft);
+            TextView clr = sheets.label("Wis lijst", Scene.bold, 15, Scene.soft);
+            clr.setSingleLine(true);
             clr.setTag("recentWis");
             clr.setContentDescription("Recente zoektermen wissen");
-            clr.setFocusable(false);
+            clr.setFocusable(controls.pad);
+            clr.setSoundEffectsEnabled(false);
             clr.setOnClickListener(v -> {
+                playSfx(SoundEngine.BACK);
                 clearRecentSearches();
                 hs.setVisibility(View.GONE);
             });
@@ -1670,7 +1750,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             StringBuilder b = new StringBuilder(s.info() + "\n\n" + hits.size() + " resultaten\n");
             for (Game g : hits.subList(0, Math.min(5, hits.size())))
                 b.append("\n").append(g.title).append("  ·  ").append(g.system);
-            confirm(s.name, b.toString(), "Sluiten", () -> {});
+            confirm("Test · " + s.name, b.toString(), "Sluiten", () -> {});
         });
     }
     List<Game> fetch(Source s, String q) throws Exception {
@@ -2170,7 +2250,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 } else if (Ps2Chd.is(s)) {
                     if (!blueSystem.isEmpty() && !Ps2Chd.supported(blueSystem))
                         feeds.put(s.id, Collections.emptyList());
-                    else if (blueSystem.isEmpty() && q.isEmpty() && !visiblePlatforms().contains("PS2"))
+                    else if (!visiblePlatforms().contains("PS2"))
                         feeds.put(s.id, Collections.emptyList());
                     else if (!all && scopeState.equals(prevExtraKey) && old.containsKey(s.id)
                             && !old.get(s.id).isEmpty() && !old.get(s.id).get(0).offline)
@@ -2258,13 +2338,23 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             rows = new ArrayList<>(rows);
             rows.removeIf(grp -> !matchesGenre(grp, gf));
         }
-        if (regionFilter != 0) {
+        if (directOnly && regionFilter != 0) {
             rows = new ArrayList<>(rows);
-            rows.removeIf(grp -> !RegionPref.matchesFilter(grp, regionFilter));
-        }
-        if (directOnly) {
-            rows = new ArrayList<>(rows);
-            rows.removeIf(grp -> !hasDirectOffer(grp));
+            rows.removeIf(grp -> {
+                for (Game c : grp.choices)
+                    if (DownloadMethod.isDirectSource(c) && RegionPref.matchesGameFilter(c, regionFilter))
+                        return false;
+                return true;
+            });
+        } else {
+            if (regionFilter != 0) {
+                rows = new ArrayList<>(rows);
+                rows.removeIf(grp -> !RegionPref.matchesFilter(grp, regionFilter));
+            }
+            if (directOnly) {
+                rows = new ArrayList<>(rows);
+                rows.removeIf(grp -> !hasDirectOffer(grp));
+            }
         }
         if (hideOwned) {
             rows = new ArrayList<>(rows);
@@ -2371,7 +2461,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             return bericht();
         BackgroundRunner.Active bg = BackgroundRunner.active;
         if (bg != null) {
-            int q = DownloadQueue.size(this);
+            int q = DownloadQueue.pendingCount(this, bg.entry.id);
             return "↓   " + bg.summaryLine() + "   ·   " + bg.entry.title
                     + (q > 0 ? " (+" + q + ")" : "");
         }
@@ -2926,8 +3016,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             case KeyEvent.KEYCODE_DPAD_DOWN:
                 if (topFocus >= 0) {
                     topFocus = -1;
-                    if (rows.isEmpty())
-                        focus = 0;
                     playSfx(SoundEngine.MOVE);
                     pick(index, true);
                     redrawShelves();
@@ -3087,7 +3175,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
 
     int libraryPage = 0;
     boolean canLoadMoreBlue() {
-        return BlueRoms.enabled(this) > 0 && blueHasMore && !blueLoadingMore && !shiftPending
+        return !directOnly && BlueRoms.enabled(this) > 0 && blueHasMore && !blueLoadingMore && !shiftPending
                 && pending == 0 && !blueLoaded.isEmpty() && blueLoaded.equals(blueState());
     }
     void loadMoreBlue() {
@@ -3386,6 +3474,20 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             second.animateToggle(list);
             second.rebuild();
         }
+        if (topFocus >= 0) {
+            DeckView sh = shelf();
+            if (sh != null) {
+                int[] order = sh.topFocusOrder();
+                boolean validSlot = false;
+                for (int id : order)
+                    if (id == topFocus) {
+                        validSlot = true;
+                        break;
+                    }
+                if (!validSlot)
+                    topFocus = order.length > 0 ? order[0] : -1;
+            }
+        }
         if (current != null && current == modeDialog)
             herlees();
     }
@@ -3542,16 +3644,18 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             TorBoxSetup.open(this, onLinked);
             return;
         }
-        menu("TorBox   ·   " + links.status(),
+        page("TorBox   ·   " + links.status(),
                 Arrays.asList("Account controleren",
                         libraryEnabled() ? "Bibliotheek verbergen" : "Toon mijn bestanden in de catalogus",
                         "Meer resultaten laden", "Account loskoppelen"),
+                Collections.emptySet(),
                 i -> {
                     if (i == 0)
                         links.check(true);
                     if (i == 1) {
                         prefs.edit().putBoolean("library", !libraryEnabled()).apply();
                         reload(true);
+                        account(onLinked);
                     }
                     if (i == 2)
                         more();
@@ -3573,7 +3677,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                     reload(true);
                                     toast("Losgekoppeld");
                                 });
-                });
+                }, () -> account(onLinked));
     }
     void device(JSONObject j, int id, Runnable onLinked) throws Exception {
         if (id != authGeneration)
@@ -3730,48 +3834,82 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 return;
             }
             if (request == Backup.REQ_EXPORT) {
-                doWork("Back-up maken…", "Favorieten en instellingen worden veilig opgeslagen", () -> {
-                    JSONObject snap = Backup.buildJson(this, prefs, stars);
-                    Backup.writeToUri(getContentResolver(), uri, snap);
-                    return stars.size();
-                }, count -> {
-                    toast("Back-up opgeslagen ✓ (" + count + " favorieten)");
-                    if (back != null)
-                        nav.restore(back);
-                });
+                final Set<String> starsSnap = new HashSet<>(stars);
+                Nav.Page prevThrough = nav.through;
+                nav.through = back;
+                try {
+                    doWork("Back-up maken…", "Favorieten en instellingen worden veilig opgeslagen", () -> {
+                        JSONObject snap = Backup.buildJson(this, prefs, starsSnap);
+                        Backup.writeToUri(getContentResolver(), uri, snap);
+                        return starsSnap.size();
+                    }, count -> {
+                        toast("Back-up opgeslagen ✓ (" + count + " favorieten)");
+                        if (back != null)
+                            nav.restore(back);
+                    });
+                } finally {
+                    nav.through = prevThrough;
+                }
                 return;
             }
             if (request == Backup.REQ_IMPORT) {
-                doWork("Back-up lezen…", "Bestand wordt gecontroleerd",
-                        () -> Backup.readFromUri(getContentResolver(), uri),
-                        summary -> confirm("Back-up terugzetten?",
-                                "Gevonden: " + summary.favorites + " favorieten en " + summary.settings
-                                        + " instellingen.\n\nJe bestaande favorieten worden samengevoegd. "
-                                        + "API-sleutels en ROM-mappen blijven ongewijzigd.",
-                                "Terugzetten", () -> {
-                                    int total = Backup.apply(prefs, stars, summary);
-                                    applyTheme();
-                                    if (sound != null) {
-                                        sound.setBgmEnabled(sound.bgmEnabled());
-                                        sound.setBgmVolumePercent(sound.bgmVolumePercent());
-                                    }
-                                    if (primary != null)
-                                        primary.rebuild();
-                                    if (dual() && second != null)
-                                        second.rebuild();
-                                    if (browser.here())
-                                        browser.resortRegions();
-                                    if (Systems.follows(prefs) && !followsReady())
-                                        scanRoot(false, () -> reload(true));
-                                    else
-                                        reload(true);
-                                    if (!BackgroundRunner.wifiOnlyEnabled(this) && DownloadQueue.hasUnpaused(this))
-                                        BackgroundRunner.pump(this);
-                                    toast("Back-up teruggezet ✓ (" + total + " favorieten)");
-                                }));
+                Nav.Page prevThrough = nav.through;
+                nav.through = back;
+                try {
+                    doWork("Back-up lezen…", "Bestand wordt gecontroleerd",
+                            () -> Backup.readFromUri(getContentResolver(), uri),
+                            summary -> confirm("Back-up terugzetten?",
+                                    "Gevonden: " + summary.favorites + " favorieten en " + summary.settings
+                                            + " instellingen.\n\nJe bestaande favorieten worden samengevoegd. "
+                                            + "API-sleutels en ROM-mappen blijven ongewijzigd.",
+                                    "Terugzetten", () -> {
+                                        int total = Backup.apply(prefs, stars, summary);
+                                        if (!Systems.follows(prefs)) {
+                                            rootState = null;
+                                            rootScanning = false;
+                                            rootScanningUri = "";
+                                        }
+                                        for (Source s : sources)
+                                            if (!enabled(s))
+                                                forget(s);
+                                        if (!"Alles".equals(filter) && !"★".equals(filter)
+                                                && !WITH_FILE.equals(filter) && !platformVisible(filter)) {
+                                            browser.close();
+                                            filter = "Alles";
+                                        }
+                                        applyTheme();
+                                        if (sound != null) {
+                                            sound.setBgmEnabled(sound.bgmEnabled());
+                                            sound.setBgmVolumePercent(sound.bgmVolumePercent());
+                                        }
+                                        if (primary != null)
+                                            primary.rebuild();
+                                        if (dual() && second != null)
+                                            second.rebuild();
+                                        if (browser.here())
+                                            browser.resortRegions();
+                                        if (Systems.follows(prefs) && !followsReady())
+                                            scanRoot(false, () -> reload(true));
+                                        else
+                                            reload(true);
+                                        if (!BackgroundRunner.wifiOnlyEnabled(this) && DownloadQueue.hasUnpaused(this))
+                                            BackgroundRunner.pump(this);
+                                        toast("Back-up teruggezet ✓ (" + total + " favorieten)");
+                                        if (back != null)
+                                            nav.restore(back);
+                                    }));
+                } finally {
+                    nav.through = prevThrough;
+                }
                 return;
             }
             if (request == 13) {
+                if (folderSystem == null || folderSystem.isEmpty()) {
+                    prefs.edit().remove("picker").apply();
+                    if (current == null && back != null)
+                        nav.restore(back);
+                    return;
+                }
                 Files.directory(uri);
                 int rw = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
                 getContentResolver().takePersistableUriPermission(uri, rw);
@@ -3796,38 +3934,44 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 }
                 return;
             }
-            doWork(
-                    ()
-                            -> {
-                        try (android.database.Cursor cursor = getContentResolver().query(uri,
-                                     new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null,
-                                     null)) {
-                            require(cursor != null && cursor.moveToFirst()
-                                            && cursor.getString(0)
-                                                    .toLowerCase(Locale.ROOT)
-                                                    .endsWith(request == 11         ? ".json"
-                                                                    : request == 14 ? ".nzb"
-                                                                                    : ".torrent"),
-                                    "Onjuist bestandstype.");
-                        }
-                        try (InputStream in = getContentResolver().openInputStream(uri)) {
-                            return read(in, request == 11 ? MB : 4 * MB);
-                        }
-                    },
-                    bytes -> {
-                        if (request == 11)
-                            preview(Catalog.pack(new String(bytes, "UTF-8")));
-                        else if (request == 14) {
-                            Indexer.checkNzb(bytes);
-                            if (torrentSystem != null)
-                                newsFile(torrentSystem, bytes);
+            Nav.Page prevThrough = nav.through;
+            nav.through = back;
+            try {
+                doWork(
+                        ()
+                                -> {
+                            try (android.database.Cursor cursor = getContentResolver().query(uri,
+                                         new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null,
+                                         null)) {
+                                require(cursor != null && cursor.moveToFirst()
+                                                && cursor.getString(0)
+                                                        .toLowerCase(Locale.ROOT)
+                                                        .endsWith(request == 11         ? ".json"
+                                                                        : request == 14 ? ".nzb"
+                                                                                        : ".torrent"),
+                                        "Onjuist bestandstype.");
+                            }
+                            try (InputStream in = getContentResolver().openInputStream(uri)) {
+                                return read(in, request == 11 ? MB : 4 * MB);
+                            }
+                        },
+                        bytes -> {
+                            if (request == 11)
+                                preview(Catalog.pack(new String(bytes, "UTF-8")));
+                            else if (request == 14) {
+                                Indexer.checkNzb(bytes);
+                                if (torrentSystem != null)
+                                    newsFile(torrentSystem, bytes);
+                                else
+                                    systems(system -> newsFile(system, bytes));
+                            } else if (torrentSystem != null)
+                                candidate(new Game("Eigen torrent", torrentSystem, "Lokaal"), bytes);
                             else
-                                systems(system -> newsFile(system, bytes));
-                        } else if (torrentSystem != null)
-                            candidate(new Game("Eigen torrent", torrentSystem, "Lokaal"), bytes);
-                        else
-                            systems(system -> candidate(new Game("Eigen torrent", system, "Lokaal"), bytes));
-                    });
+                                systems(system -> candidate(new Game("Eigen torrent", system, "Lokaal"), bytes));
+                        });
+            } finally {
+                nav.through = prevThrough;
+            }
         } catch (Exception e) {
             if (request == 13)
                 prefs.edit().remove("picker").apply();
@@ -4077,7 +4221,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     .remove("jobFile")
                     .remove("jobSize")
                     .remove("jobKey")
-                    .apply();
+                    .commit();
             Main.this.status();
             if (DownloadQueue.hasUnpaused(Main.this))
                 ui.post(Main.this::startNextQueued);

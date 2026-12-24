@@ -61,10 +61,6 @@ final class Showcase {
                                   .trim();
         return stripped;
     }
-    static float drawChip(Canvas c, String label, float left, float cy, float h, int bg, int strokeCol,
-            int textCol, Typeface face, boolean star) {
-        return Papier.etiket(c, star ? "star" : null, label, left, cy, h, bg, textCol, 10000);
-    }
     static void draw(Canvas c, Main m, Game g, float w, float h, float t, boolean slim) {
         draw(c, m, g, w, h, t, slim, null);
     }
@@ -82,7 +78,7 @@ final class Showcase {
         // with two screens the page on the other one already carries its name
         boolean elders = m.dual() && m.current != null && m.current.isShowing();
         if (!elders && section != null && !section.isEmpty())
-            left += Papier.etiket(c, section.startsWith("Downloads") ? "download" : "tas", section, KANT, cy, h, Papier.strook, Papier.strookTekst, w * .42f) + 8;
+            left += terug(hits, KANT, Papier.etiket(c, section.startsWith("Downloads") ? "download" : "tas", section, KANT, cy, h, Papier.strook, Papier.strookTekst, w * .42f)) + 8;
         else
             left = w * .40f;
         // the open work page of this game has these as buttons and notes of its own
@@ -149,16 +145,27 @@ final class Showcase {
     private static boolean hasRootFor(Main m, Game g) {
         return m.prefs.contains("map." + g.system) || m.prefs.contains("map." + Systems.ROOT);
     }
+    /** The label that says where you are is also the way back from there. Gives its width again. */
+    private static float terug(HitMap hits, float x, float breed) {
+        if (hits != null)
+            hits.crumb.set(0, 0, x + breed + 6, 44);
+        return breed;
+    }
     /** True while the work page of a game is open on the other screen. */
     static boolean werkblad(Main m) {
         return m.dual() && m.store != null && m.store.visible() && m.currentGame != null;
     }
 
+    /** Games that still wait their turn; the one that is running now is in the queue as well and does not count. */
+    private static int wachtend(Main m) {
+        BackgroundRunner.Active bg = BackgroundRunner.active;
+        return DownloadQueue.pendingCount(m, bg != null ? bg.entry.id : null);
+    }
     /** What is coming in right now, the title first: "45 % · Metroid Prime (+2)". */
     static String haalt(Main m) {
         BackgroundRunner.Active bg = BackgroundRunner.active;
         Transfer.Task tk = Transfer.current;
-        int pct = bg != null ? bg.progress : tk != null ? tk.progress : 0, wacht = DownloadQueue.size(m);
+        int pct = bg != null ? bg.progress : tk != null ? tk.progress : 0, wacht = wachtend(m);
         String phase = bg != null ? bg.phase : tk != null ? tk.phase : m.job != null ? m.job.status : "Downloaden";
         String title = bg != null ? bg.entry.title : tk != null ? tk.displayLabel() : m.job != null ? m.job.title : "Download";
         return (pct > 0 ? pct + " %" : phase) + " · " + title + (wacht > 0 ? " (+" + wacht + ")" : "");
@@ -173,7 +180,7 @@ final class Showcase {
                 : tk == null;
         String phase = bg != null ? bg.phase : tk != null ? tk.phase : m.job != null ? m.job.status : "Downloaden";
         String title = bg != null ? bg.entry.title : tk != null ? tk.displayLabel() : m.job != null ? m.job.title : "Download";
-        int wacht = DownloadQueue.size(m);
+        int wacht = wachtend(m);
         String tekst = w < 160 ? haalt(m) : phase + (onbekend ? "" : " " + pct + "%") + " · " + title + (wacht > 0 ? " (+" + wacht + ")" : "");
         float px = Papier.px(c);
         RectF r = new RectF(left, top, left + w, top + 26);
@@ -233,7 +240,7 @@ final class Showcase {
         stage.teken(c, page, host, bx, bb, bh);
         Papier.spiraal(c, 0, 0, h, Papier.px(c) * 8);
         if (g == null) {
-            drawEmpty(c, m, w, h);
+            drawEmpty(c, m, w, h, hits);
             drawTopBar(c, m, w, null, null, hits);
             return;
         }
@@ -241,6 +248,9 @@ final class Showcase {
         float x = KANT, breedte = w * .475f - x, cy = 25;
         String from = detail && m.store.selected != null ? Store.provider(m.store.selected) : Store.provider(g);
         float ex = x + Papier.etiket(c, "sys:" + g.system, console(g.system), x, cy, 23, Papier.kaart, Papier.inkt, breedte) + 6;
+        // on an open game, or while browsing one console, that name is also the place you are in
+        if (detail || m.filter.equals(g.system))
+            terug(hits, x, ex - x - 6);
         if (!from.isEmpty() && ex + Papier.etiketBreed(null, from, 23) < w * .40f)
             Papier.etiket(c, null, from, ex, cy, 23, Papier.kaart, Papier.inkt2, breedte);
         drawTopBar(c, m, w, null, g, hits);
@@ -541,13 +551,13 @@ final class Showcase {
         if (loop && v != null)
             Motion.straks(v, laadt ? 130 : 210);
     }
-    private static void drawEmpty(Canvas c, Main m, float w, float h) {
+    private static void drawEmpty(Canvas c, Main m, float w, float h, HitMap hits) {
         boolean favs = "★".equals(m.filter) && !m.browser.here(), systeem = Systems.entries.containsKey(m.filter);
         String waar = favs ? "Favorieten" : Main.WITH_FILE.equals(m.filter) && !m.browser.here() ? "Met bestand"
                 : systeem ? Systems.label(m.filter) : "Winkel";
         String[] t = leeg(m);
         float x = KANT, breed = w * .46f;
-        Papier.etiket(c, systeem ? "sys:" + m.filter : favs ? "liked" : "tas", waar, x, 25, 23, Papier.kaart, Papier.inkt, breed);
+        terug(hits, x, Papier.etiket(c, systeem ? "sys:" + m.filter : favs ? "liked" : "tas", waar, x, 25, 23, Papier.kaart, Papier.inkt, breed));
         float y = Papier.titel(c, t[0], x, 52, breed, h * .4f, 44, 26, 2, 1) + 14;
         Papier.briefje(c, t[1], x, y, breed + 10, 18, 3);
         krabbel(c, m, w * .755f, h * .885f, h * .46f, gastheer(m));
@@ -625,6 +635,14 @@ final class Showcase {
                 m.store.info();
             else
                 m.open();
+            return true;
+        }
+        if (!hits.crumb.isEmpty() && hits.crumb.contains(ax, ay)) {
+            m.playSfx(SoundEngine.BACK);
+            if (m.current != null && m.current.isShowing())
+                m.current.cancel();
+            else
+                m.goHome();
             return true;
         }
         return false;

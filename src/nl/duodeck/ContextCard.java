@@ -18,8 +18,8 @@ final class ContextCard extends View {
     final Main m;
     final AlertDialog d;
     final Showcase.HitMap hits = new Showcase.HitMap();
-    private final ListView observedList;
-    private final AdapterView.OnItemSelectedListener selection;
+    final ListView observedList;
+    final android.widget.AdapterView.OnItemSelectedListener selectedListener;
     float lastScale = 1f;
     float downX, downY;
 
@@ -33,8 +33,8 @@ final class ContextCard extends View {
         ListView list = d.getListView();
         if (list != null && m.swapped) {
             observedList = list;
-            list.setOnItemSelectedListener(selection = new AdapterView.OnItemSelectedListener() {
-                public void onNothingSelected(AdapterView<?> a) {
+            selectedListener = new android.widget.AdapterView.OnItemSelectedListener() {
+                public void onNothingSelected(android.widget.AdapterView<?> a) {
                 }
                 public void onItemSelected(AdapterView<?> a, View child, int n, long id) {
                     if (m.current == d && n >= 0) {
@@ -44,17 +44,24 @@ final class ContextCard extends View {
                     }
                     invalidate();
                 }
-            });
+            };
+            list.setOnItemSelectedListener(selectedListener);
         } else {
             observedList = null;
-            selection = null;
+            selectedListener = null;
         }
+    }
+
+    private int activeRow() {
+        ListView list = d.getListView();
+        return m.swapped && list != null && list.getSelectedItemPosition() >= 0
+                ? list.getSelectedItemPosition() : Math.max(0, m.option);
     }
 
     @Override
     protected void onDetachedFromWindow() {
         // this card can go long after the page for one screen took over the list
-        if (observedList != null && observedList.getOnItemSelectedListener() == selection)
+        if (observedList != null && observedList.getOnItemSelectedListener() == selectedListener)
             observedList.setOnItemSelectedListener(null);
         super.onDetachedFromWindow();
     }
@@ -79,19 +86,15 @@ final class ContextCard extends View {
                     return true;
                 }
                 if (m.libraryMgr != null && m.libraryMgr.visible()) {
-                    ListView list = d.getListView();
-                    int n = list != null && list.getSelectedItemPosition() >= 0
-                            ? list.getSelectedItemPosition() : m.option;
+                    int n = activeRow();
                     Library.Item it = m.libraryMgr.selectedItem(n);
                     if (Showcase.handleTap(m, hits, it != null ? it.resolved : null, ax, ay))
                         return true;
                 }
                 Catalog.Game game = m.currentGame;
                 if (game != null) {
-                    ListView list = d.getListView();
-                    int n = list != null && list.getSelectedItemPosition() >= 0
-                            ? list.getSelectedItemPosition() : m.option;
-                    if (m.versions != null && n < m.versions.size())
+                    int n = activeRow();
+                    if (m.versions != null && n >= 0 && n < m.versions.size())
                         game = m.versions.get(n);
                     if (Showcase.handleTap(m, hits, game, ax, ay))
                         return true;
@@ -112,8 +115,7 @@ final class ContextCard extends View {
         lastScale = scale;
         c.scale(scale, scale);
         ListView list = d.getListView();
-        int n = list != null && list.getSelectedItemPosition() >= 0 ? list.getSelectedItemPosition()
-                                                                    : Math.max(0, m.option);
+        int n = activeRow();
         lees(m.currentGame != null ? displayTitle(m.currentGame) + ", " + Systems.label(m.currentGame.system) : Nav.label(m.currentTitle));
         if (m.gameInfoMgr != null && m.gameInfoMgr.visible()) {
             hits.clear();

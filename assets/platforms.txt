@@ -16,7 +16,7 @@ PokeMini|Pokémon Mini|211|min|nintendo-pokemon-mini|pokemini|pokemini
 Satellaview|Satellaview|107|bs|||satellaview
 FDS|Famicom Disk System|106|fds|||fds
 PS1|PlayStation|57|pbp,chd,cue,iso,bin,img,m3u|playstation|psx,ps,playstation 1,sony playstation|psx
-PS2|PlayStation 2|58|chd,cso,iso,bin,cue,m3u,gz|playstation-2|sony playstation 2|ps2
+PS2|PlayStation 2|58|chd,cso,zso,iso,bin,cue,m3u,gz|playstation-2|sony playstation 2|ps2
 PS3|PlayStation 3|59|iso,m3u|ps3||ps3
 PS4|PlayStation 4|60|iso|playstation-4||ps4
 PS5|PlayStation 5|0|||ps5,ps 5|

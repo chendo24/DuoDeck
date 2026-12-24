@@ -151,9 +151,9 @@ final class Retrostic {
             Matcher rgm = REGION.matcher(block);
             if (rgm.find()) {
                 String r = rgm.group(1).trim();
-                reg = "US".equalsIgnoreCase(r) ? "USA"
-                        : "EU".equalsIgnoreCase(r) ? "Europe"
-                        : "JP".equalsIgnoreCase(r) ? "Japan" : r;
+                reg = r.replaceAll("(?i)\\bUS\\b", "USA")
+                        .replaceAll("(?i)\\bEU\\b", "Europe")
+                        .replaceAll("(?i)\\bJP\\b", "Japan");
             }
             out.add(new Offer(title, sys, slug, romSlug, cover, reg));
         }
@@ -190,8 +190,9 @@ final class Retrostic {
         if (q.isEmpty() && query != null && !query.trim().isEmpty())
             return Collections.emptyList();
         if (!q.isEmpty()) {
-            List<Game> hits = fetch(net, q, null, 1);
-            if (targets != null && !targets.isEmpty()) {
+            String singleScope = (targets != null && targets.size() == 1) ? targets.get(0) : null;
+            List<Game> hits = fetch(net, q, singleScope, 1);
+            if (targets != null && targets.size() > 1) {
                 Set<String> allow = new HashSet<>(targets);
                 hits.removeIf(g -> !allow.contains(g.system));
             }
@@ -228,6 +229,12 @@ final class Retrostic {
                 } catch (ExecutionException ee) {
                     if (firstErr == null)
                         firstErr = ee.getCause() instanceof Exception ? (Exception) ee.getCause() : ee;
+                    buckets.add(Collections.emptyList());
+                } catch (InterruptedException ie) {
+                    f.cancel(true);
+                    Thread.currentThread().interrupt();
+                    if (firstErr == null)
+                        firstErr = ie;
                     buckets.add(Collections.emptyList());
                 } catch (Exception e) {
                     f.cancel(true);

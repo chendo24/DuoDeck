@@ -81,6 +81,7 @@ final class DisplayChoice {
             part.setStateDescription(target == secondSelected ? "Gekozen" : "Niet gekozen");
             part.setOnClickListener(v -> {
                 if (d == m.current && d == m.modeDialog && d.isShowing()) {
+                    m.playSfx(SoundEngine.TAB);
                     if (viewRow)
                         m.setListView(target);
                     else
@@ -150,6 +151,7 @@ final class DisplayChoice {
         if (!list.hasFocus() || (pos != 0 && pos != 1) || list.getSelectedView() == null)
             return false;
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+            m.playSfx(SoundEngine.TAB);
             if (pos == 1)
                 m.setListView(code == KeyEvent.KEYCODE_DPAD_RIGHT);
             else

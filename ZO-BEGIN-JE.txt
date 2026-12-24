@@ -1,6 +1,6 @@
-DuoShop 0.8.0.2   •   Android en Retroid Pocket Duo
+DuoShop 0.8.0.3   •   Android en Retroid Pocket Duo
 
-Installeer dist/DuoShop.apk over je bestaande versie (versionCode 34 met
+Installeer dist/DuoShop.apk over je bestaande versie (versionCode 35 met
 dezelfde persoonlijke ondertekeningssleutel behoudt al je mappen,
 koppelingen en favorieten). Via Instellingen > Updates > Controleren op
 updates werk je ook direct vanuit de app bij naar de nieuwste versie.
@@ -11,14 +11,13 @@ met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
 de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
 Of kopieer dist/DuoShop.apk via USB naar Downloads en open hem.
 
-Nieuw in 0.8.0.2
-- Bliksem-badge verwijderd van spelkaarten en -rijen voor een rustigere UI
-  met volledige ruimte voor platformnamen (filter Alleen directe downloads
-  blijft beschikbaar onder Filter).
-- BIOS-sectie volledig verwijderd; Back-up & herstel, Bibliotheek
-  opslagtools, multi-disc .m3u, Pauzeren/Hervatten, wachtrij-prioriteit,
-  Alleen via Wi-Fi, Regio-voorkeur/-filter, recente zoekchips en Verras me!
-  blijven allemaal aanwezig.
+Nieuw in 0.8.0.3
+- Grote 3-ronde volledige bugrun (50+ fixes): betrouwbaardere achtergrond-
+  downloads & wachtrij (overleeft OS-kill/timeout, geen spookhervatting na
+  stoppen, snellere parallelle spiegels), snellere .7z- en veiligere
+  .cue/.iso/.m3u-verwerking + PS2 .zso, scherpere regio- en titelherkenning,
+  verharde SSRF-/geheimbeveiliging, vloeiendere crossfade-audio en strakkere
+  UI/toetsenbord/controller-bediening op Duo, Eén scherm en Telefoon.
 
 Aan de slag
 1. Kies je ROMs-map: DuoShop maakt ontbrekende consolemappen automatisch

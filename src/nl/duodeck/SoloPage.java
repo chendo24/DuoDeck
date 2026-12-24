@@ -265,7 +265,7 @@ final class SoloPage extends ViewGroup {
             omslag = Spelblad.nieuw(m);
         }
         colors();
-        reselect(selected, m.nav.restoring != null);
+        reselect(selected, m.nav.restoring != null || (m.nav.page != null && m.nav.page.hasScroll));
     }
     /** The path you came along. */
     String pad() {

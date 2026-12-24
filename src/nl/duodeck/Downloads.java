@@ -163,46 +163,6 @@ final class Downloads {
     private String lastStructure = "";
     private static final Pattern PCT_NUM = Pattern.compile("(\\d{1,3})\\s*%");
 
-    /** Progress as a filling ruler. Glides to each new value and never jumps back on a refresh. */
-    static final class SmoothBar extends View {
-        float displayPct = -1f;
-        float targetPct = 0f;
-        boolean indeterminate = true;
-        long lastFrameMs = 0L;
-
-        SmoothBar(Context ctx) {
-            super(ctx);
-            setFocusable(false);
-            setDefaultFocusHighlightEnabled(false);
-        }
-
-        void update(int pct, boolean indet) {
-            float clamped = Math.max(0f, Math.min(100f, pct));
-            boolean changed = indeterminate != indet || Math.abs(targetPct - clamped) > 0.01f;
-            indeterminate = indet;
-            targetPct = clamped;
-            if (displayPct < 0f)
-                displayPct = clamped;
-            else if (clamped < displayPct - 15f)
-                displayPct = clamped;
-            if (changed)
-                invalidate();
-        }
-
-        @Override
-        protected void onDraw(Canvas c) {
-            float w = getWidth(), h = getHeight();
-            if (w <= 0f || h <= 0f)
-                return;
-            long now = SystemClock.uptimeMillis();
-            if (!indeterminate)
-                displayPct = glij(displayPct, targetPct, now - lastFrameMs);
-            lastFrameMs = now;
-            BiebBaan.lat(c, new RectF(0, 0, w, h), indeterminate ? -1 : displayPct / 100f, Papier.accent, false);
-            if (Motion.enabled() && (indeterminate || Math.abs(targetPct - displayPct) > .15f))
-                Motion.straks(this, indeterminate ? 90 : 50);
-        }
-    }
     /** One step from the shown value to the real one. */
     private static float glij(float van, float naar, long ms) {
         if (!Motion.enabled() || van < 0 || Math.abs(naar - van) <= .15f)
@@ -210,8 +170,20 @@ final class Downloads {
         return van + (naar - van) * (1f - (float) Math.exp(-Math.max(1, Math.min(250, ms)) / 1000f * 6f));
     }
 
+    /** The background download behind this row; null for a task at TorBox, which can run beside it. */
+    private static BackgroundRunner.Active bgOf(Entry e) {
+        return e != null && e.id.startsWith("active_bg:") ? BackgroundRunner.active : null;
+    }
+
     int activeProgressPct() {
-        BackgroundRunner.Active bg = BackgroundRunner.active;
+        for (Entry e : entries)
+            if (e.active)
+                return activeProgressPct(e);
+        return activeProgressPct(null);
+    }
+
+    int activeProgressPct(Entry e) {
+        BackgroundRunner.Active bg = bgOf(e);
         if (bg != null)
             return Math.max(0, Math.min(100, bg.progress));
         Transfer.Task t = Transfer.current;
@@ -234,7 +206,14 @@ final class Downloads {
     }
 
     boolean activeIndeterminate() {
-        BackgroundRunner.Active bg = BackgroundRunner.active;
+        for (Entry e : entries)
+            if (e.active)
+                return activeIndeterminate(e);
+        return activeIndeterminate(null);
+    }
+
+    boolean activeIndeterminate(Entry e) {
+        BackgroundRunner.Active bg = bgOf(e);
         if (bg != null)
             return bg.progress <= 1 && !bg.phase.startsWith("Downloaden") && !bg.phase.startsWith("Uitpakken");
         Transfer.Task t = Transfer.current;
@@ -242,7 +221,7 @@ final class Downloads {
             return false;
         if (m.job == null || m.job.ready != null || taakMislukt(m.job))
             return false;
-        return activeProgressPct() <= 1;
+        return activeProgressPct(e) <= 1;
     }
     /** A task at TorBox that stands still with a reason, instead of waiting for its next look or for you. */
     static boolean taakMislukt(Main.Job j) {
@@ -346,6 +325,7 @@ final class Downloads {
     private void loadEntries() {
         entries.clear();
         BackgroundRunner.Active bg = BackgroundRunner.active;
+        String activeBgId = bg != null ? bg.entry.id : "";
         if (bg != null) {
             Entry e = new Entry("active_bg:" + bg.entry.id, bg.entry.title, bg.entry.system, bg.fileName,
                     Systems.path(m.prefs, bg.entry.system), bg.entry.key, bg.totalBytes,
@@ -355,7 +335,8 @@ final class Downloads {
             if (e.resolved != null)
                 Media.load(m, e.resolved);
             entries.add(e);
-        } else if (m.job != null) {
+        }
+        if (m.job != null) {
             Main.Job j = m.job;
             Transfer.Task t = Transfer.current;
             String file = t != null ? t.file.name : j.expected;
@@ -392,6 +373,8 @@ final class Downloads {
         int unpausedPos = 0;
         for (int qi = 0; qi < qList.size(); qi++) {
             DownloadQueue.Entry qj = qList.get(qi);
+            if (!activeBgId.isEmpty() && activeBgId.equals(qj.id))
+                continue;
             int qPos = qj.paused ? 0 : (++unpausedPos);
             long pBytes = qj.paused
                     ? Math.max(qj.pausedBytes, DirectDownloader.savedPartialBytes(DownloadQueue.partialFile(m, qj.id)))
@@ -473,7 +456,7 @@ final class Downloads {
             if (e.id.equals(expandedId))
                 expandedStillExists = true;
             String sub = !e.fout.isEmpty() ? "Mislukt  ·  " + e.fout
-                    : e.active ? activeStatusLine()
+                    : e.active ? activeStatusLine(e)
                     : e.paused ? "⏸ Gepauzeerd"
                             + (e.pausedBytes > 0 ? "  ·  " + Main.size(e.pausedBytes).replaceFirst("^[\\s·]+", "") + " bewaard" : "")
                             + (e.size > 0 ? " / " + Main.size(e.size).replaceFirst("^[\\s·]+", "") : "")
@@ -579,12 +562,10 @@ final class Downloads {
     }
 
     private void updateActiveInPlace() {
-        String status = activeStatusLine();
         for (int i = 0; i < rows.size(); i++) {
             Row r = rows.get(i);
             if (!r.child && r.entry != null && r.entry.active) {
-                rows.set(i, new Row(r.entry, false, r.actionId, r.label, status, r.glyph, r.tintColor));
-                break;
+                rows.set(i, new Row(r.entry, false, r.actionId, r.label, activeStatusLine(r.entry), r.glyph, r.tintColor));
             }
         }
         ververs(dialog != null ? dialog.getListView() : null);
@@ -598,15 +579,15 @@ final class Downloads {
         m.invalidateTop(false);
     }
 
-    /** The running row reads its numbers while drawing, so the list never has to be rebuilt for them. */
+    /** The running rows read their numbers while drawing, so the list never has to be rebuilt for them. */
     private static void ververs(ListView lijst) {
         for (int i = 0; lijst != null && i < lijst.getChildCount(); i++)
             if (lijst.getChildAt(i) instanceof BiebRij && ((BiebRij) lijst.getChildAt(i)).levend)
                 lijst.getChildAt(i).invalidate();
     }
 
-    private String activeStatusLine() {
-        BackgroundRunner.Active bg = BackgroundRunner.active;
+    private String activeStatusLine(Entry e) {
+        BackgroundRunner.Active bg = bgOf(e);
         if (bg != null)
             return bg.summaryLine();
         Transfer.Task t = Transfer.current;
@@ -616,14 +597,21 @@ final class Downloads {
     }
 
     private void addActiveActions(Entry e) {
-        if (BackgroundRunner.active != null) {
-            if (!BackgroundRunner.active.committing) {
-                rows.add(new Row(e, true, "pause_bg", "Pauzeren (voortgang bewaren)",
-                        "Bewaar gedownloade data en hervat later waar je was gebleven", "pause", Papier.GOUD));
+        BackgroundRunner.Active bg = bgOf(e);
+        if (bg != null) {
+            if (!bg.committing) {
+                // only a direct download keeps what it has; TorBox starts its transfer again
+                boolean torbox = bg.methodBadge != null && bg.methodBadge.startsWith("TorBox");
+                boolean bewaart = !torbox && (DownloadMethod.DIRECT.equals(bg.entry.method)
+                        || bg.methodBadge != null && bg.methodBadge.startsWith("Direct"));
+                rows.add(new Row(e, true, "pause_bg", bewaart ? "Pauzeren (voortgang bewaren)" : "Pauzeren",
+                        bewaart ? "Bewaar gedownloade data en hervat later waar je was gebleven"
+                                : torbox ? "Stopt nu en hervat later automatisch via TorBox" : "Stopt nu en begint later opnieuw",
+                        "pause", Papier.GOUD));
             }
             rows.add(new Row(e, true, "stop_bg", "Download stoppen",
                     "Breekt de huidige download af (volgende in wachtrij start automatisch)", "trash", Papier.MIS));
-            int qn = DownloadQueue.size(m);
+            int qn = DownloadQueue.pendingCount(m, bg.entry.id);
             if (qn > 0) {
                 rows.add(new Row(e, true, "clear_queue", "Wachtrij legen   ·   " + qn,
                         "Verwijdert alle wachtende spellen uit de wachtrij", "list", Papier.GOUD));
@@ -902,7 +890,8 @@ final class Downloads {
                 syncSelection(Math.min(plek, rows.size() - 1));
                 break;
             case "clear_queue":
-                DownloadQueue.clear(m);
+                BackgroundRunner.Active activeBg = BackgroundRunner.active;
+                DownloadQueue.clearExcept(m, activeBg != null ? activeBg.entry.id : null);
                 expandedId = null;
                 m.toast("Wachtrij geleegd ✓");
                 rebuildRows();
@@ -955,17 +944,42 @@ final class Downloads {
                         clean.bytes = target.bytes;
                         clean.picture = target.picture;
                         target = clean;
+                    } else if (target.blue != null && target.blue.details != null
+                            && target.blue.details.developer.isEmpty()
+                            && target.blue.details.files.isEmpty()
+                            && target.blue.details.screenshots.isEmpty()) {
+                        Game fresh = new Game(target.title, target.system, target.source);
+                        fresh.file = target.file;
+                        fresh.bytes = target.bytes;
+                        fresh.picture = target.picture;
+                        fresh.blue = new BlueRoms.Offer(target.title, target.system,
+                                target.blue.download, target.blue.identity, target.picture,
+                                target.blue.date, target.blue.score, target.bytes);
+                        target = fresh;
                     }
                     new Store(m, Store.singleGroup(target)).open();
                 }
                 break;
-            case "remove_queued":
-                m.removeQueued(e.key);
+            case "remove_queued": {
+                BackgroundRunner.Active curBg = BackgroundRunner.active;
+                if (curBg != null && e.key.equals(curBg.entry.key)) {
+                    BackgroundRunner.stopActive(m, false);
+                    m.toast("Download gestopt.");
+                } else if (DownloadQueue.remove(m, e.key)) {
+                    m.status();
+                    m.toast("Uit wachtrij verwijderd");
+                } else {
+                    curBg = BackgroundRunner.active;
+                    if (curBg != null && e.key.equals(curBg.entry.key)) {
+                        BackgroundRunner.stopActive(m, false);
+                        m.toast("Download gestopt.");
+                    }
+                }
                 expandedId = null;
                 rebuildRows();
                 syncSelection(Math.min(plek, rows.size() - 1));
-                m.toast("Uit wachtrij verwijderd");
                 break;
+            }
             case "remove_history":
                 removeHistoryEntry(e);
                 expandedId = null;
@@ -1019,14 +1033,17 @@ final class Downloads {
 
     private final BiebBlad blad = new BiebBlad();
     private BiebPodium podium;
-    private float getoond = -1;
-    private long getoondOp;
+    /** What every running row shows right now, and since when. */
+    private final Map<String, float[]> getoond = new HashMap<>();
+    private final Map<String, Long> getoondOp = new HashMap<>();
 
     /** What the drawings have to know about one download. */
     private static final class Beeld {
         int stand = BiebBaan.WACHT;
         /** 0..1, or below 0 while the length is not known. */
         float deel;
+        /** The real percentage, without the glide. */
+        int pct;
         /** What is going on, how much there is, how fast it goes, and a line about the source. */
         String kop = "", groot = "", snel = "", bron = "", prent = "download";
         int slip = BiebBlad.KAART;
@@ -1065,12 +1082,13 @@ final class Downloads {
                 peers >= 0 ? peers + (peers == 1 ? " peer" : " peers") : "", snel > 0 ? Transfer.Task.formatSpeed(snel) : "");
     }
     /** Progress that glides instead of jumping, the same everywhere on the screen. */
-    private float vloeiend() {
-        float doel = activeProgressPct();
+    private float vloeiend(Entry e) {
+        float doel = activeProgressPct(e);
         long nu = SystemClock.uptimeMillis();
-        getoond = getoond < 0 || doel < getoond - 15 ? doel : glij(getoond, doel, nu - getoondOp);
-        getoondOp = nu;
-        return getoond / 100f;
+        Long sinds = getoondOp.put(e.id, nu);
+        float[] stand = getoond.computeIfAbsent(e.id, k -> new float[] {doel});
+        stand[0] = sinds == null || doel < stand[0] - 15 ? doel : glij(stand[0], doel, nu - sinds);
+        return stand[0] / 100f;
     }
     private Beeld beeld(Entry e) {
         Beeld b = new Beeld();
@@ -1081,12 +1099,13 @@ final class Downloads {
             b.prent = "info";
             b.slip = BiebBlad.MIS;
         } else if (e.active) {
-            BackgroundRunner.Active bg = BackgroundRunner.active;
-            Transfer.Task t = Transfer.current;
+            BackgroundRunner.Active bg = bgOf(e);
+            Transfer.Task t = bg != null ? null : Transfer.current;
             Main.Job j = m.job;
             b.stand = BiebBaan.RENT;
             b.slip = BiebBlad.ACCENT;
-            b.deel = activeIndeterminate() ? -1 : vloeiend();
+            b.pct = activeProgressPct(e);
+            b.deel = activeIndeterminate(e) ? -1 : vloeiend(e);
             if (bg != null || t != null) {
                 long klaar = bg != null ? bg.doneBytes : t.doneBytes, heel = bg != null ? bg.totalBytes : t.totalBytes,
                      snel = bg != null ? bg.speedBps : t.speedBytesPerSec;
@@ -1186,7 +1205,7 @@ final class Downloads {
         if ("remove_history".equals(r.actionId))
             return "Je ROM-bestand blijft veilig staan";
         if ("pause_bg".equals(r.actionId))
-            return "Later verder waar je was gebleven";
+            return r.subtitle.startsWith("Bewaar") ? "Later verder waar je was gebleven" : r.subtitle;
         if (r.subtitle.startsWith("Breekt de huidige download af"))
             return "De volgende in de wachtrij begint vanzelf";
         // a running download goes straight to the folder picker, the others to the page with the ZIP choice as well
@@ -1248,7 +1267,7 @@ final class Downloads {
                 BiebRij.kopregel(c, r.label, x, k.centerY(), rand - 22 - x, tekst);
                 return 0;
             }
-            String proc = b.procent() ? activeProgressPct() + "%" : "";
+            String proc = b.procent() ? b.pct + "%" : "";
             BiebRij.hoek(c, rand - 5, k.top + 21, open, bij);
             float vrij = rand - 22;
             if (!proc.isEmpty())
@@ -1340,7 +1359,7 @@ final class Downloads {
         if (g != null && Media.get(g) == null)
             Media.load(m, g);
         Beeld b = beeld(e);
-        BackgroundRunner.Active bg = e.active ? BackgroundRunner.active : null;
+        BackgroundRunner.Active bg = bgOf(e);
         blad.leeg(g, e.title);
         if (!e.system.isEmpty())
             blad.feit("sys:" + e.system, podium != null && podium.krap() ? shortCode(e.system) : Systems.label(e.system), BiebBlad.KAART);
@@ -1374,7 +1393,7 @@ final class Downloads {
     /** The big figures: how far, how much, how fast; or why it went wrong. */
     private void cijfers(Canvas c, RectF r, Beeld b, float groot, boolean kaart) {
         boolean fout = b.stand == BiebBaan.VALT;
-        String p = fout || !b.procent() ? "" : Math.round(b.stand == BiebBaan.RENT ? activeProgressPct() : b.deel * 100) + "%";
+        String p = fout || !b.procent() ? "" : (b.stand == BiebBaan.RENT ? b.pct : Math.round(b.deel * 100)) + "%";
         if (p.isEmpty() && b.groot.isEmpty())
             return;
         float maat = Math.min(18, fout ? groot * .46f : groot * .42f), pb = p.isEmpty() ? 0 : BiebRij.breed(p, groot, display) + groot * .28f, rand = kaart ? 9 : 0;

@@ -52,7 +52,7 @@ public final class Transfer extends JobService {
     }
     static void start(Main m, Box.Ref ref, Box.Item item, Uri tree, String key, String system)
             throws Exception {
-        require(current == null, "Er loopt al een download.");
+        require(current == null && !BackgroundRunner.isRunning(), "Er loopt al een download.");
         Task t = new Task(m.getApplicationContext(), m.net, ref, item, tree, key, system);
         if (m.job != null && m.job.key.equals(key)) {
             t.expectedSha1 = m.job.expectedSha1;
@@ -120,6 +120,8 @@ public final class Transfer extends JobService {
             ensureChannels(app);
             if (!BackgroundRunner.canStartFromJob(app))
                 return false;
+            if (!BackgroundRunner.onJobStarted(this, p))
+                return false;
             if (Build.VERSION.SDK_INT >= 34) {
                 try {
                     setNotification(p, BackgroundRunner.NOTIF_ID,
@@ -128,7 +130,6 @@ public final class Transfer extends JobService {
                 } catch (Exception ignored) {
                 }
             }
-            BackgroundRunner.onJobStarted(this, p);
             return true;
         }
         Task t = current;
@@ -144,13 +145,12 @@ public final class Transfer extends JobService {
     @Override
     public boolean onStopJob(JobParameters p) {
         if (p.getExtras().getBoolean("queue", false)) {
-            BackgroundRunner.onJobStopped(getApplicationContext(), p);
-            return false;
+            return BackgroundRunner.onJobStopped(getApplicationContext(), p);
         }
         Task t = current;
         if (t != null && t.run.equals(p.getExtras().getString("run"))) {
             t.service = null;
-            if (DownloadService.instance == null)
+            if (!DownloadService.isForeground())
                 t.cancel();
         }
         // A retry requires explicit confirmation and a fresh ticket.
@@ -159,6 +159,7 @@ public final class Transfer extends JobService {
 
     /** Serialize with writes. Only remove the exact UUID-named temp child we recorded. */
     static void recover(Context c) {
+        List<String[]> safMarkers = new ArrayList<>();
         synchronized (RECOVERY_LOCK) {
             // NEVER delete live staging/SAF .part files while BackgroundRunner or Transfer is actively downloading!
             if (BackgroundRunner.isRunning() || current != null)
@@ -174,25 +175,34 @@ public final class Transfer extends JobService {
                         f.delete();
                 }
             SharedPreferences store = prefs(c);
-            ContentResolver cr = c.getContentResolver();
             for (Map.Entry<String, ?> entry : store.getAll().entrySet()) {
-                if (BackgroundRunner.isRunning() || current != null)
-                    return;
                 String k = entry.getKey();
-                if (!k.startsWith("tmp:"))
+                if (!k.startsWith("tmp:") || !(entry.getValue() instanceof String))
                     continue;
                 String name = k.substring(4);
                 if (!name.matches("Duo(?:Shop|Deck)-[a-f0-9-]{36}\\.part"))
                     continue;
-                try {
-                    Uri tree = Uri.parse((String) entry.getValue());
-                    Files.directory(tree);
-                    String parent = Files.parentId(tree);
-                    Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parent);
-                    try (Cursor rows = cr.query(
-                                 children, new String[] {"document_id", "_display_name"}, null, null, null)) {
-                        if (rows == null)
-                            continue;
+                safMarkers.add(new String[] {k, name, (String) entry.getValue()});
+            }
+        }
+        if (safMarkers.isEmpty())
+            return;
+        // Perform slow SAF SD-card I/O OUTSIDE RECOVERY_LOCK so UI thread enqueue/pump never stalls!
+        SharedPreferences store = prefs(c);
+        ContentResolver cr = c.getContentResolver();
+        for (String[] pair : safMarkers) {
+            if (BackgroundRunner.isRunning() || current != null)
+                return;
+            String k = pair[0], name = pair[1], rawTree = pair[2];
+            try {
+                Uri tree = Uri.parse(rawTree);
+                Files.directory(tree);
+                String parent = Files.parentId(tree);
+                Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parent);
+                String docIdToDelete = null;
+                try (Cursor rows = cr.query(
+                             children, new String[] {"document_id", "_display_name"}, null, null, null)) {
+                    if (rows != null) {
                         while (rows.moveToNext()) {
                             if (!name.equals(rows.getString(1)))
                                 continue;
@@ -200,17 +210,22 @@ public final class Transfer extends JobService {
                             require(id.equals(parent + (parent.endsWith(":") || parent.endsWith("/") ? "" : "/")
                                             + name),
                                     "Map gewijzigd.");
-                            if (BackgroundRunner.isRunning() || current != null)
-                                return;
-                            require(DocumentsContract.deleteDocument(
-                                            cr, DocumentsContract.buildDocumentUriUsingTree(tree, id)),
-                                    "Map niet beschikbaar.");
+                            docIdToDelete = id;
                             break;
                         }
                     }
-                    store.edit().remove(k).apply();
-                } catch (Exception unavailable) { /* Keep marker until the SD card is available again. */
                 }
+                if (docIdToDelete != null) {
+                    synchronized (RECOVERY_LOCK) {
+                        if (BackgroundRunner.isRunning() || current != null)
+                            return;
+                    }
+                    require(DocumentsContract.deleteDocument(
+                                    cr, DocumentsContract.buildDocumentUriUsingTree(tree, docIdToDelete)),
+                            "Map niet beschikbaar.");
+                }
+                store.edit().remove(k).apply();
+            } catch (Exception unavailable) { /* Keep marker until the SD card is available again. */
             }
         }
     }
@@ -303,6 +318,7 @@ public final class Transfer extends JobService {
             started = true;
             io.execute(() -> {
                 PowerManager.WakeLock wakeLock = null;
+                android.net.wifi.WifiManager.WifiLock wifiLock = null;
                 try {
                     try {
                         PowerManager pm = app.getSystemService(PowerManager.class);
@@ -310,6 +326,18 @@ public final class Transfer extends JobService {
                             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "DuoShop:TransferWake");
                             wakeLock.setReferenceCounted(false);
                             wakeLock.acquire(2L * 60L * 60L * 1000L);
+                        }
+                    } catch (Exception ignored) {
+                    }
+                    try {
+                        android.net.wifi.WifiManager wm = app.getSystemService(android.net.wifi.WifiManager.class);
+                        if (wm != null) {
+                            int mode = Build.VERSION.SDK_INT >= 29
+                                    ? android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                                    : android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF;
+                            wifiLock = wm.createWifiLock(mode, "DuoShop:TransferWifi");
+                            wifiLock.setReferenceCounted(false);
+                            wifiLock.acquire();
                         }
                     } catch (Exception ignored) {
                     }
@@ -325,6 +353,8 @@ public final class Transfer extends JobService {
                     boolean keep = Systems.keep(prefs(app), system);
                     if (!archive || keep)
                         Files.checkDestination(app.getContentResolver(), tree, file);
+                    else
+                        Files.checkSpace(app.getContentResolver(), tree, file.size);
                     if (zip)
                         require(file.size <= Archives.LIMIT, "ZIP groter dan 4 GiB.");
                     if (sevenZ)
@@ -399,6 +429,12 @@ public final class Transfer extends JobService {
                             cancelled ? "Gestopt. Kies opnieuw een bestand om verder te gaan." : message(e);
                     main.post(() -> finish(why));
                 } finally {
+                    if (wifiLock != null) {
+                        try {
+                            if (wifiLock.isHeld()) wifiLock.release();
+                        } catch (Exception ignored) {
+                        }
+                    }
                     if (wakeLock != null) {
                         try {
                             if (wakeLock.isHeld()) wakeLock.release();
@@ -427,7 +463,7 @@ public final class Transfer extends JobService {
         }
         public void phase(String s) throws Exception {
             phase = s;
-            if ("Uitpakken".equals(s))
+            if ("Uitpakken".equals(s) && (Build.VERSION.SDK_INT < 34 || service == null))
                 DownloadService.start(app);
             lastUpdate = 0;
             doneBytes = 0;
@@ -684,11 +720,11 @@ public final class Transfer extends JobService {
                                                 .Builder((android.graphics.drawable.Icon) null, "Stoppen", cancel)
                                                 .build())
                                 .build();
-                if (Build.VERSION.SDK_INT >= 34 && service != null)
+                if (Build.VERSION.SDK_INT >= 34 && service != null) {
                     service.setNotification(params, ID, n, JOB_END_NOTIFICATION_POLICY_REMOVE);
-                if (DownloadService.instance != null)
+                } else if (DownloadService.isForeground()) {
                     DownloadService.updateNotification(app, n);
-                else if (Build.VERSION.SDK_INT < 34 && canNotify(app)) {
+                } else if (Build.VERSION.SDK_INT < 34 && canNotify(app)) {
                     NotificationManager nm = app.getSystemService(NotificationManager.class);
                     if (nm != null)
                         nm.notify(ID, n);
