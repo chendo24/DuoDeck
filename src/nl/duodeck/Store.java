@@ -728,7 +728,8 @@ final class Store {
         List<String> labels = new ArrayList<>();
         for (Game g : list) {
             String name = g.file.isEmpty() ? g.title : g.file;
-            labels.add(name + g.release() + "\n" + provider(g) + Main.size(g.bytes)
+            // most files carry their version in the name already
+            labels.add(name + (name.contains("v" + g.version + ")") || name.contains("(" + g.version + ")") ? "" : g.release()) + "\n" + provider(g) + Main.size(g.bytes)
                     + (exact(g) ? ""
                                 : "\nSysteem niet bevestigd. Controleer of dit " + base.system + " is."));
         }

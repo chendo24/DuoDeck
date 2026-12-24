@@ -1731,9 +1731,8 @@ final class Library {
                 c.drawRect(bx + px * .75f, voet - bh + px * .75f, bx + dik - px * .75f, voet, fill(rug));
                 c.drawRect(bx + px * .75f, voet - bh * .74f, bx + dik - px * .75f, voet - bh * .74f + px * 1.5f, fill(Papier.op(rug)));
             }
-            String tekst = shortCode(code) + " · " + aantal;
-            if (kort > cw - 3 || Papier.etiketBreed(null, tekst, 17) > cw - 3)
-                tekst = shortCode(code);
+            // how many there are stands on the tab of the console, and the spines show it
+            String tekst = shortCode(code);
             float b = Math.min(cw - 4, Papier.etiketBreed(null, tekst, 17));
             if (i % kol == 0)
                 Papier.liniaal(c, r.left + px * 3, voet, r.right - px * 3, px * 4);

@@ -169,6 +169,14 @@ final class Showcase {
     private static void drawRun(Canvas c, Main m, float left, float top, float w, HitMap hits) {
         BackgroundRunner.Active bg = BackgroundRunner.active;
         Transfer.Task tk = Transfer.current;
+        if (bg == null && tk == null && Downloads.taakMislukt(m.job)) {
+            // nothing runs any more, so no ruler either: Downloads tells why
+            float b = Math.min(w, Papier.etiketBreed("info", "Download mislukt", 23));
+            Papier.etiket(c, "info", "Download mislukt", left + w - b, 25, 23, Papier.MIS, 0xff10142a, b);
+            if (hits != null)
+                hits.download.set(left + w - b - 4, 0, left + w + 4, 46);
+            return;
+        }
         int pct = bg != null ? bg.progress : tk != null ? tk.progress : 0;
         boolean onbekend = bg != null
                 ? bg.progress <= 0 && !"Downloaden".equals(bg.phase) && !"Uitpakken".equals(bg.phase) && !"Opslaan".equals(bg.phase)
@@ -203,6 +211,9 @@ final class Showcase {
         boolean laadt = m.notice.isEmpty() && (m.pending > 0 || m.blueLoadingMore || m.browser.here() && m.browser.loading);
         boolean fout = !m.errors.isEmpty() && m.notice.isEmpty() && !laadt;
         String kort = msg.replace("   ·   ", " · ").replace("   ", " ");
+        // rather a word less than half a word; a tap still tells all of it
+        while (m.notice.isEmpty() && kort.contains(" · ") && Papier.etiketBreed("info", kort, 23) > ruimte)
+            kort = kort.substring(0, kort.lastIndexOf(" · "));
         float h = 23, cy = 25, heel = Papier.etiketBreed("info", kort, h), w = Math.min(ruimte, heel), left = right - w;
         if (heel > ruimte && !m.notice.isEmpty()) {
             // too long for one line: a note of a few lines beside the title

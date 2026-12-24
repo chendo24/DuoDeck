@@ -39,8 +39,6 @@ final class Remote extends FrameLayout {
     // Controller-navigable tactile keyboard state (for Duo Search & text inputs)
     final List<List<TextView>> kbGrid = new ArrayList<>();
     LinearLayout kbBox;
-    TextView kbPreview;
-    android.text.TextWatcher kbWatcher;
     int kbRow = -1, kbCol = 0, kbMode = 0, kbLetterStart = 0;
     boolean kbSearch;
     Inktdoos inktdoos;
@@ -514,7 +512,8 @@ final class Remote extends FrameLayout {
             };
             list.setOnItemSelectedListener(selection);
         } else {
-            header.setText(Main.live.nav.trail(Main.live.nav.page, true));
+            // the question itself stands on the page above, so this path only tells where it came from
+            header.setText(Main.live.nav.trail(Main.live.nav.page, false));
             String title = Main.live.currentTitle;
             TextView mid = label(title.startsWith("Zoek") ? "Voer je zoekopdracht in."
                             : "Inloggen bij TorBox".equals(title)
@@ -1404,23 +1403,6 @@ final class Remote extends FrameLayout {
                                         : k);
     }
 
-    private void updateKbPreview() {
-        if (kbPreview == null || activeEdit == null)
-            return;
-        CharSequence raw = activeEdit.getText();
-        String s = raw == null ? "" : raw.toString();
-        if (s.isEmpty()) {
-            kbPreview.setText(!kbSearch ? "Voer tekst in…" : Main.live != null && Main.live.controls.pad ? "Typ met D-pad en A, of tik…" : "Tik de letters aan…");
-            kbPreview.setTextColor(soft);
-        } else {
-            boolean secret = !kbSearch && (activeEdit.getInputType()
-                    & android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD) != 0;
-            String shown = secret ? s.replaceAll(".", "•") : s;
-            kbPreview.setText(shown + "▌");
-            kbPreview.setTextColor(ink);
-        }
-    }
-
     private void styleKeycap(TextView tv, boolean focused, boolean flash, boolean special) {
         if (!(tv instanceof Schrift.Knop)) {
             // a slip with a word that was searched for before
@@ -1488,7 +1470,7 @@ final class Remote extends FrameLayout {
         }
     }
 
-    /** Controller-navigable tactile keyboard with live preview, dynamic hints, haptics & key-flash! */
+    /** Controller-navigable tactile keyboard with haptics and a flash for every key. */
     void keys(Context context, LinearLayout box, EditText edit, int mode, boolean search) {
         kbBox = box;
         kbMode = mode;
@@ -1498,7 +1480,7 @@ final class Remote extends FrameLayout {
             if ("keys".equals(box.getChildAt(idx).getTag()))
                 box.removeViewAt(idx);
 
-        // Live preview bar + dynamic controller shortcuts right above keys
+        // the typed text itself stands large on the page above; here are only the keys
         int insertAt = box.getChildCount();
         // Keep the bottom footer row at the very end when rebuilding keys on mode switch (⇧ / !@#)
         if (insertAt > 0 && !(box.getChildAt(insertAt - 1) instanceof TextView)
@@ -1575,39 +1557,9 @@ final class Remote extends FrameLayout {
             }
         }
 
-        LinearLayout bar = new LinearLayout(context);
-        bar.setTag("keys");
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(16), 0, dp(12), dp(6));
-        bar.setBackground(new Sheets.Regel());
-
-        kbPreview = label("", soft, 26);
-        kbPreview.setIncludeFontPadding(false);
-        kbPreview.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        kbPreview.setSingleLine(true);
-        kbPreview.setEllipsize(TextUtils.TruncateAt.START);
-        bar.addView(kbPreview, new LinearLayout.LayoutParams(0, -1, 1));
-
         boolean pad = Main.live != null && Main.live.controls.pad;
         String favLbl = Main.live != null ? Main.live.controls.favLabel() : "Y";
         String spLbl = Main.live != null ? Main.live.controls.mediaLabel() : "X";
-
-        LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(-1, dp(52));
-        barLp.bottomMargin = dp(5);
-        box.addView(bar, insertAt++, barLp);
-
-        if (kbWatcher != null)
-            edit.removeTextChangedListener(kbWatcher);
-        kbWatcher = new android.text.TextWatcher() {
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            public void onTextChanged(CharSequence s, int start, int before, int count) {}
-            public void afterTextChanged(android.text.Editable s) {
-                updateKbPreview();
-            }
-        };
-        edit.addTextChangedListener(kbWatcher);
-        updateKbPreview();
 
         String[] letters = mode == 2
                 ? new String[] {"1234567890", ":/-_.~?@#%", "!$&+*=;(),'", "[]{}|^\\<>\"", "⇧␣⚭⌫×"}
@@ -1883,8 +1835,6 @@ final class Remote extends FrameLayout {
     protected void onDetachedFromWindow() {
         if (topScroll != null && topScrollLayoutListener != null)
             topScroll.removeOnLayoutChangeListener(topScrollLayoutListener);
-        if (activeEdit != null && kbWatcher != null)
-            activeEdit.removeTextChangedListener(kbWatcher);
         if (choicesGlide != null)
             choicesGlide.cancel();
         ListView list = dialog.getListView();

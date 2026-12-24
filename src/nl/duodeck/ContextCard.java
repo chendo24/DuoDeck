@@ -292,10 +292,14 @@ final class ContextCard extends View {
             detail = hint;
             hint = "";
         } else if (detail.isEmpty())
-            detail = list == null ? lezen(m.current) ? "Lees het bericht op het andere scherm."
-                                                      : "Je antwoord geef je op het andere scherm." : "Maak je keuze op het bedieningsscherm.";
+            detail = list == null ? d.getWindow().getDecorView().findViewWithTag("input") != null ? "Typen doe je op het andere scherm."
+                    : lezen(d) ? "Lees het bericht op het andere scherm." : "Je antwoord geef je op het andere scherm."
+                                  : "Maak je keuze op het bedieningsscherm.";
         if (hint.equals(detail) || title.startsWith("Geluid"))
             hint = "";
+        if (list == null)
+            // the question or the message carries its own title, on the other screen
+            heading = "";
         if (Inktdoos.open(m)) {
             heading = Inktdoos.naam();
             detail = "Zo zien de knoppen, de rug van het schrift en Krabbel eruit.";
@@ -318,7 +322,7 @@ final class ContextCard extends View {
             if (eigen > 0 && !rij.contains(" in je map"))
                 labels.add("check|" + eigen + (eigen == 1 ? " spel" : " spellen") + " in je map");
         }
-        lees(heading + (heading.endsWith("?") ? " " : ". ") + regel(detail));
+        lees((heading.isEmpty() ? "" : heading + (heading.endsWith("?") ? " " : ". ")) + regel(detail));
         teken(c, w, h, title, heading, regel(detail), regel(hint), glyph, labels);
     }
     /** What a screen reader says about this card. */
@@ -462,7 +466,7 @@ final class ContextCard extends View {
         Showcase.drawTopBar(c, m, w, deel.equals(heading) ? null : deel, null, hits);
 
         float x = Showcase.KANT, breed = w * .53f - x;
-        float y = Papier.titel(c, heading, x, 58, breed, h * .27f, 38, 21, 2, 1) + 16;
+        float y = heading.isEmpty() ? 62 : Papier.titel(c, heading, x, 58, breed, h * .27f, 38, 21, 2, 1) + 16;
         float onder = h - 24, rand = 13, label = labels.isEmpty() ? 0 : 34;
         android.text.StaticLayout groot, klein = null;
         float maat = 21;

@@ -23,9 +23,8 @@ final class Platforms {
         String visibleLine = follows(m.prefs)
                 ? (m.rootState == null || m.rootState.loading ? "Hoofdmap wordt gescand…"
                         : !m.rootState.ready ? "Controle nodig · " + m.rootState.error
-                        : visible + (visible == 1 ? " platform actief · volgt hoofdmap"
-                                : " platformen actief · volgt hoofdmap"))
-                : visible + " platformen actief · handmatige keuze";
+                        : "Volgt de mappen in je hoofdmap.")
+                : "Je kiest zelf welke platformen in de winkel staan.";
         m.page("Opslag en uitpakken",
                 Arrays.asList("Hoofdmap   ·   " + (root == null ? "Kiezen" : "Wijzigen") + "\n"
                                 + (root == null ? "Kies de map ROMs. Alleen aanwezige ES-DE-mappen "
@@ -383,7 +382,8 @@ final class Platforms {
                 m.folder(code);
             });
             opts.add("ZIP   ·   " + (keep(m.prefs, code) ? "Bewaren" : "Automatisch uitpakken") + "\n"
-                    + target(m.prefs, code) + "\n" + path(m.prefs, code));
+                    + (m.prefs.contains("keep." + code) ? "Eigen keuze voor deze console"
+                            : s.zipped ? "Standaard voor deze console" : "Volgt de algemene instelling"));
             acts.add(() -> m.menu("ZIP   ·   " + code,
                     Arrays.asList("Automatisch uitpakken\nEén spel of samenhangende discbestanden"
                                     + (path(m.prefs, code).equals("Nog een map kiezen") ? "." : " in " + path(m.prefs, code)),
