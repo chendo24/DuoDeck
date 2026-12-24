@@ -3,7 +3,6 @@ package nl.duodeck;
 import android.content.Context;
 import android.content.res.AssetManager;
 import android.graphics.*;
-import android.graphics.drawable.BitmapDrawable;
 import android.util.LruCache;
 import java.io.InputStream;
 import java.util.Collections;
@@ -58,16 +57,5 @@ final class ConsoleIcons {
         RectF dst = new RectF(cx - half, cy - half, cx + half, cy + half);
         c.drawBitmap(bmp, null, Scene.fit(bmp, dst), Scene.bitmapPaint);
         return true;
-    }
-
-    static BitmapDrawable drawable(Context context, String code, int sizePx) {
-        Bitmap bmp = get(code);
-        if (bmp == null || context == null || sizePx <= 0)
-            return null;
-        BitmapDrawable d = new BitmapDrawable(context.getResources(), bmp);
-        d.setFilterBitmap(true);
-        d.setAntiAlias(true);
-        d.setBounds(0, 0, sizePx, sizePx);
-        return d;
     }
 }

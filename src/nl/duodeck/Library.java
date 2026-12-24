@@ -55,17 +55,13 @@ final class Library {
         final String actionId;
         final String label;
         final String subtitle;
-        final String glyph;
-        final int tintColor;
 
-        Row(Item item, boolean child, String actionId, String label, String subtitle, String glyph, int tintColor) {
+        Row(Item item, boolean child, String actionId, String label, String subtitle) {
             this.item = item;
             this.child = child;
             this.actionId = actionId;
             this.label = label;
             this.subtitle = subtitle;
-            this.glyph = glyph;
-            this.tintColor = tintColor;
         }
 
         @Override
@@ -773,21 +769,19 @@ final class Library {
                     ? "Alle consoles   ·   " + allItems.size() + sizePart
                     : Systems.label(systemFilter) + "   ·   " + shown.size() + sizePart;
             rows.add(new Row(null, false, "cycle_system", "Filter   ·   " + filterLbl,
-                    toetsen() ? "L1 / R1 om per console te filteren" : "Tik om per console te filteren",
-                    "filter", Papier.accent));
+                    toetsen() ? "L1 / R1 om per console te filteren" : "Tik om per console te filteren"));
         }
         if (shown.size() > 1) {
             rows.add(new Row(null, false, "cycle_sort",
                     "Sorteren   ·   " + SORT_LABELS[sortMode],
                     toetsen() ? "L3 · Console, Grootste eerst, A–Z of Nieuwste"
-                            : "Console, Grootste eerst, A–Z of Nieuwste",
-                    "filter", Papier.accent));
+                            : "Console, Grootste eerst, A–Z of Nieuwste"));
         }
         if (!missingPlaylists.isEmpty()) {
             int n = missingPlaylists.size();
             rows.add(new Row(null, false, "make_m3u",
                     "Multi-disc .m3u maken   ·   " + n + (n == 1 ? " spel" : " spellen"),
-                    "Bundelt losse Disc 1/2/3-bestanden automatisch voor Cocoon & ES-DE", "folder", Papier.GOED));
+                    "Bundelt losse Disc 1/2/3-bestanden automatisch voor Cocoon & ES-DE"));
         }
 
         boolean expandedStillExists = false;
@@ -811,8 +805,7 @@ final class Library {
             }
             if (sub.length() == 0)
                 sub.append(it.rom.name);
-            rows.add(new Row(it, false, "toggle", it.title, sub.toString(), "sys:" + it.rom.system,
-                    systemColor(it.rom.system)));
+            rows.add(new Row(it, false, "toggle", it.title, sub.toString()));
             if (it.id.equals(expandedId))
                 addItemActions(it);
         }
@@ -822,22 +815,20 @@ final class Library {
         if (allItems.isEmpty()) {
             if (scanning) {
                 rows.add(new Row(null, false, "scanning", "Bibliotheek scannen…",
-                        "Je ROM-mappen worden gecontroleerd op spellen.", "search", Papier.accent));
+                        "Je ROM-mappen worden gecontroleerd op spellen."));
             } else if (!hasAnyRomFolder()) {
                 rows.add(new Row(null, false, "pick_folder", "Kies eerst je ROM-map",
-                        "Stel je hoofdmap in om al je geïnstalleerde spellen hier te beheren.",
-                        "folder", Papier.GOUD));
+                        "Stel je hoofdmap in om al je geïnstalleerde spellen hier te beheren."));
             } else {
                 rows.add(new Row(null, false, "empty", "Nog geen spellen gevonden",
-                        "Download spellen in de winkel — ze verschijnen hier automatisch!",
-                        "library", Papier.inkt2));
+                        "Download spellen in de winkel — ze verschijnen hier automatisch!"));
             }
         }
 
         if (hasAnyRomFolder() && !scanning) {
             rows.add(new Row(null, false, "rescan",
                     "Bibliotheek opnieuw scannen",
-                    "Ververst je ROM-mappen en spellen-metadata", "search", Papier.accent));
+                    "Ververst je ROM-mappen en spellen-metadata"));
         }
 
         int matchedRow = -1;
@@ -876,15 +867,14 @@ final class Library {
     private void addItemActions(Item it) {
         if (it.rom.canDelete()) {
             rows.add(new Row(it, true, "delete_rom", "Spel verwijderen uit map",
-                    "Verwijdert " + it.rom.name + " definitief (verdwijnt ook uit Cocoon)",
-                    "trash", Papier.MIS));
+                    "Verwijdert " + it.rom.name + " definitief (verdwijnt ook uit Cocoon)"));
         }
         if (inWinkel(it)) {
             rows.add(new Row(it, true, "open_store", "Spel bekijken in winkel",
-                    Systems.label(it.rom.system) + "  ·  details en screenshots", "screen", Papier.accent));
+                    Systems.label(it.rom.system) + "  ·  details en screenshots"));
         }
         rows.add(new Row(it, true, "folder_opts", "ROM-map & opties",
-                "Huidige map: " + Systems.path(m.prefs, it.rom.system), "folder", Papier.GOUD));
+                "Huidige map: " + Systems.path(m.prefs, it.rom.system)));
     }
 
     private void show() {
@@ -974,12 +964,18 @@ final class Library {
             int target = 0;
             for (int i = 0; i < rows.size(); i++) {
                 if (!rows.get(i).child && rows.get(i).item != null && clickedId.equals(rows.get(i).item.id)) {
-                    target = expanding && i + 1 < rows.size() && rows.get(i + 1).child ? i + 1 : i;
+                    target = i;
+                    // the choice starts on a row that only opens a page, never on the one that deletes
+                    for (int k = i + 1; expanding && target == i && k < rows.size() && rows.get(k).child; k++)
+                        if (!"delete_rom".equals(rows.get(k).actionId))
+                            target = k;
                     break;
                 }
             }
             syncSelection(target);
-            int kop = Math.max(0, rows.get(target).child ? target - 1 : target), onder = kop;
+            int kop = target;
+            while (kop > 0 && rows.get(kop).child) kop--;
+            int onder = kop;
             while (onder + 1 < rows.size() && rows.get(onder + 1).child) onder++;
             BiebRij.toonGroep(m, dialog, kop, onder);
             return;

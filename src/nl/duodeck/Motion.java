@@ -339,15 +339,6 @@ final class Motion {
         }
     }
 
-    /** Critically damped alpha crossfade when an image finishes loading into an ImageView. */
-    static void fadeIn(View v) {
-        if (v == null || !enabled())
-            return;
-        v.animate().cancel();
-        v.setAlpha(0f);
-        v.animate().alpha(1f).setDuration(220).setInterpolator(STANDARD).start();
-    }
-
     /** Subtle entrance glide for dual-screen companions and lightbox previews. */
     static void enterSubtle(View v, float riseDp) {
         if (v == null || !enabled())
@@ -357,22 +348,6 @@ final class Motion {
         v.setAlpha(0f);
         v.setTranslationY(rise);
         v.animate().alpha(1f).translationY(0f).setDuration(230).setInterpolator(EMPHASIZED).start();
-    }
-
-    /** The page wears off in pixels where there is more to scroll to. */
-    static void drawEdgeFade(Canvas c, float x, float y, float w, float h,
-            int solidColor, boolean topToBottom, float strength) {
-        if (strength > .3f && h > 0 && w > 0)
-            Papier.rafel(c, x, topToBottom ? y : y + h, w, solidColor, topToBottom ? 0 : 1);
-    }
-
-    /** The hard edge under a heading or above a dock. */
-    static void drawEdgeShadow(Canvas c, float x, float y, float w, float h,
-            boolean topDown, float strength, boolean dark) {
-        if (strength <= .2f || h <= 0 || w <= 0)
-            return;
-        float px = Papier.px(c), t = topDown ? y : y + h - px;
-        c.drawRect(x, t, x + w, t + px, Scene.fill(Papier.schaduw));
     }
 
     /** The same worn edge at the side of a row that scrolls sideways. */

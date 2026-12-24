@@ -77,10 +77,6 @@ final class BackgroundRunner {
             totalBytes = e.expectedBytes;
         }
 
-        String summary() {
-            return summaryLine();
-        }
-
         boolean indeterminate() {
             boolean numericPhase = "Downloaden".equals(phase) || "Uitpakken".equals(phase)
                     || "Opslaan".equals(phase) || "ZIP bewaren".equals(phase) || "7Z bewaren".equals(phase);

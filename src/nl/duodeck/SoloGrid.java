@@ -89,9 +89,6 @@ final class SoloGrid {
         }
         navStep = w / v.tools.length;
     }
-    int pages() {
-        return scroll ? 1 : v.blad.paginas();
-    }
     void buttons() {
         if (scroll)
             telefoon();

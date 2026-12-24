@@ -296,13 +296,11 @@ final class Schrift {
     static final class Bladzijde extends Drawable {
         final View host;
         final String glyph;
-        final float density;
         private final Staander staander = new Staander();
         private final long begin = SystemClock.uptimeMillis();
-        Bladzijde(View host, String glyph, float density) {
+        Bladzijde(View host, String glyph) {
             this.host = host;
             this.glyph = glyph;
-            this.density = density;
         }
         /** Tall screens put the picture above the note, wide ones beside it. */
         static boolean staand(float w, float h) {

@@ -5,7 +5,6 @@ import static nl.duodeck.Scene.*;
 import android.graphics.*;
 import android.os.SystemClock;
 import java.util.*;
-import nl.duodeck.Catalog.Game;
 
 /**
  * The work page: folder tabs on top, covers on rulers, one line of news and the dock. It lies under
@@ -26,7 +25,7 @@ final class Werkblad {
     final List<String> tabs = new ArrayList<>();
     final List<RectF> tabVak = new ArrayList<>();
     // Krabbel walks along the ruler to the chosen cover
-    float kx = -1, kdoel;
+    float kx = -1;
     int kRij = -1, kPagina = -1;
     long kTijd, kSprong;
     boolean kLinks;

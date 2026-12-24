@@ -182,12 +182,6 @@ final class Papier {
         }
         p.close();
     }
-    static Path vorm(Canvas c, RectF r, float straal) {
-        float px = px(c);
-        Path p = new Path();
-        vorm(p, r.left, r.top, r.right, r.bottom, stappen(straal, px, r.width(), r.height()), px);
-        return p;
-    }
     /** Drop-in for drawRoundRect: the same rectangle, cut out of paper. */
     static void vlak(Canvas c, float l, float t, float r, float b, float straal, Paint verf) {
         float px = px(c);
@@ -207,22 +201,6 @@ final class Papier {
         Path p = new Path();
         vorm(p, l, t, r, b, n, px);
         c.drawPath(p, verf);
-    }
-    static void vlak(Canvas c, float l, float t, float r, float b, float rx, float ry, Paint verf) {
-        vlak(c, l, t, r, b, Math.min(rx, ry), verf);
-    }
-    static void vlak(Canvas c, RectF r, float rx, float ry, Paint verf) {
-        vlak(c, r.left, r.top, r.right, r.bottom, Math.min(rx, ry), verf);
-    }
-    static void rondom(Canvas c, Path p, RectF r, float rx, float ry) {
-        rondom(c, p, r.left, r.top, r.right, r.bottom, rx, ry);
-    }
-    static void rondom(Canvas c, Path p, float l, float t, float r, float b, float rx, float ry) {
-        float px = px(c);
-        vorm(p, stipX(l), stipY(t), stipX(r), stipY(b), stappen(Math.min(rx, ry), px, r - l, b - t), px);
-    }
-    static void vlak(Canvas c, RectF r, float straal, Paint verf) {
-        vlak(c, r.left, r.top, r.right, r.bottom, straal, verf);
     }
     static void vlak(Canvas c, RectF r, float straal, int kleur) {
         vlak(c, r.left, r.top, r.right, r.bottom, straal, Scene.fill(kleur));
@@ -653,11 +631,6 @@ final class Papier {
         c.restore();
         return onder;
     }
-    /** Width and height of such a card, before it is drawn. */
-    static PointF briefjeMaat(String tekst, float breed, float maat, int regels) {
-        android.text.StaticLayout blok = blok(tekst, breed, maat, regels);
-        return new PointF(blokBreed(blok) + maat * 1.2f, blok.getHeight() + maat * .6f);
-    }
     private static float blokBreed(android.text.StaticLayout blok) {
         float vol = 0;
         for (int i = 0; i < blok.getLineCount(); i++) vol = Math.max(vol, blok.getLineWidth(i));
@@ -844,11 +817,6 @@ final class Papier {
         @Override
         public int getIntrinsicHeight() {
             return hoogPx;
-        }
-        /** Hard shadow of n paper pixels, inside the bounds. */
-        Blad hoog(int n) {
-            hoogte = n;
-            return this;
         }
         @Override
         public void draw(Canvas c) {

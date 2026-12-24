@@ -1,7 +1,6 @@
 package nl.duodeck;
 import static nl.duodeck.Scene.*;
 import static nl.duodeck.Catalog.Game;
-import android.app.AlertDialog;
 import android.graphics.*;
 import android.view.*;
 import android.widget.*;
@@ -48,14 +47,6 @@ final class Showcase {
     static View gastheer(Main m) {
         DeckView d = m.topDeck();
         return d != null && d.getChildCount() > 0 && d.getChildAt(0) instanceof ContextCard ? d.getChildAt(0) : d;
-    }
-    static String cleanSummary(Game g, String summary) {
-        if (summary == null || summary.isEmpty() || g.blue == null)
-            return summary == null ? "" : summary;
-        String stripped = summary.replaceAll("(?i)(?:^|\\s*·\\s*)Score\\s+[0-9]+(?:[.,][0-9])?(?=\\s*·|$)", "")
-                                  .replaceAll("^\\s*·\\s*|\\s*·\\s*$", "")
-                                  .trim();
-        return stripped;
     }
     static void draw(Canvas c, Main m, Game g, float w, float h, float t, boolean slim) {
         draw(c, m, g, w, h, t, slim, null);

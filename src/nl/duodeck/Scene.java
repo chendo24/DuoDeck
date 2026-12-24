@@ -12,9 +12,8 @@ final class Scene {
     static final int NAVY = 0xff151a35, MUTED = 0xff434b72, GOLD = Papier.GOUD, OK = Papier.GOED, WHITE = Color.WHITE;
     // The artwork palette stays fixed. Only surfaces, type and controls follow the theme.
     static boolean night;
-    static int SEA = Papier.accent, MINT = Papier.accent;
-    static int ink = NAVY, soft = MUTED, panel = Papier.papier, surface = Papier.kaart, tint = Papier.accentTekst,
-               button = Papier.map, border = Papier.rand;
+    static int SEA = Papier.accent;
+    static int ink = NAVY, soft = MUTED, panel = Papier.papier, tint = Papier.accentTekst;
     static boolean dark(int mode, android.content.res.Configuration config) {
         return mode == 1
                 || mode == 2
@@ -24,14 +23,11 @@ final class Scene {
     static void theme(boolean dark) {
         night = dark;
         Papier.thema(dark);
-        SEA = MINT = Papier.accent;
+        SEA = Papier.accent;
         ink = Papier.inkt;
         soft = Papier.inkt2;
         panel = Papier.papier;
-        surface = Papier.kaart;
         tint = Papier.accentTekst;
-        button = Papier.map;
-        border = Papier.rand;
     }
     /** The shop's own mark: a paper bag with a pencil line, in the owner's ink. */
     static void shopLogo(Canvas c, float cx, float cy, float size) {
@@ -196,19 +192,10 @@ final class Scene {
                 return ascii.length() > 4 ? ascii.substring(0, 4) : ascii;
         }
     }
-    static int accent(Game g) {
-        return g == null ? SEA : systemColor(g.system);
-    }
     static int mix(int from, int to, float part) {
         return Color.rgb((int) (Color.red(from) * (1 - part) + Color.red(to) * part),
                 (int) (Color.green(from) * (1 - part) + Color.green(to) * part),
                 (int) (Color.blue(from) * (1 - part) + Color.blue(to) * part));
-    }
-    static void stroke(Canvas c, RectF r, float radius, float width, int color) {
-        Papier.rand(c, r, radius, width, color);
-    }
-    static void starIcon(Canvas c, float x, float y, float r, int color) {
-        Papier.prent(c, "star", x, y, r * 2, color, color, color);
     }
     static float consoleTagWidth(String system, float h) {
         String code = shortCode(system);
@@ -225,13 +212,6 @@ final class Scene {
         Papier.vlak(c, x + px, y + px, x + w - px, y + h - px, h * .2f, fill(col));
         text(c, shortCode(system), x + w / 2, y + h / 2, h * .62f, w - 4, Papier.op(col), pixel, true);
         return w;
-    }
-    static void scoreChip(Canvas c, String rawScore, float right, float bottom, float h) {
-        String score = formatBadgeScore(rawScore);
-        if (score.isEmpty())
-            return;
-        float w = Papier.etiketBreed("star", score, h);
-        Papier.etiket(c, "star", score, right - w, bottom - h / 2, h, Papier.GOUD, 0xff10142a, w);
     }
     static String formatBadgeScore(String raw) {
         if (raw == null || raw.isEmpty())
@@ -362,24 +342,6 @@ final class Scene {
         Paint p = new Paint(1);
         p.setColor(col);
         return p;
-    }
-    static Paint gradient(float x, float y, float x1, float y1, int a, int b) {
-        Paint p = fill(WHITE);
-        p.setShader(new LinearGradient(x, y, x1, y1, a, b, Shader.TileMode.CLAMP));
-        return p;
-    }
-    static void pill(Canvas c, float x, float y, float w, float h, float r, int col) {
-        Papier.vlak(c, x, y, x + w, y + h, r, fill(col));
-    }
-    /** Hard paper shadow, down and to the right. */
-    static void shadow(Canvas c, RectF rect, float radius, float dy, int col) {
-        float px = Papier.px(c), d = Math.max(1, Math.round(dy * .8f / px)) * px;
-        Papier.vlak(c, rect.left + d, rect.top + d, rect.right + d, rect.bottom + d, radius, fill(Papier.schaduw));
-    }
-    static void spark(Canvas c, float x, float y, float r, int color) {
-        float px = Math.max(Papier.px(c), r * .34f);
-        c.drawRect(x - px / 2, y - r, x + px / 2, y + r, fill(color));
-        c.drawRect(x - r, y - px / 2, x + r, y + px / 2, fill(color));
     }
 
     private static final java.util.regex.Pattern SUFFIX =
