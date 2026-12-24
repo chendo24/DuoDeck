@@ -46,7 +46,8 @@ final class Inktdoos extends View {
     }
     static void open(Main m, Runnable terug) {
         wijzer = Math.floorMod(Papier.inktkleur, Papier.INKTEN.length);
-        LinearLayout kolom = m.sheets.line(true);
+        LinearLayout kolom = new Kolom(m);
+        kolom.setOrientation(LinearLayout.VERTICAL);
         kolom.setPadding(m.sheets.dp(18), m.sheets.dp(10), m.sheets.dp(18), m.sheets.dp(6));
         TextView uitleg = m.sheets.label("Kies een potlood. De knoppen, de rug van het schrift en Krabbel krijgen die kleur.",
                 Scene.body, 16, Papier.inkt);
@@ -63,6 +64,40 @@ final class Inktdoos extends View {
         if (m.nav.page != null)
             m.nav.page.reopen = () -> open(m, terug);
         doos.requestFocus();
+    }
+
+    /** On a low screen the pencils go first: the example gives way before they do, and then the explanation. */
+    private static final class Kolom extends LinearLayout {
+        private int proefH;
+        Kolom(Context c) {
+            super(c);
+        }
+        @Override
+        protected void onMeasure(int bs, int hs) {
+            View uitleg = findViewWithTag("inktuitleg"), proef = findViewWithTag("inktvoorbeeld"), doos = findViewWithTag("inktdoos");
+            if (uitleg != null && proef != null && doos != null) {
+                LayoutParams ul = (LayoutParams) uitleg.getLayoutParams(), pl = (LayoutParams) proef.getLayoutParams();
+                if (pl.height > 0)
+                    proefH = pl.height;
+                ul.height = -2;
+                pl.height = proefH;
+                if (doos.getVisibility() != GONE && MeasureSpec.getMode(hs) != MeasureSpec.UNSPECIFIED) {
+                    float d = getResources().getDisplayMetrics().density;
+                    uitleg.measure(MeasureSpec.makeMeasureSpec(Math.max(0, MeasureSpec.getSize(bs) - getPaddingLeft() - getPaddingRight()), MeasureSpec.EXACTLY), 0);
+                    float over = MeasureSpec.getSize(hs) - getPaddingTop() - getPaddingBottom() - 10 * d - uitleg.getMeasuredHeight();
+                    if (proef.getVisibility() != GONE) {
+                        if (over - proefH - 10 * d < 110 * d)
+                            pl.height = 0;
+                        else
+                            over -= proefH + 10 * d;
+                    }
+                    if (over < 110 * d)
+                        ul.height = 0;
+                }
+                pl.topMargin = pl.height == 0 ? 0 : Math.round(10 * getResources().getDisplayMetrics().density);
+            }
+            super.onMeasure(bs, hs);
+        }
     }
 
     // ---- Choosing ----
@@ -232,13 +267,15 @@ final class Inktdoos extends View {
     static void potlood(Canvas c, float cx, float top, float voet, float breed, int kleur, float px) {
         float l = cx - breed / 2, r = cx + breed / 2;
         int stappen = Math.max(2, Math.round(breed / px / 2)), punt = Math.max(1, stappen / 3);
+        // a short pencil keeps enough of its colour above the edge of the box
+        float stap = Math.min(px * 1.5f, (voet - top) * .4f / stappen);
         for (int i = 0; i < stappen; i++) {
-            float b = px * (i + 1), y = top + i * px * 1.5f;
-            c.drawRect(cx - b, y, cx + b, y + px * 1.5f, Scene.fill(Papier.rand));
+            float b = px * (i + 1), y = top + i * stap;
+            c.drawRect(cx - b, y, cx + b, y + stap, Scene.fill(Papier.rand));
             if (b > px)
-                c.drawRect(cx - b + px, y, cx + b - px, y + px * 1.5f, Scene.fill(i <= punt ? kleur : 0xfff3c78c));
+                c.drawRect(cx - b + px, y, cx + b - px, y + stap, Scene.fill(i <= punt ? kleur : 0xfff3c78c));
         }
-        float y = top + stappen * px * 1.5f;
+        float y = top + stappen * stap;
         c.drawRect(l, y, r, voet, Scene.fill(Papier.rand));
         float in = breed - px * 2, a = l + px;
         c.drawRect(a, y, r - px, voet, Scene.fill(kleur));
@@ -256,6 +293,8 @@ final class Inktdoos extends View {
         @Override
         protected void onDraw(Canvas c) {
             float px = Papier.px(c), w = getWidth(), h = getHeight(), d = getResources().getDisplayMetrics().density;
+            if (h <= 0)
+                return;
             int accent = Papier.accent;
             Integer proef = proef();
             if (proef != null)
