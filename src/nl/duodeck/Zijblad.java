@@ -325,7 +325,7 @@ final class Zijblad extends View {
             while (maat > 17 * d && Spelblad.breed(t[0], maat, display) > max)
                 maat -= d;
             float tw = Math.min(max, Spelblad.breed(t[0], maat, display) + 4), r = kant + ic + 32 * d + tw;
-            String pad = blad.pad(), ruimte = m.freeSpaceLabel();
+            String pad = blad.pad();
             if (!laag)
                 text(c, pad, kant, 18 * d, 15 * d, w - kant * 2, Papier.inkt2, bold, false);
             else if (r + 60 * d < w - kant)
@@ -341,8 +341,6 @@ final class Zijblad extends View {
             text(c, t[0], kant + 21 * d + ic, ty + th / 2, maat, tw, Papier.strookTekst, display, false);
             if (!t[1].isEmpty() && r + 40 * d < w - kant && !laag)
                 Papier.etiket(c, null, t[1], r + 10 * d, ty + th / 2, 24 * d, Papier.kaart, Papier.inkt, w - kant - r - 10 * d);
-            else if (blad.naast && !laag && !ruimte.isEmpty() && r + 110 * d < w - kant)
-                Papier.etiket(c, "folder", ruimte, r + 10 * d, ty + th / 2, 24 * d, Papier.kaart, Papier.inkt, w - kant - r - 10 * d);
             c.drawRect(0, onder, w, h, fill(Papier.strook));
         }
     }

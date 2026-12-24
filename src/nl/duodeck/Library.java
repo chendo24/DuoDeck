@@ -1660,19 +1660,21 @@ final class Library {
     /** Every console on its own piece of shelf, with as many spines beside it as there are games. */
     private void boekenkast(Canvas c, RectF r) {
         float px = Papier.px(c);
-        BiebBlad.kastwand(c, r);
-        RectF in = new RectF(r.left + px * 6, r.top + px * 5, r.right - px * 6, r.bottom - px * 2);
         int n = availableSystems.size(), kol = 1;
         float best = 0;
         // as many boards as make the pictures largest
         for (int k = 1; k <= n; k++) {
-            float g = Math.min(in.width() / k * .5f, in.height() / (float) Math.ceil(n / (double) k) - 32);
+            float g = Math.min((r.width() - px * 12) / k * .5f, (r.height() - px * 7) / (float) Math.ceil(n / (double) k) - 32);
             if (g > best + .5f) {
                 best = g;
                 kol = k;
             }
         }
+        // a small collection gets a small cabinet, not one large empty one
         int rij = (int) Math.ceil(n / (double) kol);
+        r = new RectF(r.left, Math.max(r.top, r.bottom - rij * (Math.min(best, 92) + 54) - px * 7), r.right, r.bottom);
+        BiebBlad.kastwand(c, r);
+        RectF in = new RectF(r.left + px * 6, r.top + px * 5, r.right - px * 6, r.bottom - px * 2);
         float kort = 0;
         for (String code : availableSystems)
             kort = Math.max(kort, Papier.etiketBreed(null, shortCode(code), 17));

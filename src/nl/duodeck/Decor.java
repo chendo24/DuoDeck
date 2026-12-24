@@ -140,12 +140,13 @@ final class Decor {
                 break;
         }
         // A clear genre wins from a name; a name says more than a broad genre or none at all.
-        boolean open = uitGenre.isEmpty() || Arrays.asList("stad", "heuvels", "kasteel").contains(uitGenre);
-        boolean breed = open || uitGenre.equals("sport") || uitGenre.equals("race");
+        boolean spel = uitGenre.equals("sport") || uitGenre.equals("race");
+        boolean breed = spel || uitGenre.isEmpty() || Arrays.asList("stad", "heuvels", "kasteel").contains(uitGenre);
         // The longest series name wins, so "Donkey Konga" is music and "Donkey Kong" is not.
         int lang = 0;
-        for (String[] rij : open ? REEKSEN : new String[0][])
-            for (int i = 1; i < rij.length; i++)
+        for (String[] rij : breed ? REEKSEN : new String[0][])
+            // whoever is driving or playing, a race and a match stay what they are
+            for (int i = 1; i < rij.length && !(spel && Arrays.asList("heuvels", "jungle", "kasteel").contains(rij[0])); i++)
                 if (rij[i].length() > lang && titel.contains(" " + rij[i] + " ")) {
                     uitTitel = rij[0];
                     lang = rij[i].length();
