@@ -334,7 +334,7 @@ final class Inktdoos extends View {
                 Papier.krabbel(c, Motion.enabled() && SystemClock.uptimeMillis() / 160 % 2 == 0 ? "runa" : "runb", x + (w - px * 2 - x) * .62f, cy - 7 * d + px,
                         Math.min(cy - 5 * d, 16 * px), false);
                 if (Motion.enabled())
-                    Motion.straks(this, 160);
+                    Motion.sier(this, 160);
             }
             Papier.accent = accent;
         }
