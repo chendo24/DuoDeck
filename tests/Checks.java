@@ -82,6 +82,7 @@ public final class Checks extends Instrumentation {
                         .putInt("libSort", 0)
                         .putInt("sort", 0)
                         .putInt("theme", 2)
+                        .putInt("inktkleur", 0)
                         .putString("recentSearches", "[]")
                         .putString("genreFilter", "")
                         .putString("filter", "Alles");
@@ -1032,8 +1033,8 @@ public final class Checks extends Instrumentation {
                         ok(setR.buttonFocus == 0,
                                 "single DPAD_DOWN from last row immediately focuses Terug");
                         press(m, 22);
-                        ok(setR.buttonFocus == 1 && setR.accept != null && setR.accept.getScaleX() > 1.0f,
-                                "DPAD_RIGHT unmistakably focuses and lifts A Bevestigen button");
+                        ok(setR.buttonFocus == 1 && setR.accept instanceof Schrift.Knop && ((Schrift.Knop) setR.accept).gekozen,
+                                "DPAD_RIGHT unmistakably marks the A Bevestigen button");
                         press(m, 21);
                         ok(setR.buttonFocus == 0, "DPAD_LEFT returns clearly to B Terug");
                         press(m, 19);
@@ -1042,6 +1043,34 @@ public final class Checks extends Instrumentation {
                         press(m, 97);
                     } finally {
                         m.controls.pad = prevPad;
+                    }
+                    // The box of pencils: D-pad shows a colour, A keeps it, B returns to the list.
+                    int inktVooraf = m.prefs.getInt("inktkleur", 0);
+                    try {
+                        m.appearance();
+                        Inktdoos.open(m, m::appearance);
+                        Remote doos = (Remote) m.second.getChildAt(0);
+                        int plek = Math.floorMod(inktVooraf, 8);
+                        ok(doos.inktdoos != null && doos.buttonFocus == -1 && Inktdoos.proef() == Papier.INKTEN[inktVooraf],
+                                "Inktkleur opens on the lower screen at the colour in use");
+                        press(m, 22);
+                        press(m, 20);
+                        int nieuw = (plek + 1) % 8 + 8;
+                        ok(Inktdoos.proef() == Papier.INKTEN[nieuw] && m.prefs.getInt("inktkleur", 0) == inktVooraf,
+                                "D-pad only previews a colour");
+                        press(m, 96);
+                        ok(m.prefs.getInt("inktkleur", 0) == nieuw && Papier.accent == Papier.INKTEN[nieuw]
+                                        && m.current != null && m.second.getChildAt(0) == doos,
+                                "A keeps the colour and colours the shop at once");
+                        press(m, 20);
+                        ok(doos.buttonFocus == 0, "D-pad down leaves the pencils for Terug");
+                        ok(m.nav.page.parent != null && m.nav.page.parent.reopen != null
+                                        && m.nav.page.parent.label.startsWith("Beeld en bediening"),
+                                "B returns from Inktkleur to the settings page");
+                        press(m, 97);
+                    } finally {
+                        m.prefs.edit().putInt("inktkleur", inktVooraf).commit();
+                        m.applyTheme();
                     }
                     // Duo Regression #3: Confirm dialog (Handmatig bijwerken) switches Terug <-> Browser without gray focus freeze!
                     m.confirm("Handmatig bijwerken", "Testtekst", "Browser", () -> {});

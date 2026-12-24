@@ -474,6 +474,18 @@ final class Sheets {
         View inp = w.getDecorView().findViewWithTag("input");
         if (inp instanceof EditText)
             styleInput((EditText) inp);
+        // the button next to a secret field
+        if (inp != null && inp.getParent() instanceof LinearLayout)
+            for (int i = 0; i < ((ViewGroup) inp.getParent()).getChildCount(); i++) {
+                View v = ((ViewGroup) inp.getParent()).getChildAt(i);
+                if (v instanceof TextView && v != inp && !(v instanceof Schrift.Knop) && ((TextView) v).getText().toString().equals("Plakken")) {
+                    ((TextView) v).setTextColor(ink);
+                    v.setBackground(new KnopVlak((TextView) v, false, ""));
+                    v.setPadding(dp(16), 0, dp(16), Math.round(Papier.korrel * 3));
+                    v.setMinimumHeight(dp(54));
+                    ((TextView) v).setMinHeight(dp(54));
+                }
+            }
         for (int i = 0; i < 12; i++) {
             View chip = w.getDecorView().findViewWithTag("recentChip:" + i);
             if (!(chip instanceof TextView))
@@ -617,7 +629,8 @@ final class Sheets {
                         : new ColorStateList(new int[][] {{android.R.attr.state_focused}, {}}, new int[] {Papier.strookTekst, Papier.inkt}));
                 btn.setBackground(new KnopVlak(btn, isPrimary, btn == d.getButton(-2) ? "B" : ""));
                 btn.setGravity(Gravity.CENTER);
-                btn.setSingleLine(true);
+                btn.setSingleLine(shownButtons.size() < 3);
+                btn.setMaxLines(shownButtons.size() < 3 ? 1 : 2);
                 btn.setEllipsize(TextUtils.TruncateAt.END);
                 btn.setIncludeFontPadding(false);
                 btn.setPadding(dp(6), 0, dp(6), Math.round(Papier.korrel * 3));
@@ -625,7 +638,9 @@ final class Sheets {
                 btn.setMinimumWidth(0);
                 btn.setMinHeight(dp(48));
                 btn.setMinimumHeight(dp(48));
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(48), 1f);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(48),
+                        // three words of different length do not fit a phone in equal parts
+                        shownButtons.size() < 3 ? 1f : btn.getPaint().measureText(btn.getText().toString()) + dp(30));
                 lp.leftMargin = idx > 0 ? dp(10) : 0;
                 lp.rightMargin = 0;
                 lp.topMargin = 0;
@@ -681,7 +696,7 @@ final class Sheets {
         TextView message = d.findViewById(android.R.id.message);
         EditText veld = decor.findViewWithTag("input");
         if (message != null)
-            message.setTextSize(boven ? title(d).equals("Bediening") ? 19 : message.length() < 130 ? 27 : message.length() < 260 ? 23 : 20 : vol ? 18 : 17);
+            message.setTextSize(boven ? title(d).equals("Bediening") ? 19 : message.length() < 130 ? 27 : message.length() < 260 ? 23 : 20 : vol && frame.height() > dp(470) ? 20 : 17);
         if (veld != null && m.currentTitle.startsWith("Zoek"))
             veld.setTextSize(boven ? 42 : 18);
         if (veld != null && veld.getHint() != null) {

@@ -62,8 +62,8 @@ final class ScreenChecks {
         press(KeyEvent.KEYCODE_DPAD_LEFT);
         t.awaitUi(() -> !m.duoMode() && !m.dual() && focused(0), "one screen via D-pad");
         t.runOnMainSync(() -> {
-            t.ok(m.prefs.getInt("display", -1) == -2 && m.current.getListView().getCount() == 6,
-                    "single preference remembered with Schermmodus, Weergave, Geluid en muziek, Thema, Knoppenindeling and Bediening");
+            t.ok(m.prefs.getInt("display", -1) == -2 && m.current.getListView().getCount() == 7,
+                    "single preference remembered with Schermmodus, Weergave, Geluid en muziek, Thema, Inktkleur, Knoppenindeling and Bediening");
             SoloPage page = SoloPage.get(m.current);
             t.ok(page != null && page.getWidth() == m.primary.getWidth() && page.summary == null,
                     "full-window settings without game preview");

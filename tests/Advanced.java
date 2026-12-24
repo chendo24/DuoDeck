@@ -267,6 +267,7 @@ final class Advanced {
                     .putInt("controllerLayout", Controls.LAYOUT_XBOX)
                     .putBoolean("wifiOnly", true)
                     .putInt("theme", 1)
+                    .putInt("inktkleur", 7)
                     .putInt("libSort", 2)
                     .putBoolean("keep.PS1", true)
                     .putBoolean("hide.WiiU", true)
@@ -297,6 +298,7 @@ final class Advanced {
                             && bp2.getInt("controllerLayout", 0) == Controls.LAYOUT_XBOX
                             && bp2.getBoolean("wifiOnly", false)
                             && bp2.getInt("theme", 2) == 1
+                            && bp2.getInt("inktkleur", 0) == 7
                             && bp2.getInt("libSort", 0) == 2
                             && bp2.getBoolean("keep.PS1", false)
                             && bp2.getBoolean("hide.WiiU", false)
