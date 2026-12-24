@@ -155,6 +155,13 @@ final class Catalog {
             } catch (Exception ignored) {
             }
         }
+        private String zonderTekens;
+        /** Console and title without marks, to see whether two lists mean the same game. */
+        String zonderTekens() {
+            if (zonderTekens == null)
+                zonderTekens = system + " " + Store.normalize(title);
+            return zonderTekens;
+        }
         boolean available() {
             return !offline && (ref != null || indexer != null || !link.isEmpty()
                     || blue != null && blue.canRequest()
