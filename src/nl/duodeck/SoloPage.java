@@ -728,7 +728,7 @@ final class SoloPage extends ViewGroup {
         h.name.setContentDescription(choice ? action : null);
         // in a narrow window a row of the game takes a second line, rather than losing its last words
         boolean krap = game && desk - vouw - marge * 2 < ui.dp(300);
-        int regels = !game ? 3 : krap ? 2 : 1, prent = ui.dp(krap ? 24 : 34);
+        int regels = !game ? 4 : krap ? 2 : 1, prent = ui.dp(krap ? 24 : 34);
         h.name.setMaxLines(regels);
         if (krap)
             h.name.setTextSize(16);
@@ -737,11 +737,22 @@ final class SoloPage extends ViewGroup {
             h.glyph.setLayoutParams(new LinearLayout.LayoutParams(prent, prent));
 
         if (parts.length > 1) {
-            h.detail.setText(parts[1].replace("   ·   ", " · "));
+            String uitleg = parts[1].replace("   ·   ", " · ").replace(" .", " \u200b.");
+            h.detail.setText(uitleg);
             h.detail.setTextSize(krap ? 13 : small ? 14 : 15);
             h.detail.setPadding(0, ui.dp(2), 0, 0);
             h.detail.setMaxLines(regels);
             h.detail.setVisibility(VISIBLE);
+            if (game && regels == 1) {
+                // a folder keeps its end: the first parts of the path give way
+                float ruim = desk - vouw - marge * 2 - px * 2 - prent - ui.dp(compact ? 19 : 22)
+                        - (enabled ? ui.dp(m.controls.pad ? 34 : 20) : 0);
+                String kort = uitleg;
+                for (int k = uitleg.indexOf(" › "); k > 0 && h.detail.getPaint().measureText(kort) > ruim; k = uitleg.indexOf(" › ", k + 1))
+                    kort = "…" + uitleg.substring(k);
+                if (!kort.equals(uitleg))
+                    h.detail.setText(kort);
+            }
         } else {
             h.detail.setVisibility(GONE);
         }

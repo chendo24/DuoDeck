@@ -1349,7 +1349,13 @@ final class Downloads {
             }
             BiebRij.titel(c, r.label, x, cy - 10, rand - x, tekst);
             BiebRij.console(c, e.system, x + 9, cy + 10, 15, Scene.night != aan);
-            text(c, sub, x + 24, cy + 10, 15, rand - x - 24, bij, body, false);
+            // whole parts give way: how it is fetched, then what the note with the bars already says
+            String regel = sub;
+            if (groep == 2)
+                for (String[] weg : new String[][] {{" · " + e.methodBadge, ""}, {"Gepauzeerd · ", ""}, {" bewaard", ""}})
+                    if (BiebRij.breed(regel, 15, body) > rand - x - 24)
+                        regel = regel.replace(weg[0], weg[1]);
+            text(c, regel, x + 24, cy + 10, 15, rand - x - 24, bij, body, false);
             return straks;
         };
         return v;

@@ -268,11 +268,18 @@ final class BiebRij extends View {
         }
     }
 
+    /** The largest size at which this fits, but never below the least. */
+    private static float krimp(String tekst, float maat, float minst, float ruim, Typeface font) {
+        while (maat > minst && breed(tekst, maat, font) > ruim) maat -= .5f;
+        return maat;
+    }
+
     static final int GEWOON = 0, HOOFD = 1, WEG = 2;
     /** A button under an opened row, or one of the tools above and below a list. */
     static BiebRij actie(Context ctx, boolean vast, boolean hot, boolean toetsen, boolean kind,
             String prent, String label, String uitleg, int soort) {
-        float hoog = uitleg == null || uitleg.isEmpty() ? 46 : 54;
+        // the one big button of a page is worth a whole finger
+        float hoog = uitleg != null && !uitleg.isEmpty() ? 54 : soort == HOOFD && !kind ? 58 : 46;
         BiebRij v = new BiebRij(ctx, hoog, vast, hot, uitleg == null ? label : label + ". " + uitleg);
         v.tekenaar = (c, w, h, aan) -> {
             float px = Papier.px(c), l = kind ? 40 : px;
@@ -309,11 +316,13 @@ final class BiebRij extends View {
             if (aan && toetsen)
                 rand -= Papier.toets(c, "A", rand - 9, cy, 19, false) + 10;
             int bij = hoofd || aan ? Scene.mix(tekst, vul, .18f) : Papier.inkt2;
+            // a little smaller before it is cut off
+            float groot = krimp(label, 16, 14, rand - x, Scene.black);
             if (uitleg == null || uitleg.isEmpty())
-                Scene.text(c, label, x, cy, 16, rand - x, tekst, Scene.black, false);
+                Scene.text(c, label, x, cy, groot, rand - x, tekst, Scene.black, false);
             else {
-                Scene.text(c, label, x, cy - 9, 16, rand - x, tekst, Scene.black, false);
-                Scene.text(c, uitleg, x, cy + 9, 14, rand - x, bij, Scene.body, false);
+                Scene.text(c, label, x, cy - 9, groot, rand - x, tekst, Scene.black, false);
+                Scene.text(c, uitleg, x, cy + 9, krimp(uitleg, 14, 13, rand - x, Scene.body), rand - x, bij, Scene.body, false);
             }
             return 0;
         };

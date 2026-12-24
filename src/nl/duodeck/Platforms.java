@@ -23,9 +23,8 @@ final class Platforms {
         String visibleLine = follows(m.prefs)
                 ? (m.rootState == null || m.rootState.loading ? "Hoofdmap wordt gescand…"
                         : !m.rootState.ready ? "Controle nodig · " + m.rootState.error
-                        : visible + (visible == 1 ? " platform actief · volgt hoofdmap"
-                                : " platformen actief · volgt hoofdmap"))
-                : visible + " platformen actief · handmatige keuze";
+                        : "Volgt de mappen in je hoofdmap")
+                : "Eigen keuze";
         m.page("Opslag en uitpakken",
                 Arrays.asList("Hoofdmap   ·   " + (root == null ? "Kiezen" : "Wijzigen") + "\n"
                                 + (root == null ? "Kies de map ROMs. Alleen aanwezige ES-DE-mappen "
@@ -376,14 +375,16 @@ final class Platforms {
                 m.onPlatformsChanged();
                 details(code);
             });
-            opts.add("Eigen ROM-map kiezen\n" + target(m.prefs, code) + "\n" + path(m.prefs, code));
+            boolean los = !m.prefs.contains("map." + code) && !m.prefs.contains("map." + ROOT);
+            opts.add("Eigen ROM-map kiezen\n" + target(m.prefs, code) + (los ? "" : "\n" + path(m.prefs, code)));
             acts.add(() -> {
                 Nav.Page back = m.nav.page;
                 m.afterFolder = () -> m.nav.restore(back);
                 m.folder(code);
             });
-            opts.add("ZIP   ·   " + (keep(m.prefs, code) ? "Bewaren" : "Automatisch uitpakken") + "\n"
-                    + target(m.prefs, code) + "\n" + path(m.prefs, code));
+            // the folder stands in the row above
+            opts.add("ZIP   ·   " + (keep(m.prefs, code) ? "Bewaren\nHet hele archief blijft intact."
+                                                          : "Automatisch uitpakken\nDe spelbestanden komen los in de map."));
             acts.add(() -> m.menu("ZIP   ·   " + code,
                     Arrays.asList("Automatisch uitpakken\nEén spel of samenhangende discbestanden"
                                     + (path(m.prefs, code).equals("Nog een map kiezen") ? "." : " in " + path(m.prefs, code)),

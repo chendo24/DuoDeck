@@ -94,6 +94,11 @@ final class Podium extends View {
             m.favorite();
             return;
         }
+        if (raak.map.contains(x, y)) {
+            m.playSfx(SoundEngine.OPEN);
+            m.folderGuide(null);
+            return;
+        }
         m.focus = -1;
         m.topFocus = -1;
         m.playSfx(SoundEngine.SELECT);

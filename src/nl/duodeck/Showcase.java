@@ -282,7 +282,7 @@ final class Showcase {
             fotos(c, m, g, box, x + breedte + 22, w - 8, box.top + 4, hits);
         // the work page has the progress, the folder and every state
         if (kiest(m) ? krap(m, g) : !detail)
-            drawState(c, m, g, w * bx, h - 19, w * bx - 125, Math.min(w - 6, w * bx + 125), false);
+            drawState(c, m, g, w * bx, h - 19, w * bx - 125, Math.min(w - 6, w * bx + 125), false, null);
         String tip = bd != null && !bd.emulator.isEmpty() ? "Tip: " + bd.emulator.split("[,;(]| - ")[0].trim()
                 : !g.language.equals("—") && !g.language.isEmpty() ? "Talen: " + g.language : "";
         if (!tip.isEmpty())
@@ -378,7 +378,7 @@ final class Showcase {
         if (!detail) {
             if (!kiest(m) || krap(m, g))
                 drawState(c, m, g, v.left + v.width() * bx, v.bottom - 16, breed ? x : v.left + rug + px * 2, v.right - px * 2,
-                        hits != null && hits.kaal);
+                        hits != null && hits.kaal, zonderMap(m, g, host) ? hits : null);
             // with a finger the box is the button; say so (on Spelgegevens the game is open already)
             if (!m.controls.pad && (hits == null || !hits.kaal)) {
                 float b = Papier.etiketBreed("stylus", "Open", 22), r = Math.min(v.right - px * 3, box.right + 12);
@@ -468,8 +468,12 @@ final class Showcase {
                 m.invalidateTop(true);
         }
     }
-    /** Where this game stands on this device, on a label at the foot of the box. It only tells. */
-    private static void drawState(Canvas c, Main m, Game g, float cx, float cy, float van, float tot, boolean kaal) {
+    /** The shelf page has no bar for messages: there the label at the foot of the box asks for the folder. */
+    private static boolean zonderMap(Main m, Game g, View host) {
+        return host instanceof Podium && !m.prefs.contains("map." + Systems.ROOT) && !m.prefs.contains("map." + g.system);
+    }
+    /** Where this game stands on this device, on a label at the foot of the box. */
+    private static void drawState(Canvas c, Main m, Game g, float cx, float cy, float van, float tot, boolean kaal, HitMap vraag) {
         boolean bezit = m.isOwned(g);
         String krap = bezit ? "" : m.storageWarning(g), tekst, prent;
         int vul = Papier.kaart, kleur = Papier.inkt;
@@ -488,7 +492,12 @@ final class Showcase {
             kleur = 0xff10142a;
         } else if (kaal)
             return; // the facts beside it name the folder
-        else {
+        else if (vraag != null) {
+            tekst = "ROM-map kiezen";
+            prent = "folder";
+            vul = Papier.GOUD;
+            kleur = 0xff10142a;
+        } else {
             tekst = "Map: " + Systems.folder(g.system) + (Systems.keep(m.prefs, g.system) ? "" : " · uitpakken");
             prent = "folder";
         }
@@ -498,6 +507,8 @@ final class Showcase {
         b = Math.min(ruimte, b);
         cx = Math.max(van + b / 2, Math.min(tot - b / 2, cx));
         Papier.etiket(c, prent, tekst, cx - b / 2, cy, 24, vul, kleur, b);
+        if (vraag != null && "folder".equals(prent))
+            vraag.map.set(cx - b / 2 - 10, cy - 22, cx + b / 2 + 10, cy + 22);
     }
     /** No game to show: heading, explanation and the one button that helps. */
     static String[] leeg(Main m) {

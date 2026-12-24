@@ -2474,7 +2474,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (pending > 0)
             return "Catalogi laden…   " + pending + " resterend";
         if (!errors.isEmpty() && errors.keySet().stream().anyMatch(copies::containsKey))
-            return "Offline lijst · verversen nodig   ·   " + rows.size();
+            return "Offline lijst · verversen nodig";
         if (!errors.isEmpty())
             return errors.size() == 1 ? "1 bron offline   ·   Details"
                                       : "Bronmeldingen (" + errors.size() + ")   ·   Details";
@@ -3579,7 +3579,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         String gestures = "Tik op een spel om de winkelpagina te openen."
                 + (!dual() && !controls.pad ? " Houd een tegel vast om favoriet aan/uit te zetten." : "")
                 + (shelf().mobile() ? "\nVeeg omhoog om verder te bladeren."
-                        : "\nVeeg opzij of gebruik L2 / R2 voor pagina's.")
+                        : controls.pad ? "\nVeeg opzij of gebruik L2 / R2 voor pagina's." : "\nVeeg opzij voor de volgende pagina.")
                 + "\nTik op Download om te starten.";
         String keys = "A   Openen / kiezen     B   Terug\n"
                 + controls.mediaLabel() + "   Zoeken (winkel) · Foto's (spel)     " + controls.favLabel() + "   Favoriet\n"
