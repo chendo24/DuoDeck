@@ -861,14 +861,17 @@ final class Library {
         refreshViews();
     }
 
+    private static boolean inWinkel(Item it) {
+        Game g = it.resolved;
+        return g != null && (g.available() || g.blue != null && !g.blue.identity.isEmpty());
+    }
     private void addItemActions(Item it) {
         if (it.rom.canDelete()) {
             rows.add(new Row(it, true, "delete_rom", "Spel verwijderen uit map",
                     "Verwijdert " + it.rom.name + " definitief (verdwijnt ook uit Cocoon)",
                     "trash", Papier.MIS));
         }
-        if (it.resolved != null && (it.resolved.available()
-                || (it.resolved.blue != null && !it.resolved.blue.identity.isEmpty()))) {
+        if (inWinkel(it)) {
             rows.add(new Row(it, true, "open_store", "Spel bekijken in winkel",
                     Systems.label(it.rom.system) + "  ·  details en screenshots", "screen", Papier.accent));
         }
@@ -1484,7 +1487,7 @@ final class Library {
         if (bd != null && !bd.emulator.isEmpty())
             blad.onder.add(new BiebBlad.Slip("pad", "Speelt in " + emulator(bd.emulator), BiebBlad.KAART));
         else if (boven && expandedId == null)
-            blad.onder.add(new BiebBlad.Slip("info", "Opties: winkelpagina, map of wissen", BiebBlad.STIL));
+            blad.onder.add(new BiebBlad.Slip("info", inWinkel(it) ? "Opties: winkelpagina, map of wissen" : "Opties: map of wissen", BiebBlad.STIL));
         blad.voet = enriching && (g == null || g.picture == null || g.picture.isEmpty()) ? new BiebBlad.Slip("search", "Poster ophalen…", BiebBlad.GOUD)
                 : new BiebBlad.Slip("check", "In je ROM-map", BiebBlad.GOED);
     }

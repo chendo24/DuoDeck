@@ -564,6 +564,9 @@ final class Downloads {
         ververs(dialog != null ? dialog.getListView() : null);
         if (m.second != null && m.second.getChildAt(0) instanceof Remote)
             ververs(((Remote) m.second.getChildAt(0)).choices);
+        Entry nu = selectedEntry(podium != null && podium.zichtbaar() ? podium.keuze() : m.option);
+        if (nu != null && !nu.active)
+            return;
         if (podium != null)
             podium.invalidate();
         m.invalidateTop(false);
@@ -820,6 +823,9 @@ final class Downloads {
         if (e == null)
             return;
         m.playSfx(SoundEngine.SELECT);
+        // when these buttons are gone the choice goes back to where their game stood
+        int plek = i;
+        while (plek > 0 && rows.get(plek).child) plek--;
         switch (r.actionId) {
             case "pause_bg":
                 if (BackgroundRunner.pauseActive(m)) {
@@ -852,7 +858,7 @@ final class Downloads {
                 vergeet(e.key);
                 expandedId = null;
                 rebuildRows();
-                syncSelection(Math.min(i, Math.max(0, rows.size() - 1)));
+                syncSelection(Math.min(plek, rows.size() - 1));
                 m.toast("Verwijderd uit lijst");
                 break;
             case "prioritize_queued":
@@ -867,14 +873,14 @@ final class Downloads {
                 expandedId = null;
                 m.toast("Download gestopt.");
                 rebuildRows();
-                syncSelection(Math.min(i, Math.max(0, rows.size() - 1)));
+                syncSelection(Math.min(plek, rows.size() - 1));
                 break;
             case "clear_queue":
                 DownloadQueue.clear(m);
                 expandedId = null;
                 m.toast("Wachtrij geleegd ✓");
                 rebuildRows();
-                syncSelection(Math.min(i, Math.max(0, rows.size() - 1)));
+                syncSelection(Math.min(plek, rows.size() - 1));
                 break;
             case "stop_transfer":
                 Transfer.Task curTask = Transfer.current;
@@ -882,7 +888,7 @@ final class Downloads {
                     curTask.cancel();
                     m.toast("Download gestopt.");
                     rebuildRows();
-                    syncSelection(Math.min(i, Math.max(0, rows.size() - 1)));
+                    syncSelection(Math.min(plek, rows.size() - 1));
                 }
                 break;
             case "resume_job":
@@ -931,14 +937,14 @@ final class Downloads {
                 m.removeQueued(e.key);
                 expandedId = null;
                 rebuildRows();
-                syncSelection(Math.min(i, Math.max(0, rows.size() - 1)));
+                syncSelection(Math.min(plek, rows.size() - 1));
                 m.toast("Uit wachtrij verwijderd");
                 break;
             case "remove_history":
                 removeHistoryEntry(e);
                 expandedId = null;
                 rebuildRows();
-                syncSelection(Math.min(i, Math.max(0, rows.size() - 1)));
+                syncSelection(Math.min(plek, rows.size() - 1));
                 m.toast("Verwijderd uit lijst");
                 break;
         }
