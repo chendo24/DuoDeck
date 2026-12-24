@@ -57,9 +57,8 @@ final class MediaLightbox {
         new MediaLightbox(m, list, startIdx, title == null ? "" : title, fallback);
     }
 
-    static boolean openForGame(Main m, Catalog.Game g) {
-        if (m == null || g == null)
-            return false;
+    /** Every picture of a game, in the order in which they lie on the table. */
+    private static List<String> beelden(Catalog.Game g) {
         List<String> gallery = new ArrayList<>();
         if (g.blue != null && g.blue.details != null && !g.blue.details.screenshots.isEmpty())
             gallery.addAll(g.blue.details.screenshots);
@@ -70,9 +69,21 @@ final class MediaLightbox {
         }
         if (g.picture != null && !g.picture.isEmpty() && !gallery.contains(g.picture))
             gallery.add(0, g.picture);
-        Bitmap direct = Media.get(g);
-        if (gallery.isEmpty() && direct == null)
+        return gallery;
+    }
+    /** How many pictures there are; a cover alone does not count as an album. */
+    static int aantal(Catalog.Game g) {
+        return g == null || g.blue == null || g.blue.details == null || g.blue.details.screenshots.isEmpty() ? 0 : beelden(g).size();
+    }
+    static boolean openForGame(Main m, Catalog.Game g) {
+        if (m == null || g == null)
             return false;
+        List<String> gallery = beelden(g);
+        Bitmap direct = Media.get(g);
+        if (gallery.isEmpty() && direct == null) {
+            m.toast("Geen afbeeldingen beschikbaar voor dit spel.");
+            return false;
+        }
         Bitmap fb = gallery.isEmpty() || (g.picture != null && g.picture.equals(gallery.get(0))) ? direct : null;
         m.playSfx(SoundEngine.OPEN);
         open(m, gallery, 0, displayTitle(g), fb);
