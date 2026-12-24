@@ -364,7 +364,7 @@ final class Schrift {
             return t / 200 % 2 == 0 ? "kr_cheer" : "kr_jump";
         }
         long q = t % 3600;
-        Motion.straks(host, q < 160 ? 160 - q : 3600 - q);
+        Motion.stap(host, q < 160 ? 160 - q : 3600 - q);
         return q < 160 ? "kr_blink" : blij ? "kr_cheer" : "kr_idle";
     }
     /** Title cut out in ink, for a heading that is a real TextView. */

@@ -81,7 +81,7 @@ final class Zijblad extends View {
         if (kaart.left - kx > k * .4f) {
             Papier.krabbel(c, pose, kx, ly, k, false);
             if (leef && isShown())
-                Motion.straks(this, bezig ? 120 : nu % 3700 < 150 ? 150 - nu % 3700 : 3700 - nu % 3700);
+                Motion.stap(this, bezig ? 120 : nu % 3700 < 150 ? 150 - nu % 3700 : 3700 - nu % 3700);
         }
 
         // where you are

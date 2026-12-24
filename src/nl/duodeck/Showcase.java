@@ -181,12 +181,12 @@ final class Showcase {
         Papier.balk(c, b, onbekend ? -1 : Math.max(2, pct) / 100f, Papier.accent);
         long nu = android.os.SystemClock.uptimeMillis();
         boolean loop = Motion.enabled();
-        float heen = onbekend ? loop ? nu % 2600 / 2600f : .4f : pct / 100f;
+        float heen = onbekend ? loop ? nu / 90 % 29 / 29f : .4f : pct / 100f;
         Papier.krabbel(c, loop && nu / 130 % 2 == 0 ? "runa" : "runb", left + 12 + heen * (w - 24), top + px, 16 * px, false);
         if (loop) {
             View v = gastheer(m);
             if (v != null)
-                Motion.straks(v, onbekend ? 33 : 130);
+                Motion.straks(v, onbekend ? 90 : 130);
         }
         if (hits != null)
             hits.download.set(left - 4, 0, left + w + 4, top + 29);

@@ -90,7 +90,7 @@ final class BiebRij extends View {
         long straks = tekenaar.teken(c, getWidth() / eenheid, getHeight() / eenheid, hot());
         c.restore();
         if (straks > 0 && Motion.enabled())
-            Motion.straks(this, straks);
+            Motion.stap(this, straks);
     }
     @Override
     public boolean onTouchEvent(MotionEvent e) {
@@ -294,6 +294,7 @@ final class BiebRij extends View {
                 tekst = Scene.mix(Papier.MIS, 0xffffffff, .35f);
             RectF in = Papier.knop(c, r, 9, vul, 3, aan ? .55f : 0);
             if (aan && hoofd) {
+                Motion.sier(v, 110);
                 RectF k = new RectF(in);
                 k.inset(px * 1.5f, px * 1.5f);
                 Papier.kniplijn(c, k, tekst, fase());
@@ -314,7 +315,7 @@ final class BiebRij extends View {
                 Scene.text(c, label, x, cy - 9, 16, rand - x, tekst, Scene.black, false);
                 Scene.text(c, uitleg, x, cy + 9, 14, rand - x, bij, Scene.body, false);
             }
-            return aan && hoofd ? 110 : 0;
+            return 0;
         };
         return v;
     }

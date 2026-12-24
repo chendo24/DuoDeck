@@ -377,7 +377,7 @@ final class Spelblad {
                 if (volgende <= 16)
                     postInvalidateOnAnimation();
                 else
-                    Motion.straks(this, volgende);
+                    Motion.stap(this, volgende);
         }
         /** Clouds and stars; kant = the side that is needed for words: 1 right, -1 left. */
         private void lucht(Canvas c, float w, float ly, float px, int kant) {

@@ -1410,7 +1410,7 @@ final class Downloads {
             straks = pagina(c, new RectF(0, 0, w, h), e, host, true, hits);
         Showcase.drawTopBar(c, m, w, TITLE, null, hits);
         if (straks > 0 && host != null && Motion.enabled())
-            Motion.straks(host, straks);
+            Motion.stap(host, straks);
     }
     private long pagina(Canvas c, RectF v, Entry e, View host, boolean boven, Showcase.HitMap hits) {
         Beeld b = vulBlad(e);
