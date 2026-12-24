@@ -6,8 +6,8 @@ import android.view.*;
 import android.widget.*;
 
 /**
- * The page beside the list on a device with one screen: left of it when the screen lies down, above it
- * when it stands. The list page keeps its own view and only makes room.
+ * The page beside the list on a device with one screen: the left half of the notebook when the screen lies
+ * down, above the list when it stands. The list page keeps its own view and only makes room.
  */
 final class BiebPodium extends View {
     interface Maker {
@@ -25,6 +25,8 @@ final class BiebPodium extends View {
     private Insets rand = Insets.NONE;
     private SoloPage lijst;
     private boolean liggend = true, sleept;
+    /** Height of the labels along the top edge: the name of the page and the free space. */
+    float balk;
     private float downX, downY, vorigX;
 
     /** Keeps such a page beside every list page this dialog gets, also after a screen comes or goes. */
@@ -66,16 +68,17 @@ final class BiebPodium extends View {
         setSoundEffectsEnabled(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         setOnApplyWindowInsetsListener((v, in) -> {
-            rand = DeckView.safe(in, !m.controls.pad);
+            Insets nu = DeckView.safe(in, !m.controls.pad);
+            if (!nu.equals(rand)) {
+                rand = nu;
+                vloer.post(this::schik);
+            }
             invalidate();
             return in;
         });
     }
-    /** Room for this page: width when the screen lies down, height when it stands, 0 when there is none. */
-    static int ruimte(int w, int h, float dp) {
-        if (w > h)
-            return w < 560 * dp || h < 300 * dp ? 0
-                    : Math.round(Math.max(w * .30f, Math.min(w * .37f, w - h / 1.035f)));
+    /** Height of this page on a screen that stands, 0 when there is no room for it. */
+    static int hoogte(int w, int h, float dp) {
         return w < 320 * dp || h < 620 * dp ? 0 : Math.round(Math.max(210 * dp, Math.min(340 * dp, h * .295f)));
     }
     private void schik() {
@@ -90,21 +93,25 @@ final class BiebPodium extends View {
         int h = vloer.getHeight() > 0 ? vloer.getHeight() : m.primary.getHeight();
         if (w < 1 || h < 1)
             return;
-        int maat = ruimte(w, h, getResources().getDisplayMetrics().density);
+        float dp = getResources().getDisplayMetrics().density;
         liggend = w > h;
+        // lying down this page takes the place of the left page, up to the same fold
+        int maat = !liggend ? hoogte(w, h, dp) : w < 560 * dp || h < 300 * dp ? 0
+                : rand.left + Summary.maat(m, w - rand.left - rand.right, h - rand.top - rand.bottom, true);
+        int boven = liggend ? 0 : maat;
+        balk = liggend ? 27 : 0;
         FrameLayout.LayoutParams naast = (FrameLayout.LayoutParams) p.getLayoutParams();
-        int links = liggend ? maat : 0, boven = liggend ? 0 : maat;
-        if (naast.leftMargin != links || naast.topMargin != boven) {
-            naast.leftMargin = links;
+        if (naast.topMargin != boven) {
             naast.topMargin = boven;
             p.setLayoutParams(naast);
         }
+        if (p.uitleg != null)
+            p.uitleg.setVisibility(liggend && maat > 0 ? GONE : VISIBLE);
         SoloPage bij = p;
         // this page already stays clear of the camera on the edge that the two share
         p.setOnApplyWindowInsetsListener((v, in) -> {
             Insets s = DeckView.safe(in, !m.controls.pad);
-            boolean samen = getParent() == vloer;
-            bij.setPadding(samen && liggend ? 0 : s.left, samen && !liggend ? 0 : s.top, s.right, s.bottom);
+            bij.setPadding(s.left, getParent() == vloer && !liggend ? 0 : s.top, s.right, s.bottom);
             return in;
         });
         if (maat == 0) {
@@ -113,7 +120,7 @@ final class BiebPodium extends View {
         } else {
             FrameLayout.LayoutParams hier = new FrameLayout.LayoutParams(liggend ? maat : -1, liggend ? -1 : maat);
             if (getParent() == null)
-                vloer.addView(this, 0, hier);
+                vloer.addView(this, hier);
             else
                 setLayoutParams(hier);
         }
@@ -149,6 +156,15 @@ final class BiebPodium extends View {
         Papier.vel(c, 0, 0, w, h);
         RectF v = new RectF(liggend ? rand.left / s : 0, liggend ? 0 : rand.top / s, w, h);
         long straks = maker.teken(c, v, this, hits);
+        if (balk > 0) {
+            // the left page tells where you are, like the upper screen of a dual device
+            String naam = Zijblad.titel(m.currentTitle)[0], vrij = m.freeSpaceLabel();
+            float x = v.left + Papier.px(c) * 16, cy = 17, rechts = w - 8;
+            x += Papier.etiket(c, "Downloads".equals(naam) ? "download" : "tas", naam, x, cy, 20, Papier.strook, Papier.strookTekst, w - x - 8) + 8;
+            float b = Papier.etiketBreed(null, vrij, 20);
+            if (!vrij.isEmpty() && x + b <= rechts)
+                Papier.etiket(c, null, vrij, rechts - b, cy, 20, Papier.kaart, Papier.inkt2, b);
+        }
         // the edge of this page lies on top of the list page
         float px = Papier.px(c);
         if (liggend)

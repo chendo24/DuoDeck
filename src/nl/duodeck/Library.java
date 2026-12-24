@@ -1517,12 +1517,13 @@ final class Library {
             Item it = gekozen(n);
             if (it != null) {
                 vulBlad(it, false);
+                blad.balk = podium == null ? 0 : podium.balk;
                 blad.teken(c, m, v, host, false, hits);
                 return 0;
             }
             float px = Papier.px(c);
             Papier.spiraal(c, v.left, v.top, v.bottom, px * 8);
-            return overzicht(c, new RectF(v.left + px * 16, v.top + 12, v.right - px * 5, v.bottom - 12), n, false);
+            return overzicht(c, new RectF(v.left + px * 16, v.top + 12 + (podium == null ? 0 : podium.balk), v.right - px * 5, v.bottom - 12), n, false);
         }
     }
 

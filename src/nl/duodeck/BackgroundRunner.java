@@ -547,6 +547,8 @@ final class BackgroundRunner {
                         active = cur;
                         startingKey = "";
                     }
+                    Downloads.bewaar(app);
+                    Downloads.vergeet(cur.entry.key);
                     refreshNotification(app);
                     notifyUi();
                     try {

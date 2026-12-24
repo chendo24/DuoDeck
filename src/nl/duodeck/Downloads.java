@@ -4,6 +4,7 @@ import static nl.duodeck.Scene.*;
 
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.*;
 import android.os.SystemClock;
 import android.view.*;
@@ -39,6 +40,8 @@ final class Downloads {
         Game resolved;
         /** Why this download broke off, or empty. */
         String fout = "";
+        /** A task at TorBox that came to a halt; it is still the active one. */
+        boolean stuk;
 
         Entry(String id, String title, String system, String file, String path, String key,
                 long size, long time, boolean active, boolean queued, boolean paused, long pausedBytes,
@@ -86,27 +89,62 @@ final class Downloads {
         }
     }
 
-    /** A download that broke off. Kept until it is tried again or taken off the list; not saved. */
+    /** A download that broke off. Kept until it is tried again or taken off the list, also after a restart. */
     private static final class Mislukt {
         final DownloadQueue.Entry opdracht;
         final String reden;
-        final long tijd = System.currentTimeMillis();
-        Mislukt(DownloadQueue.Entry opdracht, String reden) {
+        final long tijd;
+        Mislukt(DownloadQueue.Entry opdracht, String reden, long tijd) {
             this.opdracht = opdracht;
             this.reden = reden == null || reden.isEmpty() ? "Download mislukt." : reden;
+            this.tijd = tijd;
         }
     }
+    private static final String MISLUKT = "misluktList";
     private static final List<Mislukt> mislukt = new ArrayList<>();
+    private static SharedPreferences bewaard;
+    /** Reads the list of last time once; after that every change is written back. */
+    static void bewaar(Context c) {
+        synchronized (mislukt) {
+            if (bewaard != null)
+                return;
+            bewaard = Transfer.prefs(c);
+            try {
+                JSONArray a = new JSONArray(bewaard.getString(MISLUKT, "[]"));
+                for (int i = 0; i < a.length() && mislukt.size() < 5; i++) {
+                    JSONObject o = a.getJSONObject(i);
+                    mislukt.add(new Mislukt(DownloadQueue.Entry.fromJson(o.getJSONObject("opdracht")), o.optString("reden"), o.optLong("tijd")));
+                }
+            } catch (JSONException ignored) {
+            }
+        }
+    }
+    private static void schrijf() {
+        if (bewaard == null)
+            return;
+        JSONArray a = new JSONArray();
+        try {
+            for (Mislukt x : mislukt)
+                a.put(new JSONObject().put("opdracht", x.opdracht.toJson()).put("reden", x.reden).put("tijd", x.tijd));
+        } catch (JSONException ignored) {
+        }
+        if (a.length() == 0)
+            bewaard.edit().remove(MISLUKT).apply();
+        else
+            bewaard.edit().putString(MISLUKT, a.toString()).apply();
+    }
     static void mislukt(DownloadQueue.Entry e, String reden) {
         synchronized (mislukt) {
             mislukt.removeIf(x -> x.opdracht.key.equals(e.key));
-            mislukt.add(0, new Mislukt(e, reden));
+            mislukt.add(0, new Mislukt(e, reden, System.currentTimeMillis()));
             while (mislukt.size() > 5) mislukt.remove(mislukt.size() - 1);
+            schrijf();
         }
     }
     static void vergeet(String key) {
         synchronized (mislukt) {
-            mislukt.removeIf(x -> key == null || x.opdracht.key.equals(key));
+            if (mislukt.removeIf(x -> key == null || x.opdracht.key.equals(key)))
+                schrijf();
         }
     }
     private static List<Mislukt> misluktNu() {
@@ -202,13 +240,21 @@ final class Downloads {
         Transfer.Task t = Transfer.current;
         if (t != null)
             return false;
-        if (m.job == null || m.job.ready != null || m.job.retry)
+        if (m.job == null || m.job.ready != null || taakMislukt(m.job))
             return false;
         return activeProgressPct() <= 1;
+    }
+    /** A task at TorBox that stands still with a reason, instead of waiting for its next look or for you. */
+    static boolean taakMislukt(Main.Job j) {
+        String s = j == null || j.status == null ? "" : j.status.trim();
+        if (s.isEmpty() || j.running || j.ref == null && !j.retry || s.endsWith("…") || s.matches("(?s).*\\d\\s*%"))
+            return false;
+        return !s.equals("Bestand gereed") && !s.equals("Kies één bestand") && !s.equals("Klaar om opnieuw op te slaan");
     }
 
     Downloads(Main owner) {
         m = owner;
+        bewaar(m);
     }
 
     static void open(Main m) {
@@ -291,15 +337,20 @@ final class Downloads {
             Entry e = new Entry("active", j.title, j.system, file,
                     Systems.path(m.prefs, j.system), j.key, sz, System.currentTimeMillis(),
                     true, false, false, 0L, 0, -1, "TorBox");
+            e.stuk = t == null && taakMislukt(j);
             e.resolved = j.game != null ? j.game : resolveGame(j.key, j.title, j.system);
             if (e.resolved != null)
                 Media.load(m, e.resolved);
             entries.add(e);
         }
         List<DownloadQueue.Entry> qList = DownloadQueue.all(m);
+        String gelukt = m.prefs.getString("historyList", "[]");
         for (Mislukt x : misluktNu()) {
             DownloadQueue.Entry q = x.opdracht;
-            if (BackgroundRunner.isActiveKey(q.key) || DownloadQueue.indexOf(m, q.key) >= 0) {
+            // on its way again: the next try decides whether the message stays
+            if (BackgroundRunner.isActiveKey(q.key) || DownloadQueue.indexOf(m, q.key) >= 0 || m.job != null && q.key.equals(m.job.key))
+                continue;
+            if (laterGelukt(gelukt, q.key, x.tijd)) {
                 vergeet(q.key);
                 continue;
             }
@@ -373,6 +424,19 @@ final class Downloads {
         }
     }
 
+    private static boolean laterGelukt(String lijst, String key, long sinds) {
+        try {
+            JSONArray a = new JSONArray(lijst);
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o != null && !key.isEmpty() && key.equals(o.optString("key")) && o.optLong("time") > sinds)
+                    return true;
+            }
+        } catch (JSONException ignored) {
+        }
+        return false;
+    }
+
     private void rebuildRows() {
         loadEntries();
         rows.clear();
@@ -433,7 +497,8 @@ final class Downloads {
         sb.append(bg != null
                 ? "B1:" + bg.entry.id + ":" + bg.methodBadge + ":" + bg.fileName + ":" + bg.totalBytes + ":" + bg.sourceUsed
                 : "B0");
-        sb.append('|').append(m.job != null ? "J1:" + (m.job.ready != null) + ":" + m.job.running : "J0");
+        sb.append('|').append(m.job != null ? "J1:" + (m.job.ready != null) + ":" + m.job.running + ":" + (m.job.ref != null)
+                + (taakMislukt(m.job) ? m.job.status : "") : "J0");
         sb.append('|').append(Transfer.current != null ? "T1" : "T0");
         sb.append('|').append(expandedId == null ? "" : expandedId);
         List<DownloadQueue.Entry> ql = DownloadQueue.all(m);
@@ -959,7 +1024,7 @@ final class Downloads {
                 b.kop = j.status == null ? "Voorbereiden…" : j.status;
                 b.groot = maat(j.expectedBytes);
                 b.bron = helpers(j.seeds, j.peers, j.torboxSpeed);
-                if (j.retry) {
+                if (e.stuk) {
                     b.stand = BiebBaan.VALT;
                     b.slip = BiebBlad.MIS;
                     b.prent = "info";
@@ -998,7 +1063,7 @@ final class Downloads {
         return b;
     }
     private int stand(Entry e) {
-        return !e.fout.isEmpty() ? BiebBaan.VALT : e.active ? BiebBaan.RENT : e.paused ? BiebBaan.SLAAPT : e.queued ? BiebBaan.WACHT : BiebBaan.KLAAR;
+        return !e.fout.isEmpty() || e.stuk ? BiebBaan.VALT : e.active ? BiebBaan.RENT : e.paused ? BiebBaan.SLAAPT : e.queued ? BiebBaan.WACHT : BiebBaan.KLAAR;
     }
 
     private boolean samen(boolean duo) {
@@ -1028,7 +1093,7 @@ final class Downloads {
                     uitleg(r, onCompanion), soort(r.actionId));
         } else if (r.entry == null)
             v = leegrij(ctx, r, onCompanion);
-        else if (r.entry.active)
+        else if (r.entry.active && !r.entry.stuk)
             v = loopbaan(ctx, r, hot, onCompanion);
         else
             v = briefje(ctx, i, hot, onCompanion);
@@ -1052,7 +1117,7 @@ final class Downloads {
     }
     private static int soort(String actie) {
         switch (actie) {
-            case "resume_paused": case "resume_job": case "retry_failed":
+            case "resume_paused": case "resume_job": case "retry_failed": case "poll_job":
                 return BiebRij.HOOFD;
             case "stop_bg": case "stop_transfer": case "stop_job": case "remove_queued": case "remove_history": case "remove_failed":
             case "clear_queue": case "clear_history":
@@ -1092,25 +1157,28 @@ final class Downloads {
                 Doos.teken(c, e.resolved, Media.get(e.resolved), k.left + 45, k.bottom - 8, 62, k.height() - 18, Doos.DRAAI, Doos.KANTEL, 1, false);
             float x = k.left + 88, rand = k.right - 14;
             int tekst = Papier.rijTekst(aan), bij = Papier.rijTekst2(aan);
+            // the page beside or above runs the same race already
             if (aan && samen) {
-                float vrij = rand - BiebRij.knop(c, open ? "Sluiten" : "Opties", rand, k.top + 23, toetsen) - 10;
-                BiebRij.kopregel(c, r.label, x, k.top + 26, vrij - x, tekst);
-                return BiebBaan.teken(c, new RectF(x, k.top + 48, rand, k.bottom - 11), 18, b.deel, b.stand, false, true);
+                float vrij = rand - BiebRij.knop(c, open ? "Sluiten" : "Opties", rand, k.centerY(), toetsen) - 10;
+                BiebRij.kopregel(c, r.label, x, k.centerY(), vrij - x, tekst);
+                return 0;
+            }
+            Entry nu = open && samen ? selectedEntry(m.option) : null;
+            if (nu != null && nu.id.equals(e.id)) {
+                BiebRij.hoek(c, rand - 5, k.centerY(), true, bij);
+                BiebRij.kopregel(c, r.label, x, k.centerY(), rand - 22 - x, tekst);
+                return 0;
             }
             String proc = b.procent() ? activeProgressPct() + "%" : "";
             BiebRij.hoek(c, rand - 5, k.top + 21, open, bij);
             float vrij = rand - 22;
-            if (open && samen) {
-                BiebRij.kopregel(c, r.label, x, k.top + 26, vrij - x, tekst);
-                return BiebBaan.teken(c, new RectF(x, k.top + 48, rand, k.bottom - 11), 18, b.deel, b.stand, false);
-            }
             if (!proc.isEmpty())
                 vrij -= BiebRij.rechts(c, proc, vrij, k.top + 21, 27, tekst, display) + 10;
             float tb = Math.min(vrij - x, BiebRij.breed(r.label, 18, black));
             if (!e.methodBadge.isEmpty()) {
                 float eb = Papier.etiketBreed(null, e.methodBadge, 18);
-                if (tb + eb + 10 > vrij - x)
-                    tb = Math.max(80, vrij - x - eb - 10);
+                if (tb + eb + 10 > vrij - x && vrij - x - eb - 10 > 150)
+                    tb = vrij - x - eb - 10;
                 if (tb + eb + 9 <= vrij - x)
                     Papier.etiket(c, null, e.methodBadge, x + tb + 8, k.top + 20, 18, aan ? Papier.strook : Papier.papier, tekst, eb);
             }
@@ -1135,7 +1203,7 @@ final class Downloads {
         String naam = groep == 1 ? "Mislukt" : groep == 2 ? "Wachtrij" : "Klaar", telling = "" + tel;
         float kop = eerste ? 34 : 0;
         Beeld b = beeld(e);
-        String sub = groep == 1 ? e.fout : groep == 2 ? plak(b.stand == BiebBaan.SLAAPT || "wifi".equals(b.prent) ? b.kop : "", b.groot, e.methodBadge)
+        String sub = groep == 1 ? b.groot : groep == 2 ? plak(b.stand == BiebBaan.SLAAPT || "wifi".equals(b.prent) ? b.kop : "", b.groot, e.methodBadge)
                 : plak(b.groot, e.methodBadge, e.path);
         BiebRij v = new BiebRij(ctx, kop + 64, duo, hot, r.toString());
         v.tekenaar = (c, w, h, aan) -> {
@@ -1183,7 +1251,7 @@ final class Downloads {
         return v;
     }
     private static int groep(Entry e) {
-        return e.active ? 0 : !e.fout.isEmpty() ? 1 : e.queued ? 2 : 3;
+        return e.active && !e.stuk ? 0 : !e.fout.isEmpty() || e.stuk ? 1 : e.queued ? 2 : 3;
     }
 
     /** Fills the pop-up page with everything known about this download. */
@@ -1203,7 +1271,11 @@ final class Downloads {
             blad.feit(null, bron, BiebBlad.STIL);
         if (!b.procent())
             blad.feit(null, e.size > 0 ? maat(e.size) : "", BiebBlad.KAART);
-        blad.feit("link", b.bron, BiebBlad.KAART);
+        // who shares it stands below the amount, where the speed of a direct download stands
+        if (b.snel.isEmpty() && b.procent())
+            b.snel = b.bron;
+        else
+            blad.feit("link", b.bron, BiebBlad.KAART);
         if (e.active && m.links.slots != null && Transfer.current == null && bg == null)
             blad.feit(null, m.links.slots.free() + " van " + m.links.slots.total + " plekken vrij", BiebBlad.KAART);
         if (g != null) {
@@ -1286,6 +1358,7 @@ final class Downloads {
         float rij = boven ? 76 : breed ? 54 : Math.max(54, Math.min(62, v.height() * .13f)), onder = rij + (breed || !telt ? 10 : 10 + groot * 1.1f);
         RectF boek = new RectF(v.left, v.top, v.right, v.bottom - onder);
         blad.staart = onder;
+        blad.balk = boven || podium == null ? 0 : podium.balk;
         if (breed && telt) {
             float mh = groot * 1.08f;
             blad.middenHoog = mh + 10;
@@ -1360,7 +1433,7 @@ final class Downloads {
                 return pagina(c, v, e, host, false, hits);
             float px = Papier.px(c);
             Papier.spiraal(c, v.left, v.top, v.bottom, px * 8);
-            return overzicht(c, new RectF(v.left + px * 16, v.top + 12, v.right - px * 5, v.bottom - 10), false);
+            return overzicht(c, new RectF(v.left + px * 16, v.top + 12 + (podium == null ? 0 : podium.balk), v.right - px * 5, v.bottom - 10), false);
         }
     }
 }

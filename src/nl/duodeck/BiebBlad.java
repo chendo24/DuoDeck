@@ -44,6 +44,8 @@ final class BiebBlad {
     float middenHoog;
     /** How far the binding runs on below this page. */
     float staart;
+    /** Room for labels along the top edge that the caller draws. */
+    float balk;
 
     void leeg(Catalog.Game g, String naam) {
         spel = g;
@@ -78,7 +80,7 @@ final class BiebBlad {
         Papier.spiraal(c, v.left, v.top, v.bottom + staart, rug);
         float x = boven ? v.left + Showcase.KANT : v.left + rug + px * 8;
         float breedte = (breed ? v.left + v.width() * (boven ? .475f : .50f) : v.right - px * 5) - x;
-        float y = v.top + (boven ? 46 : 10), fh = boven ? 22 : 20, gat = 5;
+        float y = v.top + (boven ? 46 : 10 + balk), fh = boven ? 22 : 20, gat = 5;
         float in = Motion.enabled() ? Math.min(1, toneel.leeftijd() / 260f) : 1;
         boolean plaat = !fotos.isEmpty() && boven;
         float groot = boven ? plaat || midden != null ? 33 : 38 : breed ? 25 : 27, klein = boven ? 20 : 16;
