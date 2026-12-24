@@ -1380,7 +1380,10 @@ final class Downloads {
                 maat = Math.max(13, Math.min(maat, (r.height() - 6) / 2.7f));
             while (fout && maat > 13 && BiebRij.breed(b.groot, maat, body) > ruim) maat -= .5f;
             boolean lang = fout && BiebRij.breed(b.groot, maat, body) > ruim;
-            BiebRij.regels(c, b.groot, x, cy, r.right - x, maat, lang ? 3 : 2, Papier.inkt, fout ? body : bold);
+            boolean drie = lang && r.height() > 46;
+            if (drie)
+                maat = Math.min(maat, (r.height() - 5) / 3.75f);
+            BiebRij.regels(c, b.groot, x, cy, r.right - x, maat, drie ? 3 : 2, Papier.inkt, fout ? body : bold);
         } else {
             text(c, b.groot, x, cy - maat * .56f, maat, r.right - x, Papier.inkt, bold, false);
             text(c, b.snel, x, cy + maat * .62f, maat, r.right - x, Papier.inkt2, body, false);
@@ -1410,12 +1413,16 @@ final class Downloads {
         boolean breed = v.width() > v.height() * 1.15f;
         float px = Papier.px(c), groot = boven ? 46 : breed ? 32 : 36;
         boolean telt = b.procent() || b.stand == BiebBaan.VALT;
-        float rij = boven ? 76 : breed ? 54 : Math.max(54, Math.min(62, v.height() * .13f)), onder = rij + (breed || !telt ? 10 : 10 + groot * 1.1f);
+        // a long reason needs three lines
+        float over = breed ? v.width() * .5f - (boven ? Showcase.KANT : px * 16) : v.width() - px * 20;
+        boolean lap = b.stand == BiebBaan.VALT && BiebRij.breed(b.groot, 13, body) > over * 1.7f;
+        float cijfer = lap ? 52 : groot * (breed ? 1.08f : 1.05f);
+        float rij = boven ? 76 : breed ? 54 : Math.max(54, Math.min(62, v.height() * .13f)), onder = rij + (breed || !telt ? 10 : 11.5f + cijfer);
         RectF boek = new RectF(v.left, v.top, v.right, v.bottom - onder);
         blad.staart = onder;
         blad.balk = boven || podium == null ? 0 : podium.balk;
         if (breed && telt) {
-            float mh = groot * 1.08f;
+            float mh = cijfer;
             blad.middenHoog = mh + 10;
             blad.midden = (cc, vrij) -> {
                 float my = Math.min(vrij.top, vrij.bottom - mh - 5);
@@ -1431,7 +1438,7 @@ final class Downloads {
         c.drawRect(v.left + px * 9, boek.bottom, v.right, boek.bottom + px, fill(Papier.rand));
         float x = boven ? Showcase.KANT : v.left + px * 16, rand = v.right - (boven ? 16 : px * 4);
         if (!breed && telt)
-            cijfers(c, new RectF(x, boek.bottom + 6, rand, boek.bottom + 6 + groot * 1.05f), b, groot, false);
+            cijfers(c, new RectF(x, boek.bottom + 6, rand, boek.bottom + 6 + cijfer), b, groot, false);
         long straks = BiebBaan.teken(c, new RectF(x, v.bottom - rij - 4, rand, v.bottom - (boven ? 8 : 6)), boven ? 24 : 21, b.deel, b.stand, true);
         c.restore();
         return straks;
