@@ -2307,7 +2307,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         return "";
     }
     String banner() {
-        if (!notice.isEmpty())
+        if (!notice.isEmpty() && !Melding.los(this))
             return notice;
         BackgroundRunner.Active bg = BackgroundRunner.active;
         if (bg != null) {

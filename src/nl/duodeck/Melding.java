@@ -5,36 +5,52 @@ import android.graphics.*;
 import android.view.*;
 
 /**
- * A short message on the page that lies open. On one screen a page covers the shelf and the strip where
- * messages stand; with two screens the card on the other screen already tells it.
+ * A short message on one screen: on the page that lies open, because that covers the strip of the shelf
+ * where messages stand, or on the shelf itself when the words do not fit in that strip. With two screens
+ * the card on the other screen tells it.
  */
 final class Melding extends View {
     private final Main m;
+    private final boolean pagina;
     private String tekst = "";
 
-    private Melding(Main m) {
+    private Melding(Main m, boolean pagina) {
         super(m);
         this.m = m;
+        this.pagina = pagina;
         setTag("melding");
         setFocusable(false);
         setWillNotDraw(false);
         setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
     }
-    /** Puts the message on the open page, or takes it away once it is over. */
+    /** Too long for the strip of the shelf: then the whole message lies on top of it. */
+    static boolean los(Main m) {
+        DeckView v = m.primary;
+        if (m.dual() || m.notice.isEmpty() || v == null || v.scale <= 0)
+            return false;
+        // the high label of a phone has two lines, the strip of a handheld has one
+        return v.solo.scroll ? Plank.breed(m.notice, 12.5f) > (v.width - v.solo.edge * 2 - 215) * 1.8f
+                : Plank.breed(m.notice, 13) > v.blad.b - 62;
+    }
+    /** Puts the message in its place, or takes it away once it is over. */
     static void bij(Main m) {
         AlertDialog d = m.current;
-        if (d == null || !d.isShowing() || d.getWindow() == null || !(d.getWindow().getDecorView() instanceof ViewGroup))
+        if (d != null && d.isShowing())
+            bij(m, d.getWindow(), m.dual() ? "" : m.notice, true);
+        bij(m, m.getWindow(), los(m) ? m.notice : "", false);
+    }
+    private static void bij(Main m, Window venster, String nu, boolean pagina) {
+        if (venster == null || !(venster.getDecorView() instanceof ViewGroup))
             return;
-        ViewGroup vel = (ViewGroup) d.getWindow().getDecorView();
+        ViewGroup vel = (ViewGroup) venster.getDecorView();
         Melding oud = vel.findViewWithTag("melding");
-        String nu = m.dual() ? "" : m.notice;
         if (nu.isEmpty()) {
             if (oud != null)
                 vel.removeView(oud);
             return;
         }
         if (oud == null)
-            vel.addView(oud = new Melding(m), new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            vel.addView(oud = new Melding(m, pagina), new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         if (!nu.equals(oud.tekst)) {
             oud.tekst = nu;
             oud.setContentDescription(nu);
@@ -49,8 +65,14 @@ final class Melding extends View {
         if (tekst.isEmpty() || w < scherm.width() * .9f || h < scherm.height() * .8f)
             return;
         float l = w > h ? w * .37f : 0, r = w, onder = h - (w > h ? 14 : 84) * d, boven = -1;
-        SoloPage blad = SoloPage.get(m.current);
-        if (blad != null) {
+        SoloPage blad = pagina ? SoloPage.get(m.current) : null;
+        DeckView plank = m.primary;
+        if (!pagina) {
+            boolean tel = plank.solo.scroll;
+            l = tel ? 0 : plank.getPaddingLeft() + plank.blad.ox * plank.scale;
+            r = tel ? w : l + plank.blad.b * plank.scale;
+            onder = h - plank.getPaddingBottom() - (tel ? SoloGrid.DOCK : plank.height - plank.blad.dockT + 4) * plank.scale - 6 * d;
+        } else if (blad != null) {
             int[] a = new int[2], b = new int[2];
             blad.getLocationInWindow(a);
             getLocationInWindow(b);

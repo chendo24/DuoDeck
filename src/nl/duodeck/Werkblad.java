@@ -423,7 +423,7 @@ final class Werkblad {
     private void strook(Canvas c) {
         float y = onder + STROOK / 2 - 2, px = Papier.px(c), l = ox + 8, r = ox + b - 8;
         // a message lies over the counters for a few seconds, so that it can be read to the end
-        boolean meldt = !m.dual() && !m.notice.isEmpty();
+        boolean meldt = !m.dual() && !m.notice.isEmpty() && !Melding.los(m);
         int alles = meldt ? 0 : m.rows.size(), pag = meldt ? 1 : paginas();
         String tel = String.format(Locale.forLanguageTag("nl-NL"), "%,d", alles) + (alles == 1 ? " spel" : " spellen")
                 + (m.canLoadMoreBlue() ? " +" : "");

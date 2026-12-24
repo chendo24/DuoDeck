@@ -202,7 +202,7 @@ final class Showcase {
         float h = 23, cy = 25, heel = Papier.etiketBreed("info", kort, h), w = Math.min(ruimte, heel), left = right - w;
         if (heel > ruimte && !m.notice.isEmpty()) {
             // too long for one line: a note of a few lines beside the title
-            float onder = Papier.briefje(c, kort, naastTitel, cy - h / 2, right - naastTitel, 14, 3);
+            float onder = Papier.briefje(c, kort, naastTitel, cy - h / 2, right - naastTitel, 14, 6);
             if (hits != null)
                 hits.topStatus.set(naastTitel - 4, 0, right + 4, onder + 4);
             return;
