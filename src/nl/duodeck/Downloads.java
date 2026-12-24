@@ -452,6 +452,13 @@ final class Downloads {
         rows.clear();
         boolean expandedStillExists = false;
         boolean waitingWifi = BackgroundRunner.wifiOnlyEnabled(m) && !BackgroundRunner.isWifiOrUnmetered(m);
+        int queuedCount = 0, pausedCount = 0, queuedSeen = 0;
+        for (Entry e : entries)
+            if (e.queued) {
+                queuedCount++;
+                if (e.paused)
+                    pausedCount++;
+            }
         for (Entry e : entries) {
             if (e.id.equals(expandedId))
                 expandedStillExists = true;
@@ -478,6 +485,11 @@ final class Downloads {
                 else
                     addHistoryActions(e);
             }
+            if (e.queued && queuedCount > 1 && ++queuedSeen == queuedCount)
+                // the one button that empties the queue closes the group it belongs to
+                rows.add(new Row(null, false, "clear_queue_top", "Wachtrij legen   ·   " + queuedCount,
+                        pausedCount > 0 ? "Haalt alles weg wat wacht, ook wat gepauzeerd is"
+                                : "Verwijdert alle wachtende spellen uit de wachtrij", "list", Papier.GOUD));
         }
         if (!expandedStillExists)
             expandedId = null;
@@ -596,6 +608,14 @@ final class Downloads {
         return m.job != null ? m.job.status : "Voorbereiden…";
     }
 
+    /** The same button under every download, whatever its state. */
+    private Row folderRow(Entry e) {
+        return new Row(e, true, "change_folder", "ROM-map & opties",
+                Systems.path(m.prefs, e.system) + "  ·  "
+                        + (Systems.keep(m.prefs, e.system) ? "ZIP bewaren" : "ZIP uitpakken"),
+                "folder", Papier.GOUD);
+    }
+
     private void addActiveActions(Entry e) {
         BackgroundRunner.Active bg = bgOf(e);
         if (bg != null) {
@@ -611,11 +631,6 @@ final class Downloads {
             }
             rows.add(new Row(e, true, "stop_bg", "Download stoppen",
                     "Breekt de huidige download af (volgende in wachtrij start automatisch)", "trash", Papier.MIS));
-            int qn = DownloadQueue.pendingCount(m, bg.entry.id);
-            if (qn > 0) {
-                rows.add(new Row(e, true, "clear_queue", "Wachtrij legen   ·   " + qn,
-                        "Verwijdert alle wachtende spellen uit de wachtrij", "list", Papier.GOUD));
-            }
         } else {
             Main.Job j = m.job;
             Transfer.Task t = Transfer.current;
@@ -635,11 +650,10 @@ final class Downloads {
                         "Stopt de taak in DuoShop (online TorBox blijft staan)", "trash", Papier.MIS));
             }
         }
-        rows.add(new Row(e, true, "change_folder", "ROM-map wijzigen",
-                "Huidige map: " + Systems.path(m.prefs, e.system), "folder", Papier.GOUD));
+        rows.add(folderRow(e));
         if (e.resolved != null && e.resolved.available()) {
-            rows.add(new Row(e, true, "open_game", "Spelpagina openen",
-                    "Bekijk spelinfo, screenshots en uitgaven", "tas", Papier.accent));
+            rows.add(new Row(e, true, "open_game", "Spel bekijken in winkel",
+                    Systems.label(e.system), "tas", Papier.accent));
         }
     }
 
@@ -658,8 +672,7 @@ final class Downloads {
                 e.paused ? "Gepauzeerde download verwijderen" : "Uit wachtrij verwijderen",
                 e.paused ? "Verwijdert dit spel en eventuele tijdelijke data" : "Annuleert deze wachtrij-opdracht",
                 "trash", Papier.MIS));
-        rows.add(new Row(e, true, "change_folder", "ROM-map wijzigen",
-                "Huidige map: " + Systems.path(m.prefs, e.system), "folder", Papier.GOUD));
+        rows.add(folderRow(e));
         if (e.resolved != null) {
             rows.add(new Row(e, true, "open_game", "Spel bekijken in winkel",
                     Systems.label(e.system), "tas", Papier.accent));
@@ -669,8 +682,7 @@ final class Downloads {
     private void addFailedActions(Entry e) {
         rows.add(new Row(e, true, "retry_failed", "Probeer opnieuw",
                 "Zet deze download weer in de wachtrij", "refresh", Papier.GOED));
-        rows.add(new Row(e, true, "change_folder", "ROM-map wijzigen",
-                "Huidige map: " + Systems.path(m.prefs, e.system), "folder", Papier.GOUD));
+        rows.add(folderRow(e));
         if (e.resolved != null) {
             rows.add(new Row(e, true, "open_game", "Spel bekijken in winkel",
                     "Kies een andere uitgave of bron", "tas", Papier.accent));
@@ -684,10 +696,7 @@ final class Downloads {
             rows.add(new Row(e, true, "open_game", "Spel bekijken in winkel",
                     Systems.label(e.system) + (e.file.isEmpty() ? "" : "  ·  " + e.file), "tas", Papier.accent));
         }
-        rows.add(new Row(e, true, "change_folder", "ROM-map & ZIP-opties",
-                Systems.path(m.prefs, e.system) + "  ·  "
-                        + (Systems.keep(m.prefs, e.system) ? "ZIP bewaren" : "ZIP uitpakken"),
-                "folder", Papier.GOUD));
+        rows.add(folderRow(e));
         rows.add(new Row(e, true, "remove_history", "Uit lijst verwijderen",
                 "Verwijdert deze regel — je ROM-bestand blijft veilig staan", "trash", Papier.MIS));
     }
@@ -799,9 +808,18 @@ final class Downloads {
         Row r = rows.get(i);
         if ("empty".equals(r.actionId))
             return;
-        if ("manual".equals(r.actionId)) {
-            m.playSfx(SoundEngine.OPEN);
-            m.manual();
+        if ("clear_queue_top".equals(r.actionId)) {
+            m.playSfx(SoundEngine.SELECT);
+            // the choice goes to where the queue stood, not somewhere down in the finished ones
+            int begin = 0;
+            while (begin < i && (rows.get(begin).entry == null || !rows.get(begin).entry.queued)) begin++;
+            BackgroundRunner.Active activeBg = BackgroundRunner.active;
+            DownloadQueue.clearExcept(m, activeBg != null ? activeBg.entry.id : null);
+            expandedId = null;
+            m.status();
+            m.toast("Wachtrij geleegd ✓");
+            rebuildRows();
+            syncSelection(Math.min(begin, Math.max(0, rows.size() - 1)));
             return;
         }
         if ("clear_history".equals(r.actionId)) {
@@ -889,14 +907,6 @@ final class Downloads {
                 rebuildRows();
                 syncSelection(Math.min(plek, rows.size() - 1));
                 break;
-            case "clear_queue":
-                BackgroundRunner.Active activeBg = BackgroundRunner.active;
-                DownloadQueue.clearExcept(m, activeBg != null ? activeBg.entry.id : null);
-                expandedId = null;
-                m.toast("Wachtrij geleegd ✓");
-                rebuildRows();
-                syncSelection(Math.min(plek, rows.size() - 1));
-                break;
             case "stop_transfer":
                 Transfer.Task curTask = Transfer.current;
                 if (curTask != null) {
@@ -928,12 +938,7 @@ final class Downloads {
                 }
                 break;
             case "change_folder":
-                if (e.active) {
-                    m.afterFolder = () -> open(m);
-                    m.folder(e.system);
-                } else {
-                    m.platforms.details(e.system);
-                }
+                m.platforms.details(e.system);
                 break;
             case "open_game":
                 if (e.resolved != null) {
@@ -1164,7 +1169,7 @@ final class Downloads {
         return duo || m.dual() || podium != null && podium.zichtbaar();
     }
     private boolean toetsen() {
-        return m.controls.pad || m.dual();
+        return m.controls.pad;
     }
     private void podiumVers() {
         if (podium != null)
@@ -1200,7 +1205,7 @@ final class Downloads {
     private String uitleg(Row r, boolean duo) {
         if ("clear_history".equals(r.actionId))
             return "Je ROM-bestanden blijven veilig staan";
-        if ("open_game".equals(r.actionId) && samen(duo) && !r.entry.active && r.entry.fout.isEmpty())
+        if ("open_game".equals(r.actionId) && samen(duo) && r.entry.fout.isEmpty())
             return "Details, schermen en andere uitgaven";
         if ("remove_history".equals(r.actionId))
             return "Je ROM-bestand blijft veilig staan";
@@ -1218,7 +1223,7 @@ final class Downloads {
             case "resume_paused": case "resume_job": case "retry_failed": case "poll_job":
                 return BiebRij.HOOFD;
             case "stop_bg": case "stop_transfer": case "stop_job": case "remove_queued": case "remove_history": case "remove_failed":
-            case "clear_queue": case "clear_history":
+            case "clear_queue_top": case "clear_history":
                 return BiebRij.WEG;
             default:
                 return BiebRij.GEWOON;

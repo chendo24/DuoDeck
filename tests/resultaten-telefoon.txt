@@ -1,4 +1,5 @@
-﻿PASS 1  single touch display without gamepad
+﻿
+PASS 1  single touch display without gamepad
 PASS 2  BlueRoms is active as default primary source
 PASS 3  touch shelf is a native virtualised 2-column grid
 PASS 4  window renders full edge-to-edge into display cutout
@@ -6,18 +7,27 @@ PASS 5  portrait chip bar is visible with Alle spellen chip
 PASS 6  scroll updates the controller anchor
 PASS 7  long touch changes the favourite without opening a download
 PASS 8  repeat long touch restores the favourite
-PASS 9  tap opens matching game store page with detail showcase, no useless Meer button and touch back
+PASS 9  tap opens matching game store page with detail showcase and clean touch back
 PASS 10  ambient blurred cover backdrop renders cleanly
-PASS 11  back control within thumb reach
-PASS 12  portrait to landscape preserves game without download
-PASS 13  rotating back restores touch controls
-PASS 14  selection retained after rotation
-PASS 15  short portrait lists keep all six options on screen
-PASS 16  Home restores the full 2-column scrolling shelf
-PASS 17  portrait More has full touch target
-PASS 18  controller X/Y cannot fall back to Delete/Space on a scrolled menu
-PASS 19  returning to first row does not hide More
-PASS 20  controller keys preserve the typed query and its focus
-PASS 21  in-app 1-screen TorBox API-key wizard opens cleanly with FLAG_SECURE and no device-code approval
-PASS 22  no account access or downloads in phone flow
-OK 22 tests
+PASS 11  Spelgegevens renders full-screen on portrait phone without clipped popup button
+PASS 12  Sluiten button is full-width, 48dp tall and cleanly inside dialog bottom bounds (btnB=2091 dlgB=2127)
+PASS 13  back control within thumb reach
+PASS 14  portrait to landscape preserves game without download
+PASS 15  rotating back restores touch controls
+PASS 16  selection retained after rotation
+PASS 17  short portrait lists keep all six options on screen
+PASS 18  Home restores the full 2-column scrolling shelf
+PASS 19  switching Raster -> Rij leaves exactly ONE TouchShelf attached (no overlapping tiles behind list)
+PASS 20  Rij shelf stays attached with 0px scroll jump when opening Store item (pos=0 top=-123)
+PASS 21  Rij shelf preserves exact 0px scroll offset after closing Store item
+PASS 22  Raster shelf stays attached with 0px scroll jump when opening Store item (pos=0 top=-313)
+PASS 23  Raster shelf preserves exact 0px scroll offset after closing Store item
+PASS 24  switching Rij -> Raster leaves exactly ONE 2-column TouchShelf attached
+PASS 25  portrait back bar has full touch target without redundant Meer button
+PASS 26  controller X/Y cannot fall back to Delete/Space on a scrolled menu
+PASS 27  controller keys preserve the typed query and its focus
+PASS 28  Most recent search chip appears first in Portrait Search dialog
+PASS 29  in-app 1-screen TorBox API-key wizard opens cleanly with FLAG_SECURE and no device-code approval
+PASS 30  no account access or downloads in phone flow
+OK 30 tests
+

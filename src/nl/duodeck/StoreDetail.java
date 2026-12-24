@@ -50,8 +50,6 @@ final class StoreDetail extends LinearLayout {
         String dest = Systems.path(m.prefs, g.system);
         String arcKind = "7z".equals(Systems.ext(g.file)) ? "7Z" : "ZIP";
         String zip = Systems.keep(m.prefs, g.system) ? arcKind + " bewaren" : arcKind + " uitpakken";
-        // rows of the page above, and with two screens the page on the other one, tell part of it already
-        boolean kaal = m.store != null && m.store.favIndex >= 0;
         // only while something is really on its way: fetching that failed is over as well
         boolean loading = m.store != null && m.store.blueLoading && m.store.edition == g
                 && g.blue != null && !g.offline && d == null;
@@ -59,7 +57,7 @@ final class StoreDetail extends LinearLayout {
         String nextSig = night + "|" + Papier.accent + "|" + g.key() + "|" + (d != null) + "|" + loading + "|"
                 + g.language + "|" + g.file + "|" + g.author + "|" + linked + "|" + dest + "|" + zip
                 + "|" + (m.store != null ? m.store.offers.size() : 0)
-                + "|" + (m.store == null ? "" : m.store.favIndex + "," + m.store.infoIndex) + "," + m.dual() + "|"
+                + "|" + (m.store != null) + "," + m.dual() + "|"
                 + DownloadMethod.current(m.prefs)
                 + "|" + (d == null ? 0 : d.screenshots.size() + d.covers.size() * 10 + d.related.size() * 100);
         if (nextSig.equals(signature)) {
@@ -87,9 +85,14 @@ final class StoreDetail extends LinearLayout {
             LinearLayout row = strip(12);
             for (int i = 0; i < gallery.size(); i++) {
                 final int idx = i;
-                Polaroid foto = new Polaroid(gallery.get(i), i);
+                final String url = gallery.get(i);
+                Polaroid foto = new Polaroid(url, i);
                 foto.setContentDescription(galleryTitle + " " + (i + 1) + " van " + gallery.size());
-                foto.setOnClickListener(v -> lightbox(gallery, idx, galleryTitle));
+                foto.setOnClickListener(v -> {
+                    // everywhere the same pile, opened at this photo
+                    if (!MediaLightbox.openForGame(m, g, url))
+                        lightbox(gallery, idx, galleryTitle);
+                });
                 LayoutParams fp = new LayoutParams(dp(186), dp(148));
                 if (i > 0)
                     fp.leftMargin = dp(6);
@@ -97,17 +100,7 @@ final class StoreDetail extends LinearLayout {
             }
         }
 
-        // 3. Paper buttons for what is not a row above
-        if (m.store != null && !(kaal && m.store.infoIndex >= 0)) {
-            LinearLayout qa = new LinearLayout(m);
-            if (m.store.infoIndex < 0)
-                knop(qa, "info", "Spelinfo", "Alle details", () -> m.store.infoDetails());
-            if (!kaal)
-                knop(qa, "folder", "Map & opties", "ROM-map en ZIP", () -> m.store.info());
-            addSection(qa, -1, dp(62), 18);
-        }
-
-        // 4. Over dit spel
+        // 3. About this copy: only to read, what can be done stands once in the rows above
         addHeading("Over dit spel", null);
         LinearLayout specs = ui.line(true);
         specs.setBackground(new Papier.Blad(Papier.kaart, Papier.rand, dp(6), 1));
@@ -115,22 +108,23 @@ final class StoreDetail extends LinearLayout {
         int[] rowCount = {0};
         String dev = d != null && !d.developer.isEmpty() ? d.developer : g.author;
         if (!dev.isEmpty())
-            specRow(specs, rowCount, "Ontwikkelaar", dev, null);
+            specRow(specs, rowCount, "Ontwikkelaar", dev);
         if (d != null && !d.publisher.isEmpty())
-            specRow(specs, rowCount, "Uitgever", d.publisher, null);
+            specRow(specs, rowCount, "Uitgever", d.publisher);
         String rawDate = d != null && !d.date.isEmpty() ? d.date : g.blue != null ? g.blue.date : "";
         String formattedDate = BlueRoms.formatDate(rawDate);
+        // a year alone stands on the pop-up page already, just like region, score and format
         if (formattedDate.length() > 4)
-            specRow(specs, rowCount, "Uitgebracht", formattedDate, null);
+            specRow(specs, rowCount, "Uitgebracht", formattedDate);
         if (!g.language.equals("—") && !g.language.isEmpty())
-            specRow(specs, rowCount, "Talen", g.language, null);
+            specRow(specs, rowCount, "Talen", g.language);
         String release = d != null && !d.torrentName.isEmpty() ? d.torrentName
                 : (g.guide && !g.edition.isEmpty() ? g.edition : "");
         boolean singleDuplicateFile = d != null && d.files.size() == 1 && !release.isEmpty()
                 && (d.files.get(0).equalsIgnoreCase(release)
                         || OwnedRoms.stripExt(d.files.get(0)).equalsIgnoreCase(OwnedRoms.stripExt(release)));
         if (!release.isEmpty() && !singleDuplicateFile)
-            specRow(specs, rowCount, "Bestand", release, null);
+            specRow(specs, rowCount, "Bestand", release);
         if (d != null && !d.files.isEmpty()) {
             String fText;
             if (d.files.size() == 1)
@@ -145,40 +139,28 @@ final class StoreDetail extends LinearLayout {
                     sb.append("\n… en ").append(d.files.size() - 3).append(" meer");
                 fText = sb.toString();
             }
-            specRow(specs, rowCount, d.files.size() == 1 ? "Bestand" : "Bestanden", fText, null);
+            specRow(specs, rowCount, d.files.size() == 1 ? "Bestand" : "Bestanden", fText);
         } else if (!g.file.isEmpty() && !g.file.equalsIgnoreCase(release)) {
-            specRow(specs, rowCount, "Bestand", g.file, null);
+            specRow(specs, rowCount, "Bestand", g.file);
         }
-        boolean hasFolder = m.prefs.contains("map." + g.system) || m.prefs.contains("map." + Systems.ROOT);
-        if (!kaal)
-            specRow(specs, rowCount, "Opslagmap", dest + " · " + zip, () -> {
-                if (!hasFolder)
-                    m.folderGuide(() -> {
-                        if (m.store != null)
-                            m.store.show();
-                    });
-                else
-                    m.platforms.details(g.system);
-            });
+        // the row "ROM-map & opties" already names the folder
+        if (m.store == null)
+            specRow(specs, rowCount, "Opslagmap", dest + " · " + zip);
         if (d != null && !d.emulator.isEmpty() && !m.dual())
-            specRow(specs, rowCount, "Emulator-tip", d.emulator, null);
-        else if (!kaal && "7z".equals(Systems.ext(g.file)))
+            specRow(specs, rowCount, "Emulator-tip", d.emulator);
+        else if (!m.dual() && "7z".equals(Systems.ext(g.file)))
             specRow(specs, rowCount, "Archief",
                     Systems.keep(m.prefs, g.system)
                             ? "7Z-archief blijft behouden voor " + Systems.label(g.system) + "."
-                            : "7Z-archief wordt automatisch uitgepakt voor " + Systems.label(g.system) + ".",
-                    null);
+                            : "7Z-archief wordt automatisch uitgepakt voor " + Systems.label(g.system) + ".");
         String dlMethod = DownloadMethod.current(m.prefs);
-        boolean koppelen = !linked && DownloadMethod.TORBOX.equals(dlMethod);
         specRow(specs, rowCount, "Methode",
-                koppelen ? "TorBox · Nog koppelen"
-                        : DownloadMethod.TORBOX.equals(dlMethod) ? "TorBox · Gekoppeld ✓"
+                DownloadMethod.TORBOX.equals(dlMethod) ? "TorBox · " + (linked ? "Gekoppeld ✓" : "Nog niet gekoppeld")
                         : DownloadMethod.DIRECT.equals(dlMethod) ? "Direct (Turbo HTTPS)"
-                        : linked ? "Automatisch · Direct & TorBox ✓" : "Automatisch · Direct (Turbo HTTPS)",
-                koppelen ? m::account : null);
+                        : linked ? "Automatisch · Direct & TorBox ✓" : "Automatisch · Direct (Turbo HTTPS)");
         addSection(specs, -1, -2, 18);
 
-        // 5. More games, standing on a ruler
+        // 4. More games, standing on a ruler
         if (d != null && !d.related.isEmpty()) {
             boolean allSame = true;
             for (BlueRoms.Offer rel : d.related)
@@ -196,20 +178,6 @@ final class StoreDetail extends LinearLayout {
                 row.addView(spel, new LayoutParams(dp(122), dp(178)));
             }
         }
-    }
-
-    private void knop(LinearLayout rij, String prent, String titel, String regel, Runnable actie) {
-        Spelblad.Knop k = new Spelblad.Knop(m, 12 + rij.getChildCount());
-        k.tegel(prent, titel, regel, "", false);
-        k.setOnClickListener(v -> {
-            if (m.store != null) {
-                m.playSfx(SoundEngine.OPEN);
-                actie.run();
-            }
-        });
-        LayoutParams p = new LayoutParams(0, -1, 1);
-        p.leftMargin = rij.getChildCount() == 0 ? 0 : dp(10);
-        rij.addView(k, p);
     }
 
     /** A strip that scrolls sideways, as wide as the page itself. */
@@ -245,7 +213,7 @@ final class StoreDetail extends LinearLayout {
         addView(v, lp);
     }
 
-    private void specRow(LinearLayout parent, int[] count, String label, String value, Runnable tap) {
+    private void specRow(LinearLayout parent, int[] count, String label, String value) {
         if (count[0] > 0) {
             View div = new View(m);
             div.setBackgroundColor(Papier.lijn);
@@ -255,27 +223,14 @@ final class StoreDetail extends LinearLayout {
         LinearLayout row = ui.line(false);
         row.setGravity(Gravity.TOP);
         row.setPadding(0, dp(10), 0, dp(10));
-        row.setMinimumHeight(dp(tap == null ? 0 : 48));
         TextView k = ui.label(label, bold, 15, Papier.inkt2);
         k.setPadding(0, 0, dp(10), 0);
         row.addView(k, new LayoutParams(dp(108), -2));
-        TextView v = ui.label(value, bold, 16, tap == null ? Papier.inkt : Papier.accentTekst);
+        TextView v = ui.label(value, bold, 16, Papier.inkt);
         v.setLineSpacing(dp(2), 1);
         v.setMaxLines(6);
         v.setEllipsize(TextUtils.TruncateAt.END);
         row.addView(v, new LayoutParams(0, -2, 1));
-        if (tap != null) {
-            Spelblad.Prentje pijl = new Spelblad.Prentje(m);
-            pijl.zet("next");
-            row.addView(pijl, dp(18), dp(18));
-            row.setSoundEffectsEnabled(false);
-            row.setOnClickListener(x -> {
-                // with a key the page has already sounded
-                if (x.isInTouchMode())
-                    m.playSfx(SoundEngine.OPEN);
-                tap.run();
-            });
-        }
         parent.addView(row, new LayoutParams(-1, -2));
     }
 

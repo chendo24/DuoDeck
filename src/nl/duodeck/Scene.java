@@ -473,7 +473,7 @@ final class Scene {
         // the other page already tells everything about the chosen game: here only its name and the keys
         boolean elders = (hot || g == m.game() && m.focus < 0 && m.topFocus < 0)
                 && (m.dual() || m.primary != null && m.primary.solo.podium());
-        if (hot && (m.controls.pad || m.dual())) {
+        if (hot && m.controls.pad) {
             float t = h * .42f;
             rechts -= Papier.toets(c, "A", rechts - t / 2, midden, t, false) + h * .14f;
             if (elders) {
@@ -516,23 +516,37 @@ final class Scene {
         naam.draw(c);
         c.restore();
         String sz = g.bytes > 0 ? Main.size(g.bytes).replaceFirst("^[\\s·]+", "") : "";
-        String sys = !available && g.guide && m.browser.here() ? "Titellijst" : "";
+        String jaar = g.blue != null && g.blue.date != null && g.blue.date.length() >= 4 ? g.blue.date.substring(0, 4) : "";
+        String regio = g.region.equals("—") ? "" : g.region;
         float subY = kop + naam.getHeight() + px + bijH / 2, maat = Math.min(16, h * .26f), ix = textX;
-        // below a name of two lines the picture stays inside its own line, clear of the edge of the card
-        if (Papier.console(c, g.system, textX + maat * .62f, subY, naam.getLineCount() > 1 ? Math.min(bijH, maat * 1.24f) : maat * 1.24f))
-            ix += maat * 1.6f;
-        // the size is what you choose by: the name of the console gets shorter first
         TextPaint t = new TextPaint(1);
         t.setTypeface(bold);
         t.setTextSize(maat * 1.05f);
-        String rest = sys.isEmpty() ? sz : sys, regel = rest;
-        for (String naamSys : new String[] {Systems.label(g.system), shortCode(g.system)}) {
-            String q = rest.isEmpty() ? naamSys : naamSys + " · " + rest;
-            if (t.measureText(q) <= textX + textW - ix || rest.isEmpty()) {
-                regel = q;
-                break;
-            }
+        // the picture already names the console, so the line says what the picture cannot
+        // below a name of two lines the picture stays inside its own line, clear of the edge of the card
+        if (Papier.console(c, g.system, textX + maat * .62f, subY, naam.getLineCount() > 1 ? Math.min(bijH, maat * 1.24f) : maat * 1.24f))
+            ix += maat * 1.6f;
+        else {
+            String code = shortCode(g.system) + "  ";
+            text(c, code, ix, subY, maat, textX + textW - ix, bij, bold, false);
+            ix += t.measureText(code);
         }
+        String regel = "";
+        if (!available && g.guide && m.browser.here())
+            regel = "Titellijst";
+        else
+            // the size is what you choose by: the year goes first, then the region
+            for (String[] delen : new String[][] {{regio, jaar, sz}, {regio, sz}, {sz}}) {
+                StringBuilder q = new StringBuilder();
+                for (String deel : delen)
+                    if (!deel.isEmpty())
+                        q.append(q.length() == 0 ? "" : " · ").append(deel);
+                regel = q.toString();
+                if (t.measureText(regel) <= textX + textW - ix)
+                    break;
+            }
+        if (regel.isEmpty())
+            regel = !regio.isEmpty() ? regio : !jaar.isEmpty() ? jaar : Systems.label(g.system);
         text(c, regel, ix, subY, maat, textX + textW - ix, bij, bold, false);
     }
     private static final android.util.LruCache<String, android.text.StaticLayout> namen = new android.util.LruCache<>(80);

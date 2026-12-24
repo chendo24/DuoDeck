@@ -24,7 +24,7 @@ final class SoloPage extends ViewGroup {
     final ViewGroup.LayoutParams spec;
     final int index;
     final View original;
-    final Spelblad.Toetsknop back, more;
+    final Spelblad.Toetsknop back;
     /** The pop-up page of a game, or the page that explains a list. One of the two, or none on a phone. */
     final Summary summary;
     final Zijblad uitleg;
@@ -42,11 +42,8 @@ final class SoloPage extends ViewGroup {
      * pop-up page and without anything that is told there.
      */
     final boolean alleen;
-    /** Opens the pictures; only where no pop-up page carries that button. */
-    final Spelblad.Fotoknop fotos;
     int desk, high, rowHeight, gap;
     boolean compact, small, phone;
-    int nextPage = -1;
     /** Side margin of the work page, the fold, and where the bar at the foot begins. */
     int marge, vouw, balk;
     private boolean omslag;
@@ -76,6 +73,13 @@ final class SoloPage extends ViewGroup {
                     && d.getListView().getParent() instanceof ViewGroup)
                 new SoloPage(m, d, content);
         }
+        Store winkel = m.store;
+        if (winkel != null && winkel.visible() && !winkel.passend())
+            // the second screen came or went: "Spelinfo" stands as a button there and as a row here
+            m.ui.post(() -> {
+                if (winkel == m.store && winkel.visible() && !winkel.passend())
+                    winkel.show();
+            });
     }
     SoloPage(Main owner, AlertDialog d, ViewGroup container) {
         super(owner);
@@ -152,30 +156,6 @@ final class SoloPage extends ViewGroup {
                 d.cancel();
         });
         addView(back);
-        more = new Spelblad.Toetsknop(owner);
-        more.setVisibility(GONE);
-        fotos = alleen && game ? new Spelblad.Fotoknop(owner, m) : null;
-        if (fotos != null) {
-            fotos.setOnClickListener(v -> MediaLightbox.openForGame(m, m.currentGame));
-            addView(fotos);
-        }
-        more.setOnClickListener(v -> {
-            if (dialog == m.current && dialog.isShowing() && nextPage >= 0) {
-                int target = nextPage;
-                if (list.canScrollVertically(1) && list.getChildCount() == 1
-                        && list.getChildAt(0).getBottom() > list.getHeight()) {
-                    list.smoothScrollBy(Math.max(1, list.getHeight() * 4 / 5), 240);
-                    return;
-                }
-                boolean hadFocus = !list.isInTouchMode();
-                listGlide.toTop(target, list.getPaddingTop(), hadFocus ? () -> {
-                    if (dialog == m.current && dialog.isShowing() && !list.isInTouchMode()
-                            && target < list.getCount() && list.getAdapter().isEnabled(target))
-                        Sheets.selectRow(list, target);
-                } : null);
-            }
-        });
-        addView(more);
         // The heart is drawn in the corner of the pop-up page; this is the place that answers to it.
         fav = game && !alleen ? new View(owner) : null;
         if (fav != null) {
@@ -228,27 +208,8 @@ final class SoloPage extends ViewGroup {
                     wasBot = canDown;
                     SoloPage.this.invalidate();
                 }
-                if (game)
-                    return;
-                if (phone)
+                if (phone && !game)
                     SoloPage.this.invalidate();
-                boolean partial = view.getChildAt(count - 1).getBottom() > view.getHeight();
-                boolean further = start + count < total || partial;
-                boolean moved = start > 0 || view.getChildAt(0).getTop() < 0;
-                int next = further ? Math.min(total - 1, start + Math.max(1, count - (partial ? 1 : 0)))
-                        : moved ? 0 : -1;
-                if (next == nextPage)
-                    return;
-                nextPage = next;
-                // onScroll can fire inside the list's first layout, after the bar at the foot has
-                // measured its children. Apply changes on the next UI turn for real tap bounds.
-                more.post(() -> {
-                    if (dialog != m.current || nextPage != next)
-                        return;
-                    meer(next);
-                    more.setVisibility(next < 0 ? GONE : VISIBLE);
-                    more.requestLayout();
-                });
             }
         });
         knoppen();
@@ -271,19 +232,12 @@ final class SoloPage extends ViewGroup {
     String pad() {
         return m.nav.trail(m.nav.page, false).replace("   ›   ", "  ›  ");
     }
-    private void meer(int next) {
-        more.zet("", "", next == 0 ? "Naar begin" : "Meer");
-        more.zetPijl(next == 0 ? -1 : 1);
-        more.setText(next == 0 ? "↑  Begin" : "↓  Meer");
-        more.setContentDescription(next == 0 ? "Naar het begin van de lijst" : "Verder in de lijst");
-    }
     private void knoppen() {
         CharSequence naam = dialog.getButton(-2).getText();
         String action = naam.toString();
         back.setText((m.controls.pad ? "B   " : "‹   ") + action);
         back.setContentDescription(action);
         back.zet(m.controls.pad ? "" : "back", m.controls.pad ? "B" : "", action);
-        meer(nextPage);
     }
     /** The box on the pop-up page follows the finger on the ruler, on whichever screen it stands. */
     private void doosDraait() {
@@ -303,8 +257,6 @@ final class SoloPage extends ViewGroup {
                     requestLayout();
                     bovenaan();
                 });
-            if (fotos != null)
-                fotos.bij();
             vast.hoofd(s, phone && m.controls.pad && list.hasFocus() && list.getSelectedItemPosition() == 0, m.controls.pad, false);
         }
         if (uitleg != null)
@@ -325,11 +277,6 @@ final class SoloPage extends ViewGroup {
         fav.setContentDescription(starred ? "Verwijder uit favorieten" : "Bewaar als favoriet");
     }
     void profile() {
-        if (game && m.store != null && m.store.visible() && !m.store.passend()) {
-            // with a controller the heart, the folder and the information are rows; with a finger they are buttons
-            m.store.show();
-            return;
-        }
         desk = 0;
         knoppen();
         requestApplyInsets();
@@ -451,9 +398,6 @@ final class SoloPage extends ViewGroup {
     /** Puts every part in its place. All numbers are inside the safe edges of the window. */
     private void deel(int w, int h) {
         plek.clear();
-        // with a controller the heart is a row of the list, so its corner stays empty
-        if (fav != null)
-            fav.setVisibility(m.controls.pad ? GONE : VISIBLE);
         int ox = getPaddingLeft(), oy = getPaddingTop();
         boolean kop1 = kop != null && (phone || summary != null || alleen);
         if (kop != null)
@@ -484,8 +428,7 @@ final class SoloPage extends ViewGroup {
                 vast(kop, ox, oy, w, boven);
                 int t = balk + (balkH - knopH) / 2;
                 String actie = dialog.getButton(-2).getText().toString();
-                boolean m2 = more.getVisibility() != GONE;
-                int breed = Math.round(w * .30f), rest = m2 ? w - marge * 2 - breed - ui.dp(9) : w - marge * 2;
+                int rest = w - marge * 2;
                 if (!m.controls.pad && "Terug".equals(actie) && m.nav.page != null && m.nav.page.parent == null)
                     // the longest name that fits in full
                     for (String naam : new String[] {"Terug naar de winkel", "Naar de winkel", "Terug"}) {
@@ -494,7 +437,6 @@ final class SoloPage extends ViewGroup {
                             break;
                     }
                 vast(back, ox + marge, t, rest, knopH);
-                vast(more, ox + w - marge - breed, t, breed, knopH);
             }
             list.setPadding(marge, ui.dp(game ? 10 : 12), marge, ui.dp(12));
             vast(list, ox, oy + boven, w, h - boven - balkH);
@@ -520,12 +462,7 @@ final class SoloPage extends ViewGroup {
                 baanH = Math.max(laagst, Math.min(baanH, h - y - bh - ui.dp(4) - nodig));
             }
             y += baanH;
-            int fb = fotos == null ? 0 : (int) Math.ceil(fotos.wens()) + ui.dp(4);
-            if (fotos != null) {
-                vast(fotos, l + marge + terug + ui.dp(10), oy + t, fb, knopH);
-                fb += ui.dp(10);
-            }
-            baan.vrij = terug + fb + ui.dp(12);
+            baan.vrij = terug + ui.dp(12);
             baan.laag = t + knopH;
             baan.kort = small;
             vast(baan, l + marge, oy, b - marge * 2, baanH);
@@ -546,8 +483,6 @@ final class SoloPage extends ViewGroup {
         balk = oy + h - voet;
         int t = balk + (voet - knopH) / 2 + ui.dp(small ? 1 : 2);
         vast(back, l + marge, t, Math.max(terug, ui.dp(110)), knopH);
-        int mb = Math.max((int) Math.ceil(more.wens()) + ui.dp(4), ui.dp(110));
-        vast(more, l + b - marge - mb, t, mb, knopH);
         list.setPadding(marge, ui.dp(small ? 6 : 10), marge, ui.dp(10));
         vast(list, l, oy + boven, b, h - boven - voet);
     }
@@ -637,7 +572,14 @@ final class SoloPage extends ViewGroup {
             float y = balk;
             c.drawRect(l, y, r, y + px, fill(list.canScrollVertically(1) || phone ? Papier.rand : Papier.lijn));
         }
-        if (list.canScrollVertically(-1) && list.getTop() > 0)
+        if (!game) {
+            // a small arrow at the edge says that the list goes on; it is a sign, not a button
+            c.save();
+            c.translate(l, list.getTop());
+            c.clipRect(0, 0, r - l, list.getHeight());
+            Schrift.meer(c, r - l, list.getHeight(), list.canScrollVertically(-1), list.canScrollVertically(1));
+            c.restore();
+        } else if (list.canScrollVertically(-1) && list.getTop() > 0)
             c.drawRect(l, list.getTop(), r, list.getTop() + px, fill(Papier.rand));
         if (omslag) {
             float t = Spelblad.bladStand();
@@ -774,11 +716,7 @@ final class SoloPage extends ViewGroup {
         }
         if ("Kies bestand".equals(m.currentTitle) || "Kies bron".equals(m.currentTitle))
             glyphKind = "download";
-        boolean hart = game && m.store != null && i == m.store.favIndex;
-        if (hart)
-            glyphKind = m.stars.contains(m.store.base.key()) ? "liked" : "heart";
         h.glyph.zet(glyphKind);
-        h.cue.vast = hart ? m.controls.favLabel() : "";
 
         // every page has the same switch, just like the lower screen of a pair
         boolean choice = !game && (action.endsWith("   ·   Aan") || action.endsWith("   ·   Uit"));

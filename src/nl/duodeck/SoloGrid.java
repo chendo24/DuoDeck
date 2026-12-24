@@ -122,8 +122,8 @@ final class SoloGrid {
     }
     private void telefoon() {
         Main m = v.m;
+        // the logo is only the name of the shop: Home stands once, in the dock
         float eind = Math.min(122, w * .32f);
-        v.gridHit(0, 0, eind, target, "DuoShop · Naar Home", m::goHome);
         v.hasBanner = false;
         float sx = eind + 4, sw = w - edge - sx;
         if (!m.query.isEmpty()) {
@@ -164,7 +164,7 @@ final class SoloGrid {
                     m.folderGuide(null);
             });
         float y = meta(), hoog = 38, fl = w - edge - 84, tl = fl - 8 - 64;
-        if (tl - edge > 44)
+        if (tl - edge >= 92)
             v.gridHit(edge, y - 2, tl - edge - 6, hoog + 6, "Status", () -> {
                 if (!m.banner().isEmpty())
                     m.statusMenu();
@@ -174,7 +174,7 @@ final class SoloGrid {
         v.gridHit(tl + 32, y - 2, 34, hoog + 6, "Weergave: Rij", () -> m.setListView(!m.listView()));
         v.gridHit(fl, y - 2, 84 + edge, hoog + 6, "Sorteren & filteren", m::sortFilterMenu);
         if (m.rows.isEmpty())
-            v.gridHit(0, top, w, bottom - top, "BlueRoms of zoeken", m::emptyAction);
+            v.gridHit(0, top, w, bottom - top, Showcase.leeg(m)[2], m::emptyAction);
         else {
             if (phone == null || phone.columns > 0 && phone.columns != v.cols) {
                 if (phone != null && phone.getParent() instanceof ViewGroup)
@@ -245,7 +245,7 @@ final class SoloGrid {
         boolean aan = m.hasActiveSortOrFilter();
         RectF f = Papier.knop(c, new RectF(fl, my - 16, w - edge, my + 17), 7, aan ? Papier.accent : Papier.kaart, 1,
                 "Sorteren & filteren".equals(v.druk) ? 1 : 0);
-        icon(c, "menu", f.left + 17, f.centerY(), 16, aan ? Papier.opAccent : Papier.inkt);
+        icon(c, "filter", f.left + 17, f.centerY(), 16, aan ? Papier.opAccent : Papier.inkt);
         text(c, "Filter", f.left + 30, f.centerY(), 15, f.width() - 34, aan ? Papier.opAccent : Papier.inkt, black, false);
         if (m.rows.isEmpty()) {
             Werkblad b = v.blad;
@@ -256,7 +256,7 @@ final class SoloGrid {
             b.onder = bottom;
             b.rail = edge;
             b.toneel = false;
-            b.wijs = false;
+            b.wijs = b.toetsen = false;
             b.kolom = column;
             b.rij = row;
             b.cardW = cardW - 26;

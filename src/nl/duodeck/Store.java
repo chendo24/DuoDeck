@@ -19,7 +19,7 @@ final class Store {
     final Game base;
     Game selected, edition, cacheHit;
     AlertDialog dialog;
-    int pending, request, blueDetailsGen, alternatives = -1, favIndex = -1, infoIndex = -1, lastDuoSlot = 0;
+    int pending, request, blueDetailsGen, alternatives = -1, infoIndex = -1, lastDuoSlot = 0;
     boolean tried, chosen, blueLoading, sourceSearched;
     String issue = "", cache = "";
     private boolean preferDirectOffers() {
@@ -671,20 +671,11 @@ final class Store {
         availability();
         show();
     }
-    String favoriteLabel() {
-        return (m.stars.contains(base.key()) ? "In favorieten" : "Bewaar als favoriet")
-                + "\nSnelle toegang via het hartje.";
-    }
     /** Toggles favorite completely in-place — NEVER dismisses or recreates the active dialog (zero black flash!). */
     void toggleFavorite() {
         m.favorite(base);
         if (!visible())
             return;
-        if (favIndex >= 0 && favIndex < labels.size())
-            labels.set(favIndex, favoriteLabel());
-        BaseAdapter ad = SoloPage.unwrap(dialog.getListView());
-        if (ad != null)
-            ad.notifyDataSetChanged();
         SoloPage page = SoloPage.get(dialog);
         if (page != null)
             page.updateFav();
@@ -699,24 +690,19 @@ final class Store {
         actions.clear();
         action(button() + "\n" + message(), this::primary);
         alternatives = -1;
-        favIndex = -1;
         infoIndex = -1;
-        boolean pureTouchStore = !m.dual() && !m.controls.pad;
         if (chosen && !platformBlocked() && offers.size() > 1) {
             alternatives = labels.size();
             action(otherLabel(), this::alternatives);
         }
-        if (!pureTouchStore) {
-            favIndex = labels.size();
-            action(favoriteLabel(), this::toggleFavorite);
-            action("Bestand, map & opties\n" + Systems.path(m.prefs, base.system)
-                    + (Systems.keep(m.prefs, base.system) ? " · ZIP bewaren" : " · ZIP uitpakken"), this::info);
-            // the page under the hinge has a button for this; everywhere else the cursor needs a row
-            if (!m.dual() || m.swapped) {
-                infoIndex = labels.size();
-                action("Spelinfo\nBekijk details, bestanden en regio.", this::infoDetails);
-            }
+        // the page under the hinge has a button for this; everywhere else this row is the one way to it
+        if (!m.dual() || m.swapped) {
+            infoIndex = labels.size();
+            action("Spelinfo\nBekijk foto's, details en bestanden.", this::infoDetails);
         }
+        // Favourite stands once: the heart at the top right, with its own key
+        action("ROM-map & opties\n" + Systems.path(m.prefs, base.system)
+                + " · " + (Systems.keep(m.prefs, base.system) ? "ZIP bewaren" : "ZIP uitpakken"), this::info);
         dialog = m.choices(Scene.displayTitle(edition), edition, labels, Collections.emptySet(),
                 i -> actions.get(i).run(), this::show);
         android.widget.ListView lv = dialog.getListView();
@@ -732,9 +718,9 @@ final class Store {
             });
         }
     }
-    /** False when a controller came or went: the open page then has rows it no longer needs, or misses them. */
+    /** False when a screen came or went: the open page then has a row it no longer needs, or misses one. */
     boolean passend() {
-        return favIndex >= 0 == (m.dual() || m.controls.pad);
+        return infoIndex >= 0 == (!m.dual() || m.swapped);
     }
     void versions() {
         m.store = this;
@@ -755,32 +741,32 @@ final class Store {
     }
     void info() {
         m.store = this;
+        if (!(edition.guide && group.choices.size() > 1)) {
+            m.platforms.details(base.system);
+            return;
+        }
         List<String> opts = new ArrayList<>();
         List<Runnable> acts = new ArrayList<>();
         opts.add("ROM-map en ZIP\n" + Systems.path(m.prefs, base.system)
                 + " · " + (Systems.keep(m.prefs, base.system) ? "ZIP bewaren" : "ZIP uitpakken"));
         acts.add(() -> m.platforms.details(base.system));
-        if (edition.guide && group.choices.size() > 1) {
-            opts.add("Versies   ·   " + group.choices.size() + "\nRegio, taal en versies");
-            acts.add(() -> {
-                List<String> editions = new ArrayList<>();
-                for (Game v : group.choices) editions.add(v.edition + "\n" + v.file + Main.size(v.bytes));
-                m.menu("Versies", editions, i -> {
-                    edition = group.choices.get(i);
-                    explicitEdition = true;
-                    if (chosen && identified(selected) != edition) {
-                        selected = null;
-                        chosen = false;
-                        cache = "";
-                        issue = "";
-                    }
-                    show();
-                });
+        opts.add("Versies   ·   " + group.choices.size() + "\nRegio, taal en versies");
+        acts.add(() -> {
+            List<String> editions = new ArrayList<>();
+            for (Game v : group.choices) editions.add(v.edition + "\n" + v.file + Main.size(v.bytes));
+            m.menu("Versies", editions, i -> {
+                edition = group.choices.get(i);
+                explicitEdition = true;
+                if (chosen && identified(selected) != edition) {
+                    selected = null;
+                    chosen = false;
+                    cache = "";
+                    issue = "";
+                }
+                show();
             });
-        }
-        opts.add("Volledige spelgegevens\nBekijk bestandsnaam, regio, herkomst en opslagpad.");
-        acts.add(this::infoDetails);
-        m.page("Map & opties", opts, Collections.emptySet(), i -> acts.get(i).run(), this::info);
+        });
+        m.page("ROM-map & opties", opts, Collections.emptySet(), i -> acts.get(i).run(), this::info);
     }
     void infoDetails() {
         GameInfo.open(m, this);

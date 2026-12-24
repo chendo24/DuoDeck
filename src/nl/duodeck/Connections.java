@@ -151,7 +151,7 @@ final class Connections {
                             details.append("Mijn bibliotheek:  ")
                                     .append(m.libraryEnabled() ? "Zichtbaar in winkel" : "Verborgen");
                             m.confirm("TorBox-account gecontroleerd ✓", details.toString(),
-                                    "OK", m::account);
+                                    "Sluiten", m::account);
                         }
                     } finally {
                         m.nav.through = prev;

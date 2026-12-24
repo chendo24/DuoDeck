@@ -32,20 +32,16 @@ final class GameInfo {
         }
     }
 
+    /** A related game to go on with. */
     static final class QuickCard {
-        final String iconKey;
         final String title;
         final String subtitle;
-        final int accentColor;
         final BlueRoms.Offer related;
         final Runnable action;
 
-        QuickCard(String iconKey, String title, String subtitle, int accentColor,
-                BlueRoms.Offer related, Runnable action) {
-            this.iconKey = iconKey;
+        QuickCard(String title, String subtitle, BlueRoms.Offer related, Runnable action) {
             this.title = title;
             this.subtitle = subtitle;
-            this.accentColor = accentColor;
             this.related = related;
             this.action = action;
         }
@@ -61,7 +57,7 @@ final class GameInfo {
 
     AlertDialog dialog;
     int photoIndex = 0;
-    int focusZone = 0; // 0 = photo filmstrip, 1 = quick/related cards, 2 = footer (owned by Remote.buttonFocus)
+    int focusZone = 0; // 0 = photo filmstrip, 1 = related games, 2 = footer (owned by Remote.buttonFocus)
     int cardIndex = 0;
 
     // The panel on the lower screen
@@ -78,6 +74,9 @@ final class GameInfo {
     Pagina soloPageRoot;
     Hart soloFavBtn;
     MediaLightbox.Knop soloBackBtn;
+    private final List<Tegel> soloTegels = new ArrayList<>();
+    /** The related game the controller stands on; -1 while the arrows move the page. */
+    private int soloKaart = -1;
     /** The other screen showed the box and the main facts when this page was filled. */
     private boolean soloDual;
     // The upper screen
@@ -122,26 +121,11 @@ final class GameInfo {
         quickCards.clear();
         Game g = game();
         BlueRoms.Details d = details();
-        Set<String> seenUrls = new LinkedHashSet<>();
 
-        // Prioritize live gameplay screenshots first so users immediately see real game footage,
-        // followed by high-res box art covers!
-        if (d != null && !d.screenshots.isEmpty()) {
-            for (int i = 0; i < d.screenshots.size(); i++) {
-                String u = d.screenshots.get(i);
-                if (u != null && !u.isEmpty() && seenUrls.add(u))
-                    photos.add(new Photo(u, "Schermafbeelding " + (i + 1), false));
-            }
-        }
-        if (d != null && !d.covers.isEmpty()) {
-            for (int i = 0; i < d.covers.size(); i++) {
-                String u = d.covers.get(i);
-                if (u != null && !u.isEmpty() && seenUrls.add(u))
-                    photos.add(new Photo(u, i == 0 ? "Spelhoes" : "Hoes " + (i + 1), true));
-            }
-        }
-        if (g != null && g.picture != null && !g.picture.isEmpty() && seenUrls.add(g.picture)) {
-            photos.add(0, new Photo(g.picture, "Spelhoes", true));
+        // the same order as everywhere else: the front of the box, the screenshots, the other covers
+        for (String u : MediaLightbox.buildGallery(g)) {
+            boolean shot = !u.equals(g.picture) && d != null && d.screenshots.contains(u);
+            photos.add(new Photo(u, shot ? "Schermafbeelding" : photos.isEmpty() ? "Spelhoes" : "Andere hoes", !shot));
         }
 
         if (photoIndex >= photos.size())
@@ -152,41 +136,22 @@ final class GameInfo {
         for (int i = 0; i < Math.min(12, photos.size()); i++)
             haalFoto(photos.get(i).url);
 
-        // Build bottom quick-action / related-game strip (up to 3 rich interactive cards)
+        // Only real related games: photos, heart and ROM-map each have their own single place already
         if (d != null && !d.related.isEmpty()) {
             for (int i = 0; i < Math.min(3, d.related.size()); i++) {
                 final BlueRoms.Offer rel = d.related.get(i);
                 if (rel.cover != null && !rel.cover.isEmpty() && Media.getUrl(rel.cover) == null)
                     Media.loadUrl(m, rel.cover, this::onImageLoaded);
-                quickCards.add(new QuickCard("sys:" + rel.system,
-                        Scene.displayTitle(rel.game()),
-                        bij(rel), systemColor(rel.system), rel, () -> {
+                quickCards.add(new QuickCard(Scene.displayTitle(rel.game()), bij(rel), rel, () -> {
                     m.playSfx(SoundEngine.OPEN);
                     new Store(m, Store.singleGroup(rel.game())).open();
                 }));
             }
         }
-        if (quickCards.isEmpty()) {
-            // with photos on the page a tap or A already opens them
-            if (photos.isEmpty() && g != null && Media.get(g) != null) {
-                quickCards.add(new QuickCard("photo", "Volledig scherm",
-                        m.controls.mediaLabel() + " · Hoes groot",
-                        Papier.accent, null, this::openLightbox));
-            }
-            boolean starred = m.stars.contains(store.base.key());
-            quickCards.add(new QuickCard(starred ? "liked" : "heart",
-                    starred ? "In favorieten" : "Favoriet",
-                    m.controls.favLabel() + (starred ? " · Bewaard ♥" : " · Bewaar spel"),
-                    Papier.accent, null, this::toggleFavorite));
-            quickCards.add(new QuickCard("folder", "ROM-map & ZIP",
-                    Systems.folder(store.base.system),
-                    Papier.GOUD, null, () -> {
-                m.playSfx(SoundEngine.OPEN);
-                m.platforms.details(store.base.system);
-            }));
-        }
         if (cardIndex >= quickCards.size())
             cardIndex = Math.max(0, quickCards.size() - 1);
+        if (quickCards.isEmpty() && focusZone == 1)
+            focusZone = 0;
         if (photos.isEmpty() && focusZone == 0 && !quickCards.isEmpty())
             focusZone = 1;
     }
@@ -235,6 +200,8 @@ final class GameInfo {
         for (View v : duoQuickViews)
             v.invalidate();
         for (View v : soloShotViews)
+            v.invalidate();
+        for (View v : soloTegels)
             v.invalidate();
         redrawTop();
     }
@@ -314,8 +281,6 @@ final class GameInfo {
         store.toggleFavorite();
         if (!visible())
             return;
-        collectMediaAndCards();
-        rebuildDuoPanelContent();
         if (soloFavBtn != null)
             soloFavBtn.bij();
         redrawTop();
@@ -323,14 +288,14 @@ final class GameInfo {
 
     /** A controller came or went, or its letters changed: every key that is written on this page follows. */
     void refreshControls() {
-        collectMediaAndCards();
-        rebuildDuoPanelContent();
         if (soloPageRoot != null) {
             soloBackBtn.toets(m.controls.pad ? "B" : null);
+            soloFavBtn.bij();
             soloPageRoot.requestApplyInsets();
             soloPageRoot.requestLayout();
-            toonSoloFoto(false);
+            rebuildSoloContent();
         }
+        updateDuoFocusVisuals();
         redrawTop();
     }
 
@@ -354,58 +319,54 @@ final class GameInfo {
                 toggleFavorite();
             return true;
         }
-        if (e.getAction() != KeyEvent.ACTION_DOWN)
-            return false;
-        if (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN)
-            return rolSolo(k == KeyEvent.KEYCODE_DPAD_DOWN);
-        return (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) && loopSolo(k == KeyEvent.KEYCODE_DPAD_RIGHT);
-    }
-    /** Left and right walk along the photos, with the heart in front of the first one. */
-    private boolean loopSolo(boolean rechts) {
-        View nu = dialog.getCurrentFocus();
-        if (nu instanceof Polaroid) {
-            int volgende = photoIndex + (rechts ? 1 : -1);
-            if (volgende < 0) {
-                soloFavBtn.requestFocus();
-                m.playSfx(SoundEngine.MOVE);
-            } else if (volgende < photos.size())
-                zetFoto(volgende, SoundEngine.MOVE);
+        // left and right choose the photo as well; A does nothing with it, the media key is the way to the large one
+        if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN)
+                stepPhoto(k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
             return true;
         }
-        return rechts && nu == soloFavBtn && naarFoto();
-    }
-    /** The cursor goes to the photo that was chosen last. */
-    private boolean naarFoto() {
-        if (photoIndex < 0 || photoIndex >= soloShotViews.size() || !soloShotViews.get(photoIndex).requestFocus())
-            return false;
-        m.playSfx(SoundEngine.MOVE);
-        return true;
-    }
-    /** Up and down move the page; only at its edge does the cursor go on to the heart, the photos or the way back. */
-    private boolean rolSolo(boolean neer) {
-        View nu = dialog.getCurrentFocus();
-        if (neer && nu == soloFavBtn && naarFoto())
+        if (k == KeyEvent.KEYCODE_BUTTON_A || k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && soloKaart >= 0)
+                quickCards.get(soloKaart).action.run();
             return true;
-        if (soloScroll != null && soloScroll.canScrollVertically(neer ? 1 : -1)) {
+        }
+        if (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN)
+                rolSolo(k == KeyEvent.KEYCODE_DPAD_DOWN);
+            return true;
+        }
+        return false;
+    }
+    /** Up and down move the page; at its foot they go along the related games. */
+    private void rolSolo(boolean neer) {
+        boolean rolt = soloScroll != null && soloScroll.canScrollVertically(neer ? 1 : -1);
+        if (neer ? (soloKaart >= 0 || !rolt) && soloKaart + 1 < soloTegels.size() : soloKaart >= 0) {
+            soloKaart += neer ? 1 : -1;
+            toonSoloKaart();
+            m.playSfx(SoundEngine.MOVE);
+            if (soloKaart >= 0) {
+                View v = soloTegels.get(soloKaart);
+                v.requestRectangleOnScreen(new Rect(0, 0, v.getWidth(), v.getHeight()), !Motion.enabled());
+                return;
+            }
+        } else if (rolt)
+            m.playSfx(SoundEngine.MOVE);
+        if (rolt) {
             int stap = dp(m, neer ? 108 : -108);
             if (Motion.enabled())
                 soloScroll.smoothScrollBy(0, stap);
             else
                 soloScroll.scrollBy(0, stap);
-            m.playSfx(SoundEngine.MOVE);
-            return true;
         }
-        if (nu == null || !neer && nu == soloBackBtn && naarFoto())
-            return nu != null;
-        // the heart is the first stop and the way back the last one; past those there is nothing, so no sound either
-        View doel = neer ? soloBackBtn : soloFavBtn;
-        if (nu != doel && doel.requestFocus())
-            m.playSfx(SoundEngine.MOVE);
-        return true;
+    }
+    private void toonSoloKaart() {
+        for (int i = 0; i < soloTegels.size(); i++)
+            soloTegels.get(i).zet(i == soloKaart);
     }
 
+    /** Opens what lies on the page now: the chosen photo, or the box. */
     void openLightbox() {
-        openLightbox(photoIndex);
+        openLightbox(!m.dual() || fotoBoven() ? photoIndex : hoesIndex());
     }
     private void openLightbox(int start) {
         Game g = game();
@@ -426,10 +387,6 @@ final class GameInfo {
     }
     /** The front of the box among the photos. */
     private int hoesIndex() {
-        Game g = game();
-        for (int i = 0; i < photos.size(); i++)
-            if (voorkant(g, photos.get(i)))
-                return i;
         for (int i = 0; i < photos.size(); i++)
             if (photos.get(i).cover)
                 return i;
@@ -445,7 +402,7 @@ final class GameInfo {
             return true;
         }
         if (!topHits.cover.isEmpty() && topHits.cover.contains(ax, ay)) {
-            openLightbox(fotoBoven() ? photoIndex : hoesIndex());
+            openLightbox();
             return true;
         }
         if (!topHits.fav.isEmpty() && topHits.fav.contains(ax, ay)) {
@@ -554,13 +511,9 @@ final class GameInfo {
         String src = store.selected != null ? Store.provider(store.selected) : g != null ? g.source : "";
         if (echt(src))
             specs.add(new String[] {"Bron", src});
-        boolean kaartMap = false;
-        for (QuickCard q : quickCards)
-            kaartMap |= boven && !m.swapped && q.iconKey.equals("folder");
-        if (!kaartMap)
-            // on a single screen the label under the box already tells whether it unpacks
-            specs.add(new String[] {"ROM-map", Systems.path(m.prefs, store.base.system) + (!boven && !m.dual() ? "" : "  ·  "
-                    + (Systems.keep(m.prefs, store.base.system) ? "archief bewaren" : "automatisch uitpakken"))});
+        // on a single screen the label under the box already tells whether it unpacks
+        specs.add(new String[] {"ROM-map", Systems.path(m.prefs, store.base.system) + (!boven && !m.dual() ? "" : "  ·  "
+                + (Systems.keep(m.prefs, store.base.system) ? "archief bewaren" : "automatisch uitpakken"))});
         if (d != null && !d.emulator.isEmpty())
             specs.add(new String[] {"Emulator-tip", d.emulator});
         if ((d == null || d.files.isEmpty()) && g != null && !g.file.isEmpty())
@@ -683,8 +636,9 @@ final class GameInfo {
             super(ctx);
             this.p = p;
             nr = i;
-            setContentDescription(p.caption);
+            setContentDescription(p.caption + ", foto " + (i + 1));
             setSoundEffectsEnabled(false);
+            setFocusable(false);
             Motion.pressable(this, .94f);
         }
         void zet(boolean active, boolean hot) {
@@ -695,16 +649,10 @@ final class GameInfo {
             invalidate();
         }
         @Override
-        protected void drawableStateChanged() {
-            super.drawableStateChanged();
-            invalidate();
-        }
-        @Override
         protected void onDraw(Canvas c) {
             float d = getResources().getDisplayMetrics().density, w = getWidth() / d, h = getHeight() / d;
             c.scale(d, d);
-            boolean fel = hot || isFocused();
-            float in = active || fel ? 5 : 8, px = Papier.px(c);
+            float in = active || hot ? 5 : 8, px = Papier.px(c);
             RectF r = new RectF(in, in + 2, w - in, h - in);
             if (kopie == null) {
                 kopie = MediaLightbox.verklein(beeld(p.url), getWidth(), getHeight());
@@ -715,9 +663,9 @@ final class GameInfo {
             boolean laadt = b == null && Media.loadingUrl(p.url);
             float alpha = b == null ? 1 : Media.alphaUrl(p.url) / 255f;
             int kleur = TAPE[nr % TAPE.length];
-            polaroid(c, b, r, active || fel ? 0 : nr % 2 == 0 ? -2.2f : 1.8f, active || fel ? 0 : kleur == 0 ? Papier.accent : kleur,
-                    p.cover ? "Hoes" : "#" + (nr + 1), 18, fel, p.cover, alpha, laadt);
-            if (fel) {
+            polaroid(c, b, r, active || hot ? 0 : nr % 2 == 0 ? -2.2f : 1.8f, active || hot ? 0 : kleur == 0 ? Papier.accent : kleur,
+                    p.cover ? "Hoes" : "#" + (nr + 1), 18, hot, p.cover, alpha, laadt);
+            if (hot) {
                 Papier.kniplijn(c, new RectF(r.left - px, r.top - px, r.right + px, r.bottom + px), Papier.accent,
                         Motion.enabled() ? SystemClock.uptimeMillis() / 110 % 6 / 6f : 0);
                 if (Motion.enabled())
@@ -731,7 +679,10 @@ final class GameInfo {
         }
     }
 
-    /** Heading of the photos: name on the left, place in the row with its keys on the right. */
+    /**
+     * Heading of the photos, with a controller its keys on the right. The place in the row stands once, on
+     * the large photo; with two screens the way to the full screen is written there too.
+     */
     final class FotoKop extends View {
         FotoKop(Context ctx) {
             super(ctx);
@@ -740,29 +691,29 @@ final class GameInfo {
         protected void onDraw(Canvas c) {
             float d = getResources().getDisplayMetrics().density, w = getWidth() / d, cy = getHeight() / d / 2, r = w - Papier.korrel / d;
             c.scale(d, d);
-            if (!photos.isEmpty()) {
-                boolean toetsen = (m.controls.pad || m.dual()) && photos.size() > 1;
-                String s = toetsen ? photoIndex + 1 + " / " + photos.size() : String.valueOf(photos.size());
-                if (toetsen) {
-                    Papier.toets(c, "R1", r - 13, cy, 20, false);
-                    r -= 34;
+            if (m.controls.pad && !photos.isEmpty()) {
+                if (!m.dual()) {
+                    TextPaint t = new TextPaint(1);
+                    t.setTypeface(bold);
+                    t.setTextSize(14);
+                    float b = t.measureText(VOL);
+                    text(c, VOL, r - b, cy, 14, b + 2, Papier.inkt2, bold, false);
+                    r -= b + 16;
+                    Papier.toets(c, m.controls.mediaLabel(), r, cy, 20, false);
+                    r -= 22;
                 }
-                TextPaint t = new TextPaint(1);
-                t.setTypeface(bold);
-                t.setTextSize(15);
-                float b = t.measureText(s);
-                text(c, s, r - b, cy, 15, b + 2, Papier.inkt, bold, false);
-                r -= b + 8;
-                if (toetsen) {
-                    Papier.toets(c, "L1", r - 13, cy, 20, false);
-                    r -= 32;
+                if (photos.size() > 1) {
+                    Papier.toets(c, "R1", r - 13, cy, 20, false);
+                    Papier.toets(c, "L1", r - 43, cy, 20, false);
+                    r -= 66;
                 }
             }
-            text(c, photos.isEmpty() ? store.blueLoading ? "Foto's laden…" : "Geen foto's" : "Foto's & screenshots", 0, cy, 17, r, Papier.inkt, display, false);
+            text(c, photos.isEmpty() ? store.blueLoading ? "Foto's laden…" : "Geen foto's" : "Foto's", 0, cy, 17, r, Papier.inkt, display, false);
         }
     }
+    private static final String VOL = "Volledig scherm";
 
-    /** A related game with its box, or an action with its picture. */
+    /** A related game with its box. */
     final class Tegel extends View {
         final QuickCard q;
         final Game spel;
@@ -772,29 +723,28 @@ final class GameInfo {
         Tegel(Context ctx, QuickCard q) {
             super(ctx);
             this.q = q;
-            spel = q.related == null ? null : q.related.game();
+            spel = q.related.game();
             setContentDescription(q.subtitle.isEmpty() ? q.title : q.title + ", " + q.subtitle);
             setSoundEffectsEnabled(false);
+            setFocusable(false);
             Motion.pressable(this, .95f);
+        }
+        void zet(boolean hot) {
+            if (this.hot == hot)
+                return;
+            this.hot = hot;
+            invalidate();
         }
         @Override
         protected void onDraw(Canvas c) {
-            float d = getResources().getDisplayMetrics().density, w = getWidth() / d, h = getHeight() / d, px = Papier.korrel / d, x;
+            float d = getResources().getDisplayMetrics().density, w = getWidth() / d, h = getHeight() / d, px = Papier.korrel / d, x = 52;
             c.scale(d, d);
             RectF r = new RectF(0, 0, w - px, h - px);
             Papier.kaart(c, r, 7, hot ? Papier.strook : Papier.kaart, hot ? Papier.accent : Papier.rand, hot ? 0 : 1);
-            if (spel != null) {
-                Bitmap b = Media.getUrl(q.related.cover);
-                if (b == null)
-                    weer.vraag(m, this, q.related.cover);
-                Doos.teken(c, spel, b, 27, h - 9, 38, h - 16, Doos.DRAAI, Doos.KANTEL, 1, true);
-                x = 52;
-            } else {
-                RectF vak = new RectF(8, h / 2 - 17, 42, h / 2 + 17);
-                Papier.kaart(c, vak, 6, q.accentColor, Papier.rand, 0);
-                icon(c, q.iconKey, vak.centerX(), vak.centerY(), 22, Papier.op(q.accentColor));
-                x = 51;
-            }
+            Bitmap b = Media.getUrl(q.related.cover);
+            if (b == null)
+                weer.vraag(m, this, q.related.cover);
+            Doos.teken(c, spel, b, 27, h - 9, 38, h - 16, Doos.DRAAI, Doos.KANTEL, 1, true);
             TextPaint t = new TextPaint(LETTER);
             t.setTypeface(bold);
             t.setTextSize(15);
@@ -887,19 +837,11 @@ final class GameInfo {
                 final int pos = i;
                 Polaroid cel = new Polaroid(ctx, i, photos.get(i));
                 cel.setOnClickListener(v -> {
-                    if (MediaLightbox.active != null) {
-                        // the photos lie large on the other screen: bring this one up there
-                        if (MediaLightbox.active.urls.size() == photos.size())
-                            MediaLightbox.active.jumpTo(pos);
+                    if (MediaLightbox.active != null)
                         return;
-                    }
-                    boolean alreadySelected = focusZone == 0 && photoIndex == pos;
                     verlaatVoet();
                     focusZone = 0;
-                    boolean lagBoven = fotoBoven() || voorkant(game(), photos.get(pos));
                     selectPhoto(pos, true);
-                    if (alreadySelected && lagBoven)
-                        openLightbox();
                 });
                 duoPhotoStrip.addView(cel, new LinearLayout.LayoutParams(dp(ctx, photos.get(i).cover ? 82 : 124), -1));
                 duoThumbViews.add(cel);
@@ -936,10 +878,9 @@ final class GameInfo {
         ilp.bottomMargin = dp(ctx, 5);
         duoRoot.addView(kaart, ilp);
 
-        // 3. Three games to go on with, or something to do
+        // 3. Three games to go on with
         if (!quickCards.isEmpty()) {
-            boolean verwant = quickCards.get(0).related != null;
-            TextView kop = tekst(ctx, verwant ? "Meer op " + Systems.label(store.base.system) : "Snelle opties", display, 16, Papier.inkt);
+            TextView kop = tekst(ctx, "Meer op " + Systems.label(store.base.system), display, 16, Papier.inkt);
             kop.setPadding(dp(ctx, 4), 0, 0, dp(ctx, 4));
             duoRoot.addView(kop, new LinearLayout.LayoutParams(-1, -2));
             LinearLayout rij = new LinearLayout(ctx);
@@ -997,14 +938,8 @@ final class GameInfo {
                 duoGalleryCount.invalidate();
             for (int i = 0; i < duoThumbViews.size(); i++)
                 duoThumbViews.get(i).zet(i == photoIndex, !inFooter && focusZone == 0 && i == photoIndex);
-            for (int i = 0; i < duoQuickViews.size(); i++) {
-                Tegel t = duoQuickViews.get(i);
-                boolean hot = !inFooter && focusZone == 1 && i == cardIndex;
-                if (t.hot != hot) {
-                    t.hot = hot;
-                    t.invalidate();
-                }
-            }
+            for (int i = 0; i < duoQuickViews.size(); i++)
+                duoQuickViews.get(i).zet(!inFooter && focusZone == 1 && i == cardIndex);
         }
         if (fotoBoven() != fotoLag) {
             fotoLag = !fotoLag;
@@ -1069,11 +1004,10 @@ final class GameInfo {
         if (isConfirm) {
             if (rem.buttonFocus >= 0) {
                 rem.triggerFooter();
-            } else if (focusZone == 0 && !photos.isEmpty()) {
-                openLightbox();
             } else if (focusZone == 1 && cardIndex >= 0 && cardIndex < quickCards.size()) {
                 quickCards.get(cardIndex).action.run();
             }
+            // on the photos A does nothing: L1, R1 and the arrows choose, the media key is the one way to the large photo
             return true;
         }
         if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
@@ -1104,11 +1038,13 @@ final class GameInfo {
         }
         if (k == KeyEvent.KEYCODE_DPAD_UP) {
             if (rem.buttonFocus >= 0) {
-                rem.buttonFocus = -1;
-                focusZone = !quickCards.isEmpty() ? 1 : 0;
-                m.playSfx(SoundEngine.MOVE);
-                rem.focus();
-                updateDuoFocusVisuals();
+                if (!photos.isEmpty() || !quickCards.isEmpty()) {
+                    rem.buttonFocus = -1;
+                    focusZone = !quickCards.isEmpty() ? 1 : 0;
+                    m.playSfx(SoundEngine.MOVE);
+                    rem.focus();
+                    updateDuoFocusVisuals();
+                }
             } else if (focusZone == 1 && !photos.isEmpty()) {
                 focusZone = 0;
                 m.playSfx(SoundEngine.MOVE);
@@ -1170,11 +1106,22 @@ final class GameInfo {
         boolean foto = fotoBoven();
         RectF doos = m.toneel.doos, plek = foto ? tekenFoto(c, w, h) : doos;
         topHits.cover.set(plek);
+        if (!photos.isEmpty() || g != null && Media.get(g) != null)
+            tekenVol(c, w * .755f, h - 19);
         String score = formatBadgeScore(d != null && !d.score.isEmpty() ? d.score : g != null && g.blue != null ? g.blue.score : "");
         if (!score.isEmpty())
             Papier.ster(c, Math.max(x + breedte + 22, plek.left - (foto ? 4 : 18)), h * (foto ? .30f : .43f), 25, score);
         if (in < 1 || g != null && Media.alpha(g) < 255)
             m.invalidateTop(true);
+    }
+
+    /** The one way to the large photos, below what they would open: a label to tap, with its key for a controller. */
+    private void tekenVol(Canvas c, float cx, float cy) {
+        float b = Papier.etiketBreed("photo", VOL, 22), extra = m.controls.pad ? 24 : 0, l = cx - (b + extra) / 2;
+        if (m.controls.pad)
+            Papier.toets(c, m.controls.mediaLabel(), l + 10, cy, 20, true);
+        Papier.etiket(c, "photo", VOL, l + extra, cy, 22, Papier.kaart, Papier.inkt, b);
+        topHits.cover.union(l - 6, cy - 15, l + extra + b + 6, cy + 17);
     }
 
     private Bitmap groot;
@@ -1200,7 +1147,8 @@ final class GameInfo {
         c.save();
         c.clipRect(Papier.px(c) * 9, 0, w, h);
         c.scale(schaal, schaal, cx, cy);
-        polaroid(c, b, r, stand, TAPE[photoIndex % TAPE.length] == 0 ? Papier.accent : TAPE[photoIndex % TAPE.length], p.caption, strook, false, true,
+        polaroid(c, b, r, stand, TAPE[photoIndex % TAPE.length] == 0 ? Papier.accent : TAPE[photoIndex % TAPE.length],
+                p.caption + (photos.size() > 1 ? "  ·  " + (photoIndex + 1) + " / " + photos.size() : ""), strook, false, true,
                 b == null ? 1 : Media.alphaUrl(p.url) / 255f, laadt);
         c.restore();
         if (t < 1 || b != null && Media.alphaUrl(p.url) < 255)
@@ -1291,9 +1239,12 @@ final class GameInfo {
             c.drawRect(r.left + rand, cy - 11, r.right - rand, cy - 11 + px / 2, fill(Papier.zacht));
             text(c, tekstPagina + 1 + " / " + tekstPaginas, r.left + rand, cy, 13, 60, Papier.inkt2, bold, false);
             float rx = r.right - rand;
-            Papier.toets(c, "R2", rx - 10, cy, 16, false);
-            Papier.toets(c, "L2", rx - 35, cy, 16, false);
-            text(c, "Verder lezen", rx - 52 - 76, cy, 13, 76, Papier.inkt2, bold, false);
+            if (m.controls.pad) {
+                Papier.toets(c, "R2", rx - 10, cy, 16, false);
+                Papier.toets(c, "L2", rx - 35, cy, 16, false);
+                rx -= 52;
+            }
+            text(c, "Verder lezen", rx - 76, cy, 13, 76, Papier.inkt2, bold, false);
             tekstVak.set(r);
         }
     }
@@ -1366,30 +1317,19 @@ final class GameInfo {
             }
         }
         private void tik(float x, float y) {
-            Game g = game();
-            if (raak.status.contains(x, y)) {
-                if (store.assigned()) {
-                    m.playSfx(SoundEngine.OPEN);
-                    m.downloads();
-                } else if (g != null && !m.isOwned(g) && DownloadMethod.needsAccount(DownloadMethod.current(m.prefs), g, m.vault)) {
-                    m.playSfx(SoundEngine.OPEN);
-                    m.account();
-                } else {
-                    m.playSfx(SoundEngine.OPEN);
-                    m.platforms.details(store.base.system);
-                }
-            } else if (raak.cover.contains(x, y))
+            if (raak.cover.contains(x, y))
                 openLightbox(hoesIndex());
         }
     }
 
-    /** Heart in the corner of the page. */
+    /** Heart in the corner of the page, with its key in front when there is a controller. */
     final class Hart extends View {
         Hart() {
             super(m);
             setSoundEffectsEnabled(false);
             Motion.pressable(this, .92f);
             setOnClickListener(v -> toggleFavorite());
+            setFocusable(false);
             bij();
         }
         void bij() {
@@ -1397,33 +1337,29 @@ final class GameInfo {
             invalidate();
         }
         @Override
-        protected void drawableStateChanged() {
-            super.drawableStateChanged();
-            invalidate();
-        }
-        @Override
         protected void onDraw(Canvas c) {
             float d = getResources().getDisplayMetrics().density, w = getWidth() / d;
             c.scale(d, d);
-            boolean aan = m.stars.contains(store.base.key()), hot = isFocused();
+            boolean aan = m.stars.contains(store.base.key());
             float r = w - Papier.px(c) * 3;
             RectF hoek = new RectF(r - 28, 7, r, 33);
-            Papier.kaart(c, hoek, 7, hot ? Papier.strook : aan ? Papier.accent : Papier.kaart, hot ? Papier.accent : Papier.rand, 1);
-            icon(c, aan ? "liked" : "heart", hoek.centerX(), hoek.centerY(), 16, hot ? Papier.strookTekst : aan ? Papier.opAccent : Papier.inkt);
-            if (hot)
-                Papier.kniplijn(c, new RectF(hoek.left - 5, hoek.top - 5, hoek.right + 5, hoek.bottom + 5), Papier.accent, 0);
+            Papier.kaart(c, hoek, 7, aan ? Papier.accent : Papier.kaart, Papier.rand, 1);
+            icon(c, aan ? "liked" : "heart", hoek.centerX(), hoek.centerY(), 16, aan ? Papier.opAccent : Papier.inkt);
+            if (m.controls.pad)
+                Papier.toets(c, m.controls.favLabel(), hoek.left - 15, hoek.centerY(), 19, true);
         }
     }
 
     /**
-     * The page on a single screen. Lying: box on the left, the rest scrolls on the right. Upright: box on
-     * top, the rest scrolls below. With the screens swapped the box stands on the other screen already.
+     * The page on a single screen. Lying: box on the left, the rest scrolls on the right and the way back is
+     * in the corner above it. Upright: box on top, the rest scrolls below and the way back is under the thumb.
+     * With the screens swapped the box and the heart stand on the other screen already.
      */
     final class Pagina extends ViewGroup {
         final View podium = new Podium(), rol;
         final Hart hart = new Hart();
         final MediaLightbox.Knop terug;
-        boolean liggend, plat, metPodium;
+        boolean liggend, metPodium;
         private int kopH, links, boven;
 
         Pagina(View rol) {
@@ -1435,6 +1371,7 @@ final class GameInfo {
                 if (dialog != null && dialog.isShowing())
                     dialog.cancel();
             });
+            terug.setFocusable(false);
             addView(podium);
             addView(hart);
             addView(rol);
@@ -1446,18 +1383,18 @@ final class GameInfo {
             setMeasuredDimension(w, h);
             int b = w - getPaddingLeft() - getPaddingRight(), ho = h - getPaddingTop() - getPaddingBottom();
             liggend = b > ho * 1.1f;
-            plat = liggend && ho < dp(m, 430);
             metPodium = !m.dual();
             podium.setVisibility(metPodium ? VISIBLE : GONE);
-            links = metPodium && liggend ? Math.round(b * (plat ? .42f : .44f)) : 0;
+            hart.setVisibility(metPodium ? VISIBLE : GONE);
+            links = metPodium && liggend ? Math.round(b * (ho < dp(m, 430) ? .42f : .44f)) : 0;
             boven = metPodium && !liggend ? Math.round(Math.min(ho * .40f, b / 1.19f)) : 0;
-            kopH = dp(m, plat ? 51 : 46);
+            kopH = dp(m, liggend ? 51 : 46);
             int kolom = b - links;
             if (metPodium)
                 podium.measure(vast(liggend ? links : b), vast(liggend ? ho : boven));
-            hart.measure(vast(dp(m, 48)), vast(dp(m, 46)));
-            int voet = plat ? 0 : dp(m, 66);
-            terug.measure(plat ? MeasureSpec.makeMeasureSpec(kolom / 2, MeasureSpec.AT_MOST) : vast(kolom - dp(m, 28)), vast(dp(m, plat ? 44 : 50)));
+            hart.measure(vast(dp(m, m.controls.pad ? 72 : 48)), vast(dp(m, 46)));
+            int voet = liggend ? 0 : dp(m, 66);
+            terug.measure(liggend ? MeasureSpec.makeMeasureSpec(kolom / 2, MeasureSpec.AT_MOST) : vast(kolom - dp(m, 28)), vast(dp(m, liggend ? 44 : 50)));
             rol.measure(vast(kolom), vast(ho - boven - kopH - voet));
         }
         private int vast(int n) {
@@ -1472,9 +1409,9 @@ final class GameInfo {
             hart.layout(hr - hart.getMeasuredWidth(), t, hr, t + hart.getMeasuredHeight());
             int kt = t + boven + kopH;
             rol.layout(l + links, kt, r, kt + rol.getMeasuredHeight());
-            if (plat) {
-                int x = r - dp(m, 12) - terug.getMeasuredWidth() - (metPodium ? 0 : dp(m, 44));
-                terug.layout(x, t + dp(m, 1), x + terug.getMeasuredWidth(), t + dp(m, 1) + terug.getMeasuredHeight());
+            if (liggend) {
+                int x = l + links + dp(m, 14);
+                terug.layout(x, t + dp(m, 2), x + terug.getMeasuredWidth(), t + dp(m, 2) + terug.getMeasuredHeight());
             } else {
                 int y = b - dp(m, 8) - terug.getMeasuredHeight();
                 terug.layout(l + links + dp(m, 14), y, r - dp(m, 14), y + terug.getMeasuredHeight());
@@ -1488,11 +1425,11 @@ final class GameInfo {
             float d = getResources().getDisplayMetrics().density;
             c.save();
             c.scale(d, d);
-            float x = l / d + 14, y = t / d;
-            text(c, TITLE, x, y + (plat ? 25 : 23), 21, (r - l) / d - 90, Papier.inkt, display, false);
+            float x = liggend ? terug.getRight() / d + 12 : l / d + 14;
+            text(c, TITLE, x, t / d + 23, 21, r / d - x - 14, Papier.inkt, display, false);
             c.restore();
             Papier.lat(c, l + 14 * d, t + kopH - px * 1.5f, r - l - 28 * d, px);
-            if (!plat)
+            if (!liggend)
                 c.drawRect(l, rol.getBottom(), r, rol.getBottom() + px / 2, fill(Papier.zacht));
         }
         @Override
@@ -1577,13 +1514,11 @@ final class GameInfo {
     void rebuildSoloContent() {
         if (soloBody == null)
             return;
-        int gekozen = -1;
-        for (int i = 0; i < soloShotViews.size(); i++)
-            if (soloShotViews.get(i).isFocused())
-                gekozen = i;
         soloBody.removeAllViews();
         soloShotViews.clear();
+        soloTegels.clear();
         soloPhotoScroll = null;
+        soloDual = m.dual();
         BlueRoms.Details d = details();
         android.util.DisplayMetrics dm = m.getResources().getDisplayMetrics();
         boolean laag = dm.heightPixels < dp(m, 430);
@@ -1598,14 +1533,14 @@ final class GameInfo {
                 final int pos = i;
                 Polaroid f = new Polaroid(m, i, photos.get(i));
                 f.setOnClickListener(v -> {
+                    if (m.dual()) {
+                        // the other screen shows it large, with the way to the full screen under it
+                        selectPhoto(pos, true);
+                        return;
+                    }
                     photoIndex = pos;
                     toonSoloFoto(false);
-                    openLightbox();
-                });
-                // back up at the photos their heading comes along
-                f.setOnFocusChangeListener((v, in) -> {
-                    if (in && soloBody.getParent() instanceof ScrollView)
-                        soloBody.post(() -> ((ScrollView) soloBody.getParent()).smoothScrollTo(0, 0));
+                    openLightbox(pos);
                 });
                 strip.addView(f, new LinearLayout.LayoutParams(dp(m, photos.get(i).cover ? laag ? 92 : 112 : laag ? 146 : 184), -1));
                 soloShotViews.add(f);
@@ -1619,7 +1554,6 @@ final class GameInfo {
         LinearLayout lijst = new LinearLayout(m);
         lijst.setOrientation(LinearLayout.VERTICAL);
         lijst.setPadding(dp(m, 15), dp(m, 18), dp(m, 10), dp(m, 13));
-        soloDual = m.dual();
         vulFeiten(lijst, buildSpecRows(soloDual), 16, false);
         if (d == null && store.blueLoading) {
             TextView t = tekst(m, "Uitgebreide spelgegevens, screenshots en archiefinhoud worden opgehaald…", body, 15, Papier.inkt);
@@ -1653,22 +1587,22 @@ final class GameInfo {
             t.setPadding(dp(m, 14), dp(m, 10), dp(m, 14), dp(m, 13));
             soloBody.addView(t, new LinearLayout.LayoutParams(-1, -2));
         }
-        Motion.noFocusHighlight(soloBody);
-        // the arrows find their way between the heart, the photos and the way back
-        if (soloPageRoot != null) {
-            View eerste = soloShotViews.isEmpty() ? soloBackBtn : soloShotViews.get(0);
-            for (View v : new View[] {eerste, soloFavBtn})
-                if (v.getId() == View.NO_ID)
-                    v.setId(View.generateViewId());
-            soloFavBtn.setNextFocusDownId(eerste.getId());
-            soloFavBtn.setNextFocusRightId(eerste.getId());
-            for (View v : soloShotViews)
-                v.setNextFocusUpId(soloFavBtn.getId());
-            if (!soloShotViews.isEmpty())
-                eerste.setNextFocusLeftId(soloFavBtn.getId());
+        // 4. Games to go on with: the page of the game has them for a finger, a controller reaches them here
+        if (m.controls.pad && !quickCards.isEmpty()) {
+            sectie("Meer op " + Systems.label(store.base.system));
+            for (int i = 0; i < quickCards.size(); i++) {
+                final QuickCard qc = quickCards.get(i);
+                Tegel t = new Tegel(m, qc);
+                t.setOnClickListener(v -> qc.action.run());
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(m, 62));
+                lp.topMargin = i > 0 ? dp(m, 6) : 0;
+                soloBody.addView(t, lp);
+                soloTegels.add(t);
+            }
         }
-        if (gekozen >= 0 && gekozen < soloShotViews.size())
-            soloShotViews.get(gekozen).requestFocus();
+        soloKaart = Math.min(soloKaart, soloTegels.size() - 1);
+        Motion.noFocusHighlight(soloBody);
+        toonSoloKaart();
         toonSoloFoto(false);
     }
     /** Marks the photo L1 and R1 stand on and brings it into view. */
@@ -1676,12 +1610,8 @@ final class GameInfo {
         if (soloGalleryCount != null)
             soloGalleryCount.invalidate();
         for (int i = 0; i < soloShotViews.size(); i++)
-            ((Polaroid) soloShotViews.get(i)).zet(m.controls.pad && i == photoIndex, false);
-        if (schuif && soloPhotoScroll != null) {
-            // the cursor on the photos goes along, so A always opens the one that is marked
-            if (dialog != null && dialog.getCurrentFocus() instanceof Polaroid && photoIndex < soloShotViews.size())
-                soloShotViews.get(photoIndex).requestFocus();
+            ((Polaroid) soloShotViews.get(i)).zet((m.controls.pad || m.dual()) && i == photoIndex, false);
+        if (schuif && soloPhotoScroll != null)
             schuif(soloPhotoScroll, soloShotViews, photoIndex);
-        }
     }
 }

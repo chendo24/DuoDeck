@@ -20,10 +20,6 @@ final class Podium extends View {
     private float schaal() {
         return m.primary == null || m.primary.scale <= 0 ? 1 : m.primary.scale;
     }
-    /** The page that covers this whole screen, or null; a question or a menu lets the shelf show around it. */
-    private SoloPage blad() {
-        return m.current == null || !m.current.isShowing() ? null : SoloPage.get(m.current);
-    }
     /**
      * Under a page nothing has to move here. What was drawn last stays, so nothing flashes while that page
      * opens; closing it draws the shelf again.
@@ -33,17 +29,13 @@ final class Podium extends View {
         if (m == null || !m.bedekt())
             super.invalidate();
     }
-    /** The pop-up page is shared: as long as another page shows it, this one never asks for a game of its own. */
-    private Catalog.Game spel() {
-        SoloPage p = blad();
-        Catalog.Game g = p != null && p.summary != null ? p.summary.game() : p == null && m.bedekt() && m.gameInfoMgr != null && m.gameInfoMgr.visible() ? m.gameInfoMgr.game() : null;
-        return g != null ? g : m.game();
-    }
     @Override
     protected void onDraw(Canvas c) {
         float s = schaal(), w = getWidth() / s, h = getHeight() / s;
         c.scale(s, s);
-        Showcase.podium(c, m, spel(), new RectF(0, 0, w, h), this, false, raak);
+        // an open page plays on the same stage; the shelf under it must not change the game there
+        Catalog.Game g = m.bedekt() || m.current != null && m.current.isShowing() ? m.toneel.spel() : m.game();
+        Showcase.podium(c, m, g, new RectF(0, 0, w, h), this, false, raak);
         // the fold between the two pages
         float px = Papier.px(c);
         if (h > w)
@@ -100,10 +92,6 @@ final class Podium extends View {
         }
         if (raak.fav.contains(x, y)) {
             m.favorite();
-            return;
-        }
-        if (raak.status.contains(x, y)) {
-            Showcase.handleTap(m, raak, m.game(), x, y);
             return;
         }
         m.focus = -1;

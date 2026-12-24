@@ -12,9 +12,7 @@ final class Showcase {
         final RectF torbox = new RectF();
         final RectF map = new RectF();
         final RectF cover = new RectF();
-        final RectF status = new RectF();
         final RectF fav = new RectF();
-        final RectF crumb = new RectF();
         final RectF download = new RectF();
         final RectF topStatus = new RectF();
         final List<RectF> shotRects = new ArrayList<>();
@@ -27,9 +25,7 @@ final class Showcase {
             torbox.setEmpty();
             map.setEmpty();
             cover.setEmpty();
-            status.setEmpty();
             fav.setEmpty();
-            crumb.setEmpty();
             download.setEmpty();
             topStatus.setEmpty();
             shotRects.clear();
@@ -70,46 +66,45 @@ final class Showcase {
      * download or message.
      */
     static void drawTopBar(Canvas c, Main m, float w, String section, Game g, HitMap hits) {
+        // over an open page this bar only tells; what can be set up or tapped here belongs to the shelf
+        boolean modal = m.current != null && m.current.isShowing();
         String method = DownloadMethod.current(m.prefs);
-        boolean needCloud = !DownloadMethod.hasAnyCloud(m.vault) && !DownloadMethod.AUTO.equals(method)
+        boolean needCloud = !modal && !DownloadMethod.hasAnyCloud(m.vault) && !DownloadMethod.AUTO.equals(method)
                 && !DownloadMethod.DIRECT.equals(method);
         boolean hasRoot = m.prefs.contains("map." + Systems.ROOT);
         float right = w - 14, cy = 25, h = 23, left = KANT;
         // with two screens the page on the other one already carries its name
-        boolean elders = m.dual() && m.current != null && m.current.isShowing();
-        if (!elders && section != null && !section.isEmpty())
-            left += terug(hits, KANT, Papier.etiket(c, section.startsWith("Downloads") ? "download" : "tas", section, KANT, cy, h, Papier.strook, Papier.strookTekst, w * .42f)) + 8;
+        if (!(m.dual() && modal) && section != null && !section.isEmpty())
+            left += Papier.etiket(c, section.startsWith("Downloads") ? "download" : "tas", section, KANT, cy, h, Papier.strook, Papier.strookTekst, w * .42f) + 8;
         else
             left = w * .40f;
-        // the open work page of this game has these as buttons and notes of its own
-        boolean werk = werkblad(m);
-        if (g != null && !werk) {
+        // the one heart of a game; a list with files or sources has nothing to do with it
+        if (g != null && !kiest(m)) {
             Game base = m.gameInfoMgr != null && m.gameInfoMgr.visible() ? m.gameInfoMgr.store.base
                     : m.store != null && m.store.visible() ? m.store.base : g;
             boolean starred = m.stars.contains(base.key());
             RectF r = new RectF(right - 27, cy - h / 2, right, cy + h / 2);
             Papier.kaart(c, r, h * .28f, starred ? Papier.accent : Papier.kaart, Papier.rand, 1);
             icon(c, starred ? "liked" : "heart", r.centerX(), cy, 16, starred ? Papier.opAccent : Papier.inkt);
+            // on the shelf the chosen tile already shows this key
+            if (modal)
+                r.left -= harttoets(c, m, r.left, cy);
             if (hits != null)
                 hits.fav.set(r.left - 8, 0, w, 46);
             right = r.left - 7;
         }
         // this is the only place for messages on two screens: for those few seconds it gets all the room
         boolean meldt = !m.notice.isEmpty() && (g != null || !laadt(m));
-        if (!hasRoot && !werk && !meldt) {
+        if (!hasRoot && !modal && !meldt) {
             float b = Papier.etiketBreed("folder", "ROM-map kiezen", h);
             Papier.etiket(c, "folder", "ROM-map kiezen", right - b, cy, h, Papier.GOUD, 0xff10142a, b);
             if (hits != null)
                 hits.map.set(right - b - 4, 0, right + 3, 46);
             right -= b + 7;
         }
-        // the label under the box says the same, and news needs the room more
-        boolean zegtAl = g != null && !m.isOwned(g) && DownloadMethod.needsAccount(method, g, m.vault);
-        boolean druk = !hasRoot && (m.hasActiveDownload() || !m.banner().isEmpty());
-        if (needCloud) {
-            if (zegtAl || druk || werk || meldt)
-                needCloud = false;
-        }
+        // news needs the room more
+        if (needCloud && (meldt || !hasRoot && (m.hasActiveDownload() || !m.banner().isEmpty())))
+            needCloud = false;
         if (needCloud) {
             String s = DownloadMethod.shortBadge(method) + " koppelen";
             float b = Papier.etiketBreed("link", s, h);
@@ -119,10 +114,10 @@ final class Showcase {
             right -= b + 7;
         } else if (hasRoot && !meldt) {
             String free = m.freeSpaceLabel();
-            if (!free.isEmpty() && !(werk && !m.storageWarning(m.currentGame).isEmpty())) {
+            if (!free.isEmpty() && !(werkblad(m) && !m.storageWarning(m.currentGame).isEmpty())) {
                 float b = Papier.etiketBreed(null, free, h);
                 Papier.etiket(c, null, free, right - b, cy, h, Papier.kaart, Papier.inkt2, b);
-                if (hits != null)
+                if (hits != null && !modal)
                     hits.map.set(right - b - 4, 0, right + 3, 46);
                 right -= b + 7;
             }
@@ -137,19 +132,19 @@ final class Showcase {
             if (top > 23 || naast >= 112)
                 ruimte = Math.min(ruimte, naast);
             if (!hieronder && !"Downloads".equals(section) && ruimte >= 112)
-                drawRun(c, m, right - ruimte, top, ruimte, hits);
-        } else if (g != null || !laadt(m))
-            drawNews(c, m, right, ruimte, w * .475f + 8, hits);
+                drawRun(c, m, right - ruimte, top, ruimte, modal ? null : hits);
+        } else if (modal ? meldt : g != null || !laadt(m))
+            drawNews(c, m, right, ruimte, w * .475f + 8, modal ? null : hits);
     }
     static final int PAARS = 0xff6d5bd0;
-    private static boolean hasRootFor(Main m, Game g) {
-        return m.prefs.contains("map." + g.system) || m.prefs.contains("map." + Systems.ROOT);
+    /** While you choose a file the folder is no news, but a full disk is. */
+    private static boolean krap(Main m, Game g) {
+        return !m.isOwned(g) && !m.storageWarning(g).isEmpty();
     }
-    /** The label that says where you are is also the way back from there. Gives its width again. */
-    private static float terug(HitMap hits, float x, float breed) {
-        if (hits != null)
-            hits.crumb.set(0, 0, x + breed + 6, 44);
-        return breed;
+    /** True while a file or a source of a game is being chosen from a list. */
+    private static boolean kiest(Main m) {
+        return m.current != null && m.current.isShowing()
+                && (m.versions != null || "Kies bestand".equals(m.currentTitle) || "Kies bron".equals(m.currentTitle));
     }
     /** True while the work page of a game is open on the other screen. */
     static boolean werkblad(Main m) {
@@ -240,7 +235,7 @@ final class Showcase {
         stage.teken(c, page, host, bx, bb, bh);
         Papier.spiraal(c, 0, 0, h, Papier.px(c) * 8);
         if (g == null) {
-            drawEmpty(c, m, w, h, hits);
+            drawEmpty(c, m, w, h);
             drawTopBar(c, m, w, null, null, hits);
             return;
         }
@@ -248,9 +243,6 @@ final class Showcase {
         float x = KANT, breedte = w * .475f - x, cy = 25;
         String from = detail && m.store.selected != null ? Store.provider(m.store.selected) : Store.provider(g);
         float ex = x + Papier.etiket(c, "sys:" + g.system, console(g.system), x, cy, 23, Papier.kaart, Papier.inkt, breedte) + 6;
-        // on an open game, or while browsing one console, that name is also the place you are in
-        if (detail || m.filter.equals(g.system))
-            terug(hits, x, ex - x - 6);
         if (!from.isEmpty() && ex + Papier.etiketBreed(null, from, 23) < w * .40f)
             Papier.etiket(c, null, from, ex, cy, 23, Papier.kaart, Papier.inkt2, breedte);
         drawTopBar(c, m, w, null, g, hits);
@@ -286,12 +278,11 @@ final class Showcase {
             if (g.blue != null && !g.blue.cover.isEmpty())
                 hits.coverUrl = g.blue.cover;
         }
-        // the work page has the button for the pictures, the progress and every state; only the folder is told here,
-        // once there is one
-        if (!detail || hasRootFor(m, g) && !m.swapped && !m.store.assigned() && !m.isOwned(g) && m.storageWarning(g).isEmpty() && !g.guide
-                        && (g.blue == null || BlueRoms.playable(g.system))
-                        && !DownloadMethod.needsAccount(DownloadMethod.current(m.prefs), g, m.vault))
-            drawState(c, m, g, detail, w * bx, h - 19, w * bx - 125, Math.min(w - 6, w * bx + 125), hits);
+        if (detail)
+            fotos(c, m, g, box, x + breedte + 22, w - 8, box.top + 4, hits);
+        // the work page has the progress, the folder and every state
+        if (kiest(m) ? krap(m, g) : !detail)
+            drawState(c, m, g, w * bx, h - 19, w * bx - 125, Math.min(w - 6, w * bx + 125), false);
         String tip = bd != null && !bd.emulator.isEmpty() ? "Tip: " + bd.emulator.split("[,;(]| - ")[0].trim()
                 : !g.language.equals("—") && !g.language.isEmpty() ? "Talen: " + g.language : "";
         if (!tip.isEmpty())
@@ -344,13 +335,11 @@ final class Showcase {
         Game base = host instanceof Summary ? ((Summary) host).hart() : g;
         boolean hart = m.stars.contains(base.key());
         RectF hoek = new RectF(v.right - px * 3 - 28, y - 2, v.right - px * 3, y + 24);
-        // beside the work page the row with its button already is the heart
-        boolean rij = detail && m.controls.pad;
-        if (!rij) {
-            Papier.kaart(c, hoek, 7, hart ? Papier.accent : Papier.kaart, Papier.rand, 1);
-            Spelblad.beeld(c, hart ? "liked" : "heart", hoek.centerX(), hoek.centerY(), 16, hart ? Papier.opAccent : Papier.inkt, Papier.kaart);
-        }
-        if (hits != null && !rij)
+        Papier.kaart(c, hoek, 7, hart ? Papier.accent : Papier.kaart, Papier.rand, 1);
+        Spelblad.beeld(c, hart ? "liked" : "heart", hoek.centerX(), hoek.centerY(), 16, hart ? Papier.opAccent : Papier.inkt, Papier.kaart);
+        if (detail)
+            hoek.left -= harttoets(c, m, hoek.left, hoek.centerY());
+        if (hits != null)
             hits.fav.set(hoek.left - 14, v.top, v.right, hoek.bottom + 14);
         float vrij = hoek.left - 6 - x;
         if (breed)
@@ -383,20 +372,13 @@ final class Showcase {
         }
         List<String> shots = bd == null ? Collections.<String>emptyList() : bd.screenshots;
         if (detail) {
-            int n = MediaLightbox.aantal(g);
-            String s = n > 1 ? "Foto's · " + n : "Foto's";
-            boolean toets = m.controls.pad;
-            float b = Papier.etiketBreed("photo", s, 20), extra = toets ? 22 : 0;
-            float l = Math.max(x, Math.min(v.right - px * 3 - b - extra, box.right - b * .6f)), ly = breed ? box.top + 4 : Math.max(box.top + 16, (fx > x ? y + fh : y - 4) + 13);
-            Papier.etiket(c, "photo", s, l, ly, 20, Papier.kaart, Papier.inkt, b);
-            if (toets)
-                Papier.toets(c, m.controls.mediaLabel(), l + b + 11, ly, 17, true);
-            if (hits != null)
-                hits.cover.union(l, ly - 13, l + b + extra, ly + 13);
+            fotos(c, m, g, box, x, v.right - px * 3, breed ? box.top + 4 : Math.max(box.top + 16, (fx > x ? y + fh : y - 4) + 13), hits);
         }
         // progress, folder and warnings stand on the work page beside it
         if (!detail) {
-            drawState(c, m, g, false, v.left + v.width() * bx, v.bottom - 16, breed ? x : v.left + rug + px * 2, v.right - px * 2, hits);
+            if (!kiest(m) || krap(m, g))
+                drawState(c, m, g, v.left + v.width() * bx, v.bottom - 16, breed ? x : v.left + rug + px * 2, v.right - px * 2,
+                        hits != null && hits.kaal);
             // with a finger the box is the button; say so (on Spelgegevens the game is open already)
             if (!m.controls.pad && (hits == null || !hits.kaal)) {
                 float b = Papier.etiketBreed("stylus", "Open", 22), r = Math.min(v.right - px * 3, box.right + 12);
@@ -407,6 +389,26 @@ final class Showcase {
         if (Media.alpha(g) < 255 || in < 1)
             host.postInvalidateOnAnimation();
         c.restore();
+    }
+    /** The key of the heart, left of it; only with a controller. Gives the room it took. */
+    private static float harttoets(Canvas c, Main m, float rechts, float y) {
+        if (!m.controls.pad)
+            return 0;
+        float b = Papier.toetsBreed(m.controls.favLabel(), 19);
+        Papier.toets(c, m.controls.favLabel(), rechts - 5 - b / 2, y, 19, true);
+        return b + 7;
+    }
+    /** The way to the pictures: a label on the box, with its key when there is a controller. */
+    private static void fotos(Canvas c, Main m, Game g, RectF box, float van, float tot, float y, HitMap hits) {
+        int n = MediaLightbox.aantal(g);
+        String s = n > 1 ? "Foto's · " + n : "Foto's", toets = m.controls.pad ? m.controls.mediaLabel() : null;
+        float b = Papier.etiketBreed("photo", s, 20), extra = toets == null ? 0 : 22;
+        float l = Math.max(van, Math.min(tot - b - extra, box.right - b * .6f));
+        Papier.etiket(c, "photo", s, l, y, 20, Papier.kaart, Papier.inkt, b);
+        if (toets != null)
+            Papier.toets(c, toets, l + b + 11, y, 17, true);
+        if (hits != null)
+            hits.cover.union(l, y - 13, l + b + extra, y + 13);
     }
     /** The score is stamped on the page once the box stands. */
     private static void stempel(Canvas c, Toneel stage, float x, float y, float r, String score) {
@@ -466,19 +468,12 @@ final class Showcase {
                 m.invalidateTop(true);
         }
     }
-    /** What happens with this game on this device, on a label at the foot of the box. */
-    private static void drawState(Canvas c, Main m, Game g, boolean detail, float cx, float cy, float van, float tot, HitMap hits) {
+    /** Where this game stands on this device, on a label at the foot of the box. It only tells. */
+    private static void drawState(Canvas c, Main m, Game g, float cx, float cy, float van, float tot, boolean kaal) {
         boolean bezit = m.isOwned(g);
         String krap = bezit ? "" : m.storageWarning(g), tekst, prent;
         int vul = Papier.kaart, kleur = Papier.inkt;
-        if (detail && m.store.assigned()) {
-            BackgroundRunner.Active nu = BackgroundRunner.active;
-            tekst = nu != null && m.store.base.key().equals(nu.entry.key) ? nu.summary()
-                    : m.job != null ? m.job.status : "Downloaden…";
-            prent = "download";
-            vul = Papier.accent;
-            kleur = Papier.opAccent;
-        } else if (bezit) {
+        if (bezit) {
             tekst = "Al in je ROM-map";
             prent = "check";
             vul = Papier.GOED;
@@ -486,17 +481,14 @@ final class Showcase {
         } else if (g.guide || g.blue != null && !BlueRoms.playable(g.system)) {
             tekst = "Alleen info";
             prent = "info";
-        } else if (DownloadMethod.needsAccount(DownloadMethod.current(m.prefs), g, m.vault)) {
-            tekst = "TorBox koppelen";
-            prent = "link";
-            vul = PAARS;
-            kleur = WHITE;
         } else if (!krap.isEmpty()) {
             tekst = "Weinig ruimte · " + m.freeSpaceLabel();
             prent = "info";
             vul = Papier.GOUD;
             kleur = 0xff10142a;
-        } else {
+        } else if (kaal)
+            return; // the facts beside it name the folder
+        else {
             tekst = "Map: " + Systems.folder(g.system) + (Systems.keep(m.prefs, g.system) ? "" : " · uitpakken");
             prent = "folder";
         }
@@ -506,8 +498,6 @@ final class Showcase {
         b = Math.min(ruimte, b);
         cx = Math.max(van + b / 2, Math.min(tot - b / 2, cx));
         Papier.etiket(c, prent, tekst, cx - b / 2, cy, 24, vul, kleur, b);
-        if (hits != null)
-            hits.status.set(cx - b / 2 - 6, cy - 18, cx + b / 2 + 6, cy + 18);
     }
     /** No game to show: heading, explanation and the one button that helps. */
     static String[] leeg(Main m) {
@@ -532,7 +522,7 @@ final class Showcase {
             return new String[] {"Geen spellen", "Kies een ander systeem of kijk de map na", "Systeem beheren"};
         if (favs && m.query.isEmpty())
             return new String[] {"Nog geen favorieten",
-                    m.dual() || m.controls.pad ? "Markeer een spel met " + m.controls.favLabel() : "Open een spel en tik op het hartje",
+                    m.controls.pad ? "Markeer een spel met " + m.controls.favLabel() : "Open een spel en tik op het hartje",
                     "Alle spellen"};
         return new String[] {"Niets gevonden", "Probeer een andere titel of een ander systeem", favs || bestand ? "Alle spellen" : "Opnieuw zoeken"};
     }
@@ -551,20 +541,20 @@ final class Showcase {
         if (loop && v != null)
             Motion.straks(v, laadt ? 130 : 210);
     }
-    private static void drawEmpty(Canvas c, Main m, float w, float h, HitMap hits) {
+    private static void drawEmpty(Canvas c, Main m, float w, float h) {
         boolean favs = "★".equals(m.filter) && !m.browser.here(), systeem = Systems.entries.containsKey(m.filter);
         String waar = favs ? "Favorieten" : Main.WITH_FILE.equals(m.filter) && !m.browser.here() ? "Met bestand"
                 : systeem ? Systems.label(m.filter) : "Winkel";
         String[] t = leeg(m);
         float x = KANT, breed = w * .46f;
-        terug(hits, x, Papier.etiket(c, systeem ? "sys:" + m.filter : favs ? "liked" : "tas", waar, x, 25, 23, Papier.kaart, Papier.inkt, breed));
+        Papier.etiket(c, systeem ? "sys:" + m.filter : favs ? "liked" : "tas", waar, x, 25, 23, Papier.kaart, Papier.inkt, breed);
         float y = Papier.titel(c, t[0], x, 52, breed, h * .4f, 44, 26, 2, 1) + 14;
         Papier.briefje(c, t[1], x, y, breed + 10, 18, 3);
         krabbel(c, m, w * .755f, h * .885f, h * .46f, gastheer(m));
     }
 
     static boolean handleTap(Main m, HitMap hits, Game g, float ax, float ay) {
-        if (m == null || hits == null)
+        if (m == null || hits == null || MediaLightbox.active != null)
             return false;
         if (!hits.download.isEmpty() && hits.download.contains(ax, ay)) {
             m.playSfx(SoundEngine.OPEN);
@@ -598,52 +588,18 @@ final class Showcase {
         }
         for (int i = 0; i < hits.shotRects.size(); i++) {
             if (hits.shotRects.get(i).contains(ax, ay)) {
+                String startUrl = i < hits.shotUrls.size() ? hits.shotUrls.get(i) : null;
+                if (g != null && MediaLightbox.openForGame(m, g, startUrl))
+                    return true;
                 m.playSfx(SoundEngine.OPEN);
-                List<String> all = g != null && g.blue != null && g.blue.details != null
-                        && !g.blue.details.screenshots.isEmpty()
-                        ? g.blue.details.screenshots : hits.shotUrls;
-                String shotTitle = (g != null ? displayTitle(g) + "  ·  " : "") + "Schermafbeeldingen";
-                openLightbox(m, all, i, shotTitle, null);
+                openLightbox(m, hits.shotUrls, i, "Foto's", null);
                 return true;
             }
         }
         if (g != null && !hits.cover.isEmpty() && hits.cover.contains(ax, ay)) {
-            m.playSfx(SoundEngine.OPEN);
-            List<String> gallery = new ArrayList<>();
-            if (g.blue != null && g.blue.details != null && !g.blue.details.covers.isEmpty())
-                gallery.addAll(g.blue.details.covers);
-            else if (hits.coverUrl != null && !hits.coverUrl.isEmpty())
-                gallery.add(hits.coverUrl);
-            if (g.blue != null && g.blue.details != null && !g.blue.details.screenshots.isEmpty())
-                gallery.addAll(g.blue.details.screenshots);
             // first what was tapped: the source may start with the back or the disc
-            if (g.picture != null && gallery.remove(g.picture))
-                gallery.add(0, g.picture);
-            Bitmap direct = Media.get(g);
-            if (!gallery.isEmpty() || direct != null) {
-                openLightbox(m, gallery, 0, displayTitle(g), direct);
+            if (MediaLightbox.openForGame(m, g, g.picture != null && !g.picture.isEmpty() ? g.picture : hits.coverUrl))
                 return true;
-            }
-        }
-        if (g != null && !hits.status.isEmpty() && hits.status.contains(ax, ay)) {
-            m.playSfx(SoundEngine.OPEN);
-            if (m.store != null && m.store.visible() && m.store.assigned())
-                m.downloads();
-            else if (DownloadMethod.needsAccount(DownloadMethod.current(m.prefs), g, m.vault))
-                m.account();
-            else if (m.store != null && m.store.visible())
-                m.store.info();
-            else
-                m.open();
-            return true;
-        }
-        if (!hits.crumb.isEmpty() && hits.crumb.contains(ax, ay)) {
-            m.playSfx(SoundEngine.BACK);
-            if (m.current != null && m.current.isShowing())
-                m.current.cancel();
-            else
-                m.goHome();
-            return true;
         }
         return false;
     }

@@ -57,14 +57,23 @@ final class MediaLightbox {
         new MediaLightbox(m, list, startIdx, title == null ? "" : title, fallback);
     }
 
+    static boolean openForGame(Main m, Catalog.Game g) {
+        return openForGame(m, g, null);
+    }
+
     /** Every picture of a game, in the order in which they lie on the table. */
-    private static List<String> beelden(Catalog.Game g) {
+    static List<String> buildGallery(Catalog.Game g) {
         List<String> gallery = new ArrayList<>();
-        if (g.blue != null && g.blue.details != null && !g.blue.details.screenshots.isEmpty())
-            gallery.addAll(g.blue.details.screenshots);
+        if (g == null)
+            return gallery;
+        if (g.blue != null && g.blue.details != null && !g.blue.details.screenshots.isEmpty()) {
+            for (String s : g.blue.details.screenshots)
+                if (s != null && !s.isEmpty() && !gallery.contains(s))
+                    gallery.add(s);
+        }
         if (g.blue != null && g.blue.details != null && !g.blue.details.covers.isEmpty()) {
             for (String c : g.blue.details.covers)
-                if (!gallery.contains(c))
+                if (c != null && !c.isEmpty() && !gallery.contains(c))
                     gallery.add(c);
         }
         if (g.picture != null && !g.picture.isEmpty()) {
@@ -75,20 +84,26 @@ final class MediaLightbox {
     }
     /** How many pictures there are; a cover alone does not count as an album. */
     static int aantal(Catalog.Game g) {
-        return g == null || g.blue == null || g.blue.details == null || g.blue.details.screenshots.isEmpty() ? 0 : beelden(g).size();
+        return g == null || g.blue == null || g.blue.details == null || g.blue.details.screenshots.isEmpty() ? 0 : buildGallery(g).size();
     }
-    static boolean openForGame(Main m, Catalog.Game g) {
+    static boolean openForGame(Main m, Catalog.Game g, String startUrl) {
         if (m == null || g == null)
             return false;
-        List<String> gallery = beelden(g);
+        List<String> gallery = buildGallery(g);
         Bitmap direct = Media.get(g);
         if (gallery.isEmpty() && direct == null) {
             m.toast("Geen afbeeldingen beschikbaar voor dit spel.");
             return false;
         }
-        Bitmap fb = gallery.isEmpty() || (g.picture != null && g.picture.equals(gallery.get(0))) ? direct : null;
+        int startIdx = 0;
+        if (startUrl != null && !startUrl.isEmpty()) {
+            int pos = gallery.indexOf(startUrl);
+            if (pos >= 0)
+                startIdx = pos;
+        }
+        Bitmap fb = gallery.isEmpty() || (g.picture != null && g.picture.equals(gallery.get(startIdx))) ? direct : null;
         m.playSfx(SoundEngine.OPEN);
-        open(m, gallery, 0, displayTitle(g), fb);
+        open(m, gallery, startIdx, displayTitle(g), fb);
         return true;
     }
 
@@ -147,7 +162,7 @@ final class MediaLightbox {
         dialog = new Dialog(m, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
-        boolean toetsen = m.controls.pad || m.dual();
+        boolean toetsen = m.controls.pad;
         album = new Album(m);
         album.setOnApplyWindowInsetsListener((v, insets) -> {
             Insets safe = insets.getInsets(WindowInsets.Type.displayCutout() | WindowInsets.Type.systemBars());
@@ -188,8 +203,9 @@ final class MediaLightbox {
         dialog.setOnDismissListener(d -> {
             if (active == this)
                 active = null;
+            if (active == null && m.second != null)
+                m.second.setAlpha(1f);
             tafel.wis();
-            Remote.fotos(m);
             // the shelf lay still under the pictures
             if (Main.live == m && m.primary != null)
                 m.primary.invalidate();
@@ -211,6 +227,8 @@ final class MediaLightbox {
                 active = null;
             return;
         }
+        if (m.dual() && m.second != null)
+            m.second.setAlpha(0.22f);
         Window w = dialog.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new ColorDrawable(Papier.papier));
@@ -342,11 +360,6 @@ final class MediaLightbox {
     /** Nothing to enlarge while there is no picture. */
     private void toonActie() {
         actie.setVisibility(tafel.zicht(index) == null && !voorkant(index) ? View.INVISIBLE : View.VISIBLE);
-        Remote.fotos(m);
-    }
-    /** What A does now; null while there is nothing to do. */
-    String actieTekst() {
-        return actie.getVisibility() == View.VISIBLE ? actie.getContentDescription().toString() : null;
     }
 
     /** A or the button at the side: enlarge the photo, or stand the cover up as a box; again to undo. */
@@ -357,7 +370,6 @@ final class MediaLightbox {
         if (voorkant(index)) {
             tafel.zetDoos(!tafel.doosje);
             actie.zet(tafel.doosje ? "Plat" : "3D-doosje", tafel.doosje ? "photo" : "box");
-            Remote.fotos(m);
         } else
             tafel.vergroot(tafel.zoomDoel > 1.01f ? 1 : GROOT, tafel.getWidth() / 2f, tafel.getHeight() / 2f, true);
     }
@@ -366,7 +378,6 @@ final class MediaLightbox {
             actie.zet(tafel.zoomDoel > 1.01f ? "Passend" : "Groter", "search");
         else
             actie.zet("3D-doosje", "box");
-        Remote.fotos(m);
     }
 
     boolean handleKey(KeyEvent e) {
@@ -411,6 +422,8 @@ final class MediaLightbox {
     void dismiss() {
         if (active == this)
             active = null;
+        if (m.second != null)
+            m.second.setAlpha(1f);
         try {
             if (dialog.isShowing())
                 dialog.dismiss();
@@ -445,9 +458,11 @@ final class MediaLightbox {
             int ruimte = b - t - filmH - rand - (filmH > 0 ? dp(4) : rand);
             float zijde = (r - l - ruimte * 1.42f) / 2;
             zij = r - l > b - t && zijde >= dp(108);
+            // the longest name of a button has to fit in full
+            zijde = Math.max(zijde, dp(136));
             hoog = b - t > (r - l) * 1.04f;
             tafel.measure(vast(w), vast(h));
-            filmScroll.measure(vast(r - l - (toetsen() ? dp(92) : 0)), vast(filmH));
+            filmScroll.measure(vast(r - l - (m.controls.pad ? dp(92) : 0)), vast(filmH));
             int vrij = MeasureSpec.makeMeasureSpec(zij ? Math.round(zijde) - rand - dp(4) : r - l, MeasureSpec.AT_MOST);
             sluit.measure(vrij, vast(dp(46)));
             actie.measure(vrij, vast(dp(46)));
@@ -463,9 +478,6 @@ final class MediaLightbox {
         }
         private int vast(int n) {
             return MeasureSpec.makeMeasureSpec(Math.max(0, n), MeasureSpec.EXACTLY);
-        }
-        private boolean toetsen() {
-            return m.controls.pad || m.dual();
         }
         @Override
         protected void onLayout(boolean changed, int l0, int t0, int r0, int b0) {
@@ -694,7 +706,7 @@ final class MediaLightbox {
                     loopt |= t < 1;
                 }
             }
-            if (urls.size() > 1 && (m.controls.pad || m.dual())) {
+            if (urls.size() > 1 && m.controls.pad) {
                 float ty = filmScroll.getTop() + filmScroll.getHeight() * .46f;
                 c.save();
                 c.scale(density, density);
@@ -816,8 +828,7 @@ final class MediaLightbox {
             Doos.teken(c, game, b, p.centerX(), p.bottom - p.height() * .10f, p.width() * .86f, p.height() * .84f, hoek, kantel, 1, true);
             c.save();
             c.scale(density, density);
-            boolean toets = m.controls.pad || m.dual();
-            String s = (urls.size() > 1 ? (index + 1) + " / " + urls.size() + "  ·  " : "") + (toets ? "Draai met ◀ ▶" : "Sleep om te draaien");
+            String s = (urls.size() > 1 ? (index + 1) + " / " + urls.size() + "  ·  " : "") + (m.controls.pad ? "Draai met ◀ ▶" : "Sleep om te draaien");
             float br = Papier.etiketBreed(null, s, 26);
             Papier.etiket(c, null, s, p.centerX() / density - br / 2, p.bottom / density - 14, 26, Papier.kaart, Papier.inkt, br);
             c.restore();
@@ -894,11 +905,6 @@ final class MediaLightbox {
                 }
             } else if (los && !geknepen && !dragging && neer && Math.hypot(dx, dy) <= slop) {
                 long nu = SystemClock.uptimeMillis();
-                if (urls.size() <= 1 && !doosje && zoom <= 1.01f) {
-                    m.playSfx(SoundEngine.BACK);
-                    dismiss();
-                    return true;
-                }
                 if (!doosje && nu - tik < 320) {
                     tik = 0;
                     vergroot(zoomDoel > 1.01f ? 1 : GROOT, e.getX(), e.getY(), true);

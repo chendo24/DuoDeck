@@ -195,7 +195,7 @@ final class Plank {
             boolean in = m.focus >= 0;
             float x = l + v.tools.length * stap;
             RectF r = new RectF(x + px, t, x + r3 - px, t + hoog);
-            RectF b = Papier.knop(c, r, 6, Papier.map, 2, "R3 Menu".equals(v.druk) ? 1 : 0);
+            RectF b = Papier.knop(c, r, 6, Papier.map, 2, 0);
             Papier.toets(c, "R3", b.centerX(), b.top + b.height() * .36f, 16, true);
             text(c, in ? v.listScroll() ? "Lijst" : "Plank" : "Menu", b.centerX(), b.bottom - maat * .82f, maat, r3 - px * 3, Papier.inkt, bold, true);
         }
