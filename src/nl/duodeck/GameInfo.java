@@ -73,9 +73,11 @@ final class GameInfo {
     final List<Tegel> duoQuickViews = new ArrayList<>();
     // The page on a single screen
     LinearLayout soloBody;
+    ScrollView soloScroll;
     HorizontalScrollView soloPhotoScroll;
     Pagina soloPageRoot;
-    View soloFavBtn, soloBackBtn;
+    Hart soloFavBtn;
+    MediaLightbox.Knop soloBackBtn;
     /** The other screen showed the box and the main facts when this page was filled. */
     private boolean soloDual;
     // The upper screen
@@ -297,6 +299,9 @@ final class GameInfo {
         photoIndex = next;
         bladert = true;
         fotoSinds = SystemClock.uptimeMillis();
+        // choosing a photo is a new reason to fetch it, also one far down the row that had to wait
+        fotoWeer.remove(photos.get(next).url);
+        haalFoto(photos.get(next).url);
         if (geluid >= 0)
             m.playSfx(geluid);
         updateDuoFocusVisuals();
@@ -312,8 +317,91 @@ final class GameInfo {
         collectMediaAndCards();
         rebuildDuoPanelContent();
         if (soloFavBtn != null)
-            soloFavBtn.invalidate();
+            soloFavBtn.bij();
         redrawTop();
+    }
+
+    /** A controller came or went, or its letters changed: every key that is written on this page follows. */
+    void refreshControls() {
+        collectMediaAndCards();
+        rebuildDuoPanelContent();
+        if (soloPageRoot != null) {
+            soloBackBtn.toets(m.controls.pad ? "B" : null);
+            soloPageRoot.requestApplyInsets();
+            soloPageRoot.requestLayout();
+            toonSoloFoto(false);
+        }
+        redrawTop();
+    }
+
+    /** The keys on the page of a single screen; a key that is held down keeps turning over and scrolling. */
+    boolean handleSoloKey(KeyEvent e) {
+        if (!soloFullScreenMounted || dialog == null || !dialog.isShowing())
+            return false;
+        int k = e.getKeyCode();
+        if (k == KeyEvent.KEYCODE_BUTTON_L1 || k == KeyEvent.KEYCODE_BUTTON_R1) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN)
+                stepPhoto(k == KeyEvent.KEYCODE_BUTTON_L1 ? -1 : 1);
+            return true;
+        }
+        if (m.controls.isMediaKey(k)) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0)
+                openLightbox();
+            return true;
+        }
+        if (m.controls.isFavKey(k)) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0)
+                toggleFavorite();
+            return true;
+        }
+        if (e.getAction() != KeyEvent.ACTION_DOWN)
+            return false;
+        if (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN)
+            return rolSolo(k == KeyEvent.KEYCODE_DPAD_DOWN);
+        return (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) && loopSolo(k == KeyEvent.KEYCODE_DPAD_RIGHT);
+    }
+    /** Left and right walk along the photos, with the heart in front of the first one. */
+    private boolean loopSolo(boolean rechts) {
+        View nu = dialog.getCurrentFocus();
+        if (nu instanceof Polaroid) {
+            int volgende = photoIndex + (rechts ? 1 : -1);
+            if (volgende < 0) {
+                soloFavBtn.requestFocus();
+                m.playSfx(SoundEngine.MOVE);
+            } else if (volgende < photos.size())
+                zetFoto(volgende, SoundEngine.MOVE);
+            return true;
+        }
+        return rechts && nu == soloFavBtn && naarFoto();
+    }
+    /** The cursor goes to the photo that was chosen last. */
+    private boolean naarFoto() {
+        if (photoIndex < 0 || photoIndex >= soloShotViews.size() || !soloShotViews.get(photoIndex).requestFocus())
+            return false;
+        m.playSfx(SoundEngine.MOVE);
+        return true;
+    }
+    /** Up and down move the page; only at its edge does the cursor go on to the heart, the photos or the way back. */
+    private boolean rolSolo(boolean neer) {
+        View nu = dialog.getCurrentFocus();
+        if (neer && nu == soloFavBtn && naarFoto())
+            return true;
+        if (soloScroll != null && soloScroll.canScrollVertically(neer ? 1 : -1)) {
+            int stap = dp(m, neer ? 108 : -108);
+            if (Motion.enabled())
+                soloScroll.smoothScrollBy(0, stap);
+            else
+                soloScroll.scrollBy(0, stap);
+            m.playSfx(SoundEngine.MOVE);
+            return true;
+        }
+        if (nu == null || !neer && nu == soloBackBtn && naarFoto())
+            return nu != null;
+        // the heart is the first stop and the way back the last one; past those there is nothing, so no sound either
+        View doel = neer ? soloBackBtn : soloFavBtn;
+        if (nu != doel && doel.requestFocus())
+            m.playSfx(SoundEngine.MOVE);
+        return true;
     }
 
     void openLightbox() {
@@ -796,9 +884,10 @@ final class GameInfo {
                 final int pos = i;
                 Polaroid cel = new Polaroid(ctx, i, photos.get(i));
                 cel.setOnClickListener(v -> {
-                    if (MediaLightbox.active != null && MediaLightbox.active.urls.size() == photos.size()) {
+                    if (MediaLightbox.active != null) {
                         // the photos lie large on the other screen: bring this one up there
-                        MediaLightbox.active.jumpTo(pos);
+                        if (MediaLightbox.active.urls.size() == photos.size())
+                            MediaLightbox.active.jumpTo(pos);
                         return;
                     }
                     boolean alreadySelected = focusZone == 0 && photoIndex == pos;
@@ -856,6 +945,8 @@ final class GameInfo {
                 final QuickCard qc = quickCards.get(i);
                 Tegel tegel = new Tegel(ctx, qc);
                 tegel.setOnClickListener(v -> {
+                    if (MediaLightbox.active != null)
+                        return;
                     verlaatVoet();
                     focusZone = 1;
                     cardIndex = idx;
@@ -1290,13 +1381,17 @@ final class GameInfo {
     }
 
     /** Heart in the corner of the page. */
-    private final class Hart extends View {
+    final class Hart extends View {
         Hart() {
             super(m);
-            setContentDescription("Favoriet");
             setSoundEffectsEnabled(false);
             Motion.pressable(this, .92f);
             setOnClickListener(v -> toggleFavorite());
+            bij();
+        }
+        void bij() {
+            setContentDescription(m.stars.contains(store.base.key()) ? "Verwijder uit favorieten" : "Bewaar als favoriet");
+            invalidate();
         }
         @Override
         protected void drawableStateChanged() {
@@ -1322,7 +1417,9 @@ final class GameInfo {
      * top, the rest scrolls below. With the screens swapped the box stands on the other screen already.
      */
     final class Pagina extends ViewGroup {
-        final View podium = new Podium(), hart = new Hart(), rol, terug;
+        final View podium = new Podium(), rol;
+        final Hart hart = new Hart();
+        final MediaLightbox.Knop terug;
         boolean liggend, plat, metPodium;
         private int kopH, links, boven;
 
@@ -1429,6 +1526,7 @@ final class GameInfo {
                 return insets;
             });
             soloPageRoot = page;
+            soloScroll = sv;
             soloFavBtn = page.hart;
             soloBackBtn = page.terug;
             rebuildSoloContent();
@@ -1576,7 +1674,11 @@ final class GameInfo {
             soloGalleryCount.invalidate();
         for (int i = 0; i < soloShotViews.size(); i++)
             ((Polaroid) soloShotViews.get(i)).zet(m.controls.pad && i == photoIndex, false);
-        if (schuif && soloPhotoScroll != null)
+        if (schuif && soloPhotoScroll != null) {
+            // the cursor on the photos goes along, so A always opens the one that is marked
+            if (dialog != null && dialog.getCurrentFocus() instanceof Polaroid && photoIndex < soloShotViews.size())
+                soloShotViews.get(photoIndex).requestFocus();
             schuif(soloPhotoScroll, soloShotViews, photoIndex);
+        }
     }
 }

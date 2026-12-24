@@ -325,7 +325,8 @@ final class DeckView extends FrameLayout {
         v.setDefaultFocusHighlightEnabled(false);
         v.setOnClickListener(t -> {
             if ((m.current == null || !m.current.isShowing())
-                    && (m.busyDialog == null || !m.busyDialog.isShowing()))
+                    && (m.busyDialog == null || !m.busyDialog.isShowing())
+                    && MediaLightbox.active == null)
                 action.run();
         });
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.round(w), Math.round(h));

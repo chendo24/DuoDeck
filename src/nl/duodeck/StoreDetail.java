@@ -52,7 +52,9 @@ final class StoreDetail extends LinearLayout {
         String zip = Systems.keep(m.prefs, g.system) ? arcKind + " bewaren" : arcKind + " uitpakken";
         // rows of the page above, and with two screens the page on the other one, tell part of it already
         boolean kaal = m.store != null && m.store.favIndex >= 0;
-        boolean loading = g.blue != null && !g.offline && d == null;
+        // only while something is really on its way: fetching that failed is over as well
+        boolean loading = m.store != null && m.store.blueLoading && m.store.edition == g
+                && g.blue != null && !g.offline && d == null;
 
         String nextSig = night + "|" + Papier.accent + "|" + g.key() + "|" + (d != null) + "|" + loading + "|"
                 + g.language + "|" + g.file + "|" + g.author + "|" + linked + "|" + dest + "|" + zip
@@ -167,11 +169,13 @@ final class StoreDetail extends LinearLayout {
                             : "7Z-archief wordt automatisch uitgepakt voor " + Systems.label(g.system) + ".",
                     null);
         String dlMethod = DownloadMethod.current(m.prefs);
+        boolean koppelen = !linked && DownloadMethod.TORBOX.equals(dlMethod);
         specRow(specs, rowCount, "Methode",
-                linked && DownloadMethod.TORBOX.equals(dlMethod) ? "TorBox · Gekoppeld ✓"
+                koppelen ? "TorBox · Nog koppelen"
+                        : DownloadMethod.TORBOX.equals(dlMethod) ? "TorBox · Gekoppeld ✓"
                         : DownloadMethod.DIRECT.equals(dlMethod) ? "Direct (Turbo HTTPS)"
                         : linked ? "Automatisch · Direct & TorBox ✓" : "Automatisch · Direct (Turbo HTTPS)",
-                null);
+                koppelen ? m::account : null);
         addSection(specs, -1, -2, 18);
 
         // 5. More games, standing on a ruler
@@ -265,7 +269,12 @@ final class StoreDetail extends LinearLayout {
             pijl.zet("next");
             row.addView(pijl, dp(18), dp(18));
             row.setSoundEffectsEnabled(false);
-            row.setOnClickListener(x -> tap.run());
+            row.setOnClickListener(x -> {
+                // with a key the page has already sounded
+                if (x.isInTouchMode())
+                    m.playSfx(SoundEngine.OPEN);
+                tap.run();
+            });
         }
         parent.addView(row, new LayoutParams(-1, -2));
     }

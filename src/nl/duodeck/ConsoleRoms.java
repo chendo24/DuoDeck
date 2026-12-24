@@ -82,8 +82,17 @@ final class ConsoleRoms {
         if (link == null || !link.startsWith(BASE + "/img/"))
             return false;
         String tail = link.substring(BASE.length());
-        return !tail.contains("..") && !tail.contains("?") && !tail.contains("spinner")
-                && tail.matches("(?i)/img/[A-Za-z0-9_./-]{1,220}\\.(?:png|jpe?g|webp|gif)");
+        if (tail.contains("..") || tail.contains("?") || tail.contains("spinner")
+                || tail.matches("(?i).*%(?:2e|2f|5c).*"))
+            return false;
+        try {
+            String dec = decodePercent(tail);
+            if (dec.contains("..") || dec.contains("\\"))
+                return false;
+        } catch (Exception bad) {
+            return false;
+        }
+        return tail.matches("(?i)/img/[A-Za-z0-9_./%()-]{1,220}\\.(?:png|jpe?g|webp|gif)");
     }
 
     static final class Offer {
@@ -166,8 +175,11 @@ final class ConsoleRoms {
                 continue;
             String cover = "";
             Matcher im = IMG_SRC.matcher(block);
-            if (im.find() && picture(im.group(1)))
-                cover = im.group(1);
+            if (im.find()) {
+                String cand = HexRom.encodePathSpaces(im.group(1));
+                if (picture(cand))
+                    cover = cand;
+            }
             out.add(new Offer(title, sys, slug, romSlug, cover));
         }
         return out;
@@ -203,8 +215,9 @@ final class ConsoleRoms {
         if (q.isEmpty() && query != null && !query.trim().isEmpty())
             return Collections.emptyList();
         if (!q.isEmpty()) {
-            List<Game> hits = fetch(net, q, null, 1);
-            if (targets != null && !targets.isEmpty()) {
+            String singleScope = (targets != null && targets.size() == 1) ? targets.get(0) : null;
+            List<Game> hits = fetch(net, q, singleScope, 1);
+            if (targets != null && targets.size() > 1) {
                 Set<String> allow = new HashSet<>(targets);
                 hits.removeIf(g -> !allow.contains(g.system));
             }
@@ -240,6 +253,12 @@ final class ConsoleRoms {
                 } catch (ExecutionException ee) {
                     if (firstErr == null)
                         firstErr = ee.getCause() instanceof Exception ? (Exception) ee.getCause() : ee;
+                    buckets.add(Collections.emptyList());
+                } catch (InterruptedException ie) {
+                    f.cancel(true);
+                    Thread.currentThread().interrupt();
+                    if (firstErr == null)
+                        firstErr = ie;
                     buckets.add(Collections.emptyList());
                 } catch (Exception e) {
                     f.cancel(true);

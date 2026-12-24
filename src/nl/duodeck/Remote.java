@@ -35,6 +35,7 @@ final class Remote extends FrameLayout {
     final Map<Button, TextView> buttons = new HashMap<>();
     final List<Button> actionOrder = new ArrayList<>();
     ScrollView topScroll;
+    View.OnLayoutChangeListener topScrollLayoutListener;
     EditText activeEdit;
 
     // Controller-navigable tactile keyboard state (for Duo Search & text inputs)
@@ -42,7 +43,7 @@ final class Remote extends FrameLayout {
     LinearLayout kbBox;
     TextView kbPreview;
     android.text.TextWatcher kbWatcher;
-    int kbRow = -1, kbCol = 0, kbMode = 0;
+    int kbRow = -1, kbCol = 0, kbMode = 0, kbLetterStart = 0;
     boolean kbSearch;
     Inktdoos inktdoos;
 
@@ -577,7 +578,7 @@ final class Remote extends FrameLayout {
                             Main.live.toast("Klembord kon niet worden gelezen.");
                         }
                     });
-                    openTb.setTag("quick");
+                    openTb.setTag("quickTb");
                     pasteTb.setTag("quick");
                     quick.setTag("tbQuickRow");
                 }
@@ -595,8 +596,8 @@ final class Remote extends FrameLayout {
             View msg = d.findViewById(android.R.id.message);
             // Android puts a layout between the text and the part that scrolls
             ViewParent rol = msg == null || msg.getVisibility() != VISIBLE ? null : msg.getParent();
-            while (rol instanceof View && !(rol instanceof ScrollView)) rol = rol.getParent();
-            if (rol instanceof ScrollView) {
+            while (rol != null && !(rol instanceof ScrollView)) rol = rol.getParent();
+            if (rol != null) {
                 ScrollView scroll = (ScrollView) rol;
                 topScroll = scroll;
                 LinearLayout arrows = new LinearLayout(context);
@@ -604,11 +605,12 @@ final class Remote extends FrameLayout {
                 box.addView(arrows, -1, dp(50));
                 button(arrows, "▲   Lees terug", false, () -> scroll.pageScroll(FOCUS_UP));
                 button(arrows, "▼   Lees verder", false, () -> scroll.pageScroll(FOCUS_DOWN));
-                Runnable kijk = () -> arrows.setVisibility(
+                Runnable syncArrows = () -> arrows.setVisibility(
                         scroll.canScrollVertically(-1) || scroll.canScrollVertically(1) ? VISIBLE : GONE);
-                scroll.post(kijk);
                 // the upper page gets its size a moment later than this one
-                scroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> arrows.post(kijk));
+                topScrollLayoutListener = (v, l, t, r, b, ol, ot, or, ob) -> scroll.post(syncArrows);
+                scroll.addOnLayoutChangeListener(topScrollLayoutListener);
+                scroll.post(syncArrows);
             }
         }
         boolean vraag = choices == null && inktdoos == null && !storeDeck && !gameInfoDeck && activeEdit == null;
@@ -654,7 +656,8 @@ final class Remote extends FrameLayout {
             // If an on-screen controller keyboard is active, start focus right on the keyboard (Q)!
             if (activeEdit != null && !kbGrid.isEmpty()) {
                 buttonFocus = -1;
-                kbRow = Math.min(1, kbGrid.size() - 1);
+                boolean isTorBox = Main.live != null && "Inloggen bij TorBox".equals(Main.live.currentTitle);
+                kbRow = isTorBox ? 0 : Math.min(kbLetterStart + 1, kbGrid.size() - 1);
                 kbCol = 0;
                 updateKbHighlights();
             } else {
@@ -735,12 +738,14 @@ final class Remote extends FrameLayout {
         Store st = m.store;
         Spelblad.duw(slot);
         if (slot == 0) {
-            m.playSfx(SoundEngine.SELECT);
+            long tok = m.sound != null ? m.sound.lastPlayToken() : 0L;
             ListView list = dialog.getListView();
             if (list != null && list.getCount() > 0)
                 list.performItemClick(list.getChildAt(0), 0, list.getAdapter().getItemId(0));
             else
                 st.primary();
+            if (m.sound != null && m.sound.lastPlayToken() == tok)
+                m.playSfx(SoundEngine.SELECT);
         } else if (slot == 1) {
             st.toggleFavorite();
         } else if (slot == 2) {
@@ -805,12 +810,10 @@ final class Remote extends FrameLayout {
     private void triggerFocusedFooter() {
         Main m = Main.live;
         if (buttonFocus == actionOrder.size() && canAccept()) {
-            boolean selfSfx = storeDeck || gameInfoDeck
-                    || (m != null && ((m.downloadsMgr != null && m.downloadsMgr.visible())
-                            || (m.libraryMgr != null && m.libraryMgr.visible())));
-            if (!selfSfx && m != null)
-                m.playSfx(SoundEngine.SELECT);
+            long tok = m != null && m.sound != null ? m.sound.lastPlayToken() : 0L;
             activate();
+            if (m != null && m.sound != null && m.sound.lastPlayToken() == tok)
+                m.playSfx(SoundEngine.SELECT);
             return;
         }
         if (buttonFocus >= 0 && buttonFocus < actionOrder.size()) {
@@ -858,8 +861,10 @@ final class Remote extends FrameLayout {
         if (choices == null && !storeDeck && activeEdit != null && !kbGrid.isEmpty()) {
             boolean isKbDpad = k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN
                     || k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT;
-            boolean isKbConfirm = k == KeyEvent.KEYCODE_BUTTON_A || k == KeyEvent.KEYCODE_DPAD_CENTER;
-            boolean isKbSubmit = k == KeyEvent.KEYCODE_ENTER || k == KeyEvent.KEYCODE_BUTTON_START;
+            boolean isKbConfirm = k == KeyEvent.KEYCODE_BUTTON_A || k == KeyEvent.KEYCODE_DPAD_CENTER
+                    || (k == KeyEvent.KEYCODE_ENTER && buttonFocus >= 0);
+            boolean isKbSubmit = k == KeyEvent.KEYCODE_BUTTON_START
+                    || (k == KeyEvent.KEYCODE_ENTER && buttonFocus < 0);
             boolean isKbBacksp = k == KeyEvent.KEYCODE_BUTTON_L1
                     || (m != null && m.controls.isFavKey(k));
             boolean isKbSpace = k == KeyEvent.KEYCODE_BUTTON_R1
@@ -1094,11 +1099,10 @@ final class Remote extends FrameLayout {
             if (buttonFocus >= 0) {
                 triggerFocusedFooter();
             } else if (adapter.isEnabled(position)) {
-                boolean customList = (m.downloadsMgr != null && m.downloadsMgr.visible())
-                        || (m.libraryMgr != null && m.libraryMgr.visible());
-                if (!customList)
-                    m.playSfx(SoundEngine.SELECT);
+                long tok = m != null && m.sound != null ? m.sound.lastPlayToken() : 0L;
                 activate();
+                if (m != null && m.sound != null && m.sound.lastPlayToken() == tok)
+                    m.playSfx(SoundEngine.SELECT);
             } else if (!actionOrder.isEmpty()) {
                 buttonFocus = 0;
                 triggerFocusedFooter();
@@ -1278,7 +1282,7 @@ final class Remote extends FrameLayout {
     }
 
     void refreshList() {
-        if (!valid())
+        if (!leeft())
             return;
         if (storeDeck) {
             rebuildStoreDeck();
@@ -1392,8 +1396,9 @@ final class Remote extends FrameLayout {
 
     private void applyKbChar(EditText edit, String k, int mode, boolean search) {
         android.text.Editable value = edit.getText();
-        int start = Math.max(0, edit.getSelectionStart()),
-            end = Math.max(start, edit.getSelectionEnd());
+        int rawStart = edit.getSelectionStart(), rawEnd = edit.getSelectionEnd();
+        int start = rawStart < 0 ? value.length() : Math.min(rawStart, value.length());
+        int end = rawEnd < 0 ? start : Math.max(start, Math.min(rawEnd, value.length()));
         if (k.equals("×"))
             value.clear();
         else if (k.equals("⌫")) {
@@ -1426,18 +1431,25 @@ final class Remote extends FrameLayout {
     }
 
     private void styleKeycap(TextView tv, boolean focused, boolean flash, boolean special) {
-        if (!(tv instanceof Schrift.Knop))
+        if (!(tv instanceof Schrift.Knop)) {
+            // a slip with a word that was searched for before
+            tv.setBackground(focused || flash ? focusFrame(Papier.strook, 6, Papier.accent)
+                    : new Papier.Blad(Papier.kaart, Papier.rand, dp(6), 1));
+            tv.setTextColor(focused || flash ? Papier.strookTekst : "recentWis".equals(tv.getTag()) ? soft : ink);
             return;
+        }
         Schrift.Knop k = (Schrift.Knop) tv;
         k.vul = special ? Papier.map : 0;
         if (flash || k.flits)
             k.flits(flash);
-        k.stand(false, focused, false);
+        // the button that opens TorBox stays the main one of its page, with or without the cursor
+        k.stand("quickTb".equals(tv.getTag()), focused, false);
     }
 
     private static boolean isSpecialKey(Object tag) {
         return "⌫".equals(tag) || "␣".equals(tag) || "×".equals(tag)
-                || "⚭".equals(tag) || "⇧".equals(tag) || "paste".equals(tag) || "quick".equals(tag);
+                || "⚭".equals(tag) || "⇧".equals(tag) || "paste".equals(tag)
+                || "quick".equals(tag) || "quickTb".equals(tag);
     }
 
     private void updateKbHighlights() {
@@ -1447,6 +1459,17 @@ final class Remote extends FrameLayout {
                 TextView tv = row.get(c);
                 boolean focused = buttonFocus < 0 && r == kbRow && c == kbCol;
                 styleKeycap(tv, focused, false, isSpecialKey(tv.getTag()));
+                if (focused && tv.getParent() instanceof View
+                        && tv.getParent().getParent() instanceof HorizontalScrollView) {
+                    final HorizontalScrollView hs = (HorizontalScrollView) tv.getParent().getParent();
+                    final TextView targetTv = tv;
+                    hs.post(() -> {
+                        if (valid() && targetTv.getParent() instanceof View) {
+                            int x = Math.max(0, targetTv.getLeft() - (hs.getWidth() - targetTv.getWidth()) / 2);
+                            hs.smoothScrollTo(x, 0);
+                        }
+                    });
+                }
             }
         }
     }
@@ -1491,7 +1514,7 @@ final class Remote extends FrameLayout {
                 && box.getChildAt(insertAt - 1).getTag() == null && !actionOrder.isEmpty())
             insertAt--;
 
-        // Recent search chips strip right above Duo keyboard ONLY for store game searches (preserves kbGrid indices!)
+        // Recent search chips strip right above Duo keyboard ONLY for store game searches (controller-navigable!)
         if (search && Main.live != null && Main.live.currentTitle.startsWith("Zoek in ")) {
             List<String> rec = Main.live.recentSearches();
             if (!rec.isEmpty()) {
@@ -1501,10 +1524,11 @@ final class Remote extends FrameLayout {
                 LinearLayout strip = new LinearLayout(context);
                 strip.setOrientation(LinearLayout.HORIZONTAL);
                 strip.setGravity(Gravity.CENTER_VERTICAL);
+                List<TextView> recentRow = new ArrayList<>();
                 for (int ri = 0; ri < rec.size(); ri++) {
                     final String term = rec.get(ri);
                     TextView chip = label(term, ink, 15);
-                    chip.setBackground(new Papier.Blad(Papier.kaart, Papier.rand, dp(6), 1));
+                    chip.setTag("recent");
                     chip.setIncludeFontPadding(false);
                     chip.setPadding(dp(11), 0, dp(13), dp(2));
                     chip.setSingleLine(true);
@@ -1513,17 +1537,46 @@ final class Remote extends FrameLayout {
                     chip.setOnClickListener(v -> {
                         if (!valid())
                             return;
+                        Motion.haptic(chip, true);
+                        Main.live.playSfx(SoundEngine.SELECT);
                         edit.setText(term);
                         edit.setSelection(term.length());
                         Button pos = dialog.getButton(-1);
                         if (pos != null && pos.getVisibility() == VISIBLE)
                             pos.performClick();
                     });
+                    styleKeycap(chip, false, false, true);
                     LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, dp(32));
                     if (ri > 0)
                         clp.leftMargin = dp(6);
                     strip.addView(chip, clp);
+                    recentRow.add(chip);
                 }
+                TextView clr = label("Wis lijst", soft, 15);
+                clr.setTag("recentWis");
+                clr.setContentDescription("Recente zoektermen wissen");
+                clr.setIncludeFontPadding(false);
+                clr.setPadding(dp(11), 0, dp(13), dp(2));
+                clr.setSingleLine(true);
+                clr.setSoundEffectsEnabled(false);
+                Motion.pressable(clr, .95f);
+                clr.setOnClickListener(v -> {
+                    if (!valid())
+                        return;
+                    Motion.haptic(clr, true);
+                    Main.live.playSfx(SoundEngine.BACK);
+                    Main.live.clearRecentSearches();
+                    keys(context, box, edit, kbMode, search);
+                    kbRow = Math.min(kbLetterStart + 1, kbGrid.size() - 1);
+                    kbCol = 0;
+                    updateKbHighlights();
+                });
+                styleKeycap(clr, false, false, true);
+                LinearLayout.LayoutParams xlp = new LinearLayout.LayoutParams(-2, dp(32));
+                xlp.leftMargin = dp(6);
+                strip.addView(clr, xlp);
+                recentRow.add(clr);
+                kbGrid.add(recentRow);
                 hs.addView(strip, -2, dp(32));
                 LinearLayout.LayoutParams hslp = new LinearLayout.LayoutParams(-1, dp(32));
                 hslp.bottomMargin = dp(6);
@@ -1577,7 +1630,8 @@ final class Remote extends FrameLayout {
         String[] letters = mode == 2
                 ? new String[] {"1234567890", ":/-_.~?@#%", "!$&+*=;(),'", "[]{}|^\\<>\"", "⇧␣⚭⌫×"}
                 : new String[] {"1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM", search ? "⌫␣×" : "⇧␣⚭⌫×"};
-        int kbOffset = kbGrid.size();
+        kbLetterStart = kbGrid.size();
+        int kbOffset = kbLetterStart;
         for (int rIdx = 0; rIdx < letters.length; rIdx++) {
             String line = letters[rIdx];
             LinearLayout row = new LinearLayout(context);
@@ -1690,7 +1744,7 @@ final class Remote extends FrameLayout {
     }
 
     void profile() {
-        if (!valid())
+        if (!leeft())
             return;
         Main m = Main.live;
         boolean pad = m.controls.pad;
@@ -1710,7 +1764,7 @@ final class Remote extends FrameLayout {
     }
 
     /** Edge around the one thing on the page that has the cursor. */
-    private Drawable focusFrame(int fillColor, float radiusDp, int outerRing, int gapColor) {
+    private Drawable focusFrame(int fillColor, float radiusDp, int outerRing) {
         Papier.Blad b = new Papier.Blad(fillColor, 0, dp(radiusDp), 0);
         b.setStroke(Math.round(Papier.korrel * 2), outerRing);
         return b;
@@ -1756,8 +1810,13 @@ final class Remote extends FrameLayout {
             inktdoos.invalidate();
     }
 
-    boolean valid() {
+    /** This page still belongs to the window that is open. */
+    private boolean leeft() {
         return dialog.isShowing() && Main.live != null && Main.live.current == dialog;
+    }
+    /** And it may be used: not while a photo lies over the other screen. */
+    boolean valid() {
+        return leeft() && MediaLightbox.active == null;
     }
 
     void activate() {
@@ -1798,8 +1857,11 @@ final class Remote extends FrameLayout {
             return trail;
         ListView list = dialog.getListView();
         int skip = 0;
-        if (list != null && list.getItemAtPosition(0).toString().startsWith("Zoek systeem"))
-            skip = list.getCount() > 1 && list.getItemAtPosition(1).toString().equals("Alle systemen") ? 2 : 1;
+        Object firstItem = list != null && list.getCount() > 0 ? list.getItemAtPosition(0) : null;
+        if (firstItem != null && firstItem.toString().startsWith("Zoek systeem")) {
+            Object secondItem = list.getCount() > 1 ? list.getItemAtPosition(1) : null;
+            skip = secondItem != null && secondItem.toString().startsWith("Alle ") ? 2 : 1;
+        }
         String suffix = i < skip ? (count - skip) + " systemen" : (i - skip + 1) + " / " + (count - skip);
         return trail + "     ·     " + suffix;
     }
@@ -1819,6 +1881,8 @@ final class Remote extends FrameLayout {
     }
 
     protected void onDetachedFromWindow() {
+        if (topScroll != null && topScrollLayoutListener != null)
+            topScroll.removeOnLayoutChangeListener(topScrollLayoutListener);
         if (activeEdit != null && kbWatcher != null)
             activeEdit.removeTextChangedListener(kbWatcher);
         if (choicesGlide != null)

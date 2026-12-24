@@ -13,7 +13,15 @@ final class WebDav {
 
     static boolean privateTicket(String raw, String key) throws Exception {
         URI u = https(raw);
-        if (!isCdn(u.getHost()) || !("token=" + key).equals(u.getRawQuery()))
+        String q = u.getRawQuery();
+        if (!isCdn(u.getHost()) || q == null || q.indexOf('&') >= 0 || key == null || key.isEmpty())
+            return false;
+        int eq = q.indexOf('=');
+        if (eq <= 0)
+            return false;
+        String k = decodePercent(q.substring(0, eq));
+        String v = decodePercent(q.substring(eq + 1));
+        if (!"token".equalsIgnoreCase(k) || !v.equalsIgnoreCase(key))
             return false;
         String target = raw.substring(0, raw.indexOf('?'));
         cdn(target, key);
@@ -71,7 +79,7 @@ final class WebDav {
     }
 
     private static Reply get(Net net, URI u, String key) throws Exception {
-        require(origin(u) && !u.getPath().contains(key), MATCH);
+        require(origin(u) && !containsSecret(u.getRawPath(), key), MATCH);
         net.checkQuota();
         Reply r = net.transport.send(u, key, null, null);
         try {

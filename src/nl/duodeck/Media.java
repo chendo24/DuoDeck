@@ -265,7 +265,7 @@ final class Media {
         return g.picture != null && !g.picture.isEmpty() ? images.get(urlKey(g.picture)) : null;
     }
     static Bitmap decode(Reply r) throws Exception {
-        require(r.status == 200 && r.size <= 3 * MB && r.type.matches("image/(png|jpeg|gif|webp)"),
+        require(r.status == 200 && r.size <= 3 * MB && r.type.matches("image/(png|jpe?g|gif|webp)"),
                 "Ongeldige afbeelding.");
         byte[] b = read(r.in, 3 * MB);
         BitmapFactory.Options o = new BitmapFactory.Options();
@@ -523,7 +523,7 @@ final class Media {
             return true;
         } catch (RejectedExecutionException full) {
             requests.put(task, System.currentTimeMillis() + 1000);
-            pendingCallbacks.remove(task);
+            firePending(m, task);
             return false;
         }
     }

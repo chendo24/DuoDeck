@@ -123,7 +123,8 @@ final class ListShelf extends ListView {
 
     boolean valid(int pos) {
         return getParent() == host && pos >= 0 && pos < data.size()
-                && (m.current == null || !m.current.isShowing());
+                && (m.current == null || !m.current.isShowing())
+                && MediaLightbox.active == null;
     }
 
     void snapshot() {

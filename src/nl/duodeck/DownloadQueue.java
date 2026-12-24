@@ -17,7 +17,7 @@ final class DownloadQueue {
     static final class Entry {
         final String id;
         final String title, system, key, source, method;
-        final String kind; // "direct", "blueroms", "hexrom", "consoleroms", "retrostic", "ps2chd", "torbox_ref", "magnet"
+        final String kind; // "direct", "blueroms", "hexrom", "consoleroms", "retrostic", "ps2chd", "torbox_ref", "magnet", "indexer"
         final String link, arg1, arg2;
         final String expectedFile, expectedSha1, romSha1;
         final long expectedBytes;
@@ -84,6 +84,23 @@ final class DownloadQueue {
                     addedAt, isPaused, isPaused ? Math.max(0L, savedBytes) : 0L);
         }
 
+        Entry withTorBoxRef(Box.Ref ref) {
+            if (ref == null || ref.id <= 0)
+                return this;
+            return new Entry(id, title, system, key, source, method, "torbox_ref", "", "", "",
+                    expectedFile, expectedBytes, approxSize, expectedSha1, romSha1,
+                    ref.web, ref.usenet, ref.id, picture, score, genre, releaseDate, description,
+                    addedAt, paused, pausedBytes);
+        }
+
+        private static String sanitizeMagnet(String raw) {
+            if (raw == null || !raw.startsWith("magnet:"))
+                return raw == null ? "" : raw;
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+                    "(?i)urn:btih:([0-9a-f]{40}|[a-z2-7]{32})").matcher(raw);
+            return m.find() ? "magnet:?xt=urn:btih:" + m.group(1) : "";
+        }
+
         static Entry fromGame(Catalog.Game g, String title, String system, String key,
                 String method, boolean approxSize, String romSha1) {
             String kind = "direct", arg1 = "", arg2 = "", link = g.link == null ? "" : g.link;
@@ -94,28 +111,42 @@ final class DownloadQueue {
                 refWeb = g.ref.web;
                 refNews = g.ref.usenet;
                 refId = g.ref.id;
+                link = "";
+            } else if (g.indexer != null) {
+                kind = "indexer";
+                arg1 = g.indexer.sourceId == null ? "" : g.indexer.sourceId;
+                arg2 = (g.indexer.news ? "1|" : "0|")
+                        + (g.indexer.guid == null ? "" : g.indexer.guid) + "|"
+                        + (g.indexer.filename == null ? "" : g.indexer.filename);
+                link = g.indexer.link == null ? "" : g.indexer.link;
             } else if (g.blue != null) {
                 kind = "blueroms";
                 arg1 = g.blue.identity == null ? "" : g.blue.identity;
                 arg2 = g.blue.freshDownload != null && !g.blue.freshDownload.isEmpty()
                         ? g.blue.freshDownload : (g.blue.download == null ? "" : g.blue.download);
+                link = "";
             } else if (g.hexrom != null) {
                 kind = "hexrom";
                 arg1 = g.hexrom.slug == null ? "" : g.hexrom.slug;
+                link = "";
             } else if (g.consoleroms != null) {
                 kind = "consoleroms";
                 arg1 = g.consoleroms.consoleSlug == null ? "" : g.consoleroms.consoleSlug;
                 arg2 = g.consoleroms.romSlug == null ? "" : g.consoleroms.romSlug;
+                link = "";
             } else if (g.retrostic != null) {
                 kind = "retrostic";
                 arg1 = g.retrostic.consoleSlug == null ? "" : g.retrostic.consoleSlug;
                 arg2 = g.retrostic.romSlug == null ? "" : g.retrostic.romSlug;
+                link = "";
             } else if (g.ps2chd != null) {
                 kind = "ps2chd";
                 arg1 = g.ps2chd.genreSlug == null ? "" : g.ps2chd.genreSlug;
                 arg2 = g.ps2chd.slug == null ? "" : g.ps2chd.slug;
+                link = "";
             } else if (link.startsWith("magnet:")) {
                 kind = "magnet";
+                link = sanitizeMagnet(link);
             }
             String score = g.blue != null && g.blue.score != null ? g.blue.score : "";
             String genre = Main.genreOf(g);
@@ -258,11 +289,25 @@ final class DownloadQueue {
         }
     }
 
-    static int unpausedSize(Context app) {
+    static int pendingCount(Context app, String excludeId) {
         synchronized (LOCK) {
             int n = 0;
             for (Entry e : loadLocked(app))
-                if (!e.paused)
+                if (excludeId == null || !excludeId.equals(e.id))
+                    n++;
+            return n;
+        }
+    }
+
+    static int unpausedSize(Context app) {
+        return unpausedSize(app, null);
+    }
+
+    static int unpausedSize(Context app, String excludeId) {
+        synchronized (LOCK) {
+            int n = 0;
+            for (Entry e : loadLocked(app))
+                if (!e.paused && (excludeId == null || !excludeId.equals(e.id)))
                     n++;
             return n;
         }
@@ -279,6 +324,47 @@ final class DownloadQueue {
                     return e;
             return null;
         }
+    }
+
+    /** Updates an existing persisted entry in place (preserving its queue position) or prepends it if missing. */
+    static void updateEntry(Context app, Entry entry) {
+        if (entry == null)
+            return;
+        synchronized (LOCK) {
+            List<Entry> list = loadLocked(app);
+            for (int i = 0; i < list.size(); i++) {
+                Entry cur = list.get(i);
+                if (entry.id.equals(cur.id) || entry.key.equals(cur.key)) {
+                    list.set(i, entry);
+                    saveLocked(app, list);
+                    return;
+                }
+            }
+            list.add(0, entry);
+            saveLocked(app, list);
+        }
+    }
+
+    /** Removes a finished or failed active entry without disturbing BackgroundRunner's active worker loop. */
+    static void removeCompleted(Context app, String idOrKey) {
+        if (idOrKey == null || idOrKey.isEmpty())
+            return;
+        List<String> removedIds = new ArrayList<>();
+        synchronized (LOCK) {
+            List<Entry> list = loadLocked(app);
+            Iterator<Entry> it = list.iterator();
+            while (it.hasNext()) {
+                Entry e = it.next();
+                if (idOrKey.equals(e.id) || idOrKey.equals(e.key)) {
+                    removedIds.add(e.id);
+                    it.remove();
+                }
+            }
+            if (!removedIds.isEmpty())
+                saveLocked(app, list);
+        }
+        for (String rid : removedIds)
+            deletePartialFile(app, rid);
     }
 
     static java.io.File partialFile(Context app, String entryId) {
@@ -447,25 +533,31 @@ final class DownloadQueue {
         List<String> removedIds = new ArrayList<>();
         boolean nowNoUnpaused;
         String newHeadKey = "";
-        synchronized (LOCK) {
-            List<Entry> list = loadLocked(app);
-            Iterator<Entry> it = list.iterator();
-            while (it.hasNext()) {
-                Entry e = it.next();
-                if (keyOrId.equals(e.key) || keyOrId.equals(e.id)) {
-                    removedIds.add(e.id);
-                    it.remove();
+        synchronized (BackgroundRunner.class) {
+            BackgroundRunner.Active curActive = BackgroundRunner.active;
+            String activeId = curActive != null ? curActive.entry.id : "";
+            synchronized (LOCK) {
+                List<Entry> list = loadLocked(app);
+                Iterator<Entry> it = list.iterator();
+                while (it.hasNext()) {
+                    Entry e = it.next();
+                    if (!activeId.isEmpty() && activeId.equals(e.id))
+                        continue;
+                    if (keyOrId.equals(e.key) || keyOrId.equals(e.id)) {
+                        removedIds.add(e.id);
+                        it.remove();
+                    }
                 }
-            }
-            if (!removedIds.isEmpty())
-                saveLocked(app, list);
-            for (Entry e : list) {
-                if (!e.paused) {
-                    newHeadKey = e.key;
-                    break;
+                if (!removedIds.isEmpty())
+                    saveLocked(app, list);
+                for (Entry e : list) {
+                    if (!e.paused) {
+                        newHeadKey = e.key;
+                        break;
+                    }
                 }
+                nowNoUnpaused = newHeadKey.isEmpty();
             }
-            nowNoUnpaused = newHeadKey.isEmpty();
         }
         for (String rid : removedIds)
             deletePartialFile(app, rid);
@@ -479,12 +571,42 @@ final class DownloadQueue {
     }
 
     static void clear(Context app) {
-        List<Entry> prev;
-        synchronized (LOCK) {
-            prev = loadLocked(app);
-            prefs(app).edit().remove(PREF_KEY).commit();
+        clearExcept(app, null);
+    }
+
+    static void clearExcept(Context app, String keepId) {
+        List<Entry> removed = new ArrayList<>();
+        boolean nowNoUnpaused;
+        synchronized (BackgroundRunner.class) {
+            BackgroundRunner.Active curActive = BackgroundRunner.active;
+            String activeId = curActive != null ? curActive.entry.id : "";
+            synchronized (LOCK) {
+                List<Entry> prev = loadLocked(app);
+                List<Entry> kept = new ArrayList<>();
+                for (Entry e : prev) {
+                    if ((keepId != null && !keepId.isEmpty() && keepId.equals(e.id))
+                            || (!activeId.isEmpty() && activeId.equals(e.id)))
+                        kept.add(e);
+                    else
+                        removed.add(e);
+                }
+                if (kept.isEmpty())
+                    prefs(app).edit().remove(PREF_KEY).commit();
+                else
+                    saveLocked(app, kept);
+                boolean hasUnpaused = false;
+                for (Entry e : kept) {
+                    if (!e.paused) {
+                        hasUnpaused = true;
+                        break;
+                    }
+                }
+                nowNoUnpaused = !hasUnpaused;
+            }
         }
-        for (Entry e : prev)
+        for (Entry e : removed)
             deletePartialFile(app, e.id);
+        if (!removed.isEmpty() && nowNoUnpaused)
+            BackgroundRunner.onQueueEmpty(app);
     }
 }

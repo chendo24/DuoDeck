@@ -180,8 +180,22 @@ final class MediaLightbox {
             tafel.wis();
         });
 
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            dialog.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> {
+                        m.playSfx(SoundEngine.BACK);
+                        dismiss();
+                    });
+        }
+
         active = this;
-        dialog.show();
+        try {
+            dialog.show();
+        } catch (WindowManager.BadTokenException ignored) {
+            if (active == this)
+                active = null;
+            return;
+        }
         Window w = dialog.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new ColorDrawable(Papier.papier));
@@ -229,8 +243,16 @@ final class MediaLightbox {
     private void haal(int i, int keer) {
         if (urls.isEmpty() || echt(i) != null)
             return;
-        if (!Media.loadUrl(m, urls.get(i), () -> gehaald(i, keer)))
-            gehaald(i, keer);
+        // a full queue answers both here and through the callback; one answer is enough
+        boolean[] klaar = {false};
+        Runnable antwoord = () -> {
+            if (!klaar[0]) {
+                klaar[0] = true;
+                gehaald(i, keer);
+            }
+        };
+        if (!Media.loadUrl(m, urls.get(i), antwoord))
+            antwoord.run();
     }
     /** Not there yet can also mean: a full queue, or pushed out of the cache by its neighbours. Then once more. */
     private void gehaald(int i, int keer) {
@@ -942,8 +964,7 @@ final class MediaLightbox {
 
     /** A thick paper button that shows its key when there is a controller. */
     static final class Knop extends View {
-        private String tekst, prent;
-        private final String toets;
+        private String tekst, prent, toets;
         final boolean hoofd;
 
         Knop(Context ctx, String tekst, String toets, String prent) {
@@ -963,6 +984,14 @@ final class MediaLightbox {
             tekst = t;
             prent = p;
             setContentDescription(t);
+            requestLayout();
+            invalidate();
+        }
+        /** The key that does the same; null when there is no controller. */
+        void toets(String t) {
+            if (Objects.equals(t, toets))
+                return;
+            toets = t;
             requestLayout();
             invalidate();
         }

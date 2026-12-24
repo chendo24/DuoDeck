@@ -27,7 +27,7 @@ final class Library {
     private static final long MISS_TTL_MS = 24L * 60L * 60L * 1000L;
     private static final int MAX_ENRICH_PER_OPEN = 16;
     private static final Pattern NUMBER_TOK = Pattern.compile(
-            "\\b(?:\\d+|i|ii|iii|iv|v|vi|vii|viii|ix|x|xi|xii|zero|dx|ds|3d|64|2d|advance|ultra|ex|sp|hd|turbo|deluxe|plus|remix)\\b");
+            "\\b(?:\\d+|i|ii|iii|iv|v|vi|vii|viii|ix|x|xi|xii|y|z|zero|dx|ds|3d|64|2d|advance|ultra|ex|sp|hd|turbo|deluxe|plus|remix)\\b");
     private static volatile JSONObject memMetaCache;
 
     static final class Item {
@@ -147,9 +147,10 @@ final class Library {
 
     // ---- Persistent local metadata cache (title, poster cover, score, genre, date, emulator, screenshots) ----
 
-    private static JSONObject getMetaSnapshot() {
-        JSONObject cached = memMetaCache;
-        return cached != null ? cached : new JSONObject();
+    private static synchronized JSONObject getMetaEntry(String key) {
+        if (memMetaCache == null || key == null || key.isEmpty())
+            return null;
+        return memMetaCache.optJSONObject(key);
     }
 
     private static synchronized JSONObject loadMetaCache(Context app) {
@@ -240,7 +241,6 @@ final class Library {
                 o.put("score", g.blue.score == null ? "" : g.blue.score);
                 o.put("date", g.blue.date == null ? "" : g.blue.date);
                 o.put("blueId", g.blue.identity == null ? "" : g.blue.identity);
-                o.put("blueDl", g.blue.download == null ? "" : g.blue.download);
                 if (g.blue.details != null) {
                     o.put("genre", g.blue.details.genre == null ? "" : g.blue.details.genre);
                     o.put("emulator", g.blue.details.emulator == null ? "" : g.blue.details.emulator);
@@ -314,7 +314,8 @@ final class Library {
         for (String w : norm.split("\\s+")) {
             if (w.length() >= 2 && !w.equals("the") && !w.equals("and") && !w.equals("of"))
                 out.add(w);
-            else if (w.length() == 1 && Character.isDigit(w.charAt(0)))
+            else if (w.length() == 1 && (Character.isDigit(w.charAt(0))
+                    || w.equals("x") || w.equals("y") || w.equals("z")))
                 out.add(w);
         }
         return out;
@@ -413,15 +414,16 @@ final class Library {
                 uit.putIfAbsent(OwnedRoms.key(g.system, g.title), g);
     }
     private Game resolveGame(OwnedRoms.Entry rom, Map<String, Game> winkel, Map<String, Game> kopie,
-            Map<String, JSONObject> historyMeta, JSONObject diskMeta) {
+            Map<String, JSONObject> historyMeta) {
         String k = OwnedRoms.key(rom.system, rom.name);
         // 1. Live store rows / feeds / offline cache (richest live object)
         Game live = k.isEmpty() ? null : winkel.get(k);
         if (live != null)
             return live;
         // 2. Persistent Bibliotheek metadata cache (BEFORE stripped m.copies offline snapshots!)
-        if (!k.isEmpty() && diskMeta != null && diskMeta.has(k)) {
-            Game cached = deserializeMeta(rom, diskMeta.optJSONObject(k));
+        JSONObject diskEntry = getMetaEntry(k);
+        if (diskEntry != null) {
+            Game cached = deserializeMeta(rom, diskEntry);
             if (cached != null)
                 return cached;
         }
@@ -448,7 +450,6 @@ final class Library {
         totalBytes = 0L;
         Set<String> sysSet = new LinkedHashSet<>();
         Map<String, JSONObject> histMeta = loadHistoryMeta();
-        JSONObject diskMeta = getMetaSnapshot();
         for (OwnedRoms.Entry rom : scanned)
             sysSet.add(rom.system);
         Map<String, Game> winkel = new HashMap<>(), kopie = new HashMap<>();
@@ -462,7 +463,7 @@ final class Library {
             opSleutel(kopie, off.games, sysSet);
         int hoezen = 0;
         for (OwnedRoms.Entry rom : scanned) {
-            Game resolved = resolveGame(rom, winkel, kopie, histMeta, diskMeta);
+            Game resolved = resolveGame(rom, winkel, kopie, histMeta);
             String title = resolved != null && !resolved.title.isEmpty()
                     ? Scene.displayTitle(resolved) : rom.displayTitle();
             String src = resolved != null ? resolved.source : "";
@@ -491,16 +492,15 @@ final class Library {
         if (enriching || allItems.isEmpty() || !visible())
             return;
         Context app = m.getApplicationContext();
-        JSONObject diskMeta = getMetaSnapshot();
         long now = System.currentTimeMillis();
         List<Item> todo = new ArrayList<>();
         Item focused = selectedItem(m.option);
-        if (focused != null && needsEnrich(focused, diskMeta, now))
+        if (focused != null && needsEnrich(focused, now))
             todo.add(focused);
         for (Item it : allItems) {
             if (it == focused)
                 continue;
-            if (needsEnrich(it, diskMeta, now)) {
+            if (needsEnrich(it, now)) {
                 todo.add(it);
                 if (todo.size() >= MAX_ENRICH_PER_OPEN)
                     break;
@@ -526,7 +526,7 @@ final class Library {
                         m.ui.post(new Runnable() {
                             @Override
                             public void run() {
-                                if (Main.live != m || m.libraryMgr != Library.this || gen != scanGen)
+                                if (Main.live != m || !visible() || gen != scanGen)
                                     return;
                                 if (BiebRij.vinger) {
                                     // new rows under a finger would swallow the tap
@@ -566,7 +566,7 @@ final class Library {
         });
     }
 
-    private boolean needsEnrich(Item it, JSONObject diskMeta, long now) {
+    private boolean needsEnrich(Item it, long now) {
         if (it == null || it.resolved == null)
             return false;
         if (it.resolved.picture != null && !it.resolved.picture.isEmpty())
@@ -574,7 +574,7 @@ final class Library {
         String k = OwnedRoms.key(it.rom.system, it.rom.name);
         if (k.isEmpty())
             return false;
-        JSONObject prev = diskMeta.optJSONObject(k);
+        JSONObject prev = getMetaEntry(k);
         if (prev != null && prev.optBoolean("miss", false)
                 && now - prev.optLong("ts", 0L) < MISS_TTL_MS)
             return false;
@@ -679,7 +679,7 @@ final class Library {
                     if (!k.isEmpty())
                         saveMetaEntry(app, k, serializeMeta(it.resolved));
                     m.ui.post(() -> {
-                        if (Main.live == m && m.libraryMgr == this)
+                        if (Main.live == m && visible())
                             refreshTopScreen();
                     });
                 }
@@ -709,7 +709,7 @@ final class Library {
             }
             m.ui.post(() -> {
                 m.owned = idx.isEmpty() ? Collections.emptyMap() : Collections.unmodifiableMap(idx);
-                if (Main.live != m || m.libraryMgr != this || gen != scanGen)
+                if (Main.live != m || !visible() || gen != scanGen)
                     return;
                 scanning = false;
                 populateFromScan(fresh);
@@ -992,6 +992,7 @@ final class Library {
                 cycleSort();
                 break;
             case "make_m3u":
+                m.playSfx(SoundEngine.SELECT);
                 createMissingPlaylists();
                 break;
             case "delete_rom":
@@ -1074,10 +1075,19 @@ final class Library {
 
     void confirmDelete(Item item) {
         String sizeStr = item.rom.size > 0 ? Main.size(item.rom.size).replaceFirst("^[\\s·]+", "") : "";
+        String extraWarn = "";
+        if (item.rom.isFolder) {
+            extraWarn = "\nLet op: dit verwijdert de hele spelmap inclusief bijbehorende bestanden.";
+        } else if (!item.rom.extraDocUris.isEmpty()) {
+            int n = item.rom.extraDocUris.size();
+            extraWarn = "\nBijbehorend: +" + n + (n == 1 ? " bestand wordt mee verwijderd."
+                    : " bestanden worden mee verwijderd.");
+        }
         String body = item.title + "\n"
                 + Systems.label(item.rom.system) + (sizeStr.isEmpty() ? "" : "  ·  " + sizeStr)
                 + "\nBestand: " + item.rom.name
                 + (item.rom.folder.isEmpty() ? "" : "\nMap: " + item.rom.folder)
+                + extraWarn
                 + "\n\nDit verwijdert het spel definitief uit je ROM-map. "
                 + "Daardoor verdwijnt het ook automatisch uit Cocoon en andere launchers.";
         m.playSfx(SoundEngine.OPEN);
@@ -1102,10 +1112,32 @@ final class Library {
                 nextOwned.remove(delKey);
                 m.owned = nextOwned.isEmpty() ? Collections.emptyMap() : Collections.unmodifiableMap(nextOwned);
             }
-            if (!delKey.isEmpty() && m.local.contains(delKey)) {
+            if (!m.local.isEmpty()) {
                 Set<String> nextLocal = new HashSet<>(m.local);
-                nextLocal.remove(delKey);
-                m.local = nextLocal;
+                boolean changed = !delKey.isEmpty() && nextLocal.remove(delKey);
+                if (item.resolved != null)
+                    changed |= nextLocal.remove(item.resolved.key());
+                changed |= nextLocal.remove(new Game(item.title, item.rom.system, "").key());
+                if (!delKey.isEmpty()) {
+                    for (Iterator<String> it2 = nextLocal.iterator(); it2.hasNext(); ) {
+                        String lk = it2.next();
+                        if (!m.prefs.contains("local:" + lk)) {
+                            it2.remove();
+                            changed = true;
+                            continue;
+                        }
+                        int sep = lk.indexOf(' ');
+                        if (sep > 0 && item.rom.system.equals(lk.substring(0, sep))) {
+                            String rest = lk.substring(sep + 1).replace(" [catalogus]", "").trim();
+                            if (delKey.equals(OwnedRoms.key(item.rom.system, rest))) {
+                                it2.remove();
+                                changed = true;
+                            }
+                        }
+                    }
+                }
+                if (changed)
+                    m.local = nextLocal;
             }
             m.refreshLocal();
             Library.open(m, systemFilter);

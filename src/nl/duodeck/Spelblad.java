@@ -727,7 +727,11 @@ final class Spelblad {
             setDefaultFocusHighlightEnabled(false);
             setContentDescription(tekst);
             if (tik)
-                setOnClickListener(v -> actie.run());
+                setOnClickListener(v -> {
+                    // photos that lie large on the other screen come first
+                    if (MediaLightbox.active == null)
+                        actie.run();
+                });
         }
         private float ic(float h) {
             float ic = 16 * Papier.korrel;

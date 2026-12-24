@@ -69,6 +69,7 @@ final class Connections {
             return;
         }
         int gen = ++request;
+        final Nav.Page backPage = direct ? m.nav.parent() : null;
         checking = true;
         showResultOnFinish = direct;
         pendingLoader = direct
@@ -102,8 +103,25 @@ final class Connections {
                 checking = false;
                 if (loader != null)
                     loader.dismiss();
-                if (Main.live != m || !m.vault.has(Vault.ACCOUNT))
+                if (Main.live != m || m.isFinishing() || m.isDestroyed())
                     return;
+                if (!m.vault.has(Vault.ACCOUNT)) {
+                    account(null);
+                    slots = null;
+                    failed = false;
+                    if (notifyUser) {
+                        Nav.Page prev = m.nav.through;
+                        m.nav.through = backPage;
+                        try {
+                            m.confirm("TorBox opnieuw koppelen",
+                                    "Je opgeslagen TorBox-sleutel kon niet meer worden gelezen. Koppel je account opnieuw.",
+                                    "Opnieuw koppelen", () -> TorBoxSetup.open(m, null));
+                        } finally {
+                            m.nav.through = prev;
+                        }
+                    }
+                    return;
+                }
                 boolean prior = pro();
                 account(result);
                 slots = slotResult;
@@ -111,26 +129,32 @@ final class Connections {
                 if (pro() != prior && (m.libraryEnabled() || !m.query.isEmpty()))
                     m.reload(true);
                 if (notifyUser) {
-                    if (failed) {
-                        m.confirm("TorBox-controle mislukt",
-                                "DuoShop kon je TorBox-account niet bereiken:\n\n" + error
-                                        + "\n\nControleer je internetverbinding of koppel je sleutel opnieuw.",
-                                "Opnieuw koppelen", () -> TorBoxSetup.open(m, null));
-                    } else {
-                        m.playSfx(SoundEngine.FAV_ON);
-                        StringBuilder details = new StringBuilder();
-                        details.append("Status:  Verbonden en gecontroleerd ✓\n");
-                        if (!result.email.isEmpty())
-                            details.append("Account:  ").append(result.email).append("\n");
-                        details.append("Abonnement:  ").append(result.name()).append("\n");
-                        details.append("Geldigheid:  ").append(result.expiryText()).append("\n");
-                        if (slotResult != null)
-                            details.append("Downloadslots:  ").append(slotResult.free())
-                                    .append(" van ").append(slotResult.total).append(" vrij\n");
-                        details.append("Mijn bibliotheek:  ")
-                                .append(m.libraryEnabled() ? "Zichtbaar in winkel" : "Verborgen");
-                        m.confirm("TorBox-account gecontroleerd ✓", details.toString(),
-                                "OK", m::account);
+                    Nav.Page prev = m.nav.through;
+                    m.nav.through = backPage;
+                    try {
+                        if (failed) {
+                            m.confirm("TorBox-controle mislukt",
+                                    "DuoShop kon je TorBox-account niet bereiken:\n\n" + error
+                                            + "\n\nControleer je internetverbinding of koppel je sleutel opnieuw.",
+                                    "Opnieuw koppelen", () -> TorBoxSetup.open(m, null));
+                        } else {
+                            m.playSfx(SoundEngine.FAV_ON);
+                            StringBuilder details = new StringBuilder();
+                            details.append("Status:  Verbonden en gecontroleerd ✓\n");
+                            if (!result.email.isEmpty())
+                                details.append("Account:  ").append(result.email).append("\n");
+                            details.append("Abonnement:  ").append(result.name()).append("\n");
+                            details.append("Geldigheid:  ").append(result.expiryText()).append("\n");
+                            if (slotResult != null)
+                                details.append("Downloadslots:  ").append(slotResult.free())
+                                        .append(" van ").append(slotResult.total).append(" vrij\n");
+                            details.append("Mijn bibliotheek:  ")
+                                    .append(m.libraryEnabled() ? "Zichtbaar in winkel" : "Verborgen");
+                            m.confirm("TorBox-account gecontroleerd ✓", details.toString(),
+                                    "OK", m::account);
+                        }
+                    } finally {
+                        m.nav.through = prev;
                     }
                     return;
                 }

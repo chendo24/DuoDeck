@@ -93,7 +93,8 @@ final class TouchShelf extends GridView {
     }
     boolean valid(int i) {
         return getParent() == host && host.mobile() && i >= 0 && i < data.size()
-                && (m.current == null || !m.current.isShowing());
+                && (m.current == null || !m.current.isShowing())
+                && MediaLightbox.active == null;
     }
     void snapshot() {
         if (getChildCount() == 0 || !bound || hasPending)
@@ -156,7 +157,7 @@ final class TouchShelf extends GridView {
         int target = Math.max(0, clamped - clamped % n - n);
         int dy = 0;
         if ((identical || sameOrigin) && sameGrid
-                && (clamped >= first && clamped <= last || identical && (first > 0 || offset < 0))) {
+                && (clamped >= first && clamped <= last || first > 0 || offset < 0)) {
             target = Math.min(first, Math.max(0, data.size() - 1));
             dy = offset;
         }
@@ -194,9 +195,7 @@ final class TouchShelf extends GridView {
             setSelectionFromTop(target, dy);
         } else {
             adapter.notifyDataSetChanged();
-            boolean visibleNow = getChildCount() > 0 && !hasPending
-                    && clamped >= getFirstVisiblePosition() && clamped <= getLastVisiblePosition();
-            if (hasPending || (!identical && (!visibleNow || !sameOrigin)) || !sameGrid)
+            if (hasPending || (!identical && !sameOrigin) || !sameGrid)
                 setSelectionFromTop(target, dy);
         }
         bound = true;
@@ -207,6 +206,17 @@ final class TouchShelf extends GridView {
             return;
         int clamped = Math.max(0, Math.min(data.size() - 1, position));
         int targetRow = clamped - clamped % columns;
+        if (Math.abs(targetRow - getFirstVisiblePosition()) > columns * 8) {
+            setSelection(targetRow);
+            if (y != 0) {
+                final int ny = y;
+                post(() -> {
+                    if (getParent() == host && getChildCount() > 0 && getFirstVisiblePosition() == targetRow)
+                        scrollListBy(-ny);
+                });
+            }
+            return;
+        }
         int targetY = (targetRow / columns) * cellHeight - y;
         int maxStep = Math.max(1, getHeight() / 2);
         for (int guard = 0; guard < 500; guard++) {

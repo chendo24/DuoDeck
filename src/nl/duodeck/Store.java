@@ -19,9 +19,14 @@ final class Store {
     final Game base;
     Game selected, edition, cacheHit;
     AlertDialog dialog;
-    int pending, request, alternatives = -1, favIndex = -1, infoIndex = -1, lastDuoSlot = 0;
+    int pending, request, blueDetailsGen, alternatives = -1, favIndex = -1, infoIndex = -1, lastDuoSlot = 0;
     boolean tried, chosen, blueLoading, sourceSearched;
     String issue = "", cache = "";
+    private boolean preferDirectOffers() {
+        String method = DownloadMethod.current(m.prefs);
+        return m.directOnly || DownloadMethod.DIRECT.equals(method)
+                || (DownloadMethod.AUTO.equals(method) && !m.vault.has(Vault.ACCOUNT));
+    }
     Store(Main m, Group group) {
         this.m = m;
         this.group = group;
@@ -31,8 +36,12 @@ final class Store {
                 add(g);
         if (offers.size() > 1) {
             int pref = RegionPref.current(m.prefs);
-            offers.sort(Comparator.comparingInt((Game g) -> RegionPref.rank(g, pref))
-                    .thenComparingInt(g -> DownloadMethod.isDirectSource(g) ? 0 : 1));
+            boolean directFirst = preferDirectOffers();
+            offers.sort(directFirst
+                    ? Comparator.comparingInt((Game g) -> DownloadMethod.isDirectSource(g) ? 0 : 1)
+                            .thenComparingInt(g -> RegionPref.rank(g, pref))
+                    : Comparator.comparingInt((Game g) -> RegionPref.rank(g, pref))
+                            .thenComparingInt(g -> DownloadMethod.isDirectSource(g) ? 0 : 1));
         }
         if (!offers.isEmpty()) {
             selected = offers.get(0);
@@ -150,10 +159,13 @@ final class Store {
                 select(offers.get(0));
             if (!chosen && offers.size() > 1) {
                 int pref = RegionPref.current(m.prefs);
+                boolean directFirst = preferDirectOffers();
                 offers.sort(Comparator
                         .comparingInt((Game g) -> g.ref != null ? 0
                                 : g.indexer != null && g.indexer.news ? 2 : 1)
-                        .thenComparingInt(g -> RegionPref.rank(g, pref)));
+                        .thenComparingInt(g -> directFirst ? (DownloadMethod.isDirectSource(g) ? 0 : 1) : 0)
+                        .thenComparingInt(g -> RegionPref.rank(g, pref))
+                        .thenComparingInt(g -> DownloadMethod.isDirectSource(g) ? 0 : 1));
             }
             boolean notifyUser = userSearched;
             userSearched = false;
@@ -207,6 +219,7 @@ final class Store {
         if (target == null || target.blue == null || target.offline || target.blue.details != null)
             return;
         BlueRoms.Offer offer = target.blue;
+        final int gen = ++blueDetailsGen;
         blueLoading = true;
         m.async(() -> {
             BlueRoms.Details details = null;
@@ -217,11 +230,8 @@ final class Store {
             }
             BlueRoms.Details loaded = details;
             m.ui.post(() -> {
-                if (Main.live != m || m.store != this || edition != target) {
-                    if (m.store == this && edition != target)
-                        blueLoading = false;
+                if (Main.live != m || m.store != this || gen != blueDetailsGen || edition != target)
                     return;
-                }
                 blueLoading = false;
                 if (loaded != null) {
                     BlueRoms.applyDetails(target, loaded);
@@ -423,9 +433,11 @@ final class Store {
         return null;
     }
     private int unpausedQueueRank() {
+        BackgroundRunner.Active bg = BackgroundRunner.active;
+        String activeId = bg != null ? bg.entry.id : "";
         int rank = 0;
         for (DownloadQueue.Entry qe : DownloadQueue.all(m)) {
-            if (qe.paused)
+            if (qe.paused || (!activeId.isEmpty() && activeId.equals(qe.id)))
                 continue;
             rank++;
             if (base.key().equals(qe.key))
@@ -708,7 +720,10 @@ final class Store {
             lv.setOnItemClickListener((av, view, idx, id) -> {
                 if (m.current != dialog || idx < 0 || idx >= actions.size())
                     return;
+                long tok = m.sound != null ? m.sound.lastPlayToken() : 0L;
                 m.nav.selected(storePage, idx, i -> actions.get(i).run());
+                if (m.sound != null && m.sound.lastPlayToken() == tok)
+                    m.playSfx(SoundEngine.SELECT);
             });
         }
     }
@@ -796,8 +811,11 @@ final class Store {
             show();
         else if (!offers.isEmpty())
             versions();
-        else if (base.offline)
+        else if (base.offline) {
+            if (dialog != null && dialog.isShowing())
+                dialog.dismiss();
             m.reload(true);
+        }
         else if (!nothingFound() && hasSources()) {
             query();
             show();
@@ -888,6 +906,9 @@ final class Store {
         return m.find() ? m.group(1) : "";
     }
 
+    private static final java.util.regex.Pattern TRIVIAL_EDITION_SUFFIX =
+            java.util.regex.Pattern.compile("^(?:version|edition|the game|game|rom|hd|remastered)$");
+
     /** Normalized cross-source title match (tolerates regions/punctuation/articles while strictly guarding sequels & subtitles). */
     static boolean sameTitleMatch(Game base, Game cand) {
         if (sameName(base, cand))
@@ -898,13 +919,19 @@ final class Store {
             return false;
         if (bk.equals(ck))
             return true;
-        // Only allow core match when ONE side omits the subtitle after ':' / '-' (NEVER match two different subtitles like Budokai 3 vs Budokai Tenkaichi 3!)
-        String baseCore = OwnedRoms.titleKey(base.title.split("[:\\-–—]", 2)[0]);
-        String candCore = OwnedRoms.titleKey(cand.title.split("[:\\-–—]", 2)[0]);
+        // Only tolerate trivial trailing edition words (e.g. "Pokemon Emerald" vs "Pokemon Emerald: Version"),
+        // NEVER match a base title to a subtitled sequel/spin-off like "Grand Theft Auto" vs "Grand Theft Auto: San Andreas"!
+        String[] bParts = base.title.split("[:\\-–—]", 2);
+        String[] cParts = cand.title.split("[:\\-–—]", 2);
+        String baseCore = OwnedRoms.titleKey(bParts[0]);
+        String candCore = OwnedRoms.titleKey(cParts[0]);
         boolean basePlain = bk.equals(baseCore);
         boolean candPlain = ck.equals(candCore);
-        if (baseCore.length() >= 8 && baseCore.equals(candCore) && (basePlain ^ candPlain)) {
-            if (trailingNumber(bk).equals(trailingNumber(ck))
+        if (baseCore.length() >= 6 && baseCore.equals(candCore) && (basePlain ^ candPlain)) {
+            String extra = basePlain ? (cParts.length > 1 ? OwnedRoms.titleKey(cParts[1]) : "")
+                    : (bParts.length > 1 ? OwnedRoms.titleKey(bParts[1]) : "");
+            if (!extra.isEmpty() && TRIVIAL_EDITION_SUFFIX.matcher(extra).matches()
+                    && trailingNumber(bk).equals(trailingNumber(ck))
                     && Library.sequelTokens(base.title).equals(Library.sequelTokens(cand.title)))
                 return true;
         }

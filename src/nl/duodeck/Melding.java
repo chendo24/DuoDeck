@@ -62,6 +62,20 @@ final class Melding {
         t.setSoundEffectsEnabled(false);
         t.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         t.setOnClickListener(v -> m.meldingWeg());
+        // the window it hangs in may close before the message is over: then it goes on below
+        t.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View v) {}
+            @Override
+            public void onViewDetachedFromWindow(View v) {
+                m.ui.post(() -> {
+                    if (strook == v && !v.isAttachedToWindow() && !m.isFinishing() && !m.isDestroyed()) {
+                        bij();
+                        m.status();
+                    }
+                });
+            }
+        });
         DeckView p = m.primary;
         boolean staand = p.getHeight() > p.getWidth(), onder = !blad && p.mobile();
         int rand = Math.round(10 * dp), breed = p.getWidth() - p.getPaddingLeft() - p.getPaddingRight();

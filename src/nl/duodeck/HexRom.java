@@ -135,16 +135,58 @@ final class HexRom {
     static String encodePathSpaces(String url) {
         if (url == null)
             return "";
-        return BlueRoms.unescape(url).trim()
-                .replace(" ", "%20").replace("'", "%27").replace("[", "%5B").replace("]", "%5D")
-                .replace("{", "%7B").replace("}", "%7D").replace("#", "%23");
+        String s = BlueRoms.unescape(url).trim();
+        if (s.isEmpty())
+            return "";
+        int schemeEnd = s.indexOf("://");
+        int pathStart = schemeEnd >= 0 ? s.indexOf('/', schemeEnd + 3) : 0;
+        if (pathStart < 0)
+            return s;
+        int qIdx = s.indexOf('?', pathStart);
+        int end = qIdx >= 0 ? qIdx : s.length();
+        String prefix = s.substring(0, pathStart);
+        String path = s.substring(pathStart, end);
+        String suffix = end < s.length() ? s.substring(end) : "";
+        StringBuilder out = new StringBuilder(s.length() + 16);
+        out.append(prefix);
+        for (int i = 0; i < path.length(); i++) {
+            char ch = path.charAt(i);
+            if (ch == '%' && i + 2 < path.length()
+                    && Character.digit(path.charAt(i + 1), 16) >= 0
+                    && Character.digit(path.charAt(i + 2), 16) >= 0) {
+                out.append(ch).append(path.charAt(i + 1)).append(path.charAt(i + 2));
+                i += 2;
+                continue;
+            }
+            if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9')
+                    || ch == '/' || ch == '-' || ch == '_' || ch == '.' || ch == '~'
+                    || ch == '!' || ch == '$' || ch == '&' || ch == '(' || ch == ')'
+                    || ch == '*' || ch == '+' || ch == ',' || ch == ';' || ch == '='
+                    || ch == ':' || ch == '@') {
+                out.append(ch);
+            } else {
+                byte[] utf8 = String.valueOf(ch).getBytes(StandardCharsets.UTF_8);
+                for (byte b : utf8)
+                    out.append(String.format(Locale.ROOT, "%%%02X", b & 0xff));
+            }
+        }
+        if (!suffix.isEmpty())
+            out.append(suffix.replace(" ", "%20").replace("#", "%23"));
+        return out.toString();
     }
     static String safeFileFromUrl(String url) {
         try {
-            int slash = url.lastIndexOf('/');
-            if (slash <= 0 || slash + 1 >= url.length())
+            if (url == null)
                 return "";
-            String decoded = android.net.Uri.decode(url.substring(slash + 1))
+            String cleanUrl = url;
+            int cut = cleanUrl.indexOf('#');
+            if (cut >= 0) cleanUrl = cleanUrl.substring(0, cut);
+            cut = cleanUrl.indexOf('?');
+            if (cut >= 0) cleanUrl = cleanUrl.substring(0, cut);
+            int slash = cleanUrl.lastIndexOf('/');
+            if (slash <= 0 || slash + 1 >= cleanUrl.length())
+                return "";
+            String decoded = android.net.Uri.decode(cleanUrl.substring(slash + 1))
                     .replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}\\p{Cf}]+", "_")
                     .trim();
             if (decoded.length() > 148) {
@@ -163,8 +205,17 @@ final class HexRom {
         if (link == null || !link.startsWith(BASE + "/"))
             return false;
         String tail = link.substring(BASE.length());
-        return !tail.contains("..") && !tail.contains("?") && !tail.contains("spinner")
-                && tail.matches("(?i)/(?:wp-content/uploads|images)/[A-Za-z0-9_.%()+'!&~$@/-]{1,260}\\.(?:png|jpe?g|webp|gif)");
+        if (tail.contains("..") || tail.contains("?") || tail.contains("spinner")
+                || tail.matches("(?i).*%(?:2e|2f|5c).*"))
+            return false;
+        try {
+            String dec = decodePercent(tail);
+            if (dec.contains("..") || dec.contains("\\"))
+                return false;
+        } catch (Exception bad) {
+            return false;
+        }
+        return tail.matches("(?i)/(?:wp-content/uploads|images)/[A-Za-z0-9_.%()+'!&~$@/-]{1,260}\\.(?:png|jpe?g|webp|gif)");
     }
 
     static final class Offer {
@@ -323,15 +374,17 @@ final class HexRom {
         if (q.isEmpty() && query != null && !query.trim().isEmpty())
             return Collections.emptyList();
         String url;
+        String effectiveScope = scope;
         if (!q.isEmpty()) {
             url = BASE + "/?s=" + enc(q);
         } else {
-            String slug = scope != null && !scope.isEmpty() ? SCOPES.get(scope) : "nintendo-3ds";
+            effectiveScope = (scope != null && !scope.isEmpty()) ? scope : "3DS";
+            String slug = SCOPES.get(effectiveScope);
             if (slug == null)
                 return Collections.emptyList();
             url = BASE + "/roms/" + slug + (page > 1 ? "/page/" + page + "/" : "/");
         }
-        List<Offer> offers = parse(getHtml(net, url), scope, q.isEmpty());
+        List<Offer> offers = parse(getHtml(net, url), effectiveScope, q.isEmpty());
         List<Game> out = new ArrayList<>(offers.size());
         for (Offer o : offers)
             out.add(o.game());
@@ -344,8 +397,9 @@ final class HexRom {
         if (q.isEmpty() && query != null && !query.trim().isEmpty())
             return Collections.emptyList();
         if (!q.isEmpty()) {
-            List<Game> hits = fetch(net, q, null, 1);
-            if (targets != null && !targets.isEmpty()) {
+            String singleScope = (targets != null && targets.size() == 1) ? targets.get(0) : null;
+            List<Game> hits = fetch(net, q, singleScope, 1);
+            if (targets != null && targets.size() > 1) {
                 Set<String> allow = new HashSet<>(targets);
                 hits.removeIf(g -> !allow.contains(g.system));
             }
@@ -381,6 +435,12 @@ final class HexRom {
                 } catch (ExecutionException ee) {
                     if (firstErr == null)
                         firstErr = ee.getCause() instanceof Exception ? (Exception) ee.getCause() : ee;
+                    buckets.add(Collections.emptyList());
+                } catch (InterruptedException ie) {
+                    f.cancel(true);
+                    Thread.currentThread().interrupt();
+                    if (firstErr == null)
+                        firstErr = ie;
                     buckets.add(Collections.emptyList());
                 } catch (Exception e) {
                     f.cancel(true);
@@ -422,6 +482,10 @@ final class HexRom {
 
     /** Resolves one verified direct HTTPS ROM file URL from HexRom on explicit download. */
     static String resolveDownload(Net net, Game g) throws Exception {
+        return resolveDownload(net, g, RegionPref.AUTO);
+    }
+
+    static String resolveDownload(Net net, Game g, int regionPref) throws Exception {
         require(g != null && g.hexrom != null, "Geen geldige HexRom-uitgave.");
         Offer o = g.hexrom;
         require(o.slug.matches("[a-z0-9-]{2,140}"), "Ongeldig HexRom-speladres.");
@@ -431,15 +495,11 @@ final class HexRom {
         int bestScore = Integer.MIN_VALUE;
         while (dm.find()) {
             String raw = encodePathSpaces(dm.group(1));
-            String lower = raw.toLowerCase(Locale.ROOT);
-            int score = 0;
-            if (lower.contains("(usa)") || lower.contains("%28usa%29"))
-                score += 20;
-            else if (lower.contains("(europe)") || lower.contains("%28europe%29"))
-                score += 18;
-            else if (lower.contains("(world)"))
-                score += 16;
-            if (lower.contains("rev%201") || lower.contains("rev 1"))
+            String decoded = android.net.Uri.decode(raw);
+            String lower = decoded.toLowerCase(Locale.ROOT);
+            int regRank = RegionPref.rankFileName(decoded, regionPref);
+            int score = (6 - Math.min(6, regRank)) * 6;
+            if (lower.contains("rev 1") || lower.contains("rev 2"))
                 score += 4;
             if (lower.contains("(demo)") || lower.contains("(kiosk)") || lower.contains("(beta)")
                     || lower.contains("(proto)"))

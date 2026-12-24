@@ -31,6 +31,9 @@ final class Sheets {
         return Math.round(value * density);
     }
     static String symbol(String key) {
+        // a window about one console or one source keeps the picture of that console or source
+        if (key.startsWith("Formaten · ") || key.startsWith("Test · "))
+            return symbol(key.substring(key.indexOf('·') + 1).trim());
         String k = key.toLowerCase(Locale.ROOT);
         if (k.startsWith("inktkleur")) return "potlood";
         if (k.startsWith("achtergrondmuziek") || k.startsWith("eigen achtergrond") || k.startsWith("eigen muziek")
@@ -482,7 +485,7 @@ final class Sheets {
             for (int i = 0; i < ((ViewGroup) inp.getParent()).getChildCount(); i++) {
                 View v = ((ViewGroup) inp.getParent()).getChildAt(i);
                 if (v instanceof TextView && v != inp && !(v instanceof Schrift.Knop) && ((TextView) v).getText().toString().equals("Plakken")) {
-                    ((TextView) v).setTextColor(ink);
+                    ((TextView) v).setTextColor(new ColorStateList(new int[][] {{android.R.attr.state_focused}, {}}, new int[] {Papier.strookTekst, ink}));
                     v.setBackground(new KnopVlak((TextView) v, false, ""));
                     v.setPadding(dp(16), 0, dp(16), Math.round(Papier.korrel * 3));
                     v.setMinimumHeight(dp(54));
@@ -493,17 +496,11 @@ final class Sheets {
             View chip = w.getDecorView().findViewWithTag("recentChip:" + i);
             if (!(chip instanceof TextView))
                 break;
-            ((TextView) chip).setTextColor(ink);
-            ((TextView) chip).setTextSize(15);
-            chip.setBackground(new Papier.Blad(Papier.papier, Papier.rand, dp(6), 1));
-            chip.setPadding(dp(11), dp(6), dp(13), dp(8));
+            strookje((TextView) chip, false);
         }
         View leeg = w.getDecorView().findViewWithTag("recentWis");
-        if (leeg instanceof TextView) {
-            ((TextView) leeg).setTextColor(new ColorStateList(new int[][] {{android.R.attr.state_pressed}, {}}, new int[] {tint, soft}));
-            ((TextView) leeg).setTextSize(15);
-            leeg.setPadding(dp(11), dp(6), dp(11), dp(8));
-        }
+        if (leeg instanceof TextView)
+            strookje((TextView) leeg, true);
         Rect frame = m.getWindowManager().getCurrentWindowMetrics().getBounds();
         w.setLayout(breedte(d, frame, dp(32)), WindowManager.LayoutParams.WRAP_CONTENT);
         boolean ruim = m.dual() && d.getListView() == null;
@@ -661,6 +658,20 @@ final class Sheets {
             }
         }
         blad(d, false);
+    }
+    /** A slip with a word that was searched for before, or the one that clears them. A controller can stand on it. */
+    private void strookje(TextView t, boolean wis) {
+        StateListDrawable b = new StateListDrawable();
+        Papier.Blad hier = new Papier.Blad(Papier.strook, 0, dp(6), 0);
+        hier.setStroke(Math.round(Papier.korrel * 2), Papier.accent);
+        b.addState(new int[] {android.R.attr.state_focused}, hier);
+        if (!wis)
+            b.addState(new int[0], new Papier.Blad(Papier.papier, Papier.rand, dp(6), 1));
+        t.setBackground(b);
+        t.setTextColor(new ColorStateList(new int[][] {{android.R.attr.state_focused}, {android.R.attr.state_pressed}, {}},
+                new int[] {Papier.strookTekst, wis ? tint : ink, wis ? soft : ink}));
+        t.setTextSize(15);
+        t.setPadding(dp(11), dp(6), dp(wis ? 11 : 13), dp(8));
     }
     private boolean kort(Rect frame) {
         return frame.height() < dp(468) && frame.width() > frame.height();
