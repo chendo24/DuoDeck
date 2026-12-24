@@ -282,16 +282,16 @@ final class ContextCard extends View {
         String topSection = title.replace('\n', ' ').split("   ·   ", 2)[0].trim();
         Showcase.drawTopBar(c, m, w, topSection, null, hits);
         RectF frame = new RectF(w * .084f, h * .182f, w * .916f, h * .912f);
-        c.drawRoundRect(frame.left, frame.top + 3.5f, frame.right, frame.bottom + 3.5f,
+        Papier.vlak(c, frame.left, frame.top + 3.5f, frame.right, frame.bottom + 3.5f,
                 18, 18, fill(night ? 0xff05070c : 0xffcbc4b4));
         shadow(c, frame, 18, 3.5f, night ? 0x55000000 : 0x221c2434);
-        c.drawRoundRect(frame, 18, 18, fill(surface));
+        Papier.vlak(c, frame, 18, 18, fill(surface));
         stroke(c, frame, 18, 1.4f, border);
         float cy = h * .335f;
         if (glyph.startsWith("sys:") && ConsoleIcons.get(glyph.substring(4)) != null) {
             // Museum-grade retro console hardware showcase medallion on top screen!
             RectF plate = new RectF(x - 42, cy - 36, x + 42, cy + 36);
-            c.drawRoundRect(plate, 20, 20, fill(night ? mix(0xff1e273c, color, .22f) : mix(WHITE, color, .10f)));
+            Papier.vlak(c, plate, 20, 20, fill(night ? mix(0xff1e273c, color, .22f) : mix(WHITE, color, .10f)));
             stroke(c, plate, 20, 2f, mix(color, WHITE, night ? .22f : .30f));
             ConsoleIcons.draw(c, glyph.substring(4), x, cy, 56);
         } else {
@@ -305,7 +305,7 @@ final class ContextCard extends View {
         lines(c, detail, x, h * (hint.isEmpty() ? .70f : .665f), w * .70f, h * .15f, 17f, 3, soft, body);
         if (!hint.isEmpty()) {
             RectF pillRect = new RectF(x - w * .39f, h * .765f, x + w * .39f, h * .882f);
-            c.drawRoundRect(pillRect, 14, 14, fill(mix(surface, color, night ? .20f : .11f)));
+            Papier.vlak(c, pillRect, 14, 14, fill(mix(surface, color, night ? .20f : .11f)));
             stroke(c, pillRect, 14, 1f, mix(border, color, .35f));
             lines(c, hint, x, h * .824f, w * .72f, h * .10f, 13f, 2, night ? ink : NAVY, bold);
         }

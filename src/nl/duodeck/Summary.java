@@ -54,9 +54,9 @@ final class Summary extends View {
         RectF frame = new RectF(image);
         frame.inset(-3f, -3f);
         shadow(c, frame, 12, 4f, 0xb0000000);
-        c.drawRoundRect(frame, 12, 12, fill(0xff141b2b));
+        Papier.vlak(c, frame, 12, 12, fill(0xff141b2b));
         Path clip = new Path();
-        clip.addRoundRect(image, 9.5f, 9.5f, Path.Direction.CW);
+        Papier.rondom(c, clip, image, 9.5f, 9.5f);
         c.save();
         c.clipPath(clip);
         if (b == null) {

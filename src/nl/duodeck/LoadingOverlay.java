@@ -182,9 +182,8 @@ final class LoadingOverlay {
                 new int[] {night ? 0x26e60012 : 0x18e60012, 0x00000000},
                 new float[] {0f, 1f}, Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, glow);
-        scanlines(c, 0, 0, w, h, Math.max(3f, h * .009f), night ? 0x18000000 : 0x08000000);
         if (topStripe)
-            famicomStripe(c, 0, 0, w, Math.max(3f, h * .011f));
+            Papier.lat(c, 0, 0, w, Math.max(3f, h * .011f));
     }
 
     /** Draws DuoDeck's signature retro eShop Shopping Bag with squash/stretch catch physics! */
@@ -209,18 +208,18 @@ final class LoadingOverlay {
 
         // Inner dark opening lip at top of bag
         RectF lip = new RectF(cx - size * .36f, cy - size * .26f, cx + size * .36f, cy - size * .14f);
-        c.drawRoundRect(lip, size * .06f, size * .06f, fill(0xff7d000c));
+        Papier.vlak(c, lip, size * .06f, size * .06f, fill(0xff7d000c));
 
         // Main glossy crimson bag body
         RectF body = new RectF(cx - size * .38f, cy - size * .22f, cx + size * .38f, cy + size * .38f);
-        c.drawRoundRect(body, size * .14f, size * .14f,
+        Papier.vlak(c, body, size * .14f, size * .14f,
                 gradient(body.left, body.top, body.right, body.bottom, 0xffff2638, 0xffb80010));
         stroke(c, body, size * .14f, Math.max(1.5f, size * .022f), 0x44ffffff);
 
         // Glossy top specular sheen
         RectF sheen = new RectF(body.left + size * .05f, body.top + size * .04f,
                 body.right - size * .05f, body.top + size * .18f);
-        c.drawRoundRect(sheen, size * .09f, size * .09f,
+        Papier.vlak(c, sheen, size * .09f, size * .09f,
                 gradient(0, sheen.top, 0, sheen.bottom, 0x3affffff, 0x00ffffff));
 
         // Handle anchor eyelets
@@ -267,7 +266,7 @@ final class LoadingOverlay {
         // Retro game cartridge silhouette inside the transmitter medallion
         float cw = size * .44f, ch = size * .48f;
         RectF cart = new RectF(cx - cw / 2f, by - ch / 2f, cx + cw / 2f, by + ch / 2f);
-        c.drawRoundRect(cart, size * .07f, size * .07f,
+        Papier.vlak(c, cart, size * .07f, size * .07f,
                 gradient(cart.left, cart.top, cart.right, cart.bottom, 0xff2563eb, 0xff173b8f));
         // Grip ribs at top of cartridge
         for (int i = 0; i < 3; i++) {
@@ -277,8 +276,8 @@ final class LoadingOverlay {
         // Colorful cartridge label sticker
         RectF lbl = new RectF(cart.left + cw * .12f, cart.top + ch * .40f,
                 cart.right - cw * .12f, cart.bottom - ch * .14f);
-        c.drawRoundRect(lbl, size * .04f, size * .04f, fill(WHITE));
-        famicomStripe(c, lbl.left, lbl.bottom - ch * .10f, lbl.width(), ch * .10f);
+        Papier.vlak(c, lbl, size * .04f, size * .04f, fill(WHITE));
+        Papier.lat(c, lbl.left, lbl.bottom - ch * .10f, lbl.width(), ch * .10f);
         c.drawCircle(lbl.centerX(), lbl.top + lbl.height() * .38f, size * .045f, fill(SEA));
     }
 
@@ -290,8 +289,8 @@ final class LoadingOverlay {
                 new float[] {0f, 1f}, Shader.TileMode.CLAMP));
         c.drawCircle(x, y, r * 2.4f, halo);
         RectF box = new RectF(x - r, y - r * .85f, x + r, y + r * .85f);
-        c.drawRoundRect(box, r * .42f, r * .42f, fill(color));
-        c.drawRoundRect(new RectF(x - r * .55f, y - r * .42f, x + r * .55f, y + r * .10f),
+        Papier.vlak(c, box, r * .42f, r * .42f, fill(color));
+        Papier.vlak(c, new RectF(x - r * .55f, y - r * .42f, x + r * .55f, y + r * .10f),
                 r * .2f, r * .2f, fill(0xaaFFFFFF));
     }
 
@@ -305,13 +304,13 @@ final class LoadingOverlay {
         float sx = left - segW + eased * (w + segW);
         c.save();
         Path clip = new Path();
-        clip.addRoundRect(left, top, left + w, top + h, r, r, Path.Direction.CW);
+        Papier.rondom(c, clip, left, top, left + w, top + h, r, r);
         c.clipPath(clip);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setShader(new LinearGradient(sx, top, sx + segW, top,
                 new int[] {0x00e60012, 0xffe60012, 0xfff59e0b, 0xff0f9d6e, 0xff1d6fe2, 0x001d6fe2},
                 new float[] {0f, 0.16f, 0.42f, 0.66f, 0.88f, 1f}, Shader.TileMode.CLAMP));
-        c.drawRoundRect(sx, top, sx + segW, top + h, r, r, p);
+        Papier.vlak(c, sx, top, sx + segW, top + h, r, r, p);
         c.restore();
     }
 
@@ -347,7 +346,7 @@ final class LoadingOverlay {
             beam.setShader(new LinearGradient(cx, railStart, cx, h,
                     new int[] {0x001d6fe2, night ? 0x553b82f6 : 0x441d6fe2, night ? 0xaaFFD166 : 0x88e60012},
                     new float[] {0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
-            c.drawRoundRect(cx - railW * 2.2f, railStart, cx + railW * 2.2f, h + railW, railW * 2f, railW * 2f, beam);
+            Papier.vlak(c, cx - railW * 2.2f, railStart, cx + railW * 2.2f, h + railW, railW * 2f, railW * 2f, beam);
             c.drawRect(cx - railW * .5f, railStart, cx + railW * .5f, h, fill(night ? 0x66ffffff : 0x55e60012));
 
             // 3 staggered glowing 4-color pixel-ROM packets streaming DOWN into the hinge (phase 0.0 -> 0.50)
@@ -433,7 +432,7 @@ final class LoadingOverlay {
             beam.setShader(new LinearGradient(cx, 0, cx, catchY,
                     new int[] {night ? 0xaaFFD166 : 0x88e60012, night ? 0x553b82f6 : 0x441d6fe2, 0x001d6fe2},
                     new float[] {0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
-            c.drawRoundRect(cx - railW * 2.2f, -railW, cx + railW * 2.2f, catchY, railW * 2f, railW * 2f, beam);
+            Papier.vlak(c, cx - railW * 2.2f, -railW, cx + railW * 2.2f, catchY, railW * 2f, railW * 2f, beam);
             c.drawRect(cx - railW * .5f, 0, cx + railW * .5f, catchY, fill(night ? 0x66ffffff : 0x55e60012));
 
             // Receive the EXACT same 3 packets crossing from top screen (phase 0.50 -> 0.88) + catch bounce!
@@ -515,7 +514,7 @@ final class LoadingOverlay {
 
             c.save();
             Path clip = new Path();
-            clip.addRoundRect(card, r, r, Path.Direction.CW);
+            Papier.rondom(c, clip, card, r, r);
             c.clipPath(clip);
             drawBackdrop(c, w, h, true);
 
@@ -579,7 +578,7 @@ final class LoadingOverlay {
         c.rotate(tiltDeg);
         float cw = size * .86f, ch = size;
         RectF body = new RectF(-cw / 2f, -ch / 2f, cw / 2f, ch / 2f);
-        c.drawRoundRect(body, size * .14f, size * .14f, gradient(body.left, body.top, body.right, body.bottom, colA, colB));
+        Papier.vlak(c, body, size * .14f, size * .14f, gradient(body.left, body.top, body.right, body.bottom, colA, colB));
         stroke(c, body, size * .14f, Math.max(1f, size * .045f), 0x44ffffff);
         // Top grip ribs
         for (int i = 0; i < 2; i++) {
@@ -589,8 +588,8 @@ final class LoadingOverlay {
         // Bright cartridge sticker label + Famicom accent
         RectF lbl = new RectF(body.left + cw * .14f, body.top + ch * .37f,
                 body.right - cw * .14f, body.bottom - ch * .16f);
-        c.drawRoundRect(lbl, size * .07f, size * .07f, fill(WHITE));
-        famicomStripe(c, lbl.left, lbl.bottom - ch * .11f, lbl.width(), ch * .11f);
+        Papier.vlak(c, lbl, size * .07f, size * .07f, fill(WHITE));
+        Papier.lat(c, lbl.left, lbl.bottom - ch * .11f, lbl.width(), ch * .11f);
         // Bottom gold connector pins
         for (int p = -1; p <= 1; p++) {
             float px = p * cw * .18f;

@@ -5,7 +5,6 @@ import static nl.duodeck.Scene.*;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.*;
-import android.graphics.drawable.GradientDrawable;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.*;
@@ -148,13 +147,13 @@ final class Downloads {
                 float startX = -segW + eased * (w + segW);
                 c.save();
                 Path clip = new Path();
-                clip.addRoundRect(0, 0, w, h, r, r, Path.Direction.CW);
+                Papier.rondom(c, clip, 0, 0, w, h, r, r);
                 c.clipPath(clip);
                 Paint comet = new Paint(Paint.ANTI_ALIAS_FLAG);
                 comet.setShader(new LinearGradient(startX, 0, startX + segW, 0,
                         new int[] {0x00ff3b4e, SEA, 0xffff808a, 0x00ff3b4e},
                         new float[] {0f, 0.35f, 0.72f, 1f}, Shader.TileMode.CLAMP));
-                c.drawRoundRect(startX, 0, startX + segW, h, r, r, comet);
+                Papier.vlak(c, startX, 0, startX + segW, h, r, r, comet);
                 c.restore();
                 if (Motion.enabled())
                     postInvalidateOnAnimation();
@@ -173,7 +172,7 @@ final class Downloads {
             if (fillW > 0f) {
                 c.save();
                 Path clip = new Path();
-                clip.addRoundRect(0, 0, fillW, h, r, r, Path.Direction.CW);
+                Papier.rondom(c, clip, 0, 0, fillW, h, r, r);
                 c.clipPath(clip);
                 c.drawRect(0, 0, fillW, h, gradient(0, 0, fillW, 0, SEA, 0xffff5c6c));
                 // Subtle gliding highlight sheen across active bar (global wall clock!)
@@ -858,7 +857,7 @@ final class Downloads {
         if (r.child) {
             View card = v instanceof ViewGroup && ((ViewGroup) v).getChildCount() > 0
                     ? ((ViewGroup) v).getChildAt(0) : v;
-            GradientDrawable bg = new GradientDrawable();
+            Papier.Blad bg = new Papier.Blad();
             bg.setCornerRadius(11 * density);
             bg.setColor(hot ? (night ? 0xff2b161c : 0xfffff1f2) : (night ? 0xff111726 : 0xfffaf8f3));
             bg.setStroke(Math.round((hot ? 2f : 1f) * density), hot ? tint : border);
@@ -872,7 +871,7 @@ final class Downloads {
             return;
         }
         boolean expanded = r.entry != null && r.entry.id.equals(expandedId);
-        GradientDrawable bg = new GradientDrawable();
+        Papier.Blad bg = new Papier.Blad();
         bg.setCornerRadius(13 * density);
         bg.setColor(hot ? (night ? 0xff2b161c : 0xfffff1f2)
                 : expanded ? (night ? 0xff192236 : 0xfffffbf5) : surface);
@@ -908,18 +907,18 @@ final class Downloads {
             card.setPadding(dp10, onCompanion ? dp4 : dp8, dp10, onCompanion ? dp4 : dp8);
 
             if (onCompanion) {
-                GradientDrawable bg = new GradientDrawable();
+                Papier.Blad bg = new Papier.Blad();
                 bg.setCornerRadius(11 * density);
                 bg.setColor(hot ? (night ? 0xff2b161c : 0xfffff1f2) : (night ? 0xff111726 : 0xfffaf8f3));
                 bg.setStroke(Math.round((hot ? 2f : 1f) * density), hot ? tint : border);
                 card.setBackground(bg);
             } else {
                 android.graphics.drawable.StateListDrawable stBg = new android.graphics.drawable.StateListDrawable();
-                GradientDrawable sel = new GradientDrawable();
+                Papier.Blad sel = new Papier.Blad();
                 sel.setCornerRadius(11 * density);
                 sel.setColor(night ? 0xff2b161c : 0xfffde8ea);
                 sel.setStroke(Math.round(2f * density), SEA);
-                GradientDrawable norm = new GradientDrawable();
+                Papier.Blad norm = new Papier.Blad();
                 norm.setCornerRadius(11 * density);
                 norm.setColor(night ? 0xff111726 : 0xfffaf8f3);
                 norm.setStroke(Math.round(1f * density), border);
@@ -931,7 +930,7 @@ final class Downloads {
 
             // Colored accent rail bar on left
             View rail = new View(ctx);
-            GradientDrawable railBg = new GradientDrawable();
+            Papier.Blad railBg = new Papier.Blad();
             railBg.setColor(r.tintColor);
             railBg.setCornerRadius(3 * density);
             rail.setBackground(railBg);
@@ -1008,7 +1007,7 @@ final class Downloads {
         boolean expanded = entry != null && entry.id.equals(expandedId);
         float rad = (isHero ? 16 : 14) * density;
         if (onCompanion) {
-            GradientDrawable bg = new GradientDrawable();
+            Papier.Blad bg = new Papier.Blad();
             bg.setCornerRadius(rad);
             bg.setColor(hot ? (night ? 0xff2b161c : 0xfffff1f2)
                     : expanded ? (night ? 0xff192236 : 0xfffffbf5) : surface);
@@ -1017,11 +1016,11 @@ final class Downloads {
             card.setBackground(bg);
         } else {
             android.graphics.drawable.StateListDrawable stBg = new android.graphics.drawable.StateListDrawable();
-            GradientDrawable sel = new GradientDrawable();
+            Papier.Blad sel = new Papier.Blad();
             sel.setCornerRadius(rad);
             sel.setColor(night ? 0xff2b161c : 0xfffde8ea);
             sel.setStroke(Math.round(2.2f * density), SEA);
-            GradientDrawable norm = new GradientDrawable();
+            Papier.Blad norm = new Papier.Blad();
             norm.setCornerRadius(rad);
             norm.setColor(expanded ? (night ? 0xff192236 : 0xfffffbf5) : surface);
             norm.setStroke(Math.round((expanded ? 1.6f : 1f) * density),
@@ -1045,7 +1044,7 @@ final class Downloads {
                     if (b != null) {
                         RectF dst = new RectF(0, 0, w, h);
                         Path clip = new Path();
-                        clip.addRoundRect(dst, w * .18f, w * .18f, Path.Direction.CW);
+                        Papier.rondom(c, clip, dst, w * .18f, w * .18f);
                         c.save();
                         c.clipPath(clip);
                         drawArt(c, b, Media.ambient(entry.resolved), entry.system, dst, .04f,
@@ -1058,13 +1057,13 @@ final class Downloads {
                 if (r.glyph.startsWith("sys:") && ConsoleIcons.get(r.glyph.substring(4)) != null) {
                     int col = systemColor(r.glyph.substring(4));
                     RectF box = new RectF(1, 1, w - 1, h - 1);
-                    c.drawRoundRect(box, w * .24f, w * .24f,
+                    Papier.vlak(c, box, w * .24f, w * .24f,
                             fill(night ? mix(0xff1e273c, col, .22f) : mix(WHITE, col, .10f)));
                     stroke(c, box, w * .24f, Math.max(1.2f, w * .04f), mix(col, WHITE, .25f));
                     ConsoleIcons.draw(c, r.glyph.substring(4), w / 2f, h / 2f, w * .74f);
                 } else {
                     int col = r.tintColor;
-                    c.drawRoundRect(0, 0, w, h, w * .26f, w * .26f, fill(col));
+                    Papier.vlak(c, 0, 0, w, h, w * .26f, w * .26f, fill(col));
                     icon(c, r.glyph, w / 2f, h / 2f, w * .56f, WHITE);
                 }
             }
@@ -1095,7 +1094,7 @@ final class Downloads {
             mBadge.setTextSize(9.5f);
             boolean direct = entry.methodBadge.startsWith("Direct");
             mBadge.setTextColor(WHITE);
-            GradientDrawable mbg = new GradientDrawable();
+            Papier.Blad mbg = new Papier.Blad();
             mbg.setColor(direct ? 0xff0d9488 : 0xff6d5bd0);
             mbg.setCornerRadius(6 * density);
             mBadge.setBackground(mbg);
@@ -1110,7 +1109,7 @@ final class Downloads {
             sysBadge.setText(shortCode(entry.system));
             sysBadge.setTextSize(9.5f);
             sysBadge.setTextColor(WHITE);
-            GradientDrawable sbg = new GradientDrawable();
+            Papier.Blad sbg = new Papier.Blad();
             sbg.setColor(systemColor(entry.system));
             sbg.setCornerRadius(6 * density);
             sysBadge.setBackground(sbg);
@@ -1210,17 +1209,17 @@ final class Downloads {
             RectF outer = new RectF(photo);
             outer.inset(-7, -7);
             shadow(c, outer, 18, 5f, night ? 0x88000000 : 0x3c1c2434);
-            c.drawRoundRect(outer, 18, 18, fill(surface));
+            Papier.vlak(c, outer, 18, 18, fill(surface));
             stroke(c, outer, 18, 1.4f, night ? 0x38ffffff : border);
             c.save();
             Path clip = new Path();
-            clip.addRoundRect(photo, 11, 11, Path.Direction.CW);
+            Papier.rondom(c, clip, photo, 11, 11);
             c.clipPath(clip);
             c.drawBitmap(img, null, photo, bitmapPaint);
             c.restore();
         } else {
             shadow(c, frame, 20, 4f, night ? 0x60000000 : 0x261c2434);
-            c.drawRoundRect(frame, 20, 20, fill(surface));
+            Papier.vlak(c, frame, 20, 20, fill(surface));
             stroke(c, frame, 20, 1.4f, border);
             if (!ConsoleIcons.draw(c, e.system, nx, ny - 14, Math.min(boxW * .52f, h * .38f)))
                 cartridge(c, e.system, nx, ny - 14, Math.min(boxW * .44f, h * .34f));
@@ -1308,7 +1307,7 @@ final class Downloads {
 
         // Progress Card (for active) OR Saved Summary Card (for history)
         RectF infoCard = new RectF(leftX, y, leftX + colW, h * .89f);
-        c.drawRoundRect(infoCard, 16, 16, fill(surface));
+        Papier.vlak(c, infoCard, 16, 16, fill(surface));
         stroke(c, infoCard, 16, 1.2f, border);
         float ix = infoCard.left + 14, iw = infoCard.width() - 28, iy = infoCard.top + 17;
 
@@ -1327,13 +1326,13 @@ final class Downloads {
                 float sx = ix - segW + eased * (iw + segW);
                 c.save();
                 Path clip = new Path();
-                clip.addRoundRect(ix, iy, ix + iw, iy + 8.5f, 4.25f, 4.25f, Path.Direction.CW);
+                Papier.rondom(c, clip, ix, iy, ix + iw, iy + 8.5f, 4.25f, 4.25f);
                 c.clipPath(clip);
                 Paint comet = new Paint(Paint.ANTI_ALIAS_FLAG);
                 comet.setShader(new LinearGradient(sx, iy, sx + segW, iy,
                         new int[] {0x00ff3b4e, SEA, 0xffff808a, 0x00ff3b4e},
                         new float[] {0f, 0.35f, 0.72f, 1f}, Shader.TileMode.CLAMP));
-                c.drawRoundRect(sx, iy, sx + segW, iy + 8.5f, 4.25f, 4.25f, comet);
+                Papier.vlak(c, sx, iy, sx + segW, iy + 8.5f, 4.25f, 4.25f, comet);
                 c.restore();
                 if (Motion.enabled())
                     m.invalidateTop(true);

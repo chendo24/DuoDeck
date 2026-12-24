@@ -39,30 +39,17 @@ final class Showcase {
     static String console(String platform) {
         return Systems.label(platform);
     }
+    /** Where the page starts, right of the wire binding. */
+    static final float KANT = 40;
+    /** An empty notebook page. */
     static void backdrop(Canvas c, Game g, float w, float h, boolean slim) {
-        int a = accent(g);
-        c.drawRect(0, 0, w, h,
-                gradient(0, 0, w, h, night ? mix(0xff090c14, a, .12f) : 0xfff3f0e8,
-                        night ? mix(0xff0f1524, a, .22f) : mix(0xffe9e4d9, a, .14f)));
-        Bitmap amb = Media.ambient(g);
-        if (amb != null) {
-            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-            p.setAlpha(night ? 76 : 44);
-            c.drawBitmap(amb, null, fillCrop(amb, new RectF(0, 46, w, h)), p);
-            int baseBg = night ? 0xff090c14 : 0xfff3f0e8;
-            c.drawRect(0, 46, w, h, gradient(0, 46, w * .68f, 46,
-                    (0xe8 << 24) | (baseBg & 0x00ffffff),
-                    (0x48 << 24) | (baseBg & 0x00ffffff)));
-        } else {
-            c.drawCircle(w * .88f, h * .76f, w * .48f,
-                    fill(night ? mix(0xff121828, a, .24f) : mix(0xffe6e0d2, a, .20f)));
-        }
-        c.drawRect(0, 0, w, 46, gradient(0, 0, w, 46,
-                night ? 0xff121828 : 0xfffaf8f3,
-                night ? 0xff0d1220 : 0xfff2eee5));
-        scanlines(c, 0, 2.5f, w, 43.5f, 3f, night ? 0x1a000000 : 0x09000000);
-        c.drawRect(0, 45, w, 46, fill(border));
-        famicomStripe(c, 0, 0, w, 2.6f);
+        Papier.vel(c, 0, 0, w, h);
+        Papier.spiraal(c, 0, 0, h, Papier.px(c) * 8);
+    }
+    /** The view that currently shows the upper page. */
+    static View gastheer(Main m) {
+        DeckView d = m.topDeck();
+        return d != null && d.getChildCount() > 0 && d.getChildAt(0) instanceof ContextCard ? d.getChildAt(0) : d;
     }
     static String cleanSummary(Game g, String summary) {
         if (summary == null || summary.isEmpty() || g.blue == null)
@@ -74,545 +61,403 @@ final class Showcase {
     }
     static float drawChip(Canvas c, String label, float left, float cy, float h, int bg, int strokeCol,
             int textCol, Typeface face, boolean star) {
-        android.text.TextPaint tp = new android.text.TextPaint(1);
-        tp.setTypeface(face);
-        float size = face == pixel ? h * .48f : h * .54f;
-        tp.setTextSize(size);
-        float tw = tp.measureText(label);
-        float iconW = star ? h * .65f : 0;
-        float w = tw + h * .85f + iconW;
-        RectF r = new RectF(left, cy - h / 2, left + w, cy + h / 2);
-        c.drawRoundRect(r, h / 2, h / 2, fill(bg));
-        if (strokeCol != 0)
-            stroke(c, r, h / 2, 1f, strokeCol);
-        if (star)
-            starIcon(c, left + h * .52f, cy, h * .28f, GOLD);
-        text(c, label, left + h * .42f + iconW + tw / 2, cy, size, tw + 2, textCol, face, true);
-        return w;
+        return Papier.etiket(c, star ? "star" : null, label, left, cy, h, bg, textCol, 10000);
     }
     static void draw(Canvas c, Main m, Game g, float w, float h, float t, boolean slim) {
         draw(c, m, g, w, h, t, slim, null);
     }
     /**
-     * Unified top header bar shared across EVERY Duo top screen (Home, Store, Systemen, Instellingen,
-     * Bronnen, Downloads): DuoShop shopping bag logo + breadcrumb on left, missing-setup action chips
-     * OR subtle free-storage readout + optional favorite heart on right.
+     * Labels along the upper edge of every page on the top screen. Left: where you are (only when there is
+     * no game to tell that). Right: the heart, what still has to be set up or the free space, and a running
+     * download or message.
      */
     static void drawTopBar(Canvas c, Main m, float w, String section, Game g, HitMap hits) {
-        boolean cloudLinked = DownloadMethod.hasAnyCloud(m.vault);
-        String dlMethod = DownloadMethod.current(m.prefs);
-        boolean needCloudChip = !cloudLinked && !DownloadMethod.AUTO.equals(dlMethod)
-                && !DownloadMethod.DIRECT.equals(dlMethod);
+        String method = DownloadMethod.current(m.prefs);
+        boolean needCloud = !DownloadMethod.hasAnyCloud(m.vault) && !DownloadMethod.AUTO.equals(method)
+                && !DownloadMethod.DIRECT.equals(method);
         boolean hasRoot = m.prefs.contains("map." + Systems.ROOT);
-        boolean showFavKey = g != null && (m.controls.pad || m.dual());
-        float rightEdge = w - (g == null ? 16 : showFavKey ? 68 : 44);
-        android.text.TextPaint measureP = new android.text.TextPaint(1);
-        measureP.setTypeface(bold);
-        measureP.setTextSize(10.8f);
-
-        // Show setup chips ONLY when actually needed (never nag for TorBox when Direct/Auto works out of the box!)
+        float right = w - 14, cy = 25, h = 23, left = KANT;
+        if (section != null && !section.isEmpty())
+            left += Papier.etiket(c, "tas", section, KANT, cy, h, Papier.strook, Papier.strookTekst, w * .42f) + 8;
+        else
+            left = w * .40f;
+        if (g != null) {
+            Game base = m.gameInfoMgr != null && m.gameInfoMgr.visible() ? m.gameInfoMgr.store.base
+                    : m.store != null && m.store.visible() ? m.store.base : g;
+            boolean starred = m.stars.contains(base.key());
+            RectF r = new RectF(right - 27, cy - h / 2, right, cy + h / 2);
+            Papier.kaart(c, r, h * .28f, starred ? Papier.accent : Papier.kaart, Papier.rand, 1);
+            icon(c, starred ? "liked" : "heart", r.centerX(), cy, 16, starred ? Papier.opAccent : Papier.inkt);
+            if (hits != null)
+                hits.fav.set(r.left - 8, 0, w, 46);
+            right = r.left - 7;
+        }
         if (!hasRoot) {
-            String mapTxt = "ROM-map kiezen";
-            float mapW = measureP.measureText(mapTxt) + 20;
-            float mapLeft = rightEdge - mapW;
-            drawChip(c, mapTxt, mapLeft, 24, 22,
-                    night ? 0xff352812 : 0xfffef3c7,
-                    night ? 0xffb45309 : GOLD,
-                    night ? 0xfffcd34d : 0xff92400e, bold, false);
+            float b = Papier.etiketBreed("folder", "ROM-map kiezen", h);
+            Papier.etiket(c, "folder", "ROM-map kiezen", right - b, cy, h, Papier.GOUD, 0xff10142a, b);
             if (hits != null)
-                hits.map.set(mapLeft - 4, 4, rightEdge + 4, 44);
-            rightEdge = mapLeft - 8;
+                hits.map.set(right - b - 4, 0, right + 3, 46);
+            right -= b + 7;
         }
-        if (needCloudChip) {
-            String tbTxt = DownloadMethod.shortBadge(dlMethod) + " koppelen";
-            float tbW = measureP.measureText(tbTxt) + 20;
-            float tbLeft = rightEdge - tbW;
-            drawChip(c, tbTxt, tbLeft, 24, 22,
-                    night ? 0xff221c3a : 0xffede9fe,
-                    night ? 0xff6d5bd0 : 0xffc4b5fd,
-                    night ? 0xffc4b5fd : 0xff5b47c5, bold, false);
+        if (needCloud) {
+            String s = DownloadMethod.shortBadge(method) + " koppelen";
+            float b = Papier.etiketBreed("link", s, h);
+            Papier.etiket(c, "link", s, right - b, cy, h, PAARS, WHITE, b);
             if (hits != null)
-                hits.torbox.set(tbLeft - 4, 4, rightEdge + 4, 44);
-            rightEdge = tbLeft - 8;
-        }
-        // When setup is ready, show calm, genuinely helpful free storage space on the ROM device!
-        if (!needCloudChip && hasRoot) {
+                hits.torbox.set(right - b - 4, 0, right + 3, 46);
+            right -= b + 7;
+        } else if (hasRoot) {
             String free = m.freeSpaceLabel();
             if (!free.isEmpty()) {
-                float fw = measureP.measureText(free) + 20;
-                float fl = rightEdge - fw;
-                drawChip(c, free, fl, 24, 21,
-                        night ? 0xff162034 : button,
-                        border, soft, bold, false);
+                float b = Papier.etiketBreed(null, free, h);
+                Papier.etiket(c, null, free, right - b, cy, h, Papier.kaart, Papier.inkt2, b);
                 if (hits != null)
-                    hits.map.set(fl - 4, 4, rightEdge + 4, 44);
-                rightEdge = fl - 8;
+                    hits.map.set(right - b - 4, 0, right + 3, 46);
+                right -= b + 7;
             }
         }
-        // Live Download Progress Pill right in the TOP SCREEN header bar beside free storage —
-        // keeps ALL bottom-screen Filter / Raster-Rij / Search controls 100% visible at all times!
-        boolean showDlPill = m.hasActiveDownload() && !"Downloads".equals(section);
-        if (showDlPill) {
-            BackgroundRunner.Active bg = BackgroundRunner.active;
-            Transfer.Task tk = Transfer.current;
-            int pct = bg != null ? bg.progress : tk != null ? tk.progress : 0;
-            boolean indet = bg != null
-                    ? (bg.progress <= 0 && !"Downloaden".equals(bg.phase) && !"Uitpakken".equals(bg.phase) && !"Opslaan".equals(bg.phase))
-                    : (tk == null);
-            String phase = bg != null ? bg.phase : tk != null ? tk.phase : (m.job != null ? m.job.status : "Downloaden");
-            String dlTitle = bg != null ? bg.entry.title : tk != null ? tk.displayLabel() : (m.job != null ? m.job.title : "Download");
-            int qn = DownloadQueue.size(m);
-            String pctStr = !indet ? " " + pct + "%" : "";
-            String labelTxt = phase + pctStr + " · " + dlTitle + (qn > 0 ? " (+" + qn + ")" : "");
-            float maxPill = Math.min(206f, rightEdge - 196f);
-            if (maxPill >= 112f) {
-                float pillW = maxPill;
-                float dlLeft = rightEdge - pillW;
-                RectF dlBox = new RectF(dlLeft, 8.5f, rightEdge, 39.5f);
-                c.drawRoundRect(dlBox, 11f, 11f, fill(night ? 0xff2b161c : 0xfffff1f2));
-                stroke(c, dlBox, 11f, 1.15f, night ? 0xffa82032 : SEA);
-                icon(c, "download", dlLeft + 13.5f, 21f, 13.5f, tint);
-                text(c, labelTxt, dlLeft + 24f, 19.5f, 10.2f, pillW - 32f, ink, black, false);
-                // Smooth embedded progress bar along the bottom edge of the top-bar pill
-                float trackL = dlLeft + 10f, trackW = pillW - 20f, trackY = 31.5f;
-                pill(c, trackL, trackY, trackW, 3.2f, 1.6f, night ? 0xff3b232a : 0xfff5d0d5);
-                if (indet) {
-                    float cyc = Motion.enabled() ? ((android.os.SystemClock.uptimeMillis() % 1300L) / 1300f) : 0.35f;
-                    float pos = (float) (0.5 - 0.5 * Math.cos(cyc * Math.PI));
-                    float seg = trackW * 0.35f;
-                    pill(c, trackL + pos * (trackW - seg), trackY, seg, 3.2f, 1.6f, SEA);
-                    if (Motion.enabled())
-                        m.invalidateTop(true);
-                } else {
-                    pill(c, trackL, trackY, Math.max(6f, trackW * Math.max(2, pct) / 100f), 3.2f, 1.6f, SEA);
-                }
-                if (hits != null)
-                    hits.download.set(dlLeft - 4, 4, rightEdge + 4, 44);
-                rightEdge = dlLeft - 10f;
-            }
-        } else {
-            // Compact non-blocking status pill right beside free storage for catalog loading, errors, or toasts —
-            // keeps ALL bottom-screen Search / Raster-Rij / Filter buttons 100% visible & clickable!
-            String topMsg = m.banner();
-            if (!topMsg.isEmpty() && !topMsg.startsWith("↓")) {
-                boolean isErr = !m.errors.isEmpty() && m.notice.isEmpty()
-                        && m.pending == 0 && !m.blueLoadingMore && !(m.browser.here() && m.browser.loading);
-                boolean isLoading = m.notice.isEmpty() && (m.pending > 0 || m.blueLoadingMore
-                        || (m.browser.here() && m.browser.loading));
-                String compact = topMsg.replace("   ·   ", " · ").replace("   ", " ");
-                float textW = measureP.measureText(compact);
-                float maxPill = Math.min(206f, rightEdge - 196f);
-                if (maxPill >= 96f) {
-                    float pillW = Math.min(maxPill, Math.max(108f, textW + 36f));
-                    float stLeft = rightEdge - pillW;
-                    RectF stBox = new RectF(stLeft, isLoading ? 9.5f : 11.5f, rightEdge, isLoading ? 38.5f : 36.5f);
-                    int bg = isErr ? (night ? 0xff42281a : 0xfffff4d7)
-                            : !m.notice.isEmpty() ? (night ? 0xff16293d : 0xffe8f2ff)
-                                                  : (night ? 0xff182236 : surface);
-                    int bd = isErr ? (night ? 0xffb45309 : GOLD)
-                            : !m.notice.isEmpty() ? (night ? 0xff2563eb : 0xff60a5fa)
-                                                  : border;
-                    int icCol = isErr ? (night ? 0xfffcd34d : 0xff92400e)
-                            : !m.notice.isEmpty() ? 0xff2563eb : tint;
-                    c.drawRoundRect(stBox, 11f, 11f, fill(bg));
-                    stroke(c, stBox, 11f, 1.1f, bd);
-                    float cy = isLoading ? 21f : 24f;
-                    icon(c, "info", stLeft + 13f, cy, 13f, icCol);
-                    text(c, compact, stLeft + 23f, cy, 10.4f, pillW - 30f, ink, bold, false);
-                    if (isLoading) {
-                        float trackL = stLeft + 10f, trackW = pillW - 20f, trackY = 31.2f;
-                        pill(c, trackL, trackY, trackW, 2.8f, 1.4f, night ? 0xff27344f : button);
-                        float cyc = Motion.enabled() ? ((android.os.SystemClock.uptimeMillis() % 1300L) / 1300f) : 0.35f;
-                        float pos = (float) (0.5 - 0.5 * Math.cos(cyc * Math.PI));
-                        float seg = trackW * 0.35f;
-                        pill(c, trackL + pos * (trackW - seg), trackY, seg, 2.8f, 1.4f, tint);
-                        if (Motion.enabled())
-                            m.invalidateTop(true);
-                    }
-                    if (hits != null)
-                        hits.topStatus.set(stLeft - 4, 4, rightEdge + 4, 44);
-                    rightEdge = stLeft - 10f;
-                }
-            }
-        }
+        float ruimte = Math.min(214, right - left - 6);
+        if (m.hasActiveDownload() && !"Downloads".equals(section)) {
+            if (ruimte >= 112)
+                drawRun(c, m, right - ruimte, ruimte, hits);
+        } else
+            drawNews(c, m, right, ruimte, hits);
+    }
+    static final int PAARS = 0xff6d5bd0;
 
-        shopLogo(c, 31, 23.5f, 25);
-        String crumb = (section == null || section.isEmpty()) ? "DuoShop" : "DuoShop   ›   " + section;
-        float crumbMax = Math.max(96f, Math.min(w * .48f, rightEdge - 56f));
-        text(c, crumb, 51, 24, 15.5f, crumbMax, ink, display, false);
-        if (hits != null)
-            hits.crumb.set(10, 4, 51 + crumbMax, 44);
-        if (g != null) {
-            Game favKeyGame = m.gameInfoMgr != null && m.gameInfoMgr.visible() ? m.gameInfoMgr.store.base
-                    : (m.store != null && m.store.visible() ? m.store.base : g);
-            boolean starred = m.stars.contains(favKeyGame.key());
-            float hy = 24;
-            if (showFavKey) {
-                RectF favPill = new RectF(w - 60, hy - 13, w - 12, hy + 13);
-                c.drawRoundRect(favPill, 13, 13, fill(starred
-                        ? (night ? 0xff3b1620 : 0xfffde8ea)
-                        : (night ? 0xff1b2438 : 0xffeae4d8)));
-                stroke(c, favPill, 13, 1f, starred
-                        ? (night ? 0xffe11d48 : 0xfff43f5e) : border);
-                // Dynamic controller button badge (Y in Retro mode, X in Xbox mode) right beside the heart!
-                float kx = favPill.left + 13.5f;
-                c.drawCircle(kx, hy, 8.6f, fill(starred ? 0xffe11d48 : (night ? 0xff2b3854 : surface)));
-                if (!starred)
-                    stroke(c, new RectF(kx - 8.6f, hy - 8.6f, kx + 8.6f, hy + 8.6f), 8.6f, .9f, border);
-                text(c, m.controls.favLabel(), kx, hy - .2f, 9.5f, 15,
-                        starred ? WHITE : ink, pixel, true);
-                float hx = favPill.right - 13.5f;
-                icon(c, starred ? "liked" : "heart", hx, hy, 16, starred ? 0xffe11d48 : soft);
-                if (hits != null)
-                    hits.fav.set(favPill.left - 4, 4, w - 2, 44);
-            } else {
-                float hx = w - 24;
-                if (starred) {
-                    c.drawCircle(hx, hy, 14, fill(night ? 0xff3b1620 : 0xfffde8ea));
-                    icon(c, "liked", hx, hy, 19, 0xffe11d48);
-                } else {
-                    c.drawCircle(hx, hy, 14, fill(night ? 0xff1b2438 : 0xffeae4d8));
-                    icon(c, "heart", hx, hy, 18, soft);
-                }
-                if (hits != null)
-                    hits.fav.set(hx - 20, 4, w - 2, 44);
-            }
+    /** The running download: a small ruler on which Krabbel walks to the finish. */
+    private static void drawRun(Canvas c, Main m, float left, float w, HitMap hits) {
+        BackgroundRunner.Active bg = BackgroundRunner.active;
+        Transfer.Task tk = Transfer.current;
+        int pct = bg != null ? bg.progress : tk != null ? tk.progress : 0;
+        boolean onbekend = bg != null
+                ? bg.progress <= 0 && !"Downloaden".equals(bg.phase) && !"Uitpakken".equals(bg.phase) && !"Opslaan".equals(bg.phase)
+                : tk == null;
+        String phase = bg != null ? bg.phase : tk != null ? tk.phase : m.job != null ? m.job.status : "Downloaden";
+        String title = bg != null ? bg.entry.title : tk != null ? tk.displayLabel() : m.job != null ? m.job.title : "Download";
+        int wacht = DownloadQueue.size(m);
+        String tekst = phase + (onbekend ? "" : " " + pct + "%") + " · " + title + (wacht > 0 ? " (+" + wacht + ")" : "");
+        float px = Papier.px(c);
+        RectF r = new RectF(left, 23, left + w, 49);
+        Papier.kaart(c, r, 5, Papier.kaart, Papier.rand, 1);
+        text(c, tekst, left + 8, 32, 12, w - 14, ink, bold, false);
+        RectF b = new RectF(left + 7, 40, left + w - 7, 46);
+        Papier.balk(c, b, onbekend ? -1 : Math.max(2, pct) / 100f, Papier.accent);
+        long nu = android.os.SystemClock.uptimeMillis();
+        boolean loop = Motion.enabled();
+        float heen = onbekend ? loop ? nu % 2600 / 2600f : .4f : pct / 100f;
+        Papier.krabbel(c, loop && nu / 130 % 2 == 0 ? "runa" : "runb", left + 12 + heen * (w - 24), 23 + px, 16 * px, false);
+        if (loop) {
+            View v = gastheer(m);
+            if (v != null)
+                v.postInvalidateDelayed(onbekend ? 33 : 130);
         }
+        if (hits != null)
+            hits.download.set(left - 4, 0, left + w + 4, 52);
+    }
+    /** One line about the catalogue: loading, a fault or a short message. */
+    private static void drawNews(Canvas c, Main m, float right, float ruimte, HitMap hits) {
+        String msg = m.banner();
+        if (msg.isEmpty() || msg.startsWith("↓") || ruimte < 96)
+            return;
+        boolean laadt = m.notice.isEmpty() && (m.pending > 0 || m.blueLoadingMore || m.browser.here() && m.browser.loading);
+        boolean fout = !m.errors.isEmpty() && m.notice.isEmpty() && !laadt;
+        String kort = msg.replace("   ·   ", " · ").replace("   ", " ");
+        float h = 23, cy = 25, w = Math.min(ruimte, Papier.etiketBreed("info", kort, h)), left = right - w;
+        Papier.etiket(c, "info", kort, left, cy, h, fout ? Papier.GOUD : Papier.kaart, fout ? 0xff10142a : Papier.inkt, w);
+        if (laadt) {
+            Papier.balk(c, new RectF(left + 6, cy + h / 2 - 1, right - 6, cy + h / 2 + 4), -1, Papier.accent);
+            View v = gastheer(m);
+            if (Motion.enabled() && v != null)
+                v.postInvalidateDelayed(60);
+        }
+        if (hits != null)
+            hits.topStatus.set(left - 4, 0, right + 4, 46);
     }
 
     static void draw(Canvas c, Main m, Game g, float w, float h, float t, boolean slim, HitMap hits) {
         if (hits != null)
             hits.clear();
-        int a = accent(g);
-        float x = w * .26f, width = w * .425f;
-        float leftEdge = w * .045f;
         boolean detail = m.store != null && m.store.visible() && m.currentGame != null;
-        boolean linked = m.vault.has(Vault.ACCOUNT);
-        String where = detail && g != null ? Systems.label(g.system) : m.nav.crumb();
-        drawTopBar(c, m, w, where, g, hits);
-
-        float boxW = w * .46f;
-        Bitmap image = Media.get(g);
-        float nx = w * .742f, ny = h * .495f;
-        RectF frame = new RectF(nx - boxW / 2, h * .168f, nx + boxW / 2, h * .825f);
-        c.save();
-        if (image != null) {
-            int alpha = Media.alpha(g);
-            RectF photo = fit(image, frame);
-            frame.set(photo);
-            frame.inset(-7, -7);
-            shadow(c, frame, 18, 5.5f, night ? 0x88000000 : 0x421c2434);
-            c.drawRoundRect(frame, 18, 18, fill(surface));
-            stroke(c, frame, 18, 1.4f, night ? 0x38ffffff : border);
-            Path clip = new Path();
-            clip.addRoundRect(photo, 11, 11, Path.Direction.CW);
-            c.clipPath(clip);
-            Paint imgP = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-            if (alpha < 255)
-                imgP.setAlpha(alpha);
-            c.drawBitmap(image, null, photo, imgP);
-            c.drawRect(photo.left, photo.top, photo.right, photo.top + photo.height() * .18f,
-                    gradient(0, photo.top, 0, photo.top + photo.height() * .18f, 0x24ffffff, 0x00ffffff));
-            if (hits != null) {
-                hits.cover.set(frame);
-                if (g != null && g.blue != null && !g.blue.cover.isEmpty())
-                    hits.coverUrl = g.blue.cover;
-            }
-            // Clearly show dynamic controller media shortcut ([X] Foto's / [Y] Foto's) right on the cover in Detail view!
-            if (detail && g != null && (m.controls.pad || m.dual())) {
-                int mediaCount = 1;
-                if (g.blue != null && g.blue.details != null && !g.blue.details.screenshots.isEmpty())
-                    mediaCount = g.blue.details.screenshots.size() + (g.blue.details.covers.isEmpty() ? 0 : 1);
-                String mTxt = mediaCount > 1 ? "Foto's · " + mediaCount : "Foto's";
-                android.text.TextPaint mp = new android.text.TextPaint(1);
-                mp.setTypeface(black);
-                mp.setTextSize(10.5f);
-                float badgeWidth = mp.measureText(mTxt) + 34f;
-                float badgeH = 22f;
-                RectF mb = new RectF(photo.right - badgeWidth - 6f, photo.bottom - badgeH - 6f,
-                        photo.right - 6f, photo.bottom - 6f);
-                if (mb.left >= photo.left + 4f) {
-                    c.drawRoundRect(mb, 11f, 11f, fill(0xd80b1020));
-                    stroke(c, mb, 11f, 1f, 0x66ffffff);
-                    float kx = mb.left + 12f;
-                    c.drawCircle(kx, mb.centerY(), 7.8f, fill(SEA));
-                    text(c, m.controls.mediaLabel(), kx, mb.centerY() - .2f, 8.8f, 14f, WHITE, pixel, true);
-                    text(c, mTxt, mb.left + 24f, mb.centerY(), 10.5f, badgeWidth - 28f, WHITE, black, false);
-                }
-            }
-        } else {
-            shadow(c, frame, 23, 4.5f, night ? 0x60000000 : 0x2c1c2434);
-            c.drawRoundRect(frame, 23, 23, fill(surface));
-            stroke(c, frame, 23, 1.4f, border);
-            if (g == null) {
-                boolean loadingNow = m.pending > 0 || m.shiftPending || (m.browser.here() && m.browser.loading);
-                if (loadingNow) {
-                    LoadingOverlay.drawGameParade(c, nx, ny - 6, Math.min(boxW * .66f, h * .46f));
-                    m.invalidateTop(true);
-                } else {
-                    shopLogo(c, nx, ny - 26, 56);
-                    text(c, "DuoShop", nx, ny + 26, 24, boxW - 25, ink, display, true);
-                    text(c, "Je retro-gamewinkel", nx, ny + 54, 13.5f, boxW - 22, soft, bold, true);
-                }
-            } else {
-                cartridge(c, g.system, nx, ny - 18, Math.min(boxW * .48f, h * .38f));
-                text(c, "Geen hoes beschikbaar", nx, ny + h * .24f, 13.5f, boxW - 24, soft, bold, true);
-                if (hits != null)
-                    hits.cover.set(frame);
-            }
-        }
-        c.restore();
+        Toneel stage = m.toneel;
+        View host = gastheer(m);
+        RectF page = new RectF(Papier.px(c) * 8, 0, w, h);
+        boolean breed = w > h * 1.6f;
+        float bx = .755f, bb = breed ? .38f : .40f, bh = breed ? .665f : .58f;
+        stage.toon(g);
+        stage.teken(c, page, host, bx, bb, bh);
+        Papier.spiraal(c, 0, 0, h, Papier.px(c) * 8);
         if (g == null) {
-            boolean loadingNow = m.pending > 0 || m.shiftPending || (m.browser.here() && m.browser.loading);
-            boolean inFavs = "★".equals(m.filter) && !m.browser.here();
-            boolean inWithFile = Main.WITH_FILE.equals(m.filter) && !m.browser.here();
-            boolean hasSysFilter = Systems.entries.containsKey(m.filter);
-            String emptyChip = inFavs ? "Favorieten"
-                    : inWithFile ? "Met bestand"
-                    : hasSysFilter ? Systems.label(m.filter) : "Winkel";
-            String emptyTitle = loadingNow ? "Laden…"
-                    : m.sources.isEmpty() && !m.browser.here() ? "Welkom!"
-                    : inFavs && m.query.isEmpty() ? "Nog geen favorieten"
-                    : "Geen spellen";
-            String emptySub = loadingNow
-                    ? (hasSysFilter ? Systems.label(m.filter)
-                            : inFavs ? "Favorieten worden geladen"
-                            : inWithFile ? "Spellen met bestand worden geladen"
-                            : "Catalogus wordt opgehaald")
-                    : m.sources.isEmpty() && !m.browser.here() ? "Voeg je eerste bron toe"
-                    : inFavs && m.query.isEmpty()
-                            ? "Markeer een spel met " + m.controls.favLabel()
-                            : "Pas de filters of zoekopdracht aan";
-            float cy = h * .23f;
-            android.text.TextPaint cp = new android.text.TextPaint(1);
-            cp.setTypeface(black);
-            cp.setTextSize(26f * .54f);
-            float chipW = cp.measureText(emptyChip) + 26f * .85f;
-            drawChip(c, emptyChip, x - chipW / 2f, cy, 26, button, border, ink, black, false);
-            lines(c, emptyTitle, x, h * .445f, width, h * .25f, 38, 2, ink, display);
-            lines(c, emptySub, x, h * .67f, width, 55, 16.5f, 2, soft, bold);
+            drawEmpty(c, m, w, h);
+            drawTopBar(c, m, w, null, null, hits);
             return;
         }
-        float cursorY = h * .175f;
-        String sys = console(g.system);
-        String from =
-                detail && m.store.selected != null ? Store.provider(m.store.selected) : Store.provider(g);
-        // Tiny console hardware icon beside platform chip when available
-        float chipStart = leftEdge;
-        if (ConsoleIcons.get(g.system) != null) {
-            RectF plate = new RectF(chipStart, cursorY - 12.5f, chipStart + 25f, cursorY + 12.5f);
-            c.drawRoundRect(plate, 8, 8, fill(night ? mix(0xff1e273c, a, .25f) : mix(WHITE, a, .10f)));
-            stroke(c, plate, 8, 1f, mix(a, WHITE, .25f));
-            ConsoleIcons.draw(c, g.system, plate.centerX(), plate.centerY(), 19f);
-            chipStart += 30f;
-        }
-        float badgeW = drawChip(c, sys, chipStart, cursorY, 25, a, 0, WHITE, black, false);
-        if (!from.isEmpty() && chipStart + badgeW + 10 < leftEdge + width - 56) {
-            drawChip(c, from, chipStart + badgeW + 8, cursorY, 23, surface, border, soft, bold, false);
-        }
-        cursorY += 22;
+        float in = Motion.enabled() ? Math.min(1, stage.leeftijd() / 260f) : 1;
+        float x = KANT, breedte = w * .475f - x, cy = 25;
+        String from = detail && m.store.selected != null ? Store.provider(m.store.selected) : Store.provider(g);
+        float ex = x + Papier.etiket(c, "sys:" + g.system, console(g.system), x, cy, 23, Papier.kaart, Papier.inkt, breedte) + 6;
+        if (!from.isEmpty() && ex + Papier.etiketBreed(null, from, 23) < w * .40f)
+            Papier.etiket(c, null, from, ex, cy, 23, Papier.kaart, Papier.inkt2, breedte);
+        drawTopBar(c, m, w, null, g, hits);
 
-        android.text.TextPaint titlePaint = new android.text.TextPaint(1);
-        titlePaint.setTypeface(display);
-        titlePaint.setColor(ink);
-        boolean hasShots = g.blue != null && g.blue.details != null && !g.blue.details.screenshots.isEmpty();
-        float tSize = hasShots ? 29 : 34;
-        android.text.StaticLayout titleBlock;
-        do {
-            titlePaint.setTextSize(tSize);
-            titleBlock = android.text.StaticLayout.Builder
-                                 .obtain(displayTitle(g), 0, displayTitle(g).length(), titlePaint,
-                                         Math.max(1, (int) width))
-                                 .setIncludePad(false)
-                                 .setMaxLines(hasShots ? 2 : 3)
-                                 .setEllipsize(android.text.TextUtils.TruncateAt.END)
-                                 .build();
-            if (titleBlock.getHeight() <= h * (hasShots ? .23f : .34f)
-                    && titleBlock.getEllipsisCount(titleBlock.getLineCount() - 1) == 0)
-                break;
-            tSize -= 2f;
-        } while (tSize >= 19f);
-        c.save();
-        c.translate(leftEdge, cursorY);
-        titleBlock.draw(c);
-        c.restore();
-        cursorY += titleBlock.getHeight() + 10;
-
-        String rawScore = g.blue == null ? ""
-                : (g.blue.details != null && !g.blue.details.score.isEmpty()
-                        ? g.blue.details.score
-                        : g.blue.score);
-        String score = formatBadgeScore(rawScore);
-        String sizeLabel = Main.size(g.bytes).replaceFirst("^[\\s·]+", "");
-        String regionLabel = g.region.equals("—") ? "" : g.region;
-        String extTag = !g.file.isEmpty() && g.file.contains(".")
-                ? Systems.ext(g.file).toUpperCase(Locale.ROOT) : "";
-        float chipX = leftEdge;
-        if (!score.isEmpty()) {
-            chipX += drawChip(c, score, chipX, cursorY + 10, 23,
-                    night ? 0xff3a2c12 : 0xfffef3c7,
-                    night ? 0xffb45309 : GOLD,
-                    night ? 0xfffcd34d : 0xff92400e, pixel, true) + 7;
-        }
-        if (!sizeLabel.isEmpty()) {
-            chipX += drawChip(c, sizeLabel, chipX, cursorY + 10, 23,
-                    button, border, ink, bold, false) + 7;
-        }
-        if (!regionLabel.isEmpty() && chipX + 50 < leftEdge + width) {
-            chipX += drawChip(c, regionLabel, chipX, cursorY + 10, 23,
-                    surface, border, soft, bold, false) + 7;
-        }
-        if (!extTag.isEmpty() && extTag.length() <= 4 && chipX + 46 < leftEdge + width) {
-            chipX += drawChip(c, extTag, chipX, cursorY + 10, 23,
-                    surface, border, soft, pixel, false) + 7;
-        }
-        if (!score.isEmpty() || !sizeLabel.isEmpty() || !regionLabel.isEmpty() || !extTag.isEmpty())
-            cursorY += 32;
-
-        // ONE calm product line that matters to ROM shoppers: Genre · Release Year (no redundant Publisher/USA spam!)
         BlueRoms.Details bd = g.blue == null ? null : g.blue.details;
-        String genre = bd != null ? bd.genre : "";
-        String rawDate = bd != null && !bd.date.isEmpty() ? bd.date : (g.blue != null ? g.blue.date : "");
-        String year = rawDate.length() >= 4 ? rawDate.substring(0, 4) : "";
-        String productLine = "";
-        if (!genre.isEmpty() && !year.isEmpty())
-            productLine = genre + "  ·  " + year;
-        else if (!genre.isEmpty())
-            productLine = genre;
-        else if (!year.isEmpty())
-            productLine = year;
-        else if (!g.author.isEmpty() && !from.equalsIgnoreCase(g.author))
-            productLine = g.author;
-        if (detail && m.store != null && !m.store.issue.isEmpty())
-            productLine = m.store.issue;
-        if (!productLine.isEmpty() && cursorY < h * .76f) {
-            text(c, productLine, leftEdge, cursorY + 7, 13.5f, width, soft, bold, false);
-            cursorY += 24;
+        List<String> shots = bd == null ? Collections.<String>emptyList() : bd.screenshots;
+        float y = Papier.titel(c, displayTitle(g), x, 46, breedte, h * (shots.isEmpty() ? .34f : .25f), shots.isEmpty() ? 38 : 34,
+                          20, 3, in) + 12;
+        // facts, each on its own slip of paper
+        String issue = detail ? m.store.issue : "";
+        if (!issue.isEmpty()) {
+            Papier.etiket(c, "info", issue, x, y + 12, 24, Papier.GOUD, 0xff10142a, breedte + 24);
+            y += 32;
         }
-        // Tappable live gameplay screenshot preview strip on Duo widescreen (bigger & cleaner!)
-        if (hasShots && cursorY < h * .82f) {
-            List<String> shots = g.blue.details.screenshots;
-            int showCount = Math.min(3, shots.size());
-            float gap = 7f;
-            float thumbW = (width - gap * 2f) / 3f;
-            float thumbH = Math.min(thumbW * .66f, h * .86f - cursorY);
-            if (thumbH >= 28f) {
-                for (int si = 0; si < showCount; si++) {
-                    String url = shots.get(si);
-                    RectF sr = new RectF(leftEdge + si * (thumbW + gap), cursorY,
-                            leftEdge + si * (thumbW + gap) + thumbW, cursorY + thumbH);
-                    if (hits != null) {
-                        hits.shotRects.add(new RectF(sr));
-                        hits.shotUrls.add(url);
-                    }
-                    c.drawRoundRect(sr, 8, 8, fill(night ? 0xff141b2b : 0xffdcd6c8));
-                    Bitmap shot = Media.getUrl(url);
-                    if (shot != null) {
-                        int sAlpha = Media.alphaUrl(url);
-                        c.save();
-                        Path p = new Path();
-                        p.addRoundRect(sr, 9, 9, Path.Direction.CW);
-                        c.clipPath(p);
-                        Paint sp2 = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-                        if (sAlpha < 255)
-                            sp2.setAlpha(sAlpha);
-                        c.drawBitmap(shot, null, fillCrop(shot, sr), sp2);
-                        c.drawRect(sr.left, sr.top, sr.right, sr.top + sr.height() * .24f,
-                                gradient(0, sr.top, 0, sr.top + sr.height() * .24f, 0x22ffffff, 0x00ffffff));
-                        c.restore();
-                        if (sAlpha < 255)
-                            m.invalidateTop(true);
-                    } else {
-                        if (Media.loadingUrl(url))
-                            shimmer(c, sr);
-                        else
-                            Media.loadUrl(m, url, () -> m.invalidateTop(false));
-                    }
-                    stroke(c, sr, 9, 1f, night ? 0x33ffffff : border);
-                }
+        List<String> feiten = feiten(m, g, detail);
+        float fx = x, fh = 22;
+        int rij = 0;
+        for (String f : feiten) {
+            float b = Math.min(breedte, Papier.etiketBreed(null, f, fh));
+            if (fx > x && fx + b > x + breedte + 4) {
+                if (++rij > 1)
+                    break;
+                fx = x;
+                y += fh + 5;
             }
+            fx += Papier.etiket(c, null, f, fx, y + fh / 2, fh, Papier.kaart, Papier.inkt, b) + 5;
         }
-        // Helpful ROM-shopper tip at bottom-left (recommended emulator or language info — up to 2 crisp lines!)
-        String tip = "";
-        if (bd != null && !bd.emulator.isEmpty())
-            tip = "Tip: " + bd.emulator;
-        else if (!g.language.equals("—") && !g.language.isEmpty())
-            tip = "Talen: " + g.language;
-        if (!tip.isEmpty()) {
-            int maxTipLines = hasShots ? 1 : 2;
-            android.text.TextPaint tp = new android.text.TextPaint(1);
-            tp.setTypeface(bold);
-            tp.setTextSize(11.4f);
-            tp.setColor(soft);
-            android.text.StaticLayout tipLayout = android.text.StaticLayout.Builder
-                    .obtain(tip, 0, tip.length(), tp, Math.max(1, (int) width))
-                    .setIncludePad(false)
-                    .setMaxLines(maxTipLines)
-                    .setEllipsize(android.text.TextUtils.TruncateAt.END)
-                    .build();
-            float tipY = Math.max(cursorY + 4f, h * .965f - tipLayout.getHeight());
-            c.save();
-            c.translate(leftEdge, tipY);
-            tipLayout.draw(c);
-            c.restore();
-        }
+        if (!feiten.isEmpty())
+            y += fh + 12;
+        drawShots(c, m, shots, x, y, breedte, h, hits);
 
-        // Truly useful ROM & Device status pill beneath cover art (ZERO meaningless "Uitgave"!)
-        boolean isSaved = m.isOwned(g);
-        boolean activeDl = detail && m.store != null && m.store.assigned();
-        boolean infoOnly = g.guide || (g.blue != null && !BlueRoms.playable(g.system));
-        String spaceWarn = m.storageWarning(g);
-        boolean lowSpace = !isSaved && !spaceWarn.isEmpty();
-        String folderShort = Systems.folder(g.system);
-        String state;
-        int pillBg;
-        int iconCol;
-        String pillIcon;
-        if (activeDl) {
-            BackgroundRunner.Active bgAct = BackgroundRunner.active;
-            if (bgAct != null && m.store != null && m.store.base.key().equals(bgAct.entry.key))
-                state = bgAct.summary();
-            else
-                state = m.job != null ? m.job.status : "Downloaden…";
-            pillBg = SEA;
-            iconCol = WHITE;
-            pillIcon = "download";
-        } else if (isSaved) {
-            state = "Al in je ROM-map";
-            pillBg = OK;
-            iconCol = WHITE;
-            pillIcon = "check";
-        } else if (infoOnly) {
-            state = "Alleen info";
-            pillBg = night ? 0xff252d40 : 0xff3b4a66;
-            iconCol = 0xffcbd5e1;
-            pillIcon = "info";
-        } else if (DownloadMethod.needsAccount(DownloadMethod.current(m.prefs), g, m.vault)) {
-            state = "TorBox koppelen";
-            pillBg = 0xff5b47c5;
-            iconCol = 0xffffb020;
-            pillIcon = "box";
-        } else if (lowSpace) {
-            state = "Weinig ruimte · " + m.freeSpaceLabel();
-            pillBg = 0xffb45309;
-            iconCol = WHITE;
-            pillIcon = "info";
-        } else {
-            String zipHint = Systems.keep(m.prefs, g.system) ? "" : " · uitpakken";
-            state = "Map: " + folderShort + zipHint;
-            pillBg = night ? 0xff192338 : NAVY;
-            iconCol = 0xff60a5fa;
-            pillIcon = "folder";
+        RectF box = stage.doos;
+        String score = formatBadgeScore(bd != null && !bd.score.isEmpty() ? bd.score : g.blue != null ? g.blue.score : "");
+        if (!score.isEmpty())
+            Papier.ster(c, Math.max(x + breedte + 22, box.left - 18), h * .43f, 25, score);
+        if (hits != null) {
+            hits.cover.set(box);
+            if (g.blue != null && !g.blue.cover.isEmpty())
+                hits.coverUrl = g.blue.cover;
         }
-        RectF statusRect = new RectF(nx - 102, h * .915f - 16, nx + 102, h * .915f + 16);
-        c.drawRoundRect(statusRect, 14, 14, fill(pillBg));
-        icon(c, pillIcon, statusRect.left + 20, h * .915f, 15, iconCol);
-        text(c, state, statusRect.centerX() + 10, h * .915f, 12.2f, 158, WHITE, bold, true);
+        if (detail && (m.controls.pad || m.dual())) {
+            int n = shots.isEmpty() ? 1 : shots.size() + (bd.covers.isEmpty() ? 0 : 1);
+            String s = n > 1 ? "Foto's · " + n : "Foto's";
+            float b = Papier.etiketBreed("photo", s, 22), l = Math.min(w - b - 30, box.right - b * .55f), ly = box.top + 14;
+            Papier.etiket(c, "photo", s, l, ly, 22, Papier.kaart, Papier.inkt, b);
+            Papier.toets(c, m.controls.mediaLabel(), l + b + 11, ly, 18, true);
+        }
+        drawState(c, m, g, detail, w * bx, h - 19, hits);
+        String tip = bd != null && !bd.emulator.isEmpty() ? "Tip: " + bd.emulator
+                : !g.language.equals("—") && !g.language.isEmpty() ? "Talen: " + g.language : "";
+        if (!tip.isEmpty())
+            Papier.etiket(c, null, tip, x, h - 19, 22, Papier.kaart, Papier.inkt2, breedte + 14);
+        if (Media.alpha(g) < 255 || in < 1)
+            host.postInvalidateOnAnimation();
+    }
+    /**
+     * The same pop-up page inside a part of a screen: the left half of a single-screen handheld, or the
+     * head of a phone page. Wide: words left of the box. Tall: words above it.
+     */
+    static void podium(Canvas c, Main m, Game g, RectF v, View host, boolean detail, HitMap hits) {
         if (hits != null)
-            hits.status.set(statusRect.left - 8, statusRect.top - 6, statusRect.right + 8, statusRect.bottom + 6);
+            hits.clear();
+        boolean breed = v.width() > v.height() * 1.15f;
+        float px = Papier.px(c), rug = px * 8;
+        float bx = breed ? .755f : .53f, bb = breed ? .40f : .80f, bh = breed ? .64f : .53f;
+        Toneel stage = m.toneel;
+        stage.toon(g);
+        stage.teken(c, v, host, bx, bb, bh);
+        c.save();
+        c.clipRect(v);
+        Papier.spiraal(c, v.left, v.top, v.bottom, rug);
+        float x = v.left + rug + px * 3, breedte = (breed ? v.left + v.width() * .50f : v.right - px * 4) - x, h = 21, y = v.top + 9;
+        if (g == null) {
+            String[] w = leeg(m);
+            float yy = Papier.titel(c, w[0], x, y + 4, v.right - px * 4 - x, v.height() * .4f, 28, 17, 3, 1) + 10;
+            Papier.etiket(c, null, w[1], x, yy + 11, 22, Papier.kaart, Papier.inkt, v.right - px * 4 - x);
+            krabbel(c, m, v.left + v.width() * bx, v.top + v.height() * .885f, v.height() * (breed ? .46f : .34f), host);
+            c.restore();
+            return;
+        }
+        float in = Motion.enabled() ? Math.min(1, stage.leeftijd() / 260f) : 1;
+        // the heart sits in the corner of the page: state and button in one
+        Game base = m.store != null && m.store.visible() && m.store.base != null ? m.store.base : g;
+        boolean hart = m.stars.contains(base.key());
+        RectF hoek = new RectF(v.right - px * 3 - 28, y - 2, v.right - px * 3, y + 24);
+        Papier.kaart(c, hoek, 7, hart ? Papier.accent : Papier.kaart, Papier.rand, 1);
+        icon(c, hart ? "liked" : "heart", hoek.centerX(), hoek.centerY(), 16, hart ? Papier.opAccent : Papier.inkt);
+        if (hits != null)
+            hits.fav.set(hoek.left - 14, v.top, v.right, hoek.bottom + 14);
+        float vrij = hoek.left - 6 - x;
+        Papier.etiket(c, "sys:" + g.system, console(g.system), x, y + h / 2, h, Papier.kaart, Papier.inkt, breed ? Math.min(vrij, breedte) : vrij);
+        y = Papier.titel(c, displayTitle(g), x, y + h + 7, breedte, v.height() * (breed ? .40f : .22f), breed ? 27 : 26, breed ? 16 : 17,
+                    breed ? 4 : 3, in) + 9;
+        String issue = detail ? m.store.issue : "";
+        if (!issue.isEmpty()) {
+            Papier.etiket(c, "info", issue, x, y + 10, 20, Papier.GOUD, 0xff10142a, breedte);
+            y += 25;
+        }
+        BlueRoms.Details bd = g.blue == null ? null : g.blue.details;
+        float fx = x, fh = 19, onder = breed ? v.bottom - 34 : v.top + v.height() * .385f;
+        for (String f : feiten(m, g, detail)) {
+            float b = Math.min(breedte, Papier.etiketBreed(null, f, fh));
+            if (fx > x && fx + b > x + breedte + 2) {
+                fx = x;
+                y += fh + 4;
+            }
+            if (y + fh > onder)
+                break;
+            fx += Papier.etiket(c, null, f, fx, y + fh / 2, fh, Papier.kaart, Papier.inkt, b) + 4;
+        }
+        RectF box = stage.doos;
+        String score = formatBadgeScore(bd != null && !bd.score.isEmpty() ? bd.score : g.blue != null ? g.blue.score : "");
+        if (!score.isEmpty())
+            Papier.ster(c, Math.max(v.left + rug + 24, box.left + (breed ? -8 : 2)), breed ? box.bottom - 26 : box.top + 14, 21, score);
+        if (hits != null) {
+            hits.cover.set(box);
+            if (g.blue != null && !g.blue.cover.isEmpty())
+                hits.coverUrl = g.blue.cover;
+        }
+        List<String> shots = bd == null ? Collections.<String>emptyList() : bd.screenshots;
+        if (detail) {
+            int n = shots.isEmpty() ? 1 : shots.size() + (bd.covers.isEmpty() ? 0 : 1);
+            String s = n > 1 ? "Foto's · " + n : "Foto's";
+            boolean toets = m.controls.pad;
+            float b = Papier.etiketBreed("photo", s, 20), extra = toets ? 22 : 0;
+            float l = Math.max(x, Math.min(v.right - px * 3 - b - extra, box.right - b * .6f)), ly = box.top + (breed ? 4 : 16);
+            Papier.etiket(c, "photo", s, l, ly, 20, Papier.kaart, Papier.inkt, b);
+            if (toets)
+                Papier.toets(c, m.controls.mediaLabel(), l + b + 11, ly, 17, true);
+        }
+        drawState(c, m, g, detail, Math.min(v.left + v.width() * bx, v.right - 100), v.bottom - 16, hits);
+        if (Media.alpha(g) < 255 || in < 1)
+            host.postInvalidateOnAnimation();
+        c.restore();
+    }
+    /** Short facts, each for its own slip of paper. */
+    static List<String> feiten(Main m, Game g, boolean detail) {
+        BlueRoms.Details bd = g.blue == null ? null : g.blue.details;
+        String from = detail && m.store.selected != null ? Store.provider(m.store.selected) : Store.provider(g);
+        List<String> feiten = new ArrayList<>();
+        String size = Main.size(g.bytes).replaceFirst("^[\\s·]+", "");
+        String date = bd != null && !bd.date.isEmpty() ? bd.date : g.blue != null ? g.blue.date : "";
+        String genre = Main.genreOf(g);
+        String ext = !g.file.isEmpty() && g.file.contains(".") ? Systems.ext(g.file).toUpperCase(Locale.ROOT) : "";
+        if (ext.length() > 4)
+            ext = "";
+        if (!size.isEmpty() || !ext.isEmpty())
+            feiten.add(size.isEmpty() ? ext : ext.isEmpty() ? size : size + " · " + ext);
+        if (date.length() >= 4)
+            feiten.add(date.substring(0, 4));
+        if (!genre.isEmpty())
+            feiten.add(genre);
+        else if (date.length() < 4 && !g.author.isEmpty() && !from.equalsIgnoreCase(g.author))
+            feiten.add(g.author);
+        if (!g.region.equals("—") && !g.region.isEmpty())
+            feiten.add(g.region);
+        return feiten;
+    }
+    /** Up to three screenshots as instant photos, taped to the page. */
+    private static void drawShots(Canvas c, Main m, List<String> shots, float x, float y, float w, float h, HitMap hits) {
+        float onder = h - 38, gat = 8, b = Math.min((w - gat * 2) / 3 + 6, (onder - y) / .80f), ho = b * .80f;
+        if (b < 46)
+            return;
+        for (int i = 0; i < Math.min(3, shots.size()); i++) {
+            String url = shots.get(i);
+            RectF r = new RectF(x + i * (b + gat), y + 4, x + i * (b + gat) + b, y + 4 + ho);
+            Bitmap shot = Media.getUrl(url);
+            float in = shot == null ? 1 : Media.alphaUrl(url) / 255f, groei = 1 + (1 - Motion.easeOutCubic(in)) * .22f;
+            c.save();
+            c.scale(groei, groei, r.centerX(), r.centerY());
+            Papier.foto(c, shot, r, i == 0 ? -3f : i == 1 ? 2f : -1.5f, i == 0 ? Papier.accent : i == 1 ? 0xffffc62e : 0xff7fc8ff, in);
+            c.restore();
+            if (hits != null) {
+                hits.shotRects.add(new RectF(r));
+                hits.shotUrls.add(url);
+            }
+            if (shot == null && !Media.loadingUrl(url))
+                Media.loadUrl(m, url, () -> m.invalidateTop(false));
+            else if (shot != null && in < 1)
+                m.invalidateTop(true);
+        }
+    }
+    /** What happens with this game on this device, on a label at the foot of the box. */
+    private static void drawState(Canvas c, Main m, Game g, boolean detail, float cx, float cy, HitMap hits) {
+        boolean bezit = m.isOwned(g);
+        String krap = bezit ? "" : m.storageWarning(g), tekst, prent;
+        int vul = Papier.kaart, kleur = Papier.inkt;
+        if (detail && m.store.assigned()) {
+            BackgroundRunner.Active nu = BackgroundRunner.active;
+            tekst = nu != null && m.store.base.key().equals(nu.entry.key) ? nu.summary()
+                    : m.job != null ? m.job.status : "Downloaden…";
+            prent = "download";
+            vul = Papier.accent;
+            kleur = Papier.opAccent;
+        } else if (bezit) {
+            tekst = "Al in je ROM-map";
+            prent = "check";
+            vul = Papier.GOED;
+            kleur = 0xff10142a;
+        } else if (g.guide || g.blue != null && !BlueRoms.playable(g.system)) {
+            tekst = "Alleen info";
+            prent = "info";
+        } else if (DownloadMethod.needsAccount(DownloadMethod.current(m.prefs), g, m.vault)) {
+            tekst = "TorBox koppelen";
+            prent = "link";
+            vul = PAARS;
+            kleur = WHITE;
+        } else if (!krap.isEmpty()) {
+            tekst = "Weinig ruimte · " + m.freeSpaceLabel();
+            prent = "info";
+            vul = Papier.GOUD;
+            kleur = 0xff10142a;
+        } else {
+            tekst = "Map: " + Systems.folder(g.system) + (Systems.keep(m.prefs, g.system) ? "" : " · uitpakken");
+            prent = "folder";
+        }
+        float b = Math.min(250, Papier.etiketBreed(prent, tekst, 24));
+        Papier.etiket(c, prent, tekst, cx - b / 2, cy, 24, vul, kleur, b);
+        if (hits != null)
+            hits.status.set(cx - b / 2 - 6, cy - 18, cx + b / 2 + 6, cy + 18);
+    }
+    /** No game to show: heading and explanation. */
+    static String[] leeg(Main m) {
+        boolean laadt = laadt(m);
+        boolean favs = "★".equals(m.filter) && !m.browser.here(), bestand = Main.WITH_FILE.equals(m.filter) && !m.browser.here();
+        boolean systeem = Systems.entries.containsKey(m.filter), nieuw = m.sources.isEmpty() && !m.browser.here();
+        return new String[] {laadt ? "Laden…" : nieuw ? "Welkom!" : favs && m.query.isEmpty() ? "Nog geen favorieten" : "Geen spellen",
+                laadt ? systeem ? Systems.label(m.filter)
+                                : favs ? "Favorieten worden geladen"
+                                : bestand ? "Spellen met bestand worden geladen" : "Catalogus wordt opgehaald"
+                        : nieuw ? "Voeg je eerste bron toe"
+                        : favs && m.query.isEmpty() ? m.dual() || m.controls.pad ? "Markeer een spel met " + m.controls.favLabel()
+                                                                                  : "Open een spel en tik op het hartje"
+                                                    : "Pas de filters of zoekopdracht aan"};
+    }
+    private static boolean laadt(Main m) {
+        return m.pending > 0 || m.shiftPending || m.browser.here() && m.browser.loading;
+    }
+    /** Krabbel stands where the box would be. */
+    private static void krabbel(Canvas c, Main m, float cx, float voet, float hoog, View v) {
+        float px = Papier.px(c), maat = Math.max(1, Math.round(hoog / (16 * px))) * 16 * px;
+        long nu = android.os.SystemClock.uptimeMillis();
+        boolean loop = Motion.enabled(), laadt = laadt(m), nieuw = m.sources.isEmpty() && !m.browser.here();
+        String houding = laadt ? loop && nu / 130 % 2 == 0 ? "runa" : "runb" : nieuw ? loop && nu / 420 % 2 == 0 ? "cheer" : "idle"
+                                                                                      : loop && nu / 900 % 5 == 0 ? "blink" : "idle";
+        c.drawRect(cx - maat * .28f, voet - px, cx + maat * .40f, voet + px * 2, fill(0x50101533));
+        Papier.krabbel(c, houding, cx, voet, maat, false);
+        if (loop && v != null)
+            v.postInvalidateDelayed(laadt ? 130 : 210);
+    }
+    private static void drawEmpty(Canvas c, Main m, float w, float h) {
+        boolean favs = "★".equals(m.filter) && !m.browser.here(), systeem = Systems.entries.containsKey(m.filter);
+        String waar = favs ? "Favorieten" : Main.WITH_FILE.equals(m.filter) && !m.browser.here() ? "Met bestand"
+                : systeem ? Systems.label(m.filter) : "Winkel";
+        String[] t = leeg(m);
+        float x = KANT, breed = w * .46f;
+        Papier.etiket(c, systeem ? "sys:" + m.filter : favs ? "liked" : "tas", waar, x, 25, 23, Papier.kaart, Papier.inkt, breed);
+        float y = Papier.titel(c, t[0], x, 52, breed, h * .4f, 44, 26, 2, 1) + 14;
+        Papier.etiket(c, null, t[1], x, y + 14, 28, Papier.kaart, Papier.inkt, breed + 20);
+        krabbel(c, m, w * .755f, h * .885f, h * .46f, gastheer(m));
     }
 
-    /** Handles direct touch taps on Duo's 16:9 top screen (Showcase or ContextCard). */
     static boolean handleTap(Main m, HitMap hits, Game g, float ax, float ay) {
         if (m == null || hits == null)
             return false;

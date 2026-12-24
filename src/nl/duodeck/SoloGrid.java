@@ -307,7 +307,7 @@ final class SoloGrid {
                 : onDarkBand ? (night ? 0xff2b3854 : 0x55ffffff) : border;
         int icCol = err ? (night ? 0xfffcd34d : 0xff92400e) : tint;
         float r = Math.min(11f, box.height() * .42f);
-        c.drawRoundRect(box, r, r, fill(bg));
+        Papier.vlak(c, box, r, r, fill(bg));
         stroke(c, box, r, 1f, bd);
         BackgroundRunner.Active bgAct = BackgroundRunner.active;
         Transfer.Task curTask = Transfer.current;
@@ -341,7 +341,7 @@ final class SoloGrid {
             float brandEnd = Math.min(122, w * .32f);
             float sx = brandEnd + 4, sw = w - edge - sx;
             RectF qBox = new RectF(sx, y - 18, sx + sw, y + 18);
-            c.drawRoundRect(qBox, 12, 12, fill(night ? 0xff1b2438 : WHITE));
+            Papier.vlak(c, qBox, 12, 12, fill(night ? 0xff1b2438 : WHITE));
             if (night)
                 stroke(c, qBox, 12, 1f, query ? tint : 0xff2b3854);
             icon(c, "search", sx + 15, y, 15.5f, tint);
@@ -361,13 +361,13 @@ final class SoloGrid {
                 int bg = kind == 1 ? (night ? 0xff221c3a : 0xffede9fe) : (night ? 0xff352812 : 0xfffef3c7);
                 int st = kind == 1 ? (night ? 0xff6d5bd0 : 0xffc4b5fd) : (night ? 0xffb45309 : GOLD);
                 int ac = kind == 1 ? 0xff6d5bd0 : 0xffd97706;
-                c.drawRoundRect(bar, 14, 14, fill(bg));
+                Papier.vlak(c, bar, 14, 14, fill(bg));
                 stroke(c, bar, 14, 1.2f, st);
                 RectF med = new RectF(bar.left + 10, bar.centerY() - 18, bar.left + 46, bar.centerY() + 18);
-                c.drawRoundRect(med, 10, 10, fill(ac));
+                Papier.vlak(c, med, 10, 10, fill(ac));
                 icon(c, kind == 1 ? "box" : "folder", med.centerX(), med.centerY(), 19, WHITE);
                 RectF cta = new RectF(bar.right - 88, bar.centerY() - 17, bar.right - 10, bar.centerY() + 17);
-                c.drawRoundRect(cta, 10, 10, fill(ac));
+                Papier.vlak(c, cta, 10, 10, fill(ac));
                 text(c, kind == 1 ? "Inloggen ›" : "Kiezen ›", cta.centerX(), cta.centerY(),
                         12f, 70, WHITE, black, true);
                 float textX = med.right + 10;
@@ -399,7 +399,7 @@ final class SoloGrid {
             viewToggle(c, new RectF(togLeft, metaY - 16, togLeft + togW, metaY + 16), v.togglePos(), false);
             boolean filtOn = m.hasActiveSortOrFilter();
             RectF filterPill = new RectF(filterLeft, metaY - 16, w - edge, metaY + 16);
-            c.drawRoundRect(filterPill, 10, 10, fill(filtOn ? SEA : surface));
+            Papier.vlak(c, filterPill, 10, 10, fill(filtOn ? SEA : surface));
             stroke(c, filterPill, 10, 1f, filtOn ? SEA : border);
             icon(c, "menu", filterPill.left + 15, metaY, 13.5f, filtOn ? WHITE : tint);
             text(c, filtOn ? "Filter •" : "Filter", filterPill.left + 52, metaY, 12.2f, filterW - 28,
@@ -411,7 +411,7 @@ final class SoloGrid {
             brand(c, edge + 5, y, 1);
         float mid = filterX + filterW / 2;
         RectF fBox = new RectF(filterX, filterY - 18, filterX + filterW, filterY + 18);
-        c.drawRoundRect(fBox, 12, 12, fill(night ? 0xff1b2438 : WHITE));
+        Papier.vlak(c, fBox, 12, 12, fill(night ? 0xff1b2438 : WHITE));
         if (night || narrow)
             stroke(c, fBox, 12, 1f, night ? 0xff2b3854 : border);
         if (gamepad) {
@@ -442,7 +442,7 @@ final class SoloGrid {
         int filtFocusIdx = query ? 4 : 3;
         if (showSearch) {
             RectF sBtn = new RectF(infoX, y - 16, infoX + searchW, y + 16);
-            c.drawRoundRect(sBtn, 12, 12, fill(m.topFocus == 1 ? WHITE : (night ? 0xff1b2438 : 0x29ffffff)));
+            Papier.vlak(c, sBtn, 12, 12, fill(m.topFocus == 1 ? WHITE : (night ? 0xff1b2438 : 0x29ffffff)));
             stroke(c, sBtn, 12, 1f, night ? 0xff2b3854 : 0x55ffffff);
             if (gamepad) {
                 v.keycap(c, m.controls.mediaLabel(), infoX + 14.5f, y);
@@ -475,7 +475,7 @@ final class SoloGrid {
         RectF filterPill = new RectF(w - edge - size, y - 16, w - edge, y + 16);
         boolean filtOn = m.hasActiveSortOrFilter();
         boolean pillLight = m.topFocus == filtFocusIdx || (filtOn && !night);
-        c.drawRoundRect(filterPill, 12, 12, fill(pillLight ? WHITE
+        Papier.vlak(c, filterPill, 12, 12, fill(pillLight ? WHITE
                 : filtOn ? SEA : (night ? 0xff1b2438 : 0x29ffffff)));
         stroke(c, filterPill, 12, 1f, pillLight ? WHITE : filtOn ? SEA : (night ? 0xff2b3854 : 0x55ffffff));
         if (m.controls.pad)
@@ -488,7 +488,7 @@ final class SoloGrid {
             v.headerFocusRing(c, filterPill, 12);
         if (query) {
             RectF qBox = new RectF(queryX, queryY - 17, queryX + queryW, queryY + 17);
-            c.drawRoundRect(qBox, 12, 12, fill(night ? 0xff1b2438 : WHITE));
+            Papier.vlak(c, qBox, 12, 12, fill(night ? 0xff1b2438 : WHITE));
             if (night || narrow)
                 stroke(c, qBox, 12, 1f, night ? 0xff2b3854 : border);
             icon(c, "search", queryX + 18, queryY, 16, tint);
@@ -516,8 +516,7 @@ final class SoloGrid {
         c.drawRect(0, 0, w, target, gradient(0, 0, w, target,
                 night ? 0xff121828 : 0xffe60012,
                 night ? 0xff0d1220 : 0xffc8001d));
-        scanlines(c, 0, 0, w, target, 3f, 0x16000000);
-        famicomStripe(c, 0, target - 2.4f, w, 2.4f);
+        Papier.lat(c, 0, target - 2.4f, w, 2.4f);
         header(c);
         if (m.rows.isEmpty())
             v.empty(c);
@@ -645,19 +644,19 @@ final class SoloGrid {
             shadow(c, frame, r, 3.6f, night ? 0x72000000 : 0x380f172a);
         } else {
             // Hard retro cartridge bevel ledge underneath card
-            c.drawRoundRect(frame.left, frame.top + 2.5f, frame.right, frame.bottom + 2.5f,
+            Papier.vlak(c, frame.left, frame.top + 2.5f, frame.right, frame.bottom + 2.5f,
                     r, r, fill(night ? 0xff05070c : 0xffcbc4b4));
             RectF rim = new RectF(frame);
             rim.inset(-1, -1);
-            c.drawRoundRect(rim, r + 1, r + 1, fill(border));
+            Papier.vlak(c, rim, r + 1, r + 1, fill(border));
         }
         int tone = accent(g), bg = hot ? mix(surface, tint, night ? .09f : .04f) : surface;
         float labelH = scroll ? Math.min(58, b * .31f) : Math.min(spacious ? 54 : 46, b * .44f);
         RectF picture = new RectF(frame.left, frame.top, frame.right, frame.bottom - labelH);
-        c.drawRoundRect(frame, r, r, fill(bg));
+        Papier.vlak(c, frame, r, r, fill(bg));
         c.save();
         Path clip = new Path();
-        clip.addRoundRect(frame, r, r, Path.Direction.CW);
+        Papier.rondom(c, clip, frame, r, r);
         c.clipPath(clip);
         Bitmap cover = Media.get(g);
         int coverAlpha = cover == null ? 255 : Media.alpha(g);
@@ -822,7 +821,7 @@ final class SoloGrid {
                 float iconY = h - 52, labelY = h - 20;
                 if (hot || activeSection) {
                     RectF ind = new RectF(x - 24, iconY - 15, x + 24, iconY + 15);
-                    c.drawRoundRect(ind, 15, 15, fill(hot ? SEA : (night ? 0xff36141e : 0xfffde8ea)));
+                    Papier.vlak(c, ind, 15, 15, fill(hot ? SEA : (night ? 0xff36141e : 0xfffde8ea)));
                     if (hot) {
                         RectF rim = new RectF(ind);
                         rim.inset(-1.8f, -1.8f);
@@ -842,7 +841,7 @@ final class SoloGrid {
         float dockTabsEnd = navEdge + navStep * v.tools.length;
         RectF dock = new RectF(navEdge, navY - 30, dockTabsEnd + navR3W, navY + 30);
         shadow(c, dock, 16, 2.5f, night ? 0x65000000 : 0x1e0f172a);
-        c.drawRoundRect(dock, 16, 16, fill(surface));
+        Papier.vlak(c, dock, 16, 16, fill(surface));
         stroke(c, dock, 16, 1f, border);
         for (int i = 0; i < v.tools.length; i++) {
             boolean hot = m.focus == i;
@@ -852,7 +851,7 @@ final class SoloGrid {
             float x = navEdge + navStep * (i + .5f);
             if (hot || activeSection) {
                 RectF ind = new RectF(x - 23, navY - 22, x + 23, navY + 4);
-                c.drawRoundRect(ind, 13, 13, fill(hot ? SEA : (night ? 0xff36141e : 0xfffde8ea)));
+                Papier.vlak(c, ind, 13, 13, fill(hot ? SEA : (night ? 0xff36141e : 0xfffde8ea)));
                 if (hot) {
                     RectF rim = new RectF(ind);
                     rim.inset(-1.8f, -1.8f);

@@ -6,7 +6,6 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.text.TextUtils;
 import android.view.*;
@@ -93,14 +92,14 @@ final class Remote extends FrameLayout {
             if (kind.startsWith("sys:") && ConsoleIcons.get(kind.substring(4)) != null) {
                 int col = Sheets.tone(kind);
                 RectF boxR = new RectF(1f, 1f, s - 1f, s - 1f);
-                c.drawRoundRect(boxR, s * .28f, s * .28f,
+                Papier.vlak(c, boxR, s * .28f, s * .28f,
                         fill(night ? mix(0xff1e273c, col, .22f) : mix(WHITE, col, .10f)));
                 stroke(c, boxR, s * .28f, Math.max(1.2f, s * .045f),
                         mix(col, WHITE, night ? .20f : .35f));
                 ConsoleIcons.draw(c, kind.substring(4), s / 2f, s / 2f, s * .76f);
             } else {
                 float mid = s / 2f;
-                c.drawRoundRect(0, 0, s, s, mid * .55f, mid * .55f, fill(Sheets.tone(kind)));
+                Papier.vlak(c, 0, 0, s, s, mid * .55f, mid * .55f, fill(Sheets.tone(kind)));
                 icon(c, kind, mid, mid, mid * 1.16f, WHITE);
             }
         }
@@ -195,7 +194,7 @@ final class Remote extends FrameLayout {
         box.setClipChildren(true);
         box.setClipToPadding(true);
         box.setPadding(dp(12), dp(8), dp(12), dp(8));
-        GradientDrawable boxBg = round(panel, 18);
+        Papier.Blad boxBg = round(panel, 18);
         boxBg.setStroke(dp(1.2f), border);
         box.setBackground(boxBg);
 
@@ -221,7 +220,7 @@ final class Remote extends FrameLayout {
 
         View stripe = new View(context) {
             protected void onDraw(Canvas c) {
-                famicomStripe(c, 0, 0, getWidth(), getHeight());
+                Papier.lat(c, 0, 0, getWidth(), getHeight());
             }
         };
         LinearLayout.LayoutParams stripeLp = new LinearLayout.LayoutParams(-1, dp(2.5f));
@@ -243,7 +242,7 @@ final class Remote extends FrameLayout {
             mediaPill = label(m.controls.mediaLabel() + "  Foto's",
                     night ? WHITE : SEA, 11.5f);
             mediaPill.setPadding(dp(9), dp(2), dp(9), dp(2));
-            GradientDrawable mpBg = round(night ? 0xff2b161c : 0xffffeef0, 10);
+            Papier.Blad mpBg = round(night ? 0xff2b161c : 0xffffeef0, 10);
             mpBg.setStroke(dp(1), night ? 0xff6b2633 : 0xfff3aeb6);
             mediaPill.setBackground(mpBg);
             mediaPill.setSoundEffectsEnabled(false);
@@ -394,7 +393,7 @@ final class Remote extends FrameLayout {
                         line.setMinimumHeight(Math.max(dp(42), cell));
                         int pad = Math.max(dp(4), Math.min(dp(8), (cell - dp(32)) / 2));
                         line.setPadding(dp(12), pad, dp(12), pad);
-                        GradientDrawable shape = round(hot ? (night ? 0xff2b161c : 0xfffff1f2) : surface, 13);
+                        Papier.Blad shape = round(hot ? (night ? 0xff2b161c : 0xfffff1f2) : surface, 13);
                         shape.setStroke(dp(hot ? 2 : 1), hot ? tint : border);
                         line.setBackground(shape);
                         DisplayChoice.bind(Main.live, dialog, i, line, true);
@@ -452,7 +451,7 @@ final class Remote extends FrameLayout {
                     h.root.setMinimumHeight(cell);
                     int vPad = Math.max(dp(3), Math.min(dp(8), (cell - dp(compactRow ? 26 : 34)) / 2));
                     h.root.setPadding(dp(12), vPad, dp(10), vPad);
-                    GradientDrawable shape = round(hot ? (night ? 0xff2b161c : 0xfffff1f2) : surface, 13);
+                    Papier.Blad shape = round(hot ? (night ? 0xff2b161c : 0xfffff1f2) : surface, 13);
                     shape.setStroke(dp(hot ? 2 : 1), hot ? tint : border);
                     h.root.setBackground(shape);
 
@@ -592,7 +591,7 @@ final class Remote extends FrameLayout {
                     box.addView(quick, qlp);
                     TextView openTb = button(quick, "TorBox Instellingen  ›", true,
                             () -> TorBoxSetup.launchInApp(Main.live, TorBoxSetup.SETTINGS_URL));
-                    GradientDrawable tbBg = round(0xff6d5bd0, 12);
+                    Papier.Blad tbBg = round(0xff6d5bd0, 12);
                     openTb.setBackground(tbBg);
                     TextView pasteTb = button(quick, "Sleutel plakken", false, () -> {
                         try {
@@ -795,7 +794,7 @@ final class Remote extends FrameLayout {
                     night ? WHITE : (solidHero ? 0xff0f172a : SEA),
                     night ? 0xff0c111d : WHITE));
         else {
-            GradientDrawable heroShape = round(heroBg, 15);
+            Papier.Blad heroShape = round(heroBg, 15);
             heroShape.setStroke(dp(1), solidHero ? heroBg : border);
             hero.setBackground(heroShape);
         }
@@ -813,7 +812,7 @@ final class Remote extends FrameLayout {
         View heroIcon = new View(ctx) {
             protected void onDraw(Canvas c) {
                 float s = getWidth(), mid = s / 2f;
-                c.drawRoundRect(0, 0, s, s, s * .30f, s * .30f,
+                Papier.vlak(c, 0, 0, s, s, s * .30f, s * .30f,
                         fill(solidHero ? 0x33000000 : Sheets.tone(isProgress ? "download" : Sheets.symbol(btnText))));
                 icon(c, isProgress ? "download" : isSaved ? "check" : Sheets.symbol(btnText),
                         mid, mid, s * .56f, WHITE);
@@ -901,7 +900,7 @@ final class Remote extends FrameLayout {
                         night ? WHITE : SEA,
                         night ? 0xff0c111d : WHITE));
             else {
-                GradientDrawable shape = round(tileBg, 14);
+                Papier.Blad shape = round(tileBg, 14);
                 shape.setStroke(dp(1), i == 0 && starred ? 0xfff43f5e : border);
                 tile.setBackground(shape);
             }
@@ -912,7 +911,7 @@ final class Remote extends FrameLayout {
                     boolean fillHeart = iconKey.equals("liked");
                     int bgC = fillHeart ? 0xffe11d48
                             : iconKey.equals("heart") ? (night ? 0xff26324b : 0xffeae4d8) : accentCol;
-                    c.drawRoundRect(0, 0, s, s, s * .34f, s * .34f, fill(bgC));
+                    Papier.vlak(c, 0, 0, s, s, s * .34f, s * .34f, fill(bgC));
                     icon(c, iconKey, mid, mid, s * .56f,
                             iconKey.equals("heart") ? (night ? WHITE : 0xffe11d48) : WHITE);
                 }
@@ -1434,7 +1433,7 @@ final class Remote extends FrameLayout {
             if (idx < 0 || idx >= adapter.getCount())
                 continue;
             boolean hot = adapter.isEnabled(idx) && idx == position && buttonFocus < 0;
-            GradientDrawable shape = round(hot ? (night ? 0xff2b161c : 0xfffff1f2) : surface, 13);
+            Papier.Blad shape = round(hot ? (night ? 0xff2b161c : 0xfffff1f2) : surface, 13);
             shape.setStroke(dp(hot ? 2 : 1), hot ? tint : border);
             child.setBackground(shape);
             View chev = child.findViewWithTag("chev");
@@ -1626,7 +1625,7 @@ final class Remote extends FrameLayout {
         float focusScale = special ? 1.00f : 1.03f;
         tv.setTranslationZ(focused || flash ? dp(2) : 0f);
         if (flash) {
-            GradientDrawable bg = round(SEA, 10);
+            Papier.Blad bg = round(SEA, 10);
             bg.setStroke(dp(1.8f), WHITE);
             tv.setBackground(bg);
             tv.setTextColor(WHITE);
@@ -1658,7 +1657,7 @@ final class Remote extends FrameLayout {
             int fillCol = special
                     ? (night ? 0xff222e4a : 0xffe4dfd3)
                     : (night ? 0xff162036 : surface);
-            GradientDrawable bg = round(fillCol, 10);
+            Papier.Blad bg = round(fillCol, 10);
             bg.setStroke(dp(1f), special ? (night ? 0xff35466d : border) : border);
             tv.setBackground(bg);
             tv.setTextColor(special ? (night ? 0xffe2e8f0 : ink) : ink);
@@ -1743,7 +1742,7 @@ final class Remote extends FrameLayout {
                     final String term = rec.get(ri);
                     TextView chip = label(term, ink, 11.5f);
                     chip.setTypeface(bold);
-                    GradientDrawable cbg = round(night ? 0xff1b253c : surface, 10);
+                    Papier.Blad cbg = round(night ? 0xff1b253c : surface, 10);
                     cbg.setStroke(dp(1), border);
                     chip.setBackground(cbg);
                     chip.setPadding(dp(10), dp(3), dp(10), dp(3));
@@ -1776,7 +1775,7 @@ final class Remote extends FrameLayout {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(10), dp(4), dp(10), dp(4));
-        GradientDrawable barBg = round(night ? 0xff11192b : surface, 11);
+        Papier.Blad barBg = round(night ? 0xff11192b : surface, 11);
         barBg.setStroke(dp(1.2f), border);
         bar.setBackground(barBg);
 
@@ -1949,9 +1948,9 @@ final class Remote extends FrameLayout {
 
     /** Sleek luminous console focus frame: crisp outer ring + clean air-gap inset around the active surface. */
     private Drawable focusFrame(int fillColor, float radiusDp, int outerRing, int gapColor) {
-        GradientDrawable outer = round(outerRing, radiusDp);
-        GradientDrawable gap = round(gapColor, Math.max(4f, radiusDp - 1.8f));
-        GradientDrawable core = round(fillColor, Math.max(4f, radiusDp - 3.0f));
+        Papier.Blad outer = round(outerRing, radiusDp);
+        Papier.Blad gap = round(gapColor, Math.max(4f, radiusDp - 1.8f));
+        Papier.Blad core = round(fillColor, Math.max(4f, radiusDp - 3.0f));
         LayerDrawable layer = new LayerDrawable(new Drawable[] {outer, gap, core});
         int o = dp(2.0f);
         int in = dp(3.3f);
@@ -1964,7 +1963,7 @@ final class Remote extends FrameLayout {
         if (v == null)
             return;
         if (disabled) {
-            GradientDrawable bg = round(night ? 0xff141b2a : 0xffe6e1d5, 13);
+            Papier.Blad bg = round(night ? 0xff141b2a : 0xffe6e1d5, 13);
             bg.setStroke(dp(1), border);
             v.setBackground(bg);
             v.setTextColor(night ? 0xff55647c : 0xff94a3b8);
@@ -2001,7 +2000,7 @@ final class Remote extends FrameLayout {
             int strokeCol = isPrimary
                     ? (night ? 0xff6b2633 : 0xfff3aeb6)
                     : border;
-            GradientDrawable bg = round(fillCol, 13);
+            Papier.Blad bg = round(fillCol, 13);
             bg.setStroke(dp(1.2f), strokeCol);
             v.setBackground(bg);
             v.setTextColor(isPrimary ? (night ? 0xffffa6b0 : 0xffb91c1c) : (night ? 0xffcbd5e1 : ink));
@@ -2118,7 +2117,7 @@ final class Remote extends FrameLayout {
         v.setFocusable(false);
         v.setSoundEffectsEnabled(false);
         v.setDefaultFocusHighlightEnabled(false);
-        GradientDrawable bg = round(yes ? SEA : Scene.button, 13);
+        Papier.Blad bg = round(yes ? SEA : Scene.button, 13);
         if (!yes)
             bg.setStroke(dp(1), border);
         v.setBackground(bg);
@@ -2143,8 +2142,8 @@ final class Remote extends FrameLayout {
         return v;
     }
 
-    GradientDrawable round(int color, float radius) {
-        GradientDrawable r = new GradientDrawable();
+    Papier.Blad round(int color, float radius) {
+        Papier.Blad r = new Papier.Blad();
         r.setColor(color);
         r.setCornerRadius(dp(radius));
         return r;

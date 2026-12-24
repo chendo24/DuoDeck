@@ -185,6 +185,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     DeckView topDeck() {
         return dual() && swapped ? second : primary;
     }
+    /** The pop-up page; shared, so opening a game does not make the page fold again. */
+    final Toneel toneel = new Toneel();
     void invalidateTop(boolean onAnim) {
         DeckView top = topDeck();
         if (top == null)

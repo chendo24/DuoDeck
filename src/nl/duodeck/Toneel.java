@@ -1,0 +1,161 @@
+package nl.duodeck;
+
+import android.graphics.*;
+import android.os.SystemClock;
+import android.view.*;
+
+/**
+ * The pop-up page of one game: scenery that unfolds from the paper with the box standing in front.
+ * Everything plays inside the rectangle it is given, so it works on the upper screen of a dual device,
+ * on one half of a single screen and at the head of a phone page. Nothing leaves that rectangle.
+ */
+final class Toneel {
+    private static final long DICHT = 150, WACHT = 90, OPEN = 460, WIEG = 14000;
+    private Catalog.Game nu, vorig;
+    private String sleutel = "";
+    private long sinds, vouw, open;
+    private Decor decor, oud;
+    private float extra, vaart;
+    private long laatst;
+    private boolean vast;
+    /** Where the box ended up, for taps. */
+    final RectF doos = new RectF();
+
+    /** Chooses the game on this page. The box changes at once; the scenery waits until the choice rests. */
+    void toon(Catalog.Game g) {
+        String k = g == null ? "" : Media.key(g);
+        if (k.equals(sleutel) && g != null == (nu != null)) {
+            nu = g;
+            return;
+        }
+        vorig = nu;
+        oud = decor != null ? decor : oud;
+        decor = null;
+        nu = g;
+        sleutel = k;
+        sinds = vouw = SystemClock.uptimeMillis();
+        open = 0;
+        extra = 0;
+        vaart = 0;
+    }
+    /** Turns the box by hand; degrees. */
+    void draai(float graden) {
+        vast = true;
+        extra += graden;
+        vaart = graden;
+        laatst = SystemClock.uptimeMillis();
+    }
+    void los() {
+        vast = false;
+        laatst = SystemClock.uptimeMillis();
+    }
+    /** Half a turn, to look at the back. */
+    void keerOm() {
+        extra += extra < 90 ? 180 : -180;
+        laatst = SystemClock.uptimeMillis();
+    }
+
+    /**
+     * Draws the page into vak. x = centre of the box and breed = room for the box, both as part of the
+     * width; hoog = height of the box as part of the height. Returns true while something still moves.
+     */
+    boolean teken(Canvas c, RectF vak, View host, float x, float breed, float hoog) {
+        long nuTijd = SystemClock.uptimeMillis();
+        boolean beweeg = Motion.enabled();
+        float schaal = Papier.schaal(c);
+        int keer = Math.max(1, Math.round(vak.height() * schaal / 150f));
+        int w = Math.max(40, (int) Math.ceil(vak.width() * schaal / keer)), h = Math.max(40, (int) Math.ceil(vak.height() * schaal / keer));
+        float hh = vak.height() * hoog, ww = vak.width() * breed;
+        float voet = vak.top + vak.height() * .865f, cx = vak.left + vak.width() * x;
+        float deelB = Math.min(ww, hh * .82f) / vak.width();
+        if (nu != null || decor == null) {
+            Decor nieuw = Decor.van(nu, w, h, x, deelB, () -> {
+                if (host != null)
+                    host.postInvalidateOnAnimation();
+            });
+            if (nieuw != null && nieuw != decor && !(decor == null && nuTijd - sinds < 800 && Decor.onzeker(nu))) {
+                boolean anders = decor != null && !decor.soort.equals(nieuw.soort);
+                if (anders) {
+                    // the details arrived and tell another story: fold this page and open the right one
+                    oud = decor;
+                    vouw = nuTijd;
+                }
+                decor = nieuw;
+                if (anders || open == 0)
+                    open = Math.max(nuTijd, vouw + DICHT + (anders ? 0 : WACHT));
+            } else if (nieuw != null && nieuw != decor && host != null)
+                host.postInvalidateDelayed(120);
+        }
+        boolean loopt = false;
+        long t = nuTijd - sinds;
+        RectF heel = new RectF(vak);
+        c.save();
+        c.clipRect(vak);
+        float dicht = !beweeg ? 1 : Math.min(1, (nuTijd - vouw) / (float) DICHT);
+        float op = decor == null || open == 0 ? 0 : !beweeg ? 1 : Math.max(0, Math.min(1, (nuTijd - open) / (float) OPEN));
+        Decor achter = op > 0 ? decor : oud;
+        float stand = op > 0 ? op : 1 - dicht;
+        float hoek = hoek(nuTijd, beweeg);
+        float kijk = Math.max(-1, Math.min(1, (hoek - Doos.DRAAI) / 22f));
+        if (achter != null && achter.h == h)
+            achter.teken(c, heel, stand, kijk, 0, false);
+        else
+            Papier.vel(c, vak.left, vak.top, vak.right, vak.bottom);
+        if (beweeg && (op < 1 && decor != null || dicht < 1))
+            loopt = true;
+        if (nu != null) {
+            float val = !beweeg ? 1 : Math.min(1, t / 120f), rijs = !beweeg ? 1 : Math.max(0, Math.min(1, (t - 90) / 420f));
+            Bitmap hoes = Media.get(nu);
+            float[] m = Doos.maat(hoes, ww, hh);
+            if (rijs <= 0 && vorig != null)
+                Doos.teken(c, vorig, Media.get(vorig), cx, voet + val * hh * .10f, ww, hh, hoek, Doos.KANTEL + val * val * 62, 1 - val * .9f, false);
+            else {
+                float q = veer(rijs);
+                Doos.teken(c, nu, hoes, cx, voet + (1 - Math.min(1, rijs * 2.4f)) * hh * .12f, ww, hh, hoek + (1 - q) * 46, Doos.KANTEL - (1 - q) * 58,
+                        Math.min(1, rijs * 5), true);
+            }
+            doos.set(cx - m[0] / 2, voet - m[1], cx + m[0] / 2, voet);
+            if (rijs < 1 || beweeg && (vast || t < WIEG || Math.abs(extra) > .3f && Math.abs(extra - 180) > .3f))
+                loopt = true;
+        } else
+            doos.setEmpty();
+        if (achter != null && achter.h == h)
+            achter.teken(c, heel, stand, kijk, 0, true);
+        c.restore();
+        if (loopt && host != null) {
+            if (op >= 1 && !vast && t > 700 && Math.abs(vaart) < .5f)
+                host.postInvalidateDelayed(33);
+            else
+                host.postInvalidateOnAnimation();
+        }
+        return loopt;
+    }
+    private float hoek(long nuTijd, boolean beweeg) {
+        if (!vast && extra != 0) {
+            // spring back to the nearest resting side
+            float doel = extra > 90 ? 180 : extra < -90 ? -180 : 0, dt = Math.min(48, nuTijd - laatst) / 1000f;
+            laatst = nuTijd;
+            extra = beweeg ? doel + (extra - doel) * (float) Math.exp(-dt * 7) : doel;
+            vaart = extra - doel;
+            if (Math.abs(vaart) < .2f) {
+                extra = doel;
+                vaart = 0;
+            }
+        }
+        long t = nuTijd - sinds;
+        float wieg = !beweeg || t > WIEG ? 0 : (float) Math.sin(t / 1150.0) * 7f * Math.min(1, (WIEG - t) / 1500f);
+        return Doos.DRAAI + wieg + extra;
+    }
+    private static float veer(float t) {
+        if (t >= 1)
+            return 1;
+        return 1 - (float) (Math.exp(-6.2 * t) * Math.cos(9.5 * t));
+    }
+    /** Milliseconds since this game was chosen. */
+    long leeftijd() {
+        return SystemClock.uptimeMillis() - sinds;
+    }
+    Decor decor() {
+        return decor;
+    }
+}

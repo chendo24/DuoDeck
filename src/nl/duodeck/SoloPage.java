@@ -485,15 +485,13 @@ final class SoloPage extends LinearLayout {
                         mix(0xff111728, tone, .42f),
                         mix(0xff0a0f1c, tone, .22f)));
             }
-            scanlines(c, 0, 0, w, heroBottom, Math.max(3f, ui.dp(3)), 0x12000000);
-            famicomStripe(c, 0, heroBottom - ui.dp(3), w, ui.dp(3));
+            Papier.lat(c, 0, heroBottom - ui.dp(3), w, ui.dp(3));
         } else {
             float headBottom = getPaddingTop() + bar.getHeight();
             c.drawRect(0, 0, w, headBottom, gradient(0, 0, w, headBottom,
                     night ? 0xff121828 : 0xffe60012,
                     night ? 0xff0d1220 : 0xffc8001d));
-            scanlines(c, 0, 0, w, headBottom, Math.max(3f, ui.dp(3)), 0x16000000);
-            famicomStripe(c, 0, headBottom - ui.dp(3), w, ui.dp(3));
+            Papier.lat(c, 0, headBottom - ui.dp(3), w, ui.dp(3));
         }
         if (phone && thumb.getVisibility() == VISIBLE && thumb.getHeight() > 0) {
             float barTop = thumb.getTop();

@@ -5,7 +5,6 @@ import static nl.duodeck.Scene.*;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.*;
-import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.util.AtomicFile;
 import android.view.*;
@@ -1124,8 +1123,8 @@ final class Library {
         return Math.round(n * ctx.getResources().getDisplayMetrics().density);
     }
 
-    private GradientDrawable round(Context ctx, int color, float rDp, int strokeColor, float strokeDp) {
-        GradientDrawable d = new GradientDrawable();
+    private Papier.Blad round(Context ctx, int color, float rDp, int strokeColor, float strokeDp) {
+        Papier.Blad d = new Papier.Blad();
         d.setColor(color);
         d.setCornerRadius(dp(ctx, rDp));
         if (strokeDp > 0)
@@ -1177,7 +1176,7 @@ final class Library {
             View badge = new View(ctx) {
                 protected void onDraw(Canvas c) {
                     float s = getWidth();
-                    c.drawRoundRect(0, 0, s, s, s * .32f, s * .32f, fill(row.tintColor));
+                    Papier.vlak(c, 0, 0, s, s, s * .32f, s * .32f, fill(row.tintColor));
                     icon(c, row.glyph, s / 2f, s / 2f, s * .56f, WHITE);
                 }
             };
@@ -1240,7 +1239,7 @@ final class Library {
                     if (b != null) {
                         RectF dst = new RectF(0, 0, w, h);
                         Path clip = new Path();
-                        clip.addRoundRect(dst, w * .18f, w * .18f, Path.Direction.CW);
+                        Papier.rondom(c, clip, dst, w * .18f, w * .18f);
                         c.save();
                         c.clipPath(clip);
                         int al = Media.alpha(item.resolved);
@@ -1264,13 +1263,13 @@ final class Library {
                 if (item != null && ConsoleIcons.get(item.rom.system) != null) {
                     int col = systemColor(item.rom.system);
                     RectF r = new RectF(1, 1, w - 1, h - 1);
-                    c.drawRoundRect(r, w * .24f, w * .24f,
+                    Papier.vlak(c, r, w * .24f, w * .24f,
                             fill(night ? mix(0xff1e273c, col, .24f) : mix(WHITE, col, .12f)));
                     stroke(c, r, w * .24f, 1.2f, mix(col, WHITE, .25f));
                     ConsoleIcons.draw(c, item.rom.system, w / 2f, h / 2f, w * .72f);
                     return;
                 }
-                c.drawRoundRect(0, 0, w, h, w * .30f, w * .30f, fill(row.tintColor));
+                Papier.vlak(c, 0, 0, w, h, w * .30f, w * .30f, fill(row.tintColor));
                 icon(c, row.glyph, w / 2f, h / 2f, w * .56f, WHITE);
             }
         };
@@ -1377,10 +1376,10 @@ final class Library {
             RectF outer = new RectF(photo);
             outer.inset(-7, -7);
             shadow(c, outer, 18, 5.5f, night ? 0x88000000 : 0x3c1c2434);
-            c.drawRoundRect(outer, 18, 18, fill(surface));
+            Papier.vlak(c, outer, 18, 18, fill(surface));
             stroke(c, outer, 18, 1.4f, night ? 0x38ffffff : border);
             Path clip = new Path();
-            clip.addRoundRect(photo, 11, 11, Path.Direction.CW);
+            Papier.rondom(c, clip, photo, 11, 11);
             c.save();
             c.clipPath(clip);
             int al = Media.alpha(g);
@@ -1398,7 +1397,7 @@ final class Library {
                 m.invalidateTop(true);
         } else {
             shadow(c, frame, 20, 4f, night ? 0x60000000 : 0x261c2434);
-            c.drawRoundRect(frame, 20, 20, fill(surface));
+            Papier.vlak(c, frame, 20, 20, fill(surface));
             stroke(c, frame, 20, 1.4f, border);
             if (!ConsoleIcons.draw(c, it.rom.system, nx, ny - 14, Math.min(boxW * .52f, h * .38f)))
                 cartridge(c, it.rom.system, nx, ny - 14, Math.min(boxW * .44f, h * .34f));
@@ -1412,7 +1411,7 @@ final class Library {
         int sysCol = systemColor(it.rom.system);
         if (ConsoleIcons.get(it.rom.system) != null) {
             RectF plate = new RectF(xCur, y - 12f, xCur + 24f, y + 12f);
-            c.drawRoundRect(plate, 8, 8, fill(night ? mix(0xff1e273c, sysCol, .26f) : mix(WHITE, sysCol, .10f)));
+            Papier.vlak(c, plate, 8, 8, fill(night ? mix(0xff1e273c, sysCol, .26f) : mix(WHITE, sysCol, .10f)));
             stroke(c, plate, 8, 1f, mix(sysCol, WHITE, .25f));
             ConsoleIcons.draw(c, it.rom.system, plate.centerX(), plate.centerY(), 18f);
             xCur += 29f;
@@ -1492,12 +1491,12 @@ final class Library {
                     hits.shotRects.add(new RectF(sr));
                     hits.shotUrls.add(u);
                 }
-                c.drawRoundRect(sr, 8, 8, fill(night ? 0xff141b2b : 0xffdcd6c8));
+                Papier.vlak(c, sr, 8, 8, fill(night ? 0xff141b2b : 0xffdcd6c8));
                 Bitmap sb = Media.getUrl(u);
                 if (sb != null) {
                     c.save();
                     Path sp = new Path();
-                    sp.addRoundRect(sr, 8, 8, Path.Direction.CW);
+                    Papier.rondom(c, sp, sr, 8, 8);
                     c.clipPath(sp);
                     c.drawBitmap(sb, null, fillCrop(sb, sr), new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
                     c.restore();
@@ -1517,7 +1516,7 @@ final class Library {
         // Frosted Specs Panel (Bestand, Map, Emulator/Tip)
         RectF infoCard = new RectF(lx, y, lx + lw, h * .91f);
         if (infoCard.height() >= 48f) {
-            c.drawRoundRect(infoCard, 15, 15, fill(surface));
+            Papier.vlak(c, infoCard, 15, 15, fill(surface));
             stroke(c, infoCard, 15, 1.2f, border);
             float ix = infoCard.left + 13f, iw = infoCard.width() - 26f, iy = infoCard.top + 16f;
             String tipVal = bd != null && !bd.emulator.isEmpty()

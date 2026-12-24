@@ -154,8 +154,8 @@ final class Sheets {
                 return OK;
         }
     }
-    GradientDrawable shape(int color, float radius, int border) {
-        GradientDrawable r = new GradientDrawable();
+    Papier.Blad shape(int color, float radius, int border) {
+        Papier.Blad r = new Papier.Blad();
         r.setColor(color);
         r.setCornerRadius(dp(radius));
         if (border != 0)
@@ -205,12 +205,12 @@ final class Sheets {
                 int color = tone(iconName);
                 RectF r = new RectF(1f, 1f, s - 1f, s - 1f);
                 int plate = night ? mix(0xff1e273c, color, .22f) : mix(WHITE, color, .10f);
-                c.drawRoundRect(r, s * .28f, s * .28f, fill(plate));
+                Papier.vlak(c, r, s * .28f, s * .28f, fill(plate));
                 stroke(c, r, s * .28f, Math.max(1.2f, s * .045f), mix(color, WHITE, night ? .20f : .35f));
                 ConsoleIcons.draw(c, iconName.substring(4), s / 2f, s / 2f, s * .76f);
             } else {
                 int color = tone(iconName);
-                c.drawRoundRect(
+                Papier.vlak(c, 
                         0, 0, s, s, s * .34f, s * .34f, gradient(0, 0, s, s, mix(color, WHITE, .14f), color));
                 icon(c, iconName, s / 2, s / 2, s * .6f, WHITE);
             }
@@ -282,7 +282,7 @@ final class Sheets {
         }
         View stripe = new View(m) {
             protected void onDraw(Canvas c) {
-                famicomStripe(c, 0, 0, getWidth(), getHeight());
+                Papier.lat(c, 0, 0, getWidth(), getHeight());
             }
         };
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, dp(2.5f));

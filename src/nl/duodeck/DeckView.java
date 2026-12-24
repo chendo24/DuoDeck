@@ -623,7 +623,7 @@ final class DeckView extends FrameLayout {
             return true;
         });
         if (mode == 0 && !m.controls.pad) {
-            android.graphics.drawable.GradientDrawable mask = m.sheets.shape(WHITE, 14, 0);
+            Papier.Blad mask = m.sheets.shape(WHITE, 14, 0);
             slot.setBackground(new android.graphics.drawable.RippleDrawable(
                     android.content.res.ColorStateList.valueOf(0x36e60012), null, mask));
         }
@@ -752,9 +752,8 @@ final class DeckView extends FrameLayout {
             c.drawRect(0, 0, fullW, bandH, gradient(0, 0, fullW, bandH,
                     night ? 0xff121828 : 0xffe60012,
                     night ? 0xff0d1220 : 0xffc8001d));
-            scanlines(c, 0, 0, fullW, bandH, Math.max(3f, 2.5f * scale), 0x16000000);
             float sh = Math.max(3f, 2.4f * scale);
-            famicomStripe(c, 0, bandH - sh, fullW, sh);
+            Papier.lat(c, 0, bandH - sh, fullW, sh);
             if (solo.scroll) {
                 float dockTop = fullH - getPaddingBottom() - 82f * scale;
                 c.drawRect(0, dockTop, fullW, fullH, fill(surface));
@@ -848,7 +847,7 @@ final class DeckView extends FrameLayout {
         aura.setStrokeJoin(Paint.Join.ROUND);
         aura.setStrokeWidth(4.8f);
         aura.setColor(onLight ? 0x2ee60012 : (night ? 0x36ff4763 : 0x42ffffff));
-        c.drawRoundRect(rim, rr, rr, aura);
+        Papier.vlak(c, rim, rr, rr, aura);
         stroke(c, rim, rr, 2.1f, onLight ? SEA : WHITE);
     }
     void paintGrid(Canvas c) {
@@ -861,10 +860,9 @@ final class DeckView extends FrameLayout {
         c.drawRect(0, 0, width, 49, gradient(0, 0, width, 49,
                 night ? 0xff121828 : 0xffe60012,
                 night ? 0xff0d1220 : 0xffc8001d));
-        scanlines(c, 0, 0, width, 49, 3f, 0x16000000);
-        famicomStripe(c, 0, 46.5f, width, 2.5f);
+        Papier.lat(c, 0, 46.5f, width, 2.5f);
         RectF filterBox = new RectF(12, 9, 182, 40);
-        c.drawRoundRect(filterBox, 12, 12, fill(night ? 0xff1b2438 : WHITE));
+        Papier.vlak(c, filterBox, 12, 12, fill(night ? 0xff1b2438 : WHITE));
         if (night)
             stroke(c, filterBox, 12, 1f, 0xff2b3854);
         if (m.controls.pad) {
@@ -881,7 +879,7 @@ final class DeckView extends FrameLayout {
             float togLeft = width - 160f;
             float qRight = togLeft - 6f;
             RectF qBox = new RectF(188, 9, qRight, 40);
-            c.drawRoundRect(qBox, 12, 12, fill(night ? 0xff1b2438 : WHITE));
+            Papier.vlak(c, qBox, 12, 12, fill(night ? 0xff1b2438 : WHITE));
             if (night)
                 stroke(c, qBox, 12, 1f, 0xff2b3854);
             icon(c, "search", 203, 24.5f, 14.5f, tint);
@@ -903,7 +901,7 @@ final class DeckView extends FrameLayout {
             RectF filterPill = new RectF(srcLeft, 9, width - 12, 40);
             boolean filtOn = m.hasActiveSortOrFilter();
             boolean pillLight = m.topFocus == 4 || (filtOn && !night);
-            c.drawRoundRect(filterPill, 11, 11, fill(pillLight ? WHITE
+            Papier.vlak(c, filterPill, 11, 11, fill(pillLight ? WHITE
                     : filtOn ? SEA : (night ? 0xff1b2438 : 0x26ffffff)));
             stroke(c, filterPill, 11, 1f, pillLight ? WHITE : filtOn ? SEA : (night ? 0xff2b3854 : 0x44ffffff));
             if (m.controls.pad)
@@ -918,7 +916,7 @@ final class DeckView extends FrameLayout {
             // ALWAYS visible & navigable: [X] Search pill + [Raster|Rij] toggle + compact middle status/count + [L3] Filter!
             float searchW = padHint ? 52f : 34f;
             RectF searchBtn = new RectF(188, 9, 188 + searchW, 40);
-            c.drawRoundRect(searchBtn, 11, 11, fill(m.topFocus == 1 ? WHITE : (night ? 0xff1b2438 : 0x26ffffff)));
+            Papier.vlak(c, searchBtn, 11, 11, fill(m.topFocus == 1 ? WHITE : (night ? 0xff1b2438 : 0x26ffffff)));
             stroke(c, searchBtn, 11, 1f, night ? 0xff2b3854 : 0x44ffffff);
             if (padHint) {
                 keycap(c, m.controls.mediaLabel(), 202.5f, 24.5f);
@@ -973,7 +971,7 @@ final class DeckView extends FrameLayout {
             RectF filterPill = new RectF(srcLeft, 9, width - 12, 40);
             boolean filtOn = m.hasActiveSortOrFilter();
             boolean pillLight = m.topFocus == 3 || (filtOn && !night);
-            c.drawRoundRect(filterPill, 11, 11, fill(pillLight ? WHITE
+            Papier.vlak(c, filterPill, 11, 11, fill(pillLight ? WHITE
                     : filtOn ? SEA : (night ? 0xff1b2438 : 0x26ffffff)));
             stroke(c, filterPill, 11, 1f, pillLight ? WHITE : filtOn ? SEA : (night ? 0xff2b3854 : 0x44ffffff));
             if (m.controls.pad)
@@ -1136,7 +1134,7 @@ final class DeckView extends FrameLayout {
                 x, y + 39, 13, width - 30, soft, bold, true);
         RectF cta = new RectF(x - 78, y + 57, x + 78, y + 87);
         boolean ctaHot = m.focus < 0 && m.topFocus < 0 && (m.dual() || m.controls.pad || m.controls.keys);
-        c.drawRoundRect(cta, 16, 16, fill(SEA));
+        Papier.vlak(c, cta, 16, 16, fill(SEA));
         text(c,
                 rootIssue                                                                    ? "Platformen kiezen"
                         : noSource                                                           ? "Bronnen openen"
@@ -1149,7 +1147,7 @@ final class DeckView extends FrameLayout {
     }
     void sourcePill(Canvas c, float mid, float y, float w) {
         RectF r = new RectF(mid - w / 2, y - 16, mid + w / 2, y + 16);
-        c.drawRoundRect(r, 16, 16, fill(night ? 0xff3b1820 : 0xfffde8ea));
+        Papier.vlak(c, r, 16, 16, fill(night ? 0xff3b1820 : 0xfffde8ea));
         stroke(c, r, 16, 1f, night ? 0xff7f2330 : 0xfff6c0c5);
         if (m.controls.pad)
             keycap(c, "L3", mid - w * .323f, y);
@@ -1181,11 +1179,11 @@ final class DeckView extends FrameLayout {
         outer.inset(-1.3f, -1.3f);
         glow.setStrokeWidth(5.0f);
         glow.setColor((Math.min(255, Math.round((night ? 0x1d : 0x14) * glowBoost)) << 24) | bloomRgb);
-        c.drawRoundRect(outer, rr + 1.3f, rr + 1.3f, glow);
+        Papier.vlak(c, outer, rr + 1.3f, rr + 1.3f, glow);
 
         glow.setStrokeWidth(3.3f);
         glow.setColor((Math.min(255, Math.round((night ? 0x3a : 0x26) * glowBoost)) << 24) | bloomRgb);
-        c.drawRoundRect(rim, rr, rr, glow);
+        Papier.vlak(c, rim, rr, rr, glow);
 
         // 2. Razor-crisp 1-piece seamless SweepGradient silk ring (pearl-white <-> DuoShop crimson)
         int[] cols = night
@@ -1203,7 +1201,7 @@ final class DeckView extends FrameLayout {
         borderPaint.setStrokeWidth(2.25f);
         borderPaint.setStrokeJoin(Paint.Join.ROUND);
         borderPaint.setShader(sweep);
-        c.drawRoundRect(rim, rr, rr, borderPaint);
+        Papier.vlak(c, rim, rr, rr, borderPaint);
 
         // 3. Subtle luminous glass edge highlight right along the card's own rounded border (clean floating air-gap!)
         stroke(c, dst, radius, 0.9f, night ? 0x58ffffff : 0x38ffffff);
@@ -1230,15 +1228,15 @@ final class DeckView extends FrameLayout {
         float capW = Math.min(44f, wSec - 12f);
         RectF cap = new RectF(cx - capW * .5f, cy - 20f, cx + capW * .5f, cy + 2f);
         if (inDock) {
-            c.drawRoundRect(cap, 11f, 11f, fill(SEA));
+            Papier.vlak(c, cap, 11f, 11f, fill(SEA));
             RectF rim = new RectF(cap);
             rim.inset(-1.2f, -1.2f);
             stroke(c, rim, 12.2f, 1.3f, night ? 0x80ffffff : SEA);
         } else {
             // Subtle tactile 3D controller keycap bevel matching the dock theme
-            c.drawRoundRect(cap.left, cap.top + 1.4f, cap.right, cap.bottom + 1.4f,
+            Papier.vlak(c, cap.left, cap.top + 1.4f, cap.right, cap.bottom + 1.4f,
                     11f, 11f, fill(night ? 0xff090e1a : 0xffd5cec0));
-            c.drawRoundRect(cap, 11f, 11f, fill(night ? 0xff1f2a42 : 0xffefeae0));
+            Papier.vlak(c, cap, 11f, 11f, fill(night ? 0xff1f2a42 : 0xffefeae0));
             stroke(c, cap, 11f, 1f, border);
         }
         // Keycap text "R3" + tiny directional chevron (up when returning to list/games, down when entering menu)
@@ -1270,7 +1268,7 @@ final class DeckView extends FrameLayout {
         boolean hasR3 = (m.controls.pad || m.dual()) && dockR3W > 0f;
         RectF box = new RectF(dockBoxLeft, y - 28, hasR3 ? dockBoxRight : dockR3Left, y + 28);
         shadow(c, box, 16, 2.5f, night ? 0x65000000 : 0x1e0f172a);
-        c.drawRoundRect(box, 16, 16, fill(surface));
+        Papier.vlak(c, box, 16, 16, fill(surface));
         stroke(c, box, 16, 1f, border);
         for (int i = 0; i < tools.length; i++) {
             boolean hot = m.focus == i;
@@ -1279,7 +1277,7 @@ final class DeckView extends FrameLayout {
                     || i == 3 && m.filter.equals("★");
             if (hot || activeSection) {
                 RectF ind = new RectF(x - 22, y - 21, x + 22, y + 3);
-                c.drawRoundRect(ind, 12, 12, fill(hot ? SEA : (night ? 0xff36141e : 0xfffde8ea)));
+                Papier.vlak(c, ind, 12, 12, fill(hot ? SEA : (night ? 0xff36141e : 0xfffde8ea)));
                 if (hot) {
                     RectF rim = new RectF(ind);
                     rim.inset(-1.8f, -1.8f);

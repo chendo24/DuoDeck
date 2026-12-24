@@ -6,7 +6,6 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.*;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.text.TextUtils;
 import android.view.*;
@@ -315,8 +314,8 @@ final class GameInfo {
         return Math.round(n * ctx.getResources().getDisplayMetrics().density);
     }
 
-    private GradientDrawable round(Context ctx, int color, float rDp, int strokeColor, float strokeDp) {
-        GradientDrawable d = new GradientDrawable();
+    private Papier.Blad round(Context ctx, int color, float rDp, int strokeColor, float strokeDp) {
+        Papier.Blad d = new Papier.Blad();
         d.setColor(color);
         d.setCornerRadius(dp(ctx, rDp));
         if (strokeDp > 0 && strokeColor != 0)
@@ -327,9 +326,9 @@ final class GameInfo {
     private Drawable focusFrame(Context ctx, int fillColor, float rDp) {
         int outerRing = night ? WHITE : SEA;
         int gapColor = night ? 0xff0c111d : WHITE;
-        GradientDrawable outer = round(ctx, outerRing, rDp, 0, 0);
-        GradientDrawable gap = round(ctx, gapColor, Math.max(4f, rDp - 1.8f), 0, 0);
-        GradientDrawable core = round(ctx, fillColor, Math.max(4f, rDp - 3.0f), 0, 0);
+        Papier.Blad outer = round(ctx, outerRing, rDp, 0, 0);
+        Papier.Blad gap = round(ctx, gapColor, Math.max(4f, rDp - 1.8f), 0, 0);
+        Papier.Blad core = round(ctx, fillColor, Math.max(4f, rDp - 3.0f), 0, 0);
         LayerDrawable layer = new LayerDrawable(new Drawable[] {outer, gap, core});
         int o = dp(ctx, 2.0f);
         int in = dp(ctx, 3.2f);
@@ -567,7 +566,7 @@ final class GameInfo {
                             if (bmp != null) {
                                 RectF dst = new RectF(0, 0, s, h);
                                 Path clip = new Path();
-                                clip.addRoundRect(dst, s * .22f, s * .22f, Path.Direction.CW);
+                                Papier.rondom(c, clip, dst, s * .22f, s * .22f);
                                 c.save();
                                 c.clipPath(clip);
                                 drawArt(c, bmp, Media.ambientUrl(qc.related.cover), qc.related.system, dst, .04f,
@@ -576,7 +575,7 @@ final class GameInfo {
                                 return;
                             }
                         }
-                        c.drawRoundRect(0, 0, s, h, s * .28f, s * .28f, fill(qc.accentColor));
+                        Papier.vlak(c, 0, 0, s, h, s * .28f, s * .28f, fill(qc.accentColor));
                         icon(c, qc.iconKey, s / 2f, h / 2f, Math.min(s, h) * .56f, WHITE);
                     }
                 };
@@ -800,9 +799,8 @@ final class GameInfo {
         c.drawRect(0, 0, w, 46, gradient(0, 0, w, 46,
                 night ? 0xff121828 : 0xfffaf8f3,
                 night ? 0xff0d1220 : 0xfff2eee5));
-        scanlines(c, 0, 2.5f, w, 43.5f, 3f, night ? 0x1a000000 : 0x09000000);
         c.drawRect(0, 45, w, 46, fill(border));
-        famicomStripe(c, 0, 0, w, 2.6f);
+        Papier.lat(c, 0, 0, w, 2.6f);
 
         Showcase.drawTopBar(c, m, w, TITLE, g, topHits);
 
@@ -813,11 +811,11 @@ final class GameInfo {
             RectF frame = new RectF(photoRect);
             frame.inset(-6f, -6f);
             shadow(c, frame, 16, 5f, night ? 0x88000000 : 0x3c1c2434);
-            c.drawRoundRect(frame, 16, 16, fill(surface));
+            Papier.vlak(c, frame, 16, 16, fill(surface));
             stroke(c, frame, 16, 1.4f, night ? 0x38ffffff : border);
             c.save();
             Path clip = new Path();
-            clip.addRoundRect(photoRect, 10, 10, Path.Direction.CW);
+            Papier.rondom(c, clip, photoRect, 10, 10);
             c.clipPath(clip);
             Paint ip = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
             int alpha = activePhoto != null ? Media.alphaUrl(activePhoto.url) : Media.alpha(g);
@@ -832,7 +830,7 @@ final class GameInfo {
                 topHits.coverUrl = activePhoto.url;
         } else {
             shadow(c, stage, 18, 4f, night ? 0x60000000 : 0x261c2434);
-            c.drawRoundRect(stage, 18, 18, fill(surface));
+            Papier.vlak(c, stage, 18, 18, fill(surface));
             stroke(c, stage, 18, 1.3f, border);
             if (activePhoto != null && Media.loadingUrl(activePhoto.url)) {
                 shimmer(c, stage);
@@ -859,7 +857,7 @@ final class GameInfo {
             float hw = hp.measureText(hintTxt) + 34f;
             RectF hb = new RectF(stage.right - hw, barY - 11f, stage.right, barY + 11f);
             fullscreenPillRect.set(hb.left - 8f, hb.top - 8f, hb.right + 8f, hb.bottom + 8f);
-            c.drawRoundRect(hb, 11f, 11f, fill(night ? 0xff1b2438 : surface));
+            Papier.vlak(c, hb, 11f, 11f, fill(night ? 0xff1b2438 : surface));
             stroke(c, hb, 11f, 1f, border);
             c.drawCircle(hb.left + 12f, barY, 7.6f, fill(SEA));
             text(c, m.controls.mediaLabel(), hb.left + 12f, barY - .2f, 8.6f, 14f, WHITE, pixel, true);
@@ -871,7 +869,7 @@ final class GameInfo {
         float cx = lx;
         if (ConsoleIcons.get(store.base.system) != null) {
             RectF plate = new RectF(cx, y - 11f, cx + 22f, y + 11f);
-            c.drawRoundRect(plate, 7, 7, fill(night ? mix(0xff1e273c, a, .25f) : mix(WHITE, a, .10f)));
+            Papier.vlak(c, plate, 7, 7, fill(night ? mix(0xff1e273c, a, .25f) : mix(WHITE, a, .10f)));
             stroke(c, plate, 7, 1f, mix(a, WHITE, .25f));
             ConsoleIcons.draw(c, store.base.system, plate.centerX(), plate.centerY(), 17f);
             cx += 26f;
@@ -903,7 +901,7 @@ final class GameInfo {
 
         // Structured Frosted Speldossier Card
         RectF card = new RectF(lx, y, lx + lw, h * .93f);
-        c.drawRoundRect(card, 15, 15, fill(surface));
+        Papier.vlak(c, card, 15, 15, fill(surface));
         stroke(c, card, 15, 1.1f, border);
 
         List<String[]> specs = buildSpecRows();
@@ -995,8 +993,7 @@ final class GameInfo {
                     c.drawRect(0, 0, w, hb, gradient(0, 0, w, hb,
                             night ? 0xff121828 : 0xffe60012,
                             night ? 0xff0d1220 : 0xffc8001d));
-                    scanlines(c, 0, 0, w, hb, Math.max(3f, ui.dp(3)), 0x16000000);
-                    famicomStripe(c, 0, hb - ui.dp(3), w, ui.dp(3));
+                    Papier.lat(c, 0, hb - ui.dp(3), w, ui.dp(3));
                 }
                 View foot = getChildCount() > 2 ? getChildAt(2) : null;
                 if (foot != null && foot.getTop() > 0) {

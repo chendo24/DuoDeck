@@ -5,7 +5,6 @@ import android.app.Dialog;
 import android.content.Context;
 import android.graphics.*;
 import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.view.*;
 import android.widget.*;
@@ -78,8 +77,8 @@ final class MediaLightbox {
         return Math.round(v * density);
     }
 
-    private GradientDrawable pillBg(int color, float radiusDp, int strokeCol, float strokeDp) {
-        GradientDrawable d = new GradientDrawable();
+    private Papier.Blad pillBg(int color, float radiusDp, int strokeCol, float strokeDp) {
+        Papier.Blad d = new Papier.Blad();
         d.setColor(color);
         d.setCornerRadius(dp(radiusDp));
         if (strokeCol != 0)

@@ -3,7 +3,6 @@ import static nl.duodeck.Scene.*;
 
 import android.app.AlertDialog;
 import android.content.Context;
-import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import android.view.*;
 import android.widget.*;
@@ -50,7 +49,7 @@ final class DisplayChoice {
         } else
             row.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
         LinearLayout control = new LinearLayout(c);
-        GradientDrawable track = round(button, dp, 14);
+        Papier.Blad track = round(button, dp, 14);
         track.setStroke(Math.round(dp), border);
         control.setBackground(track);
         int gap = Math.round(4 * dp);
@@ -87,8 +86,8 @@ final class DisplayChoice {
         row.addView(control, slim ? -1 : Math.round((companion ? 320 : 274) * dp), -2);
         return true;
     }
-    static GradientDrawable round(int color, float dp, float radius) {
-        GradientDrawable bg = new GradientDrawable();
+    static Papier.Blad round(int color, float dp, float radius) {
+        Papier.Blad bg = new Papier.Blad();
         bg.setColor(color);
         bg.setCornerRadius(radius * dp);
         return bg;

@@ -4,7 +4,6 @@ import static nl.duodeck.Scene.*;
 
 import android.app.AlertDialog;
 import android.graphics.*;
-import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.view.*;
 import android.widget.*;

@@ -2,7 +2,6 @@ package nl.duodeck;
 import static nl.duodeck.Scene.*;
 
 import android.content.Context;
-import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import android.view.*;
 import android.widget.*;
@@ -43,8 +42,8 @@ final class ChipBar extends Motion.FadingHScroll {
         return Math.round(v * getResources().getDisplayMetrics().density);
     }
 
-    GradientDrawable pill(int bg, int strokeCol) {
-        GradientDrawable d = new GradientDrawable();
+    Papier.Blad pill(int bg, int strokeCol) {
+        Papier.Blad d = new Papier.Blad();
         d.setColor(bg);
         d.setCornerRadius(dp(14));
         if (strokeCol != 0)
@@ -132,8 +131,7 @@ final class ChipBar extends Motion.FadingHScroll {
             tv.setCompoundDrawablePadding(dp(6));
             tv.setPadding(dp(10), 0, dp(13), 0);
         } else if (!active && dotColor != 0) {
-            GradientDrawable dot = new GradientDrawable();
-            dot.setShape(GradientDrawable.OVAL);
+            Papier.Blad dot = new Papier.Blad();
             dot.setColor(dotColor);
             dot.setSize(dp(8), dp(8));
             tv.setCompoundDrawablesRelativeWithIntrinsicBounds(dot, null, null, null);
