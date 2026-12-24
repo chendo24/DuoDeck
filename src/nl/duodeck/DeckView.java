@@ -475,6 +475,11 @@ final class DeckView extends FrameLayout {
         return super.dispatchTouchEvent(event);
     }
     @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        m.invoer();
+        return super.dispatchGenericMotionEvent(event);
+    }
+    @Override
     public boolean onInterceptTouchEvent(MotionEvent e) {
         if (!grid() || mobile() || listScroll() || m.current != null
                 || (m.busyDialog != null && m.busyDialog.isShowing()))

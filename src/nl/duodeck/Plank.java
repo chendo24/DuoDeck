@@ -157,11 +157,11 @@ final class Plank {
     /** Six paper buttons along the bottom edge, and the shortcut between shelf and dock. */
     static void dock(Canvas c, DeckView v, float l, float t, float stap, float hoog, float r3) {
         Main m = v.m;
-        float px = Papier.px(c), maat = hoog > 60 ? 12f : 11.4f;
+        float px = Papier.px(c), groot = hoog > 60 ? 12f : 11.4f, ruim = stap - px * 5, maat = past(ruim, groot, "Instellingen");
         // short names where the buttons are narrow, rather than letters too small to read
-        boolean krap = maat * (stap - px * 4) / breed("Instellingen", maat) < 10.4f;
-        float langst = breed(krap ? "Favorieten" : "Instellingen", maat);
-        maat = Math.max(9.4f, Math.min(maat, maat * (stap - px * 4) / langst));
+        boolean krap = maat < 10.4f;
+        if (krap)
+            maat = past(ruim, groot, "Favorieten", "Bibliotheek", "Downloads");
         for (int i = 0; i < v.tools.length; i++) {
             boolean hot = m.focus == i;
             boolean hier = i == 0 && m.filter.equals("Alles") && m.query.isEmpty() || i == 1 && Systems.entries.containsKey(m.filter)
@@ -217,7 +217,15 @@ final class Plank {
             v.straks(110);
         } else
             icon(c, "info", x, cy, vak.height() * .72f, kleur);
-        text(c, s, r.left + kop, cy, maat, r.width() - kop - 5, kleur, bold, false);
+        float ruimte = r.width() - kop - 5;
+        int knip = haalt || vak.height() < 28 || breed(s, maat) <= ruimte ? -1 : s.lastIndexOf(' ');
+        while (knip > 0 && breed(s.substring(0, knip), 12.5f) > ruimte) knip = s.lastIndexOf(' ', knip - 1);
+        if (knip > 0) {
+            // the high label of a phone has room for a second line
+            text(c, s.substring(0, knip), r.left + kop, cy - 6.5f, 12.5f, ruimte + 2, kleur, bold, false);
+            text(c, s.substring(knip + 1), r.left + kop, cy + 6.5f, 12.5f, ruimte + 2, kleur, bold, false);
+        } else
+            text(c, s, r.left + kop, cy, maat, ruimte, kleur, bold, false);
         if (haalt) {
             BackgroundRunner.Active bezig = BackgroundRunner.active;
             Transfer.Task taak = Transfer.current;
@@ -272,8 +280,16 @@ final class Plank {
             return PixelFormat.TRANSLUCENT;
         }
     }
+    /** The largest letter at which every word fits. Widths grow in steps on some screens, so this measures each size. */
+    private static float past(float ruimte, float groot, String... woorden) {
+        float maat = groot;
+        for (String w : woorden)
+            while (maat > 9.4f && breed(w, maat) > ruimte) maat = Math.max(9.4f, maat - .4f);
+        return maat;
+    }
+    /** Measured the way Scene.text writes it: without subpixels every letter is rounded and a word may not fit. */
     static float breed(String tekst, float maat) {
-        TextPaint t = new TextPaint(1);
+        TextPaint t = new TextPaint(TextPaint.ANTI_ALIAS_FLAG | TextPaint.SUBPIXEL_TEXT_FLAG);
         t.setTypeface(bold);
         t.setTextSize(maat);
         return t.measureText(tekst);
