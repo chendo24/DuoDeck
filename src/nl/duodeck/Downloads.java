@@ -194,8 +194,19 @@ final class Downloads {
         }
     }
 
+    private BackgroundRunner.Active bgOf(Entry e) {
+        return e != null && "active_bg".equals(e.id) ? BackgroundRunner.active : null;
+    }
+
     int activeProgressPct() {
-        BackgroundRunner.Active bg = BackgroundRunner.active;
+        for (Entry e : entries)
+            if (e.active)
+                return activeProgressPct(e);
+        return activeProgressPct(null);
+    }
+
+    int activeProgressPct(Entry e) {
+        BackgroundRunner.Active bg = bgOf(e);
         if (bg != null)
             return Math.max(0, Math.min(100, bg.progress));
         Transfer.Task t = Transfer.current;
@@ -218,7 +229,14 @@ final class Downloads {
     }
 
     boolean activeIndeterminate() {
-        BackgroundRunner.Active bg = BackgroundRunner.active;
+        for (Entry e : entries)
+            if (e.active)
+                return activeIndeterminate(e);
+        return activeIndeterminate(null);
+    }
+
+    boolean activeIndeterminate(Entry e) {
+        BackgroundRunner.Active bg = bgOf(e);
         if (bg != null)
             return bg.progress <= 1 && !bg.phase.startsWith("Downloaden") && !bg.phase.startsWith("Uitpakken");
         Transfer.Task t = Transfer.current;
@@ -226,7 +244,7 @@ final class Downloads {
             return false;
         if (m.job == null || m.job.ready != null || m.job.retry)
             return false;
-        return activeProgressPct() <= 1;
+        return activeProgressPct(e) <= 1;
     }
 
     Downloads(Main owner) {
@@ -296,6 +314,7 @@ final class Downloads {
     private void loadEntries() {
         entries.clear();
         BackgroundRunner.Active bg = BackgroundRunner.active;
+        String activeBgId = bg != null ? bg.entry.id : "";
         if (bg != null) {
             Entry e = new Entry("active_bg", bg.entry.title, bg.entry.system, bg.fileName,
                     Systems.path(m.prefs, bg.entry.system), bg.entry.key, bg.totalBytes,
@@ -305,7 +324,8 @@ final class Downloads {
             if (e.resolved != null)
                 Media.load(m, e.resolved);
             entries.add(e);
-        } else if (m.job != null) {
+        }
+        if (m.job != null) {
             Main.Job j = m.job;
             Transfer.Task t = Transfer.current;
             String file = t != null ? t.file.name : j.expected;
@@ -322,6 +342,8 @@ final class Downloads {
         int unpausedPos = 0;
         for (int qi = 0; qi < qList.size(); qi++) {
             DownloadQueue.Entry qj = qList.get(qi);
+            if (!activeBgId.isEmpty() && activeBgId.equals(qj.id))
+                continue;
             int qPos = qj.paused ? 0 : (++unpausedPos);
             long pBytes = qj.paused
                     ? Math.max(qj.pausedBytes, DirectDownloader.savedPartialBytes(DownloadQueue.partialFile(m, qj.id)))
@@ -388,7 +410,7 @@ final class Downloads {
         for (Entry e : entries) {
             if (e.id.equals(expandedId))
                 expandedStillExists = true;
-            String sub = e.active ? activeStatusLine()
+            String sub = e.active ? activeStatusLine(e)
                     : e.paused ? "⏸ Gepauzeerd"
                             + (e.pausedBytes > 0 ? "  ·  " + Main.size(e.pausedBytes).replaceFirst("^[\\s·]+", "") + " bewaard" : "")
                             + (e.size > 0 ? " / " + Main.size(e.size).replaceFirst("^[\\s·]+", "") : "")
@@ -450,38 +472,39 @@ final class Downloads {
     }
 
     private void updateActiveInPlace() {
-        String status = activeStatusLine();
-        int pct = activeProgressPct();
-        boolean indet = activeIndeterminate();
         for (int i = 0; i < rows.size(); i++) {
             Row r = rows.get(i);
             if (!r.child && r.entry != null && r.entry.active) {
+                String status = activeStatusLine(r.entry);
+                int pct = activeProgressPct(r.entry);
+                boolean indet = activeIndeterminate(r.entry);
                 rows.set(i, new Row(r.entry, false, r.actionId, r.label, status, r.glyph, r.tintColor));
-                break;
+                updateListInPlace(dialog != null ? dialog.getListView() : null, r.entry.id, status, pct, indet);
+                if (m.second != null && m.second.getChildAt(0) instanceof Remote)
+                    updateListInPlace(((Remote) m.second.getChildAt(0)).choices, r.entry.id, status, pct, indet);
             }
         }
-        updateListInPlace(dialog != null ? dialog.getListView() : null, status, pct, indet);
-        if (m.second != null && m.second.getChildAt(0) instanceof Remote)
-            updateListInPlace(((Remote) m.second.getChildAt(0)).choices, status, pct, indet);
         m.invalidateTop(false);
     }
 
-    private void updateListInPlace(ListView lv, String status, int pct, boolean indet) {
+    private void updateListInPlace(ListView lv, String entryId, String status, int pct, boolean indet) {
         if (lv == null)
             return;
+        String subTag = "dlSub:" + entryId;
+        String barTag = "dlBar:" + entryId;
         for (int c = 0; c < lv.getChildCount(); c++) {
             View child = lv.getChildAt(c);
-            View sub = child.findViewWithTag("dlSub");
+            View sub = child.findViewWithTag(subTag);
             if (sub instanceof TextView)
                 ((TextView) sub).setText(status);
-            View bar = child.findViewWithTag("dlBar");
+            View bar = child.findViewWithTag(barTag);
             if (bar instanceof SmoothBar)
                 ((SmoothBar) bar).update(pct, indet);
         }
     }
 
-    private String activeStatusLine() {
-        BackgroundRunner.Active bg = BackgroundRunner.active;
+    private String activeStatusLine(Entry e) {
+        BackgroundRunner.Active bg = bgOf(e);
         if (bg != null)
             return bg.summaryLine();
         Transfer.Task t = Transfer.current;
@@ -491,14 +514,21 @@ final class Downloads {
     }
 
     private void addActiveActions(Entry e) {
-        if (BackgroundRunner.active != null) {
-            if (!BackgroundRunner.active.committing) {
-                rows.add(new Row(e, true, "pause_bg", "Pauzeren (voortgang bewaren)",
-                        "Bewaar gedownloade data en hervat later waar je was gebleven", "download", 0xffd97706));
+        BackgroundRunner.Active bg = bgOf(e);
+        if (bg != null) {
+            if (!bg.committing) {
+                boolean directResume = DownloadMethod.DIRECT.equals(bg.entry.method)
+                        || (bg.methodBadge != null && bg.methodBadge.startsWith("Direct"));
+                rows.add(new Row(e, true, "pause_bg",
+                        directResume ? "Pauzeren (voortgang bewaren)" : "Pauzeren",
+                        directResume
+                                ? "Bewaar gedownloade data en hervat later waar je was gebleven"
+                                : "Stopt nu en hervat later automatisch via TorBox",
+                        "download", 0xffd97706));
             }
             rows.add(new Row(e, true, "stop_bg", "Download stoppen",
                     "Breekt de huidige download af (volgende in wachtrij start automatisch)", "info", SEA));
-            int qn = DownloadQueue.size(m);
+            int qn = DownloadQueue.pendingCount(m, bg.entry.id);
             if (qn > 0) {
                 rows.add(new Row(e, true, "clear_queue", "Wachtrij legen   ·   " + qn,
                         "Verwijdert alle wachtende spellen uit de wachtrij", "info", 0xffd97706));
@@ -736,7 +766,8 @@ final class Downloads {
                 syncSelection(Math.min(i, Math.max(0, rows.size() - 1)));
                 break;
             case "clear_queue":
-                DownloadQueue.clear(m);
+                BackgroundRunner.Active activeBg = BackgroundRunner.active;
+                DownloadQueue.clearExcept(m, activeBg != null ? activeBg.entry.id : null);
                 expandedId = null;
                 m.toast("Wachtrij geleegd ✓");
                 rebuildRows();
@@ -789,17 +820,42 @@ final class Downloads {
                         clean.bytes = target.bytes;
                         clean.picture = target.picture;
                         target = clean;
+                    } else if (target.blue != null && target.blue.details != null
+                            && target.blue.details.developer.isEmpty()
+                            && target.blue.details.files.isEmpty()
+                            && target.blue.details.screenshots.isEmpty()) {
+                        Game fresh = new Game(target.title, target.system, target.source);
+                        fresh.file = target.file;
+                        fresh.bytes = target.bytes;
+                        fresh.picture = target.picture;
+                        fresh.blue = new BlueRoms.Offer(target.title, target.system,
+                                target.blue.download, target.blue.identity, target.picture,
+                                target.blue.date, target.blue.score, target.bytes);
+                        target = fresh;
                     }
                     new Store(m, Store.singleGroup(target)).open();
                 }
                 break;
-            case "remove_queued":
-                m.removeQueued(e.key);
+            case "remove_queued": {
+                BackgroundRunner.Active curBg = BackgroundRunner.active;
+                if (curBg != null && e.key.equals(curBg.entry.key)) {
+                    BackgroundRunner.stopActive(m, false);
+                    m.toast("Download gestopt.");
+                } else if (DownloadQueue.remove(m, e.key)) {
+                    m.status();
+                    m.toast("Uit wachtrij verwijderd");
+                } else {
+                    curBg = BackgroundRunner.active;
+                    if (curBg != null && e.key.equals(curBg.entry.key)) {
+                        BackgroundRunner.stopActive(m, false);
+                        m.toast("Download gestopt.");
+                    }
+                }
                 expandedId = null;
                 rebuildRows();
                 syncSelection(Math.min(i, Math.max(0, rows.size() - 1)));
-                m.toast("Uit wachtrij verwijderd");
                 break;
+            }
             case "remove_history":
                 removeHistoryEntry(e);
                 expandedId = null;
@@ -1123,7 +1179,7 @@ final class Downloads {
 
         TextView sub = new TextView(ctx);
         if (isHero)
-            sub.setTag("dlSub");
+            sub.setTag("dlSub:" + entry.id);
         sub.setTypeface(isHero ? bold : body);
         sub.setText(r.subtitle);
         sub.setTextSize(isHero ? (onCompanion ? 12.5f : 13.5f) : (onCompanion ? 11.5f : 12.5f));
@@ -1137,7 +1193,8 @@ final class Downloads {
         sub.setPadding(0, dp4, 0, 0);
         copy.addView(sub, -1, -2);
         if (isHero) {
-            int qn = DownloadQueue.size(m);
+            BackgroundRunner.Active bgHero = BackgroundRunner.active;
+            int qn = DownloadQueue.pendingCount(m, bgHero != null ? bgHero.entry.id : null);
             TextView cue = new TextView(ctx);
             cue.setTypeface(body);
             cue.setText((expanded ? "Tik / A om opties in te klappen" : "Tik / A voor opties (stoppen, ROM-map)")
@@ -1166,8 +1223,8 @@ final class Downloads {
         // Plump 10dp silky 60fps wall-clock progress bar underneath Hero active download card!
         if (isHero) {
             SmoothBar bar = new SmoothBar(ctx);
-            bar.setTag("dlBar");
-            bar.update(activeProgressPct(), activeIndeterminate());
+            bar.setTag("dlBar:" + entry.id);
+            bar.update(activeProgressPct(entry), activeIndeterminate(entry));
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, Math.round(10 * density));
             plp.topMargin = dp10;
             card.addView(bar, plp);
@@ -1228,11 +1285,13 @@ final class Downloads {
         }
 
         // Left half: Big Title + Game Metadata Pills + Progress & Specs
-        BackgroundRunner.Active bgAct = BackgroundRunner.active;
+        BackgroundRunner.Active bgAct = bgOf(e);
         Transfer.Task curTask = Transfer.current;
         float leftX = w * .048f, colW = w * .46f, y = h * .185f;
+        float maxChipR = leftX + colW;
         int sysCol = systemColor(e.system);
-        float bw = Showcase.drawChip(c, Systems.label(e.system), leftX, y, 23, sysCol, 0, WHITE, black, false);
+        float bw = Showcase.drawChip(c, Systems.label(e.system), leftX, y, 23,
+                Math.max(48f, maxChipR - leftX), sysCol, 0, WHITE, black, false);
         boolean waitingWifi = BackgroundRunner.wifiOnlyEnabled(m) && !BackgroundRunner.isWifiOrUnmetered(m);
         String badge = e.active
                 ? (bgAct != null ? "● " + bgAct.methodBadge
@@ -1247,12 +1306,15 @@ final class Downloads {
                 : e.paused ? (night ? 0xff93c5fd : 0xff1d4ed8)
                 : e.queued ? (night ? 0xfffcd34d : 0xff92400e) : OK;
         float xCur = leftX + bw + 7;
-        xCur += Showcase.drawChip(c, badge, xCur, y, 23, badgeBg, 0, badgeFg, black, false) + 7;
+        if (xCur + 56f <= maxChipR) {
+            xCur += Showcase.drawChip(c, badge, xCur, y, 23, maxChipR - xCur,
+                    badgeBg, 0, badgeFg, black, false) + 7;
+        }
         String srcPill = (e.active && bgAct != null && !bgAct.sourceUsed.isEmpty())
                 ? bgAct.sourceUsed
                 : (g != null && g.source != null && !g.source.isEmpty() && !"Downloads".equals(g.source) ? g.source : "");
-        if (!srcPill.isEmpty() && xCur + 64 <= leftX + colW) {
-            Showcase.drawChip(c, srcPill, xCur, y, 23,
+        if (!srcPill.isEmpty() && xCur + 52f <= maxChipR) {
+            Showcase.drawChip(c, srcPill, xCur, y, 23, maxChipR - xCur,
                     night ? 0xff1b2438 : button, border, soft, bold, false);
         }
         y += 20;
@@ -1313,9 +1375,9 @@ final class Downloads {
         float ix = infoCard.left + 14, iw = infoCard.width() - 28, iy = infoCard.top + 17;
 
         if (e.active) {
-            int pct = activeProgressPct();
-            boolean indet = activeIndeterminate();
-            String stateText = activeStatusLine();
+            int pct = activeProgressPct(e);
+            boolean indet = activeIndeterminate(e);
+            String stateText = activeStatusLine(e);
             text(c, stateText, ix, iy, 13.5f, iw, SEA, black, false);
             iy += 17;
             // Silky track + wall-clock smooth progress bar

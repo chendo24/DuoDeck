@@ -278,7 +278,7 @@ final class SoloGrid {
         c.restore();
     }
     float sourceWidth() {
-        return Math.min(w - edge - infoX - 56, 93);
+        return Math.min(w - edge - infoX - 62, 93);
     }
     int setupChipKind() {
         Main m = v.m;

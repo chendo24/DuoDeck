@@ -255,7 +255,7 @@ final class SoloPage extends LinearLayout {
         window.setLayout(-1, -1);
         Main.fullscreen(window);
         colors();
-        reselect(selected, m.nav.restoring != null);
+        reselect(selected, m.nav.restoring != null || (m.nav.page != null && m.nav.page.hasScroll));
     }
     void updateFav() {
         if (fav == null || m.currentGame == null)
@@ -420,7 +420,7 @@ final class SoloPage extends LinearLayout {
         int pad = compact ? ui.dp(14) : small ? ui.dp(23) : Math.min(w / 13, ui.dp(62));
         int width = Math.min(w - 2 * pad, ui.dp(960));
         boolean handheld = h > w * 1.04f && h > ui.dp(510);
-        int head = ui.dp(game ? small || handheld ? 52 : 60 : small ? 56 : handheld ? 60 : 70);
+        int head = ui.dp(game ? small || handheld ? 52 : 60 : small ? 62 : handheld ? 60 : 70);
         int tail = ui.dp(handheld ? 68 : small ? 9 : 16);
         int story = game ? (handheld ? Math.min(ui.dp(172), (h - head - tail) * 28 / 100)
                 : Math.min(ui.dp(168), (h - head - tail) * 34 / 100)) : 0;
@@ -439,6 +439,8 @@ final class SoloPage extends LinearLayout {
             rowHeight = cell;
             bar.getLayoutParams().width = width;
             bar.getLayoutParams().height = head;
+            if (!game)
+                bar.setPadding(0, ui.dp(small ? 1 : 2), 0, ui.dp(small ? 3 : 8));
             positionActions(handheld, width);
             if (!game && number > visible) {
                 more.setVisibility(VISIBLE);

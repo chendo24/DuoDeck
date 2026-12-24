@@ -194,9 +194,11 @@ final class Ps2Chd {
                 throw lastErr;
             return out;
         }
-        // Browse PS2 CHD A-Z catalog
+        // Browse PS2 CHD A-Z catalog (page 1 = /games, pages 2..27 = A..Z)
+        if (page > 27)
+            return Collections.emptyList();
         String url = page <= 1 ? BASE + "/games"
-                : BASE + "/games?letter=" + (char) ('A' + Math.min(25, page - 2));
+                : BASE + "/games?letter=" + (char) ('A' + (page - 2));
         List<Offer> offers = parse(getHtml(net, url));
         List<Game> out = new ArrayList<>(Math.min(MAX_RESULTS, offers.size()));
         for (int i = 0; i < offers.size() && out.size() < MAX_RESULTS; i++)

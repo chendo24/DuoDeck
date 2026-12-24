@@ -153,6 +153,8 @@ final class Controls implements InputManager.InputDeviceListener {
         SoloPage page = SoloPage.get(m.current);
         if (page != null)
             page.profile();
+        if (m.gameInfoMgr != null && m.gameInfoMgr.visible())
+            m.gameInfoMgr.refreshControls();
         m.invalidateTop(false);
     }
 
@@ -180,6 +182,8 @@ final class Controls implements InputManager.InputDeviceListener {
         SoloPage page = SoloPage.get(m.current);
         if (page != null)
             page.profile();
+        if (m.gameInfoMgr != null && m.gameInfoMgr.visible())
+            m.gameInfoMgr.refreshControls();
         if (m.second != null && m.second.getChildAt(0) instanceof Remote)
             ((Remote) m.second.getChildAt(0)).profile();
         if (m.current != null && m.current.getListView() != null && pad) {

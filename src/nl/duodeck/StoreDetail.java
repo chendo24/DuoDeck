@@ -54,7 +54,8 @@ final class StoreDetail extends LinearLayout {
         String dest = Systems.path(m.prefs, g.system);
         String arcKind = "7z".equals(Systems.ext(g.file)) ? "7Z" : "ZIP";
         String zip = Systems.keep(m.prefs, g.system) ? arcKind + " bewaren" : arcKind + " uitpakken";
-        boolean loading = g.blue != null && !g.offline && d == null;
+        boolean loading = m.store != null && m.store.blueLoading && m.store.edition == g
+                && g.blue != null && !g.offline && d == null;
 
         String spaceWarn = m.storageWarning(g);
         String nextSig = night + "|" + g.key() + "|" + (d != null) + "|" + loading + "|"
@@ -335,6 +336,8 @@ final class StoreDetail extends LinearLayout {
         String dlMethod = DownloadMethod.current(m.prefs);
         if (linked && DownloadMethod.TORBOX.equals(dlMethod))
             specRow(specs, rowCount, "Methode", "TorBox · Gekoppeld ✓", OK, null);
+        else if (DownloadMethod.TORBOX.equals(dlMethod))
+            specRow(specs, rowCount, "Methode", "TorBox · Nog koppelen ›", tint, m::account);
         else if (DownloadMethod.DIRECT.equals(dlMethod))
             specRow(specs, rowCount, "Methode", "Direct (Turbo HTTPS)", OK, null);
         else if (linked)

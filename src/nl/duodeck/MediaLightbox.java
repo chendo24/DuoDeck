@@ -251,8 +251,22 @@ final class MediaLightbox {
             }
         });
 
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            dialog.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> {
+                        m.playSfx(SoundEngine.BACK);
+                        dismiss();
+                    });
+        }
+
         active = this;
-        dialog.show();
+        try {
+            dialog.show();
+        } catch (WindowManager.BadTokenException ignored) {
+            if (active == this)
+                active = null;
+            return;
+        }
         Window w = dialog.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new ColorDrawable(0xff060911));

@@ -121,7 +121,7 @@ final class Archives {
             ZipEntry e = it.nextElement();
             String path = e.getName();
             if (e.isDirectory()) {
-                leaf(path.substring(0, path.length() - 1));
+                leaf(path.endsWith("/") ? path.substring(0, path.length() - 1) : path);
                 require(e.getSize() == 0, BAD);
                 continue;
             }
@@ -153,9 +153,10 @@ final class Archives {
         Set<String> tracks = new HashSet<>();
         for (ZipEntry e : items)
             if (e != cue) {
-                String name = leaf(e.getName());
-                require(e.getName().equals(prefix + name) && Systems.ext(name).matches("bin|iso|img"), BAD);
-                tracks.add(name);
+                String ep = e.getName();
+                String name = leaf(ep);
+                require(ep.equals(prefix + name) && Systems.ext(name).matches("bin|iso|img"), BAD);
+                tracks.add(name.toLowerCase(Locale.ROOT));
             }
         try (CheckedInputStream in = new CheckedInputStream(zip.getInputStream(cue), new CRC32())) {
             byte[] data = read(in, 65536);
@@ -171,12 +172,14 @@ final class Archives {
                 if (line.isEmpty())
                     continue;
                 Matcher match = file.matcher(line);
-                if (match.matches())
-                    require(tracks.remove(match.group(1) == null ? match.group(2) : match.group(1)), BAD);
-                else
-                    require(line.matches("(?i)(TRACK|INDEX|PREGAP|POSTGAP|FLAGS|CATALOG|ISRC|TITLE|PERFORMER|"
-                                    + "SONGWRITER|REM)\\s+[^\\p{Cntrl}]+"),
+                if (match.matches()) {
+                    String ref = match.group(1) == null ? match.group(2) : match.group(1);
+                    require(tracks.remove(ref.toLowerCase(Locale.ROOT)), BAD);
+                } else {
+                    require(line.matches("(?i)(?:REM(?:\\s+[^\\p{Cntrl}]+)?|(?:TRACK|INDEX|PREGAP|POSTGAP|FLAGS|CATALOG|ISRC|TITLE|PERFORMER|"
+                                    + "SONGWRITER)\\s+[^\\p{Cntrl}]+)"),
                             BAD);
+                }
             }
         }
         require(tracks.isEmpty(), BAD);
@@ -203,7 +206,7 @@ final class Archives {
     static Saved tracks(ContentResolver cr, Uri tree, ZipFile zip, List<ZipEntry> items, ZipEntry cue,
             Files.Progress p) throws Exception {
         cue(zip, cue, items);
-        String name = leaf(cue.getName());
+        String name = leaf(cue.getName().replace('\\', '/'));
         String folder = leaf(name.substring(0, name.length() - 4));
         long total = items.stream().mapToLong(ZipEntry::getSize).sum(), done = 0;
         Files.checkSpace(cr, tree, total);
@@ -217,10 +220,11 @@ final class Archives {
             for (ZipEntry e : items) {
                 p.check();
                 String file = leaf(e.getName());
-                Uri dest = createDocument(cr, dir, "application/octet-stream", file);
-                require(dest != null && getDocumentId(dest).equals(getDocumentId(dir) + "/" + file),
-                        "Tracknaam gewijzigd.");
-                try (OutputStream out = cr.openOutputStream(dest, "w");
+                // Create via .part then rename so Android ExternalStorageProvider never appends .bin to .iso tracks!
+                String tmpTrack = "DuoShop-" + UUID.randomUUID() + ".part";
+                Uri partUri = createDocument(cr, dir, "application/octet-stream", tmpTrack);
+                require(partUri != null, "Track maken mislukt.");
+                try (OutputStream out = cr.openOutputStream(partUri, "w");
                         CheckedInputStream in = new CheckedInputStream(zip.getInputStream(e), new CRC32())) {
                     require(out != null, "Geen toegang tot ROM-map.");
                     if (done == 0 && out instanceof FileOutputStream) {
@@ -232,6 +236,9 @@ final class Archives {
                             new Step(p, done, e.getSize(), total), file);
                     crc(e, in);
                 }
+                Uri dest = renameDocument(cr, partUri, file);
+                require(dest != null && getDocumentId(dest).equals(getDocumentId(dir) + "/" + file),
+                        "Tracknaam gewijzigd.");
                 done += e.getSize();
             }
             Files.checkDestinationName(cr, tree, folder);
@@ -344,12 +351,13 @@ final class Archives {
                 }
                 List<String> options = new ArrayList<>();
                 List<ZipEntry> games = new ArrayList<>();
-                for (ZipEntry e : items)
+                for (ZipEntry e : items) {
                     if (Systems.fits(system, e.getName())) {
                         games.add(e);
                         options.add(leaf(e.getName()) + "\n" + system + Main.size(e.getSize()) + "   ·   "
                                 + Systems.path(Transfer.prefs(app), system));
                     }
+                }
                 require(!games.isEmpty(), "Geen spel voor " + system + " in deze ZIP.");
                 int choice = games.size() == 1 ? 0 : p.choose(options);
                 require(choice >= 0 && choice < games.size(), "Geen spel gekozen.");
@@ -809,7 +817,7 @@ final class Archives {
                 if (cue != null) {
                     require(Systems.fits(system, cue.getName().replace('\\', '/')),
                             "Deze disc past niet bij het gekozen systeem.");
-                    return tracks7z(cr, tree, seven, items, cue, p);
+                    return tracks7z(cr, tree, tmp, seven, items, cue, p);
                 }
                 List<String> options = new ArrayList<>();
                 List<SevenZArchiveEntry> games = new ArrayList<>();
@@ -835,18 +843,21 @@ final class Archives {
             }
     }
 
-    private static Saved tracks7z(ContentResolver cr, Uri tree, SevenZFile seven,
+    private static Saved tracks7z(ContentResolver cr, Uri tree, File sevenFile, SevenZFile seven,
             List<SevenZArchiveEntry> items, SevenZArchiveEntry cue, Files.Progress p) throws Exception {
         String cuePath = cue.getName().replace('\\', '/'), prefix = cuePath.substring(0, cuePath.lastIndexOf('/') + 1);
         require(cue.getSize() <= 65536 && items.size() > 1, BAD7Z);
         Set<String> tracks = new HashSet<>();
-        for (SevenZArchiveEntry e : items)
+        Map<String, SevenZArchiveEntry> neededByPath = new HashMap<>();
+        for (SevenZArchiveEntry e : items) {
+            String ep = e.getName().replace('\\', '/');
+            neededByPath.put(ep, e);
             if (e != cue) {
-                String ep = e.getName().replace('\\', '/');
                 String name = leaf(ep);
                 require(ep.equals(prefix + name) && Systems.ext(name).matches("bin|iso|img"), BAD7Z);
-                tracks.add(name);
+                tracks.add(name.toLowerCase(Locale.ROOT));
             }
+        }
         try (InputStream in = seven.getInputStream(cue)) {
             byte[] data = read(in, 65536);
             require(data.length == cue.getSize(), BAD7Z);
@@ -860,11 +871,13 @@ final class Archives {
                 if (line.isEmpty())
                     continue;
                 Matcher match = file.matcher(line);
-                if (match.matches())
-                    require(tracks.remove(match.group(1) == null ? match.group(2) : match.group(1)), BAD7Z);
-                else
-                    require(line.matches("(?i)(TRACK|INDEX|PREGAP|POSTGAP|FLAGS|CATALOG|ISRC|TITLE|PERFORMER|"
-                                    + "SONGWRITER|REM)\\s+[^\\p{Cntrl}]+"), BAD7Z);
+                if (match.matches()) {
+                    String ref = match.group(1) == null ? match.group(2) : match.group(1);
+                    require(tracks.remove(ref.toLowerCase(Locale.ROOT)), BAD7Z);
+                } else {
+                    require(line.matches("(?i)(?:REM(?:\\s+[^\\p{Cntrl}]+)?|(?:TRACK|INDEX|PREGAP|POSTGAP|FLAGS|CATALOG|ISRC|TITLE|PERFORMER|"
+                                    + "SONGWRITER)\\s+[^\\p{Cntrl}]+)"), BAD7Z);
+                }
             }
         }
         require(tracks.isEmpty(), BAD7Z);
@@ -881,25 +894,47 @@ final class Archives {
         require(dir != null, "Tijdelijke map maken mislukt.");
         boolean complete = false;
         try {
-            for (SevenZArchiveEntry e : items) {
-                p.check();
-                String file = leaf(e.getName().replace('\\', '/'));
-                Uri dest = createDocument(cr, dir, "application/octet-stream", file);
-                require(dest != null && getDocumentId(dest).equals(getDocumentId(dir) + "/" + file),
-                        "Tracknaam gewijzigd.");
-                try (OutputStream out = cr.openOutputStream(dest, "w");
-                        InputStream in = seven.getInputStream(e)) {
-                    require(out != null, "Geen toegang tot ROM-map.");
-                    if (done == 0 && out instanceof FileOutputStream) {
-                        android.system.StructStatVfs stat =
-                                android.system.Os.fstatvfs(((FileOutputStream) out).getFD());
-                        Files.space(total, stat.f_bavail * stat.f_frsize);
+            // Single forward sequential pass over the solid 7Z stream — O(N) instead of O(N^2) random re-decompression!
+            int extractedCount = 0;
+            try (SevenZFile seq = SevenZFile.builder().setFile(sevenFile).get()) {
+                SevenZArchiveEntry cur;
+                while ((cur = seq.getNextEntry()) != null) {
+                    if (cur.isDirectory())
+                        continue;
+                    String ep = cur.getName() == null ? "" : cur.getName().replace('\\', '/');
+                    SevenZArchiveEntry expectedEntry = neededByPath.get(ep);
+                    if (expectedEntry == null)
+                        continue;
+                    p.check();
+                    String file = leaf(ep);
+                    String tmpTrack = "DuoShop-" + UUID.randomUUID() + ".part";
+                    Uri partUri = createDocument(cr, dir, "application/octet-stream", tmpTrack);
+                    require(partUri != null, "Track maken mislukt.");
+                    final SevenZFile seqRef = seq;
+                    InputStream seqIn = new InputStream() {
+                        @Override public int read() throws IOException { return seqRef.read(); }
+                        @Override public int read(byte[] b, int off, int len) throws IOException {
+                            return seqRef.read(b, off, len);
+                        }
+                    };
+                    try (OutputStream out = cr.openOutputStream(partUri, "w")) {
+                        require(out != null, "Geen toegang tot ROM-map.");
+                        if (done == 0 && out instanceof FileOutputStream) {
+                            android.system.StructStatVfs stat =
+                                    android.system.Os.fstatvfs(((FileOutputStream) out).getFD());
+                            Files.space(total, stat.f_bavail * stat.f_frsize);
+                        }
+                        Files.copy(new Reply(200, null, null, cur.getSize(), seqIn), cur.getSize(), out,
+                                new Step(p, done, cur.getSize(), total), file);
                     }
-                    Files.copy(new Reply(200, null, null, e.getSize(), in), e.getSize(), out,
-                            new Step(p, done, e.getSize(), total), file);
+                    Uri dest = renameDocument(cr, partUri, file);
+                    require(dest != null && getDocumentId(dest).equals(getDocumentId(dir) + "/" + file),
+                            "Tracknaam gewijzigd.");
+                    done += cur.getSize();
+                    extractedCount++;
                 }
-                done += e.getSize();
             }
+            require(extractedCount == items.size(), BAD7Z);
             Files.checkDestinationName(cr, tree, folder);
             p.commit();
             Uri saved = renameDocument(cr, dir, folder);

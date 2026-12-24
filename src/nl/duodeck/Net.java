@@ -69,11 +69,112 @@ final class Net {
     static boolean isCdn(String h) {
         return h.toLowerCase(Locale.ROOT).matches("(?:[a-z0-9-]+\\.)+tb-cdn\\.(cx|io|pw|sh|st|to|earth)");
     }
+    /** Percent-decodes UTF-8 octets strictly without converting '+' to space; throws Problem on malformed '%'. */
+    static String decodePercent(String s) throws Problem {
+        if (s == null || s.indexOf('%') < 0)
+            return s == null ? "" : s;
+        ByteArrayOutputStream out = new ByteArrayOutputStream(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch == '%') {
+                require(i + 2 < s.length(), "Ongeldige link.");
+                int hi = Character.digit(s.charAt(i + 1), 16);
+                int lo = Character.digit(s.charAt(i + 2), 16);
+                require(hi >= 0 && lo >= 0, "Ongeldige link.");
+                out.write((hi << 4) | lo);
+                i += 2;
+            } else {
+                byte[] utf8 = String.valueOf(ch).getBytes(StandardCharsets.UTF_8);
+                out.write(utf8, 0, utf8.length);
+            }
+        }
+        return new String(out.toByteArray(), StandardCharsets.UTF_8);
+    }
+    /** Decodes valid %XX sequences while preserving literal '%' characters (used for pass-2 secret scan). */
+    private static String decodePercentLenient(String s) {
+        if (s == null || s.indexOf('%') < 0)
+            return s == null ? "" : s;
+        ByteArrayOutputStream out = new ByteArrayOutputStream(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch == '%' && i + 2 < s.length()) {
+                int hi = Character.digit(s.charAt(i + 1), 16);
+                int lo = Character.digit(s.charAt(i + 2), 16);
+                if (hi >= 0 && lo >= 0) {
+                    out.write((hi << 4) | lo);
+                    i += 2;
+                    continue;
+                }
+            }
+            byte[] utf8 = String.valueOf(ch).getBytes(StandardCharsets.UTF_8);
+            out.write(utf8, 0, utf8.length);
+        }
+        return new String(out.toByteArray(), StandardCharsets.UTF_8);
+    }
+    /** Case-insensitive multi-pass secret leak detector (catches raw, percent-encoded, and double-encoded secrets). */
+    static boolean containsSecret(String raw, String secret) throws Problem {
+        if (raw == null || secret == null || secret.isEmpty())
+            return false;
+        String needle = secret.toLowerCase(Locale.ROOT);
+        if (raw.toLowerCase(Locale.ROOT).contains(needle))
+            return true;
+        String once = decodePercent(raw);
+        if (once.toLowerCase(Locale.ROOT).contains(needle))
+            return true;
+        String twice = decodePercentLenient(once);
+        return twice.toLowerCase(Locale.ROOT).contains(needle);
+    }
     static URI cdn(String raw, String key) throws Exception {
         URI u = https(raw);
-        require(isCdn(u.getHost()) && !raw.contains(key) && !URLDecoder.decode(raw, "UTF-8").contains(key),
+        require(isCdn(u.getHost()) && !containsSecret(raw, key),
                 "Onbekende downloadserver of onveilige link. Download geblokkeerd.");
         return u;
+    }
+    /** Strict SSRF check: allows only globally routable public IPv4/IPv6 addresses. */
+    static boolean isPublicAddress(InetAddress addr) {
+        if (addr == null || addr.isAnyLocalAddress() || addr.isLoopbackAddress()
+                || addr.isSiteLocalAddress() || addr.isLinkLocalAddress() || addr.isMulticastAddress())
+            return false;
+        byte[] b = addr.getAddress();
+        if (b == null)
+            return false;
+        if (b.length == 4) {
+            int b0 = b[0] & 0xff, b1 = b[1] & 0xff, b2 = b[2] & 0xff;
+            if (b0 == 0 || b0 == 10 || b0 == 127 || b0 >= 224)
+                return false;
+            if (b0 == 100 && (b1 & 0xc0) == 64) // 100.64.0.0/10 CGNAT / Tailscale
+                return false;
+            if (b0 == 169 && b1 == 254)
+                return false;
+            if (b0 == 172 && (b1 & 0xf0) == 16)
+                return false;
+            if (b0 == 192 && b1 == 0 && (b2 == 0 || b2 == 2)) // 192.0.0.0/24, 192.0.2.0/24
+                return false;
+            if (b0 == 192 && b1 == 168)
+                return false;
+            if (b0 == 198 && (b1 & 0xfe) == 18) // 198.18.0.0/15 benchmark
+                return false;
+            if (b0 == 198 && b1 == 51 && b2 == 100) // 198.51.100.0/24 TEST-NET-2
+                return false;
+            if (b0 == 203 && b1 == 0 && b2 == 113) // 203.0.113.0/24 TEST-NET-3
+                return false;
+            return true;
+        }
+        if (b.length == 16) {
+            int b0 = b[0] & 0xff, b1 = b[1] & 0xff, b2 = b[2] & 0xff, b3 = b[3] & 0xff;
+            if ((b0 & 0xfe) == 0xfc) // fc00::/7 ULA
+                return false;
+            if ((b0 & 0xe0) != 0x20) // Must be global unicast 2000::/3 (blocks ::/96, ::ffff:0:0/96, 64:ff9b::/96, etc.)
+                return false;
+            if (b0 == 0x20 && b1 == 0x02) // 6to4 2002::/16
+                return false;
+            if (b0 == 0x20 && b1 == 0x01 && b2 == 0x00 && b3 == 0x00) // Teredo 2001::/32
+                return false;
+            if (b0 == 0x20 && b1 == 0x01 && b2 == 0x0d && b3 == 0xb8) // Documentation 2001:db8::/32
+                return false;
+            return true;
+        }
+        return false;
     }
     static byte[] read(InputStream in, int max) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -136,31 +237,39 @@ final class Net {
     }
     static final Transport HTTPS = (u, bearer, type, body) -> {
         for (InetAddress addr : InetAddress.getAllByName(u.getHost())) {
-            require(!(addr.isAnyLocalAddress() || addr.isLoopbackAddress() || addr.isSiteLocalAddress()
-                            || addr.isLinkLocalAddress() || addr.isMulticastAddress()
-                            || (addr instanceof Inet6Address && (addr.getAddress()[0] & 254) == 252)),
-                    "Lokale serveradressen worden niet ondersteund.");
+            require(isPublicAddress(addr), "Lokale serveradressen worden niet ondersteund.");
         }
+        String hostLow = u.getHost().toLowerCase(Locale.ROOT);
         HttpsURLConnection c = (HttpsURLConnection) u.toURL().openConnection();
         c.setInstanceFollowRedirects(false);
         c.setUseCaches(false);
         c.setConnectTimeout(12000);
         c.setReadTimeout(30000);
-        c.setRequestProperty("User-Agent", "DuoShop/0.8.0.2 Android personal");
+        c.setRequestProperty("User-Agent", "DuoShop/0.8.0.3 Android personal");
         c.setRequestProperty("Accept-Encoding", "identity");
-        if (u.getHost().equals("api.github.com")
+        if ("api.github.com".equals(hostLow)
                 && u.getPath().matches("/repos/chendo24/DuoDeck/releases/assets/[0-9]+"))
             c.setRequestProperty("Accept", "application/octet-stream");
-        if ("webdav.torbox.app".equalsIgnoreCase(u.getHost())) {
+        if ("webdav.torbox.app".equals(hostLow)) {
             require(WebDav.origin(u) && body == null && type == null && bearer != null,
                     "Onveilig TorBox WebDAV-verzoek.");
             c.setRequestProperty(
                     "Authorization", "Basic " + Base64.getEncoder().encodeToString(utf("torbox:" + bearer)));
-        } else if (bearer != null && u.getPath().endsWith("/api/v1/indexer") && body == null
-                && u.getRawQuery() == null) {
-            c.setRequestProperty("X-Api-Key", bearer);
-        } else if (bearer != null)
-            c.setRequestProperty("Authorization", "Bearer " + bearer);
+        } else if (bearer != null) {
+            require(!isCdn(hostLow)
+                            && !"release-assets.githubusercontent.com".equals(hostLow)
+                            && !DirectDownloader.isAllowedDirectHost(hostLow)
+                            && !hostLow.endsWith("blueroms.ws")
+                            && !hostLow.endsWith("hexrom.com")
+                            && !hostLow.endsWith("consoleroms.com")
+                            && !hostLow.endsWith("retrostic.com")
+                            && !hostLow.endsWith("ps2chd.com"),
+                    "Onveilige bestemming voor aanmeldgegevens geblokkeerd.");
+            if (u.getPath().endsWith("/api/v1/indexer") && body == null && u.getRawQuery() == null)
+                c.setRequestProperty("X-Api-Key", bearer);
+            else
+                c.setRequestProperty("Authorization", "Bearer " + bearer);
+        }
         try {
             if (body != null) {
                 c.setDoOutput(true);

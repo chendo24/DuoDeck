@@ -34,7 +34,7 @@ final class LoadingOverlay {
             m.dismissBusy();
             m.busyHandle = this;
             showTask = () -> {
-                if (closed || Main.live != m || !m.active || m.isFinishing() || m.isDestroyed())
+                if (closed || Main.live != m || !m.started || m.isFinishing() || m.isDestroyed())
                     return;
                 showNow(title, subtitle);
             };

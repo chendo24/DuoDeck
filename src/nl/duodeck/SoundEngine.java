@@ -39,6 +39,10 @@ final class SoundEngine {
     private float currentGain = 0f;
     private long lastPlayAt, xfadeStartMs, xfadeDurMs;
     private int lastPlayId = -1;
+    private volatile long sfxSeq;
+    long lastPlayToken() {
+        return sfxSeq;
+    }
 
     private final java.util.Set<Integer> loadedIds = java.util.Collections.newSetFromMap(
             new java.util.concurrent.ConcurrentHashMap<>());
@@ -54,10 +58,15 @@ final class SoundEngine {
             ducked = true;
             applyBgmGain();
         } else if (change == AudioManager.AUDIOFOCUS_GAIN) {
+            if (focusRequest == null)
+                return;
+            if (!foreground || !bgmEnabled()) {
+                abandonFocus();
+                return;
+            }
             ducked = false;
             focusHeld = true;
-            if (foreground && bgmEnabled())
-                startBgm();
+            startBgm();
         }
     };
 
@@ -149,6 +158,7 @@ final class SoundEngine {
             return;
         lastPlayAt = now;
         lastPlayId = id;
+        sfxSeq++;
         int sid = sounds[id];
         if (sid != 0 && (ready[id] || loadedIds.contains(sid))) {
             float v = VOLUMES[id];
@@ -197,6 +207,7 @@ final class SoundEngine {
             focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                     .setAudioAttributes(attrs)
                     .setOnAudioFocusChangeListener(focusListener, ui)
+                    .setAcceptsDelayedFocusGain(true)
                     .setWillPauseWhenDucked(false)
                     .build();
             int res = audioManager.requestAudioFocus(focusRequest);
@@ -300,8 +311,12 @@ final class SoundEngine {
         try {
             int pos = Math.max(0, bgm.getCurrentPosition());
             int rem = bgmDurationMs - pos;
+            if (rem < 400) {
+                // Too close to EOF for a clean crossfade; let OnCompletionListener restart seamlessly
+                return;
+            }
             if (rem <= overlap + 120) {
-                beginCrossfade(Math.max(800, Math.min(overlap, rem - 80)));
+                beginCrossfade(Math.min(overlap, Math.max(250, rem - 60)));
             } else {
                 long wait = Math.max(120L, rem - overlap - 180L);
                 ui.postDelayed(crossfadeWatch, wait);
@@ -322,8 +337,10 @@ final class SoundEngine {
                     return;
                 int pos = Math.max(0, bgm.getCurrentPosition());
                 int rem = bgmDurationMs - pos;
+                if (rem < 400)
+                    return;
                 if (rem <= overlap + 90) {
-                    beginCrossfade(Math.max(800, Math.min(overlap, rem - 60)));
+                    beginCrossfade(Math.min(overlap, Math.max(250, rem - 60)));
                 } else {
                     ui.postDelayed(this, Math.min(400L, Math.max(60L, rem - overlap)));
                 }
@@ -350,6 +367,7 @@ final class SoundEngine {
         if (next == null) {
             // Fallback: enable native seamless looping without recursive crossfade scheduling
             try {
+                bgm.setOnCompletionListener(null);
                 bgm.setLooping(true);
                 if (!bgm.isPlaying())
                     bgm.start();
@@ -361,7 +379,7 @@ final class SoundEngine {
         bgmNext = next;
         crossfading = true;
         xfadeStartMs = SystemClock.uptimeMillis();
-        xfadeDurMs = Math.max(800L, durMs);
+        xfadeDurMs = Math.max(250L, durMs);
         try {
             bgmNext.setVolume(0f, 0f);
             bgmNext.start();
@@ -404,6 +422,8 @@ final class SoundEngine {
 
     private void finishCrossfade() {
         ui.removeCallbacks(crossfadeTick);
+        ui.removeCallbacks(fadeTick);
+        fading = false;
         crossfading = false;
         MediaPlayer old = bgm;
         bgm = bgmNext;
@@ -441,10 +461,15 @@ final class SoundEngine {
     }
 
     private void startBgm() {
+        startBgm(false);
+    }
+
+    private void startBgm(boolean retried) {
         if (released || !foreground || !bgmEnabled())
             return;
         if (!requestFocus())
             return;
+        boolean hadDeck = bgm != null;
         try {
             if (bgm == null) {
                 MediaPlayer mp = createDeck();
@@ -463,6 +488,8 @@ final class SoundEngine {
             scheduleCrossfadeCheck();
         } catch (Exception ignored) {
             stopBgm();
+            if (hadDeck && !retried)
+                startBgm(true);
         }
     }
 
@@ -501,9 +528,12 @@ final class SoundEngine {
             releaseDeck(bgm);
             bgm = bgmNext;
             bgmNext = null;
-            crossfading = false;
             attachCompletionListener(bgm);
+        } else if (bgmNext != null) {
+            releaseDeck(bgmNext);
+            bgmNext = null;
         }
+        crossfading = false;
         if (bgm != null) {
             try {
                 if (bgm.isPlaying())

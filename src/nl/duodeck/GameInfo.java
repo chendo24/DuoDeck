@@ -80,6 +80,9 @@ final class GameInfo {
     LinearLayout duoQuickRow;
     final List<View> duoQuickViews = new ArrayList<>();
     LinearLayout soloBody;
+    ScrollView soloScroll;
+    HorizontalScrollView soloPhotoScroll;
+    final List<FrameLayout> soloPhotoFrames = new ArrayList<>();
     View soloPageRoot, soloFavBtn;
     TextView soloBackBtn;
 
@@ -240,6 +243,12 @@ final class GameInfo {
         });
     }
 
+    private void ensureLoaded(Photo p) {
+        if (p != null && p.url != null && !p.url.isEmpty()
+                && Media.getUrl(p.url) == null && !Media.loadingUrl(p.url))
+            Media.loadUrl(m, p.url, this::onImageLoaded);
+    }
+
     void selectPhoto(int idx, boolean sfx) {
         if (photos.isEmpty())
             return;
@@ -247,10 +256,12 @@ final class GameInfo {
         if (next == photoIndex && sfx)
             return;
         photoIndex = next;
+        ensureLoaded(photos.get(photoIndex));
         if (sfx)
             m.playSfx(SoundEngine.MOVE);
         updateDuoFocusVisuals();
         scrollDuoThumbIntoView();
+        updateSoloPhotoHighlight();
         redrawTop();
     }
 
@@ -258,9 +269,11 @@ final class GameInfo {
         if (photos.size() <= 1)
             return;
         photoIndex = Math.floorMod(photoIndex + delta, photos.size());
+        ensureLoaded(photos.get(photoIndex));
         m.playSfx(SoundEngine.TAB);
         updateDuoFocusVisuals();
         scrollDuoThumbIntoView();
+        updateSoloPhotoHighlight();
         redrawTop();
     }
 
@@ -271,9 +284,92 @@ final class GameInfo {
         collectMediaAndCards();
         rebuildDuoPanelContent();
         rebuildSoloContent();
-        if (soloFavBtn != null)
-            soloFavBtn.invalidate();
+        styleSoloFavBtn();
         redrawTop();
+    }
+
+    void refreshControls() {
+        if (soloBackBtn != null)
+            soloBackBtn.setText((m.controls.pad ? "B   " : "‹   ") + "Terug");
+        updateDuoFocusVisuals();
+        redrawTop();
+    }
+
+    boolean handleSoloKey(KeyEvent e) {
+        if (!soloFullScreenMounted || dialog == null || !dialog.isShowing())
+            return false;
+        int k = e.getKeyCode();
+        if (k == KeyEvent.KEYCODE_BUTTON_L1 || k == KeyEvent.KEYCODE_BUTTON_R1) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN)
+                stepPhoto(k == KeyEvent.KEYCODE_BUTTON_L1 ? -1 : 1);
+            return true;
+        }
+        if (m.controls.isMediaKey(k)) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0)
+                openLightbox();
+            return true;
+        }
+        if (m.controls.isFavKey(k)) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0)
+                toggleFavorite();
+            return true;
+        }
+        if (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && soloScroll != null) {
+                int delta = dp(m, k == KeyEvent.KEYCODE_DPAD_DOWN ? 108 : -108);
+                soloScroll.smoothScrollBy(0, delta);
+                m.playSfx(SoundEngine.MOVE);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private void updateSoloPhotoHighlight() {
+        if (soloPhotoFrames.isEmpty())
+            return;
+        for (int i = 0; i < soloPhotoFrames.size(); i++) {
+            FrameLayout f = soloPhotoFrames.get(i);
+            boolean active = i == photoIndex;
+            android.graphics.drawable.StateListDrawable fBg = new android.graphics.drawable.StateListDrawable();
+            fBg.addState(new int[] {android.R.attr.state_focused},
+                    round(m, night ? 0xff0d1322 : 0xff161c2a, 12, tint, 2.5f));
+            fBg.addState(new int[0],
+                    round(m, night ? 0xff0d1322 : 0xff161c2a, 12,
+                            active ? GOLD : border, active ? 2.2f : 1f));
+            f.setBackground(fBg);
+        }
+        if (soloPhotoScroll != null && photoIndex >= 0 && photoIndex < soloPhotoFrames.size()) {
+            final View target = soloPhotoFrames.get(photoIndex);
+            final int curIdx = photoIndex;
+            soloPhotoScroll.post(() -> {
+                if (visible() && target.getParent() instanceof ViewGroup) {
+                    int x = curIdx == 0 ? 0
+                            : Math.max(0, target.getLeft() - (soloPhotoScroll.getWidth() - target.getWidth()) / 2);
+                    soloPhotoScroll.smoothScrollTo(x, 0);
+                }
+            });
+        }
+    }
+
+    private void styleSoloFavBtn() {
+        if (soloFavBtn == null)
+            return;
+        boolean starred = m.stars.contains(store.base.key());
+        Sheets ui = m.sheets;
+        android.graphics.drawable.StateListDrawable favBg = new android.graphics.drawable.StateListDrawable();
+        if (!night && starred) {
+            favBg.addState(new int[] {android.R.attr.state_focused}, ui.shape(WHITE, 14, GOLD));
+            favBg.addState(new int[] {android.R.attr.state_pressed}, ui.shape(0xfffde8ea, 14, WHITE));
+            favBg.addState(new int[0], ui.shape(WHITE, 14, 0x66ffffff));
+        } else {
+            favBg.addState(new int[] {android.R.attr.state_focused}, ui.shape(0x44ffffff, 14, WHITE));
+            favBg.addState(new int[] {android.R.attr.state_pressed}, ui.shape(0x44ffffff, 14, WHITE));
+            favBg.addState(new int[0], ui.shape(0x26ffffff, 14, 0x44ffffff));
+        }
+        soloFavBtn.setBackground(favBg);
+        soloFavBtn.setContentDescription(starred ? "Verwijder uit favorieten" : "Bewaar als favoriet");
+        soloFavBtn.invalidate();
     }
 
     void openLightbox() {
@@ -823,7 +919,8 @@ final class GameInfo {
             int alpha = activePhoto != null ? Media.alphaUrl(activePhoto.url) : Media.alpha(g);
             if (alpha < 255) {
                 ip.setAlpha(alpha);
-                m.invalidateTop(true);
+                if (Motion.enabled())
+                    m.invalidateTop(true);
             }
             c.drawBitmap(activeBmp, null, photoRect, ip);
             c.restore();
@@ -834,9 +931,11 @@ final class GameInfo {
             shadow(c, stage, 18, 4f, night ? 0x60000000 : 0x261c2434);
             c.drawRoundRect(stage, 18, 18, fill(surface));
             stroke(c, stage, 18, 1.3f, border);
+            ensureLoaded(activePhoto);
             if (activePhoto != null && Media.loadingUrl(activePhoto.url)) {
                 shimmer(c, stage);
-                m.invalidateTop(true);
+                if (Motion.enabled())
+                    m.invalidateTop(true);
             }
             cartridge(c, store.base.system, stage.centerX(), stage.centerY() - 12, Math.min(stage.width() * .34f, h * .34f));
             text(c, store.blueLoading ? "Afbeeldingen laden…" : "Geen afbeelding",
@@ -876,12 +975,14 @@ final class GameInfo {
             ConsoleIcons.draw(c, store.base.system, plate.centerX(), plate.centerY(), 17f);
             cx += 26f;
         }
-        cx += Showcase.drawChip(c, Systems.label(store.base.system), cx, y, 22, a, 0, WHITE, black, false) + 6f;
+        float maxChipR = lx + lw;
+        cx += Showcase.drawChip(c, Systems.label(store.base.system), cx, y, 22,
+                Math.max(48f, maxChipR - cx), a, 0, WHITE, black, false) + 6f;
         String rawScore = g != null && g.blue != null
                 ? (d != null && !d.score.isEmpty() ? d.score : g.blue.score) : "";
         String score = formatBadgeScore(rawScore);
-        if (!score.isEmpty() && cx + 52f <= lx + lw) {
-            Showcase.drawChip(c, score, cx, y, 22,
+        if (!score.isEmpty() && cx + 44f <= maxChipR) {
+            Showcase.drawChip(c, score, cx, y, 22, maxChipR - cx,
                     night ? 0xff3a2c12 : 0xfffef3c7, night ? 0xffb45309 : GOLD,
                     night ? 0xfffcd34d : 0xff92400e, pixel, true);
         }
@@ -1037,15 +1138,12 @@ final class GameInfo {
             @Override
             protected void onDraw(Canvas c) {
                 boolean starred = m.stars.contains(store.base.key());
+                int heartCol = starred ? (!night ? 0xffe11d48 : 0xffff4554) : WHITE;
                 icon(c, starred ? "liked" : "heart", getWidth() / 2f, getHeight() / 2f,
-                        Math.min(getWidth(), getHeight()) * .54f, starred ? 0xffff4554 : WHITE);
+                        Math.min(getWidth(), getHeight()) * .54f, heartCol);
             }
         };
-        android.graphics.drawable.StateListDrawable favBg = new android.graphics.drawable.StateListDrawable();
-        favBg.addState(new int[] {android.R.attr.state_focused}, ui.shape(0x44ffffff, 14, WHITE));
-        favBg.addState(new int[] {android.R.attr.state_pressed}, ui.shape(0x44ffffff, 14, WHITE));
-        favBg.addState(new int[0], ui.shape(0x26ffffff, 14, 0x44ffffff));
-        soloFavBtn.setBackground(favBg);
+        styleSoloFavBtn();
         soloFavBtn.setSoundEffectsEnabled(false);
         Motion.pressable(soloFavBtn, .92f);
         soloFavBtn.setOnClickListener(v -> toggleFavorite());
@@ -1055,6 +1153,7 @@ final class GameInfo {
         page.addView(head, new LinearLayout.LayoutParams(-1, -2));
 
         // 2. Full-Height Scrollable Content (weight = 1 -> NEVER clips bottom footer!)
+        soloScroll = sv;
         sv.setVerticalScrollBarEnabled(true);
         sv.setClipToPadding(false);
         soloBody.setPadding(dp(m, 16), dp(m, 14), dp(m, 16), dp(m, 16));
@@ -1092,8 +1191,7 @@ final class GameInfo {
             soloBackBtn.setTextColor(ink);
             soloBackBtn.setBackground(m.sheets.choices(false));
         }
-        if (soloFavBtn != null)
-            soloFavBtn.invalidate();
+        styleSoloFavBtn();
         rebuildSoloContent();
         if (soloPageRoot != null)
             soloPageRoot.invalidate();
@@ -1117,12 +1215,15 @@ final class GameInfo {
             return;
         soloBody.removeAllViews();
         soloShotViews.clear();
+        soloPhotoFrames.clear();
+        soloPhotoScroll = null;
         Game g = game();
         BlueRoms.Details d = details();
 
         // 1. Uncropped Swipeable Photo Strip (full 4:3 / 16:9 artwork over ambient dark backdrop — ZERO slicing!)
         if (!photos.isEmpty()) {
             HorizontalScrollView hs = new Motion.FadingHScroll(m, 0, 28f);
+            soloPhotoScroll = hs;
             hs.setHorizontalScrollBarEnabled(false);
             hs.setFillViewport(true);
             hs.setClipToPadding(false);
@@ -1134,11 +1235,13 @@ final class GameInfo {
                 final int pos = i;
                 final Photo p = photos.get(i);
                 FrameLayout f = new FrameLayout(m);
+                boolean active = i == photoIndex;
                 android.graphics.drawable.StateListDrawable fBg = new android.graphics.drawable.StateListDrawable();
                 fBg.addState(new int[] {android.R.attr.state_focused},
                         round(m, night ? 0xff0d1322 : 0xff161c2a, 12, tint, 2.5f));
                 fBg.addState(new int[0],
-                        round(m, night ? 0xff0d1322 : 0xff161c2a, 12, border, 1f));
+                        round(m, night ? 0xff0d1322 : 0xff161c2a, 12,
+                                active ? GOLD : border, active ? 2.2f : 1f));
                 f.setBackground(fBg);
                 f.setPadding(dp(m, 2), dp(m, 2), dp(m, 2), dp(m, 2));
                 f.setOutlineProvider(new ViewOutlineProvider() {
@@ -1169,15 +1272,19 @@ final class GameInfo {
                                     postInvalidateOnAnimation();
                             }
                             c.drawBitmap(b, null, fit(b, box), ip);
-                        } else if (Media.loadingUrl(p.url)) {
-                            shimmer(c, box);
-                            if (Motion.enabled())
-                                postInvalidateOnAnimation();
+                        } else {
+                            ensureLoaded(p);
+                            if (Media.loadingUrl(p.url)) {
+                                shimmer(c, box);
+                                if (Motion.enabled())
+                                    postInvalidateOnAnimation();
+                            }
                         }
                     }
                 };
                 f.addView(shot, new FrameLayout.LayoutParams(-1, -1));
                 soloShotViews.add(shot);
+                soloPhotoFrames.add(f);
                 f.setSoundEffectsEnabled(false);
                 Motion.pressable(f, .95f);
                 f.setOnClickListener(v -> {

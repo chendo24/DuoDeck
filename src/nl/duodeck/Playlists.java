@@ -22,10 +22,11 @@ final class Playlists {
             "(?i)\\s*[(\\[](?:disc|disk|cd|side)\\s*([0-9]{1,2}|[a-d])(?:\\s*of\\s*[0-9]{1,2})?[)\\]]");
 
     static final Set<String> SUPPORTED_SYSTEMS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "PS1", "PS2", "DC", "Saturn", "GC", "PSP", "MegaCD", "PCECD", "3DO", "NeoCD", "PCFX", "CDi", "CD32", "PS3")));
+            "PS1", "PS2", "DC", "Saturn", "GC", "PSP", "MegaCD", "PCECD", "3DO", "NeoCD", "PCFX", "CDi", "CD32",
+            "PS3", "CDTV", "FMTowns", "JaguarCD")));
 
     private static final List<String> DISC_EXT_PRIORITY = Collections.unmodifiableList(Arrays.asList(
-            "chd", "cue", "gdi", "rvz", "pbp", "cso", "gcz", "cdi", "iso", "img"));
+            "chd", "cue", "gdi", "rvz", "pbp", "cso", "zso", "gcz", "cdi", "iso", "img"));
 
     private static final Set<String> DISC_IMAGE_EXTS = Collections.unmodifiableSet(new HashSet<>(DISC_EXT_PRIORITY));
 
@@ -85,11 +86,12 @@ final class Playlists {
         }
     }
 
-    /** Extracts disc number (1..99) from filename, or -1 if not a multi-disc file. */
+    /** Extracts primary disc number (1..20) from filename, or -1 if not a multi-disc file. */
     static int discNumber(String fileName) {
         if (fileName == null || fileName.isEmpty())
             return -1;
-        String stem = OwnedRoms.stripExt(fileName);
+        String leaf = fileName.contains("/") ? fileName.substring(fileName.lastIndexOf('/') + 1) : fileName;
+        String stem = OwnedRoms.stripExt(leaf);
         Matcher m = DISC_TAG.matcher(stem);
         if (!m.find())
             return -1;
@@ -106,11 +108,49 @@ final class Playlists {
         }
     }
 
-    /** Returns the clean base filename (preserving region/rev tags!) with only `(Disc N)` removed. */
+    /** Composite disc + side sort key (e.g., Disc 1 Side A -> 11, Disc 1 Side B -> 12) so double-sided discs never collide. */
+    static int discOrder(String fileName) {
+        if (fileName == null || fileName.isEmpty())
+            return -1;
+        String leaf = fileName.contains("/") ? fileName.substring(fileName.lastIndexOf('/') + 1) : fileName;
+        String stem = OwnedRoms.stripExt(leaf);
+        Matcher m = DISC_TAG.matcher(stem);
+        int disc = -1, side = 0;
+        while (m.find()) {
+            String full = m.group(0).toLowerCase(Locale.ROOT);
+            String tok = m.group(1);
+            if (tok == null || tok.isEmpty())
+                continue;
+            int val;
+            if (tok.length() == 1 && Character.isLetter(tok.charAt(0))) {
+                val = Character.toUpperCase(tok.charAt(0)) - 'A' + 1;
+            } else {
+                try {
+                    val = Integer.parseInt(tok);
+                } catch (NumberFormatException ignored) {
+                    continue;
+                }
+            }
+            if (val < 1 || val > 20)
+                continue;
+            if (full.contains("side"))
+                side = val;
+            else if (disc < 0)
+                disc = val;
+        }
+        if (disc < 0 && side > 0)
+            return side;
+        if (disc < 0)
+            return -1;
+        return disc * 10 + side;
+    }
+
+    /** Returns the clean base filename (preserving region/rev tags!) with only `(Disc N)` / `(Side A/B)` removed. */
     static String baseWithoutDisc(String fileName) {
         if (fileName == null || fileName.isEmpty())
             return "";
-        String stem = OwnedRoms.stripExt(fileName);
+        String leaf = fileName.contains("/") ? fileName.substring(fileName.lastIndexOf('/') + 1) : fileName;
+        String stem = OwnedRoms.stripExt(leaf);
         if (!DISC_TAG.matcher(stem).find())
             return "";
         String stripped = DISC_TAG.matcher(stem).replaceAll(" ").replaceAll("\\s+", " ").trim();
@@ -123,38 +163,47 @@ final class Playlists {
         return stripped;
     }
 
-    /** Builds the UTF-8 .m3u file contents for an ordered list of discs. */
+    /** Builds the UTF-8 .m3u file contents for an ordered list of discs (allows safe single-level Folder/Disc.cue). */
     static String formatM3u(List<DiscRef> discs) {
         List<DiscRef> sorted = new ArrayList<>(discs);
         sorted.sort(Comparator.comparingInt((DiscRef d) -> d.discNum)
                 .thenComparing(d -> d.fileName, String.CASE_INSENSITIVE_ORDER));
         StringBuilder sb = new StringBuilder();
         for (DiscRef d : sorted) {
-            if (!d.fileName.contains("/") && !d.fileName.contains("\\")
-                    && !d.fileName.contains("\n") && !d.fileName.contains("\r")) {
-                sb.append(d.fileName).append('\n');
-            }
+            if (d.fileName == null || d.fileName.isEmpty() || d.fileName.contains("\\")
+                    || d.fileName.contains("..") || d.fileName.startsWith("/")
+                    || d.fileName.contains("\n") || d.fileName.contains("\r"))
+                continue;
+            int firstSlash = d.fileName.indexOf('/');
+            if (firstSlash >= 0 && d.fileName.indexOf('/', firstSlash + 1) >= 0)
+                continue; // Max 1 safe subfolder level (e.g., "Game (Disc 1)/Game (Disc 1).cue")
+            sb.append(d.fileName).append('\n');
         }
         return sb.toString();
     }
 
     /**
      * Automatically creates or updates a `.m3u` playlist in `tree` after saving `savedName`
+     * (either flat `Game (Disc 1).chd` or subfolder `Game (Disc 1)/Game (Disc 1).cue`)
      * when at least 2 sibling discs of the exact same game + region exist in that console directory.
-     * Returns the playlist filename if created/updated, or null if not applicable.
      */
     static String autoCreateIfMultiDisc(Context ctx, Uri tree, String system, String savedName) {
         if (ctx == null || tree == null || !SUPPORTED_SYSTEMS.contains(system))
             return null;
-        if (savedName == null || savedName.matches("(?s).*[\\\\/\\p{Cntrl}\\p{Cf}].*"))
+        if (savedName == null || savedName.matches("(?s).*[\\\\\\p{Cntrl}\\p{Cf}].*")
+                || savedName.contains("..") || savedName.startsWith("/"))
             return null;
-        String ext = Systems.ext(savedName);
+        int slash = savedName.indexOf('/');
+        if (slash >= 0 && savedName.indexOf('/', slash + 1) >= 0)
+            return null;
+        String leaf = slash >= 0 ? savedName.substring(slash + 1) : savedName;
+        String ext = Systems.ext(leaf);
         if (!DISC_IMAGE_EXTS.contains(ext) || "m3u".equals(ext))
             return null;
-        int discNum = discNumber(savedName);
-        if (discNum < 1)
+        int discOrd = discOrder(leaf);
+        if (discOrd < 1)
             return null;
-        String baseName = baseWithoutDisc(savedName);
+        String baseName = baseWithoutDisc(leaf);
         if (baseName.isEmpty() || !isSafePlaylistName(baseName + ".m3u"))
             return null;
         String targetKey = baseName.toLowerCase(Locale.ROOT);
@@ -171,8 +220,22 @@ final class Playlists {
                 String docId = cur.getString(0);
                 String name = cur.getString(1);
                 String mime = cur.getString(2);
-                if (docId == null || name == null || Document.MIME_TYPE_DIR.equals(mime))
+                if (docId == null || name == null || name.startsWith("."))
                     continue;
+                if (Document.MIME_TYPE_DIR.equals(mime)) {
+                    // Check DuoShop-extracted CUE/GDI disc subfolder matching the same game+region
+                    int dn = discOrder(name);
+                    if (dn >= 1 && baseWithoutDisc(name).toLowerCase(Locale.ROOT).equals(targetKey)) {
+                        String inner = findSoleSheetInDir(cr, tree, docId);
+                        if (inner != null) {
+                            String relPath = name + "/" + inner;
+                            DiscRef prev = bestByDisc.get(dn);
+                            if (prev == null || extPriority(inner) < extPriority(prev.fileName))
+                                bestByDisc.put(dn, new DiscRef(relPath, dn));
+                        }
+                    }
+                    continue;
+                }
                 String e = Systems.ext(name);
                 if ("m3u".equals(e) && OwnedRoms.stripExt(name).trim().equalsIgnoreCase(baseName)) {
                     existingM3u = buildDocumentUriUsingTree(tree, docId);
@@ -180,7 +243,7 @@ final class Playlists {
                 }
                 if (!DISC_IMAGE_EXTS.contains(e))
                     continue;
-                int dn = discNumber(name);
+                int dn = discOrder(name);
                 if (dn < 1)
                     continue;
                 String bn = baseWithoutDisc(name);
@@ -203,7 +266,32 @@ final class Playlists {
         }
     }
 
-    /** Finds loose multi-disc sets in a scanned OwnedRoms list that don't yet have a .m3u playlist. */
+    private static String findSoleSheetInDir(ContentResolver cr, Uri tree, String subDocId) {
+        String found = null;
+        try (Cursor sub = cr.query(buildChildDocumentsUriUsingTree(tree, subDocId),
+                new String[] {Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE},
+                null, null, null)) {
+            if (sub == null)
+                return null;
+            while (sub.moveToNext()) {
+                String n = sub.getString(0);
+                String m = sub.getString(1);
+                if (n == null || Document.MIME_TYPE_DIR.equals(m))
+                    continue;
+                String e = Systems.ext(n);
+                if ("cue".equals(e) || "gdi".equals(e)) {
+                    if (found != null)
+                        return null;
+                    found = n;
+                }
+            }
+        } catch (Exception ignored) {
+            return null;
+        }
+        return found;
+    }
+
+    /** Finds loose multi-disc sets in a scanned OwnedRoms list (including single-game CUE folders) without an .m3u yet. */
     static List<MultiDiscSet> findMissingSets(List<OwnedRoms.Entry> owned) {
         if (owned == null || owned.isEmpty())
             return Collections.emptyList();
@@ -212,7 +300,10 @@ final class Playlists {
         for (OwnedRoms.Entry e : owned) {
             if (!SUPPORTED_SYSTEMS.contains(e.system) || !e.canDelete())
                 continue;
-            String ext = Systems.ext(e.name);
+            String targetPath = e.isFolder ? e.innerSheetPath : e.name;
+            if (targetPath == null || targetPath.isEmpty())
+                continue;
+            String ext = Systems.ext(targetPath);
             if ("m3u".equals(ext)) {
                 existingM3u.add(e.system + "|" + e.consoleFolderId + "|"
                         + OwnedRoms.stripExt(e.name).trim().toLowerCase(Locale.ROOT));
@@ -220,10 +311,10 @@ final class Playlists {
             }
             if (!DISC_IMAGE_EXTS.contains(ext))
                 continue;
-            int dn = discNumber(e.name);
+            int dn = discOrder(targetPath);
             if (dn < 1)
                 continue;
-            String base = baseWithoutDisc(e.name);
+            String base = baseWithoutDisc(targetPath);
             if (base.isEmpty())
                 continue;
             String gKey = e.system + "|" + e.consoleFolderId + "|" + base.toLowerCase(Locale.ROOT);
@@ -237,16 +328,18 @@ final class Playlists {
             if (list.size() < 2)
                 continue;
             OwnedRoms.Entry first = list.get(0);
-            String base = baseWithoutDisc(first.name);
+            String firstPath = first.isFolder ? first.innerSheetPath : first.name;
+            String base = baseWithoutDisc(firstPath);
             if (!isSafePlaylistName(base + ".m3u"))
                 continue;
             Map<Integer, DiscRef> bestByDisc = new TreeMap<>();
             for (OwnedRoms.Entry e : list) {
-                int dn = discNumber(e.name);
+                String path = e.isFolder ? e.innerSheetPath : e.name;
+                int dn = discOrder(path);
                 if (dn >= 1) {
                     DiscRef prev = bestByDisc.get(dn);
-                    if (prev == null || extPriority(e.name) < extPriority(prev.fileName))
-                        bestByDisc.put(dn, new DiscRef(e.name, dn));
+                    if (prev == null || extPriority(path) < extPriority(prev.fileName))
+                        bestByDisc.put(dn, new DiscRef(path, dn));
                 }
             }
             if (bestByDisc.size() >= 2) {

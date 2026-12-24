@@ -61,7 +61,7 @@ final class Files {
         if (n < 2)
             return;
         String suffix = name.toLowerCase(Locale.ROOT);
-        boolean pe = bytes[0] == 'M' && bytes[1] == 'Z';
+        boolean pe = bytes[0] == 'M' && bytes[1] == 'Z' && !suffix.endsWith(".bin");
         boolean dex = n >= 4 && bytes[0] == 'd' && bytes[1] == 'e' && bytes[2] == 'x' && bytes[3] == '\n';
         String header = new String(bytes, 0, Math.min(n, 256), java.nio.charset.StandardCharsets.ISO_8859_1)
                                 .trim()
@@ -238,8 +238,11 @@ final class Files {
             if (c != null)
                 while (c.moveToNext())
                     if (root.equalsIgnoreCase(c.getString(0)) && !c.isNull(1)) {
-                        space(size, c.getLong(1));
-                        checked = true;
+                        long avail = c.getLong(1);
+                        if (avail >= 0L) {
+                            space(size, avail);
+                            checked = true;
+                        }
                     }
         } catch (SecurityException | IllegalArgumentException ignored) {
         }

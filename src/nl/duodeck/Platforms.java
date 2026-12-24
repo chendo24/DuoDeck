@@ -407,7 +407,7 @@ final class Platforms {
         }
         opts.add("Formaten en mapinfo\n" + (folderKnown ? policy(m.prefs, code)
                 : "Alleen metadata · nog geen bekende systeemmap."));
-        acts.add(() -> m.confirm(s.label,
+        acts.add(() -> m.confirm("Formaten · " + s.label,
                 "Systeemcode   " + code + "\nES-DE-map   " + folder(code) + "\n\n"
                         + (!folderKnown ? "Alleen metadata · nog geen bekende systeemmap voor downloads."
                                 : s.ext.isEmpty() ? "Alleen archiefopslag"

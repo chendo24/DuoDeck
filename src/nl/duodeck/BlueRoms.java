@@ -348,9 +348,10 @@ final class BlueRoms {
         return clean(value, 80);
     }
     static String panelAfter(String cleaned, String heading, int maxLen) {
-        int h = cleaned.indexOf(heading);
-        if (h < 0)
+        Matcher hm = Pattern.compile("(?is)<h[2-5][^>]*>\\s*" + Pattern.quote(heading) + "\\s*</h[2-5]>").matcher(cleaned);
+        if (!hm.find())
             return "";
+        int h = hm.end();
         int body = cleaned.indexOf("panel-body", h);
         if (body < 0 || body - h > 800)
             return "";

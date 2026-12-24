@@ -85,10 +85,11 @@ public final class Checks extends Instrumentation {
                         .putString("recentSearches", "[]")
                         .putString("genreFilter", "")
                         .putString("filter", "Alles");
-                if (FAKE.equals(new Vault(c).get(Vault.ACCOUNT))
-                        && sp.getString("map.GB", "").contains("DuoDeckTest")) {
-                    new Vault(c).remove(Vault.ACCOUNT);
-                    ed.remove("jobId").remove("local:GB flow");
+                if (sp.getString("map.GB", "").contains("DuoDeckTest")) {
+                    if (FAKE.equals(new Vault(c).get(Vault.ACCOUNT)))
+                        new Vault(c).remove(Vault.ACCOUNT);
+                    if (!new Vault(c).has(Vault.ACCOUNT))
+                        ed.remove("jobId").remove("local:GB flow");
                 }
                 ed.commit();
                 Transfer.recover(c);

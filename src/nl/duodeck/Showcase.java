@@ -74,20 +74,26 @@ final class Showcase {
     }
     static float drawChip(Canvas c, String label, float left, float cy, float h, int bg, int strokeCol,
             int textCol, Typeface face, boolean star) {
+        return drawChip(c, label, left, cy, h, Float.MAX_VALUE, bg, strokeCol, textCol, face, star);
+    }
+    static float drawChip(Canvas c, String label, float left, float cy, float h, float maxW, int bg, int strokeCol,
+            int textCol, Typeface face, boolean star) {
         android.text.TextPaint tp = new android.text.TextPaint(1);
         tp.setTypeface(face);
         float size = face == pixel ? h * .48f : h * .54f;
         tp.setTextSize(size);
         float tw = tp.measureText(label);
         float iconW = star ? h * .65f : 0;
-        float w = tw + h * .85f + iconW;
+        float measuredW = tw + h * .85f + iconW;
+        float w = maxW < measuredW ? Math.max(h, maxW) : measuredW;
+        float maxTextW = Math.max(6f, w - h * .85f - iconW);
         RectF r = new RectF(left, cy - h / 2, left + w, cy + h / 2);
         c.drawRoundRect(r, h / 2, h / 2, fill(bg));
         if (strokeCol != 0)
             stroke(c, r, h / 2, 1f, strokeCol);
         if (star)
             starIcon(c, left + h * .52f, cy, h * .28f, GOLD);
-        text(c, label, left + h * .42f + iconW + tw / 2, cy, size, tw + 2, textCol, face, true);
+        text(c, label, left + h * .42f + iconW + maxTextW / 2f, cy, size, maxTextW + 2f, textCol, face, true);
         return w;
     }
     static void draw(Canvas c, Main m, Game g, float w, float h, float t, boolean slim) {
@@ -161,7 +167,7 @@ final class Showcase {
                     : (tk == null);
             String phase = bg != null ? bg.phase : tk != null ? tk.phase : (m.job != null ? m.job.status : "Downloaden");
             String dlTitle = bg != null ? bg.entry.title : tk != null ? tk.displayLabel() : (m.job != null ? m.job.title : "Download");
-            int qn = DownloadQueue.size(m);
+            int qn = DownloadQueue.pendingCount(m, bg != null ? bg.entry.id : null);
             String pctStr = !indet ? " " + pct + "%" : "";
             String labelTxt = phase + pctStr + " · " + dlTitle + (qn > 0 ? " (+" + qn + ")" : "");
             float maxPill = Math.min(206f, rightEdge - 196f);
@@ -348,7 +354,8 @@ final class Showcase {
                 boolean loadingNow = m.pending > 0 || m.shiftPending || (m.browser.here() && m.browser.loading);
                 if (loadingNow) {
                     LoadingOverlay.drawGameParade(c, nx, ny - 6, Math.min(boxW * .66f, h * .46f));
-                    m.invalidateTop(true);
+                    if (Motion.enabled())
+                        m.invalidateTop(true);
                 } else {
                     shopLogo(c, nx, ny - 26, 56);
                     text(c, "DuoShop", nx, ny + 26, 24, boxW - 25, ink, display, true);
@@ -387,8 +394,8 @@ final class Showcase {
             android.text.TextPaint cp = new android.text.TextPaint(1);
             cp.setTypeface(black);
             cp.setTextSize(26f * .54f);
-            float chipW = cp.measureText(emptyChip) + 26f * .85f;
-            drawChip(c, emptyChip, x - chipW / 2f, cy, 26, button, border, ink, black, false);
+            float chipW = Math.min(width, cp.measureText(emptyChip) + 26f * .85f);
+            drawChip(c, emptyChip, x - chipW / 2f, cy, 26, width, button, border, ink, black, false);
             lines(c, emptyTitle, x, h * .445f, width, h * .25f, 38, 2, ink, display);
             lines(c, emptySub, x, h * .67f, width, 55, 16.5f, 2, soft, bold);
             return;
@@ -406,9 +413,13 @@ final class Showcase {
             ConsoleIcons.draw(c, g.system, plate.centerX(), plate.centerY(), 19f);
             chipStart += 30f;
         }
-        float badgeW = drawChip(c, sys, chipStart, cursorY, 25, a, 0, WHITE, black, false);
-        if (!from.isEmpty() && chipStart + badgeW + 10 < leftEdge + width - 56) {
-            drawChip(c, from, chipStart + badgeW + 8, cursorY, 23, surface, border, soft, bold, false);
+        float maxRowRight = leftEdge + width;
+        float badgeW = drawChip(c, sys, chipStart, cursorY, 25,
+                Math.max(48f, maxRowRight - chipStart), a, 0, WHITE, black, false);
+        float fromLeft = chipStart + badgeW + 8;
+        if (!from.isEmpty() && fromLeft + 46f <= maxRowRight) {
+            drawChip(c, from, fromLeft, cursorY, 23, maxRowRight - fromLeft,
+                    surface, border, soft, bold, false);
         }
         cursorY += 22;
 
@@ -448,22 +459,22 @@ final class Showcase {
         String extTag = !g.file.isEmpty() && g.file.contains(".")
                 ? Systems.ext(g.file).toUpperCase(Locale.ROOT) : "";
         float chipX = leftEdge;
-        if (!score.isEmpty()) {
-            chipX += drawChip(c, score, chipX, cursorY + 10, 23,
+        if (!score.isEmpty() && chipX + 40f <= maxRowRight) {
+            chipX += drawChip(c, score, chipX, cursorY + 10, 23, maxRowRight - chipX,
                     night ? 0xff3a2c12 : 0xfffef3c7,
                     night ? 0xffb45309 : GOLD,
                     night ? 0xfffcd34d : 0xff92400e, pixel, true) + 7;
         }
-        if (!sizeLabel.isEmpty()) {
-            chipX += drawChip(c, sizeLabel, chipX, cursorY + 10, 23,
+        if (!sizeLabel.isEmpty() && chipX + 46f <= maxRowRight) {
+            chipX += drawChip(c, sizeLabel, chipX, cursorY + 10, 23, maxRowRight - chipX,
                     button, border, ink, bold, false) + 7;
         }
-        if (!regionLabel.isEmpty() && chipX + 50 < leftEdge + width) {
-            chipX += drawChip(c, regionLabel, chipX, cursorY + 10, 23,
+        if (!regionLabel.isEmpty() && chipX + 46f <= maxRowRight) {
+            chipX += drawChip(c, regionLabel, chipX, cursorY + 10, 23, maxRowRight - chipX,
                     surface, border, soft, bold, false) + 7;
         }
-        if (!extTag.isEmpty() && extTag.length() <= 4 && chipX + 46 < leftEdge + width) {
-            chipX += drawChip(c, extTag, chipX, cursorY + 10, 23,
+        if (!extTag.isEmpty() && extTag.length() <= 4 && chipX + 40f <= maxRowRight) {
+            chipX += drawChip(c, extTag, chipX, cursorY + 10, 23, maxRowRight - chipX,
                     surface, border, soft, pixel, false) + 7;
         }
         if (!score.isEmpty() || !sizeLabel.isEmpty() || !regionLabel.isEmpty() || !extTag.isEmpty())
@@ -520,7 +531,7 @@ final class Showcase {
                         c.drawRect(sr.left, sr.top, sr.right, sr.top + sr.height() * .24f,
                                 gradient(0, sr.top, 0, sr.top + sr.height() * .24f, 0x22ffffff, 0x00ffffff));
                         c.restore();
-                        if (sAlpha < 255)
+                        if (sAlpha < 255 && Motion.enabled())
                             m.invalidateTop(true);
                     } else {
                         if (Media.loadingUrl(url))
@@ -682,6 +693,14 @@ final class Showcase {
                 m.store.info();
             else
                 m.open();
+            return true;
+        }
+        if (!hits.crumb.isEmpty() && hits.crumb.contains(ax, ay)) {
+            m.playSfx(SoundEngine.BACK);
+            if (m.current != null && m.current.isShowing())
+                m.current.cancel();
+            else
+                m.goHome();
             return true;
         }
         return false;

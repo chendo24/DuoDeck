@@ -411,6 +411,89 @@ final class Advanced {
         }
         t.ok(!pFile.exists() && !DirectDownloader.metaFile(pFile).exists(),
                 "DownloadQueue.clear deletes paused partial and .meta files cleanly");
+
+        // 6. 0.8.0.3 Bugrun regression suite: SSRF, RegionPref, Store matching, OwnedRoms, Playlists, DownloadQueue, Updates
+        t.ok(!Net.isPublicAddress(java.net.InetAddress.getByName("100.64.0.1"))
+                        && !Net.isPublicAddress(java.net.InetAddress.getByName("0.0.0.1"))
+                        && !Net.isPublicAddress(java.net.InetAddress.getByName("198.18.0.1"))
+                        && !Net.isPublicAddress(java.net.InetAddress.getByName("224.0.0.1"))
+                        && !Net.isPublicAddress(java.net.InetAddress.getByName("240.0.0.1"))
+                        && !Net.isPublicAddress(java.net.InetAddress.getByName("2001:db8::1"))
+                        && !Net.isPublicAddress(java.net.InetAddress.getByName("2002:0a00:0001::1"))
+                        && !Net.isPublicAddress(java.net.InetAddress.getByName("2001:0000:4136:e378::1"))
+                        && Net.isPublicAddress(java.net.InetAddress.getByName("1.1.1.1")),
+                "Net.isPublicAddress blocks CGNAT, 0/8, benchmark, multicast, reserved, 6to4, Teredo & doc IPv6");
+        t.ok(Net.containsSecret("https://x.example/?k=Ab%2531cD", "ab1cd")
+                        && !Net.containsSecret("https://x.example/100%25%20Super%20Mario.zip", "secret123")
+                        && !Net.containsSecret("https://x.example/?k=safe", "secret123"),
+                "Net.containsSecret catches multi-encoded case-insensitive secret leaks without rejecting literal %25");
+        String hexHash = HexRom.encodePathSpaces("https://s1.hexrom.com/rom/Game #1 [!] (USA).zip");
+        t.ok(hexHash.contains("%23") && hexHash.contains("%5B") && hexHash.contains("%5D")
+                        && Net.https(hexHash).getHost().equals("s1.hexrom.com"),
+                "HexRom.encodePathSpaces encodes '#' and bracket chars in ROM paths cleanly");
+        t.ok(RegionPref.rankFileName("https://s1.hexrom.com/rom/Super Mario World (Japan) (Rev 1).zip", RegionPref.AUTO)
+                        > RegionPref.rankFileName("https://s1.hexrom.com/rom/Super Mario World (USA).zip", RegionPref.AUTO),
+                "RegionPref.rankFileName never mistakes 'World' in game title for a World region tag");
+        Catalog.Game smwEur = new Catalog.Game("Super Mario World (Europe)", "SNES", "BlueRoms");
+        Catalog.Game wiiuEur = new Catalog.Game("Mario Kart 8 (Wii U) (Europe)", "WiiU", "BlueRoms");
+        Catalog.Game nlGame = new Catalog.Game("Professor Layton (NL)", "DS", "HexRom");
+        Catalog.Game usGame = new Catalog.Game("Metroid Fusion (US)", "GBA", "HexRom");
+        Catalog.Game worldGame = new Catalog.Game("Tetris (World)", "GB", "BlueRoms");
+        t.ok(!RegionPref.matchesGameFilter(smwEur, RegionPref.USA)
+                        && RegionPref.matchesGameFilter(smwEur, RegionPref.EUROPE)
+                        && !RegionPref.matchesGameFilter(wiiuEur, RegionPref.USA)
+                        && RegionPref.matchesGameFilter(wiiuEur, RegionPref.EUROPE)
+                        && RegionPref.matchesGameFilter(nlGame, RegionPref.EUROPE)
+                        && RegionPref.matchesGameFilter(usGame, RegionPref.USA)
+                        && RegionPref.matchesGameFilter(worldGame, RegionPref.JAPAN),
+                "RegionPref avoids title & (Wii U) false hits, handles (NL)/(US), and includes (World) for Japan");
+        t.ok(!Store.sameTitleMatch(new Catalog.Game("Grand Theft Auto", "PS1", ""),
+                                new Catalog.Game("Grand Theft Auto: San Andreas", "PS2", ""))
+                        && !Store.sameTitleMatch(new Catalog.Game("Super Mario World", "SNES", ""),
+                                new Catalog.Game("Super Mario World 2: Yoshi's Island", "SNES", ""))
+                        && Store.sameTitleMatch(new Catalog.Game("The Legend of Zelda: The Minish Cap", "GBA", ""),
+                                new Catalog.Game("Legend of Zelda, The - The Minish Cap (Europe)", "GBA", "")),
+                "Store.sameTitleMatch rejects subtitled spin-offs/sequels while matching genuine editions");
+        t.ok(OwnedRoms.isRomFile("Switch", "Turnip_Boy_Commits_Tax_Evasion.nsp")
+                        && OwnedRoms.isRomFile("PS2", "God of War.zso")
+                        && Systems.fits("PS2", "God of War.zso")
+                        && !OwnedRoms.isRomFile("Switch", "Game [Update 1.3.0].nsp")
+                        && !OwnedRoms.isRomFile("Switch", "Game (DLC Pack).nsp"),
+                "OwnedRoms keeps Turnip Boy and PS2 .zso while filtering Update/DLC variants");
+        t.ok(Playlists.discOrder("Game (Disc 1) (Side A).cue") < Playlists.discOrder("Game (Disc 1) (Side B).cue")
+                        && Playlists.discOrder("Game (Disc 1) (Side B).cue") < Playlists.discOrder("Game (Disc 2) (Side A).cue")
+                        && Playlists.formatM3u(Arrays.asList(
+                                        new Playlists.DiscRef("Sub/Disc 1.cue", 10),
+                                        new Playlists.DiscRef("Sub/Disc 2.cue", 20)))
+                                .equals("Sub/Disc 1.cue\nSub/Disc 2.cue\n")
+                        && Playlists.formatM3u(Collections.singletonList(
+                                        new Playlists.DiscRef("../escape.cue", 10))).isEmpty(),
+                "Playlists preserves multi-side disc ordering & safe subfolder CUE paths while rejecting traversal");
+        Catalog.Game magGame = new Catalog.Game("MagnetTest", "GBA", "BlueRoms");
+        magGame.link = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&tr=https://priv.tracker/passkey=TOPSECRET";
+        DownloadQueue.Entry magEntry = DownloadQueue.Entry.fromGame(
+                magGame, "MagnetTest", "GBA", "gba:mag", DownloadMethod.TORBOX, true, "");
+        DownloadQueue.Entry withRef = magEntry.withTorBoxRef(new Box.Ref(false, false, 777L));
+        DownloadQueue.Entry roundTrip = DownloadQueue.Entry.fromJson(withRef.toJson());
+        t.ok(!magEntry.link.contains("TOPSECRET") && magEntry.link.startsWith("magnet:?xt=urn:btih:0123456789abcdef")
+                        && "torbox_ref".equals(roundTrip.kind) && roundTrip.refId == 777L,
+                "DownloadQueue strips magnet trackers/passkeys and persists TorBox refs across resume");
+        try {
+            DownloadQueue.add(c, dq1);
+            DownloadQueue.add(c, dq2);
+            DownloadQueue.clearExcept(c, dq1.id);
+            t.ok(DownloadQueue.size(c) == 1 && dq1.id.equals(DownloadQueue.all(c).get(0).id),
+                    "DownloadQueue.clearExcept preserves active entry while clearing queued items");
+        } finally {
+            DownloadQueue.clear(c);
+        }
+        t.rejected("oversized release tag rejected",
+                () -> new Updates.Release(release(4, 77).put("tag_name", "v999999999999.0")));
+        t.ok(!anonRel.newer("999999999999.0") && !anonRel.newer("2147483648.0"),
+                "Updates.Release.newer handles oversized version numbers without NumberFormatException");
+        Catalog.Game pkY = new Catalog.Game("Pokemon Y", "3DS", "BlueRoms");
+        t.ok(Library.bestMatch("3DS", "Pokemon X (USA).3ds", Collections.singletonList(pkY)) == null,
+                "Library.bestMatch never cross-matches single-letter sequels (Pokemon X vs Pokemon Y)");
         t.ok(Arrays.equals(Updates.download(anonNet, null, anonRel), file) && anonFake.urls.size() == 6
                         && anonFake.bearers.get(0) == null && anonFake.bearers.get(4) == null
                         && anonFake.bearers.get(5) == null,

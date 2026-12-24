@@ -262,12 +262,22 @@ final class TorBoxSetup {
             launchInApp(m, SETTINGS_URL);
         });
 
-        m.authResume = checkClipboard;
+        Runnable resumeCheck = () -> field.postDelayed(checkClipboard, 220);
+        m.authResume = resumeCheck;
+        View decor = d.getWindow() != null ? d.getWindow().getDecorView() : null;
+        ViewTreeObserver.OnWindowFocusChangeListener focusCheck = hasFocus -> {
+            if (hasFocus)
+                field.post(checkClipboard);
+        };
+        if (decor != null && decor.getViewTreeObserver().isAlive())
+            decor.getViewTreeObserver().addOnWindowFocusChangeListener(focusCheck);
         field.post(checkClipboard);
 
         d.setOnDismissListener(x -> {
+            if (decor != null && decor.getViewTreeObserver().isAlive())
+                decor.getViewTreeObserver().removeOnWindowFocusChangeListener(focusCheck);
             field.setText("");
-            if (m.authResume == checkClipboard)
+            if (m.authResume == resumeCheck)
                 m.authResume = null;
             if (m.current == d) {
                 m.current = null;

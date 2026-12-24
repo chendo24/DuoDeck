@@ -149,10 +149,13 @@ final class Summary extends View {
         float total = badgeH + gap + title.getHeight() + (devH > 0 ? gap + devH : 0) + (chipsH > 0 ? gap + chipsH : 0);
         float y = Math.max(2, (safeH - total) / 2);
 
-        // Console pill + translucent source pill
-        float bw = Showcase.drawChip(c, sys, x, y + badgeH / 2, badgeH, systemColor(g.system), 0x44ffffff, WHITE, black, false);
-        if (!src.isEmpty() && bw + 72 < len)
-            Showcase.drawChip(c, src, x + bw + 6, y + badgeH / 2, badgeH - 1, 0x24ffffff, 0x44ffffff, 0xe6ffffff, bold, false);
+        // Console pill + translucent source pill (strictly bounded within hero text column)
+        float maxSysW = src.isEmpty() ? len : Math.max(len * .56f, len - 82f);
+        float bw = Showcase.drawChip(c, sys, x, y + badgeH / 2, badgeH, maxSysW, systemColor(g.system), 0x44ffffff, WHITE, black, false);
+        float srcLeft = x + bw + 6;
+        float srcMax = len - bw - 6;
+        if (!src.isEmpty() && srcMax >= 54f)
+            Showcase.drawChip(c, src, srcLeft, y + badgeH / 2, badgeH - 1, srcMax, 0x24ffffff, 0x44ffffff, 0xe6ffffff, bold, false);
         y += badgeH + gap;
 
         // Pixelify Sans bold white title

@@ -18,6 +18,11 @@ public final class DownloadService extends Service {
     private volatile boolean foregrounded;
     private volatile int lastStartId;
 
+    static boolean isForeground() {
+        DownloadService inst = instance;
+        return inst != null && inst.foregrounded;
+    }
+
     static boolean start(Context context) {
         Context app = context.getApplicationContext();
         try {
@@ -113,7 +118,15 @@ public final class DownloadService extends Service {
                 if (nm != null)
                     nm.notify(FG_ID, n);
             }
-        } catch (Exception ignored) {
+        } catch (Exception failedPromote) {
+            foregrounded = false;
+            if (instance == this)
+                instance = null;
+            try {
+                stopSelf(startId);
+            } catch (Exception ignored) {
+            }
+            return START_NOT_STICKY;
         }
         // If there is nothing running and no unpaused queued work left, shut down cleanly AFTER promoting to foreground!
         if (!BackgroundRunner.isRunning() && Transfer.current == null
@@ -165,7 +178,12 @@ public final class DownloadService extends Service {
     public void onTimeout(int startId, int fgsType) {
         // Android 15/16 6-hour dataSync FGS safeguard: halt active loop cleanly and stop unconditionally!
         foregrounded = false;
+        if (instance == this)
+            instance = null;
         BackgroundRunner.pauseForTimeout(getApplicationContext());
+        Transfer.Task tk = Transfer.current;
+        if (tk != null)
+            tk.cancel();
         try {
             stopForeground(STOP_FOREGROUND_REMOVE);
             NotificationManager nm = getSystemService(NotificationManager.class);
@@ -200,7 +218,7 @@ public final class DownloadService extends Service {
                 app, FG_ID, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         if (bg != null) {
-            int queued = DownloadQueue.unpausedSize(app);
+            int queued = DownloadQueue.unpausedSize(app, bg.entry.id);
             String title = bg.entry.title + "  ·  " + Systems.label(bg.entry.system);
             String summary = bg.summaryLine() + (queued > 0 ? "  ·  +" + queued + " in wachtrij" : "");
             String folder = Systems.path(Transfer.prefs(app), bg.entry.system);
