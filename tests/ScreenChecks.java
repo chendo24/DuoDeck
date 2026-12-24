@@ -135,11 +135,20 @@ final class ScreenChecks {
         t.awaitUi(() -> m.store != null && m.store.visible() && focused(0), "tap opens game page");
         t.runOnMainSync(() -> {
             SoloPage page = SoloPage.get(m.current);
+            // an open notebook: the pop-up page beside the actions, on a phone held upright above them
+            boolean beside = page != null && page.getWidth() > page.getHeight();
             t.ok(page != null && page.summary != null && page.summary.isShown()
-                            && page.list.getTop() >= page.summary.getBottom()
                             && page.getWidth() == m.primary.getWidth() && page.getHeight() == m.primary.getHeight()
-                            && page.list.getWidth() > .73f * page.getWidth(),
-                    "dedicated game heading with native actions below on the same page");
+                            && (beside ? page.list.getLeft() >= page.summary.getRight()
+                                                    && page.list.getWidth() > .5f * page.getWidth()
+                                       : page.list.getTop() >= page.summary.getBottom()
+                                                    && page.list.getWidth() > .73f * page.getWidth()),
+                    "pop-up page of the game with its native actions beside or below it");
+            Podium shelfPage = m.primary.podium;
+            t.ok(shelfPage == null || shelfPage.getWidth() == page.summary.getWidth()
+                            && shelfPage.getHeight() == page.summary.getHeight()
+                            && shelfPage.getLeft() == page.summary.getLeft() && shelfPage.getTop() == page.summary.getTop(),
+                    "opening a game keeps its pop-up page in the same place");
             t.ok(m.currentGame.key().equals(key) && m.job == null, "opening a tile creates no download");
         });
         press(KeyEvent.KEYCODE_BUTTON_B);
