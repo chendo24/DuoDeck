@@ -19,7 +19,7 @@ final class Store {
     final Game base;
     Game selected, edition, cacheHit;
     AlertDialog dialog;
-    int pending, request, alternatives = -1, favIndex = -1, lastDuoSlot = 0;
+    int pending, request, alternatives = -1, favIndex = -1, infoIndex = -1, lastDuoSlot = 0;
     boolean tried, chosen, blueLoading, sourceSearched;
     String issue = "", cache = "";
     Store(Main m, Group group) {
@@ -610,6 +610,9 @@ final class Store {
         if (!visible())
             return;
         if (alternatives == -1 && chosen && !platformBlocked() && offers.size() > 1) {
+            // the new row comes in above the others, so the cursor moves down with its own row
+            if (m.nav.page != null && m.nav.page.row > 0)
+                m.nav.page.row++;
             show();
             return;
         }
@@ -630,8 +633,11 @@ final class Store {
                 base.notifyDataSetChanged();
         }
         SoloPage page = SoloPage.get(dialog);
-        if (page != null && page.detail != null)
+        if (page != null && page.detail != null) {
             page.detail.bind();
+            // the ruler and the button at the foot stay in sight while the rows are scrolled away
+            page.bind();
+        }
         if (m.second != null && m.second.getChildAt(0) instanceof Remote)
             ((Remote) m.second.getChildAt(0)).focus();
         Media.redraw(m);
@@ -677,6 +683,7 @@ final class Store {
         action(button() + "\n" + message(), this::primary);
         alternatives = -1;
         favIndex = -1;
+        infoIndex = -1;
         boolean pureTouchStore = !m.dual() && !m.controls.pad;
         if (chosen && !platformBlocked() && offers.size() > 1) {
             alternatives = labels.size();
@@ -685,7 +692,13 @@ final class Store {
         if (!pureTouchStore) {
             favIndex = labels.size();
             action(favoriteLabel(), this::toggleFavorite);
-            action("Bestand, map & opties\n" + Systems.path(m.prefs, base.system) + " · ZIP", this::info);
+            action("Bestand, map & opties\n" + Systems.path(m.prefs, base.system)
+                    + (Systems.keep(m.prefs, base.system) ? " · ZIP bewaren" : " · ZIP uitpakken"), this::info);
+            // the page under the hinge has a button for this; everywhere else the cursor needs a row
+            if (!m.dual() || m.swapped) {
+                infoIndex = labels.size();
+                action("Spelinfo\nBekijk details, bestanden en regio.", this::infoDetails);
+            }
         }
         dialog = m.choices(Scene.displayTitle(edition), edition, labels, Collections.emptySet(),
                 i -> actions.get(i).run(), this::show);
@@ -698,6 +711,10 @@ final class Store {
                 m.nav.selected(storePage, idx, i -> actions.get(i).run());
             });
         }
+    }
+    /** False when a controller came or went: the open page then has rows it no longer needs, or misses them. */
+    boolean passend() {
+        return favIndex >= 0 == (m.dual() || m.controls.pad);
     }
     void versions() {
         m.store = this;

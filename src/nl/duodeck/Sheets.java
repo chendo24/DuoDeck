@@ -42,7 +42,7 @@ final class Sheets {
         if (k.startsWith("duoshop ")) return "download";
         if (k.startsWith("koppelcode")) return "link";
         if (k.startsWith("platform uitschakelen") || k.startsWith("platform inschakelen")) return "screen";
-        if (k.startsWith("formaten en mapinfo")) return "info";
+        if (k.startsWith("formaten en mapinfo") || k.startsWith("volledige spelgegevens")) return "info";
         if (k.startsWith("bibliotheek") || k.startsWith("toon mijn bestanden")) return "library";
         if (k.startsWith("zip")) return "box";
         if (k.startsWith("hoe werken")) return "vraag";

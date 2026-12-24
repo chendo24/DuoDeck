@@ -245,7 +245,7 @@ final class Zijblad extends View {
     }
     /** Picture for a row; a few rows deserve a clearer one than their words suggest. */
     static String symbool(String actie) {
-        return actie.startsWith("Volledige spelgegevens") || actie.startsWith("Formaten en mapinfo") ? "info"
+        return actie.startsWith("Volledige spelgegevens") || actie.equals("Spelinfo") || actie.startsWith("Formaten en mapinfo") ? "info"
                 : actie.startsWith("Meer spellen laden") ? "refresh" : actie.startsWith("Blader per systeem") ? "pad"
                 : actie.equals("Bronnen") ? "link" : actie.startsWith("Bronnen verversen") || actie.startsWith("Updates") ? "refresh"
                 : actie.startsWith("Versies") ? "list" : Sheets.symbol(actie);

@@ -685,8 +685,10 @@ final class Remote extends FrameLayout {
             return 2;
         if (m.store.favIndex == listRow)
             return 1;
+        if (m.store.infoIndex == listRow)
+            return 2;
         int total = m.store.labels.size();
-        if (listRow == total - 1)
+        if (listRow == (m.store.infoIndex > 0 ? m.store.infoIndex : total) - 1)
             return 3;
         return 1;
     }
@@ -701,7 +703,7 @@ final class Remote extends FrameLayout {
         if (slot == 2)
             return m.store.alternatives >= 0 ? m.store.alternatives : 0;
         if (slot == 3)
-            return total - 1;
+            return m.store.infoIndex > 0 ? m.store.infoIndex - 1 : total - 1;
         return 0;
     }
 
@@ -765,6 +767,8 @@ final class Remote extends FrameLayout {
             storeBody.addView(werkblad, new LinearLayout.LayoutParams(-1, 0, 1));
         }
         werkblad.zet(storeSlot, buttonFocus < 0);
+        if (mediaPill instanceof Spelblad.Fotoknop)
+            ((Spelblad.Fotoknop) mediaPill).bij();
     }
 
     // -------------------------------------------------------------------------
