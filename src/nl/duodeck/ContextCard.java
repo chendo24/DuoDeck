@@ -291,7 +291,8 @@ final class ContextCard extends View {
             detail = hint;
             hint = "";
         } else if (detail.isEmpty())
-            detail = list == null ? "Je antwoord geef je op het andere scherm." : "Maak je keuze op het bedieningsscherm.";
+            detail = list == null ? lezen(m.current) ? "Lees het bericht op het andere scherm."
+                                                      : "Je antwoord geef je op het andere scherm." : "Maak je keuze op het bedieningsscherm.";
         if (hint.equals(detail) || title.startsWith("Geluid"))
             hint = "";
         if (Inktdoos.open(m)) {
@@ -315,6 +316,14 @@ final class ContextCard extends View {
         teken(c, w, h, title, heading, regel(detail), regel(hint), staat, glyph, labels);
     }
     /** One running line: rows keep their words apart with hard spaces, which would break in odd places here. */
+    /** True for a window with one button: there is nothing to answer, only something to read. */
+    private static boolean lezen(android.app.AlertDialog d) {
+        int n = 0;
+        for (int id = -3; id < 0 && d != null; id++)
+            if (d.getButton(id) != null && d.getButton(id).getVisibility() == VISIBLE && d.getButton(id).length() > 0)
+                n++;
+        return n == 1;
+    }
     private static String regel(String s) {
         return s.replace("\n", " · ").replace('\u00a0', ' ').replaceAll(" {2,}", " ").replace("· ·", "·").trim();
     }

@@ -511,7 +511,7 @@ final class Sheets {
             message.setTextSize(17);
             message.setTextColor(ink);
             message.setLineSpacing(dp(3), 1);
-            message.setPadding(margin, dp(10), margin, dp(14));
+            message.setPadding(margin, dp(2), margin, dp(12));
             ViewParent mp = message.getParent();
             while (mp instanceof View && !(mp instanceof ScrollView))
                 mp = mp.getParent();
@@ -524,10 +524,11 @@ final class Sheets {
                     msgScroll.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
                     msgScroll.requestLayout();
                 }
+                int maxTekst = ruim ? Math.min(maxBodyH, frame.height() - dp(196)) : maxBodyH;
                 msgScroll.post(() -> {
-                    if (d.isShowing() && msgScroll.getMeasuredHeight() > maxBodyH
+                    if (d.isShowing() && msgScroll.getMeasuredHeight() > maxTekst
                             && msgScroll.getLayoutParams() != null) {
-                        msgScroll.getLayoutParams().height = maxBodyH;
+                        msgScroll.getLayoutParams().height = maxTekst;
                         msgScroll.requestLayout();
                     }
                 });
@@ -671,7 +672,9 @@ final class Sheets {
         View decor = w.getDecorView();
         Rect frame = m.getWindowManager().getCurrentWindowMetrics().getBounds();
         boolean lijst = d.getListView() != null, vol = !lijst && (boven || bladzijde(title(d))), schrift = lijst && m.dual() && !boven;
-        int stand = (boven ? 1 : 0) + (vol ? 2 : 0) + (schrift ? 4 : 0) + frame.width() * 8;
+        // with the screens swapped the shelf makes room for a question, so the note gets a sheet of its own
+        boolean opVel = !lijst && !vol && m.dual() && !boven;
+        int stand = (boven ? 1 : 0) + (vol ? 2 : 0) + (schrift ? 4 : 0) + (opVel ? 8 : 0) + frame.width() * 16;
         ViewGroup inhoud = d.findViewById(android.R.id.content);
         View kaart = inhoud == null ? null : inhoud.getChildAt(0);
         if (bladVan == d && bladStand == stand || kaart == null || kaart instanceof SoloPage)
@@ -731,7 +734,7 @@ final class Sheets {
                 if (message != null && message.getVisibility() == View.VISIBLE)
                     message.setPadding(dp(18), dp(12), dp(18), dp(16));
                 else
-                    midden.setPadding(dp(2), dp(veld != null && !m.currentTitle.contains("TorBox") ? 20 : 8), dp(6), dp(veld != null && !m.currentTitle.contains("TorBox") ? 22 : 8));
+                    midden.setPadding(dp(2), dp(veld != null && !m.currentTitle.contains("TorBox") ? 20 : 15), dp(6), dp(veld != null && !m.currentTitle.contains("TorBox") ? 22 : 8));
             }
         } else if (schrift) {
             w.setBackgroundDrawable(new Schrift.Vel());
@@ -739,6 +742,15 @@ final class Sheets {
             w.setDimAmount(0);
             fp.height = -1;
             fp.setMargins(Math.round(Papier.korrel * 11), dp(4), dp(4), dp(4));
+        } else if (opVel) {
+            w.setBackgroundDrawable(new Schrift.Vel());
+            w.setLayout(-1, -1);
+            w.setDimAmount(0);
+            fp.width = Math.min(dp(504), frame.width() - dp(64));
+            // a field stays high on the sheet, clear of the keyboard of Android
+            fp.gravity = (veld != null ? Gravity.TOP : Gravity.CENTER_VERTICAL) | Gravity.CENTER_HORIZONTAL;
+            fp.topMargin = veld != null ? dp(10) : 0;
+            kaart.setBackground(new Schrift.Briefje(density));
         } else if (!lijst)
             w.setLayout(Math.min(dp(504), frame.width() - dp(32)), WindowManager.LayoutParams.WRAP_CONTENT);
         kaart.setLayoutParams(fp);
@@ -759,7 +771,7 @@ final class Sheets {
     }
     /** True while this window is a page of its own, so nothing behind it needs to be dimmed. */
     boolean pagina(AlertDialog d) {
-        return bladVan == d && (bladStand & 6) != 0;
+        return bladVan == d && (bladStand & 14) != 0;
     }
     private static void toon(View v, String tag, boolean aan) {
         if (tag.equals(v.getTag()))

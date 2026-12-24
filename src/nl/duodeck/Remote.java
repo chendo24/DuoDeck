@@ -417,12 +417,12 @@ final class Remote extends FrameLayout {
 
                     h.root.setAlpha(isEnabled(i) ? 1f : .6f);
                     h.root.setMinimumHeight(cell);
-                    int vPad = Math.max(dp(compactRow ? 1 : 3), Math.min(dp(8), (cell - dp(compactRow ? 38 : 42)) / 2));
+                    int vPad = Math.max(dp(compactRow ? 1 : 3), Math.min(dp(8), (cell - dp(compactRow ? 38 : cell >= dp(58) ? 50 : 42)) / 2));
                     h.root.setPadding(dp(12), vPad, dp(10), vPad);
                     h.root.setBackground(Papier.rij(hot));
 
                     boolean ruim = cell >= dp(72), rustig = cell >= dp(58);
-                    int iconSz = dp(compactRow ? 32 : ruim ? 52 : rustig ? 44 : 38);
+                    int iconSz = dp(compactRow ? 32 : ruim ? 52 : rustig ? 42 : 38);
                     ViewGroup.LayoutParams glp = h.glyph.getLayoutParams();
                     if (glp.width != iconSz) {
                         glp.width = iconSz;
