@@ -36,6 +36,8 @@ final class Library {
         String title;
         Game resolved;
         String sourceLabel;
+        /** The size in words; a thousand of these take too long to make with every tap. */
+        final String maat;
 
         Item(OwnedRoms.Entry rom, String title, Game resolved, String sourceLabel) {
             this.rom = rom;
@@ -43,6 +45,7 @@ final class Library {
             this.title = title;
             this.resolved = resolved;
             this.sourceLabel = sourceLabel == null ? "" : sourceLabel;
+            maat = maat(rom.size);
         }
     }
 
@@ -414,7 +417,7 @@ final class Library {
     }
     private Game resolveGame(OwnedRoms.Entry rom, Map<String, Game> winkel, Map<String, Game> kopie,
             Map<String, JSONObject> historyMeta, JSONObject diskMeta) {
-        String k = OwnedRoms.key(rom.system, rom.name);
+        String k = rom.sleutel();
         // 1. Live store rows / feeds / offline cache (richest live object)
         Game live = k.isEmpty() ? null : winkel.get(k);
         if (live != null)
@@ -472,6 +475,9 @@ final class Library {
             allItems.add(new Item(rom, title, resolved, src));
             totalBytes += rom.size;
         }
+        // only new files can bring new sets of discs; opening a row or sorting cannot
+        missingPlaylists.clear();
+        missingPlaylists.addAll(Playlists.findMissingSets(scanned));
         availableSystems.addAll(sysSet);
         if (!"Alles".equals(systemFilter) && !sysSet.contains(systemFilter))
             systemFilter = "Alles";
@@ -703,7 +709,9 @@ final class Library {
             List<OwnedRoms.Entry> fresh = OwnedRoms.scanAll(app, Transfer.prefs(app));
             Map<String, OwnedRoms.Entry> idx = new HashMap<>(fresh.size() * 2);
             for (OwnedRoms.Entry e : fresh) {
-                String k = OwnedRoms.key(e.system, e.name);
+                // here, in the background; the list on the screen then finds them ready
+                e.displayTitle();
+                String k = e.sleutel();
                 if (!k.isEmpty())
                     idx.put(k, e);
             }
@@ -740,12 +748,6 @@ final class Library {
             prevActionId = cur.actionId;
         }
         rows.clear();
-        missingPlaylists.clear();
-        List<OwnedRoms.Entry> rawEntries = new ArrayList<>(allItems.size());
-        for (Item it : allItems)
-            rawEntries.add(it.rom);
-        missingPlaylists.addAll(Playlists.findMissingSets(rawEntries));
-
         List<Item> shown = new ArrayList<>(allItems.size());
         long shownBytes = 0L;
         for (Item it : allItems) {
@@ -800,7 +802,7 @@ final class Library {
             if (it.rom.size > 0) {
                 if (sub.length() > 0)
                     sub.append("  ·  ");
-                sub.append(Main.size(it.rom.size).replaceFirst("^[\\s·]+", ""));
+                sub.append(it.maat);
             }
             if (!it.rom.folder.isEmpty()) {
                 if (sub.length() > 0)
@@ -1544,7 +1546,7 @@ final class Library {
             Showcase.backdrop(c, null, w, h, false);
             long straks = overzicht(c, new RectF(Showcase.KANT, 46, w - 14, h - 14), rowIdx, true);
             if (straks > 0 && host != null && Motion.enabled())
-                Motion.straks(host, straks);
+                Motion.stap(host, straks);
         } else {
             vulBlad(it, true);
             blad.teken(c, m, new RectF(0, 0, w, h), host, true, hits);

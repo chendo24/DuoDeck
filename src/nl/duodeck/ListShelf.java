@@ -319,8 +319,10 @@ final class ListShelf extends ListView {
                 card.inset(-2, -2);
                 Papier.kniplijn(c, card, Papier.inkt, 0);
             }
-            if (Motion.enabled() && (Media.alpha(g) < 255 || Media.loading(g)))
+            if (Motion.enabled() && Media.alpha(g) < 255)
                 postInvalidateOnAnimation();
+            else if (Media.loading(g) && !host.stil())
+                Motion.straks(this, 60);
         }
         @Override
         protected void dispatchSetPressed(boolean pressed) {

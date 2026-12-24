@@ -336,11 +336,15 @@ final class TouchShelf extends GridView {
             Group group = data.get(position);
             Game g = group.first();
             c.scale(host.scale, host.scale);
+            host.needsFrame = false;
             layout.card(c, g, getWidth() / host.scale, getHeight() / host.scale,
                     m.controls.keys && m.focus < 0 && m.topFocus < 0 && m.index == position,
                     group.available());
-            if (Motion.enabled() && (Media.alpha(g) < 255 || Media.loading(g)))
+            // needsFrame: this tile still waits for its turn to make a cover of its own
+            if (Motion.enabled() && (host.needsFrame || Media.alpha(g) < 255))
                 postInvalidateOnAnimation();
+            else if (Media.loading(g) && !host.stil())
+                Motion.straks(this, 60);
         }
         @Override
         protected void dispatchSetPressed(boolean pressed) {

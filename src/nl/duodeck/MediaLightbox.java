@@ -190,6 +190,9 @@ final class MediaLightbox {
                 active = null;
             tafel.wis();
             Remote.fotos(m);
+            // the shelf lay still under the pictures
+            if (Main.live == m && m.primary != null)
+                m.primary.invalidate();
         });
 
         active = this;

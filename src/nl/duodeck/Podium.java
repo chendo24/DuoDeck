@@ -24,22 +24,19 @@ final class Podium extends View {
     private SoloPage blad() {
         return m.current == null || !m.current.isShowing() ? null : SoloPage.get(m.current);
     }
-    private boolean bedekt() {
-        return blad() != null || m.gameInfoMgr != null && m.gameInfoMgr.soloFullScreenMounted && m.gameInfoMgr.visible();
-    }
     /**
      * Under a page nothing has to move here. What was drawn last stays, so nothing flashes while that page
      * opens; closing it draws the shelf again.
      */
     @Override
     public void invalidate() {
-        if (m == null || !bedekt())
+        if (m == null || !m.bedekt())
             super.invalidate();
     }
     /** The pop-up page is shared: as long as another page shows it, this one never asks for a game of its own. */
     private Catalog.Game spel() {
         SoloPage p = blad();
-        Catalog.Game g = p != null && p.summary != null ? p.summary.game() : p == null && bedekt() ? m.gameInfoMgr.game() : null;
+        Catalog.Game g = p != null && p.summary != null ? p.summary.game() : p == null && m.bedekt() && m.gameInfoMgr != null && m.gameInfoMgr.visible() ? m.gameInfoMgr.game() : null;
         return g != null ? g : m.game();
     }
     @Override

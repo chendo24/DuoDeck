@@ -75,7 +75,7 @@ final class DeckView extends FrameLayout {
     /** Redraws this page only, later. The pop-up page beside it keeps its own time. */
     void straks(int ms) {
         long nu = SystemClock.uptimeMillis(), wanneer = nu + ms;
-        if (!Motion.enabled() || tikOm > nu && tikOm <= wanneer)
+        if (!Motion.enabled() || tikOm > nu && tikOm <= wanneer || m.bedekt())
             return;
         removeCallbacks(tik);
         tikOm = wanneer;
@@ -83,13 +83,16 @@ final class DeckView extends FrameLayout {
     }
     @Override
     public void invalidate() {
+        if (m != null && m.bedekt())
+            return;
         super.invalidate();
         if (podium != null)
             podium.invalidate();
     }
-    /** Nobody has touched anything for a while: the paper may lie still. */
+    /** Nobody has touched anything for a while, or a window has the attention: the paper may lie still. */
     boolean stil() {
-        return !Motion.enabled() || SystemClock.uptimeMillis() - m.laatsteInvoer > 25000;
+        return !Motion.enabled() || SystemClock.uptimeMillis() - m.laatsteInvoer > 25000
+                || m.current != null && m.current.isShowing();
     }
     /** The cutting line around the one thing that is chosen; it walks at the pace of a pixel picture. */
     void kniplijn(Canvas c, RectF r, int kleur) {
@@ -296,10 +299,11 @@ final class DeckView extends FrameLayout {
             invalidate();
             return;
         }
-        Media.load(m, m.game());
+        // the last one asked for comes first: the chosen game, and after it the shelf from the top
         if (grid())
-            for (int i = first; i < Math.min(first + per(), m.rows.size()); i++)
+            for (int i = Math.min(first + per(), m.rows.size()) - 1; i >= first; i--)
                 Media.load(m, m.rows.get(i).first());
+        Media.load(m, m.game());
         for (int i = 0; i < getChildCount(); i++) {
             View v = getChildAt(i);
             if (v.getTag() instanceof Integer)
@@ -589,7 +593,8 @@ final class DeckView extends FrameLayout {
             c.scale(s, s);
             float w = oldW / s, h = oldH / s;
             Showcase.draw(c, m, m.game(), w, h, 1, slim, topHits);
-            if (m.game() != null && (Media.alpha(m.game()) < 255 || Media.loading(m.game())))
+            // a cover that is still on its way asks for a picture itself once it is there
+            if (m.game() != null && Media.alpha(m.game()) < 255)
                 needsFrame = true;
         } else {
             c.scale(scale, scale);
@@ -600,7 +605,7 @@ final class DeckView extends FrameLayout {
                 blad.teken(c);
         }
         c.restore();
-        if (needsFrame && Motion.enabled()) {
+        if (needsFrame && Motion.enabled() && !m.bedekt()) {
             if (mode == 1)
                 postInvalidateOnAnimation();
             else {

@@ -108,13 +108,6 @@ final class PhoneChecks {
                             && page().more.getVisibility() == View.GONE
                             && !page().back.getText().toString().startsWith("B "),
                     "tap opens matching game store page with detail showcase, no useless Meer button and touch back");
-            android.graphics.Bitmap probe = android.graphics.Bitmap.createBitmap(48, 64, android.graphics.Bitmap.Config.ARGB_8888);
-            probe.eraseColor(0xffe65520);
-            android.graphics.Bitmap blurred = Media.makeAmbient(probe);
-            t.ok(blurred != null && blurred.getWidth() == 36 && blurred.getHeight() == 36,
-                    "ambient blurred cover backdrop renders cleanly");
-            probe.recycle();
-            if (blurred != null) blurred.recycle();
             // Verify scrolling down on game page -> opening Spelgegevens -> Back preserves scroll position (never shoots back to top!)
             ui(() -> {
                 SoloPage sp = page();

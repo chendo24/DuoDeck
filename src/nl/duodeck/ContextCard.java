@@ -139,7 +139,7 @@ final class ContextCard extends View {
             Media.load(m, game);
             Showcase.backdrop(c, game, w, h, false);
             Showcase.draw(c, m, game, w, h, 1, false, hits);
-            if (Motion.enabled() && (Media.alpha(game) < 255 || Media.loading(game)))
+            if (Motion.enabled() && Media.alpha(game) < 255)
                 postInvalidateOnAnimation();
             return;
         }

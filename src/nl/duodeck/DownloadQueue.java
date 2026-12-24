@@ -252,9 +252,17 @@ final class DownloadQueue {
         }
     }
 
+    private static String geteld = "[]";
+    private static int aantal;
+    /** Asked for with every picture while a download runs, so it only counts again when the list has changed. */
     static int size(Context app) {
         synchronized (LOCK) {
-            return loadLocked(app).size();
+            String ruw = prefs(app).getString(PREF_KEY, "[]");
+            if (!geteld.equals(ruw)) {
+                aantal = loadLocked(app).size();
+                geteld = ruw;
+            }
+            return aantal;
         }
     }
 

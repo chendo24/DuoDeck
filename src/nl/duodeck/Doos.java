@@ -16,6 +16,10 @@ final class Doos {
                     return b.getAllocationByteCount();
                 }
             };
+    /** Nobody sees the boxes now; they are drawn again when they are needed. */
+    static void ruimOp() {
+        platen.evictAll();
+    }
     /** Depth of the box as part of its height. */
     static float diepte(String systeem) {
         switch (systeem) {
@@ -87,7 +91,9 @@ final class Doos {
             float draai, float kantel, float alpha, boolean schaduw) {
         if (alpha <= .01f || maxW < 2 || maxH < 2)
             return;
-        Bitmap voor = hoes != null ? hoes : hoes(g);
+        // in a list nobody can read the title on the box, so there one box per console will do
+        boolean klein = hoes == null && maxW < 60;
+        Bitmap voor = hoes != null ? hoes : hoes(g, !klein, false);
         float[] wh = maat(voor, maxW, maxH);
         float w = wh[0], h = wh[1], diep = Math.max(h, w) * diepte(g == null ? "" : g.system), ver = h * 3.4f;
         double ry = Math.toRadians(draai), rx = Math.toRadians(kantel);
@@ -107,7 +113,7 @@ final class Doos {
             float vlak = (q[2] - q[0]) * (q[5] - q[1]) - (q[3] - q[1]) * (q[4] - q[0]);
             if (vlak <= .5f)
                 continue;
-            Bitmap plaat = i == 0 ? voor : i == 1 ? achter(g, w / h) : i <= 3 ? rug(g, i == 2, h / diep) : null;
+            Bitmap plaat = i == 0 ? voor : i == 1 ? achter(g, w / h) : i == 2 ? rug(g, h / diep, !klein) : null;
             Path rand = new Path();
             rand.moveTo(q[0], q[1]);
             rand.lineTo(q[2], q[3]);
@@ -198,8 +204,8 @@ final class Doos {
         return k != 0 ? k : Scene.mix(Kleuren.van(g).basis, 0xff10142a, .12f);
     }
     /** Spine with the title from top to bottom. */
-    private static Bitmap rug(Catalog.Game g, boolean links, float lang) {
-        String id = "rug" + links + (g == null ? "" : Media.key(g) + (Media.get(g) != null));
+    private static Bitmap rug(Catalog.Game g, float lang, boolean metNaam) {
+        String id = "rug" + (g == null ? "" : metNaam ? Media.key(g) + (Media.get(g) != null) : "|" + g.system);
         Bitmap b = platen.get(id);
         if (b != null)
             return b;
@@ -209,22 +215,24 @@ final class Doos {
         Kleuren k = Kleuren.van(g);
         int kast = zijkleur(g), vel = Scene.mix(k.basis, 0xff10142a, .18f);
         c.drawColor(kast);
-        if (links && g != null) {
+        if (g != null) {
             RectF in = kunststof(g.system) != 0 ? new RectF(6, h * .02f, w - 6, h * .98f) : new RectF(0, 0, w, h);
             c.drawRect(in, Scene.fill(vel));
             c.drawRect(in.left, in.top, in.right, in.top + w * 1.1f, Scene.fill(Scene.systemColor(g.system)));
             Papier.console(c, g.system, w / 2f, in.top + w * .55f, w * .72f);
-            TextPaint t = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-            t.setTypeface(Scene.display);
-            t.setTextSize(w * .62f);
-            t.setColor(Papier.op(vel));
-            float ruimte = in.bottom - in.top - w * 1.7f;
-            String s = TextUtils.ellipsize(Scene.displayTitle(g), t, Math.max(10, ruimte), TextUtils.TruncateAt.END).toString();
-            c.save();
-            c.translate(w / 2f, in.top + w * 1.45f);
-            c.rotate(90);
-            c.drawText(s, 0, -(t.ascent() + t.descent()) / 2, t);
-            c.restore();
+            if (metNaam) {
+                TextPaint t = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+                t.setTypeface(Scene.display);
+                t.setTextSize(w * .62f);
+                t.setColor(Papier.op(vel));
+                float ruimte = in.bottom - in.top - w * 1.7f;
+                String s = TextUtils.ellipsize(Scene.displayTitle(g), t, Math.max(10, ruimte), TextUtils.TruncateAt.END).toString();
+                c.save();
+                c.translate(w / 2f, in.top + w * 1.45f);
+                c.rotate(90);
+                c.drawText(s, 0, -(t.ascent() + t.descent()) / 2, t);
+                c.restore();
+            }
         }
         platen.put(id, b);
         return b;

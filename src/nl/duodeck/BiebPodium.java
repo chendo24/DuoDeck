@@ -189,7 +189,7 @@ final class BiebPodium extends View {
             c.drawRect(0, h - px, w, h, Scene.fill(Papier.rand));
         c.restore();
         if (straks > 0 && Motion.enabled())
-            Motion.straks(this, straks);
+            Motion.stap(this, straks);
     }
     @Override
     public boolean onTouchEvent(MotionEvent e) {

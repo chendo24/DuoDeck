@@ -198,10 +198,19 @@ final class OwnedRoms {
             return name + Main.size(size);
         }
 
+        private String titel, sleutel;
         String displayTitle() {
-            String stem = stripExt(name).replace('_', ' ').trim();
-            String cleaned = TRAILING_TAGS.matcher(Guide.title(stem)).replaceFirst("").trim();
-            return cleaned.isEmpty() ? stem : cleaned;
+            if (titel == null) {
+                String stem = stripExt(name).replace('_', ' ').trim();
+                String cleaned = TRAILING_TAGS.matcher(Guide.title(stem)).replaceFirst("").trim();
+                titel = cleaned.isEmpty() ? stem : cleaned;
+            }
+            return titel;
+        }
+        String sleutel() {
+            if (sleutel == null)
+                sleutel = key(system, name);
+            return sleutel;
         }
 
         boolean canDelete() {

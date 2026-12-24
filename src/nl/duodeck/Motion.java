@@ -456,4 +456,11 @@ final class Motion {
         if (m == null || SystemClock.uptimeMillis() - m.laatsteInvoer < 25000)
             straks(v, ms);
     }
+    /** The next pose of Krabbel: while he walks they follow quickly, but a blink now and then is decoration. */
+    static void stap(android.view.View v, long ms) {
+        if (ms > 200)
+            sier(v, ms);
+        else
+            straks(v, ms);
+    }
 }

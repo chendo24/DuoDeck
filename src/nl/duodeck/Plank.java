@@ -58,8 +58,11 @@ final class Plank {
         Bitmap b = Media.get(g);
         int alpha = b == null ? 255 : Media.alpha(g);
         boolean laadt = b == null && Media.loading(g);
-        if (alpha < 255 || laadt)
+        if (alpha < 255)
             v.needsFrame = true;
+        else if (laadt && !(v.mode == 0 && v.solo.scroll) && !v.stil())
+            // the pixels step at this pace; on a phone every tile keeps its own time
+            v.straks(60);
         if (alpha < 255 || laadt) {
             c.drawRect(r, fill(mix(Papier.kaart, systemColor(g.system), .18f)));
             Papier.console(c, g.system, r.centerX(), r.centerY(), Math.min(r.width(), r.height()) * .56f);
