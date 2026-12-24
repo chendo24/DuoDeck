@@ -37,7 +37,7 @@ final class BiebBaan {
             Papier.punten(c, b, Papier.stipX(vlag - maat / 2), Papier.stipY(lat.top - maat), Papier.stipX(vlag - maat / 2) + maat,
                     Papier.stipY(lat.top - maat) + maat, null);
         if (!loper)
-            return deel < 0 && leeft ? 90 : 0;
+            return deel < 0 && leeft ? 90 - nu % 90 : 0;
         float van = lat.left + maat * .45f, tot = vlag - maat * .72f;
         float waar = stand == KLAAR ? 1 : stand == WACHT || stand == VALT && deel <= 0 ? 0
                 : deel < 0 ? leeft ? nu % 3400 / 3400f : .3f : Math.min(1, deel);
@@ -49,7 +49,8 @@ final class BiebBaan {
         switch (stand) {
             case RENT:
                 pose = leeft && nu / 130 % 2 == 0 ? "runa" : "runb";
-                straks = 130;
+                // every track on the screen takes its step at the same moment
+                straks = 130 - nu % 130;
                 break;
             case SLAAPT:
                 pose = "sleep";
@@ -70,7 +71,7 @@ final class BiebBaan {
             for (int i = 0; i < n; i++)
                 Scene.text(c, "z", x + maat * (.42f + i * .2f), lat.top - maat * (.62f + i * .16f), Math.max(11, maat * .24f), 20, Papier.inkt2,
                         Scene.pixel, true);
-            straks = 600;
+            straks = 600 - nu % 600;
         } else if (stand == RENT && deel != 0) {
             // two dashes of speed behind him
             Paint p = Scene.fill(Papier.inkt2);

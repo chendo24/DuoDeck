@@ -23,6 +23,8 @@ final class BiebRij extends View {
     private boolean hot, was;
     private float downX, downY, vorigX;
     private boolean sleept;
+    /** True while a finger rests on a row that handles its own taps. */
+    static boolean vinger;
     Tekenaar tekenaar;
     Tik tik;
     /** Runs when this row becomes the chosen one. */
@@ -59,6 +61,12 @@ final class BiebRij extends View {
         }
     }
     @Override
+    protected void onDetachedFromWindow() {
+        if (tik != null)
+            vinger = false;
+        super.onDetachedFromWindow();
+    }
+    @Override
     protected void drawableStateChanged() {
         super.drawableStateChanged();
         boolean nu = hot();
@@ -89,6 +97,7 @@ final class BiebRij extends View {
         if (tik == null)
             return super.onTouchEvent(e);
         float x = e.getX() / eenheid, y = e.getY() / eenheid;
+        vinger = e.getActionMasked() != MotionEvent.ACTION_UP && e.getActionMasked() != MotionEvent.ACTION_CANCEL;
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 downX = vorigX = x;
@@ -124,6 +133,24 @@ final class BiebRij extends View {
             if (i >= 0)
                 lijst.performItemClick(this, i, lijst.getItemIdAtPosition(i));
         }
+    }
+
+    /** Glides until an opened row and the buttons under it are all in sight; a long group starts at the top. */
+    static void toonGroep(Main m, android.app.AlertDialog d, int kop, int laatste) {
+        boolean onder = m.dual() && !m.swapped && m.second != null && m.second.getChildAt(0) instanceof Remote;
+        Remote r = onder ? (Remote) m.second.getChildAt(0) : null;
+        SoloPage p = onder ? null : SoloPage.get(d);
+        ListView l = onder ? r.choices : d == null ? null : d.getListView();
+        if (l == null || laatste <= kop)
+            return;
+        Motion.ListGlide g = onder ? r.choicesGlide : p == null ? null : p.listGlide;
+        float een = eenheid(m);
+        if (g == null)
+            l.smoothScrollToPosition(laatste);
+        else if ((100 + (laatste - kop) * 62) * een < l.getHeight())
+            g.reveal(laatste, Math.round(12 * een));
+        else
+            g.toTop(kop, l.getPaddingTop(), null);
     }
 
     // ---- Pieces that both lists share ----
