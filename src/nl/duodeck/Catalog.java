@@ -138,7 +138,7 @@ final class Catalog {
             this.title = clean(title, 100);
             String canonical = Systems.canonical(system);
             this.system = system = canonical == null ? system : canonical;
-            key = system + " " + PUNCT.matcher(this.title.toLowerCase(Locale.ROOT)).replaceAll("");
+            key = system + " " + naam(PUNCT.matcher(this.title.toLowerCase(Locale.ROOT)).replaceAll(""), this.title);
             this.source = source;
             author = "";
             description = "";
@@ -277,6 +277,10 @@ final class Catalog {
             return false;
         }
     }
+    /** A title of nothing but signs ("???") stays itself, or all of those would be one and the same game. */
+    private static String naam(String letters, String titel) {
+        return letters.isEmpty() ? titel.trim() : letters;
+    }
     static List<Group> filter(Collection<List<Game>> feeds, String q, String system, Set<String> stars) {
         return filter(feeds, q, system, stars, null);
     }
@@ -298,7 +302,7 @@ final class Catalog {
                     if (!matchesWords(hay, words))
                         continue;
                 }
-                String groupKey = g.system + " " + Store.normalize(g.title) + (g.guide ? " [catalogus]" : "");
+                String groupKey = g.system + " " + naam(Store.normalize(g.title), g.title) + (g.guide ? " [catalogus]" : "");
                 Group row = rows.computeIfAbsent(groupKey, k -> new Group());
                 if (g.offline && !row.choices.isEmpty() && row.first().available())
                     continue;

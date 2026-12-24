@@ -1566,6 +1566,7 @@ final class Library {
             if (it != null) {
                 vulBlad(it, false);
                 blad.balk = podium == null ? 0 : podium.balk;
+                blad.marge = podium == null ? 0 : podium.onderrand;
                 blad.teken(c, m, v, host, false, hits);
                 return 0;
             }

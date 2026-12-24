@@ -99,7 +99,7 @@ final class StoreDetail extends LinearLayout {
         if (m.store != null && !(kaal && m.store.infoIndex >= 0)) {
             LinearLayout qa = new LinearLayout(m);
             if (m.store.infoIndex < 0)
-                knop(qa, "info", "Spelinfo", "Details en bestand", () -> m.store.infoDetails());
+                knop(qa, "info", "Spelinfo", "Alle details", () -> m.store.infoDetails());
             if (!kaal)
                 knop(qa, "folder", "Map & opties", "ROM-map en ZIP", () -> m.store.info());
             addSection(qa, -1, dp(62), 18);

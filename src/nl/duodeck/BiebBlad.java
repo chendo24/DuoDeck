@@ -46,6 +46,8 @@ final class BiebBlad {
     float staart;
     /** Room for labels along the top edge that the caller draws. */
     float balk;
+    /** Strip below this page that only the scenery fills: the gesture bar lies over it. */
+    float marge;
 
     void leeg(Catalog.Game g, String naam) {
         spel = g;
@@ -56,7 +58,7 @@ final class BiebBlad {
         fotos = Collections.emptyList();
         voet = null;
         midden = null;
-        middenHoog = 0;
+        middenHoog = marge = 0;
     }
     BiebBlad feit(String prent, String tekst, int soort) {
         if (tekst != null && !tekst.isEmpty())
@@ -69,14 +71,15 @@ final class BiebBlad {
      * top edge are drawn by the caller afterwards.
      */
     void teken(Canvas c, Main m, RectF v, View host, boolean boven, Showcase.HitMap hits) {
-        boolean breed = v.width() > v.height() * 1.15f;
+        // the strip below counts too: the shape belongs to the whole page
+        boolean breed = v.width() > (v.height() + staart) * 1.15f;
         float px = Papier.px(c), rug = px * 8;
         float bx = breed ? .755f : .54f, bb = breed ? boven ? .38f : .40f : .78f, bh = breed ? boven ? .665f : .70f : .54f;
         toneel.toon(spel);
-        RectF vak = new RectF(v.left + (boven ? rug : 0), v.top, v.right, v.bottom);
+        RectF vak = new RectF(v.left + (boven ? rug : 0), v.top, v.right, v.bottom + marge);
         toneel.teken(c, vak, host, bx, bb, bh);
         c.save();
-        c.clipRect(v);
+        c.clipRect(v.left, v.top, v.right, v.bottom + marge);
         Papier.spiraal(c, v.left, v.top, v.bottom + staart, rug);
         float x = boven ? v.left + Showcase.KANT : v.left + rug + px * 8;
         float breedte = (breed ? v.left + v.width() * (boven ? .475f : .50f) : v.right - px * 5) - x;
@@ -91,11 +94,14 @@ final class BiebBlad {
         float heel = !eenzaam ? 0 : groot * (breedte - 16) / Math.max(1, BiebRij.breed(titel, groot, Scene.display)) * .92f;
         y = Papier.titel(c, titel, x, y, breedte, ruimte, heel < groot && heel > groot * .68f ? heel : groot, klein, 3, in) + (boven ? 11 : 9);
         // the foot of the left column is measured first, so the facts know where to stop
-        float eind = v.bottom - (boven ? 8 : 8);
+        float eind = v.bottom - 8;
         RectF doos = toneel.doos;
         boolean hoog = !breed && !boven;
         if (!hoog) {
-            for (int i = onder.size() - 1; i >= 0; i--) {
+            // rather one label less than something over the title
+            int eerste = 0;
+            while (midden != null && eerste < onder.size() && eind - (onder.size() - eerste) * (fh + gat) - y < middenHoog - 11) eerste++;
+            for (int i = onder.size() - 1; i >= eerste; i--) {
                 Slip s = onder.get(i);
                 float b = boven ? Math.max(breedte, doos.left - x - 10) : breedte;
                 Papier.etiket(c, s.prent, pas(s, fh, b), x, eind - fh / 2, fh, s.vul(), s.inkt(), b);

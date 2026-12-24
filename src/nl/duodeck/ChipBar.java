@@ -108,7 +108,8 @@ final class ChipBar extends Motion.FadingHScroll {
     }
 
     LinearLayout.LayoutParams chipLp() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(36));
+        // the whole height of the bar answers to a finger; the paper itself keeps its size
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -1);
         lp.setMargins(dp(4), 0, dp(4), 0);
         return lp;
     }
@@ -123,15 +124,25 @@ final class ChipBar extends Motion.FadingHScroll {
         tv.setIncludeFontPadding(false);
         tv.setGravity(Gravity.CENTER);
         tv.setSingleLine(true);
-        tv.setPadding(dp(14), 0, dp(14), 0);
+        int kant = dp(14), eind = kant;
         if (sysCode != null) {
             tv.setCompoundDrawablesRelative(new Plank.Icoon("sys:" + sysCode, dp(20), Papier.inkt), null, null, null);
             tv.setCompoundDrawablePadding(dp(6));
-            tv.setPadding(dp(10), 0, dp(13), 0);
+            kant = dp(10);
+            eind = dp(13);
         }
         tv.setMinWidth(dp(56));
         tv.setTextColor(active ? Papier.strookTekst : Papier.inkt);
-        tv.setBackground(pill(active ? Papier.strook : Papier.kaart, Papier.rand));
+        tv.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {pill(active ? Papier.strook : Papier.kaart, Papier.rand)}) {
+            @Override
+            protected void onBoundsChange(android.graphics.Rect r) {
+                int rand = Math.max(0, (r.height() - dp(36)) / 2);
+                setLayerInset(0, 0, rand, 0, rand);
+                super.onBoundsChange(r);
+            }
+        });
+        // the paper brings its own margins along, so these come last
+        tv.setPadding(kant, 0, eind, 0);
         tv.setFocusable(false);
         tv.setSoundEffectsEnabled(false);
         Motion.pressable(tv, .93f);

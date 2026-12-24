@@ -463,7 +463,7 @@ final class SoloPage extends ViewGroup {
         if (phone) {
             vouw = 0;
             marge = ui.dp(14);
-            int boven = 0, balkH = ui.dp(game ? 80 : 70);
+            int boven = 0, balkH = ui.dp(game ? 80 : small ? 58 : 70);
             balk = oy + h - balkH;
             if (game) {
                 boven = Summary.maat(m, w, h, false);
@@ -480,16 +480,21 @@ final class SoloPage extends ViewGroup {
                 }
                 vast.setVisibility(VISIBLE);
             } else {
-                boven = ui.dp(84);
+                boven = ui.dp(small ? 50 : 84);
                 vast(kop, ox, oy, w, boven);
                 int t = balk + (balkH - knopH) / 2;
                 String actie = dialog.getButton(-2).getText().toString();
                 boolean m2 = more.getVisibility() != GONE;
-                int breed = Math.round(w * .30f);
-                vast(back, ox + marge, t, m2 ? w - marge * 2 - breed - ui.dp(9) : w - marge * 2, knopH);
-                vast(more, ox + w - marge - breed, t, breed, knopH);
+                int breed = Math.round(w * .30f), rest = m2 ? w - marge * 2 - breed - ui.dp(9) : w - marge * 2;
                 if (!m.controls.pad && "Terug".equals(actie) && m.nav.page != null && m.nav.page.parent == null)
-                    back.zet("back", "", "Terug naar de winkel");
+                    // the longest name that fits in full
+                    for (String naam : new String[] {"Terug naar de winkel", "Naar de winkel", "Terug"}) {
+                        back.zet("back", "", naam);
+                        if (back.wens() <= rest)
+                            break;
+                    }
+                vast(back, ox + marge, t, rest, knopH);
+                vast(more, ox + w - marge - breed, t, breed, knopH);
             }
             list.setPadding(marge, ui.dp(game ? 10 : 12), marge, ui.dp(12));
             vast(list, ox, oy + boven, w, h - boven - balkH);
@@ -553,7 +558,10 @@ final class SoloPage extends ViewGroup {
         int h = fh - getPaddingTop() - getPaddingBottom();
         compact = w < ui.dp(560);
         small = h < ui.dp(440);
-        boolean handheld = !alleen && h > w * 1.04f && h > ui.dp(510);
+        // a page of its own above this one (library, downloads) belongs to the same tall screen, and a list in
+        // a narrow window has no room for a page beside it
+        boolean handheld = !alleen && (((MarginLayoutParams) getLayoutParams()).topMargin > 0
+                || h > w * 1.04f && h > ui.dp(510) || !game && w < ui.dp(460));
         BaseAdapter base = unwrap(list);
         int number = Math.max(1, base == null ? list.getCount() : base.getCount());
         int space = ui.dp(small ? 6 : 8), cell;
@@ -561,7 +569,7 @@ final class SoloPage extends ViewGroup {
             cell = ui.dp(small ? 48 : 54);
         else {
             // a short list may grow into the room there is, a long one keeps a calm size
-            int voet = ui.dp(small ? 58 : 72), kopH = ui.dp(handheld ? 84 : summary != null || alleen ? small ? 50 : 88 : 10);
+            int voet = ui.dp(small ? 58 : 72), kopH = ui.dp(handheld ? small ? 50 : 84 : summary != null || alleen ? small ? 50 : 88 : 10);
             int vrij = h - voet - kopH - ui.dp(22), min = ui.dp(small ? 47 : compact ? 60 : 56);
             int zicht = Math.max(1, Math.min(number, (vrij + space) / (min + space)));
             cell = Math.max(min, Math.min(ui.dp(small ? 58 : 74), (vrij + space) / zicht - space));
@@ -776,16 +784,25 @@ final class SoloPage extends ViewGroup {
         boolean choice = !game && (action.endsWith("   ·   Aan") || action.endsWith("   ·   Uit"));
         boolean on = choice && action.endsWith("   ·   Aan");
         String headline = choice ? action.split("   ·   ", 2)[0] : action.replace("   ·   ", " · ");
-        h.name.setText(headline);
+        // ".torrent" may start a new line; without this sign Android breaks it before its last letter
+        h.name.setText(headline.replace(" .", " \u200b."));
         h.name.setTextSize(game || small ? 17 : 19);
         h.name.setContentDescription(choice ? action : null);
-        h.name.setMaxLines(game ? 1 : 3);
+        // in a narrow window a row of the game takes a second line, rather than losing its last words
+        boolean krap = game && desk - vouw - marge * 2 < ui.dp(300);
+        int regels = !game ? 3 : krap ? 2 : 1, prent = ui.dp(krap ? 24 : 34);
+        h.name.setMaxLines(regels);
+        if (krap)
+            h.name.setTextSize(16);
+        ((View) h.name.getParent()).setPadding(ui.dp(krap ? 8 : compact ? 11 : 14), 0, ui.dp(krap ? 3 : 8), 0);
+        if (h.glyph.getLayoutParams().width != prent)
+            h.glyph.setLayoutParams(new LinearLayout.LayoutParams(prent, prent));
 
         if (parts.length > 1) {
             h.detail.setText(parts[1].replace("   ·   ", " · "));
-            h.detail.setTextSize(small ? 14 : 15);
+            h.detail.setTextSize(krap ? 13 : small ? 14 : 15);
             h.detail.setPadding(0, ui.dp(2), 0, 0);
-            h.detail.setMaxLines(game ? 1 : 3);
+            h.detail.setMaxLines(regels);
             h.detail.setVisibility(VISIBLE);
         } else {
             h.detail.setVisibility(GONE);

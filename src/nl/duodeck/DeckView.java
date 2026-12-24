@@ -565,7 +565,12 @@ final class DeckView extends FrameLayout {
             boolean tel = mode == 0 && solo.scroll;
             float l = tel ? 0 : getPaddingLeft() + blad.ox * scale, t = getPaddingTop();
             if (tel || blad.oy == 0)
-                c.drawRect(l, 0, fullW, t + (tel ? solo.target : blad.kop) * scale, fill(Papier.map));
+{
+                float kop = t + (tel ? solo.target : blad.kop) * scale;
+                c.drawRect(l, 0, fullW, kop, fill(Papier.map));
+                // and so does the ink line under the tabs
+                c.drawRect(l, kop - Papier.korrel, fullW, kop, fill(Papier.rand));
+            }
             float dock = fullH - getPaddingBottom() - (tel ? SoloGrid.DOCK : height - blad.dockT + 4) * scale;
             c.drawRect(l, dock, fullW, fullH, fill(Papier.map));
             c.drawRect(l, dock, fullW, dock + Papier.korrel, fill(Papier.rand));

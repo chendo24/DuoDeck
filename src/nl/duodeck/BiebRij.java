@@ -187,8 +187,8 @@ final class BiebRij extends View {
         int i = 0;
         for (float tx = van; tx < tot; tx += px * 4, i++)
             c.drawRect(tx, lijn + px, tx + px, lijn + px * (i % 5 == 0 ? 3 : 2), Scene.fill(i % 5 == 0 ? Papier.rand : Papier.punt));
-        Scene.text(c, naam, x, cy - 2, 17, w * .6f, Papier.inkt, Scene.display, false);
-        rechts(c, telling, w - 6, cy - 2, 14, Papier.inkt2, Scene.bold);
+        float tel = rechts(c, telling, w - 6, cy - 2, 14, Papier.inkt2, Scene.bold);
+        Scene.text(c, naam, x, cy - 2, 17, Math.max(40, w - 16 - tel - x), Papier.inkt, Scene.display, false);
     }
     static float breed(String tekst, float maat, Typeface font) {
         android.text.TextPaint t = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG | Paint.LINEAR_TEXT_FLAG);

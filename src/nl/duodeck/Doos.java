@@ -298,9 +298,9 @@ final class Doos {
         c.drawRect(0, 0, w, 62, Scene.fill(kleur));
         c.drawRect(0, 62, w, 68, Scene.fill(0xff151a35));
         // a long name gets a slightly smaller letter; longer still, then the short name in full size
-        String kop = g == null ? "" : Systems.label(sys);
+        String kop = g == null ? "" : sys.isEmpty() ? "Spel" : Systems.label(sys);
         float past = 32 * Math.min(1, (w - 26) / Math.max(1, Plank.breed(kop, 32)));
-        if (past < 28) {
+        if (past < 28 && !sys.isEmpty()) {
             kop = Scene.shortCode(sys);
             past = 32;
         }

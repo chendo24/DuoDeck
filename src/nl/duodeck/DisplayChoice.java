@@ -37,6 +37,9 @@ final class DisplayChoice {
         label.setTypeface(black);
         label.setTextSize(smal ? 16 : 18);
         label.setIncludeFontPadding(false);
+        // beside the two blocks there is a fixed room for the name: smaller rather than broken in two
+        while (naast && label.getTextSize() > 11.5f * dp && label.getPaint().measureText(label.getText().toString()) > 107 * dp)
+            label.setTextSize(TypedValue.COMPLEX_UNIT_PX, label.getTextSize() - dp / 2);
         names.addView(label, -1, -2);
         String uitleg = !viewRow && !companion && secondSelected && !m.dual() ? "Zet je tweede scherm aan voor Duo."
                 : viewRow ? "Past zich dynamisch aan je scherm aan." : "";

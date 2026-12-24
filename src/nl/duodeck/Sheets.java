@@ -497,12 +497,14 @@ final class Sheets {
             ((TextView) chip).setTextSize(15);
             chip.setBackground(new Papier.Blad(Papier.papier, Papier.rand, dp(6), 1));
             chip.setPadding(dp(11), dp(6), dp(13), dp(8));
+            vinger((TextView) chip);
         }
         View leeg = w.getDecorView().findViewWithTag("recentWis");
         if (leeg instanceof TextView) {
             ((TextView) leeg).setTextColor(new ColorStateList(new int[][] {{android.R.attr.state_pressed}, {}}, new int[] {tint, soft}));
             ((TextView) leeg).setTextSize(15);
             leeg.setPadding(dp(11), dp(6), dp(11), dp(8));
+            vinger((TextView) leeg);
         }
         Rect frame = m.getWindowManager().getCurrentWindowMetrics().getBounds();
         w.setLayout(breedte(d, frame, dp(32)), WindowManager.LayoutParams.WRAP_CONTENT);
@@ -662,6 +664,11 @@ final class Sheets {
         }
         blad(d, false);
     }
+    /** High enough for a finger; with a controller, or in a low window above the keyboard, height is worth more. */
+    private void vinger(TextView v) {
+        v.setGravity(Gravity.CENTER_VERTICAL);
+        v.setMinHeight(m.controls.pad || kort(m.getWindowManager().getCurrentWindowMetrics().getBounds()) ? 0 : dp(44));
+    }
     private boolean kort(Rect frame) {
         return frame.height() < dp(468) && frame.width() > frame.height();
     }
@@ -741,11 +748,12 @@ final class Sheets {
             if (staand) {
                 fp.gravity = Gravity.BOTTOM;
                 fp.setMargins(dp(16), 0, dp(10), Math.max(dp(18), veilig.bottom + dp(6)));
-                fp.height = doos ? Math.round(frame.height() * .53f) : -2;
+                // sixteen pencils need their height, also on a short phone
+                fp.height = doos ? Math.max(Math.round(frame.height() * .53f), Math.min(dp(430), Math.round(frame.height() * .68f))) : -2;
             } else {
                 int links = boven ? Math.round(Showcase.KANT * frame.width() / 960f)
                         : Math.max(Math.round(Papier.korrel * 8) + dp(16), veilig.left + dp(6));
-                fp.width = Math.round(frame.width() * .56f) - links;
+                fp.width = Math.max(Math.round(frame.width() * .56f) - links, boven ? 0 : Math.min(dp(290), frame.width() - links - dp(16)));
                 fp.gravity = (boven ? Gravity.TOP : Gravity.CENTER_VERTICAL) | Gravity.LEFT;
                 fp.setMargins(links, dp(boven ? 34 : 8), 0, dp(boven ? 26 : 8));
                 fp.height = doos && !boven ? Math.min(frame.height() - dp(12), dp(520)) : -2;
