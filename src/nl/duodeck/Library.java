@@ -1041,17 +1041,23 @@ final class Library {
         m.doWork(".m3u playlists maken…",
                 sets.size() == 1 ? sets.get(0).playlistName : sets.size() + " multi-disc spellen", () -> {
             int okCount = 0;
+            Exception waarom = null;
             for (Playlists.MultiDiscSet s : sets) {
                 try {
                     Playlists.createSet(m.getApplicationContext(), s);
                     okCount++;
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    waarom = e;
                 }
             }
+            // nothing written is no success; the page then gives the reason
+            if (okCount == 0 && waarom != null)
+                throw waarom;
             return okCount;
         }, count -> {
             m.playSfx(SoundEngine.FAV_ON);
-            m.toast(count == 1 ? "1 multi-disc .m3u aangemaakt ✓"
+            m.toast(count < sets.size() ? count + " van " + sets.size() + " .m3u playlists aangemaakt"
+                    : count == 1 ? "1 multi-disc .m3u aangemaakt ✓"
                     : count + " multi-disc .m3u playlists aangemaakt ✓");
             if (visible())
                 scanAsync(false);
