@@ -473,12 +473,41 @@ final class Scene {
             rechts -= h * .46f;
         }
         float textX = art.right + h * .2f, textW = Math.max(40f, rechts - textX - 4f);
-        text(c, displayTitle(g), textX, frame.top + h * .34f, h * .36f, textW, tekst, display, false);
+        android.text.StaticLayout naam = regels(displayTitle(g), tekst, textW, Math.min(23, h * .36f), h * .54f);
+        float bijH = h * .28f, kop = frame.top + (h - naam.getHeight() - bijH - px) / 2;
+        c.save();
+        c.translate(textX, kop);
+        naam.draw(c);
+        c.restore();
         String sz = g.bytes > 0 ? Main.size(g.bytes).replaceFirst("^[\\s·]+", "") : "";
         String sys = !available && g.guide && m.browser.here() ? g.system + " · Titellijst" : Systems.label(g.system);
-        float subY = frame.top + h * .71f, maat = h * .26f, ix = textX;
+        float subY = kop + naam.getHeight() + px + bijH / 2, maat = Math.min(16, h * .26f), ix = textX;
         if (Papier.console(c, g.system, textX + maat * .62f, subY, maat * 1.24f))
             ix += maat * 1.6f;
         text(c, sz.isEmpty() ? sys : sys + "  ·  " + sz, ix, subY, maat, textX + textW - ix, bij, body, false);
+    }
+    private static final android.util.LruCache<String, android.text.StaticLayout> namen = new android.util.LruCache<>(80);
+    /** A title for one row: large on one line, a little smaller on one line, or else on two lines. */
+    private static android.text.StaticLayout regels(String naam, int kleur, float breed, float maat, float hoog) {
+        String id = kleur + "/" + (int) breed + "/" + (int) (maat * 10) + "/" + naam;
+        android.text.StaticLayout uit = namen.get(id);
+        if (uit != null)
+            return uit;
+        TextPaint t = new TextPaint(1);
+        t.setColor(kleur);
+        t.setTypeface(display);
+        t.setTextSize(maat);
+        float vol = t.measureText(naam);
+        int regels = vol * .82f > breed ? 2 : 1;
+        if (regels == 1 && vol > breed)
+            t.setTextSize(maat * (breed - 1) / vol);
+        else if (regels == 2)
+            t.setTextSize(Math.max(12, Math.min(maat, hoog / 2.35f)));
+        while (regels == 1 && t.getTextSize() > 12 && t.measureText(naam) > breed - 1)
+            t.setTextSize(t.getTextSize() - .5f);
+        uit = android.text.StaticLayout.Builder.obtain(naam, 0, naam.length(), t, Math.max(1, (int) Math.ceil(breed)))
+                      .setIncludePad(false).setMaxLines(regels).setEllipsize(TextUtils.TruncateAt.END).build();
+        namen.put(id, uit);
+        return uit;
     }
 }

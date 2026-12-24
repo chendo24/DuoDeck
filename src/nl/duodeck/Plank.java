@@ -1,0 +1,271 @@
+package nl.duodeck;
+
+import static nl.duodeck.Scene.*;
+
+import android.graphics.*;
+import android.os.SystemClock;
+import android.text.*;
+import nl.duodeck.Catalog.Game;
+
+/** Everything that stands on a shelf: covers on a ruler, the card that turns over and the paper dock. */
+final class Plank {
+    /** Height of the ruler under every row. */
+    static final float LAT = 8;
+    private static final Paint beeld = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+
+    /** Size of a cover inside the given room, in its own shape. */
+    static float[] maat(Game g, float maxW, float maxH) {
+        Bitmap b = Media.get(g);
+        float v = b != null ? b.getWidth() / (float) b.getHeight() : Media.loading(g) ? .76f : 312 / 420f;
+        v = Math.max(.5f, Math.min(1.9f, v));
+        float h = Math.min(maxH, maxW / v);
+        return new float[] {h * v, h};
+    }
+
+    /**
+     * A cover standing on the ruler. voet = top of the ruler, om 0..1 = turned to the back, op 0..1 =
+     * unfolded from the paper, druk = held by a finger.
+     */
+    static void hoes(Canvas c, DeckView v, Game g, float cx, float voet, float maxW, float maxH, float om,
+            float op, boolean druk, boolean toetsen) {
+        float px = Papier.px(c);
+        float[] m = maat(g, maxW, maxH);
+        float w = m[0], h = m[1], draai = (float) Math.abs(Math.cos(om * Math.PI));
+        boolean achter = om > .5f;
+        c.save();
+        c.translate(cx, voet);
+        if (op < 1)
+            c.scale(1, Math.max(.02f, op));
+        if (druk)
+            c.scale(.95f, .95f);
+        if (om > 0 && om < 1)
+            c.scale(Math.max(.04f, draai), 1 + .05f * (float) Math.sin(om * Math.PI));
+        RectF r = new RectF(-w / 2, -h, w / 2, 0);
+        float dik = px * 2;
+        Kleuren k = Kleuren.van(g);
+        // hard shadow on the page, then the side of the box
+        c.drawRect(r.right + dik, r.top + px * 3, r.right + dik + px, 0, fill(Papier.schaduw));
+        c.drawRect(r.right, r.top + px, r.right + dik + px, 0, fill(Papier.rand));
+        c.drawRect(r.right, r.top + px * 2, r.right + dik, -px, fill(achter ? mix(Papier.accent, 0xff10142a, .35f) : k.diep));
+        if (achter)
+            achterkant(c, v.m, g, r, toetsen);
+        else
+            voorkant(c, v, g, r);
+        c.restore();
+    }
+    private static void voorkant(Canvas c, DeckView v, Game g, RectF r) {
+        float px = Papier.px(c);
+        Bitmap b = Media.get(g);
+        int alpha = b == null ? 255 : Media.alpha(g);
+        boolean laadt = b == null && Media.loading(g);
+        if (alpha < 255 || laadt)
+            v.needsFrame = true;
+        if (alpha < 255 || laadt) {
+            c.drawRect(r, fill(mix(Papier.kaart, systemColor(g.system), .18f)));
+            Papier.console(c, g.system, r.centerX(), r.centerY(), Math.min(r.width(), r.height()) * .56f);
+            if (laadt)
+                shimmer(c, r);
+        }
+        if (!laadt) {
+            beeld.setAlpha(alpha);
+            c.drawBitmap(b == null ? Doos.hoes(g) : b, null, r, beeld);
+        }
+        RectF rand = new RectF(r);
+        rand.inset(px / 2, px / 2);
+        Papier.rand(c, rand, 0, px, Papier.rand);
+        float t = Math.max(12, Math.min(18, r.width() * .22f));
+        if (v.m.isOwned(g))
+            hoekje(c, "check", r.left, r.bottom, t, true, 0xff10142a, Papier.GOED);
+        if (v.m.stars.contains(g.key()) && !"★".equals(v.m.filter))
+            hoekje(c, "liked", r.right, r.bottom, t, false, Papier.accent, Papier.opAccent);
+    }
+    /** A small square in a lower corner of the cover. */
+    private static void hoekje(Canvas c, String prent, float x, float onder, float t, boolean links, int vul, int kleur) {
+        float px = Papier.px(c), l = links ? x : x - t;
+        c.drawRect(l - (links ? 0 : px), onder - t - px, l + t + (links ? px : 0), onder, fill(Papier.rand));
+        c.drawRect(l + (links ? px : 0), onder - t, l + t - (links ? 0 : px), onder - px, fill(vul));
+        icon(c, prent, l + t / 2, onder - t / 2, t * .8f, kleur);
+    }
+    /** The back of the card: what the buttons do here. */
+    private static void achterkant(Canvas c, Main m, Game g, RectF r, boolean toetsen) {
+        float px = Papier.px(c), w = r.width(), h = r.height();
+        c.drawRect(r, fill(Papier.rand));
+        RectF in = new RectF(r);
+        in.inset(px, px);
+        c.drawRect(in, fill(Papier.accent));
+        // printed dots along the edge
+        Paint p = fill(mix(Papier.accent, 0xff10142a, .22f));
+        for (float y = in.top + px; y < in.bottom - px; y += px * 2)
+            for (int i = 0; i < 2; i++)
+                c.drawRect(in.left + px * (i * 2 + ((int) ((y - in.top) / (px * 2)) & 1)), y, in.left + px * (i * 2 + 1 + ((int) ((y - in.top) / (px * 2)) & 1)), y + px, p);
+        boolean breed = w > h * 1.12f;
+        float vakH = Math.min(26, h * (breed ? .36f : .28f)), kaartT = in.bottom - vakH - px * 2;
+        boolean bewaard = m.stars.contains(g.key());
+        int inkt = Papier.opAccent;
+        float midY = (in.top + kaartT) / 2;
+        if (toetsen) {
+            float groot = Math.min((kaartT - in.top) * (breed ? .92f : .74f), w * .8f);
+            if (breed) {
+                text(c, "A", r.centerX() - w * .22f, midY, groot, w, inkt, display, true);
+                text(c, "Open", r.centerX() + w * .16f, midY, Math.min(17, w * .2f), w * .5f, inkt, black, true);
+            } else {
+                text(c, "A", r.centerX(), midY - groot * .16f, groot, w, inkt, display, true);
+                text(c, "Open", r.centerX(), kaartT - Math.min(9, h * .10f), Math.min(15, w * .24f), w - px * 4, inkt, black, true);
+            }
+        } else {
+            icon(c, "stylus", r.centerX() - (breed ? w * .2f : 0), midY - (breed ? 0 : h * .08f), Math.min(32, w * .4f), inkt);
+            text(c, "Open", r.centerX() + (breed ? w * .16f : 0), breed ? midY : kaartT - Math.min(9, h * .10f), Math.min(15, w * .24f), w - px * 4, inkt, black, true);
+        }
+        RectF vak = new RectF(in.left + px * 3, kaartT, in.right - px * 3, in.bottom - px * 3);
+        Papier.kaart(c, vak, 4, Papier.kaart, Papier.rand, 0);
+        float s = vak.height() * .72f, cx = vak.centerX();
+        if (toetsen) {
+            icon(c, bewaard ? "liked" : "heart", cx - s * .62f, vak.centerY(), s, Papier.inkt);
+            Papier.toets(c, m.controls.favLabel(), cx + s * .66f, vak.centerY() - px * .5f, s * .92f, true);
+        } else
+            icon(c, bewaard ? "liked" : "heart", cx, vak.centerY(), s, Papier.inkt);
+    }
+    /** The tag that hangs from the ruler: which console, and what it costs in space. */
+    static void prijs(Canvas c, Main m, Game g, float cx, float cy, float max, boolean console, boolean available) {
+        String maat = g.bytes > 0 ? Main.size(g.bytes).replaceFirst("^[\\s·]+", "") : "";
+        String score = g.blue != null && !g.blue.score.isEmpty() ? formatBadgeScore(g.blue.score) : "";
+        if (!available && g.guide && m.browser.here())
+            maat = "Titel";
+        String key = console ? "sys:" + g.system : null, tekst = maat.isEmpty() ? console ? shortCode(g.system) : "" : maat;
+        float h = 14, a = tekst.isEmpty() ? 0 : Papier.etiketBreed(key, tekst, h), b = score.isEmpty() ? 0 : Papier.etiketBreed(null, score, h);
+        if (a + b > max && a > 0 && b > 0 && a + b > max + 6) {
+            tekst = maat.isEmpty() ? tekst : maat.replace(" ", "");
+            a = Papier.etiketBreed(key, tekst, h);
+            if (a + b > max + 6)
+                b = 0;
+        }
+        float px = Papier.px(c), x = cx - (a + b - (a > 0 && b > 0 ? px : 0)) / 2;
+        if (a > 0)
+            Papier.etiket(c, key, tekst, x, cy, h, Papier.kaart, Papier.inkt, Math.min(a, max));
+        if (b > 0)
+            Papier.etiket(c, null, score, x + a - (a > 0 ? px : 0), cy, h, Papier.GOUD, 0xff10142a, b);
+    }
+
+    /** Six paper buttons along the bottom edge, and the shortcut between shelf and dock. */
+    static void dock(Canvas c, DeckView v, float l, float t, float stap, float hoog, float r3) {
+        Main m = v.m;
+        float px = Papier.px(c), maat = hoog > 60 ? 12f : 11.4f;
+        float langst = breed("Instellingen", maat);
+        maat = Math.max(8.6f, Math.min(maat, maat * (stap - px * 6) / langst));
+        for (int i = 0; i < v.tools.length; i++) {
+            boolean hot = m.focus == i;
+            boolean hier = i == 0 && m.filter.equals("Alles") && m.query.isEmpty() || i == 1 && Systems.entries.containsKey(m.filter)
+                    || i == 3 && m.filter.equals("★");
+            RectF r = new RectF(l + i * stap + px, t, l + (i + 1) * stap - px * 1.5f, t + hoog);
+            boolean druk = v.names[i].equals(v.druk);
+            int vul = hot ? Papier.accent : hier ? Papier.strook : Papier.kaart;
+            int kleur = hot ? Papier.opAccent : hier ? Papier.strookTekst : Papier.inkt;
+            RectF in = Papier.knop(c, r, 6, vul, 2, druk ? 1 : hier && !hot ? .5f : 0);
+            float cy = in.top + in.height() * .37f, ic = Math.min(hoog * .46f, 26);
+            icon(c, v.tools[i], in.centerX(), cy, ic, kleur);
+            text(c, v.names[i], in.centerX(), in.bottom - maat * .82f, maat, stap - px * 3, kleur, hot || hier ? black : bold, true);
+            if (i == 4 && m.hasActiveDownload()) {
+                float q = px * 5, x = in.centerX() + ic * .55f, y = in.top + px * 2;
+                boolean aan = !Motion.enabled() || SystemClock.uptimeMillis() / 500 % 2 == 0;
+                c.drawRect(x, y, x + q, y + q, fill(Papier.rand));
+                c.drawRect(x + px, y + px, x + q - px, y + q - px, fill(aan ? Papier.GOUD : Papier.kaart));
+                if (Motion.enabled())
+                    v.postInvalidateDelayed(500);
+            }
+            if (hot)
+                v.kniplijn(c, in, Papier.opAccent);
+        }
+        if (r3 > 0) {
+            boolean in = m.focus >= 0;
+            float x = l + v.tools.length * stap;
+            RectF r = new RectF(x + px, t, x + r3 - px, t + hoog);
+            RectF b = Papier.knop(c, r, 6, Papier.map, 2, "R3 Menu".equals(v.druk) ? 1 : 0);
+            Papier.toets(c, "R3", b.centerX(), b.top + b.height() * .36f, 16, true);
+            text(c, in ? v.listScroll() ? "Lijst" : "Plank" : "Menu", b.centerX(), b.bottom - maat * .82f, maat, r3 - px * 3, Papier.inkt, bold, true);
+        }
+    }
+    /** A slip with news: loading, downloading or something that went wrong. */
+    static void nieuws(Canvas c, DeckView v, String ruw, RectF vak, boolean laadt) {
+        Main m = v.m;
+        boolean haalt = ruw.startsWith("↓"), fout = !haalt && !laadt && !m.errors.isEmpty() && m.notice.isEmpty();
+        String s = (haalt ? ruw.substring(1).trim() : ruw).replace("   ·   ", " · ").replace("   ", " ");
+        float px = Papier.px(c), maat = Math.min(15, vak.height() * .68f), kop = vak.height() * (ruw.isEmpty() ? 1.12f : 1.14f);
+        float w = ruw.isEmpty() ? kop : Math.min(vak.width(), kop + breed(s, maat) + 10);
+        RectF r = new RectF(vak.left, vak.top, vak.left + w, vak.bottom);
+        Papier.kaart(c, r, vak.height() * .25f, fout ? Papier.GOUD : Papier.kaart, Papier.rand, 0);
+        int kleur = fout ? 0xff10142a : Papier.inkt;
+        float x = r.left + (ruw.isEmpty() ? kop * .5f : vak.height() * .56f), cy = r.centerY();
+        if (haalt)
+            icon(c, "download", x, cy, vak.height() * .72f, kleur);
+        else if (laadt) {
+            // three dots that take turns
+            int stap = Motion.enabled() ? (int) (SystemClock.uptimeMillis() / 220 % 3) : 1;
+            for (int i = 0; i < 3; i++) {
+                float a = x + (i - 1) * px * 3, y = cy - (i == stap ? px : 0);
+                c.drawRect(a - px, y - px, a + px, y + px, fill(i == stap ? Papier.accent : Papier.zacht));
+            }
+            v.straks(110);
+        } else
+            icon(c, "info", x, cy, vak.height() * .72f, kleur);
+        text(c, s, r.left + kop, cy, maat, r.width() - kop - 5, kleur, bold, false);
+        if (haalt) {
+            BackgroundRunner.Active bezig = BackgroundRunner.active;
+            Transfer.Task taak = Transfer.current;
+            int pct = taak != null ? taak.progress : bezig != null ? bezig.progress : 0;
+            if (pct > 0)
+                c.drawRect(r.left + px * 2, r.bottom - px * 2, r.left + px * 2 + (r.width() - px * 4) * Math.min(100, pct) / 100f, r.bottom - px, fill(Papier.accent));
+        }
+    }
+    /** One place of a long ruler; the pieces of a row join without a seam. */
+    static void latdeel(Canvas c, float l, float t, float r, float hoog) {
+        float px = Papier.px(c);
+        c.drawRect(l, t + hoog, r, t + hoog + px * 2, fill(Papier.schaduw));
+        c.drawRect(l, t, r, t + hoog, fill(Papier.rand));
+        c.drawRect(l, t + px, r, t + hoog - px, fill(Papier.kaart));
+        Paint p = fill(Papier.rand);
+        int n = Math.max(5, Math.round((r - l) / (px * 4)) / 5 * 5);
+        for (int i = 0; i < n; i++) {
+            float x = l + (r - l) * i / n, d = i % 5 == 0 ? px * 3 : px * 1.5f;
+            c.drawRect(x, t + px, x + px * .75f, t + px + d, p);
+        }
+    }
+    /** A paper picture for a real button. */
+    static final class Icoon extends android.graphics.drawable.Drawable {
+        final String prent;
+        final int maat, kleur;
+        Icoon(String prent, int maat, int kleur) {
+            this.prent = prent;
+            this.maat = maat;
+            this.kleur = kleur;
+            setBounds(0, 0, maat, maat);
+        }
+        @Override
+        public void draw(Canvas c) {
+            Rect r = getBounds();
+            icon(c, prent, r.exactCenterX(), r.exactCenterY(), prent.startsWith("sys:") ? maat * .8f : maat, kleur);
+        }
+        @Override
+        public int getIntrinsicWidth() {
+            return maat;
+        }
+        @Override
+        public int getIntrinsicHeight() {
+            return maat;
+        }
+        @Override
+        public void setAlpha(int a) {}
+        @Override
+        public void setColorFilter(ColorFilter f) {}
+        @Override
+        @SuppressWarnings("deprecation")
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
+    }
+    static float breed(String tekst, float maat) {
+        TextPaint t = new TextPaint(1);
+        t.setTypeface(bold);
+        t.setTextSize(maat);
+        return t.measureText(tekst);
+    }
+}

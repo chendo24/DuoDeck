@@ -555,9 +555,9 @@ public final class Checks extends Instrumentation {
                                     && m.second.getDisplay().getDisplayId()
                                             != m.primary.getDisplay().getDisplayId(),
                             "distinct Android displays");
-                    ok(grid.oldW == 1280 && grid.oldH == 960 && grid.cols == 3 && grid.lines == 2
-                                    && count == 6,
-                            "1280 x 960 Duo grid uses ergonomic 3 x 2 large cards");
+                    ok(grid.oldW == 1280 && grid.oldH == 960 && grid.cols == 4 && grid.lines == 2
+                                    && count == 8,
+                            "1280 x 960 Duo shelf holds 4 x 2 covers on two rulers");
                     ok(m.primary.oldW == 1920 && m.primary.oldH == 1080 && m.primary.mode == 1,
                             "1920 x 1080 detail screen");
                 }
@@ -864,7 +864,7 @@ public final class Checks extends Instrumentation {
                         else if ("Sorteren & filteren".contentEquals(cd)) hasFilterHit = true;
                     }
                     ok(sb.isEmpty() && !bn.isEmpty() && tfOrder.length >= 3
-                                    && hasRasterHit && hasListHit && hasFilterHit && (grid.solo.narrow || hasSearchHit),
+                                    && hasRasterHit && hasListHit && hasFilterHit && hasSearchHit,
                             "Header controls (Zoeken, Raster/Rij, Filter) stay 100% present during active download AND Catalogi laden");
                     m.pending = 0;
                     // Regression #83: BackgroundRunner.enqueue MUST refuse duplicating an already-active key!

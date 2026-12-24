@@ -23,13 +23,18 @@ RETIRED = (
     "assets/pixelifysans-OFL.txt",
     "assets/silkscreen.ttf",
     "assets/silkscreen-OFL.txt",
-)
-
-REQUIRED_ASSETS = (
     "assets/chakrapetch-medium.ttf",
     "assets/chakrapetch-semibold.ttf",
     "assets/chakrapetch-bold.ttf",
     "assets/chakrapetch-OFL.txt",
+)
+
+REQUIRED_ASSETS = (
+    "assets/schrift-titel.ttf",
+    "assets/schrift-knop.ttf",
+    "assets/schrift-tekst.ttf",
+    "assets/schrift-OFL.txt",
+    "assets/prenten.txt",
     "assets/console-icons-LICENSE.txt",
     "assets/audio/bgm.ogg",
     "assets/audio/move.wav",

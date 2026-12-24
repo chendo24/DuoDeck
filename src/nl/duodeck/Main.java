@@ -1766,6 +1766,20 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     boolean hasActiveSortOrFilter() {
         return sortMode != 0 || !genreFilter.isEmpty() || regionFilter != 0 || hideOwned || directOnly;
     }
+    /** A filter that can hide games is on. */
+    boolean verbergt() {
+        return !genreFilter.isEmpty() || regionFilter != 0 || hideOwned || directOnly;
+    }
+    void clearFilters() {
+        sortMode = 0;
+        genreFilter = "";
+        regionFilter = 0;
+        hideOwned = false;
+        directOnly = false;
+        playSfx(SoundEngine.BACK);
+        followFirst = true;
+        render();
+    }
     static boolean hasDirectOffer(Group grp) {
         if (grp == null)
             return false;
@@ -1964,14 +1978,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (hasActiveSortOrFilter()) {
             opts.add("Alle filters wissen\nTerug naar standaard weergave");
             acts.add(() -> {
-                sortMode = 0;
-                genreFilter = "";
-                regionFilter = 0;
-                hideOwned = false;
-                directOnly = false;
-                playSfx(SoundEngine.BACK);
-                followFirst = true;
-                render();
+                clearFilters();
                 if (current != null && current.isShowing())
                     current.dismiss();
             });
@@ -2548,6 +2555,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         }
         if (Systems.follows(prefs) && (!followsReady() || visiblePlatforms().isEmpty())) {
             platforms.visibleMenu("");
+            return;
+        }
+        if (verbergt()) {
+            clearFilters();
             return;
         }
         if (Systems.entries.containsKey(filter) && query.isEmpty()) {

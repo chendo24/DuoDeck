@@ -33,6 +33,7 @@ final class TouchShelf extends GridView {
         setClipToPadding(false);
         setPadding(0, 0, 0, Math.round(18 * grid.v.getResources().getDisplayMetrics().density));
         setScrollBarStyle(SCROLLBARS_INSIDE_OVERLAY);
+        setVerticalScrollbarThumbDrawable(new Papier.Blad(Papier.strook, 0, 0, 0));
         glide = new Motion.ListGlide(this, () -> {
             snapshot();
             host.invalidate();
@@ -323,7 +324,7 @@ final class TouchShelf extends GridView {
             Group group = data.get(position);
             Game g = group.first();
             c.scale(host.scale, host.scale);
-            layout.card(c, g, getWidth() / (2 * host.scale), getHeight() / (2 * host.scale),
+            layout.card(c, g, getWidth() / host.scale, getHeight() / host.scale,
                     m.controls.keys && m.focus < 0 && m.topFocus < 0 && m.index == position,
                     group.available());
             if (Motion.enabled() && (Media.alpha(g) < 255 || Media.loading(g)))
