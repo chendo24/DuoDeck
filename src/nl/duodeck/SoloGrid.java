@@ -341,7 +341,9 @@ final class SoloGrid {
         float[] q = Plank.maat(g, mw, mh);
         if (!score.isEmpty()) {
             float sb = Papier.etiketBreed(null, score, 17);
-            Papier.etiket(c, null, score, mx + q[0] / 2 - sb + px * 3, voet - q[1] + 6, 17, Papier.GOUD, 0xff10142a, sb);
+            Papier.etiket(c, null, score, mx + q[0] / 2 - sb + px * 3,
+                    // a home made cover has its console written there: then the score sits on the edge
+                    Media.get(g) == null ? Math.max(9, voet - q[1] - 1) : voet - q[1] + 6, 17, Papier.GOUD, 0xff10142a, sb);
         }
         if (hot)
             v.kniplijn(c, new RectF(mx - q[0] / 2 - 5, voet - q[1] - 5, mx + q[0] / 2 + 5 + px * 2, voet + px), Papier.inkt);

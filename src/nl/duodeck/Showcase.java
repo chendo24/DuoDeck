@@ -401,6 +401,9 @@ final class Showcase {
     /** The way to the pictures: a label on the box, with its key when there is a controller. */
     private static void fotos(Canvas c, Main m, Game g, RectF box, float van, float tot, float y, HitMap hits) {
         int n = MediaLightbox.aantal(g);
+        // no button that can only say that there is nothing
+        if (n == 0 && Media.get(g) == null && MediaLightbox.buildGallery(g).isEmpty())
+            return;
         String s = n > 1 ? "Foto's · " + n : "Foto's", toets = m.controls.pad ? m.controls.mediaLabel() : null;
         float b = Papier.etiketBreed("photo", s, 20), extra = toets == null ? 0 : 22;
         float l = Math.max(van, Math.min(tot - b - extra, box.right - b * .6f));
