@@ -17,7 +17,8 @@ final class ListShelf extends ListView {
     final Main m;
     final Motion.ListGlide glide;
     List<Group> data = Collections.emptyList();
-    int cellHeight, firstPos, firstOffset;
+    List<Group> sourceRef;
+    int cellHeight, firstPos, lastPos, firstOffset;
     boolean bound, scrolling, loadMorePosted;
     String firstKey = "";
     final Runnable loadMoreLater;
@@ -118,6 +119,7 @@ final class ListShelf extends ListView {
         if (getChildCount() == 0 || !bound)
             return;
         firstPos = getFirstVisiblePosition();
+        lastPos = getLastVisiblePosition();
         firstOffset = getChildAt(0).getTop();
         firstKey = firstPos >= 0 && firstPos < data.size() ? data.get(firstPos).first().key() : "";
     }
@@ -135,14 +137,32 @@ final class ListShelf extends ListView {
                 && m.rows.get(firstPos).first().key().equals(firstKey);
         int nextCellH = Math.max(40, rowPx);
         boolean sameScale = nextCellH == cellHeight;
+        int topPad = Math.round(6 * host.getResources().getDisplayMetrics().density);
+        int vPad = Math.round(14 * host.getResources().getDisplayMetrics().density);
+        if (!wasDetached && sourceRef == m.rows && data.size() == m.rows.size() && sameScale) {
+            if (getPaddingTop() != topPad || getPaddingBottom() != vPad)
+                setPadding(0, topPad, 0, vPad);
+            ViewGroup.LayoutParams cur = getLayoutParams();
+            if (!(cur instanceof FrameLayout.LayoutParams)
+                    || cur.width != widthPx || cur.height != heightPx
+                    || ((FrameLayout.LayoutParams) cur).leftMargin != leftPx
+                    || ((FrameLayout.LayoutParams) cur).topMargin != topPx) {
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(widthPx, heightPx);
+                lp.leftMargin = leftPx;
+                lp.topMargin = topPx;
+                setLayoutParams(lp);
+            }
+            redraw();
+            bound = true;
+            return;
+        }
         if (wasDetached || !(identical || sameOrigin) || !sameScale)
             glide.cancel();
         bound = false;
         scrolling = false;
+        sourceRef = m.rows;
         data = new ArrayList<>(m.rows);
         cellHeight = nextCellH;
-        int topPad = Math.round(6 * host.getResources().getDisplayMetrics().density);
-        int vPad = Math.round(14 * host.getResources().getDisplayMetrics().density);
         if (getPaddingTop() != topPad || getPaddingBottom() != vPad)
             setPadding(0, topPad, 0, vPad);
         if (getParent() != host) {
@@ -166,9 +186,10 @@ final class ListShelf extends ListView {
         }
         int target = Math.max(0, Math.min(Math.max(0, data.size() - 1), m.index));
         int dy = Math.max(0, (heightPx - rowPx) / 3);
+        int maxVis = Math.max(lastPos, firstPos + Math.max(2, heightPx / Math.max(1, rowPx)));
         if ((identical || sameOrigin) && sameScale
-                && (target >= firstPos && target <= firstPos + Math.max(2, heightPx / Math.max(1, rowPx))
-                        || identical && firstPos > 0)) {
+                && (target >= firstPos && target <= maxVis
+                        || identical && (firstPos > 0 || firstOffset != getPaddingTop()))) {
             target = Math.min(firstPos, Math.max(0, data.size() - 1));
             dy = firstOffset;
         }

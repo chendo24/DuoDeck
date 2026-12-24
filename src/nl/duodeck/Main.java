@@ -1143,7 +1143,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             return d;
         }
         try {
+            fullscreen(d.getWindow());
             d.show();
+            fullscreen(d.getWindow());
             if (Build.VERSION.SDK_INT >= 33)
                 d.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
             sheets.style(d);

@@ -223,10 +223,54 @@ final class PhoneChecks {
                                 && shelf().getParent() == m.primary && shelf().columns == 1,
                         "switching Raster -> Rij leaves exactly ONE TouchShelf attached (no overlapping tiles behind list)");
             });
-            ui(() -> m.setListView(false));
-            t.awaitUi(() -> !m.listView() && shelf() != null && shelf().getNumColumns() == 2
-                            && shelf().getChildCount() > 0,
-                    "Raster mode restores 2-column portrait phone grid");
+            // Regression: clicking a Store item in Rij (list) AND Raster (tile) mode NEVER detaches/jumps TouchShelf!
+            for (int modeIdx = 0; modeIdx < 2; modeIdx++) {
+                boolean expectList = modeIdx == 0;
+                if (!expectList) {
+                    ui(() -> m.setListView(false));
+                    t.awaitUi(() -> !m.listView() && shelf() != null && shelf().getNumColumns() == 2
+                                    && shelf().getChildCount() > 0,
+                            "Raster mode restores 2-column portrait phone grid");
+                }
+                int[] clickScroll = new int[2];
+                int[] pickPos = new int[1];
+                ui(() -> {
+                    TouchShelf ts = shelf();
+                    ts.scrollListBy(ts.cellHeight / 2);
+                    clickScroll[0] = ts.getFirstVisiblePosition();
+                    clickScroll[1] = ts.getChildAt(0).getTop();
+                    pickPos[0] = Math.min(ts.getLastVisiblePosition(), clickScroll[0] + ts.columns);
+                });
+                t.waitForIdleSync();
+                ui(() -> {
+                    TouchShelf ts = shelf();
+                    clickScroll[0] = ts.getFirstVisiblePosition();
+                    clickScroll[1] = ts.getChildAt(0).getTop();
+                    ts.host.choose(pickPos[0]);
+                });
+                t.awaitUi(() -> m.store != null && m.store.visible(),
+                        (expectList ? "Rij" : "Raster") + " item opens Store cleanly");
+                ui(() -> {
+                    TouchShelf ts = shelf();
+                    t.ok(ts != null && ts.getParent() == m.primary && ts.getChildCount() > 0
+                                    && ts.getFirstVisiblePosition() == clickScroll[0]
+                                    && ts.getChildAt(0).getTop() == clickScroll[1],
+                            (expectList ? "Rij" : "Raster")
+                                    + " shelf stays attached with 0px scroll jump when opening Store item (pos="
+                                    + (ts == null ? -1 : ts.getFirstVisiblePosition()) + " top="
+                                    + (ts == null || ts.getChildCount() == 0 ? 0 : ts.getChildAt(0).getTop()) + ")");
+                    m.current.cancel();
+                });
+                t.awaitUi(() -> m.current == null && shelf() != null && shelf().getChildCount() > 0,
+                        "returning from Store keeps " + (expectList ? "Rij" : "Raster") + " shelf intact");
+                ui(() -> {
+                    TouchShelf ts = shelf();
+                    t.ok(ts.getFirstVisiblePosition() == clickScroll[0]
+                                    && ts.getChildAt(0).getTop() == clickScroll[1],
+                            (expectList ? "Rij" : "Raster")
+                                    + " shelf preserves exact 0px scroll offset after closing Store item");
+                });
+            }
             ui(() -> {
                 int touchCount = 0;
                 for (int ci = 0; ci < m.primary.getChildCount(); ci++)

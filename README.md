@@ -1,22 +1,21 @@
-# DuoShop 0.7.0.5 voor Android en de Retroid Pocket Duo
+# DuoShop 0.7.0.6 voor Android en de Retroid Pocket Duo
 
-[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v0.7.0.5/DuoShop.apk) · [Release en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v0.7.0.5) · [Duo Rij-weergave](screenshots/onder-rij.png) · [Duo spel boven](screenshots/duo-spel-boven.png) · [Duo Store Command Deck](screenshots/duo-spel-onder.png) · [Telefoon](screenshots/telefoon.png) · [Spelpagina telefoon](screenshots/telefoon-spel.png) · [Eén scherm](screenshots/enkel.png) · [OLED-donker](screenshots/enkel-donker.png) · [Duo donker](screenshots/duo-donker.png)
+[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v0.7.0.6/DuoShop.apk) · [Release en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v0.7.0.6) · [Duo Rij-weergave](screenshots/onder-rij.png) · [Duo spel boven](screenshots/duo-spel-boven.png) · [Duo Store Command Deck](screenshots/duo-spel-onder.png) · [Telefoon](screenshots/telefoon.png) · [Spelpagina telefoon](screenshots/telefoon-spel.png) · [Eén scherm](screenshots/enkel.png) · [OLED-donker](screenshots/enkel-donker.png) · [Duo donker](screenshots/duo-donker.png)
 
 ![DuoShop op twee Android-schermen](screenshots/duo.png)
 
 [Spelpagina landschap](screenshots/spel-enkel.png) · [Schermmodus & Weergave](screenshots/schermmodus.png) · [Zichtbare platformen](screenshots/zichtbare-platformen.png) · [Instellingen boven](screenshots/instellingen-boven.png) · [Instellingen onder](screenshots/instellingen-onder.png)
 
-## Wat is er nieuw in 0.7.0.5?
+## Wat is er nieuw in 0.7.0.6?
 
-- **Volledige 4-pass zero-bug stabiliteits- & engine-hardening (120+ opgeloste bugs)**: grondige audit en fixes door de hele app — achtergrond-downloads & Android 14–16 UIDT/ForegroundService-wachtrij (geen deadlocks, geen verloren pauze-taken bij OS-timeout, nul `NullPointerException`-races op voltooide overdrachten), directe Turbo HTTPS-hervatting en `.zip`/`.7z`-uitpakken (incl. Windows-padscheiding in CUE+BIN `.7z`).
-- **Veiligere Bibliotheek & ROM-beheer (`OwnedRoms`)**: exacte per-disc en per-regio isolatie voor `.cue`/`.gdi`/`.m3u` + `.bin` companion-bestanden (verwijderen van Disc 1 of USA raakt nooit Disc 2, andere regio's of losse `track01.bin`), slimme Switch base-game vs update/DLC-herkenning (`...000` vs `...800`/`...001`), nauwkeurige BIOS/GPU-driver-filtering en selectiebehoud bij herscannen.
-- **Vloeiendere audio, hoesjes & navigatie**: crash- en lekvrije crossfade-BGM (`SoundEngine` audio-focus & post-seek scheduling), offline cover-caching zonder 60 fps spin-loops (`Media`), stabiele `Spelgegevens` / gerelateerde-spellen back-stack (`Nav`/`GameInfo`/`Store`), foutloze `Panel`-levenscyclus op dual-screen en scherpere UI-afwerking op Duo, Swapped Duo, één scherm en telefoon (o.a. strakke `2600`/`X360`-badges, volledige 2-regelige lege-staat en `Favorieten`-header, juiste `7Z`/`ZIP`-aanduiding zonder dubbele bestandsrij en helder thema-contrast bij live wisselen).
+- **Nul scroll-sprong bij klikken op een spel (Lijst- én Tegel-modus, één scherm & dual screen)**: bij het openen of sluiten van een spel op telefoon of één-scherm handheld blijven `TouchShelf`, `ListShelf` en `ChipBar` nu zonder loskoppelen vast op hun exacte pixelpositie staan (`0 px` sprong omlaag/omhoog); `TouchShelf.onLayout()` herstelt offset synchroon vóór het eerste frame, `Main.show()` voorkomt systeem-balk inset-sprongen en op de Duo verdwijnt ook de 1-frame flits/dip op het bovenste `ContextCard`-scherm.
+- **Inclusief alle 120+ fixes uit de 4-pass 0.7.0.5 zero-bug hardening**: robuuste achtergrond-wachtrij & Android 14–16 UIDT/FGS-hervatting, veilige per-disc/regio `OwnedRoms`-isolatie, lekvrije crossfade-BGM, stabiele `Spelgegevens` back-stack en 0 compilerwaarschuwingen.
 
-> **Direct bijwerken:** open **Instellingen › Updates › Controleren op updates** om direct naar `0.7.0.5` bij te werken met behoud van al je mappen, favorieten en TorBox-koppeling.
+> **Direct bijwerken:** open **Instellingen › Updates › Controleren op updates** om direct naar `0.7.0.6` bij te werken met behoud van al je mappen, favorieten en TorBox-koppeling.
 
 ## Van spel naar ROM-map
 
-1. Installeer `dist/DuoShop.apk` (`versionCode 30`, dezelfde persoonlijke ondertekeningssleutel behoudt je mappen, koppelingen en favorieten).
+1. Installeer `dist/DuoShop.apk` (`versionCode 31`, dezelfde persoonlijke ondertekeningssleutel behoudt je mappen, koppelingen en favorieten).
 2. **BlueRoms**, **HexRom**, **ConsoleROMs**, **Retrostic** en **PS2 CHD** staan direct klaar als ROM-bronnen; via **Instellingen › Bronnen** schakel je elke bron naar wens **Aan** of **Uit**, en bepaal je of je bij het downloaden zelf een bron wilt kiezen.
 3. Kies je voorkeur onder **Instellingen › Downloadmethode** (standaard **Automatisch** — **Direct Turbo HTTPS** werkt meteen zonder account!) of koppel optioneel **TorBox** in één scherm onder **Instellingen › TorBox**.
 4. Kies eenmalig je `ROMs`-hoofdmap. Is de map nog leeg, dan maakt DuoShop met één tik alle benodigde consolemappen automatisch aan en herkent direct welke ROM's je al hebt (beheer ze daarna in **Bibliotheek** met rijke metadata & veilig verwijderen).

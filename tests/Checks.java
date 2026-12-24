@@ -73,6 +73,7 @@ public final class Checks extends Instrumentation {
                         .putBoolean("on." + Ps2Chd.ID, true)
                         .putBoolean("askSource", false)
                         .putBoolean("hideOwned", false)
+                        .putBoolean("listView", false)
                         .putInt("sort", 0)
                         .putInt("theme", 2)
                         .putString("genreFilter", "")
@@ -1297,6 +1298,69 @@ public final class Checks extends Instrumentation {
                 });
                 waitForIdleSync();
             }
+        }
+        // Regression: clicking a Store item in ListShelf (Rij) mode on BOTH Dual-Screen & Single-Screen Landscape
+        // NEVER jumps scroll position on open OR on return!
+        boolean prevListMode = m.listView();
+        try {
+            runOnMainSync(() -> {
+                m.setListView(true);
+                m.render();
+            });
+            awaitUi(() -> {
+                DeckView sh = m.shelf();
+                return sh != null && sh.listShelf != null && sh.listShelf.getParent() == sh
+                        && sh.listShelf.getChildCount() > 1;
+            }, "ListShelf ready for zero-jump store click check");
+            int[] beforeList = new int[2];
+            int[] clickPos = new int[1];
+            runOnMainSync(() -> {
+                ListShelf ls = m.shelf().listShelf;
+                ls.scrollListBy(ls.cellHeight / 2);
+                ls.snapshot();
+                beforeList[0] = ls.getFirstVisiblePosition();
+                beforeList[1] = ls.getChildAt(0).getTop();
+                clickPos[0] = Math.min(ls.getLastVisiblePosition(), beforeList[0] + 1);
+            });
+            waitForIdleSync();
+            runOnMainSync(() -> {
+                ListShelf ls = m.shelf().listShelf;
+                beforeList[0] = ls.getFirstVisiblePosition();
+                beforeList[1] = ls.getChildAt(0).getTop();
+                m.shelf().choose(clickPos[0]);
+            });
+            awaitUi(() -> m.store != null && m.store.visible(),
+                    "Store opens from scrolled ListShelf");
+            runOnMainSync(() -> {
+                if (!m.dual()) {
+                    ListShelf ls = m.shelf().listShelf;
+                    ok(ls != null && ls.getParent() == m.shelf() && ls.getChildCount() > 0
+                                    && ls.getFirstVisiblePosition() == beforeList[0]
+                                    && ls.getChildAt(0).getTop() == beforeList[1],
+                            "Single-screen ListShelf stays attached with 0px jump while Store is open");
+                }
+                press(m, 97);
+            });
+            awaitUi(() -> m.current == null && m.shelf().listShelf != null
+                            && m.shelf().listShelf.getParent() == m.shelf()
+                            && m.shelf().listShelf.getChildCount() > 0,
+                    "B closes Store back to ListShelf");
+            runOnMainSync(() -> {
+                ListShelf ls = m.shelf().listShelf;
+                ok(ls.getFirstVisiblePosition() == beforeList[0]
+                                && ls.getChildAt(0).getTop() == beforeList[1],
+                        "ListShelf restores exact 0px scroll offset after closing Store item ("
+                                + ls.getFirstVisiblePosition() + "/" + ls.getChildAt(0).getTop()
+                                + " vs " + beforeList[0] + "/" + beforeList[1] + ")");
+            });
+        } finally {
+            runOnMainSync(() -> {
+                if (m.current != null && m.current.isShowing())
+                    m.current.dismiss();
+                m.setListView(prevListMode);
+                m.render();
+            });
+            waitForIdleSync();
         }
     }
     void checkOfflineStorage(Context c) throws Exception {

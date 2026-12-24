@@ -443,7 +443,10 @@ final class DeckView extends FrameLayout {
                 removeAllViews();
                 ContextCard card = new ContextCard(getContext(), m);
                 addView(card, -1, -1);
-                Motion.enterSubtle(card, 10f);
+                boolean sameGameShowcase = m.currentGame != null && m.store != null
+                        && !"Kies bestand".equals(m.currentTitle) && !"Kies bron".equals(m.currentTitle);
+                if (!sameGameShowcase)
+                    Motion.enterSubtle(card, 10f);
                 if (busy != null) {
                     addView(busy, -1, -1);
                     busy.invalidate();
@@ -463,12 +466,12 @@ final class DeckView extends FrameLayout {
             solo.phone.snapshot();
         if (listShelf != null && listShelf.getParent() == this)
             listShelf.snapshot();
-        boolean keepList = !opened && !companion && grid() && listScroll() && !m.rows.isEmpty()
+        boolean keepList = !split && grid() && listScroll() && !m.rows.isEmpty()
                 && listShelf != null && listShelf.getParent() == this;
-        boolean keepPhone = !opened && !companion && mode == 0 && solo.scroll && !m.rows.isEmpty()
+        boolean keepPhone = !split && mode == 0 && solo.scroll && !m.rows.isEmpty()
                 && solo.phone != null && solo.phone.getParent() == this
                 && (solo.phone.columns <= 0 || solo.phone.columns == cols);
-        boolean keepChips = !opened && !companion && mode == 0 && solo.scroll
+        boolean keepChips = !split && mode == 0 && solo.scroll
                 && solo.chipBar != null && solo.chipBar.getParent() == this;
         for (int i = getChildCount() - 1; i >= 0; i--) {
             View ch = getChildAt(i);
