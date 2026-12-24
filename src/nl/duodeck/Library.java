@@ -838,12 +838,6 @@ final class Library {
                                     + (totalBytes > 0 ? Main.size(totalBytes) : "")),
                     "Ververst je ROM-mappen en spellen-metadata", "search", 0xff2563eb));
         }
-        BiosCheck.Snapshot bSnap = m.biosSnapshot;
-        String biosSub = bSnap != null && bSnap.hasFolder
-                ? bSnap.readyRequired + " van " + bSnap.totalRequired + " vereiste consoles klaar"
-                : "Controleer lokaal welke BIOS-bestanden je consoles verwachten";
-        rows.add(new Row(null, false, "open_bios", "BIOS-sectie",
-                biosSub, "pad", 0xff0f9d6e));
 
         int matchedRow = -1;
         if (adapter != null) {
@@ -991,10 +985,6 @@ final class Library {
                 break;
             case "make_m3u":
                 createMissingPlaylists();
-                break;
-            case "open_bios":
-                m.playSfx(SoundEngine.OPEN);
-                BiosCheck.open(m, "Alles".equals(systemFilter) ? null : systemFilter);
                 break;
             case "delete_rom":
                 if (row.item != null)

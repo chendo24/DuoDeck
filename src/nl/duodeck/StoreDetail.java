@@ -57,11 +57,10 @@ final class StoreDetail extends LinearLayout {
         boolean loading = g.blue != null && !g.offline && d == null;
 
         String spaceWarn = m.storageWarning(g);
-        String biosNote = BiosCheck.storeStatus(m.biosSnapshot, g.system);
         String nextSig = night + "|" + g.key() + "|" + (d != null) + "|" + loading + "|"
                 + g.bytes + "|" + g.region + "|"
                 + g.language + "|" + g.file + "|" + g.author + "|" + linked + "|" + dest + "|" + zip
-                + "|" + spaceWarn + "|" + biosNote
+                + "|" + spaceWarn
                 + "|" + (m.store != null ? m.store.offers.size() : 0)
                 + "|" + m.controls.pad + "|" + m.controls.xboxLayout() + "|"
                 + DownloadMethod.current(m.prefs)
@@ -325,13 +324,6 @@ final class StoreDetail extends LinearLayout {
                     else
                         m.platforms.details(g.system);
                 });
-        if (!biosNote.isEmpty()) {
-            BiosCheck.Status bSt = m.biosSnapshot == null ? null : m.biosSnapshot.get(g.system);
-            int bCol = bSt != null && bSt.ready() ? OK
-                    : (BiosCheck.SPEC_MAP.get(g.system) != null && BiosCheck.SPEC_MAP.get(g.system).required)
-                            ? (night ? 0xfffcd34d : 0xffb45309) : soft;
-            specRow(specs, rowCount, "BIOS", biosNote + " ›", bCol, () -> BiosCheck.open(m, g.system));
-        }
         if (d != null && !d.emulator.isEmpty())
             specRow(specs, rowCount, "Emulator-tip", d.emulator, ink, null);
         else if ("7z".equals(Systems.ext(g.file)))

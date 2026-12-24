@@ -61,9 +61,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     SoundEngine sound;
     Downloads downloadsMgr;
     Library libraryMgr;
-    BiosCheck biosMgr;
     GameInfo gameInfoMgr;
-    volatile BiosCheck.Snapshot biosSnapshot;
     final Nav nav = new Nav(this);
     final Controls controls = new Controls(this);
     final Browser browser = new Browser(this);
@@ -209,13 +207,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             SharedPreferences sp = Transfer.prefs(app);
             Set<String> saved = Transfer.local(app);
             Map<String, OwnedRoms.Entry> scanned = OwnedRoms.scan(app, sp);
-            BiosCheck.Snapshot biosSnap = BiosCheck.scan(app, sp);
             long freeBytes = queryFreeStorage(app, sp);
             ui.post(() -> {
                 if (live == this) {
                     local = saved;
                     owned = scanned;
-                    biosSnapshot = biosSnap;
                     freeStorageBytes = freeBytes;
                     if (hideOwned)
                         render();
@@ -1088,8 +1084,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     if (downloadsMgr != null && downloadsMgr.visible() && downloadsMgr.collapseIfExpanded())
                         return true;
                     if (libraryMgr != null && libraryMgr.visible() && libraryMgr.collapseIfExpanded())
-                        return true;
-                    if (biosMgr != null && biosMgr.visible() && biosMgr.collapseIfExpanded())
                         return true;
                     playSfx(SoundEngine.BACK);
                     dlg.cancel();
@@ -2628,8 +2622,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 return;
             if (libraryMgr != null && libraryMgr.visible() && libraryMgr.collapseIfExpanded())
                 return;
-            if (biosMgr != null && biosMgr.visible() && biosMgr.collapseIfExpanded())
-                return;
             playSfx(SoundEngine.BACK);
             current.cancel();
             return;
@@ -3632,7 +3624,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 getContentResolver().takePersistableUriPermission(uri, rw);
                 String old = prefs.getString("map." + folderSystem, null);
                 boolean isRoot = Systems.ROOT.equals(folderSystem);
-                boolean isBios = "BIOS".equals(folderSystem);
                 if (isRoot)
                     Systems.clearChildren(prefs);
                 prefs.edit().putString("map." + folderSystem, uri.toString()).remove("picker").apply();
@@ -3641,16 +3632,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         getContentResolver().releasePersistableUriPermission(Uri.parse(old), rw);
                     } catch (Exception ignored) {
                     }
-                toast(isRoot ? "Hoofdmap ingesteld"
-                        : isBios ? "BIOS-map ingesteld ✓"
-                        : "Map voor " + folderSystem + " ingesteld");
+                toast(isRoot ? "Hoofdmap ingesteld" : "Map voor " + folderSystem + " ingesteld");
                 refreshLocal();
                 if (isRoot)
                     scanRoot(true, cont);
-                else if (isBios) {
-                    if (cont != null)
-                        cont.run();
-                } else {
+                else {
                     onPlatformsChanged();
                     if (cont != null)
                         cont.run();

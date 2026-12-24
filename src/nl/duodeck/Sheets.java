@@ -32,7 +32,6 @@ final class Sheets {
     static String symbol(String key) {
         String k = key.toLowerCase(Locale.ROOT);
         if (k.startsWith("bibliotheek")) return "library";
-        if (k.startsWith("bios")) return "pad";
         if (k.startsWith("back-up") || k.startsWith("backup")) return "folder";
         if (k.startsWith("verras me")) return "star";
         if (k.startsWith("regio")) return "screen";

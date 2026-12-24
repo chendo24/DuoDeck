@@ -1,4 +1,4 @@
-# Bronnen en downloadroute (DuoShop 0.8.0.0)
+# Bronnen en downloadroute (DuoShop 0.8.0.1)
 
 ## Vijf ingebouwde ROM-bronnen (los aan/uit te zetten)
 
@@ -31,11 +31,10 @@ Onder **Instellingen › Downloadmethode** kies je je standaard downloadroute, s
 - **Overleeft Home & wegswipen zonder dubbele taken**: `DownloadService` (`foregroundServiceType="dataSync"`, `stopWithTask="false"`, `START_NOT_STICKY`) met `PARTIAL_WAKE_LOCK` + `WifiLock`, atomaire actieve-key deduplicatie en `DownloadQueue` op schijf (zonder enige tokens/sleutels) houdt downloads, zwaar uitpakken en de wachtrij actief op Android 11–16 — inclusief pauzeren/hervatten, wachtrij-items direct naar voren schuiven en automatische Wi-Fi-only pauze/hervatting via `ConnectivityManager.NetworkCallback` (zonder lokaal uitpakken ooit af te breken).
 - **5–10× sneller `.7z`- en zero-copy `.zip`-uitpakken**: `lib7-Zip-JBinding.so` (native C++ 7-Zip `16.02-2.4`, 16 KiB-uitgelijnd voor `arm64-v8a` & `x86_64`) + 2-thread 1 MiB gebufferde SAF-schrijfpijplijn + zero-copy hergebruik van Turbo-downloads voor zowel `.zip` als `.7z` (met zuivere Java-fallback via Apache Commons Compress & Tukaani XZ). Altijd met bescherming tegen zip-slip, verboden extensies en overschrijven; arcadesystemen bewaren hun `.zip` standaard intact.
 
-## Bibliotheek, multi-disc `.m3u` & lokale BIOS-sectie
+## Bibliotheek & multi-disc `.m3u`
 
 - **Bibliotheek, sortering & opslagwaarschuwing**: via **Bibliotheek** op de onderste balk scant `OwnedRoms.scanAll` je ingestelde ROM-mappen met strenge spel-only filtering: systeem-, emulator- en hulpmappen (`BIOS`, `sysdata`, `gpu_drivers`, `firmware`, `keys`, `nand`, `saves`, `shaders`, `textures`), Turnip/Adreno/Vulkan-driver `.zip`-bestanden en dubbele multi-track `.bin`-bestanden worden automatisch uitgesloten, met per-console extensiecontrole. Je sorteert direct op *Console*, *Grootste eerst*, *A–Z* of *Nieuwste eerst* (`L3`), ziet het GB-totaal per console en krijgt vóór het downloaden een Android SAF-vrije-ruimtewaarschuwing (`Root.COLUMN_AVAILABLE_BYTES`, microSD-veilig). Herkende spellen worden automatisch verrijkt met **spelhoes, console-icoon, score, genre, releasejaar, emulator-tip en gameplay-screenshots**. Verwijderen via **Spel verwijderen uit map** wist na bevestiging uitsluitend het geselecteerde spelbestand via Android SAF (en weigert systeem- of hoofdmappen te verwijderen), waardoor het spel ook direct uit launchers zoals Cocoon of ES-DE verdwijnt.
 - **Automatische multi-disc `.m3u`-afspeellijsten (`Playlists`)**: bij het opslaan van een tweede of volgende disc op CD/DVD-systemen (o.a. PS1, PS2, PS3, Dreamcast, Saturn, GameCube, PSP, Mega-CD, PC Engine CD, 3DO, Neo Geo CD, PC-FX, CD-i en CD32) maakt of ververst DuoShop automatisch `<Spel (Regio)>.m3u` met strikte regioscheiding en formaatprioriteit (`chd > cue > gdi > ... > img`), plus een 1-tik knop **Multi-disc .m3u maken** in **Bibliotheek**.
-- **Lokale BIOS-sectie (`BiosCheck`)**: alleen-lezen lokale SAF-controle voor **18 consoles** die in je ROM-mappen of een apart gekozen `BIOS`-map controleert of bekende vereiste of optionele BIOS-bestanden aanwezig zijn. DuoShop bevat, downloadt en linkt nooit auteursrechtelijk beschermde BIOS-bestanden.
 
 ## Back-up, afbeeldingen, lettertypen en privacy
 
@@ -44,4 +43,4 @@ Onder **Instellingen › Downloadmethode** kies je je standaard downloadroute, s
 
 ## App-updates
 
-`chendo24/DuoDeck` is publiek, dus **Instellingen › Updates › Controleren op updates** werkt direct zonder GitHub-token en ondersteunt volledige 4-delige versienummers (`0.8.0.0` → nieuwer). DuoShop streamt de APK direct naar schijf (zonder geheugenpiek), zoekt primair naar `DuoShop.apk` (met terugval op `DuoDeck.apk` voor oudere releases) en controleert repository-ID (`1507707308`), eigenaar (`29347681`), stabiele release-tag, exact één `release-assets.githubusercontent.com`-redirect, SHA-256 en de persoonlijke APK-ondertekening (`a68ae2e5…`).
+`chendo24/DuoDeck` is publiek, dus **Instellingen › Updates › Controleren op updates** werkt direct zonder GitHub-token en ondersteunt volledige 4-delige versienummers (`0.8.0.1` → nieuwer). DuoShop streamt de APK direct naar schijf (zonder geheugenpiek), zoekt primair naar `DuoShop.apk` (met terugval op `DuoDeck.apk` voor oudere releases) en controleert repository-ID (`1507707308`), eigenaar (`29347681`), stabiele release-tag, exact één `release-assets.githubusercontent.com`-redirect, SHA-256 en de persoonlijke APK-ondertekening (`a68ae2e5…`).

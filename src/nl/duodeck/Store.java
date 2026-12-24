@@ -615,7 +615,7 @@ final class Store {
         }
         String state = button() + "\n" + message();
         String other = otherLabel();
-        String envSig = m.storageWarning(edition) + "|" + BiosCheck.storeStatus(m.biosSnapshot, base.system);
+        String envSig = m.storageWarning(edition);
         boolean labelsSame = state.equals(labels.get(0)) && (alternatives == -1 || other.equals(labels.get(alternatives)));
         boolean envSame = envSig.equals(lastEnvSig);
         if (labelsSame && envSame)
@@ -723,11 +723,6 @@ final class Store {
         opts.add("ROM-map en ZIP\n" + Systems.path(m.prefs, base.system)
                 + " · " + (Systems.keep(m.prefs, base.system) ? "ZIP bewaren" : "ZIP uitpakken"));
         acts.add(() -> m.platforms.details(base.system));
-        if (BiosCheck.SPEC_MAP.containsKey(base.system)) {
-            opts.add("BIOS-sectie   ·   " + Systems.label(base.system) + "\n"
-                    + BiosCheck.storeStatus(m.biosSnapshot, base.system));
-            acts.add(() -> BiosCheck.open(m, base.system));
-        }
         if (edition.guide && group.choices.size() > 1) {
             opts.add("Versies   ·   " + group.choices.size() + "\nRegio, taal en versies");
             acts.add(() -> {

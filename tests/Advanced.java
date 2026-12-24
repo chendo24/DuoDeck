@@ -255,25 +255,8 @@ final class Advanced {
         t.ok(DownloadQueue.size(c) == 0 && !BackgroundRunner.running && BackgroundRunner.startingKey.isEmpty(),
                 "DownloadQueue.remove clears idle UIDT scheduling state when last queued entry is removed");
 
-        // 0.8.0.0 Feature Suite Regression Checks:
-        // 1. BiosCheck canonical codes & file matching (strictly local-only, 0 URLs)
-        boolean allBiosCanonical = !BiosCheck.SPECS.isEmpty();
-        for (BiosCheck.Spec bs : BiosCheck.SPECS)
-            if (!Systems.entries.containsKey(bs.system))
-                allBiosCanonical = false;
-        t.ok(allBiosCanonical, "Every BiosCheck.SPECS system code matches canonical assets/platforms.txt");
-        t.ok(BiosCheck.SPEC_MAP.get("PS1").matchesFile("scph5501.bin", 524288)
-                        && !BiosCheck.SPEC_MAP.get("PS1").matchesFile("scph39001.bin", 4194304)
-                        && !BiosCheck.SPEC_MAP.get("PS1").matchesFile("scph5501.bin", 0)
-                        && !BiosCheck.SPEC_MAP.get("PS1").matchesFile("readme.txt", 1024)
-                        && BiosCheck.SPEC_MAP.get("PS2").matchesFile("scph39001.bin", 4194304)
-                        && !BiosCheck.SPEC_MAP.get("PS2").matchesFile("scph5501.bin", 524288)
-                        && BiosCheck.SPEC_MAP.get("DC").matchesFile("dc_boot.bin", 2097152)
-                        && BiosCheck.SPEC_MAP.get("NeoGeo").matchesFile("neogeo.zip", 1500000)
-                        && BiosCheck.SPEC_MAP.get("Switch").matchesFile("prod.keys", 16384),
-                "BiosCheck strictly separates PS1 (4-digit) vs PS2 (5-digit) BIOS files without cross-matching");
-
-        // 2. Backup JSON round-trip + STRICT zero-secret verification
+        // 0.8.0.1 Feature Suite Regression Checks:
+        // 1. Backup JSON round-trip + STRICT zero-secret verification
         SharedPreferences bp1 = c.getSharedPreferences("isolated-backup-1", 0);
         SharedPreferences bp2 = c.getSharedPreferences("isolated-backup-2", 0);
         try {
@@ -851,30 +834,6 @@ final class Advanced {
         } finally {
             deleteDocument(cr, psxDir);
             ownPrefs.edit().clear().commit();
-        }
-        // 0.8.0.0 SAF BIOS-sectie Read-Only Scanner Regression Test
-        Uri biosDir = createDocument(cr, Files.directory(tree), Document.MIME_TYPE_DIR, "bios");
-        if (biosDir == null)
-            throw new AssertionError("bios test dir not created");
-        SharedPreferences biosPrefs = c.getSharedPreferences("isolated-bios", 0);
-        try {
-            for (String fn : new String[] {"scph5501.bin", "dc_boot.bin"}) {
-                Uri f = createDocument(cr, biosDir, "application/octet-stream", fn);
-                try (OutputStream os = cr.openOutputStream(f, "w")) {
-                    os.write(utf("DUMMY-BIOS-CHECK-" + fn));
-                }
-            }
-            biosPrefs.edit().clear().putString("map.Hoofdmap", tree.toString()).commit();
-            BiosCheck.Snapshot snap = BiosCheck.scan(c, biosPrefs);
-            t.ok(snap.get("PS1") != null && snap.get("PS1").ready()
-                            && snap.get("DC") != null && snap.get("DC").ready()
-                            && snap.get("PS2") != null && !snap.get("PS2").ready()
-                            && BiosCheck.storeStatus(snap, "PS1").contains("✓")
-                            && BiosCheck.storeStatus(snap, "PS2").contains("niet gevonden"),
-                    "BiosCheck.scan detects local SAF BIOS files under ROMs/bios accurately without false positives");
-        } finally {
-            deleteDocument(cr, biosDir);
-            biosPrefs.edit().clear().commit();
         }
         t.rejected("lost tree grant", () -> Systems.destination(c, prefs, "GB"));
     }

@@ -174,8 +174,7 @@ final class Remote extends FrameLayout {
 
     int listGapPx(int count) {
         if (Main.live != null && ((Main.live.downloadsMgr != null && Main.live.downloadsMgr.visible())
-                || (Main.live.libraryMgr != null && Main.live.libraryMgr.visible())
-                || (Main.live.biosMgr != null && Main.live.biosMgr.visible())))
+                || (Main.live.libraryMgr != null && Main.live.libraryMgr.visible())))
             return dp(3);
         return count >= 5 ? dp(4) : dp(6);
     }
@@ -332,15 +331,13 @@ final class Remote extends FrameLayout {
 
             adapter = new BaseAdapter() {
                 public int getViewTypeCount() {
-                    return 5;
+                    return 4;
                 }
                 public int getItemViewType(int i) {
                     if (Main.live != null && Main.live.downloadsMgr != null && Main.live.downloadsMgr.visible())
                         return 1;
                     if (Main.live != null && Main.live.libraryMgr != null && Main.live.libraryMgr.visible())
                         return 3;
-                    if (Main.live != null && Main.live.biosMgr != null && Main.live.biosMgr.visible())
-                        return 4;
                     if (Main.live != null && dialog == Main.live.modeDialog && (i == 0 || i == 1))
                         return 2;
                     return 0;
@@ -372,11 +369,6 @@ final class Remote extends FrameLayout {
                         View lv = Main.live.libraryMgr.buildRowView(context, i, hot, true);
                         lv.setTag(i);
                         return lv;
-                    }
-                    if (type == 4) {
-                        View bv = Main.live.biosMgr.buildRowView(context, i, hot, true);
-                        bv.setTag(i);
-                        return bv;
                     }
                     int count = getCount();
                     int gap = listGapPx(count);
@@ -1322,8 +1314,7 @@ final class Remote extends FrameLayout {
                 triggerFocusedFooter();
             } else if (adapter.isEnabled(position)) {
                 boolean customList = (m.downloadsMgr != null && m.downloadsMgr.visible())
-                        || (m.libraryMgr != null && m.libraryMgr.visible())
-                        || (m.biosMgr != null && m.biosMgr.visible());
+                        || (m.libraryMgr != null && m.libraryMgr.visible());
                 if (!customList)
                     m.playSfx(SoundEngine.SELECT);
                 activate();
@@ -1421,8 +1412,7 @@ final class Remote extends FrameLayout {
             return;
         boolean isDownloads = Main.live != null && Main.live.downloadsMgr != null && Main.live.downloadsMgr.visible();
         boolean isLibrary = Main.live != null && Main.live.libraryMgr != null && Main.live.libraryMgr.visible();
-        boolean isBios = Main.live != null && Main.live.biosMgr != null && Main.live.biosMgr.visible();
-        if (isDownloads || isLibrary || isBios) {
+        if (isDownloads || isLibrary) {
             int first = choices.getFirstVisiblePosition();
             for (int c = 0; c < choices.getChildCount(); c++) {
                 View child = choices.getChildAt(c);
@@ -1431,10 +1421,8 @@ final class Remote extends FrameLayout {
                     boolean hot = adapter.isEnabled(idx) && idx == position && buttonFocus < 0;
                     if (isDownloads)
                         Main.live.downloadsMgr.applyHighlight(child, idx, hot);
-                    else if (isLibrary)
-                        Main.live.libraryMgr.applyHighlight(child, idx, hot);
                     else
-                        Main.live.biosMgr.applyHighlight(child, idx, hot);
+                        Main.live.libraryMgr.applyHighlight(child, idx, hot);
                 }
             }
             return;
@@ -2076,8 +2064,7 @@ final class Remote extends FrameLayout {
         if (position < choices.getFirstVisiblePosition() || position > choices.getLastVisiblePosition())
             scrollChoiceIntoView(position, true);
         boolean stayEnabled = Main.live != null && ((Main.live.downloadsMgr != null && Main.live.downloadsMgr.visible())
-                || (Main.live.libraryMgr != null && Main.live.libraryMgr.visible())
-                || (Main.live.biosMgr != null && Main.live.biosMgr.visible()));
+                || (Main.live.libraryMgr != null && Main.live.libraryMgr.visible()));
         if (!stayEnabled)
             choices.setEnabled(false);
         list.performItemClick(list.getChildAt(position - list.getFirstVisiblePosition()), position,

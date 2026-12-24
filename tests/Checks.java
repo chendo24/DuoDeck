@@ -773,7 +773,7 @@ public final class Checks extends Instrumentation {
                                 && !m.askSourceOnDownload(),
                         "Bronnen tab lists all 5 ROM sources, opt-in Bron kiezen and Regio-voorkeur");
                 press(m, 97);
-                // 0.8.0.0 UI regressions: Wi-Fi-only toggle, Opslag BIOS+Backup rows, BIOS accordion, Storage warning, Recent search chips, Verras me!
+                // 0.8.0.1 UI regressions: Wi-Fi-only toggle, Opslag Backup row (no BIOS-sectie), Storage warning, Recent search chips, Verras me!
                 m.downloadMethodMenu();
                 boolean hasWifiRow = false;
                 for (int wi = 0; wi < m.current.getListView().getCount(); wi++)
@@ -789,22 +789,9 @@ public final class Checks extends Instrumentation {
                     if (s.contains("BIOS-sectie")) hasBiosOpt = true;
                     if (s.contains("Back-up & herstel")) hasBackupOpt = true;
                 }
-                ok("Opslag en uitpakken".equals(m.currentTitle) && hasBiosOpt && hasBackupOpt,
-                        "Opslag en uitpakken exposes BIOS-sectie and Back-up & herstel");
+                ok("Opslag en uitpakken".equals(m.currentTitle) && !hasBiosOpt && hasBackupOpt,
+                        "Opslag en uitpakken exposes Back-up & herstel without BIOS-sectie");
                 press(m, 97);
-                BiosCheck.open(m);
-                ok(m.biosMgr != null && m.biosMgr.visible() && m.biosMgr.rows.size() >= 18,
-                        "BIOS-sectie opens cleanly with all console BIOS specs");
-                int biosBefore = m.biosMgr.rows.size();
-                m.biosMgr.handleClick(1);
-                ok(m.biosMgr != null && m.biosMgr.visible() && m.biosMgr.expandedSys != null
-                                && m.biosMgr.rows.size() > biosBefore,
-                        "BIOS-sectie expands console accordion in-place without dismissing dialog");
-                press(m, 97);
-                ok(m.biosMgr != null && m.biosMgr.visible() && m.biosMgr.expandedSys == null,
-                        "B collapses expanded BIOS console before exiting BIOS-sectie");
-                press(m, 97);
-                ok(m.biosMgr == null || !m.biosMgr.visible(), "Second B closes BIOS-sectie cleanly");
                 long savedFree = m.freeStorageBytes;
                 m.freeStorageBytes = 100L * 1024L * 1024L;
                 Game bigZip = new Game("Big Disc Game", "PS2", "BlueRoms");

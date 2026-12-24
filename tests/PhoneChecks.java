@@ -281,7 +281,7 @@ final class PhoneChecks {
             });
             pages();
             text();
-            // 0.8.0.0 Portrait Phone UI checks: recent search chips, BIOS-sectie accordion, and Verras me!
+            // 0.8.0.1 Portrait Phone UI checks: recent search chips and Verras me!
             ui(() -> {
                 m.clearRecentSearches();
                 m.recordSearch("Zelda");
@@ -298,18 +298,6 @@ final class PhoneChecks {
                 m.clearRecentSearches();
             });
             t.awaitUi(() -> m.current == null, "Search dialog closed cleanly");
-            ui(() -> BiosCheck.open(m));
-            t.awaitUi(() -> m.biosMgr != null && m.biosMgr.visible() && m.biosMgr.rows.size() >= 18,
-                    "Portrait BIOS-sectie opens cleanly");
-            ui(() -> {
-                int before = m.biosMgr.rows.size();
-                m.biosMgr.handleClick(1);
-                t.ok(m.biosMgr != null && m.biosMgr.visible() && m.biosMgr.expandedSys != null
-                                && m.biosMgr.rows.size() > before,
-                        "Portrait BIOS-sectie expands console accordion in-place");
-                m.current.cancel();
-            });
-            t.awaitUi(() -> m.current == null, "Portrait BIOS-sectie closed cleanly");
             ui(m::surpriseMe);
             t.awaitUi(() -> m.store != null && m.store.visible(), "Portrait Verras me! opens Store detail");
             ui(() -> m.current.cancel());

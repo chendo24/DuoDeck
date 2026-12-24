@@ -113,11 +113,6 @@ final class ContextCard extends View {
             m.libraryMgr.drawTopCard(c, w, h, n, hits);
             return;
         }
-        if (m.biosMgr != null && m.biosMgr.visible()) {
-            hits.clear();
-            m.biosMgr.drawTopCard(c, w, h, n, hits);
-            return;
-        }
         if (m.downloadsMgr != null && m.downloadsMgr.visible()) {
             hits.clear();
             m.downloadsMgr.drawTopCard(c, w, h, n, hits);
@@ -264,8 +259,7 @@ final class ContextCard extends View {
             hint = n == 0    ? "Een eigen systeemmap heeft altijd voorrang."
                     : n == 1 ? "Bepaal welke consoles zichtbaar zijn."
                     : n == 2 ? "Na uitpakken ruimt DuoShop de tijdelijke ZIP op."
-                    : n == 4 ? "Controleert lokaal welke BIOS-bestanden klaarstaan — nooit downloads."
-                    : n == 5 ? "Exporteer of herstel je favorieten en instellingen (zonder sleutels)."
+                    : n == 4 ? "Exporteer of herstel je favorieten en instellingen (zonder sleutels)."
                              : "Opslag op het toestel of een SD-kaart.";
         } else if (title.startsWith("TorBox   ·")) {
             String[] tips = {"Controleer direct je verbinding, abonnement en geldigheid.",
