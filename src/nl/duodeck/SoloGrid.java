@@ -135,7 +135,7 @@ final class SoloGrid {
             v.gridHit(sx, 0, sw + edge, target, "Zoeken", m::search);
         if (chipBar == null)
             chipBar = new ChipBar(v.getContext(), m);
-        int chipTop = Math.round((target + 8) * v.scale), chipH = Math.round(42 * v.scale);
+        int chipTop = Math.round((target + 6) * v.scale), chipH = Math.round(46 * v.scale);
         ViewGroup.LayoutParams cur = chipBar.getParent() == v ? chipBar.getLayoutParams() : null;
         if (!(cur instanceof FrameLayout.LayoutParams) || cur.width != v.oldW || cur.height != chipH
                 || ((FrameLayout.LayoutParams) cur).topMargin != chipTop) {
@@ -161,13 +161,14 @@ final class SoloGrid {
             });
         float y = meta(), hoog = 38, fl = w - edge - 84, tl = fl - 8 - 64;
         if (tl - edge > 44)
-            v.gridHit(edge, y, tl - edge - 6, hoog, "Status", () -> {
+            v.gridHit(edge, y - 2, tl - edge - 6, hoog + 6, "Status", () -> {
                 if (!m.banner().isEmpty())
                     m.statusMenu();
             });
-        v.gridHit(tl, y, 32, hoog, "Weergave: Raster", () -> m.setListView(false));
-        v.gridHit(tl + 32, y, 32, hoog, "Weergave: Rij", () -> m.setListView(true));
-        v.gridHit(fl, y, 84 + edge, hoog, "Sorteren & filteren", m::sortFilterMenu);
+        // two narrow halves side by side: either of them turns the switch
+        v.gridHit(tl - 2, y - 2, 34, hoog + 6, "Weergave: Raster", () -> m.setListView(!m.listView()));
+        v.gridHit(tl + 32, y - 2, 34, hoog + 6, "Weergave: Rij", () -> m.setListView(!m.listView()));
+        v.gridHit(fl, y - 2, 84 + edge, hoog + 6, "Sorteren & filteren", m::sortFilterMenu);
         if (m.rows.isEmpty())
             v.gridHit(0, top, w, bottom - top, "BlueRoms of zoeken", m::emptyAction);
         else {

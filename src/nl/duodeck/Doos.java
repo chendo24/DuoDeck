@@ -297,7 +297,7 @@ final class Doos {
         c.drawRect(0, 0, w, h, ruitje);
         c.drawRect(0, 0, w, 62, Scene.fill(kleur));
         c.drawRect(0, 62, w, 68, Scene.fill(0xff151a35));
-        Scene.text(c, g == null ? "" : Systems.label(sys), w / 2f, 32, 32, w - 24, Papier.op(kleur), Scene.bold, true);
+        Scene.text(c, g == null ? "" : sys.isEmpty() ? "Spel" : Systems.label(sys), w / 2f, 32, 32, w - 24, Papier.op(kleur), Scene.bold, true);
         float midden = metNaam ? 188 : 244;
         // pencil hatching behind the console
         Paint p = Scene.fill(Scene.mix(kleur, 0xffffffff, .35f));

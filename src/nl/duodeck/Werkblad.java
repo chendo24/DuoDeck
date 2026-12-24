@@ -107,7 +107,7 @@ final class Werkblad {
         tabs.clear();
         tabVak.clear();
         if (!vraag) {
-            float z = wijs ? 45 : 32;
+            float z = wijs ? 45 : 44;
             zoek.set(eind + 1 - z, cy - half, eind + 1, cy + half);
             eind = zoek.left - 6;
         }
@@ -128,7 +128,8 @@ final class Werkblad {
         }
         List<String> ring = m.cycleFilters();
         int nu = ring.indexOf(m.filter);
-        float klein = 29;
+        // a finger needs more room than an eye
+        float klein = wijs ? 29 : 42;
         naam = Math.min(ruimte, Math.max(ruimte < 150 ? ruimte : 84, naam));
         int plek = Math.max(0, Math.min((int) ((ruimte - naam) / klein), ring.size() - (nu < 0 ? 0 : 1)));
         // one tab before the open one, so that it is clear where L1 leads
@@ -575,8 +576,9 @@ final class Werkblad {
             });
         } else
             v.gridHit(zoek.left - 2, t, zoek.width() + 4, k, "Zoeken", m::search);
-        v.gridHit(wissel.left - 2, t, wissel.width() / 2 + 2, k, "Weergave: Raster", () -> m.setListView(false));
-        v.gridHit(wissel.centerX(), t, wissel.width() / 2 + 2, k, "Weergave: Rij", () -> m.setListView(true));
+        // two narrow halves side by side: either of them turns the switch
+        v.gridHit(wissel.left - 2, t, wissel.width() / 2 + 2, k, "Weergave: Raster", () -> m.setListView(!m.listView()));
+        v.gridHit(wissel.centerX(), t, wissel.width() / 2 + 2, k, "Weergave: Rij", () -> m.setListView(!m.listView()));
         v.gridHit(filter.left - 2, t, filter.width() + 8, k, "Sorteren & filteren", m::sortFilterMenu);
         v.gridHit(ox, onder - 2, b, STROOK + 4, "Status", () -> {
             if (!m.banner().isEmpty())
@@ -597,10 +599,12 @@ final class Werkblad {
                 int p = i - v.first;
                 v.tile(i, eersteX() + p % v.cols * kolom, top + p / v.cols * rij, kolom, rij);
             }
+            // up to the edge of the covers beside it
+            float breed = rail + (wijs ? 0 : (kolom - cardW) / 2);
             if (terug())
-                v.gridHit(ox, top, rail, onder - top, "Vorige pagina", () -> m.pageBy(-1));
+                v.gridHit(ox, top, breed, onder - top, "Vorige pagina", () -> m.pageBy(-1));
             if (verder())
-                v.gridHit(ox + b - rail, top, rail, onder - top, "Volgende pagina", () -> m.pageBy(1));
+                v.gridHit(ox + b - breed, top, breed, onder - top, "Volgende pagina", () -> m.pageBy(1));
         }
         for (int i = 0; i < v.tools.length; i++) {
             int actie = i;

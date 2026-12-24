@@ -464,8 +464,8 @@ final class Spelblad {
         }
         private void uitleg(Canvas c, float w, float ly, float px) {
             String t = "Sleep en het doosje draait mee";
-            float maatT = 15.5f * d, b = breed(t, maatT, bold), ic = 16 * px * (px * 16 < 15 * d ? 1.5f : 1);
-            float l = Math.max(vrij, (w - b) / 2 - ic - 8 * d), y = Math.max(12 * d, Math.min(24 * d, (ly - maat - dm) * .5f));
+            float maatT = 15.5f * d, b = breed(t, maatT, bold), ic = 16 * px * (px * 16 < 15 * d ? 1.5f : px * 16 > 30 * d ? .5f : 1);
+            float l = Math.max(vrij, (w - b) / 2 - ic - 8 * d), y = Math.max(Math.max(12 * d, ic / 2), Math.min(24 * d, (ly - maat - dm) * .5f));
             if (l + b + ic * 2 + 16 * d > w - 8 * d)
                 return;
             c.save();
@@ -670,8 +670,10 @@ final class Spelblad {
             }
             float groot = (hoofd ? Math.max(20, Math.min(30, ruimte / d * .42f)) : Math.max(16, Math.min(19, ruimte / d * .30f))) * d;
             float klein = (hoofd ? 16 : 14.5f) * d;
-            while (groot > (hoofd ? 16 : 14) * d && breed(titel, groot, black) > r - x)
-                groot -= d;
+            // where the whole name does not fit, the first thing to do says enough; the line below tells the rest
+            String kop = hoofd && breed(titel, 16 * d, black) > r - x ? kort(titel) : titel;
+            while (groot > (hoofd ? 14 : 13) * d && breed(kop, groot, black) > r - x)
+                groot -= d / 2;
             float half = Math.min(klein, Math.max(13 * d, (ruimte - 36 * d) / 2));
             if (hoofd && !regel.isEmpty() && 17 * d + half * 2 + 7 * d <= ruimte) {
                 String nu2 = regel + Math.round(r - x);
@@ -683,9 +685,9 @@ final class Spelblad {
                 }
                 if (breker.length > 1) {
                     // clear of the dashes along the edge
-                    groot = Math.max(17 * d, Math.min(Math.min(groot, 24 * d), ruimte - half * 2 - 15 * d));
+                    groot = Math.min(groot, Math.max(17 * d, Math.min(24 * d, ruimte - half * 2 - 15 * d)));
                     float top = cy - (groot + half * 2 + 5 * d) / 2;
-                    text(c, titel, x, top + groot / 2, groot, r - x, inkt, black, false);
+                    text(c, kop, x, top + groot / 2, groot, r - x, inkt, black, false);
                     top += groot + 3 * d + half / 2;
                     text(c, breker[0], x, top, half, r - x, inkt2, bold, false);
                     text(c, inkorten(breker[1], half, r - x), x, top + half + 2 * d, half, r - x, inkt2, bold, false);
@@ -697,10 +699,13 @@ final class Spelblad {
             while (klein > (hoofd ? 13 : 12.5f) * d && breed(regel, klein, bold) > r - x) klein -= d / 2;
             boolean twee = !regel.isEmpty() && groot + klein + 6 * d <= ruimte;
             float som = groot + (twee ? klein + 3 * d : 0), y = cy - som / 2 + groot / 2;
-            text(c, titel, x, y, groot, r - x, inkt, black, false);
+            text(c, kop, x, y, groot, r - x, inkt, black, false);
             if (twee)
                 text(c, inkorten(regel, klein, r - x), x, cy + som / 2 - klein / 2, klein, r - x, inkt2, bold, false);
             na(leef, doel, nu);
+        }
+        private static String kort(String naam) {
+            return naam.equals("Inloggen & Download") ? "Inloggen" : naam.equals("Bekijk of stop download") ? "Bekijk of stop" : naam;
         }
         private void na(boolean leef, float doel, long nu) {
             if (leef && (druk != doel || geduwdVak == vak && nu - geduwd < 160))
@@ -716,12 +721,15 @@ final class Spelblad {
         /** The words on more than one line; null when one line will do. */
         private android.text.StaticLayout blok;
         private float maat;
+        /** Smallest height: a finger needs more than a cursor. */
+        private final float hoog;
         Briefje(Context c, String prent, String tekst, Runnable actie) {
             super(c);
             this.prent = prent;
             this.tekst = tekst;
             tik = actie != null;
             d = c.getResources().getDisplayMetrics().density;
+            hoog = (tik && Main.live != null && !Main.live.controls.pad ? 46 : 38) * d;
             setFocusable(false);
             setSoundEffectsEnabled(false);
             setDefaultFocusHighlightEnabled(false);
@@ -735,8 +743,8 @@ final class Spelblad {
         }
         @Override
         protected void onMeasure(int ws, int hs) {
-            int w = MeasureSpec.getSize(ws), h = Math.round(38 * d);
-            float max = w - Papier.korrel * 6 - ic(h) - 19 * d - (tik ? ic(h) * .9f : 0);
+            int w = MeasureSpec.getSize(ws), h = Math.round(hoog);
+            float ic = ic(38 * d), max = w - Papier.korrel * 6 - ic - 19 * d - (tik ? ic * .9f : 0);
             blok = null;
             maat = 15.5f * d;
             while (maat > 14 * d && breed(tekst, maat, bold) > max) maat -= d / 2;
@@ -805,7 +813,7 @@ final class Spelblad {
             Store st = m.store;
             boolean koppel = g != null && st != null && DownloadMethod.needsAccount(DownloadMethod.current(m.prefs), st.selected != null ? st.selected : g, m.vault);
             boolean map = g != null && !m.prefs.contains("map." + g.system) && !m.prefs.contains("map." + Systems.ROOT);
-            String krap = g == null ? "" : m.storageWarning(g), nieuw = koppel + "|" + map + "|" + krap + "|" + s.fout;
+            String krap = g == null ? "" : m.storageWarning(g), nieuw = koppel + "|" + map + "|" + krap + "|" + s.fout + "|" + m.controls.pad;
             if (nieuw.equals(sleutel))
                 return false;
             sleutel = nieuw;
@@ -828,7 +836,8 @@ final class Spelblad {
                         m.folderGuide(null);
                     }), p);
                 }
-                addView(paar, rij(Math.round(38 * d)));
+                // both as high as the one that needs the most lines
+                addView(paar, rij(-2));
             }
             setVisibility(getChildCount() == 0 ? GONE : VISIBLE);
             return true;

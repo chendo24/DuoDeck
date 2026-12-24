@@ -58,7 +58,8 @@ final class Zijblad extends View {
         Papier.vel(c, 0, 0, w, h);
         Papier.spiraal(c, 0, 0, h, rug);
         c.drawRect(w - px, 0, w, h, fill(Papier.rand));
-        float l = rug + 16 * d, r = w - 14 * d, b = r - l;
+        // the rings of the binding reach past it, further than this on a large screen
+        float l = rug + Math.max(16 * d, px * 7), r = w - 14 * d, b = r - l;
         boolean laag = h < 400 * d, smal = b < 210 * d;
         long nu = SystemClock.uptimeMillis();
         boolean leef = Motion.enabled();
@@ -96,19 +97,9 @@ final class Zijblad extends View {
 
         // what it does, on a note held by tape
         float tot = ly - Math.max(kaart.height(), k) - 14 * d;
-        if (!uitleg[1].isEmpty() && tot - y > 44 * d) {
+        StaticLayout blok = uitleg[1].isEmpty() || tot - y <= 44 * d ? null : notitie(uitleg[1], b - 26 * d, tot - y - 37 * d, (laag || smal ? 15 : 17) * d);
+        if (blok != null) {
             y += 9 * d;
-            float maat = (laag || smal ? 15 : 17) * d;
-            StaticLayout blok;
-            do {
-                TextPaint t = new TextPaint(1);
-                t.setTypeface(bold);
-                t.setTextSize(maat);
-                t.setColor(Papier.inkt);
-                blok = StaticLayout.Builder.obtain(uitleg[1], 0, uitleg[1].length(), t, Math.max(1, (int) (b - 26 * d)))
-                               .setIncludePad(false).setLineSpacing(3 * d, 1).build();
-                maat -= d * .5f;
-            } while (blok.getHeight() + 28 * d > tot - y && maat > 13 * d);
             RectF note = new RectF(l, y, r - px * 2, Math.min(tot, y + blok.getHeight() + 28 * d));
             Papier.kaart(c, note, 4 * d, Papier.kaart, Papier.rand, 2);
             Papier.tape(c, note.centerX(), note.top, Math.min(76 * d, b * .4f), 14 * d, -2, Papier.accent);
@@ -122,6 +113,37 @@ final class Zijblad extends View {
         String vrij = m.freeSpaceLabel();
         if (!vrij.isEmpty() && ("Downloads".equals(kop) || "Bibliotheek".equals(kop)) && tot - y > 32 * d)
             Papier.etiket(c, "folder", vrij, l, y + 22 * d, 24 * d, Papier.kaart, Papier.inkt, b);
+    }
+
+    /** The words for the note: smaller before a word breaks or a line drops off, and never half a line. */
+    private StaticLayout notitie(String tekst, float breed, float hoog, float maat) {
+        TextPaint t = new TextPaint(1);
+        t.setTypeface(bold);
+        t.setColor(Papier.inkt);
+        t.setTextSize(maat);
+        StaticLayout blok = notitie(tekst, t, breed, Integer.MAX_VALUE);
+        while (maat > 13 * d && (blok.getHeight() > hoog || breekt(tekst, t, breed))) {
+            t.setTextSize(maat -= d * .5f);
+            blok = notitie(tekst, t, breed, Integer.MAX_VALUE);
+        }
+        // the margin at the foot may go before a line does
+        hoog += 8 * d;
+        if (blok.getHeight() <= hoog)
+            return blok;
+        int regels = 0;
+        while (blok.getLineBottom(regels) <= hoog) regels++;
+        int punt = regels == 0 ? -1 : tekst.lastIndexOf(". ", blok.getLineEnd(regels - 1) - 1);
+        return punt > 0 ? notitie(tekst.substring(0, punt + 1), t, breed, regels) : regels < 2 ? null : notitie(tekst, t, breed, regels);
+    }
+    private StaticLayout notitie(String tekst, TextPaint t, float breed, int regels) {
+        return StaticLayout.Builder.obtain(tekst, 0, tekst.length(), t, Math.max(1, (int) breed)).setIncludePad(false)
+                .setLineSpacing(3 * d, 1).setMaxLines(regels).setEllipsize(TextUtils.TruncateAt.END).build();
+    }
+    private static boolean breekt(String tekst, TextPaint t, float breed) {
+        for (String s : tekst.split("\\s+"))
+            if (t.measureText(s) > breed)
+                return true;
+        return false;
     }
 
     /** Picture and explanation for a row (n is -1 when no row is chosen: then for the page itself). */

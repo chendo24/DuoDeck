@@ -27,6 +27,8 @@ final class BiebPodium extends View {
     private boolean liggend = true, sleept;
     /** Height of the labels along the top edge: the name of the page and the free space. */
     float balk;
+    /** Height of the strip along the foot that belongs to the gesture bar (dp). */
+    float onderrand;
     private float downX, downY, vorigX;
 
     /** Keeps such a page beside every list page this dialog gets, also after a screen comes or goes. */
@@ -68,18 +70,20 @@ final class BiebPodium extends View {
         setSoundEffectsEnabled(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         setOnApplyWindowInsetsListener((v, in) -> {
-            Insets nu = DeckView.safe(in, !m.controls.pad);
-            if (!nu.equals(rand)) {
-                rand = nu;
-                vloer.post(this::schik);
-            }
+            zetRand(DeckView.safe(in, !m.controls.pad));
             invalidate();
             return in;
         });
     }
-    /** Height of this page on a screen that stands, 0 when there is no room for it. */
+    /** Height of this page on a screen that stands, 0 when the list below it would keep too little. */
     static int hoogte(int w, int h, float dp) {
-        return w < 320 * dp || h < 620 * dp ? 0 : Math.round(Math.max(210 * dp, Math.min(340 * dp, h * .295f)));
+        return w < 320 * dp || h < 680 * dp ? 0 : Math.round(Math.max(210 * dp, Math.min(340 * dp, h * .295f)));
+    }
+    private void zetRand(Insets nu) {
+        if (!nu.equals(rand)) {
+            rand = nu;
+            vloer.post(this::schik);
+        }
     }
     private void schik() {
         SoloPage p = null;
@@ -94,10 +98,13 @@ final class BiebPodium extends View {
         if (w < 1 || h < 1)
             return;
         float dp = getResources().getDisplayMetrics().density;
-        liggend = w > h;
+        int vrijB = w - rand.left - rand.right, vrijH = h - rand.top - rand.bottom;
+        // the same border between lying and standing as the list page has
+        liggend = vrijH <= vrijB * 1.04f;
         // lying down this page takes the place of the left page, up to the same fold
-        int maat = !liggend ? hoogte(w, h, dp) : w < 560 * dp || h < 300 * dp ? 0
-                : rand.left + Summary.maat(m, w - rand.left - rand.right, h - rand.top - rand.bottom, true);
+        int maat = !liggend ? hoogte(w, vrijH, dp) : w < 560 * dp || h < 300 * dp ? 0 : rand.left + Summary.maat(m, vrijB, vrijH, true);
+        if (!liggend && maat > 0)
+            maat += rand.top;
         int boven = liggend ? 0 : maat;
         balk = liggend ? 27 : 0;
         FrameLayout.LayoutParams naast = (FrameLayout.LayoutParams) p.getLayoutParams();
@@ -106,12 +113,13 @@ final class BiebPodium extends View {
             p.setLayoutParams(naast);
         }
         if (p.uitleg != null)
-            p.uitleg.setVisibility(liggend && maat > 0 ? GONE : VISIBLE);
+            p.uitleg.setVisibility(maat > 0 ? GONE : VISIBLE);
         SoloPage bij = p;
         // this page already stays clear of the camera on the edge that the two share
         p.setOnApplyWindowInsetsListener((v, in) -> {
             Insets s = DeckView.safe(in, !m.controls.pad);
             bij.setPadding(s.left, getParent() == vloer && !liggend ? 0 : s.top, s.right, s.bottom);
+            zetRand(s);
             return in;
         });
         if (maat == 0) {
@@ -154,12 +162,20 @@ final class BiebPodium extends View {
         c.save();
         c.scale(s, s);
         Papier.vel(c, 0, 0, w, h);
-        RectF v = new RectF(liggend ? rand.left / s : 0, liggend ? 0 : rand.top / s, w, h);
+        // the edge shared with the list needs no room, the others stay clear of the camera and the gesture bar
+        RectF v = new RectF(rand.left / s, rand.top / s, liggend ? w : w - rand.right / s, liggend ? h - rand.bottom / s : h);
+        onderrand = h - v.bottom;
         long straks = maker.teken(c, v, this, hits);
+        if (onderrand > 0) {
+            // the binding runs on to the edge of the glass
+            float rug = Papier.px(c) * 8;
+            c.drawRect(v.left, v.bottom, v.left + rug, h, Scene.fill(Papier.accent));
+            c.drawRect(v.left + rug, v.bottom, v.left + rug + Papier.px(c), h, Scene.fill(Papier.rand));
+        }
         if (balk > 0) {
             // the left page tells where you are, like the upper screen of a dual device
             String naam = Zijblad.titel(m.currentTitle)[0], vrij = m.freeSpaceLabel();
-            float x = v.left + Papier.px(c) * 16, cy = 17, rechts = w - 8;
+            float x = v.left + Papier.px(c) * 16, cy = v.top + 17, rechts = w - 8;
             x += Papier.etiket(c, "Downloads".equals(naam) ? "download" : "tas", naam, x, cy, 20, Papier.strook, Papier.strookTekst, w - x - 8) + 8;
             float b = Papier.etiketBreed(null, vrij, 20);
             if (!vrij.isEmpty() && x + b <= rechts)

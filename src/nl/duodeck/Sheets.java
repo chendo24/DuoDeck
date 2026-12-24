@@ -497,12 +497,14 @@ final class Sheets {
             ((TextView) chip).setTextSize(15);
             chip.setBackground(new Papier.Blad(Papier.papier, Papier.rand, dp(6), 1));
             chip.setPadding(dp(11), dp(6), dp(13), dp(8));
+            vinger((TextView) chip);
         }
         View leeg = w.getDecorView().findViewWithTag("recentWis");
         if (leeg instanceof TextView) {
             ((TextView) leeg).setTextColor(new ColorStateList(new int[][] {{android.R.attr.state_pressed}, {}}, new int[] {tint, soft}));
             ((TextView) leeg).setTextSize(15);
             leeg.setPadding(dp(11), dp(6), dp(11), dp(8));
+            vinger((TextView) leeg);
         }
         Rect frame = m.getWindowManager().getCurrentWindowMetrics().getBounds();
         w.setLayout(breedte(d, frame, dp(32)), WindowManager.LayoutParams.WRAP_CONTENT);
@@ -661,6 +663,11 @@ final class Sheets {
             }
         }
         blad(d, false);
+    }
+    /** High enough for a finger; with a controller, or in a low window above the keyboard, height is worth more. */
+    private void vinger(TextView v) {
+        v.setGravity(Gravity.CENTER_VERTICAL);
+        v.setMinHeight(m.controls.pad || kort(m.getWindowManager().getCurrentWindowMetrics().getBounds()) ? 0 : dp(44));
     }
     private boolean kort(Rect frame) {
         return frame.height() < dp(468) && frame.width() > frame.height();

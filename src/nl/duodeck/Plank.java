@@ -140,6 +140,9 @@ final class Plank {
         if (!available && g.guide && m.browser.here())
             maat = "Titel";
         String key = console ? "sys:" + g.system : null, tekst = maat.isEmpty() ? console ? shortCode(g.system) : "" : maat;
+        // without a picture of the console the label shows its code; once is enough
+        if (key != null && maat.isEmpty() && Papier.consolePixels(g.system, 16) == null)
+            key = null;
         float px = Papier.px(c), h = Math.max(17, 9 * px), a = tekst.isEmpty() ? 0 : Papier.etiketBreed(key, tekst, h), b = score.isEmpty() ? 0 : Papier.etiketBreed(null, score, h);
         if (a + b > max && a > 0 && b > 0 && a + b > max + 6) {
             tekst = maat.isEmpty() ? tekst : maat.replace(" ", "");
