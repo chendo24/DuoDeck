@@ -330,6 +330,9 @@ final class GameInfo {
             return;
         }
         m.playSfx(SoundEngine.OPEN);
+        // opened from the box: the strip below stands at the same picture from the start
+        if (start != photoIndex && start >= 0 && start < photos.size())
+            zetFoto(start, -1);
         MediaLightbox.open(m, urls, Math.max(0, Math.min(Math.max(0, urls.size() - 1), start)),
                 g != null ? Scene.displayTitle(g) : TITLE, fb);
     }
