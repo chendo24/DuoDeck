@@ -28,16 +28,18 @@ final class Melding {
     }
     /** Called when the message, or the window on top, is another one. */
     void bij() {
-        boolean blad = m.current != null && m.current.isShowing();
+        // photos lie over everything, also over the page that would tell it otherwise
+        MediaLightbox foto = MediaLightbox.active != null && MediaLightbox.active.m == m ? MediaLightbox.active : null;
+        boolean blad = foto != null || m.current != null && m.current.isShowing();
         // two screens: the pop-up page tells it, unless a window without a list lies over it
-        boolean duo = m.dual(), bedekt = duo && blad && !m.swapped && m.current.getListView() == null
+        boolean duo = m.dual(), bedekt = foto != null || duo && blad && !m.swapped && m.current.getListView() == null
                 && !(m.gameInfoMgr != null && m.gameInfoMgr.visible());
         if (m.notice.isEmpty() || duo && !bedekt || m.primary == null || m.primary.getWidth() == 0 || m.isFinishing()
                 || !blad && m.primary.meldingPast(m.notice)) {
             weg();
             return;
         }
-        Window w = blad ? m.current.getWindow() : m.getWindow();
+        Window w = foto != null ? foto.dialog.getWindow() : blad ? m.current.getWindow() : m.getWindow();
         View d = w == null ? null : w.getDecorView();
         if (!(d instanceof FrameLayout))
             return;
@@ -85,10 +87,11 @@ final class Melding {
         // as wide as that page: a short message never covers half a title
         t.setMinWidth(ruim);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, onder ? Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
-                : staand ? Gravity.TOP | Gravity.CENTER_HORIZONTAL : Gravity.TOP | (duo ? Gravity.RIGHT : Gravity.LEFT));
+                : staand ? Gravity.TOP | Gravity.CENTER_HORIZONTAL : Gravity.TOP | (duo && foto == null ? Gravity.RIGHT : Gravity.LEFT));
         lp.leftMargin = staand ? rand : p.getPaddingLeft() + rand * 2;
         lp.rightMargin = rand;
-        lp.topMargin = p.getPaddingTop() + rand;
+        // standing up the button that closes the photos stays free
+        lp.topMargin = p.getPaddingTop() + rand + (foto != null && staand ? Math.round(54 * dp) : 0);
         lp.bottomMargin = p.getPaddingBottom() + Math.round(SoloGrid.DOCK * p.scale) + rand;
         ((FrameLayout) d).addView(t, lp);
         strook = t;
