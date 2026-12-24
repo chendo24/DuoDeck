@@ -20,6 +20,8 @@ final class Showcase {
         final List<RectF> shotRects = new ArrayList<>();
         final List<String> shotUrls = new ArrayList<>();
         String coverUrl = "";
+        /** Podium without the slips of facts, for a page that lists all facts itself. */
+        boolean kaal;
 
         void clear() {
             torbox.setEmpty();
@@ -296,7 +298,7 @@ final class Showcase {
         }
         BlueRoms.Details bd = g.blue == null ? null : g.blue.details;
         float fx = x, fh = 19, onder = breed ? v.bottom - 34 : v.top + v.height() * .385f;
-        for (String f : feiten(m, g, detail)) {
+        for (String f : hits != null && hits.kaal ? Collections.<String>emptyList() : feiten(m, g, detail)) {
             float b = Math.min(breedte, Papier.etiketBreed(null, f, fh));
             if (fx > x && fx + b > x + breedte + 2) {
                 fx = x;
