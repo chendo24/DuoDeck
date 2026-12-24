@@ -615,10 +615,13 @@ final class Remote extends FrameLayout {
             Button b = d.getButton(id);
             if (b != null && b.getVisibility() == VISIBLE) {
                 actionOrder.add(b);
-                TextView v = button(row, b.getText().toString(), id == -1, () -> {
-                    if (id != -2 || !sluitFotos())
-                        b.performClick();
-                });
+                TextView v = button(row, b.getText().toString(), id == -1, b::performClick);
+                // the photos on the other screen block this page, but going back closes them
+                if (id == -2)
+                    v.setOnClickListener(x -> {
+                        if (leeft() && !sluitFotos())
+                            b.performClick();
+                    });
                 v.setTextSize(vraag ? 20 : 17);
                 buttons.put(b, v);
                 voet(b, v);

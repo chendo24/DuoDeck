@@ -52,6 +52,14 @@ final class Store {
     boolean visible() {
         return Main.live == m && m.current == dialog && dialog != null && dialog.isShowing();
     }
+    /** A download in the background broke; true when this page is in sight and says why, with "Probeer opnieuw". */
+    boolean mislukt(String key, String why) {
+        if (!base.key().equals(key))
+            return false;
+        issue = why;
+        refresh();
+        return visible() && selected != null && MediaLightbox.active == null;
+    }
     boolean assigned() {
         return (m.job != null && m.job.key.equals(base.key()))
                 || BackgroundRunner.isActiveKey(base.key());

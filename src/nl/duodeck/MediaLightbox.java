@@ -229,6 +229,7 @@ final class MediaLightbox {
         }
         if (m.dual() && m.second != null)
             m.second.setAlpha(0.22f);
+        m.melding.bij();
         Window w = dialog.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new ColorDrawable(Papier.papier));

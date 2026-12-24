@@ -147,6 +147,12 @@ final class Downloads {
                 schrijf();
         }
     }
+    /** The same, also on the page of the game when that lies below this one. */
+    private void streep(String key) {
+        vergeet(key);
+        if (m.store != null && m.store.base.key().equals(key))
+            m.store.issue = "";
+    }
     private static List<Mislukt> misluktNu() {
         synchronized (mislukt) {
             return new ArrayList<>(mislukt);
@@ -877,7 +883,7 @@ final class Downloads {
             case "retry_failed":
                 for (Mislukt x : misluktNu())
                     if (x.opdracht.key.equals(e.key)) {
-                        vergeet(e.key);
+                        streep(e.key);
                         BackgroundRunner.enqueue(m, x.opdracht, m.net);
                         m.status();
                         break;
@@ -887,7 +893,7 @@ final class Downloads {
                 syncSelection(0);
                 break;
             case "remove_failed":
-                vergeet(e.key);
+                streep(e.key);
                 expandedId = null;
                 rebuildRows();
                 syncSelection(Math.min(plek, rows.size() - 1));
@@ -1213,9 +1219,8 @@ final class Downloads {
             return r.subtitle.startsWith("Bewaar") ? "Later verder waar je was gebleven" : r.subtitle;
         if (r.subtitle.startsWith("Breekt de huidige download af"))
             return "De volgende in de wachtrij begint vanzelf";
-        // a running download goes straight to the folder picker, the others to the page with the ZIP choice as well
         return "change_folder".equals(r.actionId) && samen(duo) && !(podium != null && podium.krap())
-                ? r.entry.active ? "Andere map kiezen voor deze console" : "Andere map kiezen, ZIP bewaren of uitpakken"
+                ? "Andere map kiezen, ZIP bewaren of uitpakken"
                 : r.subtitle.replace("  ·  ", " · ");
     }
     private static int soort(String actie) {
@@ -1395,6 +1400,7 @@ final class Downloads {
         blad.voet = new BiebBlad.Slip(b.prent, b.kop, b.slip);
         return b;
     }
+    private static final int REGELS = 6;
     /** The big figures: how far, how much, how fast; or why it went wrong. */
     private void cijfers(Canvas c, RectF r, Beeld b, float groot, boolean kaart) {
         boolean fout = b.stand == BiebBaan.VALT;
@@ -1430,16 +1436,12 @@ final class Downloads {
         if (!p.isEmpty())
             text(c, p, r.left, cy, groot, pb + 4, Papier.inkt, display, false);
         if (b.snel.isEmpty()) {
-            // the reason of a failure has to be readable to its end
-            float ruim = (r.right - x) * 1.8f;
-            if (fout && kaart)
-                maat = Math.max(13, Math.min(maat, (r.height() - 6) / 2.7f));
-            while (fout && maat > 13 && BiebRij.breed(b.groot, maat, body) > ruim) maat -= .5f;
-            boolean lang = fout && BiebRij.breed(b.groot, maat, body) > ruim;
-            boolean drie = lang && r.height() > 46;
-            if (drie)
-                maat = Math.min(maat, (r.height() - 5) / 3.75f);
-            BiebRij.regels(c, b.groot, x, cy, r.right - x, maat, drie ? 3 : 2, Papier.inkt, fout ? body : bold);
+            // the reason of a failure has to be readable to its end; pagina() already made room for all its lines
+            float ruim = r.right - x, plek = r.height() - (kaart ? 12 : 4);
+            int regels = fout ? REGELS : 2;
+            while (fout && maat > 13 && BiebRij.hoogte(b.groot, ruim, maat, regels, body) > plek) maat -= .5f;
+            while (fout && regels > 2 && BiebRij.hoogte(b.groot, ruim, maat, regels, body) > plek) regels--;
+            BiebRij.regels(c, b.groot, x, cy, ruim, maat, regels, Papier.inkt, fout ? body : bold);
         } else {
             text(c, b.groot, x, cy - maat * .56f, maat, r.right - x, Papier.inkt, bold, false);
             text(c, b.snel, x, cy + maat * .62f, maat, r.right - x, Papier.inkt2, body, false);
@@ -1469,10 +1471,12 @@ final class Downloads {
         boolean breed = v.width() > v.height() * 1.15f;
         float px = Papier.px(c), groot = boven ? 46 : breed ? 32 : 36;
         boolean telt = b.procent() || b.stand == BiebBaan.VALT;
-        // a long reason needs three lines
-        float over = breed ? v.width() * .5f - (boven ? Showcase.KANT : px * 16) : v.width() - px * 20;
-        boolean lap = b.stand == BiebBaan.VALT && BiebRij.breed(b.groot, 13, body) > over * 1.7f;
-        float cijfer = lap ? 52 : groot * (breed ? 1.08f : 1.05f);
+        float over = !breed ? v.width() - px * 20 : boven ? v.width() * .475f - Showcase.KANT : v.width() * .5f - px * 16;
+        float cijfer = groot * (breed ? 1.08f : 1.05f);
+        // the reason of a failure gets the height its lines ask for, as far as the page allows
+        if (b.stand == BiebBaan.VALT)
+            cijfer = Math.max(cijfer, Math.min(v.height() * .32f,
+                    BiebRij.hoogte(b.groot, over, 13.5f, REGELS, body) + (breed ? 13 : 5)));
         float rij = boven ? 76 : breed ? 54 : Math.max(54, Math.min(62, v.height() * .13f)), onder = rij + (breed || !telt ? 10 : 11.5f + cijfer);
         RectF boek = new RectF(v.left, v.top, v.right, v.bottom - onder);
         blad.staart = onder;

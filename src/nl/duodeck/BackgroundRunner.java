@@ -654,7 +654,8 @@ final class BackgroundRunner {
                             notifyItemFailed(app, cur, why);
                             MAIN.post(() -> {
                                 Main m = Main.live;
-                                if (m != null)
+                                // the page of this game tells it itself and keeps it, with a button to try again
+                                if (m != null && !(m.store != null && m.store.mislukt(cur.entry.key, why)))
                                     m.toast(cur.entry.title + ": " + why);
                             });
                         } else {

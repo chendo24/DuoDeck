@@ -212,6 +212,9 @@ final class BiebRij extends View {
         return android.text.StaticLayout.Builder.obtain(tekst, 0, tekst.length(), t, Math.max(1, (int) ruim))
                 .setIncludePad(false).setMaxLines(regels).setEllipsize(android.text.TextUtils.TruncateAt.END).build();
     }
+    static float hoogte(String tekst, float ruim, float maat, int regels, Typeface font) {
+        return blok(tekst, ruim, maat, regels, 0, font).getHeight();
+    }
     /** A few lines from x to the right, together centred on cy. */
     static void regels(Canvas c, String tekst, float x, float cy, float ruim, float maat, int regels, int kleur, Typeface font) {
         android.text.StaticLayout b = blok(tekst, ruim, maat, regels, kleur, font);
