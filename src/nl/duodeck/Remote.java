@@ -1633,6 +1633,8 @@ final class Remote extends FrameLayout {
                 });
                 holder[0] = key;
                 key.setTag(k);
+                if (k.equals("⚭") || k.equals("⇧"))
+                    key.setContentDescription(title.equals("abc") ? "Kleine letters" : title.equals("ABC") ? "Hoofdletters" : "Leestekens");
                 LinearLayout.LayoutParams spec = (LinearLayout.LayoutParams) key.getLayoutParams();
                 spec.height = -1;
                 spec.weight = k.equals("␣") ? 1.8f : isSpecial ? 1.22f : 1f;

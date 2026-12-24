@@ -857,6 +857,8 @@ final class Sheets {
             if (b == null || b.getVisibility() != View.VISIBLE || !(b.getParent() instanceof ViewGroup))
                 continue;
             ViewGroup groep = (ViewGroup) b.getParent();
+            groep.setImportantForAccessibility(zichtbaar ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                                                         : View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             groep.setPadding(dp(zichtbaar ? 16 : 0), dp(zichtbaar ? 12 : 0), dp(zichtbaar ? 16 : 0), dp(zichtbaar ? 12 : 0));
             for (int q = 0; q < groep.getChildCount(); q++) {
                 View v = groep.getChildAt(q);

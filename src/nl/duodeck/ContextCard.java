@@ -110,6 +110,7 @@ final class ContextCard extends View {
         ListView list = d.getListView();
         int n = list != null && list.getSelectedItemPosition() >= 0 ? list.getSelectedItemPosition()
                                                                     : Math.max(0, m.option);
+        lees(m.currentGame != null ? displayTitle(m.currentGame) + ", " + Systems.label(m.currentGame.system) : Nav.label(m.currentTitle));
         if (m.gameInfoMgr != null && m.gameInfoMgr.visible()) {
             hits.clear();
             m.gameInfoMgr.drawTopCard(c, w, h);
@@ -310,7 +311,13 @@ final class ContextCard extends View {
             if (eigen > 0)
                 labels.add("check|" + eigen + (eigen == 1 ? " spel" : " spellen") + " in je map");
         }
+        lees(heading + (heading.endsWith("?") ? " " : ". ") + regel(detail));
         teken(c, w, h, title, heading, regel(detail), regel(hint), glyph, labels);
+    }
+    /** What a screen reader says about this card. */
+    private void lees(String s) {
+        if (!s.contentEquals(getContentDescription() == null ? "" : getContentDescription()))
+            setContentDescription(s);
     }
     /** One running line: rows keep their words apart with hard spaces, which would break in odd places here. */
     /** True for a window with one button: there is nothing to answer, only something to read. */
