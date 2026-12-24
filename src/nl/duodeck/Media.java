@@ -19,7 +19,9 @@ final class Media {
     static boolean retry;
     static final ThreadPoolExecutor pool = new ThreadPoolExecutor(3, 3, 0, TimeUnit.MILLISECONDS,
             new ArrayBlockingQueue<>(64), new ThreadPoolExecutor.AbortPolicy());
-    static final LruCache<String, Bitmap> images = new LruCache<String, Bitmap>(32 * MB) {
+    // every box counts twice here (by game and by address), so a shelf full needs more than it seems
+    static final LruCache<String, Bitmap> images = new LruCache<String, Bitmap>(
+            (int) Math.max(32 * MB, Math.min(96 * MB, Runtime.getRuntime().maxMemory() / 5))) {
         protected int sizeOf(String k, Bitmap b) {
             return b.getAllocationByteCount();
         }

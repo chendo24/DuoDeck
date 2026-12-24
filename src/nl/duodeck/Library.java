@@ -467,7 +467,7 @@ final class Library {
                     ? Scene.displayTitle(resolved) : rom.displayTitle();
             String src = resolved != null ? resolved.source : "";
             // the first pages at once, the others when their row comes into view
-            if (resolved != null && !resolved.picture.isEmpty() && hoezen++ < 40)
+            if (resolved != null && !resolved.picture.isEmpty() && hoezen++ < 20)
                 Media.load(m, resolved);
             allItems.add(new Item(rom, title, resolved, src));
             totalBytes += rom.size;
@@ -1219,8 +1219,7 @@ final class Library {
         Row row = rows.get(i);
         Item it = row.item;
         Game g = it.resolved;
-        if (g != null && !g.picture.isEmpty() && Media.get(g) == null)
-            Media.load(m, g);
+        haalHoes(g);
         boolean open = it.id.equals(expandedId), samen = samen(duo), toetsen = toetsen();
         boolean groepen = sortMode == 0 && "Alles".equals(systemFilter) && availableSystems.size() > 1;
         int vorige = i - 1;
@@ -1482,6 +1481,22 @@ final class Library {
         return null;
     }
 
+    private final Map<String, Long> gehaald = new HashMap<>();
+    /**
+     * Fetches a box that is not in memory. The same one at most every few seconds: when a page shows more than
+     * the memory holds, they would otherwise keep pushing each other out with every frame.
+     */
+    private void haalHoes(Game g) {
+        if (g == null || g.picture.isEmpty() || Media.get(g) != null)
+            return;
+        long nu = android.os.SystemClock.uptimeMillis();
+        Long eerder = gehaald.get(g.picture);
+        if (eerder != null && nu - eerder < 4000)
+            return;
+        Media.load(m, g);
+        if (Media.loading(g))
+            gehaald.put(g.picture, nu);
+    }
     /** The game whose page is shown; null on the tools above and below the list. */
     private Item gekozen(int rowIdx) {
         return rowIdx >= 0 && rowIdx < rows.size() ? rows.get(rowIdx).item : null;
@@ -1489,8 +1504,7 @@ final class Library {
     private void vulBlad(Item it, boolean boven) {
         ensureDetails(it);
         Game g = it.resolved;
-        if (g != null && !g.picture.isEmpty() && Media.get(g) == null)
-            Media.load(m, g);
+        haalHoes(g);
         blad.leeg(g, it.title);
         BlueRoms.Details bd = g != null && g.blue != null ? g.blue.details : null;
         // a low page has room for one line of facts; the file name below ends in the extension anyway
@@ -1711,8 +1725,7 @@ final class Library {
         List<String> slips = new ArrayList<>();
         for (Item it : spellen.subList(0, Math.min(15, spellen.size()))) {
             Matcher d = DISC.matcher(it.rom.name);
-            if (it.resolved != null && !it.resolved.picture.isEmpty() && Media.get(it.resolved) == null)
-                Media.load(m, it.resolved);
+            haalHoes(it.resolved);
             dozen.add(it.resolved);
             slips.add(d.find() ? "Disc " + d.group(1) : sortMode == 3 ? shortCode(it.rom.system) : sortMode == 2
                     ? it.title.substring(0, Math.min(1, it.title.length())).toUpperCase(Locale.ROOT) : maat(it.rom.size));
