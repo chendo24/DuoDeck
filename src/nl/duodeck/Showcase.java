@@ -94,7 +94,9 @@ final class Showcase {
                 hits.fav.set(r.left - 8, 0, w, 46);
             right = r.left - 7;
         }
-        if (!hasRoot) {
+        // this is the only place for messages on two screens: for those few seconds it gets all the room
+        boolean meldt = !m.notice.isEmpty() && (g != null || !laadt(m));
+        if (!hasRoot && !meldt) {
             float b = Papier.etiketBreed("folder", "ROM-map kiezen", h);
             Papier.etiket(c, "folder", "ROM-map kiezen", right - b, cy, h, Papier.GOUD, 0xff10142a, b);
             if (hits != null)
@@ -105,7 +107,7 @@ final class Showcase {
         boolean zegtAl = g != null && !m.isOwned(g) && DownloadMethod.needsAccount(method, g, m.vault);
         boolean druk = !hasRoot && (m.hasActiveDownload() || !m.banner().isEmpty());
         if (needCloud) {
-            if (zegtAl || druk)
+            if (zegtAl || druk || meldt)
                 needCloud = false;
         }
         if (needCloud) {
@@ -115,7 +117,7 @@ final class Showcase {
             if (hits != null)
                 hits.torbox.set(right - b - 4, 0, right + 3, 46);
             right -= b + 7;
-        } else if (hasRoot) {
+        } else if (hasRoot && !meldt) {
             String free = m.freeSpaceLabel();
             if (!free.isEmpty()) {
                 float b = Papier.etiketBreed(null, free, h);
@@ -125,14 +127,19 @@ final class Showcase {
                 right -= b + 7;
             }
         }
-        float ruimte = Math.min(214, right - left - 6);
+        float ruimte = Math.min(meldt ? 1000 : 214, right - left - 6);
         boolean hieronder = g != null && m.store != null && m.store.visible() && m.currentGame != null && m.store.assigned();
         if (m.hasActiveDownload() && m.notice.isEmpty()) {
             // unless the page below follows it already
+            // on the lower screen a paper pixel is larger: there Krabbel needs more air above the label
+            float top = Math.max(23, Papier.px(c) * 15 + 1);
+            float naast = right - w * .475f - 8;
+            if (top > 23 || naast >= 112)
+                ruimte = Math.min(ruimte, naast);
             if (!hieronder && !"Downloads".equals(section) && ruimte >= 112)
-                drawRun(c, m, right - ruimte, ruimte, hits);
+                drawRun(c, m, right - ruimte, top, ruimte, hits);
         } else if (g != null || !laadt(m))
-            drawNews(c, m, right, ruimte, hits);
+            drawNews(c, m, right, ruimte, w * .475f + 8, hits);
     }
     static final int PAARS = 0xff6d5bd0;
 
@@ -146,7 +153,7 @@ final class Showcase {
         return (pct > 0 ? pct + " %" : phase) + " · " + title + (wacht > 0 ? " (+" + wacht + ")" : "");
     }
     /** The running download: a small ruler on which Krabbel walks to the finish. */
-    private static void drawRun(Canvas c, Main m, float left, float w, HitMap hits) {
+    private static void drawRun(Canvas c, Main m, float left, float top, float w, HitMap hits) {
         BackgroundRunner.Active bg = BackgroundRunner.active;
         Transfer.Task tk = Transfer.current;
         int pct = bg != null ? bg.progress : tk != null ? tk.progress : 0;
@@ -156,34 +163,41 @@ final class Showcase {
         String phase = bg != null ? bg.phase : tk != null ? tk.phase : m.job != null ? m.job.status : "Downloaden";
         String title = bg != null ? bg.entry.title : tk != null ? tk.displayLabel() : m.job != null ? m.job.title : "Download";
         int wacht = DownloadQueue.size(m);
-        String tekst = phase + (onbekend ? "" : " " + pct + "%") + " · " + title + (wacht > 0 ? " (+" + wacht + ")" : "");
+        String tekst = w < 160 ? haalt(m) : phase + (onbekend ? "" : " " + pct + "%") + " · " + title + (wacht > 0 ? " (+" + wacht + ")" : "");
         float px = Papier.px(c);
-        RectF r = new RectF(left, 23, left + w, 49);
+        RectF r = new RectF(left, top, left + w, top + 26);
         Papier.kaart(c, r, 5, Papier.kaart, Papier.rand, 1);
-        text(c, tekst, left + 8, 32, 12, w - 14, ink, bold, false);
-        RectF b = new RectF(left + 7, 40, left + w - 7, 46);
+        text(c, tekst, left + 8, top + 9, 12, w - 14, ink, bold, false);
+        RectF b = new RectF(left + 7, top + 17, left + w - 7, top + 23);
         Papier.balk(c, b, onbekend ? -1 : Math.max(2, pct) / 100f, Papier.accent);
         long nu = android.os.SystemClock.uptimeMillis();
         boolean loop = Motion.enabled();
         float heen = onbekend ? loop ? nu % 2600 / 2600f : .4f : pct / 100f;
-        Papier.krabbel(c, loop && nu / 130 % 2 == 0 ? "runa" : "runb", left + 12 + heen * (w - 24), 23 + px, 16 * px, false);
+        Papier.krabbel(c, loop && nu / 130 % 2 == 0 ? "runa" : "runb", left + 12 + heen * (w - 24), top + px, 16 * px, false);
         if (loop) {
             View v = gastheer(m);
             if (v != null)
                 Motion.straks(v, onbekend ? 33 : 130);
         }
         if (hits != null)
-            hits.download.set(left - 4, 0, left + w + 4, 52);
+            hits.download.set(left - 4, 0, left + w + 4, top + 29);
     }
     /** One line about the catalogue: loading, a fault or a short message. */
-    private static void drawNews(Canvas c, Main m, float right, float ruimte, HitMap hits) {
+    private static void drawNews(Canvas c, Main m, float right, float ruimte, float naastTitel, HitMap hits) {
         String msg = m.banner();
         if (msg.isEmpty() || msg.startsWith("↓") || ruimte < 96)
             return;
         boolean laadt = m.notice.isEmpty() && (m.pending > 0 || m.blueLoadingMore || m.browser.here() && m.browser.loading);
         boolean fout = !m.errors.isEmpty() && m.notice.isEmpty() && !laadt;
         String kort = msg.replace("   ·   ", " · ").replace("   ", " ");
-        float h = 23, cy = 25, w = Math.min(ruimte, Papier.etiketBreed("info", kort, h)), left = right - w;
+        float h = 23, cy = 25, heel = Papier.etiketBreed("info", kort, h), w = Math.min(ruimte, heel), left = right - w;
+        if (heel > ruimte && !m.notice.isEmpty()) {
+            // too long for one line: a note of a few lines beside the title
+            float onder = Papier.briefje(c, kort, naastTitel, cy - h / 2, right - naastTitel, 14, 3);
+            if (hits != null)
+                hits.topStatus.set(naastTitel - 4, 0, right + 4, onder + 4);
+            return;
+        }
         Papier.etiket(c, "info", kort, left, cy, h, fout ? Papier.GOUD : Papier.kaart, fout ? 0xff10142a : Papier.inkt, w);
         if (laadt) {
             Papier.balk(c, new RectF(left + 6, cy + h / 2 - 1, right - 6, cy + h / 2 + 4), -1, Papier.accent);
@@ -280,7 +294,7 @@ final class Showcase {
         List<String> feiten = g == null || hits != null && hits.kaal ? Collections.<String>emptyList() : feiten(m, g, detail);
         if (g != null && !breed) {
             // the box gives way to a long title with many facts, never the other way round
-            float ty = v.top + 9 + 21 + 7 + Papier.titelHoogte(c, displayTitle(g), tb, th, 26, 15, 4) + 9, fx = 0;
+            float ty = v.top + 9 + 21 + 7 + Papier.titelHoogte(c, displayTitle(g), tb, th, 26, 15, 5) + 9, fx = 0;
             for (String f : feiten) {
                 float b = Math.min(tb, Papier.etiketBreed(null, f, 19));
                 if (fx > 0 && fx + b > tb + 2) {
@@ -321,7 +335,7 @@ final class Showcase {
             hits.fav.set(hoek.left - 14, v.top, v.right, hoek.bottom + 14);
         float vrij = hoek.left - 6 - x;
         Papier.etiket(c, "sys:" + g.system, console(g.system), x, y + h / 2, h, Papier.kaart, Papier.inkt, breed ? Math.min(vrij, breedte) : vrij);
-        y = Papier.titel(c, displayTitle(g), x, y + h + 7, breedte, th, breed ? 27 : 26, breed ? 16 : 15, 4, in) + 9;
+        y = Papier.titel(c, displayTitle(g), x, y + h + 7, breedte, th, breed ? 27 : 26, breed ? 16 : 15, breed ? 4 : 5, in) + 9;
         BlueRoms.Details bd = g.blue == null ? null : g.blue.details;
         float fx = x, fh = 19, onder = breed ? v.bottom - 34 : v.top + v.height() * .52f;
         for (String f : feiten) {
@@ -359,8 +373,8 @@ final class Showcase {
         // progress, folder and warnings stand on the work page beside it
         if (!detail) {
             drawState(c, m, g, false, v.left + v.width() * bx, v.bottom - 16, breed ? x : v.left + rug + px * 2, v.right - px * 2, hits);
-            // with a finger the box is the button; say so
-            if (!m.controls.pad) {
+            // with a finger the box is the button; say so (on Spelgegevens the game is open already)
+            if (!m.controls.pad && (hits == null || !hits.kaal)) {
                 float b = Papier.etiketBreed("stylus", "Open", 22), r = Math.min(v.right - px * 3, box.right + 12);
                 Papier.etiket(c, "stylus", "Open", r - b, box.bottom - 24, 22, Papier.accent, Papier.opAccent, b);
             }
@@ -504,7 +518,7 @@ final class Showcase {
     private static void krabbel(Canvas c, Main m, float cx, float voet, float hoog, View v) {
         float px = Papier.px(c), maat = Math.max(1, Math.round(hoog / (16 * px))) * 16 * px;
         long nu = android.os.SystemClock.uptimeMillis();
-        boolean loop = Motion.enabled(), laadt = laadt(m), nieuw = m.sources.isEmpty() && !m.browser.here();
+        boolean laadt = laadt(m), loop = Motion.enabled() && (laadt || nu - m.laatsteInvoer < 25000), nieuw = m.sources.isEmpty() && !m.browser.here();
         String houding = laadt ? loop && nu / 130 % 2 == 0 ? "runa" : "runb" : nieuw ? loop && nu / 420 % 2 == 0 ? "cheer" : "idle"
                                                                                       : loop && nu / 900 % 5 == 0 ? "blink" : "idle";
         c.drawRect(cx - maat * .28f, voet - px, cx + maat * .40f, voet + px * 2, fill(0x50101533));

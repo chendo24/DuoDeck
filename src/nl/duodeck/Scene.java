@@ -471,7 +471,8 @@ final class Scene {
         float rechts = frame.right - h * .22f, midden = frame.centerY(), textX = art.right + h * .2f;
         boolean bewaard = m.stars.contains(g.key());
         // the other page already tells everything about the chosen game: here only its name and the keys
-        boolean elders = hot && (m.dual() || m.primary != null && m.primary.solo.podium());
+        boolean elders = (hot || g == m.game() && m.focus < 0 && m.topFocus < 0)
+                && (m.dual() || m.primary != null && m.primary.solo.podium());
         if (hot && (m.controls.pad || m.dual())) {
             float t = h * .42f;
             rechts -= Papier.toets(c, "A", rechts - t / 2, midden, t, false) + h * .14f;
@@ -549,8 +550,14 @@ final class Scene {
             regels = 2;
             t.setTextSize(Math.max(11, Math.min(maat, hoog / 2.6f)));
         }
-        uit = android.text.StaticLayout.Builder.obtain(naam, 0, naam.length(), t, Math.max(1, (int) Math.ceil(breed)))
-                      .setIncludePad(false).setMaxLines(regels).setEllipsize(TextUtils.TruncateAt.END).build();
+        // two parts of one series often differ only at the end, so the end has to be there
+        while (true) {
+            uit = android.text.StaticLayout.Builder.obtain(naam, 0, naam.length(), t, Math.max(1, (int) Math.ceil(breed)))
+                          .setIncludePad(false).setMaxLines(regels).setEllipsize(TextUtils.TruncateAt.END).build();
+            if (uit.getEllipsisCount(uit.getLineCount() - 1) == 0 || t.getTextSize() <= 13)
+                break;
+            t.setTextSize(Math.max(13, t.getTextSize() - 1));
+        }
         namen.put(id, uit);
         return uit;
     }

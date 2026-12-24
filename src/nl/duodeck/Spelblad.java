@@ -621,7 +621,7 @@ final class Spelblad {
                     q.inset(px * 1.5f, px * 1.5f);
                     Papier.kniplijn(c, q, inkt, leef ? nu / 110 % 6 / 6f : 0);
                     if (leef && isShown())
-                        Motion.straks(this, 110);
+                        Motion.sier(this, 110);
                 }
             }
             float vakje = 16 * Papier.korrel, ruimte = in.height(), ic = vakje * (ruimte >= vakje * 2f && w > 260 * d ? 1.5f : 1);

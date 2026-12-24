@@ -495,7 +495,7 @@ final class Papier {
         if (b != null)
             return b;
         int[] v = new int[256];
-        for (int i = 0; i < 256; i++)
+        for (int i = 0; i < Math.min(256, s.length()); i++)
             switch (s.charAt(i)) {
                 case 'k': v[i] = k; break;
                 case 'a':
@@ -636,7 +636,7 @@ final class Papier {
         return w;
     }
     static float etiketBreed(String key, String tekst, float h) {
-        android.text.TextPaint t = new android.text.TextPaint(1);
+        android.text.TextPaint t = new android.text.TextPaint(android.text.TextPaint.ANTI_ALIAS_FLAG | android.text.TextPaint.SUBPIXEL_TEXT_FLAG);
         t.setTypeface(Scene.bold);
         t.setTextSize(h * .62f);
         return t.measureText(tekst) + (key == null ? h * .76f : h * 1.54f);

@@ -1074,6 +1074,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             }
         });
         d.setOnKeyListener((dlg, code, event) -> {
+            invoer();
             controls.key(event);
             SoloPage activePage = SoloPage.get(d);
             if (activePage != null && event.getAction() == KeyEvent.ACTION_DOWN)
@@ -2334,7 +2335,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             downloads();
             return;
         }
-        if (errors.isEmpty()) {
+        // a tap opens what the line says: a message goes before a source that is offline
+        if (errors.isEmpty() || !notice.isEmpty()) {
             if (!notice.isEmpty())
                 show(dialog("Melding").setMessage(notice), false);
             else if (pending == 0)
