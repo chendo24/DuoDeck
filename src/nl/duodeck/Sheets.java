@@ -51,7 +51,7 @@ final class Sheets {
         if (k.startsWith("donker")) return "moon";
         if (k.equals("systeem") || k.startsWith("systeem  ")) return "gear";
         if (k.startsWith("instellingen")) return "gear";
-        if (k.startsWith("welkom")) return "kr_cheer";
+        if (k.startsWith("welkom")) return "dop";
         if (k.startsWith("handmatig bijwerken")) return "link";
         if (k.startsWith("weergave   ·   rij")) return "list";
         if (k.startsWith("meer resultaten") || k.startsWith("meer spellen") || k.startsWith("meer laden")) return "add";
@@ -89,7 +89,7 @@ final class Sheets {
         if (k.startsWith("prowlarr") || k.startsWith("integraties") || k.contains("indexer")
                 || k.contains("newznab") || k.contains("nieuwsgroep"))
             return "link";
-        if (k.equals("opgeslagen"))
+        if (k.equals("opgeslagen") || k.equals("download gelukt!"))
             return "check";
         if (k.startsWith("opslag") || k.startsWith("hoofdmap"))
             return "folder";
@@ -356,7 +356,7 @@ final class Sheets {
                         night ? android.R.style.Theme_Material_Dialog_Alert
                               : android.R.style.Theme_Material_Light_Dialog_Alert)
                 .setCustomTitle(head(title, game))
-                .setNegativeButton("Terug", (dialog, which) -> dialog.cancel());
+                .setNegativeButton("Terug", (dialog, which) -> m.terug(dialog));
     }
     BaseAdapter rows(List<String> labels, boolean games) {
         return rows(labels, games, java.util.Collections.emptySet());
@@ -381,6 +381,10 @@ final class Sheets {
             public View getView(int i, View recycled, ViewGroup root) {
                 if (root.getParent() instanceof SoloPage)
                     return ((SoloPage) root.getParent()).row(i, labels.get(i), isEnabled(i), recycled);
+                // a row that would come out the same is kept; the block rows are never marked
+                Object merk = Arrays.asList(labels.get(i), isEnabled(i), Papier.versie, Papier.korrel, m.controls.pad);
+                if (recycled != null && merk.equals(recycled.getTag()))
+                    return recycled;
                 LinearLayout row = line(false);
                 row.setPadding(dp(10), dp(6), dp(10), dp(6));
                 row.setAlpha(isEnabled(i) ? 1f : .6f);
@@ -427,6 +431,7 @@ final class Sheets {
                     Schrift.Pijl pijl = new Schrift.Pijl(m);
                     row.addView(pijl, dp(26), dp(26));
                 }
+                row.setTag(merk);
                 return row;
             }
         };
@@ -734,7 +739,7 @@ final class Sheets {
         knoppen(d, !(boven && vol));
         if (vol) {
             boolean staand = Schrift.Bladzijde.staand(frame.width(), frame.height());
-            w.setBackgroundDrawable(new Schrift.Bladzijde(decor, title(d).equals(Inktdoos.TITEL) ? "kr_idle" : symbol(title(d))));
+            w.setBackgroundDrawable(new Schrift.Bladzijde(decor, title(d).equals(Inktdoos.TITEL) ? "dop_inkt" : symbol(title(d))));
             w.setLayout(-1, -1);
             w.setDimAmount(0);
             boolean doos = title(d).equals(Inktdoos.TITEL);

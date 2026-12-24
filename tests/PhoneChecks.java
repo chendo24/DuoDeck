@@ -86,9 +86,19 @@ final class PhoneChecks {
                                     m.primary.solo.chipBar.strip.getChildAt(0).getContentDescription()),
                     "portrait chip bar is visible with Alle spellen chip");
             int first = grid.columns * 4, at = first + grid.columns + 1;
+            // a controller came by: from here on Android keeps a chosen place of its own
+            t.setInTouchMode(false);
+            t.awaitUi(() -> !grid.isInTouchMode(), "a controller is in use");
+            ui(() -> grid.setSelection(first + 12));
+            t.awaitUi(() -> grid.getFirstVisiblePosition() == first + 12 && !grid.isLayoutRequested(), "grid further down");
             ui(() -> grid.setSelectionFromTop(first, -28));
             t.awaitUi(() -> grid.getFirstVisiblePosition() == first && grid.getChildAt(0).getTop() == -28,
                     "grid moved to partial row");
+            ui(grid::requestLayout);
+            t.awaitUi(() -> !grid.isLayoutRequested(), "laid out again");
+            ui(() -> t.ok(grid.getFirstVisiblePosition() == first && grid.getChildAt(0).getTop() == -28,
+                    "a new layout leaves the shelf where he scrolled it, also with a controller"));
+            t.setInTouchMode(true);
             ui(grid::remember);
             t.ok(m.index >= first && m.index <= grid.last, "scroll updates the controller anchor");
             String key = grid.data.get(at).first().key();

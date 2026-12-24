@@ -9,7 +9,7 @@ import android.view.*;
  * The pop-up page of the game beside (or above) its work page on a device with one screen. It has the
  * same place and size as on the shelf, so opening a game never makes the box jump.
  */
-final class Summary extends View {
+final class Summary extends Delen.Vak {
     final Main m;
     /** True on the page of the game itself; false beside a list of files or sources. */
     final boolean detail;
@@ -64,7 +64,7 @@ final class Summary extends View {
     }
     private float s = 1;
     @Override
-    protected void onDraw(Canvas c) {
+    void beeld(Canvas c) {
         Game g = game();
         if (g == null)
             return;
@@ -95,7 +95,7 @@ final class Summary extends View {
                 if (sleept) {
                     m.toneel.draai((e.getX() - xl) / s * .8f);
                     xl = e.getX();
-                    invalidate();
+                    tik();
                 }
                 return true;
             case MotionEvent.ACTION_UP:

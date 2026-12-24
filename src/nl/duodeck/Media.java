@@ -1,11 +1,14 @@
 package nl.duodeck;
 import static nl.duodeck.Net.*;
 import static nl.duodeck.Catalog.Game;
+import android.content.ComponentCallbacks2;
 import android.content.Context;
 import android.graphics.*;
 import android.os.SystemClock;
 import android.util.LruCache;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ListView;
 import java.io.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -94,26 +97,37 @@ final class Media {
     static void recordLoaded(String key, Bitmap b) {
         if (b == null)
             return;
+        // pictures that were never drawn would keep their time for ever
+        if (loadedAt.size() > 64)
+            vergeet();
         images.put(key, b);
         loadedAt.put(key, SystemClock.uptimeMillis());
     }
+    private static void vergeet() {
+        long nu = SystemClock.uptimeMillis();
+        loadedAt.values().removeIf(t -> nu - t >= FADE_MS);
+    }
 
     static int alphaForKey(String k) {
-        if (!Motion.enabled())
+        // asked for every picture on every frame, long after the last one has faded in
+        if (loadedAt.isEmpty())
             return 255;
         Long t = loadedAt.get(k);
         if (t == null)
             return 255;
-        long dt = SystemClock.uptimeMillis() - t;
-        if (dt >= FADE_MS)
+        long dt = Motion.enabled() ? SystemClock.uptimeMillis() - t : FADE_MS;
+        if (dt >= FADE_MS) {
+            // only this time: a newer load of the same picture stays
+            loadedAt.remove(k, t);
             return 255;
+        }
         if (dt <= 0)
             return 0;
         return Math.max(0, Math.min(255, Math.round(255f * Motion.easeOutCubic(dt / (float) FADE_MS))));
     }
 
     static int alpha(Game g) {
-        if (g == null)
+        if (g == null || loadedAt.isEmpty())
             return 255;
         if (g.picture != null && !g.picture.isEmpty()) {
             String uk = urlKey(g.picture);
@@ -127,7 +141,7 @@ final class Media {
     }
 
     static int alphaUrl(String url) {
-        return url == null || url.isEmpty() ? 255 : alphaForKey(urlKey(url));
+        return url == null || url.isEmpty() || loadedAt.isEmpty() ? 255 : alphaForKey(urlKey(url));
     }
 
     static boolean loading(Game g) {
@@ -195,13 +209,9 @@ final class Media {
     static Bitmap get(Game g) {
         if (g == null)
             return null;
-        Bitmap image = beeld(key(g));
-        if (image != null)
-            return image;
-        image = images.get(id(g) + "_0");
-        if (image != null)
-            return image;
-        return g.picture != null && !g.picture.isEmpty() ? images.get(urlKey(g.picture)) : null;
+        // its cover may have changed since a picture was kept under its own name
+        Bitmap image = g.picture != null && !g.picture.isEmpty() ? images.get(urlKey(g.picture)) : null;
+        return image != null ? image : beeld(key(g));
     }
     static Bitmap decode(Reply r) throws Exception {
         require(r.status == 200 && r.size <= 3 * MB && r.type.matches("image/(png|jpe?g|gif|webp)"),
@@ -303,10 +313,38 @@ final class Media {
                 opSchijf -= groot;
         }
     }
+    /** What the redraw that is waiting has to take along; main thread only. */
+    private static Main wacht;
+    private static final List<Game> nieuw = new ArrayList<>();
+    private static boolean alles;
+    /** Something changed that any page and any row may show. */
     static void redraw(Main m) {
+        redraw(m, null);
+    }
+    /** The cover of this game came in (null = anything). All that arrives before the main thread is free again shares one redraw. */
+    static void redraw(Main m, Game geladen) {
         if (Main.live != m)
             return;
-        m.primary.invalidate();
+        if (geladen == null)
+            alles = true;
+        else
+            nieuw.add(geladen);
+        if (wacht != m) {
+            wacht = m;
+            m.ui.post(() -> teken(m));
+        }
+    }
+    private static void teken(Main m) {
+        if (Main.live != m)
+            return;
+        wacht = null;
+        boolean vol = alles;
+        // on two screens the upper page shows one cover, so another game's cover can leave it alone
+        DeckView stil = vol || !m.dual() || boven(m) ? null : m.topDeck();
+        alles = false;
+        nieuw.clear();
+        if (stil == null || stil != m.primary)
+            m.primary.invalidate();
         if (m.primary.mobile() && m.primary.solo.phone != null)
             m.primary.solo.phone.redraw();
         if (m.primary.listShelf != null)
@@ -317,20 +355,99 @@ final class Media {
         if (page != null && page.detail != null)
             page.detail.bind();
         if (page != null && page.list != null)
-            page.list.invalidateViews();
-        if (m.current != null)
+            rijen(m, page.list, vol);
+        if (m.current != null) {
             m.current.getWindow().getDecorView().invalidate();
-        m.invalidateTop(false);
+            if (!vol)
+                podium(m.current.getWindow().getDecorView());
+        }
+        if (stil == null)
+            m.invalidateTop(false);
         if (m.second != null) {
-            m.second.invalidate();
+            if (stil == null || stil != m.second)
+                m.second.invalidate();
             if (m.second.listShelf != null)
                 m.second.listShelf.redraw();
             if (m.second.getChildAt(0) instanceof Remote) {
                 Remote rem = (Remote) m.second.getChildAt(0);
                 if (rem.choices != null)
-                    rem.choices.invalidateViews();
+                    rijen(m, rem.choices, vol);
             }
         }
+    }
+    /** May the upper page show one of the pictures that came in? When in doubt it may. */
+    private static boolean boven(Main m) {
+        if (m.gameInfoMgr != null && m.gameInfoMgr.visible() || m.libraryMgr != null && m.libraryMgr.visible()
+                || m.downloadsMgr != null && m.downloadsMgr.visible())
+            return true;
+        List<Game> daar = new ArrayList<>();
+        daar.add(m.toneel.spel());
+        daar.add(m.game());
+        daar.add(m.currentGame);
+        if (m.versions != null)
+            daar.addAll(m.versions);
+        if (m.store != null) {
+            daar.add(m.store.selected);
+            daar.add(m.store.edition);
+        }
+        for (Game g : nieuw)
+            for (Game d : daar)
+                if (d != null && (id(d).equals(id(g)) || !g.picture.isEmpty() && g.picture.equals(d.picture)))
+                    return true;
+        return false;
+    }
+    /** Only the rows that draw a picture are drawn again; building all rows anew is kept for when something else changed. */
+    private static void rijen(Main m, ListView lijst, boolean vol) {
+        if (vol || mist(m, lijst)) {
+            lijst.invalidateViews();
+            return;
+        }
+        for (int i = 0; i < lijst.getChildCount(); i++)
+            if (lijst.getChildAt(i) instanceof BiebRij)
+                lijst.getChildAt(i).invalidate();
+    }
+    /** A library row asks for its missing cover while it is built, so then it has to be built again. */
+    private static boolean mist(Main m, ListView lijst) {
+        if (m.libraryMgr == null || !m.libraryMgr.visible())
+            return false;
+        for (int i = 0; i < lijst.getChildCount(); i++) {
+            Library.Item it = m.libraryMgr.selectedItem(lijst.getFirstVisiblePosition() + i);
+            Game g = it == null ? null : it.resolved;
+            if (g != null && !g.picture.isEmpty() && get(g) == null)
+                return true;
+        }
+        return false;
+    }
+    /** The page above a single screen list shows the chosen cover; rebuilding the rows used to take it along. */
+    private static void podium(View v) {
+        if (v instanceof BiebPodium)
+            v.invalidate();
+        else if (v instanceof ViewGroup)
+            for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++)
+                podium(((ViewGroup) v).getChildAt(i));
+    }
+    /**
+     * Gives back what can be made again, and leaves what is in sight. Returns true when covers had to make room:
+     * then the visible ones have to be asked for again when the player returns.
+     */
+    static boolean ruimOp(int level) {
+        boolean weg = level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN;
+        if (!weg && level != ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL)
+            return false;
+        Main m = Main.live;
+        // a page that is open keeps its desk and its pictures, so that it is still there when the player returns
+        boolean dicht = m == null || m.current == null || !m.current.isShowing();
+        vergeet();
+        ConsoleIcons.ruimOp();
+        if (dicht)
+            Schrift.ruimOp();
+        if (!weg)
+            return false;
+        Doos.ruimOp();
+        if (!dicht)
+            return false;
+        images.trimToSize(24 * MB);
+        return true;
     }
     static Bitmap fetchImage(URI initial) throws Exception {
         try (Reply r = Net.HTTPS.send(initial, null, null, null)) {
@@ -379,6 +496,9 @@ final class Media {
                     if (vers)
                         b = fetchImage(validate(url));
                     if (b != null) {
+                        b.prepareToDraw();
+                        // here, so that the first frame with this cover does not have to
+                        Kleuren.meetVast(g, b);
                         recordLoaded(cacheKey, b);
                         String tweede = cacheKey.equals(k) ? null : k;
                         if (tweede != null) {
@@ -386,7 +506,7 @@ final class Media {
                             loadedAt.put(k, SystemClock.uptimeMillis());
                         }
                         requests.remove(task);
-                        target.ui.post(() -> redraw(target));
+                        target.ui.post(() -> redraw(target, g));
                         if (vers || tweede != null)
                             bewaar(m, cacheKey, vers ? b : null, tweede);
                         return;
@@ -464,19 +584,25 @@ final class Media {
     static boolean loadUrl(Main m, String url, Runnable onReady) {
         if (m == null || url == null || url.isEmpty())
             return false;
+        String k = urlKey(url);
+        String task = k + "_url";
+        // a picture that failed is asked for on every frame: look at the waiting time before the address
+        if (images.get(k) == null) {
+            long wacht = requests.getOrDefault(task, 0L);
+            if (wacht != Long.MAX_VALUE && wacht > System.currentTimeMillis())
+                return false;
+        }
         final URI checked;
         try {
             checked = validate(url);
         } catch (Exception invalid) {
             return false;
         }
-        String k = urlKey(url);
         if (images.get(k) != null) {
             if (onReady != null)
                 m.ui.post(() -> { if (Main.live == m) onReady.run(); });
             return true;
         }
-        String task = k + "_url";
         long state = requests.getOrDefault(task, 0L);
         if (state == Long.MAX_VALUE) {
             naarVoren(task);
@@ -512,6 +638,7 @@ final class Media {
                     if (vers)
                         b = fetchImage(checked);
                     if (b != null) {
+                        b.prepareToDraw();
                         recordLoaded(k, b);
                         requests.remove(task);
                         firePending(m, task);

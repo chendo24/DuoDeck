@@ -167,7 +167,10 @@ final class Downloads {
     BaseAdapter adapter;
     private boolean liveTicking;
     private String lastStructure = "";
-    private static final Pattern PCT_NUM = Pattern.compile("(\\d{1,3})\\s*%");
+    private static final Pattern PCT_NUM = Pattern.compile("(\\d{1,3})\\s*%"), PCT_EIND = Pattern.compile("(?s).*\\d\\s*%"),
+            PCT_WEG = Pattern.compile("[\\s·:-]*\\d+\\s*%");
+    /** How many downloads each group holds, counted when the rows are made. */
+    private final int[] inGroep = new int[4];
 
     /** One step from the shown value to the real one. */
     private static float glij(float van, float naar, long ms) {
@@ -232,7 +235,7 @@ final class Downloads {
     /** A task at TorBox that stands still with a reason, instead of waiting for its next look or for you. */
     static boolean taakMislukt(Main.Job j) {
         String s = j == null || j.status == null ? "" : j.status.trim();
-        if (s.isEmpty() || j.running || j.ref == null && !j.retry || s.endsWith("…") || s.matches("(?s).*\\d\\s*%"))
+        if (s.isEmpty() || j.running || j.ref == null && !j.retry || s.endsWith("…") || PCT_EIND.matcher(s).matches())
             return false;
         return !s.equals("Bestand gereed") && !s.equals("Kies één bestand") && !s.equals("Klaar om opnieuw op te slaan");
     }
@@ -459,6 +462,9 @@ final class Downloads {
         boolean expandedStillExists = false;
         boolean waitingWifi = BackgroundRunner.wifiOnlyEnabled(m) && !BackgroundRunner.isWifiOrUnmetered(m);
         int queuedCount = 0, pausedCount = 0, queuedSeen = 0;
+        Arrays.fill(inGroep, 0);
+        for (Entry e : entries)
+            inGroep[groep(e)]++;
         for (Entry e : entries)
             if (e.queued) {
                 queuedCount++;
@@ -471,8 +477,8 @@ final class Downloads {
             String sub = !e.fout.isEmpty() ? "Mislukt  ·  " + e.fout
                     : e.active ? activeStatusLine(e)
                     : e.paused ? "⏸ Gepauzeerd"
-                            + (e.pausedBytes > 0 ? "  ·  " + Main.size(e.pausedBytes).replaceFirst("^[\\s·]+", "") + " bewaard" : "")
-                            + (e.size > 0 ? " / " + Main.size(e.size).replaceFirst("^[\\s·]+", "") : "")
+                            + (e.pausedBytes > 0 ? "  ·  " + Main.maat(e.pausedBytes) + " bewaard" : "")
+                            + (e.size > 0 ? " / " + Main.maat(e.size) : "")
                     : e.queued ? (waitingWifi ? "Wacht op Wi-Fi" : "Wachtrij #" + e.queuePos)
                             + (e.methodBadge.isEmpty() ? "" : "  ·  " + e.methodBadge)
                             + (e.size > 0 ? Main.size(e.size) : "")
@@ -583,7 +589,9 @@ final class Downloads {
         for (int i = 0; i < rows.size(); i++) {
             Row r = rows.get(i);
             if (!r.child && r.entry != null && r.entry.active) {
-                rows.set(i, new Row(r.entry, false, r.actionId, r.label, activeStatusLine(r.entry), r.glyph, r.tintColor));
+                String nu = activeStatusLine(r.entry);
+                if (!Objects.equals(nu, r.subtitle))
+                    rows.set(i, new Row(r.entry, false, r.actionId, r.label, nu, r.glyph, r.tintColor));
             }
         }
         ververs(dialog != null ? dialog.getListView() : null);
@@ -667,7 +675,7 @@ final class Downloads {
         if (e.paused) {
             rows.add(new Row(e, true, "resume_paused", "Hervatten",
                     e.pausedBytes > 0
-                            ? "Gaat direct verder vanaf " + Main.size(e.pausedBytes).replaceFirst("^[\\s·]+", "")
+                            ? "Gaat direct verder vanaf " + Main.maat(e.pausedBytes)
                             : "Zet dit spel weer bovenaan en hervat de download",
                     "play", Papier.GOED));
         } else if (e.queuePos >= 2) {
@@ -752,7 +760,7 @@ final class Downloads {
                 return true;
             }
             public View getView(int i, View convert, ViewGroup parent) {
-                return buildRowView(parent.getContext(), i, false, false);
+                return buildRowView(parent.getContext(), i, false, false, convert);
             }
         };
         AlertDialog.Builder b = m.dialog(TITLE)
@@ -1073,7 +1081,7 @@ final class Downloads {
         return b.toString();
     }
     private static String maat(long bytes) {
-        return bytes > 0 ? Main.size(bytes).replaceFirst("^[\\s·]+", "") : "";
+        return bytes > 0 ? Main.maat(bytes) : "";
     }
     /** "1,84 van 4,39 GB": the unit only once when both have the same. */
     private static String van(long deel, long heel) {
@@ -1143,7 +1151,7 @@ final class Downloads {
                 }
             }
             if (b.procent())
-                b.kop = b.kop.replaceAll("[\\s·:-]*\\d+\\s*%", "");
+                b.kop = PCT_WEG.matcher(b.kop).replaceAll("");
         } else if (e.paused) {
             b.stand = BiebBaan.SLAAPT;
             b.kop = "Gepauzeerd";
@@ -1188,20 +1196,20 @@ final class Downloads {
     }
 
     /** One row, the same on both screens of a dual device and on a single screen. */
-    View buildRowView(Context ctx, int i, boolean hot, boolean onCompanion) {
+    View buildRowView(Context ctx, int i, boolean hot, boolean onCompanion, View oud) {
         Row r = i >= 0 && i < rows.size() ? rows.get(i) : null;
         if (r == null)
             return new View(ctx);
         BiebRij v;
         if (r.child || r.entry == null && !"empty".equals(r.actionId)) {
-            v = BiebRij.actie(ctx, onCompanion, hot, toetsen(), r.child, r.glyph, r.label.replace("   ·   ", " · "),
+            v = BiebRij.actie(oud, ctx, onCompanion, hot, toetsen(), r.child, r.glyph, r.label.replace("   ·   ", " · "),
                     uitleg(r, onCompanion), soort(r.actionId));
         } else if (r.entry == null)
-            v = leegrij(ctx, r, onCompanion);
+            v = leegrij(ctx, r, onCompanion, oud);
         else if (r.entry.active && !r.entry.stuk)
             v = loopbaan(ctx, r, hot, onCompanion);
         else
-            v = briefje(ctx, i, hot, onCompanion);
+            v = briefje(ctx, i, hot, onCompanion, oud);
         v.gekozen = this::podiumVers;
         if (!onCompanion && i == m.option)
             podiumVers();
@@ -1234,8 +1242,12 @@ final class Downloads {
                 return BiebRij.GEWOON;
         }
     }
-    private BiebRij leegrij(Context ctx, Row r, boolean duo) {
+    private BiebRij leegrij(Context ctx, Row r, boolean duo, View oud) {
         boolean samen = samen(duo);
+        Object[] merk = {"leeg", samen, r.toString(), r.label, r.subtitle};
+        BiebRij zelfde = BiebRij.weer(oud, ctx, merk);
+        if (zelfde != null)
+            return zelfde;
         BiebRij v = new BiebRij(ctx, samen ? 62 : 84, true, false, r.toString());
         v.tekenaar = (c, w, h, aan) -> {
             float px = Papier.px(c);
@@ -1248,7 +1260,7 @@ final class Downloads {
             BiebRij.regels(c, r.subtitle, x, k.centerY() + (samen ? 0 : 13), ruim, 16, 2, samen ? Papier.inkt : Papier.inkt2, body);
             return 0;
         };
-        return v;
+        return v.merk(merk);
     }
     /** The running download: a wide row with the whole race on it. */
     private BiebRij loopbaan(Context ctx, Row r, boolean hot, boolean duo) {
@@ -1297,22 +1309,30 @@ final class Downloads {
         return v;
     }
     /** Waiting, sleeping, broken off or done: a small note on the row tells which. */
-    private BiebRij briefje(Context ctx, int i, boolean hot, boolean duo) {
+    private BiebRij briefje(Context ctx, int i, boolean hot, boolean duo, View oud) {
         Row r = rows.get(i);
         Entry e = r.entry;
         boolean open = e.id.equals(expandedId), samen = samen(duo), toetsen = toetsen();
-        int groep = groep(e), tel = 0;
+        int groep = groep(e);
         int vorige = i - 1;
         while (vorige >= 0 && rows.get(vorige).child) vorige--;
         boolean eerste = vorige < 0 || rows.get(vorige).entry == null || groep(rows.get(vorige).entry) != groep;
-        for (Entry x : entries)
-            if (groep(x) == groep)
-                tel++;
-        String naam = groep == 1 ? "Mislukt" : groep == 2 ? "Wachtrij" : "Klaar", telling = "" + tel;
+        String naam = groep == 1 ? "Mislukt" : groep == 2 ? "Wachtrij" : "Klaar", telling = "" + inGroep[groep];
         float kop = eerste ? 34 : 0;
         Beeld b = beeld(e);
         String sub = groep == 1 ? b.groot : groep == 2 ? plak(b.stand == BiebBaan.SLAAPT || "wifi".equals(b.prent) ? b.kop : "", b.groot, e.methodBadge)
                 : plak(b.groot, e.methodBadge, e.path);
+        // everything the drawing below looks at; the box is known by its picture, or else by its console and title
+        Game g = e.resolved;
+        Object[] merk = {"briefje", duo, toetsen, e.id, r.toString(), r.label, groep, eerste, eerste ? telling : "", open, samen,
+                b.stand, b.deel, b.slip, b.prent, sub, e.queuePos, e.system, e.methodBadge, System.identityHashCode(g == null ? null : Media.get(g)),
+                g == null ? null : g.system, g == null ? null : g.title, g == null ? null : g.picture};
+        BiebRij zelfde = BiebRij.weer(oud, ctx, merk);
+        if (zelfde != null) {
+            if (duo)
+                zelfde.hot(hot);
+            return zelfde;
+        }
         BiebRij v = new BiebRij(ctx, kop + 64, duo, hot, r.toString());
         v.tekenaar = (c, w, h, aan) -> {
             float px = Papier.px(c);
@@ -1363,7 +1383,7 @@ final class Downloads {
             text(c, regel, x + 24, cy + 10, 15, rand - x - 24, bij, body, false);
             return straks;
         };
-        return v;
+        return v.merk(merk);
     }
     private static int groep(Entry e) {
         return e.active && !e.stuk ? 0 : !e.fout.isEmpty() || e.stuk ? 1 : e.queued ? 2 : 3;
@@ -1458,13 +1478,17 @@ final class Downloads {
     void drawTopCard(Canvas c, float w, float h, int rowIdx) {
         drawTopCard(c, w, h, rowIdx, null);
     }
+    /** The page with the box of this row, or null when the row is no download. */
+    Toneel toneel(int rij) {
+        return selectedEntry(rij) == null ? null : blad.toneel;
+    }
     /** The upper screen: the box in its own scenery, and under it the whole race on one long ruler. */
     void drawTopCard(Canvas c, float w, float h, int rowIdx, Showcase.HitMap hits) {
         Entry e = selectedEntry(rowIdx);
         View host = Showcase.gastheer(m);
         long straks;
         if (e == null) {
-            Showcase.backdrop(c, null, w, h, false);
+            Showcase.backdrop(c, w, h);
             straks = overzicht(c, new RectF(Showcase.KANT, 46, w - 16, h - 12), true);
         } else
             straks = pagina(c, new RectF(0, 0, w, h), e, host, true, hits);

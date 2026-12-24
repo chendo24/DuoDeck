@@ -30,6 +30,11 @@ final class Schrift {
 
     private Schrift() {}
 
+    /** The desks are cut out again when a page needs one; only for when no page is open. */
+    static void ruimOp() {
+        bladen.evictAll();
+    }
+
     // ---- The desk ----
     /** The desk in the owner's ink; null while it is still being cut out. */
     private static Decor decor(int w, int h, View host) {
@@ -323,19 +328,16 @@ final class Schrift {
                 Papier.vel(c, g.left, vak.bottom, g.right, g.bottom);
             tafel(c, vak, host, false);
             float stip = stip(c, vak), px = Papier.px(c);
-            String beeld = glyph;
-            if (glyph.startsWith("kr_"))
-                beeld = krabbel(host, begin, glyph.equals("kr_cheer"));
-            int groot = glyph.startsWith("kr_") ? 96 : 80;
+            boolean dop = glyph.startsWith("dop");
             float cx = vak.left + vak.width() * (staand ? .5f : PLEK), voet = vak.top + vak.height() * .865f;
             Integer proef = Inktdoos.proef();
             int oud = Papier.accent;
             if (proef != null)
                 Papier.accent = proef;
-            if (glyph.startsWith("kr_"))
-                sta(c, knipsel(beeld, groot), cx, voet, stip, 1);
+            if (dop)
+                dop(c, host, begin, glyph.equals("dop"), cx, voet, stip);
             else
-                staander.teken(c, host, beeld, cx, voet, stip, groot);
+                staander.teken(c, host, glyph, cx, voet, stip, 80);
             Papier.accent = oud;
             tafel(c, vak, host, true);
             if (staand)
@@ -352,18 +354,11 @@ final class Schrift {
             return PixelFormat.OPAQUE;
         }
     }
-    /** Krabbel says hello for a moment and then only blinks now and then. */
-    static String krabbel(View host, long begin, boolean blij) {
-        if (!Motion.enabled())
-            return blij ? "kr_cheer" : "kr_idle";
-        long t = SystemClock.uptimeMillis() - begin;
-        if (blij && t < 3200) {
-            Motion.straks(host, 200 - t % 200);
-            return t / 200 % 2 == 0 ? "kr_cheer" : "kr_jump";
-        }
-        long q = t % 3600;
-        Motion.stap(host, q < 160 ? 160 - q : 3600 - q);
-        return q < 160 ? "kr_blink" : blij ? "kr_cheer" : "kr_idle";
+    /** Dop himself on the table of a page, four table pixels to a cell. */
+    static void dop(Canvas c, View host, long begin, boolean blij, float cx, float voet, float stip) {
+        float cel = stip * 4;
+        c.drawRect(cx - cel * 8, voet - cel * .5f, cx + cel * 11, voet + cel * .5f, Scene.fill(Scene.night ? 0xff02060c : 0x50101533));
+        Dop.leef(c, host, begin, blij, cx, voet, voet, cel, false);
     }
     /** Title cut out in ink, for a heading that is a real TextView. */
     static final class Strook extends Drawable {
@@ -438,18 +433,27 @@ final class Schrift {
     /** End of a row: an arrow, or the key to press while the row has the cursor. */
     static final class Pijl extends TextView {
         private boolean gekozen;
+        /** What the picture on the screen was drawn from. */
+        private int getekend = -1;
         Pijl(Context c) {
             super(c);
             setTag("chev");
         }
         void stand(boolean aan) {
             gekozen = aan;
-            invalidate();
+            if (stempel() != getekend)
+                invalidate();
+        }
+        private int stempel() {
+            Main m = Main.live;
+            return Papier.versie * 4 + (m != null && m.controls.pad ? 2 : 0) + (gekozen ? 1 : 0);
         }
         @Override
         protected void onDraw(Canvas c) {
             float w = getWidth(), h = getHeight();
             boolean hier = gekozen || isSelected();
+            if (c.isHardwareAccelerated())
+                getekend = stempel();
             Main m = Main.live;
             if (hier && m != null && m.controls.pad)
                 Papier.toets(c, "A", w / 2, h / 2, Math.min(w, h) * .84f, false);
@@ -473,16 +477,16 @@ final class Schrift {
             Papier.etiket(c, "check", "Actief", 0, getHeight() / 2f, getHeight() * .94f, Papier.GOED, 0xff10142a, getWidth());
         }
     }
-    /** A note in the middle of the page; Krabbel sits on it while you make up your mind. */
+    /** A note in the middle of the page; Dop stands on it while you make up your mind. */
     static final class Notitie extends android.widget.FrameLayout {
-        private final boolean metKrabbel;
+        private final boolean metDop;
         private final long begin = SystemClock.uptimeMillis();
-        Notitie(Context c, boolean metKrabbel) {
+        Notitie(Context c, boolean metDop) {
             super(c);
-            this.metKrabbel = metKrabbel;
+            this.metDop = metDop;
             setWillNotDraw(false);
             float d = getResources().getDisplayMetrics().density;
-            setPadding(Math.round(12 * d), Math.round((metKrabbel ? 92 : 12) * d), Math.round(12 * d), Math.round(8 * d));
+            setPadding(Math.round(12 * d), Math.round((metDop ? 92 : 12) * d), Math.round(12 * d), Math.round(8 * d));
         }
         @Override
         protected void onDraw(Canvas c) {
@@ -494,8 +498,8 @@ final class Schrift {
             Papier.kaart(c, r, px * 4, Papier.kaart, Papier.rand, 2);
             Papier.tape(c, r.left + Math.min(r.width() * .22f, 90 * d), r.top, 74 * d, 17 * d, -3, Papier.accent);
             float maat = 16 * Math.max(2, Math.round(98 * d / 16 / px)) * px;
-            if (metKrabbel && r.top > maat + 4 * d)
-                Papier.krabbel(c, krabbel(this, begin, false).substring(3), r.right - r.width() * .2f, r.top + px, maat, true);
+            if (metDop && r.top > maat + 4 * d)
+                Dop.leef(c, this, begin, false, r.right - r.width() * .2f, r.top + px, r.top, Math.max(px, Dop.cel(c, maat)), true);
         }
     }
     /** Divider folder: the breadcrumb is written on a tab that is as wide as the text. */
@@ -556,6 +560,16 @@ final class Schrift {
         int vul;
         private boolean omlaag, vreemd;
         private long sinds;
+        /** What the picture on the screen was drawn from. */
+        private int getekend = -1, getekendVul, getekendVersie;
+        private float getekendRust;
+        private String getekendToets;
+        /** The words as they were fitted last, and what they were fitted to. */
+        private String pasVan, pasKort;
+        private float pasBreed, pasHoog, pasVoor, pasMaat, pasUit;
+        private Typeface pasLetter;
+        private TextPaint pasPen;
+        private StaticLayout pasTwee;
         Knop(Context c) {
             super(c);
             setGravity(Gravity.CENTER);
@@ -578,7 +592,13 @@ final class Schrift {
             this.hoofd = hoofd;
             this.gekozen = gekozen;
             this.uit = uit;
-            invalidate();
+            // the chosen main button always: its walking dashes may have come to rest
+            if (hoofd && gekozen || vlaggen() != getekend || vul != getekendVul || rust != getekendRust
+                    || Papier.versie != getekendVersie || !toets.equals(getekendToets))
+                invalidate();
+        }
+        private int vlaggen() {
+            return (hoofd ? 1 : 0) | (gekozen ? 2 : 0) | (uit ? 4 : 0) | (flits ? 8 : 0) | (metA ? 16 : 0);
         }
         void flits(boolean aan) {
             flits = aan;
@@ -608,6 +628,13 @@ final class Schrift {
             if (vreemd) {
                 super.onDraw(c);
                 return;
+            }
+            if (c.isHardwareAccelerated()) {
+                getekend = vlaggen();
+                getekendVul = vul;
+                getekendRust = rust;
+                getekendVersie = Papier.versie;
+                getekendToets = toets;
             }
             float px = Papier.px(c), w = getWidth(), h = getHeight(), dikte = h > px * 18 ? 3 : 2;
             int grond = flits ? Papier.accent : uit ? Papier.papier : gekozen && !hoofd ? Papier.strook : hoofd ? Papier.accent
@@ -651,34 +678,53 @@ final class Schrift {
                 t = "A";
             boolean pijl = t.equals("‹");
             float voor = t.isEmpty() ? 0 : (pijl ? 14 * d : Papier.toetsBreed(t, th)) + gat;
-            TextPaint p = new TextPaint(getPaint());
-            p.setTextAlign(Paint.Align.LEFT);
+            float ruim = Math.max(1, r.width() - voor - px * 6);
+            if (!s.equals(pasVan) || ruim != pasBreed || r.height() != pasHoog || voor != pasVoor
+                    || getPaint().getTextSize() != pasMaat || getPaint().getTypeface() != pasLetter)
+                pas(s, ruim, r.height(), voor, d);
+            TextPaint p = pasPen;
             p.setColor(kleur);
-            float maat = p.getTextSize(), ruim = Math.max(1, r.width() - voor - px * 6);
-            while (maat > 12 * d && p.measureText(s) > ruim) p.setTextSize(maat -= d / 2);
-            float breed = p.measureText(s);
-            if (breed > ruim && r.height() > 34 * d && s.indexOf(' ') > 0) {
-                StaticLayout l = StaticLayout.Builder.obtain(s, 0, s.length(), p, (int) ruim)
-                                         .setAlignment(Layout.Alignment.ALIGN_CENTER)
-                                         .setIncludePad(false)
-                                         .setMaxLines(2)
-                                         .setEllipsize(TextUtils.TruncateAt.END)
-                                         .build();
+            float breed = pasUit;
+            if (pasTwee != null) {
                 c.save();
-                c.translate(r.centerX() + voor / 2 - ruim / 2, r.centerY() - l.getHeight() / 2f);
-                l.draw(c);
+                c.translate(r.centerX() + voor / 2 - ruim / 2, r.centerY() - pasTwee.getHeight() / 2f);
+                pasTwee.draw(c);
                 c.restore();
-                breed = ruim;
-            } else {
-                s = TextUtils.ellipsize(s, p, ruim, TextUtils.TruncateAt.END).toString();
-                breed = p.measureText(s);
-                c.drawText(s, r.centerX() + (voor - breed) / 2, r.centerY() - (p.ascent() + p.descent()) / 2, p);
-            }
+            } else
+                c.drawText(pasKort, r.centerX() + (voor - breed) / 2, r.centerY() - (p.ascent() + p.descent()) / 2, p);
             float x = r.centerX() - (voor + breed) / 2;
             if (pijl)
                 Scene.icon(c, "back", x + 7 * d, r.centerY(), 15 * d, kleur);
             else if (!t.isEmpty())
                 Papier.toets(c, t, x + (voor - gat) / 2, r.centerY(), th, grond != Papier.strook);
+        }
+        /** Fits the words: smaller first, then two lines, then cut off. */
+        private void pas(String s, float ruim, float hoog, float voor, float d) {
+            pasVan = s;
+            pasBreed = ruim;
+            pasHoog = hoog;
+            pasVoor = voor;
+            pasMaat = getPaint().getTextSize();
+            pasLetter = getPaint().getTypeface();
+            TextPaint p = new TextPaint(getPaint());
+            p.setTextAlign(Paint.Align.LEFT);
+            float maat = p.getTextSize();
+            while (maat > 12 * d && p.measureText(s) > ruim) p.setTextSize(maat -= d / 2);
+            float breed = p.measureText(s);
+            pasPen = p;
+            pasTwee = null;
+            if (breed > ruim && hoog > 34 * d && s.indexOf(' ') > 0) {
+                pasTwee = StaticLayout.Builder.obtain(s, 0, s.length(), p, (int) ruim)
+                                  .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                                  .setIncludePad(false)
+                                  .setMaxLines(2)
+                                  .setEllipsize(TextUtils.TruncateAt.END)
+                                  .build();
+                pasUit = ruim;
+            } else {
+                pasKort = TextUtils.ellipsize(s, p, ruim, TextUtils.TruncateAt.END).toString();
+                pasUit = p.measureText(pasKort);
+            }
         }
     }
 

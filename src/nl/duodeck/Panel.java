@@ -72,6 +72,12 @@ public final class Panel extends Activity {
             deck.rebuild();
     }
     @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if (valid())
+            owner.stick.volg(e);
+        return super.dispatchGenericMotionEvent(e);
+    }
+    @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         if (valid()) {
             if (owner.key(e))

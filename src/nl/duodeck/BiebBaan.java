@@ -3,7 +3,7 @@ package nl.duodeck;
 import android.graphics.*;
 import android.os.SystemClock;
 
-/** A download as a race on a ruler: the pencil runs to the finish while the ruler fills behind him. */
+/** A download as a race on a ruler: Dop runs to the finish while the ruler fills behind him. */
 final class BiebBaan {
     static final int RENT = 0, WACHT = 1, SLAAPT = 2, VALT = 3, KLAAR = 4;
 
@@ -45,27 +45,31 @@ final class BiebBaan {
         if (stand == KLAAR)
             x = tot;
         String pose;
+        int nr = leeft ? (int) (nu / 100 % 60000) : 0;
         long straks = 0;
         switch (stand) {
             case RENT:
-                pose = leeft && nu / 130 % 2 == 0 ? "runa" : "runb";
+                pose = Dop.REN;
                 // every track on the screen takes its step at the same moment
-                straks = 130 - nu % 130;
+                straks = 100 - nu % 100;
                 break;
             case SLAAPT:
-                pose = "sleep";
+                pose = Dop.SLAAP;
+                nr = leeft ? (int) (nu / 600 % 2) * 10 : 0;
                 break;
             case VALT:
-                pose = "trip";
+                pose = Dop.VAL;
                 break;
             case KLAAR:
-                pose = "cheer";
+                pose = Dop.ZWAAI;
+                nr = 0;
                 break;
             default:
-                pose = leeft && nu % 3600 < 180 ? "blink" : "idle";
+                pose = leeft && nu % 3600 < 180 ? Dop.DICHT : Dop.RUST;
+                nr = 0;
                 straks = nu % 3600 < 180 ? 180 - nu % 3600 : 3600 - nu % 3600;
         }
-        Papier.krabbel(c, pose, Papier.stipX(x - maat / 2) + maat / 2, Papier.stipY(lat.top - maat) + maat, maat, false);
+        Dop.teken(c, pose, nr, Papier.stipX(x - maat / 2) + maat / 2, Papier.stipY(lat.top - maat) + maat, maat, false);
         if (stand == SLAAPT) {
             int n = leeft ? (int) (nu / 600 % 3) + 1 : 2;
             for (int i = 0; i < n; i++)

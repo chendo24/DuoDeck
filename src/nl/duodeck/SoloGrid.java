@@ -281,7 +281,7 @@ final class SoloGrid {
         String system = !available && g.guide && v.m.browser.here()
                 ? g.system + " · Titellijst" : Systems.label(g.system);
         if (scroll && g.bytes > 0 && space >= 110) {
-            String sz = Main.size(g.bytes).replaceFirst("^[\\s·]+", "");
+            String sz = Main.maat(g.bytes);
             if (!sz.isEmpty())
                 system = system + " · " + sz;
         }
@@ -333,7 +333,7 @@ final class SoloGrid {
         float px = Papier.px(c), tekst = spacious ? 54 : 56, voet = hoog - tekst - Plank.LAT, mx = breed / 2;
         Plank.latdeel(c, 0, voet, breed, Plank.LAT);
         float mw = breed - 30, mh = voet - 8;
-        Plank.hoes(c, v, g, mx, voet, mw, mh, 0, 1, false, false);
+        Plank.hoes(c, v, g, mx, voet, mw, mh, 0, 1, false);
         String score = g.blue != null && !g.blue.score.isEmpty() ? formatBadgeScore(g.blue.score) : "";
         float[] q = Plank.maat(g, mw, mh);
         if (!score.isEmpty()) {
@@ -352,7 +352,7 @@ final class SoloGrid {
         float y = voet + Plank.LAT + 4 + naam.getHeight() + 8, x = 7;
         if (!Systems.entries.containsKey(m.filter) && Papier.console(c, g.system, x + 8, y, 17))
             x += 20;
-        String maat = g.bytes > 0 ? Main.size(g.bytes).replaceFirst("^[\\s·]+", "") : "";
+        String maat = g.bytes > 0 ? Main.maat(g.bytes) : "";
         String wat = !available && g.guide && m.browser.here() ? "Titellijst" : maat.isEmpty() ? Systems.label(g.system) : maat;
         text(c, wat, x, y, 13, breed - x - 7, Papier.inkt2, bold, false);
     }

@@ -36,7 +36,7 @@ final class TouchShelf extends GridView {
         setVerticalScrollbarThumbDrawable(new Papier.Blad(Papier.strook, 0, 0, 0));
         glide = new Motion.ListGlide(this, () -> {
             snapshot();
-            host.invalidate();
+            randen();
         });
         setAdapter(adapter);
         setOnItemClickListener((v, child, i, id) -> {
@@ -50,14 +50,8 @@ final class TouchShelf extends GridView {
             return true;
         });
         setOnScrollListener(new OnScrollListener() {
-            int lastFadeBucket = -1;
             public void onScroll(AbsListView parent, int start, int count, int total) {
-                int px = scrollOffsetPx();
-                int bucket = Math.min(5, px / 12) * 2 + (canScrollDown() ? 1 : 0);
-                if (bucket != lastFadeBucket) {
-                    lastFadeBucket = bucket;
-                    host.invalidate();
-                }
+                randen();
             }
             public void onScrollStateChanged(AbsListView parent, int state) {
                 if (state == SCROLL_STATE_TOUCH_SCROLL)
@@ -74,6 +68,16 @@ final class TouchShelf extends GridView {
                 }
             }
         });
+    }
+    /** Which edges of the page had more beyond them; -1 before the first look. */
+    private int randen = -1;
+    /** The tiles move by themselves; the page under them only changes with the hard lines above and below. */
+    private void randen() {
+        int nu = (scrollOffsetPx() > 0 ? 1 : 0) + (canScrollDown() ? 2 : 0);
+        if (nu != randen) {
+            randen = nu;
+            host.invalidate();
+        }
     }
     int scrollOffsetPx() {
         if (getChildCount() == 0 || cellHeight <= 0 || columns <= 0)
@@ -115,7 +119,8 @@ final class TouchShelf extends GridView {
     }
     void attach() {
         int n = host.cols;
-        int row = Math.round(layout.row * host.scale);
+        // a short shelf shows exactly three rows: rounding up would push the last one off the screen
+        int row = layout.spacious ? (int) (layout.row * host.scale) : Math.round(layout.row * host.scale);
         boolean identical = data.size() == m.rows.size()
                 && (data.isEmpty() || data.get(0).first().key().equals(m.rows.get(0).first().key()));
         boolean wasDetached = getParent() != host || !isAttachedToWindow();
@@ -261,9 +266,34 @@ final class TouchShelf extends GridView {
             setSelection(pendingPos);
         requestLayout();
     }
+    /** A place was asked for; the next layout goes there. */
+    private boolean gevraagd;
+    @Override
+    public void setSelection(int position) {
+        gevraagd = true;
+        super.setSelection(position);
+    }
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        // with a controller Android lays the grid out around the last place asked for, however far he scrolled since
+        int plek = -1, boven = 0;
+        if (bound && !gevraagd && !hasPending && !isInTouchMode() && getChildCount() > 0
+                && getFirstVisiblePosition() < data.size()
+                && (getSelectedItemPosition() < getFirstVisiblePosition() || getSelectedItemPosition() > getLastVisiblePosition())) {
+            plek = getFirstVisiblePosition();
+            boven = getChildAt(0).getTop();
+            super.setSelection(plek);
+        }
+        gevraagd = false;
         super.onLayout(changed, l, t, r, b);
+        if (plek >= 0 && !adjustingLayout && getChildCount() > 0) {
+            adjustingLayout = true;
+            try {
+                scrollToRow(plek, boven);
+            } finally {
+                adjustingLayout = false;
+            }
+        }
         if (hasPending && !adjustingLayout && getChildCount() > 0 && getHeight() > 1 && cellHeight > 0 && columns > 0) {
             hasPending = false;
             adjustingLayout = true;

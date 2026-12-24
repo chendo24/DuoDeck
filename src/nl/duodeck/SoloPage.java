@@ -153,7 +153,7 @@ final class SoloPage extends ViewGroup {
         back = new Spelblad.Toetsknop(owner);
         back.setOnClickListener(v -> {
             if (m.current == d && d.isShowing())
-                d.cancel();
+                m.terug(d);
         });
         addView(back);
         // The heart is drawn in the corner of the pop-up page; this is the place that answers to it.
@@ -239,7 +239,7 @@ final class SoloPage extends ViewGroup {
         back.setContentDescription(action);
         back.zet(m.controls.pad ? "" : "back", m.controls.pad ? "B" : "", action);
     }
-    /** The box on the pop-up page follows the finger on the ruler, on whichever screen it stands. */
+    /** The box on the pop-up page turned over; draw it again, on whichever screen it stands. */
     private void doosDraait() {
         if (summary != null)
             summary.invalidate();
@@ -546,7 +546,7 @@ final class SoloPage extends ViewGroup {
         else if (!game)
             leegte(c, px);
     }
-    /** A short list on a phone leaves room: Krabbel keeps it company on his ruler. */
+    /** A short list on a phone leaves room: Dop keeps it company on his ruler. */
     private void leegte(Canvas c, float px) {
         int n = list.getChildCount();
         float vak = 16 * px, ly = Math.round((balk - ui.dp(30)) / px) * px;
@@ -557,7 +557,7 @@ final class SoloPage extends ViewGroup {
         Papier.liniaal(c, l, ly, r - px, px * 5);
         // beside a page of its own (library, downloads) he already stands over there
         if (((MarginLayoutParams) getLayoutParams()).topMargin == 0 && (uitleg == null || uitleg.getVisibility() == VISIBLE))
-            Papier.krabbel(c, "idle", l + vak * 1.6f, ly, vak * 2, false);
+            Dop.teken(c, Dop.RUST, 0, l + vak * 1.6f, ly, vak * 2, false);
         String prent = Zijblad.prent(Zijblad.titel(m.currentTitle)[0]);
         float maat = prent.startsWith("sys:") ? vak * 1.4f : vak * 2, voet = maat * (prent.startsWith("sys:") ? .5f : .44f);
         icon(c, prent, r - vak * 1.6f, ly - voet, maat, Papier.inkt);

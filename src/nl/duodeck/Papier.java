@@ -63,8 +63,12 @@ final class Papier {
             knip = 0xfffcfdfe;
             accentTekst = leesbaar(accent, papier);
         }
-        ruit = null;
+        ruiten.evictAll();
+        velden.clear();
+        versie++;
     }
+    /** Goes up with every other set of colours; whoever keeps something drawn looks at this. */
+    static int versie;
     /** Darkens a colour until it can carry small text on the given background. */
     static int leesbaar(int kleur, int achter) {
         int k = kleur;
@@ -91,6 +95,7 @@ final class Papier {
     static void laad(Context c) {
         android.util.DisplayMetrics d = c.getResources().getDisplayMetrics();
         korrel = Math.max(2f, Math.min(6f, Math.round(Math.min(d.widthPixels, d.heightPixels) / 270f)));
+        Dop.laad(c);
         if (!prenten.isEmpty())
             return;
         try (BufferedReader in = new BufferedReader(
@@ -270,11 +275,19 @@ final class Papier {
     }
 
     // ---- Squared paper, ruler, cutting line ----
-    private static Bitmap ruit;
-    private static int ruitPapier;
+    private static final android.util.LruCache<String, Bitmap> ruiten = new android.util.LruCache<>(12);
+    /** The paint of squared paper as it was asked for last, on the thread that draws the pages. */
+    private static final Map<String, Paint> velden = new HashMap<>();
     static Paint ruitjes(Canvas c, int vel, int lijnkleur, int puntkleur, float cel, float ox, float oy) {
         final int n = 12;
-        if (ruit == null || ruitPapier != (vel ^ lijnkleur * 31 ^ puntkleur * 17)) {
+        float k = cel > 0 ? cel / n : px(c);
+        String kleuren = vel + " " + lijnkleur + ' ' + puntkleur, id = kleuren + ' ' + k + ' ' + ox + ' ' + oy;
+        boolean deel = Scene.tekent();
+        Paint p = deel ? velden.get(id) : null;
+        if (p != null)
+            return p;
+        Bitmap ruit = ruiten.get(kleuren);
+        if (ruit == null) {
             int[] v = new int[n * n];
             Arrays.fill(v, vel);
             for (int i = 0; i < n; i++) {
@@ -283,17 +296,21 @@ final class Papier {
             }
             v[0] = puntkleur;
             ruit = Bitmap.createBitmap(v, n, n, Bitmap.Config.ARGB_8888);
-            ruitPapier = vel ^ lijnkleur * 31 ^ puntkleur * 17;
+            ruiten.put(kleuren, ruit);
         }
         BitmapShader s = new BitmapShader(ruit, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
         Matrix m = new Matrix();
-        float k = cel > 0 ? cel / n : px(c);
         m.setScale(k, k);
         m.postTranslate(ox, oy);
         s.setLocalMatrix(m);
-        Paint p = new Paint();
+        p = new Paint();
         p.setFilterBitmap(false);
         p.setShader(s);
+        if (deel) {
+            if (velden.size() > 40)
+                velden.clear();
+            velden.put(id, p);
+        }
         return p;
     }
     private static final Map<Integer, Bitmap> rafels = new HashMap<>();
@@ -478,7 +495,7 @@ final class Papier {
                 case 'k': v[i] = k; break;
                 case 'a':
                 case 'b': v[i] = a; break;
-                case 'w': v[i] = naam.startsWith("kr_") ? 0xfff3c78c : w; break;
+                case 'w': v[i] = w; break;
                 case 'e': v[i] = 0xffffffff; break;
                 case 'p': v[i] = 0xff10142a; break;
                 case 'o': v[i] = 0xffd79f63; break;
@@ -614,10 +631,7 @@ final class Papier {
         return w;
     }
     static float etiketBreed(String key, String tekst, float h) {
-        android.text.TextPaint t = new android.text.TextPaint(android.text.TextPaint.ANTI_ALIAS_FLAG | android.text.TextPaint.SUBPIXEL_TEXT_FLAG);
-        t.setTypeface(Scene.bold);
-        t.setTextSize(h * .62f);
-        return t.measureText(tekst) + (key == null ? h * .76f : h * 1.54f);
+        return Scene.breed(tekst, h * .62f, Scene.bold) + (key == null ? h * .76f : h * 1.54f);
     }
     private static final android.util.LruCache<String, android.text.StaticLayout> briefjes = new android.util.LruCache<>(16);
     /** An explanation of a few lines on its own card, x and y = top left. Returns the y below it. */
@@ -768,18 +782,6 @@ final class Papier {
         c.restore();
         if (tape != 0)
             tape(c, r.centerX(), r.top, r.width() * .34f, Math.max(px * 3, r.height() * .12f), graden - 3, tape);
-    }
-
-    /** Krabbel the pencil. pose is one of the kr_ pictures without its prefix. */
-    static void krabbel(Canvas c, String pose, float cx, float voet, float maat, boolean links) {
-        Bitmap b = prent("kr_" + pose, inkt, accent, 0);
-        if (b == null)
-            return;
-        c.save();
-        if (links)
-            c.scale(-1, 1, cx, voet);
-        punten(c, b, cx - maat / 2, voet - maat, cx + maat / 2, voet, null);
-        c.restore();
     }
 
     /** Paper background for real Android views; takes the same calls as a GradientDrawable. */

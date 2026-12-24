@@ -200,7 +200,13 @@ final class Library {
         }
     }
 
+    private static boolean metaVers;
     private static synchronized void saveMetaEntry(Context app, String key, JSONObject entry) {
+        zetMeta(app, key, entry);
+        schrijfMeta(app);
+    }
+    /** Keeps one entry in memory; schrijfMeta() puts it on disk. */
+    private static synchronized void zetMeta(Context app, String key, JSONObject entry) {
         if (app == null || key == null || key.isEmpty() || entry == null)
             return;
         try {
@@ -216,6 +222,16 @@ final class Library {
                 for (String k : toRemove)
                     all.remove(k);
             }
+            metaVers = true;
+        } catch (Exception ignored) {
+        }
+    }
+    private static synchronized void schrijfMeta(Context app) {
+        if (app == null || !metaVers)
+            return;
+        metaVers = false;
+        try {
+            JSONObject all = loadMetaCache(app);
             AtomicFile af = new AtomicFile(new File(app.getFilesDir(), META_FILE));
             FileOutputStream fos = af.startWrite();
             try {
@@ -241,6 +257,7 @@ final class Library {
                 o.put("blueId", g.blue.identity == null ? "" : g.blue.identity);
                 if (g.blue.details != null) {
                     o.put("genre", g.blue.details.genre == null ? "" : g.blue.details.genre);
+                    o.put("thema", g.blue.details.thema);
                     o.put("emulator", g.blue.details.emulator == null ? "" : g.blue.details.emulator);
                     if (!g.blue.details.score.isEmpty())
                         o.put("score", g.blue.details.score);
@@ -250,7 +267,7 @@ final class Library {
                         JSONArray shots = new JSONArray();
                         for (int i = 0; i < Math.min(6, g.blue.details.screenshots.size()); i++)
                             shots.put(g.blue.details.screenshots.get(i));
-                        o.put("shots", shots);
+                        o.put("fotos", shots);
                     }
                 }
             } else {
@@ -284,7 +301,7 @@ final class Library {
         if (!blueId.isEmpty() || !score.isEmpty() || !genre.isEmpty() || !date.isEmpty() || !emulator.isEmpty()) {
             BlueRoms.Offer bo = new BlueRoms.Offer(g.title, rom.system, blueDl, blueId, pic, date, score, rom.size);
             List<String> shots = new ArrayList<>();
-            JSONArray sa = o.optJSONArray("shots");
+            JSONArray sa = o.optJSONArray("fotos");
             if (sa != null)
                 for (int i = 0; i < sa.length(); i++) {
                     String u = sa.optString(i, "");
@@ -296,6 +313,7 @@ final class Library {
                 bo.details = new BlueRoms.Details(genre, "", "", score, date, blueDl,
                         "", "", "", "", emulator, rom.size,
                         Collections.emptyList(), covers, shots, Collections.emptyList());
+                bo.details.thema = o.optString("thema", "");
             }
             g.blue = bo;
         }
@@ -365,6 +383,9 @@ final class Library {
                     if (candWords.contains(w))
                         shared++;
                 int maxSz = Math.max(wantWords.size(), candWords.size());
+                // a word more or less is a matter of spelling; "Blue" against "White" is another game
+                if (shared < Math.min(wantWords.size(), candWords.size()))
+                    continue;
                 float ratio = shared / (float) maxSz;
                 // Require strict symmetric word overlap (>= 0.85) so base games NEVER cross-match subtitled spin-offs/sequels!
                 if (ratio >= 0.85f && (shared >= 2 || (wantWords.size() == 1 && candWords.size() == 1)))
@@ -521,7 +542,7 @@ final class Library {
                     LookupResult res = lookupRemoteMeta(it.rom);
                     if (res.game != null) {
                         Game matched = res.game;
-                        saveMetaEntry(app, k, serializeMeta(matched));
+                        zetMeta(app, k, serializeMeta(matched));
                         m.ui.post(new Runnable() {
                             @Override
                             public void run() {
@@ -547,7 +568,7 @@ final class Library {
                             miss.put("ts", System.currentTimeMillis());
                         } catch (Exception ignored) {
                         }
-                        saveMetaEntry(app, k, miss);
+                        zetMeta(app, k, miss);
                     }
                     try {
                         Thread.sleep(160L);
@@ -557,6 +578,8 @@ final class Library {
                     }
                 }
             } finally {
+                // once for the whole round, also when the page closed halfway
+                schrijfMeta(app);
                 m.ui.post(() -> {
                     if (gen == scanGen)
                         enriching = false;
@@ -661,11 +684,19 @@ final class Library {
 
     /** Lazily loads full BlueRoms details (genre, emulator tip & gameplay screenshots) for the highlighted game. */
     private void ensureDetails(Item it) {
-        if (it == null || it.resolved == null || it.resolved.blue == null)
+        if (it == null || it.resolved == null)
             return;
         BlueRoms.Offer bo = it.resolved.blue;
-        if (bo.details != null || bo.identity == null || bo.identity.isEmpty())
+        if (bo == null || bo.details != null || bo.identity == null || bo.identity.isEmpty()) {
+            Fotos.zoek(m, it.resolved, () -> {
+                String k = OwnedRoms.key(it.rom.system, it.rom.name);
+                if (bo != null && !k.isEmpty())
+                    m.subPool.execute(() -> saveMetaEntry(m.getApplicationContext(), k, serializeMeta(it.resolved)));
+                if (visible())
+                    refreshTopScreen();
+            });
             return;
+        }
         if (!detailsRequested.add(bo.identity))
             return;
         Context app = m.getApplicationContext();
@@ -732,7 +763,25 @@ final class Library {
         return false;
     }
 
+    /** How many games a console has and how much room they take; counted when the rows are made. */
+    private static final class Telling {
+        int aantal;
+        long groot;
+    }
+    private static final Telling GEEN = new Telling();
+    private final Map<String, Telling> perSysteem = new HashMap<>();
+    private Telling telling(String system) {
+        Telling t = perSysteem.get(system);
+        return t == null ? GEEN : t;
+    }
+
     private void rebuildRows() {
+        perSysteem.clear();
+        for (Item it : allItems) {
+            Telling t = perSysteem.computeIfAbsent(it.rom.system, k -> new Telling());
+            t.aantal++;
+            t.groot += Math.max(0, it.rom.size);
+        }
         String prevItemId = null;
         String prevActionId = null;
         if (adapter != null && m.option >= 0 && m.option < rows.size()) {
@@ -855,6 +904,18 @@ final class Library {
                     if (lv.getSelectedItemPosition() >= 0 && lv.getSelectedItemPosition() != matchedRow)
                         Sheets.selectRow(lv, matchedRow);
                 }
+            } else if (!scanning && m.controls.pad && !m.dual() && dialog != null && dialog.getListView() != null) {
+                // while the page was still looking there was nothing to choose, so the cursor had no place yet
+                ListView lv = dialog.getListView();
+                lv.post(() -> {
+                    if (m.current != dialog || lv.getSelectedView() != null && lv.getSelectedView().isSelected())
+                        return;
+                    for (int ri = 0; ri < lv.getCount(); ri++)
+                        if (lv.getAdapter().isEnabled(ri)) {
+                            Sheets.selectRow(lv, ri);
+                            return;
+                        }
+                });
             }
         }
         refreshViews();
@@ -881,12 +942,15 @@ final class Library {
         // Seed immediately from cached m.owned if available, then refresh asynchronously from disk
         if (!m.owned.isEmpty()) {
             List<OwnedRoms.Entry> seed = new ArrayList<>(m.owned.values());
+            Map<String, String> namen = new HashMap<>();
+            for (OwnedRoms.Entry e : seed)
+                namen.computeIfAbsent(e.system, Systems::label);
             seed.sort(Comparator
                     .comparingInt((OwnedRoms.Entry e) -> {
                         int idx = Main.CONSOLE_ORDER.indexOf(e.system);
                         return idx >= 0 ? idx : 100;
                     })
-                    .thenComparing(e -> Systems.label(e.system), String.CASE_INSENSITIVE_ORDER)
+                    .thenComparing(e -> namen.get(e.system), String.CASE_INSENSITIVE_ORDER)
                     .thenComparing(OwnedRoms.Entry::displayTitle, String.CASE_INSENSITIVE_ORDER));
             populateFromScan(seed);
         }
@@ -916,7 +980,7 @@ final class Library {
             public View getView(int i, View convert, ViewGroup parent) {
                 if (i < 0 || i >= rows.size())
                     return new View(parent.getContext());
-                return buildRowView(parent.getContext(), i, false, false);
+                return buildRowView(parent.getContext(), i, false, false, convert);
             }
         };
 
@@ -1070,7 +1134,7 @@ final class Library {
     }
 
     void confirmDelete(Item item) {
-        String sizeStr = item.rom.size > 0 ? Main.size(item.rom.size).replaceFirst("^[\\s·]+", "") : "";
+        String sizeStr = item.rom.size > 0 ? Main.maat(item.rom.size) : "";
         String extraWarn = "";
         if (item.rom.isFolder) {
             extraWarn = "\nLet op: dit verwijdert de hele spelmap inclusief bijbehorende bestanden.";
@@ -1098,7 +1162,7 @@ final class Library {
         }, ok -> {
             m.playSfx(SoundEngine.BACK);
             String freed = item.rom.size > 0
-                    ? " (" + Main.size(item.rom.size).replaceFirst("^[\\s·]+", "") + " vrijgemaakt)"
+                    ? " (" + Main.maat(item.rom.size) + " vrijgemaakt)"
                     : "";
             m.toast(item.title + " verwijderd ✓" + freed);
             // Immediately drop deleted entry from in-memory owned/local maps so Library doesn't flash it back!
@@ -1187,20 +1251,20 @@ final class Library {
         return s.replace("   ·   ", " · ").replace("  ·  ", " · ");
     }
     private static String maat(long bytes) {
-        return bytes > 0 ? Main.size(bytes).replaceFirst("^[\\s·]+", "") : "";
+        return bytes > 0 ? Main.maat(bytes) : "";
     }
 
-    View buildRowView(Context ctx, int i, boolean hot, boolean duo) {
+    View buildRowView(Context ctx, int i, boolean hot, boolean duo, View oud) {
         // a list that is still gliding may ask for a row that has just gone
         if (i < 0 || i >= rows.size())
             return new BiebRij(ctx, 40, duo, false, "");
         Row row = rows.get(i);
         BiebRij v;
         if (row.child) {
-            v = BiebRij.actie(ctx, duo, hot, toetsen(), true, prent(row), row.label, samen(duo) ? bondig(row) : kort(row.subtitle),
+            v = BiebRij.actie(oud, ctx, duo, hot, toetsen(), true, prent(row), row.label, samen(duo) ? bondig(row) : kort(row.subtitle),
                     "delete_rom".equals(row.actionId) ? BiebRij.WEG : BiebRij.GEWOON);
         } else if (row.item != null)
-            v = spelrij(ctx, i, hot, duo);
+            v = spelrij(ctx, i, hot, duo, oud);
         else
             switch (row.actionId) {
                 case "cycle_system":
@@ -1211,14 +1275,14 @@ final class Library {
                     break;
                 case "scanning":
                 case "empty":
-                    v = berichtrij(ctx, row, duo);
+                    v = berichtrij(ctx, row, duo, oud);
                     break;
                 case "pick_folder":
-                    v = BiebRij.actie(ctx, duo, hot, toetsen(), false, "folder", row.label,
+                    v = BiebRij.actie(oud, ctx, duo, hot, toetsen(), false, "folder", row.label,
                             samen(duo) ? null : row.subtitle, BiebRij.HOOFD);
                     break;
                 default:
-                    v = BiebRij.actie(ctx, duo, hot, toetsen(), false, prent(row), kort(row.label),
+                    v = BiebRij.actie(oud, ctx, duo, hot, toetsen(), false, prent(row), kort(row.label),
                             "make_m3u".equals(row.actionId) ? "Voor losse Disc 1, 2 en 3 in Cocoon & ES-DE" : row.subtitle, BiebRij.GEWOON);
             }
         v.gekozen = this::podiumVers;
@@ -1242,7 +1306,7 @@ final class Library {
     }
 
     /** A game from the ROM folder: its box on the ruler, its name and its size. */
-    private BiebRij spelrij(Context ctx, int i, boolean hot, boolean duo) {
+    private BiebRij spelrij(Context ctx, int i, boolean hot, boolean duo, View oud) {
         Row row = rows.get(i);
         Item it = row.item;
         Game g = it.resolved;
@@ -1254,16 +1318,20 @@ final class Library {
         boolean eerste = groepen && (vorige < 0 || rows.get(vorige).item == null
                 || !rows.get(vorige).item.rom.system.equals(it.rom.system));
         float kop = eerste ? 34 : 0;
-        int aantal = 0;
-        long samenGroot = 0;
-        if (eerste)
-            for (Item x : allItems)
-                if (x.rom.system.equals(it.rom.system)) {
-                    aantal++;
-                    samenGroot += Math.max(0, x.rom.size);
-                }
-        String telling = aantal + " · " + maat(samenGroot), groot = maat(it.rom.size);
+        Telling som = eerste ? telling(it.rom.system) : null;
+        String telling = som == null ? "" : som.aantal + " · " + maat(som.groot), groot = maat(it.rom.size);
         String cijfer = g != null && g.blue != null ? formatBadgeScore(g.blue.score) : "";
+        // everything the drawing below looks at; the box is known by its picture, or else by its console and title
+        Object[] merk = {"spel", duo, toetsen, it.id, row.toString(), it.title, it.rom.name, it.rom.folder, it.rom.system, open, samen,
+                groepen, availableSystems.size() > 1 && "Alles".equals(systemFilter), eerste, telling, groot, cijfer,
+                System.identityHashCode(g == null ? null : Media.get(g)),
+                g == null ? null : g.system, g == null ? null : g.title, g == null ? null : g.picture};
+        BiebRij zelfde = BiebRij.weer(oud, ctx, merk);
+        if (zelfde != null) {
+            if (duo)
+                zelfde.hot(hot);
+            return zelfde;
+        }
         BiebRij v = new BiebRij(ctx, kop + 64, duo, hot, row.toString());
         v.tekenaar = (c, w, h, aan) -> {
             float px = Papier.px(c);
@@ -1273,6 +1341,8 @@ final class Library {
             BiebRij.vel(c, r, aan, open);
             int tekst = Papier.rijTekst(aan), bij = Papier.rijTekst2(aan);
             float cy = r.centerY(), x = r.left + 60, rand = r.right - 13;
+            // a box that left the memory is asked for again by drawing the row, without building a new one
+            haalHoes(g);
             Doos.teken(c, g, g == null ? null : Media.get(g), r.left + 33, r.bottom - px * 2.5f, 40, r.height() - 9,
                     Doos.DRAAI, Doos.KANTEL, 1, false);
             if (aan && samen) {
@@ -1303,12 +1373,16 @@ final class Library {
             text(c, samen ? it.rom.name : it.rom.name + " · " + it.rom.folder, bx, cy + 10, 15, x + ruim - bx, bij, body, false);
             return 0;
         };
-        return v;
+        return v.merk(merk);
     }
 
     /** One line about an empty or busy library; the page above tells the rest. */
-    private BiebRij berichtrij(Context ctx, Row row, boolean duo) {
+    private BiebRij berichtrij(Context ctx, Row row, boolean duo, View oud) {
         boolean samen = samen(duo), zoekt = "scanning".equals(row.actionId);
+        Object[] merk = {"bericht", samen, zoekt, row.toString(), row.label, row.subtitle};
+        BiebRij zelfde = BiebRij.weer(oud, ctx, merk);
+        if (zelfde != null)
+            return zelfde;
         BiebRij v = new BiebRij(ctx, samen ? 62 : 84, true, false, row.toString());
         v.tekenaar = (c, w, h, aan) -> {
             float px = Papier.px(c);
@@ -1317,10 +1391,10 @@ final class Library {
             long nu = android.os.SystemClock.uptimeMillis();
             boolean leeft = Motion.enabled();
             if (samen)
-                // the pencil himself stands on the shelves of the page
+                // Dop himself stands on the shelves of the page
                 icon(c, zoekt ? "search" : "boeken", r.left + 32, r.centerY(), 30, Papier.inkt);
             else
-                Papier.krabbel(c, zoekt ? leeft && nu / 130 % 2 == 0 ? "runa" : "runb" : "idle", r.left + 32, r.bottom - px * 2, 40, false);
+                Dop.klein(c, zoekt ? Dop.REN : Dop.RUST, zoekt ? Dop.tik(100) : 0, r.left + 32, r.bottom - px * 2, 40, false);
             float x = r.left + 64, cy = r.centerY(), ruim = r.right - 12 - x;
             if (samen)
                 BiebRij.regels(c, row.subtitle, x, cy, ruim, 16, 2, Papier.inkt, body);
@@ -1330,7 +1404,7 @@ final class Library {
             }
             return zoekt && !samen ? 130 : 0;
         };
-        return v;
+        return v.merk(merk);
     }
 
     private void kiesSysteem(String code) {
@@ -1352,12 +1426,10 @@ final class Library {
         ring.addAll(availableSystems);
         int[] tel = new int[ring.size()];
         tel[0] = allItems.size();
-        for (Item it : allItems) {
-            int n = ring.indexOf(it.rom.system);
-            if (n > 0)
-                tel[n]++;
-        }
-        String actief = systemFilter, som = kort(row.label).replaceFirst("^Filter · ", "");
+        for (int i = 1; i < ring.size(); i++)
+            tel[i] = telling(ring.get(i)).aantal;
+        String kortLabel = kort(row.label);
+        String actief = systemFilter, som = kortLabel.startsWith("Filter · ") ? kortLabel.substring(9) : kortLabel;
         boolean toetsen = toetsen(), samen = samen(duo);
         BiebRij v = new BiebRij(ctx, 76, duo, hot, row.toString());
         float[] begin = new float[ring.size() + 1];
@@ -1545,36 +1617,33 @@ final class Library {
         blad.feit(null, BlueRoms.formatDate(datum), BiebBlad.KAART);
         blad.feit(null, g != null ? Main.genreOf(g) : "", BiebBlad.KAART);
         blad.score = g != null && g.blue != null ? formatBadgeScore(bd != null && !bd.score.isEmpty() ? bd.score : g.blue.score) : "";
-        if (bd != null)
-            blad.fotos = bd.screenshots;
+        blad.fotos = Fotos.spelfotos(g);
         blad.onder.add(new BiebBlad.Slip("box", it.rom.name, BiebBlad.KAART));
         blad.onder.add(new BiebBlad.Slip("folder", it.rom.folder.isEmpty() ? Systems.path(m.prefs, it.rom.system) : it.rom.folder, BiebBlad.KAART));
-        if (bd != null && !bd.emulator.isEmpty())
-            blad.onder.add(new BiebBlad.Slip("pad", "Speelt in " + emulator(bd.emulator), BiebBlad.KAART));
         blad.voet = enriching && (g == null || g.picture == null || g.picture.isEmpty()) ? new BiebBlad.Slip("search", "Poster ophalen…", BiebBlad.GOUD)
                 : new BiebBlad.Slip("check", "In je ROM-map", BiebBlad.GOED);
     }
 
-    /** Only the name; the source sometimes gives a whole sentence. */
-    private static String emulator(String s) {
-        String kort = s.trim().split("[,.;(\\n]|\\s(?:is|a|an|the|for|which|with)\\s", 2)[0].trim();
-        return kort.length() < 2 ? s : kort;
+    /** The page with the box of this row, or null when the row is no game. */
+    Toneel toneel(int rij) {
+        return gekozen(rij) == null ? null : blad.toneel;
     }
-
     /** The upper screen: the pop-up page of the chosen file, or the bookcase with everything you have. */
     void drawTopCard(Canvas c, float w, float h, int rowIdx, Showcase.HitMap hits) {
         Item it = gekozen(rowIdx);
         View host = Showcase.gastheer(m);
         if (it == null) {
-            Showcase.backdrop(c, null, w, h, false);
+            Showcase.backdrop(c, w, h);
             long straks = overzicht(c, new RectF(Showcase.KANT, 46, w - 14, h - 14), rowIdx, true);
             if (straks > 0 && host != null && Motion.enabled())
                 Motion.stap(host, straks);
         } else {
-            vulBlad(it, true);
+            if (Delen.van(c).nieuw)
+                vulBlad(it, true);
+            blad.vast = true;
             blad.teken(c, m, new RectF(0, 0, w, h), host, true, hits);
         }
-        Showcase.drawTopBar(c, m, w, TITLE, null, hits);
+        Delen.van(c).deel(c, k -> Showcase.drawTopBar(k, m, w, TITLE, null, hits));
     }
     /** The same page beside or above the list on a device with one screen. */
     private final class Naast implements BiebPodium.Maker {
@@ -1590,6 +1659,7 @@ final class Library {
             Item it = gekozen(n);
             if (it != null) {
                 vulBlad(it, false);
+                blad.vast = false;
                 blad.balk = podium == null ? 0 : podium.balk;
                 blad.marge = podium == null ? 0 : podium.onderrand;
                 blad.teken(c, m, v, host, false, hits);
@@ -1643,10 +1713,10 @@ final class Library {
             boolean alles = "Alles".equals(systemFilter) || "rescan".equals(actie);
             int n = 0;
             long som = 0;
-            for (Item it : allItems)
-                if (alles || it.rom.system.equals(systemFilter)) {
-                    n++;
-                    som += Math.max(0, it.rom.size);
+            for (Map.Entry<String, Telling> per : perSysteem.entrySet())
+                if (alles || per.getKey().equals(systemFilter)) {
+                    n += per.getValue().aantal;
+                    som += per.getValue().groot;
                 }
             kop = alles ? n + (n == 1 ? " spel" : " spellen") : Systems.label(systemFilter);
             if (!alles) {
@@ -1678,7 +1748,7 @@ final class Library {
         else
             boekenkast(c, kast);
         if (breed && v.bottom - y > 70) {
-            // the pencil keeps an eye on the collection
+            // Dop keeps an eye on the collection
             return BiebBlad.toeschouwer(c, v.left, v.bottom, links - 8, boven ? 4 : 3, false);
         }
         return 0;
@@ -1707,10 +1777,7 @@ final class Library {
         float cw = in.width() / kol, ch = in.height() / rij, maat = Math.max(18, Math.min(best, 92)), dik = px * (maat > 60 ? 5 : 4);
         for (int i = 0; i < n; i++) {
             String code = availableSystems.get(i);
-            int aantal = 0;
-            for (Item it : allItems)
-                if (it.rom.system.equals(code))
-                    aantal++;
+            int aantal = telling(code).aantal;
             int pas = Math.min(aantal, (int) Math.max(1, (cw - maat - 10) / dik));
             float voet = in.top + (i / kol + 1) * ch - 24, x = in.left + i % kol * cw, l = x + (cw - maat - 3 - pas * dik) / 2;
             BiebBlad.console(c, code, l + maat / 2, voet, maat);
@@ -1760,7 +1827,7 @@ final class Library {
         BiebBlad.planken(c, r, dozen, slips);
     }
     private static final Pattern DISC = Pattern.compile("(?i)\\(dis[ck]\\s*(\\d+)");
-    /** Empty shelves with the pencil: he waits, or looks for games. */
+    /** Empty shelves with Dop: he waits, or looks for games. */
     private long legeKast(Canvas c, RectF r, boolean zoekt) {
         float px = Papier.px(c);
         long nu = android.os.SystemClock.uptimeMillis();
@@ -1776,7 +1843,7 @@ final class Library {
         float voet = r.top + px * 4 + (plank + 1) * ch - px * 7, van = r.left + maat * .6f, tot = r.right - maat * (zoekt ? .95f : .6f);
         float deel = zoekt ? leeft ? nu % 2600 / 2600f : .5f : .3f, x = Papier.stipX(van + deel * (tot - van));
         boolean knip = leeft && nu % 3600 < 180;
-        Papier.krabbel(c, zoekt ? leeft && nu / 130 % 2 == 0 ? "runa" : "runb" : knip ? "blink" : "idle", x, voet, maat, false);
+        Dop.teken(c, zoekt ? Dop.REN : knip ? Dop.DICHT : Dop.RUST, zoekt ? Dop.tik(100) : 0, x, voet, maat, false);
         if (zoekt)
             icon(c, "search", x + maat * .62f, voet - maat * .55f, maat * .5f, Papier.inkt);
         return zoekt ? 66 : knip ? 180 - nu % 3600 : 3600 - nu % 3600;

@@ -4,9 +4,17 @@ De APK heet `dist/DuoShop.apk` met pakketnaam `nl.duodeck`, app-naam **DuoShop**
 
 [Manifest](tests/manifest.txt) · [Ondertekening](tests/ondertekening.txt) · [Installatievergelijking](tests/update.txt) · [BlueRoms-checks](tests/BlueRomsChecks.java) · [PlatformChecks](tests/PlatformChecks.java) · [Hoofdtest](tests/Checks.java) · [Schermmodus](tests/ScreenChecks.java) · [Telefoon](tests/PhoneChecks.java) · [Winkel en bronnen](tests/StoreChecks.java) · [Opslag](tests/Advanced.java) · [WebDAV](tests/DavChecks.java)
 
-## Versie `0.9.0.0`
+## Verificatiematrix op Android 16 (`0.9.0.0`)
 
-De tests uit `tests/` zijn gedraaid in Robolectric (Android 16, zonder toestel en zonder netwerk): twee schermen, één scherm en telefoon, plus alle groepen zonder scherm. De tests die internet, echte SAF-mappen of een GitHub-update nodig hebben zijn daarbij overgeslagen; draai die met `build.ps1 -Tests` op een emulator of toestel. Snelheid, aanraken en scherpte op de echte Retroid Pocket Duo zijn nog niet gemeten.
+| Proef | Resultaat |
+| --- | --- |
+| Twee displays (`Deck36`, `emulator-5676`) | **OK 861 tests** (`-e saf yes -e flow yes -e dual yes -e live yes -e bluelive yes -e github yes`), met echte SAF-mappen, live bronnen en de live GitHub-update. Nieuw zijn onder meer tests voor de weg van Dop, het draaien van het doosje, vasthouden van `L1`/`R1`, de volgorde van foto's en het begin bij het best beoordeelde spel. |
+| Eén display (`Deck36`, `emulator-5676`) | **OK 704 tests** (`-e flow yes -e bluelive yes`, tweede scherm tijdelijk weg met `emu multidisplay del 1`). |
+| Telefoon (`DuoSolo26`, `emulator-5680`) | **OK 30 tests** (`-e phone yes`, 1080 × 2400 staand) + 150 willekeurige tikken met `monkey` (**0 crashes**). |
+| Pakket | `javac -Xlint:all,-serial,-deprecation,-options -Werror` op de app: **0 waarschuwingen**. `tests/pakket.py`: **OK**. `install/overdracht.py --selftest`: **OK**. `zipalign -c -P 16 4`: **OK**. |
+| Snelheid op de emulator | Rekenwerk per beeld 49 tot 69% lager dan vóór het lichter maken van deze versie. Het laadscherm op twee schermen kost 57% minder rekenwerk. |
+
+Op een echte Retroid Pocket Duo is de app geïnstalleerd en met de hand gebruikt. De laadanimatie van de laatste build en de snelheid zijn daar niet gemeten.
 
 ## Vorige release: verificatiematrix op Android 16 (`0.8.0.4`)
 
@@ -17,9 +25,27 @@ De tests uit `tests/` zijn gedraaid in Robolectric (Android 16, zonder toestel e
 | Telefoon (`DuoSolo26`, `emulator-5680`) | **OK 30 tests** (`-e phone yes`, 1080 × 2400 portret) + 150-event `monkey`-stresstest (**0 crashes**) + live visuele QA-inspectie van Home, Spelpagina (boven & gescrold) en Instellingen (`0.8.0.4`). |
 | Lint- & pakketchecks | `javac -Xlint:all,-serial,-deprecation,-options -Werror`: **0 waarschuwingen**. `tests/pakket.py`: **OK** (`0.8.0.4` / `versionCode 36`). `install/overdracht.py --selftest`: **OK**. `zipalign -c -P 16 4`: **OK**. |
 
+## Foto's vergelijken
+
+Zo controleer je dat een wijziging niets aan het uiterlijk verandert. De proef maakt 48 bladzijden op elk scherm, licht en donker, met de animaties uit.
+
+```powershell
+adb push tests/foto.sh /data/local/tmp/foto.sh
+adb shell settings put global animator_duration_scale 0
+adb shell am instrument -w -e beeld voor nl.duodeck.tests/nl.duodeck.Checks
+# de nieuwe versie installeren; "vers" tekent elke bladzijde ook nog eens helemaal opnieuw
+adb shell am instrument -w -e beeld na -e vers yes nl.duodeck.tests/nl.duodeck.Checks
+adb shell settings put global animator_duration_scale 1
+adb pull /data/local/tmp/beeld
+python tests/beeldverschil.py beeld/voor beeld/na
+python tests/beeldverschil.py beeld/na/vers beeld/na
+```
+
+Een punt dat de kleur van zijn buurpunt kreeg, is een afronding van de grafische chip. Een bladzijde met een uitroepteken moet je zelf bekijken: meestal waren de foto's van het spel nog onderweg.
+
 ## Grenzen van de proef
 
-Geen fysieke Retroid Pocket Duo en geen fysieke SD-kaart gebruikt tijdens deze geautomatiseerde tests. Op de emulators is geen echte TorBox-sleutel opgeslagen.
+De geautomatiseerde tests draaien op emulators, niet op een Retroid Pocket Duo of een fysieke SD-kaart. Op de emulators is geen echte TorBox-sleutel opgeslagen.
 
 ## Zelf bouwen op Windows
 

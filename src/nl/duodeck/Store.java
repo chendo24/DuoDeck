@@ -47,7 +47,14 @@ final class Store {
             selected = offers.get(0);
             edition = selected;
             chosen = true;
+            zelfdeHoes();
         }
+    }
+    /** A game keeps the cover it has on the shelf, whichever source its file comes from; only BlueRoms shows the box of each release. */
+    private void zelfdeHoes() {
+        if (edition != base && base.picture != null && !base.picture.isEmpty()
+                && (edition.blue == null || edition.picture == null || edition.picture.isEmpty()))
+            edition.picture = base.picture;
     }
     boolean visible() {
         return Main.live == m && m.current == dialog && dialog != null && dialog.isShowing();
@@ -59,6 +66,12 @@ final class Store {
         issue = why;
         refresh();
         return visible() && selected != null && MediaLightbox.active == null;
+    }
+    /** True from the moment a download came in while this page stood open, until he leaves the page. */
+    boolean gelukt;
+    void gelukt(String key) {
+        if (base.key().equals(key) && visible())
+            gelukt = true;
     }
     boolean assigned() {
         return (m.job != null && m.job.key.equals(base.key()))
@@ -79,10 +92,24 @@ final class Store {
     OwnedRoms.Entry ownedEntry() {
         return m.ownedFile(base);
     }
+    private static final java.util.regex.Pattern ACCENTEN = java.util.regex.Pattern.compile("\\p{M}+");
     static String normalize(String title) {
-        String folded = java.text.Normalizer.normalize(title.toLowerCase(Locale.ROOT),
-                                       java.text.Normalizer.Form.NFD)
-                                .replaceAll("\\p{M}+", "");
+        String klein = title.toLowerCase(Locale.ROOT);
+        int n = klein.length(), i = 0;
+        while (i < n && klein.charAt(i) < 0x80)
+            i++;
+        if (i == n) {
+            // plain ASCII has no accents to fold, and only its letters and digits stay
+            StringBuilder uit = new StringBuilder(n);
+            for (i = 0; i < n; i++) {
+                char c = klein.charAt(i);
+                if (c >= 'a' && c <= 'z' || c >= '0' && c <= '9')
+                    uit.append(c);
+            }
+            return uit.toString();
+        }
+        String folded = ACCENTEN.matcher(java.text.Normalizer.normalize(klein, java.text.Normalizer.Form.NFD))
+                                .replaceAll("");
         return PUNCT.matcher(folded).replaceAll("");
     }
     static String stem(String name) {
@@ -196,13 +223,13 @@ final class Store {
         cacheHit = null;
         issue = "";
         Game known = identified(offer);
-        if (known != null)
+        if (known != null) {
             edition = known;
-        else if (offer.blue != null || offer.hexrom != null || offer.consoleroms != null
+            zelfdeHoes();
+        } else if (offer.blue != null || offer.hexrom != null || offer.consoleroms != null
                 || offer.retrostic != null || offer.ps2chd != null) {
             edition = offer;
-            if ((edition.picture == null || edition.picture.isEmpty()) && base.picture != null && !base.picture.isEmpty())
-                edition.picture = base.picture;
+            zelfdeHoes();
         } else {
             // Avoid attributing a reference hash or region to a different file.
             edition = new Game(base.title, base.system, provider(offer));
@@ -224,8 +251,16 @@ final class Store {
     }
     void loadBlueDetails() {
         Game target = edition;
-        if (target == null || target.blue == null || target.offline || target.blue.details != null)
+        if (target == null)
             return;
+        // also a game from the kept list, opened before the shop was in: its photos are only one page away
+        if (target.offline || target.blue == null || target.blue.details != null) {
+            Fotos.zoek(m, target, () -> {
+                if (m.store == this && edition == target)
+                    beeldenBinnen(target);
+            });
+            return;
+        }
         BlueRoms.Offer offer = target.blue;
         final int gen = ++blueDetailsGen;
         blueLoading = true;
@@ -252,31 +287,35 @@ final class Store {
                             chosen = true;
                         }
                     }
-                    // Preload first 3 screenshots for Duo top-screen Showcase & StoreDetail
-                    for (int i = 0; i < Math.min(3, loaded.screenshots.size()); i++)
-                        Media.loadUrl(m, loaded.screenshots.get(i), () -> Media.redraw(m));
                 }
-                if (m.gameInfoMgr != null && m.gameInfoMgr.visible())
-                    m.gameInfoMgr.onDetailsLoaded();
-                if (visible() && m.currentGame == target) {
-                    android.view.View v = m.current.getWindow().getDecorView().findViewWithTag("summary");
-                    if (v instanceof android.widget.TextView && !target.description.isEmpty()) {
-                        ((android.widget.TextView) v).setText(target.description);
-                        v.setVisibility(android.view.View.VISIBLE);
-                    }
-                    SoloPage page = SoloPage.get(dialog);
-                    if (page != null && page.summary != null)
-                        page.summary.update();
-                    if (page != null && page.detail != null)
-                        page.detail.bind();
-                    refresh();
-                    // the number of photos on its button, also when the rows stay the same
-                    if (m.second != null && m.second.getChildAt(0) instanceof Remote)
-                        ((Remote) m.second.getChildAt(0)).rebuildStoreDeck();
-                    Media.redraw(m);
-                }
+                beeldenBinnen(target);
             });
         });
+    }
+    /** Words and pictures of this game came in: every page that shows it takes them over. */
+    private void beeldenBinnen(Game target) {
+        List<String> fotos = Fotos.spelfotos(target);
+        for (int i = 0; i < Math.min(3, fotos.size()); i++)
+            Media.loadUrl(m, fotos.get(i), () -> Media.redraw(m));
+        if (m.gameInfoMgr != null && m.gameInfoMgr.visible())
+            m.gameInfoMgr.onDetailsLoaded();
+        if (!visible() || m.currentGame != target)
+            return;
+        android.view.View v = m.current.getWindow().getDecorView().findViewWithTag("summary");
+        if (v instanceof android.widget.TextView && !target.description.isEmpty()) {
+            ((android.widget.TextView) v).setText(target.description);
+            v.setVisibility(android.view.View.VISIBLE);
+        }
+        SoloPage page = SoloPage.get(dialog);
+        if (page != null && page.summary != null)
+            page.summary.update();
+        if (page != null && page.detail != null)
+            page.detail.bind();
+        refresh();
+        // the number of photos on its button, also when the rows stay the same
+        if (m.second != null && m.second.getChildAt(0) instanceof Remote)
+            ((Remote) m.second.getChildAt(0)).rebuildStoreDeck();
+        Media.redraw(m);
     }
     void query() {
         if (pending > 0 || !hasSources() || platformBlocked())
@@ -526,7 +565,7 @@ final class Store {
             return "In wachtrij (#" + Math.max(1, rank) + ")";
         }
         if (saved())
-            return "Opgeslagen";
+            return gelukt ? "Download gelukt!" : "Opgeslagen";
         if (platformBlocked())
             return "Platform verborgen";
         if (unsupportedBlue())
@@ -693,6 +732,9 @@ final class Store {
         Media.redraw(m);
     }
     void show() {
+        // back from another page: the good news is old by now
+        if (!visible())
+            gelukt = false;
         m.store = this;
         labels.clear();
         actions.clear();
@@ -814,6 +856,8 @@ final class Store {
         else if (base.offline) {
             if (dialog != null && dialog.isShowing())
                 dialog.dismiss();
+            // back at the same game when the list is in
+            m.restore = m.game() == null ? "" : m.game().key();
             m.reload(true);
         }
         else if (!nothingFound() && hasSources()) {
@@ -1039,7 +1083,7 @@ final class Store {
                     : !g.file.isEmpty() && g.file.contains(".")
                             ? g.file.substring(g.file.lastIndexOf('.') + 1).toUpperCase(Locale.ROOT)
                             : g.blue != null ? "Magnet" : "ZIP";
-            String sz = Main.size(g.bytes).replaceFirst("^[\\s·]+", "");
+            String sz = Main.maat(g.bytes);
             String head = src + "   ·   " + (sz.isEmpty() ? fmt : sz + " · " + fmt);
             String detail = !g.region.equals("—") && !g.region.isEmpty() ? g.region
                     : !g.file.isEmpty() ? g.file : Systems.label(g.system);

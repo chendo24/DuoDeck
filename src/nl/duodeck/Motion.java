@@ -339,15 +339,14 @@ final class Motion {
         }
     }
 
-    /** Subtle entrance glide for dual-screen companions and lightbox previews. */
+    /** Contents that come to rest on a page. Never see-through: the bare paper behind it would flash up. */
     static void enterSubtle(View v, float riseDp) {
         if (v == null || !enabled())
             return;
         float rise = riseDp * v.getResources().getDisplayMetrics().density;
         v.animate().cancel();
-        v.setAlpha(0f);
         v.setTranslationY(rise);
-        v.animate().alpha(1f).translationY(0f).setDuration(230).setInterpolator(EMPHASIZED).start();
+        v.animate().translationY(0f).setDuration(200).setInterpolator(EMPHASIZED).start();
     }
 
     /** The same worn edge at the side of a row that scrolls sideways. */
@@ -402,23 +401,55 @@ final class Motion {
     private static final class Wekker implements Runnable {
         final java.lang.ref.WeakReference<android.view.View> view;
         long om;
+        boolean wacht;
+        /** For the very next picture. */
+        final Runnable meteen = () -> {
+            wacht = false;
+            tik();
+        };
         Wekker(android.view.View v) {
             view = new java.lang.ref.WeakReference<>(v);
+        }
+        void tik() {
+            android.view.View v = view.get();
+            if (v != null)
+                Motion.tik(v);
         }
         @Override
         public void run() {
             om = 0;
-            android.view.View v = view.get();
-            if (v != null)
-                v.invalidate();
+            tik();
         }
+    }
+    /** Somebody asked for another picture since this was last put off: what was drawn in between moves by itself. */
+    static boolean gevraagd;
+    private static Wekker wekker(android.view.View v) {
+        Wekker w = wekkers.get(v);
+        if (w == null)
+            wekkers.put(v, w = new Wekker(v));
+        return w;
+    }
+    /** Draws this view now, because time has passed or only the box on its page was turned. */
+    static void tik(android.view.View v) {
+        if (v instanceof Delen.Gast)
+            ((Delen.Gast) v).tik();
+        else
+            v.invalidate();
+    }
+    /** Draws this view again at the next picture, because something in it moves. */
+    static void beeld(android.view.View v) {
+        gevraagd = true;
+        Wekker w = wekker(v);
+        if (w.wacht)
+            return;
+        w.wacht = true;
+        v.postOnAnimation(w.meteen);
     }
     /** Draws this view again after ms. Every turn may ask; one request waits at a time and the earliest wins. */
     static void straks(android.view.View v, long ms) {
         long nu = SystemClock.uptimeMillis(), wanneer = nu + ms;
-        Wekker w = wekkers.get(v);
-        if (w == null)
-            wekkers.put(v, w = new Wekker(v));
+        gevraagd = true;
+        Wekker w = wekker(v);
         if (w.om > nu && w.om <= wanneer)
             return;
         v.removeCallbacks(w);
@@ -431,7 +462,7 @@ final class Motion {
         if (m == null || SystemClock.uptimeMillis() - m.laatsteInvoer < 25000)
             straks(v, ms);
     }
-    /** The next pose of Krabbel: while he walks they follow quickly, but a blink now and then is decoration. */
+    /** The next pose of Dop: while he walks they follow quickly, but a blink now and then is decoration. */
     static void stap(android.view.View v, long ms) {
         if (ms > 200)
             sier(v, ms);

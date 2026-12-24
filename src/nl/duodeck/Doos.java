@@ -74,6 +74,11 @@ final class Doos {
             {-1, 1, 1, 1, 1, 1, 1, 1, -1, -1, 1, -1}}; // bottom
     private static final float[][] NORM = {{0, 0, 1}, {0, 0, -1}, {-1, 0, 0}, {1, 0, 0}, {0, -1, 0}, {0, 1, 0}};
 
+    // used again on every frame by the thread that draws; any other thread makes its own
+    private static final float[] punten = new float[8], hoeken = new float[8];
+    private static final Matrix matrix = new Matrix();
+    private static final Path vlakPad = new Path(), glimPad = new Path(), schimPad = new Path();
+
     /** Turns a point of the box and projects it; result in uit[at], uit[at + 1]. */
     private static void punt(float x, float y, float z, float[] d, float ver, float[] uit, int at) {
         float x1 = x * d[0] + z * d[1], z1 = -x * d[1] + z * d[0];
@@ -104,8 +109,11 @@ final class Doos {
         if (schaduw)
             schaduw(c, w, h, diep, d, ver, alpha);
         int laag = alpha < .995f ? c.saveLayerAlpha(-w * 1.3f, -h, w * 1.3f, h, Math.round(alpha * 255)) : -1;
-        float[] q = new float[8], bron = new float[8];
-        Matrix m = new Matrix();
+        boolean eigen = Scene.tekent();
+        float[] q = eigen ? punten : new float[8], bron = eigen ? hoeken : new float[8];
+        Matrix m = eigen ? matrix : new Matrix();
+        Path rand = eigen ? vlakPad : new Path();
+        int basis = zijkleur(g);
         for (int i = 5; i >= 0; i--) {
             int[] z = ZIJ[i];
             for (int k = 0; k < 4; k++)
@@ -114,13 +122,12 @@ final class Doos {
             if (vlak <= .5f)
                 continue;
             Bitmap plaat = i == 0 ? voor : i == 1 ? achter(g, w / h) : i == 2 ? rug(g, h / diep, !klein) : null;
-            Path rand = new Path();
+            rand.rewind();
             rand.moveTo(q[0], q[1]);
             rand.lineTo(q[2], q[3]);
             rand.lineTo(q[4], q[5]);
             rand.lineTo(q[6], q[7]);
             rand.close();
-            int basis = zijkleur(g);
             c.drawPath(rand, Scene.fill(i >= 4 ? Scene.mix(basis, 0xffffffff, i == 4 ? .25f : 0f) : basis));
             if (plaat != null) {
                 float pw = plaat.getWidth(), ph = plaat.getHeight();
@@ -154,7 +161,8 @@ final class Doos {
         float at = w * (.30f - draai / 60f);
         c.save();
         c.clipRect(0, 0, w, h);
-        Path p = new Path();
+        Path p = Scene.tekent() ? glimPad : new Path();
+        p.rewind();
         p.moveTo(at, 0);
         p.lineTo(at + w * .20f, 0);
         p.lineTo(at - w * .20f, h);
@@ -171,26 +179,40 @@ final class Doos {
         c.restore();
     }
     private static Bitmap ruit;
+    /** The paint with the checks of the shadow, and the size of a screen pixel it was last set to. */
+    private static Paint schimVerf;
+    private static float schimPx;
     /** Checkered shadow that lies on the floor to the right of the box. */
     private static void schaduw(Canvas c, float w, float h, float diep, float[] d, float ver, float alpha) {
         if (ruit == null)
             ruit = Bitmap.createBitmap(new int[] {0x66101533, 0, 0, 0x66101533}, 2, 2, Bitmap.Config.ARGB_8888);
         float px = Papier.px(c);
-        BitmapShader s = new BitmapShader(ruit, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
-        Matrix m = new Matrix();
-        m.setScale(px, px);
-        s.setLocalMatrix(m);
-        Paint p = new Paint();
-        p.setFilterBitmap(false);
-        p.setShader(s);
+        boolean eigen = Scene.tekent();
+        Paint p = eigen ? schimVerf : null;
+        if (p == null || px != schimPx) {
+            Shader s = p != null ? p.getShader() : new BitmapShader(ruit, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
+            Matrix m = eigen ? matrix : new Matrix();
+            m.setScale(px, px);
+            s.setLocalMatrix(m);
+            if (p == null) {
+                p = new Paint();
+                p.setFilterBitmap(false);
+                p.setShader(s);
+            }
+            if (eigen) {
+                schimVerf = p;
+                schimPx = px;
+            }
+        }
         p.setAlpha(Math.round(alpha * 255));
-        float[] q = new float[8];
+        float[] q = eigen ? punten : new float[8];
         punt(-w / 2, h / 2, diep / 2, d, ver, q, 0);
         punt(w / 2, h / 2, diep / 2, d, ver, q, 2);
         punt(w / 2, h / 2, -diep / 2, d, ver, q, 4);
         punt(-w / 2, h / 2, -diep / 2, d, ver, q, 6);
         float dx = h * .20f, dy = -h * .035f;
-        Path v = new Path();
+        Path v = eigen ? schimPad : new Path();
+        v.rewind();
         v.moveTo(q[0], q[1] + px);
         v.lineTo(q[2], q[3] + px * 2);
         v.lineTo(q[2] + dx, q[3] + dy);
@@ -239,8 +261,7 @@ final class Doos {
     }
     /** Back of the box: facts and two screenshots when they are known. */
     private static Bitmap achter(Catalog.Game g, float vorm) {
-        List<String> foto = g != null && g.blue != null && g.blue.details != null
-                ? g.blue.details.screenshots : Collections.<String>emptyList();
+        List<String> foto = Fotos.spelfotos(g);
         Bitmap f0 = foto.size() > 0 ? Media.getUrl(foto.get(0)) : null, f1 = foto.size() > 1 ? Media.getUrl(foto.get(1)) : null;
         String id = "achter" + (g == null ? "" : Media.key(g) + (Media.get(g) != null)) + (f0 != null) + (f1 != null);
         Bitmap b = platen.get(id);

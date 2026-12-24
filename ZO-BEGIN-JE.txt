@@ -13,8 +13,9 @@ Of kopieer dist/DuoShop.apk via USB naar Downloads en open hem.
 
 Nieuw in 0.9.0.0
 - Ruitjespapier: de hele app is opnieuw getekend als een schrift uit de
-  DS-tijd. Je spel staat als doosje op een pop-uppagina; sleep erover en
-  het draait mee. Elk spel krijgt vanzelf een passende omgeving.
+  DS-tijd. Je spel staat als doosje op een pop-uppagina; sleep erover of
+  duw de rechterstick opzij en het draait mee. Elk spel krijgt vanzelf
+  een passende omgeving.
 - Werkt op twee schermen, op één scherm en op je telefoon. Geen enkele
   animatie loopt over het scharnier.
 - Alle reparaties en keuzes van 0.8.0.3 en 0.8.0.4 zitten erin.

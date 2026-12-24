@@ -4,13 +4,13 @@ PASS 2  BlueRoms is active as default primary source
 PASS 3  touch shelf is a native virtualised 2-column grid
 PASS 4  window renders full edge-to-edge into display cutout
 PASS 5  portrait chip bar is visible with Alle spellen chip
-PASS 6  scroll updates the controller anchor
-PASS 7  long touch changes the favourite without opening a download
-PASS 8  repeat long touch restores the favourite
-PASS 9  tap opens matching game store page with detail showcase and clean touch back
-PASS 10  ambient blurred cover backdrop renders cleanly
+PASS 6  a new layout leaves the shelf where he scrolled it, also with a controller
+PASS 7  scroll updates the controller anchor
+PASS 8  long touch changes the favourite without opening a download
+PASS 9  repeat long touch restores the favourite
+PASS 10  tap opens matching game store page with detail showcase and clean touch back
 PASS 11  Spelgegevens renders full-screen on portrait phone without clipped popup button
-PASS 12  Sluiten button is full-width, 48dp tall and cleanly inside dialog bottom bounds (btnB=2091 dlgB=2127)
+PASS 12  Sluiten button is full-width, 48dp tall and cleanly inside dialog bottom bounds (btnB=2352 dlgB=2400)
 PASS 13  back control within thumb reach
 PASS 14  portrait to landscape preserves game without download
 PASS 15  rotating back restores touch controls
@@ -18,7 +18,7 @@ PASS 16  selection retained after rotation
 PASS 17  short portrait lists keep all six options on screen
 PASS 18  Home restores the full 2-column scrolling shelf
 PASS 19  switching Raster -> Rij leaves exactly ONE TouchShelf attached (no overlapping tiles behind list)
-PASS 20  Rij shelf stays attached with 0px scroll jump when opening Store item (pos=0 top=-123)
+PASS 20  Rij shelf stays attached with 0px scroll jump when opening Store item (pos=0 top=-117)
 PASS 21  Rij shelf preserves exact 0px scroll offset after closing Store item
 PASS 22  Raster shelf stays attached with 0px scroll jump when opening Store item (pos=0 top=-313)
 PASS 23  Raster shelf preserves exact 0px scroll offset after closing Store item

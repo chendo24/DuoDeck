@@ -7,7 +7,7 @@ import android.os.SystemClock;
 import android.text.*;
 import nl.duodeck.Catalog.Game;
 
-/** Everything that stands on a shelf: covers on a ruler, the card that turns over and the paper dock. */
+/** Everything that stands on a shelf: covers on a ruler, the slip on the chosen one and the paper dock. */
 final class Plank {
     /** Height of the ruler under every row. */
     static final float LAT = 8;
@@ -23,37 +23,33 @@ final class Plank {
     }
 
     /**
-     * A cover standing on the ruler. voet = top of the ruler, om 0..1 = turned to the back, op 0..1 =
-     * unfolded from the paper, druk = held by a finger.
+     * A cover standing on the ruler. voet = top of the ruler, om 0..1 = chosen: it comes up a little and
+     * makes room for its slip, op 0..1 = unfolded from the paper, druk = held by a finger.
      */
     static void hoes(Canvas c, DeckView v, Game g, float cx, float voet, float maxW, float maxH, float om,
-            float op, boolean druk, boolean toetsen) {
+            float op, boolean druk) {
         float px = Papier.px(c);
         float[] m = maat(g, maxW, maxH);
-        float w = m[0], h = m[1], draai = (float) Math.abs(Math.cos(om * Math.PI));
-        boolean achter = om > .5f;
+        float w = m[0], h = m[1], til = til(px, om);
         c.save();
-        c.translate(cx, voet);
+        c.translate(cx, voet - til);
         if (op < 1)
             c.scale(1, Math.max(.02f, op));
         if (druk)
             c.scale(.95f, .95f);
-        if (om > 0 && om < 1)
-            c.scale(Math.max(.04f, draai), 1 + .05f * (float) Math.sin(om * Math.PI));
         RectF r = new RectF(-w / 2, -h, w / 2, 0);
         float dik = px * 2;
         Kleuren k = Kleuren.van(g);
         // hard shadow on the page, then the side of the box
+        if (til > 0)
+            c.drawRect(r.left + px * 2, 0, r.right + dik + px, til, fill(Papier.schaduw));
         c.drawRect(r.right + dik, r.top + px * 3, r.right + dik + px, 0, fill(Papier.schaduw));
         c.drawRect(r.right, r.top + px, r.right + dik + px, 0, fill(Papier.rand));
-        c.drawRect(r.right, r.top + px * 2, r.right + dik, -px, fill(achter ? mix(Papier.accent, 0xff10142a, .35f) : k.diep));
-        if (achter)
-            achterkant(c, v.m, g, r, toetsen);
-        else
-            voorkant(c, v, g, r);
+        c.drawRect(r.right, r.top + px * 2, r.right + dik, -px, fill(k.diep));
+        voorkant(c, v, g, r, om);
         c.restore();
     }
-    private static void voorkant(Canvas c, DeckView v, Game g, RectF r) {
+    private static void voorkant(Canvas c, DeckView v, Game g, RectF r, float om) {
         float px = Papier.px(c);
         Bitmap b = Media.get(g);
         int alpha = b == null ? 255 : Media.alpha(g);
@@ -83,11 +79,15 @@ final class Plank {
         RectF rand = new RectF(r);
         rand.inset(px / 2, px / 2);
         Papier.rand(c, rand, 0, px, Papier.rand);
+        if (om > .3f) {
+            rand.inset(px / 2, px / 2);
+            Papier.rand(c, rand, 0, px * 2, Papier.accent);
+        }
         float t = Math.max(12, Math.min(18, r.width() * .22f));
         if (v.m.isOwned(g))
-            hoekje(c, "check", r.left, r.bottom, t, true, 0xff10142a, Papier.GOED);
-        if (v.m.stars.contains(g.key()) && !"★".equals(v.m.filter))
-            // upstairs, because Krabbel stands at the foot of the cover beside it
+            hoekje(c, "check", r.left, r.bottom - strookHoog(r.height()) * om, t, true, 0xff10142a, Papier.GOED);
+        if (om < .5f && v.m.stars.contains(g.key()) && !"★".equals(v.m.filter))
+            // the slip of a chosen cover tells this already; upstairs, because Dop stands at the foot of the cover beside it
             hoekje(c, "liked", r.right, v.mode == 0 && v.solo.scroll ? r.bottom : r.top + t + px, t, false, Papier.accent, Papier.opAccent);
     }
     /** A small square in a corner of the cover. */
@@ -97,48 +97,55 @@ final class Plank {
         c.drawRect(l + (links ? px : 0), onder - t, l + t - (links ? 0 : px), onder - px, fill(vul));
         icon(c, prent, l + t / 2, onder - t / 2, t * .8f, kleur);
     }
-    /** The back of the card: what the buttons do here. */
-    private static void achterkant(Canvas c, Main m, Game g, RectF r, boolean toetsen) {
-        float px = Papier.px(c), w = r.width(), h = r.height();
-        c.drawRect(r, fill(Papier.rand));
-        RectF in = new RectF(r);
-        in.inset(px, px);
-        c.drawRect(in, fill(Papier.accent));
-        // printed dots along the edge
-        Paint p = fill(mix(Papier.accent, 0xff10142a, .22f));
-        for (float y = in.top + px; y < in.bottom - px; y += px * 2)
-            for (int i = 0; i < 2; i++)
-                c.drawRect(in.left + px * (i * 2 + ((int) ((y - in.top) / (px * 2)) & 1)), y, in.left + px * (i * 2 + 1 + ((int) ((y - in.top) / (px * 2)) & 1)), y + px, p);
-        boolean breed = w > h * 1.12f;
-        float vakH = Math.min(26, h * (breed ? .36f : .28f)), kaartT = in.bottom - vakH - px * 2;
-        boolean bewaard = m.stars.contains(g.key());
-        int inkt = Papier.opAccent;
-        float midY = (in.top + kaartT) / 2;
-        if (toetsen) {
-            float groot = Math.min((kaartT - in.top) * (breed ? .92f : .74f), w * .8f);
-            if (breed) {
-                text(c, "A", r.centerX() - w * .22f, midY, groot, w, inkt, display, true);
-                text(c, "Open", r.centerX() + w * .16f, midY, Math.min(17, w * .2f), w * .5f, inkt, black, true);
-            } else {
-                text(c, "A", r.centerX(), midY - groot * .16f, groot, w, inkt, display, true);
-                text(c, "Open", r.centerX(), kaartT - Math.min(9, h * .10f), Math.min(15, w * .24f), w - px * 4, inkt, black, true);
-            }
-        } else {
-            icon(c, "stylus", r.centerX() - (breed ? w * .2f : 0), midY - (breed ? 0 : h * .08f), Math.min(32, w * .4f), inkt);
-            text(c, "Open", r.centerX() + (breed ? w * .16f : 0), breed ? midY : kaartT - Math.min(9, h * .10f), Math.min(15, w * .24f), w - px * 4, inkt, black, true);
+    /** How far a chosen cover comes up from the ruler, in whole paper pixels. */
+    private static float til(float px, float om) {
+        return Math.round(3 * om) * px;
+    }
+    /** Height of the slip along the foot of a chosen cover. */
+    private static float strookHoog(float hoes) {
+        return Math.max(17, Math.min(22, hoes * .25f));
+    }
+    /**
+     * The slip along the foot of the chosen cover: what the buttons do here. The picture stays in sight, so
+     * the slip sticks out on the right where the cover is narrow; ruimte = how far it may go from the middle.
+     */
+    static void strookje(Canvas c, Main m, Game g, float cx, float voet, float maxW, float maxH, float om, boolean toetsen,
+            float ruimte) {
+        if (om < .05f)
+            return;
+        float px = Papier.px(c), hoes = maat(g, maxW, maxH)[1], l = -maat(g, maxW, maxH)[0] / 2, h = strookHoog(hoes);
+        String fav = m.controls.favLabel();
+        float s = 1, rand = 3, gat = 3, kop, open, hart, knop, w;
+        while (true) {
+            kop = h * .68f * s;
+            open = breed("Open", h * .62f * s);
+            hart = h * .66f * s;
+            knop = toetsen ? Papier.toetsBreed(fav, h * .6f * s) + 1 : 0;
+            w = rand * 2 + kop + gat + open + gat * 1.6f + hart + knop;
+            if (w <= ruimte - l || s < .7f)
+                break;
+            s -= .04f;
         }
-        RectF vak = new RectF(in.left + px * 3, kaartT, in.right - px * 3, in.bottom - px * 3);
-        Papier.kaart(c, vak, 4, Papier.kaart, Papier.rand, 0);
-        float s = vak.height() * .72f, cx = vak.centerX();
-        if (toetsen) {
-            icon(c, bewaard ? "liked" : "heart", cx - s * .62f, vak.centerY(), s, Papier.inkt);
-            Papier.toets(c, m.controls.favLabel(), cx + s * .66f, vak.centerY() - px * .5f, s * .92f, true);
-        } else
-            icon(c, bewaard ? "liked" : "heart", cx, vak.centerY(), s, Papier.inkt);
+        c.save();
+        c.translate(cx, voet - til(px, om));
+        c.scale(1, om);
+        RectF r = new RectF(l, -h, Math.max(l + w, -l), 0);
+        Papier.kaart(c, r, 0, Papier.kaart, Papier.accent, 1);
+        // room that is left goes between the two, so each stands on its own side
+        float cy = r.centerY(), x = r.left + rand, rechts = r.right - rand;
+        if (toetsen)
+            Papier.toets(c, "A", x + kop / 2, cy - px * .5f, kop, true);
+        else
+            icon(c, "stylus", x + kop / 2, cy, kop, Papier.inkt);
+        text(c, "Open", x + kop + gat, cy, h * .62f * s, open + 2, Papier.inkt, bold, false);
+        if (toetsen)
+            Papier.toets(c, fav, rechts - (knop - 1) / 2, cy - px * .5f, h * .6f * s, true);
+        icon(c, m.stars.contains(g.key()) ? "liked" : "heart", rechts - knop - hart / 2, cy, hart, Papier.inkt);
+        c.restore();
     }
     /** The tag that hangs from the ruler: which console, and what it costs in space. */
     static void prijs(Canvas c, Main m, Game g, float cx, float cy, float max, boolean console, boolean available) {
-        String maat = g.bytes > 0 ? Main.size(g.bytes).replaceFirst("^[\\s·]+", "") : "";
+        String maat = g.bytes > 0 ? Main.maat(g.bytes) : "";
         String score = g.blue != null && !g.blue.score.isEmpty() ? formatBadgeScore(g.blue.score) : "";
         if (!available && g.guide && m.browser.here())
             maat = "Titel";
@@ -309,9 +316,6 @@ final class Plank {
     }
     /** Measured the way Scene.text writes it: without subpixels every letter is rounded and a word may not fit. */
     static float breed(String tekst, float maat) {
-        TextPaint t = new TextPaint(TextPaint.ANTI_ALIAS_FLAG | TextPaint.SUBPIXEL_TEXT_FLAG);
-        t.setTypeface(bold);
-        t.setTextSize(maat);
-        return t.measureText(tekst);
+        return Scene.breed(tekst, maat, bold);
     }
 }

@@ -228,7 +228,7 @@ public final class DownloadService extends Service {
                     new Intent(app, Transfer.Stop.class).setAction("bg:" + bg.runId),
                     PendingIntent.FLAG_IMMUTABLE);
             return new Notification.Builder(app, Transfer.CHANNEL)
-                    .setSmallIcon(android.R.drawable.stat_sys_download)
+                    .setSmallIcon(Dop.icoon(app, "dop_haalt"))
                     .setContentTitle(title)
                     .setContentText(summary)
                     .setStyle(new Notification.BigTextStyle().bigText(big))
@@ -249,7 +249,7 @@ public final class DownloadService extends Service {
                     new Intent(app, Transfer.Stop.class).setAction(tk.run),
                     PendingIntent.FLAG_IMMUTABLE);
             return new Notification.Builder(app, Transfer.CHANNEL)
-                    .setSmallIcon(android.R.drawable.stat_sys_download)
+                    .setSmallIcon(Dop.icoon(app, "dop_haalt"))
                     .setContentTitle(title)
                     .setContentText(summary)
                     .setStyle(new Notification.BigTextStyle().bigText(summary + "\n" + tk.file.name + "  →  " + folder))
@@ -262,7 +262,7 @@ public final class DownloadService extends Service {
                     .build();
         }
         return new Notification.Builder(app, Transfer.CHANNEL)
-                .setSmallIcon(android.R.drawable.stat_sys_download)
+                .setSmallIcon(Dop.icoon(app, "dop_haalt"))
                 .setContentTitle("DuoShop Downloads")
                 .setContentText("Download wordt voorbereid op de achtergrond…")
                 .setContentIntent(view)

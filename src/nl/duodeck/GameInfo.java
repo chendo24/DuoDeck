@@ -10,6 +10,7 @@ import android.text.*;
 import android.view.*;
 import android.widget.*;
 import java.util.*;
+import java.util.regex.Pattern;
 
 /**
  * Everything there is to know about one game, as a page in a scrapbook.
@@ -117,15 +118,16 @@ final class GameInfo {
     }
 
     void collectMediaAndCards() {
+        woorden = null;
         photos.clear();
         quickCards.clear();
         Game g = game();
         BlueRoms.Details d = details();
 
-        // the same order as everywhere else: the front of the box, the screenshots, the other covers
+        // the same order as everywhere else: the front of the box, the game itself, the rest of the package
         for (String u : MediaLightbox.buildGallery(g)) {
-            boolean shot = !u.equals(g.picture) && d != null && d.screenshots.contains(u);
-            photos.add(new Photo(u, shot ? "Schermafbeelding" : photos.isEmpty() ? "Spelhoes" : "Andere hoes", !shot));
+            String naam = Fotos.naam(g, u);
+            photos.add(new Photo(u, naam, !naam.equals("Schermafbeelding")));
         }
 
         if (photoIndex >= photos.size())
@@ -176,6 +178,7 @@ final class GameInfo {
     }
 
     void onDetailsLoaded() {
+        woorden = null;
         if (!visible())
             return;
         collectMediaAndCards();
@@ -209,7 +212,7 @@ final class GameInfo {
     private void show() {
         m.store = store;
         collectMediaAndCards();
-        if (details() == null && game() != null && game().blue != null && !game().offline)
+        if (Fotos.spelfotos(game()).isEmpty())
             store.loadBlueDetails();
 
         View soloView = buildSoloContainer();
@@ -429,6 +432,39 @@ final class GameInfo {
      * more than such bits ("Racing · Score 9,2 · 26 okt 2004"); then nothing is left.
      */
     private String omschrijving() {
+        Tekst t = woorden();
+        if (t.oms == null)
+            t.oms = leesOmschrijving();
+        return t.oms;
+    }
+    private static final Pattern DEEL = Pattern.compile("\\s*·\\s*"), SCORE = Pattern.compile("score:?\\s+[0-9]+([.,][0-9])?"),
+            WIE = Pattern.compile("(uitgever|maker):?\\s.*"), WIE_VOOR = Pattern.compile("^(uitgever|maker):?\\s+");
+
+    /** The texts of the game as it is now; every frame asks for them, so they are made once. */
+    private static final class Tekst {
+        Object[] van;
+        String oms, maker, uitgever, datum;
+    }
+    private Tekst woorden;
+    private Tekst woorden() {
+        Game g = game();
+        Tekst t = woorden;
+        if (t != null && zelfde(t.van, g))
+            return t;
+        t = new Tekst();
+        t.van = g == null ? new Object[] {null} : new Object[] {g, details(), g.blue, g.ref, g.description, g.title, g.file, g.bytes,
+                Main.genreOf(g), g.author, g.region, g.language, g.source, g.system};
+        return woorden = t;
+    }
+    /** Without making a list of them first: nothing the texts are made from has changed. */
+    private boolean zelfde(Object[] van, Game g) {
+        if (g == null)
+            return van.length == 1;
+        return van.length > 1 && van[0] == g && van[1] == details() && van[2] == g.blue && van[3] == g.ref && van[4] == g.description
+                && van[5] == g.title && van[6] == g.file && (Long) van[7] == g.bytes && van[8] == Main.genreOf(g) && van[9] == g.author
+                && van[10] == g.region && van[11] == g.language && van[12] == g.source && van[13] == g.system;
+    }
+    private String leesOmschrijving() {
         Game g = game();
         if (g == null || g.description == null)
             return "";
@@ -438,16 +474,16 @@ final class GameInfo {
         for (String s : new String[] {Main.genreOf(g), d == null ? "" : d.genre, d == null ? "" : d.developer, d == null ? "" : d.publisher,
                      g.author, g.region, g.language, g.source, Store.provider(g), g.system, shortCode(g.system), Systems.label(g.system),
                      datum, datum.length() > 4 ? datum.substring(datum.length() - 4) : "", formaat(g), g.file, g.title, displayTitle(g),
-                     Main.size(g.bytes).replaceFirst("^[\\s·]+", "")})
-            for (String deel : (s == null ? "" : s + "·" + s.replace("·", "")).split("\\s*·\\s*"))
+                     Main.maat(g.bytes)})
+            for (String deel : DEEL.split(s == null ? "" : s + "·" + s.replace("·", "")))
                 bekend.add(deel.trim().toLowerCase(Locale.ROOT));
         StringBuilder uit = new StringBuilder();
         for (String regel : g.description.trim().split("\n")) {
             StringBuilder nu = new StringBuilder();
-            for (String deel : regel.trim().split("\\s*·\\s*")) {
+            for (String deel : DEEL.split(regel.trim())) {
                 String k = deel.trim().toLowerCase(Locale.ROOT);
-                if (k.isEmpty() || bekend.contains(k) || k.matches("score:?\\s+[0-9]+([.,][0-9])?")
-                        || k.matches("(uitgever|maker):?\\s.*") && bekend.contains(k.replaceFirst("^(uitgever|maker):?\\s+", "")))
+                if (k.isEmpty() || bekend.contains(k) || SCORE.matcher(k).matches()
+                        || WIE.matcher(k).matches() && bekend.contains(WIE_VOOR.matcher(k).replaceFirst("")))
                     continue;
                 nu.append(nu.length() > 0 ? " · " : "").append(deel.trim());
             }
@@ -457,22 +493,38 @@ final class GameInfo {
         return uit.toString().trim();
     }
     private String maker() {
+        Tekst t = woorden();
+        if (t.maker == null)
+            t.maker = leesMaker();
+        return t.maker;
+    }
+    private String leesMaker() {
         BlueRoms.Details d = details();
         Game g = game();
         String s = d != null && !d.developer.isEmpty() ? d.developer : g != null && g.author != null ? g.author : "";
         return g != null && s.equalsIgnoreCase(Store.provider(g)) ? "" : s;
     }
     private String uitgever() {
-        BlueRoms.Details d = details();
-        return d != null && !d.publisher.isEmpty() && !d.publisher.equalsIgnoreCase(maker()) ? d.publisher : "";
+        Tekst t = woorden();
+        if (t.uitgever == null) {
+            BlueRoms.Details d = details();
+            t.uitgever = d != null && !d.publisher.isEmpty() && !d.publisher.equalsIgnoreCase(maker()) ? d.publisher : "";
+        }
+        return t.uitgever;
     }
     private String datum() {
+        Tekst t = woorden();
+        if (t.datum == null)
+            t.datum = leesDatum();
+        return t.datum;
+    }
+    private String leesDatum() {
         BlueRoms.Details d = details();
         Game g = game();
         return BlueRoms.formatDate(d != null && !d.date.isEmpty() ? d.date : g != null && g.blue != null ? g.blue.date : "");
     }
     private static String formaat(Game g) {
-        String sz = g != null && g.bytes > 0 ? Main.size(g.bytes).replaceFirst("^[\\s·]+", "") : "";
+        String sz = g != null && g.bytes > 0 ? Main.maat(g.bytes) : "";
         String fmt = g != null && !g.file.isEmpty() && g.file.contains(".") ? Systems.ext(g.file).toUpperCase(Locale.ROOT) : "";
         if (fmt.length() > 4)
             fmt = "";
@@ -514,8 +566,6 @@ final class GameInfo {
         // on a single screen the label under the box already tells whether it unpacks
         specs.add(new String[] {"ROM-map", Systems.path(m.prefs, store.base.system) + (!boven && !m.dual() ? "" : "  ·  "
                 + (Systems.keep(m.prefs, store.base.system) ? "archief bewaren" : "automatisch uitpakken"))});
-        if (d != null && !d.emulator.isEmpty())
-            specs.add(new String[] {"Emulator-tip", d.emulator});
         if ((d == null || d.files.isEmpty()) && g != null && !g.file.isEmpty())
             specs.add(new String[] {"Bestand", g.file});
         return specs;
@@ -614,8 +664,7 @@ final class GameInfo {
             c.restore();
         } else if (laadt) {
             float maat = Math.max(1, Math.round(in.height() * .5f / (16 * px))) * 16 * px, voet = in.centerY() + maat / 2;
-            Bitmap k = Papier.prent(Motion.enabled() && SystemClock.uptimeMillis() / 130 % 2 == 0 ? "kr_runa" : "kr_runb", MediaLightbox.FOTO_PEN, Papier.accent, 0);
-            Papier.punten(c, k, in.centerX() - maat / 2, voet - maat, in.centerX() + maat / 2, voet, null);
+            Dop.teken(c, false, Dop.REN, Dop.tik(100), in.centerX(), voet, maat / 16, false, MediaLightbox.FOTO_PEN, Papier.accent);
         } else
             Papier.prent(c, "photo", in.centerX(), in.centerY(), Math.min(in.width(), in.height()) * .5f, MediaLightbox.FOTO_LIJN, Papier.accent, MediaLightbox.FOTO_GRIJS);
         if (onder != null && strook > 0)
@@ -664,7 +713,7 @@ final class GameInfo {
             float alpha = b == null ? 1 : Media.alphaUrl(p.url) / 255f;
             int kleur = TAPE[nr % TAPE.length];
             polaroid(c, b, r, active || hot ? 0 : nr % 2 == 0 ? -2.2f : 1.8f, active || hot ? 0 : kleur == 0 ? Papier.accent : kleur,
-                    p.cover ? "Hoes" : "#" + (nr + 1), 18, hot, p.cover, alpha, laadt);
+                    !p.cover ? "#" + (nr + 1) : p.caption.equals(Fotos.ACHTER) ? "Achter" : p.caption.equals(Fotos.SPEL) ? "Spel" : "Hoes", 18, hot, p.cover, alpha, laadt);
             if (hot) {
                 Papier.kniplijn(c, new RectF(r.left - px, r.top - px, r.right + px, r.bottom + px), Papier.accent,
                         Motion.enabled() ? SystemClock.uptimeMillis() / 110 % 6 / 6f : 0);
@@ -761,7 +810,7 @@ final class GameInfo {
         }
     }
 
-    /** Krabbel in the place of the photos: running while they are on their way, else beside an empty frame. */
+    /** Dop in the place of the photos: running while they are on their way, else beside an empty frame. */
     final class GeenFotos extends View {
         GeenFotos(Context ctx) {
             super(ctx);
@@ -773,13 +822,13 @@ final class GameInfo {
             if (store.blueLoading) {
                 LoadingOverlay.drawLoop(c, new RectF(0, 0, w, h), LoadingOverlay.klok());
                 if (Motion.enabled())
-                    Motion.straks(this, LoadingOverlay.STAP);
+                    Motion.straks(this, Dop.straks(LoadingOverlay.STAP));
                 return;
             }
             float px = Papier.px(c), maat = Math.max(1, Math.round(h * .62f / (16 * px))) * 16 * px, voet = h - 8;
             polaroid(c, null, new RectF(w / 2 - 74, 6, w / 2 + 32, h - 12), -2.5f, Papier.accent, null, 16, false, false, 1, false);
             c.drawRect(w / 2 + 62 - maat * .3f, voet - px, w / 2 + 62 + maat * .4f, voet + px, fill(0x40101533));
-            Papier.krabbel(c, "idle", w / 2 + 62, voet, maat, true);
+            Dop.teken(c, Dop.RUST, 0, w / 2 + 62, voet, maat, true);
         }
     }
 
@@ -1060,29 +1109,42 @@ final class GameInfo {
     // -------------------------------------------------------------------------
 
     /** Is there a photo on the page above, or the box? */
-    private boolean fotoBoven() {
+    boolean fotoBoven() {
         return bladert && focusZone == 0 && photoIndex >= 0 && photoIndex < photos.size() && !voorkant(game(), photos.get(photoIndex));
     }
 
     void drawTopCard(Canvas c, float w, float h) {
-        topHits.clear();
-        tekstVak.setEmpty();
+        Delen deel = Delen.van(c);
+        if (deel.nieuw) {
+            topHits.clear();
+            tekstVak.setEmpty();
+        }
         Game g = game();
         BlueRoms.Details d = details();
         View host = Showcase.gastheer(m);
         float px = Papier.px(c), x = Showcase.KANT, breedte = w * .475f - x;
         // the same page as in the shop, so nothing jumps when this one opens
-        boolean breed = w > h * 1.6f, shots = d != null && !d.screenshots.isEmpty();
+        boolean breed = w > h * 1.6f, shots = !Fotos.spelfotos(g).isEmpty();
         m.toneel.toon(g);
         m.toneel.teken(c, new RectF(px * 8, 0, w, h), host, .755f, breed ? .38f : .40f, breed ? .665f : .58f);
-        Papier.spiraal(c, 0, 0, h, px * 8);
-        Papier.etiket(c, "sys:" + store.base.system, Systems.label(store.base.system), x, 25, 23, Papier.kaart, Papier.inkt, breedte);
-        Showcase.drawTopBar(c, m, w, null, g, topHits);
-        float in = Motion.enabled() ? Math.min(1, m.toneel.leeftijd() / 260f) : 1;
+        deel.deel(c, k -> {
+            Papier.spiraal(k, 0, 0, h, px * 8);
+            Papier.etiket(k, "sys:" + store.base.system, Systems.label(store.base.system), x, 25, 23, Papier.kaart, Papier.inkt, breedte);
+        });
+        deel.deel(c, k -> Showcase.drawTopBar(k, m, w, null, g, topHits));
         // a long text gets its room from the title
         boolean lang = !m.swapped && omschrijving().length() > 130;
-        float y = Papier.titel(c, g != null ? displayTitle(g) : store.base.title, x, 46, breedte, h * (lang ? .20f : shots ? .25f : .34f),
-                          lang ? 28 : shots ? 34 : 38, lang ? 17 : 20, 3, in) + (lang ? 9 : 12);
+        deel.deel(c, k -> {
+            float in = Motion.enabled() ? Math.min(1, m.toneel.leeftijd() / 260f) : 1;
+            deel.y = Papier.titel(k, g != null ? displayTitle(g) : store.base.title, x, 46, breedte, h * (lang ? .20f : shots ? .25f : .34f),
+                             lang ? 28 : shots ? 34 : 38, lang ? 17 : 20, 3, in) + (lang ? 9 : 12);
+            if (in < 1)
+                Motion.beeld(host);
+        });
+        deel.deel(c, k -> onderTitel(k, g, d, w, h, x, breedte, deel.y, lang));
+    }
+    /** Facts, text, photo and score: everything on the upper page below the title. */
+    private void onderTitel(Canvas c, Game g, BlueRoms.Details d, float w, float h, float x, float breedte, float y, boolean lang) {
         float fx = x, fh = lang ? 20 : 22;
         List<String> slips = new ArrayList<>();
         String genre = Main.genreOf(g);
@@ -1111,8 +1173,6 @@ final class GameInfo {
         String score = formatBadgeScore(d != null && !d.score.isEmpty() ? d.score : g != null && g.blue != null ? g.blue.score : "");
         if (!score.isEmpty())
             Papier.ster(c, Math.max(x + breedte + 22, plek.left - (foto ? 4 : 18)), h * (foto ? .30f : .43f), 25, score);
-        if (in < 1 || g != null && Media.alpha(g) < 255)
-            m.invalidateTop(true);
     }
 
     /** The one way to the large photos, below what they would open: a label to tap, with its key for a controller. */
@@ -1263,7 +1323,7 @@ final class GameInfo {
     // -------------------------------------------------------------------------
 
     /** The box on its scenery; a drag turns it, a tap opens the photos. */
-    private final class Podium extends View {
+    private final class Podium extends Delen.Vak {
         private final Showcase.HitMap raak = new Showcase.HitMap();
         private float downX, downY, lastX;
         private boolean sleept;
@@ -1278,7 +1338,7 @@ final class GameInfo {
             setContentDescription((g != null ? displayTitle(g) : store.base.title) + ", " + Systems.label(store.base.system));
         }
         @Override
-        protected void onDraw(Canvas c) {
+        void beeld(Canvas c) {
             float d = getResources().getDisplayMetrics().density;
             c.scale(d, d);
             Showcase.podium(c, m, game(), new RectF(0, 0, getWidth() / d, getHeight() / d), this, false, raak);
@@ -1300,7 +1360,7 @@ final class GameInfo {
                     if (sleept) {
                         m.toneel.draai((x - lastX) * .7f);
                         lastX = x;
-                        invalidate();
+                        tik();
                     }
                     return true;
                 case MotionEvent.ACTION_CANCEL:
@@ -1309,14 +1369,14 @@ final class GameInfo {
                         m.toneel.los();
                         invalidate();
                     } else if (e.getActionMasked() == MotionEvent.ACTION_UP && Math.hypot(x - downX, y - downY) < 14)
-                        tik(x, y);
+                        raakt(x, y);
                     sleept = false;
                     return true;
                 default:
                     return true;
             }
         }
-        private void tik(float x, float y) {
+        private void raakt(float x, float y) {
             if (raak.cover.contains(x, y))
                 openLightbox(hoesIndex());
         }

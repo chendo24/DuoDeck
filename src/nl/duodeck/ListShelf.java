@@ -43,7 +43,7 @@ final class ListShelf extends ListView {
         setClipToPadding(false);
         glide = new Motion.ListGlide(this, () -> {
             snapshot();
-            host.invalidate();
+            randen();
         });
         setAdapter(adapter);
         setOnItemClickListener((parent, child, pos, id) -> {
@@ -57,14 +57,8 @@ final class ListShelf extends ListView {
             return true;
         });
         setOnScrollListener(new OnScrollListener() {
-            int lastFadeBucket = -1;
             public void onScroll(AbsListView view, int first, int visible, int total) {
-                int px = scrollOffsetPx();
-                int bucket = Math.min(5, px / 12) * 2 + (canScrollDown() ? 1 : 0);
-                if (bucket != lastFadeBucket) {
-                    lastFadeBucket = bucket;
-                    host.invalidate();
-                }
+                randen();
                 if (bound && !m.shiftPending && !loadMorePosted && total > 0
                         && first + visible >= total - 5 && m.canLoadMoreBlue()) {
                     loadMorePosted = true;
@@ -99,6 +93,17 @@ final class ListShelf extends ListView {
             m.pick(eerste, false);
     }
 
+    /** Which edges of the page had more beyond them; -1 before the first look. */
+    private int randen = -1;
+    /** The rows move by themselves; the page under them only changes with the hard lines above and below. */
+    private void randen() {
+        int nu = (scrollOffsetPx() > 0 ? 1 : 0) + (canScrollDown() ? 2 : 0);
+        if (nu != randen) {
+            randen = nu;
+            host.invalidate();
+        }
+    }
+
     int scrollOffsetPx() {
         if (getChildCount() == 0 || cellHeight <= 0)
             return 0;
@@ -109,7 +114,19 @@ final class ListShelf extends ListView {
     public void setSelectionFromTop(int position, int y) {
         if (glide != null && !glide.hopping)
             glide.cancel();
+        gevraagd = true;
         super.setSelectionFromTop(position, y);
+    }
+    /** A place was asked for; the next layout goes there. */
+    private boolean gevraagd;
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        // with a controller Android lays the list out around the last place asked for, however far he scrolled since
+        if (bound && !gevraagd && !isInTouchMode() && getChildCount() > 0 && getFirstVisiblePosition() < data.size()
+                && (getSelectedItemPosition() < getFirstVisiblePosition() || getSelectedItemPosition() > getLastVisiblePosition()))
+            super.setSelectionFromTop(getFirstVisiblePosition(), getChildAt(0).getTop() - getPaddingTop());
+        gevraagd = false;
+        super.onLayout(changed, l, t, r, b);
     }
 
     boolean canScrollDown() {
@@ -243,8 +260,6 @@ final class ListShelf extends ListView {
             loadMorePosted = true;
             post(loadMoreLater);
         }
-        redraw();
-        host.invalidate();
     }
 
     void redraw() {

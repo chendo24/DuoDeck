@@ -23,6 +23,11 @@ final class ConsoleIcons {
             assets = context.getApplicationContext().getAssets();
     }
 
+    /** They are read from the app again when they are needed. */
+    static void ruimOp() {
+        cache.evictAll();
+    }
+
     static Bitmap get(String rawCode) {
         if (assets == null && Main.live != null)
             assets = Main.live.getApplicationContext().getAssets();

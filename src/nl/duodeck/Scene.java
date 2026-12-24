@@ -50,6 +50,7 @@ final class Scene {
     static void load(Main m) {
         fonts(m);
         ConsoleIcons.init(m);
+        tekenaar = android.os.Looper.getMainLooper().getThread();
         Papier.laad(m);
     }
     static int systemColor(String system) {
@@ -186,10 +187,13 @@ final class Scene {
             case "Amiga":
                 return "AMIG";
             default:
+                String kort = codes.get(system);
+                if (kort != null)
+                    return kort;
                 String ascii = system.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
-                if (ascii.isEmpty())
-                    return "ROM";
-                return ascii.length() > 4 ? ascii.substring(0, 4) : ascii;
+                kort = ascii.isEmpty() ? "ROM" : ascii.length() > 4 ? ascii.substring(0, 4) : ascii;
+                codes.put(system, kort);
+                return kort;
         }
     }
     static int mix(int from, int to, float part) {
@@ -213,9 +217,16 @@ final class Scene {
         text(c, shortCode(system), x + w / 2, y + h / 2, h * .62f, w - 4, Papier.op(col), pixel, true);
         return w;
     }
+    private static final android.util.LruCache<String, String> cijfers = new android.util.LruCache<>(256), codes = new android.util.LruCache<>(256);
     static String formatBadgeScore(String raw) {
         if (raw == null || raw.isEmpty())
             return "";
+        String s = cijfers.get(raw);
+        if (s == null)
+            cijfers.put(raw, s = cijfer(raw));
+        return s;
+    }
+    private static String cijfer(String raw) {
         String clean = raw.trim().replace(',', '.');
         try {
             double v = Double.parseDouble(clean);
@@ -322,35 +333,65 @@ final class Scene {
     }
     static void text(Canvas c, String label, float x, float y, float size, float width, int color,
             Typeface font, boolean center) {
-        TextPaint t = new TextPaint(TextPaint.ANTI_ALIAS_FLAG | TextPaint.SUBPIXEL_TEXT_FLAG);
+        TextPaint t = tekent() ? pen : new TextPaint(TextPaint.ANTI_ALIAS_FLAG | TextPaint.SUBPIXEL_TEXT_FLAG);
         t.setTypeface(font);
         float scherp = scherp(c, size, font);
         t.setTextSize(scherp);
         t.setColor(color);
-        if (scherp > size && t.measureText(label) > width)
+        t.setTextAlign(Paint.Align.LEFT);
+        float lang = t.measureText(label);
+        if (scherp > size && lang > width) {
             t.setTextSize(size);
-        String s = TextUtils.ellipsize(label, t, Math.max(1, width), TextUtils.TruncateAt.END).toString();
+            lang = t.measureText(label);
+        }
+        // only what does not fit has to be shortened
+        String s = lang <= Math.max(1, width) ? label : TextUtils.ellipsize(label, t, Math.max(1, width), TextUtils.TruncateAt.END).toString();
         t.setTextAlign(center ? Paint.Align.CENTER : Paint.Align.LEFT);
         c.drawText(s, x, y - (t.ascent() + t.descent()) * .5f, t);
+    }
+    /** Width of a word the way text() writes it. */
+    static float breed(String tekst, float maat, Typeface letter) {
+        TextPaint t = tekent() ? pen : new TextPaint(TextPaint.ANTI_ALIAS_FLAG | TextPaint.SUBPIXEL_TEXT_FLAG);
+        t.setTypeface(letter);
+        t.setTextSize(maat);
+        return t.measureText(tekst);
     }
     /** The nearest size at which the strokes of a pixel letter are whole screen pixels, if that is close by. */
     static float scherp(Canvas c, float maat, Typeface font) {
         float streep = (font == body ? .064f : .14f) * maat * Papier.schaal(c), heel = Math.round(streep), k = heel / streep;
         return heel >= 1 && k > .93f && k < 1.08f ? maat * k : maat;
     }
+    /** Only this thread shares its paint; scenery and covers are also drawn on others. */
+    private static Thread tekenaar;
+    private static final android.util.SparseArray<Paint> verven = new android.util.SparseArray<>();
+    private static final TextPaint pen = new TextPaint(TextPaint.ANTI_ALIAS_FLAG | TextPaint.SUBPIXEL_TEXT_FLAG);
+    static boolean tekent() {
+        return Thread.currentThread() == tekenaar;
+    }
+    /** Plain paint of one colour. It is shared, so nobody may change it: whoever wants another colour asks again. */
     static Paint fill(int col) {
-        Paint p = new Paint(1);
+        Paint p = tekent() ? verven.get(col) : null;
+        if (p != null)
+            return p;
+        p = new Paint(1);
         p.setColor(col);
+        if (tekent()) {
+            if (verven.size() > 200)
+                verven.clear();
+            verven.put(col, p);
+        }
         return p;
     }
 
     private static final java.util.regex.Pattern SUFFIX =
             java.util.regex.Pattern.compile("(?i)([- ](3ds|nds|ds)( port)?| portable)$");
+    private static final java.util.regex.Pattern STAART_3DS = java.util.regex.Pattern.compile("(?i)[ _-]+3ds$"),
+                                                 STAART_DS = java.util.regex.Pattern.compile("(?i)[ _-]+(?:n?ds)$");
     static String displayTitle(Game g) {
         String title = g.title;
-        String suffix = g.system.equals("3DS") ? "3ds" : g.system.equals("DS") ? "(?:n?ds)" : null;
+        java.util.regex.Pattern suffix = g.system.equals("3DS") ? STAART_3DS : g.system.equals("DS") ? STAART_DS : null;
         if (suffix != null) {
-            String shortened = title.replaceFirst("(?i)[ _-]+" + suffix + "$", "");
+            String shortened = suffix.matcher(title).replaceFirst("");
             if (!shortened.isEmpty())
                 return shortened;
         }
@@ -391,6 +432,10 @@ final class Scene {
             String code = shortCode(sysCode);
             float size = code.length() >= 4 ? .44f : code.length() == 3 ? .54f : .66f;
             text(c, code, x, y, width * size, width * 1.44f, color, pixel, true);
+            return;
+        }
+        if (key.equals("dop")) {
+            Dop.klein(c, Dop.RUST, 0, x, y + width / 2, width, false);
             return;
         }
         String prent = Papier.heeft(key) ? key : "pad";
@@ -477,7 +522,7 @@ final class Scene {
         c.translate(textX, kop);
         naam.draw(c);
         c.restore();
-        String sz = g.bytes > 0 ? Main.size(g.bytes).replaceFirst("^[\\s·]+", "") : "";
+        String sz = g.bytes > 0 ? Main.maat(g.bytes) : "";
         String jaar = g.blue != null && g.blue.date != null && g.blue.date.length() >= 4 ? g.blue.date.substring(0, 4) : "";
         String regio = g.region.equals("—") ? "" : g.region;
         float subY = kop + naam.getHeight() + px + bijH / 2, maat = Math.min(16, h * .26f), ix = textX;

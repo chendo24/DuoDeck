@@ -252,10 +252,27 @@ final class DownloadQueue {
         return app.getApplicationContext().getSharedPreferences("deck", 0);
     }
 
+    private static String gelezen = "[]";
+    private static List<Entry> rij = Collections.emptyList();
+    /** The list as it is kept, only parsed again when its text has changed. Shared, so only to read. */
+    private static List<Entry> rijLocked(Context app) {
+        String ruw = prefs(app).getString(PREF_KEY, "[]");
+        if (!gelezen.equals(ruw)) {
+            rij = Collections.unmodifiableList(lees(ruw));
+            gelezen = ruw;
+        }
+        return rij;
+    }
+
+    /** A list of its own for whoever changes it; the entries themselves never change. */
     private static List<Entry> loadLocked(Context app) {
+        return new ArrayList<>(rijLocked(app));
+    }
+
+    private static List<Entry> lees(String ruw) {
         List<Entry> out = new ArrayList<>();
         try {
-            JSONArray arr = new JSONArray(prefs(app).getString(PREF_KEY, "[]"));
+            JSONArray arr = new JSONArray(ruw);
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject o = arr.optJSONObject(i);
                 if (o != null && !o.optString("title", "").isEmpty())
@@ -283,31 +300,17 @@ final class DownloadQueue {
         }
     }
 
-    private static String geteld = "[]";
-    private static List<String> rij = Collections.emptyList();
-    /** Asked for with every picture while a download runs, so the list is only read again when it has changed. */
-    private static List<String> idsLocked(Context app) {
-        String ruw = prefs(app).getString(PREF_KEY, "[]");
-        if (!geteld.equals(ruw)) {
-            List<String> ids = new ArrayList<>();
-            for (Entry e : loadLocked(app))
-                ids.add(e.id);
-            rij = ids;
-            geteld = ruw;
-        }
-        return rij;
-    }
     static int size(Context app) {
         synchronized (LOCK) {
-            return idsLocked(app).size();
+            return rijLocked(app).size();
         }
     }
 
     static int pendingCount(Context app, String excludeId) {
         synchronized (LOCK) {
             int n = 0;
-            for (String id : idsLocked(app))
-                if (excludeId == null || !excludeId.equals(id))
+            for (Entry e : rijLocked(app))
+                if (excludeId == null || !excludeId.equals(e.id))
                     n++;
             return n;
         }
@@ -320,7 +323,7 @@ final class DownloadQueue {
     static int unpausedSize(Context app, String excludeId) {
         synchronized (LOCK) {
             int n = 0;
-            for (Entry e : loadLocked(app))
+            for (Entry e : rijLocked(app))
                 if (!e.paused && (excludeId == null || !excludeId.equals(e.id)))
                     n++;
             return n;
@@ -333,7 +336,7 @@ final class DownloadQueue {
 
     static Entry peekNextUnpaused(Context app) {
         synchronized (LOCK) {
-            for (Entry e : loadLocked(app))
+            for (Entry e : rijLocked(app))
                 if (!e.paused)
                     return e;
             return null;
@@ -432,7 +435,7 @@ final class DownloadQueue {
         if (key == null || key.isEmpty())
             return -1;
         synchronized (LOCK) {
-            List<Entry> list = loadLocked(app);
+            List<Entry> list = rijLocked(app);
             for (int i = 0; i < list.size(); i++)
                 if (key.equals(list.get(i).key))
                     return i;

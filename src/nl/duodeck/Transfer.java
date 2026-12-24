@@ -305,8 +305,8 @@ public final class Transfer extends JobService {
         String summaryLine() {
             StringBuilder sb = new StringBuilder(phase).append("  ").append(progress).append(" %");
             if (totalBytes >= 100_000L && doneBytes > 0) {
-                String d = Main.size(doneBytes).replaceFirst("^[\\s·]+", "");
-                String tot = Main.size(totalBytes).replaceFirst("^[\\s·]+", "");
+                String d = Main.maat(doneBytes);
+                String tot = Main.maat(totalBytes);
                 sb.append("  ·  ").append(d).append(" / ").append(tot);
             }
             String sp = formatSpeed(speedBytesPerSec);
@@ -613,6 +613,8 @@ public final class Transfer extends JobService {
             }
             if (!key.isEmpty())
                 m.local.add(key);
+            if (m.store != null)
+                m.store.gelukt(key);
             m.job.clear();
             m.refreshLocal();
             m.playSfx(SoundEngine.FAV_ON);
@@ -655,7 +657,7 @@ public final class Transfer extends JobService {
                 String shortText = "Opgeslagen in " + folder + Main.size(totalBytes);
                 String bigText = shortText + "\nBestand: " + (result != null ? result : file.name);
                 Notification n = new Notification.Builder(app, CHANNEL_DONE)
-                        .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                        .setSmallIcon(Dop.icoon(app, "dop_klaar"))
                         .setContentTitle("Download klaar ✓  ·  " + displayLabel())
                         .setContentText(shortText)
                         .setStyle(new Notification.BigTextStyle().bigText(bigText))
@@ -680,7 +682,7 @@ public final class Transfer extends JobService {
                 PendingIntent view = PendingIntent.getActivity(
                         app, FAIL_ID, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                 Notification n = new Notification.Builder(app, CHANNEL_DONE)
-                        .setSmallIcon(android.R.drawable.stat_notify_error)
+                        .setSmallIcon(Dop.icoon(app, "dop_fout"))
                         .setContentTitle("Download onderbroken  ·  " + displayLabel())
                         .setContentText(why)
                         .setStyle(new Notification.BigTextStyle().bigText(why))
@@ -708,7 +710,7 @@ public final class Transfer extends JobService {
                 String big = summary + "\n" + file.name + "  →  " + folder;
                 Notification n =
                         new Notification.Builder(app, CHANNEL)
-                                .setSmallIcon(android.R.drawable.stat_sys_download)
+                                .setSmallIcon(Dop.icoon(app, "dop_haalt"))
                                 .setContentTitle(displayLabel() + "  ·  " + Systems.label(system))
                                 .setContentText(summary)
                                 .setStyle(new Notification.BigTextStyle().bigText(big))

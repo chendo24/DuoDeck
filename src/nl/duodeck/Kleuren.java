@@ -8,6 +8,8 @@ final class Kleuren {
     /** Strongest colour, a second one well away from it, a bright accent, and the pale and dark ends. */
     final int basis, tweede, fel, bleek, diep;
     private static final android.util.LruCache<String, Kleuren> kast = new android.util.LruCache<>(400);
+    /** By colour: everything follows from that one, also when the ink changes. */
+    private static final android.util.LruCache<Integer, Kleuren> effen = new android.util.LruCache<>(64);
 
     Kleuren(int basis, int tweede, int fel) {
         this.basis = basis;
@@ -32,8 +34,13 @@ final class Kleuren {
     }
     static Kleuren systeem(String code) {
         int k = Scene.systemColor(code);
+        Kleuren q = effen.get(k);
+        if (q != null)
+            return q;
         float h = tint(k);
-        return new Kleuren(maat(k, .45f, .8f, .55f, .9f), hsv(h + 150, .5f, .8f), hsv(h + 45, .75f, .98f));
+        q = new Kleuren(maat(k, .45f, .8f, .55f, .9f), hsv(h + 150, .5f, .8f), hsv(h + 45, .75f, .98f));
+        effen.put(k, q);
+        return q;
     }
     static Kleuren van(Catalog.Game g) {
         if (g == null)
@@ -45,9 +52,22 @@ final class Kleuren {
         Bitmap b = Media.get(g);
         if (b == null)
             return systeem(g.system);
-        q = meet(b, Scene.systemColor(g.system));
-        kast.put(k, q);
-        return q;
+        return bewaar(k, meet(b, Scene.systemColor(g.system)));
+    }
+    /** Measures a cover that has just been loaded, on any thread; the first measurement of a game stays. */
+    static void meetVast(Catalog.Game g, Bitmap b) {
+        String k = Media.key(g);
+        if (kast.get(k) == null)
+            bewaar(k, meet(b, Scene.systemColor(g.system)));
+    }
+    private static Kleuren bewaar(String k, Kleuren q) {
+        synchronized (kast) {
+            Kleuren eerst = kast.get(k);
+            if (eerst != null)
+                return eerst;
+            kast.put(k, q);
+            return q;
+        }
     }
     static Kleuren meet(Bitmap b, int reserve) {
         final int n = 28;
@@ -56,6 +76,9 @@ final class Kleuren {
             klein = klein.copy(Bitmap.Config.ARGB_8888, false);
         int[] v = new int[n * n];
         klein.getPixels(v, 0, n, 0, 0, n, n);
+        // a copy of its own goes at once; a 28 x 28 source comes back as itself
+        if (klein != b)
+            klein.recycle();
         double[] gewicht = new double[24], x = new double[24], y = new double[24], s = new double[24], w = new double[24];
         double totaal = 0;
         float[] h = new float[3];

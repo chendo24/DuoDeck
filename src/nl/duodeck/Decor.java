@@ -65,31 +65,41 @@ final class Decor {
         SOORTEN.put("winkel", DecorWinkel::winkel);
         DecorBuiten.voegToe(SOORTEN);
         DecorBinnen.voegToe(SOORTEN);
+        DecorSpel.voegToe(SOORTEN);
+        DecorTocht.voegToe(SOORTEN);
+        DecorWerk.voegToe(SOORTEN);
     }
 
     // ---- Which page belongs to a game ----
     // Series that everybody knows by name but whose title says nothing about where they take place. Only
-    // used while a source gives no genre. Every other file from somebody's own library stands in the shop:
+    // used while a source gives no genre or a broad one. Every other file from somebody's own library stands in the shop:
     // a page that always fits beats a guess that is sometimes wrong.
     private static final String[][] REEKSEN = {
             {"heuvels", "super mario", "mario bros", "mario land", "mario world", "luigi", "yoshi", "kirby", "sonic", "crash bandicoot",
-                    "spyro", "rayman", "banjo", "wario land", "littlebigplanet", "pikmin"},
-            {"jungle", "donkey kong", "uncharted", "tomb raider", "pokemon", "pitfall", "jurassic park"},
+                    "spyro", "rayman", "banjo", "wario land", "littlebigplanet", "pikmin", "pokemon"},
+            {"jungle", "donkey kong", "uncharted", "tomb raider", "pitfall", "jurassic park", "turok", "dino crisis"},
             {"kasteel", "zelda", "fire emblem", "chrono trigger", "xenoblade", "elder scrolls", "dark souls", "golden sun", "suikoden",
                     "final fantasy", "dragon quest", "prince of persia", "medievil", "kid icarus", "breath of fire", "secret of mana"},
             {"arena", "tekken", "soulcalibur", "smash bros", "virtua fighter", "dead or alive", "guilty gear", "street fighter",
-                    "mortal kombat", "king of fighters", "bloody roar"},
-            {"ruimte", "metroid", "halo", "mass effect", "star fox", "starfox", "f zero", "ratchet", "star wars", "star trek"},
+                    "mortal kombat", "king of fighters", "bloody roar", "marvel vs capcom", "capcom vs", "power stone", "fatal fury", "budokai"},
+            {"ruimte", "metroid", "halo", "mass effect", "star fox", "starfox", "f zero", "ratchet", "star wars", "star trek", "r type",
+                    "gradius", "ikaruga", "thunder force", "galaga", "darius"},
             {"leger", "goldeneye", "perfect dark", "medal of honor", "call of duty", "metal gear", "splinter cell", "counter strike",
-                    "socom", "metal slug", "gears of war", "battlefield"},
+                    "socom", "metal slug", "gears of war", "battlefield", "contra"},
             {"race", "burnout", "ridge racer", "forza", "wipeout", "outrun", "excitebike", "gran turismo", "need for speed", "mario kart"},
             {"sport", "tony hawk", "ssx", "punch out", "madden", "wii sports", "virtua tennis"},
             {"voetbal", "fifa", "pro evolution", "winning eleven"},
-            {"stad", "grand theft auto", "gta", "mafia", "saints row", "true crime", "sleeping dogs"},
+            {"stad", "grand theft auto", "gta", "spider man", "batman", "driver", "mafia", "saints row", "true crime", "sleeping dogs"},
             {"woestijn", "red dead"},
             {"spook", "castlevania", "luigi s mansion", "silent hill", "resident evil", "doom", "quake", "dead rising", "dead space",
                     "fatal frame"},
             {"podium", "donkey konga", "guitar hero", "rock band", "dance dance revolution", "singstar", "just dance"},
+            {"bloesem", "shinobi", "ninja gaiden", "onimusha", "tenchu", "goemon", "persona", "yakuza", "naruto", "okami"},
+            {"toekomst", "mega man", "megaman", "phantasy star", "deus ex", "cyberpunk", "astro boy"},
+            {"slagveld", "god of war", "golden axe", "dynasty warriors", "samurai warriors", "gladiator"},
+            {"zee", "wave race", "ecco", "sly cooper pirates", "endless ocean"},
+            {"kermis", "mario party", "warioware", "rabbids", "rayman raving rabbids"},
+            {"museum", "ace attorney", "phoenix wright"},
             {"boerderij", "animal crossing", "stardew valley", "harvest moon", "nintendogs", "tamagotchi", "farming simulator"},
             {"wolken", "ace combat", "pilotwings"},
             {"blokken", "tetris", "lumines", "dr mario", "puyo", "picross", "brain age", "brain training"},
@@ -104,49 +114,102 @@ final class Decor {
             {"zee", "ocean", "pirate", "pirates", "fishing", "submarine"},
             {"ruimte", "galaxy", "galactic", "space invaders", "asteroids"},
             {"spook", "horror", "zombie", "zombies", "haunted", "vampire"},
-            {"blokken", "puzzle", "puzzles", "tetris", "chess", "mahjong", "sudoku", "poker", "casino", "pinball", "solitaire"},
+            {"casino", "poker", "casino", "blackjack", "roulette", "slots"},
+            {"speelhal", "pinball"},
+            {"blokken", "puzzle", "puzzles", "tetris", "chess", "mahjong", "sudoku", "solitaire"},
+            {"doolhof", "maze", "labyrinth"},
             {"podium", "karaoke"},
             {"arena", "boxing"},
             {"boerderij", "farm", "farming"}};
-    // Broad words such as action, adventure or arcade are left out on purpose: they could be anywhere.
+    // Every genre the sources use has a page. First hit wins, so the word that says most stands first:
+    // "Action Arcade" is a hall full of machines and "Simulation Strategy" is a map.
     private static final String[][] GENRES = {
             {"voetbal", "soccer", "football"}, {"sport", "sport", "wrestling", "golf", "tennis"},
             {"race", "racing", "driving", "race", "rally", "kart"},
             {"arena", "fight", "beat", "versus", "vecht"}, {"podium", "music", "rhythm", "dance"},
-            {"blokken", "puzzle", "board", "card", "trivia", "casino", "pinball", "quiz"},
+            {"casino", "gambling", "casino"}, {"speelhal", "pinball"}, {"doolhof", "maze", "labyrinth"},
+            {"blokken", "puzzle", "board", "card", "trivia", "quiz"},
             {"spook", "horror"}, {"ruimte", "shoot em", "shoot 'em", "shoot-em", "shmup", "space"},
             {"leger", "shoot", "fps", "war", "military", "stealth"},
             {"wolken", "flight", "vlieg"}, {"boerderij", "farm", "virtual life", "life sim"},
             {"kaart", "strateg", "tactic", "turn-based", "real-time", "tower defen"},
             {"kasteel", "role", "rpg", "fantasy"}, {"heuvels", "platform"},
-            {"woestijn", "western"}, {"stad", "open world", "crime"}};
+            {"woestijn", "western"}, {"slagveld", "hack and slash", "hack-and-slash", "hack & slash"},
+            {"overleven", "survival"}, {"toekomst", "sci-fi", "science fiction", "cyberpunk"},
+            {"speeltuin", "sandbox"}, {"stad", "open world", "open-world", "crime"},
+            {"bloesem", "anime", "visual novel"}, {"kermis", "party", "family"}, {"klas", "education", "edutainment"},
+            {"museum", "compilation", "special edition", "dlc", "add-on"},
+            {"werkbank", "homemade", "homebrew", "fan-made", "fan made", "hack", "bios"},
+            {"modelbaan", "simulat"}, {"speelhal", "arcade"}, {"avontuur", "adventure"}, {"actie", "action"}};
+    // whole words only: the names are searched for between spaces, made ready once
+    static {
+        for (String[][] tabel : new String[][][] {REEKSEN, WOORDEN})
+            for (String[] rij : tabel)
+                for (int i = 1; i < rij.length; i++)
+                    rij[i] = " " + rij[i] + " ";
+    }
+    // These say what one does and not where it is: a name that says more goes first.
+    private static final Set<String> BREED = new HashSet<>(Arrays.asList("", "sport", "race", "stad", "heuvels", "kasteel", "actie",
+            "avontuur", "speelhal", "modelbaan", "museum", "werkbank", "kermis", "speeltuin", "overleven", "slagveld", "toekomst", "bloesem", "kaart", "leger"));
 
-    /** True while the title says nothing and the details that would tell are still on their way. */
+    private static final Set<String> SPEELS = new HashSet<>(Arrays.asList("heuvels", "jungle", "kasteel"));
+
+    /** True while the title says nothing and the words of the source, that would tell, are still on their way. */
     static boolean onzeker(Catalog.Game g) {
-        return g != null && g.blue != null && g.blue.details == null && soort(g).equals("winkel");
+        return Fotos.van(g) == null && VAAG.contains(soort(g)) && Fotos.komt(g);
+    }
+    private static final Set<String> VAAG = new HashSet<>(Arrays.asList("winkel", "actie", "avontuur", "museum", "modelbaan"));
+    /** The page of a genre, or nothing when the genre says nothing. */
+    static String vanGenre(String genre) {
+        String klein = genre.toLowerCase(Locale.ROOT);
+        for (String[] rij : GENRES)
+            for (int i = 1; i < rij.length; i++)
+                if (klein.contains(rij[i]))
+                    return rij[0];
+        return "";
+    }
+    /** A broad genre leaves room for what the words of the source say; a race and a match stay what they are. */
+    static String thema(String genre, String tekst) {
+        String uit = vanGenre(genre);
+        return BREED.contains(uit) && !uit.equals("sport") && !uit.equals("race") && !uit.equals("kaart") ? DecorThema.kies(uit, tekst) : "";
+    }
+    /** The last kind of page of one game, with what it was worked out from; the title never changes. */
+    static final class Keuze {
+        final String genre, thema, soort;
+        final BlueRoms.Details details;
+        Keuze(String genre, BlueRoms.Details details, String thema, String soort) {
+            this.genre = genre;
+            this.details = details;
+            this.thema = thema;
+            this.soort = soort;
+        }
     }
     static String soort(Catalog.Game g) {
         if (g == null)
             return "winkel";
-        String titel = " " + g.title.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").trim() + " ";
-        String genre = Main.genreOf(g).toLowerCase(Locale.ROOT);
-        String uitTitel = "", uitGenre = "";
-        for (String[] rij : GENRES) {
-            for (int i = 1; i < rij.length && uitGenre.isEmpty(); i++)
-                if (genre.contains(rij[i]))
-                    uitGenre = rij[0];
-            if (!uitGenre.isEmpty())
-                break;
-        }
+        // asked on every frame; details arrive later, so those are looked at every time
+        String genre = Main.genreOf(g);
+        BlueRoms.Details d = Fotos.van(g);
+        String thema = d == null ? "" : d.thema;
+        Keuze k = g.keuze;
+        if (k == null || k.details != d || k.thema != thema || !k.genre.equals(genre))
+            g.keuze = k = new Keuze(genre, d, thema, kies(g.title, genre, d, thema));
+        return k.soort;
+    }
+    private static String kies(String naam, String genre, BlueRoms.Details d, String thema) {
+        String titel = DecorThema.schoon(naam);
+        if (genre.isEmpty() && d != null)
+            genre = d.genre;
+        String uitTitel = "", uitGenre = vanGenre(genre);
         // A clear genre wins from a name; a name says more than a broad genre or none at all.
         boolean spel = uitGenre.equals("sport") || uitGenre.equals("race");
-        boolean breed = spel || uitGenre.isEmpty() || Arrays.asList("stad", "heuvels", "kasteel").contains(uitGenre);
+        boolean breed = BREED.contains(uitGenre);
         // The longest series name wins, so "Donkey Konga" is music and "Donkey Kong" is not.
         int lang = 0;
         for (String[] rij : breed ? REEKSEN : new String[0][])
             // whoever is driving or playing, a race and a match stay what they are
-            for (int i = 1; i < rij.length && !(spel && Arrays.asList("heuvels", "jungle", "kasteel").contains(rij[0])); i++)
-                if (rij[i].length() > lang && titel.contains(" " + rij[i] + " ")) {
+            for (int i = 1; i < rij.length && !(spel && SPEELS.contains(rij[0])); i++)
+                if (rij[i].length() > lang && titel.contains(rij[i])) {
                     uitTitel = rij[0];
                     lang = rij[i].length();
                 }
@@ -156,28 +219,67 @@ final class Decor {
             if (!uitTitel.isEmpty() && !sterk)
                 continue;
             for (int i = 1; i < rij.length; i++)
-                if (titel.contains(" " + rij[i] + " ")) {
+                if (titel.contains(rij[i])) {
                     uitTitel = rij[0];
                     break;
                 }
             if (sterk && uitTitel.equals(rij[0]))
                 break;
         }
-        String uit = breed && !uitTitel.isEmpty() ? uitTitel : uitGenre;
+        String uit = breed && !uitTitel.isEmpty() ? uitTitel : breed && !spel && !thema.isEmpty() ? thema : uitGenre;
         return SOORTEN.containsKey(uit) ? uit : "winkel";
     }
 
     // ---- Making and keeping pages ----
-    final Bitmap lucht, hemel, ver, midden, voor;
+    /** A see-through layer cut down to what is on it, and where that lies on the page. */
+    private static final class Knipsel {
+        final Bitmap beeld;
+        final int x, y;
+        private Knipsel(Bitmap beeld, int x, int y) {
+            this.beeld = beeld;
+            this.x = x;
+            this.y = y;
+        }
+        /** One empty pixel stays around it, so the edges are drawn as before; null when there is nothing on it. */
+        static Knipsel uit(Stip s) {
+            int l = s.w, t = s.h, r = -1, b = -1;
+            for (int y = 0; y < s.h; y++)
+                for (int x = 0; x < s.w; x++)
+                    if (s.v[y * s.w + x] >>> 24 != 0) {
+                        l = Math.min(l, x);
+                        r = Math.max(r, x);
+                        t = Math.min(t, y);
+                        b = y;
+                    }
+            if (r < 0)
+                return null;
+            l = Math.max(0, l - 1);
+            t = Math.max(0, t - 1);
+            r = Math.min(s.w, r + 2);
+            b = Math.min(s.h, b + 2);
+            return new Knipsel(Bitmap.createBitmap(s.v, t * s.w + l, s.w, r - l, b - t, Bitmap.Config.ARGB_8888), l, t);
+        }
+    }
+    private final Bitmap lucht;
+    private final Knipsel hemel, ver, midden, voor;
     final int w, h;
     final String soort;
     final int luchtKleur;
+    /** The sky covers everything behind it. */
+    final boolean dicht;
     private Decor(Vel v, String soort) {
         lucht = v.lucht.beeld();
-        hemel = v.hemel.beeld();
-        ver = v.ver.beeld();
-        midden = v.midden.beeld();
-        voor = v.voor.beeld();
+        // only a sky without a single see-through pixel may skip the blending
+        boolean vol = true;
+        for (int i = 0; vol && i < v.lucht.v.length; i++)
+            vol = v.lucht.v[i] >>> 24 == 255;
+        dicht = vol;
+        if (dicht)
+            lucht.setHasAlpha(false);
+        hemel = Knipsel.uit(v.hemel);
+        ver = Knipsel.uit(v.ver);
+        midden = Knipsel.uit(v.midden);
+        voor = Knipsel.uit(v.voor);
         w = v.w;
         h = v.h;
         this.soort = soort;
@@ -191,11 +293,34 @@ final class Decor {
     });
     private static final android.util.LruCache<String, Decor> boek = new android.util.LruCache<>(10);
     private static final Set<String> bezig = Collections.synchronizedSet(new HashSet<>());
+    /** What was asked for last and under which name it is kept: a page at rest asks the same on every frame. */
+    private static final class Vraag {
+        Catalog.Game spel;
+        String soort, id;
+        int w, h, accent;
+        boolean nacht, hoes;
+    }
+    private static Vraag laatst;
 
     /** The page for this game, or null while it is still being cut out. klaar runs on the UI thread. */
     static Decor van(Catalog.Game g, int w, int h, float doos, float doosB, Runnable klaar) {
         boolean hoes = g != null && Media.get(g) != null;
-        String soort = soort(g), id = (g == null ? "" + Papier.accent : Media.key(g)) + soort + w + 'x' + h + Scene.night + hoes;
+        String soort = soort(g);
+        Vraag q = laatst;
+        if (q == null || q.spel != g || !q.soort.equals(soort) || q.w != w || q.h != h || q.nacht != Scene.night || q.hoes != hoes
+                || g == null && q.accent != Papier.accent) {
+            q = new Vraag();
+            q.spel = g;
+            q.soort = soort;
+            q.w = w;
+            q.h = h;
+            q.nacht = Scene.night;
+            q.hoes = hoes;
+            q.accent = Papier.accent;
+            q.id = (g == null ? "" + q.accent : Media.key(g)) + soort + w + 'x' + h + q.nacht + hoes;
+            laatst = q;
+        }
+        String id = q.id;
         Decor d = boek.get(id);
         if (d != null)
             return d;
@@ -469,13 +594,17 @@ final class Decor {
     void teken(Canvas c, RectF vak, float open, float kijk, long sinds, boolean voorgrond) {
         float s = vak.height() / h, x0 = vak.left - RUIM * s;
         if (!voorgrond) {
-            laag(c, lucht, x0, vak.top, s, 1, kijk * 1.5f * s, 0, vak);
+            laag(c, lucht, 0, 0, x0, vak.top, s, 1, kijk * 1.5f * s, 0, vak);
             float zak = 1 - deel(open, 0);
             laag(c, hemel, x0, vak.top - zak * h * s * .5f, s, 1, kijk * 3 * s, 0, vak);
             laag(c, ver, x0, vak.top, s, deel(open, 0), kijk * 5 * s, GROND, vak);
             laag(c, midden, x0, vak.top, s, deel(open, 1), kijk * 7.5f * s, GROND + .04f, vak);
         } else
             laag(c, voor, x0, vak.top, s, deel(open, 2), kijk * 9.5f * s, 1f, vak);
+    }
+    private void laag(Canvas c, Knipsel k, float x, float y, float s, float op, float dx, float scharnier, RectF vak) {
+        if (k != null)
+            laag(c, k.beeld, k.x, k.y, x, y, s, op, dx, scharnier, vak);
     }
     /** Layers follow each other; each one shoots a little past upright and falls back. */
     private static float deel(float open, int i) {
@@ -485,7 +614,9 @@ final class Decor {
         float t = q - 1;
         return 1 + 2.4f * t * t * t + 1.4f * t * t;
     }
-    private void laag(Canvas c, Bitmap b, float x, float y, float s, float op, float dx, float scharnier, RectF vak) {
+    /** ox and oy: where this bitmap lies on the page; the fold is always that of the whole page. */
+    private void laag(Canvas c, Bitmap b, int ox, int oy, float x, float y, float s, float op, float dx, float scharnier,
+            RectF vak) {
         if (op <= .01f)
             return;
         Paint p = new Paint();
@@ -498,11 +629,11 @@ final class Decor {
             m.postTranslate(x + dx, y);
         } else {
             // turn around the fold: the top edge comes towards the reader while the paper lies down
-            float voet = y + h * s * scharnier, b0 = b.getWidth() * s, hoog = h * s * scharnier;
+            float voet = y + h * s * scharnier, b0 = w * s, hoog = h * s * scharnier;
             double a = Math.min(1.25, op) * Math.PI / 2;
             float sin = (float) Math.sin(a), cos = (float) Math.cos(a), breed = 1 + cos * .35f, cx = x + dx + b0 / 2;
             float top = voet - hoog * sin / breed;
-            float[] bron = {0, 0, b.getWidth(), 0, b.getWidth(), h * scharnier, 0, h * scharnier};
+            float[] bron = {0, 0, w, 0, w, h * scharnier, 0, h * scharnier};
             float[] doel = {cx - b0 / 2 * breed, top, cx + b0 / 2 * breed, top, cx + b0 / 2, voet, cx - b0 / 2, voet};
             if (!m.setPolyToPoly(bron, 0, doel, 0, 4)) {
                 c.restore();
@@ -510,7 +641,7 @@ final class Decor {
             }
         }
         c.concat(m);
-        c.drawBitmap(b, 0, 0, p);
+        c.drawBitmap(b, ox, oy, p);
         c.restore();
     }
 }

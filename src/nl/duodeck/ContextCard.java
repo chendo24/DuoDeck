@@ -12,7 +12,7 @@ import java.util.*;
  * Upper screen while a list or a question is open: a page that tells what the chosen row does, with a
  * picture that stands up next to it. The rows themselves are on the lower screen.
  */
-final class ContextCard extends View {
+final class ContextCard extends Delen.Vak {
     private final Schrift.Staander staander = new Schrift.Staander();
     private final long begin = android.os.SystemClock.uptimeMillis();
     final Main m;
@@ -22,6 +22,7 @@ final class ContextCard extends View {
     final android.widget.AdapterView.OnItemSelectedListener selectedListener;
     float lastScale = 1f;
     float downX, downY;
+    private final Veeg veeg = new Veeg();
 
     ContextCard(Context c, Main m) {
         super(c);
@@ -53,9 +54,7 @@ final class ContextCard extends View {
     }
 
     private int activeRow() {
-        ListView list = d.getListView();
-        return m.swapped && list != null && list.getSelectedItemPosition() >= 0
-                ? list.getSelectedItemPosition() : Math.max(0, m.option);
+        return m.rijNu();
     }
 
     @Override
@@ -71,6 +70,9 @@ final class ContextCard extends View {
         if (m.current != d)
             return super.onTouchEvent(e);
         int a = e.getActionMasked();
+        if (lastScale > 0f && veeg.volg(e, e.getX() / lastScale, e.getY() / lastScale,
+                    ViewConfiguration.get(getContext()).getScaledTouchSlop() / lastScale, m.toneelNu(), this))
+            return true;
         if (a == MotionEvent.ACTION_DOWN) {
             downX = e.getX();
             downY = e.getY();
@@ -107,28 +109,37 @@ final class ContextCard extends View {
         return true;
     }
 
-    protected void onDraw(Canvas c) {
+    /** The words of this card as they were gathered for the last new page. */
+    private String[] woorden;
+    private List<String> plakkers;
+
+    @Override
+    void beeld(Canvas c) {
         if (m.current != d || getWidth() <= 0 || getHeight() <= 0)
             return;
         float scale = Math.min(getWidth() / 630f, getHeight() / 355f), w = getWidth() / scale,
               h = getHeight() / scale;
         lastScale = scale;
         c.scale(scale, scale);
+        if (delen.nieuw)
+            hits.clear();
+        else if (woorden != null) {
+            teken(c, w, h, woorden[0], woorden[1], woorden[2], woorden[3], woorden[4], plakkers);
+            return;
+        }
+        woorden = null;
         ListView list = d.getListView();
         int n = activeRow();
         lees(m.currentGame != null ? displayTitle(m.currentGame) + ", " + Systems.label(m.currentGame.system) : Nav.label(m.currentTitle));
         if (m.gameInfoMgr != null && m.gameInfoMgr.visible()) {
-            hits.clear();
             m.gameInfoMgr.drawTopCard(c, w, h);
             return;
         }
         if (m.libraryMgr != null && m.libraryMgr.visible()) {
-            hits.clear();
             m.libraryMgr.drawTopCard(c, w, h, n, hits);
             return;
         }
         if (m.downloadsMgr != null && m.downloadsMgr.visible()) {
-            hits.clear();
             m.downloadsMgr.drawTopCard(c, w, h, n, hits);
             return;
         }
@@ -139,13 +150,10 @@ final class ContextCard extends View {
             if (m.versions != null && n < m.versions.size())
                 game = m.versions.get(n);
             Media.load(m, game);
-            Showcase.backdrop(c, game, w, h, false);
+            // the scenery and the binding fill the page to its edges
             Showcase.draw(c, m, game, w, h, 1, false, hits);
-            if (Motion.enabled() && Media.alpha(game) < 255)
-                postInvalidateOnAnimation();
             return;
         }
-        hits.clear();
         String title = m.currentTitle;
         String detail = parts.length < 2 ? "" : parts[1];
         String hint = "", action = parts[0].replace("＋   ", "").replace("☆   ", "").replace("★   ", "");
@@ -302,7 +310,7 @@ final class ContextCard extends View {
             heading = "";
         if (Inktdoos.open(m)) {
             heading = Inktdoos.naam();
-            detail = "Zo zien de knoppen, de rug van het schrift en Krabbel eruit.";
+            detail = "Zo zien de knoppen, de rug van het schrift en Dop eruit.";
         }
         List<String> labels = new ArrayList<>();
         String console = uitleg.isEmpty() && glyph.startsWith("sys:") && code == null && !title.startsWith("ZIP") ? glyph.substring(4) : null;
@@ -323,7 +331,9 @@ final class ContextCard extends View {
                 labels.add("check|" + eigen + (eigen == 1 ? " spel" : " spellen") + " in je map");
         }
         lees((heading.isEmpty() ? "" : heading + (heading.endsWith("?") ? " " : ". ")) + regel(detail));
-        teken(c, w, h, title, heading, regel(detail), regel(hint), glyph, labels);
+        woorden = new String[] {title, heading, regel(detail), regel(hint), glyph};
+        plakkers = labels;
+        teken(c, w, h, title, heading, woorden[2], woorden[3], glyph, labels);
     }
     /** What a screen reader says about this card. */
     private void lees(String s) {
@@ -453,18 +463,24 @@ final class ContextCard extends View {
             int oud = Papier.accent;
             Integer proef = Inktdoos.proef();
             Papier.accent = proef == null ? oud : proef;
-            Schrift.sta(c, Schrift.knipsel(Schrift.krabbel(this, begin, false), 96), cx, voet, stip, 1);
+            Schrift.dop(c, this, begin, false, cx, voet, stip);
             Papier.accent = oud;
-        } else if (glyph.startsWith("kr_"))
-            Schrift.sta(c, Schrift.knipsel(Schrift.krabbel(this, begin, true), 96), cx, voet, stip, 1);
+        } else if (glyph.equals("dop"))
+            Schrift.dop(c, this, begin, true, cx, voet, stip);
         else
             staander.teken(c, this, glyph, cx, voet, stip, 80);
         Schrift.tafel(c, vak, this, true);
-        Papier.spiraal(c, 0, 0, h, px * 8);
-        String deel = title.replace('\n', ' ').split("   ·   ", 2)[0].trim();
-        // where you are only needs a label of its own when the title below says something else
-        Showcase.drawTopBar(c, m, w, deel.equals(heading) ? null : deel, null, hits);
-
+        delen.deel(c, k -> {
+            Papier.spiraal(k, 0, 0, h, px * 8);
+            String deel = title.replace('\n', ' ').split("   ·   ", 2)[0].trim();
+            // where you are only needs a label of its own when the title below says something else
+            Showcase.drawTopBar(k, m, w, deel.equals(heading) ? null : deel, null, hits);
+        });
+        delen.deel(c, k -> papier(k, w, h, heading, detail, hint, labels));
+    }
+    /** The heading and the card with the explanation. */
+    private void papier(Canvas c, float w, float h, String heading, String detail, String hint, List<String> labels) {
+        float px = Papier.px(c);
         float x = Showcase.KANT, breed = w * .53f - x;
         float y = heading.isEmpty() ? 62 : Papier.titel(c, heading, x, 58, breed, h * .27f, 38, 21, 2, 1) + 16;
         float onder = h - 24, rand = 13, label = labels.isEmpty() ? 0 : 34;

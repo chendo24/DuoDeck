@@ -35,6 +35,7 @@ REQUIRED_ASSETS = (
     "assets/schrift-tekst.ttf",
     "assets/schrift-OFL.txt",
     "assets/prenten.txt",
+    "assets/dop.bin",
     "assets/console-icons-LICENSE.txt",
     "assets/audio/bgm.ogg",
     "assets/audio/move.wav",

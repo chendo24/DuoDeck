@@ -352,30 +352,49 @@ final class OwnedRoms {
         return tk.isEmpty() ? "" : system + "|" + tk;
     }
 
+    /** The comparison keys of one game; made again only when its file or edition is filled in later. */
+    static final class Sleutels {
+        final String file, editie, uitTitel, uitFile, uitEditie;
+        Sleutels(String system, String titel, String file, String editie) {
+            this.file = file;
+            this.editie = editie;
+            uitTitel = key(system, titel);
+            uitFile = file == null || file.isEmpty() ? "" : key(system, file);
+            uitEditie = editie == null || editie.isEmpty() ? "" : key(system, editie);
+        }
+    }
+    /** The last answer for one game, "not there" included, with everything it came from. */
+    static final class Bezit {
+        final Map<String, Entry> kaart;
+        final String file, editie;
+        final Entry entry;
+        Bezit(Map<String, Entry> kaart, String file, String editie, Entry entry) {
+            this.kaart = kaart;
+            this.file = file;
+            this.editie = editie;
+            this.entry = entry;
+        }
+    }
+
     static Entry match(Map<String, Entry> index, Game g) {
         if (index == null || index.isEmpty() || g == null
                 || g.system == null || Systems.UNKNOWN.equals(g.system))
             return null;
-        String k = key(g.system, g.title);
-        if (!k.isEmpty()) {
-            Entry e = index.get(k);
+        String file = g.file, editie = g.edition;
+        Sleutels s = g.sleutels;
+        if (s == null || !Objects.equals(s.file, file) || !Objects.equals(s.editie, editie))
+            g.sleutels = s = new Sleutels(g.system, g.title, file, editie);
+        if (!s.uitTitel.isEmpty()) {
+            Entry e = index.get(s.uitTitel);
             if (e != null)
                 return e;
         }
-        if (g.file != null && !g.file.isEmpty()) {
-            String fk = key(g.system, g.file);
-            if (!fk.isEmpty()) {
-                Entry e = index.get(fk);
-                if (e != null)
-                    return e;
-            }
+        if (!s.uitFile.isEmpty()) {
+            Entry e = index.get(s.uitFile);
+            if (e != null)
+                return e;
         }
-        if (g.edition != null && !g.edition.isEmpty()) {
-            String ek = key(g.system, g.edition);
-            if (!ek.isEmpty())
-                return index.get(ek);
-        }
-        return null;
+        return s.uitEditie.isEmpty() ? null : index.get(s.uitEditie);
     }
 
     /** Fast normalized lookup index used by the Store to highlight already-owned ROMs. */

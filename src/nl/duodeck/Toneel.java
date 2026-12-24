@@ -15,7 +15,11 @@ final class Toneel {
     private String sleutel = "";
     private long sinds, vouw, open;
     private Decor decor, oud;
-    private float extra, vaart;
+    /** Degrees the box is turned by hand. */
+    float extra;
+    /** How far the scenery sways, -1 to 1. */
+    float kijk;
+    private float vaart;
     private long laatst, gevraagd;
     private boolean vast;
     /** The view that shows this page now; it hears it when new scenery has been cut out. */
@@ -23,6 +27,10 @@ final class Toneel {
     /** Where the box ended up, for taps. */
     final RectF doos = new RectF();
 
+    /** The view this page was drawn in last. */
+    View gast() {
+        return gast;
+    }
     /** The game that stands here now. */
     Catalog.Game spel() {
         return nu;
@@ -59,6 +67,8 @@ final class Toneel {
     }
     void los() {
         vast = false;
+        // a stick can turn it round and round; it comes to rest the short way
+        extra -= Math.round(extra / 360) * 360;
         laatst = SystemClock.uptimeMillis();
     }
     /** Half a turn, to look at the back. */
@@ -87,7 +97,9 @@ final class Toneel {
             if (gast != null)
                 gast.postInvalidateOnAnimation();
         });
-        if (nieuw != null && nieuw != decor && !(decor == null && nuTijd - sinds < 800 && Decor.onzeker(nu))) {
+        if (nu != null && Main.live != null)
+            Fotos.rust(Main.live, nu, nuTijd - sinds, host);
+        if (nieuw != null && nieuw != decor && !(decor == null && nuTijd - sinds < 2200 && Decor.onzeker(nu))) {
             boolean anders = decor != null && !decor.soort.equals(nieuw.soort);
             if (anders) {
                 // the details arrived and tell another story: fold this page and open the right one
@@ -108,12 +120,13 @@ final class Toneel {
         float op = decor == null || open == 0 ? 0 : !beweeg ? 1 : Math.max(0, Math.min(1, (nuTijd - open) / (float) OPEN));
         Decor achter = op > 0 ? decor : oud;
         float stand = op > 0 ? op : 1 - dicht;
-        float hoek = hoek(nuTijd, beweeg);
-        float kijk = Math.max(-1, Math.min(1, (hoek - Doos.DRAAI) / 22f));
+        float wieg = wieg(nuTijd, beweeg), hoek = hoek(nuTijd, beweeg) + wieg;
+        // the scenery only sways by itself: a hand on the box does not touch it
+        kijk = (float) Math.sin(Math.toRadians(wieg)) * 2.67f;
+        if (achter == null || achter.h != h || achter.w < w || !achter.dicht)
+            Papier.vel(c, vak.left, vak.top, vak.right, vak.bottom);
         if (achter != null && achter.h == h)
             achter.teken(c, heel, stand, kijk, 0, false);
-        else
-            Papier.vel(c, vak.left, vak.top, vak.right, vak.bottom);
         if (beweeg && (op < 1 && decor != null || dicht < 1))
             loopt = true;
         if (nu != null) {
@@ -144,7 +157,7 @@ final class Toneel {
             if (op >= 1 && !vast && t > 700 && Math.abs(vaart) < .5f)
                 Motion.straks(host, 90);
             else
-                host.postInvalidateOnAnimation();
+                Motion.beeld(host);
         }
         return loopt;
     }
@@ -160,9 +173,12 @@ final class Toneel {
                 vaart = 0;
             }
         }
+        return Doos.DRAAI + extra;
+    }
+    /** Degrees the page sways when it has just been opened. */
+    private float wieg(long nuTijd, boolean beweeg) {
         long t = nuTijd - sinds;
-        float wieg = !beweeg || t > WIEG ? 0 : (float) Math.sin(t / 1150.0) * 7f * Math.min(1, (WIEG - t) / 1500f);
-        return Doos.DRAAI + wieg + extra;
+        return !beweeg || t > WIEG ? 0 : (float) Math.sin(t / 1150.0) * 7f * Math.min(1, (WIEG - t) / 1500f);
     }
     private static float veer(float t) {
         if (t >= 1)

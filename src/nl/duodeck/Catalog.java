@@ -118,6 +118,8 @@ final class Catalog {
     }
     static class Game {
         final String title, system, key;
+        /** Under which its pictures are kept; made once, asked for on every frame. */
+        String fotoSleutel;
         String author, description, licence, region, language, art, version, source, link = "", file = "";
         boolean offline, guide;
         String edition = "", searchLabel;
@@ -155,6 +157,17 @@ final class Catalog {
             } catch (Exception ignored) {
             }
         }
+        private String groep;
+        /** Console and title as the shelf groups them; worked out once, every new list asks it of every game. */
+        String groep() {
+            if (groep == null)
+                groep = system + " " + naam(Store.normalize(title), title);
+            return groep;
+        }
+        /** What was worked out about this game and is asked on every frame; each holds what it was made from. */
+        OwnedRoms.Sleutels sleutels;
+        OwnedRoms.Bezit bezit;
+        Decor.Keuze keuze;
         private String zonderTekens;
         /** Console and title without marks, to see whether two lists mean the same game. */
         String zonderTekens() {
@@ -177,6 +190,12 @@ final class Catalog {
         }
         String key() {
             return guide ? key + " [catalogus]" : key;
+        }
+        /** The same as key().equals(k), without making the text for a catalogue row. */
+        boolean isKey(String k) {
+            if (!guide)
+                return key.equals(k);
+            return k.length() == key.length() + 12 && k.startsWith(key) && k.endsWith(" [catalogus]");
         }
         String release() {
             if (version.isEmpty())
@@ -309,7 +328,7 @@ final class Catalog {
                     if (!matchesWords(hay, words))
                         continue;
                 }
-                String groupKey = g.system + " " + naam(Store.normalize(g.title), g.title) + (g.guide ? " [catalogus]" : "");
+                String groupKey = g.guide ? g.groep() + " [catalogus]" : g.groep();
                 Group row = rows.computeIfAbsent(groupKey, k -> new Group());
                 if (g.offline && !row.choices.isEmpty() && row.first().available())
                     continue;

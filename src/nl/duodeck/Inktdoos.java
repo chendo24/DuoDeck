@@ -51,7 +51,7 @@ final class Inktdoos extends View {
         LinearLayout kolom = new Kolom(m);
         kolom.setOrientation(LinearLayout.VERTICAL);
         kolom.setPadding(m.sheets.dp(18), m.sheets.dp(10), m.sheets.dp(18), m.sheets.dp(6));
-        TextView uitleg = m.sheets.label("Kies een potlood. De knoppen, de rug van het schrift en Krabbel krijgen die kleur.",
+        TextView uitleg = m.sheets.label("Kies een potlood. De knoppen, de rug van het schrift en Dop krijgen die kleur.",
                 Scene.body, 16, Papier.inkt);
         uitleg.setTag("inktuitleg");
         kolom.addView(uitleg, -1, -2);
@@ -331,10 +331,10 @@ final class Inktdoos extends View {
             x += straal * 2 + 14 * d;
             if (w - x > 60 * d) {
                 Papier.balk(c, new RectF(x, cy - 7 * d, w - px * 2, cy + 7 * d), .62f, Papier.accent);
-                Papier.krabbel(c, Motion.enabled() && SystemClock.uptimeMillis() / 160 % 2 == 0 ? "runa" : "runb", x + (w - px * 2 - x) * .62f, cy - 7 * d + px,
+                Dop.klein(c, Dop.REN, Dop.tik(120), x + (w - px * 2 - x) * .62f, cy - 7 * d + px,
                         Math.min(cy - 5 * d, 16 * px), false);
                 if (Motion.enabled())
-                    Motion.sier(this, 160);
+                    Motion.sier(this, 120);
             }
             Papier.accent = accent;
         }

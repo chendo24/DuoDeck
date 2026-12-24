@@ -13,7 +13,7 @@ import java.util.*;
  * Coordinates are expressed in local artwork units, with real Android child views for touch and
  * accessibility.
  */
-final class DeckView extends FrameLayout {
+final class DeckView extends FrameLayout implements Delen.Gast {
     final Main m;
     final boolean secondary;
     int mode = -1, oldW, oldH;
@@ -30,6 +30,7 @@ final class DeckView extends FrameLayout {
     ListShelf listShelf;
     final Showcase.HitMap topHits = new Showcase.HitMap();
     float topScale = 1f;
+    private final Veeg veeg = new Veeg();
     List<Catalog.Group> known;
     final Set<String> ambiguous = new HashSet<>();
     final String[] tools = {"home", "pad", "library", "liked", "download", "gear"};
@@ -67,15 +68,29 @@ final class DeckView extends FrameLayout {
         if (Motion.enabled() && dir != 0)
             pageSlideAt = SystemClock.uptimeMillis();
     }
-    private long tikOm;
+    /** When this page draws itself again, 0 = no plans. */
+    long tikOm;
     private final Runnable tik = () -> {
         tikOm = 0;
+        tik();
+    }, beeld = this::tik;
+    /** What stands on the pop-up page here, in parts that can be shown again. */
+    private final Delen delen = new Delen(this);
+    /** Something on this page asked for another picture. */
+    boolean gevraagd;
+    @Override
+    public void tik() {
+        if (m.bedekt() || m.wacht())
+            return;
+        delen.tik();
+        blad.tik();
         super.invalidate();
-    }, beeld = super::invalidate;
+    }
     /** Redraws this page only, later. The pop-up page beside it keeps its own time. */
     void straks(int ms) {
         long nu = SystemClock.uptimeMillis(), wanneer = nu + ms;
-        if (!Motion.enabled() || tikOm > nu && tikOm <= wanneer || m.bedekt())
+        gevraagd |= Motion.enabled();
+        if (!Motion.enabled() || tikOm > nu && tikOm <= wanneer || m.bedekt() || m.wacht())
             return;
         removeCallbacks(tik);
         tikOm = wanneer;
@@ -83,6 +98,11 @@ final class DeckView extends FrameLayout {
     }
     @Override
     public void invalidate() {
+        // the constructor of View calls this as well
+        if (blad != null) {
+            delen.vuil();
+            blad.vuil();
+        }
         if (m != null && m.bedekt())
             return;
         super.invalidate();
@@ -228,6 +248,16 @@ final class DeckView extends FrameLayout {
         first = page() * per();
         refresh();
     }
+    /** Title of the page that lay on the lower screen last. */
+    private String vorigBlad = "";
+    /**
+     * With two screens: a window that is really in sight lies over this one. What was here then stays as it
+     * is, so no bare paper shows while that window comes or goes.
+     */
+    private boolean toegedekt() {
+        return !secondary && m.dual() && m.current != null && m.current.isShowing()
+                && (mode != 1 || m.current.getListView() == null && (m.gameInfoMgr == null || !m.gameInfoMgr.visible()));
+    }
     void refresh() {
         if (mode < 0)
             return;
@@ -239,6 +269,10 @@ final class DeckView extends FrameLayout {
                     refresh();
                 });
             }
+            return;
+        }
+        if (toegedekt()) {
+            Remote.sync(m, mode == 1);
             return;
         }
         setBackgroundColor(Papier.papier);
@@ -367,10 +401,6 @@ final class DeckView extends FrameLayout {
                 removeAllViews();
                 ContextCard card = new ContextCard(getContext(), m);
                 addView(card, -1, -1);
-                boolean sameGameShowcase = m.currentGame != null && m.store != null
-                        && !"Kies bestand".equals(m.currentTitle) && !"Kies bron".equals(m.currentTitle);
-                if (!sameGameShowcase)
-                    Motion.enterSubtle(card, 10f);
                 if (busy != null) {
                     addView(busy, -1, -1);
                     busy.invalidate();
@@ -408,7 +438,10 @@ final class DeckView extends FrameLayout {
         if (companion) {
             Remote rem = new Remote(getContext(), m.current);
             addView(rem, -1, -1);
-            Motion.enterSubtle(rem, 12f);
+            // a switch on the same page only changes what it says; the paper itself never moves
+            if (!m.currentTitle.equals(vorigBlad) && m.currentGame == null)
+                Motion.enterSubtle(rem.getChildAt(0), 8f);
+            vorigBlad = m.currentTitle;
             if (busy != null) {
                 addView(busy, -1, -1);
                 busy.invalidate();
@@ -517,6 +550,9 @@ final class DeckView extends FrameLayout {
             return true;
         if (mode == 1 && (m.current == null || !m.current.isShowing())) {
             int a = e.getActionMasked();
+            if (topScale > 0f && veeg.volg(e, (e.getX() - getPaddingLeft()) / topScale, (e.getY() - getPaddingTop()) / topScale,
+                        ViewConfiguration.get(getContext()).getScaledTouchSlop() / topScale, m.toneelNu(), this))
+                return true;
             if (a == MotionEvent.ACTION_DOWN) {
                 downX = e.getX();
                 downY = e.getY();
@@ -562,8 +598,58 @@ final class DeckView extends FrameLayout {
         needsFrame = false;
         // Full-bleed edge-to-edge background covering cutout and gesture areas with zero letterbox bars.
         int fullW = getWidth(), fullH = getHeight();
+        boolean rand = getPaddingLeft() + getPaddingTop() + getPaddingRight() + getPaddingBottom() > 0;
+        if (m.dual() && m.current != null && m.current.isShowing()) {
+            // a page of its own lies over this paper
+            if (rand)
+                papier(c);
+            c.save();
+            c.translate(getPaddingLeft(), getPaddingTop());
+            Papier.vel(c, 0, 0, oldW, oldH);
+            c.restore();
+            return;
+        }
+        if (mode == 1) {
+            // the page fills the screen by itself, up to the camera
+            if (rand)
+                papier(c);
+            delen.begin(c);
+            try {
+                c.save();
+                c.translate(getPaddingLeft(), getPaddingTop());
+                boolean slim = oldW < oldH * 1.28f;
+                float s = Math.min(oldW / (slim ? 485f : 630f), oldH / 355f);
+                topScale = s;
+                c.scale(s, s);
+                Showcase.draw(c, m, m.game(), oldW / s, oldH / s, 1, slim, topHits);
+                c.restore();
+            } finally {
+                delen.eind();
+            }
+        } else if (mode == 0 && solo.scroll) {
+            papier(c);
+            c.save();
+            zet(c);
+            solo.draw(c);
+            c.restore();
+        } else
+            blad.beeld(c, fullW, fullH);
+        if (needsFrame && Motion.enabled() && !m.bedekt()) {
+            removeCallbacks(beeld);
+            postOnAnimation(beeld);
+        }
+    }
+    /** From screen pixels to the units of this page. */
+    void zet(Canvas c) {
+        c.translate(getPaddingLeft(), getPaddingTop());
+        c.scale(scale, scale);
+        c.clipRect(0, 0, width, height);
+    }
+    /** The bare paper up to the very edges. */
+    void papier(Canvas c) {
+        int fullW = getWidth(), fullH = getHeight();
         if (mode == 1)
-            Showcase.backdrop(c, m.game(), fullW, fullH, fullW < fullH * 1.28f);
+            Showcase.backdrop(c, fullW, fullH);
         else {
             Papier.vel(c, 0, 0, fullW, fullH);
             // the coloured edge of the folder runs on under a camera or a rounded corner
@@ -579,40 +665,6 @@ final class DeckView extends FrameLayout {
             float dock = fullH - getPaddingBottom() - (tel ? SoloGrid.DOCK : height - blad.dockT + 4) * scale;
             c.drawRect(l, dock, fullW, fullH, fill(Papier.map));
             c.drawRect(l, dock, fullW, dock + Papier.korrel, fill(Papier.rand));
-        }
-        c.save();
-        c.translate(getPaddingLeft(), getPaddingTop());
-        if (m.dual() && m.current != null && m.current.isShowing()) {
-            Papier.vel(c, 0, 0, oldW, oldH);
-            c.restore();
-            return;
-        }
-        if (mode == 1) {
-            boolean slim = oldW < oldH * 1.28f;
-            float s = Math.min(oldW / (slim ? 485f : 630f), oldH / 355f);
-            topScale = s;
-            c.scale(s, s);
-            float w = oldW / s, h = oldH / s;
-            Showcase.draw(c, m, m.game(), w, h, 1, slim, topHits);
-            // a cover that is still on its way asks for a picture itself once it is there
-            if (m.game() != null && Media.alpha(m.game()) < 255)
-                needsFrame = true;
-        } else {
-            c.scale(scale, scale);
-            c.clipRect(0, 0, width, height);
-            if (mode == 0 && solo.scroll)
-                solo.draw(c);
-            else
-                blad.teken(c);
-        }
-        c.restore();
-        if (needsFrame && Motion.enabled() && !m.bedekt()) {
-            if (mode == 1)
-                postInvalidateOnAnimation();
-            else {
-                removeCallbacks(beeld);
-                postOnAnimation(beeld);
-            }
         }
     }
     @Override

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.*;
 import android.view.*;
 import android.widget.*;
+import java.util.Arrays;
 
 /**
  * One row of the library or the download list, drawn on paper. The list around it keeps focus,
@@ -33,6 +34,30 @@ final class BiebRij extends View {
     boolean levend;
     /** Sideways scroll of the tabs, in dp. */
     float schuif, bereik;
+    /** What this row was built from; with the same it is taken again. */
+    private Object[] merk;
+    private final int versie = Papier.versie;
+    private final float korrel = Papier.korrel;
+    /** The last picture asked for another one, or started one. */
+    private boolean beweegt;
+
+    /** The row in oud when it was built from exactly this, else null. */
+    static BiebRij weer(View oud, Context ctx, Object... merk) {
+        if (!(oud instanceof BiebRij))
+            return null;
+        BiebRij v = (BiebRij) oud;
+        if (v.getContext() != ctx || v.versie != Papier.versie || v.korrel != Papier.korrel || v.eenheid != eenheid(ctx)
+                || !Arrays.equals(v.merk, merk))
+            return null;
+        // as a new row would: the chosen one starts its dashes again, a moving one goes on
+        if (v.beweegt || v.hot())
+            v.invalidate();
+        return v;
+    }
+    BiebRij merk(Object... nieuw) {
+        merk = nieuw;
+        return this;
+    }
 
     /** vast = the owner says whether the row is chosen; otherwise the list's own selection counts. */
     BiebRij(Context ctx, float hoog, boolean vast, boolean hot, String tekst) {
@@ -89,6 +114,7 @@ final class BiebRij extends View {
         c.scale(eenheid, eenheid);
         long straks = tekenaar.teken(c, getWidth() / eenheid, getHeight() / eenheid, hot());
         c.restore();
+        beweegt = straks > 0;
         if (straks > 0 && Motion.enabled())
             Motion.stap(this, straks);
     }
@@ -190,8 +216,11 @@ final class BiebRij extends View {
         float tel = rechts(c, telling, w - 6, cy - 2, 14, Papier.inkt2, Scene.bold);
         Scene.text(c, naam, x, cy - 2, 17, Math.max(40, w - 16 - tel - x), Papier.inkt, Scene.display, false);
     }
+    private static final int LETTERS = Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG | Paint.LINEAR_TEXT_FLAG;
+    /** Only measures, and only on the thread that draws the pages. */
+    private static final android.text.TextPaint meet = new android.text.TextPaint(LETTERS);
     static float breed(String tekst, float maat, Typeface font) {
-        android.text.TextPaint t = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG | Paint.LINEAR_TEXT_FLAG);
+        android.text.TextPaint t = Scene.tekent() ? meet : new android.text.TextPaint(LETTERS);
         t.setTypeface(font);
         t.setTextSize(maat);
         return t.measureText(tekst);
@@ -279,8 +308,15 @@ final class BiebRij extends View {
 
     static final int GEWOON = 0, HOOFD = 1, WEG = 2;
     /** A button under an opened row, or one of the tools above and below a list. */
-    static BiebRij actie(Context ctx, boolean vast, boolean hot, boolean toetsen, boolean kind,
+    static BiebRij actie(View oud, Context ctx, boolean vast, boolean hot, boolean toetsen, boolean kind,
             String prent, String label, String uitleg, int soort) {
+        Object[] merk = {"actie", vast, toetsen, kind, prent, label, uitleg, soort};
+        BiebRij zelfde = weer(oud, ctx, merk);
+        if (zelfde != null) {
+            if (vast)
+                zelfde.hot(hot);
+            return zelfde;
+        }
         // the one big button of a page is worth a whole finger
         float hoog = uitleg != null && !uitleg.isEmpty() ? 54 : soort == HOOFD && !kind ? 58 : 46;
         BiebRij v = new BiebRij(ctx, hoog, vast, hot, uitleg == null ? label : label + ". " + uitleg);
@@ -329,7 +365,7 @@ final class BiebRij extends View {
             }
             return 0;
         };
-        return v;
+        return v.merk(merk);
     }
     /** Where the walking cutting line is now. */
     static float fase() {

@@ -24,6 +24,8 @@ final class SoundEngine {
     static final String BGM_ASSET = "audio/bgm.ogg";
     static final int DEFAULT_BGM_VOL = 38;
     private static final int CROSSFADE_MS = 4500;
+    /** How long before a crossfade the next deck is made ready. */
+    private static final int VOORUIT_MS = 3000;
 
     private final Context app;
     private final SharedPreferences prefs;
@@ -32,6 +34,12 @@ final class SoundEngine {
     private final int[] sounds = new int[FILES.length];
     private final boolean[] ready = new boolean[FILES.length];
     private MediaPlayer bgm, bgmNext;
+    /** The next deck, prepared off the main thread, and the music it holds. */
+    private MediaPlayer klaar;
+    private String klaarUri;
+    /** A deck that is still being made is thrown away when this has changed. */
+    private int zetNr;
+    private boolean bezig;
     private int bgmDurationMs;
     private AudioManager audioManager;
     private AudioFocusRequest focusRequest;
@@ -247,11 +255,7 @@ final class SoundEngine {
                 try {
                     mp.setDataSource(app, Uri.parse(custom));
                     mp.setLooping(false);
-                    mp.setOnErrorListener((m, what, extra) -> {
-                        if (m == bgm || m == bgmNext)
-                            stopBgm();
-                        return true;
-                    });
+                    mp.setOnErrorListener(this::fout);
                     mp.prepare();
                     mp.setVolume(0f, 0f);
                     loaded = true;
@@ -275,11 +279,7 @@ final class SoundEngine {
                 try (AssetFileDescriptor afd = app.getAssets().openFd(BGM_ASSET)) {
                     mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
                     mp.setLooping(false);
-                    mp.setOnErrorListener((m, what, extra) -> {
-                        if (m == bgm || m == bgmNext)
-                            stopBgm();
-                        return true;
-                    });
+                    mp.setOnErrorListener(this::fout);
                     mp.prepare();
                     mp.setVolume(0f, 0f);
                     return mp;
@@ -295,6 +295,58 @@ final class SoundEngine {
         }
     }
 
+    private boolean fout(MediaPlayer mp, int what, int extra) {
+        if (mp == bgm || mp == bgmNext)
+            stopBgm();
+        else if (mp == klaar)
+            laatKlaarLos();
+        return true;
+    }
+
+    /** Preparing takes long enough to hold up a frame, so the next deck is made before it is needed. */
+    private void zetKlaar() {
+        if (klaar != null || bezig)
+            return;
+        bezig = true;
+        int nr = zetNr;
+        String uri = prefs.getString("bgmUri", "");
+        new Thread(() -> {
+            MediaPlayer mp = createDeck();
+            ui.post(() -> {
+                bezig = false;
+                if (nr != zetNr || released)
+                    releaseDeck(mp);
+                else {
+                    klaar = mp;
+                    klaarUri = uri;
+                }
+            });
+        }, "muziek").start();
+    }
+
+    private void laatKlaarLos() {
+        zetNr++;
+        releaseDeck(klaar);
+        klaar = null;
+    }
+
+    /** The deck that stands ready, or one made now when it is not there or holds other music. */
+    private MediaPlayer volgendDeck() {
+        MediaPlayer mp = klaar;
+        klaar = null;
+        if (mp != null && klaarUri.equals(prefs.getString("bgmUri", "")))
+            return mp;
+        releaseDeck(mp);
+        // one that is still being made comes too late
+        zetNr++;
+        return createDeck();
+    }
+
+    private final Runnable klaarzetter = () -> {
+        if (!released && foreground && bgmEnabled() && bgm != null && !crossfading)
+            zetKlaar();
+    };
+
     private int overlapMs() {
         if (bgmDurationMs < 6000)
             return 0;
@@ -303,6 +355,7 @@ final class SoundEngine {
 
     private void scheduleCrossfadeCheck() {
         ui.removeCallbacks(crossfadeWatch);
+        ui.removeCallbacks(klaarzetter);
         if (released || !foreground || !bgmEnabled() || bgm == null || crossfading)
             return;
         int overlap = overlapMs();
@@ -320,6 +373,7 @@ final class SoundEngine {
             } else {
                 long wait = Math.max(120L, rem - overlap - 180L);
                 ui.postDelayed(crossfadeWatch, wait);
+                ui.postDelayed(klaarzetter, Math.max(0L, rem - overlap - VOORUIT_MS));
             }
         } catch (Exception ignored) {
         }
@@ -351,6 +405,7 @@ final class SoundEngine {
 
     private void scheduleDelayedCrossfadeAfterSeek() {
         ui.removeCallbacks(crossfadeWatch);
+        ui.removeCallbacks(klaarzetter);
         if (released || !foreground || !bgmEnabled() || bgm == null || crossfading)
             return;
         int overlap = overlapMs();
@@ -358,12 +413,13 @@ final class SoundEngine {
             return;
         long wait = Math.max(1000L, bgmDurationMs - overlap - 180L);
         ui.postDelayed(crossfadeWatch, wait);
+        ui.postDelayed(klaarzetter, Math.max(0L, bgmDurationMs - overlap - VOORUIT_MS));
     }
 
     private void beginCrossfade(int durMs) {
         if (released || !foreground || !bgmEnabled() || bgm == null || crossfading)
             return;
-        MediaPlayer next = createDeck();
+        MediaPlayer next = volgendDeck();
         if (next == null) {
             // Fallback: enable native seamless looping without recursive crossfade scheduling
             try {
@@ -523,6 +579,8 @@ final class SoundEngine {
         fading = false;
         ui.removeCallbacks(crossfadeWatch);
         ui.removeCallbacks(crossfadeTick);
+        ui.removeCallbacks(klaarzetter);
+        laatKlaarLos();
         if (crossfading && bgmNext != null) {
             // Keep the incoming fresh track as the active deck when resuming after pause
             releaseDeck(bgm);
@@ -554,6 +612,8 @@ final class SoundEngine {
         fading = false;
         ui.removeCallbacks(crossfadeWatch);
         ui.removeCallbacks(crossfadeTick);
+        ui.removeCallbacks(klaarzetter);
+        laatKlaarLos();
         crossfading = false;
         ducked = false;
         releaseDeck(bgmNext);

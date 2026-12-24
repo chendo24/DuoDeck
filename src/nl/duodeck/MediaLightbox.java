@@ -63,28 +63,11 @@ final class MediaLightbox {
 
     /** Every picture of a game, in the order in which they lie on the table. */
     static List<String> buildGallery(Catalog.Game g) {
-        List<String> gallery = new ArrayList<>();
-        if (g == null)
-            return gallery;
-        if (g.blue != null && g.blue.details != null && !g.blue.details.screenshots.isEmpty()) {
-            for (String s : g.blue.details.screenshots)
-                if (s != null && !s.isEmpty() && !gallery.contains(s))
-                    gallery.add(s);
-        }
-        if (g.blue != null && g.blue.details != null && !g.blue.details.covers.isEmpty()) {
-            for (String c : g.blue.details.covers)
-                if (c != null && !c.isEmpty() && !gallery.contains(c))
-                    gallery.add(c);
-        }
-        if (g.picture != null && !g.picture.isEmpty()) {
-            gallery.remove(g.picture);
-            gallery.add(0, g.picture);
-        }
-        return gallery;
+        return Fotos.stapel(g);
     }
     /** How many pictures there are; a cover alone does not count as an album. */
     static int aantal(Catalog.Game g) {
-        return g == null || g.blue == null || g.blue.details == null || g.blue.details.screenshots.isEmpty() ? 0 : buildGallery(g).size();
+        return Fotos.spelfotos(g).isEmpty() ? 0 : buildGallery(g).size();
     }
     static boolean openForGame(Main m, Catalog.Game g, String startUrl) {
         if (m == null || g == null)
@@ -129,7 +112,7 @@ final class MediaLightbox {
         return null;
     }
     private static boolean hoort(Catalog.Game g, String url) {
-        BlueRoms.Details d = g.blue == null ? null : g.blue.details;
+        BlueRoms.Details d = Fotos.van(g);
         return url.equals(g.picture) || g.blue != null && url.equals(g.blue.cover)
                 || d != null && (d.covers.contains(url) || d.screenshots.contains(url));
     }
@@ -203,9 +186,12 @@ final class MediaLightbox {
         dialog.setOnDismissListener(d -> {
             if (active == this)
                 active = null;
-            if (active == null && m.second != null)
-                m.second.setAlpha(1f);
+            if (active == null)
+                m.demp(false);
             tafel.wis();
+            // whoever still holds on to this window does not hold on to its pictures
+            Arrays.fill(beelden, null);
+            Arrays.fill(mini, null);
             // the shelf lay still under the pictures
             if (Main.live == m && m.primary != null)
                 m.primary.invalidate();
@@ -227,8 +213,7 @@ final class MediaLightbox {
                 active = null;
             return;
         }
-        if (m.dual() && m.second != null)
-            m.second.setAlpha(0.22f);
+        m.demp(m.dual());
         m.melding.bij();
         Window w = dialog.getWindow();
         if (w != null) {
@@ -423,8 +408,7 @@ final class MediaLightbox {
     void dismiss() {
         if (active == this)
             active = null;
-        if (m.second != null)
-            m.second.setAlpha(1f);
+        m.demp(false);
         try {
             if (dialog.isShowing())
                 dialog.dismiss();
@@ -689,13 +673,13 @@ final class MediaLightbox {
                     // the neighbour lies ready below while the finger pulls this one away
                     int buur = Math.floorMod(index + (dragX < 0 ? 1 : -1), urls.size());
                     float deel = Math.min(1, Math.abs(dragX) / Math.max(1f, w * .6f));
-                    loopt |= polaroid(c, buur, 0, 0, 2.2f * (1 - deel), .955f + .045f * deel, nu);
-                    loopt |= polaroid(c, index, dragX, Math.abs(dragX) * .04f, dragX / w * 9f, 1, nu);
+                    loopt |= polaroid(c, buur, 0, 0, 2.2f * (1 - deel), .955f + .045f * deel);
+                    loopt |= polaroid(c, index, dragX, Math.abs(dragX) * .04f, dragX / w * 9f, 1);
                 } else if (schuift) {
-                    loopt |= polaroid(c, index, 0, 0, (kant > 0 ? 2.2f : -2.2f) * (1 - e), .955f + .045f * e, nu);
+                    loopt |= polaroid(c, index, 0, 0, (kant > 0 ? 2.2f : -2.2f) * (1 - e), .955f + .045f * e);
                     RectF f = foto(oud);
                     float ver = (w + f.width()) / 2 + dp(20), x = vanX + (-kant * ver - vanX) * e;
-                    loopt |= polaroid(c, oud, x, Math.abs(x) * .04f, x / w * 9f, 1, nu);
+                    loopt |= polaroid(c, oud, x, Math.abs(x) * .04f, x / w * 9f, 1);
                     loopt = true;
                 } else {
                     float in = oud < 0 && t < 1 ? 1 - e : 0;
@@ -703,7 +687,7 @@ final class MediaLightbox {
                         stapel(c, 1.7f);
                         stapel(c, -1.3f);
                     }
-                    loopt |= polaroid(c, index, panX, panY, in * 3f, zoom * (1 + in * .07f), nu);
+                    loopt |= polaroid(c, index, panX, panY, in * 3f, zoom * (1 + in * .07f));
                     loopt |= t < 1;
                 }
             }
@@ -761,7 +745,7 @@ final class MediaLightbox {
             c.restore();
         }
         /** One instant photo; its picture always keeps its own shape. Returns true while it still develops. */
-        private boolean polaroid(Canvas c, int i, float x, float y, float graden, float schaal, long nu) {
+        private boolean polaroid(Canvas c, int i, float x, float y, float graden, float schaal) {
             Bitmap b = zicht(i);
             RectF f = foto(i);
             float px = Papier.korrel, rand = rand();
@@ -793,10 +777,9 @@ final class MediaLightbox {
                     float voet = in.centerY() + maat * .5f;
                     shimmer(c, in);
                     c.drawRect(in.centerX() - maat * .8f, voet, in.centerX() + maat * .8f, voet + px, fill(FOTO_LIJN));
-                    Bitmap k = Papier.prent(Motion.enabled() && nu / LoadingOverlay.STAP % 2 == 0 ? "kr_runa" : "kr_runb", FOTO_PEN, Papier.accent, 0);
-                    Papier.punten(c, k, in.centerX() - maat / 2, voet - maat, in.centerX() + maat / 2, voet, null);
+                    Dop.teken(c, false, Dop.REN, Dop.tik(Dop.STAP), in.centerX(), voet, maat / 16, false, FOTO_PEN, Papier.accent);
                     if (Motion.enabled())
-                        Motion.straks(this, LoadingOverlay.STAP);
+                        Motion.straks(this, Dop.straks(Dop.STAP));
                 }
                 c.restore();
             }

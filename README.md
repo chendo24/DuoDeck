@@ -12,21 +12,31 @@
 
 De hele app is opnieuw getekend als een schrift uit de DS-tijd, met alles van 0.8.0.3 en 0.8.0.4 erin en een grote ronde reparaties.
 
-- **Uitklapboek met diepte**: het gekozen spel staat als echt doosje op een pop-uppagina met lagen papier erachter en ervoor. Sleep over het doosje en het draait mee, ook naar de achterkant.
-- **Decor voor elk spel**: genre en titel bepalen de omgeving (stad met palmen voor *San Andreas*, een kasteel, een circuit, een ruimteschip en meer), de kleuren komen van de hoes. Is het genre niet bekend, zoals bij veel eigen ROM's, dan staat het doosje in een papieren winkeltje met een markies in de kleur van zijn console. Dat gaat vanzelf, ook bij honderden ROM's.
-- **Elk scherm beweegt voor zichzelf**: er loopt geen animatie over het scharnier. Bladzijden klappen, letters rollen uit en potloodje **Krabbel** loopt binnen één scherm.
+- **Uitklapboek met diepte**: het gekozen spel staat als echt doosje op een pop-uppagina met lagen papier erachter en ervoor. Veeg met je vinger over het doosje en het draait mee, ook naar de achterkant. Of duw de rechterstick opzij. Het landschap erachter beweegt rustig door. Dat kan op Home, bij een spel, in de Bibliotheek en in Downloads.
+- **Decor voor elk spel**: ruim dertig omgevingen, van een speelhal en een circus tot een Japanse straat vol bloesem. Titel, genre en de beschrijving van de bron kiezen samen: een spel over een dolfijn staat in zee, ook als de bron het "Action" noemt. De kleuren komen van de hoes. Is er niets bekend, zoals bij veel eigen ROM's, dan staat het doosje in een papieren winkeltje met een markies in de kleur van zijn console. Dat gaat vanzelf, ook bij honderden ROM's.
+- **Elk scherm beweegt voor zichzelf**: er loopt geen animatie over het scharnier. Bladzijden klappen, letters rollen uit en viltstift **Dop** loopt binnen één scherm.
 - **Eén scherm hoort er helemaal bij**: op een liggende of vierkante handheld staat de pop-uppagina naast de plank, op een telefoon met controller erboven. Met alleen aanraken werkt alles hetzelfde.
-- **Niets dubbel**: wat boven staat, staat onder niet nog een keer. De gekozen hoes draait om en laat zien wat **A** en de favorietknop doen.
-- **Voortgang als liniaal**: bij een download loopt Krabbel over de centimeters naar de finish.
+- **Niets dubbel**: wat boven staat, staat onder niet nog een keer. De gekozen hoes blijft zichtbaar, komt iets omhoog en krijgt een strookje dat zegt wat **A** en de favorietknop doen.
+- **Consoles wisselen kun je volgen**: met `L1`/`R1` blijft de open tab op zijn plek en schuiven de andere tabs en de hoezen langs, van de kant waar je heen gaat. Een console waar je net was, staat er meteen weer. Houd `L1` of `R1` vast en hij loopt vanzelf door, tot je loslaat.
+- **Foto's van het spel zelf**: de hoes ligt vooraan, dan komen beelden van het spelen, dan pas titelschermen en menu's. Achterkant en schijf of cartridge heten ook zo. Een spel houdt overal dezelfde hoes, ook als het bestand van een andere bron komt. Heeft een bron geen foto's, dan zoekt DuoShop ze bij hetzelfde spel op BlueRoms, als die bron aanstaat. Blijf je even op een spel staan, dan komen ze ook op Home.
+- **Dop, de nieuwe mascotte**: een viltstift met zijn dop als hoed. Heeft hij even niets te doen, dan blaast hij een ballon van inkt. Hij staat ook op het app-icoon en in de meldingen.
+- **Voortgang in één regel**: een download staat als label tussen de andere labels. Inkt vult het van links naar rechts langs een liniaal, en Dop rent mee.
+- **Eigen weg, de nieuwe laadanimatie**: een potlood tekent de weg vlak voor de voeten van Dop, met trappen, een sprong en heuvels. Huizen en bomen klappen omhoog uit het papier. Op het onderscherm tekent hetzelfde potlood één voor één de consoles.
+- **Dop gaat zelf naar je keuze**: in het raster rent hij over de plank en neemt hij een touw naar een andere rij. Ben je snel, dan zet hij een sprint in.
 - **Inktkleur** kiezen onder **Instellingen › Beeld en bediening**, voor dag en nacht.
 - Alles valt stil als je animaties in Android uitzet, en de plank rust vanzelf als je even niets doet.
 - **Alles van 0.8.0.3 en 0.8.0.4 zit erin**: elke reparatie en elke keuze uit *één knop, één functie* hieronder werkt ook in het schrift. Alleen de tekening verschilt; een schakelaar is hier bijvoorbeeld een papieren schuifje.
 
 **Ook hersteld en verbeterd**
 
+- **Je begint bij het best beoordeelde spel**: ook als alle bronnen en ROM's één voor één binnenkomen, blijf je bovenaan staan tot je zelf iets kiest.
+- **Veel lichter**: wat stilstaat, wordt één keer getekend en daarna hergebruikt. Het ziet er precies zo uit als eerst.
 - **Sneller met veel ROM's**: de bibliotheek, hoezen en wachtrij rekenen niet meer bij elke tik of elk beeld alles opnieuw uit. De hoes die je het laatst opvraagt, komt als eerste.
-- **Rust voor de accu**: na 25 seconden zonder aanraking staat alles stil, behalve een lopende download. Een plank onder een open pagina tekent niet door.
+- **Rust voor de accu**: na 25 seconden zonder aanraking staat alles stil, behalve een lopende download of een laadscherm. Een plank onder een open pagina of laadscherm tekent niet door.
 - **Hoezen en foto's blijven niet meer leeg**: wat één keer niet laadt, wordt opnieuw gevraagd.
+- **Geen flits meer** bij het openen van een pagina of het omzetten van een schakelaar, licht of donker.
+- **Foto's kijken zonder fel licht**: het onderscherm wordt donker zolang de foto's openstaan.
+- **"Download gelukt!"** staat er zolang je op de pagina blijft; kom je later terug, dan staat er "Al in je ROM-map".
 - **Meldingen zijn altijd helemaal te lezen**, ook als er een pagina openstaat of als de tekst lang is.
 - **Een mislukte download raakt niet kwijt**: hij blijft in **Downloads** staan met de reden en **Probeer opnieuw**.
 - **Kleine, vierkante en liggende schermen**: ruim twintig plekken waar tekst of knoppen niet pasten zijn goed gezet.
@@ -70,7 +80,7 @@ Voor overdracht vanaf Windows pak je `dist/DuoShop-Windows.zip` uit en start je 
 | Screenshots op volledig scherm bekijken | Druk op **`X`** (Retro) / **`Y`** (Xbox) of tik op een foto (veeg of gebruik `L1`/`R1`) |
 | Favoriet schakelen vanaf het spel-detailscherm of Home | Druk op **`Y`** (Retro) / **`X`** (Xbox) of tik op het hartje |
 | TorBox koppelen of account & slots controleren | **Instellingen › TorBox** |
-| Door alle consoles bladeren | **`L1` / `R1`** in de bovenbalk of **Systemen** op de onderste balk |
+| Door alle consoles bladeren | **`L1` / `R1`**, of vasthouden om door te lopen, in de bovenbalk of **Systemen** op de onderste balk |
 | Naar vorige/volgende pagina spellen | **`L2` / `R2`** (of `‹` / `›`) direct naast het spellenraster |
 | Thema aanpassen (standaard Systeem) of Retro/Xbox-indeling kiezen | **Instellingen › Beeld en bediening** |
 | Wisselen tussen Raster en oneindige Rij | 1-tik **`[▦ | ☰]`** in de bovenbalk (of D-pad omhoog) of **Instellingen › Beeld en bediening › Weergave** |

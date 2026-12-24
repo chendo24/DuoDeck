@@ -10,9 +10,9 @@ import android.view.*;
 import android.widget.*;
 
 /**
- * Waiting pages. Krabbel runs along a ruler while consoles and school things fold up out of the paper.
- * On two screens each screen has its own little play inside its own edges: above Krabbel runs with the
- * words of what is going on, below one console after another unfolds. Everything moves in whole paper
+ * Waiting pages. Dop runs along a road that a pencil draws just before his feet, see Weg.
+ * On two screens each screen has its own little play inside its own edges: above Dop runs with the
+ * words of what is going on, below the pencil draws one console after another. Everything moves in whole paper
  * pixels at about eleven pictures a second and stands still when animations are off.
  * Kept strictly independent from `m.current` so dialog stacks and navigation state stay clean.
  */
@@ -169,6 +169,9 @@ final class LoadingOverlay {
                 } catch (Exception ignored) {
                 }
                 dialog = null;
+                // on two screens the shelves stood still underneath
+                if (isDuo)
+                    m.redrawShelves();
             }
         }
     }
@@ -182,25 +185,19 @@ final class LoadingOverlay {
     }
 
     // -------------------------------------------------------------------------
-    // The run along the ruler
+    // Pictures on the waiting pages
     // -------------------------------------------------------------------------
 
-    /** Things along the road. Everything without "sys:" in front of "!" lies on the ruler: Krabbel jumps it. */
-    private static final String[] WEG = {"sys:GB", "sys:N64", "!gum", "sys:PS1", "boeken", "sys:SNES", "!slijper",
-            "sys:GBA", "sys:DC", "inktpot", "sys:PS2", "!boeken", "sys:NES", "sys:PSP"};
-    /** Room one thing takes along the road, in scene pixels. */
-    private static final int PAS = 33;
     private static final android.util.LruCache<String, Bitmap> knipsels = new android.util.LruCache<>(48);
 
-    /** A picture cut out of paper: hard pixels with a paper edge all around. */
+    /** A console cut out of paper: hard pixels with a paper edge all around. */
     static Bitmap knipsel(String naam, int n) {
         int rand = Papier.knip;
         String id = naam + n + ' ' + rand + ' ' + Papier.accent + ' ' + Papier.inkt;
         Bitmap b = knipsels.get(id);
         if (b != null)
             return b;
-        Bitmap bron = naam.startsWith("sys:") ? Papier.consolePixels(naam.substring(4), n)
-                : Papier.prent(naam, Papier.inkt, Papier.accent, night ? Papier.zacht : 0xffffffff);
+        Bitmap bron = Papier.consolePixels(naam, n);
         if (bron == null)
             bron = Papier.prent("pad", Papier.inkt, Papier.accent, 0xffffffff);
         int w = bron.getWidth(), h = bron.getHeight(), top = h, bodem = -1;
@@ -238,127 +235,58 @@ final class LoadingOverlay {
         return b;
     }
     /** Size of one scene pixel in canvas units: whole screen pixels, and whole paper pixels when there is room. */
-    private static float cel(Canvas c, float breed, float hoog, int kolommen, int rijen) {
-        float s = Papier.schaal(c), dev = Math.min(breed * s / kolommen, hoog * s / rijen), half = Math.max(1, Papier.korrel / 2);
+    static float cel(Canvas c, float breed, float hoog, int kolommen, int rijen) {
+        float s = Papier.schaal(c), dev = Math.min(breed * s / kolommen, hoog * s / rijen), half = Math.max(1, Math.round(Papier.korrel / 2));
         return (dev >= half ? (float) Math.floor(dev / half) * half : Math.max(1, (float) Math.floor(dev))) / s;
     }
     static long klok() {
-        return Motion.enabled() ? SystemClock.uptimeMillis() : 5400;
+        // without animations: Dop at the foot of the stairs, a tree behind him
+        return Motion.enabled() ? SystemClock.uptimeMillis() : 900 * STAP;
     }
-    /** 0..1: how far a thing has folded up; just over 1 while it swings past upright. */
-    private static float klap(float t) {
-        return t <= 0 ? 0 : t >= 1 ? 1 : t < .62f ? t / .62f * 1.14f : 1.14f - (t - .62f) / .38f * .14f;
-    }
-
-    /**
-     * The run: Krabbel keeps his place while the ruler slides past below him. Fills vak from the ruler at
-     * the bottom upwards and never draws outside it.
-     */
+    /** The run along the road he makes himself. Fills vak from the foot upwards and never draws outside it. */
     static void drawLoop(Canvas c, RectF vak, long nu) {
-        float s = Papier.schaal(c), u = cel(c, vak.width(), vak.height(), 62, 43);
-        int kol = (int) (vak.width() / u), lineaal = 7;
-        long stap = nu / STAP, schuif = stap * 2;
-        float voet = Papier.stipY(vak.bottom - (lineaal + 1) * u), l = Papier.stipX(vak.left + (vak.width() - kol * u) / 2),
-              r = l + kol * u;
-        c.save();
-        c.clipRect(l, vak.top, r + u, vak.bottom);
-        // clouds pass by slower than the ruler
-        if (vak.height() > 52 * u || kol > 90)
-            for (int i = 0; i < 1 + kol / 60; i++) {
-                float ver = kol + 40, wx = ver - Math.floorMod(stap / 3 + i * 53L, (long) ver) - 20;
-                Papier.prent(c, "wolk", l + wx * u, Math.max(vak.top + 9 * u, voet - (46 + i * 13 % 17) * u), 16 * u,
-                        Papier.zacht, 0, night ? 0 : Papier.kaart);
-            }
-        // what folds up out of the paper, behind Krabbel
-        int held = Math.max(17, Math.round(kol * .34f));
-        long eerste = Math.floorDiv(schuif - 30, (long) PAS), laatste = Math.floorDiv(schuif + kol + 30, (long) PAS);
-        float sprong = 0;
-        boolean landt = false;
-        for (long i = eerste; i <= laatste; i++) {
-            String ding = WEG[(int) Math.floorMod(i, (long) WEG.length)];
-            boolean voor = ding.startsWith("!");
-            int x = (int) (i * PAS - schuif);
-            if (voor) {
-                float d = (x - held) / 17f;
-                if (Math.abs(d) < 1)
-                    sprong = (1 - d * d) * 19;
-                else if (d <= -1 && d > -1.2f)
-                    landt = true;
-            }
-            Bitmap b = knipsel(voor ? ding.substring(1) : ding, 24);
-            int bw = b.getWidth(), bh = b.getHeight();
-            float in = klap((kol - 9 - x) / 11f), uit = klap((x - 7) / 9f), op = Math.min(in, uit);
-            int hoog = Math.round(bh * op);
-            if (hoog <= 0)
-                continue;
-            float dx = l + (x - bw / 2) * u;
-            c.drawRect(dx + 2 * u, voet - u, dx + (bw + 1) * u, voet, fill(0x40101533));
-            Papier.punten(c, b, dx, voet - hoog * u, dx + bw * u, voet, null);
-        }
-        // the ruler
-        c.drawRect(l + u, voet + u, r + u, voet + (lineaal + 1) * u, fill(Papier.schaduw));
-        c.drawRect(l, voet, r, voet + lineaal * u, fill(Papier.rand));
-        c.drawRect(l + u, voet + u, r - u, voet + (lineaal - 1) * u, fill(Papier.kaart));
-        Paint streep = fill(Papier.rand);
-        for (int x = (int) (4 - schuif % 4); x < kol - 1; x += 4)
-            if (x > 0) {
-                boolean lang = Math.floorMod(x + schuif, 20L) == 0;
-                c.drawRect(l + x * u, voet + u, l + (x + 1) * u, voet + (lang ? 4 : 2) * u, streep);
-            }
-        // Krabbel himself
-        int top = Math.round(sprong);
-        float kx = l + held * u;
-        String houding = !Motion.enabled() ? "runa" : top > 1 ? "jump" : landt ? "land" : stap % 2 == 0 ? "runa" : "runb";
-        c.drawRect(kx - 4 * u, voet - u, kx + 5 * u, voet, fill(top > 9 ? 0x30101533 : 0x60101533));
-        if (top <= 1) {
-            Paint stof = fill(Papier.zacht);
-            int k = (int) (stap % 3);
-            c.drawRect(kx - (9 + k * 2) * u, voet - (2 + k) * u, kx - (7 + k) * u, voet - (1 + k) * u + (k == 2 ? 0 : u), stof);
-            c.drawRect(kx - (13 + k) * u, voet - (3 - k) * u, kx - (12 + k) * u, voet - (2 - k) * u, stof);
-        }
-        Papier.krabbel(c, houding, kx, voet - top * u, 16 * u, false);
-        c.restore();
+        Weg.teken(c, vak, nu / STAP);
     }
 
     /**
-     * One thing after another folds up out of the page, stands for a moment and folds away again. For the
-     * second screen, so it does not repeat what the first one shows.
+     * The pencil draws a line, a console folds up out of it, stands for a moment and folds away again, and
+     * the rubber wipes the line for the next one. For the second screen, so it does not repeat the first.
      */
     static void drawPopup(Canvas c, RectF vak, long nu) {
-        final int beurt = 1530;
-        float u = cel(c, vak.width(), vak.height(), 44, 36);
-        long t = nu / STAP * STAP, n = t / beurt;
-        float voet = Papier.stipY(vak.bottom - 3 * u), cx = Papier.stipX(vak.centerX());
-        int deel = (int) (t % beurt);
-        float op = !Motion.enabled() ? 1 : deel < 360 ? klap(deel / 360f) : deel > beurt - 270 ? klap((beurt - deel) / 270f) : 1;
-        String[] rij = {"sys:GBA", "sys:PS2", "sys:N64", "sys:PSP", "sys:SNES", "sys:DS", "sys:PS1", "sys:GB", "sys:DC", "sys:NES"};
-        Bitmap b = knipsel(rij[(int) Math.floorMod(n, (long) rij.length)], 32);
+        final int beurt = 27, half = 21;
+        // the pencil sticks out on the right, so the line itself lies a little to the left
+        float u = cel(c, vak.width(), vak.height(), 56, 36);
+        long tik = nu / STAP;
+        int deel = Motion.enabled() ? (int) (tik % beurt) : 12;
+        float voet = Papier.stipY(vak.bottom - 3 * u), l = Papier.stipX(vak.centerX()) - (half + 6) * u;
+        String[] rij = {"GBA", "PS2", "N64", "PSP", "SNES", "DS", "PS1", "GB", "DC", "NES"};
+        // seven pictures to draw the line, four to wipe it, and the console in between
+        int lang = deel < 7 ? (deel + 1) * 6 : deel < 23 ? half * 2 : (beurt - 1 - deel) * half * 2 / 4;
+        float op = deel < 7 ? 0 : deel < 11 ? Weg.klap((deel - 6) / 4f) : deel < 20 ? 1 : Weg.klap((23 - deel) / 4f);
+        c.drawRect(l, voet, l + lang * u, voet + 2 * u, fill(Papier.inkt));
+        Paint licht = fill(Papier.zacht);
+        for (int x = 3; x < lang; x += 6) c.drawRect(l + x * u, voet + 3 * u, l + (x + 1) * u, voet + 5 * u, licht);
+        Bitmap b = knipsel(rij[(int) Math.floorMod(tik / beurt, (long) rij.length)], 32);
         int bw = b.getWidth(), hoog = Math.round(b.getHeight() * op);
-        // the sheet it comes out of: a fold line with a flap
-        c.drawRect(cx - 20 * u, voet + u, cx + 22 * u, voet + 3 * u, fill(Papier.schaduw));
-        c.drawRect(cx - 21 * u, voet - u, cx + 21 * u, voet + 2 * u, fill(Papier.rand));
-        c.drawRect(cx - 20 * u, voet, cx + 20 * u, voet + u, fill(Papier.kaart));
         if (hoog > 0) {
-            float l = cx - bw / 2 * u;
-            c.save();
-            c.translate(0, -u);
-            c.drawRect(l + 3 * u, voet - u, l + (bw + 2) * u, voet, fill(0x40101533));
-            Papier.punten(c, b, l, voet - hoog * u, l + bw * u, voet, null);
-            c.restore();
+            float x = l + (half - bw / 2) * u;
+            c.drawRect(x + 3 * u, voet - u, x + (bw + 2) * u, voet, fill(0x40101533));
+            Papier.punten(c, b, x, voet - hoog * u, x + bw * u, voet, null);
         }
         // little stars jump off when it stands up
-        if (deel >= 270 && deel < 810 && Motion.enabled()) {
-            int k = (deel - 270) / STAP;
-            Paint p = fill(Papier.accent);
+        if (deel >= 10 && deel < 16 && Motion.enabled()) {
+            int k = deel - 10;
             int[][] weg = {{-15, 20}, {15, 24}, {-19, 11}, {19, 13}};
             for (int i = 0; i < weg.length; i++) {
-                float sx = cx + weg[i][0] * u * (1 + k * .06f), sy = voet - (weg[i][1] + k) * u;
+                float sx = l + (half + Math.round(weg[i][0] * (1 + k * .06f))) * u, sy = voet - (weg[i][1] + k) * u;
                 int arm = k < 2 ? 1 : k < 4 ? 2 : 1;
-                p.setColor(i % 2 == 0 ? Papier.accent : Papier.GOUD);
+                Paint p = fill(i % 2 == 0 ? Papier.accent : Papier.GOUD);
                 c.drawRect(sx - arm * u, sy, sx + (arm + 1) * u, sy + u, p);
                 c.drawRect(sx, sy - arm * u, sx + u, sy + (arm + 1) * u, p);
             }
         }
+        // while the console stands there the pencil waits at the end of the line and hops along once
+        Weg.potlood(c, l + lang * u, voet - (deel == 9 || deel == 10 ? 3 : 0) * u, u, deel < 7 || deel >= 23 ? tik : -1, deel >= 23);
     }
 
     /** Words, one centred line that shrinks before it is cut off. */
@@ -370,11 +298,31 @@ final class LoadingOverlay {
         text(c, tekst, cx, cy, w <= breed ? maat : Math.max(klein, maat * breed / w), breed, kleur, letter, true);
     }
 
+    /** The still part of a waiting page; written down again when the colours or the paper pixel change. */
+    private static final class Vast {
+        private final Laag laag;
+        private int versie;
+        private float korrel;
+        Vast(String naam) {
+            laag = new Laag(naam, false);
+        }
+        void teken(Canvas c, View v, Laag.Tekenaar t) {
+            if (versie != Papier.versie || korrel != Papier.korrel) {
+                versie = Papier.versie;
+                korrel = Papier.korrel;
+                laag.vuil();
+            }
+            laag.teken(c, v.getWidth(), v.getHeight(), t);
+        }
+    }
+
     // -------------------------------------------------------------------------
     // Upper screen of a dual device
     // -------------------------------------------------------------------------
     static final class DuoTopLoaderView extends View {
         final String title, subtitle;
+        /** The words and the binding: written down once, above the run. */
+        private final Vast vast = new Vast("wachtboven");
         DuoTopLoaderView(Context ctx, String t, String s) {
             super(ctx);
             title = t == null ? "Even laden…" : t;
@@ -388,17 +336,24 @@ final class LoadingOverlay {
             if (getWidth() <= 0 || getHeight() <= 0)
                 return;
             float s = Math.min(getWidth() / 630f, getHeight() / 355f), w = getWidth() / s, h = getHeight() / s;
+            c.save();
             c.scale(s, s);
             Papier.vel(c, 0, 0, w, h);
             drawLoop(c, new RectF(Papier.px(c) * 9, h * .34f, w + 2, h * .93f), klok());
-            Papier.spiraal(c, 0, 0, h, Papier.px(c) * 8);
-            float y = Papier.titel(c, title, Showcase.KANT, 26, w * .8f, h * .24f, 40, 22, 2, 1) + 9;
-            if (Papier.etiketBreed(null, subtitle, 26) > w * .8f)
-                Papier.briefje(c, subtitle, Showcase.KANT, y, w * .8f, 16, 2);
-            else if (!subtitle.isEmpty())
-                Papier.etiket(c, null, subtitle, Showcase.KANT, y + 13, 26, Papier.kaart, Papier.inkt, w * .8f);
+            c.restore();
+            vast.teken(c, this, r -> {
+                r.save();
+                r.scale(s, s);
+                Papier.spiraal(r, 0, 0, h, Papier.px(r) * 8);
+                float y = Papier.titel(r, title, Showcase.KANT, 26, w * .8f, h * .24f, 40, 22, 2, 1) + 9;
+                if (Papier.etiketBreed(null, subtitle, 26) > w * .8f)
+                    Papier.briefje(r, subtitle, Showcase.KANT, y, w * .8f, 16, 2);
+                else if (!subtitle.isEmpty())
+                    Papier.etiket(r, null, subtitle, Showcase.KANT, y + 13, 26, Papier.kaart, Papier.inkt, w * .8f);
+                r.restore();
+            });
             if (Motion.enabled())
-                Motion.straks(this, STAP);
+                Motion.straks(this, Dop.straks(STAP));
         }
     }
 
@@ -407,6 +362,8 @@ final class LoadingOverlay {
     // -------------------------------------------------------------------------
     static final class DuoBottomLoaderView extends View {
         final String title, subtitle;
+        /** The line under the drawing: written down once. */
+        private final Vast vast = new Vast("wachtonder");
         DuoBottomLoaderView(Context ctx, String t, String s) {
             super(ctx);
             title = t == null ? "Even laden…" : t;
@@ -420,13 +377,21 @@ final class LoadingOverlay {
             if (getWidth() <= 0 || getHeight() <= 0)
                 return;
             float s = Math.min(getWidth() / 640f, getHeight() / 480f), w = getWidth() / s, h = getHeight() / s;
+            c.save();
             c.scale(s, s);
             Papier.vel(c, 0, 0, w, h);
             drawPopup(c, new RectF(w * .12f, h * .06f, w * .88f, h * .68f), klok());
-            regel(c, "DuoShop maakt alles klaar…", w / 2, h * .775f, 26, 15, w * .86f, Papier.inkt, display);
+            c.restore();
+            vast.teken(c, this, r -> {
+                r.save();
+                r.scale(s, s);
+                regel(r, "DuoShop maakt alles klaar…", w / 2, h * .775f, 26, 15, w * .86f, Papier.inkt, display);
+                r.restore();
+            });
+            c.scale(s, s);
             Papier.balk(c, new RectF(w / 2 - 150, h * .85f, w / 2 + 150, h * .85f + 14), Motion.enabled() ? -1 : .35f, Papier.accent);
             if (Motion.enabled())
-                Motion.straks(this, STAP);
+                Motion.straks(this, Dop.straks(STAP));
         }
     }
 
@@ -435,6 +400,8 @@ final class LoadingOverlay {
     // -------------------------------------------------------------------------
     static final class SoloLoaderView extends View {
         final String title, subtitle;
+        /** The words and the binding: written down once, above the run. */
+        private final Vast vast = new Vast("wachtkaart");
         SoloLoaderView(Context ctx, String t, String s) {
             super(ctx);
             title = t == null ? "Even laden…" : t;
@@ -448,6 +415,7 @@ final class LoadingOverlay {
             if (getWidth() <= 0 || getHeight() <= 0)
                 return;
             float s = getResources().getDisplayMetrics().density, w = getWidth() / s, h = getHeight() / s;
+            c.save();
             c.scale(s, s);
             float px = Papier.px(c), rug = px * 7;
             RectF blad = new RectF(0, 0, w - px * 3, h - px * 3);
@@ -461,24 +429,27 @@ final class LoadingOverlay {
             // plain paper under the ruler, so the words read easily
             c.drawRect(px + rug, h - onder - px * 2, blad.right, blad.bottom, fill(Papier.kaart));
             drawLoop(c, new RectF(px + rug, px * 4, blad.right - px, h - onder), klok());
-            Papier.spiraal(c, px, px, blad.bottom - px, rug);
-            float y = h - onder + 20;
-            regel(c, title, mid, y, 23, 13, breed, Papier.inkt, display);
-            if (!subtitle.isEmpty())
-                lines(c, subtitle, mid, y + 13 + (onder - 66) / 2, breed, onder - 60, 15, 2, Papier.inkt, body);
+            c.restore();
+            c.restore();
+            vast.teken(c, this, r -> {
+                r.save();
+                r.scale(s, s);
+                r.clipRect(px, px, blad.right - px, blad.bottom - px);
+                Papier.spiraal(r, px, px, blad.bottom - px, rug);
+                float y = h - onder + 20;
+                regel(r, title, mid, y, 23, 13, breed, Papier.inkt, display);
+                if (!subtitle.isEmpty())
+                    lines(r, subtitle, mid, y + 13 + (onder - 66) / 2, breed, onder - 60, 15, 2, Papier.inkt, body);
+                r.restore();
+            });
+            c.save();
+            c.scale(s, s);
+            c.clipRect(px, px, blad.right - px, blad.bottom - px);
             Papier.balk(c, new RectF(links, blad.bottom - px * 4 - 10, blad.right - px * 5, blad.bottom - px * 4),
                     Motion.enabled() ? -1 : .35f, Papier.accent);
             c.restore();
             if (Motion.enabled())
-                Motion.straks(this, STAP);
+                Motion.straks(this, Dop.straks(STAP));
         }
-    }
-
-    /**
-     * The run in the middle of another page (empty shelf, upper screen). Stays within 0.6 x size on both
-     * sides, .56 above and .46 below the centre, whatever the size. The caller asks for the next picture.
-     */
-    static void drawGameParade(Canvas c, float cx, float cy, float size) {
-        drawLoop(c, new RectF(cx - size * .60f, cy - size * .56f, cx + size * .60f, cy + size * .46f), klok());
     }
 }

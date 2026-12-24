@@ -59,6 +59,8 @@ final class Remote extends FrameLayout {
         final TextView title, sub, chev;
         final Schrift.Schakel pill;
         final Schrift.Merk merk;
+        /** The colours and state this row was dressed in last. */
+        int stempel = -1;
         ChoiceHolder(LinearLayout r, ChoiceGlyph g, TextView t, TextView s, Schrift.Schakel p, Schrift.Merk a, TextView c) {
             root = r;
             glyph = g;
@@ -224,11 +226,6 @@ final class Remote extends FrameLayout {
             if (Spelblad.nieuw(m)) {
                 // the page turns inside its own screen; everything on it already works
                 Spelblad.slaOm(storeBody);
-                post(() -> {
-                    animate().cancel();
-                    setAlpha(1);
-                    setTranslationY(0);
-                });
             }
             selection = new AdapterView.OnItemSelectedListener() {
                 public void onNothingSelected(AdapterView<?> v) {
@@ -313,12 +310,12 @@ final class Remote extends FrameLayout {
                     boolean hot = isEnabled(i) && i == position && buttonFocus < 0;
                     int type = getItemViewType(i);
                     if (type == 1) {
-                        View dv = Main.live.downloadsMgr.buildRowView(context, i, hot, true);
+                        View dv = Main.live.downloadsMgr.buildRowView(context, i, hot, true, convert);
                         dv.setTag(i);
                         return dv;
                     }
                     if (type == 3) {
-                        View lv = Main.live.libraryMgr.buildRowView(context, i, hot, true);
+                        View lv = Main.live.libraryMgr.buildRowView(context, i, hot, true, convert);
                         lv.setTag(i);
                         return lv;
                     }
@@ -840,7 +837,7 @@ final class Remote extends FrameLayout {
         // Library console-filter L1 / R1 cycling & L3 sort cycling directly on Duo
         if (m != null && m.libraryMgr != null && m.libraryMgr.visible()) {
             if (k == KeyEvent.KEYCODE_BUTTON_L1 || k == KeyEvent.KEYCODE_BUTTON_R1) {
-                if (e.getAction() == KeyEvent.ACTION_DOWN)
+                if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0)
                     m.libraryMgr.cycleSystem(k == KeyEvent.KEYCODE_BUTTON_L1 ? -1 : 1);
                 return true;
             }
@@ -1212,6 +1209,10 @@ final class Remote extends FrameLayout {
             if (idx < 0 || idx >= adapter.getCount())
                 continue;
             boolean hot = adapter.isEnabled(idx) && idx == position && buttonFocus < 0;
+            // a glide asks this for every row on every frame; only a row that changes is drawn again
+            if (child.getTag() instanceof ChoiceHolder
+                    && ((ChoiceHolder) child.getTag()).stempel == stempel((ChoiceHolder) child.getTag(), hot))
+                continue;
             child.setBackground(Papier.rij(hot));
             if (child.getTag() instanceof ChoiceHolder)
                 kleur((ChoiceHolder) child.getTag(), hot);
@@ -1219,10 +1220,15 @@ final class Remote extends FrameLayout {
                 DisplayChoice.kleur(child, hot);
         }
     }
+    private static int stempel(ChoiceHolder h, boolean hot) {
+        return Papier.versie * 8 + (Main.live.controls.pad ? 4 : 0) + (h.pill.getVisibility() == VISIBLE ? 2 : 0) + (hot ? 1 : 0);
+    }
     private static void kleur(ChoiceHolder h, boolean hot) {
+        h.stempel = stempel(h, hot);
         h.title.setTextColor(Papier.rijTekst(hot));
         h.sub.setTextColor(Papier.rijTekst2(hot));
-        h.chev.setVisibility(h.pill.getVisibility() == VISIBLE && !hot ? GONE : VISIBLE);
+        // a switch leads nowhere: beside it only the key that turns it
+        h.chev.setVisibility(h.pill.getVisibility() == VISIBLE && !(hot && Main.live.controls.pad) ? GONE : VISIBLE);
         if (h.chev instanceof Schrift.Pijl)
             ((Schrift.Pijl) h.chev).stand(hot);
     }

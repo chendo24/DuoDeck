@@ -10,7 +10,7 @@ import android.widget.*;
 
 /**
  * The left page beside a list on a device with one screen: where you are, what the chosen row does, and
- * Krabbel on his ruler with the picture of that row. Never shows anything the list already says.
+ * Dop on his ruler with the picture of that row. Never shows anything the list already says.
  */
 final class Zijblad extends View {
     final Main m;
@@ -18,6 +18,12 @@ final class Zijblad extends View {
     private final float d;
     private String[] uitleg = {"", ""};
     private String kop = "", tel = "", pad = "", sleutel = "";
+    private final Kruimels kruim = new Kruimels();
+    /** The note as it was laid out last, and what for. */
+    private String briefVan;
+    private float briefBreed, briefHoog, briefMaat;
+    private int briefVersie;
+    private StaticLayout brief;
 
     Zijblad(Main m, SoloPage blad) {
         super(m);
@@ -64,7 +70,7 @@ final class Zijblad extends View {
         long nu = SystemClock.uptimeMillis();
         boolean leef = Motion.enabled();
 
-        // Krabbel and the picture of the chosen row, on a ruler at the foot of the page
+        // Dop and the picture of the chosen row, on a ruler at the foot of the page
         float ly = h - (laag ? 30 : 44) * d, vak = 16 * px, k = laag ? vak * 1.5f : vak * 2;
         Papier.liniaal(c, l, ly, r - px * 2, px * 5);
         String prent = uitleg[0];
@@ -78,17 +84,17 @@ final class Zijblad extends View {
         icon(c, prent, kaart.centerX(), kaart.centerY(), prent.startsWith("sys:") ? groot * .66f : prent.startsWith("badge:") ? groot * .5f : groot * .78f, Papier.inkt);
         float kx = l + k * .55f;
         boolean bezig = m.hasActiveDownload() && "Downloads".equals(kop);
-        String pose = !leef ? "idle" : bezig ? nu / 120 % 2 == 0 ? "runa" : "runb" : nu % 3700 < 150 ? "blink" : "idle";
+        String pose = !leef ? Dop.RUST : bezig ? Dop.REN : nu % 3700 < 150 ? Dop.DICHT : Dop.RUST;
         if (kaart.left - kx > k * .4f) {
-            Papier.krabbel(c, pose, kx, ly, k, false);
+            Dop.teken(c, pose, bezig ? Dop.tik(100) : 0, kx, ly, k, false);
             if (leef && isShown())
-                Motion.stap(this, bezig ? 120 : nu % 3700 < 150 ? 150 - nu % 3700 : 3700 - nu % 3700);
+                Motion.stap(this, bezig ? 100 : nu % 3700 < 150 ? 150 - nu % 3700 : 3700 - nu % 3700);
         }
 
         // where you are
         float y = (laag ? 17 : 24) * d;
         if (!pad.isEmpty())
-            text(c, kruimels(pad, 15 * d, b), l, y, 15 * d, b, Papier.inkt2, bold, false);
+            text(c, kruim.van(pad, 15 * d, b), l, y, 15 * d, b, Papier.inkt2, bold, false);
         y = Papier.titel(c, kop, l, y + 14 * d, b, h * .3f, (laag ? 25 : smal ? 27 : 33) * d, 18 * d, 3, 1) + 11 * d;
         if (!tel.isEmpty()) {
             Papier.etiket(c, null, tel, l, y + 11 * d, 23 * d, Papier.kaart, Papier.inkt, b);
@@ -117,6 +123,17 @@ final class Zijblad extends View {
 
     /** The words for the note: smaller before a word breaks or a line drops off, and never half a line. */
     private StaticLayout notitie(String tekst, float breed, float hoog, float maat) {
+        if (!tekst.equals(briefVan) || breed != briefBreed || hoog != briefHoog || maat != briefMaat || briefVersie != Papier.versie) {
+            briefVan = tekst;
+            briefBreed = breed;
+            briefHoog = hoog;
+            briefMaat = maat;
+            briefVersie = Papier.versie;
+            brief = legNotitie(tekst, breed, hoog, maat);
+        }
+        return brief;
+    }
+    private StaticLayout legNotitie(String tekst, float breed, float hoog, float maat) {
         TextPaint t = new TextPaint(1);
         t.setTypeface(bold);
         t.setColor(Papier.inkt);
@@ -240,7 +257,7 @@ final class Zijblad extends View {
         else if (kop.equals("Bibliotheek"))
             t = "Alles wat al in je ROM-map staat.";
         else if (kop.equals("Inktkleur"))
-            t = "Kleur van de knoppen, de rug van het schrift en Krabbel.";
+            t = "Kleur van de knoppen, de rug van het schrift en Dop.";
         else if (kop.equals("Ga naar letter"))
             t = "Spring meteen naar de spellen met deze letter.";
         else if (kop.equals("Tweede scherm kiezen"))
@@ -322,17 +339,27 @@ final class Zijblad extends View {
     }
 
     /** The path you came along; the page you go back to always stays, the first ones give way. */
-    private static String kruimels(String pad, float maat, float ruim) {
-        String s = pad;
-        for (int k = pad.indexOf("  ›  "); k > 0 && Spelblad.breed(s, maat, bold) > ruim; k = pad.indexOf("  ›  ", k + 1))
-            s = "…" + pad.substring(k);
-        return s;
+    private static final class Kruimels {
+        private String van, kort;
+        private float maat, ruim;
+        String van(String pad, float m, float r) {
+            if (!pad.equals(van) || m != maat || r != ruim) {
+                van = pad;
+                maat = m;
+                ruim = r;
+                kort = pad;
+                for (int k = pad.indexOf("  ›  "); k > 0 && Spelblad.breed(kort, m, bold) > r; k = pad.indexOf("  ›  ", k + 1))
+                    kort = "…" + pad.substring(k);
+            }
+            return kort;
+        }
     }
     /** The heading above a list: a folder tab with a picture, and the path you came along. */
     static final class Kop extends View {
         final Main m;
         final SoloPage blad;
         private final float d;
+        private final Kruimels kruim = new Kruimels();
         Kop(Main m, SoloPage blad) {
             super(m);
             this.m = m;
@@ -354,9 +381,9 @@ final class Zijblad extends View {
             float tw = Math.min(max, Spelblad.breed(t[0], maat, display) + 4), r = kant + ic + 32 * d + tw;
             String pad = blad.pad();
             if (!laag)
-                text(c, kruimels(pad, 15 * d, w - kant * 2), kant, 18 * d, 15 * d, w - kant * 2, Papier.inkt2, bold, false);
+                text(c, kruim.van(pad, 15 * d, w - kant * 2), kant, 18 * d, 15 * d, w - kant * 2, Papier.inkt2, bold, false);
             else if (r + 60 * d < w - kant)
-                text(c, kruimels(pad, 15 * d, w - kant - r - 12 * d), r + 12 * d, ty + th / 2, 15 * d, w - kant - r - 12 * d, Papier.inkt2, bold, false);
+                text(c, kruim.van(pad, 15 * d, w - kant - r - 12 * d), r + 12 * d, ty + th / 2, 15 * d, w - kant - r - 12 * d, Papier.inkt2, bold, false);
             // the tab stands on the ink line
             c.save();
             c.clipRect(0, 0, w, onder);

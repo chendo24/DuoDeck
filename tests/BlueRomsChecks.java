@@ -76,6 +76,81 @@ final class BlueRomsChecks {
                 + "<hr><a href=\"" + token + "\" class=\"btn btn-lg btn-primary\">Download Now</a>"
                 + "</div></div><!-- <div class=\"panel-body\"><strong>Genre:</strong> Commented</div> --></body></html>";
     }
+    private static String plaat(String soort, int nr, String woorden) {
+        String u = "/static/game/77/imgs/" + soort + nr + ".png";
+        return "<a href=\"" + u + "\" data-fancybox=\"g\" data-caption=\"" + woorden + "\"><img src=\"" + u + "\" alt=\"" + woorden + "\"></a>";
+    }
+    private static String paneel(String kop, String... platen) {
+        return "<div class=\"panel panel-default\"><div class=\"panel-heading\"><h3>" + kop + "</h3></div><div class=\"panel-body\">"
+                + String.join("", platen) + "</div></div>";
+    }
+    /** A page as the source really writes it: the disc before the front, the title screen before the game. */
+    static String fotoPagina(String genre, String verhaal) {
+        return detailPage(genre, "Maker", "Uitgever", "8.0", "2001-01-01", GBA_FRESH_TOKEN).replace("</body>",
+                "<!-- <h3 class=\"panel-title\">Game description</h3>--><!-- " + verhaal + "-->" + paneel("How to Play", "x")
+                        + paneel("Covers", plaat("covers/cover", 1, "Media"), plaat("covers/cover", 2, "Back Cover"),
+                                plaat("covers/cover", 3, "Front Cover"), plaat("covers/cover", 4, "Manual"))
+                        + paneel("Screenshots", plaat("screenshots/screenshot", 1, "Title screen"), plaat("screenshots/screenshot", 2, "Main Menu"),
+                                plaat("screenshots/screenshot", 3, "Jumping over a shark"), plaat("screenshots/screenshot", 4, "It&#39;s a trap!"))
+                        + "</body>");
+    }
+    private void fotos() throws Exception {
+        String b = "https://www.blueroms.ws/static/game/77/imgs/";
+        String zee = "A dolphin swims through the <i>oceans</i> to find its family.";
+        BlueRoms.Details d = BlueRoms.parseDetails(fotoPagina("Action", zee));
+        t.ok(d.covers.equals(Arrays.asList(b + "covers/cover3.png", b + "covers/cover2.png", b + "covers/cover1.png")),
+                "the front of the box comes first and the booklet is no cover");
+        t.ok(d.screenshots.equals(Arrays.asList(b + "screenshots/screenshot3.png", b + "screenshots/screenshot4.png",
+                        b + "screenshots/screenshot1.png", b + "screenshots/screenshot2.png")),
+                "photos of the game itself come before its title and its menus");
+        Game leeg = new BlueRoms.Offer("Zeespel", "GBA", "", "gba/zeespel", "", "", "", 0).game();
+        leeg.blue.details = d;
+        BlueRoms.applyDetails(leeg, d);
+        t.ok(leeg.picture.equals(b + "covers/cover3.png") && Fotos.naam(leeg, b + "covers/cover2.png").equals(Fotos.ACHTER)
+                        && Fotos.naam(leeg, b + "covers/cover1.png").equals(Fotos.SPEL),
+                "a game without a cover gets its front, and every other picture is called what it is");
+        t.ok(MediaLightbox.buildGallery(leeg).equals(Arrays.asList(b + "covers/cover3.png", b + "screenshots/screenshot3.png",
+                        b + "screenshots/screenshot4.png", b + "screenshots/screenshot1.png", b + "screenshots/screenshot2.png",
+                        b + "covers/cover2.png", b + "covers/cover1.png")),
+                "the pile starts with the front, then the game, then the rest of the package");
+        t.ok("zee".equals(d.thema) && "zee".equals(Decor.soort(leeg)), "an action game about the ocean stands in the sea");
+        t.ok("".equals(BlueRoms.parseDetails(fotoPagina("Sports", zee)).thema), "a match stays a match, whatever the story says");
+        t.ok("actie".equals(Decor.soort(speel("Zomaar iets", "Action", "Nobody knows."))), "without a clue an action game keeps its own page");
+
+        t.ok(!Decor.onzeker(null) && !Fotos.komt(null) && MediaLightbox.aantal(null) == 0, "an empty shelf waits for nothing");
+
+        // a game from another source borrows the photos of the same title on the same system
+        Game elders = new Game("Zeespel (Europe)", "GBA", "HexRom");
+        elders.hexrom = new HexRom.Offer("Zeespel", "GBA", "zeespel", "", "Action");
+        elders.picture = "https://elders.example/voor.png";
+        t.ok(MediaLightbox.aantal(elders) == 0, "another source has no photos of its own");
+        Fake net = new Fake(html("<html><body>" + card("gba", "zeespel_2", "Zeespel 2", "8MiB", GBA_TOKEN)
+                        + card("gba", "zeespel", "Zeespel", "8MiB", GBA_TOKEN) + "</body></html>"), html(fotoPagina("Action", zee)));
+        BlueRoms.Details geleend = Fotos.haal(new Net(net), elders);
+        t.ok(geleend != null && net.urls.size() == 2 && net.urls.get(1).endsWith("/game/gba/zeespel"),
+                "photos are looked for under the same title, never under its sequel");
+        Fotos.bewaar(elders, geleend);
+        List<String> stapel = MediaLightbox.buildGallery(elders);
+        t.ok(stapel.get(0).equals(elders.picture) && stapel.get(1).equals(b + "screenshots/screenshot3.png")
+                        && !stapel.contains(b + "covers/cover3.png") && elders.blue == null && "zee".equals(Decor.soort(elders)),
+                "borrowed photos leave its own cover, its own download and nothing twice");
+        // the kept list came first and brought the photos in; the fresh list then has the same game anew
+        Game vers = new BlueRoms.Offer("Zeespel", "GBA", GBA_TOKEN, "gba/zeespel", "", "", "", 0).game();
+        t.ok(MediaLightbox.aantal(vers) > 0 && Main.genreOf(vers).isEmpty() && Fotos.neemOver(vers)
+                        && "Action".equals(Main.genreOf(vers)) && !Fotos.neemOver(vers),
+                "a game from a fresh list also takes over its genre and region");
+        Game ander = new BlueRoms.Offer("Zeespel", "GBA", GBA_TOKEN, "gba/zeespel_jp", "", "", "", 0).game();
+        t.ok(!Fotos.neemOver(ander), "never the facts of another release");
+        Fotos.vergeet();
+        t.ok(Library.bestMatch("GBA", "Mega Man Battle Network 3 Blue Version (USA).gba",
+                        Collections.singletonList(new Game("Mega Man Battle Network 3 White Version", "GBA", "BlueRoms"))) == null,
+                "one other word in a long title is another game with another cover");
+    }
+    private static Game speel(String titel, String genre, String verhaal) {
+        Game g = new BlueRoms.Offer(titel, "GBA", "", "gba/iets", "", "", "", 0).game();
+        g.blue.details = BlueRoms.parseDetails(fotoPagina(genre, verhaal).replace("a shark", "it"));
+        return g;
+    }
     static String landing(String magnet) {
         return "<!DOCTYPE html><html><body><div class=\"magnet-box\" data-link=\"" + b64(magnet)
                 + "\"><div class=\"magnet-actions\"><button id=\"magnet-button\">Open</button></div></div></body></html>";
@@ -192,6 +267,7 @@ final class BlueRomsChecks {
                         && rich.related.size() == 1 && "Pokémon Ruby".equals(rich.related.get(0).title)
                         && "GBA".equals(rich.related.get(0).system),
                 "rich /game/ page extracts region, languages, revision, files, emulator, covers, screenshots and related games");
+        fotos();
         t.ok(BlueRoms.screenshot("https://www.blueroms.ws/static/game/686/imgs/screenshots/screenshot1.png")
                         && !BlueRoms.screenshot("https://www.blueroms.ws/static/game/686/imgs/screenshots/../evil.png")
                         && Media.validate("https://www.blueroms.ws/static/game/686/imgs/screenshots/screenshot2.jpg") != null,
@@ -423,6 +499,17 @@ final class BlueRomsChecks {
                 String other = m.blueState();
                 states[0] = ds.startsWith("delve\nDS\nDS") && gba.startsWith("pokemon emerald version\nGBA\nGBA")
                         && other.startsWith("mario\n\n");
+                boolean verborgen = m.prefs.getBoolean("hide.GBA", false), stond = m.prefs.contains("hide.GBA");
+                m.prefs.edit().putBoolean("hide.GBA", false).commit();
+                boolean voor = m.platformVisible("GBA");
+                m.prefs.edit().putBoolean("hide.GBA", true).commit();
+                states[0] &= !m.platformVisible("GBA") && !m.visiblePlatforms().contains("GBA");
+                m.prefs.edit().putBoolean("hide.GBA", false).commit();
+                states[0] &= m.platformVisible("GBA") == voor;
+                if (stond)
+                    m.prefs.edit().putBoolean("hide.GBA", verborgen).commit();
+                else
+                    m.prefs.edit().remove("hide.GBA").commit();
                 m.net = new Net(fake);
                 List<Game> hits = m.fetch(blue, "Pokémon Emerald Version (USA, Europe)", "GBA");
                 fetched[0] = hits.size() == 1 && hits.get(0).system.equals("GBA") && hits.get(0).available()

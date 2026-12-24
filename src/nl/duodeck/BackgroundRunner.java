@@ -90,8 +90,8 @@ final class BackgroundRunner {
             if (progress > 0 || numericPhase)
                 sb.append("  ").append(progress).append(" %");
             if (totalBytes >= 100_000L && doneBytes > 0 && numericPhase) {
-                String d = Main.size(doneBytes).replaceFirst("^[\\s·]+", "");
-                String tot = Main.size(totalBytes).replaceFirst("^[\\s·]+", "");
+                String d = Main.maat(doneBytes);
+                String tot = Main.maat(totalBytes);
                 sb.append("  ·  ").append(d).append(" / ").append(tot);
             }
             String sp = Transfer.Task.formatSpeed(speedBps);
@@ -616,7 +616,7 @@ final class BackgroundRunner {
                                     DownloadQueue.partialFile(app, cur.entry.id));
                             DownloadQueue.prepend(app, cur.entry.withPaused(true, savedBytes));
                             String note = savedBytes > 0
-                                    ? cur.entry.title + ": gepauzeerd (" + Main.size(savedBytes).replaceFirst("^[\\s·]+", "") + " bewaard)"
+                                    ? cur.entry.title + ": gepauzeerd (" + Main.maat(savedBytes) + " bewaard)"
                                     : cur.entry.title + ": gepauzeerd";
                             MAIN.post(() -> {
                                 Main m = Main.live;
@@ -1297,6 +1297,8 @@ final class BackgroundRunner {
             if (m != null) {
                 if (!cur.entry.key.isEmpty())
                     m.local.add(cur.entry.key);
+                if (m.store != null)
+                    m.store.gelukt(cur.entry.key);
                 m.refreshLocal();
                 m.playSfx(SoundEngine.FAV_ON);
                 m.toast(toastMsg);
@@ -1554,7 +1556,7 @@ final class BackgroundRunner {
             String shortText = "Opgeslagen in " + folder + Main.size(saved.size)
                     + " · " + cur.methodBadge;
             Notification n = new Notification.Builder(app, Transfer.CHANNEL_DONE)
-                    .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                    .setSmallIcon(Dop.icoon(app, "dop_klaar"))
                     .setContentTitle("Download klaar ✓  ·  " + cur.entry.title)
                     .setContentText(shortText)
                     .setStyle(new Notification.BigTextStyle().bigText(shortText + "\nBestand: " + saved.name))
@@ -1580,7 +1582,7 @@ final class BackgroundRunner {
             PendingIntent view = PendingIntent.getActivity(app, DONE_BASE_ID + 99, open,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             Notification n = new Notification.Builder(app, Transfer.CHANNEL_DONE)
-                    .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                    .setSmallIcon(Dop.icoon(app, "dop_klaar"))
                     .setContentTitle("Alle " + count + " downloads voltooid ✓")
                     .setContentText("Laatste: " + lastTitle + " · klaar om te spelen!")
                     .setContentIntent(view)
@@ -1605,7 +1607,7 @@ final class BackgroundRunner {
             PendingIntent view = PendingIntent.getActivity(app, DONE_BASE_ID + 98, open,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             Notification n = new Notification.Builder(app, Transfer.CHANNEL_DONE)
-                    .setSmallIcon(android.R.drawable.stat_notify_error)
+                    .setSmallIcon(Dop.icoon(app, "dop_fout"))
                     .setContentTitle("Download mislukt  ·  " + cur.entry.title)
                     .setContentText(why)
                     .setStyle(new Notification.BigTextStyle().bigText(why))

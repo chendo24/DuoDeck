@@ -308,7 +308,6 @@ final class ScreenChecks {
     void run() {
         boolean saved = m.prefs.contains("display"), preferred = m.prefs.contains("duoDisplay");
         int display = m.prefs.getInt("display", -1), prior = m.prefs.getInt("duoDisplay", -1);
-        String last = m.prefs.getString("last", null);
         try {
             sources();
             menu();
@@ -319,7 +318,7 @@ final class ScreenChecks {
             t.runOnMainSync(() -> {
                 if (m.current != null)
                     m.current.dismiss();
-                SharedPreferences.Editor edit = m.prefs.edit().putString("last", last);
+                SharedPreferences.Editor edit = m.prefs.edit();
                 if (saved)
                     edit.putInt("display", display);
                 else

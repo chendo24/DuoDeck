@@ -95,6 +95,18 @@ public final class Checks extends Instrumentation {
                 ed.commit();
                 Transfer.recover(c);
             }
+            if (opts.getString("beeld") != null) {
+                Main m = (Main) startActivitySync(new Intent(c, Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                // slow sources may take their time here: the pictures need the full shelf
+                for (int i = 0; i < 160 && !(m.started && m.pending == 0 && !m.rows.isEmpty()); i++)
+                    SystemClock.sleep(250);
+                awaitUi(() -> m.started && m.prefs != null && m.pending == 0 && !m.rows.isEmpty(), "app ready for pictures");
+                Beeldproef b = new Beeldproef(this, m, opts.getString("beeld"), "yes".equals(opts.getString("vers")));
+                b.loop();
+                ok(b.anders.size() < 12, "pictures taken; to compare with their /vers: " + b.anders);
+                finishPassed();
+                return;
+            }
             if ("yes".equals(opts.getString("phone"))) {
                 new PhoneChecks(this).run(c);
                 finishPassed();
@@ -102,6 +114,7 @@ public final class Checks extends Instrumentation {
             }
             new StoreChecks(this).contracts(c);
             new PlatformChecks(this).unit(c);
+            new WegChecks(this).unit(c);
             new MagnetChecks(this).contracts();
             new BlueRomsChecks(this).unit(c);
             checkCatalog(c);
@@ -196,6 +209,50 @@ public final class Checks extends Instrumentation {
         ok(filter(Arrays.asList(offline), "", "NES", Collections.emptySet()).size() == 1, "system filter");
         ok(filter(Arrays.asList(offline), "", "★", Collections.singleton(one.key())).size() == 1,
                 "favorites");
+        // every genre that the sources use has a page of its own; only "Misc" and "Other" say nothing
+        for (String rij : new String[] {"Action:actie", "Adventure:avontuur", "Action · Adventure:avontuur", "Compilation:museum",
+                     "DLC · Add-on:museum", "Special edition:museum", "Educational:klas", "Gambling:casino", "Puzzle:blokken",
+                     "Racing · Driving:race", "Role-playing (RPG):kasteel", "Simulation:modelbaan", "Simulator:modelbaan", "Sports:sport",
+                     "Strategy · tactics:kaart", "Simulation Strategy:kaart", "Arcade:speelhal", "Action Arcade:speelhal", "Pinball:speelhal",
+                     "Beat \u2019em Up:arena", "Fighting:arena", "Board Game:blokken", "Card Game:blokken", "Fan-made:werkbank", "Hack:werkbank",
+                     "Homemade:werkbank", "Horror:spook", "Maze:doolhof", "Music:podium", "Rhythm:podium", "Open world:stad", "Open-world:stad",
+                     "Platformer:heuvels", "Shooter:leger", "Stealth:leger", "Anime:bloesem", "Family:kermis", "Party:kermis", "Fantasy:kasteel",
+                     "Flight:wolken", "Hack-and-slash:slagveld", "Sandbox:speeltuin", "Sci-fi:toekomst", "Survival:overleven", "Wrestling:sport",
+                     "Misc:winkel", "Other:winkel"}) {
+            Game spel = new Game("Xyzzy", "PS2", "Test");
+            int punt = rij.lastIndexOf(':');
+            spel.hexrom = new HexRom.Offer("Xyzzy", "PS2", "xyzzy", "", rij.substring(0, punt));
+            ok(Decor.soort(spel).equals(rij.substring(punt + 1)), "scenery for the genre " + rij);
+        }
+        Game later = new Game("Xyzzy", "PS2", "Test");
+        String eerst = Decor.soort(later);
+        later.hexrom = new HexRom.Offer("Xyzzy", "PS2", "xyzzy", "", "Racing");
+        ok("winkel".equals(eerst) && "race".equals(Decor.soort(later)), "scenery follows details that arrive later");
+        for (String titel : new String[] {"", "???", "The Legend of Zelda: Link's Awakening", "Pok\u00e9mon \u00c9meraude (Europe) [!]",
+                     "FINAL FANTASY VII - Disc 2 of 3", "Assassin\u2019s Creed III", "Stra\u00dfe & \u00d6l_2.0",
+                     "\u30dd\u30b1\u30c3\u30c8\u30e2\u30f3\u30b9\u30bf\u30fc \u30d4\u30ab\u30c1\u30e5\u30a6", "\u0130stanbul Kebab",
+                     "Kelvin \u212a and \u2167", "\uff26\uff15\uff11 \u00bd", "Tab\there\u00a0there", "A-Train `99 'n' more"})
+            ok(Store.normalize(titel).equals(java.text.Normalizer
+                            .normalize(titel.toLowerCase(Locale.ROOT), java.text.Normalizer.Form.NFD)
+                            .replaceAll("\\p{M}+", "").replaceAll("[^\\p{L}\\p{N}]", "")),
+                    "title folding unchanged for " + titel);
+        SharedPreferences rijPrefs = c.getSharedPreferences("deck", 0);
+        String rijWas = rijPrefs.getString("downloadQueueV2", null);
+        try {
+            rijPrefs.edit().remove("downloadQueueV2").commit();
+            DownloadQueue.add(c, DownloadQueue.Entry.fromGame(one, one.title, one.system, "memo:one", DownloadMethod.AUTO, true, ""));
+            List<DownloadQueue.Entry> gelezen = DownloadQueue.all(c);
+            gelezen.clear();
+            ok(DownloadQueue.all(c).size() == 1 && DownloadQueue.size(c) == 1,
+                    "changing a returned queue does not change the queue that is kept");
+            rijPrefs.edit().putString("downloadQueueV2", "[]").commit();
+            ok(DownloadQueue.all(c).isEmpty() && !DownloadQueue.hasUnpaused(c), "a queue written elsewhere is read again");
+        } finally {
+            if (rijWas == null)
+                rijPrefs.edit().remove("downloadQueueV2").commit();
+            else
+                rijPrefs.edit().putString("downloadQueueV2", rijWas).commit();
+        }
         for (String invalid : new String[] {"{version:2,sources:[]}",
                 "{version:1,sources:[{type:'run',name:'x'}]}",
                 "{version:1,sources:[{type:'universal',name:'x'}]}",
@@ -502,6 +559,25 @@ public final class Checks extends Instrumentation {
         ok(picked[2] == 0, "B returns to parent without confirming");
         runOnMainSync(() -> press(m, 97));
         awaitUi(() -> m.current == null, "back to shop");
+        if (!m.dual()) {
+            // the library looks for its rows while the page is already open
+            boolean[] pad = {false};
+            runOnMainSync(() -> {
+                pad[0] = m.controls.pad;
+                m.controls.pad = true;
+                Library.open(m);
+            });
+            awaitUi(() -> {
+                android.widget.ListView l = m.current == null ? null : m.current.getListView();
+                return m.libraryMgr != null && !m.libraryMgr.scanning && l != null && l.getSelectedView() != null && l.getSelectedView().isSelected();
+            }, "library shows its cursor before the first key");
+            ok(true, "library shows its cursor before the first key");
+            runOnMainSync(() -> {
+                m.current.dismiss();
+                m.controls.pad = pad[0];
+            });
+            awaitUi(() -> m.current == null, "back to shop from the library");
+        }
         setInTouchMode(true);
         runOnMainSync(m::search);
         waitForIdleSync();
@@ -511,6 +587,486 @@ public final class Checks extends Instrumentation {
             press(m, 97);
         });
         waitForIdleSync();
+    }
+    /** A key as the lower screen gets it after a touch there. */
+    void onder(Main m, int code) {
+        runOnMainSync(() -> {
+            for (int actie : new int[] {android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP}) {
+                android.view.KeyEvent e = new android.view.KeyEvent(actie, code);
+                if (m.presentation != null)
+                    m.presentation.dispatchKeyEvent(e);
+                else
+                    m.key(e);
+            }
+        });
+        waitForIdleSync();
+    }
+    /** Upper and lower exchanged: the page stands on the upper screen while the lower one holds the keys. */
+    void checkGewisseld(Main m) {
+        boolean vooraf = m.swapped;
+        int[] gekozen = {-1, 0};
+        setInTouchMode(false);
+        try {
+            runOnMainSync(() -> {
+                m.swapped = true;
+                m.primary.rebuild();
+                m.second.rebuild();
+                m.menu("Gewisseld", Arrays.asList("Eerste", "Tweede", "Derde"), i -> {
+                    gekozen[0] = i;
+                    m.confirm("Controle", "Alleen voor deze test", "Bevestigen", () -> gekozen[1]++);
+                });
+            });
+            awaitUi(() -> visibleRow(m, 0) && !(m.second.getChildAt(0) instanceof Remote),
+                    "swapped list stands on the upper screen");
+            onder(m, 20);
+            awaitUi(() -> visibleRow(m, 1), "swapped: D-pad down through the lower screen moves one row");
+            onder(m, 96);
+            awaitUi(() -> gekozen[0] == 1 && m.current != null && m.current.getListView() == null,
+                    "swapped: A through the lower screen opens the chosen row");
+            ok(gekozen[1] == 0, "swapped: one press of A opens one page and confirms nothing");
+            runOnMainSync(() -> m.current.getButton(-1).requestFocus());
+            onder(m, 21);
+            awaitUi(() -> m.current.getCurrentFocus() == m.current.getButton(-2),
+                    "swapped: D-pad left reaches Terug");
+            onder(m, 22);
+            awaitUi(() -> m.current.getCurrentFocus() == m.current.getButton(-1),
+                    "swapped: D-pad right returns to the action");
+            onder(m, 96);
+            awaitUi(() -> gekozen[1] == 1, "swapped: A presses the button with the focus");
+            ok(gekozen[0] == 1, "swapped: lists and buttons follow keys from the lower screen");
+        } finally {
+            runOnMainSync(() -> {
+                if (m.current != null)
+                    m.current.cancel();
+                m.swapped = vooraf;
+                m.primary.rebuild();
+                if (m.second != null)
+                    m.second.rebuild();
+            });
+            waitForIdleSync();
+        }
+        runOnMainSync(() -> {
+            if (m.current != null)
+                m.current.cancel();
+        });
+        awaitUi(() -> m.current == null, "back to shop after swapped screens");
+    }
+    /** One stroke of a finger over the large page, in steps; dx and dy as part of the width of the box. */
+    private void streek(Main m, Toneel t, float dx, float dy, boolean los, float[] uit) {
+        android.view.View top = Showcase.gastheer(m);
+        boolean kaart = top instanceof ContextCard;
+        float s = kaart ? ((ContextCard) top).lastScale : m.topDeck().topScale;
+        float x = t.doos.centerX() * s + (kaart ? 0 : top.getPaddingLeft()), y = t.doos.centerY() * s + (kaart ? 0 : top.getPaddingTop());
+        long nu = SystemClock.uptimeMillis();
+        for (int i = 0; i <= 6; i++) {
+            android.view.MotionEvent e = android.view.MotionEvent.obtain(nu, nu + i * 16, i == 0 ? 0 : 2,
+                    x + t.doos.width() * s * dx * i / 6, y + t.doos.width() * s * dy * i / 6, 0);
+            top.dispatchTouchEvent(e);
+            e.recycle();
+        }
+        uit[0] = t.extra;
+        if (los) {
+            android.view.MotionEvent e = android.view.MotionEvent.obtain(nu, nu + 112, 1,
+                    x + t.doos.width() * s * dx, y + t.doos.width() * s * dy, 0);
+            top.dispatchTouchEvent(e);
+            e.recycle();
+        }
+    }
+    /** The box on the upper screen follows a finger that goes over it, and such a stroke is never a tap. */
+    void checkVeeg(Main m, String waar, java.util.function.Supplier<Toneel> toneel) {
+        awaitUi(() -> toneel.get() != null && !toneel.get().doos.isEmpty() && toneel.get().leeftijd() > 700, waar + ": box stands");
+        float[] ver = {0};
+        runOnMainSync(() -> {
+            AlertDialog open = m.current;
+            Toneel t = toneel.get();
+            float vooraf = t.extra;
+            streek(m, t, 0, .7f, true, ver);
+            ok(Math.abs(ver[0] - vooraf) < .5f, waar + ": a stroke down leaves the box alone");
+            streek(m, t, .7f, 0, true, ver);
+            ok(ver[0] - vooraf > 30, waar + ": the box follows a finger to the right");
+            ok(m.current == open && MediaLightbox.active == null, waar + ": turning the box opens nothing");
+        });
+        awaitUi(() -> Math.abs(toneel.get().extra) < .5f || Math.abs(Math.abs(toneel.get().extra) - 180) < .5f,
+                waar + ": the box comes to rest on its front or its back");
+        runOnMainSync(() -> {
+            Toneel t = toneel.get();
+            float vooraf = t.extra;
+            streek(m, t, -.7f, 0, true, ver);
+            ok(ver[0] - vooraf < -30, waar + ": and back to the left");
+        });
+        waitForIdleSync();
+    }
+    void checkDoosDraaien(Main m) {
+        checkVeeg(m, "Home", () -> m.toneel);
+        Game g = new Game("Draaidoos", "GB", "Test");
+        g.link = "https://example.org/draai.gb";
+        runOnMainSync(() -> new Store(m, Store.singleGroup(g)).open());
+        awaitUi(() -> m.store.visible() && Showcase.gastheer(m) instanceof ContextCard, "game page with the box on the upper screen");
+        checkVeeg(m, "Spelpagina", () -> m.toneel);
+        runOnMainSync(() -> press(m, 97));
+        awaitUi(() -> m.current == null, "back to shop after turning the box");
+        checkStick(m);
+        checkWisselen(m);
+        checkVasthouden(m);
+        checkZonderFlits(m);
+        checkPlekInRij(m);
+        checkDop(m);
+        checkDownloadbalk(m);
+        checkStartplek(m);
+    }
+    /** While the sources come in one by one the best game stays in front; who walked on himself keeps his page. */
+    void checkStartplek(Main m) {
+        runOnMainSync(() -> {
+            Map<String, List<Game>> feeds = new LinkedHashMap<>(m.feeds);
+            List<Group> rows = m.rows;
+            String filter = m.filter, query = m.query, restore = m.restore;
+            int index = m.index, pending = m.pending, sort = m.sortMode;
+            boolean follow = m.followFirst;
+            try {
+                m.filter = "Alles";
+                m.query = m.restore = "";
+                m.sortMode = 0;
+                m.pending = 2;
+                m.followFirst = true;
+                m.feeds.clear();
+                m.feeds.put("best", Collections.emptyList());
+                m.feeds.put("rest", spellen("Rest", 40));
+                m.vulAan();
+                boolean eerst = m.index == 0 && m.game().title.equals("Rest 0");
+                m.feeds.put("best", spellen("Beste", 60));
+                m.pending = 1;
+                m.vulAan();
+                ok(eerst && m.index == 0 && m.game().title.equals("Beste 0"), "the best game stays chosen while everything loads");
+                m.feeds.put("best", Collections.emptyList());
+                m.vulAan();
+                m.pick(2, false);
+                m.feeds.put("best", spellen("Beste", 60));
+                m.pending = 0;
+                m.vulAan();
+                ok(m.index == 2 && m.game().title.equals("Beste 2"), "who walks along while it loads is not carried off to a page further on");
+                m.pick(3, false);
+                m.render();
+                ok(m.game().title.equals("Beste 3"), "an ordinary redraw keeps his own game");
+            } finally {
+                m.feeds.clear();
+                m.feeds.putAll(feeds);
+                m.filter = filter;
+                m.query = query;
+                m.restore = restore;
+                m.sortMode = sort;
+                m.pending = pending;
+                m.rows = rows;
+                m.index = index;
+                m.render();
+                m.followFirst = follow;
+            }
+        });
+    }
+    private static List<Game> spellen(String naam, int n) {
+        List<Game> uit = new ArrayList<>();
+        for (int i = 0; i < n; i++)
+            uit.add(new Game(naam + " " + i, "GBA", "Proef"));
+        return uit;
+    }
+    /** Dop really goes to the chosen game: along the ruler and over the rope, never in one jump. */
+    void checkDop(Main m) {
+        if (!Motion.enabled())
+            return;
+        boolean lijst = m.listView();
+        int plek = m.index;
+        Werkblad[] w = {null};
+        runOnMainSync(() -> {
+            m.setListView(false);
+            w[0] = m.shelf().blad;
+        });
+        awaitUi(() -> !m.shelf().listScroll() && m.rows.size() > m.shelf().cols * 2 && m.shelf().lines > 1, "two shelves for Dop");
+        runOnMainSync(() -> m.pick(0, true));
+        float[] was = {0, 0, 0, 0};
+        java.util.function.BooleanSupplier staat = () -> {
+            boolean stil = w[0].kRij == was[0] && w[0].kx == was[1];
+            was[0] = w[0].kRij;
+            was[1] = w[0].kx;
+            return stil;
+        };
+        SystemClock.sleep(300);
+        awaitUi(() -> staat.getAsBoolean() && w[0].kRij == 0, "Dop stands at the first game");
+        float van = was[1];
+        int doel = m.shelf().cols + 1;
+        runOnMainSync(() -> m.pick(doel, true));
+        int[] tussen = {0, 0};
+        long eind = SystemClock.uptimeMillis() + 6000;
+        boolean[] er = {false};
+        while (!er[0] && SystemClock.uptimeMillis() < eind) {
+            runOnMainSync(() -> {
+                was[2] = Math.max(was[2], Math.abs(w[0].kRij - was[0]));
+                if (w[0].kRij > 0 && w[0].kRij < 1)
+                    tussen[1]++;
+                else if (w[0].kRij == 0 && w[0].kx > van + 2)
+                    tussen[0]++;
+                er[0] = w[0].kRij == 1 && staat.getAsBoolean();
+                was[0] = w[0].kRij;
+                was[1] = w[0].kx;
+            });
+            SystemClock.sleep(12);
+        }
+        ok(er[0] && was[1] > van + 20, "Dop arrives at the game on the next shelf");
+        ok(tussen[0] > 0 && tussen[1] > 1 && was[2] < .8f, "he runs there and takes the rope, " + tussen[0] + " " + tussen[1] + " " + was[2]);
+        runOnMainSync(() -> {
+            m.pick(plek, true);
+            m.setListView(lijst);
+        });
+    }
+    /** The running download is a label like the ones beside it: same top, same foot, and ink as far as it is. */
+    void checkDownloadbalk(Main m) {
+        runOnMainSync(() -> {
+            android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(1200, 180, android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas c = new android.graphics.Canvas(b);
+            c.scale(3, 3);
+            // every step Dop takes, he bobs up and down
+            for (int i = 0; i < Dop.aantal(false, Dop.REN); i++) {
+                Showcase.vulling(c, m, "45 % · God of War II", 10, 25, 23, 214, .45f);
+                SystemClock.sleep(100);
+            }
+            Papier.etiket(c, null, "417,11 GB vrij", 250, 25, 23, Papier.kaart, Papier.inkt2, 120);
+            int[][] rand = {{99999, -1}, {99999, -1}};
+            for (int y = 0; y < b.getHeight(); y++)
+                for (int x = 0; x < b.getWidth(); x++)
+                    if (b.getPixel(x, y) != 0) {
+                        int[] r = rand[x < 720 ? 0 : 1];
+                        r[0] = Math.min(r[0], y);
+                        r[1] = Math.max(r[1], y);
+                    }
+            ok(rand[0][0] == rand[1][0] && rand[0][1] == rand[1][1], "the download stands in line with the labels beside it");
+            int boven = Math.round((25 - 9.5f) * 3);
+            ok(b.getPixel(3 * (10 + 90), boven) != Papier.kaart && b.getPixel(3 * (10 + 110), boven) == Papier.kaart, "its ink reaches as far as the download");
+        });
+    }
+    void checkStick(Main m) {
+        java.util.function.BooleanSupplier rust = () -> Math.abs(m.toneel.extra) < .5f || Math.abs(Math.abs(m.toneel.extra) - 180) < .5f;
+        awaitUi(() -> !m.toneel.doos.isEmpty() && m.toneel.leeftijd() > 700 && rust.getAsBoolean(), "box stands for the right stick");
+        float[] was = {0};
+        runOnMainSync(() -> {
+            was[0] = m.toneel.extra;
+            m.stick.zet(.15f);
+        });
+        SystemClock.sleep(90);
+        runOnMainSync(() -> {
+            ok(Math.abs(m.toneel.extra - was[0]) < .5f, "a stick that hangs a little does nothing");
+            m.stick.zet(1);
+        });
+        awaitUi(() -> m.toneel.extra - was[0] > 60, "the right stick gets hold of the box");
+        float[] verst = {0};
+        awaitUi(() -> {
+            verst[0] = Math.max(verst[0], Math.abs(m.toneel.kijk));
+            return m.toneel.extra - was[0] > 400;
+        }, "the right stick turns the box round and round");
+        ok(verst[0] < .34f, "the scenery sways on by itself while the box turns, " + verst[0]);
+        runOnMainSync(() -> m.stick.zet(0));
+        awaitUi(rust, "without the stick the box comes to rest on its front or its back");
+        runOnMainSync(() -> {
+            was[0] = m.toneel.extra;
+            m.stick.zet(-1);
+        });
+        awaitUi(() -> m.toneel.extra - was[0] < -40, "and to the left it turns the other way");
+        runOnMainSync(() -> {
+            MediaLightbox.open(m, Collections.singletonList("https://www.blueroms.ws/static/game/1/imgs/covers/cover1.png"), 0, "Stick", null);
+            ok(m.toneelNu() == null, "under the photos no box turns");
+            if (m.dual())
+                ok(m.second.getForeground() != null && m.second.getAlpha() == 1, "the lower screen goes dark under the photos, not white");
+            MediaLightbox.active.dismiss();
+        });
+        awaitUi(() -> MediaLightbox.active == null && (m.second == null || m.second.getForeground() == null), "after the photos the lower screen is light again");
+        runOnMainSync(() -> m.stick.zet(0));
+        awaitUi(rust, "box at rest again");
+    }
+    private void teken(DeckView v) {
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(v.getWidth(), v.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        v.draw(new android.graphics.Canvas(b));
+        b.recycle();
+    }
+    /** L1 and R1: the open tab keeps its place, the others go past it from the side of the key. */
+    /** One press is one step; held down it walks on along the consoles and stops where he lets go. */
+    void checkVasthouden(Main m) {
+        List<String> ring = m.cycleFilters();
+        if (ring.size() < 6)
+            return;
+        String vooraf = m.filter;
+        int[] van = {0};
+        runOnMainSync(() -> {
+            van[0] = Math.max(0, ring.indexOf(m.filter));
+            m.key(new android.view.KeyEvent(0, 0, android.view.KeyEvent.ACTION_DOWN, 103, 0));
+            ok(m.filter.equals(ring.get((van[0] + 1) % ring.size())) && m.houd.vast() && !m.houd.loopt(), "R1 first makes one step");
+            for (int i = 1; i < 6; i++)
+                m.key(new android.view.KeyEvent(0, 0, android.view.KeyEvent.ACTION_DOWN, 103, i));
+            ok(m.filter.equals(ring.get((van[0] + 1) % ring.size())), "the repeats of Android itself do not count");
+        });
+        awaitUi(() -> m.filter.equals(ring.get((van[0] + 4) % ring.size())), "held down R1 goes on by itself");
+        String[] hier = {""};
+        runOnMainSync(() -> {
+            m.key(new android.view.KeyEvent(0, 0, android.view.KeyEvent.ACTION_UP, 103, 0));
+            hier[0] = m.filter;
+            ok(!m.houd.vast(), "letting go stops it");
+        });
+        SystemClock.sleep(700);
+        runOnMainSync(() -> ok(m.filter.equals(hier[0]) && !m.shiftPending, "it stays at the console where he let go and fetches its list"));
+        runOnMainSync(() -> {
+            press(m, 102);
+            m.key(new android.view.KeyEvent(0, 0, android.view.KeyEvent.ACTION_DOWN, 102, 0));
+            m.audioSettings();
+        });
+        awaitUi(() -> m.current != null && m.current.isShowing() && !m.houd.vast(), "a page that opens stops it as well");
+        runOnMainSync(() -> {
+            m.key(new android.view.KeyEvent(0, 0, android.view.KeyEvent.ACTION_UP, 102, 0));
+            m.current.cancel();
+            while (m.current != null && m.current.isShowing())
+                m.current.cancel();
+            m.changeFilter(vooraf);
+        });
+        awaitUi(() -> m.current == null && m.filter.equals(vooraf), "back at the first console");
+    }
+    void checkWisselen(Main m) {
+        String vooraf = m.filter;
+        Werkblad b = m.shelf().blad;
+        runOnMainSync(() -> teken(m.shelf()));
+        float[] plek = {b.tab.left, b.tab.width()};
+        if (m.cycleFilters().size() < 3 || b.tabs.size() < 2) {
+            ok(true, "too few consoles to go along");
+            return;
+        }
+        runOnMainSync(() -> {
+            boolean links = false, rechts = false;
+            for (android.graphics.RectF r : b.tabVak) {
+                links |= r.centerX() < b.tab.left;
+                rechts |= r.centerX() > b.tab.right;
+            }
+            ok(links && rechts, "tabs on both sides show where L1 and R1 lead");
+            press(m, 103);
+            ok(!m.filter.equals(vooraf), "R1 goes to the next console");
+            ok(!Motion.enabled() || b.schuif > 0, "after R1 everything comes from the right");
+            teken(m.shelf());
+            ok(Math.abs(b.tab.left - plek[0]) < 1 && Math.abs(b.tab.width() - plek[1]) < 1, "the open tab stays where it is");
+        });
+        awaitUi(() -> {
+            teken(m.shelf());
+            return b.schuif == 0;
+        }, "the tabs come to rest");
+        runOnMainSync(() -> {
+            press(m, 102);
+            ok(m.filter.equals(vooraf), "L1 goes back");
+            ok(!Motion.enabled() || b.schuif < 0, "after L1 everything comes from the left");
+        });
+        awaitUi(() -> {
+            teken(m.shelf());
+            return b.schuif == 0;
+        }, "and rests again");
+        SystemClock.sleep(400);
+        awaitUi(() -> !m.shiftPending && m.pending == 0, "the shelf is complete");
+        if (m.feeds.isEmpty() || m.rows.isEmpty())
+            return;
+        List<String> stond = new ArrayList<>();
+        runOnMainSync(() -> {
+            for (Group g : m.rows) stond.add(g.first().key());
+            press(m, 103);
+        });
+        awaitUi(() -> !m.shiftPending && m.pending == 0, "the next console is complete");
+        runOnMainSync(() -> {
+            press(m, 102);
+            List<String> staat = new ArrayList<>();
+            for (Group g : m.rows) staat.add(g.first().key());
+            ok(!m.shiftPending && m.pending == 0 && staat.equals(stond), "a console that was just here stands ready at once, in the same order");
+        });
+    }
+    /** A page takes the place of another without a moment of bare paper on either screen. */
+    /** With a controller the list view stays where he scrolled it when it is laid out again. */
+    void checkPlekInRij(Main m) {
+        boolean was = m.listView();
+        List<Group> rijen = m.rows;
+        int stond = m.index;
+        List<Game> veel = new ArrayList<>();
+        for (int i = 0; i < 60; i++)
+            veel.add(new Game("Rij " + i, "GB", "Test"));
+        runOnMainSync(() -> {
+            m.rows = Catalog.filter(Collections.singletonList(veel), "", "Alles", Collections.emptySet());
+            m.index = 0;
+            m.setListView(true);
+            m.shelf().refresh();
+        });
+        ListShelf[] l = {null};
+        awaitUi(() -> {
+            l[0] = m.shelf().listShelf;
+            return l[0] != null && l[0].isAttachedToWindow() && l[0].getChildCount() > 2 && !l[0].isLayoutRequested();
+        }, "list view");
+        setInTouchMode(false);
+        awaitUi(() -> !l[0].isInTouchMode(), "controller in use");
+        runOnMainSync(() -> l[0].setSelectionFromTop(40, 0));
+        awaitUi(() -> l[0].getFirstVisiblePosition() >= 38 && !l[0].isLayoutRequested(), "list further down");
+        int[] plek = {0, 0};
+        runOnMainSync(() -> {
+            for (int i = 0; i < 8; i++)
+                l[0].scrollListBy(-l[0].getHeight() / 2);
+            plek[0] = l[0].getFirstVisiblePosition();
+            plek[1] = l[0].getChildAt(0).getTop();
+            l[0].requestLayout();
+        });
+        awaitUi(() -> !l[0].isLayoutRequested(), "laid out again");
+        runOnMainSync(() -> {
+            ok(plek[0] < 30 && l[0].getFirstVisiblePosition() == plek[0] && l[0].getChildAt(0).getTop() == plek[1],
+                    "a new layout leaves the list where he scrolled it, also with a controller");
+            m.setListView(was);
+            m.rows = rijen;
+            m.index = Math.max(0, Math.min(stond, rijen.size() - 1));
+            m.shelf().refresh();
+        });
+    }
+    void checkZonderFlits(Main m) {
+        runOnMainSync(() -> {
+            String doos = "https://www.blueroms.ws/static/game/77/imgs/covers/cover1.png";
+            Group dubbel = new Group();
+            dubbel.choices.add(new BlueRoms.Offer("Hoesspel", "DS", "", "ds/hoesspel", doos, "", "", 0).game());
+            Game elders = new ConsoleRoms.Offer("Hoesspel", "DS", "nintendo-ds", "hoesspel",
+                    "https://www.consoleroms.com/img/reclame.jpg").game();
+            dubbel.choices.add(elders);
+            Store winkel = new Store(m, dubbel);
+            ok(winkel.selected == elders && winkel.edition.picture.equals(doos) && Fotos.stapel(winkel.edition).get(0).equals(doos),
+                    "a game keeps the cover of the shelf, also when its file comes from another source");
+        });
+        AlertDialog[] was = {null};
+        boolean geluid = m.sound != null && m.sound.sfxEnabled();
+        if (m.sound == null)
+            return;
+        runOnMainSync(() -> {
+            m.appearance();
+            m.audioSettings();
+        });
+        awaitUi(() -> "Geluid en muziek".equals(m.currentTitle) && m.current.isShowing(), "sound page");
+        SystemClock.sleep(400);
+        runOnMainSync(() -> {
+            was[0] = m.current;
+            press(m, 96);
+            ok(m.sound.sfxEnabled() != geluid && m.current != was[0], "A switches the sound");
+            ok(was[0].isShowing(), "the page that was here stays until the new one is on the glass");
+            if (m.dual())
+                for (DeckView v : new DeckView[] {m.primary, m.second}) {
+                    android.view.View kind = v.getChildAt(0);
+                    ok(v.getAlpha() == 1 && (kind == null || kind.getAlpha() == 1), "no page starts see-through");
+                }
+        });
+        awaitUi(() -> !was[0].isShowing() && m.current.isShowing(), "then the old page goes");
+        runOnMainSync(() -> {
+            press(m, 96);
+            ok(m.sound.sfxEnabled() == geluid, "the sound is as it was");
+        });
+        SystemClock.sleep(400);
+        runOnMainSync(() -> press(m, 97));
+        awaitUi(() -> "Beeld en bediening".equals(m.currentTitle) && m.current.isShowing(), "B leads to the page before");
+        SystemClock.sleep(400);
+        runOnMainSync(() -> press(m, 97));
+        SystemClock.sleep(400);
+        runOnMainSync(() -> {
+            while (m.current != null && m.current.isShowing())
+                press(m, 97);
+        });
+        awaitUi(() -> m.current == null, "shop after the sound page");
     }
     void checkWelcome(Main m) {
         runOnMainSync(m::welcome);
@@ -541,7 +1097,7 @@ public final class Checks extends Instrumentation {
         runOnMainSync(() -> {
             List<Group> old = m.rows;
             int index = m.index, oldPending = m.pending;
-            String saved = m.prefs.getString("last", null), oldNotice = m.notice, oldQuery = m.query;
+            String oldNotice = m.notice, oldQuery = m.query;
             Map<String, String> oldErrors = new LinkedHashMap<>(m.errors);
             m.pending = 0;
             m.notice = "";
@@ -738,6 +1294,13 @@ public final class Checks extends Instrumentation {
                 m.setListView(false);
                 m.ui.removeCallbacks(m.shiftReload);
                 m.shiftPending = false;
+                m.blueLoadingMore = false;
+                m.filter = "Alles";
+                m.blueLoaded = m.blueState();
+                boolean winkelMeer = m.canLoadMoreBlue();
+                m.filter = "★";
+                ok(winkelMeer && m.blueLoaded.equals(m.blueState()) && !m.canLoadMoreBlue(),
+                        "favourites never offer a next page of the shop");
                 m.blueHasMore = false;
                 m.blueLoadingMore = false;
                 m.browser.close();
@@ -953,6 +1516,15 @@ public final class Checks extends Instrumentation {
                     Store freshStore = new Store(m, Store.singleGroup(zelda3ds));
                     ok(freshStore.downloadSubtitle().contains("Via BlueRoms"),
                             "Download button clearly shows active source (Via BlueRoms)");
+                    Game naamloos = new Game("Onbekend spel", "3DS", "BlueRoms");
+                    boolean niet = m.ownedFile(naamloos) == null;
+                    m.owned = Collections.singletonMap(zk, new OwnedRoms.Entry("3DS", "oot.3ds", "SD", 1L));
+                    boolean nogNiet = m.ownedFile(naamloos) == null && m.isOwned(zelda3ds);
+                    naamloos.file = "Legend of Zelda, The - Ocarina of Time 3D (USA).3ds";
+                    boolean wel = m.ownedFile(naamloos) != null;
+                    m.owned = Collections.emptyMap();
+                    ok(niet && nogNiet && wel && m.ownedFile(naamloos) == null && !m.isOwned(zelda3ds),
+                            "the owned answer follows a new scan and a file name filled in later");
                 } finally {
                     m.owned = prevOwned;
                 }
@@ -1145,7 +1717,12 @@ public final class Checks extends Instrumentation {
                                 && (m.current == null || !m.current.isShowing())
                                 && (!m.dual() || m.second.findViewWithTag("busyOverlay") instanceof LoadingOverlay.DuoBottomLoaderView),
                         "LoadingOverlay displays synchronized Duo combo (and survives second.refresh()) without modifying m.current");
+                m.shelf().tikOm = 0;
+                m.shelf().straks(5000);
+                ok(m.shelf().tikOm == 0 || !m.dual(), "the shelf stands still under the waiting pages of two screens");
                 lh.dismiss();
+                m.shelf().straks(5000);
+                ok(m.shelf().tikOm > 0 || !Motion.enabled(), "and moves on when they are gone");
                 ok(m.busyDialog == null && (!m.dual() || m.second.findViewWithTag("busyOverlay") == null),
                         "LoadingOverlay dismisses cleanly on both screens");
                 // Regression #6: L1 / R1 cycles logically through all visible consoles without shrinking!
@@ -1199,7 +1776,6 @@ public final class Checks extends Instrumentation {
                 m.errors.clear();
                 m.errors.putAll(oldErrors);
                 m.focus = -1;
-                m.prefs.edit().putString("last", saved).apply();
                 m.primary.refresh();
                 if (m.dual())
                     m.second.refresh();
@@ -1216,6 +1792,14 @@ public final class Checks extends Instrumentation {
                 m.downloads();
             });
             awaitUi(() -> m.downloadsMgr != null && m.downloadsMgr.visible(), "Downloads opens cleanly with history");
+            if (m.dual()) {
+                runOnMainSync(() -> {
+                    m.option = 0;
+                    while (m.option < m.downloadsMgr.rows.size() - 1 && m.downloadsMgr.toneel(m.option) == null) m.option++;
+                    m.invalidateTop(false);
+                });
+                checkVeeg(m, "Downloads", () -> m.downloadsMgr.toneel(m.option));
+            }
             runOnMainSync(() -> {
                 int clearIdx = -1;
                 for (int ri = 0; ri < m.downloadsMgr.rows.size(); ri++)
@@ -1257,6 +1841,14 @@ public final class Checks extends Instrumentation {
             });
             awaitUi(() -> m.libraryMgr != null && m.libraryMgr.visible() && "Bibliotheek".equals(m.currentTitle),
                     "Dock tab 2 opens Bibliotheek screen");
+            if (m.dual()) {
+                runOnMainSync(() -> {
+                    m.option = 0;
+                    while (m.libraryMgr.toneel(m.option) == null) m.option++;
+                    m.invalidateTop(false);
+                });
+                checkVeeg(m, "Bibliotheek", () -> m.libraryMgr.toneel(m.option));
+            }
             runOnMainSync(() -> {
                 int itemRow = -1;
                 for (int li = 0; li < m.libraryMgr.rows.size(); li++)
@@ -1728,8 +2320,11 @@ public final class Checks extends Instrumentation {
             new ScreenChecks(this, m).run();
             new StoreChecks(this).navigation(m);
             checkDialogFocus(m);
-            if ("yes".equals(opts.getString("dual")))
+            if ("yes".equals(opts.getString("dual"))) {
                 checkWelcome(m);
+                checkGewisseld(m);
+                checkDoosDraaien(m);
+            }
             Game g = new Game("Flow", "GB", "Test");
             g.link = "https://example.org/test.gb";
             runOnMainSync(() -> {

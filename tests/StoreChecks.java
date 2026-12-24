@@ -36,7 +36,32 @@ final class StoreChecks {
         row.choices.add(g);
         return row;
     }
+    /** Colours measured by the loader, and fades that are over. */
+    private void beelden() throws Exception {
+        android.graphics.Bitmap rood = vlak(0xffc03020), blauw = vlak(0xff2050c0);
+        Game g = new Game("Kleurproef " + System.nanoTime(), "GBA", "Toets");
+        Thread lader = new Thread(() -> Kleuren.meetVast(g, rood));
+        lader.start();
+        lader.join();
+        Kleuren hier = Kleuren.meet(rood, Scene.systemColor(g.system)), daar = Kleuren.van(g);
+        t.ok(daar.basis == hier.basis && daar.tweede == hier.tweede && daar.fel == hier.fel,
+                "a cover measured by the loader gives the same colours as on the main thread");
+        Kleuren.meetVast(g, blauw);
+        t.ok(Kleuren.van(g) == daar && !rood.isRecycled(), "the first measurement of a cover stays");
+        String k = "toets_" + System.nanoTime();
+        Media.recordLoaded(k, rood);
+        t.ok(!Motion.enabled() || Media.alphaForKey(k) < 255, "a picture that just came in still fades");
+        Thread.sleep(Media.FADE_MS + 50);
+        t.ok(Media.alphaForKey(k) == 255 && !Media.loadedAt.containsKey(k), "a finished fade is forgotten");
+        Media.images.remove(k);
+    }
+    private static android.graphics.Bitmap vlak(int kleur) {
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(60, 80, android.graphics.Bitmap.Config.ARGB_8888);
+        b.eraseColor(kleur);
+        return b;
+    }
     void contracts(Context c) throws Exception {
+        beelden();
         t.ok(Guide.all.size() == 85 && Systems.entries.size() >= 115, "system and DAT catalogues loaded");
         t.ok("nds".equals(Systems.folder("DS")) && "n3ds".equals(Systems.folder("3DS"))
                         && "psx".equals(Systems.folder("PS1")) && "megadrive".equals(Systems.folder("MD"))
@@ -454,8 +479,9 @@ final class StoreChecks {
             t.awaitUi(()
                               -> m.job == null && prefs.contains("local:" + g.key()),
                     "one tap NZB to extracted SAF");
-            t.ok(m.store.visible() && m.store.button().equals("Opgeslagen"),
-                    "same detail page from Download to saved status");
+            t.ok(m.store.visible() && m.store.button().equals("Download gelukt!")
+                            && Spelblad.stand(m).kop.equals("Download gelukt!"),
+                    "same detail page goes from Download to Download gelukt!");
             t.ok(news.urls.size() == 8 && news.urls.get(1).startsWith(NEWS + "?t=get&id=demo001")
                             && news.urls.get(3).endsWith("usenet/createusenetdownload")
                             && news.forms.get(3).contains(NZB) && !news.forms.get(3).contains(PASS)
@@ -488,6 +514,23 @@ final class StoreChecks {
             prefs.edit().putString("map.Hoofdmap", tree.toString()).commit();
             back(m);
             t.awaitUi(() -> m.current == null, "back after completed job");
+            t.runOnMainSync(() -> new Store(m, group(g)).open());
+            t.awaitUi(() -> m.store.visible(), "opened again after the download");
+            t.ok(m.store.button().equals("Opgeslagen") && Spelblad.stand(m).kop.equals("Al in je ROM-map"),
+                    "leaving the page and coming back says that the game is in the ROM folder");
+            t.runOnMainSync(() -> {
+                m.store.gelukt("iets anders");
+                boolean ander = m.store.gelukt;
+                m.store.gelukt(g.key());
+                t.ok(!ander && m.store.gelukt, "only the download of this very game is good news here");
+                m.store.infoDetails();
+            });
+            t.awaitUi(() -> !m.store.visible(), "game information over the page");
+            back(m);
+            t.awaitUi(() -> m.store.visible(), "back on the page of the game");
+            t.ok(Spelblad.stand(m).kop.equals("Al in je ROM-map"), "the good news is over after a look at another page");
+            back(m);
+            t.awaitUi(() -> m.current == null, "back after a second look");
             Main.Job check = m.new Job(g);
             check.automatic = true;
             check.ready = new Box.State(new JSONObject(state));

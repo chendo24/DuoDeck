@@ -71,11 +71,12 @@ final class BlueRoms {
             m.toast(message(e));
         }
     }
+    private static final Pattern HAAKJES = Pattern.compile("\\([^()]*\\)|\\[[^\\[\\]]*\\]");
     /** Search terms are accent-folded words. Punctuation and region tags only dilute BlueRoms' search. */
     static String query(String raw) {
         if (raw == null)
             return "";
-        String terms = searchText(raw.replaceAll("\\([^()]*\\)|\\[[^\\[\\]]*\\]", " "));
+        String terms = searchText(HAAKJES.matcher(raw).replaceAll(" "));
         return terms.length() <= 80 ? terms : terms.substring(0, 80).trim();
     }
     static boolean supported(String system) {
@@ -103,6 +104,10 @@ final class BlueRoms {
         final long bytes;
         final List<String> files, covers, screenshots;
         final List<Offer> related;
+        /** What the pictures of the package show, by address. */
+        final Map<String, String> soort = new HashMap<>();
+        /** The scenery that fits what the source writes about the game; empty when that says too little. */
+        String thema = "";
         Details(String genre, String developer, String publisher, String score, String date, String download) {
             this(genre, developer, publisher, score, date, download,
                     "", "", "", "", "", 0,
@@ -154,8 +159,24 @@ final class BlueRoms {
             String fresh = freshDownload;
             return fresh != null && !fresh.isEmpty() ? fresh : download;
         }
+        private static final class Oordeel {
+            final String adres;
+            final boolean goed;
+            Oordeel(String adres, boolean goed) {
+                this.adres = adres;
+                this.goed = goed;
+            }
+        }
+        private volatile Oordeel oordeel;
         boolean canRequest() {
-            return playable(system) && TOKEN.matcher(activeDownload()).matches();
+            if (!playable(system))
+                return false;
+            // asked for every tile; the address of up to 1 kB is only read again when it is another one
+            String adres = activeDownload();
+            Oordeel o = oordeel;
+            if (o == null || o.adres != adres)
+                oordeel = o = new Oordeel(adres, TOKEN.matcher(adres).matches());
+            return o.goed;
         }
         Game game() {
             Game game = new Game(title, system, NAME);
@@ -203,6 +224,7 @@ final class BlueRoms {
             COVER = Pattern.compile("<a\\s+href=\"/game/([a-z0-9]+/[a-z0-9_.-]{1,250})\"[^>]{0,300}>\\s*<img\\s+src=\"([^\"]{1,220})\""),
             PICTURE = Pattern.compile("/static/game/[0-9]{1,12}/imgs/covers/cover[0-9]{1,3}\\.(?:png|jpe?g|webp)"),
             SCREENSHOT = Pattern.compile("/static/game/[0-9]{1,12}/imgs/screenshots/screenshot[0-9]{1,3}\\.(?:png|jpe?g|webp|gif)"),
+            BIJSCHRIFT = Pattern.compile("\\b(?:data-caption|alt)=\"([^\"]{0,400})\""),
             DATE = Pattern.compile("\\bRelease Date:\\s*([0-9]{4}-[0-9]{2}-[0-9]{2})\\b"),
             SCORE = Pattern.compile("\\bScore:\\s*([0-9]{1,2}(?:\\.[0-9])?)\\b"),
             SIZE = Pattern.compile("(?i)\\bSize:\\s*([0-9]+(?:[.,][0-9]+)?)\\s*([KMGTP]?i?B)\\b"),
@@ -442,28 +464,23 @@ final class BlueRoms {
                     emulator = e;
             }
         }
+        // the front first; the source has the backs, the discs and the booklets in between
+        Map<String, String> hoezen = platen(panelAfter(cleaned, "Covers", 16000), PICTURE), soort = new HashMap<>();
         List<String> covers = new ArrayList<>();
-        String covPanel = panelAfter(cleaned, "Covers", 12000);
-        if (!covPanel.isEmpty()) {
-            Matcher cm = PICTURE.matcher(covPanel);
-            Set<String> seenCov = new LinkedHashSet<>();
-            while (cm.find() && covers.size() < 6) {
-                String url = BASE + cm.group();
-                if (picture(url) && seenCov.add(url))
-                    covers.add(url);
-            }
+        for (Map.Entry<String, String> e : hoezen.entrySet()) {
+            String wat = Fotos.soort(e.getValue());
+            if (!wat.isEmpty())
+                soort.put(e.getKey(), wat);
+            if (picture(e.getKey()) && (!wat.isEmpty() || e.getValue().isEmpty()))
+                covers.add(e.getKey());
         }
-        List<String> screenshots = new ArrayList<>();
-        String ssPanel = panelAfter(cleaned, "Screenshots", 20000);
-        if (!ssPanel.isEmpty()) {
-            Matcher sm = SCREENSHOT.matcher(ssPanel);
-            Set<String> seenSs = new LinkedHashSet<>();
-            while (sm.find() && screenshots.size() < 8) {
-                String url = BASE + sm.group();
-                if (screenshot(url) && seenSs.add(url))
-                    screenshots.add(url);
-            }
-        }
+        covers.sort(Comparator.comparingInt(u -> Fotos.VOOR.equals(soort.get(u)) ? 0
+                : Fotos.ACHTER.equals(soort.get(u)) ? 2 : Fotos.SPEL.equals(soort.get(u)) ? 3 : 1));
+        // the game itself first; the title and the menus only fill what is left
+        Map<String, String> schermen = platen(panelAfter(cleaned, "Screenshots", 40000), SCREENSHOT);
+        List<String> screenshots = new ArrayList<>(schermen.keySet());
+        screenshots.removeIf(u -> !screenshot(u));
+        screenshots.sort(Comparator.comparingInt(u -> Fotos.spelend(schermen.get(u)) ? 0 : 1));
         List<Offer> related = new ArrayList<>();
         int relIdx = cleaned.indexOf("class=\"related-games-heading");
         if (relIdx < 0)
@@ -491,8 +508,28 @@ final class BlueRoms {
                 related.add(new Offer(name, system, "", identity, cover, "", "", 0));
             }
         }
-        return new Details(genre, developer, publisher, score, date, download,
-                region, torrentName, languages, revision, emulator, bytes, files, covers, screenshots, related);
+        Details uit = new Details(genre, developer, publisher, score, date, download,
+                region, torrentName, languages, revision, emulator, bytes, files,
+                covers.subList(0, Math.min(6, covers.size())), screenshots.subList(0, Math.min(8, screenshots.size())), related);
+        uit.soort.putAll(soort);
+        uit.thema = Decor.thema(genre, verhaal(html) + " " + String.join(" ", schermen.values()));
+        return uit;
+    }
+    /** What the source writes about the game. Its page carries that text, but keeps it out of sight. */
+    private static String verhaal(String html) {
+        int van = html.indexOf("Game description"), tot = van < 0 ? -1 : html.indexOf("How to Play", van);
+        return tot < 0 ? "" : unescape(html.substring(van + 16, Math.min(tot, van + 8000)).replaceAll("<!--|-->|<[^>]{0,300}>", " "));
+    }
+    /** The pictures in a panel in their own order, each with the words the source wrote with it. */
+    private static Map<String, String> platen(String paneel, Pattern adres) {
+        Map<String, String> uit = new LinkedHashMap<>();
+        Matcher plaat = adres.matcher(paneel);
+        while (plaat.find() && uit.size() < 60) {
+            int eind = paneel.indexOf('>', plaat.end());
+            Matcher woorden = BIJSCHRIFT.matcher(paneel.substring(plaat.end(), eind < 0 ? paneel.length() : eind));
+            uit.putIfAbsent(BASE + plaat.group(), woorden.find() ? unescape(woorden.group(1)).trim() : "");
+        }
+        return uit;
     }
     static Details details(Net net, Offer offer) throws Exception {
         require(offer != null, "Onbekende uitgave.");
@@ -518,7 +555,9 @@ final class BlueRoms {
             game.bytes = d.bytes;
         if (game.file.isEmpty() && d.files.size() == 1)
             game.file = d.files.get(0);
-        if (game.picture.isEmpty() && !d.covers.isEmpty())
+        // the front, never the back or the disc
+        if (game.picture.isEmpty() && !d.covers.isEmpty()
+                && Fotos.VOOR.equals(d.soort.getOrDefault(d.covers.get(0), Fotos.VOOR)))
             game.picture = d.covers.get(0);
         List<String> parts = new ArrayList<>();
         if (!d.genre.isEmpty())

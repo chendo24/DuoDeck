@@ -48,6 +48,8 @@ final class BiebBlad {
     float balk;
     /** Strip below this page that only the scenery fills: the gesture bar lies over it. */
     float marge;
+    /** The words stay the same until the view is invalidated, so they are kept while the scenery sways. */
+    boolean vast;
 
     void leeg(Catalog.Game g, String naam) {
         spel = g;
@@ -78,6 +80,14 @@ final class BiebBlad {
         toneel.toon(spel);
         RectF vak = new RectF(v.left + (boven ? rug : 0), v.top, v.right, v.bottom + marge);
         toneel.teken(c, vak, host, bx, bb, bh);
+        if (vast)
+            Delen.van(c).deel(c, k -> papier(k, m, v, host, boven, hits, breed, vak, bx));
+        else
+            papier(c, m, v, host, boven, hits, breed, vak, bx);
+    }
+    /** What lies over the scenery. */
+    private void papier(Canvas c, Main m, RectF v, View host, boolean boven, Showcase.HitMap hits, boolean breed, RectF vak, float bx) {
+        float px = Papier.px(c), rug = px * 8;
         c.save();
         c.clipRect(v.left, v.top, v.right, v.bottom + marge);
         Papier.spiraal(c, v.left, v.top, v.bottom + staart, rug);
@@ -153,8 +163,8 @@ final class BiebBlad {
             Papier.etiket(c, voet.prent, voet.tekst, cx - b / 2, v.bottom - (boven ? 19 : 17), h, voet.vul(), voet.inkt(), b);
         }
         c.restore();
-        if (host != null && spel != null && (Media.alpha(spel) < 255 && Media.get(spel) != null || in < 1))
-            host.postInvalidateOnAnimation();
+        if (host != null && spel != null && in < 1)
+            Motion.beeld(host);
     }
     /** A folder keeps its end, a file name its extension. */
     private static String pas(Slip s, float h, float ruim) {
@@ -280,12 +290,12 @@ final class BiebBlad {
         float past = groot * (breed - 16) / Math.max(1, BiebRij.breed(tekst, groot, Scene.display));
         return Papier.titel(c, tekst, x, y, breed, hoog, past < groot && past > groot * .68f ? past * .92f : groot, 17, 3, 1);
     }
-    /** The pencil on its own little ruler, watching the shelves; returns the wait until the next picture. */
+    /** Dop on his own little ruler, watching the shelves; returns the wait until the next picture. */
     static long toeschouwer(Canvas c, float x, float onder, float breed, int keer, boolean blij) {
         long nu = android.os.SystemClock.uptimeMillis(), tel = nu % 3600;
         Papier.liniaal(c, x, onder - 13, x + breed, 10);
         boolean knip = Motion.enabled() && tel < 180;
-        Papier.krabbel(c, knip ? "blink" : blij ? "cheer" : "idle", x + breed * .45f, onder - 13, 16 * Papier.px(c) * keer, false);
+        Dop.teken(c, knip ? Dop.DICHT : blij ? Dop.ZWAAI : Dop.RUST, 0, x + breed * .45f, onder - 13, 16 * Papier.px(c) * keer, false);
         return knip ? 180 - tel : 3600 - tel;
     }
 }

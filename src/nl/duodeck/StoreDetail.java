@@ -45,7 +45,7 @@ final class StoreDetail extends LinearLayout {
             signature = "";
             return;
         }
-        BlueRoms.Details d = g.blue == null ? null : g.blue.details;
+        BlueRoms.Details d = g.blue == null ? null : g.blue.details, beeld = Fotos.van(g);
         boolean linked = m.vault.has(Vault.ACCOUNT);
         String dest = Systems.path(m.prefs, g.system);
         String arcKind = "7z".equals(Systems.ext(g.file)) ? "7Z" : "ZIP";
@@ -59,9 +59,11 @@ final class StoreDetail extends LinearLayout {
                 + "|" + (m.store != null ? m.store.offers.size() : 0)
                 + "|" + (m.store != null) + "," + m.dual() + "|"
                 + DownloadMethod.current(m.prefs)
-                + "|" + (d == null ? 0 : d.screenshots.size() + d.covers.size() * 10 + d.related.size() * 100);
+                + "|" + (d == null ? 0 : d.related.size() + 1)
+                + "|" + (beeld == null ? 0 : beeld.screenshots.size() + beeld.covers.size() * 10 + 1);
         if (nextSig.equals(signature)) {
             refreshLoadedImages(g, d);
+            refreshLoadedImages(g, beeld);
             return;
         }
         signature = nextSig;
@@ -73,13 +75,13 @@ final class StoreDetail extends LinearLayout {
 
         // 2. Photos, taped to the page (extra covers when there are no screenshots)
         List<String> gallery = new ArrayList<>();
-        final String galleryTitle = d != null && !d.screenshots.isEmpty() ? "Schermafbeeldingen" : "Hoezen";
+        final String galleryTitle = beeld != null && !beeld.screenshots.isEmpty() ? "Schermafbeeldingen" : "Hoezen";
         if (m.dual())
             gallery.clear();
-        else if (d != null && !d.screenshots.isEmpty())
-            gallery.addAll(d.screenshots);
-        else if (d != null && d.covers.size() > 1)
-            gallery.addAll(d.covers);
+        else if (beeld != null && !beeld.screenshots.isEmpty())
+            gallery.addAll(beeld.screenshots);
+        else if (beeld != null && beeld.covers.size() > 1)
+            gallery.addAll(beeld.covers);
         if (!gallery.isEmpty()) {
             addHeading(galleryTitle, String.valueOf(gallery.size()));
             LinearLayout row = strip(12);
@@ -146,8 +148,6 @@ final class StoreDetail extends LinearLayout {
         // the row "ROM-map & opties" already names the folder
         if (m.store == null)
             specRow(specs, rowCount, "Opslagmap", dest + " · " + zip);
-        if (d != null && !d.emulator.isEmpty() && !m.dual())
-            specRow(specs, rowCount, "Emulator-tip", d.emulator);
         else if (!m.dual() && "7z".equals(Systems.ext(g.file)))
             specRow(specs, rowCount, "Archief",
                     Systems.keep(m.prefs, g.system)
@@ -278,7 +278,7 @@ final class StoreDetail extends LinearLayout {
             float van = Math.min(w * .8f, Spelblad.breed(t, dp(16), bold) + maat * .8f);
             float x = loop ? van + nu % 2600 / 2600f * (w + maat - van) : w * .85f;
             text(c, t, 0, lat / 2, dp(16), w, Papier.inkt2, bold, false);
-            Papier.krabbel(c, nu / 120 % 2 == 0 ? "runa" : "runb", x, lat, maat, false);
+            Dop.klein(c, Dop.REN, Dop.tik(Dop.STAP), x, lat, maat, false);
             if (loop && isShown())
                 Motion.straks(this, 60);
         }

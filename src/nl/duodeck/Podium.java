@@ -4,7 +4,7 @@ import android.graphics.*;
 import android.view.*;
 
 /** The pop-up page beside the shelf on a device with one screen. Drag to turn the box, tap to open. */
-final class Podium extends View {
+final class Podium extends Delen.Vak {
     final Main m;
     final Showcase.HitMap raak = new Showcase.HitMap();
     private float x0, y0, xl;
@@ -28,9 +28,16 @@ final class Podium extends View {
     public void invalidate() {
         if (m == null || !m.bedekt())
             super.invalidate();
+        else
+            delen.vuil();
     }
     @Override
-    protected void onDraw(Canvas c) {
+    public void tik() {
+        if (!m.bedekt())
+            super.tik();
+    }
+    @Override
+    void beeld(Canvas c) {
         float s = schaal(), w = getWidth() / s, h = getHeight() / s;
         c.scale(s, s);
         // an open page plays on the same stage; the shelf under it must not change the game there
@@ -67,7 +74,7 @@ final class Podium extends View {
                 if (sleept) {
                     m.toneel.draai((e.getX() - xl) / schaal() * .8f);
                     xl = e.getX();
-                    invalidate();
+                    tik();
                 }
                 return true;
             case MotionEvent.ACTION_UP:

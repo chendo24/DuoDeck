@@ -110,11 +110,13 @@ final class Offline {
         if (changed)
             ed.apply();
     }
-    static synchronized void put(Context c, String id, List<Game> rows, long time) throws Exception {
+    /** Returns the safe list that was written, so nobody has to make it a second time. */
+    static synchronized List<Game> put(Context c, String id, List<Game> rows, long time) throws Exception {
         if (!allowed(id))
-            return;
+            return Collections.emptyList();
         JSONArray a = new JSONArray();
-        for (Game g : snapshot(rows)) {
+        List<Game> veilig = snapshot(rows);
+        for (Game g : veilig) {
             a.put(new JSONArray()
                             .put(g.title)
                             .put(g.system)
@@ -138,6 +140,7 @@ final class Offline {
             f.failWrite(out);
             throw e;
         }
+        return veilig;
     }
     static synchronized Offline get(Context c, Source s) {
         if (!allowed(s.id))

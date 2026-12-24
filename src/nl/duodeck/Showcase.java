@@ -39,7 +39,7 @@ final class Showcase {
     /** Where the page starts, right of the wire binding. */
     static final float KANT = 40;
     /** An empty notebook page. */
-    static void backdrop(Canvas c, Game g, float w, float h, boolean slim) {
+    static void backdrop(Canvas c, float w, float h) {
         Papier.vel(c, 0, 0, w, h);
         Papier.spiraal(c, 0, 0, h, Papier.px(c) * 8);
     }
@@ -117,13 +117,8 @@ final class Showcase {
         boolean hieronder = g != null && m.store != null && m.store.visible() && m.currentGame != null && m.store.assigned();
         if (m.hasActiveDownload() && m.notice.isEmpty()) {
             // unless the page below follows it already
-            // on the lower screen a paper pixel is larger: there Krabbel needs more air above the label
-            float top = Math.max(23, Papier.px(c) * 15 + 1);
-            float naast = right - w * .475f - 8;
-            if (top > 23 || naast >= 112)
-                ruimte = Math.min(ruimte, naast);
             if (!hieronder && !"Downloads".equals(section) && ruimte >= 112)
-                drawRun(c, m, right - ruimte, top, ruimte, modal ? null : hits);
+                drawRun(c, m, right - ruimte, cy, h, ruimte, modal ? null : hits);
         } else if (modal ? meldt : g != null || !laadt(m))
             drawNews(c, m, right, ruimte, w * .475f + 8, modal ? null : hits);
     }
@@ -156,14 +151,17 @@ final class Showcase {
         String title = bg != null ? bg.entry.title : tk != null ? tk.displayLabel() : m.job != null ? m.job.title : "Download";
         return (pct > 0 ? pct + " %" : phase) + " · " + title + (wacht > 0 ? " (+" + wacht + ")" : "");
     }
-    /** The running download: a small ruler on which Krabbel walks to the finish. */
-    private static void drawRun(Canvas c, Main m, float left, float top, float w, HitMap hits) {
+    /**
+     * The running download: a label in line with the ones beside it. Ink fills it from the left as far as the
+     * download is, along the marks of a ruler, and Dop runs in front of the words.
+     */
+    private static void drawRun(Canvas c, Main m, float left, float cy, float h, float w, HitMap hits) {
         BackgroundRunner.Active bg = BackgroundRunner.active;
         Transfer.Task tk = Transfer.current;
         if (bg == null && tk == null && Downloads.taakMislukt(m.job)) {
             // nothing runs any more, so no ruler either: Downloads tells why
-            float b = Math.min(w, Papier.etiketBreed("info", "Download mislukt", 23));
-            Papier.etiket(c, "info", "Download mislukt", left + w - b, 25, 23, Papier.MIS, 0xff10142a, b);
+            float b = Math.min(w, Papier.etiketBreed("info", "Download mislukt", h));
+            Papier.etiket(c, "info", "Download mislukt", left + w - b, cy, h, Papier.MIS, 0xff10142a, b);
             if (hits != null)
                 hits.download.set(left + w - b - 4, 0, left + w + 4, 46);
             return;
@@ -173,26 +171,50 @@ final class Showcase {
                 ? bg.progress <= 0 && !"Downloaden".equals(bg.phase) && !"Uitpakken".equals(bg.phase) && !"Opslaan".equals(bg.phase)
                 : tk == null;
         String phase = bg != null ? bg.phase : tk != null ? tk.phase : m.job != null ? m.job.status : "Downloaden";
-        String title = bg != null ? bg.entry.title : tk != null ? tk.displayLabel() : m.job != null ? m.job.title : "Download";
-        int wacht = wachtend(m);
-        String tekst = w < 160 ? haalt(m) : phase + (onbekend ? "" : " " + pct + "%") + " · " + title + (wacht > 0 ? " (+" + wacht + ")" : "");
-        float px = Papier.px(c);
-        RectF r = new RectF(left, top, left + w, top + 26);
-        Papier.kaart(c, r, 5, Papier.kaart, Papier.rand, 1);
-        text(c, tekst, left + 8, top + 9, 12, w - 14, ink, bold, false);
-        RectF b = new RectF(left + 7, top + 17, left + w - 7, top + 23);
-        Papier.balk(c, b, onbekend ? -1 : Math.max(2, pct) / 100f, Papier.accent);
-        long nu = android.os.SystemClock.uptimeMillis();
-        boolean loop = Motion.enabled();
-        float heen = onbekend ? loop ? nu / 90 % 29 / 29f : .4f : pct / 100f;
-        Papier.krabbel(c, loop && nu / 130 % 2 == 0 ? "runa" : "runb", left + 12 + heen * (w - 24), top + px, 16 * px, false);
-        if (loop) {
-            View v = gastheer(m);
-            if (v != null)
-                Motion.straks(v, onbekend ? 90 : 130);
-        }
+        // the ink already tells that it is downloading; only another step gets a word of its own
+        String tekst = onbekend || w < 160 || "Downloaden".equals(phase) ? haalt(m) : phase + " " + haalt(m);
+        vulling(c, m, tekst, left, cy, h, w, onbekend ? -1 : Math.max(2, pct) / 100f);
         if (hits != null)
-            hits.download.set(left - 4, 0, left + w + 4, top + 29);
+            hits.download.set(left - 4, 0, left + w + 4, 46);
+    }
+    /** deel = how full the label is, below 0 when nobody knows. */
+    static void vulling(Canvas c, Main m, String tekst, float left, float cy, float h, float w, float deel) {
+        float px = Papier.px(c), straal = h * .28f, lx = left + h * .38f;
+        boolean loop = Motion.enabled();
+        long nu = loop ? android.os.SystemClock.uptimeMillis() : 0;
+        RectF r = new RectF(left, cy - h / 2, left + w, cy + h / 2);
+        Papier.vlak(c, r, straal, Papier.kaart);
+        // when nobody knows how far it is, a stretch of ink passes by
+        float band = w * .3f, van = deel < 0 ? left - band + (loop ? nu / 60 * 60 % 1500 / 1500f : .5f) * (w + band) : left,
+              tot = deel < 0 ? van + band : left + w * Math.min(1, deel);
+        c.save();
+        c.clipRect(Math.max(left, Papier.stipX(van)), r.top, Math.min(r.right, Papier.stipX(tot)), r.bottom);
+        Papier.vlak(c, r, straal, mix(Papier.kaart, Papier.accent, night ? .42f : .5f));
+        c.restore();
+        Paint streep = fill(Papier.rand);
+        for (int i = 1; i < 10; i++) {
+            float x = Papier.stipX(left + w * i / 10);
+            c.drawRect(x, r.bottom - px * (i == 5 ? 3 : 2), x + px, r.bottom - px, streep);
+        }
+        RectF q = new RectF(r);
+        q.inset(px / 2, px / 2);
+        Papier.rand(c, q, straal, px, Papier.rand);
+        if (px * 17 <= h) {
+            float maat = 16 * px;
+            // at the top of a step his cap goes behind the edge, the label itself stays as high as the others
+            c.save();
+            c.clipRect(r);
+            Dop.klein(c, Dop.REN, Dop.tik(100), lx + maat / 2 - px, Papier.stipY(r.bottom - px), maat, false);
+            c.restore();
+            lx += maat + px;
+        } else {
+            icon(c, "download", left + h * .62f, cy, h * .62f, Papier.inkt);
+            lx = left + h * 1.16f;
+        }
+        text(c, tekst, lx, cy, h * .62f, r.right - h * .3f - lx, Papier.inkt, bold, false);
+        View v = gastheer(m);
+        if (loop && v != null)
+            Motion.straks(v, deel < 0 ? 60 : 130);
     }
     /** One line about the catalogue: loading, a fault or a short message. */
     private static void drawNews(Canvas c, Main m, float right, float ruimte, float naastTitel, HitMap hits) {
@@ -225,7 +247,8 @@ final class Showcase {
     }
 
     static void draw(Canvas c, Main m, Game g, float w, float h, float t, boolean slim, HitMap hits) {
-        if (hits != null)
+        Delen deel = Delen.van(c);
+        if (hits != null && deel.nieuw)
             hits.clear();
         boolean detail = m.store != null && m.store.visible() && m.currentGame != null;
         Toneel stage = m.toneel;
@@ -235,24 +258,51 @@ final class Showcase {
         float bx = .755f, bb = breed ? .38f : .40f, bh = breed ? .665f : .58f;
         stage.toon(g);
         stage.teken(c, page, host, bx, bb, bh);
-        Papier.spiraal(c, 0, 0, h, Papier.px(c) * 8);
         if (g == null) {
+            Papier.spiraal(c, 0, 0, h, Papier.px(c) * 8);
             drawEmpty(c, m, w, h);
             drawTopBar(c, m, w, null, null, hits);
             return;
         }
-        float in = Motion.enabled() ? Math.min(1, stage.leeftijd() / 260f) : 1;
-        float x = KANT, breedte = w * .475f - x, cy = 25;
-        String from = detail && m.store.selected != null ? Store.provider(m.store.selected) : Store.provider(g);
-        float ex = x + Papier.etiket(c, "sys:" + g.system, console(g.system), x, cy, 23, Papier.kaart, Papier.inkt, breedte) + 6;
-        if (!from.isEmpty() && ex + Papier.etiketBreed(null, from, 23) < w * .40f)
-            Papier.etiket(c, null, from, ex, cy, 23, Papier.kaart, Papier.inkt2, breedte);
-        drawTopBar(c, m, w, null, g, hits);
-
+        float x = KANT, breedte = w * .475f - x;
+        deel.deel(c, k -> {
+            Papier.spiraal(k, 0, 0, h, Papier.px(k) * 8);
+            String from = detail && m.store.selected != null ? Store.provider(m.store.selected) : Store.provider(g);
+            float cy = 25, ex = x + Papier.etiket(k, "sys:" + g.system, console(g.system), x, cy, 23, Papier.kaart, Papier.inkt, breedte) + 6;
+            if (!from.isEmpty() && ex + Papier.etiketBreed(null, from, 23) < w * .40f)
+                Papier.etiket(k, null, from, ex, cy, 23, Papier.kaart, Papier.inkt2, breedte);
+        });
+        deel.deel(c, k -> drawTopBar(k, m, w, null, g, hits));
+        deel.deel(c, k -> {
+            float in = Motion.enabled() ? Math.min(1, stage.leeftijd() / 260f) : 1;
+            boolean kaal = Fotos.spelfotos(g).isEmpty();
+            deel.y = Papier.titel(k, displayTitle(g), x, 46, breedte, h * (kaal ? .42f : .27f), kaal ? 38 : 34, kaal ? 18 : 16, kaal ? 5 : 4, in) + 12;
+            if (in < 1)
+                Motion.beeld(host);
+        });
+        deel.deel(c, k -> onderTitel(k, m, g, x, deel.y, breedte, h, detail, host, hits));
+        RectF box = stage.doos;
+        deel.deel(c, k -> stempel(k, stage, Math.max(x + breedte + 22, box.left - 18), h * .43f, 25, cijfer(g), host));
+        if (hits != null) {
+            hits.cover.set(box);
+            if (g.blue != null && !g.blue.cover.isEmpty())
+                hits.coverUrl = g.blue.cover;
+        }
+        deel.deel(c, k -> {
+            if (detail)
+                fotos(k, m, g, box, x + breedte + 22, w - 8, box.top + 4, hits);
+            // the work page has the progress, the folder and every state
+            if (kiest(m) ? krap(m, g) : !detail)
+                drawState(k, m, g, w * bx, h - 19, w * bx - 125, Math.min(w - 6, w * bx + 125), false, null);
+        });
+    }
+    /** The score of a game for its stamp, or nothing. */
+    private static String cijfer(Game g) {
         BlueRoms.Details bd = g.blue == null ? null : g.blue.details;
-        List<String> shots = bd == null ? Collections.<String>emptyList() : bd.screenshots;
-        float y = Papier.titel(c, displayTitle(g), x, 46, breedte, h * (shots.isEmpty() ? .42f : .27f), shots.isEmpty() ? 38 : 34,
-                          shots.isEmpty() ? 18 : 16, shots.isEmpty() ? 5 : 4, in) + 12;
+        return formatBadgeScore(bd != null && !bd.score.isEmpty() ? bd.score : g.blue != null ? g.blue.score : "");
+    }
+    /** Facts and photos below the title. */
+    private static void onderTitel(Canvas c, Main m, Game g, float x, float y, float breedte, float h, boolean detail, View host, HitMap hits) {
         // facts, each on its own slip of paper; what went wrong stands in full on the work page
         List<String> feiten = feiten(m, g, detail);
         float fx = x, fh = 22;
@@ -269,35 +319,15 @@ final class Showcase {
         }
         if (!feiten.isEmpty())
             y += fh + 12;
-        drawShots(c, m, shots, x, y, breedte, h, hits);
-
-        RectF box = stage.doos;
-        String score = formatBadgeScore(bd != null && !bd.score.isEmpty() ? bd.score : g.blue != null ? g.blue.score : "");
-        if (!score.isEmpty())
-            stempel(c, stage, Math.max(x + breedte + 22, box.left - 18), h * .43f, 25, score);
-        if (hits != null) {
-            hits.cover.set(box);
-            if (g.blue != null && !g.blue.cover.isEmpty())
-                hits.coverUrl = g.blue.cover;
-        }
-        if (detail)
-            fotos(c, m, g, box, x + breedte + 22, w - 8, box.top + 4, hits);
-        // the work page has the progress, the folder and every state
-        if (kiest(m) ? krap(m, g) : !detail)
-            drawState(c, m, g, w * bx, h - 19, w * bx - 125, Math.min(w - 6, w * bx + 125), false, null);
-        String tip = bd != null && !bd.emulator.isEmpty() ? "Tip: " + bd.emulator.split("[,;(]| - ")[0].trim()
-                : !g.language.equals("—") && !g.language.isEmpty() ? "Talen: " + g.language : "";
-        if (!tip.isEmpty())
-            Papier.etiket(c, null, tip, x, h - 19, 22, Papier.kaart, Papier.inkt2, breedte + 14);
-        if (Media.alpha(g) < 255 || in < 1)
-            host.postInvalidateOnAnimation();
+        drawShots(c, m, Fotos.spelfotos(g), x, y, breedte, h, host, hits);
     }
     /**
      * The same pop-up page inside a part of a screen: the left half of a single-screen handheld, or the
      * head of a phone page. Wide: words left of the box. Tall: words above it.
      */
     static void podium(Canvas c, Main m, Game g, RectF v, View host, boolean detail, HitMap hits) {
-        if (hits != null)
+        Delen deel = Delen.van(c);
+        if (hits != null && deel.nieuw)
             hits.clear();
         boolean breed = v.width() > v.height() * 1.15f;
         float px = Papier.px(c), rug = px * 8;
@@ -322,17 +352,58 @@ final class Showcase {
         stage.teken(c, v, host, bx, bb, bh);
         c.save();
         c.clipRect(v);
-        Papier.spiraal(c, v.left, v.top, v.bottom, rug);
         float x = v.left + rug + px * 3, breedte = (breed ? v.left + v.width() * .50f : v.right - px * 4) - x, h = 21, y = v.top + 9;
         if (g == null) {
+            Papier.spiraal(c, v.left, v.top, v.bottom, rug);
             String[] w = leeg(m);
             float yy = Papier.titel(c, w[0], x, y + 4, v.right - px * 4 - x, v.height() * .4f, 28, 17, 3, 1) + 10;
-            krabbel(c, m, v.left + v.width() * bx, v.top + v.height() * .885f, v.height() * (breed ? .46f : .34f), host);
+            dop(c, m, v.left + v.width() * bx, v.top + v.height() * .885f, v.height() * (breed ? .46f : .34f), host);
             Papier.briefje(c, w[1], x, yy, breed ? breedte : v.right - px * 4 - x, 14, 4);
             c.restore();
             return;
         }
-        float in = Motion.enabled() ? Math.min(1, stage.leeftijd() / 260f) : 1;
+        deel.deel(c, k -> {
+            Papier.spiraal(k, v.left, v.top, v.bottom, rug);
+            hoek(k, m, g, v, x, y, h, breedte, breed, detail, host, hits);
+        });
+        deel.deel(c, k -> {
+            float in = Motion.enabled() ? Math.min(1, stage.leeftijd() / 260f) : 1;
+            deel.y = Papier.titel(k, displayTitle(g), x, y + h + 7, breedte, th, breed ? 27 : 26, breed ? 16 : 15, breed ? 4 : 5, in) + 9;
+            if (in < 1)
+                Motion.beeld(host);
+        });
+        float fh = 19;
+        // how far the facts came decides where the photos may begin
+        deel.deel(c, k -> deel.feit = feitjes(k, feiten, x, deel.y, breedte, breed ? v.bottom - 34 : v.top + v.height() * .52f, fh));
+        RectF box = stage.doos;
+        deel.deel(c, k -> stempel(k, stage, Math.max(v.left + rug + 24, box.left + (breed ? -8 : 0)), box.bottom - box.height() * .42f, 21, cijfer(g), host));
+        if (hits != null) {
+            hits.cover.set(box);
+            if (g.blue != null && !g.blue.cover.isEmpty())
+                hits.coverUrl = g.blue.cover;
+        }
+        deel.deel(c, k -> {
+            if (detail) {
+                fotos(k, m, g, box, x, v.right - px * 3, breed ? box.top + 4 : Math.max(box.top + 16, deel.feit + 13), hits);
+                return;
+            }
+            // progress, folder and warnings stand on the work page beside it
+            if (!kiest(m) || krap(m, g))
+                drawState(k, m, g, v.left + v.width() * bx, v.bottom - 16, breed ? x : v.left + rug + px * 2, v.right - px * 2,
+                        hits != null && hits.kaal, zonderMap(m, g, host) ? hits : null);
+            // with a finger the box is the button; say so (on Spelgegevens the game is open already)
+            if (!m.controls.pad && (hits == null || !hits.kaal)) {
+                float b = Papier.etiketBreed("stylus", "Open", 22), r = Math.min(v.right - px * 3, box.right + 12);
+                // on the edge at its foot, clear of the title that a home made box carries
+                Papier.etiket(k, "stylus", "Open", r - b, box.bottom + 1, 22, Papier.accent, Papier.opAccent, b);
+            }
+        });
+        c.restore();
+    }
+    /** The upper edge of a page beside the shelf: which console, and the heart. */
+    private static void hoek(Canvas c, Main m, Game g, RectF v, float x, float y, float h, float breedte, boolean breed, boolean detail,
+            View host, HitMap hits) {
+        float px = Papier.px(c);
         // the heart sits in the corner of the page: state and button in one
         Game base = host instanceof Summary ? ((Summary) host).hart() : g;
         boolean hart = m.stars.contains(base.key());
@@ -350,9 +421,10 @@ final class Showcase {
         if (Papier.etiketBreed("sys", naam, h) > vrij)
             naam = shortCode(g.system);
         Papier.etiket(c, "sys:" + g.system, naam, x, y + h / 2, h, Papier.kaart, Papier.inkt, vrij);
-        y = Papier.titel(c, displayTitle(g), x, y + h + 7, breedte, th, breed ? 27 : 26, breed ? 16 : 15, breed ? 4 : 5, in) + 9;
-        BlueRoms.Details bd = g.blue == null ? null : g.blue.details;
-        float fx = x, fh = 19, onder = breed ? v.bottom - 34 : v.top + v.height() * .52f;
+    }
+    /** Small slips with facts, as many as fit above onder. Returns the y below them. */
+    private static float feitjes(Canvas c, List<String> feiten, float x, float y, float breedte, float onder, float fh) {
+        float fx = x;
         for (String f : feiten) {
             float b = Math.min(breedte, Papier.etiketBreed(null, f, fh));
             if (fx > x && fx + b > x + breedte + 2) {
@@ -363,34 +435,7 @@ final class Showcase {
                 break;
             fx += Papier.etiket(c, null, f, fx, y + fh / 2, fh, Papier.kaart, Papier.inkt, b) + 4;
         }
-        RectF box = stage.doos;
-        String score = formatBadgeScore(bd != null && !bd.score.isEmpty() ? bd.score : g.blue != null ? g.blue.score : "");
-        if (!score.isEmpty())
-            stempel(c, stage, Math.max(v.left + rug + 24, box.left + (breed ? -8 : 0)), box.bottom - box.height() * .42f, 21, score);
-        if (hits != null) {
-            hits.cover.set(box);
-            if (g.blue != null && !g.blue.cover.isEmpty())
-                hits.coverUrl = g.blue.cover;
-        }
-        List<String> shots = bd == null ? Collections.<String>emptyList() : bd.screenshots;
-        if (detail) {
-            fotos(c, m, g, box, x, v.right - px * 3, breed ? box.top + 4 : Math.max(box.top + 16, (fx > x ? y + fh : y - 4) + 13), hits);
-        }
-        // progress, folder and warnings stand on the work page beside it
-        if (!detail) {
-            if (!kiest(m) || krap(m, g))
-                drawState(c, m, g, v.left + v.width() * bx, v.bottom - 16, breed ? x : v.left + rug + px * 2, v.right - px * 2,
-                        hits != null && hits.kaal, zonderMap(m, g, host) ? hits : null);
-            // with a finger the box is the button; say so (on Spelgegevens the game is open already)
-            if (!m.controls.pad && (hits == null || !hits.kaal)) {
-                float b = Papier.etiketBreed("stylus", "Open", 22), r = Math.min(v.right - px * 3, box.right + 12);
-                // on the edge at its foot, clear of the title that a home made box carries
-                Papier.etiket(c, "stylus", "Open", r - b, box.bottom + 1, 22, Papier.accent, Papier.opAccent, b);
-            }
-        }
-        if (Media.alpha(g) < 255 || in < 1)
-            host.postInvalidateOnAnimation();
-        c.restore();
+        return fx > x ? y + fh : y - 4;
     }
     /** The key of the heart, left of it; only with a controller. Gives the room it took. */
     private static float harttoets(Canvas c, Main m, float rechts, float y) {
@@ -416,8 +461,12 @@ final class Showcase {
             hits.cover.union(l, y - 13, l + b + extra, y + 13);
     }
     /** The score is stamped on the page once the box stands. */
-    private static void stempel(Canvas c, Toneel stage, float x, float y, float r, String score) {
+    private static void stempel(Canvas c, Toneel stage, float x, float y, float r, String score, View host) {
+        if (score.isEmpty())
+            return;
         float t = Motion.enabled() ? (stage.leeftijd() - 330) / 150f : 1;
+        if (t < 1)
+            Motion.beeld(host);
         if (t <= 0)
             return;
         float groei = 1 + (1 - Motion.easeOutCubic(Math.min(1, t))) * .8f;
@@ -431,7 +480,7 @@ final class Showcase {
         BlueRoms.Details bd = g.blue == null ? null : g.blue.details;
         String from = detail && m.store.selected != null ? Store.provider(m.store.selected) : Store.provider(g);
         List<String> feiten = new ArrayList<>();
-        String size = Main.size(g.bytes).replaceFirst("^[\\s·]+", "");
+        String size = Main.maat(g.bytes);
         String date = bd != null && !bd.date.isEmpty() ? bd.date : g.blue != null ? g.blue.date : "";
         String genre = Main.genreOf(g);
         String ext = !g.file.isEmpty() && g.file.contains(".") ? Systems.ext(g.file).toUpperCase(Locale.ROOT) : "";
@@ -450,7 +499,7 @@ final class Showcase {
         return feiten;
     }
     /** Up to three screenshots as instant photos, taped to the page. */
-    private static void drawShots(Canvas c, Main m, List<String> shots, float x, float y, float w, float h, HitMap hits) {
+    private static void drawShots(Canvas c, Main m, List<String> shots, float x, float y, float w, float h, View host, HitMap hits) {
         float onder = h - 38, gat = 8, b = Math.min((w - gat * 2) / 3 + 6, (onder - y) / .80f), ho = b * .80f;
         if (b < 46)
             return;
@@ -464,13 +513,17 @@ final class Showcase {
             Papier.foto(c, shot, r, i == 0 ? -3f : i == 1 ? 2f : -1.5f, i == 0 ? Papier.accent : i == 1 ? 0xffffc62e : 0xff7fc8ff, in);
             c.restore();
             if (hits != null) {
+                if (i == 0) {
+                    hits.shotRects.clear();
+                    hits.shotUrls.clear();
+                }
                 hits.shotRects.add(new RectF(r));
                 hits.shotUrls.add(url);
             }
             if (shot == null && !Media.loadingUrl(url))
                 Media.loadUrl(m, url, () -> m.invalidateTop(false));
             else if (shot != null && in < 1)
-                m.invalidateTop(true);
+                Motion.beeld(host);
         }
     }
     /** The shelf page has no bar for messages: there the label at the foot of the box asks for the folder. */
@@ -550,17 +603,22 @@ final class Showcase {
     static boolean laadt(Main m) {
         return m.pending > 0 || m.shiftPending || m.browser.here() && m.browser.loading;
     }
-    /** Krabbel stands where the box would be. */
-    private static void krabbel(Canvas c, Main m, float cx, float voet, float hoog, View v) {
-        float px = Papier.px(c), maat = Math.max(1, Math.round(hoog / (16 * px))) * 16 * px;
+    private static long leegSinds, leegGezien;
+    /** Dop stands where the box would be. */
+    private static void dop(Canvas c, Main m, float cx, float voet, float hoog, View v) {
+        float px = Papier.px(c), cel = Math.max(px, Dop.cel(c, hoog));
         long nu = android.os.SystemClock.uptimeMillis();
-        boolean laadt = laadt(m), loop = Motion.enabled() && (laadt || nu - m.laatsteInvoer < 25000), nieuw = m.sources.isEmpty() && !m.browser.here();
-        String houding = laadt ? loop && nu / 130 % 2 == 0 ? "runa" : "runb" : nieuw ? loop && nu / 420 % 2 == 0 ? "cheer" : "idle"
-                                                                                      : loop && nu / 900 % 5 == 0 ? "blink" : "idle";
-        c.drawRect(cx - maat * .28f, voet - px, cx + maat * .40f, voet + px * 2, fill(0x50101533));
-        Papier.krabbel(c, houding, cx, voet, maat, false);
-        if (loop && v != null)
-            Motion.straks(v, laadt ? 130 : 210);
+        // a page that was gone for a while begins with him anew
+        if (nu - leegGezien > 4000)
+            leegSinds = nu;
+        leegGezien = nu;
+        c.drawRect(cx - cel * 8, voet - px, cx + cel * 11, voet + px * 2, fill(0x50101533));
+        if (laadt(m)) {
+            Dop.teken(c, true, Dop.REN, Dop.tik(Dop.STAP), cx, voet, cel, false, Papier.inkt, Papier.accent);
+            if (Motion.enabled() && v != null)
+                Motion.straks(v, Dop.straks(Dop.STAP));
+        } else
+            Dop.leef(c, v, leegSinds, m.sources.isEmpty() && !m.browser.here(), cx, voet, voet, cel, false);
     }
     private static void drawEmpty(Canvas c, Main m, float w, float h) {
         boolean favs = "★".equals(m.filter) && !m.browser.here(), systeem = Systems.entries.containsKey(m.filter);
@@ -571,7 +629,7 @@ final class Showcase {
         Papier.etiket(c, systeem ? "sys:" + m.filter : favs ? "liked" : "tas", waar, x, 25, 23, Papier.kaart, Papier.inkt, breed);
         float y = Papier.titel(c, t[0], x, 52, breed, h * .4f, 44, 26, 2, 1) + 14;
         Papier.briefje(c, t[1], x, y, breed + 10, 18, 3);
-        krabbel(c, m, w * .755f, h * .885f, h * .46f, gastheer(m));
+        dop(c, m, w * .755f, h * .885f, h * .46f, gastheer(m));
     }
 
     static boolean handleTap(Main m, HitMap hits, Game g, float ax, float ay) {
