@@ -21,6 +21,11 @@ final class MediaLightbox {
     /** Milliseconds a photo needs to leave the pile. */
     private static final int WEG = 260;
     private static final float GROOT = 2.2f;
+    /** An instant photo looks the same by day and by night: undeveloped sheet, lines, grey and pen on it. */
+    static final int FOTO_LEEG = 0xff2a3150, FOTO_LIJN = 0xffc9d2df, FOTO_GRIJS = 0xff434b72, FOTO_PEN = 0xfff6f8fb;
+    static int fotopapier() {
+        return night ? 0xffdfeee8 : 0xffffffff;
+    }
 
     final Main m;
     final List<String> urls;
@@ -38,7 +43,7 @@ final class MediaLightbox {
     final HorizontalScrollView filmScroll;
     final Film film;
     final List<View> thumbs = new ArrayList<>();
-    final Bitmap[] beelden;
+    private final Bitmap[] beelden, mini;
     private final Set<String> mislukt = new HashSet<>();
 
     static void open(Main m, List<String> rawUrls, int startIdx, String title, Bitmap fallback) {
@@ -123,6 +128,7 @@ final class MediaLightbox {
         density = m.getResources().getDisplayMetrics().density;
         index = urls.isEmpty() ? 0 : Math.max(0, Math.min(urls.size() - 1, startIdx));
         beelden = new Bitmap[Math.max(1, urls.size())];
+        mini = new Bitmap[beelden.length];
         game = eigenaar(m, urls, fb);
 
         dialog = new Dialog(m, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen);
@@ -187,30 +193,62 @@ final class MediaLightbox {
 
     // ---- Which photo ----
 
-    private Bitmap beeld(int i) {
-        if (urls.isEmpty())
-            return fallback;
-        if (beelden[i] == null)
-            beelden[i] = Media.getUrl(urls.get(i));
-        return beelden[i] != null ? beelden[i] : i == 0 ? fallback : null;
+    private boolean dichtbij(int i) {
+        int n = urls.size();
+        return i == index || i == Math.floorMod(index + 1, n) || i == Math.floorMod(index - 1, n) || tafel != null && i == tafel.oud;
     }
-    private void haal(int i) {
-        if (urls.isEmpty() || Media.getUrl(urls.get(i)) != null || beelden[i] != null)
+    /** The picture itself. Only the photos around the chosen one are held on to, the cache decides about the rest. */
+    private Bitmap echt(int i) {
+        Bitmap b = beelden[i] != null ? beelden[i] : Media.getUrl(urls.get(i));
+        if (dichtbij(i))
+            beelden[i] = b;
+        return b;
+    }
+    private Bitmap beeld(int i) {
+        Bitmap b = urls.isEmpty() ? null : echt(i);
+        if (b == null && i == 0)
+            b = fallback;
+        // the shop may have the cover already, from its own source
+        return b == null && voorkant(i) ? Media.get(game) : b;
+    }
+    /** The same picture at the size of the film strip. */
+    private Bitmap klein(int i, float w, float h) {
+        if (mini[i] == null)
+            mini[i] = verklein(echt(i), w, h);
+        return mini[i] != null ? mini[i] : beeld(i);
+    }
+    /** A copy just large enough to cover w x h; the picture itself when it is no larger than that. */
+    static Bitmap verklein(Bitmap b, float w, float h) {
+        if (b == null || w <= 0 || h <= 0)
+            return null;
+        float k = Math.max(w / b.getWidth(), h / b.getHeight());
+        return k > .8f ? b : Bitmap.createScaledBitmap(b, Math.max(1, Math.round(b.getWidth() * k)), Math.max(1, Math.round(b.getHeight() * k)), true);
+    }
+    private void haal(int i, int keer) {
+        if (urls.isEmpty() || echt(i) != null)
             return;
-        String u = urls.get(i);
-        boolean bezig = Media.loadUrl(m, u, () -> {
-            if (active != this)
-                return;
-            if (beeld(i) == null)
-                mislukt.add(u);
-            if (i < thumbs.size())
-                thumbs.get(i).invalidate();
-            if (i == index)
-                toonActie();
-            tafel.invalidate();
-        });
-        if (!bezig && beeld(i) == null)
-            mislukt.add(u);
+        if (!Media.loadUrl(m, urls.get(i), () -> gehaald(i, keer)))
+            gehaald(i, keer);
+    }
+    /** Not there yet can also mean: a full queue, or pushed out of the cache by its neighbours. Then once more. */
+    private void gehaald(int i, int keer) {
+        if (active != this && active != null)
+            return;
+        if (beeld(i) == null && mini[i] == null) {
+            if (keer < 2)
+                m.ui.postDelayed(() -> {
+                    if (active == this)
+                        haal(i, keer + 1);
+                }, 1100);
+            else
+                mislukt.add(urls.get(i));
+        } else
+            mislukt.remove(urls.get(i));
+        if (i < thumbs.size())
+            thumbs.get(i).invalidate();
+        if (i == index && actie != null)
+            toonActie();
+        tafel.invalidate();
     }
 
     void step(int dir) {
@@ -231,10 +269,13 @@ final class MediaLightbox {
     }
 
     private void render(int slideDir) {
-        haal(index);
+        for (int i = 0; i < urls.size(); i++)
+            if (!dichtbij(i))
+                beelden[i] = null;
+        haal(index, 0);
         if (urls.size() > 1) {
-            haal(Math.floorMod(index + 1, urls.size()));
-            haal(Math.floorMod(index - 1, urls.size()));
+            haal(Math.floorMod(index + 1, urls.size()), 0);
+            haal(Math.floorMod(index - 1, urls.size()), 0);
         }
         tafel.leg(slideDir == 0);
         actie.zet(voorkant(index) ? "3D-doosje" : "Groter", voorkant(index) ? "box" : "search");
@@ -258,7 +299,7 @@ final class MediaLightbox {
 
     /** Nothing to enlarge while there is no picture. */
     private void toonActie() {
-        actie.setVisibility(beeld(index) == null && !voorkant(index) ? View.INVISIBLE : View.VISIBLE);
+        actie.setVisibility(tafel.zicht(index) == null && !voorkant(index) ? View.INVISIBLE : View.VISIBLE);
     }
 
     /** A or the button at the side: enlarge the photo, or stand the cover up as a box; again to undo. */
@@ -270,11 +311,11 @@ final class MediaLightbox {
             tafel.zetDoos(!tafel.doosje);
             actie.zet(tafel.doosje ? "Plat" : "3D-doosje", tafel.doosje ? "photo" : "box");
         } else
-            tafel.vergroot(tafel.zoom > 1.01f ? 1 : GROOT, tafel.getWidth() / 2f, tafel.getHeight() / 2f, true);
+            tafel.vergroot(tafel.zoomDoel > 1.01f ? 1 : GROOT, tafel.getWidth() / 2f, tafel.getHeight() / 2f, true);
     }
     private void zoomTekst() {
-        if (!voorkant(index) || tafel.zoom > 1.01f)
-            actie.zet(tafel.zoom > 1.01f ? "Passend" : "Groter", "search");
+        if (!voorkant(index) || tafel.zoomDoel > 1.01f)
+            actie.zet(tafel.zoomDoel > 1.01f ? "Passend" : "Groter", "search");
         else
             actie.zet("3D-doosje", "box");
     }
@@ -440,6 +481,7 @@ final class MediaLightbox {
             if (eerste)
                 oud = -1;
             zoom = zoomDoel = 1;
+            zoomt = false;
             panX = panY = 0;
             doosje = false;
             setContentDescription(urls.size() > 1 ? title + ", foto " + (index + 1) + " van " + urls.size() : title);
@@ -461,6 +503,7 @@ final class MediaLightbox {
         void zetDoos(boolean aan) {
             doosje = aan;
             zoom = zoomDoel = 1;
+            zoomt = false;
             panX = panY = 0;
             draai = aan ? 0 : draai;
             kantel = 0;
@@ -489,6 +532,7 @@ final class MediaLightbox {
                 invalidate();
                 return true;
             }
+            zoomKlaar();
             if (zoom <= 1.01f)
                 return false;
             panX -= dx * getWidth() * .16f;
@@ -497,36 +541,36 @@ final class MediaLightbox {
             invalidate();
             return true;
         }
+        /** Finishes a zoom that is still on its way, so that what follows starts from the size that was asked for. */
+        private void zoomKlaar() {
+            if (!zoomt)
+                return;
+            zoomt = false;
+            naarZoom(zoomDoel);
+        }
+        private void naarZoom(float naar) {
+            float k = naar / zoom, mx = album.plek.centerX(), my = album.plek.centerY();
+            zoom = naar;
+            panX = (knX - mx) - (knX - mx - panX) * k;
+            panY = (knY - my) - (knY - my - panY) * k;
+            binnen();
+            if (zoom <= 1.01f)
+                panX = panY = 0;
+        }
         void vergroot(float naar, float fx, float fy, boolean rustig) {
-            RectF v = album.plek;
-            float mx = v.centerX(), my = v.centerY(), k = naar / zoom;
-            float px = (fx - mx) - (fx - mx - panX) * k, py = (fy - my) - (fy - my - panY) * k;
+            zoomKlaar();
+            knX = fx;
+            knY = fy;
+            zoomDoel = naar;
             if (rustig && Motion.enabled()) {
-                zoomDoel = naar;
                 zoomt = true;
                 vorig = SystemClock.uptimeMillis();
-                knX = fx;
-                knY = fy;
-            } else {
-                zoom = zoomDoel = naar;
-                panX = px;
-                panY = py;
-                binnen();
-            }
-            if (naar <= 1.01f && !zoomt) {
-                zoom = zoomDoel = 1;
-                panX = panY = 0;
-            }
-            zoomTekst(naar);
+            } else
+                naarZoom(naar);
+            zoomTekst();
             invalidate();
         }
         private float knX, knY;
-        private void zoomTekst(float naar) {
-            float was = zoom;
-            zoom = naar;
-            MediaLightbox.this.zoomTekst();
-            zoom = was;
-        }
         private void binnen() {
             RectF f = foto(index);
             float over = dp(24), mx = Math.max(0, f.width() * zoom / 2 - getWidth() / 2f + over),
@@ -541,9 +585,14 @@ final class MediaLightbox {
         private float voet() {
             return urls.size() > 1 ? Math.max(dp(21), rand() * 2) : rand() * 1.6f;
         }
+        /** The picture, or its small copy while the picture comes back out of the store. */
+        private Bitmap zicht(int i) {
+            Bitmap b = urls.isEmpty() ? null : echt(i);
+            return b != null ? b : !urls.isEmpty() && mini[i] != null ? mini[i] : beeld(i);
+        }
         /** Where photo i lies with its white edge around it. */
         private RectF foto(int i) {
-            Bitmap b = beeld(i);
+            Bitmap b = zicht(i);
             float rand = rand(), voet = voet(), v = b == null ? 1.5f : b.getWidth() / (float) Math.max(1, b.getHeight());
             RectF p = album.plek;
             float bw = p.width() - rand * 2, bh = p.height() - rand - voet, h = Math.min(bh, bw / v), w = h * v;
@@ -566,19 +615,10 @@ final class MediaLightbox {
                 loopt = tekenDoos(c, nu, beweeg);
             } else {
                 if (zoomt) {
-                    float dt = Math.min(48, nu - vorig) / 1000f, was = zoom;
+                    float dt = Math.min(48, nu - vorig) / 1000f, z = zoomDoel + (zoom - zoomDoel) * (float) Math.exp(-dt * 16);
                     vorig = nu;
-                    zoom = zoomDoel + (zoom - zoomDoel) * (float) Math.exp(-dt * 16);
-                    if (Math.abs(zoom - zoomDoel) < .01f) {
-                        zoom = zoomDoel;
-                        zoomt = false;
-                    }
-                    float k = zoom / was, mx = album.plek.centerX(), my = album.plek.centerY();
-                    panX = (knX - mx) - (knX - mx - panX) * k;
-                    panY = (knY - my) - (knY - my - panY) * k;
-                    binnen();
-                    if (zoom <= 1.01f)
-                        panX = panY = 0;
+                    zoomt = Math.abs(z - zoomDoel) >= .01f;
+                    naarZoom(zoomt ? z : zoomDoel);
                     loopt |= zoomt;
                 }
                 boolean schuift = oud >= 0 && t < 1 && oud < beelden.length;
@@ -640,7 +680,7 @@ final class MediaLightbox {
         }
         /** One instant photo; its picture always keeps its own shape. Returns true while it still develops. */
         private boolean polaroid(Canvas c, int i, float x, float y, float graden, float schaal, long nu) {
-            Bitmap b = beeld(i);
+            Bitmap b = zicht(i);
             RectF f = foto(i);
             float px = Papier.korrel, rand = rand();
             RectF in = new RectF(f.left + rand, f.top + rand, f.right - rand, f.bottom - voet());
@@ -651,7 +691,7 @@ final class MediaLightbox {
             if (graden != 0)
                 c.rotate(graden, f.centerX(), f.centerY());
             c.drawRect(f.left + px * 2, f.top + px * 2, f.right + px * 2, f.bottom + px * 2, fill(Papier.schaduw));
-            c.drawRect(f, fill(night ? 0xffdfeee8 : 0xffffffff));
+            c.drawRect(f, fill(fotopapier()));
             Papier.rand(c, new RectF(f.left + 1, f.top + 1, f.right - 1, f.bottom - 1), 0, px / 2, Papier.rand);
             if (b != null) {
                 Paint p = new Paint();
@@ -659,19 +699,19 @@ final class MediaLightbox {
                 p.setFilterBitmap(in.width() * schaal / b.getWidth() < 3f);
                 c.drawBitmap(b, null, in, p);
             } else {
-                c.drawRect(in, fill(0xff2a3150));
+                c.drawRect(in, fill(FOTO_LEEG));
                 c.save();
                 c.clipRect(in);
                 boolean kapot = !urls.isEmpty() && mislukt.contains(urls.get(i));
                 float maat = Math.max(1, Math.round(in.height() * .26f / (16 * px))) * 16 * px;
                 if (kapot) {
-                    Papier.prent(c, "photo", in.centerX(), in.centerY() - maat * .3f, maat, 0xffc9d2df, Papier.accent, 0xff434b72);
-                    text(c, "Geen afbeelding", in.centerX(), in.centerY() + maat * .55f, dp(17), in.width() * .9f, 0xfff6f8fb, bold, true);
+                    Papier.prent(c, "photo", in.centerX(), in.centerY() - maat * .3f, maat, FOTO_LIJN, Papier.accent, FOTO_GRIJS);
+                    text(c, "Geen afbeelding", in.centerX(), in.centerY() + maat * .55f, dp(17), in.width() * .9f, FOTO_PEN, bold, true);
                 } else {
                     float voet = in.centerY() + maat * .5f;
                     shimmer(c, in);
-                    c.drawRect(in.centerX() - maat * .8f, voet, in.centerX() + maat * .8f, voet + px, fill(0xffc9d2df));
-                    Bitmap k = Papier.prent(Motion.enabled() && nu / LoadingOverlay.STAP % 2 == 0 ? "kr_runa" : "kr_runb", 0xfff6f8fb, Papier.accent, 0);
+                    c.drawRect(in.centerX() - maat * .8f, voet, in.centerX() + maat * .8f, voet + px, fill(FOTO_LIJN));
+                    Bitmap k = Papier.prent(Motion.enabled() && nu / LoadingOverlay.STAP % 2 == 0 ? "kr_runa" : "kr_runb", FOTO_PEN, Papier.accent, 0);
                     Papier.punten(c, k, in.centerX() - maat / 2, voet - maat, in.centerX() + maat / 2, voet, null);
                     if (Motion.enabled())
                         postInvalidateDelayed(LoadingOverlay.STAP);
@@ -680,7 +720,7 @@ final class MediaLightbox {
             }
             if (urls.size() > 1)
                 text(c, (i + 1) + " / " + urls.size(), f.centerX(), (in.bottom + f.bottom) / 2, Math.min(dp(16), voet() * .74f), f.width() * .6f,
-                        0xff10142a, display, true);
+                        Papier.opAccent, display, true);
             c.restore();
             return loopt;
         }
@@ -720,6 +760,7 @@ final class MediaLightbox {
             int action = e.getActionMasked();
             if (action == MotionEvent.ACTION_DOWN) {
                 wis();
+                zoomKlaar();
                 velocity = VelocityTracker.obtain();
                 downX = lastX = e.getX();
                 downY = lastY = e.getY();
@@ -791,7 +832,7 @@ final class MediaLightbox {
                 }
                 if (!doosje && nu - tik < 320) {
                     tik = 0;
-                    vergroot(zoom > 1.01f ? 1 : GROOT, e.getX(), e.getY(), true);
+                    vergroot(zoomDoel > 1.01f ? 1 : GROOT, e.getX(), e.getY(), true);
                 } else
                     tik = nu;
             }
@@ -837,8 +878,8 @@ final class MediaLightbox {
                     boolean hot = pos == index;
                     float in = hot ? px * 1.5f : px * 2;
                     RectF r = new RectF(in, in, w - in, h - in);
-                    Bitmap b = beeld(pos);
-                    c.drawRect(r, fill(0xff2a3150));
+                    Bitmap b = klein(pos, w, h);
+                    c.drawRect(r, fill(FOTO_LEEG));
                     if (b != null) {
                         c.save();
                         c.clipRect(r);
@@ -847,7 +888,7 @@ final class MediaLightbox {
                             c.drawRect(r, fill(0x50101533));
                         c.restore();
                     } else
-                        Papier.prent(c, "photo", w / 2, h / 2, Math.min(w, h) * .55f, 0xffc9d2df, Papier.accent, 0xff434b72);
+                        Papier.prent(c, "photo", w / 2, h / 2, Math.min(w, h) * .55f, FOTO_LIJN, Papier.accent, FOTO_GRIJS);
                     if (hot) {
                         RectF k = new RectF(0, 0, w, h);
                         c.drawRect(0, 0, w, px, fill(Papier.opAccent));
@@ -869,7 +910,7 @@ final class MediaLightbox {
             lp.leftMargin = i > 0 ? dp(4) : 0;
             film.addView(cel, lp);
             thumbs.add(cel);
-            haal(i);
+            haal(i, 0);
         }
     }
     /** A strip of film: dark, with a row of holes along both edges. */

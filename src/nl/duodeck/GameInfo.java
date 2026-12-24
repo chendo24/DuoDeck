@@ -146,11 +146,9 @@ final class GameInfo {
             photoIndex = Math.max(0, photos.size() - 1);
 
         // Preload gallery images & related game covers asynchronously
-        for (int i = 0; i < Math.min(12, photos.size()); i++) {
-            String u = photos.get(i).url;
-            if (Media.getUrl(u) == null)
-                Media.loadUrl(m, u, this::onImageLoaded);
-        }
+        fotoWeer.clear();
+        for (int i = 0; i < Math.min(12, photos.size()); i++)
+            haalFoto(photos.get(i).url);
 
         // Build bottom quick-action / related-game strip (up to 3 rich interactive cards)
         if (d != null && !d.related.isEmpty()) {
@@ -189,6 +187,25 @@ final class GameInfo {
             cardIndex = Math.max(0, quickCards.size() - 1);
         if (photos.isEmpty() && focusZone == 0 && !quickCards.isEmpty())
             focusZone = 1;
+    }
+
+    /** When a photo may be asked for again, and how often that has been done. */
+    private final Map<String, long[]> fotoWeer = new HashMap<>();
+    /** Fetches a photo; also one that was pushed out of the cache, or for which the queue was full. */
+    private void haalFoto(String u) {
+        long nu = SystemClock.uptimeMillis();
+        long[] w = fotoWeer.get(u);
+        if (Media.getUrl(u) != null || Media.loadingUrl(u) || w != null && (w[1] >= 3 || nu < w[0]))
+            return;
+        fotoWeer.put(u, new long[] {nu + 1100, w == null ? 1 : w[1] + 1});
+        if (!Media.loadUrl(m, u, this::onImageLoaded))
+            m.ui.postDelayed(this::onImageLoaded, 1200);
+    }
+
+    /** The photo when it is there; for the cover also the one the shop already has from its own source. */
+    private Bitmap beeld(String u) {
+        Bitmap b = Media.getUrl(u);
+        return b == null && game() != null && u.equals(game().picture) ? Media.get(game()) : b;
     }
 
     void onDetailsLoaded() {
@@ -481,7 +498,7 @@ final class GameInfo {
                 v.setEllipsize(TextUtils.TruncateAt.END);
             }
             if (ok) {
-                v.setTextColor(0xff10142a);
+                v.setTextColor(Papier.op(Papier.GOED));
                 v.setBackground(new Papier.Blad(Papier.GOED, Papier.rand, dp(ctx, 5), 0));
                 v.setPadding(dp(ctx, 7), dp(ctx, 1), dp(ctx, 7), dp(ctx, 1));
             }
@@ -508,6 +525,7 @@ final class GameInfo {
         t.setTextColor(kleur);
         t.setIncludeFontPadding(false);
         t.setLineSpacing(0, 1.08f);
+        t.setPaintFlags(t.getPaintFlags() | LETTER);
         return t;
     }
 
@@ -530,11 +548,11 @@ final class GameInfo {
         if (graden != 0)
             c.rotate(graden, r.centerX(), r.centerY());
         c.drawRect(r.left + px * 1.5f, r.top + px * 1.5f, r.right + px * 1.5f, r.bottom + px * 1.5f, fill(Papier.schaduw));
-        c.drawRect(r, fill(hot ? Papier.strook : night ? 0xffdfeee8 : 0xffffffff));
+        c.drawRect(r, fill(hot ? Papier.strook : MediaLightbox.fotopapier()));
         Papier.rand(c, new RectF(r.left + px / 4, r.top + px / 4, r.right - px / 4, r.bottom - px / 4), 0, px / 2,
                 hot ? Papier.accent : Papier.rand);
         RectF in = new RectF(r.left + m, r.top + m, r.right - m, r.bottom - Math.max(m, strook));
-        c.drawRect(in, fill(0xff2a3150));
+        c.drawRect(in, fill(MediaLightbox.FOTO_LEEG));
         if (b != null) {
             c.save();
             c.clipRect(in);
@@ -544,12 +562,12 @@ final class GameInfo {
             c.restore();
         } else if (laadt) {
             float maat = Math.max(1, Math.round(in.height() * .5f / (16 * px))) * 16 * px, voet = in.centerY() + maat / 2;
-            Bitmap k = Papier.prent(Motion.enabled() && SystemClock.uptimeMillis() / 130 % 2 == 0 ? "kr_runa" : "kr_runb", 0xfff6f8fb, Papier.accent, 0);
+            Bitmap k = Papier.prent(Motion.enabled() && SystemClock.uptimeMillis() / 130 % 2 == 0 ? "kr_runa" : "kr_runb", MediaLightbox.FOTO_PEN, Papier.accent, 0);
             Papier.punten(c, k, in.centerX() - maat / 2, voet - maat, in.centerX() + maat / 2, voet, null);
         } else
-            Papier.prent(c, "photo", in.centerX(), in.centerY(), Math.min(in.width(), in.height()) * .5f, 0xffc9d2df, Papier.accent, 0xff434b72);
+            Papier.prent(c, "photo", in.centerX(), in.centerY(), Math.min(in.width(), in.height()) * .5f, MediaLightbox.FOTO_LIJN, Papier.accent, MediaLightbox.FOTO_GRIJS);
         if (onder != null && strook > 0)
-            text(c, onder, r.centerX(), (in.bottom + r.bottom) / 2, strook * .74f, r.width() - m * 2, hot ? Papier.strookTekst : 0xff10142a, bold, true);
+            text(c, onder, r.centerX(), (in.bottom + r.bottom) / 2, strook * .74f, r.width() - m * 2, hot ? Papier.strookTekst : Papier.opAccent, bold, true);
         if (tape != 0)
             Papier.tape(c, r.centerX() + r.width() * .12f, r.top + px * .5f, Math.min(r.width() * .42f, px * 22), Math.max(px * 4, r.height() * .09f), -4, tape);
         c.restore();
@@ -560,6 +578,7 @@ final class GameInfo {
         final Photo p;
         final int nr;
         boolean active, hot;
+        private Bitmap kopie;
 
         Polaroid(Context ctx, int i, Photo p) {
             super(ctx);
@@ -588,7 +607,12 @@ final class GameInfo {
             boolean fel = hot || isFocused();
             float in = active || fel ? 5 : 8, px = Papier.px(c);
             RectF r = new RectF(in, in + 2, w - in, h - in);
-            Bitmap b = Media.getUrl(p.url);
+            if (kopie == null) {
+                kopie = MediaLightbox.verklein(beeld(p.url), getWidth(), getHeight());
+                if (kopie == null)
+                    haalFoto(p.url);
+            }
+            Bitmap b = kopie;
             boolean laadt = b == null && Media.loadingUrl(p.url);
             float alpha = b == null ? 1 : Media.alphaUrl(p.url) / 255f;
             int kleur = TAPE[nr % TAPE.length];
@@ -1043,10 +1067,19 @@ final class GameInfo {
             m.invalidateTop(true);
     }
 
+    private Bitmap groot;
+    private String grootVan;
+
     /** The photo that is chosen below, large on the page. Returns where it lies. */
     private RectF tekenFoto(Canvas c, float w, float h) {
         Photo p = photos.get(photoIndex);
-        Bitmap b = Media.getUrl(p.url);
+        if (!p.url.equals(grootVan)) {
+            grootVan = p.url;
+            groot = null;
+        }
+        if (groot == null && (groot = beeld(p.url)) == null)
+            haalFoto(p.url);
+        Bitmap b = groot;
         boolean laadt = b == null && Media.loadingUrl(p.url);
         float strook = 25, rand = Math.min(Papier.px(c) * 3, 9), v = b == null ? 1.5f : b.getWidth() / (float) Math.max(1, b.getHeight());
         float maxW = w * .455f, maxH = h * .74f, ph = Math.min(maxH - strook - rand, (maxW - rand * 2) / v), pw = ph * v;
