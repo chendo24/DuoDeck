@@ -1026,10 +1026,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         int n = ++noticeId;
         if (primary != null)
             status();
+        Melding.bij(this);
         ui.postDelayed(() -> {
             if (n == noticeId) {
                 notice = "";
                 status();
+                Melding.bij(this);
             }
         }, 4500);
     }
@@ -1195,6 +1197,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 d.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
             sheets.style(d);
             nav.focus(d, screen);
+            Melding.bij(this);
         } catch (WindowManager.BadTokenException ignored) {
             if (current == d) {
                 current = null;
