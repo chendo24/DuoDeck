@@ -3,12 +3,10 @@ import static nl.duodeck.Catalog.Game;
 import static nl.duodeck.Scene.*;
 
 import android.app.*;
-import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.*;
 import android.graphics.drawable.*;
 import android.text.TextUtils;
-import android.util.TypedValue;
 import android.view.*;
 import android.widget.*;
 import java.util.*;
@@ -171,18 +169,6 @@ final class Sheets {
         if (border != 0)
             r.setStroke(dp(1.5f), border);
         return r;
-    }
-    /** Background for a loose button. The text on it keeps its own colour, so only edge and paper change. */
-    StateListDrawable choices(boolean primary) {
-        StateListDrawable b = new StateListDrawable();
-        int vul = primary ? Papier.accent : Papier.kaart, hot = primary ? Papier.accent : Papier.map;
-        Papier.Blad in = new Papier.Blad(mix(hot, Papier.inkt, .14f), Papier.rand, dp(8), 0);
-        Papier.Blad focus = new Papier.Blad(hot, 0, dp(8), 0);
-        focus.setStroke(Math.round(Papier.korrel * 2), primary ? Papier.strook : Papier.accent);
-        b.addState(new int[] {android.R.attr.state_pressed}, in);
-        b.addState(new int[] {android.R.attr.state_focused}, focus);
-        b.addState(new int[0], new Papier.Blad(vul, Papier.rand, dp(8), 1));
-        return b;
     }
     /** Real dialog button drawn as a thick paper button that sinks in, with its key next to the word. */
     final class KnopVlak extends Drawable {
@@ -746,7 +732,7 @@ final class Sheets {
         knoppen(d, !(boven && vol));
         if (vol) {
             boolean staand = Schrift.Bladzijde.staand(frame.width(), frame.height());
-            w.setBackgroundDrawable(new Schrift.Bladzijde(decor, title(d).equals(Inktdoos.TITEL) ? "kr_idle" : symbol(title(d)), density));
+            w.setBackgroundDrawable(new Schrift.Bladzijde(decor, title(d).equals(Inktdoos.TITEL) ? "kr_idle" : symbol(title(d))));
             w.setLayout(-1, -1);
             w.setDimAmount(0);
             boolean doos = title(d).equals(Inktdoos.TITEL);

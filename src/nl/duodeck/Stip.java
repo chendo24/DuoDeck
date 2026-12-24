@@ -88,15 +88,6 @@ final class Stip {
                         vlak(x + i * schaal, y + r * schaal, schaal, schaal, (Integer) kleuren[q + 1]);
             }
     }
-    /** Copies another picture on top, optionally mirrored. */
-    void plak(Stip s, int x, int y, boolean spiegel) {
-        for (int yy = 0; yy < s.h; yy++)
-            for (int xx = 0; xx < s.w; xx++) {
-                int k = s.v[yy * s.w + (spiegel ? s.w - 1 - xx : xx)];
-                if (k != 0)
-                    zet(x + xx, y + yy, k);
-            }
-    }
     /** The white edge that scissors leave around everything that pops up. */
     void knip(int k) {
         int[] o = v.clone();
@@ -108,19 +99,6 @@ final class Stip {
     }
     private boolean vol(int[] o, int x, int y) {
         return x >= 0 && y >= 0 && x < w && y < h && o[y * w + x] != 0;
-    }
-    /** Shades the right hand side of whatever is drawn, as light falls from the top left. */
-    void schaduw(int diep, double sterk) {
-        int[] o = v.clone();
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++) {
-                int k = o[y * w + x];
-                if (k != 0 && (lees(o, x + 1, y) == 0 || lees(o, x + 2, y) == 0))
-                    v[y * w + x] = Scene.mix(k, diep, (float) sterk);
-            }
-    }
-    private int lees(int[] o, int x, int y) {
-        return x >= 0 && y >= 0 && x < w && y < h ? o[y * w + x] : 1;
     }
     Bitmap beeld() {
         return Bitmap.createBitmap(v, w, h, Bitmap.Config.ARGB_8888);

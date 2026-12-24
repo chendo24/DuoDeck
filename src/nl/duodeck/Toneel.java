@@ -173,7 +173,4 @@ final class Toneel {
     long leeftijd() {
         return SystemClock.uptimeMillis() - sinds;
     }
-    Decor decor() {
-        return decor;
-    }
 }

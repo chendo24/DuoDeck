@@ -1,7 +1,6 @@
 package nl.duodeck;
 
 import android.graphics.*;
-import android.os.SystemClock;
 import java.util.*;
 import java.util.concurrent.*;
 

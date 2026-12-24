@@ -1926,11 +1926,4 @@ final class Remote extends FrameLayout {
         v.setGravity(Gravity.CENTER);
         return v;
     }
-
-    Papier.Blad round(int color, float radius) {
-        Papier.Blad r = new Papier.Blad();
-        r.setColor(color);
-        r.setCornerRadius(dp(radius));
-        return r;
-    }
 }

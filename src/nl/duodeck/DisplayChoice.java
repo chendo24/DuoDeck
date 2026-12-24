@@ -107,12 +107,6 @@ final class DisplayChoice {
             if (names.getChildAt(i) instanceof TextView)
                 ((TextView) names.getChildAt(i)).setTextColor(i == 0 ? Papier.rijTekst(gekozen) : Papier.rijTekst2(gekozen));
     }
-    static Papier.Blad round(int color, float dp, float radius) {
-        Papier.Blad bg = new Papier.Blad();
-        bg.setColor(color);
-        bg.setCornerRadius(radius * dp);
-        return bg;
-    }
     /** One of two blocks; the chosen one is pushed in and coloured. */
     static class Blokje extends Schrift.Knop {
         private final String prent;
