@@ -245,10 +245,13 @@ final class ContextCard extends View {
             hint = "Je keuze geldt voor beide schermen.";
         } else if (d == m.modeDialog && n == 0) {
             heading = m.duoMode() ? "Duo" : "Eén scherm";
-            hint = "Tik of kies met links en rechts.";
+            detail = m.duoMode() ? "Het spel staat op het ene scherm, de bediening op het andere." : "Alles staat samen op één scherm.";
+            hint = "Wissel met links en rechts, of tik.";
         } else if (d == m.modeDialog && n == 1) {
             heading = m.listView() ? "Rij (oneindige lijst)" : "Raster (grote tegels)";
-            hint = "Past zich automatisch aan de grootte van elk scherm aan.";
+            detail = m.listView() ? "Spellen onder elkaar, met bij elk spel meer gegevens." : "Hoezen naast elkaar, zoveel als er op de plank passen.";
+            hint = "Wissel met links en rechts, of tik.";
+            glyph = m.listView() ? "list" : "grid";
         } else if (title.equals("Zichtbare platformen")) {
             String sysCode = Systems.canonical(heading);
             if (sysCode != null)

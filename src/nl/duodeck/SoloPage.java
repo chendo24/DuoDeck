@@ -269,7 +269,7 @@ final class SoloPage extends ViewGroup {
         meer(nextPage);
     }
     /** Everything on the page that is not a row. */
-    private void bind() {
+    void bind() {
         if (game && m.store != null) {
             Spelblad.Stand s = Spelblad.stand(m);
             baan.bind(s);

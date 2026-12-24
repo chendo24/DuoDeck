@@ -3276,6 +3276,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             BaseAdapter b = SoloPage.unwrap(current.getListView());
             if (b != null)
                 b.notifyDataSetChanged();
+            SoloPage blad = SoloPage.get(current);
+            if (blad != null)
+                blad.bind();
             if (dual() && second != null && second.getChildAt(0) instanceof Remote)
                 ((Remote) second.getChildAt(0)).refreshList();
             invalidateTop(false);

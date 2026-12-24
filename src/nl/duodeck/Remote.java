@@ -532,7 +532,7 @@ final class Remote extends FrameLayout {
                             : title.startsWith("TorBox-account gecontroleerd")
                             ? "Je TorBox-account is actief en klaar voor gebruik."
                             : title.startsWith("TorBox-controle")
-                            ? "Controleer je verbinding of koppel je sleutel opnieuw."
+                            ? "Wat wil je doen?"
                             : title.equals("Welkom bij DuoShop")
                             ? "Koppel één keer je TorBox-sleutel om direct te downloaden."
                             : title.equals("Bronnen controleren") || title.equals("BlueRoms")
@@ -1667,7 +1667,7 @@ final class Remote extends FrameLayout {
                     updateKbHighlights();
                     flashKeycap(pHolder[0], pasteRowIdx, 0);
                 } else if (Main.live != null)
-                    Main.live.toast(raw == null ? "Je klembord is leeg." : "Deze tekst is te lang om te plakken.");
+                    Main.live.toast(raw == null ? "Klembord is leeg." : "Deze tekst is te lang om te plakken.");
             });
             pHolder[0] = paste;
             paste.setTag("paste");

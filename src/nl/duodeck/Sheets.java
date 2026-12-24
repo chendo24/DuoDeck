@@ -306,9 +306,9 @@ final class Sheets {
         }
         LinearLayout labels = line(true);
         labels.setPadding(dp(13), 0, 0, 0);
-        TextView headingText = label(title, display, g == null ? 25 : 22, ink);
+        TextView headingText = label(title, display, g == null ? kopmaat(title, false) : 22, ink);
         headingText.setTag("head_title");
-        headingText.setMaxLines(2);
+        headingText.setMaxLines(title.length() > 40 ? 3 : 2);
         headingText.setEllipsize(TextUtils.TruncateAt.END);
         labels.addView(headingText, -1, -2);
         if (g != null) {
@@ -823,6 +823,10 @@ final class Sheets {
         }
         return null;
     }
+    /** The full name of a game is much longer than the name of a page, so it is written smaller. */
+    private static int kopmaat(String tekst, boolean strook) {
+        return tekst.length() > 40 ? strook ? 29 : 20 : strook ? 38 : 25;
+    }
     private void kop(View kop, boolean strook, boolean groot) {
         if (!(kop instanceof ViewGroup))
             return;
@@ -841,7 +845,7 @@ final class Sheets {
         ((View) t.getParent()).setPadding(dp(strook ? 0 : 13), 0, 0, 0);
         t.setBackground(strook ? new Schrift.Strook() : null);
         t.setTextColor(strook ? Papier.strookTekst : ink);
-        t.setTextSize(strook ? 38 : 25);
+        t.setTextSize(kopmaat(t.getText().toString(), strook));
         t.setPadding(strook ? dp(18) : 0, dp(strook ? 4 : 0), strook ? dp(18) : 0, dp(strook ? 6 : 0));
         t.getLayoutParams().width = strook ? -2 : -1;
         t.requestLayout();
