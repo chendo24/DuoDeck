@@ -620,7 +620,10 @@ final class Remote extends FrameLayout {
             if (b != null && b.getVisibility() == VISIBLE) {
                 actionOrder.add(b);
                 TextView v = button(row, ((choices != null || storeDeck || gameInfoDeck) && id == -2 ? "B   " : "") + b.getText().toString(),
-                        id == -1, () -> b.performClick());
+                        id == -1, () -> {
+                            if (id != -2 || !sluitFotos())
+                                b.performClick();
+                        });
                 buttons.put(b, v);
                 if (choices == null && !storeDeck && !gameInfoDeck && v instanceof Schrift.Knop) {
                     v.setTextSize(vraag ? 20 : 17);
@@ -633,7 +636,12 @@ final class Remote extends FrameLayout {
             }
         }
         if (choices != null || storeDeck || gameInfoDeck) {
-            accept = button(row, gameInfoDeck ? "A   Openen" : "A   Bevestigen", true, this::activate);
+            accept = button(row, jaTekst(), true, () -> {
+                if (MediaLightbox.active != null)
+                    MediaLightbox.active.doeActie();
+                else
+                    activate();
+            });
             profile();
             // Skip leading disabled rows cleanly; if every row is disabled (e.g. empty Downloads), focus Terug directly!
             if (choices != null && adapter != null && !adapter.isEnabled(position)) {
@@ -1700,9 +1708,6 @@ final class Remote extends FrameLayout {
             keys(getContext(), kbBox, activeEdit, kbMode, kbSearch);
         if (accept != null) {
             accept.setVisibility(pad ? VISIBLE : GONE);
-            Button back = dialog.getButton(-2);
-            if (buttons.containsKey(back))
-                buttons.get(back).setText((pad ? "B   " : "‹   ") + back.getText());
         }
         if (buttonFocus >= footerCount())
             buttonFocus = footerCount() - 1;
@@ -1727,6 +1732,45 @@ final class Remote extends FrameLayout {
         v.setTextColor(Papier.knopTekst(focused, isPrimary));
     }
 
+    private String jaTekst() {
+        return gameInfoDeck ? "A   Openen" : "A   Bevestigen";
+    }
+    /** Closes the photos that stand open above; false when there are none. */
+    private static boolean sluitFotos() {
+        if (MediaLightbox.active == null)
+            return false;
+        Main.live.playSfx(SoundEngine.BACK);
+        MediaLightbox.active.dismiss();
+        return true;
+    }
+    /** The photos above opened, closed or got another button: B and A belong to them for that time. */
+    static void fotos(Main m) {
+        if (m.second != null && m.second.getChildAt(0) instanceof Remote && ((Remote) m.second.getChildAt(0)).valid())
+            ((Remote) m.second.getChildAt(0)).focus();
+    }
+    /** Puts on the buttons at the foot what B and A do right now. */
+    private void voet() {
+        if (accept == null)
+            return;
+        MediaLightbox foto = MediaLightbox.active;
+        Button terug = dialog.getButton(-2);
+        TextView back = buttons.get(terug);
+        if (back != null)
+            zet(back, (Main.live.controls.pad ? "B   " : "‹   ") + (foto != null ? "Sluiten" : terug.getText()));
+        String doet = foto == null ? null : foto.actieTekst();
+        zet(accept, foto == null ? jaTekst() : doet == null ? accept.getText().toString() : "A   " + doet);
+        if (foto == null)
+            return;
+        for (TextView v : buttons.values())
+            styleFooterButton(v, false, false, v != back);
+        ((Schrift.Knop) accept).zonderA = false;
+        styleFooterButton(accept, true, false, doet == null);
+    }
+    private static void zet(TextView v, String tekst) {
+        if (!tekst.contentEquals(v.getText()))
+            v.setText(tekst);
+    }
+
     void focus() {
         for (int i = 0; i < actionOrder.size(); i++) {
             Button b = actionOrder.get(i);
@@ -1746,6 +1790,7 @@ final class Remote extends FrameLayout {
             }
             styleFooterButton(accept, true, acceptFocused, !enabled);
         }
+        voet();
         if (storeDeck)
             rebuildStoreDeck();
         if (gameInfoDeck && Main.live != null && Main.live.gameInfoMgr != null)

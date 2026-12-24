@@ -1039,6 +1039,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         || "Bestand, map & opties".equals(sheets.title) || "Versies".equals(sheets.title)
                         || "Kies downloadmethode".equals(sheets.title))
                         ? store.base.key() : "");
+        // photos that still stand open would hide another page and keep its keys
+        if (MediaLightbox.active != null && !Objects.equals(sheets.title, currentTitle))
+            MediaLightbox.active.dismiss();
         Nav.Page screen = nav.begin(sheets.title, sheets.game != null, pageKey);
         if (current != null) {
             try {

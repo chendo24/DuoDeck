@@ -203,6 +203,8 @@ final class SoloPage extends ViewGroup {
                 if (m.current == dialog && i >= 0 && m.nav.page != null)
                     m.nav.page.row = m.option = i;
                 gekozen();
+                if (game && !phone && m.controls.pad)
+                    bovenaan();
             }
         });
         list.setOnScrollListener(new AbsListView.OnScrollListener() {
@@ -299,7 +301,10 @@ final class SoloPage extends ViewGroup {
             baan.bind(s);
             if (briefjes.bind(s))
                 // a row asks for this in the middle of a layout, which forgets a request made then
-                post(this::requestLayout);
+                post(() -> {
+                    requestLayout();
+                    bovenaan();
+                });
             if (fotos != null)
                 fotos.bij();
             vast.hoofd(s, phone && m.controls.pad && list.hasFocus() && list.getSelectedItemPosition() == 0, m.controls.pad, false);
@@ -416,7 +421,7 @@ final class SoloPage extends ViewGroup {
         if (rij != null && at < list.getCount() && list.getAdapter().isEnabled(at))
             list.setSelectionFromTop(at, rij.getTop() - list.getPaddingTop());
     }
-    /** Selecting a row puts it at the very top; a page that was not scrolled keeps its download button in sight. */
+    /** Selecting a row puts it at the very top; as long as the row fits, the page keeps its download button in sight. */
     private void bovenaan() {
         ViewTreeObserver kijk = list.getViewTreeObserver();
         kijk.addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
@@ -424,17 +429,15 @@ final class SoloPage extends ViewGroup {
             public boolean onPreDraw() {
                 (kijk.isAlive() ? kijk : list.getViewTreeObserver()).removeOnPreDrawListener(this);
                 View rij = list.getSelectedView();
-                if (rij == null || !list.canScrollVertically(-1))
+                if (rij == null || !list.canScrollVertically(-1) || list.getSelectedItemPosition() >= list.getCount() - list.getFooterViewsCount())
                     return true;
-                int plek = rij.getTop();
-                list.scrollListBy(-list.getHeight());
-                rij = list.getSelectedView();
-                int over = rij == null ? list.getHeight() : rij.getBottom() + ui.dp(8) - list.getHeight();
-                if (over > 0)
-                    list.scrollListBy(rij == null ? list.getHeight() : Math.min(over, rij.getTop() - plek));
+                int ruim = list.getHeight() - ui.dp(8) - rij.getBottom();
+                if (ruim > 0)
+                    list.scrollListBy(-ruim); // stops by itself at the first row
                 return true;
             }
         });
+        list.invalidate();
     }
     void release() {
         listGlide.cancel();
@@ -514,7 +517,17 @@ final class SoloPage extends ViewGroup {
             vast(fav, ox + vouw - ui.dp(60), oy, ui.dp(60), ui.dp(small ? 48 : 56));
             vast.setVisibility(GONE);
             baan.setVisibility(VISIBLE);
-            int baanH = Math.max(ui.dp(112), Math.min(ui.dp(196), Math.round(h * .335f))), t = ui.dp(small ? 7 : 12);
+            int laagst = ui.dp(112), baanH = Math.max(laagst, Math.min(ui.dp(196), Math.round(h * .335f))), t = ui.dp(small ? 7 : 12);
+            int y = ui.dp(8), bh = 0;
+            if (briefjes.getChildCount() > 0) {
+                briefjes.measure(MeasureSpec.makeMeasureSpec(b - marge * 2, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                bh = briefjes.getMeasuredHeight();
+                // notes take their room from the ruler first, the rows below keep theirs
+                int rijen = Math.max(0, list.getCount() - list.getFooterViewsCount());
+                int nodig = (rijen - 1) * (rowHeight + ui.dp(4) + gap) + ui.dp(small ? 77 : 95);
+                baanH = Math.max(laagst, Math.min(baanH, h - y - bh - ui.dp(4) - nodig));
+            }
+            y += baanH;
             int fb = fotos == null ? 0 : (int) Math.ceil(fotos.wens()) + ui.dp(4);
             if (fotos != null) {
                 vast(fotos, l + marge + terug + ui.dp(10), oy + t, fb, knopH);
@@ -525,11 +538,6 @@ final class SoloPage extends ViewGroup {
             baan.kort = small;
             vast(baan, l + marge, oy, b - marge * 2, baanH);
             vast(back, l + marge, oy + t, terug, knopH);
-            int y = baanH + ui.dp(8), bh = 0;
-            if (briefjes.getChildCount() > 0) {
-                briefjes.measure(MeasureSpec.makeMeasureSpec(b - marge * 2, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-                bh = briefjes.getMeasuredHeight();
-            }
             briefjes.setVisibility(bh > 0 ? VISIBLE : GONE);
             if (bh > 0) {
                 vast(briefjes, l + marge, oy + y, b - marge * 2, bh);
