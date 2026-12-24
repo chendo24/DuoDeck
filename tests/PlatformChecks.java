@@ -104,7 +104,7 @@ final class PlatformChecks {
         Scene.fonts(c);
         t.ok(Scene.body != null && Scene.bold != null && Scene.black != null
                         && Scene.display != null && Scene.pixel != null,
-                "Chakra Petch typefaces initialize cleanly");
+                "pixel typefaces initialize cleanly");
         t.ok(Scene.systemColor("GBA") != Scene.systemColor("PS2")
                         && Scene.systemColor("DS") == Scene.systemColor("DS"),
                 "console signature colors are distinct and deterministic");
