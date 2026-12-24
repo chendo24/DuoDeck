@@ -98,7 +98,7 @@ final class TorBoxSetup {
 
         ScrollView scroller = new ScrollView(m);
         LinearLayout root = ui.line(true);
-        root.setPadding(ui.dp(18), ui.dp(12), ui.dp(18), ui.dp(10));
+        root.setPadding(ui.dp(18), ui.dp(8), ui.dp(18), ui.dp(4));
         scroller.addView(root, new ViewGroup.LayoutParams(-1, -2));
 
         TextView intro = ui.label(
@@ -106,13 +106,13 @@ final class TorBoxSetup {
                 body, 16, ink);
         intro.setLineSpacing(dp * 2, 1f);
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2);
-        ip.bottomMargin = ui.dp(12);
+        ip.bottomMargin = ui.dp(8);
         root.addView(intro, ip);
 
         // Simple 2-step card with direct 1-tap button to TorBox Settings
         LinearLayout steps = ui.line(true);
         steps.setBackground(ui.shape(Papier.papier, 8, Papier.zacht));
-        steps.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
+        steps.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
         String[][] stepItems = {
             {"1", "Open TorBox Instellingen", "Log in (als dat nog nodig is) en tik op \"Copy API Key\"."},
             {"2", "Kom terug naar DuoShop", "DuoShop vult je sleutel automatisch in — tik op Koppelen!"}
@@ -132,14 +132,14 @@ final class TorBoxSetup {
             copy.addView(sub, -1, -2);
             row.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
             LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
-            rp.bottomMargin = ui.dp(10);
+            rp.bottomMargin = ui.dp(7);
             steps.addView(row, rp);
         }
         Schrift.Knop openSettings = knop(m, "TorBox Instellingen openen  ›", false);
         openSettings.setTag("dubbel");
         steps.addView(openSettings, new LinearLayout.LayoutParams(-1, ui.dp(48)));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
-        sp.bottomMargin = ui.dp(12);
+        sp.bottomMargin = ui.dp(8);
         root.addView(steps, sp);
 
         // Live status badge (lights up green when key is detected from clipboard)
@@ -167,13 +167,13 @@ final class TorBoxSetup {
         pp.leftMargin = ui.dp(8);
         inputRow.addView(pasteBtn, pp);
         LinearLayout.LayoutParams irLp = new LinearLayout.LayoutParams(-1, -2);
-        irLp.bottomMargin = ui.dp(10);
+        irLp.bottomMargin = ui.dp(3);
         root.addView(inputRow, irLp);
 
         // Subtle helper link to create a TorBox account inside the same Custom Tab
         TextView signup = ui.label("Nog geen TorBox-account? Gratis aanmaken ›", black, 15, tint);
         signup.setGravity(Gravity.CENTER);
-        signup.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
+        signup.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
         signup.setFocusable(true);
         signup.setSoundEffectsEnabled(false);
         android.graphics.drawable.StateListDrawable suBg = new android.graphics.drawable.StateListDrawable();
