@@ -29,6 +29,8 @@ final class Spelblad {
         /** 0..1, or -1 while the end is not known. */
         float deel;
         String spel = "", kop = "", regel = "", maat = "", prent = "download", fase = "", cijfers = "", rest = "";
+        /** What went wrong, in full; it gets a note of its own. */
+        String fout = "";
         boolean loopt() {
             return soort == LOOPT;
         }
@@ -63,6 +65,8 @@ final class Spelblad {
                 s.soort = FOUT;
                 s.kop = knop;
                 s.prent = "refresh";
+                s.fout = m.job.status;
+                s.regel = "";
             } else
                 s.fase = netjes(knop);
             return s;
@@ -96,8 +100,7 @@ final class Spelblad {
             case "Probeer opnieuw":
                 s.soort = FOUT;
                 s.prent = "refresh";
-                if (st.issue.length() > 26)
-                    s.regel = netjes(st.issue);
+                s.fout = st.issue;
                 break;
             case "Download":
             case "Inloggen & Download":
@@ -414,41 +417,46 @@ final class Spelblad {
             float l = rechts ? Math.max(vrij > 0 ? vrij : w * .46f, kx + maat * .8f) : vrij > 0 ? vrij : 4 * d, max = (rechts ? w - 6 * d : kx - maat * .8f) - l;
             boolean onbekend = s.deel < 0;
             float hoog = Math.min(ly - 6 * d, 74 * d), groot = Math.min(36, hoog / d * .50f) * d, y = 5 * d + groot / 2;
-            float x = l;
+            float x = l, fm = (onbekend ? 22 : 18) * d;
             if (!onbekend) {
                 String p = Math.round(s.deel * 100) + "%";
                 float b = breed(p, groot, display);
                 text(c, p, x, y, groot, b + 4, Papier.inkt, display, false);
                 x += b + 9 * d;
             }
-            boolean past = breed(s.fase, (onbekend ? 22 : 18) * d, black) <= max - (x - l) + 2;
+            while (onbekend && fm > 15 * d && breed(s.fase, fm, black) > max) fm -= d;
+            boolean past = breed(s.fase, fm, black) <= max - (x - l) + 2;
+            String[] fase = past || !onbekend ? new String[] {s.fase} : breek(s.fase, fm, max);
             if (past || onbekend)
-                text(c, s.fase, x, y + (onbekend ? 0 : groot * .06f), (onbekend ? 22 : 18) * d, max - (x - l), Papier.accentTekst, black, false);
-            float rij = 18 * d;
+                text(c, fase[0], x, y + (onbekend ? 0 : groot * .06f), fm, max - (x - l), Papier.accentTekst, black, false);
             y += groot / 2 + 9 * d;
-            String een = kort ? "" : s.cijfers, twee = past || s.fase.startsWith("Downl") ? s.rest : s.fase;
-            if (!twee.isEmpty() && breed(een + "  ·  " + twee, 15.5f * d, bold) <= max) {
-                een = een.isEmpty() ? twee : een + "  ·  " + twee;
-                twee = "";
-            }
-            // what does not fit moves to the next line, or goes
-            int knip = een.lastIndexOf("  ·  ");
-            if (knip > 0 && !twee.isEmpty() && breed(een, 15.5f * d, bold) > max) {
-                String deel = een.substring(knip + 5) + "  ·  " + twee;
-                een = een.substring(0, knip);
-                if (breed(deel, 15.5f * d, bold) <= max)
-                    twee = deel;
-            }
-            if (een.isEmpty()) {
-                een = twee;
-                twee = "";
-            }
+            List<String> deel = new ArrayList<>();
             if (onbekend)
-                een = "Even geduld…";
-            if (!een.isEmpty() && y + rij / 2 < ly)
-                text(c, een, l, y, 15.5f * d, max, Papier.inkt, bold, false);
-            if (!twee.isEmpty() && y + rij * 1.4f < ly)
-                text(c, twee, l, y + rij, 15.5f * d, max, Papier.inkt, bold, false);
+                deel.add(fase.length > 1 ? fase[1] + "…" : "Even geduld…");
+            else {
+                if (!past && !s.fase.startsWith("Downl"))
+                    deel.add(s.fase);
+                if (!kort && !s.cijfers.isEmpty())
+                    deel.addAll(Arrays.asList(s.cijfers.split("  ·  ")));
+                if (!s.rest.isEmpty())
+                    deel.add(s.rest);
+            }
+            // as many on a line as fit, as many lines as stay clear of the flags and the things on the ruler
+            float rij = 18 * d, letter = 15.5f * d, bodem = ly - 24 * Papier.px(c);
+            String regel = "";
+            for (int i = 0; i <= deel.size(); i++) {
+                String erbij = i == deel.size() ? null : regel.isEmpty() ? deel.get(i) : regel + "  ·  " + deel.get(i);
+                if (erbij != null && (regel.isEmpty() || breed(erbij, letter, bold) <= max)) {
+                    regel = erbij;
+                    continue;
+                }
+                if (!regel.isEmpty())
+                    text(c, regel, l, y, letter, max, Papier.inkt, bold, false);
+                y += rij;
+                if (erbij == null || y + rij * .3f > bodem)
+                    break;
+                regel = deel.get(i);
+            }
         }
         private void uitleg(Canvas c, float w, float ly, float px) {
             String t = "Sleep en het doosje draait mee";
@@ -533,6 +541,19 @@ final class Spelblad {
             s = s.substring(0, i).trim();
         return s;
     }
+    /** One line when it fits, else two; rather parted between two parts than in the middle of one. */
+    static String[] breek(String s, float maat, float max) {
+        int knip = -1;
+        if (breed(s, maat, bold) <= max)
+            return new String[] {s};
+        for (int i = s.indexOf(' '); i > 0 && breed(s.substring(0, i), maat, bold) <= max; i = s.indexOf(' ', i + 1)) knip = i;
+        if (knip < 1)
+            return new String[] {s};
+        int punt = s.lastIndexOf(" · ", knip);
+        if (punt > 0 && breed(s.substring(punt + 3).trim(), maat, bold) <= max)
+            knip = punt;
+        return new String[] {s.substring(0, knip).replaceAll("[ ·]+$", ""), s.substring(knip).replaceAll("^[ ·]+", "")};
+    }
     /** A picture that keeps an open heart open, also on dark paper. */
     static void beeld(Canvas c, String prent, float x, float y, float maat, int inkt, int bodem) {
         if ("heart".equals(prent))
@@ -560,6 +581,8 @@ final class Spelblad {
         boolean hoofd, gekozen;
         private float druk;
         private long frame;
+        private String brekerVan = "";
+        private String[] breker = {};
 
         Knop(Context c, int vak) {
             super(c);
@@ -645,11 +668,37 @@ final class Spelblad {
             float klein = (hoofd ? 16 : 14.5f) * d;
             while (groot > (hoofd ? 16 : 14) * d && breed(titel, groot, black) > r - x)
                 groot -= d;
+            float half = Math.min(klein, Math.max(13 * d, (ruimte - 27 * d) / 2));
+            if (hoofd && !regel.isEmpty() && 17 * d + half * 2 + 7 * d <= ruimte) {
+                String nu2 = regel + Math.round(r - x);
+                if (!nu2.equals(brekerVan)) {
+                    brekerVan = nu2;
+                    breker = breek(regel, klein, r - x);
+                    if (breker.length > 1)
+                        breker = breek(regel, half, r - x);
+                }
+                if (breker.length > 1) {
+                    // clear of the dashes along the edge
+                    groot = Math.max(17 * d, Math.min(Math.min(groot, 24 * d), ruimte - half * 2 - 15 * d));
+                    float top = cy - (groot + half * 2 + 5 * d) / 2;
+                    text(c, titel, x, top + groot / 2, groot, r - x, inkt, black, false);
+                    top += groot + 3 * d + half / 2;
+                    text(c, breker[0], x, top, half, r - x, inkt2, bold, false);
+                    text(c, inkorten(breker[1], half, r - x), x, top + half + 2 * d, half, r - x, inkt2, bold, false);
+                    na(leef, doel, nu);
+                    return;
+                }
+            }
+            // a little smaller is better than cut off
+            while (klein > (hoofd ? 13 : 12.5f) * d && breed(regel, klein, bold) > r - x) klein -= d / 2;
             boolean twee = !regel.isEmpty() && groot + klein + 6 * d <= ruimte;
             float som = groot + (twee ? klein + 3 * d : 0), y = cy - som / 2 + groot / 2;
             text(c, titel, x, y, groot, r - x, inkt, black, false);
             if (twee)
                 text(c, inkorten(regel, klein, r - x), x, cy + som / 2 - klein / 2, klein, r - x, inkt2, bold, false);
+            na(leef, doel, nu);
+        }
+        private void na(boolean leef, float doel, long nu) {
             if (leef && (druk != doel || geduwdVak == vak && nu - geduwd < 160))
                 postInvalidateOnAnimation();
         }
@@ -660,6 +709,9 @@ final class Spelblad {
         final float d;
         final String prent, tekst;
         final boolean tik;
+        /** The words on more than one line; null when one line will do. */
+        private android.text.StaticLayout blok;
+        private float maat;
         Briefje(Context c, String prent, String tekst, Runnable actie) {
             super(c);
             this.prent = prent;
@@ -672,6 +724,29 @@ final class Spelblad {
             setContentDescription(tekst);
             if (tik)
                 setOnClickListener(v -> actie.run());
+        }
+        private float ic(float h) {
+            float ic = 16 * Papier.korrel;
+            return ic > h * .9f ? h * .7f : ic;
+        }
+        @Override
+        protected void onMeasure(int ws, int hs) {
+            int w = MeasureSpec.getSize(ws), h = Math.round(38 * d);
+            float max = w - Papier.korrel * 6 - ic(h) - 19 * d - (tik ? ic(h) * .9f : 0);
+            blok = null;
+            maat = 15.5f * d;
+            while (maat > 14 * d && breed(tekst, maat, bold) > max) maat -= d / 2;
+            if (max > 60 * d && breed(tekst, maat, bold) > max) {
+                maat = 15.5f * d;
+                TextPaint t = new TextPaint(1);
+                t.setTypeface(bold);
+                t.setTextSize(maat);
+                t.setColor(DONKER);
+                blok = android.text.StaticLayout.Builder.obtain(tekst, 0, tekst.length(), t, (int) max).setIncludePad(false)
+                               .setLineSpacing(2 * d, 1).setMaxLines(4).setEllipsize(android.text.TextUtils.TruncateAt.END).build();
+                h = Math.max(h, blok.getHeight() + Math.round(17 * d));
+            }
+            setMeasuredDimension(w, MeasureSpec.getMode(hs) == MeasureSpec.EXACTLY ? MeasureSpec.getSize(hs) : h);
         }
         @Override
         protected void drawableStateChanged() {
@@ -693,16 +768,21 @@ final class Spelblad {
             c.drawRect(r - vouw - px, o - vouw - px, r - vouw, o - px, fill(DONKER));
             for (int i = 1; i < 4; i++)
                 c.drawRect(r - vouw, o - vouw, r - px * i, o - vouw + px * (4 - i), fill(mix(Papier.GOUD, DONKER, .25f)));
-            float ic = 16 * Papier.korrel, cy = (t + o) / 2, x = l + 8 * d;
-            if (ic > h * .9f)
-                ic = h * .7f;
+            float ic = ic(38 * d), cy = (t + o) / 2, x = l + 8 * d;
             icon(c, prent, x + ic / 2, cy, ic, DONKER);
             float eind = r - vouw - 4 * d;
             if (tik) {
                 icon(c, "next", eind - ic * .4f, cy, ic * .8f, DONKER);
                 eind -= ic * .9f;
             }
-            text(c, tekst, x + ic + 7 * d, cy, 15.5f * d, eind - (x + ic + 7 * d), DONKER, bold, false);
+            if (blok != null) {
+                c.save();
+                c.translate(x + ic + 7 * d, cy - blok.getHeight() / 2f);
+                blok.draw(c);
+                c.restore();
+                return;
+            }
+            text(c, tekst, x + ic + 7 * d, cy, maat, eind - (x + ic + 7 * d), DONKER, bold, false);
         }
     }
     /** Everything that still stands in the way of a download, each on its own note. */
@@ -716,18 +796,19 @@ final class Spelblad {
             d = c.getResources().getDisplayMetrics().density;
             setOrientation(VERTICAL);
         }
-        boolean bind() {
+        boolean bind(Stand s) {
             Game g = m.currentGame;
             Store st = m.store;
             boolean koppel = g != null && st != null && DownloadMethod.needsAccount(DownloadMethod.current(m.prefs), st.selected != null ? st.selected : g, m.vault);
             boolean map = g != null && !m.prefs.contains("map." + g.system) && !m.prefs.contains("map." + Systems.ROOT);
-            String krap = g == null ? "" : m.storageWarning(g), nieuw = koppel + "|" + map + "|" + krap;
+            String krap = g == null ? "" : m.storageWarning(g), nieuw = koppel + "|" + map + "|" + krap + "|" + s.fout;
             if (nieuw.equals(sleutel))
                 return false;
             sleutel = nieuw;
             removeAllViews();
-            if (!krap.isEmpty())
-                addView(new Briefje(getContext(), "info", krap, null), rij(-1, 0));
+            for (String t : new String[] {s.fout, krap})
+                if (!t.isEmpty())
+                    addView(new Briefje(getContext(), "info", t.replace("\n", " "), null), rij(-2));
             if (koppel || map) {
                 LinearLayout paar = new LinearLayout(getContext());
                 if (koppel)
@@ -743,18 +824,15 @@ final class Spelblad {
                         m.folderGuide(null);
                     }), p);
                 }
-                addView(paar, rij(-1, krap.isEmpty() ? 0 : 6));
+                addView(paar, rij(Math.round(38 * d)));
             }
             setVisibility(getChildCount() == 0 ? GONE : VISIBLE);
             return true;
         }
-        private LayoutParams rij(int b, int boven) {
-            LayoutParams p = new LayoutParams(b, Math.round(38 * d));
-            p.topMargin = Math.round(boven * d);
+        private LayoutParams rij(int hoog) {
+            LayoutParams p = new LayoutParams(-1, hoog);
+            p.topMargin = getChildCount() == 0 ? 0 : Math.round(6 * d);
             return p;
-        }
-        int hoog() {
-            return getChildCount() == 0 ? 0 : Math.round((getChildCount() * 38 + (getChildCount() - 1) * 6) * d);
         }
     }
 
@@ -812,12 +890,12 @@ final class Spelblad {
                 return;
             Stand s = stand(m);
             baan.bind(s);
-            briefjes.bind();
+            briefjes.bind(s);
             // the size stands on the screen above
             hoofd.hoofd(s, aan && vak == 0, true, false);
             boolean hart = m.stars.contains(st.base.key()), keus = st.offers.size() > 1;
             tegels[0].tegel(hart ? "liked" : "heart", hart ? "In favorieten" : "Favoriet", hart ? "Bewaard" : "Bewaar", m.controls.favLabel(), aan && vak == 1);
-            tegels[1].tegel(keus ? "search" : "info", keus ? "Bronnen · " + st.offers.size() : "Spelinfo", keus ? "Kies bron" : "Foto's & info", "", aan && vak == 2);
+            tegels[1].tegel(keus ? "search" : "info", keus ? "Bronnen · " + st.offers.size() : "Spelinfo", keus ? "Kies bron" : "Details en bestand", "", aan && vak == 2);
             tegels[2].tegel("folder", "Map & opties", "ROM-map en ZIP", "", aan && vak == 3);
         }
         /** Squared paper that joins the paper of the page around it. */
@@ -929,14 +1007,22 @@ final class Spelblad {
         Fotoknop(Context c, Main m) {
             super(c);
             this.m = m;
-            zet("photo", m.controls.mediaLabel(), naam());
+            zet("photo", toetsen(), naam());
             setContentDescription("Foto's");
         }
         @Override
         public void setText(CharSequence tekst, BufferType soort) {
             super.setText(tekst, soort);
             if (m != null)
-                zet("photo", m.controls.mediaLabel(), naam());
+                zet("photo", toetsen(), naam());
+        }
+        /** The details may arrive while the page is open. */
+        void bij() {
+            if (!opschrift.equals(naam()) || !toets.equals(toetsen()))
+                zet("photo", toetsen(), naam());
+        }
+        private String toetsen() {
+            return m.controls.pad || m.dual() ? m.controls.mediaLabel() : "";
         }
         /** With the number, once it is known. */
         private String naam() {

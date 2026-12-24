@@ -83,7 +83,9 @@ final class Showcase {
             left += Papier.etiket(c, "tas", section, KANT, cy, h, Papier.strook, Papier.strookTekst, w * .42f) + 8;
         else
             left = w * .40f;
-        if (g != null) {
+        // the open work page of this game has these as buttons and notes of its own
+        boolean werk = werkblad(m);
+        if (g != null && !werk) {
             Game base = m.gameInfoMgr != null && m.gameInfoMgr.visible() ? m.gameInfoMgr.store.base
                     : m.store != null && m.store.visible() ? m.store.base : g;
             boolean starred = m.stars.contains(base.key());
@@ -94,7 +96,7 @@ final class Showcase {
                 hits.fav.set(r.left - 8, 0, w, 46);
             right = r.left - 7;
         }
-        if (!hasRoot) {
+        if (!hasRoot && !werk) {
             float b = Papier.etiketBreed("folder", "ROM-map kiezen", h);
             Papier.etiket(c, "folder", "ROM-map kiezen", right - b, cy, h, Papier.GOUD, 0xff10142a, b);
             if (hits != null)
@@ -105,7 +107,7 @@ final class Showcase {
         boolean zegtAl = g != null && !m.isOwned(g) && DownloadMethod.needsAccount(method, g, m.vault);
         boolean druk = !hasRoot && (m.hasActiveDownload() || !m.banner().isEmpty());
         if (needCloud) {
-            if (zegtAl || druk)
+            if (zegtAl || druk || werk)
                 needCloud = false;
         }
         if (needCloud) {
@@ -117,7 +119,7 @@ final class Showcase {
             right -= b + 7;
         } else if (hasRoot) {
             String free = m.freeSpaceLabel();
-            if (!free.isEmpty()) {
+            if (!free.isEmpty() && !(werk && !m.storageWarning(m.currentGame).isEmpty())) {
                 float b = Papier.etiketBreed(null, free, h);
                 Papier.etiket(c, null, free, right - b, cy, h, Papier.kaart, Papier.inkt2, b);
                 if (hits != null)
@@ -135,6 +137,13 @@ final class Showcase {
             drawNews(c, m, right, ruimte, hits);
     }
     static final int PAARS = 0xff6d5bd0;
+    private static boolean hasRootFor(Main m, Game g) {
+        return m.prefs.contains("map." + g.system) || m.prefs.contains("map." + Systems.ROOT);
+    }
+    /** True while the work page of a game is open on the other screen. */
+    static boolean werkblad(Main m) {
+        return m.dual() && m.store != null && m.store.visible() && m.currentGame != null;
+    }
 
     /** What is coming in right now, the title first: "45 % · Metroid Prime (+2)". */
     static String haalt(Main m) {
@@ -224,12 +233,7 @@ final class Showcase {
         List<String> shots = bd == null ? Collections.<String>emptyList() : bd.screenshots;
         float y = Papier.titel(c, displayTitle(g), x, 46, breedte, h * (shots.isEmpty() ? .42f : .27f), shots.isEmpty() ? 38 : 34,
                           shots.isEmpty() ? 18 : 16, shots.isEmpty() ? 5 : 4, in) + 12;
-        // facts, each on its own slip of paper
-        String issue = detail ? m.store.issue : "";
-        if (!issue.isEmpty()) {
-            Papier.etiket(c, "info", issue, x, y + 12, 24, Papier.GOUD, 0xff10142a, breedte + 24);
-            y += 32;
-        }
+        // facts, each on its own slip of paper; what went wrong stands in full on the work page
         List<String> feiten = feiten(m, g, detail);
         float fx = x, fh = 22;
         int rij = 0;
@@ -256,8 +260,11 @@ final class Showcase {
             if (g.blue != null && !g.blue.cover.isEmpty())
                 hits.coverUrl = g.blue.cover;
         }
-        // the work page below has the button for the pictures and, while this game comes in, the progress
-        if (!detail || !m.store.assigned())
+        // the work page has the button for the pictures, the progress and every state; only the folder is told here,
+        // once there is one
+        if (!detail || hasRootFor(m, g) && !m.swapped && !m.store.assigned() && !m.isOwned(g) && m.storageWarning(g).isEmpty() && !g.guide
+                        && (g.blue == null || BlueRoms.playable(g.system))
+                        && !DownloadMethod.needsAccount(DownloadMethod.current(m.prefs), g, m.vault))
             drawState(c, m, g, detail, w * bx, h - 19, w * bx - 125, Math.min(w - 6, w * bx + 125), hits);
         String tip = bd != null && !bd.emulator.isEmpty() ? "Tip: " + bd.emulator.split("[,;(]| - ")[0].trim()
                 : !g.language.equals("—") && !g.language.isEmpty() ? "Talen: " + g.language : "";

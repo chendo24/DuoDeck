@@ -50,12 +50,14 @@ final class StoreDetail extends LinearLayout {
         String dest = Systems.path(m.prefs, g.system);
         String arcKind = "7z".equals(Systems.ext(g.file)) ? "7Z" : "ZIP";
         String zip = Systems.keep(m.prefs, g.system) ? arcKind + " bewaren" : arcKind + " uitpakken";
+        // rows of the page above, and with two screens the page on the other one, tell part of it already
+        boolean kaal = m.store != null && m.store.favIndex >= 0;
         boolean loading = g.blue != null && !g.offline && d == null;
 
         String nextSig = night + "|" + Papier.accent + "|" + g.key() + "|" + (d != null) + "|" + loading + "|"
                 + g.language + "|" + g.file + "|" + g.author + "|" + linked + "|" + dest + "|" + zip
                 + "|" + (m.store != null ? m.store.offers.size() : 0)
-                + "|" + m.controls.pad + "|"
+                + "|" + (m.store == null ? "" : m.store.favIndex + "," + m.store.infoIndex) + "," + m.dual() + "|"
                 + DownloadMethod.current(m.prefs)
                 + "|" + (d == null ? 0 : d.screenshots.size() + d.covers.size() * 10 + d.related.size() * 100);
         if (nextSig.equals(signature)) {
@@ -72,7 +74,9 @@ final class StoreDetail extends LinearLayout {
         // 2. Photos, taped to the page (extra covers when there are no screenshots)
         List<String> gallery = new ArrayList<>();
         final String galleryTitle = d != null && !d.screenshots.isEmpty() ? "Schermafbeeldingen" : "Hoezen";
-        if (d != null && !d.screenshots.isEmpty())
+        if (m.dual())
+            gallery.clear();
+        else if (d != null && !d.screenshots.isEmpty())
             gallery.addAll(d.screenshots);
         else if (d != null && d.covers.size() > 1)
             gallery.addAll(d.covers);
@@ -92,30 +96,12 @@ final class StoreDetail extends LinearLayout {
         }
 
         // 3. Paper buttons for what is not a row above
-        if (m.store != null) {
+        if (m.store != null && !(kaal && m.store.infoIndex >= 0)) {
             LinearLayout qa = new LinearLayout(m);
-            Spelblad.Knop info = new Spelblad.Knop(m, 12);
-            info.tegel("info", "Spelinfo", "Foto's & info", "", false);
-            info.setOnClickListener(v -> {
-                if (m.store != null) {
-                    m.playSfx(SoundEngine.OPEN);
-                    m.store.infoDetails();
-                }
-            });
-            qa.addView(info, new LayoutParams(0, -1, 1));
-            if (!m.controls.pad) {
-                Spelblad.Knop map = new Spelblad.Knop(m, 13);
-                map.tegel("folder", "Map & opties", "ROM-map en ZIP", "", false);
-                map.setOnClickListener(v -> {
-                    if (m.store != null) {
-                        m.playSfx(SoundEngine.OPEN);
-                        m.store.info();
-                    }
-                });
-                LayoutParams mp = new LayoutParams(0, -1, 1);
-                mp.leftMargin = dp(10);
-                qa.addView(map, mp);
-            }
+            if (m.store.infoIndex < 0)
+                knop(qa, "info", "Spelinfo", "Details en bestand", () -> m.store.infoDetails());
+            if (!kaal)
+                knop(qa, "folder", "Map & opties", "ROM-map en ZIP", () -> m.store.info());
             addSection(qa, -1, dp(62), 18);
         }
 
@@ -162,19 +148,19 @@ final class StoreDetail extends LinearLayout {
             specRow(specs, rowCount, "Bestand", g.file, null);
         }
         boolean hasFolder = m.prefs.contains("map." + g.system) || m.prefs.contains("map." + Systems.ROOT);
-        specRow(specs, rowCount, "Opslagmap", dest + " · " + zip,
-                () -> {
-                    if (!hasFolder)
-                        m.folderGuide(() -> {
-                            if (m.store != null)
-                                m.store.show();
-                        });
-                    else
-                        m.platforms.details(g.system);
-                });
-        if (d != null && !d.emulator.isEmpty())
+        if (!kaal)
+            specRow(specs, rowCount, "Opslagmap", dest + " · " + zip, () -> {
+                if (!hasFolder)
+                    m.folderGuide(() -> {
+                        if (m.store != null)
+                            m.store.show();
+                    });
+                else
+                    m.platforms.details(g.system);
+            });
+        if (d != null && !d.emulator.isEmpty() && !m.dual())
             specRow(specs, rowCount, "Emulator-tip", d.emulator, null);
-        else if ("7z".equals(Systems.ext(g.file)))
+        else if (!kaal && "7z".equals(Systems.ext(g.file)))
             specRow(specs, rowCount, "Archief",
                     Systems.keep(m.prefs, g.system)
                             ? "7Z-archief blijft behouden voor " + Systems.label(g.system) + "."
@@ -206,6 +192,20 @@ final class StoreDetail extends LinearLayout {
                 row.addView(spel, new LayoutParams(dp(122), dp(178)));
             }
         }
+    }
+
+    private void knop(LinearLayout rij, String prent, String titel, String regel, Runnable actie) {
+        Spelblad.Knop k = new Spelblad.Knop(m, 12 + rij.getChildCount());
+        k.tegel(prent, titel, regel, "", false);
+        k.setOnClickListener(v -> {
+            if (m.store != null) {
+                m.playSfx(SoundEngine.OPEN);
+                actie.run();
+            }
+        });
+        LayoutParams p = new LayoutParams(0, -1, 1);
+        p.leftMargin = rij.getChildCount() == 0 ? 0 : dp(10);
+        rij.addView(k, p);
     }
 
     /** A strip that scrolls sideways, as wide as the page itself. */

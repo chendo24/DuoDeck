@@ -37,6 +37,13 @@ final class SoloPage extends ViewGroup {
     final View fav;
     final Motion.ListGlide listGlide;
     final boolean game;
+    /**
+     * The game stands on the other screen (two screens, swapped): this page is the work alone, without a
+     * pop-up page and without anything that is told there.
+     */
+    final boolean alleen;
+    /** Opens the pictures; only where no pop-up page carries that button. */
+    final Spelblad.Fotoknop fotos;
     int desk, high, rowHeight, gap;
     boolean compact, small, phone;
     int nextPage = -1;
@@ -58,10 +65,12 @@ final class SoloPage extends ViewGroup {
     static void sync(Main m) {
         AlertDialog d = m.current;
         SoloPage page = get(d);
-        if (m.dual()) {
-            if (page != null)
-                page.release();
-        } else if (page == null && d.getListView() != null) {
+        boolean werk = !m.dual() || m.swapped && m.currentGame != null;
+        if (page != null && (!werk || page.alleen != m.dual())) {
+            page.release();
+            page = null;
+        }
+        if (werk && page == null && d.getListView() != null) {
             ViewGroup content = d.findViewById(android.R.id.content);
             if (content != null && content.getChildCount() == 1
                     && d.getListView().getParent() instanceof ViewGroup)
@@ -82,6 +91,7 @@ final class SoloPage extends ViewGroup {
         index = parent.indexOfChild(list);
         game = m.currentGame != null && !"Kies bestand".equals(m.currentTitle)
                 && !"Kies bron".equals(m.currentTitle);
+        alleen = m.dual();
         int selected = list.getSelectedItemPosition() >= 0 ? list.getSelectedItemPosition()
                 : m.nav.page != null ? m.nav.page.row : m.option;
         setWillNotDraw(false);
@@ -94,8 +104,8 @@ final class SoloPage extends ViewGroup {
         });
         boolean vanSpel = m.store != null && m.nav.page != null && !m.nav.page.gameKey.isEmpty()
                 && m.nav.page.gameKey.equals(m.store.base.key());
-        summary = m.currentGame != null || vanSpel ? new Summary(owner, game) : null;
-        uitleg = summary == null ? new Zijblad(owner, this) : null;
+        summary = !alleen && (m.currentGame != null || vanSpel) ? new Summary(owner, game) : null;
+        uitleg = !alleen && summary == null ? new Zijblad(owner, this) : null;
         kop = game ? null : new Zijblad.Kop(owner, this);
         parent.removeView(list);
         original.setVisibility(GONE);
@@ -117,7 +127,7 @@ final class SoloPage extends ViewGroup {
             };
             baan = new Spelblad.Baan(owner, m);
             baan.hint = true;
-            baan.mee = summary::invalidate;
+            baan.mee = this::doosDraait;
             baan.open = hoofd;
             briefjes = new Spelblad.Briefjes(owner, m);
             vast = new Spelblad.Knop(owner, 0);
@@ -144,6 +154,11 @@ final class SoloPage extends ViewGroup {
         addView(back);
         more = new Spelblad.Toetsknop(owner);
         more.setVisibility(GONE);
+        fotos = alleen && game ? new Spelblad.Fotoknop(owner, m) : null;
+        if (fotos != null) {
+            fotos.setOnClickListener(v -> MediaLightbox.openForGame(m, m.currentGame));
+            addView(fotos);
+        }
         more.setOnClickListener(v -> {
             if (dialog == m.current && dialog.isShowing() && nextPage >= 0) {
                 int target = nextPage;
@@ -162,7 +177,7 @@ final class SoloPage extends ViewGroup {
         });
         addView(more);
         // The heart is drawn in the corner of the pop-up page; this is the place that answers to it.
-        fav = game ? new View(owner) : null;
+        fav = game && !alleen ? new View(owner) : null;
         if (fav != null) {
             fav.setFocusable(false);
             fav.setSoundEffectsEnabled(false);
@@ -268,13 +283,23 @@ final class SoloPage extends ViewGroup {
         back.zet(m.controls.pad ? "" : "back", m.controls.pad ? "B" : "", action);
         meer(nextPage);
     }
+    /** The box on the pop-up page follows the finger on the ruler, on whichever screen it stands. */
+    private void doosDraait() {
+        if (summary != null)
+            summary.invalidate();
+        else
+            m.invalidateTop(true);
+    }
     /** Everything on the page that is not a row. */
-    private void bind() {
+    void bind() {
         if (game && m.store != null) {
             Spelblad.Stand s = Spelblad.stand(m);
             baan.bind(s);
-            if (briefjes.bind())
-                requestLayout();
+            if (briefjes.bind(s))
+                // a row asks for this in the middle of a layout, which forgets a request made then
+                post(this::requestLayout);
+            if (fotos != null)
+                fotos.bij();
             vast.hoofd(s, phone && m.controls.pad && list.hasFocus() && list.getSelectedItemPosition() == 0, m.controls.pad, false);
         }
         if (uitleg != null)
@@ -295,6 +320,11 @@ final class SoloPage extends ViewGroup {
         fav.setContentDescription(starred ? "Verwijder uit favorieten" : "Bewaar als favoriet");
     }
     void profile() {
+        if (game && m.store != null && m.store.visible() && !m.store.passend()) {
+            // with a controller the heart, the folder and the information are rows; with a finger they are buttons
+            m.store.show();
+            return;
+        }
         desk = 0;
         knoppen();
         requestApplyInsets();
@@ -342,8 +372,11 @@ final class SoloPage extends ViewGroup {
                 // Re-apply once after StoreDetail footer finishes measuring if returning to a scrolled game page
                 if (detail != null) {
                     list.post(() -> {
-                        if (m.current == dialog && dialog.isShowing() && savedPos < list.getCount())
-                            list.setSelectionFromTop(savedPos, savedOffset);
+                        if (m.current != dialog || !dialog.isShowing() || savedPos >= list.getCount())
+                            return;
+                        list.setSelectionFromTop(savedPos, savedOffset);
+                        if (m.controls.pad && at != savedPos)
+                            list.post(() -> opRij(at));
                     });
                 }
                 return;
@@ -361,6 +394,34 @@ final class SoloPage extends ViewGroup {
                     && list.getAdapter().isEnabled(at) && (!list.hasFocus()
                             || list.getSelectedItemPosition() < 0 || list.getSelectedView() == null))
                 Sheets.selectRow(list, at);
+            if (game && at > 0)
+                bovenaan();
+        });
+    }
+    /** Back where the page was scrolled to, the cursor returns to the row it left, without moving the page. */
+    private void opRij(int at) {
+        View rij = m.current != dialog ? null : list.getChildAt(at - list.getFirstVisiblePosition());
+        if (rij != null && at < list.getCount() && list.getAdapter().isEnabled(at))
+            list.setSelectionFromTop(at, rij.getTop() - list.getPaddingTop());
+    }
+    /** Selecting a row puts it at the very top; a page that was not scrolled keeps its download button in sight. */
+    private void bovenaan() {
+        ViewTreeObserver kijk = list.getViewTreeObserver();
+        kijk.addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                (kijk.isAlive() ? kijk : list.getViewTreeObserver()).removeOnPreDrawListener(this);
+                View rij = list.getSelectedView();
+                if (rij == null || !list.canScrollVertically(-1))
+                    return true;
+                int plek = rij.getTop();
+                list.scrollListBy(-list.getHeight());
+                rij = list.getSelectedView();
+                int over = rij == null ? list.getHeight() : rij.getBottom() + ui.dp(8) - list.getHeight();
+                if (over > 0)
+                    list.scrollListBy(rij == null ? list.getHeight() : Math.min(over, rij.getTop() - plek));
+                return true;
+            }
         });
     }
     void release() {
@@ -391,7 +452,7 @@ final class SoloPage extends ViewGroup {
         if (fav != null)
             fav.setVisibility(m.controls.pad ? GONE : VISIBLE);
         int ox = getPaddingLeft(), oy = getPaddingTop();
-        boolean kop1 = kop != null && (phone || summary != null);
+        boolean kop1 = kop != null && (phone || summary != null || alleen);
         if (kop != null)
             kop.setVisibility(kop1 ? VISIBLE : GONE);
         int knopH = ui.dp(small && !phone ? 44 : 48);
@@ -431,7 +492,7 @@ final class SoloPage extends ViewGroup {
             vast(list, ox, oy + boven, w, h - boven - balkH);
             return;
         }
-        vouw = Summary.maat(m, w, h, true);
+        vouw = alleen ? Math.round(8 * Papier.korrel) : Summary.maat(m, w, h, true);
         marge = ui.dp(small ? 14 : 18);
         int l = ox + vouw, b = w - vouw;
         vast(summary, ox, oy, vouw, h);
@@ -441,12 +502,21 @@ final class SoloPage extends ViewGroup {
             vast.setVisibility(GONE);
             baan.setVisibility(VISIBLE);
             int baanH = Math.max(ui.dp(112), Math.min(ui.dp(196), Math.round(h * .335f))), t = ui.dp(small ? 7 : 12);
-            baan.vrij = terug + ui.dp(12);
+            int fb = fotos == null ? 0 : (int) Math.ceil(fotos.wens()) + ui.dp(4);
+            if (fotos != null) {
+                vast(fotos, l + marge + terug + ui.dp(10), oy + t, fb, knopH);
+                fb += ui.dp(10);
+            }
+            baan.vrij = terug + fb + ui.dp(12);
             baan.laag = t + knopH;
             baan.kort = small;
             vast(baan, l + marge, oy, b - marge * 2, baanH);
             vast(back, l + marge, oy + t, terug, knopH);
-            int y = baanH + ui.dp(8), bh = briefjes.hoog();
+            int y = baanH + ui.dp(8), bh = 0;
+            if (briefjes.getChildCount() > 0) {
+                briefjes.measure(MeasureSpec.makeMeasureSpec(b - marge * 2, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                bh = briefjes.getMeasuredHeight();
+            }
             briefjes.setVisibility(bh > 0 ? VISIBLE : GONE);
             if (bh > 0) {
                 vast(briefjes, l + marge, oy + y, b - marge * 2, bh);
@@ -475,7 +545,7 @@ final class SoloPage extends ViewGroup {
         int h = fh - getPaddingTop() - getPaddingBottom();
         compact = w < ui.dp(560);
         small = h < ui.dp(440);
-        boolean handheld = h > w * 1.04f && h > ui.dp(510);
+        boolean handheld = !alleen && h > w * 1.04f && h > ui.dp(510);
         BaseAdapter base = unwrap(list);
         int number = Math.max(1, base == null ? list.getCount() : base.getCount());
         int space = ui.dp(small ? 6 : 8), cell;
@@ -483,7 +553,7 @@ final class SoloPage extends ViewGroup {
             cell = ui.dp(small ? 48 : 54);
         else {
             // a short list may grow into the room there is, a long one keeps a calm size
-            int voet = ui.dp(small ? 58 : 72), kopH = ui.dp(handheld ? 84 : summary != null ? small ? 50 : 88 : 10);
+            int voet = ui.dp(small ? 58 : 72), kopH = ui.dp(handheld ? 84 : summary != null || alleen ? small ? 50 : 88 : 10);
             int vrij = h - voet - kopH - ui.dp(22), min = ui.dp(small ? 47 : compact ? 60 : 56);
             int zicht = Math.max(1, Math.min(number, (vrij + space) / (min + space)));
             cell = Math.max(min, Math.min(ui.dp(small ? 58 : 74), (vrij + space) / zicht - space));
@@ -518,7 +588,9 @@ final class SoloPage extends ViewGroup {
     protected void onDraw(Canvas c) {
         float px = Papier.px(c), x = getPaddingLeft() + vouw;
         Papier.vel(c, 0, 0, getWidth(), getHeight());
-        if (vouw > 0)
+        if (alleen)
+            Papier.spiraal(c, getPaddingLeft(), 0, getHeight(), vouw);
+        else if (vouw > 0)
             c.drawRect(x, 0, x + px, getHeight(), fill(Papier.schaduw));
         else if (!game)
             leegte(c, px);
@@ -548,7 +620,7 @@ final class SoloPage extends ViewGroup {
             c.drawRect(l, y, r, y + px, fill(list.canScrollVertically(1) || phone ? Papier.rand : Papier.lijn));
         }
         if (list.canScrollVertically(-1) && list.getTop() > 0)
-            c.drawRect(l + (vouw > 0 ? 0 : 0), list.getTop(), r, list.getTop() + px, fill(Papier.rand));
+            c.drawRect(l, list.getTop(), r, list.getTop() + px, fill(Papier.rand));
         if (omslag) {
             float t = Spelblad.bladStand();
             if (t < 1 && Motion.enabled()) {
@@ -736,7 +808,7 @@ final class SoloPage extends ViewGroup {
             super(m);
             setOrientation(VERTICAL);
             loop.hint = true;
-            loop.mee = summary::invalidate;
+            loop.mee = SoloPage.this::doosDraait;
             loop.open = () -> vast.performClick();
             addView(loop, -1, ui.dp(128));
             LayoutParams p = new LayoutParams(-1, -2);
@@ -745,7 +817,7 @@ final class SoloPage extends ViewGroup {
         }
         void bind(Spelblad.Stand s) {
             loop.bind(s);
-            nog.bind();
+            nog.bind(s);
         }
     }
 }
