@@ -324,6 +324,7 @@ final class StoreDetail extends LinearLayout {
     private final class Polaroid extends View {
         final String url;
         final int nr;
+        private final Media.Weer weer = new Media.Weer();
         Polaroid(String url, int nr) {
             super(m);
             this.url = url;
@@ -342,6 +343,8 @@ final class StoreDetail extends LinearLayout {
         protected void onDraw(Canvas c) {
             float px = Papier.px(c);
             Bitmap b = Media.getUrl(url);
+            if (b == null)
+                weer.vraag(m, this, url);
             float in = b == null ? 1 : Media.alphaUrl(url) / 255f, groei = isPressed() ? .96f : 1;
             RectF r = new RectF(dp(6), dp(11), getWidth() - dp(9), getHeight() - dp(9));
             c.scale(groei, groei, r.centerX(), r.centerY());
@@ -360,6 +363,7 @@ final class StoreDetail extends LinearLayout {
     private final class Plankspel extends View {
         final BlueRoms.Offer rel;
         final boolean eerste, laatste;
+        private final Media.Weer weer = new Media.Weer();
         Plankspel(BlueRoms.Offer rel, boolean eerste, boolean laatste) {
             super(m);
             this.rel = rel;
@@ -379,6 +383,8 @@ final class StoreDetail extends LinearLayout {
         protected void onDraw(Canvas c) {
             float px = Papier.px(c), w = getWidth(), lat = Math.round(dp(122) / px) * px, lh = px * 5;
             Bitmap b = Media.getUrl(rel.cover);
+            if (b == null)
+                weer.vraag(m, this, rel.cover);
             boolean load = b == null && Media.loadingUrl(rel.cover);
             int a = b == null ? 255 : Media.alphaUrl(rel.cover);
             float v = b == null ? .74f : Math.max(.5f, Math.min(1.5f, b.getWidth() / (float) b.getHeight()));

@@ -4,6 +4,7 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.*;
 import android.view.*;
+import android.widget.AdapterView;
 import android.widget.ListView;
 import java.util.*;
 
@@ -17,7 +18,8 @@ final class ContextCard extends View {
     final Main m;
     final AlertDialog d;
     final Showcase.HitMap hits = new Showcase.HitMap();
-    final ListView observedList;
+    private final ListView observedList;
+    private final AdapterView.OnItemSelectedListener selection;
     float lastScale = 1f;
     float downX, downY;
 
@@ -31,10 +33,10 @@ final class ContextCard extends View {
         ListView list = d.getListView();
         if (list != null && m.swapped) {
             observedList = list;
-            list.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-                public void onNothingSelected(android.widget.AdapterView<?> a) {
+            list.setOnItemSelectedListener(selection = new AdapterView.OnItemSelectedListener() {
+                public void onNothingSelected(AdapterView<?> a) {
                 }
-                public void onItemSelected(android.widget.AdapterView<?> a, View child, int n, long id) {
+                public void onItemSelected(AdapterView<?> a, View child, int n, long id) {
                     if (m.current == d && n >= 0) {
                         m.option = n;
                         if (m.nav.page != null)
@@ -45,12 +47,14 @@ final class ContextCard extends View {
             });
         } else {
             observedList = null;
+            selection = null;
         }
     }
 
     @Override
     protected void onDetachedFromWindow() {
-        if (observedList != null)
+        // this card can go long after the page for one screen took over the list
+        if (observedList != null && observedList.getOnItemSelectedListener() == selection)
             observedList.setOnItemSelectedListener(null);
         super.onDetachedFromWindow();
     }

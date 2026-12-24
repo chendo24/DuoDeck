@@ -5,6 +5,7 @@ import android.content.Context;
 import android.graphics.*;
 import android.os.SystemClock;
 import android.util.LruCache;
+import android.view.View;
 import java.io.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -425,6 +426,27 @@ final class Media {
                         m.shelf().selection(false);
                 }, 1000);
             }
+        }
+    }
+    /**
+     * One picture on one view. When it is neither here nor on its way it is asked for again: the queue may have
+     * been full, the network away, or other pictures pushed it out. After a while it gives up.
+     */
+    static final class Weer {
+        private int keer;
+        private long om;
+        /** For onDraw, as long as there is nothing to draw. */
+        void vraag(Main m, View v, String url) {
+            if (keer >= 8 || url == null || url.isEmpty() || getUrl(url) != null || loadingUrl(url))
+                return;
+            long nu = SystemClock.uptimeMillis();
+            if (nu >= om) {
+                om = nu + 1100L * ++keer;
+                if (loadUrl(m, url, v::postInvalidateOnAnimation))
+                    return;
+                om = Math.max(om, nu + requests.getOrDefault(urlKey(url) + "_url", 0L) - System.currentTimeMillis());
+            }
+            Motion.straks(v, om - nu + 20);
         }
     }
     static String urlKey(String url) {
