@@ -16,9 +16,59 @@ import org.json.*;
  * No raw response, executable data, source URL or credentials on disk.
  */
 final class Media {
-    static boolean retry;
-    static final ThreadPoolExecutor pool = new ThreadPoolExecutor(3, 3, 0, TimeUnit.MILLISECONDS,
-            new ArrayBlockingQueue<>(64), new ThreadPoolExecutor.AbortPolicy());
+    /** What was asked for last is in sight now, so that goes first. */
+    private static final class Rij extends LinkedBlockingDeque<Runnable> {
+        private static final long serialVersionUID = 1;
+        Rij() {
+            super(64);
+        }
+        @Override
+        public boolean offer(Runnable r) {
+            return offerFirst(r);
+        }
+    }
+    /** One picture to fetch; weg runs when it has to give way to newer ones before its turn came. */
+    private static final class Taak implements Runnable {
+        final String naam;
+        final Runnable werk, weg;
+        Taak(String naam, Runnable werk, Runnable weg) {
+            this.naam = naam;
+            this.werk = werk;
+            this.weg = weg;
+        }
+        @Override
+        public void run() {
+            werk.run();
+        }
+    }
+    private static final Rij rij = new Rij();
+    static final ThreadPoolExecutor pool = new ThreadPoolExecutor(3, 3, 0, TimeUnit.MILLISECONDS, rij, (r, p) -> {
+        // full: the one that has waited longest is long out of sight
+        Runnable oud = rij.pollLast();
+        if (oud instanceof Taak)
+            ((Taak) oud).weg.run();
+        if (p.isShutdown() || !rij.offerFirst(r))
+            throw new RejectedExecutionException();
+    });
+    /** A picture that is asked for again while it waits, is in sight again. */
+    private static void naarVoren(String taak) {
+        for (Runnable r : rij)
+            if (r instanceof Taak && ((Taak) r).naam.equals(taak)) {
+                if (rij.remove(r) && !rij.offerFirst(r))
+                    ((Taak) r).weg.run();
+                return;
+            }
+    }
+    /** Packing a picture for the disk takes longer than showing it, so that has a quiet thread of its own. */
+    private static final ThreadPoolExecutor inpakker = new ThreadPoolExecutor(1, 1, 5, TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(8), r -> {
+                Thread t = new Thread(r, "beelden");
+                t.setPriority(Thread.MIN_PRIORITY + 1);
+                t.setDaemon(true);
+                return t;
+            }, new ThreadPoolExecutor.CallerRunsPolicy());
+    /** Room on disk; the covers that were seen longest ago go first. */
+    private static final long KAST = 160 * MB;
     /** Room for every cover on a full shelf, the box above it and its pictures. */
     private static final int RUIMTE = (int) Math.max(32 * MB, Math.min(72 * MB, Runtime.getRuntime().maxMemory() / 4));
     static final LruCache<String, Bitmap> images = new LruCache<String, Bitmap>(RUIMTE) {
@@ -26,7 +76,6 @@ final class Media {
             return b.getAllocationByteCount();
         }
     };
-    static final LruCache<String, Bitmap> blurs = new LruCache<>(96);
     static final Map<String, Long> loadedAt = new ConcurrentHashMap<>();
     /** A second name for a picture in images, so that one picture takes up its room only once. */
     private static final Map<String, String> ook = new ConcurrentHashMap<>();
@@ -46,117 +95,6 @@ final class Media {
             return;
         images.put(key, b);
         loadedAt.put(key, SystemClock.uptimeMillis());
-        try {
-            Bitmap amb = makeAmbient(b);
-            if (amb != null)
-                blurs.put(key, amb);
-        } catch (Throwable ignored) {
-        }
-    }
-
-    /** Fast 3-pass separable Gaussian-like bokeh backdrop (36x36) with subtle saturation boost. */
-    static Bitmap makeAmbient(Bitmap src) {
-        if (src == null || src.isRecycled() || src.getWidth() < 4 || src.getHeight() < 4)
-            return null;
-        final int w = 36, h = 36;
-        Bitmap small = Bitmap.createScaledBitmap(src, w, h, true);
-        if (small.getConfig() != Bitmap.Config.ARGB_8888) {
-            Bitmap copy = small.copy(Bitmap.Config.ARGB_8888, true);
-            if (small != src)
-                small.recycle();
-            small = copy;
-        }
-        if (small == null)
-            return null;
-        int[] pix = new int[w * h];
-        int[] tmp = new int[w * h];
-        small.getPixels(pix, 0, w, 0, 0, w, h);
-        for (int pass = 0; pass < 3; pass++) {
-            // Horizontal 5-tap blur
-            for (int y = 0; y < h; y++) {
-                int row = y * w;
-                for (int x = 0; x < w; x++) {
-                    int r = 0, g = 0, b = 0;
-                    for (int k = -2; k <= 2; k++) {
-                        int sx = Math.max(0, Math.min(w - 1, x + k));
-                        int c = pix[row + sx];
-                        r += (c >> 16) & 0xff;
-                        g += (c >> 8) & 0xff;
-                        b += c & 0xff;
-                    }
-                    tmp[row + x] = 0xff000000 | ((r / 5) << 16) | ((g / 5) << 8) | (b / 5);
-                }
-            }
-            // Vertical 5-tap blur
-            for (int x = 0; x < w; x++) {
-                for (int y = 0; y < h; y++) {
-                    int r = 0, g = 0, b = 0;
-                    for (int k = -2; k <= 2; k++) {
-                        int sy = Math.max(0, Math.min(h - 1, y + k));
-                        int c = tmp[sy * w + x];
-                        r += (c >> 16) & 0xff;
-                        g += (c >> 8) & 0xff;
-                        b += c & 0xff;
-                    }
-                    pix[y * w + x] = 0xff000000 | ((r / 5) << 16) | ((g / 5) << 8) | (b / 5);
-                }
-            }
-        }
-        // Subtle saturation & rich atmospheric depth so foreground box art pops cleanly.
-        for (int i = 0; i < pix.length; i++) {
-            int c = pix[i];
-            float r = ((c >> 16) & 0xff) / 255f;
-            float g = ((c >> 8) & 0xff) / 255f;
-            float b = (c & 0xff) / 255f;
-            float luma = 0.299f * r + 0.587f * g + 0.114f * b;
-            r = Math.max(0f, Math.min(1f, (luma + (r - luma) * 1.24f) * 0.84f));
-            g = Math.max(0f, Math.min(1f, (luma + (g - luma) * 1.24f) * 0.84f));
-            b = Math.max(0f, Math.min(1f, (luma + (b - luma) * 1.24f) * 0.84f));
-            pix[i] = 0xff000000 | ((int) (r * 255f) << 16) | ((int) (g * 255f) << 8) | (int) (b * 255f);
-        }
-        Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        out.setPixels(pix, 0, w, 0, 0, w, h);
-        if (small != src)
-            small.recycle();
-        return out;
-    }
-
-    static Bitmap ambient(Game g) {
-        if (g == null)
-            return null;
-        String uk = g.picture != null && !g.picture.isEmpty() ? urlKey(g.picture) : null;
-        if (uk != null) {
-            Bitmap ub = blurs.get(uk);
-            if (ub != null)
-                return ub;
-        }
-        String k = key(g);
-        Bitmap b = blurs.get(k);
-        if (b != null)
-            return b;
-        Bitmap cover = get(g);
-        if (cover == null)
-            return null;
-        b = makeAmbient(cover);
-        if (b != null)
-            blurs.put(uk != null ? uk : k, b);
-        return b;
-    }
-
-    static Bitmap ambientUrl(String url) {
-        if (url == null || url.isEmpty())
-            return null;
-        String k = urlKey(url);
-        Bitmap b = blurs.get(k);
-        if (b != null)
-            return b;
-        Bitmap cover = images.get(k);
-        if (cover == null)
-            return null;
-        b = makeAmbient(cover);
-        if (b != null)
-            blurs.put(k, b);
-        return b;
     }
 
     static int alphaForKey(String k) {
@@ -285,6 +223,46 @@ final class Media {
     static File file(Context c, String key) {
         return new File(new File(c.getCacheDir(), "beelden"), key + ".png");
     }
+    /** Holds the key of the picture that belongs to this second name: a picture is kept only once. */
+    private static File verwijzing(Context c, String key) {
+        return new File(new File(c.getCacheDir(), "beelden"), key + ".zie");
+    }
+    /** A picture from the disk, by its own or by its second name. */
+    private static Bitmap lees(Context c, String key) {
+        File f = file(c, key), zie = verwijzing(c, key);
+        long nu = System.currentTimeMillis();
+        if (!f.isFile() && zie.isFile()) {
+            String echt = "";
+            try (InputStream in = new FileInputStream(zie)) {
+                echt = new String(read(in, 200), java.nio.charset.StandardCharsets.UTF_8);
+            } catch (Exception ignored) {
+            }
+            f = file(c, echt.matches("url_[0-9a-f]{64}") ? echt : key);
+            if (f.isFile())
+                zie.setLastModified(nu);
+            else
+                zie.delete();
+        }
+        if (!f.isFile())
+            return null;
+        Bitmap b = BitmapFactory.decodeFile(f.getPath());
+        if (b != null)
+            f.setLastModified(nu);
+        return b;
+    }
+    /** Keeps a picture that is already on the screen, and under its second name when it has one. */
+    private static void bewaar(Context c, String key, Bitmap b, String ook) {
+        inpakker.execute(() -> {
+            try {
+                if (b != null)
+                    store(c, key, b);
+                if (ook != null)
+                    storeAlias(c, key, ook);
+            } catch (Exception ignored) {
+            }
+        });
+    }
+    private static long opSchijf = -1;
     static synchronized void store(Context c, String key, Bitmap b) throws Exception {
         File f = file(c, key), dir = f.getParentFile();
         dir.mkdirs();
@@ -294,16 +272,34 @@ final class Media {
                 require(b.compress(Bitmap.CompressFormat.PNG, 95, out), "Beeld niet bewaard.");
             }
             require(tmp.renameTo(f), "Beeld niet bewaard.");
-            File[] files = dir.listFiles();
-            if (files != null) {
-                Arrays.sort(files, Comparator.comparingLong(File::lastModified).reversed());
-                long n = 0;
-                for (File item : files)
-                    if ((n += item.length()) > 56 * MB)
-                        item.delete();
-            }
+            opSchijf = opSchijf < 0 ? KAST + 1 : opSchijf + f.length();
+            if (opSchijf > KAST)
+                ruimOp(dir);
         } finally {
             tmp.delete();
+        }
+    }
+    /** Counts what there is and, when that is too much, makes room for a good while. */
+    private static void ruimOp(File dir) {
+        File[] files = dir.listFiles();
+        if (files == null)
+            return;
+        long n = 0;
+        for (File item : files)
+            n += item.length();
+        opSchijf = n;
+        if (n <= KAST)
+            return;
+        Map<File, Long> gezien = new HashMap<>();
+        for (File item : files)
+            gezien.put(item, item.lastModified());
+        Arrays.sort(files, Comparator.comparingLong((File item) -> gezien.get(item)));
+        for (File item : files) {
+            if (opSchijf <= KAST * 3 / 4)
+                break;
+            long groot = item.length();
+            if (item.delete())
+                opSchijf -= groot;
         }
     }
     static void redraw(Main m) {
@@ -342,24 +338,12 @@ final class Media {
             throw new Problem("Afbeelding niet beschikbaar (HTTP " + r.status + ").");
         }
     }
-    static synchronized void storeAlias(Context c, String srcKey, String dstKey, Bitmap b) {
-        if (srcKey == null || dstKey == null || srcKey.equals(dstKey))
+    static synchronized void storeAlias(Context c, String srcKey, String dstKey) throws IOException {
+        File zie = verwijzing(c, dstKey);
+        if (srcKey.equals(dstKey) || zie.isFile() || file(c, dstKey).isFile() || !file(c, srcKey).isFile())
             return;
-        File dst = file(c, dstKey);
-        if (dst.isFile())
-            return;
-        File src = file(c, srcKey);
-        if (src.isFile()) {
-            try {
-                dst.getParentFile().mkdirs();
-                android.system.Os.link(src.getPath(), dst.getPath());
-                return;
-            } catch (Throwable ignored) {
-            }
-        }
-        try {
-            store(c, dstKey, b);
-        } catch (Exception ignored) {
+        try (FileOutputStream out = new FileOutputStream(zie)) {
+            out.write(utf(srcKey));
         }
     }
     static void load(Main m, Game g) {
@@ -374,61 +358,61 @@ final class Media {
         boolean useUrlKey = !g.picture.isEmpty() && !g.guide && !g.offline;
         String cacheKey = useUrlKey ? urlKey(url) : k;
         String task = cacheKey + (remote ? "_net" : "_local");
-        if (requests.getOrDefault(task, 0L) > System.currentTimeMillis())
+        long state = requests.getOrDefault(task, 0L);
+        if (state > System.currentTimeMillis()) {
+            if (state == Long.MAX_VALUE)
+                naarVoren(task);
             return;
+        }
         requests.put(task, Long.MAX_VALUE);
         try {
-            pool.execute(() -> {
+            pool.execute(new Taak(task, () -> {
+                Main target = Main.live != null ? Main.live : m;
                 try {
-                    File f = file(m, cacheKey);
-                    Bitmap b = f.isFile() ? BitmapFactory.decodeFile(f.getPath()) : null;
-                    if (b == null && !cacheKey.equals(k)) {
-                        File kf = file(m, k);
-                        if (kf.isFile())
-                            b = BitmapFactory.decodeFile(kf.getPath());
-                    }
-                    if (b == null && !url.isEmpty() && !cacheKey.equals(urlKey(url))) {
-                        File uf = file(m, urlKey(url));
-                        if (uf.isFile())
-                            b = BitmapFactory.decodeFile(uf.getPath());
-                    }
-                    if (b == null && remote) {
+                    Bitmap b = lees(m, cacheKey);
+                    if (b == null && !cacheKey.equals(k))
+                        b = lees(m, k);
+                    if (b == null && !url.isEmpty() && !cacheKey.equals(urlKey(url)))
+                        b = lees(m, urlKey(url));
+                    boolean vers = b == null && remote;
+                    if (vers)
                         b = fetchImage(validate(url));
-                        try {
-                            store(m, cacheKey, b);
-                        } catch (Exception ignored) {
-                        }
-                    }
                     if (b != null) {
                         recordLoaded(cacheKey, b);
-                        if (!cacheKey.equals(k)) {
+                        String tweede = cacheKey.equals(k) ? null : k;
+                        if (tweede != null) {
                             ook.put(k, cacheKey);
                             loadedAt.put(k, SystemClock.uptimeMillis());
-                            storeAlias(m, cacheKey, k, b);
                         }
-                        Main target = Main.live != null ? Main.live : m;
-                        target.ui.post(() -> redraw(target));
                         requests.remove(task);
+                        target.ui.post(() -> redraw(target));
+                        if (vers || tweede != null)
+                            bewaar(m, cacheKey, vers ? b : null, tweede);
                         return;
                     }
                 } catch (Throwable ignored) {
                 }
                 requests.put(task, System.currentTimeMillis() + 90000);
-            });
-        } catch (RejectedExecutionException full) {
+                // the home made cover takes its place
+                target.ui.post(() -> {
+                    if (Main.live != target)
+                        return;
+                    target.redrawShelves();
+                    if (target.primary.mobile() && target.primary.solo.phone != null)
+                        target.primary.solo.phone.redraw();
+                });
+            }, () -> requests.remove(task)));
+        } catch (RejectedExecutionException closed) {
             requests.remove(task);
-            if (!retry) {
-                retry = true;
-                m.ui.postDelayed(() -> {
-                    retry = false;
-                    if (m == Main.live)
-                        m.shelf().selection(false);
-                }, 1000);
-            }
         }
     }
+    private static final LruCache<String, String> sleutels = new LruCache<>(1000);
+    /** Every picture asks for its key several times per frame. */
     static String urlKey(String url) {
-        return "url_" + digest(utf(url));
+        String k = sleutels.get(url);
+        if (k == null)
+            sleutels.put(url, k = "url_" + digest(utf(url)));
+        return k;
     }
     static Bitmap getUrl(String url) {
         return url == null || url.isEmpty() ? null : images.get(urlKey(url));
@@ -473,6 +457,7 @@ final class Media {
         String task = k + "_url";
         long state = requests.getOrDefault(task, 0L);
         if (state == Long.MAX_VALUE) {
+            naarVoren(task);
             if (onReady != null) {
                 pendingCallbacks.compute(task, (tk, list) -> {
                     if (list == null) list = new ArrayList<>();
@@ -498,30 +483,30 @@ final class Media {
         }
         requests.put(task, Long.MAX_VALUE);
         try {
-            pool.execute(() -> {
+            pool.execute(new Taak(task, () -> {
                 try {
-                    File f = file(m, k);
-                    Bitmap b = f.isFile() ? BitmapFactory.decodeFile(f.getPath()) : null;
-                    if (b == null) {
+                    Bitmap b = lees(m, k);
+                    boolean vers = b == null;
+                    if (vers)
                         b = fetchImage(checked);
-                        try {
-                            store(m, k, b);
-                        } catch (Exception ignored) {
-                        }
-                    }
                     if (b != null) {
                         recordLoaded(k, b);
                         requests.remove(task);
                         firePending(m, task);
+                        if (vers)
+                            bewaar(m, k, b, null);
                         return;
                     }
                 } catch (Throwable ignored) {
                 }
                 requests.put(task, System.currentTimeMillis() + 90000);
                 firePending(m, task);
-            });
+            }, () -> {
+                requests.put(task, System.currentTimeMillis() + 1000);
+                firePending(m, task);
+            }));
             return true;
-        } catch (RejectedExecutionException full) {
+        } catch (RejectedExecutionException closed) {
             requests.put(task, System.currentTimeMillis() + 1000);
             pendingCallbacks.remove(task);
             return false;

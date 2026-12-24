@@ -178,6 +178,9 @@ final class MediaLightbox {
             if (active == this)
                 active = null;
             tafel.wis();
+            // the shelf lay still under the pictures
+            if (Main.live == m && m.primary != null)
+                m.primary.invalidate();
         });
 
         active = this;

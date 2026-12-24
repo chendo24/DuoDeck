@@ -10,7 +10,7 @@ import android.view.*;
  * on one half of a single screen and at the head of a phone page. Nothing leaves that rectangle.
  */
 final class Toneel {
-    private static final long DICHT = 150, WACHT = 90, OPEN = 460, WIEG = 14000;
+    private static final long DICHT = 150, WACHT = 90, RUST = 120, OPEN = 460, WIEG = 14000;
     private Catalog.Game nu, vorig;
     private String sleutel = "";
     private long sinds, vouw, open;
@@ -68,7 +68,8 @@ final class Toneel {
         float hh = vak.height() * hoog, ww = vak.width() * breed;
         float voet = vak.top + vak.height() * .865f, cx = vak.left + vak.width() * x;
         float deelB = Math.min(ww, hh * .82f) / vak.width();
-        if (nu != null || decor == null) {
+        // while someone walks along the shelf no scenery is cut out for the games he passes
+        if (nu == null ? decor == null : decor != null || !beweeg || nuTijd - sinds >= RUST) {
             Decor nieuw = Decor.van(nu, w, h, x, deelB, () -> {
                 if (host != null)
                     host.postInvalidateOnAnimation();

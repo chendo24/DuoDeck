@@ -650,6 +650,32 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             render();
     }
     AlertDialog greeting;
+    private boolean ingekort;
+    /** Nobody looks at the app now, and the game that runs instead needs the room. */
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level < TRIM_MEMORY_UI_HIDDEN)
+            return;
+        Doos.ruimOp();
+        // a page that is open keeps its pictures, so that it is still there when the player returns
+        if (current == null || !current.isShowing()) {
+            Media.images.trimToSize(24 * Net.MB);
+            ingekort = true;
+        }
+    }
+    /** The covers in sight that had to make room come back from the disk. */
+    private void haalTerug() {
+        ingekort = false;
+        DeckView s = shelf();
+        if (s == null)
+            return;
+        android.widget.AbsListView lijst = s.listShelf != null ? s.listShelf : s.solo != null ? s.solo.phone : null;
+        if (lijst != null)
+            for (int i = Math.min(lijst.getLastVisiblePosition(), rows.size() - 1); i >= Math.max(0, lijst.getFirstVisiblePosition()); i--)
+                Media.load(this, rows.get(i).first());
+        s.selection(false);
+    }
     @Override
     public void onStart() {
         super.onStart();
@@ -674,6 +700,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         }
         blocked = -1;
         sync();
+        if (ingekort)
+            haalTerug();
         if (job != null)
             job.resume();
         else if (DownloadQueue.hasUnpaused(this))
@@ -728,8 +756,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     @Override
     public void onWindowFocusChanged(boolean b) {
         super.onWindowFocusChanged(b);
-        if (b)
+        if (b) {
             fullscreen(getWindow());
+            // whatever lay over the shelf is gone
+            if (primary != null)
+                primary.invalidate();
+        }
     }
     @Override
     public void onConfigurationChanged(Configuration c) {
@@ -2740,6 +2772,19 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             playSfx(SoundEngine.OPEN);
             sortFilterMenu();
         }
+    }
+    /**
+     * On one screen: does a page lie over the whole shelf? The shelf then keeps its last picture and costs
+     * nothing; it draws itself again as soon as that page is gone.
+     */
+    boolean bedekt() {
+        if (dual())
+            return false;
+        if (MediaLightbox.active != null && MediaLightbox.active.m == this)
+            return true;
+        AlertDialog d = current;
+        return d != null && d.isShowing() && (SoloPage.get(d) != null || sheets.pagina(d)
+                || gameInfoMgr != null && gameInfoMgr.soloFullScreenMounted && gameInfoMgr.visible());
     }
     /** The last sign of life; long after it the shelf stops moving. */
     long laatsteInvoer = android.os.SystemClock.uptimeMillis();

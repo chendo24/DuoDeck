@@ -17,6 +17,12 @@ final class Podium extends View {
         setDefaultFocusHighlightEnabled(false);
         setContentDescription("Uitgelicht spel");
     }
+    /** Under a page nobody sees this, and the page has the box: there is one stage, for whoever is in sight. */
+    @Override
+    public void invalidate() {
+        if (m == null || !m.bedekt())
+            super.invalidate();
+    }
     private float schaal() {
         return m.primary == null || m.primary.scale <= 0 ? 1 : m.primary.scale;
     }
@@ -24,6 +30,10 @@ final class Podium extends View {
     protected void onDraw(Canvas c) {
         float s = schaal(), w = getWidth() / s, h = getHeight() / s;
         c.scale(s, s);
+        if (m.bedekt()) {
+            Papier.vel(c, 0, 0, w, h);
+            return;
+        }
         Showcase.podium(c, m, m.game(), new RectF(0, 0, w, h), this, false, raak);
         // the fold between the two pages
         float px = Papier.px(c);
