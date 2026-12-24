@@ -679,6 +679,7 @@ final class GameInfo {
         final QuickCard q;
         final Game spel;
         boolean hot;
+        private final Media.Weer weer = new Media.Weer();
 
         Tegel(Context ctx, QuickCard q) {
             super(ctx);
@@ -695,7 +696,9 @@ final class GameInfo {
             RectF r = new RectF(0, 0, w - px, h - px);
             Papier.kaart(c, r, 7, hot ? Papier.strook : Papier.kaart, hot ? Papier.accent : Papier.rand, hot ? 0 : 1);
             if (spel != null) {
-                Bitmap b = q.related.cover == null || q.related.cover.isEmpty() ? null : Media.getUrl(q.related.cover);
+                Bitmap b = Media.getUrl(q.related.cover);
+                if (b == null)
+                    weer.vraag(m, this, q.related.cover);
                 Doos.teken(c, spel, b, 27, h - 9, 38, h - 16, Doos.DRAAI, Doos.KANTEL, 1, true);
                 x = 52;
             } else {
