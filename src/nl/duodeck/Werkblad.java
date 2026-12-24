@@ -182,7 +182,10 @@ final class Werkblad {
             RectF r = tabVak.get(i);
             boolean druk = ("Ga naar " + naam(tabs.get(i))).equals(v.druk);
             tabblad(c, r, druk ? Papier.accent : mix(Papier.map, Papier.kaart, .45f), false);
-            buur(c, tabs.get(i), r.centerX(), r.top + (r.height() - 2) / 2, r.width() - px * 4);
+            // the open tab and its shadow cover a strip of the next one; the name stands in what is left
+            boolean onder = r.left < tab.right && r.right > tab.right;
+            float l = onder ? tab.right + px * 2 : r.left, re = onder ? r.right - 2 : r.right;
+            buur(c, tabs.get(i), (l + re) / 2, r.top + (r.height() - 2) / 2, re - l - px * (onder ? 2 : 4));
         }
         c.drawRect(ox, oy + kop - px, ox + b, oy + kop, fill(Papier.rand));
         // the open tab is part of the page; it rises when another one is opened

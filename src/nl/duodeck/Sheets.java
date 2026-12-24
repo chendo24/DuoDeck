@@ -617,7 +617,10 @@ final class Sheets {
                 btn.setTextSize(16);
                 btn.setTextColor(isPrimary ? ColorStateList.valueOf(Papier.opAccent)
                         : new ColorStateList(new int[][] {{android.R.attr.state_focused}, {}}, new int[] {Papier.strookTekst, Papier.inkt}));
-                btn.setBackground(new KnopVlak(btn, isPrimary, btn == d.getButton(-2) ? "B" : ""));
+                // B only closes the window, so a second choice such as "TorBox koppelen" does not carry that key
+                String naam = btn.getText().toString();
+                btn.setBackground(new KnopVlak(btn, isPrimary,
+                        btn == d.getButton(-2) && (naam.equals("Terug") || naam.equals("Annuleren")) ? "B" : ""));
                 btn.setGravity(Gravity.CENTER);
                 btn.setSingleLine(shownButtons.size() < 3);
                 btn.setMaxLines(shownButtons.size() < 3 ? 1 : 2);
