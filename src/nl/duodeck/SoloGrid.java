@@ -10,7 +10,7 @@ import java.util.Locale;
 final class SoloGrid {
     final DeckView v;
     float w, h, top, bottom, column, row, edge, cardW, cardH, filterX, filterY, filterW;
-    float infoX, queryX, queryY, queryW, navEdge, navStep, navY;
+    float infoX, queryX, queryY, queryW, navEdge, navStep, navY, navR3W;
     boolean narrow, scroll, gamepad, spacious, setupVisible, list;
     float target;
     TouchShelf phone;
@@ -77,9 +77,11 @@ final class SoloGrid {
         }
         headerSize();
         int tabs = v.tools.length;
+        navR3W = !scroll && gamepad && w >= 420 ? 58f : 0f;
+        float dockPad = narrow ? 12 : (navR3W > 0 ? 28 : Math.max(100, target * 2));
         navStep = scroll ? w / (float) tabs
-                : Math.min(gamepad ? 80 : 86, (w - (narrow ? 12 : Math.max(100, target * 2))) / (float) tabs);
-        navEdge = scroll ? 0 : (w - navStep * tabs) / 2;
+                : Math.min(gamepad ? 80 : 86, (w - navR3W - dockPad) / (float) tabs);
+        navEdge = scroll ? 0 : (w - (navStep * tabs + navR3W)) / 2;
         navY = scroll ? h - 41 : h - 38;
     }
     void headerSize() {
@@ -250,6 +252,8 @@ final class SoloGrid {
             else
                 v.gridHit(navEdge + i * navStep, navY - 30, navStep, 60, v.names[i], () -> m.tool(action));
         }
+        if (!scroll && navR3W > 0f)
+            v.gridHit(navEdge + v.tools.length * navStep, navY - 30, navR3W, 60, "R3 Menu", m::toggleDockFocus);
         if (pages() > 1) {
             float sideW = Math.max(18f, Math.min(30f, edge));
             if (v.page() > 0)
@@ -777,7 +781,7 @@ final class SoloGrid {
                     : m.rows.isEmpty() || m.focus >= 0 ? "Kiezen" : "Open";
             float indent = tight ? Math.max(edge + 8, 56) : edge + 8;
             hint(c, "A", action, indent, stripY, SEA);
-            if (!tight && w >= 610)
+            if (navR3W <= 0f && !tight && w >= 610)
                 hint(c, "R3", m.focus >= 0 ? (v.listScroll() ? "Lijst" : "Spellen") : "Menu",
                         indent + 78, stripY, 0xff2563eb);
             if (!m.rows.isEmpty())
@@ -814,7 +818,8 @@ final class SoloGrid {
             }
             return;
         }
-        RectF dock = new RectF(navEdge, navY - 30, w - navEdge, navY + 30);
+        float dockTabsEnd = navEdge + navStep * v.tools.length;
+        RectF dock = new RectF(navEdge, navY - 30, dockTabsEnd + navR3W, navY + 30);
         shadow(c, dock, 16, 2.5f, night ? 0x65000000 : 0x1e0f172a);
         c.drawRoundRect(dock, 16, 16, fill(surface));
         stroke(c, dock, 16, 1f, border);
@@ -841,5 +846,7 @@ final class SoloGrid {
             text(c, v.names[i], x, navY + 15, 10.4f, navStep - 3,
                     labelFg, hot || activeSection ? black : bold, true);
         }
+        if (navR3W > 0f)
+            v.drawDockR3(c, dockTabsEnd, dockTabsEnd + navR3W, navY);
     }
 }

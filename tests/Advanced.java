@@ -129,10 +129,10 @@ final class Advanced {
         Updates.Release anonRel = Updates.latest(anonNet, null);
         t.ok(anonRel.newer("2.3") && !anonRel.newer("2.4") && !anonRel.newer("2.11"),
                 "stable upgrade version order");
-        Updates.Release fourPart = new Updates.Release(release(4, sum.length()).put("tag_name", "v0.7.0.3"));
-        t.ok(fourPart.newer("0.7.0.2") && !fourPart.newer("0.7.0.3") && !fourPart.newer("0.7.1.0")
+        Updates.Release fourPart = new Updates.Release(release(4, sum.length()).put("tag_name", "v0.7.0.4"));
+        t.ok(fourPart.newer("0.7.0.3") && !fourPart.newer("0.7.0.4") && !fourPart.newer("0.7.1.0")
                         && !fourPart.newer("?"),
-                "4-part semantic versions (0.7.0.2 -> 0.7.0.3) accepted and invalid current version rejected");
+                "4-part semantic versions (0.7.0.3 -> 0.7.0.4) accepted and invalid current version rejected");
         // Verify backward compatibility with legacy DuoDeck.apk release assets as well as DuoShop.apk
         Updates.Release legacyRel = new Updates.Release(
                 new JSONObject(rel.toString().replace("DuoShop.apk", "DuoDeck.apk")));

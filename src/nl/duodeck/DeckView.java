@@ -25,6 +25,7 @@ final class DeckView extends FrameLayout {
     final Showcase.HitMap topHits = new Showcase.HitMap();
     float topScale = 1f;
     float colStep, rowStep, cardW, cardH, top, left, dockY, dockStep, dockLeft;
+    float dockBoxLeft, dockBoxRight, dockR3Left, dockR3W;
     List<Catalog.Group> known;
     final Set<String> ambiguous = new HashSet<>();
     final String[] tools = {"home", "pad", "library", "liked", "download", "menu"};
@@ -281,7 +282,7 @@ final class DeckView extends FrameLayout {
         width = w / scale;
         height = h / scale;
         float fieldW = listProfile ? width - 24f : width - 64f;
-        float fieldH = listProfile ? height - 126f : height - 134f;
+        float fieldH = listProfile ? height - 114f : height - 134f;
         if (listProfile) {
             cols = 1;
             lines = Math.max(3, Math.min(7, Math.round(fieldH / 58f)));
@@ -300,8 +301,15 @@ final class DeckView extends FrameLayout {
         top = (listProfile ? 51f : 56f) + (fieldH - rowStep * lines) * .5f;
         left = (width - colStep * cols) * .5f;
         dockY = height - 30f;
-        dockStep = Math.min(68f, (width - 56f) / tools.length);
-        dockLeft = (width - dockStep * (tools.length - 1)) * .5f;
+        boolean dockHasR3 = m.controls.pad || m.dual();
+        dockR3W = dockHasR3 ? 58f : 0f;
+        float dockPad = Math.min(12f, width * .025f);
+        dockStep = Math.min(68f, (width - dockPad * 2f - dockR3W) / tools.length);
+        float dockTotalW = dockStep * tools.length + dockR3W;
+        dockBoxLeft = (width - dockTotalW) * .5f;
+        dockLeft = dockBoxLeft + dockStep * .5f;
+        dockR3Left = dockBoxLeft + dockStep * tools.length;
+        dockBoxRight = dockR3Left + dockR3W;
         first = page() * per();
         refresh();
     }
@@ -534,7 +542,7 @@ final class DeckView extends FrameLayout {
             int lx = Math.round(7f * scale);
             int ty = Math.round(50f * scale);
             int lw = Math.max(10, oldW - lx * 2);
-            int lh = Math.max(40, Math.round((dockY - 46f - 50f) * scale));
+            int lh = Math.max(40, Math.round((dockY - 32f - 50f) * scale));
             int rowPx = Math.max(48, Math.round(62f * scale));
             listShelf.attach(lx, ty, lw, lh, rowPx);
         } else {
@@ -543,8 +551,6 @@ final class DeckView extends FrameLayout {
                         colStep, rowStep);
             }
         }
-        if (padHint)
-            gridHit(width - 84, dockY - 47, 74, 19, "Menu", m::toggleDockFocus);
         for (int i = 0; i < tools.length; i++) {
             int action = i;
             gridHit(dockLeft + (i - .5f) * dockStep, dockY - 29, dockStep, 58, names[i], () -> {
@@ -553,6 +559,8 @@ final class DeckView extends FrameLayout {
                 m.tool(action);
             });
         }
+        if (padHint && dockR3W > 0f)
+            gridHit(dockR3Left, dockY - 28f, dockR3W, 56f, "R3 Menu", m::toggleDockFocus);
         if (!listScroll()) {
             float railW = Math.max(26f, left);
             gridHit(0, top, railW, lines * rowStep, "Vorige pagina", () -> m.pageBy(-1));
@@ -777,7 +785,8 @@ final class DeckView extends FrameLayout {
                 Motion.drawEdgeFade(c, 0, shelfTop - 1f, fullW, 28f * density, topCol, true, topStrength);
             }
             if (listShelf.canScrollDown()) {
-                int botCol = night ? 0xff0e1422 : 0xffebe6dc;
+                int botCol = mode == 2 ? (night ? 0xff090c14 : 0xfff3f0e8)
+                        : (night ? 0xff0e1422 : 0xffebe6dc);
                 float fadeH = 34f * density;
                 Motion.drawEdgeFade(c, 0, shelfBottom - fadeH, fullW, fadeH, botCol, false, .98f);
             }
@@ -1178,9 +1187,60 @@ final class DeckView extends FrameLayout {
         icon(c, "next", left, y, side, tint);
         c.restore();
     }
+    /**
+     * Integrated right-end dock compartment for the R3 jump shortcut (Games <-> Bottom Menu).
+     * Shares exact icon/label baselines with the navigation tabs inside one seamless dock capsule.
+     */
+    void drawDockR3(Canvas c, float leftX, float rightX, float cy) {
+        float wSec = rightX - leftX;
+        if (wSec < 36f)
+            return;
+        // Subtle hairline divider between the 6 tabs and the integrated R3 quick-jump compartment
+        c.drawRect(leftX, cy - 17f, leftX + 1f, cy + 17f, fill(border));
+        boolean inDock = m.focus >= 0;
+        float cx = (leftX + rightX) * .5f;
+        float capW = Math.min(44f, wSec - 12f);
+        RectF cap = new RectF(cx - capW * .5f, cy - 20f, cx + capW * .5f, cy + 2f);
+        if (inDock) {
+            c.drawRoundRect(cap, 11f, 11f, fill(SEA));
+            RectF rim = new RectF(cap);
+            rim.inset(-1.2f, -1.2f);
+            stroke(c, rim, 12.2f, 1.3f, night ? 0x80ffffff : SEA);
+        } else {
+            // Subtle tactile 3D controller keycap bevel matching the dock theme
+            c.drawRoundRect(cap.left, cap.top + 1.4f, cap.right, cap.bottom + 1.4f,
+                    11f, 11f, fill(night ? 0xff090e1a : 0xffd5cec0));
+            c.drawRoundRect(cap, 11f, 11f, fill(night ? 0xff1f2a42 : 0xffefeae0));
+            stroke(c, cap, 11f, 1f, border);
+        }
+        // Keycap text "R3" + tiny directional chevron (up when returning to list/games, down when entering menu)
+        text(c, "R3", cx - 5.5f, cy - 9.2f, 9.6f, 22f, inDock ? WHITE : ink, pixel, true);
+        Paint chev = new Paint(Paint.ANTI_ALIAS_FLAG);
+        chev.setStyle(Paint.Style.STROKE);
+        chev.setStrokeWidth(1.85f);
+        chev.setStrokeCap(Paint.Cap.ROUND);
+        chev.setStrokeJoin(Paint.Join.ROUND);
+        chev.setColor(inDock ? WHITE : tint);
+        float ax = cx + 11.5f, ay = cy - 9.2f;
+        Path arrow = new Path();
+        if (inDock) {
+            arrow.moveTo(ax - 3.6f, ay + 1.8f);
+            arrow.lineTo(ax, ay - 2.0f);
+            arrow.lineTo(ax + 3.6f, ay + 1.8f);
+        } else {
+            arrow.moveTo(ax - 3.6f, ay - 1.8f);
+            arrow.lineTo(ax, ay + 2.0f);
+            arrow.lineTo(ax + 3.6f, ay - 1.8f);
+        }
+        c.drawPath(arrow, chev);
+        String r3Lbl = inDock ? (listScroll() ? "Lijst" : "Spellen") : "Menu";
+        int labelFg = inDock ? (night ? WHITE : SEA) : soft;
+        text(c, r3Lbl, cx, cy + 15f, 10.4f, wSec - 6f, labelFg, inDock ? black : bold, true);
+    }
     void dock(Canvas c) {
         float y = dockY, x = dockLeft;
-        RectF box = new RectF(x - dockStep * .52f, y - 28, width - x + dockStep * .52f, y + 28);
+        boolean hasR3 = (m.controls.pad || m.dual()) && dockR3W > 0f;
+        RectF box = new RectF(dockBoxLeft, y - 28, hasR3 ? dockBoxRight : dockR3Left, y + 28);
         shadow(c, box, 16, 2.5f, night ? 0x65000000 : 0x1e0f172a);
         c.drawRoundRect(box, 16, 16, fill(surface));
         stroke(c, box, 16, 1f, border);
@@ -1207,24 +1267,11 @@ final class DeckView extends FrameLayout {
                     labelFg, hot || activeSection ? black : bold, true);
             x += dockStep;
         }
-        // Crisp [R3] Menu pill right above the bottom dock so users can jump straight to the bottom menu
-        // from anywhere in the infinite Rij list OR Raster grid!
-        float barY = y - 37f;
-        if (m.controls.pad || m.dual()) {
-            boolean inDock = m.focus >= 0;
-            String r3Lbl = inDock ? (listScroll() ? "Lijst" : "Spellen") : "Menu";
-            RectF r3Pill = new RectF(width - 80f, barY - 8.5f, width - 12f, barY + 8.5f);
-            c.drawRoundRect(r3Pill, 8.5f, 8.5f, fill(inDock ? SEA : (night ? 0xff161f33 : surface)));
-            stroke(c, r3Pill, 8.5f, 1f, inDock ? SEA : border);
-            float kx = r3Pill.left + 13.5f;
-            pill(c, kx - 10f, barY - 5.5f, 20f, 11f, 3.8f,
-                    inDock ? 0x38ffffff : (night ? 0xff2b354b : 0xffebe7de));
-            text(c, "R3", kx, barY - .2f, 8.2f, 18f, inDock ? WHITE : ink, pixel, true);
-            text(c, r3Lbl, r3Pill.left + 46f, barY - .1f, 9.6f, 38f,
-                    inDock ? WHITE : soft, black, true);
-        }
+        if (hasR3)
+            drawDockR3(c, dockR3Left, dockBoxRight, y);
         if (listScroll())
             return;
+        float barY = y - 36f;
         int total = Math.max(1, (m.rows.size() + per() - 1) / per());
         if (m.focus < 0 && total > 1) {
             float at = width / 2 - Math.min(total, 7) * 5f + 5;

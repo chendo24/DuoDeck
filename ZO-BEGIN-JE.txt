@@ -1,9 +1,9 @@
-DuoShop 0.7.0.3   •   Android en Retroid Pocket Duo
+DuoShop 0.7.0.4   •   Android en Retroid Pocket Duo
 
-Installeer dist/DuoShop.apk over je bestaande versie (versionCode 28 met
+Installeer dist/DuoShop.apk over je bestaande versie (versionCode 29 met
 dezelfde persoonlijke ondertekeningssleutel behoudt al je mappen,
-koppelingen en favorieten). Vanaf 0.7.0.2 werkt Instellingen > Updates >
-Controleren op updates volledig automatisch met DuoShop.apk.
+koppelingen en favorieten). Via Instellingen > Updates > Controleren op
+updates werk je ook direct vanuit de app bij naar de nieuwste versie.
 
 Overzetten vanaf Windows (zonder GitHub op de Retroid)
 Pak dist/DuoShop-Windows.zip volledig uit. Start Naar-Retroid.cmd op je pc
@@ -11,23 +11,12 @@ met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
 de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
 Of kopieer dist/DuoShop.apk via USB naar Downloads en open hem.
 
-Nieuw in 0.7.0.3
-- Telefoon Raster <-> Rij opgelost: bij het wisselen van tegels naar lijst
-  blijven er nooit meer tegels achter de lijst staan (licht & donker).
-- Grote multi-agent full-app bugrun met 75+ geverifieerde fixes door de
-  hele app:
-  * UI & Focus: omgekeerde Duo-schermen, live thema-/rotatiewissel zonder
-    witte-op-witte rijen, volledige ChipBar voor alle actieve bronconsoles,
-    duidelijke enkel-scherm focusringen en nul dubbele systeemklikgeluiden.
-  * Downloads & Opslag: Android 14-16 ForegroundService-stabiliteit,
-    SD-kaart hoofdmap-ondersteuning, ringbuffer deadlock-fixes, SHA-1 bij
-    zero-copy Turbo-archieven, UTF-8 BOM .cue, redirect-encoding en
-    geheugenzuinige streaming OTA-updates.
-  * Bronnen, Bibliotheek & Zoeken: strenge subtitel-/vervolgdeelbeveiliging
-    (geen verkeerde ROM's of spinoff-metadata), betere OwnedRoms-filtering
-    (Driver & Romance blijven zichtbaar; [UPD]/[DLC] & track01.bin weg),
-    veilig scannen van eigen submappen, offline-cachebehoud voor alle
-    ingebouwde bronnen, apostrof-/meerwoordzoeken en stabiele audiofocus.
+Nieuw in 0.7.0.4
+- R3-knop (Menu / Lijst / Spellen) volledig geintegreerd aan de rechterkant
+  van de onderste menubalk (naast Instellingen) met subtiele scheidingslijn,
+  tactiele keycap en richtings-chevron. Niets zweeft meer over de
+  spellenlijst en de lijst krijgt extra verticale ruimte (Duo & een scherm).
+- Inclusief alle 75+ stabiliteits-, UI-, download- en bronfixes uit 0.7.0.3.
 
 Aan de slag
 1. Kies je ROMs-map: DuoShop maakt ontbrekende consolemappen automatisch
