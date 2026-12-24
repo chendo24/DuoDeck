@@ -112,6 +112,10 @@ final class Spelblad {
                 s.prent = "Alleen info".equals(knop) ? "info" : "lock";
                 s.regel = netjes(st.message());
                 s.maat = "";
+                if (st.platformBlocked()) {
+                    s.fout = m.platformReason(st.base.system);
+                    s.regel = "Open Zichtbare platformen";
+                }
                 break;
             default:
                 boolean bezig = knop.endsWith("…");
@@ -668,7 +672,7 @@ final class Spelblad {
             float klein = (hoofd ? 16 : 14.5f) * d;
             while (groot > (hoofd ? 16 : 14) * d && breed(titel, groot, black) > r - x)
                 groot -= d;
-            float half = Math.min(klein, Math.max(13 * d, (ruimte - 27 * d) / 2));
+            float half = Math.min(klein, Math.max(13 * d, (ruimte - 36 * d) / 2));
             if (hoofd && !regel.isEmpty() && 17 * d + half * 2 + 7 * d <= ruimte) {
                 String nu2 = regel + Math.round(r - x);
                 if (!nu2.equals(brekerVan)) {
