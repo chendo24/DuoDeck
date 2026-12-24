@@ -40,14 +40,27 @@ final class ScreenChecks {
                      {720, 1600}, {1280, 720}, {640, 640}}) {
             SoloGrid grid = probe.solo;
             grid.measure(size[0], size[1]);
+            Werkblad page = probe.blad;
+            boolean phone = grid.scroll;
+            float across = phone ? grid.edge * 2 + grid.column * probe.cols
+                    : page.ox + page.rail * 2 + page.kolom * probe.cols;
             t.ok(grid.cardW > 60 && grid.cardH > 60 && grid.row - grid.cardH >= 13
-                            && grid.column - grid.cardW >= 13 && grid.navStep > 50
-                            && grid.top + grid.row * probe.lines <= grid.navY - 38
-                            && Math.abs((grid.edge * 2 + grid.column * probe.cols) * probe.scale - size[0]) < 1,
-                    "separate cards and reachable toolbar " + size[0] + " x " + size[1]);
+                            && grid.column - grid.cardW >= 13 && grid.navStep > 48
+                            && Math.abs(across * probe.scale - size[0]) < 1,
+                    "separate covers and reachable toolbar " + size[0] + " x " + size[1]);
+            if (!phone)
+                t.ok(page.top + page.rij * probe.lines <= page.dockT - Werkblad.STROOK + .5f
+                                && page.dockT + page.dockH <= page.oy + page.h
+                                && page.kop * probe.scale >= Math.min(48 * m.getResources().getDisplayMetrics().density,
+                                        54 * probe.scale) - 1,
+                        "shelf, news line and dock do not overlap " + size[0] + " x " + size[1]);
+            if (!phone && size[0] != size[1])
+                t.ok(!grid.podiumVak.isEmpty() && (page.ox == grid.podiumVak.right || page.oy == grid.podiumVak.bottom)
+                                && page.b >= 330,
+                        "pop-up page beside a full work page " + size[0] + " x " + size[1]);
         }
         t.ok(v.oldW != 1920 || v.oldH != 1080 || v.cols == 4 && v.lines == 2,
-                "16:9 handheld shelf adapts dynamically to 4 x 2 large cards");
+                "16:9 handheld shelf holds 4 x 2 covers beside the pop-up page");
         // Verify dynamic Rij (list) mode measures cleanly and restores Raster
         m.setListView(true);
         t.ok(m.listView() && v.cols == 1 && v.lines >= 3, "Rij list view uses full-width stacked rows");

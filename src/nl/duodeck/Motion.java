@@ -359,61 +359,30 @@ final class Motion {
         v.animate().alpha(1f).translationY(0f).setDuration(230).setInterpolator(EMPHASIZED).start();
     }
 
-    /** Silky multi-stop vertical edge fade scrim so scrolling cards never hard-clip abruptly. */
+    /** The page wears off in pixels where there is more to scroll to. */
     static void drawEdgeFade(Canvas c, float x, float y, float w, float h,
             int solidColor, boolean topToBottom, float strength) {
-        if (strength <= 0.01f || h <= 0f || w <= 0f)
-            return;
-        int rgb = solidColor & 0x00ffffff;
-        int aMax = Math.min(255, Math.round(255 * Math.min(1f, strength)));
-        int aMid = Math.round(aMax * 0.62f);
-        int aSoft = Math.round(aMax * 0.22f);
-        int c0 = (aMax << 24) | rgb;
-        int c1 = (aMid << 24) | rgb;
-        int c2 = (aSoft << 24) | rgb;
-        int c3 = rgb;
-        int[] cols = topToBottom ? new int[] {c0, c1, c2, c3} : new int[] {c3, c2, c1, c0};
-        float[] stops = topToBottom ? new float[] {0f, 0.34f, 0.70f, 1f} : new float[] {0f, 0.30f, 0.66f, 1f};
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setShader(new LinearGradient(x, y, x, y + h, cols, stops, Shader.TileMode.CLAMP));
-        c.drawRect(x, y, x + w, y + h, p);
+        if (strength > .3f && h > 0 && w > 0)
+            Papier.rafel(c, x, topToBottom ? y : y + h, w, solidColor, topToBottom ? 0 : 1);
     }
 
-    /** Subtle vertical elevation drop shadow under sticky headers or above floating docks. */
+    /** The hard edge under a heading or above a dock. */
     static void drawEdgeShadow(Canvas c, float x, float y, float w, float h,
             boolean topDown, float strength, boolean dark) {
-        if (strength <= 0.01f || h <= 0f || w <= 0f)
+        if (strength <= .2f || h <= 0 || w <= 0)
             return;
-        int maxAlpha = Math.round((dark ? 92 : 28) * Math.min(1f, strength));
-        int darkCol = (maxAlpha << 24) | (dark ? 0x000000 : 0x0f172a);
-        int clear = dark ? 0x00000000 : 0x000f172a;
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setShader(new LinearGradient(x, y, x, y + h,
-                topDown ? darkCol : clear, topDown ? clear : darkCol, Shader.TileMode.CLAMP));
-        c.drawRect(x, y, x + w, y + h, p);
+        float px = Papier.px(c), t = topDown ? y : y + h - px;
+        c.drawRect(x, t, x + w, t + px, Scene.fill(Papier.schaduw));
     }
 
-    /** Silky multi-stop horizontal edge fade scrim so horizontal carousels never hard-clip cards. */
+    /** The same worn edge at the side of a row that scrolls sideways. */
     static void drawHorizontalEdgeFade(Canvas c, float x, float y, float w, float h,
             int solidColor, boolean leftToRight, float strength) {
-        if (strength <= 0.01f || h <= 0f || w <= 0f)
-            return;
-        int rgb = solidColor & 0x00ffffff;
-        int aMax = Math.min(255, Math.round(255 * Math.min(1f, strength)));
-        int aMid = Math.round(aMax * 0.64f);
-        int aSoft = Math.round(aMax * 0.24f);
-        int c0 = (aMax << 24) | rgb;
-        int c1 = (aMid << 24) | rgb;
-        int c2 = (aSoft << 24) | rgb;
-        int c3 = rgb;
-        int[] cols = leftToRight ? new int[] {c0, c1, c2, c3} : new int[] {c3, c2, c1, c0};
-        float[] stops = leftToRight ? new float[] {0f, 0.34f, 0.70f, 1f} : new float[] {0f, 0.30f, 0.66f, 1f};
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setShader(new LinearGradient(x, y, x + w, y, cols, stops, Shader.TileMode.CLAMP));
-        c.drawRect(x, y, x + w, y + h, p);
+        if (strength > .3f && h > 0 && w > 0)
+            Papier.rafel(c, leftToRight ? x : x + w, y, h, solidColor, leftToRight ? 2 : 3);
     }
 
-    /** HorizontalScrollView with dynamic silky left/right edge fades (zero hard card cutoffs). */
+    /** HorizontalScrollView that shows with a worn edge that there is more. */
     static class FadingHScroll extends android.widget.HorizontalScrollView {
         final int fixedColor;
         final float fadeDp;
@@ -443,7 +412,7 @@ final class Motion {
             float d = getResources().getDisplayMetrics().density;
             float fw = Math.min(w * 0.20f, fadeDp * d);
             int sx = getScrollX();
-            int bg = fixedColor != 0 ? fixedColor : (Scene.night ? 0xff0c111d : 0xffede8de);
+            int bg = fixedColor != 0 ? fixedColor : Papier.papier;
             float leftStr = Math.min(1f, sx / (18f * d));
             float rightStr = Math.min(1f, (maxScroll - sx) / (18f * d));
             if (leftStr > 0.01f)

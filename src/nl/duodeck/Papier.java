@@ -271,7 +271,7 @@ final class Papier {
         vlak(c, in, Math.max(0, straal - px), vul);
         // light from the top left
         c.drawRect(in.left + straal * .5f + px, in.top, in.right - straal * .5f - px, in.top + px,
-                Scene.fill(Scene.mix(vul, 0xffffffff, Scene.night ? .18f : .5f)));
+                Scene.fill(Scene.mix(vul, 0xffffffff, Scene.night || licht(vul) < .1 ? .18f : .5f)));
         return in;
     }
     /** Controller key: L1, R2, A, X. Returns its width. */
@@ -317,6 +317,42 @@ final class Papier {
         p.setFilterBitmap(false);
         p.setShader(s);
         return p;
+    }
+    private static final Map<Integer, Bitmap> rafels = new HashMap<>();
+    /**
+     * Worn edge of paper, six pixels deep. x, y = start of the edge, lang = its length; kant 0 top, 1 bottom,
+     * 2 left, 3 right.
+     */
+    static void rafel(Canvas c, float x, float y, float lang, int kleur, int kant) {
+        Bitmap b = rafels.get(kleur);
+        if (b == null) {
+            int[] v = new int[4 * 6];
+            int[] dicht = {15, 15, 7, 10, 5, 1};
+            for (int r = 0; r < 6; r++)
+                for (int k = 0; k < 4; k++)
+                    v[r * 4 + k] = (dicht[r] >> (k + r % 2 * 2) % 4 & 1) != 0 ? kleur | 0xff000000 : 0;
+            if (rafels.size() > 12)
+                rafels.clear();
+            rafels.put(kleur, b = Bitmap.createBitmap(v, 4, 6, Bitmap.Config.ARGB_8888));
+        }
+        float px = px(c);
+        BitmapShader s = new BitmapShader(b, Shader.TileMode.REPEAT, Shader.TileMode.CLAMP);
+        Matrix m = new Matrix();
+        m.setScale(px, px);
+        s.setLocalMatrix(m);
+        Paint p = new Paint();
+        p.setFilterBitmap(false);
+        p.setShader(s);
+        c.save();
+        c.translate(x, y);
+        if (kant == 1)
+            c.scale(1, -1);
+        else if (kant >= 2) {
+            c.rotate(90);
+            c.scale(1, kant == 2 ? -1 : 1);
+        }
+        c.drawRect(0, 0, lang, px * 6, p);
+        c.restore();
     }
     static void vel(Canvas c, float l, float t, float r, float b) {
         c.drawRect(l, t, r, b, ruitjes(c, papier, lijn, punt, 0, l, t));
@@ -507,10 +543,13 @@ final class Papier {
         float dev = maat * schaal(c);
         int korr = Math.max(2, Math.round(korrel / 2)), n = Math.max(16, Math.min(44, Math.round(dev / korr)));
         while (n * korr < dev * .8f) korr++;
+        // a tiny one has smaller pixels rather than running into the words beside it
+        while (korr > 1 && (n + 2) * korr > dev * 1.2f)
+            n = Math.max(12, Math.min(44, Math.round(dev / --korr) - 2));
         Bitmap b = consolePixels(code, n);
         if (b == null)
             return false;
-        float h = n * korr / schaal(c), l = stipX(cx - h / 2), t = stipY(cy - h / 2);
+        float h = (n + 2) * korr / schaal(c), l = stipX(cx - h / 2), t = stipY(cy - h / 2);
         punten(c, b, l, t, l + h, t + h, null);
         return true;
     }
@@ -525,9 +564,28 @@ final class Papier {
         Bitmap bron = ConsoleIcons.get(code);
         if (bron == null)
             return null;
-        b = pixels(bron, n, n);
+        b = uitgeknipt(pixels(bron, n, n));
         beelden.put(id, b);
         return b;
+    }
+    /** Leaves a paper edge of one pixel around the picture, so that a dark console shows on dark ink. */
+    private static Bitmap uitgeknipt(Bitmap b) {
+        int w = b.getWidth(), h = b.getHeight();
+        int[] in = new int[w * h], uit = new int[(w + 2) * (h + 2)];
+        b.getPixels(in, 0, w, 0, 0, w, h);
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                if (in[y * w + x] != 0)
+                    for (int i = 0; i < 4; i++) {
+                        int q = (y + 1 + (i == 0 ? -1 : i == 1 ? 1 : 0)) * (w + 2) + x + 1 + (i == 2 ? -1 : i == 3 ? 1 : 0);
+                        if (uit[q] == 0)
+                            uit[q] = 0xfffcfdfe;
+                    }
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                if (in[y * w + x] != 0)
+                    uit[(y + 1) * (w + 2) + x + 1] = in[y * w + x];
+        return Bitmap.createBitmap(uit, w + 2, h + 2, Bitmap.Config.ARGB_8888);
     }
     /** Averages a picture down to a few hard pixels; half empty pixels become fully empty. */
     static Bitmap pixels(Bitmap bron, int w, int h) {
@@ -567,7 +625,7 @@ final class Papier {
         rand(c, q, h * .28f, px, vul == strook ? strook : rand);
         if (key != null) {
             Scene.icon(c, key, x + h * .62f, cy, h * .62f, kleur);
-            lx = x + h * 1.1f;
+            lx = x + h * 1.16f;
         }
         Scene.text(c, tekst, lx, cy, h * .62f, x + w - h * .2f - lx, kleur, Scene.bold, false);
         return w;
@@ -576,7 +634,7 @@ final class Papier {
         android.text.TextPaint t = new android.text.TextPaint(1);
         t.setTypeface(Scene.bold);
         t.setTextSize(h * .62f);
-        return t.measureText(tekst) + (key == null ? h * .76f : h * 1.48f);
+        return t.measureText(tekst) + (key == null ? h * .76f : h * 1.54f);
     }
     /**
      * Title cut out in ink, one strip per line, x and y = top left. deel 0..1 rolls the strips out.
@@ -584,35 +642,16 @@ final class Papier {
      */
     static float titel(Canvas c, String tekst, float x, float y, float breed, float hoog, float groot, float klein,
             int regels, float deel) {
-        android.text.TextPaint t = new android.text.TextPaint(1);
-        t.setTypeface(Scene.display);
-        float px = px(c), rug = px * 3, maat = groot;
-        android.text.StaticLayout blok;
-        while (true) {
-            t.setTextSize(maat);
-            blok = android.text.StaticLayout.Builder
-                           .obtain(tekst, 0, tekst.length(), t, Math.max(1, (int) (breed - rug - maat * .62f)))
-                           .setIncludePad(false)
-                           .setMaxLines(regels)
-                           .setEllipsize(android.text.TextUtils.TruncateAt.END)
-                           .build();
-            boolean past = blok.getEllipsisCount(blok.getLineCount() - 1) == 0;
-            // never break inside a word
-            for (int i = 0; past && i < blok.getLineCount() - 1; i++) {
-                int e = blok.getLineEnd(i);
-                past = e <= 0 || e >= tekst.length() || Character.isWhitespace(tekst.charAt(e - 1)) || tekst.charAt(e - 1) == '-';
-            }
-            if (past && blok.getLineCount() * maat * 1.22f <= hoog || maat <= klein)
-                break;
-            maat = Math.max(klein, maat - 1.5f);
-        }
-        float rij = maat * 1.22f;
-        for (int i = 0; i < blok.getLineCount(); i++) {
-            int a = blok.getLineStart(i), e = blok.getLineEnd(i);
-            String s = blok.getEllipsisCount(i) > 0
-                    ? tekst.substring(a, a + blok.getEllipsisStart(i)).trim() + "…" : tekst.substring(a, e).trim();
-            float w = t.measureText(s) + rug + maat * .62f, top = y + i * rij;
-            float q = Motion.easeOutCubic(deel * (1 + blok.getLineCount() * .35f) - i * .35f);
+        float px = px(c), rug = px * 3;
+        String id = tekst + "|" + (int) breed + "|" + (int) hoog + "|" + groot + "|" + regels + "|" + (int) (px * 100);
+        Kop k = koppen.get(id);
+        if (k == null)
+            koppen.put(id, k = new Kop(tekst, breed - rug, hoog, groot, klein, regels));
+        float rij = k.maat * 1.22f;
+        int n = k.regels.length;
+        for (int i = 0; i < n; i++) {
+            float w = k.breed[i] + rug + k.maat * .62f, top = y + i * rij;
+            float q = Motion.easeOutCubic(deel * (1 + n * .35f) - i * .35f);
             if (q <= 0)
                 continue;
             c.save();
@@ -620,11 +659,65 @@ final class Papier {
             c.drawRect(x + px * 1.5f, top + px * 1.5f, x + w + px * 1.5f, top + rij + px * 1.5f, Scene.fill(schaduw));
             c.drawRect(x, top, x + w, top + rij + .5f, Scene.fill(strook));
             c.drawRect(x, top, x + rug, top + rij + .5f, Scene.fill(accent));
-            t.setColor(strookTekst);
-            c.drawText(s, x + rug + maat * .30f, top + rij / 2 - (t.ascent() + t.descent()) / 2, t);
+            k.verf.setColor(strookTekst);
+            c.drawText(k.regels[i], x + rug + k.maat * .30f, top + rij / 2 - (k.verf.ascent() + k.verf.descent()) / 2, k.verf);
             c.restore();
         }
-        return y + blok.getLineCount() * rij;
+        return y + n * rij;
+    }
+    private static final android.util.LruCache<String, Kop> koppen = new android.util.LruCache<>(24);
+    /** A heading cut into strips: as large as fits, without a lonely "4" on a strip of its own. */
+    private static final class Kop {
+        final android.text.TextPaint verf = new android.text.TextPaint(1);
+        final String[] regels;
+        final float[] breed;
+        final float maat;
+
+        Kop(String tekst, float ruimte, float hoog, float groot, float klein, int max) {
+            verf.setTypeface(Scene.display);
+            float m = groot;
+            android.text.StaticLayout blok = leg(tekst, ruimte, m, max);
+            while (m > klein && !(heel(blok, tekst) && blok.getLineCount() * m * 1.22f <= hoog)) {
+                m = Math.max(klein, m - 1.5f);
+                blok = leg(tekst, ruimte, m, max);
+            }
+            int n = blok.getLineCount();
+            if (n > 1 && tekst.substring(blok.getLineStart(n - 1)).trim().length() < 4)
+                for (float f = m - 1; f >= Math.max(klein, m * .72f); f--) {
+                    android.text.StaticLayout strak = leg(tekst, ruimte, f, max);
+                    if (strak.getLineCount() < n && heel(strak, tekst)) {
+                        blok = strak;
+                        m = f;
+                        break;
+                    }
+                }
+            maat = m;
+            verf.setTextSize(m);
+            regels = new String[blok.getLineCount()];
+            breed = new float[regels.length];
+            for (int i = 0; i < regels.length; i++) {
+                int a = blok.getLineStart(i);
+                regels[i] = blok.getEllipsisCount(i) > 0 ? tekst.substring(a, a + blok.getEllipsisStart(i)).trim() + "…"
+                        : tekst.substring(a, blok.getLineEnd(i)).trim();
+                breed[i] = verf.measureText(regels[i]);
+            }
+        }
+        private android.text.StaticLayout leg(String tekst, float ruimte, float m, int max) {
+            verf.setTextSize(m);
+            return android.text.StaticLayout.Builder.obtain(tekst, 0, tekst.length(), verf, Math.max(1, (int) (ruimte - m * .62f)))
+                    .setIncludePad(false).setMaxLines(max).setEllipsize(android.text.TextUtils.TruncateAt.END).build();
+        }
+        /** Everything is there and no word is broken. */
+        private static boolean heel(android.text.StaticLayout blok, String tekst) {
+            if (blok.getEllipsisCount(blok.getLineCount() - 1) > 0)
+                return false;
+            for (int i = 0; i < blok.getLineCount() - 1; i++) {
+                int e = blok.getLineEnd(i);
+                if (e > 0 && e < tekst.length() && !Character.isWhitespace(tekst.charAt(e - 1)) && tekst.charAt(e - 1) != '-')
+                    return false;
+            }
+            return true;
+        }
     }
     /** Instant photo stuck to the page with tape. beeld null = still developing. */
     static void foto(Canvas c, Bitmap beeld, RectF r, float graden, int tape, float alpha) {

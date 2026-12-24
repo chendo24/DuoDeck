@@ -230,7 +230,7 @@ final class Showcase {
         RectF box = stage.doos;
         String score = formatBadgeScore(bd != null && !bd.score.isEmpty() ? bd.score : g.blue != null ? g.blue.score : "");
         if (!score.isEmpty())
-            Papier.ster(c, Math.max(x + breedte + 22, box.left - 18), h * .43f, 25, score);
+            stempel(c, stage, Math.max(x + breedte + 22, box.left - 18), h * .43f, 25, score);
         if (hits != null) {
             hits.cover.set(box);
             if (g.blue != null && !g.blue.cover.isEmpty())
@@ -309,7 +309,7 @@ final class Showcase {
         RectF box = stage.doos;
         String score = formatBadgeScore(bd != null && !bd.score.isEmpty() ? bd.score : g.blue != null ? g.blue.score : "");
         if (!score.isEmpty())
-            Papier.ster(c, Math.max(v.left + rug + 24, box.left + (breed ? -8 : 2)), breed ? box.bottom - 26 : box.top + 14, 21, score);
+            stempel(c, stage, Math.max(v.left + rug + 24, box.left + (breed ? -8 : 0)), box.bottom - 28, 21, score);
         if (hits != null) {
             hits.cover.set(box);
             if (g.blue != null && !g.blue.cover.isEmpty())
@@ -329,6 +329,17 @@ final class Showcase {
         drawState(c, m, g, detail, Math.min(v.left + v.width() * bx, v.right - 100), v.bottom - 16, hits);
         if (Media.alpha(g) < 255 || in < 1)
             host.postInvalidateOnAnimation();
+        c.restore();
+    }
+    /** The score is stamped on the page once the box stands. */
+    private static void stempel(Canvas c, Toneel stage, float x, float y, float r, String score) {
+        float t = Motion.enabled() ? (stage.leeftijd() - 330) / 150f : 1;
+        if (t <= 0)
+            return;
+        float groei = 1 + (1 - Motion.easeOutCubic(Math.min(1, t))) * .8f;
+        c.save();
+        c.scale(groei, groei, x, y);
+        Papier.ster(c, x, y, r, score);
         c.restore();
     }
     /** Short facts, each for its own slip of paper. */
@@ -417,21 +428,33 @@ final class Showcase {
         if (hits != null)
             hits.status.set(cx - b / 2 - 6, cy - 18, cx + b / 2 + 6, cy + 18);
     }
-    /** No game to show: heading and explanation. */
+    /** No game to show: heading, explanation and the one button that helps. */
     static String[] leeg(Main m) {
-        boolean laadt = laadt(m);
-        boolean favs = "★".equals(m.filter) && !m.browser.here(), bestand = Main.WITH_FILE.equals(m.filter) && !m.browser.here();
-        boolean systeem = Systems.entries.containsKey(m.filter), nieuw = m.sources.isEmpty() && !m.browser.here();
-        return new String[] {laadt ? "Laden…" : nieuw ? "Welkom!" : favs && m.query.isEmpty() ? "Nog geen favorieten" : "Geen spellen",
-                laadt ? systeem ? Systems.label(m.filter)
-                                : favs ? "Favorieten worden geladen"
-                                : bestand ? "Spellen met bestand worden geladen" : "Catalogus wordt opgehaald"
-                        : nieuw ? "Voeg je eerste bron toe"
-                        : favs && m.query.isEmpty() ? m.dual() || m.controls.pad ? "Markeer een spel met " + m.controls.favLabel()
-                                                                                  : "Open een spel en tik op het hartje"
-                                                    : "Pas de filters of zoekopdracht aan"};
+        boolean hier = m.browser.here(), wortel = Systems.follows(m.prefs);
+        boolean wacht = wortel && (m.rootState == null || m.rootState.loading);
+        boolean fout = wortel && !wacht && (!m.rootState.ready || m.visiblePlatforms().isEmpty());
+        boolean geenBron = m.activeRomSourceCount() == 0 && !m.libraryEnabled() && !hier;
+        boolean favs = "★".equals(m.filter), bestand = Main.WITH_FILE.equals(m.filter);
+        boolean systeem = Systems.entries.containsKey(m.filter);
+        if (wacht || laadt(m))
+            return new String[] {wacht ? "ROM-map scannen…" : "Laden…",
+                    wacht ? "Je mappen worden bekeken" : systeem ? Systems.label(m.filter)
+                            : favs ? "Je favorieten" : bestand ? "Spellen met bestand" : m.activeRomSummary(), ""};
+        if (geenBron)
+            return new String[] {"Je winkel begint hier", "Zet minstens één bron aan", "Bronnen openen"};
+        if (fout)
+            return new String[] {"Geen systemen te zien", m.platformEmptyReason(), "Systemen kiezen"};
+        if (m.verbergt())
+            return new String[] {"Niets over", "Je filters verbergen alles", "Filters wissen"};
+        if (systeem && m.query.isEmpty())
+            return new String[] {"Geen spellen", "Kies een ander systeem of kijk de map na", "Systeem beheren"};
+        if (favs && m.query.isEmpty())
+            return new String[] {"Nog geen favorieten",
+                    m.dual() || m.controls.pad ? "Markeer een spel met " + m.controls.favLabel() : "Open een spel en tik op het hartje",
+                    "Alle spellen"};
+        return new String[] {"Niets gevonden", "Probeer een andere titel of een ander systeem", favs || bestand ? "Alle spellen" : "Opnieuw zoeken"};
     }
-    private static boolean laadt(Main m) {
+    static boolean laadt(Main m) {
         return m.pending > 0 || m.shiftPending || m.browser.here() && m.browser.loading;
     }
     /** Krabbel stands where the box would be. */

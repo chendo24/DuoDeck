@@ -45,9 +45,9 @@ final class ChipBar extends Motion.FadingHScroll {
     Papier.Blad pill(int bg, int strokeCol) {
         Papier.Blad d = new Papier.Blad();
         d.setColor(bg);
-        d.setCornerRadius(dp(14));
+        d.setCornerRadius(dp(7));
         if (strokeCol != 0)
-            d.setStroke(dp(1.2f), strokeCol);
+            d.setStroke(1, strokeCol);
         return d;
     }
 
@@ -124,23 +124,14 @@ final class ChipBar extends Motion.FadingHScroll {
         tv.setGravity(Gravity.CENTER);
         tv.setSingleLine(true);
         tv.setPadding(dp(14), 0, dp(14), 0);
-        android.graphics.drawable.Drawable lead = sysCode != null
-                ? ConsoleIcons.drawable(getContext(), sysCode, dp(20)) : null;
-        if (lead != null) {
-            tv.setCompoundDrawablesRelative(lead, null, null, null);
+        if (sysCode != null) {
+            tv.setCompoundDrawablesRelative(new Plank.Icoon("sys:" + sysCode, dp(20), Papier.inkt), null, null, null);
             tv.setCompoundDrawablePadding(dp(6));
             tv.setPadding(dp(10), 0, dp(13), 0);
-        } else if (!active && dotColor != 0) {
-            Papier.Blad dot = new Papier.Blad();
-            dot.setColor(dotColor);
-            dot.setSize(dp(8), dp(8));
-            tv.setCompoundDrawablesRelativeWithIntrinsicBounds(dot, null, null, null);
-            tv.setCompoundDrawablePadding(dp(7));
-            tv.setPadding(dp(12), 0, dp(14), 0);
         }
         tv.setMinWidth(dp(56));
-        tv.setTextColor(active ? WHITE : ink);
-        tv.setBackground(pill(active ? color : surface, active ? 0 : border));
+        tv.setTextColor(active ? Papier.strookTekst : Papier.inkt);
+        tv.setBackground(pill(active ? Papier.strook : Papier.kaart, Papier.rand));
         tv.setFocusable(false);
         tv.setSoundEffectsEnabled(false);
         Motion.pressable(tv, .93f);
