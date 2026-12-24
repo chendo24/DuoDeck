@@ -85,10 +85,76 @@ final class TorBoxSetup {
         k.setPadding(m.sheets.dp(12), 0, m.sheets.dp(12), 0);
         return k;
     }
-    private static void klaar(TextView badge) {
-        badge.setTextColor(Papier.leesbaar(Papier.GOED, night ? Papier.papier : Papier.kaart));
-        if (night)
-            badge.setTextColor(Papier.GOED);
+    /** Greeting, steps and key above each other, or the steps beside the rest when the window is wide. */
+    static final class Koppelkaart extends ViewGroup {
+        private final int gat, naast;
+        /** Everything that is written on the card, so it can change along with day, night and ink. */
+        final java.util.List<TextView> tekst = new java.util.ArrayList<>(), tekst2 = new java.util.ArrayList<>(), nummers = new java.util.ArrayList<>();
+        View vak;
+        TextView stand, link;
+        /** 0 = asks for the key, 1 = waits for you to come back, 2 = the key is in. */
+        int fase;
+        Koppelkaart(Main m) {
+            super(m);
+            gat = m.sheets.dp(8);
+            naast = m.sheets.dp(540);
+        }
+        void kleur(Sheets ui) {
+            for (TextView v : tekst) v.setTextColor(ink);
+            for (TextView v : tekst2) v.setTextColor(soft);
+            for (TextView v : nummers) {
+                v.setTextColor(Papier.strookTekst);
+                v.setBackground(ui.shape(Papier.strook, 6, 0));
+            }
+            vak.setBackground(ui.shape(Papier.papier, 8, Papier.zacht));
+            vak.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
+            stand.setTextColor(fase == 0 ? ink : fase == 1 ? tint : night ? Papier.GOED : Papier.leesbaar(Papier.GOED, Papier.kaart));
+            // in negative with the cursor on it, like everything else
+            android.graphics.drawable.StateListDrawable bg = new android.graphics.drawable.StateListDrawable();
+            bg.addState(new int[] {android.R.attr.state_focused}, Papier.rij(true));
+            bg.addState(new int[] {android.R.attr.state_pressed}, new Papier.Blad(Papier.map, Papier.rand, ui.dp(8), 0));
+            bg.addState(new int[0], new Papier.Blad(0, 0, 0, 0));
+            link.setBackground(bg);
+            link.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
+            link.setTextColor(new android.content.res.ColorStateList(
+                    new int[][] {{android.R.attr.state_focused}, {android.R.attr.state_pressed}, {}}, new int[] {Papier.strookTekst, ink, tint}));
+        }
+        void stand(String tekst, int fase, Sheets ui) {
+            this.fase = fase;
+            stand.setText(tekst);
+            kleur(ui);
+        }
+        @Override
+        protected void onMeasure(int bs, int hs) {
+            int w = MeasureSpec.getSize(bs), ruim = w - getPaddingLeft() - getPaddingRight();
+            boolean twee = w >= naast;
+            int kolom = twee ? (ruim - gat * 2) / 2 : ruim, hoog = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View v = getChildAt(i);
+                v.measure(MeasureSpec.makeMeasureSpec(kolom, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                if (!twee || i != 1)
+                    hoog += v.getMeasuredHeight() + (hoog == 0 ? 0 : gat);
+            }
+            if (twee)
+                hoog = Math.max(hoog, getChildAt(1).getMeasuredHeight());
+            setMeasuredDimension(w, resolveSize(hoog + getPaddingTop() + getPaddingBottom(), hs));
+        }
+        @Override
+        protected void onLayout(boolean anders, int l, int t, int r, int b) {
+            boolean twee = r - l >= naast;
+            int x = getPaddingLeft(), y = getPaddingTop();
+            for (int i = 0; i < getChildCount(); i++) {
+                View v = getChildAt(i);
+                int w = v.getMeasuredWidth(), h = v.getMeasuredHeight();
+                if (twee && i == 1) {
+                    v.layout(x, getPaddingTop(), x + w, getPaddingTop() + h);
+                    continue;
+                }
+                int links = twee ? x + w + gat * 2 : x;
+                v.layout(links, y, links + w, y + h);
+                y += h + gat;
+            }
+        }
     }
 
     static void open(Main m, Runnable onLinked) {
@@ -97,7 +163,8 @@ final class TorBoxSetup {
         float dp = ui.density;
 
         ScrollView scroller = new ScrollView(m);
-        LinearLayout root = ui.line(true);
+        scroller.setTag("breed");
+        Koppelkaart root = new Koppelkaart(m);
         root.setPadding(ui.dp(18), ui.dp(8), ui.dp(18), ui.dp(4));
         scroller.addView(root, new ViewGroup.LayoutParams(-1, -2));
 
@@ -105,14 +172,12 @@ final class TorBoxSetup {
                 "Koppel TorBox in twee seconden met je API-sleutel — zonder omslachtige koppelcodes of goedkeuringsschermen.",
                 body, 16, ink);
         intro.setLineSpacing(dp * 2, 1f);
-        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2);
-        ip.bottomMargin = ui.dp(8);
-        root.addView(intro, ip);
+        root.addView(intro);
+        root.tekst.add(intro);
 
         // Simple 2-step card with direct 1-tap button to TorBox Settings
         LinearLayout steps = ui.line(true);
-        steps.setBackground(ui.shape(Papier.papier, 8, Papier.zacht));
-        steps.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
+        root.vak = steps;
         String[][] stepItems = {
             {"1", "Open TorBox Instellingen", "Log in (als dat nog nodig is) en tik op \"Copy API Key\"."},
             {"2", "Kom terug naar DuoShop", "DuoShop vult je sleutel automatisch in — tik op Koppelen!"}
@@ -122,13 +187,16 @@ final class TorBoxSetup {
             row.setGravity(Gravity.CENTER_VERTICAL);
             TextView num = ui.label(stepItems[s][0], black, 16, Papier.strookTekst);
             num.setGravity(Gravity.CENTER);
-            num.setBackground(ui.shape(Papier.strook, 6, 0));
+            root.nummers.add(num);
             row.addView(num, new LinearLayout.LayoutParams(ui.dp(26), ui.dp(26)));
             LinearLayout copy = ui.line(true);
             copy.setPadding(ui.dp(11), 0, 0, 0);
-            copy.addView(ui.label(stepItems[s][1], black, 16, ink), -1, -2);
+            TextView stap = ui.label(stepItems[s][1], black, 16, ink);
+            root.tekst.add(stap);
+            copy.addView(stap, -1, -2);
             TextView sub = ui.label(stepItems[s][2], body, 15, soft);
             sub.setPadding(0, ui.dp(2), 0, 0);
+            root.tekst2.add(sub);
             copy.addView(sub, -1, -2);
             row.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
             LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
@@ -137,16 +205,17 @@ final class TorBoxSetup {
         }
         Schrift.Knop openSettings = knop(m, "TorBox Instellingen openen  ›", false);
         openSettings.setTag("dubbel");
+        openSettings.setId(View.generateViewId());
         steps.addView(openSettings, new LinearLayout.LayoutParams(-1, ui.dp(48)));
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
-        sp.bottomMargin = ui.dp(8);
-        root.addView(steps, sp);
+        root.addView(steps);
+        LinearLayout sleutel = ui.line(true);
+        root.addView(sleutel);
 
         // Live status badge (lights up green when key is detected from clipboard)
-        TextView statusBadge = ui.label("Plak hieronder je API-sleutel:", black, 15, ink);
+        TextView statusBadge = root.stand = ui.label("Plak hieronder je API-sleutel:", black, 15, ink);
         LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(-1, -2);
         sbLp.bottomMargin = ui.dp(6);
-        root.addView(statusBadge, sbLp);
+        sleutel.addView(statusBadge, sbLp);
 
         // Direct API key input + big tactile Plakken button
         LinearLayout inputRow = ui.line(false);
@@ -159,6 +228,10 @@ final class TorBoxSetup {
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
                 | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         ui.styleInput(field);
+        // also when the steps stand beside the field instead of above it
+        field.setNextFocusUpId(openSettings.getId());
+        field.setId(View.generateViewId());
+        openSettings.setNextFocusRightId(field.getId());
         inputRow.addView(field, new LinearLayout.LayoutParams(0, -2, 1));
 
         Schrift.Knop pasteBtn = knop(m, "Plakken", false);
@@ -168,23 +241,16 @@ final class TorBoxSetup {
         inputRow.addView(pasteBtn, pp);
         LinearLayout.LayoutParams irLp = new LinearLayout.LayoutParams(-1, -2);
         irLp.bottomMargin = ui.dp(3);
-        root.addView(inputRow, irLp);
+        sleutel.addView(inputRow, irLp);
 
         // Subtle helper link to create a TorBox account inside the same Custom Tab
-        TextView signup = ui.label("Nog geen TorBox-account? Gratis aanmaken ›", black, 15, tint);
+        TextView signup = root.link = ui.label("Nog geen TorBox-account? Gratis aanmaken ›", black, 15, tint);
         signup.setGravity(Gravity.CENTER);
-        signup.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
         signup.setFocusable(true);
         signup.setSoundEffectsEnabled(false);
-        android.graphics.drawable.StateListDrawable suBg = new android.graphics.drawable.StateListDrawable();
-        Papier.Blad focus = new Papier.Blad(Papier.map, 0, ui.dp(8), 0);
-        focus.setStroke(Math.round(Papier.korrel * 2), Papier.accent);
-        suBg.addState(new int[] {android.R.attr.state_focused}, focus);
-        suBg.addState(new int[] {android.R.attr.state_pressed}, new Papier.Blad(Papier.map, Papier.rand, ui.dp(8), 0));
-        suBg.addState(new int[0], new Papier.Blad(0, 0, 0, 0));
-        signup.setBackground(suBg);
+        root.kleur(ui);
         signup.setOnClickListener(v -> launchInApp(m, SIGNUP_URL));
-        root.addView(signup, new LinearLayout.LayoutParams(-1, -2));
+        sleutel.addView(signup, new LinearLayout.LayoutParams(-1, -2));
         Motion.noFocusHighlight(scroller);
 
         AlertDialog d = m.show(
@@ -239,8 +305,7 @@ final class TorBoxSetup {
             if (!found.isEmpty() && field.getText().toString().trim().isEmpty()) {
                 field.setText(found);
                 field.setSelection(found.length());
-                statusBadge.setText("✓ API-sleutel automatisch ingevuld — tik op Koppelen!");
-                klaar(statusBadge);
+                root.stand("✓ API-sleutel automatisch ingevuld — tik op Koppelen!", 2, ui);
                 m.playSfx(SoundEngine.FAV_ON);
             }
         };
@@ -254,8 +319,7 @@ final class TorBoxSetup {
                     String val = raw.toString().trim();
                     field.setText(val);
                     field.setSelection(val.length());
-                    statusBadge.setText("✓ API-sleutel geplakt — tik op Koppelen!");
-                    klaar(statusBadge);
+                    root.stand("✓ API-sleutel geplakt — tik op Koppelen!", 2, ui);
                     m.playSfx(SoundEngine.OPEN);
                 } else {
                     m.toast("Klembord bevat nog geen TorBox API-sleutel.");
@@ -266,8 +330,7 @@ final class TorBoxSetup {
         });
 
         openSettings.setOnClickListener(v -> {
-            statusBadge.setText("Tik bij TorBox op \"Copy API Key\" en keer terug naar DuoShop…");
-            statusBadge.setTextColor(tint);
+            root.stand("Tik bij TorBox op \"Copy API Key\" en keer terug naar DuoShop…", 1, ui);
             launchInApp(m, SETTINGS_URL);
         });
 

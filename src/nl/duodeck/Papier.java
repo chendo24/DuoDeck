@@ -61,7 +61,7 @@ final class Papier {
             strook = 0xff151a35;
             strookTekst = 0xfff6f8fb;
             knip = 0xfffcfdfe;
-            accentTekst = leesbaar(accent, kaart);
+            accentTekst = leesbaar(accent, papier);
         }
         ruit = null;
     }

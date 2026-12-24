@@ -271,7 +271,7 @@ final class SoloPage extends ViewGroup {
         meer(nextPage);
     }
     /** Everything on the page that is not a row. */
-    private void bind() {
+    void bind() {
         if (game && m.store != null) {
             Spelblad.Stand s = Spelblad.stand(m);
             baan.bind(s);
@@ -628,11 +628,8 @@ final class SoloPage extends ViewGroup {
             int py = ui.dp(small ? 4 : 8);
             row.setPadding(px, py, px, py);
             row.setAlpha(enabled ? 1f : .52f);
-            if (DisplayChoice.bind(m, dialog, i, row, false)) {
+            if (DisplayChoice.bind(m, dialog, i, row, false, desk - vouw - marge * 2)) {
                 row.setBackground(rowSelector());
-                ViewGroup.LayoutParams vak = row.getChildCount() < 2 ? null : row.getChildAt(1).getLayoutParams();
-                if (vak != null && vak.width > 0 && small)
-                    vak.width = Math.min(vak.width, ui.dp(184));
                 View namen = row.getChildAt(0);
                 if (namen instanceof ViewGroup)
                     for (int k = 0; k < ((ViewGroup) namen).getChildCount(); k++)
@@ -706,11 +703,8 @@ final class SoloPage extends ViewGroup {
         h.glyph.zet(glyphKind);
         h.cue.vast = hart ? m.controls.favLabel() : "";
 
-        boolean choice = ("Zichtbare platformen".equals(m.currentTitle)
-                || "Bronnen".equals(m.currentTitle)
-                || "Downloadmethode".equals(m.currentTitle)
-                || "Sorteren & filteren".equals(m.currentTitle))
-                && (action.endsWith("   ·   Aan") || action.endsWith("   ·   Uit"));
+        // every page has the same switch, just like the lower screen of a pair
+        boolean choice = !game && (action.endsWith("   ·   Aan") || action.endsWith("   ·   Uit"));
         boolean on = choice && action.endsWith("   ·   Aan");
         String headline = choice ? action.split("   ·   ", 2)[0] : action.replace("   ·   ", " · ");
         h.name.setText(headline);

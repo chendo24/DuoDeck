@@ -11,12 +11,20 @@ import android.widget.*;
 /** Two explicit targets in one setting. The saved preference is independent of panel availability. */
 final class DisplayChoice {
     static boolean bind(Main m, AlertDialog d, int index, LinearLayout row, boolean companion) {
+        return bind(m, d, index, row, companion, 0);
+    }
+    /** breed is the width of the row in pixels; 0 when the row is as wide as its screen. */
+    static boolean bind(Main m, AlertDialog d, int index, LinearLayout row, boolean companion, int breed) {
         if (m == null || d == null || d != m.modeDialog || (index != 0 && index != 1))
             return false;
         boolean viewRow = index == 1;
         Context c = row.getContext();
         float dp = c.getResources().getDisplayMetrics().density;
-        boolean slim = c.getResources().getConfiguration().screenWidthDp < 565;
+        android.content.res.Configuration beeld = c.getResources().getConfiguration();
+        // beside a side page the list is much narrower than its screen; a low screen has no height to stack them
+        float ruimte = breed > 0 ? breed / dp : beeld.screenWidthDp;
+        boolean smal = ruimte < (breed > 0 ? 480 : 565), naast = smal && breed > 0 && ruimte > 340 && beeld.screenHeightDp < 440;
+        boolean slim = smal && !naast;
         boolean secondSelected = viewRow ? m.listView() : m.duoMode();
         row.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         row.setOrientation(slim ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
@@ -27,7 +35,7 @@ final class DisplayChoice {
         label.setText(viewRow ? "Weergave" : "Schermmodus");
         label.setTextColor(ink);
         label.setTypeface(black);
-        label.setTextSize(slim ? 16 : 18);
+        label.setTextSize(smal ? 16 : 18);
         label.setIncludeFontPadding(false);
         names.addView(label, -1, -2);
         String uitleg = !viewRow && !companion && secondSelected && !m.dual() ? "Zet je tweede scherm aan voor Duo."
@@ -36,7 +44,7 @@ final class DisplayChoice {
             TextView detail = new TextView(c);
             detail.setTypeface(body);
             detail.setTextColor(soft);
-            detail.setTextSize(14);
+            detail.setTextSize(naast ? 13 : 14);
             detail.setIncludeFontPadding(false);
             detail.setPadding(0, Math.round(2 * dp), 0, 0);
             detail.setText(uitleg);
@@ -82,7 +90,8 @@ final class DisplayChoice {
             lp.leftMargin = i == 0 ? 0 : Math.round(8 * dp);
             control.addView(part, lp);
         }
-        row.addView(control, slim ? -1 : Math.round((companion ? 300 : 286) * dp), -2);
+        row.addView(control, slim ? -1 : naast ? breed - row.getPaddingLeft() - row.getPaddingRight() - Math.round(116 * dp)
+                : Math.round((companion ? 300 : 286) * dp), -2);
         return true;
     }
     /** The row is written in negative while it has the cursor. */

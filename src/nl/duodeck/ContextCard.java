@@ -229,7 +229,7 @@ final class ContextCard extends View {
         } else if (title.equals("Geluid en muziek"))
             hint = "UI-geluiden en achtergrondmuziek voor DuoShop.";
         else if (title.equals("TorBox koppelen") || title.equals("Inloggen bij TorBox"))
-            detail = "Open TorBox Instellingen, kopieer je API-sleutel en DuoShop vult hem vanzelf in.";
+            detail = "Eén keer koppelen is genoeg. Je sleutel blijft op dit toestel.";
         else if (title.startsWith("ZIP   ·")) {
             String system = title.substring("ZIP   ·   ".length());
             glyph = "sys:" + system;
@@ -245,10 +245,13 @@ final class ContextCard extends View {
             hint = "Je keuze geldt voor beide schermen.";
         } else if (d == m.modeDialog && n == 0) {
             heading = m.duoMode() ? "Duo" : "Eén scherm";
-            hint = "Tik of kies met links en rechts.";
+            detail = m.duoMode() ? "Het spel staat op het ene scherm, de bediening op het andere." : "Alles staat samen op één scherm.";
+            hint = "Wissel met links en rechts, of tik.";
         } else if (d == m.modeDialog && n == 1) {
             heading = m.listView() ? "Rij (oneindige lijst)" : "Raster (grote tegels)";
-            hint = "Past zich automatisch aan de grootte van elk scherm aan.";
+            detail = m.listView() ? "Spellen onder elkaar, met bij elk spel meer gegevens." : "Hoezen naast elkaar, zoveel als er op de plank passen.";
+            hint = "Wissel met links en rechts, of tik.";
+            glyph = m.listView() ? "list" : "grid";
         } else if (title.equals("Zichtbare platformen")) {
             String sysCode = Systems.canonical(heading);
             if (sysCode != null)
@@ -264,10 +267,8 @@ final class ContextCard extends View {
                 hint = "Pas de mapnaam in je hoofdmap aan";
         } else if (title.equals("Opslag en uitpakken")) {
             hint = n == 0    ? "Een eigen systeemmap heeft altijd voorrang."
-                    : n == 1 ? "Bepaal welke consoles zichtbaar zijn."
                     : n == 2 ? "Na uitpakken ruimt DuoShop de tijdelijke ZIP op."
-                    : n == 4 ? "Exporteer of herstel je favorieten en instellingen (zonder sleutels)."
-                             : "Opslag op het toestel of een SD-kaart.";
+                    : n == 3 ? "Opslag op het toestel of een SD-kaart." : "";
         } else if (title.startsWith("TorBox   ·")) {
             String[] tips = {"Controleer direct je verbinding, abonnement en geldigheid.",
                     "Toon of verberg je eigen TorBox-bibliotheek in de winkel.",
@@ -277,14 +278,11 @@ final class ContextCard extends View {
         }
         if (heading.isEmpty())
             heading = Nav.label(title);
-        String[] stukken = action.split("   ·   ");
-        String staat = code == null && !systems && stukken.length > 1 ? stukken[stukken.length - 1].trim() : "";
         String uitleg = uitleg(title, heading, parts.length > 1 ? parts[1] : "");
-        if (d == m.modeDialog && n < 2)
-            staat = "";
         if (!uitleg.isEmpty()) {
-            if (hint.isEmpty() && !detail.equals(parts.length > 1 ? parts[1] : ""))
-                hint = detail;
+            // what is chosen now stands in the row itself, on the other screen; only a few pages add to that
+            if (!title.equals("Opslag en uitpakken") && !(title.equals("Instellingen") && n == 0))
+                hint = "";
             detail = uitleg;
         } else if (!hint.isEmpty() && (detail.isEmpty() || parts.length > 1 && detail.equals(parts[1]) && !systems && code == null)) {
             // the row itself already shows its second line on the lower screen
@@ -307,13 +305,12 @@ final class ContextCard extends View {
             int eigen = m.ownedCount(console);
             hint = title.startsWith("Systeemmappen") || title.startsWith("Kies systeem") ? detail : "";
             detail = n2 == null ? "Nog geen spellen gevonden in je bronnen." : n2 + (n2 == 1 ? " spel" : " spellen") + " in de winkel.";
-            labels.add("folder|Map: " + Systems.subfolder(m.prefs, console));
+            if (parts.length < 2 || !parts[1].contains("Map: "))
+                labels.add("folder|Map: " + Systems.subfolder(m.prefs, console));
             if (eigen > 0)
                 labels.add("check|" + eigen + (eigen == 1 ? " spel" : " spellen") + " in je map");
         }
-        if (heading.equals(staat))
-            staat = "";
-        teken(c, w, h, title, heading, regel(detail), regel(hint), staat, glyph, labels);
+        teken(c, w, h, title, heading, regel(detail), regel(hint), glyph, labels);
     }
     /** One running line: rows keep their words apart with hard spaces, which would break in odd places here. */
     /** True for a window with one button: there is nothing to answer, only something to read. */
@@ -337,10 +334,52 @@ final class ContextCard extends View {
         return tel;
     }
 
-    /** What a row does, for rows whose own second line only tells how things stand now. */
-    private String uitleg(String title, String heading, String regel) {
+    /** What a row is good for, in other words than the row itself already uses. Empty when there is nothing to add. */
+    static String uitleg(String title, String heading, String regel) {
         String t = title.split("   ·   ", 2)[0], k = heading;
+        if (Systems.canonical(t) != null)
+            return k.startsWith("Bekijk catalogus") ? "Alle spellen van deze console bij elkaar."
+                    : k.startsWith("Platform uit") ? "Je spellen en mappen blijven gewoon staan. Hier zet je de console ook weer aan."
+                    : k.startsWith("Platform in") ? "De console komt terug in de winkel en in je lijst met systemen."
+                    : k.startsWith("Eigen ROM-map") ? "Een eigen map krijgt voorrang op de hoofdmap."
+                    : k.startsWith("ZIP") ? "Uitpakken laat alleen de spelbestanden over. Bewaren houdt de ZIP heel, handig voor arcade."
+                    : k.startsWith("Zichtbare") ? "Hier staan alle consoles, ook de verborgen."
+                    : k.startsWith("Formaten") ? "Welke bestanden DuoShop herkent en in welke map ze komen."
+                    : k.startsWith("Eigen map los") ? "De console gebruikt daarna weer je hoofdmap." : "";
         switch (t) {
+            case "Systemen":
+            case "Systeemmappen":
+            case "Kies systeem":
+            case "Zichtbare platformen":
+                return k.startsWith("Zoek ") ? "Typ een paar letters en je ziet alleen de consoles die passen."
+                        : k.startsWith("Hoofdmap kiezen") ? "Daarna laat de winkel precies de consoles zien waar je al een map voor hebt." : "";
+            case "Downloadmethode":
+                return k.startsWith("Automatisch") ? "DuoShop kiest per spel. Je hoeft er niets voor in te stellen."
+                        : k.startsWith("Direct") ? "Haalt een spel rechtstreeks bij de bron op. Valt de verbinding weg, dan gaat hij verder waar hij was."
+                        : k.startsWith("TorBox") ? "TorBox haalt het spel op en jij downloadt het daar. Hiervoor heb je een account nodig."
+                        : k.startsWith("Alleen via Wi-Fi") ? "Spaart je databundel: grote spellen wachten tot er Wi-Fi is."
+                                                          : "Handig als je de ene keer Direct en de andere keer TorBox wilt.";
+            case "Bronnen":
+                return k.startsWith("BlueRoms") ? "Met covers, schermafbeeldingen en hoge snelheid."
+                        : k.startsWith("HexRom") ? "Nieuwere consoles en handhelds, zonder account."
+                        : k.startsWith("ConsoleROMs") || k.startsWith("Retrostic") ? "Vooral oudere consoles, zonder account."
+                        : k.startsWith("PS2 CHD") ? "Kleinere bestanden die je emulator meteen kan openen."
+                        : k.startsWith("Bron kiezen") ? "Vraagt bij elke download van welke bron je het spel wilt."
+                        : k.startsWith("Regio-voorkeur") ? "Zijn er meer uitgaven van een spel, dan staat deze regio vooraan."
+                        : k.startsWith("Bronnen verversen") ? "Haalt alles op wat er sinds de vorige keer bij is gekomen." : "";
+            case "Sorteren & filteren":
+                return k.startsWith("Verras me") ? "Geen idee wat je wilt spelen? Laat DuoShop kiezen."
+                        : k.startsWith("Regio") ? "Zo zie je alleen uitgaven die bij jouw taal of tv passen."
+                        : k.startsWith("Alleen directe") ? "Deze spellen haal je binnen zonder TorBox-account."
+                        : k.startsWith("Alleen nog niet") ? "Zo blijft over wat je nog kunt ontdekken."
+                        : k.startsWith("Alle filters") ? "Je ziet daarna weer alles, met het populairste vooraan." : "";
+            case "Back-up & herstel":
+                return k.startsWith("Back-up opslaan") ? "Handig voor een nieuw toestel. Je koppelt TorBox daar zelf opnieuw."
+                                                       : "Zet je hartjes, je inktkleur en je andere keuzes weer zoals ze waren.";
+            case "Updates":
+                return k.startsWith("Controleren") ? "Elke update wordt eerst nagekeken op versie, SHA-256 en handtekening."
+                        : k.startsWith("Handmatig") ? "Voor als de gewone weg niet lukt. Je haalt het bestand dan zelf binnen."
+                        : k.startsWith("Optioneel") || k.startsWith("GitHub-token v") ? "Met een eigen token mag DuoShop vaker bij GitHub kijken." : "";
             case "Instellingen":
                 return k.startsWith("Downloadmethode") ? "Bepaalt hoe spellen binnenkomen: rechtstreeks van de bron of via TorBox."
                         : k.startsWith("TorBox") ? "Koppel je eigen TorBox-account. Zonder account kun je gewoon rechtstreeks downloaden."
@@ -353,12 +392,12 @@ final class ContextCard extends View {
                         : k.startsWith("Tweede scherm") ? "Kies welk aangesloten scherm de bediening krijgt."
                         : k.startsWith("Geluid") ? "Klikgeluiden, winkelmuziek en het volume. Eigen muziek kan ook."
                         : k.startsWith("Thema") ? "Je schrift bij daglicht of in het donker. Systeem volgt vanzelf Android."
-                        : k.startsWith(Inktdoos.TITEL) ? "De kleur van de knoppen, de rug van het schrift en Krabbel. Kies uit zestien potloden."
+                        : k.startsWith(Inktdoos.TITEL) ? "Zestien potloden liggen klaar. Je ziet elke kleur meteen op een voorbeeld."
                         : k.startsWith("Knoppen") ? "Welke letter op je controller favoriet is en welke zoekt."
                         : k.startsWith("Bediening") ? "Een spiekbriefje met alle knoppen en gebaren." : "";
             case "Geluid en muziek":
-                return k.startsWith("UI-geluiden") ? "Zachte tikjes bij bladeren, kiezen en teruggaan."
-                        : k.startsWith("Achtergrond") ? "Rustige winkelmuziek terwijl je rondkijkt."
+                return k.startsWith("UI-geluiden") ? "Zet ze uit als je liever in stilte bladert."
+                        : k.startsWith("Achtergrond") ? "Een eigen nummer kan ook."
                         : k.startsWith("Muziekvolume") ? "Elke druk zet de muziek een stapje harder. Na het hardste begint het weer zacht."
                         : k.startsWith("Eigen") ? "Laat DuoShop je eigen nummer spelen, zolang het bestand op dit toestel staat."
                         : k.startsWith("Standaard") ? "Zet je eigen nummer opzij en speelt weer de winkelmuziek." : "";
@@ -366,14 +405,14 @@ final class ContextCard extends View {
                 return k.startsWith("Hoofdmap") ? "De map waarin al je spellen terechtkomen, per console een eigen submap."
                         : k.startsWith("Zichtbare") ? "Welke consoles je in de winkel ziet."
                         : k.startsWith("ZIP") ? "Pakt een download meteen uit, zodat je emulator hem kan openen."
-                        : k.startsWith("Per systeem") ? "Geef een console een eigen map, of bewaar juist daar de ZIP."
-                        : k.startsWith("Back-up") ? "Bewaar je favorieten en instellingen in een bestand, of zet ze terug."
+                        : k.startsWith("Per systeem") ? "Voor een console die het net iets anders moet dan de rest."
+                        : k.startsWith("Back-up") ? "Handig bij een nieuw toestel of na opnieuw installeren."
                         : k.startsWith("Eigen systeem") ? "Voor een console die er nog niet bij staat."
                         : k.startsWith("Hoe werken") ? "Welke mapnamen DuoShop herkent en wat je dan ziet." : "";
             case "Bladeren":
-                return k.startsWith("Alle spellen") ? "Alles uit je bronnen bij elkaar." : k.startsWith("Weergave") ? "Wisselt tussen grote tegels en een lijst."
-                        : k.startsWith("Favorieten") ? "Alleen de spellen met een hartje." : k.startsWith("Blader") ? "Kies eerst een console en blader dan verder."
-                        : k.startsWith("Zichtbare") ? "Welke consoles je in de winkel ziet." : k.startsWith("Meer spellen") ? "Haalt de volgende bladzijde van je bron op."
+                return k.startsWith("Alle spellen") ? "Alles uit je bronnen bij elkaar." : k.startsWith("Weergave") ? "Tegels tonen de hoezen groot. In een lijst zie je meer spellen tegelijk."
+                        : k.startsWith("Favorieten") ? "Alleen de spellen met een hartje." : k.startsWith("Blader") ? "Handig als je al weet waarop je wilt spelen."
+                        : k.startsWith("Zichtbare") ? "Welke consoles je in de winkel ziet." : k.startsWith("Meer spellen") ? "Staat je spel er niet bij? Misschien staat het op de volgende bladzijde."
                         : k.startsWith("Met bestand") || k.startsWith("Alleen") ? regel : "";
             case "Genre":
                 return k.startsWith("Alle") ? "Laat elk genre zien." : "Laat alleen spellen uit dit genre zien.";
@@ -386,7 +425,7 @@ final class ContextCard extends View {
         }
     }
 
-    private void teken(Canvas c, float w, float h, String title, String heading, String detail, String hint, String staat,
+    private void teken(Canvas c, float w, float h, String title, String heading, String detail, String hint,
             String glyph, List<String> labels) {
         RectF vak = new RectF(0, 0, w, h);
         float stip = Schrift.stip(c, vak), px = Papier.px(c), voet = h * .865f, cx = w * Schrift.PLEK;
@@ -409,7 +448,7 @@ final class ContextCard extends View {
 
         float x = Showcase.KANT, breed = w * .53f - x;
         float y = Papier.titel(c, heading, x, 58, breed, h * .27f, 38, 21, 2, 1) + 16;
-        float onder = h - 24, rand = 13, label = staat.isEmpty() && labels.isEmpty() ? 0 : 34;
+        float onder = h - 24, rand = 13, label = labels.isEmpty() ? 0 : 34;
         android.text.StaticLayout groot, klein = null;
         float maat = 21;
         while (true) {
@@ -436,11 +475,6 @@ final class ContextCard extends View {
         }
         c.restore();
         float ly = kaart.bottom + 21, lx = x;
-        if (!staat.isEmpty()) {
-            boolean aan = staat.equals("Aan") || staat.equals("Actief"), uit = staat.equals("Uit");
-            String tekst = aan || uit ? "Staat nu " + (staat.equals("Actief") ? "aan" : staat.toLowerCase(java.util.Locale.ROOT)) : "Nu: " + staat;
-            lx += Papier.etiket(c, aan ? "check" : null, tekst, lx, ly, 25, aan ? Papier.GOED : Papier.kaart, aan ? 0xff10142a : Papier.inkt, breed) + 8;
-        }
         for (String s : labels) {
             int i = s.indexOf('|');
             float b = Papier.etiketBreed(s.substring(0, i), s.substring(i + 1), 25);

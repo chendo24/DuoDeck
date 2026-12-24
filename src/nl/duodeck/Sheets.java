@@ -36,7 +36,7 @@ final class Sheets {
         if (k.startsWith("achtergrondmuziek") || k.startsWith("eigen achtergrond") || k.startsWith("eigen muziek")
                 || k.startsWith("standaardmuziek") || k.startsWith("standaard muziek")) return "e_noot";
         if (k.equals("bronnen")) return "boeken";
-        if (k.startsWith("updates")) return "refresh";
+        if (k.startsWith("updates") || k.startsWith("bronnen verversen")) return "refresh";
         if (k.equals("bediening")) return "vraag";
         if (k.startsWith("bronmeldingen") || k.startsWith("melding")) return "info";
         if (k.startsWith("duoshop ")) return "download";
@@ -48,7 +48,7 @@ final class Sheets {
         if (k.startsWith("hoe werken")) return "vraag";
         if (k.startsWith("licht")) return "sun";
         if (k.startsWith("donker")) return "moon";
-        if (k.equals("systeem") || k.startsWith("systeem  ·")) return "gear";
+        if (k.equals("systeem") || k.startsWith("systeem  ")) return "gear";
         if (k.startsWith("instellingen")) return "gear";
         if (k.startsWith("welkom")) return "kr_cheer";
         if (k.startsWith("handmatig bijwerken")) return "link";
@@ -306,9 +306,9 @@ final class Sheets {
         }
         LinearLayout labels = line(true);
         labels.setPadding(dp(13), 0, 0, 0);
-        TextView headingText = label(title, display, g == null ? 25 : 22, ink);
+        TextView headingText = label(title, display, g == null ? kopmaat(title, false) : 22, ink);
         headingText.setTag("head_title");
-        headingText.setMaxLines(2);
+        headingText.setMaxLines(title.length() > 40 ? 3 : 2);
         headingText.setEllipsize(TextUtils.TruncateAt.END);
         labels.addView(headingText, -1, -2);
         if (g != null) {
@@ -471,6 +471,9 @@ final class Sheets {
             kleur(headRoot, "head_sub", soft);
         }
         kleur(w.getDecorView(), "inktuitleg", ink);
+        View breed = w.getDecorView().findViewWithTag("breed");
+        if (breed instanceof ScrollView && ((ScrollView) breed).getChildAt(0) instanceof TorBoxSetup.Koppelkaart)
+            ((TorBoxSetup.Koppelkaart) ((ScrollView) breed).getChildAt(0)).kleur(this);
         View inp = w.getDecorView().findViewWithTag("input");
         if (inp instanceof EditText)
             styleInput((EditText) inp);
@@ -495,10 +498,18 @@ final class Sheets {
             chip.setBackground(new Papier.Blad(Papier.papier, Papier.rand, dp(6), 1));
             chip.setPadding(dp(11), dp(6), dp(13), dp(8));
         }
+        View leeg = w.getDecorView().findViewWithTag("recentWis");
+        if (leeg instanceof TextView) {
+            ((TextView) leeg).setTextColor(new ColorStateList(new int[][] {{android.R.attr.state_pressed}, {}}, new int[] {tint, soft}));
+            ((TextView) leeg).setTextSize(15);
+            leeg.setPadding(dp(11), dp(6), dp(11), dp(8));
+        }
         Rect frame = m.getWindowManager().getCurrentWindowMetrics().getBounds();
-        w.setLayout(Math.min(dp(504), frame.width() - dp(32)), WindowManager.LayoutParams.WRAP_CONTENT);
+        w.setLayout(breedte(d, frame, dp(32)), WindowManager.LayoutParams.WRAP_CONTENT);
         boolean ruim = m.dual() && d.getListView() == null;
-        int maxBodyH = ruim ? frame.height() * 72 / 100 : Math.max(dp(160), Math.max(frame.height() * 54 / 100, frame.height() - dp(180)));
+        // a short form has a small title and a small bar, see form()
+        int laag = !ruim && inp instanceof EditText && kort(frame) ? dp(110) : dp(180);
+        int maxBodyH = ruim ? frame.height() * 72 / 100 : Math.max(dp(160), Math.max(frame.height() * 54 / 100, frame.height() - laag));
         // Clamp tall ScrollViews (both message contentPanel and customPanel) so the bottom button bar NEVER clips!
         TextView message = d.findViewById(android.R.id.message);
         if (message != null) {
@@ -651,6 +662,14 @@ final class Sheets {
         }
         blad(d, false);
     }
+    private boolean kort(Rect frame) {
+        return frame.height() < dp(468) && frame.width() > frame.height();
+    }
+    /** The width of a note. One that can put its parts side by side does so where height is short. */
+    private int breedte(AlertDialog d, Rect frame, int rand) {
+        boolean breed = frame.height() < dp(560) && frame.width() > frame.height() * 1.2f && d.getWindow().getDecorView().findViewWithTag("breed") != null;
+        return Math.min(dp(breed ? 640 : 504), frame.width() - rand);
+    }
     private static void kleur(View root, String tag, int kleur) {
         View v = root.findViewWithTag(tag);
         if (v instanceof TextView)
@@ -674,7 +693,10 @@ final class Sheets {
         boolean lijst = d.getListView() != null, vol = !lijst && (boven || bladzijde(title(d))), schrift = lijst && m.dual() && !boven;
         // with the screens swapped the shelf makes room for a question, so the note gets a sheet of its own
         boolean opVel = !lijst && !vol && m.dual() && !boven;
-        int stand = (boven ? 1 : 0) + (vol ? 2 : 0) + (schrift ? 4 : 0) + (opVel ? 8 : 0) + frame.width() * 16;
+        // a page reaches the edges of the glass, so its note keeps clear of the camera and the gesture bar
+        WindowInsets rand = vol && !boven ? m.primary.getRootWindowInsets() : null;
+        Insets veilig = rand == null ? Insets.NONE : DeckView.safe(rand, !m.controls.pad);
+        int stand = (boven ? 1 : 0) + (vol ? 2 : 0) + (schrift ? 4 : 0) + (opVel ? 8 : 0) + frame.width() * 16 + veilig.left * 1000000;
         ViewGroup inhoud = d.findViewById(android.R.id.content);
         View kaart = inhoud == null ? null : inhoud.getChildAt(0);
         if (bladVan == d && bladStand == stand || kaart == null || kaart instanceof SoloPage)
@@ -718,10 +740,11 @@ final class Sheets {
             boolean doos = title(d).equals(Inktdoos.TITEL);
             if (staand) {
                 fp.gravity = Gravity.BOTTOM;
-                fp.setMargins(dp(16), 0, dp(10), dp(18));
+                fp.setMargins(dp(16), 0, dp(10), Math.max(dp(18), veilig.bottom + dp(6)));
                 fp.height = doos ? Math.round(frame.height() * .53f) : -2;
             } else {
-                int links = boven ? Math.round(Showcase.KANT * frame.width() / 960f) : Math.round(Papier.korrel * 8) + dp(16);
+                int links = boven ? Math.round(Showcase.KANT * frame.width() / 960f)
+                        : Math.max(Math.round(Papier.korrel * 8) + dp(16), veilig.left + dp(6));
                 fp.width = Math.round(frame.width() * .56f) - links;
                 fp.gravity = (boven ? Gravity.TOP : Gravity.CENTER_VERTICAL) | Gravity.LEFT;
                 fp.setMargins(links, dp(boven ? 34 : 8), 0, dp(boven ? 26 : 8));
@@ -746,14 +769,19 @@ final class Sheets {
             w.setBackgroundDrawable(new Schrift.Vel());
             w.setLayout(-1, -1);
             w.setDimAmount(0);
-            fp.width = Math.min(dp(504), frame.width() - dp(64));
+            fp.width = breedte(d, frame, dp(64));
             // a field stays high on the sheet, clear of the keyboard of Android
             fp.gravity = (veld != null ? Gravity.TOP : Gravity.CENTER_VERTICAL) | Gravity.CENTER_HORIZONTAL;
             fp.topMargin = veld != null ? dp(10) : 0;
             kaart.setBackground(new Schrift.Briefje(density));
         } else if (!lijst)
-            w.setLayout(Math.min(dp(504), frame.width() - dp(32)), WindowManager.LayoutParams.WRAP_CONTENT);
+            w.setLayout(breedte(d, frame, dp(32)), WindowManager.LayoutParams.WRAP_CONTENT);
         kaart.setLayoutParams(fp);
+        if (!boven && title(d).equals(Inktdoos.TITEL) && frame.height() < dp(470) && kop != null) {
+            // on a low screen the pencils get the room
+            toon(kop, "head_path", false);
+            kop.setPadding(margin, dp(10), margin, dp(4));
+        }
         // what the lower screen already offers is not repeated here
         toon(decor, "dubbel", !boven);
         View doos = decor.findViewWithTag("inktdoos"), proef = decor.findViewWithTag("inktvoorbeeld");
@@ -795,6 +823,10 @@ final class Sheets {
         }
         return null;
     }
+    /** The full name of a game is much longer than the name of a page, so it is written smaller. */
+    private static int kopmaat(String tekst, boolean strook) {
+        return tekst.length() > 40 ? strook ? 29 : 20 : strook ? 38 : 25;
+    }
     private void kop(View kop, boolean strook, boolean groot) {
         if (!(kop instanceof ViewGroup))
             return;
@@ -813,7 +845,7 @@ final class Sheets {
         ((View) t.getParent()).setPadding(dp(strook ? 0 : 13), 0, 0, 0);
         t.setBackground(strook ? new Schrift.Strook() : null);
         t.setTextColor(strook ? Papier.strookTekst : ink);
-        t.setTextSize(strook ? 38 : 25);
+        t.setTextSize(kopmaat(t.getText().toString(), strook));
         t.setPadding(strook ? dp(18) : 0, dp(strook ? 4 : 0), strook ? dp(18) : 0, dp(strook ? 6 : 0));
         t.getLayoutParams().width = strook ? -2 : -1;
         t.requestLayout();
@@ -852,7 +884,7 @@ final class Sheets {
         if (heading == null)
             return;
         Rect bounds = m.getWindowManager().getCurrentWindowMetrics().getBounds();
-        boolean shortForm = !upper && bounds.height() < dp(468) && bounds.width() > bounds.height();
+        boolean shortForm = !upper && kort(bounds);
         TextView brief = heading.findViewWithTag("brief");
         if (brief == null && !shortForm || brief != null && (brief.getVisibility() == View.VISIBLE) == shortForm)
             return;

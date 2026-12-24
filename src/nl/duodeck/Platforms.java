@@ -388,8 +388,8 @@ final class Platforms {
             opts.add("ZIP   ·   " + (keep(m.prefs, code) ? "Bewaren" : "Automatisch uitpakken") + "\n"
                     + target(m.prefs, code) + "\n" + path(m.prefs, code));
             acts.add(() -> m.menu("ZIP   ·   " + code,
-                    Arrays.asList("Automatisch uitpakken\nEén spel of samenhangende discbestanden in "
-                                    + path(m.prefs, code),
+                    Arrays.asList("Automatisch uitpakken\nEén spel of samenhangende discbestanden"
+                                    + (path(m.prefs, code).equals("Nog een map kiezen") ? "." : " in " + path(m.prefs, code)),
                             "ZIP bewaren\nHet hele archief blijft intact. Handig voor arcade.",
                             "Standaard gebruiken\nVolg de algemene instelling. Arcade blijft standaard "
                                     + "een ZIP."),
