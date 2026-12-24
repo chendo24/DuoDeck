@@ -320,7 +320,7 @@ final class Showcase {
             String s = n > 1 ? "Foto's · " + n : "Foto's";
             boolean toets = m.controls.pad;
             float b = Papier.etiketBreed("photo", s, 20), extra = toets ? 22 : 0;
-            float l = Math.max(x, Math.min(v.right - px * 3 - b - extra, box.right - b * .6f)), ly = breed ? box.top + 4 : Math.max(box.top + 16, fx > x ? y + fh + 13 : 0);
+            float l = Math.max(x, Math.min(v.right - px * 3 - b - extra, box.right - b * .6f)), ly = breed ? box.top + 4 : Math.max(box.top + 16, (fx > x ? y + fh : y - 4) + 13);
             Papier.etiket(c, "photo", s, l, ly, 20, Papier.kaart, Papier.inkt, b);
             if (toets)
                 Papier.toets(c, m.controls.mediaLabel(), l + b + 11, ly, 17, true);
