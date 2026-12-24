@@ -79,7 +79,9 @@ final class Showcase {
                 && !DownloadMethod.DIRECT.equals(method);
         boolean hasRoot = m.prefs.contains("map." + Systems.ROOT);
         float right = w - 14, cy = 25, h = 23, left = KANT;
-        if (section != null && !section.isEmpty())
+        // with two screens the page on the other one already carries its name
+        boolean elders = m.dual() && m.current != null && m.current.isShowing();
+        if (!elders && section != null && !section.isEmpty())
             left += Papier.etiket(c, section.startsWith("Downloads") ? "download" : "tas", section, KANT, cy, h, Papier.strook, Papier.strookTekst, w * .42f) + 8;
         else
             left = w * .40f;

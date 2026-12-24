@@ -3862,7 +3862,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         });
     }
     void downloads() {
-        Downloads.open(this);
+        Store van = store != null && store.visible() ? store
+                : gameInfoMgr != null && gameInfoMgr.visible() ? gameInfoMgr.store : null;
+        Downloads.open(this, van == null ? "" : van.base.key());
     }
     boolean hasActiveDownload() {
         return job != null || BackgroundRunner.isRunning() || Transfer.current != null;

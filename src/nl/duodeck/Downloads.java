@@ -258,9 +258,35 @@ final class Downloads {
     }
 
     static void open(Main m) {
+        open(m, "");
+    }
+    /** Opened from the page of a game: the list starts at that game, when it is in there. */
+    static void open(Main m, String key) {
         Downloads mgr = new Downloads(m);
         m.downloadsMgr = mgr;
         mgr.show();
+        for (int i = 0; i < mgr.rows.size() && !key.isEmpty(); i++) {
+            Row r = mgr.rows.get(i);
+            if (r.child || r.entry == null || !key.equals(r.entry.key))
+                continue;
+            if (i > 0)
+                m.ui.post(() -> {
+                    int rij = mgr.plaats(r.entry.id);
+                    mgr.syncSelection(rij);
+                    // and one row further, so that the chosen one is whole on every screen
+                    m.ui.postDelayed(() -> {
+                        if (mgr.visible())
+                            BiebRij.toonGroep(m, mgr.dialog, rij - 1, Math.min(rij + 1, mgr.rows.size() - 1));
+                    }, 80);
+                });
+            break;
+        }
+    }
+    private int plaats(String id) {
+        for (int i = 0; i < rows.size(); i++)
+            if (!rows.get(i).child && rows.get(i).entry != null && id.equals(rows.get(i).entry.id))
+                return i;
+        return 0;
     }
 
     boolean visible() {
