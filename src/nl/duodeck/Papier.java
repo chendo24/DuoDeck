@@ -540,6 +540,11 @@ final class Papier {
     }
     /** Console picture turned into pixels. False when there is none for this system. */
     static boolean console(Canvas c, String code, float cx, float cy, float maat) {
+        if ("Wii".equals(code)) {
+            // the photo is a white box on white paper; this one has edges
+            prent(c, "wii", cx, cy, maat, inkt, 0xff5cc8f2, 0xffffffff);
+            return true;
+        }
         float dev = maat * schaal(c);
         int korr = Math.max(2, Math.round(korrel / 2)), n = Math.max(16, Math.min(44, Math.round(dev / korr)));
         while (n * korr < dev * .8f) korr++;
@@ -561,7 +566,7 @@ final class Papier {
         Bitmap b = beelden.get(id);
         if (b != null)
             return b;
-        Bitmap bron = ConsoleIcons.get(code);
+        Bitmap bron = "Wii".equals(code) ? prent("wii", 0xff10142a, 0xff5cc8f2, 0xffffffff) : ConsoleIcons.get(code);
         if (bron == null)
             return null;
         b = uitgeknipt(pixels(bron, n, n));
@@ -636,6 +641,46 @@ final class Papier {
         t.setTextSize(h * .62f);
         return t.measureText(tekst) + (key == null ? h * .76f : h * 1.54f);
     }
+    private static final android.util.LruCache<String, android.text.StaticLayout> briefjes = new android.util.LruCache<>(16);
+    /** An explanation of a few lines on its own card, x and y = top left. Returns the y below it. */
+    static float briefje(Canvas c, String tekst, float x, float y, float breed, float maat, int regels) {
+        String id = tekst + "|" + (int) breed + "|" + (int) (maat * 10) + "|" + regels + "|" + inkt;
+        android.text.StaticLayout blok = briefjes.get(id);
+        float rand = maat * .6f;
+        if (blok == null) {
+            android.text.TextPaint t = new android.text.TextPaint(1);
+            t.setTypeface(Scene.bold);
+            t.setColor(inkt);
+            t.setTextSize(maat);
+            int w = Math.max(1, (int) Math.ceil(Math.min(breed - rand * 2, t.measureText(tekst) + 1)));
+            blok = android.text.StaticLayout.Builder.obtain(tekst, 0, tekst.length(), t, w).setIncludePad(false)
+                           .setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED).setMaxLines(regels)
+                           .setEllipsize(android.text.TextUtils.TruncateAt.END).build();
+            briefjes.put(id, blok);
+        }
+        float vol = 0;
+        for (int i = 0; i < blok.getLineCount(); i++) vol = Math.max(vol, blok.getLineWidth(i));
+        float onder = y + blok.getHeight() + rand;
+        kaart(c, new RectF(x, y, x + vol + rand * 2, onder), 6, kaart, Papier.rand, 1);
+        c.save();
+        c.translate(x + rand, y + rand / 2);
+        blok.draw(c);
+        c.restore();
+        return onder;
+    }
+    /** How high titel() will be, before it is drawn. */
+    static float titelHoogte(Canvas c, String tekst, float breed, float hoog, float groot, float klein, int regels) {
+        Kop k = kop(c, tekst, breed, hoog, groot, klein, regels);
+        return k.regels.length * k.maat * 1.22f;
+    }
+    private static Kop kop(Canvas c, String tekst, float breed, float hoog, float groot, float klein, int regels) {
+        float px = px(c);
+        String id = tekst + "|" + (int) breed + "|" + (int) hoog + "|" + groot + "|" + regels + "|" + (int) (px * 100);
+        Kop k = koppen.get(id);
+        if (k == null)
+            koppen.put(id, k = new Kop(tekst, breed - px * 3, hoog, groot, klein, regels));
+        return k;
+    }
     /**
      * Title cut out in ink, one strip per line, x and y = top left. deel 0..1 rolls the strips out.
      * Returns the y below the last strip.
@@ -643,10 +688,7 @@ final class Papier {
     static float titel(Canvas c, String tekst, float x, float y, float breed, float hoog, float groot, float klein,
             int regels, float deel) {
         float px = px(c), rug = px * 3;
-        String id = tekst + "|" + (int) breed + "|" + (int) hoog + "|" + groot + "|" + regels + "|" + (int) (px * 100);
-        Kop k = koppen.get(id);
-        if (k == null)
-            koppen.put(id, k = new Kop(tekst, breed - rug, hoog, groot, klein, regels));
+        Kop k = kop(c, tekst, breed, hoog, groot, klein, regels);
         float rij = k.maat * 1.22f;
         int n = k.regels.length;
         for (int i = 0; i < n; i++) {

@@ -18,7 +18,7 @@ final class Werkblad {
     float ox, oy, b, h;
     float kop, rail, top, onder, kolom, rij, cardW, cardH, dockT, dockH, dockL, dockStap, dockR3;
     /** Room under the ruler for the price tags. */
-    static final float LABEL = 11;
+    static final float LABEL = 14;
     static final float STROOK = 22;
     boolean toneel, toetsen, wijs;
     final RectF l1 = new RectF(), tab = new RectF(), r1 = new RectF(), zoek = new RectF(), wis = new RectF(),
@@ -178,7 +178,7 @@ final class Werkblad {
             RectF r = tabVak.get(i);
             boolean druk = ("Ga naar " + naam(tabs.get(i))).equals(v.druk);
             tabblad(c, r, druk ? Papier.accent : mix(Papier.map, Papier.kaart, .45f), false);
-            icon(c, tabPrent(tabs.get(i)), r.centerX(), r.top + (r.height() - 2) / 2, 15, Papier.inkt);
+            buur(c, tabs.get(i), r.centerX(), r.top + (r.height() - 2) / 2, r.width() - px * 4);
         }
         c.drawRect(ox, oy + kop - px, ox + b, oy + kop, fill(Papier.rand));
         // the open tab is part of the page; it rises when another one is opened
@@ -201,8 +201,16 @@ final class Werkblad {
         if (hot)
             v.kniplijn(c, new RectF(open.left + px * 2, open.top + px * 2, open.right - px * 2, open.bottom - px), Papier.opAccent);
         if (wijs) {
-            stap(c, "L1", l1.centerX(), cy, "Vorig systeem".equals(v.druk));
-            stap(c, "R1", r1.centerX(), cy, "Volgend systeem".equals(v.druk));
+            // no room for tabs: the keys themselves say where they lead
+            List<String> ring = tabs.isEmpty() && !vraag ? m.cycleFilters() : Collections.<String>emptyList();
+            int plek = ring.indexOf(m.filter), n = ring.size();
+            float op = n > 1 ? 7 : 0;
+            stap(c, "L1", l1.centerX(), cy - op, "Vorig systeem".equals(v.druk));
+            stap(c, "R1", r1.centerX(), cy - op, "Volgend systeem".equals(v.druk));
+            if (n > 1) {
+                buur(c, ring.get(plek < 0 ? 0 : Math.floorMod(plek - 1, n)), l1.centerX(), cy + 11, l1.width() + 2);
+                buur(c, ring.get(plek < 0 ? 1 : (plek + 1) % n), r1.centerX(), cy + 11, r1.width() + 2);
+            }
         }
         if (vraag) {
             boolean f = m.topFocus == 1;
@@ -240,6 +248,16 @@ final class Werkblad {
         text(c, "Filter", in.left + (toetsen ? 26 : 23), in.centerY(), 13, in.right - in.left - (toetsen ? 28 : 25), k, black, false);
         if (f)
             gekozen(c, filter);
+    }
+    /** Another shelf in the fewest signs: a console by its code, the other shelves by their picture. */
+    private void buur(Canvas c, String code, float x, float y, float ruimte) {
+        if (!Systems.entries.containsKey(code)) {
+            icon(c, tabPrent(code), x, y, 15, Papier.inkt);
+            return;
+        }
+        String kort = shortCode(code);
+        float maat = Math.min(14, 13 * ruimte / Math.max(1, Plank.breed(kort, 13)));
+        text(c, kort, x, y, maat, ruimte + 2, Papier.inkt, black, true);
     }
     private RectF knopje(Canvas c, RectF r, boolean aan, String naam) {
         return Papier.knop(c, new RectF(r.left, r.top, r.right, r.bottom + Papier.px(c)), 7, aan ? Papier.accent : Papier.kaart, 1, naam.equals(v.druk) ? 1 : 0);
@@ -292,6 +310,8 @@ final class Werkblad {
         }
         boolean kies = m.focus < 0 && m.topFocus < 0 && (wijs || m.controls.keys);
         int hot = kies && m.index >= v.first && m.index < eind ? m.index : -1;
+        // with a finger nothing turns over, but the shelf does show which game the pop-up page is about
+        int toon = hot >= 0 ? hot : toneel && m.focus < 0 && m.topFocus < 0 && m.index >= v.first && m.index < eind ? m.index : -1;
         v.advanceCardLift(hot);
         linialen(c);
         boolean gemengd = !Systems.entries.containsKey(m.filter);
@@ -299,9 +319,9 @@ final class Werkblad {
             int p = i - v.first;
             Catalog.Group rijtje = m.rows.get(i);
             // the pop-up page already tells this about the chosen game
-            if (i == hot && (toneel || m.dual()))
+            if (i == toon && (toneel || m.dual()))
                 continue;
-            Plank.prijs(c, m, rijtje.first(), eersteX() + (p % v.cols + .5f) * kolom, lat(p / v.cols) + Plank.LAT + 3.5f,
+            Plank.prijs(c, m, rijtje.first(), eersteX() + (p % v.cols + .5f) * kolom, lat(p / v.cols) + Plank.LAT + 5,
                     kolom - 4, gemengd, rijtje.available());
         }
         spullen(c, eind - v.first);
@@ -318,10 +338,10 @@ final class Werkblad {
         }
         if (v.pageSlideAt > 0 && nu - v.pageSlideAt > 190 + v.cols * 24 + v.lines * 40)
             v.pageSlideAt = 0;
-        if (hot >= 0) {
-            int p = hot - v.first;
+        if (toon >= 0) {
+            int p = toon - v.first;
             float x = eersteX() + (p % v.cols + .5f) * kolom, voet = lat(p / v.cols);
-            float[] q = Plank.maat(m.rows.get(hot).first(), cardW, cardH);
+            float[] q = Plank.maat(m.rows.get(toon).first(), cardW, cardH);
             v.kniplijn(c, new RectF(x - q[0] / 2 - 5, voet - q[1] - 5, x + q[0] / 2 + 5 + px * 2, voet + px), Papier.inkt);
             krabbel(c, x - q[0] / 2 - 8, p / v.cols, nu);
         } else
@@ -365,7 +385,7 @@ final class Werkblad {
         } else {
             kx = doel;
             kLinks = false;
-            pose = loop && nu / 170 % 17 == 0 ? "blink" : "idle";
+            pose = loop && !v.stil() && nu / 170 % 17 == 0 ? "blink" : "idle";
         }
         if (kSprong > 0) {
             float t = (nu - kSprong) / 260f;
@@ -408,16 +428,14 @@ final class Werkblad {
         boolean duo = m.dual(), laadt = m.pending > 0 || m.blueLoadingMore || m.browser.here() && m.browser.loading;
         // with two screens the words stand on the upper one; here only a sign that opens them
         boolean teken = duo && (laadt && alles > 0 || !laadt && !m.errors.isEmpty());
-        String nieuw = duo ? "" : m.banner();
+        String nieuw = duo || alles == 0 && laadt ? "" : m.hasActiveDownload() && m.notice.isEmpty() ? "↓ " + Showcase.haalt(m) : m.banner();
         float telB = alles == 0 ? 0 : Math.min(b * .3f, Plank.breed(tel, 12.5f) + 2), midden = 0;
         // on a screen without a pop-up page the name of the chosen game stands here
         String titel = !toneel && !duo && wijs && m.game() != null && m.focus < 0 ? displayTitle(m.game()) : "";
         if (alles > 0)
             text(c, tel, r - telB / 2, y, 12.5f, telB, Papier.inkt2, bold, true);
         float mx = b < 480 && !nieuw.isEmpty() ? r - telB - 34 : ox + b / 2;
-        if (!titel.isEmpty() && nieuw.isEmpty()) {
-            Papier.etiket(c, null, titel, l, y, 18, Papier.strook, Papier.strookTekst, r - telB - 10 - l);
-        } else if (pag > 1) {
+        if (pag > 1) {
             int n = Math.min(pag, 9);
             if (pag > 9) {
                 String t = (v.page() + 1) + " / " + pag + (m.canLoadMoreBlue() ? " +" : "");
@@ -435,6 +453,8 @@ final class Werkblad {
                 }
             }
         }
+        if (!titel.isEmpty() && nieuw.isEmpty())
+            Papier.etiket(c, null, titel, l, y, 18, Papier.strook, Papier.strookTekst, (midden > 0 ? mx - midden / 2 : r - telB) - 10 - l);
         nieuws.setEmpty();
         if (teken) {
             nieuws.set(l, y - 9.5f, l + 24, y + 9.5f);

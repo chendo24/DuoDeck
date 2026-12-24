@@ -275,7 +275,7 @@ final class DecorBuiten {
         Decor.wolk(v, v.w - 60, v.h / 6, 30);
         int z1 = v.kl(0xff6cc4ee, .22f), z2 = v.kl(0xff3a9fdc, .22f), z3 = v.kl(0xff2479bd, .22f), schuim = v.kl(0xfff4fbff, .03f);
         for (int m = 0; m < 3; m++) {
-            int x = 20 + v.r.nextInt(v.w - 60), y = v.h / 7 + v.r.nextInt(v.h / 6), k = v.nacht ? 0xffc9d6ff : 0xff3b425c;
+            int x = 20 + v.kies(0, v.w - 60), y = v.h / 7 + v.kies(0, v.h / 6), k = v.nacht ? 0xffc9d6ff : 0xff3b425c;
             v.hemel.lijn(x, y, x + 5, y + 3, 1, k);
             v.hemel.lijn(x + 5, y + 3, x + 10, y, 1, k);
         }

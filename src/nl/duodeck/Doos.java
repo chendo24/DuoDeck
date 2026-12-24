@@ -276,11 +276,19 @@ final class Doos {
 
     /** A home made cover for games that have none: squared paper, the console and the title. */
     static Bitmap hoes(Catalog.Game g) {
+        return hoes(g, true, false);
+    }
+    private static long laatste;
+    /** metNaam = false where the title stands under the cover; rustig = at most one new cover per picture, else null. */
+    static Bitmap hoes(Catalog.Game g, boolean metNaam, boolean rustig) {
         String sys = g == null ? "" : g.system, naam = g == null ? "DuoShop" : Scene.displayTitle(g);
-        String id = "hoes" + sys + "|" + naam;
+        String id = "hoes" + sys + "|" + (metNaam ? naam : "");
         Bitmap b = platen.get(id);
         if (b != null)
             return b;
+        long nu = android.os.SystemClock.uptimeMillis();
+        if (rustig && Motion.enabled() && nu - laatste < 9)
+            return null;
         int w = 312, h = 420;
         b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
@@ -290,19 +298,22 @@ final class Doos {
         c.drawRect(0, 0, w, 62, Scene.fill(kleur));
         c.drawRect(0, 62, w, 68, Scene.fill(0xff151a35));
         Scene.text(c, g == null ? "" : Systems.label(sys), w / 2f, 32, 32, w - 24, Papier.op(kleur), Scene.bold, true);
+        float midden = metNaam ? 188 : 244;
         // pencil hatching behind the console
         Paint p = Scene.fill(Scene.mix(kleur, 0xffffffff, .35f));
         for (int y = 0; y < 24; y++)
             for (int x = 0; x < 34; x++) {
                 double q = Math.hypot((x - 16.5) / 15.5, (y - 11.5) / 11.0);
                 if (q < 1 && (x + y) % 3 != 0)
-                    c.drawRect(20 + x * 8, 92 + y * 8, 28 + x * 8, 100 + y * 8, p);
+                    c.drawRect(20 + x * 8, midden - 96 + y * 8, 28 + x * 8, midden - 88 + y * 8, p);
             }
-        if (!Papier.console(c, sys, w / 2f, 188, 168))
-            Papier.punten(c, Papier.prent("pad", 0xff151a35, kleur, 0xffffffff), w / 2f - 76, 112, w / 2f + 76, 264, null);
-        Scene.lines(c, naam, w / 2f, 346, w - 30, 112, 46, 3, 0xff151a35, Scene.display);
+        if (!Papier.console(c, sys, w / 2f, midden, metNaam ? 168 : 200))
+            Papier.punten(c, Papier.prent("pad", 0xff151a35, kleur, 0xffffffff), w / 2f - 76, midden - 76, w / 2f + 76, midden + 76, null);
+        if (metNaam)
+            Scene.lines(c, naam, w / 2f, 346, w - 30, 112, 46, 3, 0xff151a35, Scene.display);
         Papier.rand(c, new RectF(3, 3, w - 3, h - 3), 0, 6, 0xff151a35);
         platen.put(id, b);
+        laatste = android.os.SystemClock.uptimeMillis();
         return b;
     }
 }

@@ -67,17 +67,19 @@ final class DeckView extends FrameLayout {
         if (Motion.enabled() && dir != 0)
             pageSlideAt = SystemClock.uptimeMillis();
     }
-    private boolean tikt;
+    private long tikOm;
     private final Runnable tik = () -> {
-        tikt = false;
+        tikOm = 0;
         super.invalidate();
-    };
+    }, beeld = super::invalidate;
     /** Redraws this page only, later. The pop-up page beside it keeps its own time. */
     void straks(int ms) {
-        if (!tikt && Motion.enabled()) {
-            tikt = true;
-            postDelayed(tik, ms);
-        }
+        long nu = SystemClock.uptimeMillis(), wanneer = nu + ms;
+        if (!Motion.enabled() || tikOm > nu && tikOm <= wanneer)
+            return;
+        removeCallbacks(tik);
+        tikOm = wanneer;
+        postDelayed(tik, ms);
     }
     @Override
     public void invalidate() {
@@ -85,10 +87,16 @@ final class DeckView extends FrameLayout {
         if (podium != null)
             podium.invalidate();
     }
+    /** Nobody has touched anything for a while: the paper may lie still. */
+    boolean stil() {
+        return !Motion.enabled() || SystemClock.uptimeMillis() - m.laatsteInvoer > 25000;
+    }
     /** The cutting line around the one thing that is chosen; it walks at the pace of a pixel picture. */
     void kniplijn(Canvas c, RectF r, int kleur) {
-        Papier.kniplijn(c, r, kleur, Motion.enabled() ? SystemClock.uptimeMillis() / 110 % 4 / 4f : 0);
-        straks(110);
+        boolean stil = stil();
+        Papier.kniplijn(c, r, kleur, stil ? 0 : SystemClock.uptimeMillis() / 110 % 4 / 4f);
+        if (!stil)
+            straks(110);
     }
     void advanceCardLift(int hotIdx) {
         long now = SystemClock.uptimeMillis();
@@ -461,6 +469,7 @@ final class DeckView extends FrameLayout {
     }
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
+        m.invoer();
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN)
             m.controls.touch();
         return super.dispatchTouchEvent(event);
@@ -565,7 +574,6 @@ final class DeckView extends FrameLayout {
             topScale = s;
             c.scale(s, s);
             float w = oldW / s, h = oldH / s;
-            Showcase.backdrop(c, m.game(), w, h, slim);
             Showcase.draw(c, m, m.game(), w, h, 1, slim, topHits);
             if (m.game() != null && (Media.alpha(m.game()) < 255 || Media.loading(m.game())))
                 needsFrame = true;
@@ -581,8 +589,10 @@ final class DeckView extends FrameLayout {
         if (needsFrame && Motion.enabled()) {
             if (mode == 1)
                 postInvalidateOnAnimation();
-            else
-                postOnAnimation(tik);
+            else {
+                removeCallbacks(beeld);
+                postOnAnimation(beeld);
+            }
         }
     }
     @Override

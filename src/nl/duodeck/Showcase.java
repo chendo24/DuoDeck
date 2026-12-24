@@ -101,6 +101,13 @@ final class Showcase {
                 hits.map.set(right - b - 4, 0, right + 3, 46);
             right -= b + 7;
         }
+        // the label under the box says the same, and news needs the room more
+        boolean zegtAl = g != null && !m.isOwned(g) && DownloadMethod.needsAccount(method, g, m.vault);
+        boolean druk = !hasRoot && (m.hasActiveDownload() || !m.banner().isEmpty());
+        if (needCloud) {
+            if (zegtAl || druk)
+                needCloud = false;
+        }
         if (needCloud) {
             String s = DownloadMethod.shortBadge(method) + " koppelen";
             float b = Papier.etiketBreed("link", s, h);
@@ -122,11 +129,20 @@ final class Showcase {
         if (m.hasActiveDownload() && !"Downloads".equals(section)) {
             if (ruimte >= 112)
                 drawRun(c, m, right - ruimte, ruimte, hits);
-        } else
+        } else if (g != null || !laadt(m))
             drawNews(c, m, right, ruimte, hits);
     }
     static final int PAARS = 0xff6d5bd0;
 
+    /** What is coming in right now, the title first: "45 % · Metroid Prime (+2)". */
+    static String haalt(Main m) {
+        BackgroundRunner.Active bg = BackgroundRunner.active;
+        Transfer.Task tk = Transfer.current;
+        int pct = bg != null ? bg.progress : tk != null ? tk.progress : 0, wacht = DownloadQueue.size(m);
+        String phase = bg != null ? bg.phase : tk != null ? tk.phase : m.job != null ? m.job.status : "Downloaden";
+        String title = bg != null ? bg.entry.title : tk != null ? tk.displayLabel() : m.job != null ? m.job.title : "Download";
+        return (pct > 0 ? pct + " %" : phase) + " · " + title + (wacht > 0 ? " (+" + wacht + ")" : "");
+    }
     /** The running download: a small ruler on which Krabbel walks to the finish. */
     private static void drawRun(Canvas c, Main m, float left, float w, HitMap hits) {
         BackgroundRunner.Active bg = BackgroundRunner.active;
@@ -152,7 +168,7 @@ final class Showcase {
         if (loop) {
             View v = gastheer(m);
             if (v != null)
-                v.postInvalidateDelayed(onbekend ? 33 : 130);
+                Motion.straks(v, onbekend ? 33 : 130);
         }
         if (hits != null)
             hits.download.set(left - 4, 0, left + w + 4, 52);
@@ -171,7 +187,7 @@ final class Showcase {
             Papier.balk(c, new RectF(left + 6, cy + h / 2 - 1, right - 6, cy + h / 2 + 4), -1, Papier.accent);
             View v = gastheer(m);
             if (Motion.enabled() && v != null)
-                v.postInvalidateDelayed(60);
+                Motion.straks(v, 60);
         }
         if (hits != null)
             hits.topStatus.set(left - 4, 0, right + 4, 46);
@@ -204,8 +220,8 @@ final class Showcase {
 
         BlueRoms.Details bd = g.blue == null ? null : g.blue.details;
         List<String> shots = bd == null ? Collections.<String>emptyList() : bd.screenshots;
-        float y = Papier.titel(c, displayTitle(g), x, 46, breedte, h * (shots.isEmpty() ? .34f : .25f), shots.isEmpty() ? 38 : 34,
-                          20, 3, in) + 12;
+        float y = Papier.titel(c, displayTitle(g), x, 46, breedte, h * (shots.isEmpty() ? .42f : .27f), shots.isEmpty() ? 38 : 34,
+                          shots.isEmpty() ? 18 : 16, shots.isEmpty() ? 5 : 4, in) + 12;
         // facts, each on its own slip of paper
         String issue = detail ? m.store.issue : "";
         if (!issue.isEmpty()) {
@@ -244,8 +260,10 @@ final class Showcase {
             float b = Papier.etiketBreed("photo", s, 22), l = Math.min(w - b - 30, box.right - b * .55f), ly = box.top + 14;
             Papier.etiket(c, "photo", s, l, ly, 22, Papier.kaart, Papier.inkt, b);
             Papier.toets(c, m.controls.mediaLabel(), l + b + 11, ly, 18, true);
+            if (hits != null)
+                hits.cover.union(l, ly - 14, l + b + 24, ly + 14);
         }
-        drawState(c, m, g, detail, w * bx, h - 19, hits);
+        drawState(c, m, g, detail, w * bx, h - 19, w * bx - 125, Math.min(w - 6, w * bx + 125), hits);
         String tip = bd != null && !bd.emulator.isEmpty() ? "Tip: " + bd.emulator
                 : !g.language.equals("—") && !g.language.isEmpty() ? "Talen: " + g.language : "";
         if (!tip.isEmpty())
@@ -263,6 +281,21 @@ final class Showcase {
         boolean breed = v.width() > v.height() * 1.15f;
         float px = Papier.px(c), rug = px * 8;
         float bx = breed ? .755f : .53f, bb = breed ? .40f : .80f, bh = breed ? .64f : .53f;
+        float tl = v.left + rug + px * 3, tb = (breed ? v.left + v.width() * .50f : v.right - px * 4) - tl, th = v.height() * (breed ? .40f : .24f);
+        List<String> feiten = g == null || hits != null && hits.kaal ? Collections.<String>emptyList() : feiten(m, g, detail);
+        if (g != null && !breed) {
+            // the box gives way to a long title with many facts, never the other way round
+            float ty = v.top + 9 + 21 + 7 + Papier.titelHoogte(c, displayTitle(g), tb, th, 26, 15, 4) + 9, fx = 0;
+            for (String f : feiten) {
+                float b = Math.min(tb, Papier.etiketBreed(null, f, 19));
+                if (fx > 0 && fx + b > tb + 2) {
+                    fx = 0;
+                    ty += 23;
+                }
+                fx += b + 4;
+            }
+            bh = Math.max(.36f, Math.min(bh, (v.top + v.height() * .865f - ty - (feiten.isEmpty() ? 0 : 25)) / v.height()));
+        }
         Toneel stage = m.toneel;
         stage.toon(g);
         stage.teken(c, v, host, bx, bb, bh);
@@ -273,8 +306,8 @@ final class Showcase {
         if (g == null) {
             String[] w = leeg(m);
             float yy = Papier.titel(c, w[0], x, y + 4, v.right - px * 4 - x, v.height() * .4f, 28, 17, 3, 1) + 10;
-            Papier.etiket(c, null, w[1], x, yy + 11, 22, Papier.kaart, Papier.inkt, v.right - px * 4 - x);
             krabbel(c, m, v.left + v.width() * bx, v.top + v.height() * .885f, v.height() * (breed ? .46f : .34f), host);
+            Papier.briefje(c, w[1], x, yy, breed ? breedte : v.right - px * 4 - x, 14, 4);
             c.restore();
             return;
         }
@@ -293,11 +326,10 @@ final class Showcase {
             hits.fav.set(hoek.left - 14, v.top, v.right, hoek.bottom + 14);
         float vrij = hoek.left - 6 - x;
         Papier.etiket(c, "sys:" + g.system, console(g.system), x, y + h / 2, h, Papier.kaart, Papier.inkt, breed ? Math.min(vrij, breedte) : vrij);
-        y = Papier.titel(c, displayTitle(g), x, y + h + 7, breedte, v.height() * (breed ? .40f : .22f), breed ? 27 : 26, breed ? 16 : 17,
-                    breed ? 4 : 3, in) + 9;
+        y = Papier.titel(c, displayTitle(g), x, y + h + 7, breedte, th, breed ? 27 : 26, breed ? 16 : 15, 4, in) + 9;
         BlueRoms.Details bd = g.blue == null ? null : g.blue.details;
-        float fx = x, fh = 19, onder = breed ? v.bottom - 34 : v.top + v.height() * .385f;
-        for (String f : hits != null && hits.kaal ? Collections.<String>emptyList() : feiten(m, g, detail)) {
+        float fx = x, fh = 19, onder = breed ? v.bottom - 34 : v.top + v.height() * .52f;
+        for (String f : feiten) {
             float b = Math.min(breedte, Papier.etiketBreed(null, f, fh));
             if (fx > x && fx + b > x + breedte + 2) {
                 fx = x;
@@ -310,7 +342,7 @@ final class Showcase {
         RectF box = stage.doos;
         String score = formatBadgeScore(bd != null && !bd.score.isEmpty() ? bd.score : g.blue != null ? g.blue.score : "");
         if (!score.isEmpty())
-            stempel(c, stage, Math.max(v.left + rug + 24, box.left + (breed ? -8 : 0)), box.bottom - 28, 21, score);
+            stempel(c, stage, Math.max(v.left + rug + 24, box.left + (breed ? -8 : 0)), box.bottom - box.height() * .42f, 21, score);
         if (hits != null) {
             hits.cover.set(box);
             if (g.blue != null && !g.blue.cover.isEmpty())
@@ -326,10 +358,18 @@ final class Showcase {
             Papier.etiket(c, "photo", s, l, ly, 20, Papier.kaart, Papier.inkt, b);
             if (toets)
                 Papier.toets(c, m.controls.mediaLabel(), l + b + 11, ly, 17, true);
+            if (hits != null)
+                hits.cover.union(l, ly - 13, l + b + extra, ly + 13);
         }
         // progress, folder and warnings stand on the work page beside it
-        if (!detail)
-            drawState(c, m, g, false, Math.min(v.left + v.width() * bx, v.right - 100), v.bottom - 16, hits);
+        if (!detail) {
+            drawState(c, m, g, false, v.left + v.width() * bx, v.bottom - 16, breed ? x : v.left + rug + px * 2, v.right - px * 2, hits);
+            // with a finger the box is the button; say so
+            if (!m.controls.pad) {
+                float b = Papier.etiketBreed("stylus", "Open", 22), r = Math.min(v.right - px * 3, box.right + 12);
+                Papier.etiket(c, "stylus", "Open", r - b, box.bottom - 24, 22, Papier.accent, Papier.opAccent, b);
+            }
+        }
         if (Media.alpha(g) < 255 || in < 1)
             host.postInvalidateOnAnimation();
         c.restore();
@@ -393,7 +433,7 @@ final class Showcase {
         }
     }
     /** What happens with this game on this device, on a label at the foot of the box. */
-    private static void drawState(Canvas c, Main m, Game g, boolean detail, float cx, float cy, HitMap hits) {
+    private static void drawState(Canvas c, Main m, Game g, boolean detail, float cx, float cy, float van, float tot, HitMap hits) {
         boolean bezit = m.isOwned(g);
         String krap = bezit ? "" : m.storageWarning(g), tekst, prent;
         int vul = Papier.kaart, kleur = Papier.inkt;
@@ -426,7 +466,11 @@ final class Showcase {
             tekst = "Map: " + Systems.folder(g.system) + (Systems.keep(m.prefs, g.system) ? "" : " · uitpakken");
             prent = "folder";
         }
-        float b = Math.min(250, Papier.etiketBreed(prent, tekst, 24));
+        float ruimte = Math.min(250, tot - van), b = Papier.etiketBreed(prent, tekst, 24);
+        if (b > ruimte && tekst.endsWith(" · uitpakken"))
+            b = Papier.etiketBreed(prent, tekst = tekst.replace(" · uitpakken", ""), 24);
+        b = Math.min(ruimte, b);
+        cx = Math.max(van + b / 2, Math.min(tot - b / 2, cx));
         Papier.etiket(c, prent, tekst, cx - b / 2, cy, 24, vul, kleur, b);
         if (hits != null)
             hits.status.set(cx - b / 2 - 6, cy - 18, cx + b / 2 + 6, cy + 18);
@@ -442,7 +486,8 @@ final class Showcase {
         if (wacht || laadt(m))
             return new String[] {wacht ? "ROM-map scannen…" : "Laden…",
                     wacht ? "Je mappen worden bekeken" : systeem ? Systems.label(m.filter)
-                            : favs ? "Je favorieten" : bestand ? "Spellen met bestand" : m.activeRomSummary(), ""};
+                            : favs ? "Je favorieten" : bestand ? "Spellen met bestand"
+                            : m.pending > 0 ? "Nog " + m.pending + (m.pending == 1 ? " bron" : " bronnen") : m.activeRomSummary(), ""};
         if (geenBron)
             return new String[] {"Je winkel begint hier", "Zet minstens één bron aan", "Bronnen openen"};
         if (fout)
@@ -470,7 +515,7 @@ final class Showcase {
         c.drawRect(cx - maat * .28f, voet - px, cx + maat * .40f, voet + px * 2, fill(0x50101533));
         Papier.krabbel(c, houding, cx, voet, maat, false);
         if (loop && v != null)
-            v.postInvalidateDelayed(laadt ? 130 : 210);
+            Motion.straks(v, laadt ? 130 : 210);
     }
     private static void drawEmpty(Canvas c, Main m, float w, float h) {
         boolean favs = "★".equals(m.filter) && !m.browser.here(), systeem = Systems.entries.containsKey(m.filter);
@@ -480,7 +525,7 @@ final class Showcase {
         float x = KANT, breed = w * .46f;
         Papier.etiket(c, systeem ? "sys:" + m.filter : favs ? "liked" : "tas", waar, x, 25, 23, Papier.kaart, Papier.inkt, breed);
         float y = Papier.titel(c, t[0], x, 52, breed, h * .4f, 44, 26, 2, 1) + 14;
-        Papier.etiket(c, null, t[1], x, y + 14, 28, Papier.kaart, Papier.inkt, breed + 20);
+        Papier.briefje(c, t[1], x, y, breed + 10, 18, 3);
         krabbel(c, m, w * .755f, h * .885f, h * .46f, gastheer(m));
     }
 

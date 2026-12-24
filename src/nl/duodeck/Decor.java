@@ -204,7 +204,7 @@ final class Decor {
     /** The page for this game, or null while it is still being cut out. klaar runs on the UI thread. */
     static Decor van(Catalog.Game g, int w, int h, float doos, float doosB, Runnable klaar) {
         boolean hoes = g != null && Media.get(g) != null;
-        String soort = soort(g), id = (g == null ? "" : Media.key(g)) + soort + w + 'x' + h + Scene.night + hoes;
+        String soort = soort(g), id = (g == null ? "" + Papier.accent : Media.key(g)) + soort + w + 'x' + h + Scene.night + hoes;
         Decor d = boek.get(id);
         if (d != null)
             return d;
@@ -232,13 +232,25 @@ final class Decor {
             int doosB) {
         Vel v = new Vel(w + RUIM * 2, h, doos + RUIM, doosB, k, nacht, zaad, systeem);
         ondergrond(v);
-        SOORTEN.get(soort).maak(v);
+        try {
+            SOORTEN.get(soort).maak(v);
+        } catch (RuntimeException e) {
+            // a page of an odd size keeps its floor and sky
+            android.util.Log.w("DuoShop", "Decor " + soort + " past niet op " + w + "x" + h, e);
+        }
+        if (w < h * 1.2f)
+            vrij(v);
         int knip = nacht ? 0xffe9f3ff : 0xffffffff;
         v.hemel.knip(knip);
         v.ver.knip(knip);
         v.midden.knip(knip);
         v.voor.knip(knip);
         return new Decor(v, soort);
+    }
+    /** On a narrow page the box stands in front: only its foot may disappear behind the foremost layer. */
+    private static void vrij(Vel v) {
+        int l = v.doos - v.doosB / 2 - 3, r = v.doos + v.doosB / 2 + 5;
+        v.voor.vlak(l, 0, r - l, Math.round(v.h * .885f), 0);
     }
     /** Tinted squared paper for the sky and a floor of squares that runs to the fold. */
     private static void ondergrond(Vel v) {

@@ -77,6 +77,7 @@ final class ListShelf extends ListView {
                 scrolling = state != SCROLL_STATE_IDLE;
                 if (!scrolling) {
                     snapshot();
+                    volg();
                     host.invalidate();
                     if (bound && !m.shiftPending && !loadMorePosted
                             && getLastVisiblePosition() >= data.size() - 5 && m.canLoadMoreBlue()) {
@@ -86,6 +87,16 @@ final class ListShelf extends ListView {
                 }
             }
         });
+    }
+
+    /** A finger moved the list: the pop-up page beside it shows a game that is still in sight. */
+    private void volg() {
+        if (m.controls.pad || m.dual() || !host.solo.podium() || data.isEmpty() || !valid(firstPos))
+            return;
+        int eerste = Math.min(lastPos, firstPos + (firstOffset < -cellHeight * .35f ? 1 : 0));
+        View rij = getChildAt(m.index - firstPos);
+        if (m.index < eerste || m.index > lastPos || rij != null && rij.getTop() > getHeight() - cellHeight * .5f)
+            m.pick(eerste, false);
     }
 
     int scrollOffsetPx() {
@@ -291,6 +302,11 @@ final class ListShelf extends ListView {
             boolean hot = m.focus < 0 && m.topFocus < 0 && m.index == position
                     && (m.dual() || m.controls.pad || m.controls.keys);
             listCard(c, m, g, card, hot, group.available());
+            if (!hot && host.solo.podium() && m.index == position && m.focus < 0 && m.topFocus < 0) {
+                // touch only: which row is open on the page beside it
+                card.inset(-2, -2);
+                Papier.kniplijn(c, card, Papier.inkt, 0);
+            }
             if (Motion.enabled() && (Media.alpha(g) < 255 || Media.loading(g)))
                 postInvalidateOnAnimation();
         }

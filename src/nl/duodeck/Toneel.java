@@ -84,7 +84,7 @@ final class Toneel {
                 if (anders || open == 0)
                     open = Math.max(nuTijd, vouw + DICHT + (anders ? 0 : WACHT));
             } else if (nieuw != null && nieuw != decor && host != null)
-                host.postInvalidateDelayed(120);
+                Motion.straks(host, 120);
         }
         boolean loopt = false;
         long t = nuTijd - sinds;
@@ -115,7 +115,7 @@ final class Toneel {
                         Math.min(1, rijs * 5), true);
             }
             doos.set(cx - m[0] / 2, voet - m[1], cx + m[0] / 2, voet);
-            if (rijs < 1 || beweeg && (vast || t < WIEG || Math.abs(extra) > .3f && Math.abs(extra - 180) > .3f))
+            if (rijs < 1 || beweeg && (vast || t < WIEG || Math.abs(extra) > .3f && Math.abs(Math.abs(extra) - 180) > .3f))
                 loopt = true;
         } else
             doos.setEmpty();
@@ -124,7 +124,7 @@ final class Toneel {
         c.restore();
         if (loopt && host != null) {
             if (op >= 1 && !vast && t > 700 && Math.abs(vaart) < .5f)
-                host.postInvalidateDelayed(33);
+                Motion.straks(host, 90);
             else
                 host.postInvalidateOnAnimation();
         }

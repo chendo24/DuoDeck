@@ -370,7 +370,7 @@ final class Spelblad {
                 if (volgende <= 16)
                     postInvalidateOnAnimation();
                 else
-                    postInvalidateDelayed(volgende);
+                    Motion.straks(this, volgende);
         }
         /** Clouds and stars; kant = the side that is needed for words: 1 right, -1 left. */
         private void lucht(Canvas c, float w, float ly, float px, int kant) {
@@ -621,7 +621,7 @@ final class Spelblad {
                     q.inset(px * 1.5f, px * 1.5f);
                     Papier.kniplijn(c, q, inkt, leef ? nu / 110 % 6 / 6f : 0);
                     if (leef && isShown())
-                        postInvalidateDelayed(110);
+                        Motion.straks(this, 110);
                 }
             }
             float vakje = 16 * Papier.korrel, ruimte = in.height(), ic = vakje * (ruimte >= vakje * 2f && w > 260 * d ? 1.5f : 1);

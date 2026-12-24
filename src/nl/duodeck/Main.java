@@ -2739,11 +2739,26 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             sortFilterMenu();
         }
     }
+    /** The last sign of life; long after it the shelf stops moving. */
+    long laatsteInvoer = android.os.SystemClock.uptimeMillis();
+    void invoer() {
+        long nu = android.os.SystemClock.uptimeMillis();
+        boolean wakker = nu - laatsteInvoer > 20000;
+        laatsteInvoer = nu;
+        if (wakker)
+            redrawShelves();
+    }
+    @Override
+    public void onUserInteraction() {
+        super.onUserInteraction();
+        invoer();
+    }
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         return key(e) || super.dispatchKeyEvent(e);
     }
     boolean key(KeyEvent e) {
+        invoer();
         controls.key(e);
         if (busyDialog != null && busyDialog.isShowing())
             return true;

@@ -342,13 +342,21 @@ final class Scene {
     }
     static void text(Canvas c, String label, float x, float y, float size, float width, int color,
             Typeface font, boolean center) {
-        TextPaint t = new TextPaint(1);
+        TextPaint t = new TextPaint(TextPaint.ANTI_ALIAS_FLAG | TextPaint.SUBPIXEL_TEXT_FLAG);
         t.setTypeface(font);
-        t.setTextSize(size);
+        float scherp = scherp(c, size, font);
+        t.setTextSize(scherp);
         t.setColor(color);
+        if (scherp > size && t.measureText(label) > width)
+            t.setTextSize(size);
         String s = TextUtils.ellipsize(label, t, Math.max(1, width), TextUtils.TruncateAt.END).toString();
         t.setTextAlign(center ? Paint.Align.CENTER : Paint.Align.LEFT);
         c.drawText(s, x, y - (t.ascent() + t.descent()) * .5f, t);
+    }
+    /** The nearest size at which the strokes of a pixel letter are whole screen pixels, if that is close by. */
+    static float scherp(Canvas c, float maat, Typeface font) {
+        float streep = (font == body ? .064f : .14f) * maat * Papier.schaal(c), heel = Math.round(streep), k = heel / streep;
+        return heel >= 1 && k > .93f && k < 1.08f ? maat * k : maat;
     }
     static Paint fill(int col) {
         Paint p = new Paint(1);
@@ -404,6 +412,11 @@ final class Scene {
      * ink, on a coloured button it stays light.
      */
     static void icon(Canvas c, String key, float x, float y, float width, int color) {
+        if (key.equals("heart")) {
+            // only an outline, whatever lies under it: an empty heart must never look filled
+            Papier.prent(c, key, x, y, width, color, 0, 0);
+            return;
+        }
         if (key.startsWith("badge:")) {
             String initials = key.substring(6);
             text(c, initials, x, y, width * (initials.length() == 3 ? .6f : .74f), width * 1.42f, color, pixel, true);
@@ -455,56 +468,87 @@ final class Scene {
         float pad = px * 2, artS = h - pad * 2;
         RectF art = new RectF(frame.left + pad, frame.top + pad, frame.left + pad + artS, frame.bottom - pad);
         drawArt(c, Media.get(g), null, g.system, art, .04f, Media.alpha(g), Media.loading(g), false);
-        float rechts = frame.right - h * .22f;
-        if (hot)
-            rechts -= Papier.toets(c, "A", rechts - h * .2f, frame.centerY(), h * .42f, false) + h * .12f;
+        float rechts = frame.right - h * .22f, midden = frame.centerY(), textX = art.right + h * .2f;
+        boolean bewaard = m.stars.contains(g.key());
+        // the other page already tells everything about the chosen game: here only its name and the keys
+        boolean elders = hot && (m.dual() || m.primary != null && m.primary.solo.podium());
+        if (hot && (m.controls.pad || m.dual())) {
+            float t = h * .42f;
+            rechts -= Papier.toets(c, "A", rechts - t / 2, midden, t, false) + h * .14f;
+            if (elders) {
+                String y = m.controls.favLabel();
+                float w = Papier.toetsBreed(y, t * .86f);
+                Papier.toets(c, y, rechts - w / 2, midden, t * .86f, false);
+                rechts -= w + h * .05f;
+                icon(c, bewaard ? "liked" : "heart", rechts - h * .16f, midden, h * .32f, Papier.strookTekst);
+                rechts -= h * .40f;
+            }
+        }
+        if (elders) {
+            android.text.StaticLayout naam = regels(displayTitle(g), tekst, Math.max(40f, rechts - textX - 4f), h * .33f, h * .86f);
+            c.save();
+            c.translate(textX, midden - naam.getHeight() / 2f);
+            naam.draw(c);
+            c.restore();
+            return;
+        }
         String score = g.blue != null && !g.blue.score.isEmpty() ? formatBadgeScore(g.blue.score) : "";
         if (!score.isEmpty()) {
             float sh = h * .38f, sw = Papier.etiketBreed("star", score, sh);
-            Papier.etiket(c, "star", score, rechts - sw, frame.centerY(), sh, Papier.GOUD, 0xff10142a, sw);
+            Papier.etiket(c, "star", score, rechts - sw, midden, sh, Papier.GOUD, 0xff10142a, sw);
             rechts -= sw + h * .12f;
         }
         if (m.isOwned(g)) {
-            icon(c, "check", rechts - h * .17f, frame.centerY(), h * .34f, hot ? Papier.strookTekst : Papier.GOED);
+            icon(c, "check", rechts - h * .17f, midden, h * .34f, hot ? Papier.strookTekst : Papier.GOED);
             rechts -= h * .46f;
         }
-        if (m.stars.contains(g.key())) {
-            icon(c, "liked", rechts - h * .17f, frame.centerY(), h * .34f, hot ? 0xffff5470 : Papier.inkt);
+        // on the page with favourites every row would carry the same heart
+        if (bewaard && !"★".equals(m.filter)) {
+            icon(c, "liked", rechts - h * .17f, midden, h * .34f, hot ? Papier.strookTekst : Papier.inkt);
             rechts -= h * .46f;
         }
-        float textX = art.right + h * .2f, textW = Math.max(40f, rechts - textX - 4f);
-        android.text.StaticLayout naam = regels(displayTitle(g), tekst, textW, Math.min(23, h * .36f), h * .54f);
+        float textW = Math.max(40f, rechts - textX - 4f);
+        android.text.StaticLayout naam = regels(displayTitle(g), tekst, textW, h * .33f, h * .62f);
         float bijH = h * .28f, kop = frame.top + (h - naam.getHeight() - bijH - px) / 2;
         c.save();
         c.translate(textX, kop);
         naam.draw(c);
         c.restore();
         String sz = g.bytes > 0 ? Main.size(g.bytes).replaceFirst("^[\\s·]+", "") : "";
-        String sys = !available && g.guide && m.browser.here() ? g.system + " · Titellijst" : Systems.label(g.system);
+        String sys = !available && g.guide && m.browser.here() ? "Titellijst" : "";
         float subY = kop + naam.getHeight() + px + bijH / 2, maat = Math.min(16, h * .26f), ix = textX;
         if (Papier.console(c, g.system, textX + maat * .62f, subY, maat * 1.24f))
             ix += maat * 1.6f;
-        text(c, sz.isEmpty() ? sys : sys + "  ·  " + sz, ix, subY, maat, textX + textW - ix, bij, body, false);
+        // the size is what you choose by: the name of the console gets shorter first
+        TextPaint t = new TextPaint(1);
+        t.setTypeface(bold);
+        t.setTextSize(maat * 1.05f);
+        String rest = sys.isEmpty() ? sz : sys, regel = rest;
+        for (String naamSys : new String[] {Systems.label(g.system), shortCode(g.system)}) {
+            String q = rest.isEmpty() ? naamSys : naamSys + " · " + rest;
+            if (t.measureText(q) <= textX + textW - ix || rest.isEmpty()) {
+                regel = q;
+                break;
+            }
+        }
+        text(c, regel, ix, subY, maat, textX + textW - ix, bij, bold, false);
     }
     private static final android.util.LruCache<String, android.text.StaticLayout> namen = new android.util.LruCache<>(80);
-    /** A title for one row: large on one line, a little smaller on one line, or else on two lines. */
+    /** A title for one row in one of two sizes: large on one line, or a little smaller on two. */
     private static android.text.StaticLayout regels(String naam, int kleur, float breed, float maat, float hoog) {
-        String id = kleur + "/" + (int) breed + "/" + (int) (maat * 10) + "/" + naam;
+        String id = kleur + "/" + (int) breed + "/" + (int) (maat * 10) + "/" + (int) hoog + "/" + naam;
         android.text.StaticLayout uit = namen.get(id);
         if (uit != null)
             return uit;
-        TextPaint t = new TextPaint(1);
+        TextPaint t = new TextPaint(TextPaint.ANTI_ALIAS_FLAG | TextPaint.SUBPIXEL_TEXT_FLAG);
         t.setColor(kleur);
         t.setTypeface(display);
         t.setTextSize(maat);
-        float vol = t.measureText(naam);
-        int regels = vol * .82f > breed ? 2 : 1;
-        if (regels == 1 && vol > breed)
-            t.setTextSize(maat * (breed - 1) / vol);
-        else if (regels == 2)
-            t.setTextSize(Math.max(12, Math.min(maat, hoog / 2.35f)));
-        while (regels == 1 && t.getTextSize() > 12 && t.measureText(naam) > breed - 1)
-            t.setTextSize(t.getTextSize() - .5f);
+        int regels = 1;
+        if (t.measureText(naam) > breed - 1) {
+            regels = 2;
+            t.setTextSize(Math.max(11, Math.min(maat, hoog / 2.6f)));
+        }
         uit = android.text.StaticLayout.Builder.obtain(naam, 0, naam.length(), t, Math.max(1, (int) Math.ceil(breed)))
                       .setIncludePad(false).setMaxLines(regels).setEllipsize(TextUtils.TruncateAt.END).build();
         namen.put(id, uit);

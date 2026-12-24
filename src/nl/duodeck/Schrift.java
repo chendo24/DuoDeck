@@ -360,11 +360,11 @@ final class Schrift {
             return blij ? "kr_cheer" : "kr_idle";
         long t = SystemClock.uptimeMillis() - begin;
         if (blij && t < 3200) {
-            host.postInvalidateDelayed(200 - t % 200);
+            Motion.straks(host, 200 - t % 200);
             return t / 200 % 2 == 0 ? "kr_cheer" : "kr_jump";
         }
         long q = t % 3600;
-        host.postInvalidateDelayed(q < 160 ? 160 - q : 3600 - q);
+        Motion.straks(host, q < 160 ? 160 - q : 3600 - q);
         return q < 160 ? "kr_blink" : blij ? "kr_cheer" : "kr_idle";
     }
     /** Title cut out in ink, for a heading that is a real TextView. */
@@ -624,7 +624,7 @@ final class Schrift {
                 if (hoofd) {
                     Papier.kniplijn(c, q, Papier.opAccent, fase * 2);
                     if (Motion.enabled())
-                        postInvalidateDelayed(100);
+                        Motion.straks(this, 100);
                 } else {
                     q.inset(px / 2, px / 2);
                     Papier.rand(c, q, px * 2, px, Papier.accent);

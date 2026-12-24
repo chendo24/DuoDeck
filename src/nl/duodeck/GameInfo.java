@@ -622,11 +622,11 @@ final class GameInfo {
                 Papier.kniplijn(c, new RectF(r.left - px, r.top - px, r.right + px, r.bottom + px), Papier.accent,
                         Motion.enabled() ? SystemClock.uptimeMillis() / 110 % 6 / 6f : 0);
                 if (Motion.enabled())
-                    postInvalidateDelayed(110);
+                    Motion.straks(this, 110);
             } else if (active)
                 Papier.rand(c, new RectF(r.left - px / 2, r.top - px / 2, r.right + px / 2, r.bottom + px / 2), 0, px, Papier.accent);
             if (laadt && Motion.enabled())
-                postInvalidateDelayed(130);
+                Motion.straks(this, 130);
             else if (alpha < 1 && Motion.enabled())
                 postInvalidateOnAnimation();
         }
@@ -721,7 +721,7 @@ final class GameInfo {
             if (store.blueLoading) {
                 LoadingOverlay.drawLoop(c, new RectF(0, 0, w, h), LoadingOverlay.klok());
                 if (Motion.enabled())
-                    postInvalidateDelayed(LoadingOverlay.STAP);
+                    Motion.straks(this, LoadingOverlay.STAP);
                 return;
             }
             float px = Papier.px(c), maat = Math.max(1, Math.round(h * .62f / (16 * px))) * 16 * px, voet = h - 8;
@@ -1098,7 +1098,7 @@ final class GameInfo {
         else if (laadt && Motion.enabled()) {
             View v2 = Showcase.gastheer(m);
             if (v2 != null)
-                v2.postInvalidateDelayed(130);
+                Motion.straks(v2, 130);
         }
         return r;
     }

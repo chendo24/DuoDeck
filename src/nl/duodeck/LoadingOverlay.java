@@ -381,7 +381,7 @@ final class LoadingOverlay {
             if (!subtitle.isEmpty())
                 Papier.etiket(c, null, subtitle, Showcase.KANT, y + 13, 26, Papier.kaart, Papier.inkt, w * .8f);
             if (Motion.enabled())
-                postInvalidateDelayed(STAP);
+                Motion.straks(this, STAP);
         }
     }
 
@@ -409,7 +409,7 @@ final class LoadingOverlay {
             regel(c, "DuoShop maakt alles klaar…", w / 2, h * .775f, 26, 15, w * .86f, Papier.inkt, display);
             Papier.balk(c, new RectF(w / 2 - 150, h * .85f, w / 2 + 150, h * .85f + 14), Motion.enabled() ? -1 : .35f, Papier.accent);
             if (Motion.enabled())
-                postInvalidateDelayed(STAP);
+                Motion.straks(this, STAP);
         }
     }
 
@@ -453,7 +453,7 @@ final class LoadingOverlay {
                     Motion.enabled() ? -1 : .35f, Papier.accent);
             c.restore();
             if (Motion.enabled())
-                postInvalidateDelayed(STAP);
+                Motion.straks(this, STAP);
         }
     }
 

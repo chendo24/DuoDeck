@@ -34,8 +34,13 @@ final class Podium extends View {
     }
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        if (m.busyDialog != null && m.busyDialog.isShowing() || m.current != null && m.current.isShowing())
+        if (m.busyDialog != null && m.busyDialog.isShowing() || m.current != null && m.current.isShowing()) {
+            if (sleept) {
+                sleept = false;
+                m.toneel.los();
+            }
             return false;
+        }
         float slop = 10 * getResources().getDisplayMetrics().density;
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:

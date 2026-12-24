@@ -714,7 +714,7 @@ final class MediaLightbox {
                     Bitmap k = Papier.prent(Motion.enabled() && nu / LoadingOverlay.STAP % 2 == 0 ? "kr_runa" : "kr_runb", FOTO_PEN, Papier.accent, 0);
                     Papier.punten(c, k, in.centerX() - maat / 2, voet - maat, in.centerX() + maat / 2, voet, null);
                     if (Motion.enabled())
-                        postInvalidateDelayed(LoadingOverlay.STAP);
+                        Motion.straks(this, LoadingOverlay.STAP);
                 }
                 c.restore();
             }
@@ -897,7 +897,7 @@ final class MediaLightbox {
                         c.drawRect(w - px, 0, w, h, fill(Papier.opAccent));
                         Papier.kniplijn(c, k, Papier.accent, Motion.enabled() ? SystemClock.uptimeMillis() / 110 % 6 / 6f : 0);
                         if (Motion.enabled())
-                            postInvalidateDelayed(110);
+                            Motion.straks(this, 110);
                     }
                 }
             };

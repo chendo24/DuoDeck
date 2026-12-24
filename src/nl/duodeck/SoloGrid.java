@@ -273,7 +273,7 @@ final class SoloGrid {
         text(c, account ? "Inloggen" : "Kiezen", k.centerX(), k.centerY(), 15, k.width() - 8, Papier.opAccent, black, true);
         float x = vak.right + 10, breed = r.right - 98 - x;
         text(c, account ? "Koppel je TorBox" : "Kies je ROM-map", x, r.centerY() - 9, 16, breed, Papier.inkt, black, false);
-        text(c, account ? "Eén keer koppelen" : "Mappen per console gaan vanzelf", x, r.centerY() + 10, 13.5f, breed, Papier.inkt2, body, false);
+        text(c, account ? "Eén keer koppelen" : "Mappen per console gaan vanzelf", x, r.centerY() + 10, 12.5f, breed, Papier.inkt2, bold, false);
     }
     String systemLabel(Game g, boolean available, float sub, float space) {
         String system = !available && g.guide && v.m.browser.here()
@@ -328,7 +328,7 @@ final class SoloGrid {
             return;
         }
         Main m = v.m;
-        float px = Papier.px(c), tekst = spacious ? 42 : 50, voet = hoog - tekst - Plank.LAT, mx = breed / 2;
+        float px = Papier.px(c), tekst = spacious ? 54 : 56, voet = hoog - tekst - Plank.LAT, mx = breed / 2;
         Plank.latdeel(c, 0, voet, breed, Plank.LAT);
         float mw = breed - 30, mh = voet - 8;
         Plank.hoes(c, v, g, mx, voet, mw, mh, 0, 1, false, false);
@@ -340,7 +340,7 @@ final class SoloGrid {
         }
         if (hot)
             v.kniplijn(c, new RectF(mx - q[0] / 2 - 5, voet - q[1] - 5, mx + q[0] / 2 + 5 + px * 2, voet + px), Papier.inkt);
-        StaticLayout naam = title(g, Papier.inkt, tekst - 17, breed - 12);
+        StaticLayout naam = title(g, Papier.inkt, tekst - 23, breed - 12);
         c.save();
         c.translate(7, voet + Plank.LAT + 4);
         naam.draw(c);

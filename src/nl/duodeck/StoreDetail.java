@@ -316,7 +316,7 @@ final class StoreDetail extends LinearLayout {
             text(c, t, 0, lat / 2, dp(16), w, Papier.inkt2, bold, false);
             Papier.krabbel(c, nu / 120 % 2 == 0 ? "runa" : "runb", x, lat, maat, false);
             if (loop && isShown())
-                postInvalidateDelayed(60);
+                Motion.straks(this, 60);
         }
     }
 
@@ -349,7 +349,7 @@ final class StoreDetail extends LinearLayout {
             if (b == null && Media.loadingUrl(url)) {
                 Papier.balk(c, new RectF(r.left + dp(14), r.bottom - px * 5, r.right - dp(14), r.bottom - px * 2), -1, Papier.accent);
                 if (Motion.enabled())
-                    postInvalidateDelayed(90);
+                    Motion.straks(this, 90);
             }
             if (in < 1)
                 postInvalidateOnAnimation();
@@ -409,7 +409,7 @@ final class StoreDetail extends LinearLayout {
             lines(c, displayTitle(rel.game()), w / 2, lat + lh + dp(22), w - dp(12), dp(36), dp(15), 2, Papier.inkt, bold);
             if ((a < 255 || load) && Motion.enabled())
                 if (load)
-                    postInvalidateDelayed(120);
+                    Motion.straks(this, 120);
                 else
                     postInvalidateOnAnimation();
         }

@@ -68,7 +68,14 @@ final class Plank {
         }
         if (!laadt) {
             beeld.setAlpha(alpha);
-            c.drawBitmap(b == null ? Doos.hoes(g) : b, null, r, beeld);
+            boolean kaal = v.mode == 0 && v.solo.scroll;
+            Bitmap eigen = b != null ? b : Doos.hoes(g, !kaal, true);
+            if (eigen == null) {
+                // one home-made cover per picture, so that leafing through never waits for them
+                v.needsFrame = true;
+                c.drawRect(r, fill(mix(Papier.kaart, systemColor(g.system), .18f)));
+            } else
+                c.drawBitmap(eigen, null, r, beeld);
         }
         RectF rand = new RectF(r);
         rand.inset(px / 2, px / 2);
@@ -77,9 +84,10 @@ final class Plank {
         if (v.m.isOwned(g))
             hoekje(c, "check", r.left, r.bottom, t, true, 0xff10142a, Papier.GOED);
         if (v.m.stars.contains(g.key()) && !"★".equals(v.m.filter))
-            hoekje(c, "liked", r.right, r.bottom, t, false, Papier.accent, Papier.opAccent);
+            // upstairs, because Krabbel stands at the foot of the cover beside it
+            hoekje(c, "liked", r.right, v.mode == 0 && v.solo.scroll ? r.bottom : r.top + t + px, t, false, Papier.accent, Papier.opAccent);
     }
-    /** A small square in a lower corner of the cover. */
+    /** A small square in a corner of the cover. */
     private static void hoekje(Canvas c, String prent, float x, float onder, float t, boolean links, int vul, int kleur) {
         float px = Papier.px(c), l = links ? x : x - t;
         c.drawRect(l - (links ? 0 : px), onder - t - px, l + t + (links ? px : 0), onder, fill(Papier.rand));
@@ -132,14 +140,14 @@ final class Plank {
         if (!available && g.guide && m.browser.here())
             maat = "Titel";
         String key = console ? "sys:" + g.system : null, tekst = maat.isEmpty() ? console ? shortCode(g.system) : "" : maat;
-        float h = 14, a = tekst.isEmpty() ? 0 : Papier.etiketBreed(key, tekst, h), b = score.isEmpty() ? 0 : Papier.etiketBreed(null, score, h);
+        float px = Papier.px(c), h = Math.max(17, 9 * px), a = tekst.isEmpty() ? 0 : Papier.etiketBreed(key, tekst, h), b = score.isEmpty() ? 0 : Papier.etiketBreed(null, score, h);
         if (a + b > max && a > 0 && b > 0 && a + b > max + 6) {
             tekst = maat.isEmpty() ? tekst : maat.replace(" ", "");
             a = Papier.etiketBreed(key, tekst, h);
             if (a + b > max + 6)
                 b = 0;
         }
-        float px = Papier.px(c), x = cx - (a + b - (a > 0 && b > 0 ? px : 0)) / 2;
+        float x = cx - (a + b - (a > 0 && b > 0 ? px : 0)) / 2;
         if (a > 0)
             Papier.etiket(c, key, tekst, x, cy, h, Papier.kaart, Papier.inkt, Math.min(a, max));
         if (b > 0)
@@ -150,8 +158,10 @@ final class Plank {
     static void dock(Canvas c, DeckView v, float l, float t, float stap, float hoog, float r3) {
         Main m = v.m;
         float px = Papier.px(c), maat = hoog > 60 ? 12f : 11.4f;
-        float langst = breed("Instellingen", maat);
-        maat = Math.max(8.6f, Math.min(maat, maat * (stap - px * 6) / langst));
+        // short names where the buttons are narrow, rather than letters too small to read
+        boolean krap = maat * (stap - px * 4) / breed("Instellingen", maat) < 10.4f;
+        float langst = breed(krap ? "Favorieten" : "Instellingen", maat);
+        maat = Math.max(9.4f, Math.min(maat, maat * (stap - px * 4) / langst));
         for (int i = 0; i < v.tools.length; i++) {
             boolean hot = m.focus == i;
             boolean hier = i == 0 && m.filter.equals("Alles") && m.query.isEmpty() || i == 1 && Systems.entries.containsKey(m.filter)
@@ -163,14 +173,14 @@ final class Plank {
             RectF in = Papier.knop(c, r, 6, vul, 2, druk ? 1 : hier && !hot ? .5f : 0);
             float cy = in.top + in.height() * .37f, ic = Math.min(hoog * .46f, 26);
             icon(c, v.tools[i], in.centerX(), cy, ic, kleur);
-            text(c, v.names[i], in.centerX(), in.bottom - maat * .82f, maat, stap - px * 3, kleur, hot || hier ? black : bold, true);
+            text(c, krap && i == v.names.length - 1 ? "Instellen" : v.names[i], in.centerX(), in.bottom - maat * .82f, maat, stap - px * 3, kleur, hot || hier ? black : bold, true);
             if (i == 4 && m.hasActiveDownload()) {
                 float q = px * 5, x = in.centerX() + ic * .55f, y = in.top + px * 2;
                 boolean aan = !Motion.enabled() || SystemClock.uptimeMillis() / 500 % 2 == 0;
                 c.drawRect(x, y, x + q, y + q, fill(Papier.rand));
                 c.drawRect(x + px, y + px, x + q - px, y + q - px, fill(aan ? Papier.GOUD : Papier.kaart));
                 if (Motion.enabled())
-                    v.postInvalidateDelayed(500);
+                    v.straks(500);
             }
             if (hot)
                 v.kniplijn(c, in, Papier.opAccent);

@@ -82,7 +82,7 @@ final class BiebRij extends View {
         long straks = tekenaar.teken(c, getWidth() / eenheid, getHeight() / eenheid, hot());
         c.restore();
         if (straks > 0 && Motion.enabled())
-            postInvalidateDelayed(straks);
+            Motion.straks(this, straks);
     }
     @Override
     public boolean onTouchEvent(MotionEvent e) {

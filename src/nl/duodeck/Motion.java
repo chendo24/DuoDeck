@@ -421,4 +421,33 @@ final class Motion {
                 drawHorizontalEdgeFade(c, sx + w - fw, 0, fw, h, bg, false, rightStr);
         }
     }
+
+    // ---- One wake-up per view ----
+    private static final java.util.WeakHashMap<android.view.View, Wekker> wekkers = new java.util.WeakHashMap<>();
+    private static final class Wekker implements Runnable {
+        final java.lang.ref.WeakReference<android.view.View> view;
+        long om;
+        Wekker(android.view.View v) {
+            view = new java.lang.ref.WeakReference<>(v);
+        }
+        @Override
+        public void run() {
+            om = 0;
+            android.view.View v = view.get();
+            if (v != null)
+                v.invalidate();
+        }
+    }
+    /** Draws this view again after ms. Every turn may ask; one request waits at a time and the earliest wins. */
+    static void straks(android.view.View v, long ms) {
+        long nu = SystemClock.uptimeMillis(), wanneer = nu + ms;
+        Wekker w = wekkers.get(v);
+        if (w == null)
+            wekkers.put(v, w = new Wekker(v));
+        if (w.om > nu && w.om <= wanneer)
+            return;
+        v.removeCallbacks(w);
+        w.om = wanneer;
+        v.postDelayed(w, ms);
+    }
 }

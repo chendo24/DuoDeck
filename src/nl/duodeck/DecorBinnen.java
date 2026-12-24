@@ -466,7 +466,7 @@ final class DecorBinnen {
             v.ver.veelhoek(i % 2 == 0 ? zand : v.donker(zand, .1f), x0, top + d0, x1, top + d1, x1, voet, x0, voet);
         }
         for (int i = 0; i < 9; i++) {
-            int x = l + 16 + v.r.nextInt(r - l - 40), y = top + 22 + v.r.nextInt(Math.max(8, voet - top - 40));
+            int x = l + 16 + v.kies(0, r - l - 40), y = top + 22 + v.r.nextInt(Math.max(8, voet - top - 40));
             v.ver.ovaal(x, y, 12 + v.r.nextInt(12), 6 + v.r.nextInt(6), i % 3 == 0 ? water : i % 3 == 1 ? g : v.donker(g, .12f));
         }
         double px = l + 14, py = voet - 16;

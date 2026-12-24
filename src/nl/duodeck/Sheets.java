@@ -222,7 +222,7 @@ final class Sheets {
                     boolean leeft = Motion.enabled();
                     Papier.kniplijn(c, q, Papier.opAccent, leeft ? android.os.SystemClock.uptimeMillis() % 1200 / 600f : 0);
                     if (leeft)
-                        knop.postInvalidateDelayed(100);
+                        Motion.straks(knop, 100);
                 } else {
                     q.inset(px / 2, px / 2);
                     Papier.rand(c, q, px * 2, px, Papier.accent);

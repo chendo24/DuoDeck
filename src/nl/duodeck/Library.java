@@ -1490,7 +1490,7 @@ final class Library {
             Showcase.backdrop(c, null, w, h, false);
             long straks = overzicht(c, new RectF(Showcase.KANT, 46, w - 14, h - 14), rowIdx, true);
             if (straks > 0 && host != null && Motion.enabled())
-                host.postInvalidateDelayed(straks);
+                Motion.straks(host, straks);
         } else {
             vulBlad(it, true);
             blad.teken(c, m, new RectF(0, 0, w, h), host, true, hits);

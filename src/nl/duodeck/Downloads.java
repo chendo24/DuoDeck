@@ -163,7 +163,7 @@ final class Downloads {
             lastFrameMs = now;
             BiebBaan.lat(c, new RectF(0, 0, w, h), indeterminate ? -1 : displayPct / 100f, Papier.accent, false);
             if (Motion.enabled() && (indeterminate || Math.abs(targetPct - displayPct) > .15f))
-                postInvalidateDelayed(indeterminate ? 90 : 50);
+                Motion.straks(this, indeterminate ? 90 : 50);
         }
     }
     /** One step from the shown value to the real one. */
@@ -1271,7 +1271,7 @@ final class Downloads {
             straks = pagina(c, new RectF(0, 0, w, h), e, host, true, hits);
         Showcase.drawTopBar(c, m, w, TITLE, null, hits);
         if (straks > 0 && host != null && Motion.enabled())
-            host.postInvalidateDelayed(straks);
+            Motion.straks(host, straks);
     }
     private long pagina(Canvas c, RectF v, Entry e, View host, boolean boven, Showcase.HitMap hits) {
         Beeld b = vulBlad(e);
