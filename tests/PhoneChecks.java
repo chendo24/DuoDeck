@@ -105,9 +105,8 @@ final class PhoneChecks {
                             && page().back.isShown() && page().back.getWidth() > 0, "portrait game page");
             t.ok(m.currentGame.key().equals(key) && m.job == null && page().phone
                             && page().detail != null && page().detail.isShown()
-                            && page().more.getVisibility() == View.GONE
                             && !page().back.getText().toString().startsWith("B "),
-                    "tap opens matching game store page with detail showcase, no useless Meer button and touch back");
+                    "tap opens matching game store page with detail showcase and clean touch back");
             android.graphics.Bitmap probe = android.graphics.Bitmap.createBitmap(48, 64, android.graphics.Bitmap.Config.ARGB_8888);
             probe.eraseColor(0xffe65520);
             android.graphics.Bitmap blurred = Media.makeAmbient(probe);
@@ -359,32 +358,22 @@ final class PhoneChecks {
     }
     void pages() {
         ui(() -> m.platforms.visibleMenu(""));
-        t.awaitUi(() -> page() != null && page().more.isShown() && page().more.getWidth() > 0
-                        && page().nextPage > 0, "visible More");
+        t.awaitUi(() -> page() != null && page().back.isShown() && page().list.getCount() > 15,
+                "visible platforms list");
         SoloPage target = page();
-        t.ok(target.more.getMeasuredHeight() >= 48 * target.getResources().getDisplayMetrics().density
-                        && target.phone, "portrait More has full touch target");
-        int start = target.list.getFirstVisiblePosition();
-        ui(() -> target.more.performClick());
-        t.awaitUi(() -> target.list.getFirstVisiblePosition() > start && target.more.getWidth() > 0,
-                "second list page");
-        for (int hop = 0; hop < 30 && target.nextPage > 0; hop++) {
-            int before = target.list.getFirstVisiblePosition();
-            ui(() -> target.more.performClick());
-            t.awaitUi(() -> target.list.getFirstVisiblePosition() > before || target.nextPage == 0,
-                    "advance list page");
-        }
-        t.awaitUi(() -> target.nextPage == 0 && target.list.getFirstVisiblePosition() > 0
-                        && target.more.getWidth() > 0, "end of list");
+        t.ok(target.back.getMeasuredHeight() >= 48 * target.getResources().getDisplayMetrics().density
+                        && target.phone, "portrait back bar has full touch target without redundant Meer button");
+        int lastIdx = target.list.getCount() - 1;
+        ui(() -> target.list.setSelection(lastIdx));
+        t.awaitUi(() -> target.list.getFirstVisiblePosition() > 0, "scrolled down long list");
         int selected = target.list.getSelectedItemPosition();
         t.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_X);
         t.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_Y);
         t.waitForIdleSync();
         t.ok(page() == target && m.job == null && target.list.getSelectedItemPosition() == selected,
                 "controller X/Y cannot fall back to Delete/Space on a scrolled menu");
-        ui(() -> target.more.performClick());
+        ui(() -> target.list.setSelection(0));
         t.awaitUi(() -> target.list.getFirstVisiblePosition() == 0, "top of list");
-        t.ok(target.more.isShown() && target.more.getWidth() > 0, "returning to first row does not hide More");
         ui(() -> target.back.performClick());
         t.awaitUi(() -> m.current == null, "leave visible platforms list");
     }

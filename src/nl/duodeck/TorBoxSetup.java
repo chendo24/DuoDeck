@@ -213,6 +213,7 @@ final class TorBoxSetup {
 
         // Live status badge (lights up green when key is detected from clipboard)
         TextView statusBadge = root.stand = ui.label("Plak hieronder je API-sleutel:", black, 15, ink);
+        statusBadge.setTag("tbStatusBadge");
         LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(-1, -2);
         sbLp.bottomMargin = ui.dp(6);
         sleutel.addView(statusBadge, sbLp);
@@ -245,6 +246,7 @@ final class TorBoxSetup {
 
         // Subtle helper link to create a TorBox account inside the same Custom Tab
         TextView signup = root.link = ui.label("Nog geen TorBox-account? Gratis aanmaken ›", black, 15, tint);
+        signup.setTag("dubbel");
         signup.setGravity(Gravity.CENTER);
         signup.setFocusable(true);
         signup.setSoundEffectsEnabled(false);
@@ -310,29 +312,9 @@ final class TorBoxSetup {
             }
         };
 
-        pasteBtn.setOnClickListener(v -> {
-            try {
-                ClipboardManager cm = m.getSystemService(ClipboardManager.class);
-                ClipData clip = cm == null ? null : cm.getPrimaryClip();
-                CharSequence raw = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getText();
-                if (raw != null && raw.toString().trim().length() >= 12 && raw.length() <= 512) {
-                    String val = raw.toString().trim();
-                    field.setText(val);
-                    field.setSelection(val.length());
-                    root.stand("✓ API-sleutel geplakt — tik op Koppelen!", 2, ui);
-                    m.playSfx(SoundEngine.OPEN);
-                } else {
-                    m.toast("Klembord bevat nog geen TorBox API-sleutel.");
-                }
-            } catch (Exception ignored) {
-                m.toast("Klembord kon niet worden gelezen.");
-            }
-        });
+        pasteBtn.setOnClickListener(v -> pasteInto(m, field, statusBadge));
 
-        openSettings.setOnClickListener(v -> {
-            root.stand("Tik bij TorBox op \"Copy API Key\" en keer terug naar DuoShop…", 1, ui);
-            launchInApp(m, SETTINGS_URL);
-        });
+        openSettings.setOnClickListener(v -> openSettingsFrom(m, statusBadge));
 
         Runnable resumeCheck = () -> field.postDelayed(checkClipboard, 220);
         m.authResume = resumeCheck;
@@ -363,5 +345,40 @@ final class TorBoxSetup {
             if (id == m.authGeneration)
                 m.authGeneration++;
         });
+    }
+
+    /** Tells on the card itself how far you are, whichever screen the button was on. */
+    private static void stand(Main m, TextView badge, String tekst, int fase) {
+        for (ViewParent p = badge == null ? null : badge.getParent(); p != null; p = p.getParent())
+            if (p instanceof Koppelkaart)
+                ((Koppelkaart) p).stand(tekst, fase, m.sheets);
+    }
+
+    static void openSettingsFrom(Main m, TextView statusBadge) {
+        stand(m, statusBadge, "Tik bij TorBox op \"Copy API Key\" en keer terug naar DuoShop…", 1);
+        launchInApp(m, SETTINGS_URL);
+    }
+
+    /** True when the clipboard held a key and it is now in the field. */
+    static boolean pasteInto(Main m, EditText field, TextView statusBadge) {
+        if (m == null || field == null)
+            return false;
+        try {
+            ClipboardManager cm = m.getSystemService(ClipboardManager.class);
+            ClipData clip = cm == null ? null : cm.getPrimaryClip();
+            CharSequence raw = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getText();
+            if (raw != null && raw.toString().trim().length() >= 12 && raw.length() <= 512) {
+                String val = raw.toString().trim();
+                field.setText(val);
+                field.setSelection(val.length());
+                stand(m, statusBadge, "✓ API-sleutel geplakt — tik op Koppelen!", 2);
+                m.playSfx(SoundEngine.FAV_ON);
+                return true;
+            }
+            m.toast("Klembord bevat nog geen TorBox API-sleutel.");
+        } catch (Exception ignored) {
+            m.toast("Klembord kon niet worden gelezen.");
+        }
+        return false;
     }
 }

@@ -22,7 +22,7 @@ final class Werkblad {
     static final float STROOK = 22;
     boolean toneel, toetsen, wijs;
     final RectF l1 = new RectF(), tab = new RectF(), r1 = new RectF(), zoek = new RectF(), wis = new RectF(),
-                wissel = new RectF(), filter = new RectF(), nieuws = new RectF();
+                wissel = new RectF(), filter = new RectF();
     final List<String> tabs = new ArrayList<>();
     final List<RectF> tabVak = new ArrayList<>();
     // Krabbel walks along the ruler to the chosen cover
@@ -37,7 +37,11 @@ final class Werkblad {
         v = view;
         m = view.m;
     }
-    /** raak = smallest touch target in canvas units; metToneel = a pop-up page shows the chosen game. */
+    /**
+     * toetsen = a controller is there, so its keys may be shown; wijs = there is something that points
+     * at one game. raak = smallest touch target in canvas units; metToneel = a pop-up page shows
+     * the chosen game.
+     */
     void meet(float x, float y, float breed, float hoog, float raak, boolean metToneel, boolean lijst) {
         ox = x;
         oy = y;
@@ -69,7 +73,7 @@ final class Werkblad {
             kolom = veldB / v.cols;
             cardW = kolom - 16;
         }
-        dockR3 = !wijs ? 0 : b < 400 ? 33 : 42;
+        dockR3 = !toetsen ? 0 : b < 400 ? 33 : 42;
         dockL = ox + 3;
         dockStap = (b - 6 - dockR3) / v.tools.length;
         kopMaat();
@@ -107,7 +111,7 @@ final class Werkblad {
         tabs.clear();
         tabVak.clear();
         if (!vraag) {
-            float z = wijs ? 45 : 32;
+            float z = toetsen ? 45 : 32;
             zoek.set(eind + 1 - z, cy - half, eind + 1, cy + half);
             eind = zoek.left - 6;
         }
@@ -229,7 +233,7 @@ final class Werkblad {
             boolean f = m.topFocus == 1;
             RectF in = knopje(c, zoek, f, "Zoeken");
             int k = f ? Papier.opAccent : Papier.inkt;
-            if (wijs) {
+            if (toetsen) {
                 icon(c, "search", in.left + 13, in.centerY(), 16, k);
                 Papier.toets(c, m.controls.mediaLabel(), in.right - 13, in.centerY() - px * .5f, 15, true);
             } else
@@ -244,7 +248,7 @@ final class Werkblad {
         if (toetsen)
             Papier.toets(c, "L3", in.left + 14, in.centerY() - px * .5f, 14, true);
         else
-            icon(c, "menu", in.left + 13, in.centerY(), 14, k);
+            icon(c, "filter", in.left + 13, in.centerY(), 14, k);
         text(c, "Filter", in.left + (toetsen ? 26 : 23), in.centerY(), 13, in.right - in.left - (toetsen ? 28 : 25), k, black, false);
         if (f)
             gekozen(c, filter);
@@ -334,7 +338,7 @@ final class Werkblad {
                 v.needsFrame = true;
             }
             float om = !toneel && !m.dual() ? 0 : i == hot ? v.activeLift : i == v.prevHotIdx ? v.prevLift : 0;
-            Plank.hoes(c, v, m.rows.get(i).first(), x, voet, cardW, cardH, om, op, i == v.drukTegel, wijs);
+            Plank.hoes(c, v, m.rows.get(i).first(), x, voet, cardW, cardH, om, op, i == v.drukTegel, toetsen);
         }
         if (v.pageSlideAt > 0 && nu - v.pageSlideAt > 190 + v.cols * 24 + v.lines * 40)
             v.pageSlideAt = 0;
@@ -427,9 +431,8 @@ final class Werkblad {
         int alles = meldt ? 0 : m.rows.size(), pag = meldt ? 1 : paginas();
         String tel = String.format(Locale.forLanguageTag("nl-NL"), "%,d", alles) + (alles == 1 ? " spel" : " spellen")
                 + (m.canLoadMoreBlue() ? " +" : "");
+        // with two screens the news stands once, on the other one; here only the counters
         boolean duo = m.dual(), laadt = m.pending > 0 || m.blueLoadingMore || m.browser.here() && m.browser.loading;
-        // with two screens the words stand on the upper one; here only a sign that opens them
-        boolean teken = duo && (laadt && alles > 0 || !laadt && !m.errors.isEmpty());
         String nieuw = duo || alles == 0 && laadt && !meldt ? "" : m.hasActiveDownload() && m.bericht().isEmpty() ? "↓ " + Showcase.haalt(m) : m.banner();
         float telB = alles == 0 ? 0 : Math.min(b * .3f, Plank.breed(tel, 12.5f) + 2), midden = 0;
         // on a screen without a pop-up page the name of the chosen game stands here
@@ -457,15 +460,8 @@ final class Werkblad {
         }
         if (!titel.isEmpty() && nieuw.isEmpty())
             Papier.etiket(c, null, titel, l, y, 18, Papier.strook, Papier.strookTekst, (midden > 0 ? mx - midden / 2 : r - telB) - 10 - l);
-        nieuws.setEmpty();
-        if (teken) {
-            nieuws.set(l, y - 9.5f, l + 24, y + 9.5f);
-            Plank.nieuws(c, v, "", nieuws, laadt);
-        } else if (!nieuw.isEmpty()) {
-            float max = (midden > 0 ? mx - midden / 2 - 8 : r - telB - 10) - l;
-            nieuws.set(l, y - 9.5f, l + max, y + 9.5f);
-            Plank.nieuws(c, v, nieuw, nieuws, laadt);
-        }
+        if (!nieuw.isEmpty())
+            Plank.nieuws(c, v, nieuw, new RectF(l, y - 9.5f, (midden > 0 ? mx - midden / 2 - 8 : r - telB - 10), y + 9.5f), laadt);
     }
 
     /** Nothing on the shelf: loading, or the one thing that helps. */
@@ -518,7 +514,7 @@ final class Werkblad {
             Papier.prent(c, "slijper", ox + s * 4, voet - g / 2, g);
             my += 48;
         }
-        float w = Math.min(b - 30, Plank.breed(t[2], 16) + (wijs ? 62 : 36));
+        float w = Math.min(b - 30, Plank.breed(t[2], 16) + (toetsen ? 62 : 36));
         knop(c, new RectF(mx - w / 2, my - 19, mx + w / 2, my + 19), t[2]);
     }
     /** Place that is still being filled; one after the other lights up. */
@@ -530,10 +526,10 @@ final class Werkblad {
     }
     private void knop(Canvas c, RectF r, String naam) {
         boolean hot = m.focus < 0 && m.topFocus < 0 && (wijs || m.controls.keys);
-        RectF in = Papier.knop(c, r, 8, Papier.accent, 2, "BlueRoms of zoeken".equals(v.druk) ? 1 : 0);
-        float extra = wijs ? 24 : 0;
+        RectF in = Papier.knop(c, r, 8, Papier.accent, 2, naam.equals(v.druk) ? 1 : 0);
+        float extra = toetsen ? 24 : 0;
         text(c, naam, in.centerX() - extra / 2, in.centerY(), 16, in.width() - extra - 14, Papier.opAccent, black, true);
-        if (wijs)
+        if (toetsen)
             Papier.toets(c, "A", in.right - 19, in.centerY(), 18, true);
         if (hot) {
             RectF q = new RectF(r);
@@ -552,7 +548,7 @@ final class Werkblad {
             v.gridHit(tab.left, t, tab.width(), k, v.filterName(), m::filterMenu);
             v.gridHit(r1.left - 1, t, r1.width() + 4, k, "Volgend systeem", () -> m.shift(1));
         } else
-            v.gridHit(tab.left, t, tab.width(), k, "Filter · " + v.filterName(), m::filterMenu);
+            v.gridHit(tab.left, t, tab.width(), k, "Systeem · " + v.filterName(), m::filterMenu);
         for (int i = 0; i < tabs.size(); i++) {
             String code = tabs.get(i);
             RectF r = tabVak.get(i);
@@ -578,14 +574,13 @@ final class Werkblad {
         v.gridHit(wissel.left - 2, t, wissel.width() / 2 + 2, k, "Weergave: Raster", () -> m.setListView(false));
         v.gridHit(wissel.centerX(), t, wissel.width() / 2 + 2, k, "Weergave: Rij", () -> m.setListView(true));
         v.gridHit(filter.left - 2, t, filter.width() + 8, k, "Sorteren & filteren", m::sortFilterMenu);
-        v.gridHit(ox, onder - 2, b, STROOK + 4, "Status", () -> {
-            if (!m.banner().isEmpty())
-                m.statusMenu();
-            else if (m.dual())
-                m.filterMenu();
-        });
+        if (!m.dual())
+            v.gridHit(ox, onder - 2, b, STROOK + 4, "Status", () -> {
+                if (!m.banner().isEmpty())
+                    m.statusMenu();
+            });
         if (m.rows.isEmpty())
-            v.gridHit(ox, top, b, onder - top - 2, "BlueRoms of zoeken", m::emptyAction);
+            v.gridHit(ox, top, b, onder - top - 2, Showcase.leeg(m)[2], m::emptyAction);
         else if (v.listScroll()) {
             if (v.listShelf == null)
                 v.listShelf = new ListShelf(v);
@@ -606,7 +601,5 @@ final class Werkblad {
             int actie = i;
             v.gridHit(dockL + i * dockStap, dockT - 2, dockStap, oy + h - dockT + 2, v.names[i], () -> m.tool(actie));
         }
-        if (dockR3 > 0)
-            v.gridHit(dockL + v.tools.length * dockStap, dockT - 2, dockR3, oy + h - dockT + 2, "R3 Menu", m::toggleDockFocus);
     }
 }

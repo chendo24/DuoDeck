@@ -194,32 +194,6 @@ final class Browser {
         }
         return out;
     }
-    void catalogues() {
-        List<String> options = new ArrayList<>();
-        boolean on = enabled();
-        options.add("Titellijsten   ·   " + (on ? "Aan" : "Uit")
-                + "\nNo-Intro en Redump vullen titels aan die BlueRoms mist of niet voert ("
-                + Guide.all.size() + " systemen).");
-        options.add("Blader per systeem\nKies één zichtbaar systeem om alle titels te bekijken.");
-        if (on && Guide.all.containsKey(m.filter) && m.platformVisible(m.filter))
-            options.add("Ververs " + m.filter + "\n"
-                    + (saved == 0 ? "Download alleen de titellijst."
-                                  : "Laatst bijgewerkt " + Offline.age(saved)));
-        m.page("Titellijsten", options, Collections.emptySet(), i -> {
-            if (i == 0) {
-                m.prefs.edit().putBoolean("catalogues", !on).apply();
-                if (on)
-                    close();
-                else
-                    load(m.filter, false);
-                m.renderScope();
-                catalogues();
-            } else if (i == 1)
-                m.platforms.browse("");
-            else
-                load(m.filter, true);
-        }, this::catalogues);
-    }
     void letters() {
         Map<String, Integer> groups = new TreeMap<>();
         for (int i = 0; i < m.rows.size(); i++) {

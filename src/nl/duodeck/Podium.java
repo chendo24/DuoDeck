@@ -24,7 +24,9 @@ final class Podium extends View {
     protected void onDraw(Canvas c) {
         float s = schaal(), w = getWidth() / s, h = getHeight() / s;
         c.scale(s, s);
-        Showcase.podium(c, m, m.game(), new RectF(0, 0, w, h), this, false, raak);
+        // an open page plays on the same stage; the shelf under it must not change the game there
+        Catalog.Game g = m.current != null && m.current.isShowing() ? m.toneel.spel() : m.game();
+        Showcase.podium(c, m, g, new RectF(0, 0, w, h), this, false, raak);
         // the fold between the two pages
         float px = Papier.px(c);
         if (h > w)
@@ -81,10 +83,6 @@ final class Podium extends View {
         }
         if (raak.fav.contains(x, y)) {
             m.favorite();
-            return;
-        }
-        if (raak.status.contains(x, y)) {
-            Showcase.handleTap(m, raak, m.game(), x, y);
             return;
         }
         m.focus = -1;

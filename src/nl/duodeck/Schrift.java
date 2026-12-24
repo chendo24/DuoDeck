@@ -453,7 +453,7 @@ final class Schrift {
             float w = getWidth(), h = getHeight();
             boolean hier = gekozen || isSelected();
             Main m = Main.live;
-            if (hier && m != null && (m.controls.pad || m.dual()))
+            if (hier && m != null && m.controls.pad)
                 Papier.toets(c, "A", w / 2, h / 2, Math.min(w, h) * .84f, false);
             else
                 Scene.icon(c, "next", w / 2, h / 2, Math.min(w, h) * .62f, hier ? Papier.strookTekst : Papier.inkt2);
@@ -550,12 +550,9 @@ final class Schrift {
      */
     static class Knop extends TextView {
         boolean hoofd, gekozen, uit, flits;
-        /** Extra keys that do the same as this button. */
-        String toets = "", ook = "";
+        String toets = "";
         /** Shows the A key while this button has the cursor. */
         boolean metA;
-        /** Leaves the A key out while another button has the cursor, because A would press that one. */
-        boolean zonderA;
         /** Rest position: the pressed one of a pair stays down. */
         float rust;
         int vul;
@@ -646,15 +643,12 @@ final class Schrift {
             }
             if (t.isEmpty() && metA && gekozen)
                 t = "A";
-            else if (zonderA && t.equals("A"))
-                t = "";
             boolean pijl = t.equals("‹");
             float voor = t.isEmpty() ? 0 : (pijl ? 14 * d : Papier.toetsBreed(t, th)) + gat;
-            float achter = ook.isEmpty() ? 0 : Papier.toetsBreed(ook, th) + gat;
             TextPaint p = new TextPaint(getPaint());
             p.setTextAlign(Paint.Align.LEFT);
             p.setColor(kleur);
-            float maat = p.getTextSize(), ruim = Math.max(1, r.width() - voor - achter - px * 6);
+            float maat = p.getTextSize(), ruim = Math.max(1, r.width() - voor - px * 6);
             while (maat > 12 * d && p.measureText(s) > ruim) p.setTextSize(maat -= d / 2);
             float breed = p.measureText(s);
             if (breed > ruim && r.height() > 34 * d && s.indexOf(' ') > 0) {
@@ -665,22 +659,20 @@ final class Schrift {
                                          .setEllipsize(TextUtils.TruncateAt.END)
                                          .build();
                 c.save();
-                c.translate(r.centerX() + (voor - achter) / 2 - ruim / 2, r.centerY() - l.getHeight() / 2f);
+                c.translate(r.centerX() + voor / 2 - ruim / 2, r.centerY() - l.getHeight() / 2f);
                 l.draw(c);
                 c.restore();
                 breed = ruim;
             } else {
                 s = TextUtils.ellipsize(s, p, ruim, TextUtils.TruncateAt.END).toString();
                 breed = p.measureText(s);
-                c.drawText(s, r.centerX() + (voor - achter - breed) / 2, r.centerY() - (p.ascent() + p.descent()) / 2, p);
+                c.drawText(s, r.centerX() + (voor - breed) / 2, r.centerY() - (p.ascent() + p.descent()) / 2, p);
             }
-            float x = r.centerX() - (voor + achter + breed) / 2;
+            float x = r.centerX() - (voor + breed) / 2;
             if (pijl)
                 Scene.icon(c, "back", x + 7 * d, r.centerY(), 15 * d, kleur);
             else if (!t.isEmpty())
                 Papier.toets(c, t, x + (voor - gat) / 2, r.centerY(), th, grond != Papier.strook);
-            if (!ook.isEmpty())
-                Papier.toets(c, ook, r.centerX() + (voor + achter + breed) / 2 - (achter - gat) / 2, r.centerY(), th, grond != Papier.strook);
         }
     }
 

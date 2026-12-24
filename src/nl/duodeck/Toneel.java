@@ -21,6 +21,10 @@ final class Toneel {
     /** Where the box ended up, for taps. */
     final RectF doos = new RectF();
 
+    /** The game that stands here now. */
+    Catalog.Game spel() {
+        return nu;
+    }
     /** Chooses the game on this page. The box changes at once; the scenery waits until the choice rests. */
     void toon(Catalog.Game g) {
         String k = g == null ? "" : Media.key(g);

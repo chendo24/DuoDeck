@@ -712,26 +712,18 @@ final class Spelblad {
     static final class Briefje extends View {
         final float d;
         final String prent, tekst;
-        final boolean tik;
         /** The words on more than one line; null when one line will do. */
         private android.text.StaticLayout blok;
         private float maat;
-        Briefje(Context c, String prent, String tekst, Runnable actie) {
+        Briefje(Context c, String prent, String tekst) {
             super(c);
             this.prent = prent;
             this.tekst = tekst;
-            tik = actie != null;
             d = c.getResources().getDisplayMetrics().density;
             setFocusable(false);
             setSoundEffectsEnabled(false);
             setDefaultFocusHighlightEnabled(false);
             setContentDescription(tekst);
-            if (tik)
-                setOnClickListener(v -> {
-                    // photos that lie large on the other screen come first
-                    if (MediaLightbox.active == null)
-                        actie.run();
-                });
         }
         private float ic(float h) {
             float ic = 16 * Papier.korrel;
@@ -740,7 +732,7 @@ final class Spelblad {
         @Override
         protected void onMeasure(int ws, int hs) {
             int w = MeasureSpec.getSize(ws), h = Math.round(38 * d);
-            float max = w - Papier.korrel * 6 - ic(h) - 19 * d - (tik ? ic(h) * .9f : 0);
+            float max = w - Papier.korrel * 6 - ic(h) - 19 * d;
             blok = null;
             maat = 15.5f * d;
             while (maat > 14 * d && breed(tekst, maat, bold) > max) maat -= d / 2;
@@ -757,16 +749,9 @@ final class Spelblad {
             setMeasuredDimension(w, MeasureSpec.getMode(hs) == MeasureSpec.EXACTLY ? MeasureSpec.getSize(hs) : h);
         }
         @Override
-        protected void drawableStateChanged() {
-            super.drawableStateChanged();
-            invalidate();
-        }
-        @Override
         protected void onDraw(Canvas c) {
-            float px = Papier.px(c), h = getHeight(), zak = isPressed() ? px : 0, vouw = px * 4;
-            float l = zak, t = zak, r = getWidth() - px * 2 + zak, o = h - px * 2 + zak;
-            if (zak == 0)
-                c.drawRect(px * 2, px * 2, r + px * 2, o + px * 2, fill(Papier.schaduw));
+            float px = Papier.px(c), vouw = px * 4, l = 0, t = 0, r = getWidth() - px * 2, o = getHeight() - px * 2;
+            c.drawRect(px * 2, px * 2, r + px * 2, o + px * 2, fill(Papier.schaduw));
             c.drawRect(l, t, r - vouw, o, fill(DONKER));
             c.drawRect(r - vouw, t, r, o - vouw, fill(DONKER));
             c.drawRect(l + px, t + px, r - vouw - px, o - px, fill(Papier.GOUD));
@@ -779,10 +764,6 @@ final class Spelblad {
             float ic = ic(38 * d), cy = (t + o) / 2, x = l + 8 * d;
             icon(c, prent, x + ic / 2, cy, ic, DONKER);
             float eind = r - vouw - 4 * d;
-            if (tik) {
-                icon(c, "next", eind - ic * .4f, cy, ic * .8f, DONKER);
-                eind -= ic * .9f;
-            }
             if (blok != null) {
                 c.save();
                 c.translate(x + ic + 7 * d, cy - blok.getHeight() / 2f);
@@ -793,7 +774,10 @@ final class Spelblad {
             text(c, tekst, x + ic + 7 * d, cy, maat, eind - (x + ic + 7 * d), DONKER, bold, false);
         }
     }
-    /** Everything that still stands in the way of a download, each on its own note. */
+    /**
+     * What went wrong, or is about to, each on its own note. Linking an account and choosing a folder
+     * have no note: the download button asks for them by itself.
+     */
     static final class Briefjes extends LinearLayout {
         final Main m;
         final float d;
@@ -806,39 +790,19 @@ final class Spelblad {
         }
         boolean bind(Stand s) {
             Game g = m.currentGame;
-            Store st = m.store;
-            boolean koppel = g != null && st != null && DownloadMethod.needsAccount(DownloadMethod.current(m.prefs), st.selected != null ? st.selected : g, m.vault);
-            boolean map = g != null && !m.prefs.contains("map." + g.system) && !m.prefs.contains("map." + Systems.ROOT);
-            String krap = g == null ? "" : m.storageWarning(g), nieuw = koppel + "|" + map + "|" + krap + "|" + s.fout;
+            String krap = g == null ? "" : m.storageWarning(g), nieuw = krap + "|" + s.fout;
             if (nieuw.equals(sleutel))
                 return false;
             sleutel = nieuw;
             removeAllViews();
             for (String t : new String[] {s.fout, krap})
                 if (!t.isEmpty())
-                    addView(new Briefje(getContext(), "info", t.replace("\n", " "), null), rij(-2));
-            if (koppel || map) {
-                LinearLayout paar = new LinearLayout(getContext());
-                if (koppel)
-                    paar.addView(new Briefje(getContext(), "link", "TorBox koppelen", () -> {
-                        m.playSfx(SoundEngine.OPEN);
-                        m.account();
-                    }), new LayoutParams(0, -1, 1));
-                if (map) {
-                    LayoutParams p = new LayoutParams(0, -1, 1);
-                    p.leftMargin = koppel ? Math.round(8 * d) : 0;
-                    paar.addView(new Briefje(getContext(), "folder", "ROM-map kiezen", () -> {
-                        m.playSfx(SoundEngine.OPEN);
-                        m.folderGuide(null);
-                    }), p);
-                }
-                addView(paar, rij(Math.round(38 * d)));
-            }
+                    addView(new Briefje(getContext(), "info", t.replace("\n", " ")), rij());
             setVisibility(getChildCount() == 0 ? GONE : VISIBLE);
             return true;
         }
-        private LayoutParams rij(int hoog) {
-            LayoutParams p = new LayoutParams(-1, hoog);
+        private LayoutParams rij() {
+            LayoutParams p = new LayoutParams(-1, -2);
             p.topMargin = getChildCount() == 0 ? 0 : Math.round(6 * d);
             return p;
         }
@@ -851,6 +815,7 @@ final class Spelblad {
         final Baan baan;
         final Briefjes briefjes;
         final Knop hoofd;
+        /** [Bronnen] Spelinfo, ROM-map & opties: each stands here only once. The heart is on the other page. */
         final Knop[] tegels = new Knop[3];
 
         Dek(Context c, Main m, IntConsumer kies) {
@@ -900,11 +865,19 @@ final class Spelblad {
             baan.bind(s);
             briefjes.bind(s);
             // the size stands on the screen above
-            hoofd.hoofd(s, aan && vak == 0, true, false);
-            boolean hart = m.stars.contains(st.base.key()), keus = st.offers.size() > 1;
-            tegels[0].tegel(hart ? "liked" : "heart", hart ? "In favorieten" : "Favoriet", hart ? "Bewaard" : "Bewaar", m.controls.favLabel(), aan && vak == 1);
-            tegels[1].tegel(keus ? "search" : "info", keus ? "Bronnen · " + st.offers.size() : "Spelinfo", keus ? "Kies bron" : "Details en bestand", "", aan && vak == 2);
-            tegels[2].tegel("folder", "Map & opties", "ROM-map en ZIP", "", aan && vak == 3);
+            hoofd.hoofd(s, aan && vak == 0, m.controls.pad, false);
+            // the last part of the path: the folder itself, or that there is none yet
+            String map = Systems.path(m.prefs, g.system);
+            map = map.substring(map.lastIndexOf('›') + 1).trim();
+            int i = 0;
+            if (st.alternatives >= 0) {
+                tegels[i].tegel("search", "Bronnen · " + st.offers.size(), "Kies bestand", "", aan && vak == 1);
+                i++;
+            }
+            tegels[i].tegel("info", "Spelinfo", "Foto's en details", "", aan && vak == i + 1);
+            i++;
+            tegels[i].tegel("folder", "ROM-map & opties", map, "", aan && vak == i + 1);
+            tegels[2].setVisibility(i == 2 ? VISIBLE : GONE);
         }
         /** Squared paper that joins the paper of the page around it. */
         @Override
@@ -934,12 +907,6 @@ final class Spelblad {
             setDefaultFocusHighlightEnabled(false);
             setTypeface(bold);
         }
-        private int pijl;
-        /** A small arrow up (-1) or down (1) before the words. */
-        void zetPijl(int richting) {
-            pijl = richting;
-            invalidate();
-        }
         void zet(String prent, String toets, String opschrift) {
             this.prent = prent;
             this.toets = toets;
@@ -960,7 +927,7 @@ final class Spelblad {
             return Math.min(22 * d, hoog() * .6f);
         }
         float wens() {
-            return 20 * d + (pijl == 0 ? 0 : 22 * d) + (prent.isEmpty() ? 0 : ic() + 7 * d) + (toets.isEmpty() ? 0 : Papier.toetsBreed(toets, toetsHoog()) + 8 * d)
+            return 20 * d + (prent.isEmpty() ? 0 : ic() + 7 * d) + (toets.isEmpty() ? 0 : Papier.toetsBreed(toets, toetsHoog()) + 8 * d)
                     + (opschrift.isEmpty() ? 0 : breed(opschrift, letter(), bold));
         }
         @Override
@@ -993,14 +960,6 @@ final class Spelblad {
                 icon(c, prent, x + ic() / 2, cy, ic(), inkt);
                 x += ic() + 7 * d;
             }
-            if (pijl != 0) {
-                float px = Papier.px(c);
-                for (int i = 0; i < 4; i++) {
-                    float y = Math.round((cy + pijl * (i * px - px * 1.5f)) / px) * px, half = px * (4 - i);
-                    c.drawRect(x + 8 * d - half, y - px / 2, x + 8 * d + half, y + px / 2, fill(inkt));
-                }
-                x += 22 * d;
-            }
             float b = breed(opschrift, letter(), bold);
             text(c, opschrift, x, cy, letter(), in.right - 5 * d - x, inkt, bold, false);
             if (!toets.isEmpty() && !prent.isEmpty())
@@ -1009,40 +968,9 @@ final class Spelblad {
                 postInvalidateOnAnimation();
         }
     }
-    /** "Foto's" with the key that opens them. */
-    static final class Fotoknop extends Toetsknop {
-        final Main m;
-        Fotoknop(Context c, Main m) {
-            super(c);
-            this.m = m;
-            zet("photo", toetsen(), naam());
-            setContentDescription("Foto's");
-        }
-        @Override
-        public void setText(CharSequence tekst, BufferType soort) {
-            super.setText(tekst, soort);
-            if (m != null)
-                zet("photo", toetsen(), naam());
-        }
-        /** The details may arrive while the page is open. */
-        void bij() {
-            if (!opschrift.equals(naam()) || !toets.equals(toetsen()))
-                zet("photo", toetsen(), naam());
-        }
-        private String toetsen() {
-            return m.controls.pad || m.dual() ? m.controls.mediaLabel() : "";
-        }
-        /** With the number, once it is known. */
-        private String naam() {
-            Catalog.Game g = m.currentGame;
-            BlueRoms.Details d = g == null || g.blue == null ? null : g.blue.details;
-            int n = d == null || d.screenshots.isEmpty() ? 0 : d.screenshots.size() + (d.covers.isEmpty() ? 0 : 1);
-            return n > 1 ? "Foto's · " + n : "Foto's";
-        }
-    }
     /** The picture in front of a row; writes itself in negative together with the row. */
     static final class Prentje extends View {
-        String naam = "grid", vast = "";
+        String naam = "grid";
         boolean toets;
         Prentje(Context c) {
             super(c);
@@ -1063,8 +991,8 @@ final class Spelblad {
             float w = getWidth(), h = getHeight(), vak = 16 * Papier.korrel, s = Math.min(w, h);
             boolean om = isSelected() || isPressed();
             if (toets) {
-                if (isSelected() || !vast.isEmpty())
-                    Papier.toets(c, vast.isEmpty() ? "A" : vast, w / 2, h / 2, s * .92f, !om);
+                if (isSelected())
+                    Papier.toets(c, "A", w / 2, h / 2, s * .92f, !om);
                 return;
             }
             float maat = naam.startsWith("sys:") ? s * .74f : naam.startsWith("badge:") ? s * .62f : s >= vak ? vak : s >= vak * .75f ? vak * .75f : s;

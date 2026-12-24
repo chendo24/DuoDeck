@@ -84,7 +84,6 @@ final class Library {
     boolean scanning = false;
     boolean enriching = false;
     int scanGen = 0;
-    long totalBytes = 0L;
     AlertDialog dialog;
     BaseAdapter adapter;
 
@@ -447,7 +446,6 @@ final class Library {
     private void populateFromScan(List<OwnedRoms.Entry> scanned) {
         allItems.clear();
         availableSystems.clear();
-        totalBytes = 0L;
         Set<String> sysSet = new LinkedHashSet<>();
         Map<String, JSONObject> histMeta = loadHistoryMeta();
         for (OwnedRoms.Entry rom : scanned)
@@ -471,7 +469,6 @@ final class Library {
             if (resolved != null && !resolved.picture.isEmpty() && hoezen++ < 20)
                 Media.load(m, resolved);
             allItems.add(new Item(rom, title, resolved, src));
-            totalBytes += rom.size;
         }
         availableSystems.addAll(sysSet);
         if (!"Alles".equals(systemFilter) && !sysSet.contains(systemFilter))
@@ -774,12 +771,15 @@ final class Library {
                     ? "Alle consoles   ·   " + allItems.size() + sizePart
                     : Systems.label(systemFilter) + "   ·   " + shown.size() + sizePart;
             rows.add(new Row(null, false, "cycle_system", "Filter   ·   " + filterLbl,
-                    "Tik of druk op L1 / R1 om per console te filteren", "sliders", Papier.accent));
+                    toetsen() ? "L1 / R1 om per console te filteren" : "Tik om per console te filteren",
+                    "filter", Papier.accent));
         }
         if (shown.size() > 1) {
             rows.add(new Row(null, false, "cycle_sort",
                     "Sorteren   ·   " + SORT_LABELS[sortMode],
-                    "Tik of druk op L3 · Console, Grootste eerst, A–Z of Nieuwste", "sliders", Papier.accent));
+                    toetsen() ? "L3 · Console, Grootste eerst, A–Z of Nieuwste"
+                            : "Console, Grootste eerst, A–Z of Nieuwste",
+                    "filter", Papier.accent));
         }
         if (!missingPlaylists.isEmpty()) {
             int n = missingPlaylists.size();
@@ -834,9 +834,7 @@ final class Library {
 
         if (hasAnyRomFolder() && !scanning) {
             rows.add(new Row(null, false, "rescan",
-                    "Bibliotheek opnieuw scannen"
-                            + (allItems.isEmpty() ? "" : "   ·   " + allItems.size()
-                                    + (totalBytes > 0 ? Main.size(totalBytes) : "")),
+                    "Bibliotheek opnieuw scannen",
                     "Ververst je ROM-mappen en spellen-metadata", "search", Papier.accent));
         }
 
@@ -1181,7 +1179,7 @@ final class Library {
         return duo || m.dual() || podium != null && podium.zichtbaar();
     }
     private boolean toetsen() {
-        return m.controls.pad || m.dual();
+        return m.controls.pad;
     }
     private void podiumVers() {
         if (podium != null)
@@ -1222,8 +1220,7 @@ final class Library {
                             samen(duo) ? null : row.subtitle, BiebRij.HOOFD);
                     break;
                 default:
-                    v = BiebRij.actie(ctx, duo, hot, toetsen(), false, prent(row),
-                            "rescan".equals(row.actionId) && samen(duo) ? "Bibliotheek opnieuw scannen" : kort(row.label),
+                    v = BiebRij.actie(ctx, duo, hot, toetsen(), false, prent(row), kort(row.label),
                             "make_m3u".equals(row.actionId) ? "Voor losse Disc 1, 2 en 3 in Cocoon & ES-DE" : row.subtitle, BiebRij.GEWOON);
             }
         v.gekozen = this::podiumVers;
@@ -1466,7 +1463,7 @@ final class Library {
             RectF r = new RectF(px, 2, w - px * 2, h - 3);
             Papier.kaart(c, r, 9, aan ? Papier.strook : Papier.kaart, aan ? Papier.accent : Papier.rand, 1);
             float cy = r.centerY(), rand = r.right - 6;
-            icon(c, "menu", r.left + 19, cy, 18, Papier.rijTekst(aan));
+            icon(c, "sorteer", r.left + 19, cy, 20, Papier.rijTekst(aan));
             if (toetsen)
                 rand -= Papier.toets(c, "L3", r.right - 20, cy, 20, false) + 10;
             float ruim = rand - kop;
@@ -1556,8 +1553,6 @@ final class Library {
         blad.onder.add(new BiebBlad.Slip("folder", it.rom.folder.isEmpty() ? Systems.path(m.prefs, it.rom.system) : it.rom.folder, BiebBlad.KAART));
         if (bd != null && !bd.emulator.isEmpty())
             blad.onder.add(new BiebBlad.Slip("pad", "Speelt in " + emulator(bd.emulator), BiebBlad.KAART));
-        else if (boven && expandedId == null)
-            blad.onder.add(new BiebBlad.Slip("info", inWinkel(it) ? "Opties: winkelpagina, map of wissen" : "Opties: map of wissen", BiebBlad.STIL));
         blad.voet = enriching && (g == null || g.picture == null || g.picture.isEmpty()) ? new BiebBlad.Slip("search", "Poster ophalen…", BiebBlad.GOUD)
                 : new BiebBlad.Slip("check", "In je ROM-map", BiebBlad.GOED);
     }

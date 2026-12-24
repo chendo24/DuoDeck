@@ -177,10 +177,7 @@ final class Zijblad extends View {
             t = "USA draait op 60 Hz. Europa heeft vaker Nederlands of andere Europese talen.";
         else if (kop.equals("Knoppenindeling"))
             t = "Zo kloppen de letters op het scherm met de knoppen op je controller.";
-        else if (kop.equals("BlueRoms & catalogus")) {
-            String[] tips = {"Haalt de nieuwste spellen op van BlueRoms.", "Laadt de volgende pagina spellen van BlueRoms.", "No-Intro en Redump vullen extra consoles aan."};
-            t = n >= 0 && n < tips.length ? tips[n] : "De lijst met spellen verversen of aanvullen.";
-        } else if (kop.equals("Updates"))
+        else if (kop.equals("Updates"))
             t = n == 0 ? "Controleert versie, SHA-256 en handtekening voor je installeert."
                     : n == 1 ? "Opent de nieuwste uitgave in je browser."
                     : n == 2 ? "Alleen nodig als je tegen de limiet van GitHub aanloopt."
@@ -206,9 +203,10 @@ final class Zijblad extends View {
                     : n == 2 ? "Na het uitpakken ruimt DuoShop de tijdelijke ZIP op."
                     : n == 4 ? "Bewaar of herstel je favorieten en instellingen." : "Waar je spellen terechtkomen, op het toestel of een SD-kaart.";
         else if (kop.equals("TorBox")) {
-            String[] tips = {"Controleert je verbinding, abonnement en geldigheid.", "Toon of verberg je eigen TorBox-bibliotheek in de winkel.",
-                    "Laadt de volgende honderd resultaten per soort.", "Je online bestanden blijven gewoon staan."};
-            t = n >= 0 && n < tips.length ? tips[n] : "Je gekoppelde account.";
+            t = actie.isEmpty() ? "Je gekoppelde account."
+                    : actie.startsWith("Account controleren") ? "Controleert je verbinding, abonnement en geldigheid."
+                    : actie.startsWith("Account loskoppelen") ? "Je online bestanden blijven gewoon staan."
+                    : actie.startsWith("Meer ") ? "Laadt de volgende honderd bestanden per soort." : "Toon of verberg je eigen TorBox-bibliotheek in de winkel.";
         } else if (kop.equals("ZIP")) {
             String sys = titel(titel)[1];
             prent = "sys:" + sys;
@@ -246,7 +244,7 @@ final class Zijblad extends View {
     /** Picture for a row; a few rows deserve a clearer one than their words suggest. */
     static String symbool(String actie) {
         return actie.startsWith("Volledige spelgegevens") || actie.equals("Spelinfo") || actie.startsWith("Formaten en mapinfo") ? "info"
-                : actie.startsWith("Meer spellen laden") ? "refresh" : actie.startsWith("Blader per systeem") ? "pad"
+                : actie.startsWith("Meer TorBox") ? "refresh"
                 : actie.equals("Bronnen") ? "link" : actie.startsWith("Bronnen verversen") || actie.startsWith("Updates") ? "refresh"
                 : actie.startsWith("Versies") ? "list" : Sheets.symbol(actie);
     }
@@ -268,6 +266,7 @@ final class Zijblad extends View {
             case "Knoppenindeling":
                 return "pad";
             case "Sorteren & filteren":
+                return "filter";
             case "Ga naar letter":
                 return "list";
             case "Kies bestand":
@@ -276,6 +275,7 @@ final class Zijblad extends View {
             case "Eén bestand kiezen":
                 return "download";
             case "Map & opties":
+            case "ROM-map & opties":
             case "Opslag en uitpakken":
             case "ZIP":
             case "Back-up & herstel":
@@ -283,8 +283,6 @@ final class Zijblad extends View {
             case "Bronnen":
                 return "link";
             case "Updates":
-            case "BlueRoms & catalogus":
-            case "Meer laden":
                 return "refresh";
             case "Geluid en muziek":
                 return "sound";

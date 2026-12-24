@@ -74,10 +74,11 @@ final class Sheets {
         if (k.startsWith("ps2 chd")) return "badge:PC";
         if (k.startsWith("direct (turbo")) return "download";
         if (k.startsWith("automatisch")) return "star";
-        if (k.startsWith("methode kiezen")) return "menu";
-        if (k.startsWith("sorteren") || k.startsWith("populair") || k.startsWith("naam (")
-                || k.startsWith("kleinste") || k.startsWith("grootste") || k.startsWith("genre")
-                || k.startsWith("filter") || k.startsWith("alle filters")) return "menu";
+        if (k.startsWith("methode kiezen")) return "gear";
+        if (k.startsWith("populair") || k.startsWith("naam (") || k.startsWith("kleinste") || k.startsWith("grootste"))
+            return "sorteer";
+        if (k.startsWith("sorteren") || k.startsWith("genre")
+                || k.startsWith("filter") || k.startsWith("alle filters")) return "filter";
         if (k.startsWith("hoogste rating")) return "star";
         if (k.startsWith("alleen nog niet")) return "check";
         if (k.startsWith("knoppenindeling")) return "pad";
@@ -124,7 +125,7 @@ final class Sheets {
             return "box";
         if (k.contains("link") || k.contains("magnet") || k.contains("torznab"))
             return "link";
-        if (k.startsWith("bron kiezen"))
+        if (k.startsWith("bron kiezen") || k.startsWith("andere bron"))
             return "search";
         if (k.contains("bron") || k.contains("map") || k.contains("lokaal"))
             return "folder";
@@ -133,7 +134,7 @@ final class Sheets {
         if (k.contains("bediening") || k.contains("systeem"))
             return "pad";
         if (k.contains("duoshop") || k.contains("duodeck"))
-            return "menu";
+            return "gear";
         String head = key.split("   ·   ", 2)[0].trim();
         String code = Systems.canonical(head);
         if (code != null)
@@ -339,14 +340,8 @@ final class Sheets {
             desc.setPadding(0, dp(13), 0, dp(2));
             container.addView(desc, -1, -2);
         }
-        if (title.equals("TorBox koppelen") || title.equals("Bronnen")
-                || title.equals("Zoek in actieve bronnen") || title.equals("Plak je bronlink")) {
-            String info = title.startsWith("Plak")
-                    ? "Plak een HTTPS-link of een pakketlink. Je ziet eerst een voorbeeld."
-                    : title.startsWith("TorBox") ? "Koppel je eigen account. Je bevestigt elke download zelf."
-                    : title.startsWith("Zoek")   ? "Zoek op spel, maker of systeem."
-                                                 : "Kies een bron om deze te testen of te beheren.";
-            TextView sub = label(info, body, 16, soft);
+        if (title.equals("Bronnen")) {
+            TextView sub = label("Kies een bron om deze te testen of te beheren.", body, 16, soft);
             sub.setTag("head_sub");
             sub.setPadding(0, dp(12), 0, 0);
             container.addView(sub, -1, -2);

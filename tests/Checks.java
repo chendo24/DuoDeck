@@ -517,22 +517,25 @@ public final class Checks extends Instrumentation {
         waitForIdleSync();
         runOnMainSync(() -> {
             AlertDialog d = m.current;
-            ok(d.getButton(-3).getLeft() < d.getButton(-2).getLeft()
-                            && d.getButton(-2).getLeft() < d.getButton(-1).getLeft(),
-                    "primary welcome order");
+            ok(d.getButton(-2).getVisibility() == android.view.View.VISIBLE
+                            && d.getButton(-1).getVisibility() == android.view.View.VISIBLE
+                            && d.getButton(-3).getVisibility() != android.view.View.VISIBLE,
+                    "primary welcome has exactly 2 non-duplicate buttons (TorBox koppelen + Starten)");
             android.view.ViewGroup remote = (android.view.ViewGroup) m.second.getChildAt(0);
             android.view.ViewGroup card = (android.view.ViewGroup) remote.getChildAt(0);
             android.view.ViewGroup actions =
                     (android.view.ViewGroup) card.getChildAt(card.getChildCount() - 1);
-            for (int i = 0; i < 3; i++) {
-                android.widget.TextView button = (android.widget.TextView) actions.getChildAt(i);
-                ok(button.getText().equals(d.getButton(i - 3).getText()),
-                        "same welcome action on both screens #" + (i + 1));
-            }
-            actions.getChildAt(1).performClick();
+            ok(actions.getChildCount() == 2, "Duo welcome mirrors exactly 2 non-duplicate actions");
+            android.widget.TextView btn0 = (android.widget.TextView) actions.getChildAt(0);
+            android.widget.TextView btn1 = (android.widget.TextView) actions.getChildAt(1);
+            ok(btn0.getLeft() < btn1.getLeft()
+                            && btn0.getText().toString().equals(d.getButton(-2).getText().toString())
+                            && btn1.getText().toString().equals(d.getButton(-1).getText().toString()),
+                    "same welcome actions mirrored cleanly on Duo without false B prefix on TorBox koppelen");
+            btn1.performClick();
         });
         waitForIdleSync();
-        runOnMainSync(() -> ok(m.current == null, "Terug via second screen dismisses welcome"));
+        runOnMainSync(() -> ok(m.current == null, "Starten via second screen dismisses welcome"));
     }
     void checkNavigation(Main m) {
         runOnMainSync(() -> {
@@ -707,24 +710,18 @@ public final class Checks extends Instrumentation {
                     ok(m.stars.contains(favKey) == beforeFav,
                             "second Y press restores favorite cleanly in Store detail");
                     press(m, 20);
-                    ok(sr.storeSlot == 1, "Store Command Deck down moves from Hero CTA to Bento row");
+                    ok(sr.storeSlot == 1, "Store Command Deck down moves from Hero CTA to Spelinfo (no duplicate Favoriet tile)");
                     press(m, 22);
-                    ok(sr.storeSlot == 2, "Store Command Deck right moves to Spelinfo Bento tile");
-                    press(m, 22);
-                    ok(sr.storeSlot == 3, "Store Command Deck right moves to Map & opties Bento tile");
+                    ok(sr.storeSlot == 2, "Store Command Deck right moves to ROM-map & opties Bento tile");
                     press(m, 21);
-                    ok(sr.storeSlot == 2, "Store Command Deck left from Map & opties lands on Spelinfo (never skips)");
+                    ok(sr.storeSlot == 1, "Store Command Deck left from ROM-map & opties returns cleanly to Spelinfo");
                     press(m, 22);
-                    ok(sr.storeSlot == 3, "Store Command Deck right returns to Map & opties");
+                    ok(sr.storeSlot == 2, "Store Command Deck right returns to ROM-map & opties");
                     press(m, 20);
-                    ok(sr.buttonFocus == (sr.accept != null && sr.accept.getVisibility() == android.view.View.VISIBLE ? 1 : 0),
-                            "single down from Map & opties focuses footer button directly below");
-                    if (sr.buttonFocus == 1) {
-                        press(m, 21);
-                        ok(sr.buttonFocus == 0, "left from A Bevestigen moves to B Terug");
-                    }
+                    ok(sr.buttonFocus == 0 && sr.actionOrder.size() == 1,
+                            "single down from Bento focuses sole B Terug footer button (no redundant A Bevestigen)");
                     press(m, 19);
-                    ok(sr.buttonFocus == -1 && sr.storeSlot == 3, "single up returns from footer to Map & opties");
+                    ok(sr.buttonFocus == -1 && sr.storeSlot == 2, "single up returns from footer to ROM-map & opties");
                 }
                 press(m, 97);
                 ok(!m.current.isShowing(), "B closes game sheet");
@@ -905,7 +902,7 @@ public final class Checks extends Instrumentation {
                     DownloadQueue.clear(m);
                     m.job = null;
                 }
-                // Regression #5c: Duo controller-navigable tactile keyboard types with D-pad+A, X/R1 space, Y/L1 backspace, L2 clear, B exits!
+                // Regression #5c: Strict 1-button-1-function Duo keyboard: D-pad+A types, X=space, Y=backspace, L2=clear, B=exit (NO L1/R1 duplicates!)
                 if (m.dual()) {
                     m.search();
                     ok(m.current != null && m.second != null && m.second.getChildAt(0) instanceof Remote,
@@ -914,12 +911,14 @@ public final class Checks extends Instrumentation {
                     press(m, 96); // A -> types 'q'
                     press(m, 22); // DPAD_RIGHT -> 'w'
                     press(m, 96); // A -> types 'w'
-                    press(m, 99); // X -> space
-                    press(m, 100); // Y -> backspace
-                    press(m, 103); // R1 -> space
-                    press(m, 102); // L1 -> backspace
+                    press(m, 99); // X (mediaKey) -> space
+                    press(m, 100); // Y (favKey) -> backspace
                     ok(kr.activeEdit != null && "qw".equals(kr.activeEdit.getText().toString()),
-                            "Duo controller keyboard types via D-pad+A, X/R1 space, and Y/L1 backspace");
+                            "Duo controller keyboard types via D-pad+A, X space, and Y backspace");
+                    press(m, 103); // R1 -> must NOT double-bind space
+                    press(m, 102); // L1 -> must NOT double-bind backspace
+                    ok(kr.activeEdit != null && "qw".equals(kr.activeEdit.getText().toString()),
+                            "L1/R1 do not duplicate Y/X bindings in Duo keyboard");
                     press(m, 104); // L2 -> clear all
                     ok(kr.activeEdit != null && kr.activeEdit.getText().toString().isEmpty(),
                             "L2 clears search text in Duo keyboard");
@@ -1022,7 +1021,7 @@ public final class Checks extends Instrumentation {
                         press(m, 20);
                     ok(sysR.position == 12, "Systemen D-pad scrolls smoothly to item 12+");
                     press(m, 97);
-                    // Duo Regression #2: 1 single DPAD_DOWN from last row (Updates) reaches Terug, DPAD_RIGHT clearly highlights Bevestigen!
+                    // Duo Regression #2: 1 single DPAD_DOWN from last row (Updates) reaches sole B Terug button (NO redundant A Bevestigen)!
                     boolean prevPad = m.controls.pad;
                     try {
                         m.controls.pad = true;
@@ -1031,13 +1030,8 @@ public final class Checks extends Instrumentation {
                         int lastIdx = setR.choices.getCount() - 1;
                         setR.moveTo(lastIdx);
                         press(m, 20);
-                        ok(setR.buttonFocus == 0,
-                                "single DPAD_DOWN from last row immediately focuses Terug");
-                        press(m, 22);
-                        ok(setR.buttonFocus == 1 && setR.accept instanceof Schrift.Knop && ((Schrift.Knop) setR.accept).gekozen,
-                                "DPAD_RIGHT unmistakably marks the A Bevestigen button");
-                        press(m, 21);
-                        ok(setR.buttonFocus == 0, "DPAD_LEFT returns clearly to B Terug");
+                        ok(setR.buttonFocus == 0 && setR.actionOrder.size() == 1,
+                                "single DPAD_DOWN from last row immediately focuses sole B Terug button");
                         press(m, 19);
                         ok(setR.buttonFocus == -1 && setR.position == lastIdx,
                                 "single DPAD_UP returns immediately from Terug to last row");
@@ -1330,6 +1324,19 @@ public final class Checks extends Instrumentation {
                 ok(m.gameInfoMgr.photoIndex == 1, "R1 advances Spelgegevens cinema photo to index 1");
                 press(m, 102); // L1 -> photo 0
                 ok(m.gameInfoMgr.photoIndex == 0, "L1 steps Spelgegevens cinema photo back to index 0");
+                // Regression 0.8.0.4: 1-button-1-function in Spelgegevens!
+                // Pressing A on the photo filmstrip MUST NOT duplicate [X] Volledig scherm, and no duplicate fallback quickCards exist!
+                ok(m.gameInfoMgr.quickCards.isEmpty(),
+                        "Spelgegevens without related games adds zero duplicate Volledig scherm / Favoriet / Map quick cards");
+                press(m, 96); // A on photo filmstrip
+                ok(MediaLightbox.active == null,
+                        "A on Spelgegevens photo filmstrip does NOT duplicate [X] Volledig scherm");
+                press(m, m.controls.mediaKeyCode()); // X -> opens fullscreen lightbox cleanly!
+                ok(MediaLightbox.active != null,
+                        "X (mediaKey) is the single controller shortcut that opens MediaLightbox from Spelgegevens");
+                press(m, 97); // B -> closes lightbox
+                ok(MediaLightbox.active == null && m.gameInfoMgr.visible(),
+                        "B closes MediaLightbox cleanly back to Spelgegevens");
                 press(m, 97); // B -> async restore Store!
             });
             awaitUi(() -> infoStoreBox[0].visible(), "B from Spelgegevens returns cleanly to Store page");
@@ -1342,7 +1349,7 @@ public final class Checks extends Instrumentation {
             });
             waitForIdleSync();
         }
-        // Real async layout regression: Store Command Deck single-offer DPAD_LEFT/RIGHT NEVER skips Spelinfo!
+        // Real async layout regression: Store Command Deck single-offer (2 Bento tiles) & multi-offer (3 Bento tiles) D-pad navigation!
         if (m.dual()) {
             Game soloOffer = new Game("Metal Gear Solid 2", "PS2", "BlueRoms");
             soloOffer.link = "https://example.test/mgs2.iso";
@@ -1355,28 +1362,55 @@ public final class Checks extends Instrumentation {
                 Remote[] box = {null};
                 runOnMainSync(() -> {
                     box[0] = (Remote) m.second.getChildAt(0);
-                    press(m, 20); // Hero -> Favoriet (1)
+                    press(m, 20); // Hero -> Spelinfo (1)
                 });
                 waitForIdleSync();
                 ok(box[0].storeSlot == 1 && m.store.alternatives == -1,
-                        "async single-offer Store Command Deck lands on Favoriet (slot 1)");
-                runOnMainSync(() -> press(m, 22)); // Favoriet (1) -> Spelinfo (2)
+                        "async single-offer Store Command Deck lands on Spelinfo (slot 1)");
+                runOnMainSync(() -> press(m, 22)); // Spelinfo (1) -> ROM-map & opties (2)
                 waitForIdleSync();
                 ok(box[0].storeSlot == 2,
-                        "async DPAD_RIGHT from Favoriet stays on Spelinfo (slot 2) after layout/onItemSelected");
-                runOnMainSync(() -> press(m, 22)); // Spelinfo (2) -> Map & opties (3)
+                        "async DPAD_RIGHT moves to ROM-map & opties (slot 2)");
+                runOnMainSync(() -> press(m, 21)); // ROM-map & opties (2) -> Spelinfo (1)
                 waitForIdleSync();
-                ok(box[0].storeSlot == 3, "async DPAD_RIGHT moves to Map & opties (slot 3)");
-                runOnMainSync(() -> press(m, 21)); // Map & opties (3) -> Spelinfo (2)!
+                ok(box[0].storeSlot == 1,
+                        "async DPAD_LEFT from ROM-map & opties returns to Spelinfo (slot 1)");
+                runOnMainSync(() -> press(m, 21)); // Spelinfo (1) -> ROM-map & opties (2) wrap
                 waitForIdleSync();
-                ok(box[0].storeSlot == 2,
-                        "async DPAD_LEFT from Map & opties lands on Spelinfo (slot 2) without skipping");
-                runOnMainSync(() -> press(m, 21)); // Spelinfo (2) -> Favoriet (1)
+                ok(box[0].storeSlot == 2, "async DPAD_LEFT from Spelinfo wraps cleanly to ROM-map & opties (slot 2)");
+            } finally {
+                runOnMainSync(() -> {
+                    if (m.current != null)
+                        m.current.dismiss();
+                });
                 waitForIdleSync();
-                ok(box[0].storeSlot == 1, "async DPAD_LEFT from Spelinfo lands on Favoriet (slot 1)");
-                runOnMainSync(() -> press(m, 21)); // Favoriet (1) -> Map & opties (3) wrap
+            }
+            // Also verify multi-offer Store Command Deck exposes all 3 non-overlapping tiles: Bronnen (1), Spelinfo (2), ROM-map & opties (3)!
+            Game m1 = new Game("Metal Gear Solid 2", "PS2", "BlueRoms");
+            m1.link = "https://example.test/mgs2-a.iso";
+            Game m2 = new Game("Metal Gear Solid 2", "PS2", "Retrostic");
+            m2.link = "https://example.test/mgs2-b.iso";
+            Group multiGroup = Store.singleGroup(m1);
+            multiGroup.choices.add(m2);
+            runOnMainSync(() -> new Store(m, multiGroup).open());
+            awaitUi(() -> m.current != null && m.second != null
+                            && m.second.getChildAt(0) instanceof Remote
+                            && ((Remote) m.second.getChildAt(0)).storeDeck,
+                    "Multi-offer Store Command Deck open");
+            try {
+                Remote[] box = {null};
+                runOnMainSync(() -> {
+                    box[0] = (Remote) m.second.getChildAt(0);
+                    press(m, 20); // Hero -> Bronnen (1)
+                });
                 waitForIdleSync();
-                ok(box[0].storeSlot == 3, "async DPAD_LEFT from Favoriet wraps cleanly to Map & opties (slot 3)");
+                ok(box[0].storeSlot == 1, "multi-offer Store lands on Bronnen (slot 1)");
+                runOnMainSync(() -> press(m, 22)); // -> Spelinfo (2)
+                waitForIdleSync();
+                ok(box[0].storeSlot == 2, "multi-offer Store keeps Spelinfo directly accessible (slot 2)");
+                runOnMainSync(() -> press(m, 22)); // -> ROM-map & opties (3)
+                waitForIdleSync();
+                ok(box[0].storeSlot == 3, "multi-offer Store reaches ROM-map & opties (slot 3)");
             } finally {
                 runOnMainSync(() -> {
                     if (m.current != null)

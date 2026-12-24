@@ -27,8 +27,6 @@ final class Remote extends FrameLayout {
     Motion.ListGlide choicesGlide;
     int lastListHeight;
     TextView header;
-    TextView accept;
-    TextView mediaPill;
     boolean autoFooterFocus;
     BaseAdapter adapter;
     ViewTreeObserver.OnGlobalFocusChangeListener listener;
@@ -50,9 +48,11 @@ final class Remote extends FrameLayout {
     // Bespoke Store Command Deck & Dual-Screen GameInfo state
     boolean storeDeck;
     boolean gameInfoDeck;
-    int storeSlot = 0; // 0 = Hero CTA, 1 = Favoriet, 2 = Bronnen/Spelinfo, 3 = Map & opties
+    int storeSlot = 0; // 0 = Hero CTA, 1..storeBentoCount() = Bento tiles ([Bronnen], Spelinfo, ROM-map & opties)
     int storeBackingRow = -1;
     LinearLayout storeBody;
+    /** Tells how to read on when the text above does not fit. */
+    LinearLayout scrollCue;
     Spelblad.Dek werkblad;
 
     static final class ChoiceHolder {
@@ -205,18 +205,6 @@ final class Remote extends FrameLayout {
                 && m.store.edition == m.currentGame
                 && !"Kies bestand".equals(m.currentTitle) && !"Kies bron".equals(m.currentTitle);
 
-        if (isStore || isGameInfo) {
-            // Foto's with the key that opens them, right in the header
-            mediaPill = new Spelblad.Fotoknop(context, m);
-            mediaPill.setOnClickListener(v -> {
-                if (isGameInfo && m.gameInfoMgr != null)
-                    m.gameInfoMgr.openLightbox();
-                else
-                    MediaLightbox.openForGame(m, m.currentGame);
-            });
-            headerBar.addView(mediaPill, -2, dp(28));
-        }
-
         if (isGameInfo) {
             gameInfoDeck = true;
             header.setText("Winkel   ›   " + Systems.label(m.gameInfoMgr.store.base.system) + "   ›   Spelgegevens");
@@ -225,7 +213,8 @@ final class Remote extends FrameLayout {
             storeDeck = true;
             position = Math.max(0, Math.min(list.getCount() - 1, Math.max(m.option, list.getSelectedItemPosition())));
             storeBackingRow = position;
-            storeSlot = position == 0 && m.store.lastDuoSlot == 2 ? 2 : listRowToStoreSlot(position);
+            int maxSlot = storeBentoCount();
+            storeSlot = Math.min(maxSlot, position == 0 && m.store.lastDuoSlot > 0 ? m.store.lastDuoSlot : listRowToStoreSlot(position));
             // the console stands on the pop-up page above, so this path only tells where you are
             header.setText(m.nav.trail(m.nav.page, true));
             storeBody = new LinearLayout(context);
@@ -529,18 +518,16 @@ final class Remote extends FrameLayout {
             String title = Main.live.currentTitle;
             TextView mid = label(title.startsWith("Zoek") ? "Voer je zoekopdracht in."
                             : "Inloggen bij TorBox".equals(title)
-                            ? "Open TorBox Instellingen of plak je API-sleutel boven."
+                            ? "Open TorBox Instellingen, kopieer je API-sleutel en keer terug."
                             : title.startsWith("TorBox-account gecontroleerd")
                             ? "Je TorBox-account is actief en klaar voor gebruik."
                             : title.startsWith("TorBox-controle")
                             ? "Wat wil je doen?"
                             : title.equals("Welkom bij DuoShop")
-                            ? "Koppel één keer je TorBox-sleutel om direct te downloaden."
-                            : title.equals("Bronnen controleren") || title.equals("BlueRoms")
-                            ? "Je voegt alleen de lijst toe. Een spel download je zelf vanuit de winkel."
+                            ? "Koppel TorBox of start direct met Direct Turbo HTTPS."
                             : title.startsWith("Lokaal") ? "Controleer de map en bestandsnaam boven."
                             : title.contains("toegang")  ? "Controleer de rechten voordat je verdergaat."
-                            : knoppen(d) < 2             ? "Klaar met lezen? Ga dan terug."
+                            : knoppen(d) < 2             ? "Klaar met lezen? Sluit dit dan."
                                                          : "Bevestig of ga terug.",
                     soft, 16);
             mid.setTypeface(body);
@@ -551,38 +538,46 @@ final class Remote extends FrameLayout {
             activeEdit = edit;
             if (edit != null) {
                 if ("Inloggen bij TorBox".equals(title)) {
-                    LinearLayout quick = new LinearLayout(context);
-                    quick.setGravity(Gravity.CENTER);
-                    LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(-1, dp(44));
-                    qlp.bottomMargin = dp(6);
-                    box.addView(quick, qlp);
-                    TextView openTb = button(quick, "TorBox Instellingen  ›", true,
-                            () -> TorBoxSetup.launchInApp(Main.live, TorBoxSetup.SETTINGS_URL));
-                    TextView pasteTb = button(quick, "Sleutel plakken", false, () -> {
-                        try {
-                            android.content.ClipboardManager cm =
-                                    Main.live.getSystemService(android.content.ClipboardManager.class);
-                            android.content.ClipData clip = cm == null ? null : cm.getPrimaryClip();
-                            CharSequence raw = clip == null || clip.getItemCount() == 0
-                                    ? null : clip.getItemAt(0).getText();
-                            if (raw != null && raw.toString().trim().length() >= 12) {
-                                String v = raw.toString().trim();
-                                edit.setText(v);
-                                edit.setSelection(v.length());
-                                Main.live.playSfx(SoundEngine.FAV_ON);
-                                Main.live.toast("API-sleutel geplakt — druk op Koppelen ✓");
-                            } else {
-                                Main.live.toast("Klembord bevat nog geen TorBox API-sleutel.");
-                            }
-                        } catch (Exception ignored) {
-                            Main.live.toast("Klembord kon niet worden gelezen.");
-                        }
-                    });
+                    // three ways to a key, each with its own button; the page above shows the steps
+                    TextView topStatus = d.getWindow().getDecorView().findViewWithTag("tbStatusBadge");
+                    LinearLayout tbWrap = new LinearLayout(context);
+                    tbWrap.setOrientation(LinearLayout.VERTICAL);
+                    tbWrap.setGravity(Gravity.CENTER);
+                    tbWrap.setPadding(dp(4), dp(6), dp(4), dp(4));
+                    LinearLayout row1 = new LinearLayout(context);
+                    row1.setGravity(Gravity.CENTER);
+                    TextView openTb = button(row1, "TorBox Instellingen  ›", true,
+                            () -> TorBoxSetup.openSettingsFrom(Main.live, topStatus));
                     openTb.setTag("quickTb");
+                    TextView pasteTb = button(row1, "Sleutel plakken", false, () -> {
+                        if (!TorBoxSetup.pasteInto(Main.live, edit, topStatus))
+                            return;
+                        // the key is in, so the next step gets the cursor
+                        buttonFocus = actionOrder.size() - 1;
+                        updateKbHighlights();
+                        focus();
+                    });
                     pasteTb.setTag("quick");
-                    quick.setTag("tbQuickRow");
-                }
-                keys(context, box, edit, 0, title.startsWith("Zoek"));
+                    LinearLayout.LayoutParams r1lp = new LinearLayout.LayoutParams(-1, dp(64));
+                    r1lp.bottomMargin = dp(10);
+                    tbWrap.addView(row1, r1lp);
+
+                    LinearLayout row2 = new LinearLayout(context);
+                    row2.setGravity(Gravity.CENTER);
+                    TextView signupTb = button(row2, "Nog geen account? Gratis aanmaken  ›", false,
+                            () -> TorBoxSetup.launchInApp(Main.live, TorBoxSetup.SIGNUP_URL));
+                    signupTb.setTag("quick");
+                    tbWrap.addView(row2, new LinearLayout.LayoutParams(-1, dp(52)));
+
+                    openTb.setTextSize(20);
+                    pasteTb.setTextSize(20);
+                    kbGrid.clear();
+                    kbGrid.add(Arrays.asList(openTb, pasteTb));
+                    kbGrid.add(Collections.singletonList(signupTb));
+                    kbLetterStart = 0;
+                    box.addView(tbWrap, new LinearLayout.LayoutParams(-1, 0, 1));
+                } else
+                    keys(context, box, edit, 0, title.startsWith("Zoek"));
             } else if (Inktdoos.open(m)) {
                 inktdoos = new Inktdoos(context, m, this);
                 LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-1, 0, 1);
@@ -600,17 +595,16 @@ final class Remote extends FrameLayout {
             if (rol != null) {
                 ScrollView scroll = (ScrollView) rol;
                 topScroll = scroll;
-                LinearLayout arrows = new LinearLayout(context);
-                arrows.setGravity(Gravity.CENTER);
-                box.addView(arrows, -1, dp(50));
-                button(arrows, "▲   Lees terug", false, () -> scroll.pageScroll(FOCUS_UP));
-                button(arrows, "▼   Lees verder", false, () -> scroll.pageScroll(FOCUS_DOWN));
-                Runnable syncArrows = () -> arrows.setVisibility(
+                scrollCue = new LinearLayout(context);
+                scrollCue.setGravity(Gravity.CENTER);
+                box.addView(scrollCue, -1, dp(50));
+                scrollCue();
+                Runnable syncCue = () -> scrollCue.setVisibility(
                         scroll.canScrollVertically(-1) || scroll.canScrollVertically(1) ? VISIBLE : GONE);
                 // the upper page gets its size a moment later than this one
-                topScrollLayoutListener = (v, l, t, r, b, ol, ot, or, ob) -> scroll.post(syncArrows);
+                topScrollLayoutListener = (v, l, t, r, b, ol, ot, or, ob) -> scroll.post(syncCue);
                 scroll.addOnLayoutChangeListener(topScrollLayoutListener);
-                scroll.post(syncArrows);
+                scroll.post(syncCue);
             }
         }
         boolean vraag = choices == null && inktdoos == null && !storeDeck && !gameInfoDeck && activeEdit == null;
@@ -621,24 +615,21 @@ final class Remote extends FrameLayout {
             Button b = d.getButton(id);
             if (b != null && b.getVisibility() == VISIBLE) {
                 actionOrder.add(b);
-                TextView v = button(row, ((choices != null || storeDeck || gameInfoDeck) && id == -2 ? "B   " : "") + b.getText().toString(),
-                        id == -1, () -> b.performClick());
+                TextView v = button(row, b.getText().toString(), id == -1, () -> b.performClick());
+                v.setTextSize(vraag ? 20 : 17);
                 buttons.put(b, v);
-                if (choices == null && !storeDeck && !gameInfoDeck && v instanceof Schrift.Knop) {
-                    v.setTextSize(vraag ? 20 : 17);
-                    ((Schrift.Knop) v).metA = true;
-                    if (id == -2)
-                        ((Schrift.Knop) v).toets = "B";
-                    else if (id == -1 && activeEdit != null)
-                        ((Schrift.Knop) v).toets = "START";
-                }
+                voet(b, v);
             }
         }
         if (choices != null || storeDeck || gameInfoDeck) {
-            accept = button(row, gameInfoDeck ? "A   Openen" : "A   Bevestigen", true, this::activate);
             profile();
-            // Skip leading disabled rows cleanly; if every row is disabled (e.g. empty Downloads), focus Terug directly!
-            if (choices != null && adapter != null && !adapter.isEnabled(position)) {
+            // Skip leading disabled rows cleanly; if every row is disabled (e.g. empty Downloads) or empty GameInfo, focus Terug directly!
+            if (gameInfoDeck && Main.live != null && Main.live.gameInfoMgr != null
+                    && Main.live.gameInfoMgr.photos.isEmpty() && Main.live.gameInfoMgr.quickCards.isEmpty()
+                    && !actionOrder.isEmpty()) {
+                buttonFocus = 0;
+                autoFooterFocus = true;
+            } else if (choices != null && adapter != null && !adapter.isEnabled(position)) {
                 int firstEn = findEnabled(position, 1);
                 if (firstEn < 0)
                     firstEn = findEnabled(position - 1, -1);
@@ -653,7 +644,7 @@ final class Remote extends FrameLayout {
         } else if (inktdoos != null) {
             buttonFocus = -1;
         } else if (!actionOrder.isEmpty()) {
-            // If an on-screen controller keyboard is active, start focus right on the keyboard (Q)!
+            // If an on-screen controller keyboard or TorBox action grid is active, start focus right at the first key/button!
             if (activeEdit != null && !kbGrid.isEmpty()) {
                 buttonFocus = -1;
                 boolean isTorBox = Main.live != null && "Inloggen bij TorBox".equals(Main.live.currentTitle);
@@ -680,20 +671,23 @@ final class Remote extends FrameLayout {
     // Store Command Deck (Proportional Fit-All-In-View Game Store UI for Duo)
     // -------------------------------------------------------------------------
 
+    private int storeBentoCount() {
+        Main m = Main.live;
+        return m != null && m.store != null && m.store.alternatives >= 0 ? 3 : 2;
+    }
+
     private int listRowToStoreSlot(int listRow) {
         Main m = Main.live;
         if (m == null || m.store == null || listRow <= 0)
             return 0;
-        if (m.store.alternatives == listRow)
-            return 2;
-        if (m.store.favIndex == listRow)
-            return 1;
         if (m.store.infoIndex == listRow)
-            return 2;
-        int total = m.store.labels.size();
-        if (listRow == (m.store.infoIndex > 0 ? m.store.infoIndex : total) - 1)
+            return storeBentoCount() - 1;
+        if (m.store.alternatives >= 0) {
+            if (m.store.alternatives == listRow)
+                return 1;
             return 3;
-        return 1;
+        }
+        return 2;
     }
 
     private int storeSlotToListRow(int slot) {
@@ -701,17 +695,22 @@ final class Remote extends FrameLayout {
         if (m == null || m.store == null || slot <= 0)
             return 0;
         int total = Math.max(1, m.store.labels.size());
-        if (slot == 1)
-            return m.store.favIndex >= 0 ? m.store.favIndex : Math.min(1, total - 1);
+        if (slot == storeBentoCount() - 1)
+            return Math.max(0, m.store.infoIndex);
+        if (m.store.alternatives >= 0) {
+            if (slot == 1)
+                return m.store.alternatives;
+            if (slot == 3)
+                return total - 1;
+            return 0;
+        }
         if (slot == 2)
-            return m.store.alternatives >= 0 ? m.store.alternatives : 0;
-        if (slot == 3)
-            return m.store.infoIndex > 0 ? m.store.infoIndex - 1 : total - 1;
+            return total - 1;
         return 0;
     }
 
     private void syncStoreSelection(int slot) {
-        storeSlot = Math.max(0, Math.min(3, slot));
+        storeSlot = Math.max(0, Math.min(storeBentoCount(), slot));
         buttonFocus = -1;
         int rowIdx = storeSlotToListRow(storeSlot);
         storeBackingRow = rowIdx;
@@ -737,6 +736,7 @@ final class Remote extends FrameLayout {
             return;
         Store st = m.store;
         Spelblad.duw(slot);
+        boolean multi = st.alternatives >= 0;
         if (slot == 0) {
             long tok = m.sound != null ? m.sound.lastPlayToken() : 0L;
             ListView list = dialog.getListView();
@@ -746,17 +746,20 @@ final class Remote extends FrameLayout {
                 st.primary();
             if (m.sound != null && m.sound.lastPlayToken() == tok)
                 m.playSfx(SoundEngine.SELECT);
-        } else if (slot == 1) {
-            st.toggleFavorite();
-        } else if (slot == 2) {
+        } else if (multi) {
             m.playSfx(SoundEngine.OPEN);
-            if (st.offers.size() > 1)
+            if (slot == 1)
                 st.versions();
-            else
+            else if (slot == 2)
                 st.infoDetails();
-        } else if (slot == 3) {
+            else if (slot == 3)
+                st.info();
+        } else {
             m.playSfx(SoundEngine.OPEN);
-            st.info();
+            if (slot == 1)
+                st.infoDetails();
+            else if (slot == 2)
+                st.info();
         }
     }
 
@@ -764,16 +767,17 @@ final class Remote extends FrameLayout {
         Main m = Main.live;
         if (!storeDeck || storeBody == null || m == null || m.store == null || m.currentGame == null)
             return;
+        storeSlot = Math.min(storeSlot, storeBentoCount());
         if (werkblad == null) {
             werkblad = new Spelblad.Dek(getContext(), m, slot -> {
+                if (!valid())
+                    return;
                 syncStoreSelection(slot);
                 activateStoreSlot(slot);
             });
             storeBody.addView(werkblad, new LinearLayout.LayoutParams(-1, 0, 1));
         }
         werkblad.zet(storeSlot, buttonFocus < 0);
-        if (mediaPill instanceof Spelblad.Fotoknop)
-            ((Spelblad.Fotoknop) mediaPill).bij();
     }
 
     // -------------------------------------------------------------------------
@@ -781,17 +785,8 @@ final class Remote extends FrameLayout {
     // Confirmations, Info/Release Notes & Inputs — ZERO leaked Presentation focus!)
     // -------------------------------------------------------------------------
 
-    private boolean canAccept() {
-        if (accept == null || accept.getVisibility() != VISIBLE)
-            return false;
-        if (storeDeck || gameInfoDeck)
-            return true;
-        return choices != null && adapter != null && position >= 0 && position < adapter.getCount()
-                && adapter.isEnabled(position);
-    }
-
     private int footerCount() {
-        return actionOrder.size() + (canAccept() ? 1 : 0);
+        return actionOrder.size();
     }
 
     void triggerFooter() {
@@ -809,13 +804,6 @@ final class Remote extends FrameLayout {
 
     private void triggerFocusedFooter() {
         Main m = Main.live;
-        if (buttonFocus == actionOrder.size() && canAccept()) {
-            long tok = m != null && m.sound != null ? m.sound.lastPlayToken() : 0L;
-            activate();
-            if (m != null && m.sound != null && m.sound.lastPlayToken() == tok)
-                m.playSfx(SoundEngine.SELECT);
-            return;
-        }
         if (buttonFocus >= 0 && buttonFocus < actionOrder.size()) {
             Button target = actionOrder.get(buttonFocus);
             if (m != null)
@@ -857,19 +845,18 @@ final class Remote extends FrameLayout {
                 return true;
             }
         }
-        // Controller-first tactile keyboard handling (2D D-pad + Y/L1 backspace + X/R1 space + L2 clear + Start submit; B ALWAYS exits!)
+        // Controller-first tactile keyboard handling (strictly 1-button-1-function: Y=Wis, X=Spatie, L2=Leeg, Start=Submit, B=Terug!)
         if (choices == null && !storeDeck && activeEdit != null && !kbGrid.isEmpty()) {
+            boolean isTorBoxDeck = m != null && "Inloggen bij TorBox".equals(m.currentTitle);
             boolean isKbDpad = k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN
                     || k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT;
             boolean isKbConfirm = k == KeyEvent.KEYCODE_BUTTON_A || k == KeyEvent.KEYCODE_DPAD_CENTER
                     || (k == KeyEvent.KEYCODE_ENTER && buttonFocus >= 0);
             boolean isKbSubmit = k == KeyEvent.KEYCODE_BUTTON_START
                     || (k == KeyEvent.KEYCODE_ENTER && buttonFocus < 0);
-            boolean isKbBacksp = k == KeyEvent.KEYCODE_BUTTON_L1
-                    || (m != null && m.controls.isFavKey(k));
-            boolean isKbSpace = k == KeyEvent.KEYCODE_BUTTON_R1
-                    || (m != null && m.controls.isMediaKey(k));
-            boolean isKbClear = k == KeyEvent.KEYCODE_BUTTON_L2;
+            boolean isKbBacksp = !isTorBoxDeck && m != null && m.controls.isFavKey(k);
+            boolean isKbSpace = !isTorBoxDeck && m != null && m.controls.isMediaKey(k);
+            boolean isKbClear = !isTorBoxDeck && k == KeyEvent.KEYCODE_BUTTON_L2;
             if (!isKbDpad && !isKbConfirm && !isKbSubmit && !isKbBacksp && !isKbSpace && !isKbClear)
                 return false;
             if (e.getAction() != KeyEvent.ACTION_DOWN)
@@ -1049,6 +1036,7 @@ final class Remote extends FrameLayout {
             return true;
         }
         if (storeDeck) {
+            int maxBento = storeBentoCount();
             if (isConfirm) {
                 if (buttonFocus >= 0)
                     triggerFocusedFooter();
@@ -1063,14 +1051,14 @@ final class Remote extends FrameLayout {
                     m.playSfx(SoundEngine.MOVE);
                     syncStoreSelection(1);
                 } else {
-                    focusButton(storeSlot == 3 && canAccept() ? actionOrder.size() : 0);
+                    focusButton(0);
                 }
                 return true;
             }
             if (k == KeyEvent.KEYCODE_DPAD_UP) {
                 if (buttonFocus >= 0) {
                     m.playSfx(SoundEngine.MOVE);
-                    syncStoreSelection(storeSlot == 0 ? 1 : storeSlot);
+                    syncStoreSelection(storeSlot == 0 ? 1 : Math.min(maxBento, storeSlot));
                 } else if (storeSlot > 0) {
                     m.playSfx(SoundEngine.MOVE);
                     syncStoreSelection(0);
@@ -1081,8 +1069,8 @@ final class Remote extends FrameLayout {
                 int delta = k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1;
                 if (buttonFocus >= 0 && footerCount() > 0) {
                     focusButton(Math.floorMod(buttonFocus + delta, footerCount()));
-                } else if (storeSlot >= 1 && storeSlot <= 3) {
-                    int next = 1 + Math.floorMod((storeSlot - 1) + delta, 3);
+                } else if (storeSlot >= 1 && storeSlot <= maxBento) {
+                    int next = 1 + Math.floorMod((storeSlot - 1) + delta, maxBento);
                     m.playSfx(SoundEngine.MOVE);
                     syncStoreSelection(next);
                 }
@@ -1419,7 +1407,7 @@ final class Remote extends FrameLayout {
         CharSequence raw = activeEdit.getText();
         String s = raw == null ? "" : raw.toString();
         if (s.isEmpty()) {
-            kbPreview.setText(kbSearch ? "Typ met D-pad en A, of tik…" : "Voer tekst in…");
+            kbPreview.setText(!kbSearch ? "Voer tekst in…" : Main.live != null && Main.live.controls.pad ? "Typ met D-pad en A, of tik…" : "Tik de letters aan…");
             kbPreview.setTextColor(soft);
         } else {
             boolean secret = !kbSearch && (activeEdit.getInputType()
@@ -1598,6 +1586,7 @@ final class Remote extends FrameLayout {
         kbPreview.setEllipsize(TextUtils.TruncateAt.START);
         bar.addView(kbPreview, new LinearLayout.LayoutParams(0, -1, 1));
 
+        boolean pad = Main.live != null && Main.live.controls.pad;
         String favLbl = Main.live != null ? Main.live.controls.favLabel() : "Y";
         String spLbl = Main.live != null ? Main.live.controls.mediaLabel() : "X";
 
@@ -1617,16 +1606,6 @@ final class Remote extends FrameLayout {
         edit.addTextChangedListener(kbWatcher);
         updateKbPreview();
 
-        View tbQuickRow = box.findViewWithTag("tbQuickRow");
-        if (tbQuickRow instanceof LinearLayout) {
-            LinearLayout qr = (LinearLayout) tbQuickRow;
-            List<TextView> qRow = new ArrayList<>(qr.getChildCount());
-            for (int qi = 0; qi < qr.getChildCount(); qi++)
-                if (qr.getChildAt(qi) instanceof TextView)
-                    qRow.add((TextView) qr.getChildAt(qi));
-            if (!qRow.isEmpty())
-                kbGrid.add(qRow);
-        }
         String[] letters = mode == 2
                 ? new String[] {"1234567890", ":/-_.~?@#%", "!$&+*=;(),'", "[]{}|^\\<>\"", "⇧␣⚭⌫×"}
                 : new String[] {"1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM", search ? "⌫␣×" : "⇧␣⚭⌫×"};
@@ -1686,17 +1665,14 @@ final class Remote extends FrameLayout {
                 key.setLayoutParams(spec);
                 key.setTextSize(isSpecial ? 16 : 22);
                 if (key instanceof Schrift.Knop) {
-                    // both keys that do the same are shown on the key itself
-                    Schrift.Knop kn = (Schrift.Knop) key;
-                    kn.toets = k.equals("⌫") ? favLbl : k.equals("␣") ? spLbl : k.equals("×") ? "L2" : "";
-                    kn.ook = k.equals("⌫") ? "L1" : k.equals("␣") ? "R1" : "";
+                    // the one key on the controller that does the same
+                    ((Schrift.Knop) key).toets = !pad ? "" : k.equals("⌫") ? favLbl : k.equals("␣") ? spLbl : k.equals("×") ? "L2" : "";
                 }
                 styleKeycap(key, false, false, isSpecial);
                 rowKeys.add(key);
             }
         }
-        // the page of TorBox already has a paste key of its own, above the keys
-        if (!search && tbQuickRow == null) {
+        if (!search) {
             final int pasteRowIdx = kbGrid.size();
             LinearLayout row = new LinearLayout(context);
             row.setTag("keys");
@@ -1743,21 +1719,42 @@ final class Remote extends FrameLayout {
         }
     }
 
+    /** Words and key of a button of the window on its mirror down here. Keys only show with a controller. */
+    private void voet(Button b, TextView v) {
+        Main m = Main.live;
+        boolean pad = m != null && m.controls.pad;
+        String tekst = b.getText().toString();
+        boolean terug = b == dialog.getButton(-2) && ("Terug".equals(tekst) || "Annuleren".equals(tekst));
+        v.setText((terug ? pad ? "B   " : "‹   " : "") + tekst);
+        if (v instanceof Schrift.Knop) {
+            Schrift.Knop k = (Schrift.Knop) v;
+            k.metA = pad;
+            k.toets = pad && b == dialog.getButton(-1) && activeEdit != null && !kbGrid.isEmpty()
+                    && !"Inloggen bij TorBox".equals(m.currentTitle) ? "START" : "";
+        }
+    }
+    /** A long text above: the D-pad reads on, without a controller two buttons do. */
+    private void scrollCue() {
+        if (scrollCue == null)
+            return;
+        scrollCue.removeAllViews();
+        if (Main.live != null && Main.live.controls.pad) {
+            TextView tip = label("↕   Lees verder met de D-pad", soft, 15);
+            tip.setTypeface(bold);
+            scrollCue.addView(tip, -2, -2);
+        } else {
+            button(scrollCue, "▲   Lees terug", false, () -> topScroll.pageScroll(FOCUS_UP));
+            button(scrollCue, "▼   Lees verder", false, () -> topScroll.pageScroll(FOCUS_DOWN));
+        }
+    }
+
     void profile() {
         if (!leeft())
             return;
-        Main m = Main.live;
-        boolean pad = m.controls.pad;
-        if (mediaPill != null)
-            mediaPill.setText(m.controls.mediaLabel() + "  Foto's");
         if (activeEdit != null && kbBox != null)
             keys(getContext(), kbBox, activeEdit, kbMode, kbSearch);
-        if (accept != null) {
-            accept.setVisibility(pad ? VISIBLE : GONE);
-            Button back = dialog.getButton(-2);
-            if (buttons.containsKey(back))
-                buttons.get(back).setText((pad ? "B   " : "‹   ") + back.getText());
-        }
+        buttons.forEach(this::voet);
+        scrollCue();
         if (buttonFocus >= footerCount())
             buttonFocus = footerCount() - 1;
         focus();
@@ -1791,15 +1788,6 @@ final class Remote extends FrameLayout {
             boolean focused = buttonFocus == i;
             styleFooterButton(v, yes, focused, false);
         }
-        if (accept != null && accept.getVisibility() == VISIBLE) {
-            boolean enabled = canAccept();
-            boolean acceptFocused = enabled && buttonFocus == actionOrder.size();
-            if (accept instanceof Schrift.Knop && ((Schrift.Knop) accept).zonderA != (buttonFocus >= 0 && !acceptFocused)) {
-                ((Schrift.Knop) accept).zonderA ^= true;
-                accept.invalidate();
-            }
-            styleFooterButton(accept, true, acceptFocused, !enabled);
-        }
         if (storeDeck)
             rebuildStoreDeck();
         if (gameInfoDeck && Main.live != null && Main.live.gameInfoMgr != null)
@@ -1824,9 +1812,7 @@ final class Remote extends FrameLayout {
             return;
         if (gameInfoDeck && Main.live != null && Main.live.gameInfoMgr != null) {
             GameInfo gi = Main.live.gameInfoMgr;
-            if (gi.focusZone == 0 && !gi.photos.isEmpty())
-                gi.openLightbox();
-            else if (gi.focusZone == 1 && gi.cardIndex >= 0 && gi.cardIndex < gi.quickCards.size())
+            if (gi.focusZone == 1 && gi.cardIndex >= 0 && gi.cardIndex < gi.quickCards.size())
                 gi.quickCards.get(gi.cardIndex).action.run();
             return;
         }

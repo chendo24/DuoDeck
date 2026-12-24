@@ -212,12 +212,6 @@ final class ContextCard extends View {
             hint = "NTSC (USA) draait op 60Hz; Europa (PAL) heeft vaker Nederlandse of Europese talen.";
         } else if (title.equals("Knoppenindeling")) {
             hint = "Past knop-hints (Y/X) en sneltoetsen dynamisch aan je controller aan.";
-        } else if (title.equals("BlueRoms & catalogus")) {
-            String[] tips = {"Haal direct de nieuwste spellen op van BlueRoms.",
-                    "Laad de volgende pagina spellen van BlueRoms.",
-                    "No-Intro en Redump vullen extra consoles aan."};
-            if (n < tips.length)
-                hint = tips[n];
         } else if (code != null) {
             glyph = "sys:" + code;
             hint = Systems.policy(m.prefs, code);
@@ -232,8 +226,8 @@ final class ContextCard extends View {
                              : "Verwijdert je optionele GitHub-token van dit toestel.";
         } else if (title.equals("Geluid en muziek"))
             hint = "UI-geluiden en achtergrondmuziek voor DuoShop.";
-        else if (title.equals("TorBox koppelen") || title.equals("Inloggen bij TorBox"))
-            detail = "Eén keer koppelen is genoeg. Je sleutel blijft op dit toestel.";
+        else if (title.equals("Inloggen bij TorBox"))
+            detail = "Open je TorBox-instellingen en kopieer je sleutel; DuoShop vult hem vanzelf in. Hij blijft op dit toestel.";
         else if (title.startsWith("ZIP   ·")) {
             String system = title.substring("ZIP   ·   ".length());
             glyph = "sys:" + system;
@@ -272,13 +266,15 @@ final class ContextCard extends View {
         } else if (title.equals("Opslag en uitpakken")) {
             hint = n == 0    ? "Een eigen systeemmap heeft altijd voorrang."
                     : n == 2 ? "Na uitpakken ruimt DuoShop de tijdelijke ZIP op."
-                    : n == 3 ? "Opslag op het toestel of een SD-kaart." : "";
+                    : n == 4 ? "Sleutels en wachtwoorden gaan nooit mee." : "";
         } else if (title.startsWith("TorBox   ·")) {
-            String[] tips = {"Controleer direct je verbinding, abonnement en geldigheid.",
-                    "Toon of verberg je eigen TorBox-bibliotheek in de winkel.",
-                    "Laad de volgende honderd resultaten per soort.", "Je online bestanden blijven staan."};
-            if (n < tips.length)
-                detail = tips[n];
+            hint = action.startsWith("Account controleren")
+                    ? "Controleer direct je verbinding, abonnement en geldigheid."
+                    : action.startsWith("Account loskoppelen")
+                            ? "Je online bestanden in TorBox blijven gewoon staan."
+                    : action.startsWith("Meer ")
+                            ? "Laad de volgende 100 TorBox-bestanden per type."
+                            : "Toon of verberg je eigen TorBox-bibliotheek in de winkel.";
         }
         if (heading.isEmpty())
             heading = Nav.label(title);
@@ -347,7 +343,6 @@ final class ContextCard extends View {
                     : k.startsWith("Platform in") ? "De console komt terug in de winkel en in je lijst met systemen."
                     : k.startsWith("Eigen ROM-map") ? "Een eigen map krijgt voorrang op de hoofdmap."
                     : k.startsWith("ZIP") ? "Uitpakken laat alleen de spelbestanden over. Bewaren houdt de ZIP heel, handig voor arcade."
-                    : k.startsWith("Zichtbare") ? "Hier staan alle consoles, ook de verborgen."
                     : k.startsWith("Formaten") ? "Welke bestanden DuoShop herkent en in welke map ze komen."
                     : k.startsWith("Eigen map los") ? "De console gebruikt daarna weer je hoofdmap." : "";
         switch (t) {
@@ -416,10 +411,7 @@ final class ContextCard extends View {
                         : k.startsWith("Eigen systeem") ? "Voor een console die er nog niet bij staat."
                         : k.startsWith("Hoe werken") ? "Welke mapnamen DuoShop herkent en wat je dan ziet." : "";
             case "Bladeren":
-                return k.startsWith("Alle spellen") ? "Alles uit je bronnen bij elkaar." : k.startsWith("Weergave") ? "Tegels tonen de hoezen groot. In een lijst zie je meer spellen tegelijk."
-                        : k.startsWith("Favorieten") ? "Alleen de spellen met een hartje." : k.startsWith("Blader") ? "Handig als je al weet waarop je wilt spelen."
-                        : k.startsWith("Zichtbare") ? "Welke consoles je in de winkel ziet." : k.startsWith("Meer spellen") ? "Staat je spel er niet bij? Misschien staat het op de volgende bladzijde."
-                        : k.startsWith("Met bestand") || k.startsWith("Alleen") ? regel : "";
+                return k.startsWith("Alle spellen") ? "Alles uit je bronnen bij elkaar." : "";
             case "Genre":
                 return k.startsWith("Alle") ? "Laat elk genre zien." : "Laat alleen spellen uit dit genre zien.";
             case "Ga naar letter":
