@@ -38,6 +38,8 @@ final class BiebBlad {
     final List<Slip> feiten = new ArrayList<>(), onder = new ArrayList<>();
     List<String> fotos = Collections.emptyList();
     Slip voet;
+    /** On a tall page the foot stands among the facts: first, or after them. */
+    boolean voetAchter;
     Midden midden;
     float middenHoog;
     /** How far the binding runs on below this page. */
@@ -102,7 +104,7 @@ final class BiebBlad {
         float fx = x, stop = eind - middenHoog;
         boolean los = false;
         if (hoog && voet != null)
-            feiten.add(0, voet);
+            feiten.add(voetAchter ? feiten.size() : 0, voet);
         for (Slip s : feiten) {
             float b = Math.min(breedte, Papier.etiketBreed(s.prent, s.tekst, fh));
             if (fx > x && fx + b > x + breedte + 3) {

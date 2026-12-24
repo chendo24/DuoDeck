@@ -27,6 +27,9 @@ final class BiebBaan {
         float ruimte = lat.top - r.top;
         int keer = Math.max(1, (int) Math.floor(ruimte / (16 * px) + .06f));
         float maat = 16 * px * keer;
+        if (maat > ruimte * 1.07f)
+            // coarse paper on a large screen: finer dots, rather than a runner without a head
+            maat = 16 * Math.max(1, (int) (ruimte * Papier.schaal(c) / 16)) / Papier.schaal(c);
         // the finish flag stands on the last centimetre
         float vlag = lat.right - maat * .42f;
         Bitmap b = Papier.prent("vlag", donker ? Papier.strookTekst : Papier.inkt, Papier.accent, donker ? Papier.strook : Papier.kaart);

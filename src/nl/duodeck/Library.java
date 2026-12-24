@@ -5,7 +5,6 @@ import static nl.duodeck.Scene.*;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.*;
-import android.text.TextUtils;
 import android.util.AtomicFile;
 import android.view.*;
 import android.widget.*;
@@ -1140,6 +1139,9 @@ final class Library {
     }
 
     View buildRowView(Context ctx, int i, boolean hot, boolean duo) {
+        // a list that is still gliding may ask for a row that has just gone
+        if (i < 0 || i >= rows.size())
+            return new BiebRij(ctx, 40, duo, false, "");
         Row row = rows.get(i);
         BiebRij v;
         if (row.child) {
@@ -1457,8 +1459,11 @@ final class Library {
             Media.load(m, g);
         blad.leeg(g, it.title);
         BlueRoms.Details bd = g != null && g.blue != null ? g.blue.details : null;
-        blad.feit("sys:" + it.rom.system, Systems.label(it.rom.system), BiebBlad.KAART);
-        String ext = !it.rom.isFolder && it.rom.name.contains(".") ? Systems.ext(it.rom.name).toUpperCase(Locale.ROOT) : "";
+        // a low page has room for one line of facts; the file name below ends in the extension anyway
+        boolean krap = !boven && podium != null && podium.krap();
+        blad.feit("sys:" + it.rom.system, krap ? shortCode(it.rom.system) : Systems.label(it.rom.system), BiebBlad.KAART);
+        blad.voetAchter = true;
+        String ext = krap ? "" : !it.rom.isFolder && it.rom.name.contains(".") ? Systems.ext(it.rom.name).toUpperCase(Locale.ROOT) : "";
         String groot = maat(it.rom.size);
         blad.feit(null, groot + (ext.isEmpty() || ext.length() > 4 ? "" : groot.isEmpty() ? ext : " · " + ext), BiebBlad.KAART);
         String datum = bd != null && !bd.date.isEmpty() ? bd.date : g != null && g.blue != null && g.blue.date != null ? g.blue.date : "";
@@ -1473,7 +1478,8 @@ final class Library {
             blad.onder.add(new BiebBlad.Slip("pad", "Speelt in " + emulator(bd.emulator), BiebBlad.KAART));
         else if (boven && expandedId == null)
             blad.onder.add(new BiebBlad.Slip("info", "Opties: winkelpagina, map of wissen", BiebBlad.STIL));
-        blad.voet = new BiebBlad.Slip("check", "In je ROM-map", BiebBlad.GOED);
+        blad.voet = enriching && (g == null || g.picture == null || g.picture.isEmpty()) ? new BiebBlad.Slip("search", "Poster ophalen…", BiebBlad.GOUD)
+                : new BiebBlad.Slip("check", "In je ROM-map", BiebBlad.GOED);
     }
 
     /** Only the name; the source sometimes gives a whole sentence. */
@@ -1618,6 +1624,9 @@ final class Library {
             }
         }
         int rij = (int) Math.ceil(n / (double) kol);
+        float kort = 0;
+        for (String code : availableSystems)
+            kort = Math.max(kort, Papier.etiketBreed(null, shortCode(code), 17));
         float cw = in.width() / kol, ch = in.height() / rij, maat = Math.max(18, Math.min(best, 92)), dik = px * (maat > 60 ? 5 : 4);
         for (int i = 0; i < n; i++) {
             String code = availableSystems.get(i);
@@ -1642,12 +1651,15 @@ final class Library {
                 c.drawRect(bx + px * .75f, voet - bh * .74f, bx + dik - px * .75f, voet - bh * .74f + px * 1.5f, fill(Papier.op(rug)));
             }
             String tekst = shortCode(code) + " · " + aantal;
-            if (Papier.etiketBreed(null, tekst, 17) > cw - 3)
+            if (kort > cw - 3 || Papier.etiketBreed(null, tekst, 17) > cw - 3)
                 tekst = shortCode(code);
             float b = Math.min(cw - 4, Papier.etiketBreed(null, tekst, 17));
             if (i % kol == 0)
                 Papier.liniaal(c, r.left + px * 3, voet, r.right - px * 3, px * 4);
-            Papier.etiket(c, null, tekst, x + (cw - b) / 2, voet + 12, 17, Papier.kaart, Papier.inkt, b);
+            if (kort > cw - 3)
+                text(c, tekst, x + cw / 2, voet + 14, 11, cw, Papier.inkt, bold, true);
+            else
+                Papier.etiket(c, null, tekst, x + (cw - b) / 2, voet + 12, 17, Papier.kaart, Papier.inkt, b);
         }
     }
     /** The first games in the chosen order, each with the thing they are sorted by. */

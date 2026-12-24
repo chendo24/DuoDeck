@@ -6,7 +6,6 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.*;
 import android.os.SystemClock;
-import android.text.TextUtils;
 import android.view.*;
 import android.widget.*;
 import java.util.*;
@@ -601,7 +600,7 @@ final class Downloads {
                 return rows.size();
             }
             public Row getItem(int i) {
-                return rows.get(i);
+                return i >= 0 && i < rows.size() ? rows.get(i) : null;
             }
             public long getItemId(int i) {
                 return i;
@@ -1196,7 +1195,7 @@ final class Downloads {
         BackgroundRunner.Active bg = e.active ? BackgroundRunner.active : null;
         blad.leeg(g, e.title);
         if (!e.system.isEmpty())
-            blad.feit("sys:" + e.system, Systems.label(e.system), BiebBlad.KAART);
+            blad.feit("sys:" + e.system, podium != null && podium.krap() ? shortCode(e.system) : Systems.label(e.system), BiebBlad.KAART);
         blad.feit(null, e.methodBadge.isEmpty() ? "" : e.methodBadge, BiebBlad.KAART);
         String bron = bg != null && !bg.sourceUsed.isEmpty() ? bg.sourceUsed
                 : g != null && g.source != null && !"Downloads".equals(g.source) ? g.source : "";
@@ -1247,9 +1246,15 @@ final class Downloads {
         }
         if (!p.isEmpty())
             text(c, p, r.left, cy, groot, pb + 4, Papier.inkt, display, false);
-        if (b.snel.isEmpty())
-            BiebRij.regels(c, b.groot, x, cy, r.right - x, maat, 2, Papier.inkt, fout ? body : bold);
-        else {
+        if (b.snel.isEmpty()) {
+            // the reason of a failure has to be readable to its end
+            float ruim = (r.right - x) * 1.8f;
+            if (fout && kaart)
+                maat = Math.max(13, Math.min(maat, (r.height() - 6) / 2.7f));
+            while (fout && maat > 13 && BiebRij.breed(b.groot, maat, body) > ruim) maat -= .5f;
+            boolean lang = fout && BiebRij.breed(b.groot, maat, body) > ruim;
+            BiebRij.regels(c, b.groot, x, cy, r.right - x, maat, lang ? 3 : 2, Papier.inkt, fout ? body : bold);
+        } else {
             text(c, b.groot, x, cy - maat * .56f, maat, r.right - x, Papier.inkt, bold, false);
             text(c, b.snel, x, cy + maat * .62f, maat, r.right - x, Papier.inkt2, body, false);
         }
