@@ -27,7 +27,8 @@ final class Podium extends View {
     private boolean bedekt() {
         if (m.current == null || !m.current.isShowing())
             return false;
-        Catalog.Game open = m.currentGame != null ? m.currentGame
+        SoloPage blad = SoloPage.get(m.current);
+        Catalog.Game open = blad != null && blad.summary != null ? blad.summary.game() : m.currentGame != null ? m.currentGame
                 : m.gameInfoMgr != null && m.gameInfoMgr.visible() ? m.gameInfoMgr.game() : null;
         return open != null && (m.game() == null || !Media.key(open).equals(Media.key(m.game())));
     }
