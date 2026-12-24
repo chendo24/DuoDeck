@@ -23,6 +23,8 @@ final class BiebRij extends View {
     private boolean hot, was;
     private float downX, downY, vorigX;
     private boolean sleept;
+    /** True while a finger rests on a row that handles its own taps. */
+    static boolean vinger;
     Tekenaar tekenaar;
     Tik tik;
     /** Runs when this row becomes the chosen one. */
@@ -59,6 +61,12 @@ final class BiebRij extends View {
         }
     }
     @Override
+    protected void onDetachedFromWindow() {
+        if (tik != null)
+            vinger = false;
+        super.onDetachedFromWindow();
+    }
+    @Override
     protected void drawableStateChanged() {
         super.drawableStateChanged();
         boolean nu = hot();
@@ -89,6 +97,7 @@ final class BiebRij extends View {
         if (tik == null)
             return super.onTouchEvent(e);
         float x = e.getX() / eenheid, y = e.getY() / eenheid;
+        vinger = e.getActionMasked() != MotionEvent.ACTION_UP && e.getActionMasked() != MotionEvent.ACTION_CANCEL;
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 downX = vorigX = x;

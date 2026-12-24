@@ -523,15 +523,23 @@ final class Library {
                     if (res.game != null) {
                         Game matched = res.game;
                         saveMetaEntry(app, k, serializeMeta(matched));
-                        m.ui.post(() -> {
-                            if (Main.live != m || m.libraryMgr != this || gen != scanGen)
-                                return;
-                            it.resolved = matched;
-                            it.title = Scene.displayTitle(matched);
-                            it.sourceLabel = matched.source == null ? "" : matched.source;
-                            if (!matched.picture.isEmpty())
-                                Media.load(m, matched);
-                            rebuildRows();
+                        m.ui.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (Main.live != m || m.libraryMgr != Library.this || gen != scanGen)
+                                    return;
+                                if (BiebRij.vinger) {
+                                    // new rows under a finger would swallow the tap
+                                    m.ui.postDelayed(this, 120);
+                                    return;
+                                }
+                                it.resolved = matched;
+                                it.title = Scene.displayTitle(matched);
+                                it.sourceLabel = matched.source == null ? "" : matched.source;
+                                if (!matched.picture.isEmpty())
+                                    Media.load(m, matched);
+                                rebuildRows();
+                            }
                         });
                     } else if (res.confirmedMiss) {
                         JSONObject miss = new JSONObject();
@@ -1308,6 +1316,9 @@ final class Library {
         rebuildRows();
         syncSelection(0);
     }
+    /** How far the tabs were pushed aside, and at which console that was. */
+    private String tabsBij;
+    private float tabsOp;
     /** Folder tabs, one for every console that has games. */
     private BiebRij tabrij(Context ctx, Row row, boolean hot, boolean duo) {
         List<String> ring = new ArrayList<>();
@@ -1335,8 +1346,11 @@ final class Library {
             int nu = Math.max(0, ring.indexOf(actief));
             if (!gezet[0]) {
                 gezet[0] = true;
-                v.schuif = Math.max(0, Math.min(v.bereik, (begin[nu] + begin[nu + 1] - ruim) / 2));
+                // the same strip drawn anew stays where the owner pushed it
+                v.schuif = Math.max(0, Math.min(v.bereik, actief.equals(tabsBij) ? tabsOp : (begin[nu] + begin[nu + 1] - ruim) / 2));
             }
+            tabsBij = actief;
+            tabsOp = v.schuif;
             RectF map = new RectF(px, lijn - px, w - px * 2, h - 3);
             int vel = aan ? Papier.strook : Papier.kaart, tekst = Papier.rijTekst(aan), lijnkleur = aan ? Papier.accent : Papier.rand;
             Papier.kaart(c, map, 6, vel, lijnkleur, 1);
