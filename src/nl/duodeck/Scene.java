@@ -518,7 +518,8 @@ final class Scene {
         String sz = g.bytes > 0 ? Main.size(g.bytes).replaceFirst("^[\\s·]+", "") : "";
         String sys = !available && g.guide && m.browser.here() ? "Titellijst" : "";
         float subY = kop + naam.getHeight() + px + bijH / 2, maat = Math.min(16, h * .26f), ix = textX;
-        if (Papier.console(c, g.system, textX + maat * .62f, subY, maat * 1.24f))
+        // below a name of two lines the picture stays inside its own line, clear of the edge of the card
+        if (Papier.console(c, g.system, textX + maat * .62f, subY, naam.getLineCount() > 1 ? Math.min(bijH, maat * 1.24f) : maat * 1.24f))
             ix += maat * 1.6f;
         // the size is what you choose by: the name of the console gets shorter first
         TextPaint t = new TextPaint(1);

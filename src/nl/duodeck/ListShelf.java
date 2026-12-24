@@ -165,6 +165,7 @@ final class ListShelf extends ListView {
             }
             redraw();
             bound = true;
+            haalIn();
             return;
         }
         if (wasDetached || !(identical || sameOrigin) || !sameScale)
@@ -219,9 +220,20 @@ final class ListShelf extends ListView {
             }
         }
         bound = true;
+        haalIn();
     }
 
+    /** A choice made in a window: the list follows as soon as that window is gone. */
+    private boolean tegoed;
+    private void haalIn() {
+        if (!tegoed || !valid(m.index))
+            return;
+        tegoed = false;
+        if (getChildCount() == 0 || m.index <= getFirstVisiblePosition() && m.index > 0 || m.index >= getLastVisiblePosition())
+            setSelectionFromTop(m.index, Math.max(0, (getHeight() - cellHeight) / 3));
+    }
     void reveal(int pos) {
+        tegoed = m.current != null && m.current.isShowing();
         if (!valid(pos) || scrolling)
             return;
         int lookahead = Math.max(cellHeight / 2, Math.round(20 * host.getResources().getDisplayMetrics().density));

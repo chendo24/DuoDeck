@@ -360,15 +360,12 @@ final class Platforms {
         boolean shown = m.platformVisible(code);
         boolean on = enabled(m.prefs, code);
         boolean folderKnown = hasFolder(code);
-        List<Group> items = Catalog.filter(m.feeds.values(), "", code, m.stars);
-        long ready = items.stream().filter(Group::available).count();
         List<String> opts = new ArrayList<>();
         List<Runnable> acts = new ArrayList<>();
         Set<Integer> disabled = new HashSet<>();
         if (!shown)
             disabled.add(opts.size());
-        opts.add("Bekijk catalogus   ·   " + items.size() + "\n"
-                + (shown ? ready + " met bestandsoptie" : m.platformReason(code)));
+        opts.add(catalogus(code));
         acts.add(() -> m.browser.enter(code));
         if (folderKnown) {
             opts.add((on ? "Platform uitschakelen" : "Platform inschakelen") + "\n"
@@ -431,5 +428,24 @@ final class Platforms {
                     }));
         }
         m.page(s.label, opts, disabled, i -> acts.get(i).run(), () -> details(code));
+        android.app.AlertDialog open = m.current;
+        geteld = () -> {
+            if (open == null || m.current != open || !open.isShowing()) {
+                geteld = null;
+                return;
+            }
+            String nu = catalogus(code);
+            if (!nu.equals(opts.get(0))) {
+                opts.set(0, nu);
+                m.herlees();
+            }
+        };
+    }
+    /** Counts again on the open page of a system: its games may still be coming in when it opens. */
+    Runnable geteld;
+    private String catalogus(String code) {
+        List<Group> items = Catalog.filter(m.feeds.values(), "", code, m.stars);
+        return "Bekijk catalogus   ·   " + items.size() + "\n" + (m.platformVisible(code)
+                ? items.stream().filter(Group::available).count() + " met bestandsoptie" : m.platformReason(code));
     }
 }

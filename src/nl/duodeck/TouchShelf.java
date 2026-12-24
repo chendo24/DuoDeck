@@ -143,6 +143,7 @@ final class TouchShelf extends GridView {
                 layout.chipBar.sync();
             redraw();
             bound = true;
+            haalIn();
             return;
         }
         if (wasDetached || !(identical || sameOrigin) || !sameGrid)
@@ -199,6 +200,7 @@ final class TouchShelf extends GridView {
                 setSelectionFromTop(target, dy);
         }
         bound = true;
+        haalIn();
     }
     private void scrollToRow(int position, int y) {
         if (getChildCount() == 0 || getHeight() <= 1 || cellHeight <= 0 || columns <= 0 || data.isEmpty())
@@ -262,7 +264,17 @@ final class TouchShelf extends GridView {
             }
         }
     }
+    /** A choice made in a window: the shelf follows as soon as that window is gone. */
+    private boolean tegoed;
+    private void haalIn() {
+        if (!tegoed || !valid(m.index))
+            return;
+        tegoed = false;
+        if (getChildCount() == 0 || m.index < getFirstVisiblePosition() || m.index >= getLastVisiblePosition())
+            setSelectionFromTop(m.index, 0);
+    }
     void reveal(int pos) {
+        tegoed = m.current != null && m.current.isShowing();
         if (!valid(pos) || scrolling)
             return;
         glide.reveal(pos, Math.round(24 * host.getResources().getDisplayMetrics().density));

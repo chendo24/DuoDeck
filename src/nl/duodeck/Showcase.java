@@ -131,7 +131,7 @@ final class Showcase {
                 right -= b + 7;
             }
         }
-        float ruimte = Math.min(meldt ? 1000 : 214, right - left - 6);
+        float ruimte = Math.min(meldt ? 1000 : g == null ? 320 : 214, right - left - 6);
         boolean hieronder = g != null && m.store != null && m.store.visible() && m.currentGame != null && m.store.assigned();
         if (m.hasActiveDownload() && m.notice.isEmpty()) {
             // unless the page below follows it already
@@ -343,7 +343,12 @@ final class Showcase {
         if (hits != null && !rij)
             hits.fav.set(hoek.left - 14, v.top, v.right, hoek.bottom + 14);
         float vrij = hoek.left - 6 - x;
-        Papier.etiket(c, "sys:" + g.system, console(g.system), x, y + h / 2, h, Papier.kaart, Papier.inkt, breed ? Math.min(vrij, breedte) : vrij);
+        if (breed)
+            vrij = Math.min(vrij, breedte);
+        String naam = console(g.system);
+        if (Papier.etiketBreed("sys", naam, h) > vrij)
+            naam = shortCode(g.system);
+        Papier.etiket(c, "sys:" + g.system, naam, x, y + h / 2, h, Papier.kaart, Papier.inkt, vrij);
         y = Papier.titel(c, displayTitle(g), x, y + h + 7, breedte, th, breed ? 27 : 26, breed ? 16 : 15, breed ? 4 : 5, in) + 9;
         BlueRoms.Details bd = g.blue == null ? null : g.blue.details;
         float fx = x, fh = 19, onder = breed ? v.bottom - 34 : v.top + v.height() * .52f;
@@ -385,7 +390,8 @@ final class Showcase {
             // with a finger the box is the button; say so (on Spelgegevens the game is open already)
             if (!m.controls.pad && (hits == null || !hits.kaal)) {
                 float b = Papier.etiketBreed("stylus", "Open", 22), r = Math.min(v.right - px * 3, box.right + 12);
-                Papier.etiket(c, "stylus", "Open", r - b, box.bottom - 24, 22, Papier.accent, Papier.opAccent, b);
+                // on the edge at its foot, clear of the title that a home made box carries
+                Papier.etiket(c, "stylus", "Open", r - b, box.bottom + 1, 22, Papier.accent, Papier.opAccent, b);
             }
         }
         if (Media.alpha(g) < 255 || in < 1)

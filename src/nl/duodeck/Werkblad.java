@@ -423,14 +423,14 @@ final class Werkblad {
     private void strook(Canvas c) {
         float y = onder + STROOK / 2 - 2, px = Papier.px(c), l = ox + 8, r = ox + b - 8;
         // a message lies over the counters for a few seconds, so that it can be read to the end
-        boolean meldt = !m.dual() && !m.notice.isEmpty();
+        boolean meldt = !m.dual() && !m.bericht().isEmpty();
         int alles = meldt ? 0 : m.rows.size(), pag = meldt ? 1 : paginas();
         String tel = String.format(Locale.forLanguageTag("nl-NL"), "%,d", alles) + (alles == 1 ? " spel" : " spellen")
                 + (m.canLoadMoreBlue() ? " +" : "");
         boolean duo = m.dual(), laadt = m.pending > 0 || m.blueLoadingMore || m.browser.here() && m.browser.loading;
         // with two screens the words stand on the upper one; here only a sign that opens them
         boolean teken = duo && (laadt && alles > 0 || !laadt && !m.errors.isEmpty());
-        String nieuw = duo || alles == 0 && laadt && !meldt ? "" : m.hasActiveDownload() && m.notice.isEmpty() ? "↓ " + Showcase.haalt(m) : m.banner();
+        String nieuw = duo || alles == 0 && laadt && !meldt ? "" : m.hasActiveDownload() && m.bericht().isEmpty() ? "↓ " + Showcase.haalt(m) : m.banner();
         float telB = alles == 0 ? 0 : Math.min(b * .3f, Plank.breed(tel, 12.5f) + 2), midden = 0;
         // on a screen without a pop-up page the name of the chosen game stands here
         String titel = !toneel && !duo && wijs && m.game() != null && m.focus < 0 ? displayTitle(m.game()) : "";

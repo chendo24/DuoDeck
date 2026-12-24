@@ -297,7 +297,14 @@ final class Doos {
         c.drawRect(0, 0, w, h, ruitje);
         c.drawRect(0, 0, w, 62, Scene.fill(kleur));
         c.drawRect(0, 62, w, 68, Scene.fill(0xff151a35));
-        Scene.text(c, g == null ? "" : Systems.label(sys), w / 2f, 32, 32, w - 24, Papier.op(kleur), Scene.bold, true);
+        // a long name gets a slightly smaller letter; longer still, then the short name in full size
+        String kop = g == null ? "" : Systems.label(sys);
+        float past = 32 * Math.min(1, (w - 26) / Math.max(1, Plank.breed(kop, 32)));
+        if (past < 28) {
+            kop = Scene.shortCode(sys);
+            past = 32;
+        }
+        Scene.text(c, kop, w / 2f, 32, past, w - 24, Papier.op(kleur), Scene.bold, true);
         float midden = metNaam ? 188 : 244;
         // pencil hatching behind the console
         Paint p = Scene.fill(Scene.mix(kleur, 0xffffffff, .35f));
@@ -310,7 +317,8 @@ final class Doos {
         if (!Papier.console(c, sys, w / 2f, midden, metNaam ? 168 : 200))
             Papier.punten(c, Papier.prent("pad", 0xff151a35, kleur, 0xffffffff), w / 2f - 76, midden - 76, w / 2f + 76, midden + 76, null);
         if (metNaam)
-            Scene.lines(c, naam, w / 2f, 346, w - 30, 112, 46, 3, 0xff151a35, Scene.display);
+            // clear of the foot, where the label with the button hangs
+            Scene.lines(c, naam, w / 2f, 338, w - 30, 104, 46, 3, 0xff151a35, Scene.display);
         Papier.rand(c, new RectF(3, 3, w - 3, h - 3), 0, 6, 0xff151a35);
         platen.put(id, b);
         laatste = android.os.SystemClock.uptimeMillis();

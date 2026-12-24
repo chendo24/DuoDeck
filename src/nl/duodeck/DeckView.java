@@ -261,6 +261,10 @@ final class DeckView extends FrameLayout {
     void status() {
         invalidate();
     }
+    /** Whether the line with news on this shelf can show a message to the end. */
+    boolean meldingPast(String s) {
+        return mode != 0 || (solo.scroll ? solo.meldRuimte() >= 92 && Plank.past(s, solo.meldRuimte(), 32) : Plank.past(s, blad.b - 26, 19));
+    }
     void selection(boolean scroll) {
         if (mode < 0)
             return;
