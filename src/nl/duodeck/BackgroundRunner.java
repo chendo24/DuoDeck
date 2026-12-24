@@ -601,6 +601,7 @@ final class BackgroundRunner {
                         } else if (!cur.cancelFlag.get()) {
                             DownloadQueue.deletePartialFile(app, cur.entry.id);
                             String why = message(e);
+                            Downloads.mislukt(cur.entry, why);
                             notifyItemFailed(app, cur, why);
                             MAIN.post(() -> {
                                 Main m = Main.live;

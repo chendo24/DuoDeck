@@ -95,12 +95,7 @@ final class Library {
     }
 
     void cycleSort() {
-        sortMode = (sortMode + 1) % SORT_LABELS.length;
-        m.prefs.edit().putInt("libSort", sortMode).apply();
-        expandedId = null;
-        m.playSfx(SoundEngine.TAB);
-        rebuildRows();
-        syncSelection(0);
+        kiesVolgorde((sortMode + 1) % SORT_LABELS.length);
     }
 
     static void open(Main m) {
@@ -148,11 +143,7 @@ final class Library {
         int cur = ring.indexOf(systemFilter);
         if (cur < 0)
             cur = 0;
-        systemFilter = ring.get(Math.floorMod(cur + delta, ring.size()));
-        expandedId = null;
-        m.playSfx(SoundEngine.TAB);
-        rebuildRows();
-        syncSelection(0);
+        kiesSysteem(ring.get(Math.floorMod(cur + delta, ring.size())));
     }
 
     // ---- Persistent local metadata cache (title, poster cover, score, genre, date, emulator, screenshots) ----
@@ -772,18 +763,18 @@ final class Library {
                     ? "Alle consoles   ·   " + allItems.size() + sizePart
                     : Systems.label(systemFilter) + "   ·   " + shown.size() + sizePart;
             rows.add(new Row(null, false, "cycle_system", "Filter   ·   " + filterLbl,
-                    "Tik of druk op L1 / R1 om per console te filteren", "sliders", 0xff2563eb));
+                    "Tik of druk op L1 / R1 om per console te filteren", "sliders", Papier.accent));
         }
         if (shown.size() > 1) {
             rows.add(new Row(null, false, "cycle_sort",
                     "Sorteren   ·   " + SORT_LABELS[sortMode],
-                    "Tik of druk op L3 · Console, Grootste eerst, A–Z of Nieuwste", "sliders", 0xff6d5bd0));
+                    "Tik of druk op L3 · Console, Grootste eerst, A–Z of Nieuwste", "sliders", Papier.accent));
         }
         if (!missingPlaylists.isEmpty()) {
             int n = missingPlaylists.size();
             rows.add(new Row(null, false, "make_m3u",
                     "Multi-disc .m3u maken   ·   " + n + (n == 1 ? " spel" : " spellen"),
-                    "Bundelt losse Disc 1/2/3-bestanden automatisch voor Cocoon & ES-DE", "folder", OK));
+                    "Bundelt losse Disc 1/2/3-bestanden automatisch voor Cocoon & ES-DE", "folder", Papier.GOED));
         }
 
         boolean expandedStillExists = false;
@@ -818,15 +809,15 @@ final class Library {
         if (allItems.isEmpty()) {
             if (scanning) {
                 rows.add(new Row(null, false, "scanning", "Bibliotheek scannen…",
-                        "Je ROM-mappen worden gecontroleerd op spellen.", "search", 0xff2563eb));
+                        "Je ROM-mappen worden gecontroleerd op spellen.", "search", Papier.accent));
             } else if (!hasAnyRomFolder()) {
                 rows.add(new Row(null, false, "pick_folder", "Kies eerst je ROM-map",
                         "Stel je hoofdmap in om al je geïnstalleerde spellen hier te beheren.",
-                        "folder", 0xffd97706));
+                        "folder", Papier.GOUD));
             } else {
                 rows.add(new Row(null, false, "empty", "Nog geen spellen gevonden",
                         "Download spellen in de winkel — ze verschijnen hier automatisch!",
-                        "library", night ? 0xff283856 : 0xff475569));
+                        "library", Papier.inkt2));
             }
         }
 
@@ -835,7 +826,7 @@ final class Library {
                     "Bibliotheek opnieuw scannen"
                             + (allItems.isEmpty() ? "" : "   ·   " + allItems.size()
                                     + (totalBytes > 0 ? Main.size(totalBytes) : "")),
-                    "Ververst je ROM-mappen en spellen-metadata", "search", 0xff2563eb));
+                    "Ververst je ROM-mappen en spellen-metadata", "search", Papier.accent));
         }
 
         int matchedRow = -1;
@@ -871,15 +862,15 @@ final class Library {
         if (it.rom.canDelete()) {
             rows.add(new Row(it, true, "delete_rom", "Spel verwijderen uit map",
                     "Verwijdert " + it.rom.name + " definitief (verdwijnt ook uit Cocoon)",
-                    "trash", SEA));
+                    "trash", Papier.MIS));
         }
         if (it.resolved != null && (it.resolved.available()
                 || (it.resolved.blue != null && !it.resolved.blue.identity.isEmpty()))) {
             rows.add(new Row(it, true, "open_store", "Spel bekijken in winkel",
-                    Systems.label(it.rom.system) + "  ·  details en screenshots", "screen", 0xff2563eb));
+                    Systems.label(it.rom.system) + "  ·  details en screenshots", "screen", Papier.accent));
         }
         rows.add(new Row(it, true, "folder_opts", "ROM-map & opties",
-                "Huidige map: " + Systems.path(m.prefs, it.rom.system), "folder", 0xffd97706));
+                "Huidige map: " + Systems.path(m.prefs, it.rom.system), "folder", Papier.GOUD));
     }
 
     private void show() {
@@ -927,6 +918,7 @@ final class Library {
 
         AlertDialog.Builder b = m.dialog(TITLE).setAdapter(adapter, null);
         dialog = m.show(b, false);
+        podium = BiebPodium.hang(m, dialog, new Naast());
         if (m.nav.page != null)
             m.nav.page.reopen = () -> Library.open(m, systemFilter);
         ListView list = dialog.getListView();
@@ -1116,221 +1108,323 @@ final class Library {
     }
 
     private void refreshTopScreen() {
+        podiumVers();
         m.invalidateTop(false);
     }
 
-    private int dp(Context ctx, float n) {
-        return Math.round(n * ctx.getResources().getDisplayMetrics().density);
-    }
+    // ---- Drawing: rows on paper, and the pop-up page of the chosen file ----
 
-    private Papier.Blad round(Context ctx, int color, float rDp, int strokeColor, float strokeDp) {
-        Papier.Blad d = new Papier.Blad();
-        d.setColor(color);
-        d.setCornerRadius(dp(ctx, rDp));
-        if (strokeDp > 0)
-            d.setStroke(dp(ctx, strokeDp), strokeColor);
-        return d;
-    }
+    final BiebBlad blad = new BiebBlad();
+    private BiebPodium podium;
 
     void applyHighlight(View rowView, int i, boolean hot) {
-        if (rowView == null || i < 0 || i >= rows.size())
-            return;
-        Context ctx = rowView.getContext();
-        Row row = rows.get(i);
-        if (row.child) {
-            int bg = hot ? (night ? 0xff2f1a24 : 0xffffeef0) : (night ? 0xff131b2c : 0xfff3efe6);
-            rowView.setBackground(round(ctx, bg, 11, hot ? tint : border, hot ? 2f : 1f));
-        } else {
-            boolean expanded = row.item != null && row.item.id.equals(expandedId);
-            int bg = hot ? (night ? 0xff2b161c : 0xfffff1f2)
-                    : expanded ? (night ? 0xff1a2235 : 0xfffaf6ee) : surface;
-            rowView.setBackground(round(ctx, bg, 14, hot ? tint : (expanded ? SEA : border), hot ? 2.1f : 1.1f));
-        }
+        if (rowView instanceof BiebRij)
+            ((BiebRij) rowView).hot(hot);
     }
-
-    private android.graphics.drawable.StateListDrawable soloRowBg(Context ctx, boolean child, boolean expanded) {
-        android.graphics.drawable.StateListDrawable st = new android.graphics.drawable.StateListDrawable();
-        float r = child ? 11f : 14f;
-        int selBg = child ? (night ? 0xff2f1a24 : 0xffffeef0) : (night ? 0xff2b161c : 0xfffde8ea);
-        int normBg = child ? (night ? 0xff131b2c : 0xfff3efe6)
-                : expanded ? (night ? 0xff1a2235 : 0xfffaf6ee) : surface;
-        st.addState(new int[] {android.R.attr.state_selected}, round(ctx, selBg, r, SEA, 2.1f));
-        st.addState(new int[] {android.R.attr.state_pressed}, round(ctx, selBg, r, tint, 2.1f));
-        st.addState(new int[0], round(ctx, normBg, r, expanded ? SEA : border, 1.1f));
-        return st;
+    /** True when the page of the chosen row is in view, so its facts need not be repeated in the list. */
+    private boolean samen(boolean duo) {
+        return duo || m.dual() || podium != null && podium.zichtbaar();
+    }
+    private boolean toetsen() {
+        return m.controls.pad || m.dual();
+    }
+    private void podiumVers() {
+        if (podium != null)
+            podium.postInvalidate();
+    }
+    private static String kort(String s) {
+        return s.replace("   ·   ", " · ").replace("  ·  ", " · ");
+    }
+    private static String maat(long bytes) {
+        return bytes > 0 ? Main.size(bytes).replaceFirst("^[\\s·]+", "") : "";
     }
 
     View buildRowView(Context ctx, int i, boolean hot, boolean duo) {
         Row row = rows.get(i);
+        BiebRij v;
         if (row.child) {
-            LinearLayout wrap = new LinearLayout(ctx);
-            wrap.setOrientation(LinearLayout.HORIZONTAL);
-            wrap.setGravity(Gravity.CENTER_VERTICAL);
-            wrap.setPadding(dp(ctx, duo ? 22 : 26), dp(ctx, 7), dp(ctx, 12), dp(ctx, 7));
-            wrap.setMinimumHeight(dp(ctx, duo ? 48 : 52));
-            if (duo)
-                applyHighlight(wrap, i, hot);
-            else
-                wrap.setBackground(soloRowBg(ctx, true, false));
-
-            View badge = new View(ctx) {
-                protected void onDraw(Canvas c) {
-                    float s = getWidth();
-                    Papier.vlak(c, 0, 0, s, s, s * .32f, s * .32f, fill(row.tintColor));
-                    icon(c, row.glyph, s / 2f, s / 2f, s * .56f, WHITE);
-                }
-            };
-            wrap.addView(badge, dp(ctx, 30), dp(ctx, 30));
-
-            LinearLayout col = new LinearLayout(ctx);
-            col.setOrientation(LinearLayout.VERTICAL);
-            col.setPadding(dp(ctx, 11), 0, dp(ctx, 8), 0);
-            TextView title = new TextView(ctx);
-            title.setText(row.label);
-            title.setTypeface(black);
-            title.setTextSize(duo ? 13.5f : 14f);
-            title.setTextColor("delete_rom".equals(row.actionId) ? (night ? 0xffff8a98 : SEA) : ink);
-            title.setSingleLine(true);
-            title.setEllipsize(TextUtils.TruncateAt.END);
-            col.addView(title, -1, -2);
-            if (row.subtitle != null && !row.subtitle.isEmpty()) {
-                TextView sub = new TextView(ctx);
-                sub.setText(row.subtitle);
-                sub.setTypeface(body);
-                sub.setTextSize(11.5f);
-                sub.setTextColor(soft);
-                sub.setSingleLine(true);
-                sub.setEllipsize(TextUtils.TruncateAt.END);
-                col.addView(sub, -1, -2);
-            }
-            wrap.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
-
-            TextView arrow = new TextView(ctx);
-            arrow.setText("›");
-            arrow.setTypeface(black);
-            arrow.setTextSize(16);
-            arrow.setTextColor(hot ? tint : soft);
-            wrap.addView(arrow, -2, -2);
-            return wrap;
-        }
-
-        // Main Library Game Card or Utility Row
-        Item item = row.item;
-        if (item != null && item.resolved != null && !item.resolved.picture.isEmpty()
-                && Media.get(item.resolved) == null)
-            Media.load(m, item.resolved);
-        boolean expanded = item != null && item.id.equals(expandedId);
-        LinearLayout card = new LinearLayout(ctx);
-        card.setOrientation(LinearLayout.HORIZONTAL);
-        card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(ctx, 13), dp(ctx, 10), dp(ctx, 13), dp(ctx, 10));
-        card.setMinimumHeight(dp(ctx, item != null ? (duo ? 66 : 70) : (duo ? 58 : 62)));
-        if (duo)
-            applyHighlight(card, i, hot);
+            v = BiebRij.actie(ctx, duo, hot, toetsen(), true, prent(row), row.label, samen(duo) ? bondig(row) : kort(row.subtitle),
+                    "delete_rom".equals(row.actionId) ? BiebRij.WEG : BiebRij.GEWOON);
+        } else if (row.item != null)
+            v = spelrij(ctx, i, hot, duo);
         else
-            card.setBackground(soloRowBg(ctx, false, expanded));
-
-        int thumbSize = dp(ctx, item != null ? (duo ? 46 : 50) : 38);
-        View thumb = new View(ctx) {
-            protected void onDraw(Canvas c) {
-                float w = getWidth(), h = getHeight();
-                if (item != null && item.resolved != null) {
-                    Bitmap b = Media.get(item.resolved);
-                    if (b != null) {
-                        RectF dst = new RectF(0, 0, w, h);
-                        Path clip = new Path();
-                        Papier.rondom(c, clip, dst, w * .18f, w * .18f);
-                        c.save();
-                        c.clipPath(clip);
-                        int al = Media.alpha(item.resolved);
-                        drawArt(c, b, Media.ambient(item.resolved), item.rom.system, dst, .04f,
-                                al, false, false);
-                        c.restore();
-                        stroke(c, dst, w * .18f, 1.2f, night ? 0x33ffffff : border);
-                        if (Motion.enabled() && al < 255)
-                            postInvalidateOnAnimation();
-                        return;
-                    }
-                    if (Media.loading(item.resolved)) {
-                        RectF dst = new RectF(0, 0, w, h);
-                        shimmer(c, dst);
-                        stroke(c, dst, w * .18f, 1f, border);
-                        if (Motion.enabled())
-                            postInvalidateOnAnimation();
-                        return;
-                    }
-                }
-                if (item != null && ConsoleIcons.get(item.rom.system) != null) {
-                    int col = systemColor(item.rom.system);
-                    RectF r = new RectF(1, 1, w - 1, h - 1);
-                    Papier.vlak(c, r, w * .24f, w * .24f,
-                            fill(night ? mix(0xff1e273c, col, .24f) : mix(WHITE, col, .12f)));
-                    stroke(c, r, w * .24f, 1.2f, mix(col, WHITE, .25f));
-                    ConsoleIcons.draw(c, item.rom.system, w / 2f, h / 2f, w * .72f);
-                    return;
-                }
-                Papier.vlak(c, 0, 0, w, h, w * .30f, w * .30f, fill(row.tintColor));
-                icon(c, row.glyph, w / 2f, h / 2f, w * .56f, WHITE);
+            switch (row.actionId) {
+                case "cycle_system":
+                    v = tabrij(ctx, row, hot, duo);
+                    break;
+                case "cycle_sort":
+                    v = sorteerrij(ctx, row, hot, duo);
+                    break;
+                case "scanning":
+                case "empty":
+                    v = berichtrij(ctx, row, duo);
+                    break;
+                case "pick_folder":
+                    v = BiebRij.actie(ctx, duo, hot, toetsen(), false, "folder", row.label,
+                            samen(duo) ? null : row.subtitle, BiebRij.HOOFD);
+                    break;
+                default:
+                    v = BiebRij.actie(ctx, duo, hot, toetsen(), false, prent(row),
+                            "rescan".equals(row.actionId) && samen(duo) ? "Bibliotheek opnieuw scannen" : kort(row.label),
+                            "make_m3u".equals(row.actionId) ? "Voor losse Disc 1, 2 en 3 in Cocoon & ES-DE" : row.subtitle, BiebRij.GEWOON);
             }
+        v.gekozen = this::podiumVers;
+        if (!duo && i == m.option)
+            podiumVers();
+        return v;
+    }
+    /** The explanation of a button without the file name and folder that the page already shows. */
+    private static String bondig(Row r) {
+        return "delete_rom".equals(r.actionId) ? "Voorgoed, ook uit Cocoon en andere launchers"
+                : "open_store".equals(r.actionId) ? "Details, schermen en andere uitgaven" : "Andere map kiezen, ZIP bewaren of uitpakken";
+    }
+    private static String prent(Row r) {
+        switch (r.actionId) {
+            case "delete_rom": return "trash";
+            case "open_store": return "tas";
+            case "rescan": return "refresh";
+            case "make_m3u": return "boeken";
+            default: return "folder";
+        }
+    }
+
+    /** A game from the ROM folder: its box on the ruler, its name and its size. */
+    private BiebRij spelrij(Context ctx, int i, boolean hot, boolean duo) {
+        Row row = rows.get(i);
+        Item it = row.item;
+        Game g = it.resolved;
+        if (g != null && !g.picture.isEmpty() && Media.get(g) == null)
+            Media.load(m, g);
+        boolean open = it.id.equals(expandedId), samen = samen(duo), toetsen = toetsen();
+        boolean groepen = sortMode == 0 && "Alles".equals(systemFilter) && availableSystems.size() > 1;
+        int vorige = i - 1;
+        while (vorige >= 0 && rows.get(vorige).child) vorige--;
+        boolean eerste = groepen && (vorige < 0 || rows.get(vorige).item == null
+                || !rows.get(vorige).item.rom.system.equals(it.rom.system));
+        float kop = eerste ? 34 : 0;
+        int aantal = 0;
+        long samenGroot = 0;
+        if (eerste)
+            for (Item x : allItems)
+                if (x.rom.system.equals(it.rom.system)) {
+                    aantal++;
+                    samenGroot += Math.max(0, x.rom.size);
+                }
+        String telling = aantal + " · " + maat(samenGroot), groot = maat(it.rom.size);
+        String cijfer = g != null && g.blue != null ? formatBadgeScore(g.blue.score) : "";
+        BiebRij v = new BiebRij(ctx, kop + 64, duo, hot, row.toString());
+        v.tekenaar = (c, w, h, aan) -> {
+            float px = Papier.px(c);
+            if (kop > 0)
+                BiebRij.kop(c, "sys:" + it.rom.system, Systems.label(it.rom.system), telling, w, kop);
+            RectF r = new RectF(px, kop + 2, w - px * 2, h - 3);
+            BiebRij.vel(c, r, aan, open);
+            int tekst = Papier.rijTekst(aan), bij = Papier.rijTekst2(aan);
+            float cy = r.centerY(), x = r.left + 60, rand = r.right - 13;
+            Doos.teken(c, g, g == null ? null : Media.get(g), r.left + 33, r.bottom - px * 2.5f, 40, r.height() - 9,
+                    Doos.DRAAI, Doos.KANTEL, 1, false);
+            if (aan && samen) {
+                rand -= BiebRij.knop(c, open ? "Sluiten" : "Opties", rand, cy, toetsen) + 10;
+                BiebRij.kopregel(c, it.title, x, cy, rand - x, tekst);
+                return 0;
+            }
+            BiebRij.hoek(c, rand - 5, cy, open, bij);
+            rand -= 24;
+            if (open && samen) {
+                BiebRij.kopregel(c, it.title, x, cy, rand - x, tekst);
+                return 0;
+            }
+            float breed = Math.max(groot.isEmpty() ? 0 : BiebRij.breed(groot, 16, bold), cijfer.isEmpty() ? 0 : 36);
+            if (!groot.isEmpty())
+                BiebRij.rechts(c, groot, rand, cijfer.isEmpty() ? cy : cy - 10, 16, tekst, bold);
+            if (!cijfer.isEmpty()) {
+                float b = BiebRij.rechts(c, cijfer, rand, cy + 10, 14, bij, bold);
+                icon(c, "star", rand - b - 11, cy + 9, 13, aan ? Papier.strookTekst : Papier.inkt);
+            }
+            float ruim = rand - breed - 12 - x;
+            BiebRij.titel(c, it.title, x, cy - 10, ruim, tekst);
+            float bx = x;
+            if (!groepen && availableSystems.size() > 1 && "Alles".equals(systemFilter)) {
+                icon(c, "sys:" + it.rom.system, x + 9, cy + 10, 15, bij);
+                bx += 24;
+            }
+            text(c, samen ? it.rom.name : it.rom.name + " · " + it.rom.folder, bx, cy + 10, 15, x + ruim - bx, bij, body, false);
+            return 0;
         };
-        card.addView(thumb, thumbSize, thumbSize);
+        return v;
+    }
 
-        LinearLayout texts = new LinearLayout(ctx);
-        texts.setOrientation(LinearLayout.VERTICAL);
-        texts.setPadding(dp(ctx, 13), 0, dp(ctx, 8), 0);
+    /** One line about an empty or busy library; the page above tells the rest. */
+    private BiebRij berichtrij(Context ctx, Row row, boolean duo) {
+        boolean samen = samen(duo), zoekt = "scanning".equals(row.actionId);
+        BiebRij v = new BiebRij(ctx, samen ? 62 : 84, true, false, row.toString());
+        v.tekenaar = (c, w, h, aan) -> {
+            float px = Papier.px(c);
+            RectF r = new RectF(px, 2, w - px * 2, h - 3);
+            Papier.kaart(c, r, 9, Papier.kaart, Papier.rand, 1);
+            long nu = android.os.SystemClock.uptimeMillis();
+            boolean leeft = Motion.enabled();
+            Papier.krabbel(c, zoekt ? leeft && nu / 130 % 2 == 0 ? "runa" : "runb" : "idle", r.left + 32, r.bottom - px * 2, 40, false);
+            float x = r.left + 64, cy = r.centerY(), ruim = r.right - 12 - x;
+            if (samen)
+                BiebRij.regels(c, row.subtitle, x, cy, ruim, 16, 2, Papier.inkt, body);
+            else {
+                text(c, row.label, x, cy - 16, 18, ruim, Papier.inkt, black, false);
+                BiebRij.regels(c, row.subtitle, x, cy + 14, ruim, 15, 2, Papier.inkt2, body);
+            }
+            return zoekt ? 130 : 0;
+        };
+        return v;
+    }
 
-        TextView title = new TextView(ctx);
-        title.setText(row.label);
-        title.setTypeface(black);
-        title.setTextSize(duo ? 15f : 15.5f);
-        title.setTextColor(ink);
-        title.setSingleLine(true);
-        title.setEllipsize(TextUtils.TruncateAt.END);
-        texts.addView(title, -1, -2);
-
-        if (row.subtitle != null && !row.subtitle.isEmpty()) {
-            TextView sub = new TextView(ctx);
-            sub.setText(row.subtitle);
-            sub.setTypeface(body);
-            sub.setTextSize(12f);
-            sub.setTextColor(soft);
-            if (item == null)
-                sub.setMaxLines(2);
-            else
-                sub.setSingleLine(true);
-            sub.setEllipsize(TextUtils.TruncateAt.END);
-            sub.setPadding(0, dp(ctx, 2), 0, 0);
-            texts.addView(sub, -1, -2);
+    private void kiesSysteem(String code) {
+        if (code.equals(systemFilter))
+            return;
+        systemFilter = code;
+        expandedId = null;
+        m.playSfx(SoundEngine.TAB);
+        rebuildRows();
+        syncSelection(0);
+    }
+    /** Folder tabs, one for every console that has games. */
+    private BiebRij tabrij(Context ctx, Row row, boolean hot, boolean duo) {
+        List<String> ring = new ArrayList<>();
+        ring.add("Alles");
+        ring.addAll(availableSystems);
+        int[] tel = new int[ring.size()];
+        tel[0] = allItems.size();
+        for (Item it : allItems) {
+            int n = ring.indexOf(it.rom.system);
+            if (n > 0)
+                tel[n]++;
         }
-        card.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
-
-        if (item != null) {
-            TextView sysPill = new TextView(ctx);
-            sysPill.setText(shortCode(item.rom.system));
-            sysPill.setTypeface(black);
-            sysPill.setTextSize(10.5f);
-            sysPill.setTextColor(WHITE);
-            sysPill.setPadding(dp(ctx, 8), dp(ctx, 3), dp(ctx, 8), dp(ctx, 3));
-            sysPill.setBackground(round(ctx, systemColor(item.rom.system), 8, 0, 0));
-            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
-            sp.rightMargin = dp(ctx, 8);
-            card.addView(sysPill, sp);
-
-            TextView chev = new TextView(ctx);
-            chev.setText(expanded ? "▴" : "▾");
-            chev.setTypeface(black);
-            chev.setTextSize(14f);
-            chev.setTextColor(expanded ? SEA : (hot ? tint : soft));
-            card.addView(chev, -2, -2);
-        } else {
-            TextView chev = new TextView(ctx);
-            chev.setText("›");
-            chev.setTypeface(black);
-            chev.setTextSize(17f);
-            chev.setTextColor(hot ? tint : soft);
-            card.addView(chev, -2, -2);
-        }
-        return card;
+        String actief = systemFilter, som = kort(row.label).replaceFirst("^Filter · ", "");
+        boolean toetsen = toetsen(), samen = samen(duo);
+        BiebRij v = new BiebRij(ctx, 76, duo, hot, row.toString());
+        float[] begin = new float[ring.size() + 1];
+        for (int i = 0; i < ring.size(); i++)
+            begin[i + 1] = begin[i] + 47 + BiebRij.breed(i == 0 ? "Alles" : shortCode(ring.get(i)), 15, bold)
+                    + BiebRij.breed("" + tel[i], 14, body);
+        float kant = toetsen ? 38 : 4;
+        boolean[] gezet = {false};
+        v.tekenaar = (c, w, h, aan) -> {
+            float px = Papier.px(c), ruim = w - kant * 2, lijn = 41;
+            v.bereik = Math.max(0, begin[ring.size()] - ruim);
+            int nu = Math.max(0, ring.indexOf(actief));
+            if (!gezet[0]) {
+                gezet[0] = true;
+                v.schuif = Math.max(0, Math.min(v.bereik, (begin[nu] + begin[nu + 1] - ruim) / 2));
+            }
+            RectF map = new RectF(px, lijn - px, w - px * 2, h - 3);
+            int vel = aan ? Papier.strook : Papier.kaart, tekst = Papier.rijTekst(aan), lijnkleur = aan ? Papier.accent : Papier.rand;
+            Papier.kaart(c, map, 6, vel, lijnkleur, 1);
+            c.save();
+            c.clipRect(kant - 2, 0, w - kant + 2, lijn + px);
+            for (int i = 0; i < ring.size(); i++) {
+                float l = kant + begin[i] - v.schuif, b = begin[i + 1] - begin[i] - 4;
+                if (l + b < kant - 4 || l > w - kant + 4)
+                    continue;
+                boolean dit = i == nu;
+                RectF t = new RectF(l, dit ? 3 : 9, l + b, lijn);
+                Papier.vlak(c, t.left, t.top, t.right, t.bottom + 6, 8, fill(dit ? lijnkleur : Papier.rand));
+                Papier.vlak(c, t.left + px, t.top + px, t.right - px, t.bottom + 6, 7, fill(dit ? vel : Papier.papier));
+                if (dit)
+                    c.drawRect(t.left + 8, t.top + px, t.right - 8, t.top + px * 3, fill(Papier.accent));
+                else
+                    c.drawRect(t.left, lijn - px, t.right, lijn, fill(lijnkleur));
+                float cy = (t.top + px * 2 + lijn) / 2;
+                int k = dit ? tekst : Papier.inkt2;
+                icon(c, i == 0 ? "library" : "sys:" + ring.get(i), l + 18, cy, i == 0 ? 18 : 16, dit ? tekst : Papier.inkt);
+                String naam = i == 0 ? "Alles" : shortCode(ring.get(i));
+                float nb = BiebRij.breed(naam, 15, bold);
+                text(c, naam, l + 33, cy, 15, nb + 2, k, bold, false);
+                text(c, "" + tel[i], l + 38 + nb, cy, 14, 40, k, body, false);
+            }
+            c.restore();
+            if (v.schuif > 1)
+                c.drawRect(kant - 2 - px, 12, kant - 2, lijn - px, fill(Papier.rand));
+            if (v.schuif < v.bereik - 1)
+                c.drawRect(w - kant + 2, 12, w - kant + 2 + px, lijn - px, fill(Papier.rand));
+            if (toetsen) {
+                Papier.toets(c, "L1", 17, 22, 20, false);
+                Papier.toets(c, "R1", w - 18, 22, 20, false);
+            }
+            float cy = (lijn + map.bottom) / 2, rand = map.right - 11;
+            if (aan) {
+                if (toetsen)
+                    rand -= BiebRij.knop(c, "Volgende", rand, cy, true) + 8;
+                text(c, samen ? "Kies een console" : som, 13, cy, 15, rand - 13, tekst, bold, false);
+            } else
+                text(c, som, 13, cy, 15, rand - 13, tekst, bold, false);
+            return 0;
+        };
+        v.tik = (x, y) -> {
+            if (y > 43)
+                return false;
+            for (int i = 0; i < ring.size(); i++)
+                if (x >= kant + begin[i] - v.schuif && x < kant + begin[i + 1] - v.schuif) {
+                    kiesSysteem(ring.get(i));
+                    return true;
+                }
+            return true;
+        };
+        return v;
+    }
+    private void kiesVolgorde(int nieuw) {
+        if (nieuw == sortMode)
+            return;
+        sortMode = nieuw;
+        m.prefs.edit().putInt("libSort", sortMode).apply();
+        expandedId = null;
+        m.playSfx(SoundEngine.TAB);
+        rebuildRows();
+        syncSelection(0);
+    }
+    /** The four ways to sort, on one strip. */
+    private BiebRij sorteerrij(Context ctx, Row row, boolean hot, boolean duo) {
+        boolean toetsen = toetsen();
+        int nu = sortMode;
+        float[] begin = new float[SORT_LABELS.length + 1];
+        for (int i = 0; i < SORT_LABELS.length; i++)
+            begin[i + 1] = begin[i] + BiebRij.breed(SORT_LABELS[i], 15, bold) + 22;
+        BiebRij v = new BiebRij(ctx, 44, duo, hot, row.toString());
+        boolean[] gezet = {false};
+        float kop = 34;
+        v.tekenaar = (c, w, h, aan) -> {
+            float px = Papier.px(c);
+            RectF r = new RectF(px, 2, w - px * 2, h - 3);
+            Papier.kaart(c, r, 9, aan ? Papier.strook : Papier.kaart, aan ? Papier.accent : Papier.rand, 1);
+            float cy = r.centerY(), rand = r.right - 6;
+            icon(c, "menu", r.left + 19, cy, 18, Papier.rijTekst(aan));
+            if (toetsen)
+                rand -= Papier.toets(c, "L3", r.right - 20, cy, 20, false) + 10;
+            float ruim = rand - kop;
+            v.bereik = Math.max(0, begin[SORT_LABELS.length] - ruim);
+            if (!gezet[0]) {
+                gezet[0] = true;
+                v.schuif = Math.max(0, Math.min(v.bereik, (begin[nu] + begin[nu + 1] - ruim) / 2));
+            }
+            c.save();
+            c.clipRect(kop, 0, rand, h);
+            for (int i = 0; i < SORT_LABELS.length; i++) {
+                float l = kop + begin[i] - v.schuif, b = begin[i + 1] - begin[i];
+                boolean dit = i == nu;
+                if (dit)
+                    Papier.vlak(c, new RectF(l + 2, r.top + 6, l + b - 2, r.bottom - 6), 6, aan ? Papier.accent : Papier.strook);
+                text(c, SORT_LABELS[i], l + b / 2, cy, 15, b, dit ? aan ? Papier.opAccent : Papier.strookTekst : Papier.rijTekst2(aan), bold, true);
+            }
+            c.restore();
+            return 0;
+        };
+        v.tik = (x, y) -> {
+            for (int i = 0; i < SORT_LABELS.length; i++)
+                if (x >= kop + begin[i] - v.schuif && x < kop + begin[i + 1] - v.schuif) {
+                    kiesVolgorde(i);
+                    return true;
+                }
+            return false;
+        };
+        return v;
     }
 
     Item selectedItem(int rowIdx) {
@@ -1342,199 +1436,248 @@ final class Library {
         return null;
     }
 
-    /** Renders Duo's rich top-screen Bibliotheek showcase with poster, console logo, rating, genre & screenshots. */
-    void drawTopCard(Canvas c, float w, float h, int rowIdx, Showcase.HitMap hits) {
-        Item it = selectedItem(rowIdx);
-        Game g = it != null ? it.resolved : null;
-        Showcase.backdrop(c, g, w, h, false);
-        Showcase.drawTopBar(c, m, w, TITLE, null, hits);
-
-        if (it == null) {
-            float cx = w * .5f, cy = h * .50f;
-            c.drawCircle(cx, cy - 34, 34, fill(surface));
-            stroke(c, new RectF(cx - 34, cy - 68, cx + 34, cy), 34, 1.5f, border);
-            icon(c, "library", cx, cy - 34, 34, tint);
-            text(c, scanning ? "Bibliotheek scannen…" : "Je game-bibliotheek",
-                    cx, cy + 20, 24, w * .76f, ink, display, true);
-            text(c, hasAnyRomFolder()
-                            ? "Alle spellen in je ROM-mappen staan hier overzichtelijk — direct te beheren of verwijderen."
-                            : "Kies eerst je ROM-map om al je geïnstalleerde spellen hier te zien en beheren.",
-                    cx, cy + 50, 13.5f, w * .76f, soft, body, true);
-            return;
-        }
+    /** The game whose page is shown; null on the tools above and below the list. */
+    private Item gekozen(int rowIdx) {
+        return rowIdx >= 0 && rowIdx < rows.size() ? rows.get(rowIdx).item : null;
+    }
+    private void vulBlad(Item it, boolean boven) {
         ensureDetails(it);
-
-        // Right half: BIG framed Game Poster / Box Art on ambient bokeh stage (tappable -> Lightbox!)
-        float boxW = w * .43f;
-        float nx = w * .755f, ny = h * .525f;
-        RectF frame = new RectF(nx - boxW / 2, h * .175f, nx + boxW / 2, h * .855f);
+        Game g = it.resolved;
         if (g != null && !g.picture.isEmpty() && Media.get(g) == null)
             Media.load(m, g);
-        Bitmap img = g != null ? Media.get(g) : null;
-        if (img != null) {
-            RectF photo = fit(img, frame);
-            RectF outer = new RectF(photo);
-            outer.inset(-7, -7);
-            shadow(c, outer, 18, 5.5f, night ? 0x88000000 : 0x3c1c2434);
-            Papier.vlak(c, outer, 18, 18, fill(surface));
-            stroke(c, outer, 18, 1.4f, night ? 0x38ffffff : border);
-            Path clip = new Path();
-            Papier.rondom(c, clip, photo, 11, 11);
-            c.save();
-            c.clipPath(clip);
-            int al = Media.alpha(g);
-            Paint imgP = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-            imgP.setAlpha(al);
-            c.drawBitmap(img, null, photo, imgP);
-            c.drawRect(photo.left, photo.top, photo.right, photo.top + photo.height() * .16f,
-                    gradient(0, photo.top, 0, photo.top + photo.height() * .16f, 0x22ffffff, 0x00ffffff));
-            c.restore();
-            if (hits != null) {
-                hits.cover.set(outer);
-                hits.coverUrl = g.picture == null ? "" : g.picture;
-            }
-            if (Motion.enabled() && al < 255)
-                m.invalidateTop(true);
-        } else {
-            shadow(c, frame, 20, 4f, night ? 0x60000000 : 0x261c2434);
-            Papier.vlak(c, frame, 20, 20, fill(surface));
-            stroke(c, frame, 20, 1.4f, border);
-            if (!ConsoleIcons.draw(c, it.rom.system, nx, ny - 14, Math.min(boxW * .52f, h * .38f)))
-                cartridge(c, it.rom.system, nx, ny - 14, Math.min(boxW * .44f, h * .34f));
-            text(c, enriching ? "Poster ophalen…" : Systems.label(it.rom.system),
-                    nx, ny + h * .22f, 13.5f, boxW - 22, soft, bold, true);
-        }
-
-        // Left half: Console hardware logo + Console pill + Installed pill + Title + Chips + Screenshots + Info Card
-        float lx = w * .046f, lw = w * .465f, y = h * .182f;
-        float xCur = lx;
-        int sysCol = systemColor(it.rom.system);
-        if (ConsoleIcons.get(it.rom.system) != null) {
-            RectF plate = new RectF(xCur, y - 12f, xCur + 24f, y + 12f);
-            Papier.vlak(c, plate, 8, 8, fill(night ? mix(0xff1e273c, sysCol, .26f) : mix(WHITE, sysCol, .10f)));
-            stroke(c, plate, 8, 1f, mix(sysCol, WHITE, .25f));
-            ConsoleIcons.draw(c, it.rom.system, plate.centerX(), plate.centerY(), 18f);
-            xCur += 29f;
-        }
-        xCur += Showcase.drawChip(c, Systems.label(it.rom.system), xCur, y, 23,
-                sysCol, 0, WHITE, black, false) + 6f;
-        xCur += Showcase.drawChip(c, "✓ Geïnstalleerd", xCur, y, 23,
-                night ? 0xff132a22 : 0xffe6f7f0, 0, night ? 0xff34d399 : OK, black, false) + 6f;
-        String countBadge = allItems.size() + (allItems.size() == 1 ? " spel" : " spellen");
-        if (xCur + 56f <= lx + lw) {
-            Showcase.drawChip(c, countBadge, xCur, y, 22,
-                    night ? 0xff1b2438 : button, border, soft, bold, false);
-        }
-        y += 19f;
-
-        android.text.TextPaint tp = new android.text.TextPaint(1);
-        tp.setTypeface(display);
-        tp.setColor(ink);
-        tp.setTextSize(23.5f);
-        android.text.StaticLayout tl = android.text.StaticLayout.Builder
-                .obtain(it.title, 0, it.title.length(), tp, Math.max(1, (int) lw))
-                .setIncludePad(false).setMaxLines(2).setEllipsize(TextUtils.TruncateAt.END).build();
-        c.save();
-        c.translate(lx, y);
-        tl.draw(c);
-        c.restore();
-        y += tl.getHeight() + 8f;
-
-        // Rating ★, Size, Format, Genre & Release Date chips
+        blad.leeg(g, it.title);
         BlueRoms.Details bd = g != null && g.blue != null ? g.blue.details : null;
-        String rawScore = g != null && g.blue != null
-                ? (bd != null && !bd.score.isEmpty() ? bd.score : g.blue.score) : "";
-        String score = formatBadgeScore(rawScore);
-        String szText = it.rom.size > 0 ? Main.size(it.rom.size).replaceFirst("^[\\s·]+", "") : "";
-        String extTag = !it.rom.isFolder && it.rom.name.contains(".")
-                ? Systems.ext(it.rom.name).toUpperCase(Locale.ROOT) : "";
-        float mx = lx;
-        if (!score.isEmpty()) {
-            mx += Showcase.drawChip(c, score, mx, y + 10, 21,
-                    night ? 0xff3a2c12 : 0xfffef3c7, night ? 0xffb45309 : GOLD,
-                    night ? 0xfffcd34d : 0xff92400e, pixel, true) + 6f;
-        }
-        if (!szText.isEmpty() && mx + 52f < lx + lw) {
-            mx += Showcase.drawChip(c, szText, mx, y + 10, 21,
-                    button, border, ink, bold, false) + 6f;
-        }
-        if (!extTag.isEmpty() && extTag.length() <= 4 && mx + 42f < lx + lw) {
-            mx += Showcase.drawChip(c, extTag, mx, y + 10, 21,
-                    surface, border, soft, pixel, false) + 6f;
-        }
-        if (mx > lx)
-            y += 26f;
+        blad.feit("sys:" + it.rom.system, Systems.label(it.rom.system), BiebBlad.KAART);
+        String ext = !it.rom.isFolder && it.rom.name.contains(".") ? Systems.ext(it.rom.name).toUpperCase(Locale.ROOT) : "";
+        String groot = maat(it.rom.size);
+        blad.feit(null, groot + (ext.isEmpty() || ext.length() > 4 ? "" : groot.isEmpty() ? ext : " · " + ext), BiebBlad.KAART);
+        String datum = bd != null && !bd.date.isEmpty() ? bd.date : g != null && g.blue != null && g.blue.date != null ? g.blue.date : "";
+        blad.feit(null, BlueRoms.formatDate(datum), BiebBlad.KAART);
+        blad.feit(null, g != null ? Main.genreOf(g) : "", BiebBlad.KAART);
+        blad.score = g != null && g.blue != null ? formatBadgeScore(bd != null && !bd.score.isEmpty() ? bd.score : g.blue.score) : "";
+        if (bd != null)
+            blad.fotos = bd.screenshots;
+        blad.onder.add(new BiebBlad.Slip("box", it.rom.name, BiebBlad.KAART));
+        blad.onder.add(new BiebBlad.Slip("folder", it.rom.folder.isEmpty() ? Systems.path(m.prefs, it.rom.system) : it.rom.folder, BiebBlad.KAART));
+        if (bd != null && !bd.emulator.isEmpty())
+            blad.onder.add(new BiebBlad.Slip("pad", "Speelt in " + emulator(bd.emulator), BiebBlad.KAART));
+        else if (boven && expandedId == null)
+            blad.onder.add(new BiebBlad.Slip("info", "Opties: winkelpagina, map of wissen", BiebBlad.STIL));
+        blad.voet = new BiebBlad.Slip("check", "In je ROM-map", BiebBlad.GOED);
+    }
 
-        String genre = g != null ? Main.genreOf(g) : "";
-        String rawDate = bd != null && !bd.date.isEmpty() ? bd.date
-                : (g != null && g.blue != null && g.blue.date != null ? g.blue.date : "");
-        String dateLbl = BlueRoms.formatDate(rawDate);
-        String metaLine = (genre.isEmpty() ? "" : genre)
-                + (!genre.isEmpty() && !dateLbl.isEmpty() ? "  ·  " : "")
-                + dateLbl;
-        if (!metaLine.isEmpty()) {
-            text(c, metaLine, lx, y + 7, 12.0f, lw, soft, bold, false);
-            y += 19f;
-        }
+    /** Only the name; the source sometimes gives a whole sentence. */
+    private static String emulator(String s) {
+        String kort = s.trim().split("[,.;(\\n]|\\s(?:is|a|an|the|for|which|with)\\s", 2)[0].trim();
+        return kort.length() < 2 ? s : kort;
+    }
 
-        // Tappable gameplay screenshots preview strip when available from BlueRoms metadata!
-        if (bd != null && !bd.screenshots.isEmpty() && y < h * .60f) {
-            List<String> shots = bd.screenshots;
-            int nShots = Math.min(3, shots.size());
-            float gap = 6f;
-            float tw = (lw - gap * 2f) / 3f;
-            float th = Math.min(tw * .60f, 52f);
-            for (int si = 0; si < nShots; si++) {
-                String u = shots.get(si);
-                RectF sr = new RectF(lx + si * (tw + gap), y, lx + si * (tw + gap) + tw, y + th);
-                if (hits != null) {
-                    hits.shotRects.add(new RectF(sr));
-                    hits.shotUrls.add(u);
-                }
-                Papier.vlak(c, sr, 8, 8, fill(night ? 0xff141b2b : 0xffdcd6c8));
-                Bitmap sb = Media.getUrl(u);
-                if (sb != null) {
-                    c.save();
-                    Path sp = new Path();
-                    Papier.rondom(c, sp, sr, 8, 8);
-                    c.clipPath(sp);
-                    c.drawBitmap(sb, null, fillCrop(sb, sr), new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
-                    c.restore();
-                } else {
-                    if (Media.loadingUrl(u))
-                        shimmer(c, sr);
-                    else
-                        Media.loadUrl(m, u, this::refreshTopScreen);
-                }
-                stroke(c, sr, 8, 1f, night ? 0x33ffffff : border);
-            }
-            y += th + 8f;
+    /** The upper screen: the pop-up page of the chosen file, or the bookcase with everything you have. */
+    void drawTopCard(Canvas c, float w, float h, int rowIdx, Showcase.HitMap hits) {
+        Item it = gekozen(rowIdx);
+        View host = Showcase.gastheer(m);
+        if (it == null) {
+            Showcase.backdrop(c, null, w, h, false);
+            long straks = overzicht(c, new RectF(Showcase.KANT, 46, w - 14, h - 14), rowIdx, true);
+            if (straks > 0 && host != null && Motion.enabled())
+                host.postInvalidateDelayed(straks);
         } else {
-            y += 4f;
+            vulBlad(it, true);
+            blad.teken(c, m, new RectF(0, 0, w, h), host, true, hits);
         }
+        Showcase.drawTopBar(c, m, w, TITLE, null, hits);
+    }
+    /** The same page beside or above the list on a device with one screen. */
+    private final class Naast implements BiebPodium.Maker {
+        public Game spel() {
+            Item it = gekozen(podium == null ? m.option : podium.keuze());
+            return it == null ? null : it.resolved;
+        }
+        public Toneel toneel() {
+            return blad.toneel;
+        }
+        public long teken(Canvas c, RectF v, View host, Showcase.HitMap hits) {
+            int n = podium == null ? m.option : podium.keuze();
+            Item it = gekozen(n);
+            if (it != null) {
+                vulBlad(it, false);
+                blad.teken(c, m, v, host, false, hits);
+                return 0;
+            }
+            float px = Papier.px(c);
+            Papier.spiraal(c, v.left, v.top, v.bottom, px * 8);
+            return overzicht(c, new RectF(v.left + px * 14.5f, v.top + 12, v.right - px * 5, v.bottom - 12), n, false);
+        }
+    }
 
-        // Frosted Specs Panel (Bestand, Map, Emulator/Tip)
-        RectF infoCard = new RectF(lx, y, lx + lw, h * .91f);
-        if (infoCard.height() >= 48f) {
-            Papier.vlak(c, infoCard, 15, 15, fill(surface));
-            stroke(c, infoCard, 15, 1.2f, border);
-            float ix = infoCard.left + 13f, iw = infoCard.width() - 26f, iy = infoCard.top + 16f;
-            String tipVal = bd != null && !bd.emulator.isEmpty()
-                    ? bd.emulator : "A = opties of verwijderen";
-            String[][] specs = {
-                {"Bestand", it.rom.name},
-                {"Map", it.rom.folder.isEmpty() ? Systems.path(m.prefs, it.rom.system) : it.rom.folder},
-                {bd != null && !bd.emulator.isEmpty() ? "Emulator" : "Tip", tipVal}
-            };
-            float rowGap = Math.max(15f, Math.min(21f, (infoCard.bottom - 9f - iy) / specs.length));
-            for (String[] sp : specs) {
-                if (iy > infoCard.bottom - 8f)
-                    break;
-                text(c, sp[0], ix, iy, 10.8f, 66f, soft, bold, false);
-                text(c, sp[1], ix + 70f, iy, 11.3f, iw - 70f,
-                        "Tip".equals(sp[0]) ? tint : ink, black, false);
-                iy += rowGap;
+    /** What there is to see when no game is chosen: the whole collection, or why there is none yet. */
+    private long overzicht(Canvas c, RectF v, int rowIdx, boolean boven) {
+        Row r = rowIdx >= 0 && rowIdx < rows.size() ? rows.get(rowIdx) : null;
+        String actie = r == null ? "" : r.actionId;
+        boolean breed = v.width() > v.height() * 1.15f;
+        float links = breed ? v.width() * (boven ? .34f : .38f) : v.width(), y = v.top, x = v.left;
+        float groot = boven ? 34 : breed ? 25 : 28, lees = boven ? 17 : 16;
+        if (allItems.isEmpty()) {
+            boolean map = hasAnyRomFolder();
+            String kop = scanning ? "Bibliotheek scannen…" : map ? "Nog geen spellen gevonden" : "Je game-bibliotheek";
+            String uitleg = scanning ? "Je ROM-mappen worden nagekeken op spellen." : map
+                    ? "Alle spellen in je ROM-mappen komen hier vanzelf op de plank."
+                    : "Kies je ROM-map en al je spellen staan hier op de plank.";
+            float b = breed ? v.width() * .50f : v.width();
+            y = Papier.titel(c, kop, x, y, b, v.height() * .4f, groot, 17, 3, 1) + 14;
+            y = BiebRij.alinea(c, uitleg, x, y, b, lees, 3, Papier.inkt, body) + 12;
+            RectF kast = breed ? new RectF(v.left + v.width() * .56f, v.top + 4, v.right, v.bottom)
+                               : new RectF(v.left, y, v.right, v.bottom);
+            return legeKast(c, kast, scanning);
+        }
+        String kop, uitleg = "";
+        List<Item> plank = null;
+        List<String> tel = new ArrayList<>();
+        if ("cycle_sort".equals(actie)) {
+            kop = sortMode == 0 ? "Per console" : SORT_LABELS[sortMode];
+            uitleg = sortMode == 1 ? "De grootste bestanden staan vooraan." : sortMode == 2 ? "Op alfabet, alle consoles door elkaar."
+                    : sortMode == 3 ? "Wat het laatst is bijgekomen staat vooraan." : "Elke console krijgt een eigen plank.";
+            if (sortMode != 0) {
+                plank = new ArrayList<>();
+                for (Row x2 : rows)
+                    if (x2.item != null && !x2.child)
+                        plank.add(x2.item);
+            }
+        } else if ("make_m3u".equals(actie)) {
+            kop = "Schijven bundelen";
+            uitleg = "Een .m3u-lijst maakt van losse schijven weer een spel.";
+            plank = new ArrayList<>();
+            for (Playlists.MultiDiscSet s : missingPlaylists)
+                for (Playlists.DiscRef d : s.discs)
+                    for (Item it : allItems)
+                        if (it.rom.system.equals(s.system) && it.rom.name.equals(d.fileName) && !plank.contains(it))
+                            plank.add(it);
+        } else {
+            boolean alles = "Alles".equals(systemFilter) || "rescan".equals(actie);
+            int n = 0;
+            long som = 0;
+            for (Item it : allItems)
+                if (alles || it.rom.system.equals(systemFilter)) {
+                    n++;
+                    som += Math.max(0, it.rom.size);
+                }
+            kop = alles ? n + (n == 1 ? " spel" : " spellen") : Systems.label(systemFilter);
+            if (!alles)
+                tel.add(n + (n == 1 ? " spel" : " spellen"));
+            if (som > 0)
+                tel.add(maat(som));
+            if (alles && availableSystems.size() > 1)
+                tel.add(availableSystems.size() + " consoles");
+        }
+        y = Papier.titel(c, kop, x, y, links, v.height() * (breed ? .42f : .2f), groot, 17, 3, 1) + 11;
+        float fx = x;
+        for (String t : tel) {
+            float b = Papier.etiketBreed(null, t, boven ? 23 : 21);
+            if (fx > x && fx + b > x + links) {
+                fx = x;
+                y += boven ? 28 : 25;
+            }
+            fx += Papier.etiket(c, t, fx, y + 11, boven ? 23 : 21, Papier.kaart, Papier.inkt) + 6;
+        }
+        if (!tel.isEmpty())
+            y += 34;
+        if (!uitleg.isEmpty())
+            y = BiebRij.alinea(c, uitleg, x, y, links, lees, breed ? 4 : 2, Papier.inkt, body) + 12;
+        RectF kast = breed ? new RectF(v.left + links + 14, v.top + 2, v.right, v.bottom) : new RectF(v.left, y, v.right, v.bottom);
+        if (plank != null && !plank.isEmpty())
+            planken(c, kast, plank);
+        else
+            boekenkast(c, kast, "rescan".equals(actie) ? "" : systemFilter);
+        if (breed && v.bottom - y > 70) {
+            // the pencil keeps an eye on the collection
+            long nu = android.os.SystemClock.uptimeMillis();
+            float maat = 16 * Papier.px(c) * (boven ? 4 : 3);
+            Papier.liniaal(c, v.left, v.bottom - 13, v.left + links - 8, 10);
+            boolean knip = Motion.enabled() && nu % 3600 < 180;
+            Papier.krabbel(c, knip ? "blink" : "idle", v.left + links * .42f, v.bottom - 13, maat, false);
+            return knip ? 180 - nu % 3600 : 3600 - nu % 3600;
+        }
+        return 0;
+    }
+    /** Every console on its own piece of shelf, with as many spines beside it as there are games. */
+    private void boekenkast(Canvas c, RectF r, String actief) {
+        float px = Papier.px(c);
+        BiebBlad.kastwand(c, r);
+        RectF in = new RectF(r.left + px * 6, r.top + px * 5, r.right - px * 6, r.bottom - px * 2);
+        int n = availableSystems.size(), kol = 1;
+        float best = 0;
+        // as many boards as make the pictures largest
+        for (int k = 1; k <= n; k++) {
+            float g = Math.min(in.width() / k * .5f, in.height() / (float) Math.ceil(n / (double) k) - 32);
+            if (g > best + .5f) {
+                best = g;
+                kol = k;
             }
         }
+        int rij = (int) Math.ceil(n / (double) kol);
+        float cw = in.width() / kol, ch = in.height() / rij, maat = Math.max(18, Math.min(best, 92)), dik = px * (maat > 60 ? 5 : 4);
+        for (int i = 0; i < n; i++) {
+            String code = availableSystems.get(i);
+            int aantal = 0;
+            for (Item it : allItems)
+                if (it.rom.system.equals(code))
+                    aantal++;
+            int pas = Math.min(aantal, (int) Math.max(1, (cw - maat - 10) / dik));
+            float voet = in.top + (i / kol + 1) * ch - 24, x = in.left + i % kol * cw, l = x + (cw - maat - 3 - pas * dik) / 2;
+            BiebBlad.console(c, code, l + maat / 2, voet, maat);
+            l += maat + 3;
+            // spines
+            int kleur = systemColor(code);
+            long zaad = code.hashCode();
+            for (int k = 0; k < pas; k++) {
+                zaad = zaad * 6364136223846793005L + 1442695040888963407L;
+                int z = (int) (zaad >>> 40 & 1023);
+                float bh = Math.round(maat * (.58f + z % 5 * .08f) / px) * px, bx = l + k * dik;
+                int rug = mix(kleur, z % 3 == 0 ? Papier.kaart : Papier.strook, z % 4 * .12f);
+                c.drawRect(bx, voet - bh, bx + dik, voet, fill(Papier.rand));
+                c.drawRect(bx + px * .75f, voet - bh + px * .75f, bx + dik - px * .75f, voet, fill(rug));
+                c.drawRect(bx + px * .75f, voet - bh * .74f, bx + dik - px * .75f, voet - bh * .74f + px * 1.5f, fill(Papier.op(rug)));
+            }
+            boolean dit = code.equals(actief);
+            String tekst = shortCode(code) + " · " + aantal;
+            float b = Math.min(cw - 4, Papier.etiketBreed(null, tekst, 17));
+            if (i % kol == 0)
+                Papier.liniaal(c, r.left + px * 3, voet, r.right - px * 3, px * 4);
+            Papier.etiket(c, null, tekst, x + (cw - b) / 2, voet + 12, 17, dit ? Papier.accent : Papier.kaart, dit ? Papier.opAccent : Papier.inkt, b);
+        }
+    }
+    /** The first games in the chosen order, each with the thing they are sorted by. */
+    private void planken(Canvas c, RectF r, List<Item> spellen) {
+        List<Game> dozen = new ArrayList<>();
+        List<String> slips = new ArrayList<>();
+        for (Item it : spellen.subList(0, Math.min(10, spellen.size()))) {
+            Matcher d = DISC.matcher(it.rom.name);
+            dozen.add(it.resolved);
+            slips.add(d.find() ? "Disc " + d.group(1) : sortMode == 3 ? shortCode(it.rom.system) : sortMode == 2
+                    ? it.title.substring(0, Math.min(1, it.title.length())).toUpperCase(Locale.ROOT) : maat(it.rom.size));
+        }
+        BiebBlad.planken(c, r, dozen, slips);
+    }
+    private static final Pattern DISC = Pattern.compile("(?i)\\(dis[ck]\\s*(\\d+)");
+    /** Empty shelves with the pencil: he waits, or looks for games. */
+    private long legeKast(Canvas c, RectF r, boolean zoekt) {
+        float px = Papier.px(c);
+        long nu = android.os.SystemClock.uptimeMillis();
+        boolean leeft = Motion.enabled();
+        BiebBlad.kastwand(c, r);
+        int rij = r.height() > 150 ? 3 : 2;
+        float ch = (r.height() - px * 6) / rij, hoog = Math.min(ch - px * 6, 16 * px * 5);
+        int keer = Math.max(1, (int) Math.floor(hoog / (16 * px)));
+        float maat = 16 * px * keer;
+        for (int i = 0; i < rij; i++)
+            Papier.liniaal(c, r.left + px * 3, r.top + px * 4 + (i + 1) * ch - px * 7, r.right - px * 3, px * 5);
+        int plank = zoekt && leeft ? (int) (nu / 2600 % rij) : rij - 1;
+        float voet = r.top + px * 4 + (plank + 1) * ch - px * 7, van = r.left + maat * .6f, tot = r.right - maat * .6f;
+        float deel = zoekt ? leeft ? nu % 2600 / 2600f : .5f : .3f, x = Papier.stipX(van + deel * (tot - van));
+        boolean knip = leeft && nu % 3600 < 180;
+        Papier.krabbel(c, zoekt ? leeft && nu / 130 % 2 == 0 ? "runa" : "runb" : knip ? "blink" : "idle", x, voet, maat, false);
+        if (zoekt)
+            icon(c, "search", x + maat * .62f, voet - maat * .55f, maat * .5f, Papier.inkt);
+        return zoekt ? 66 : knip ? 180 - nu % 3600 : 3600 - nu % 3600;
     }
 }
