@@ -5,7 +5,7 @@
 - **Waarom papier**: de winkels en menu's uit de DS-tijd voelden tastbaar door dikke randen, harde schaduwen, knoppen die echt indrukken en twee schermen met elk een eigen taak. DuoShop neemt dat gevoel over met eigen vormen: schriftpapier, linialen, tabbladen, plakband en een eigen figuurtje. Er zitten geen logo's, figuren, muziek of letters van Nintendo in.
 - **Eén korrel**: `Papier.px` rekent uit hoe groot een papieren pixel is op dit scherm; randen, prenten en schaduwen vallen op hele pixels. Letters schuiven naar de dichtstbijzijnde maat waarop hun streepjes hele schermpixels zijn (`Scene.scherp`).
 - **Diepte zonder 3D-motor**: `Doos` tekent voorkant, rug en achterkant met een perspectiefmatrix; `Decor` knipt vijf lagen per spel en schuift ze ten opzichte van elkaar als het doosje draait. Een decor wordt op een eigen draad gemaakt en bewaard.
-- **Decor kiezen** (`Decor.soort`): het genre van de bron gaat voor, woorden en reeksnamen in de titel verfijnen dat of vullen het aan. Zegt niets iets, dan wordt het een bureau met de console erop. Kleuren komen van de hoes (`Kleuren.van`), of van de console als er geen hoes is.
+- **Decor kiezen** (`Decor.soort`): het genre van de bron gaat voor, woorden en reeksnamen in de titel verfijnen dat of vullen het aan. Zegt niets iets, dan komt het papieren winkeltje (`DecorWinkel`), met de titel als zaad voor wat er op de planken staat. Kleuren komen van de hoes (`Kleuren.van`), of van de console als er geen hoes is.
 - **Rust**: elk scherm vraagt hooguit één volgende tekenbeurt aan (`Motion.straks`), de kniplijn loopt op 9 beelden per seconde en ligt na 25 seconden zonder invoer stil.
 
 ## Versie 2.9.0

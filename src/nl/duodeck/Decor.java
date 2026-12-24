@@ -70,67 +70,57 @@ final class Decor {
 
     // ---- Which page belongs to a game ----
     // Series that everybody knows by name but whose title says nothing about where they take place. Only
-    // used while a source gives no genre, which is what most files in somebody's own library look like.
+    // used while a source gives no genre. Every other file from somebody's own library stands in the shop:
+    // a page that always fits beats a guess that is sometimes wrong.
     private static final String[][] REEKSEN = {
-            {"heuvels", "mario", "luigi", "yoshi", "kirby", "sonic", "crash", "spyro", "rayman", "banjo", "wario",
-                    "littlebigplanet", "bomberman", "pikmin"},
-            {"jungle", "donkey", "uncharted", "lara", "pokemon", "pitfall", "ori"},
-            {"kasteel", "zelda", "emblem", "chrono", "xenoblade", "elder", "souls", "golden sun", "suikoden", "god of",
-                    "persia", "darksiders", "medievil", "kid icarus", "ys"},
-            {"arena", "tekken", "soulcalibur", "smash", "virtua", "dead or alive", "guilty", "god hand", "bloody roar"},
-            {"ruimte", "metroid", "halo", "portal", "mass effect", "fox", "f-zero", "f zero", "ratchet", "wars", "trek"},
-            {"leger", "goldeneye", "perfect dark", "medal", "splinter", "counter", "socom", "worms", "contra", "gears"},
-            {"race", "burnout", "ridge", "forza", "wipeout", "outrun", "excite", "crazy"},
-            {"sport", "hawk", "ssx", "punch out", "madden", "tony"},
-            {"woestijn", "redemption", "gun", "wild", "pharaoh"},
-            {"spook", "castlevania", "luigis mansion", "silent hill", "doom", "quake", "diablo", "dead rising"},
-            {"podium", "parappa", "donkey konga", "ddr", "jet grind", "jet set"},
-            {"boerderij", "crossing", "stardew", "nintendogs", "tamagotchi", "zoo"},
-            {"blokken", "lumines", "dr mario", "puyo", "picross", "professor layton"}};
+            {"heuvels", "super mario", "mario bros", "mario land", "mario world", "luigi", "yoshi", "kirby", "sonic", "crash bandicoot",
+                    "spyro", "rayman", "banjo", "wario land", "littlebigplanet", "pikmin"},
+            {"jungle", "donkey kong", "uncharted", "tomb raider", "pokemon", "pitfall", "jurassic park"},
+            {"kasteel", "zelda", "fire emblem", "chrono trigger", "xenoblade", "elder scrolls", "dark souls", "golden sun", "suikoden",
+                    "final fantasy", "dragon quest", "prince of persia", "medievil", "kid icarus", "breath of fire", "secret of mana"},
+            {"arena", "tekken", "soulcalibur", "smash bros", "virtua fighter", "dead or alive", "guilty gear", "street fighter",
+                    "mortal kombat", "king of fighters", "bloody roar"},
+            {"ruimte", "metroid", "halo", "mass effect", "star fox", "starfox", "f zero", "ratchet", "star wars", "star trek"},
+            {"leger", "goldeneye", "perfect dark", "medal of honor", "call of duty", "metal gear", "splinter cell", "counter strike",
+                    "socom", "metal slug", "gears of war", "battlefield"},
+            {"race", "burnout", "ridge racer", "forza", "wipeout", "outrun", "excitebike", "gran turismo", "need for speed", "mario kart"},
+            {"sport", "tony hawk", "ssx", "punch out", "madden", "wii sports", "virtua tennis"},
+            {"voetbal", "fifa", "pro evolution", "winning eleven"},
+            {"stad", "grand theft auto", "gta", "mafia", "saints row", "true crime", "sleeping dogs"},
+            {"woestijn", "red dead"},
+            {"spook", "castlevania", "luigi s mansion", "silent hill", "resident evil", "doom", "quake", "dead rising", "dead space",
+                    "fatal frame"},
+            {"podium", "donkey konga", "guitar hero", "rock band", "dance dance revolution", "singstar", "just dance"},
+            {"boerderij", "animal crossing", "stardew valley", "harvest moon", "nintendogs", "tamagotchi", "farming simulator"},
+            {"wolken", "ace combat", "pilotwings"},
+            {"blokken", "tetris", "lumines", "dr mario", "puyo", "picross", "brain age", "brain training"},
+            {"kaart", "advance wars", "age of empires", "civilization", "command conquer"}};
+    // Words that say more than a genre does and mean only one thing. First hit wins.
     private static final String[][] WOORDEN = {
-            // Words that say more than a genre does. First hit wins.
-            {"voetbal", "soccer", "football", "fifa", "striker", "goal", "league", "cup", "evolution soccer"},
+            {"voetbal", "soccer", "football", "fifa"},
             {"sport", "nba", "nfl", "nhl", "mlb", "tennis", "golf", "basketball", "baseball", "hockey", "volleyball",
-                    "olympic", "sports", "athletics", "bowling", "wrestling", "skate", "skating", "bmx"},
-            {"sneeuw", "snow", "snowboard", "ski", "winter", "ice", "frozen", "arctic", "penguin"},
-            {"race", "racing", "racer", "kart", "rally", "turismo", "speed", "grand prix", "f1", "formula", "drift",
-                    "motocross", "nascar", "driver", "driving", "wheels"},
-            {"stad", "city", "auto", "theft", "street", "streets", "crime", "mafia", "gangster", "downtown", "urban",
-                    "police", "taxi", "vice"},
-            {"zee", "sea", "ocean", "pirate", "pirates", "fishing", "fish", "dolphin", "shark", "island", "water",
-                    "beach", "surf", "wave", "submarine"},
-            {"ruimte", "space", "star", "stars", "galaxy", "galactic", "planet", "cosmic", "alien", "aliens", "moon",
-                    "orbit", "asteroid", "asteroids", "astro", "invaders", "solar"},
-            {"spook", "horror", "ghost", "ghosts", "zombie", "zombies", "evil", "dead", "haunted", "vampire", "undead",
-                    "nightmare", "silent", "monster", "monsters", "demon", "demons", "castlevania"},
-            {"leger", "war", "wars", "warfare", "battlefield", "commando", "soldier", "tank", "tanks", "army", "sniper",
-                    "honor", "duty", "tactical", "strike", "combat", "gun", "metal"},
-            {"kasteel", "knight", "knights", "dragon", "dragons", "sword", "quest", "legend", "legends", "fantasy",
-                    "kingdom", "castle", "magic", "wizard", "crystal", "warrior", "hero", "heroes", "prince", "princess",
-                    "dungeon"},
-            {"boerderij", "farm", "harvest", "animal", "animals", "garden", "cooking", "sims", "village", "pet",
-                    "pets", "horse", "dogs", "cat", "cats"},
-            {"podium", "music", "dance", "guitar", "band", "rhythm", "karaoke", "rock", "hero live", "sing", "beat",
-                    "party"},
-            {"arena", "fighter", "fighters", "fight", "fighting", "boxing", "ninja", "karate", "kung", "tournament",
-                    "samurai", "mortal", "wrestlemania", "punch"},
-            {"blokken", "puzzle", "puzzles", "tetris", "blocks", "bricks", "chess", "mahjong", "sudoku", "brain", "quiz",
-                    "poker", "casino", "pinball", "cards", "bubble", "columns"},
-            {"wolken", "flight", "airport", "wing", "wings", "ace", "aircraft", "pilot", "helicopter", "sky"},
-            {"jungle", "jungle", "safari", "dinosaur", "dino", "jurassic", "forest", "tomb", "temple", "explorer",
-                    "monkey", "ape", "kong"},
-            {"woestijn", "desert", "western", "cowboy", "egypt", "canyon", "outlaw", "dune", "sand"},
-            {"heuvels", "world", "land", "adventure island", "bros", "jump", "runner", "classics"}};
+                    "olympic", "sports", "athletics", "bowling", "wrestling", "skateboarding", "bmx"},
+            {"sneeuw", "snowboard", "snowboarding", "ski", "skiing", "snowboard kids", "winter olympics"},
+            {"race", "racing", "racer", "kart", "rally", "turismo", "grand prix", "f1", "formula", "motocross", "nascar"},
+            {"zee", "ocean", "pirate", "pirates", "fishing", "submarine"},
+            {"ruimte", "galaxy", "galactic", "space invaders", "asteroids"},
+            {"spook", "horror", "zombie", "zombies", "haunted", "vampire"},
+            {"blokken", "puzzle", "puzzles", "tetris", "chess", "mahjong", "sudoku", "poker", "casino", "pinball", "solitaire"},
+            {"podium", "karaoke"},
+            {"arena", "boxing"},
+            {"boerderij", "farm", "farming"}};
+    // Broad words such as action, adventure or arcade are left out on purpose: they could be anywhere.
     private static final String[][] GENRES = {
             {"voetbal", "soccer", "football"}, {"sport", "sport", "wrestling", "golf", "tennis"},
             {"race", "racing", "driving", "race", "rally", "kart"},
-            {"arena", "fight", "beat", "versus", "vecht"}, {"podium", "music", "rhythm", "dance", "party"},
-            {"blokken", "puzzle", "board", "card", "trivia", "casino", "pinball", "quiz", "educat"},
-            {"spook", "horror", "survival"}, {"leger", "shoot", "fps", "war", "tactic", "military", "stealth"},
-            {"wolken", "flight", "vlieg"}, {"boerderij", "simulat", "life", "manage", "virtual"},
-            {"kaart", "strateg", "turn-based", "real-time", "tycoon", "tower defen"},
-            {"kasteel", "role", "rpg", "fantasy", "hack"}, {"heuvels", "platform", "arcade", "kids", "family"},
-            {"woestijn", "western"}, {"jungle", "adventure", "avontuur", "explor"}, {"stad", "action", "actie", "open world", "crime"}};
+            {"arena", "fight", "beat", "versus", "vecht"}, {"podium", "music", "rhythm", "dance"},
+            {"blokken", "puzzle", "board", "card", "trivia", "casino", "pinball", "quiz"},
+            {"spook", "horror"}, {"ruimte", "shoot em", "shoot 'em", "shoot-em", "shmup", "space"},
+            {"leger", "shoot", "fps", "war", "military", "stealth"},
+            {"wolken", "flight", "vlieg"}, {"boerderij", "farm", "virtual life", "life sim"},
+            {"kaart", "strateg", "tactic", "turn-based", "real-time", "tower defen"},
+            {"kasteel", "role", "rpg", "fantasy"}, {"heuvels", "platform"},
+            {"woestijn", "western"}, {"stad", "open world", "crime"}};
 
     /** True while the title says nothing and the details that would tell are still on their way. */
     static boolean onzeker(Catalog.Game g) {
@@ -142,9 +132,19 @@ final class Decor {
         String titel = " " + g.title.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").trim() + " ";
         String genre = Main.genreOf(g).toLowerCase(Locale.ROOT);
         String uitTitel = "", uitGenre = "";
-        // The longest series name wins, so "Dr. Mario" is a puzzle and "Mario" is not.
+        for (String[] rij : GENRES) {
+            for (int i = 1; i < rij.length && uitGenre.isEmpty(); i++)
+                if (genre.contains(rij[i]))
+                    uitGenre = rij[0];
+            if (!uitGenre.isEmpty())
+                break;
+        }
+        // A clear genre wins from a name; a name says more than a broad genre or none at all.
+        boolean open = uitGenre.isEmpty() || Arrays.asList("stad", "heuvels", "kasteel").contains(uitGenre);
+        boolean breed = open || uitGenre.equals("sport") || uitGenre.equals("race");
+        // The longest series name wins, so "Donkey Konga" is music and "Donkey Kong" is not.
         int lang = 0;
-        for (String[] rij : genre.isEmpty() ? REEKSEN : new String[0][])
+        for (String[] rij : open ? REEKSEN : new String[0][])
             for (int i = 1; i < rij.length; i++)
                 if (rij[i].length() > lang && titel.contains(" " + rij[i] + " ")) {
                     uitTitel = rij[0];
@@ -163,16 +163,6 @@ final class Decor {
             if (sterk && uitTitel.equals(rij[0]))
                 break;
         }
-        for (String[] rij : GENRES) {
-            for (int i = 1; i < rij.length && uitGenre.isEmpty(); i++)
-                if (genre.contains(rij[i]))
-                    uitGenre = rij[0];
-            if (!uitGenre.isEmpty())
-                break;
-        }
-        // A clear genre wins from a chance word, but a word refines the broad ones.
-        boolean breed = uitGenre.isEmpty() || Arrays.asList("stad", "jungle", "heuvels", "kasteel", "sport", "race")
-                                                      .contains(uitGenre);
         String uit = breed && !uitTitel.isEmpty() ? uitTitel : uitGenre;
         return SOORTEN.containsKey(uit) ? uit : "winkel";
     }
