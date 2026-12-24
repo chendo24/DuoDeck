@@ -4,6 +4,7 @@ import static nl.duodeck.Scene.*;
 
 import android.app.*;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.*;
 import android.graphics.drawable.*;
 import android.text.TextUtils;
@@ -31,10 +32,35 @@ final class Sheets {
     }
     static String symbol(String key) {
         String k = key.toLowerCase(Locale.ROOT);
-        if (k.startsWith("bibliotheek")) return "library";
+        if (k.startsWith("inktkleur")) return "potlood";
+        if (k.startsWith("achtergrondmuziek") || k.startsWith("eigen achtergrond") || k.startsWith("eigen muziek")
+                || k.startsWith("standaardmuziek") || k.startsWith("standaard muziek")) return "e_noot";
+        if (k.equals("bronnen")) return "boeken";
+        if (k.startsWith("updates")) return "refresh";
+        if (k.equals("bediening")) return "vraag";
+        if (k.startsWith("bronmeldingen") || k.startsWith("melding")) return "info";
+        if (k.startsWith("duoshop ")) return "download";
+        if (k.startsWith("koppelcode")) return "link";
+        if (k.startsWith("platform uitschakelen") || k.startsWith("platform inschakelen")) return "screen";
+        if (k.startsWith("formaten en mapinfo")) return "info";
+        if (k.startsWith("bibliotheek") || k.startsWith("toon mijn bestanden")) return "library";
+        if (k.startsWith("zip")) return "box";
+        if (k.startsWith("hoe werken")) return "vraag";
+        if (k.startsWith("licht")) return "sun";
+        if (k.startsWith("donker")) return "moon";
+        if (k.equals("systeem") || k.startsWith("systeem  ·")) return "gear";
+        if (k.startsWith("instellingen")) return "gear";
+        if (k.startsWith("welkom")) return "kr_cheer";
+        if (k.startsWith("handmatig bijwerken")) return "link";
+        if (k.startsWith("weergave   ·   rij")) return "list";
+        if (k.startsWith("meer resultaten") || k.startsWith("meer spellen") || k.startsWith("meer laden")) return "add";
+        if (k.startsWith("account controleren") || k.startsWith("torbox-account gecontroleerd")) return "check";
+        if (k.startsWith("niet gelukt") || k.startsWith("geen verbinding")) return "info";
+        if (k.startsWith("alle spellen") || k.startsWith("alle zichtbare") || k.startsWith("alle systemen")
+                || k.startsWith("alle platformen")) return "grid";
         if (k.startsWith("back-up") || k.startsWith("backup")) return "folder";
         if (k.startsWith("verras me")) return "star";
-        if (k.startsWith("regio")) return "screen";
+        if (k.startsWith("regio") || k.startsWith("alle regio")) return "vlag";
         if (k.startsWith("alleen via wi-fi") || k.startsWith("alleen directe")) return "download";
         if (k.startsWith("spel verwijderen") || k.contains("verwijderen uit map")) return "trash";
         if (k.startsWith("foto")) return "photo";
@@ -111,47 +137,27 @@ final class Sheets {
             return "sys:" + code;
         return "grid";
     }
+    /** Paper colour that belongs to a picture: the console's own, a fixed stamp for a source, else the ink. */
     static int tone(String s) {
         if (s.startsWith("sys:"))
             return systemColor(s.substring(4));
         switch (s) {
             case "badge:BR":
-                return 0xff1c5bd6;
+                return Papier.INKTEN[6];
             case "badge:HR":
-                return 0xff0ea5e9;
+                return Papier.INKTEN[7];
             case "badge:CR":
-                return 0xff6d5bd0;
+                return Papier.INKTEN[4];
             case "badge:RS":
-                return 0xff0f9d6e;
+                return Papier.INKTEN[9];
             case "badge:PC":
-                return 0xff1c5bd6;
-            case "library":
-                return 0xff2563eb;
+                return Papier.INKTEN[13];
             case "trash":
-                return SEA;
-            case "photo":
-                return 0xff0ea5e9;
+                return Papier.MIS;
             case "check":
-                return OK;
-            case "download":
-                return SEA;
-            case "search":
-            case "link":
-                return 0xff2563eb;
-            case "lock":
-            case "box":
-                return 0xff6d5bd0;
-            case "folder":
-                return 0xffd97706;
-            case "liked":
-                return 0xffe11d48;
-            case "screen":
-            case "menu":
-                return 0xff3b4a66;
-            case "sound":
-                return 0xff0ea5e9;
+                return Papier.GOED;
             default:
-                return OK;
+                return Papier.accent;
         }
     }
     Papier.Blad shape(int color, float radius, int border) {
@@ -162,15 +168,86 @@ final class Sheets {
             r.setStroke(dp(1.5f), border);
         return r;
     }
+    /** Background for a loose button. The text on it keeps its own colour, so only edge and paper change. */
     StateListDrawable choices(boolean primary) {
         StateListDrawable b = new StateListDrawable();
-        int bg = primary ? SEA : button;
-        b.addState(new int[] {android.R.attr.state_pressed},
-                shape(primary ? 0xffb31620 : (night ? 0xff2e1920 : 0xfffde8ea), 14, SEA));
-        b.addState(new int[] {android.R.attr.state_focused},
-                shape(primary ? 0xffc41824 : (night ? 0xff29171d : 0xffffe4e6), 14, tint));
-        b.addState(new int[0], shape(bg, 14, primary ? 0 : border));
+        int vul = primary ? Papier.accent : Papier.kaart, hot = primary ? Papier.accent : Papier.map;
+        Papier.Blad in = new Papier.Blad(mix(hot, Papier.inkt, .14f), Papier.rand, dp(8), 0);
+        Papier.Blad focus = new Papier.Blad(hot, 0, dp(8), 0);
+        focus.setStroke(Math.round(Papier.korrel * 2), primary ? Papier.strook : Papier.accent);
+        b.addState(new int[] {android.R.attr.state_pressed}, in);
+        b.addState(new int[] {android.R.attr.state_focused}, focus);
+        b.addState(new int[0], new Papier.Blad(vul, Papier.rand, dp(8), 1));
         return b;
+    }
+    /** Real dialog button drawn as a thick paper button that sinks in, with its key next to the word. */
+    final class KnopVlak extends Drawable {
+        final TextView knop;
+        final boolean hoofd;
+        final String toets;
+        private boolean omlaag, gekozen;
+        KnopVlak(TextView knop, boolean hoofd, String toets) {
+            this.knop = knop;
+            this.hoofd = hoofd;
+            this.toets = toets;
+        }
+        @Override
+        public boolean isStateful() {
+            return true;
+        }
+        @Override
+        protected boolean onStateChange(int[] staat) {
+            boolean p = false, f = false;
+            for (int q : staat) {
+                p |= q == android.R.attr.state_pressed;
+                f |= q == android.R.attr.state_focused;
+            }
+            boolean anders = p != omlaag || f != gekozen;
+            omlaag = p;
+            gekozen = f;
+            if (anders)
+                invalidateSelf();
+            return anders;
+        }
+        @Override
+        public void draw(Canvas c) {
+            Rect g = getBounds();
+            float px = Papier.px(c);
+            int vul = hoofd ? Papier.accent : gekozen ? Papier.strook : Papier.kaart;
+            RectF r = Papier.knop(c, new RectF(g), px * 4, vul, 3, omlaag ? 1 : 0);
+            if (gekozen) {
+                RectF q = new RectF(r);
+                q.inset(px, px);
+                if (hoofd) {
+                    boolean leeft = Motion.enabled();
+                    Papier.kniplijn(c, q, Papier.opAccent, leeft ? android.os.SystemClock.uptimeMillis() % 1200 / 600f : 0);
+                    if (leeft)
+                        knop.postInvalidateDelayed(100);
+                } else {
+                    q.inset(px / 2, px / 2);
+                    Papier.rand(c, q, px * 2, px, Papier.accent);
+                }
+            }
+            String naam = gekozen && !toets.equals("B") ? "A" : toets;
+            if (naam.isEmpty() || !m.controls.pad)
+                return;
+            float h = Math.min(20 * density, r.height() * .55f), breed = Papier.toetsBreed(naam, h),
+                  tekst = knop.getPaint().measureText(knop.getText().toString()), x = r.centerX() - tekst / 2 - 7 * density - breed / 2;
+            if (x - breed / 2 > r.left + px * 2)
+                Papier.toets(c, naam, x, r.centerY(), h, vul != Papier.strook);
+        }
+        @Override
+        public void setAlpha(int a) {}
+        @Override
+        public void setColorFilter(ColorFilter f) {}
+        @Override
+        @SuppressWarnings("deprecation")
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
+    }
+    static ColorStateList wissel(int gewoon, int gekozen) {
+        return new ColorStateList(new int[][] {{android.R.attr.state_selected}, {}}, new int[] {gekozen, gewoon});
     }
     TextView label(String name, Typeface face, int size, int color) {
         TextView t = new TextView(m);
@@ -200,20 +277,9 @@ final class Sheets {
         public void onDraw(Canvas c) {
             float s = getWidth();
             if (g != null)
-                cover(c, g, new RectF(0, 0, s, s), s * .21f);
-            else if (iconName.startsWith("sys:") && ConsoleIcons.get(iconName.substring(4)) != null) {
-                int color = tone(iconName);
-                RectF r = new RectF(1f, 1f, s - 1f, s - 1f);
-                int plate = night ? mix(0xff1e273c, color, .22f) : mix(WHITE, color, .10f);
-                Papier.vlak(c, r, s * .28f, s * .28f, fill(plate));
-                stroke(c, r, s * .28f, Math.max(1.2f, s * .045f), mix(color, WHITE, night ? .20f : .35f));
-                ConsoleIcons.draw(c, iconName.substring(4), s / 2f, s / 2f, s * .76f);
-            } else {
-                int color = tone(iconName);
-                Papier.vlak(c, 
-                        0, 0, s, s, s * .34f, s * .34f, gradient(0, 0, s, s, mix(color, WHITE, .14f), color));
-                icon(c, iconName, s / 2, s / 2, s * .6f, WHITE);
-            }
+                cover(c, g, new RectF(0, 0, s, s), 0);
+            else
+                Schrift.vakje(c, iconName, s);
         }
     }
     View head(String title, Game g) {
@@ -224,7 +290,7 @@ final class Sheets {
         if (previous != null && previous.label.equals(Nav.label(title)))
             previous = previous.parent;
         if (previous != null || g != null) {
-            TextView path = label(m.nav.trail(previous, true), bold, 12, night ? MINT : SEA);
+            TextView path = label(m.nav.trail(previous, true), bold, 13, tint);
             path.setTag("head_path");
             path.setSingleLine(true);
             path.setEllipsize(TextUtils.TruncateAt.START);
@@ -233,12 +299,14 @@ final class Sheets {
         }
         LinearLayout heading = line(false);
         container.addView(heading, -1, -2);
+        Glyph glyph = new Glyph(title, g);
+        glyph.setTag("head_glyph");
         {
-            heading.addView(new Glyph(title, g), dp(g == null ? 38 : 68), dp(g == null ? 38 : 68));
+            heading.addView(glyph, dp(g == null ? 40 : 68), dp(g == null ? 40 : 68));
         }
         LinearLayout labels = line(true);
         labels.setPadding(dp(13), 0, 0, 0);
-        TextView headingText = label(title, display, g == null ? 23 : 22, ink);
+        TextView headingText = label(title, display, g == null ? 25 : 22, ink);
         headingText.setTag("head_title");
         headingText.setMaxLines(2);
         headingText.setEllipsize(TextUtils.TruncateAt.END);
@@ -259,7 +327,7 @@ final class Sheets {
         }
         heading.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
         if (g != null) {
-            TextView desc = label(g.description, body, 15, soft);
+            TextView desc = label(g.description, body, 16, soft);
             desc.setTag("summary");
             if (desc.getText().length() == 0)
                 desc.setVisibility(View.GONE);
@@ -275,12 +343,16 @@ final class Sheets {
                     : title.startsWith("TorBox") ? "Koppel je eigen account. Je bevestigt elke download zelf."
                     : title.startsWith("Zoek")   ? "Zoek op spel, maker of systeem."
                                                  : "Kies een bron om deze te testen of te beheren.";
-            TextView sub = label(info, body, 15, soft);
+            TextView sub = label(info, body, 16, soft);
             sub.setTag("head_sub");
             sub.setPadding(0, dp(12), 0, 0);
             container.addView(sub, -1, -2);
         }
         View stripe = new View(m) {
+            {
+                setTag("head_lat");
+            }
+            @Override
             protected void onDraw(Canvas c) {
                 Papier.lat(c, 0, 0, getWidth(), getHeight());
             }
@@ -326,28 +398,51 @@ final class Sheets {
                 if (root.getParent() instanceof SoloPage)
                     return ((SoloPage) root.getParent()).row(i, labels.get(i), isEnabled(i), recycled);
                 LinearLayout row = line(false);
-                row.setPadding(dp(12), dp(7), dp(12), dp(7));
-                row.setAlpha(isEnabled(i) ? 1f : .52f);
-                row.setMinimumHeight(dp(48));
-                if (DisplayChoice.bind(m, m.current, i, row, false))
+                row.setPadding(dp(10), dp(6), dp(10), dp(6));
+                row.setAlpha(isEnabled(i) ? 1f : .6f);
+                row.setMinimumHeight(dp(50));
+                StateListDrawable vlak = new StateListDrawable();
+                vlak.addState(new int[] {android.R.attr.state_selected}, Papier.rij(true));
+                vlak.addState(new int[] {android.R.attr.state_pressed}, Papier.rij(true));
+                vlak.addState(new int[0], Papier.rij(false));
+                row.setBackground(vlak);
+                if (DisplayChoice.bind(m, m.current, i, row, true)) {
+                    LinearLayout names = (LinearLayout) row.getChildAt(0);
+                    for (int n = 0; n < names.getChildCount(); n++)
+                        ((TextView) names.getChildAt(n)).setTextColor(wissel(n == 0 ? Papier.rijTekst(false) : Papier.rijTekst2(false),
+                                n == 0 ? Papier.rijTekst(true) : Papier.rijTekst2(true)));
                     return row;
+                }
                 String[] parts = labels.get(i).split("\n", 2);
                 String name = parts[0].replace("＋   ", "").replace("★   ", "").replace("☆   ", "");
-                row.addView(new Glyph(name, null), dp(29), dp(29));
+                boolean schakel = name.endsWith("   ·   Aan") || name.endsWith("   ·   Uit"), aan = name.endsWith("   ·   Aan");
+                row.addView(new Glyph(name, null), dp(34), dp(34));
                 LinearLayout copy = line(true);
                 copy.setPadding(dp(11), 0, dp(6), 0);
-                TextView caption = label(name, bold, 16, ink);
-                caption.setMaxLines(3);
+                TextView caption = label(schakel ? name.substring(0, name.length() - 10) : name, black, 16, ink);
+                caption.setTextColor(wissel(Papier.rijTekst(false), Papier.rijTekst(true)));
+                caption.setMaxLines(2);
                 caption.setEllipsize(TextUtils.TruncateAt.END);
                 copy.addView(caption, -1, -2);
                 if (parts.length > 1) {
-                    TextView sub = label(parts[1], body, 14, soft);
-                    sub.setPadding(0, dp(3), 0, 0);
-                    sub.setMaxLines(3);
+                    TextView sub = label(parts[1].replace("\n", "  ·  "), body, 14, soft);
+                    sub.setTextColor(wissel(Papier.rijTekst2(false), Papier.rijTekst2(true)));
+                    sub.setPadding(0, dp(2), 0, 0);
+                    sub.setMaxLines(2);
+                    sub.setEllipsize(TextUtils.TruncateAt.END);
                     copy.addView(sub, -1, -2);
                 }
                 row.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
-                row.addView(label("›", black, 22, soft), dp(14), -2);
+                if (schakel) {
+                    Schrift.Schakel k = new Schrift.Schakel(m);
+                    k.setTypeface(black);
+                    k.setTextSize(14);
+                    k.toon(name, aan);
+                    row.addView(k, dp(74), dp(32));
+                } else {
+                    Schrift.Pijl pijl = new Schrift.Pijl(m);
+                    row.addView(pijl, dp(26), dp(26));
+                }
                 return row;
             }
         };
@@ -363,41 +458,58 @@ final class Sheets {
     void style(AlertDialog d) {
         Window w = d.getWindow();
         Motion.noFocusHighlight(w.getDecorView());
-        w.setBackgroundDrawable(shape(panel, 20, border));
+        bladVan = null;
+        w.setBackgroundDrawable(new Schrift.Briefje(density));
         w.setDimAmount(.46f);
         View headRoot = w.getDecorView().findViewWithTag("heading");
         if (headRoot != null) {
-            View hp = headRoot.findViewWithTag("head_path");
-            if (hp instanceof TextView)
-                ((TextView) hp).setTextColor(night ? MINT : SEA);
-            View ht = headRoot.findViewWithTag("head_title");
-            if (ht instanceof TextView)
-                ((TextView) ht).setTextColor(ink);
-            View hm = headRoot.findViewWithTag("head_meta");
-            if (hm instanceof TextView)
-                ((TextView) hm).setTextColor(soft);
-            View hs = headRoot.findViewWithTag("summary");
-            if (hs instanceof TextView)
-                ((TextView) hs).setTextColor(soft);
-            View hb = headRoot.findViewWithTag("brief");
-            if (hb instanceof TextView)
-                ((TextView) hb).setTextColor(ink);
-            View hsub = headRoot.findViewWithTag("head_sub");
-            if (hsub instanceof TextView)
-                ((TextView) hsub).setTextColor(soft);
+            kleur(headRoot, "head_path", tint);
+            kleur(headRoot, "head_title", ink);
+            kleur(headRoot, "head_meta", soft);
+            kleur(headRoot, "summary", soft);
+            kleur(headRoot, "brief", ink);
+            kleur(headRoot, "head_sub", soft);
         }
+        kleur(w.getDecorView(), "inktuitleg", ink);
         View inp = w.getDecorView().findViewWithTag("input");
         if (inp instanceof EditText)
             styleInput((EditText) inp);
+        // the button next to a secret field
+        if (inp != null && inp.getParent() instanceof LinearLayout)
+            for (int i = 0; i < ((ViewGroup) inp.getParent()).getChildCount(); i++) {
+                View v = ((ViewGroup) inp.getParent()).getChildAt(i);
+                if (v instanceof TextView && v != inp && !(v instanceof Schrift.Knop) && ((TextView) v).getText().toString().equals("Plakken")) {
+                    ((TextView) v).setTextColor(ink);
+                    v.setBackground(new KnopVlak((TextView) v, false, ""));
+                    v.setPadding(dp(16), 0, dp(16), Math.round(Papier.korrel * 3));
+                    v.setMinimumHeight(dp(54));
+                    ((TextView) v).setMinHeight(dp(54));
+                }
+            }
+        for (int i = 0; i < 12; i++) {
+            View chip = w.getDecorView().findViewWithTag("recentChip:" + i);
+            if (!(chip instanceof TextView))
+                break;
+            ((TextView) chip).setTextColor(ink);
+            ((TextView) chip).setTextSize(15);
+            chip.setBackground(new Papier.Blad(Papier.papier, Papier.rand, dp(6), 1));
+            chip.setPadding(dp(11), dp(6), dp(13), dp(8));
+        }
         Rect frame = m.getWindowManager().getCurrentWindowMetrics().getBounds();
         w.setLayout(Math.min(dp(504), frame.width() - dp(32)), WindowManager.LayoutParams.WRAP_CONTENT);
-        int maxBodyH = Math.max(dp(160), frame.height() * 54 / 100);
+        boolean ruim = m.dual() && d.getListView() == null;
+        int maxBodyH = ruim ? frame.height() * 72 / 100 : Math.max(dp(160), Math.max(frame.height() * 54 / 100, frame.height() - dp(180)));
         // Clamp tall ScrollViews (both message contentPanel and customPanel) so the bottom button bar NEVER clips!
         TextView message = d.findViewById(android.R.id.message);
         if (message != null) {
             message.setTypeface(body);
-            message.setTextSize(15);
-            message.setTextColor(soft);
+            String tekst = message.getText().toString();
+            if (!tekst.isEmpty() && Character.isWhitespace(tekst.charAt(tekst.length() - 1)))
+                message.setText(message.getText().subSequence(0, tekst.stripTrailing().length()));
+            if (title(d).equals("Bediening"))
+                message.setText(Schrift.toetsen(message.getText().toString()));
+            message.setTextSize(17);
+            message.setTextColor(ink);
             message.setLineSpacing(dp(3), 1);
             message.setPadding(margin, dp(10), margin, dp(14));
             ViewParent mp = message.getParent();
@@ -406,6 +518,8 @@ final class Sheets {
             if (mp instanceof ScrollView) {
                 final ScrollView msgScroll = (ScrollView) mp;
                 msgScroll.setVerticalScrollBarEnabled(true);
+                msgScroll.setScrollBarSize(Math.round(Papier.korrel * 2));
+                msgScroll.setVerticalScrollbarThumbDrawable(new Papier.Blad(Papier.accent, 0, 0, 0));
                 if (msgScroll.getLayoutParams() != null) {
                     msgScroll.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
                     msgScroll.requestLayout();
@@ -438,15 +552,15 @@ final class Sheets {
         ListView list = d.getListView();
         if (list != null) {
             list.setDivider(null);
-            list.setSelector(shape(night ? 0xff2b161c : 0xfffff1f2, 15, tint));
+            list.setSelector(android.R.color.transparent);
             list.setDrawSelectorOnTop(false);
-            list.setPadding(dp(12), dp(6), dp(12), dp(6));
+            list.setPadding(dp(14), dp(6), dp(14), dp(6));
             list.setClipToPadding(false);
             list.setVerticalScrollBarEnabled(true);
             list.setVerticalFadingEdgeEnabled(false);
             list.setSoundEffectsEnabled(false);
             Motion.tuneScroll(list);
-            list.setDividerHeight(dp(1));
+            list.setDividerHeight(dp(5));
             list.post(() -> {
                 if (d == m.current && d.isShowing()
                         && (d.getCurrentFocus() == null
@@ -510,25 +624,213 @@ final class Sheets {
                 btn.setSoundEffectsEnabled(false);
                 btn.setAllCaps(false);
                 btn.setTypeface(black);
-                btn.setTextSize(14);
-                btn.setTextColor(isPrimary ? WHITE : ink);
-                btn.setBackground(choices(isPrimary));
+                btn.setTextSize(16);
+                btn.setTextColor(isPrimary ? ColorStateList.valueOf(Papier.opAccent)
+                        : new ColorStateList(new int[][] {{android.R.attr.state_focused}, {}}, new int[] {Papier.strookTekst, Papier.inkt}));
+                btn.setBackground(new KnopVlak(btn, isPrimary, btn == d.getButton(-2) ? "B" : ""));
                 btn.setGravity(Gravity.CENTER);
-                btn.setSingleLine(true);
+                btn.setSingleLine(shownButtons.size() < 3);
+                btn.setMaxLines(shownButtons.size() < 3 ? 1 : 2);
                 btn.setEllipsize(TextUtils.TruncateAt.END);
-                btn.setPadding(dp(12), 0, dp(12), 0);
+                btn.setIncludeFontPadding(false);
+                btn.setPadding(dp(6), 0, dp(6), Math.round(Papier.korrel * 3));
                 btn.setMinWidth(0);
                 btn.setMinimumWidth(0);
                 btn.setMinHeight(dp(48));
                 btn.setMinimumHeight(dp(48));
-                Motion.pressable(btn, .96f);
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(48), 1f);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(48),
+                        // three words of different length do not fit a phone in equal parts
+                        shownButtons.size() < 3 ? 1f : btn.getPaint().measureText(btn.getText().toString()) + dp(30));
                 lp.leftMargin = idx > 0 ? dp(10) : 0;
                 lp.rightMargin = 0;
                 lp.topMargin = 0;
                 lp.bottomMargin = 0;
                 btn.setLayoutParams(lp);
             }
+        }
+        blad(d, false);
+    }
+    private static void kleur(View root, String tag, int kleur) {
+        View v = root.findViewWithTag(tag);
+        if (v instanceof TextView)
+            ((TextView) v).setTextColor(kleur);
+    }
+    private AlertDialog bladVan;
+    private int bladStand;
+    /** Windows that get a whole page of their own on a single screen as well. */
+    private static boolean bladzijde(String title) {
+        return title.startsWith("Welkom bij") || title.equals(Inktdoos.TITEL);
+    }
+    /**
+     * Gives a window its place. On the upper screen of a pair (boven) every question becomes a page: the
+     * title in ink, the words on a note and a picture standing next to it; the buttons are on the lower
+     * screen. On one screen a question is a note, and the greeting and the pencil box fill a page.
+     */
+    void blad(AlertDialog d, boolean boven) {
+        Window w = d.getWindow();
+        View decor = w.getDecorView();
+        Rect frame = m.getWindowManager().getCurrentWindowMetrics().getBounds();
+        boolean lijst = d.getListView() != null, vol = !lijst && (boven || bladzijde(title(d))), schrift = lijst && m.dual() && !boven;
+        int stand = (boven ? 1 : 0) + (vol ? 2 : 0) + (schrift ? 4 : 0) + frame.width() * 8;
+        ViewGroup inhoud = d.findViewById(android.R.id.content);
+        View kaart = inhoud == null ? null : inhoud.getChildAt(0);
+        if (bladVan == d && bladStand == stand || kaart == null || kaart instanceof SoloPage)
+            return;
+        bladVan = d;
+        bladStand = stand;
+        View kop = decor.findViewWithTag("heading");
+        ViewGroup.LayoutParams lp = kaart.getLayoutParams();
+        FrameLayout.LayoutParams fp = lp instanceof FrameLayout.LayoutParams ? (FrameLayout.LayoutParams) lp : new FrameLayout.LayoutParams(-1, -2);
+        fp.setMargins(0, 0, 0, 0);
+        fp.width = -1;
+        fp.height = -2;
+        fp.gravity = Gravity.TOP | Gravity.START;
+        kaart.setBackground(null);
+        kaart.setPadding(0, 0, 0, 0);
+        View midden = midden(d);
+        if (midden != null) {
+            midden.setBackground(null);
+            midden.setPadding(0, 0, 0, 0);
+        }
+        kop(kop, vol && boven, vol || schrift);
+        TextView message = d.findViewById(android.R.id.message);
+        EditText veld = decor.findViewWithTag("input");
+        if (message != null)
+            message.setTextSize(boven ? title(d).equals("Bediening") ? 19 : message.length() < 130 ? 27 : message.length() < 260 ? 23 : 20 : vol && frame.height() > dp(470) ? 20 : 17);
+        if (veld != null && m.currentTitle.startsWith("Zoek"))
+            veld.setTextSize(boven ? 42 : 18);
+        if (veld != null && veld.getHint() != null) {
+            // the hint is a sentence and the typed words are few, so on top only the words are large
+            android.text.SpannableString tip = new android.text.SpannableString(veld.getHint().toString());
+            if (boven && m.currentTitle.startsWith("Zoek"))
+                tip.setSpan(new android.text.style.RelativeSizeSpan(.6f), 0, tip.length(), 0);
+            veld.setHint(tip);
+        }
+        knoppen(d, !(boven && vol));
+        if (vol) {
+            boolean staand = Schrift.Bladzijde.staand(frame.width(), frame.height());
+            w.setBackgroundDrawable(new Schrift.Bladzijde(decor, title(d).equals(Inktdoos.TITEL) ? "kr_idle" : symbol(title(d)), density));
+            w.setLayout(-1, -1);
+            w.setDimAmount(0);
+            boolean doos = title(d).equals(Inktdoos.TITEL);
+            if (staand) {
+                fp.gravity = Gravity.BOTTOM;
+                fp.setMargins(dp(16), 0, dp(10), dp(18));
+                fp.height = doos ? Math.round(frame.height() * .53f) : -2;
+            } else {
+                int links = boven ? Math.round(Showcase.KANT * frame.width() / 960f) : Math.round(Papier.korrel * 8) + dp(16);
+                fp.width = Math.round(frame.width() * .56f) - links;
+                fp.gravity = (boven ? Gravity.TOP : Gravity.CENTER_VERTICAL) | Gravity.LEFT;
+                fp.setMargins(links, dp(boven ? 34 : 8), 0, dp(boven ? 26 : 8));
+                fp.height = doos && !boven ? Math.min(frame.height() - dp(12), dp(520)) : -2;
+            }
+            if (!boven)
+                kaart.setBackground(new Schrift.Briefje(density));
+            else if (midden != null) {
+                midden.setBackground(new Schrift.Briefje(density));
+                if (message != null && message.getVisibility() == View.VISIBLE)
+                    message.setPadding(dp(18), dp(12), dp(18), dp(16));
+                else
+                    midden.setPadding(dp(2), dp(veld != null && !m.currentTitle.contains("TorBox") ? 20 : 8), dp(6), dp(veld != null && !m.currentTitle.contains("TorBox") ? 22 : 8));
+            }
+        } else if (schrift) {
+            w.setBackgroundDrawable(new Schrift.Vel());
+            w.setLayout(-1, -1);
+            w.setDimAmount(0);
+            fp.height = -1;
+            fp.setMargins(Math.round(Papier.korrel * 11), dp(4), dp(4), dp(4));
+        } else if (!lijst)
+            w.setLayout(Math.min(dp(504), frame.width() - dp(32)), WindowManager.LayoutParams.WRAP_CONTENT);
+        kaart.setLayoutParams(fp);
+        // what the lower screen already offers is not repeated here
+        toon(decor, "dubbel", !boven);
+        View doos = decor.findViewWithTag("inktdoos"), proef = decor.findViewWithTag("inktvoorbeeld");
+        if (doos != null)
+            doos.setVisibility(boven ? View.GONE : View.VISIBLE);
+        if (proef != null)
+            proef.setVisibility(boven || frame.height() > dp(470) ? View.VISIBLE : View.GONE);
+        if (proef != null)
+            proef.getLayoutParams().height = dp(boven ? 84 : 64);
+        TextView uitleg = decor.findViewWithTag("inktuitleg");
+        if (uitleg != null)
+            uitleg.setTextSize(boven ? 21 : 16);
+        if (boven && veld != null)
+            veld.setMinimumHeight(dp(m.currentTitle.startsWith("Zoek") ? 96 : 60));
+    }
+    /** True while this window is a page of its own, so nothing behind it needs to be dimmed. */
+    boolean pagina(AlertDialog d) {
+        return bladVan == d && (bladStand & 6) != 0;
+    }
+    private static void toon(View v, String tag, boolean aan) {
+        if (tag.equals(v.getTag()))
+            v.setVisibility(aan ? View.VISIBLE : View.GONE);
+        else if (v instanceof ViewGroup)
+            for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) toon(((ViewGroup) v).getChildAt(i), tag, aan);
+    }
+    private String title(AlertDialog d) {
+        return d == m.current && m.currentTitle != null ? m.currentTitle : title == null ? "" : title;
+    }
+    /** The part between title and buttons, whether it holds a message or views of our own. */
+    private static View midden(AlertDialog d) {
+        View v = d.findViewById(android.R.id.message);
+        if (v == null || !v.isShown() && v.getVisibility() != View.VISIBLE || v.getParent() == null)
+            v = d.findViewById(android.R.id.custom);
+        while (v != null && v.getParent() instanceof ViewGroup) {
+            ViewGroup p = (ViewGroup) v.getParent();
+            if (p.findViewById(android.R.id.button1) != null)
+                return v;
+            v = p;
+        }
+        return null;
+    }
+    private void kop(View kop, boolean strook, boolean groot) {
+        if (!(kop instanceof ViewGroup))
+            return;
+        View brief = kop.findViewWithTag("brief");
+        if (!strook && brief != null && brief.getVisibility() == View.VISIBLE)
+            return;
+        for (String tag : new String[] {"head_path", "head_glyph", "head_lat", "head_sub"}) {
+            View v = kop.findViewWithTag(tag);
+            if (v != null)
+                v.setVisibility(strook ? View.GONE : View.VISIBLE);
+        }
+        kop.setPadding(strook ? 0 : margin, dp(strook ? 0 : 16), strook ? 0 : margin, dp(strook ? 12 : 10));
+        TextView t = kop.findViewWithTag("head_title");
+        if (t == null || strook == t.getBackground() instanceof Schrift.Strook)
+            return;
+        ((View) t.getParent()).setPadding(dp(strook ? 0 : 13), 0, 0, 0);
+        t.setBackground(strook ? new Schrift.Strook() : null);
+        t.setTextColor(strook ? Papier.strookTekst : ink);
+        t.setTextSize(strook ? 38 : 25);
+        t.setPadding(strook ? dp(18) : 0, dp(strook ? 4 : 0), strook ? dp(18) : 0, dp(strook ? 6 : 0));
+        t.getLayoutParams().width = strook ? -2 : -1;
+        t.requestLayout();
+    }
+    /** On the upper screen the buttons stay alive but take no room; the lower screen shows them. */
+    private void knoppen(AlertDialog d, boolean zichtbaar) {
+        for (int i = -3; i < 0; i++) {
+            Button b = d.getButton(i);
+            if (b == null || b.getVisibility() != View.VISIBLE || !(b.getParent() instanceof ViewGroup))
+                continue;
+            ViewGroup groep = (ViewGroup) b.getParent();
+            groep.setPadding(dp(zichtbaar ? 16 : 0), dp(zichtbaar ? 12 : 0), dp(zichtbaar ? 16 : 0), dp(zichtbaar ? 12 : 0));
+            for (int q = 0; q < groep.getChildCount(); q++) {
+                View v = groep.getChildAt(q);
+                if (!(v instanceof Button) || v.getLayoutParams() == null)
+                    continue;
+                ((Button) v).setMinHeight(zichtbaar ? dp(48) : 0);
+                v.setMinimumHeight(zichtbaar ? dp(48) : 0);
+                v.getLayoutParams().height = zichtbaar ? dp(48) : 1;
+            }
+            View[] bakken = {groep, groep.getParent() instanceof View ? (View) groep.getParent() : groep};
+            for (View v : bakken) {
+                v.setMinimumHeight(zichtbaar ? dp(72) : 0);
+                if (v.getLayoutParams() != null) {
+                    v.getLayoutParams().height = zichtbaar ? dp(72) : 1;
+                    v.requestLayout();
+                }
+            }
+            return;
         }
     }
     // The IME can consume over half a short landscape window. Keep the action row on screen.
@@ -555,7 +857,7 @@ final class Sheets {
             child.setVisibility((child == brief) == shortForm ? View.VISIBLE : View.GONE);
         }
         heading.setPadding(margin, dp(shortForm ? 5 : 19), margin, dp(shortForm ? 3 : 12));
-        edit.setPadding(dp(15), dp(shortForm ? 6 : 12), dp(15), dp(shortForm ? 6 : 12));
+        edit.setPadding(dp(16), dp(shortForm ? 5 : 10), dp(12), dp(shortForm ? 9 : 14));
         edit.setMinimumHeight(dp(shortForm ? 44 : 53));
         Button button = d.getButton(-1);
         if (button != null && button.getParent() instanceof ViewGroup) {
@@ -585,13 +887,43 @@ final class Sheets {
                         .showSoftInput(edit, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
         });
     }
+    /** The line you write on: white paper with the marks of a ruler along the lower edge. */
+    static final class Regel extends Drawable {
+        @Override
+        public void draw(Canvas c) {
+            RectF r = new RectF(getBounds());
+            float px = Papier.px(c);
+            Papier.vlak(c, r, px * 3, Papier.rand);
+            r.inset(px, px);
+            Papier.vlak(c, r, px * 2, Papier.kaart);
+            c.drawRect(r.left, r.top, r.left + px * 2, r.bottom, fill(Papier.accent));
+            int i = 0;
+            for (float x = r.left + px * 5; x < r.right - px * 2; x += px * 4, i++) {
+                float d = i % 5 == 0 ? px * 3 : px * 1.5f;
+                c.drawRect(x, r.bottom - d, x + px * .75f, r.bottom, fill(Papier.zacht));
+            }
+        }
+        @Override
+        public void setAlpha(int a) {}
+        @Override
+        public void setColorFilter(ColorFilter f) {}
+        @Override
+        @SuppressWarnings("deprecation")
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
+    }
     void styleInput(EditText edit) {
         edit.setTextColor(ink);
-        edit.setHintTextColor(night ? soft : 0xff5d7189);
-        edit.setTextSize(16);
+        edit.setHintTextColor(soft);
+        edit.setTextSize(18);
         edit.setTypeface(bold);
-        edit.setBackground(shape(night ? 0xff121722 : WHITE, 16, SEA));
-        edit.setPadding(dp(15), dp(12), dp(15), dp(12));
-        edit.setMinimumHeight(dp(53));
+        edit.setBackground(new Regel());
+        edit.setHighlightColor(mix(Papier.kaart, Papier.accent, .55f));
+        Papier.Blad streep = new Papier.Blad(Papier.accentTekst, 0, 0, 0);
+        streep.setSize(Math.round(Papier.korrel), dp(24));
+        edit.setTextCursorDrawable(streep);
+        edit.setPadding(dp(16), dp(10), dp(12), dp(14));
+        edit.setMinimumHeight(dp(54));
     }
 }

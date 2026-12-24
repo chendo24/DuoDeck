@@ -4,9 +4,7 @@ import static nl.duodeck.Scene.*;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.LayerDrawable;
 import android.text.TextUtils;
 import android.view.*;
 import android.widget.*;
@@ -14,10 +12,9 @@ import java.util.*;
 
 /**
  * Lower screen controls on Retroid Pocket Duo / dual-screen Android devices.
- * Owns deterministic D-pad scrolling with silky 60/120Hz ListGlide physics, adaptive
- * fit-all-in-view menu density (zero unnecessary scroll on compact Duo screens), unmistakable
- * luminous double-ring focus on footer buttons, retro console icon plates, live accordion
- * Downloads rows, and a proportional Nintendo eShop / Steam Deck Store Command Deck.
+ * One page of a squared notebook: the breadcrumb on a folder tab, every choice on its own strip of
+ * paper, a keyboard of thick paper keys, and at the foot the buttons with the key that presses them.
+ * Owns the D-pad on this screen, fits short menus in one view and glides through long ones.
  */
 final class Remote extends FrameLayout {
     final AlertDialog dialog;
@@ -47,6 +44,7 @@ final class Remote extends FrameLayout {
     android.text.TextWatcher kbWatcher;
     int kbRow = -1, kbCol = 0, kbMode = 0;
     boolean kbSearch;
+    Inktdoos inktdoos;
 
     // Bespoke Store Command Deck & Dual-Screen GameInfo state
     boolean storeDeck;
@@ -59,13 +57,16 @@ final class Remote extends FrameLayout {
     static final class ChoiceHolder {
         final LinearLayout root;
         final ChoiceGlyph glyph;
-        final TextView title, sub, pill, chev;
-        ChoiceHolder(LinearLayout r, ChoiceGlyph g, TextView t, TextView s, TextView p, TextView c) {
+        final TextView title, sub, chev;
+        final Schrift.Schakel pill;
+        final Schrift.Merk merk;
+        ChoiceHolder(LinearLayout r, ChoiceGlyph g, TextView t, TextView s, Schrift.Schakel p, Schrift.Merk a, TextView c) {
             root = r;
             glyph = g;
             title = t;
             sub = s;
             pill = p;
+            merk = a;
             chev = c;
         }
     }
@@ -85,22 +86,8 @@ final class Remote extends FrameLayout {
         }
         @Override
         protected void onDraw(Canvas c) {
-            float s = getWidth();
-            if (s <= 0f)
-                return;
-            if (kind.startsWith("sys:") && ConsoleIcons.get(kind.substring(4)) != null) {
-                int col = Sheets.tone(kind);
-                RectF boxR = new RectF(1f, 1f, s - 1f, s - 1f);
-                Papier.vlak(c, boxR, s * .28f, s * .28f,
-                        fill(night ? mix(0xff1e273c, col, .22f) : mix(WHITE, col, .10f)));
-                stroke(c, boxR, s * .28f, Math.max(1.2f, s * .045f),
-                        mix(col, WHITE, night ? .20f : .35f));
-                ConsoleIcons.draw(c, kind.substring(4), s / 2f, s / 2f, s * .76f);
-            } else {
-                float mid = s / 2f;
-                Papier.vlak(c, 0, 0, s, s, mid * .55f, mid * .55f, fill(Sheets.tone(kind)));
-                icon(c, kind, mid, mid, mid * 1.16f, WHITE);
-            }
+            if (getWidth() > 0)
+                Schrift.vakje(c, kind, getWidth());
         }
     }
 
@@ -112,7 +99,7 @@ final class Remote extends FrameLayout {
         boolean hide = upper && (d.getListView() != null || richDuo);
         WindowManager.LayoutParams p = w.getAttributes();
         w.getDecorView().setAlpha(hide ? 0 : 1);
-        p.dimAmount = upper || SoloPage.get(d) != null ? 0 : .43f;
+        p.dimAmount = upper || SoloPage.get(d) != null || m.sheets.pagina(d) ? 0 : .43f;
         if (hide)
             p.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         else
@@ -137,33 +124,16 @@ final class Remote extends FrameLayout {
                         Sheets.keyboard(field);
                 }
             }
-            android.util.DisplayMetrics metrics = m.getResources().getDisplayMetrics();
-            int available = m.getWindowManager().getCurrentWindowMetrics().getBounds().width();
-            int width = Math.min(Math.round(metrics.density * (upper ? 648 : 504)),
-                    available - Math.round(metrics.density * 32));
-            if (w.getAttributes().width != width)
-                w.setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT);
-            TextView message = d.findViewById(android.R.id.message);
-            if (message != null)
-                message.setTextSize(upper ? 18 : 15);
+            m.sheets.blad(d, upper);
             for (int i = -3; i < 0; i++) {
                 Button b = d.getButton(i);
                 if (b != null && b.getVisibility() == VISIBLE) {
                     b.setAlpha(upper ? 0 : 1);
                     b.setOnTouchListener(upper ? (v, e) -> true : null);
-                    View panel = b;
-                    while (panel.getParent() instanceof ViewGroup) {
-                        ViewGroup parent = (ViewGroup) panel.getParent();
-                        if (parent == w.getDecorView() || parent.findViewById(android.R.id.message) != null
-                                || parent.findViewWithTag("input") != null
-                                || parent.findViewWithTag("summary") != null)
-                            break;
-                        panel = parent;
-                    }
-                    panel.setAlpha(upper ? 0 : 1);
                 }
             }
-        }
+        } else
+            m.sheets.blad(d, upper);
     }
 
     int dp(float n) {
@@ -186,44 +156,42 @@ final class Remote extends FrameLayout {
         setFocusableInTouchMode(false);
         setDefaultFocusHighlightEnabled(false);
         setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
-        setBackgroundColor(night ? 0xff090c14 : 0xfff3f0e8);
+        setBackground(new Schrift.Vel());
 
         LinearLayout box = new LinearLayout(context);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setClipChildren(true);
         box.setClipToPadding(true);
-        box.setPadding(dp(12), dp(8), dp(12), dp(8));
-        Papier.Blad boxBg = round(panel, 18);
-        boxBg.setStroke(dp(1.2f), border);
-        box.setBackground(boxBg);
+        box.setPadding(Math.round(Papier.korrel * 13), dp(7), dp(12), dp(8));
 
         Main m = Main.live;
         boolean isGameInfo = m != null && m.gameInfoMgr != null && m.gameInfoMgr.visible();
-        int screenH = context.getResources().getDisplayMetrics().heightPixels;
-        int confirmH = Math.min(dp(236), Math.max(dp(180), screenH - dp(24)));
-        LayoutParams layout = new LayoutParams(-1, d.getListView() == null && !isGameInfo ? confirmH : -1, Gravity.CENTER);
-        layout.setMargins(dp(10), dp(8), dp(10), dp(8));
-        addView(box, layout);
+        addView(box, new LayoutParams(-1, -1));
 
         ListView list = d.getListView();
         LinearLayout headerBar = new LinearLayout(context);
         headerBar.setOrientation(LinearLayout.HORIZONTAL);
         headerBar.setGravity(Gravity.CENTER_VERTICAL);
-        header = label("", ink, 14.5f);
+        header = new Schrift.Tab(context);
+        header.setTypeface(black);
+        header.setTextColor(ink);
+        header.setTextSize(15);
+        header.setIncludeFontPadding(false);
         header.setSingleLine(true);
         header.setEllipsize(TextUtils.TruncateAt.START);
         header.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(4), 0, dp(6), dp(2));
-        headerBar.addView(header, new LinearLayout.LayoutParams(0, dp(26), 1));
+        header.setPadding(dp(12), 0, dp(12), 0);
+        headerBar.addView(header, new LinearLayout.LayoutParams(0, dp(28), 1));
         box.addView(headerBar, -1, dp(28));
 
         View stripe = new View(context) {
+            @Override
             protected void onDraw(Canvas c) {
-                Papier.lat(c, 0, 0, getWidth(), getHeight());
+                c.drawRect(0, 0, getWidth(), getHeight(), fill(Papier.rand));
             }
         };
-        LinearLayout.LayoutParams stripeLp = new LinearLayout.LayoutParams(-1, dp(2.5f));
-        stripeLp.bottomMargin = dp(6);
+        LinearLayout.LayoutParams stripeLp = new LinearLayout.LayoutParams(-1, Math.round(Papier.korrel));
+        stripeLp.bottomMargin = dp(7);
         box.addView(stripe, stripeLp);
 
         LinearLayout row = new LinearLayout(context);
@@ -301,18 +269,13 @@ final class Remote extends FrameLayout {
                 @Override
                 protected void dispatchDraw(Canvas c) {
                     super.dispatchDraw(c);
-                    int w = getWidth(), h = getHeight();
-                    if (w <= 0 || h <= 0)
-                        return;
-                    if (canScrollVertically(-1))
-                        Motion.drawEdgeFade(c, 0, 0, w, dp(14), panel, true, .90f);
-                    if (canScrollVertically(1))
-                        Motion.drawEdgeFade(c, 0, h - dp(16), w, dp(16), panel, false, .92f);
+                    if (getWidth() > 0 && getHeight() > 0)
+                        Schrift.meer(c, getWidth(), getHeight(), canScrollVertically(-1), canScrollVertically(1));
                 }
             };
             choices.setDivider(null);
             choices.setDividerHeight(listGapPx(list.getCount()));
-            choices.setPadding(dp(2), dp(2), dp(2), dp(4));
+            choices.setPadding(0, dp(1), 0, dp(1));
             choices.setClipChildren(true);
             choices.setClipToPadding(true);
             choices.setVerticalFadingEdgeEnabled(false);
@@ -378,6 +341,12 @@ final class Remote extends FrameLayout {
                             : Math.max(dp(160), context.getResources().getDisplayMetrics().heightPixels - dp(122));
                     // Adaptive fit-all-in-view: menus with <= 8 items fit 100% cleanly on Duo without scrolling or clipped rows!
                     int visibleRows;
+                    // the two rows with blocks need the height of a button, the others share what is left
+                    int vast = Main.live != null && dialog == Main.live.modeDialog ? 2 : 0, blok = dp(50);
+                    if (vast > 0) {
+                        free -= vast * (blok + gap);
+                        count -= vast;
+                    }
                     if (count <= 8) {
                         int fitCell = (free - Math.max(0, count - 1) * gap) / Math.max(1, count);
                         visibleRows = fitCell >= dp(36) ? count : Math.max(1, (free + gap) / (dp(44) + gap));
@@ -387,18 +356,19 @@ final class Remote extends FrameLayout {
                     int rawCell = (free - Math.max(0, visibleRows - 1) * gap) / Math.max(1, visibleRows);
                     int maxCap = dp(count <= 3 ? 96 : count == 4 ? 76 : count <= 6 ? 62 : 52);
                     int cell = Math.max(dp(36), Math.min(maxCap, rawCell));
+                    if (type == 2)
+                        cell = Math.max(blok, cell);
                     boolean compactRow = cell < dp(48);
 
                     if (type == 2) {
                         LinearLayout line = new LinearLayout(context);
                         line.setGravity(Gravity.CENTER_VERTICAL);
-                        line.setMinimumHeight(Math.max(dp(42), cell));
-                        int pad = Math.max(dp(4), Math.min(dp(8), (cell - dp(32)) / 2));
-                        line.setPadding(dp(12), pad, dp(12), pad);
-                        Papier.Blad shape = round(hot ? (night ? 0xff2b161c : 0xfffff1f2) : surface, 13);
-                        shape.setStroke(dp(hot ? 2 : 1), hot ? tint : border);
-                        line.setBackground(shape);
+                        line.setMinimumHeight(cell);
+                        int pad = Math.max(dp(2), Math.min(dp(8), (cell - dp(46)) / 2));
+                        line.setPadding(dp(12), pad, dp(10), pad);
+                        line.setBackground(Papier.rij(hot));
                         DisplayChoice.bind(Main.live, dialog, i, line, true);
+                        DisplayChoice.kleur(line, hot);
                         return line;
                     }
 
@@ -413,12 +383,12 @@ final class Remote extends FrameLayout {
                         LinearLayout copy = new LinearLayout(context);
                         copy.setOrientation(LinearLayout.VERTICAL);
                         copy.setPadding(dp(11), 0, dp(6), 0);
-                        TextView titleV = label("", ink, 15);
+                        TextView titleV = label("", ink, 17);
                         titleV.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
                         titleV.setEllipsize(TextUtils.TruncateAt.END);
                         titleV.setIncludeFontPadding(false);
                         copy.addView(titleV, -1, -2);
-                        TextView subV = label("", soft, 11.5f);
+                        TextView subV = label("", soft, 14);
                         subV.setTypeface(body);
                         subV.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
                         subV.setSingleLine(true);
@@ -427,37 +397,34 @@ final class Remote extends FrameLayout {
                         subV.setPadding(0, dp(1.5f), 0, 0);
                         copy.addView(subV, -1, -2);
                         line.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
-                        TextView pillV = label("", WHITE, 11.5f);
-                        pillV.setPadding(dp(9), 0, dp(9), 0);
-                        line.addView(pillV, -2, dp(26));
-                        TextView chevV = label("›", soft, 20);
-                        chevV.setTag("chev");
-                        line.addView(chevV, dp(24), dp(28));
-                        h = new ChoiceHolder(line, glyph, titleV, subV, pillV, chevV);
+                        Schrift.Merk merkV = new Schrift.Merk(context);
+                        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-2, dp(26));
+                        mlp.rightMargin = dp(6);
+                        line.addView(merkV, mlp);
+                        Schrift.Schakel pillV = new Schrift.Schakel(context);
+                        pillV.setTypeface(black);
+                        pillV.setTextSize(14);
+                        line.addView(pillV, dp(72), dp(30));
+                        Schrift.Pijl chevV = new Schrift.Pijl(context);
+                        line.addView(chevV, dp(26), dp(26));
+                        h = new ChoiceHolder(line, glyph, titleV, subV, pillV, merkV, chevV);
                         line.setTag(h);
                     }
 
                     String[] parts = getItem(i).toString().split("\n", 2);
                     String action = parts[0].replace("＋   ", "").replace("☆   ", "").replace("★   ", "");
-                    boolean choice = Main.live != null
-                            && ("Zichtbare platformen".equals(Main.live.currentTitle)
-                                    || "Bronnen".equals(Main.live.currentTitle)
-                                    || "Downloadmethode".equals(Main.live.currentTitle)
-                                    || "Sorteren & filteren".equals(Main.live.currentTitle))
-                            && (action.endsWith("   ·   Aan") || action.endsWith("   ·   Uit"));
-                    boolean on = choice && action.endsWith("   ·   Aan");
-                    String headline = choice ? action.split("   ·   ", 2)[0] : action;
+                    boolean choice = schakelt(action), on = choice && action.endsWith("Aan"), actief = action.endsWith("·   Actief") || action.endsWith("·  Actief");
+                    String headline = choice || actief ? action.substring(0, action.lastIndexOf('·')).trim() : action;
                     String kind = Sheets.symbol(action);
 
-                    h.root.setAlpha(isEnabled(i) ? 1f : .52f);
+                    h.root.setAlpha(isEnabled(i) ? 1f : .6f);
                     h.root.setMinimumHeight(cell);
-                    int vPad = Math.max(dp(3), Math.min(dp(8), (cell - dp(compactRow ? 26 : 34)) / 2));
+                    int vPad = Math.max(dp(compactRow ? 1 : 3), Math.min(dp(8), (cell - dp(compactRow ? 38 : 42)) / 2));
                     h.root.setPadding(dp(12), vPad, dp(10), vPad);
-                    Papier.Blad shape = round(hot ? (night ? 0xff2b161c : 0xfffff1f2) : surface, 13);
-                    shape.setStroke(dp(hot ? 2 : 1), hot ? tint : border);
-                    h.root.setBackground(shape);
+                    h.root.setBackground(Papier.rij(hot));
 
-                    int iconSz = dp(compactRow ? 28 : 34);
+                    boolean ruim = cell >= dp(72), rustig = cell >= dp(58);
+                    int iconSz = dp(compactRow ? 32 : ruim ? 52 : rustig ? 44 : 38);
                     ViewGroup.LayoutParams glp = h.glyph.getLayoutParams();
                     if (glp.width != iconSz) {
                         glp.width = iconSz;
@@ -466,31 +433,26 @@ final class Remote extends FrameLayout {
                     }
                     h.glyph.setKind(kind);
 
-                    boolean showSub = parts.length > 1 && cell >= dp(43);
+                    boolean showSub = parts.length > 1 && cell >= dp(41);
                     h.title.setText(headline);
-                    h.title.setTextColor(ink);
-                    h.title.setTextSize(compactRow ? 13.5f : 15f);
+                    h.title.setTextSize(compactRow ? 15.5f : ruim ? 21f : rustig ? 18.5f : 17f);
                     h.title.setMaxLines(showSub ? 1 : 2);
                     if (showSub) {
                         h.sub.setText(parts[1].replace("\n", "  ·  "));
-                        h.sub.setTextColor(soft);
-                        h.sub.setTextSize(compactRow ? 10.5f : 11.5f);
+                        h.sub.setTextSize(compactRow ? 13f : ruim ? 17f : rustig ? 15.5f : 14f);
                         h.sub.setVisibility(VISIBLE);
+                        LinearLayout.LayoutParams slp = (LinearLayout.LayoutParams) h.sub.getLayoutParams();
+                        // eight rows have to fit without scrolling, so tight rows pull their lines together
+                        slp.topMargin = compactRow ? dp(-3) : 0;
                     } else {
                         h.sub.setVisibility(GONE);
                     }
 
-                    if (choice) {
-                        h.pill.setText(on ? "Aan" : "Uit");
-                        h.pill.setTextColor(on ? WHITE : soft);
-                        h.pill.setBackground(round(on ? OK : Scene.button, 11));
-                        h.pill.setVisibility(VISIBLE);
-                        h.chev.setVisibility(GONE);
-                    } else {
-                        h.pill.setVisibility(GONE);
-                        h.chev.setVisibility(VISIBLE);
-                        h.chev.setTextColor(hot ? tint : soft);
-                    }
+                    h.merk.setVisibility(actief ? VISIBLE : GONE);
+                    h.pill.setVisibility(choice ? VISIBLE : GONE);
+                    if (choice)
+                        h.pill.toon(headline, on);
+                    kleur(h, hot);
                     return h.root;
                 }
             };
@@ -577,24 +539,24 @@ final class Remote extends FrameLayout {
                             ? "Je voegt alleen de lijst toe. Een spel download je zelf vanuit de winkel."
                             : title.startsWith("Lokaal") ? "Controleer de map en bestandsnaam boven."
                             : title.contains("toegang")  ? "Controleer de rechten voordat je verdergaat."
+                            : knoppen(d) < 2             ? "Klaar met lezen? Ga dan terug."
                                                          : "Bevestig of ga terug.",
                     soft, 16);
             mid.setTypeface(body);
+            mid.setTextSize(23);
+            mid.setTextColor(ink);
+            mid.setPadding(dp(26), dp(20), dp(26), dp(24));
             EditText edit = d.getWindow().getDecorView().findViewWithTag("input");
             activeEdit = edit;
             if (edit != null) {
-                layout.height = -1;
-                box.setLayoutParams(layout);
                 if ("Inloggen bij TorBox".equals(title)) {
                     LinearLayout quick = new LinearLayout(context);
                     quick.setGravity(Gravity.CENTER);
                     LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(-1, dp(44));
-                    qlp.bottomMargin = dp(4);
+                    qlp.bottomMargin = dp(6);
                     box.addView(quick, qlp);
                     TextView openTb = button(quick, "TorBox Instellingen  ›", true,
                             () -> TorBoxSetup.launchInApp(Main.live, TorBoxSetup.SETTINGS_URL));
-                    Papier.Blad tbBg = round(0xff6d5bd0, 12);
-                    openTb.setBackground(tbBg);
                     TextView pasteTb = button(quick, "Sleutel plakken", false, () -> {
                         try {
                             android.content.ClipboardManager cm =
@@ -620,31 +582,54 @@ final class Remote extends FrameLayout {
                     quick.setTag("tbQuickRow");
                 }
                 keys(context, box, edit, 0, title.startsWith("Zoek"));
-            } else
-                box.addView(mid, new LinearLayout.LayoutParams(-1, 0, 1));
+            } else if (Inktdoos.open(m)) {
+                inktdoos = new Inktdoos(context, m, this);
+                LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-1, 0, 1);
+                ilp.setMargins(dp(4), dp(8), 0, dp(8));
+                box.addView(inktdoos, ilp);
+            } else {
+                Schrift.Notitie plek = new Schrift.Notitie(context, !title.startsWith("Welkom"));
+                plek.addView(mid, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+                box.addView(plek, new LinearLayout.LayoutParams(-1, 0, 1));
+            }
             View msg = d.findViewById(android.R.id.message);
-            if (msg != null && msg.getParent() instanceof ScrollView) {
-                ScrollView scroll = (ScrollView) msg.getParent();
+            // Android puts a layout between the text and the part that scrolls
+            ViewParent rol = msg == null || msg.getVisibility() != VISIBLE ? null : msg.getParent();
+            while (rol instanceof View && !(rol instanceof ScrollView)) rol = rol.getParent();
+            if (rol instanceof ScrollView) {
+                ScrollView scroll = (ScrollView) rol;
                 topScroll = scroll;
                 LinearLayout arrows = new LinearLayout(context);
                 arrows.setGravity(Gravity.CENTER);
-                box.addView(arrows, -1, dp(48));
+                box.addView(arrows, -1, dp(50));
                 button(arrows, "▲   Lees terug", false, () -> scroll.pageScroll(FOCUS_UP));
                 button(arrows, "▼   Lees verder", false, () -> scroll.pageScroll(FOCUS_DOWN));
-                scroll.post(() -> arrows.setVisibility(
-                        scroll.canScrollVertically(-1) || scroll.canScrollVertically(1) ? VISIBLE : GONE));
+                Runnable kijk = () -> arrows.setVisibility(
+                        scroll.canScrollVertically(-1) || scroll.canScrollVertically(1) ? VISIBLE : GONE);
+                scroll.post(kijk);
+                // the upper page gets its size a moment later than this one
+                scroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> arrows.post(kijk));
             }
         }
-        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, dp(48));
-        rowLp.topMargin = dp(4);
+        boolean vraag = choices == null && inktdoos == null && !storeDeck && !gameInfoDeck && activeEdit == null;
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, dp(vraag ? 64 : 48));
+        rowLp.topMargin = dp(vraag ? 8 : 6);
         box.addView(row, rowLp);
         for (int id : new int[] {-3, -2, -1}) {
             Button b = d.getButton(id);
             if (b != null && b.getVisibility() == VISIBLE) {
                 actionOrder.add(b);
-                buttons.put(b,
-                        button(row, ((choices != null || storeDeck || gameInfoDeck) && id == -2 ? "B   " : "") + b.getText().toString(),
-                                id == -1, () -> b.performClick()));
+                TextView v = button(row, ((choices != null || storeDeck || gameInfoDeck) && id == -2 ? "B   " : "") + b.getText().toString(),
+                        id == -1, () -> b.performClick());
+                buttons.put(b, v);
+                if (choices == null && !storeDeck && !gameInfoDeck && v instanceof Schrift.Knop) {
+                    v.setTextSize(vraag ? 20 : 17);
+                    ((Schrift.Knop) v).metA = true;
+                    if (id == -2)
+                        ((Schrift.Knop) v).toets = "B";
+                    else if (id == -1 && activeEdit != null)
+                        ((Schrift.Knop) v).toets = "START";
+                }
             }
         }
         if (choices != null || storeDeck || gameInfoDeck) {
@@ -663,6 +648,8 @@ final class Remote extends FrameLayout {
                     autoFooterFocus = true;
                 }
             }
+        } else if (inktdoos != null) {
+            buttonFocus = -1;
         } else if (!actionOrder.isEmpty()) {
             // If an on-screen controller keyboard is active, start focus right on the keyboard (Q)!
             if (activeEdit != null && !kbGrid.isEmpty()) {
@@ -995,6 +982,21 @@ final class Remote extends FrameLayout {
         if (isConfirm && e.getRepeatCount() > 0)
             return true;
 
+        // 0. The box of pencils: a grid of its own, with the buttons below it
+        if (inktdoos != null) {
+            if (buttonFocus < 0) {
+                if (!inktdoos.toets(k, true))
+                    focusButton(0);
+            } else if (isConfirm)
+                triggerFocusedFooter();
+            else if (k == KeyEvent.KEYCODE_DPAD_UP) {
+                buttonFocus = -1;
+                m.playSfx(SoundEngine.MOVE);
+                focus();
+            } else if (k != KeyEvent.KEYCODE_DPAD_DOWN)
+                focusButton(Math.floorMod(buttonFocus + (k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1), Math.max(1, footerCount())));
+            return true;
+        }
         // 1. Confirmation / Info / Release-notes dialogs (no ListView)
         if (choices == null && !storeDeck) {
             if (isConfirm) {
@@ -1209,13 +1211,38 @@ final class Remote extends FrameLayout {
             if (idx < 0 || idx >= adapter.getCount())
                 continue;
             boolean hot = adapter.isEnabled(idx) && idx == position && buttonFocus < 0;
-            Papier.Blad shape = round(hot ? (night ? 0xff2b161c : 0xfffff1f2) : surface, 13);
-            shape.setStroke(dp(hot ? 2 : 1), hot ? tint : border);
-            child.setBackground(shape);
-            View chev = child.findViewWithTag("chev");
-            if (chev instanceof TextView)
-                ((TextView) chev).setTextColor(hot ? tint : soft);
+            child.setBackground(Papier.rij(hot));
+            if (child.getTag() instanceof ChoiceHolder)
+                kleur((ChoiceHolder) child.getTag(), hot);
+            else
+                DisplayChoice.kleur(child, hot);
         }
+    }
+    private static void kleur(ChoiceHolder h, boolean hot) {
+        h.title.setTextColor(Papier.rijTekst(hot));
+        h.sub.setTextColor(Papier.rijTekst2(hot));
+        h.chev.setVisibility(h.pill.getVisibility() == VISIBLE && !hot ? GONE : VISIBLE);
+        if (h.chev instanceof Schrift.Pijl)
+            ((Schrift.Pijl) h.chev).stand(hot);
+    }
+    private static int knoppen(AlertDialog d) {
+        int n = 0;
+        for (int i = -3; i < 0; i++)
+            if (d.getButton(i) != null && d.getButton(i).getVisibility() == VISIBLE)
+                n++;
+        return n;
+    }
+    /** Rows that carry their own state are switches. */
+    static boolean schakelt(String action) {
+        return action.endsWith("   ·   Aan") || action.endsWith("   ·   Uit");
+    }
+    /** Another ink was picked: everything here reads its colours while drawing. */
+    void kleuren() {
+        header.invalidate();
+        if (inktdoos != null)
+            inktdoos.invalidate();
+        focus();
+        invalidate();
     }
 
     void moveTo(int i) {
@@ -1383,7 +1410,7 @@ final class Remote extends FrameLayout {
         CharSequence raw = activeEdit.getText();
         String s = raw == null ? "" : raw.toString();
         if (s.isEmpty()) {
-            kbPreview.setText(kbSearch ? "Typ met D-pad + A  of tik…" : "Voer tekst in…");
+            kbPreview.setText(kbSearch ? "Typ met D-pad en A, of tik…" : "Voer tekst in…");
             kbPreview.setTextColor(soft);
         } else {
             boolean secret = !kbSearch && (activeEdit.getInputType()
@@ -1395,57 +1422,13 @@ final class Remote extends FrameLayout {
     }
 
     private void styleKeycap(TextView tv, boolean focused, boolean flash, boolean special) {
-        if (tv == null)
+        if (!(tv instanceof Schrift.Knop))
             return;
-        // Wide special keys (Spatie, Wis, Leeg) NEVER scale up horizontally so they never bleed under neighbor keys!
-        float focusScale = special ? 1.00f : 1.03f;
-        tv.setTranslationZ(focused || flash ? dp(2) : 0f);
-        if (flash) {
-            Papier.Blad bg = round(SEA, 10);
-            bg.setStroke(dp(1.8f), WHITE);
-            tv.setBackground(bg);
-            tv.setTextColor(WHITE);
-            if (Motion.enabled()) {
-                tv.animate().cancel();
-                float dip = special ? 0.96f : 0.92f;
-                tv.animate().scaleX(dip).scaleY(dip).setDuration(45)
-                        .withEndAction(() -> tv.animate().scaleX(focused ? focusScale : 1f)
-                                .scaleY(focused ? focusScale : 1f).setDuration(130)
-                                .setInterpolator(Motion.SPRING).start())
-                        .start();
-            }
-            return;
-        }
-        if (focused) {
-            int fillCol = night ? 0xff3b1925 : 0xffffe8ec;
-            tv.setBackground(focusFrame(fillCol, 10,
-                    night ? WHITE : SEA, night ? 0xff0c111d : WHITE));
-            tv.setTextColor(night ? WHITE : SEA);
-            if (Motion.enabled()) {
-                tv.animate().cancel();
-                tv.animate().scaleX(focusScale).scaleY(focusScale)
-                        .setDuration(85).setInterpolator(Motion.STANDARD).start();
-            } else {
-                tv.setScaleX(focusScale);
-                tv.setScaleY(focusScale);
-            }
-        } else {
-            int fillCol = special
-                    ? (night ? 0xff222e4a : 0xffe4dfd3)
-                    : (night ? 0xff162036 : surface);
-            Papier.Blad bg = round(fillCol, 10);
-            bg.setStroke(dp(1f), special ? (night ? 0xff35466d : border) : border);
-            tv.setBackground(bg);
-            tv.setTextColor(special ? (night ? 0xffe2e8f0 : ink) : ink);
-            if (Motion.enabled()) {
-                tv.animate().cancel();
-                tv.animate().scaleX(1f).scaleY(1f)
-                        .setDuration(95).setInterpolator(Motion.STANDARD).start();
-            } else {
-                tv.setScaleX(1f);
-                tv.setScaleY(1f);
-            }
-        }
+        Schrift.Knop k = (Schrift.Knop) tv;
+        k.vul = special ? Papier.map : 0;
+        if (flash || k.flits)
+            k.flits(flash);
+        k.stand(false, focused, false);
     }
 
     private static boolean isSpecialKey(Object tag) {
@@ -1516,12 +1499,10 @@ final class Remote extends FrameLayout {
                 strip.setGravity(Gravity.CENTER_VERTICAL);
                 for (int ri = 0; ri < rec.size(); ri++) {
                     final String term = rec.get(ri);
-                    TextView chip = label(term, ink, 11.5f);
-                    chip.setTypeface(bold);
-                    Papier.Blad cbg = round(night ? 0xff1b253c : surface, 10);
-                    cbg.setStroke(dp(1), border);
-                    chip.setBackground(cbg);
-                    chip.setPadding(dp(10), dp(3), dp(10), dp(3));
+                    TextView chip = label(term, ink, 15);
+                    chip.setBackground(new Papier.Blad(Papier.kaart, Papier.rand, dp(6), 1));
+                    chip.setIncludeFontPadding(false);
+                    chip.setPadding(dp(11), 0, dp(13), dp(2));
                     chip.setSingleLine(true);
                     chip.setSoundEffectsEnabled(false);
                     Motion.pressable(chip, .95f);
@@ -1534,14 +1515,14 @@ final class Remote extends FrameLayout {
                         if (pos != null && pos.getVisibility() == VISIBLE)
                             pos.performClick();
                     });
-                    LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, dp(26));
+                    LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, dp(32));
                     if (ri > 0)
-                        clp.leftMargin = dp(5);
+                        clp.leftMargin = dp(6);
                     strip.addView(chip, clp);
                 }
-                hs.addView(strip, -2, dp(28));
-                LinearLayout.LayoutParams hslp = new LinearLayout.LayoutParams(-1, dp(28));
-                hslp.bottomMargin = dp(3);
+                hs.addView(strip, -2, dp(32));
+                LinearLayout.LayoutParams hslp = new LinearLayout.LayoutParams(-1, dp(32));
+                hslp.bottomMargin = dp(6);
                 box.addView(hs, insertAt++, hslp);
             }
         }
@@ -1550,27 +1531,21 @@ final class Remote extends FrameLayout {
         bar.setTag("keys");
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(10), dp(4), dp(10), dp(4));
-        Papier.Blad barBg = round(night ? 0xff11192b : surface, 11);
-        barBg.setStroke(dp(1.2f), border);
-        bar.setBackground(barBg);
+        bar.setPadding(dp(16), 0, dp(12), dp(6));
+        bar.setBackground(new Sheets.Regel());
 
-        kbPreview = label("", soft, 14f);
+        kbPreview = label("", soft, 26);
+        kbPreview.setIncludeFontPadding(false);
         kbPreview.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         kbPreview.setSingleLine(true);
         kbPreview.setEllipsize(TextUtils.TruncateAt.START);
-        bar.addView(kbPreview, new LinearLayout.LayoutParams(0, -2, 1));
+        bar.addView(kbPreview, new LinearLayout.LayoutParams(0, -1, 1));
 
         String favLbl = Main.live != null ? Main.live.controls.favLabel() : "Y";
         String spLbl = Main.live != null ? Main.live.controls.mediaLabel() : "X";
-        TextView hint = label(favLbl + "/L1 Wis  ·  " + spLbl + "/R1 Spatie  ·  Start ✓  ·  B Sluit",
-                night ? 0xffcbd5e1 : soft, 10.5f);
-        hint.setTypeface(bold);
-        hint.setPadding(dp(8), 0, 0, 0);
-        bar.addView(hint, -2, -2);
 
-        LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(-1, dp(34));
-        barLp.bottomMargin = dp(4);
+        LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(-1, dp(52));
+        barLp.bottomMargin = dp(5);
         box.addView(bar, insertAt++, barLp);
 
         if (kbWatcher != null)
@@ -1613,9 +1588,9 @@ final class Remote extends FrameLayout {
                 String k = line.substring(i, i + 1);
                 boolean isSpecial = k.equals("⌫") || k.equals("␣") || k.equals("×")
                         || k.equals("⚭") || k.equals("⇧");
-                String title = k.equals("⌫") ? ("[" + favLbl + "]  ⌫ Wis")
-                        : k.equals("␣")      ? ("[" + spLbl + "]  Spatie")
-                        : k.equals("×")      ? "[L2]  Leeg"
+                String title = k.equals("⌫") ? "Wis"
+                        : k.equals("␣")      ? "Spatie"
+                        : k.equals("×")      ? "Leeg"
                         : k.equals("⚭")      ? (mode == 2 ? "abc" : "!@#")
                         : k.equals("⇧")      ? (mode == 1 ? "abc" : "ABC")
                                              : k;
@@ -1649,9 +1624,15 @@ final class Remote extends FrameLayout {
                 LinearLayout.LayoutParams spec = (LinearLayout.LayoutParams) key.getLayoutParams();
                 spec.height = -1;
                 spec.weight = k.equals("␣") ? 1.8f : isSpecial ? 1.22f : 1f;
-                spec.setMargins(dp(3.0f), dp(2.5f), dp(3.0f), dp(2.5f));
+                spec.setMargins(dp(3f), dp(2.5f), dp(3f), dp(2.5f));
                 key.setLayoutParams(spec);
-                key.setTextSize(line.length() > 10 ? 12.5f : isSpecial ? 12.5f : 15.5f);
+                key.setTextSize(isSpecial ? 16 : 22);
+                if (key instanceof Schrift.Knop) {
+                    // both keys that do the same are shown on the key itself
+                    Schrift.Knop kn = (Schrift.Knop) key;
+                    kn.toets = k.equals("⌫") ? favLbl : k.equals("␣") ? spLbl : k.equals("×") ? "L2" : "";
+                    kn.ook = k.equals("⌫") ? "L1" : k.equals("␣") ? "R1" : "";
+                }
                 styleKeycap(key, false, false, isSpecial);
                 rowKeys.add(key);
             }
@@ -1690,7 +1671,7 @@ final class Remote extends FrameLayout {
             paste.setTag("paste");
             LinearLayout.LayoutParams spec = (LinearLayout.LayoutParams) paste.getLayoutParams();
             spec.height = -1;
-            spec.setMargins(dp(2.2f), dp(2.2f), dp(2.2f), dp(2.2f));
+            spec.setMargins(dp(3f), dp(2.5f), dp(3f), dp(2.5f));
             paste.setLayoutParams(spec);
             styleKeycap(paste, false, false, true);
             pasteRow.add(paste);
@@ -1722,73 +1703,22 @@ final class Remote extends FrameLayout {
         focus();
     }
 
-    /** Sleek luminous console focus frame: crisp outer ring + clean air-gap inset around the active surface. */
+    /** Edge around the one thing on the page that has the cursor. */
     private Drawable focusFrame(int fillColor, float radiusDp, int outerRing, int gapColor) {
-        Papier.Blad outer = round(outerRing, radiusDp);
-        Papier.Blad gap = round(gapColor, Math.max(4f, radiusDp - 1.8f));
-        Papier.Blad core = round(fillColor, Math.max(4f, radiusDp - 3.0f));
-        LayerDrawable layer = new LayerDrawable(new Drawable[] {outer, gap, core});
-        int o = dp(2.0f);
-        int in = dp(3.3f);
-        layer.setLayerInset(1, o, o, o, o);
-        layer.setLayerInset(2, in, in, in, in);
-        return layer;
+        Papier.Blad b = new Papier.Blad(fillColor, 0, dp(radiusDp), 0);
+        b.setStroke(Math.round(Papier.korrel * 2), outerRing);
+        return b;
     }
 
     private void styleFooterButton(TextView v, boolean isPrimary, boolean focused, boolean disabled) {
         if (v == null)
             return;
-        if (disabled) {
-            Papier.Blad bg = round(night ? 0xff141b2a : 0xffe6e1d5, 13);
-            bg.setStroke(dp(1), border);
-            v.setBackground(bg);
-            v.setTextColor(night ? 0xff55647c : 0xff94a3b8);
-            v.setAlpha(0.42f);
-            v.animate().cancel();
-            v.setScaleX(1f);
-            v.setScaleY(1f);
+        if (v instanceof Schrift.Knop) {
+            ((Schrift.Knop) v).stand(isPrimary, focused, disabled);
             return;
         }
-        v.setAlpha(1f);
-        if (focused) {
-            int fillCol = isPrimary ? SEA : (night ? 0xff28385a : WHITE);
-            v.setBackground(focusFrame(fillCol, 13,
-                    night ? WHITE : (isPrimary ? 0xff0f172a : SEA),
-                    night ? 0xff0c111d : WHITE));
-            v.setTextColor(isPrimary ? WHITE : (night ? WHITE : SEA));
-            if (Motion.enabled()) {
-                v.animate().cancel();
-                if (v.getScaleX() < 1.014f) {
-                    v.setScaleX(1.014f);
-                    v.setScaleY(1.014f);
-                }
-                v.animate().scaleX(1.028f).scaleY(1.028f)
-                        .setDuration(100).setInterpolator(Motion.STANDARD).start();
-            } else {
-                v.setScaleX(1.028f);
-                v.setScaleY(1.028f);
-            }
-        } else {
-            // Calm recessed matte surface so the FOCUSED button pops unmistakably on OLED & LCD!
-            int fillCol = isPrimary
-                    ? (night ? 0xff31171f : 0xfffce4e7)
-                    : (night ? 0xff151e30 : 0xffe8e3d8);
-            int strokeCol = isPrimary
-                    ? (night ? 0xff6b2633 : 0xfff3aeb6)
-                    : border;
-            Papier.Blad bg = round(fillCol, 13);
-            bg.setStroke(dp(1.2f), strokeCol);
-            v.setBackground(bg);
-            v.setTextColor(isPrimary ? (night ? 0xffffa6b0 : 0xffb91c1c) : (night ? 0xffcbd5e1 : ink));
-            if (Motion.enabled()) {
-                v.animate().cancel();
-                v.animate().scaleX(1f).scaleY(1f)
-                        .setDuration(120).setInterpolator(Motion.STANDARD).start();
-            } else {
-                v.setScaleX(1f);
-                v.setScaleY(1f);
-            }
-        }
+        v.setBackground(Papier.knopBlad(focused, isPrimary));
+        v.setTextColor(Papier.knopTekst(focused, isPrimary));
     }
 
     void focus() {
@@ -1812,6 +1742,8 @@ final class Remote extends FrameLayout {
             Main.live.gameInfoMgr.updateDuoFocusVisuals();
         if (choices != null)
             updateVisibleHighlights();
+        if (inktdoos != null)
+            inktdoos.invalidate();
     }
 
     boolean valid() {
@@ -1842,6 +1774,9 @@ final class Remote extends FrameLayout {
                 || (Main.live.libraryMgr != null && Main.live.libraryMgr.visible()));
         if (!stayEnabled)
             choices.setEnabled(false);
+        String rij = adapter.getItem(position).toString().split("\n", 2)[0];
+        if (schakelt(rij))
+            Schrift.Schakel.gezet(rij.substring(0, rij.lastIndexOf('·')).trim(), rij.endsWith("Aan"));
         list.performItemClick(list.getChildAt(position - list.getFirstVisiblePosition()), position,
                 list.getAdapter().getItemId(position));
     }
@@ -1888,19 +1823,19 @@ final class Remote extends FrameLayout {
     }
 
     TextView button(LinearLayout row, String title, boolean yes, Runnable action) {
-        TextView v = label(title, yes ? WHITE : ink, 14);
+        Schrift.Knop v = new Schrift.Knop(getContext());
+        v.setTypeface(black);
+        v.setText(title);
+        v.setTextSize(17);
+        v.setTextColor(yes ? Papier.opAccent : ink);
+        v.hoofd = yes;
         v.setMaxLines(2);
         v.setFocusable(false);
         v.setSoundEffectsEnabled(false);
         v.setDefaultFocusHighlightEnabled(false);
-        Papier.Blad bg = round(yes ? SEA : Scene.button, 13);
-        if (!yes)
-            bg.setStroke(dp(1), border);
-        v.setBackground(bg);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(42), 1);
-        p.setMargins(dp(5), 0, dp(5), 0);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1);
+        p.setMargins(dp(4), 0, dp(4), 0);
         row.addView(v, p);
-        Motion.pressable(v, .95f);
         v.setOnClickListener(x -> {
             if (valid())
                 action.run();

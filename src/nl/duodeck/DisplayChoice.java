@@ -3,6 +3,7 @@ import static nl.duodeck.Scene.*;
 
 import android.app.AlertDialog;
 import android.content.Context;
+import android.graphics.*;
 import android.util.TypedValue;
 import android.view.*;
 import android.widget.*;
@@ -26,50 +27,46 @@ final class DisplayChoice {
         label.setText(viewRow ? "Weergave" : "Schermmodus");
         label.setTextColor(ink);
         label.setTypeface(black);
-        label.setTextSize(slim ? 15 : 17);
+        label.setTextSize(slim ? 16 : 18);
+        label.setIncludeFontPadding(false);
         names.addView(label, -1, -2);
-        if (!viewRow && !companion && secondSelected && !m.dual()) {
+        String uitleg = !viewRow && !companion && secondSelected && !m.dual() ? "Zet je tweede scherm aan voor Duo."
+                : viewRow ? "Past zich dynamisch aan je scherm aan." : "";
+        if (!uitleg.isEmpty()) {
             TextView detail = new TextView(c);
             detail.setTypeface(body);
             detail.setTextColor(soft);
             detail.setTextSize(14);
-            detail.setText("Zet je tweede scherm aan voor Duo.");
-            names.addView(detail, -1, -2);
-        } else if (viewRow) {
-            TextView detail = new TextView(c);
-            detail.setTypeface(body);
-            detail.setTextColor(soft);
-            detail.setTextSize(13);
-            detail.setText("Past zich dynamisch aan je scherm aan.");
+            detail.setIncludeFontPadding(false);
+            detail.setPadding(0, Math.round(2 * dp), 0, 0);
+            detail.setText(uitleg);
             names.addView(detail, -1, -2);
         }
         if (slim) {
             names.setPadding(0, 0, 0, Math.round(7 * dp));
             row.addView(names, -1, -2);
-        } else
+        } else {
+            names.setPadding(0, 0, Math.round(8 * dp), 0);
             row.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
+        }
         LinearLayout control = new LinearLayout(c);
-        Papier.Blad track = round(button, dp, 14);
-        track.setStroke(Math.round(dp), border);
-        control.setBackground(track);
-        int gap = Math.round(4 * dp);
-        control.setPadding(gap, gap, gap, gap);
         for (int i = 0; i < 2; i++) {
             boolean target = i == 1;
-            TextView part = new TextView(c) {
+            Blokje part = new Blokje(c, viewRow ? (target ? "list" : "grid") : (target ? "duo" : "screen")) {
+                @Override
                 public void setSelected(boolean selected) {
                     // ListView propagates its focus to every child. Only the chosen segment is selected.
                     super.setSelected(target == secondSelected);
                 }
             };
             part.setText(viewRow ? (target ? "Rij" : "Raster") : (target ? "Duo" : "Eén scherm"));
-            part.setTextColor(target == secondSelected ? WHITE : ink);
             part.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
             part.setTypeface(black);
-            part.setGravity(Gravity.CENTER);
-            part.setMinHeight(Math.round(48 * dp));
-            part.setBackground(round(target == secondSelected ? SEA : android.graphics.Color.TRANSPARENT, dp, 11));
+            part.setMinHeight(Math.round((companion ? 45 : 46) * dp));
+            part.setSoundEffectsEnabled(false);
             part.setSelected(target == secondSelected);
+            part.rust = target == secondSelected ? 1 : 0;
+            part.stand(target == secondSelected, false, false);
             part.setStateDescription(target == secondSelected ? "Gekozen" : "Niet gekozen");
             part.setOnClickListener(v -> {
                 if (d == m.current && d == m.modeDialog && d.isShowing()) {
@@ -81,16 +78,56 @@ final class DisplayChoice {
             });
             part.setFocusable(false);
             part.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-            control.addView(part, new LinearLayout.LayoutParams(0, -1, 1));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1);
+            lp.leftMargin = i == 0 ? 0 : Math.round(8 * dp);
+            control.addView(part, lp);
         }
-        row.addView(control, slim ? -1 : Math.round((companion ? 320 : 274) * dp), -2);
+        row.addView(control, slim ? -1 : Math.round((companion ? 300 : 286) * dp), -2);
         return true;
+    }
+    /** The row is written in negative while it has the cursor. */
+    static void kleur(View row, boolean gekozen) {
+        if (!(row instanceof ViewGroup) || !(((ViewGroup) row).getChildAt(0) instanceof ViewGroup))
+            return;
+        ViewGroup names = (ViewGroup) ((ViewGroup) row).getChildAt(0);
+        for (int i = 0; i < names.getChildCount(); i++)
+            if (names.getChildAt(i) instanceof TextView)
+                ((TextView) names.getChildAt(i)).setTextColor(i == 0 ? Papier.rijTekst(gekozen) : Papier.rijTekst2(gekozen));
     }
     static Papier.Blad round(int color, float dp, float radius) {
         Papier.Blad bg = new Papier.Blad();
         bg.setColor(color);
         bg.setCornerRadius(radius * dp);
         return bg;
+    }
+    /** One of two blocks; the chosen one is pushed in and coloured. */
+    static class Blokje extends Schrift.Knop {
+        private final String prent;
+        Blokje(Context c, String prent) {
+            super(c);
+            this.prent = prent;
+        }
+        @Override
+        void inhoud(Canvas c, RectF r, int kleur, int grond) {
+            float d = getResources().getDisplayMetrics().density, maat = Math.min(20 * d, r.height() * .6f), gat = 6 * d;
+            android.text.TextPaint p = new android.text.TextPaint(getPaint());
+            String s = getText().toString();
+            float ruim = r.width() - maat - gat - 10 * d, px = Papier.px(c);
+            while (p.getTextSize() > 11.5f * d && p.measureText(s) > ruim) p.setTextSize(p.getTextSize() - d / 2);
+            float breed = p.measureText(s), x = r.centerX() - (breed + maat + gat) / 2;
+            if (prent.equals("duo")) {
+                float h = Math.round(maat * .46f / px) * px;
+                for (int i = 0; i < 2; i++) {
+                    float t = Papier.stipY(r.centerY() + (i == 0 ? -h - px / 2 : px / 2));
+                    c.drawRect(x, t, x + maat, t + h, fill(kleur));
+                    c.drawRect(x + px, t + px, x + maat - px, t + h - px, fill(grond == Papier.accent ? WHITE : Papier.accent));
+                }
+            } else
+                Scene.icon(c, prent, x + maat / 2, r.centerY(), maat, kleur);
+            p.setTextAlign(Paint.Align.LEFT);
+            p.setColor(kleur);
+            c.drawText(s, x + maat + gat, r.centerY() - (p.ascent() + p.descent()) / 2, p);
+        }
     }
     static boolean key(Main m, AlertDialog d, int code, KeyEvent event) {
         if (d != m.modeDialog || d != m.current

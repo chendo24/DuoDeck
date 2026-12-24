@@ -1274,7 +1274,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (secret && (!dual() || swapped)) {
             LinearLayout fieldRow = sheets.line(false);
             fieldRow.addView(edit, new LinearLayout.LayoutParams(0, -2, 1));
-            TextView paste = sheets.label("Plakken", Scene.black, 14, Scene.WHITE);
+            TextView paste = sheets.label("Plakken", Scene.black, 15, Papier.opAccent);
             paste.setGravity(Gravity.CENTER);
             paste.setBackground(sheets.shape(Scene.SEA, 14, 0));
             paste.setPadding(sheets.dp(16), 0, sheets.dp(16), 0);
@@ -3083,6 +3083,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     void applyTheme() {
         int mode = themeIndex();
+        Papier.inktkleur = prefs.getInt("inktkleur", 0);
         Scene.theme(Scene.dark(mode, getResources().getConfiguration()));
         if (Build.VERSION.SDK_INT >= 31) {
             try {
@@ -3299,6 +3300,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         actions.add(this::audioSettings);
         options.add("Thema   ·   " + THEMES[themeIndex()] + "\nKies licht, donker of de instelling van Android.");
         actions.add(this::chooseTheme);
+        options.add("Inktkleur   ·   " + Inktdoos.gekozen() + "\nKleur van de knoppen, de rug van het schrift en Krabbel.");
+        actions.add(() -> Inktdoos.open(this, this::appearance));
         options.add("Knoppenindeling\n" + controls.layoutSummary());
         actions.add(this::controllerLayoutMenu);
         options.add("Bediening\n" + (controls.pad ? "Controller verbonden   ·   Knoppen en aanrakingen"

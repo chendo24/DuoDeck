@@ -127,6 +127,7 @@ final class Backup {
         pref.put("askSource", prefs.getBoolean("askSource", false));
         pref.put("wifiOnly", prefs.getBoolean("wifiOnly", false));
         pref.put("theme", prefs.getInt("theme", 2));
+        pref.put("inktkleur", prefs.getInt("inktkleur", 0));
         pref.put("listView", prefs.getBoolean("listView", false));
         pref.put("sfx", prefs.getBoolean("sfx", true));
         pref.put("bgm", prefs.getBoolean("bgm", true));
@@ -270,6 +271,8 @@ final class Backup {
             if (pref.opt("askSource") instanceof Boolean) ed.putBoolean("askSource", pref.optBoolean("askSource", false));
             if (pref.opt("wifiOnly") instanceof Boolean) ed.putBoolean("wifiOnly", pref.optBoolean("wifiOnly", false));
             if (pref.opt("theme") instanceof Number) ed.putInt("theme", Math.max(0, Math.min(2, pref.optInt("theme", 2))));
+            if (pref.opt("inktkleur") instanceof Number)
+                ed.putInt("inktkleur", Math.max(0, Math.min(Papier.INKTEN.length - 1, pref.optInt("inktkleur", 0))));
             if (pref.opt("listView") instanceof Boolean) ed.putBoolean("listView", pref.optBoolean("listView", false));
             if (pref.opt("sfx") instanceof Boolean) ed.putBoolean("sfx", pref.optBoolean("sfx", true));
             if (pref.opt("bgm") instanceof Boolean) ed.putBoolean("bgm", pref.optBoolean("bgm", true));
