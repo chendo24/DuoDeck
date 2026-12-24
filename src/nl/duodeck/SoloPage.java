@@ -5,7 +5,6 @@ import android.app.AlertDialog;
 import android.content.res.ColorStateList;
 import android.graphics.*;
 import android.graphics.drawable.StateListDrawable;
-import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.*;
 import android.widget.*;
@@ -43,7 +42,7 @@ final class SoloPage extends ViewGroup {
     int nextPage = -1;
     /** Side margin of the work page, the fold, and where the bar at the foot begins. */
     int marge, vouw, balk;
-    private long omslag;
+    private boolean omslag;
 
     static BaseAdapter unwrap(ListView list) {
         ListAdapter a = list == null ? null : list.getAdapter();
@@ -246,8 +245,7 @@ final class SoloPage extends ViewGroup {
         if (game) {
             // the page turns by itself, so the window does not have to slide in as well
             window.setWindowAnimations(0);
-            if (Spelblad.nieuw(m))
-                omslag = SystemClock.uptimeMillis();
+            omslag = Spelblad.nieuw(m);
         }
         colors();
         reselect(selected, m.nav.restoring != null);
@@ -389,6 +387,9 @@ final class SoloPage extends ViewGroup {
     /** Puts every part in its place. All numbers are inside the safe edges of the window. */
     private void deel(int w, int h) {
         plek.clear();
+        // with a controller the heart is a row of the list, so its corner stays empty
+        if (fav != null)
+            fav.setVisibility(m.controls.pad ? GONE : VISIBLE);
         int ox = getPaddingLeft(), oy = getPaddingTop();
         boolean kop1 = kop != null && (phone || summary != null);
         if (kop != null)
@@ -548,13 +549,13 @@ final class SoloPage extends ViewGroup {
         }
         if (list.canScrollVertically(-1) && list.getTop() > 0)
             c.drawRect(l + (vouw > 0 ? 0 : 0), list.getTop(), r, list.getTop() + px, fill(Papier.rand));
-        if (omslag > 0) {
-            float t = (SystemClock.uptimeMillis() - omslag) / (float) Spelblad.BLAD;
+        if (omslag) {
+            float t = Spelblad.bladStand();
             if (t < 1 && Motion.enabled()) {
                 Spelblad.omslag(c, new RectF(l, 0, r, getHeight()), t, false);
                 postInvalidateOnAnimation();
             } else
-                omslag = 0;
+                omslag = false;
         }
     }
     static final class RowHolder {

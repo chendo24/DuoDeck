@@ -364,7 +364,7 @@ final class Spelblad {
                 Papier.prent(c, s.soort == PAUZE ? "pause" : "wifi", kx + maat * .72f, voet - maat * .95f, vak);
             if (loopt)
                 cijfers(c, w, ly, kx);
-            else if (hint && s.soort != KLAAR || hint && !feest)
+            else if (hint && s.soort != PAUZE && s.soort != WACHT && (s.soort != KLAAR || !feest))
                 uitleg(c, w, ly, px);
             if (leef && volgende > 0 && isShown())
                 if (volgende <= 16)
@@ -813,11 +813,12 @@ final class Spelblad {
             Stand s = stand(m);
             baan.bind(s);
             briefjes.bind();
-            hoofd.hoofd(s, aan && vak == 0, true, true);
+            // the size stands on the screen above
+            hoofd.hoofd(s, aan && vak == 0, true, false);
             boolean hart = m.stars.contains(st.base.key()), keus = st.offers.size() > 1;
             tegels[0].tegel(hart ? "liked" : "heart", hart ? "In favorieten" : "Favoriet", hart ? "Bewaard" : "Bewaar", m.controls.favLabel(), aan && vak == 1);
             tegels[1].tegel(keus ? "search" : "info", keus ? "Bronnen · " + st.offers.size() : "Spelinfo", keus ? "Kies bron" : "Foto's & info", "", aan && vak == 2);
-            tegels[2].tegel("folder", "Map & opties", Systems.folder(g.system), "", aan && vak == 3);
+            tegels[2].tegel("folder", "Map & opties", "ROM-map en ZIP", "", aan && vak == 3);
         }
         /** Squared paper that joins the paper of the page around it. */
         @Override
@@ -974,13 +975,30 @@ final class Spelblad {
     static final long BLAD = 240;
     /** The last game page that was opened; coming back to it does not turn the page again. */
     private static java.lang.ref.WeakReference<Store> laatst = new java.lang.ref.WeakReference<>(null);
-    /** True once for every game page that is opened from another page. */
+    /** When the sheet was first seen; 0 = not yet. The page may be built anew while it turns. */
+    private static long bladSinds;
+    private static boolean bladOm;
+    /** True for a game page that is opened from another page, until its sheet has turned. */
     static boolean nieuw(Main m) {
         Store oud = laatst.get(), st = m.store;
-        if (st == null || st == oud)
+        if (st == null)
             return false;
-        laatst = new java.lang.ref.WeakReference<>(st);
-        return Motion.enabled() && m.nav.restoring == null;
+        if (st != oud) {
+            laatst = new java.lang.ref.WeakReference<>(st);
+            bladOm = m.nav.restoring == null;
+            bladSinds = 0;
+        }
+        return bladOm && Motion.enabled() && (bladSinds == 0 || SystemClock.uptimeMillis() - bladSinds < BLAD);
+    }
+    /** How far the sheet has turned, 0..1; it starts with the first picture, so slow opening costs nothing. */
+    static float bladStand() {
+        long nu = SystemClock.uptimeMillis();
+        if (bladSinds == 0)
+            bladSinds = nu;
+        float t = (nu - bladSinds) / (float) BLAD;
+        if (t >= 1)
+            bladOm = false;
+        return t;
     }
     /** An empty sheet that turns around its binding: at the left, or at the top for a tall page. t runs 0..1. */
     static void omslag(Canvas c, RectF v, float t, boolean boven) {
@@ -1018,11 +1036,10 @@ final class Spelblad {
     }
     /** Turns a blank page away over an existing view, without holding anything up. */
     static void slaOm(View v) {
-        long begin = SystemClock.uptimeMillis();
         Drawable vel = new Drawable() {
             @Override
             public void draw(Canvas c) {
-                float t = (SystemClock.uptimeMillis() - begin) / (float) BLAD;
+                float t = bladStand();
                 if (t < 1) {
                     omslag(c, new RectF(0, 0, v.getWidth(), v.getHeight()), t, false);
                     v.postInvalidateOnAnimation();
@@ -1040,6 +1057,8 @@ final class Spelblad {
             }
         };
         vel.setBounds(0, 0, 100000, 100000);
+        // a group that never draws itself also skips what lies over it
+        v.setWillNotDraw(false);
         v.getOverlay().add(vel);
         v.invalidate();
     }

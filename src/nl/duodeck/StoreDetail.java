@@ -105,7 +105,7 @@ final class StoreDetail extends LinearLayout {
             qa.addView(info, new LayoutParams(0, -1, 1));
             if (!m.controls.pad) {
                 Spelblad.Knop map = new Spelblad.Knop(m, 13);
-                map.tegel("folder", "Map & opties", Systems.folder(g.system), "", false);
+                map.tegel("folder", "Map & opties", "ROM-map en ZIP", "", false);
                 map.setOnClickListener(v -> {
                     if (m.store != null) {
                         m.playSfx(SoundEngine.OPEN);
@@ -309,8 +309,11 @@ final class StoreDetail extends LinearLayout {
             long nu = SystemClock.uptimeMillis();
             boolean loop = Motion.enabled();
             Papier.balk(c, new RectF(0, lat, w, lat + px * 5), -1, Papier.accent);
-            float x = loop ? nu % 4200 / 4200f * (w + maat * 2) - maat : w * .8f;
-            text(c, "Foto's en gegevens komen eraan…", 0, lat / 2, dp(16), w - maat, Papier.inkt2, bold, false);
+            String t = "Foto's en gegevens komen eraan…";
+            // he runs in the room after the words
+            float van = Math.min(w * .8f, Spelblad.breed(t, dp(16), bold) + maat * .8f);
+            float x = loop ? van + nu % 2600 / 2600f * (w + maat - van) : w * .85f;
+            text(c, t, 0, lat / 2, dp(16), w, Papier.inkt2, bold, false);
             Papier.krabbel(c, nu / 120 % 2 == 0 ? "runa" : "runb", x, lat, maat, false);
             if (loop && isShown())
                 postInvalidateDelayed(60);
