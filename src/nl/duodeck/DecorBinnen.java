@@ -138,14 +138,18 @@ final class DecorBinnen {
             v.midden.vlak(g[0] + g[2] / 2 - 1, vm - g[1] + 4, 2, 9, v.donker(steen, .45f));
             v.midden.vlak(g[0] + g[2] / 2 - 4, vm - g[1] + 7, 8, 2, v.donker(steen, .45f));
         }
-        // pumpkins in front of an iron fence
+        // pumpkins in front of an iron fence, with the gate open where the box stands
+        int poort = v.doosB / 2 + 5;
         for (int xx = 0; xx < v.w; xx += 11) {
+            if (Math.abs(xx - v.doos) < poort)
+                continue;
             v.voor.vlak(xx, v.h - 20, 2, 20, zwart);
             v.voor.veelhoek(zwart, xx - 2, v.h - 20, xx + 1, v.h - 26, xx + 4, v.h - 20);
         }
-        v.voor.vlak(0, v.h - 15, v.w, 2, zwart);
+        v.voor.vlak(0, v.h - 15, v.doos - poort, 2, zwart);
+        v.voor.vlak(v.doos + poort, v.h - 15, Math.max(0, v.w - v.doos - poort), 2, zwart);
         for (int q = 0; q < 2; q++) {
-            int cx = q == 0 ? 34 : v.w - 38, cy = v.h - 9, o = 0xfff08a2e;
+            int cx = q == 0 ? 34 : Math.max(v.w - 38, v.doos + v.doosB / 2 + 8), cy = v.h - 9, o = 0xfff08a2e;
             v.voor.ovaal(cx, cy, 14, 10, o);
             v.voor.ovaal(cx, cy, 5, 10, Scene.mix(o, 0xffffffff, .25f));
             v.voor.vlak(cx - 1, cy - 14, 3, 5, 0xff4f8f45);
@@ -337,10 +341,11 @@ final class DecorBinnen {
         // crowd
         int[] volk = {v.donker(a, .45f), v.donker(b, .45f), INKT};
         for (int x = 4, i = 0; x < v.w; x += 17, i++) {
-            int k = volk[i % 3], y = v.h - 9 - v.r.nextInt(5);
+            boolean voorDoos = Math.abs(x - v.doos) < v.doosB / 2 + 12;
+            int k = volk[i % 3], y = v.h - (voorDoos ? 4 : 9 + v.r.nextInt(5));
             v.voor.rond(x, y, 6, k);
             v.voor.vlak(x - 7, y + 6, 15, 14, k);
-            if (i % 2 == 0) {
+            if (i % 2 == 0 && !voorDoos) {
                 v.voor.vlak(x - 9, y - 12, 3, 20, k);
                 v.voor.vlak(x + 7, y - 14, 3, 22, k);
             }
@@ -438,7 +443,7 @@ final class DecorBinnen {
         v.midden.rond(cx + 3, voet - 40, 6, donker);
         // dice in front
         for (int q = 0; q < 2; q++) {
-            int x = q == 0 ? 20 : v.w - 58, y = v.h - 34, m = 30, kl = q == 0 ? k[2] : wit, oog = q == 0 ? wit : INKT;
+            int x = q == 0 ? 20 : Math.max(v.w - 58, v.doos + v.doosB / 2 - 2), y = v.h - 34, m = 30, kl = q == 0 ? k[2] : wit, oog = q == 0 ? wit : INKT;
             v.voor.vlak(x, y + 6, m, m, kl);
             v.voor.veelhoek(v.lichter(kl, .4f), x, y + 6, x + 7, y - 1, x + m + 7, y - 1, x + m, y + 6);
             v.voor.veelhoek(v.donker(kl, .28f), x + m, y + 6, x + m + 7, y - 1, x + m + 7, y + m, x + m, y + m + 6);
@@ -505,7 +510,7 @@ final class DecorBinnen {
         v.voor.vlak(cx - 14, cy, 3, 1, INKT);
         v.voor.vlak(cx + 11, cy, 3, 1, INKT);
         for (int q = 0; q < 2; q++) {
-            int x = v.w - 40 - q * 32, y = v.h - 24 - q * 6, k = q == 0 ? rood : a;
+            int x = q == 0 ? v.doos + v.doosB / 2 + 15 : v.doos - v.doosB / 2 - 13, y = v.h - 24 - q * 6, k = q == 0 ? rood : a;
             v.voor.rond(x, y, 9, k);
             v.voor.rond(x - 2, y - 2, 3, 0xffffffff);
             v.voor.veelhoek(k, x - 7, y + 4, x + 7, y + 4, x, v.h);

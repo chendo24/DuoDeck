@@ -349,8 +349,8 @@ final class DecorBuiten {
         for (int q = 0; q < 2; q++)
             for (int i = 0; i < 9; i++) {
                 double a = Math.PI + Math.PI * i / 8;
-                int cx = q == 0 ? 26 : v.w - 30, l = 24 + i % 3 * 6;
-                v.voor.lijn(cx, v.h, cx + Math.cos(a) * l * 1.2, v.h + Math.sin(a) * l, 3, i % 2 == 0 ? g2 : g);
+                int cx = q == 0 ? 26 : Math.max(v.w - 30, v.doos + v.doosB / 2 + 6), l = 24 + i % 3 * 6;
+                v.voor.lijn(cx, v.h, cx + Math.cos(a) * l * (q == 1 && i < 4 ? .4 : 1.2), v.h + Math.sin(a) * l, 3, i % 2 == 0 ? g2 : g);
             }
         Decor.gras(v, 0xff3f9b57);
     }
