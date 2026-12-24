@@ -110,9 +110,8 @@ final class SoloGrid {
         boolean query = !m.query.isEmpty();
         if (scroll) {
             float brandEnd = Math.min(122, w * .32f);
-            v.gridHit(0, 0, brandEnd, target, "DuoShop · Naar Home", m::goHome);
             // Header controls (Search + Raster/Rij + Filter) ALWAYS stay visible & unambiguous!
-            // Single clean Search bar spans the entire right side of the top header (no duplicate sliders icon).
+            // Top-left DuoShop logo is pure brand identity; Home lives ONCE in Dock tab 0 (and Chip 0 "Alle" clears console filter).
             v.hasBanner = false;
             float sx = brandEnd + 4, sw = w - edge - sx;
             if (query) {
@@ -169,7 +168,7 @@ final class SoloGrid {
             float filterLeft = w - edge - filterW;
             float togW = 64;
             float togLeft = filterLeft - 8 - togW;
-            if (togLeft - edge > 44) {
+            if (togLeft - edge >= 92f) {
                 v.gridHit(edge, metaTop, togLeft - edge - 6, metaH, "Status", () -> {
                     if (!m.banner().isEmpty())
                         m.statusMenu();
@@ -179,15 +178,13 @@ final class SoloGrid {
             v.gridHit(togLeft + togW * .5f, metaTop, togW * .5f, metaH, "Weergave: Rij", () -> m.setListView(true));
             v.gridHit(filterLeft, metaTop, filterW + edge, metaH, "Sorteren & filteren", m::sortFilterMenu);
         } else {
-            if (narrow || !query)
-                v.gridHit(0, 0, narrow ? infoX : Math.min(132, filterX), target, "DuoShop · Naar Home", m::goHome);
             if (gamepad) {
                 v.gridHit(filterX, filterY - 24, 48, 48, "Vorig systeem", () -> m.shift(-1));
                 v.gridHit(filterX + 48, filterY - 24, filterW - 96, 48, v.filterName(), m::filterMenu);
                 v.gridHit(filterX + filterW - 48, filterY - 24, 48, 48, "Volgend systeem", () -> m.shift(1));
             } else
                 v.gridHit(filterX, filterY - target / 2, filterW, target,
-                        "Filter · " + v.filterName(), m::filterMenu);
+                        "Systeem · " + v.filterName(), m::filterMenu);
             // NEVER let downloads or catalog loading replace Search, Raster/Rij toggle, or Filter!
             v.hasBanner = false;
             float sw = sourceWidth();
@@ -199,7 +196,7 @@ final class SoloGrid {
             if (showSearch)
                 v.gridHit(infoX, 0, searchW, target, "Zoeken", m::search);
             float countRight = showToggle ? togRight - 60 : w - edge - sw - 4;
-            if (countRight - countLeft >= 48) {
+            if (countRight - countLeft >= 82) {
                 v.gridHit(countLeft, 0, countRight - countLeft, target, "Status", () -> {
                     if (!m.banner().isEmpty())
                         m.statusMenu();
@@ -229,7 +226,7 @@ final class SoloGrid {
             }
         }
         if (m.rows.isEmpty())
-            v.gridHit(0, top, w, bottom - top, "BlueRoms of zoeken", m::emptyAction);
+            v.gridHit(0, top, w, bottom - top, v.emptyCtaLabel(), m::emptyAction);
         if (scroll && !m.rows.isEmpty()) {
             if (phone == null || phone.columns > 0 && phone.columns != v.cols) {
                 if (phone != null && phone.getParent() instanceof android.view.ViewGroup)
@@ -259,8 +256,6 @@ final class SoloGrid {
             else
                 v.gridHit(navEdge + i * navStep, navY - 30, navStep, 60, v.names[i], () -> m.tool(action));
         }
-        if (!scroll && navR3W > 0f)
-            v.gridHit(navEdge + v.tools.length * navStep, navY - 30, navR3W, 60, "R3 Menu", m::toggleDockFocus);
         if (!scroll && !v.listScroll() && !m.rows.isEmpty() && (pages() > 1 || m.canLoadMoreBlue())) {
             float sideW = Math.max(18f, Math.min(30f, edge));
             if (v.page() > 0)
@@ -401,7 +396,7 @@ final class SoloGrid {
             RectF filterPill = new RectF(filterLeft, metaY - 16, w - edge, metaY + 16);
             c.drawRoundRect(filterPill, 10, 10, fill(filtOn ? SEA : surface));
             stroke(c, filterPill, 10, 1f, filtOn ? SEA : border);
-            icon(c, "menu", filterPill.left + 15, metaY, 13.5f, filtOn ? WHITE : tint);
+            icon(c, "filter", filterPill.left + 15, metaY, 13.5f, filtOn ? WHITE : tint);
             text(c, filtOn ? "Filter •" : "Filter", filterPill.left + 52, metaY, 12.2f, filterW - 28,
                     filtOn ? WHITE : ink, black, true);
             return;
@@ -418,7 +413,7 @@ final class SoloGrid {
             v.keycap(c, "L1", filterX + 22, filterY);
             v.keycap(c, "R1", filterX + filterW - 22, filterY);
         } else {
-            icon(c, "grid", filterX + 23, filterY, 17, tint);
+            icon(c, "pad", filterX + 23, filterY, 17, tint);
             float arrow = filterX + filterW - 23;
             c.save();
             c.rotate(90, arrow, filterY);
@@ -481,7 +476,7 @@ final class SoloGrid {
         if (m.controls.pad)
             v.keycap(c, "L3", w - edge - size * .82f, y);
         else
-            icon(c, "menu", w - edge - size * .81f, y, 14.5f, pillLight ? SEA : WHITE);
+            icon(c, "filter", w - edge - size * .81f, y, 14.5f, pillLight ? SEA : WHITE);
         text(c, filtOn ? "Filter •" : "Filter", w - edge - size * (m.controls.pad ? .36f : .41f), y, 12.5f,
                 size * (m.controls.pad ? .62f : .67f), pillLight ? SEA : WHITE, black, true);
         if (m.topFocus == filtFocusIdx)
@@ -694,9 +689,6 @@ final class SoloGrid {
         if (sp != null)
             c.drawText(sz, frame.right - padL, subY - (sp.ascent() + sp.descent()) * .5f, sp);
         boolean star = v.m.stars.contains(g.key());
-        float tagH = scroll ? 17.5f : Math.min(15.5f, a * .16f);
-        if (cover != null && a >= 76 && !Systems.entries.containsKey(v.m.filter))
-            consoleTag(c, g.system, frame.left + 4, frame.top + 4, tagH);
         if (g.blue != null && !g.blue.score.isEmpty() && picture.height() >= 48 && a >= 82)
             scoreChip(c, g.blue.score, frame.right - 5, picture.bottom - 5,
                     scroll ? 17f : Math.min(15.5f, a * .14f));
@@ -777,7 +769,8 @@ final class SoloGrid {
         } else if (pages > 1) {
             int span = Math.min(pages, 7);
             int pos = v.page() - Math.max(0, Math.min(pages - span, v.page() - 3));
-            String pageText = (!scroll
+            // Show game count in bottom strip ONLY if top header didn't already show it (avoid duplicate count!)
+            String pageText = (!scroll && countAvail < 46f
                     ? String.format(Locale.forLanguageTag("nl-NL"), "%,d", m.rows.size())
                             + (m.rows.size() == 1 ? " spel  ·  " : " spellen  ·  ")
                     : "")
@@ -785,8 +778,8 @@ final class SoloGrid {
             if (narrow || (gamepad && w < 610))
                 text(c, pageText, w / 2, stripY, 11.5f, 136, soft, black, true);
             else {
-                text(c, pageText, w / 2 + 82, stripY, 11.5f, 146, soft, black, true);
-                float x = w / 2 - 5 * span - 42;
+                text(c, pageText, w / 2 + 64, stripY, 11.5f, 120, soft, black, true);
+                float x = w / 2 - 5 * span - 32;
                 for (int i = 0; i < span; i++) {
                     if (i == pos) {
                         pill(c, x - 2, stripY - 2.4f, 16, 4.8f, 3, tint);
@@ -802,9 +795,6 @@ final class SoloGrid {
             String action = m.focus >= 0 && !tight ? v.names[m.focus]
                     : m.rows.isEmpty() || m.focus >= 0 ? "Kiezen" : "Open";
             hint(c, "A", action, indent, stripY, SEA);
-            if (navR3W <= 0f && !tight && w >= 610)
-                hint(c, "R3", m.focus >= 0 ? (v.listScroll() ? "Lijst" : "Spellen") : "Menu",
-                        indent + 78, stripY, 0xff2563eb);
             if (!m.rows.isEmpty())
                 hint(c, m.controls.favLabel(), favorite ? tight ? "Wis hart" : "Verwijder hartje" : "Favoriet",
                         tight ? w - indent - 54 : w - edge - 105, stripY, 0xffe11d48);

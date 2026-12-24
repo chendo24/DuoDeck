@@ -100,25 +100,28 @@ final class StoreDetail extends LinearLayout {
             addSection(loadCard, 8);
         }
 
-        // 2. 4-Column Store Highlights Strip
+        // 2. 4-Column Store Highlights Strip (ZERO overlap with Download CTA size pill or Hero header!)
         List<String[]> stats = new ArrayList<>();
         String rawScore = g.blue != null
                 ? (d != null && !d.score.isEmpty() ? d.score : g.blue.score) : "";
         String score = formatBadgeScore(rawScore);
         if (!score.isEmpty())
             stats.add(new String[] {score, "Score", "gold"});
-        String sizeLabel = Main.size(g.bytes).replaceFirst("^[\\s·]+", "");
-        if (!sizeLabel.isEmpty())
-            stats.add(new String[] {sizeLabel, "Grootte", ""});
-        if (!g.region.equals("—") && !g.region.isEmpty())
+        boolean shownRegionInStrip = !g.region.equals("—") && !g.region.isEmpty();
+        if (shownRegionInStrip)
             stats.add(new String[] {g.region, "Regio", ""});
         else
             stats.add(new String[] {shortCode(g.system), "Platform", ""});
         String rawDate = d != null && !d.date.isEmpty() ? d.date : g.blue != null ? g.blue.date : "";
         if (rawDate.length() >= 4)
             stats.add(new String[] {rawDate.substring(0, 4), "Jaar", ""});
-        else if (!g.file.isEmpty() && g.file.contains("."))
+        if (!g.file.isEmpty() && g.file.contains("."))
             stats.add(new String[] {Systems.ext(g.file).toUpperCase(Locale.ROOT), "Formaat", ""});
+        else if (stats.size() < 2) {
+            String sizeLabel = Main.size(g.bytes).replaceFirst("^[\\s·]+", "");
+            if (!sizeLabel.isEmpty())
+                stats.add(new String[] {sizeLabel, "Grootte", ""});
+        }
 
         if (stats.size() >= 2) {
             LinearLayout strip = ui.line(false);
@@ -221,7 +224,10 @@ final class StoreDetail extends LinearLayout {
                 frame.setContentDescription(galleryTitle + " " + (i + 1) + " van " + gallery.size());
                 frame.setSoundEffectsEnabled(false);
                 Motion.pressable(frame, .96f);
-                frame.setOnClickListener(v -> lightbox(gallery, idx, galleryTitle));
+                frame.setOnClickListener(v -> {
+                    if (!MediaLightbox.openForGame(m, g, url))
+                        lightbox(gallery, idx, galleryTitle);
+                });
                 LayoutParams fp = new LayoutParams(cardW, cardH);
                 if (i > 0)
                     fp.leftMargin = dp(10);
@@ -231,43 +237,7 @@ final class StoreDetail extends LinearLayout {
             addSection(hs, 16);
         }
 
-        // 3b. Clean 2-button Store Quick-Actions Strip (favorite lives once in the top-right hero corner!)
-        if (m.store != null) {
-            LinearLayout qa = ui.line(false);
-            String firstLabel = m.store.offers.size() > 1 ? "Bronnen · " + m.store.offers.size() : "Spelgegevens";
-            String[] qaLabels = {firstLabel, "Map & opties"};
-            Runnable[] qaRuns = {
-                () -> {
-                    if (m.store != null)
-                        m.store.sourcesSheet();
-                },
-                () -> {
-                    if (m.store != null)
-                        m.store.info();
-                }
-            };
-            for (int i = 0; i < 2; i++) {
-                TextView btn = ui.label(qaLabels[i], black, 13, ink);
-                btn.setGravity(Gravity.CENTER);
-                btn.setMinHeight(dp(48));
-                btn.setMinimumHeight(dp(48));
-                btn.setBackground(ui.shape(surface, 14, border));
-                btn.setPadding(dp(12), 0, dp(12), 0);
-                btn.setSingleLine(true);
-                btn.setEllipsize(TextUtils.TruncateAt.END);
-                final int which = i;
-                btn.setSoundEffectsEnabled(false);
-                Motion.pressable(btn, .95f);
-                btn.setOnClickListener(v -> qaRuns[which].run());
-                LayoutParams qp = new LayoutParams(0, -2, 1);
-                if (i > 0)
-                    qp.leftMargin = dp(10);
-                qa.addView(btn, qp);
-            }
-            addSection(qa, 16);
-        }
-
-        // 4. Over dit spel & Spelgegevens Card
+        // 4. Over dit spel & Spelgegevens Card (read-only specs — actions live ONCE in the top list rows!)
         addHeading("Over dit spel", null);
 
         LinearLayout specs = ui.line(true);
@@ -285,7 +255,7 @@ final class StoreDetail extends LinearLayout {
         String formattedDate = BlueRoms.formatDate(rawDate);
         if (!formattedDate.isEmpty())
             specRow(specs, rowCount, "Uitgebracht", formattedDate, ink, null);
-        if (!g.region.equals("—") && !g.region.isEmpty())
+        if (!shownRegionInStrip && !g.region.equals("—") && !g.region.isEmpty())
             specRow(specs, rowCount, "Regio", g.region, ink, null);
         if (!g.language.equals("—") && !g.language.isEmpty())
             specRow(specs, rowCount, "Talen", g.language, ink, null);
@@ -314,17 +284,7 @@ final class StoreDetail extends LinearLayout {
         } else if (!g.file.isEmpty() && !g.file.equalsIgnoreCase(release)) {
             specRow(specs, rowCount, "Bestand", g.file, ink, null);
         }
-        boolean hasFolder = m.prefs.contains("map." + g.system) || m.prefs.contains("map." + Systems.ROOT);
-        specRow(specs, rowCount, "Opslagmap", dest + " · " + zip + " ›", tint,
-                () -> {
-                    if (!hasFolder)
-                        m.folderGuide(() -> {
-                            if (m.store != null)
-                                m.store.show();
-                        });
-                    else
-                        m.platforms.details(g.system);
-                });
+        specRow(specs, rowCount, "Opslagmap", dest + " · " + zip, soft, null);
         if (d != null && !d.emulator.isEmpty())
             specRow(specs, rowCount, "Emulator-tip", d.emulator, ink, null);
         else if ("7z".equals(Systems.ext(g.file)))
@@ -337,7 +297,7 @@ final class StoreDetail extends LinearLayout {
         if (linked && DownloadMethod.TORBOX.equals(dlMethod))
             specRow(specs, rowCount, "Methode", "TorBox · Gekoppeld ✓", OK, null);
         else if (DownloadMethod.TORBOX.equals(dlMethod))
-            specRow(specs, rowCount, "Methode", "TorBox · Nog koppelen ›", tint, m::account);
+            specRow(specs, rowCount, "Methode", "TorBox · Nog niet gekoppeld", soft, null);
         else if (DownloadMethod.DIRECT.equals(dlMethod))
             specRow(specs, rowCount, "Methode", "Direct (Turbo HTTPS)", OK, null);
         else if (linked)

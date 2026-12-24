@@ -438,10 +438,19 @@ final class Downloads {
                     "Kies een spel in de winkel om te downloaden.",
                     "download", night ? 0xff283856 : 0xff475569));
         }
+        int queuedCount = 0;
         int histCount = 0;
-        for (Entry e : entries)
-            if (!e.active && !e.queued)
+        for (Entry e : entries) {
+            if (e.queued)
+                queuedCount++;
+            else if (!e.active)
                 histCount++;
+        }
+        if (queuedCount > 1) {
+            rows.add(new Row(null, false, "clear_queue_top",
+                    "Wachtrij legen   ·   " + queuedCount,
+                    "Verwijdert alle wachtende spellen uit de wachtrij", "info", 0xffd97706));
+        }
         if (histCount > 0) {
             rows.add(new Row(null, false, "clear_history",
                     "Voltooide downloads wissen   ·   " + histCount,
@@ -528,11 +537,6 @@ final class Downloads {
             }
             rows.add(new Row(e, true, "stop_bg", "Download stoppen",
                     "Breekt de huidige download af (volgende in wachtrij start automatisch)", "info", SEA));
-            int qn = DownloadQueue.pendingCount(m, bg.entry.id);
-            if (qn > 0) {
-                rows.add(new Row(e, true, "clear_queue", "Wachtrij legen   ·   " + qn,
-                        "Verwijdert alle wachtende spellen uit de wachtrij", "info", 0xffd97706));
-            }
         } else {
             Main.Job j = m.job;
             Transfer.Task t = Transfer.current;
@@ -552,11 +556,13 @@ final class Downloads {
                         "Stopt de taak in DuoShop (online TorBox blijft staan)", "info", SEA));
             }
         }
-        rows.add(new Row(e, true, "change_folder", "ROM-map wijzigen",
-                "Huidige map: " + Systems.path(m.prefs, e.system), "folder", 0xffd97706));
+        rows.add(new Row(e, true, "change_folder", "ROM-map & opties",
+                Systems.path(m.prefs, e.system) + "  ·  "
+                        + (Systems.keep(m.prefs, e.system) ? "ZIP bewaren" : "ZIP uitpakken"),
+                "folder", 0xffd97706));
         if (e.resolved != null && e.resolved.available()) {
-            rows.add(new Row(e, true, "open_game", "Spelpagina openen",
-                    "Bekijk spelinfo, screenshots en uitgaven", "screen", 0xff3b4a66));
+            rows.add(new Row(e, true, "open_game", "Spel bekijken in winkel",
+                    Systems.label(e.system), "screen", 0xff2563eb));
         }
     }
 
@@ -575,8 +581,10 @@ final class Downloads {
                 e.paused ? "Gepauzeerde download verwijderen" : "Uit wachtrij verwijderen",
                 e.paused ? "Verwijdert dit spel en eventuele tijdelijke data" : "Annuleert deze wachtrij-opdracht",
                 "info", SEA));
-        rows.add(new Row(e, true, "change_folder", "ROM-map wijzigen",
-                "Huidige map: " + Systems.path(m.prefs, e.system), "folder", 0xffd97706));
+        rows.add(new Row(e, true, "change_folder", "ROM-map & opties",
+                Systems.path(m.prefs, e.system) + "  ·  "
+                        + (Systems.keep(m.prefs, e.system) ? "ZIP bewaren" : "ZIP uitpakken"),
+                "folder", 0xffd97706));
         if (e.resolved != null) {
             rows.add(new Row(e, true, "open_game", "Spel bekijken in winkel",
                     Systems.label(e.system), "screen", 0xff2563eb));
@@ -588,7 +596,7 @@ final class Downloads {
             rows.add(new Row(e, true, "open_game", "Spel bekijken in winkel",
                     Systems.label(e.system) + (e.file.isEmpty() ? "" : "  ·  " + e.file), "screen", 0xff2563eb));
         }
-        rows.add(new Row(e, true, "change_folder", "ROM-map & ZIP-opties",
+        rows.add(new Row(e, true, "change_folder", "ROM-map & opties",
                 Systems.path(m.prefs, e.system) + "  ·  "
                         + (Systems.keep(m.prefs, e.system) ? "ZIP bewaren" : "ZIP uitpakken"),
                 "folder", 0xffd97706));
@@ -700,9 +708,14 @@ final class Downloads {
         Row r = rows.get(i);
         if ("empty".equals(r.actionId))
             return;
-        if ("manual".equals(r.actionId)) {
-            m.playSfx(SoundEngine.OPEN);
-            m.manual();
+        if ("clear_queue_top".equals(r.actionId)) {
+            m.playSfx(SoundEngine.SELECT);
+            BackgroundRunner.Active activeBg = BackgroundRunner.active;
+            DownloadQueue.clearExcept(m, activeBg != null ? activeBg.entry.id : null);
+            expandedId = null;
+            m.toast("Wachtrij geleegd ✓");
+            rebuildRows();
+            syncSelection(Math.min(i, Math.max(0, rows.size() - 1)));
             return;
         }
         if ("clear_history".equals(r.actionId)) {
@@ -765,14 +778,6 @@ final class Downloads {
                 rebuildRows();
                 syncSelection(Math.min(i, Math.max(0, rows.size() - 1)));
                 break;
-            case "clear_queue":
-                BackgroundRunner.Active activeBg = BackgroundRunner.active;
-                DownloadQueue.clearExcept(m, activeBg != null ? activeBg.entry.id : null);
-                expandedId = null;
-                m.toast("Wachtrij geleegd ✓");
-                rebuildRows();
-                syncSelection(Math.min(i, Math.max(0, rows.size() - 1)));
-                break;
             case "stop_transfer":
                 Transfer.Task curTask = Transfer.current;
                 if (curTask != null) {
@@ -804,12 +809,7 @@ final class Downloads {
                 }
                 break;
             case "change_folder":
-                if (e.active) {
-                    m.afterFolder = () -> open(m);
-                    m.folder(e.system);
-                } else {
-                    m.platforms.details(e.system);
-                }
+                m.platforms.details(e.system);
                 break;
             case "open_game":
                 if (e.resolved != null) {
@@ -1193,12 +1193,11 @@ final class Downloads {
         sub.setPadding(0, dp4, 0, 0);
         copy.addView(sub, -1, -2);
         if (isHero) {
-            BackgroundRunner.Active bgHero = BackgroundRunner.active;
-            int qn = DownloadQueue.pendingCount(m, bgHero != null ? bgHero.entry.id : null);
             TextView cue = new TextView(ctx);
             cue.setTypeface(body);
-            cue.setText((expanded ? "Tik / A om opties in te klappen" : "Tik / A voor opties (stoppen, ROM-map)")
-                    + (qn > 0 ? "  ·  +" + qn + " in wachtrij" : ""));
+            cue.setText(expanded
+                    ? (m.controls.pad ? "Druk op A om in te klappen" : "Tik om in te klappen")
+                    : (m.controls.pad ? "Druk op A voor opties" : "Tik voor opties"));
             cue.setTextSize(10.5f);
             cue.setTextColor(soft);
             cue.setSingleLine(true);

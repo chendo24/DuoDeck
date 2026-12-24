@@ -45,10 +45,10 @@ final class Sheets {
         if (k.startsWith("ps2 chd")) return "badge:PC";
         if (k.startsWith("direct (turbo")) return "download";
         if (k.startsWith("automatisch")) return "star";
-        if (k.startsWith("methode kiezen")) return "menu";
+        if (k.startsWith("methode kiezen")) return "settings";
         if (k.startsWith("sorteren") || k.startsWith("populair") || k.startsWith("naam (")
                 || k.startsWith("kleinste") || k.startsWith("grootste") || k.startsWith("genre")
-                || k.startsWith("filter") || k.startsWith("alle filters")) return "menu";
+                || k.startsWith("filter") || k.startsWith("alle filters")) return "filter";
         if (k.startsWith("hoogste rating")) return "star";
         if (k.startsWith("alleen nog niet")) return "check";
         if (k.startsWith("knoppenindeling")) return "pad";
@@ -103,8 +103,8 @@ final class Sheets {
             return "download";
         if (k.contains("bediening") || k.contains("systeem"))
             return "pad";
-        if (k.contains("duoshop") || k.contains("duodeck"))
-            return "menu";
+        if (k.contains("duoshop") || k.contains("duodeck") || k.startsWith("instellingen"))
+            return "settings";
         String head = key.split("   ·   ", 2)[0].trim();
         String code = Systems.canonical(head);
         if (code != null)
@@ -147,7 +147,10 @@ final class Sheets {
                 return 0xffe11d48;
             case "screen":
             case "menu":
+            case "settings":
                 return 0xff3b4a66;
+            case "filter":
+                return 0xff2563eb;
             case "sound":
                 return 0xff0ea5e9;
             default:
@@ -268,14 +271,8 @@ final class Sheets {
             desc.setPadding(0, dp(13), 0, dp(2));
             container.addView(desc, -1, -2);
         }
-        if (title.equals("TorBox koppelen") || title.equals("Bronnen")
-                || title.equals("Zoek in actieve bronnen") || title.equals("Plak je bronlink")) {
-            String info = title.startsWith("Plak")
-                    ? "Plak een HTTPS-link of een pakketlink. Je ziet eerst een voorbeeld."
-                    : title.startsWith("TorBox") ? "Koppel je eigen account. Je bevestigt elke download zelf."
-                    : title.startsWith("Zoek")   ? "Zoek op spel, maker of systeem."
-                                                 : "Kies een bron om deze te testen of te beheren.";
-            TextView sub = label(info, body, 15, soft);
+        if (title.equals("Bronnen")) {
+            TextView sub = label("Kies een bron om deze te testen of te beheren.", body, 15, soft);
             sub.setTag("head_sub");
             sub.setPadding(0, dp(12), 0, 0);
             container.addView(sub, -1, -2);

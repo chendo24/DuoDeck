@@ -401,10 +401,6 @@ final class Platforms {
                         details(code);
                     }));
         }
-        if (!shown) {
-            opts.add("Zichtbare platformen\nControleer hoofdmap of schakel platformen aan.");
-            acts.add(() -> visibleMenu(""));
-        }
         opts.add("Formaten en mapinfo\n" + (folderKnown ? policy(m.prefs, code)
                 : "Alleen metadata · nog geen bekende systeemmap."));
         acts.add(() -> m.confirm("Formaten · " + s.label,

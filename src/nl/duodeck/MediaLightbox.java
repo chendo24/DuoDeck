@@ -53,24 +53,44 @@ final class MediaLightbox {
     }
 
     static boolean openForGame(Main m, Catalog.Game g) {
-        if (m == null || g == null)
-            return false;
+        return openForGame(m, g, null);
+    }
+
+    static List<String> buildGallery(Catalog.Game g) {
         List<String> gallery = new ArrayList<>();
-        if (g.blue != null && g.blue.details != null && !g.blue.details.screenshots.isEmpty())
-            gallery.addAll(g.blue.details.screenshots);
+        if (g == null)
+            return gallery;
+        if (g.blue != null && g.blue.details != null && !g.blue.details.screenshots.isEmpty()) {
+            for (String s : g.blue.details.screenshots)
+                if (s != null && !s.isEmpty() && !gallery.contains(s))
+                    gallery.add(s);
+        }
         if (g.blue != null && g.blue.details != null && !g.blue.details.covers.isEmpty()) {
             for (String c : g.blue.details.covers)
-                if (!gallery.contains(c))
+                if (c != null && !c.isEmpty() && !gallery.contains(c))
                     gallery.add(c);
         }
         if (g.picture != null && !g.picture.isEmpty() && !gallery.contains(g.picture))
             gallery.add(0, g.picture);
+        return gallery;
+    }
+
+    static boolean openForGame(Main m, Catalog.Game g, String startUrl) {
+        if (m == null || g == null)
+            return false;
+        List<String> gallery = buildGallery(g);
         Bitmap direct = Media.get(g);
         if (gallery.isEmpty() && direct == null)
             return false;
-        Bitmap fb = gallery.isEmpty() || (g.picture != null && g.picture.equals(gallery.get(0))) ? direct : null;
+        int startIdx = 0;
+        if (startUrl != null && !startUrl.isEmpty()) {
+            int pos = gallery.indexOf(startUrl);
+            if (pos >= 0)
+                startIdx = pos;
+        }
+        Bitmap fb = gallery.isEmpty() || (g.picture != null && g.picture.equals(gallery.get(startIdx))) ? direct : null;
         m.playSfx(SoundEngine.OPEN);
-        open(m, gallery, 0, displayTitle(g), fb);
+        open(m, gallery, startIdx, displayTitle(g), fb);
         return true;
     }
 
@@ -223,11 +243,9 @@ final class MediaLightbox {
             col.addView(filmScroll, new LinearLayout.LayoutParams(-1, dp(64)));
         }
 
-        if (m.controls.pad) {
+        if (m.controls.pad && urls.size() > 1) {
             TextView hint = new TextView(m);
-            hint.setText(urls.size() > 1
-                    ? "L1 / R1  of  ◀ ▶  Volgende foto   ·   Veeg opzij   ·   B  Sluiten"
-                    : "B  Sluiten");
+            hint.setText("L1 / R1   Vorige / Volgende");
             hint.setTypeface(bold);
             hint.setTextSize(12);
             hint.setTextColor(0xb8cbd5e1);
@@ -245,6 +263,8 @@ final class MediaLightbox {
         dialog.setOnDismissListener(d -> {
             if (active == this)
                 active = null;
+            if (active == null && m.second != null)
+                m.second.setAlpha(1f);
             if (velocity != null) {
                 velocity.recycle();
                 velocity = null;
@@ -267,6 +287,8 @@ final class MediaLightbox {
                 active = null;
             return;
         }
+        if (m.dual() && m.second != null)
+            m.second.setAlpha(0.22f);
         Window w = dialog.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new ColorDrawable(0xff060911));
@@ -347,13 +369,8 @@ final class MediaLightbox {
     }
 
     private boolean handleStageTouch(MotionEvent e, boolean intercept) {
-        if (urls.size() <= 1) {
-            if (!intercept && e.getActionMasked() == MotionEvent.ACTION_UP) {
-                m.playSfx(SoundEngine.BACK);
-                dismiss();
-            }
-            return !intercept;
-        }
+        if (urls.size() <= 1)
+            return false;
         int action = e.getActionMasked();
         float slop = dp(14);
         if (action == MotionEvent.ACTION_DOWN) {
@@ -553,6 +570,8 @@ final class MediaLightbox {
     void dismiss() {
         if (active == this)
             active = null;
+        if (m.second != null)
+            m.second.setAlpha(1f);
         try {
             if (dialog.isShowing())
                 dialog.dismiss();

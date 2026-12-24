@@ -1447,14 +1447,14 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void welcome() {
         greeting = show(
                 dialog("Welkom bij DuoShop")
-                        .setMessage("Kies je favoriete retrospellen uit de winkel. Log één keer in bij TorBox "
-                                + "en DuoShop regelt de rest automatisch.\n\n"
+                        .setMessage("Kies je favoriete retrospellen uit de winkel. Direct Turbo HTTPS werkt meteen — "
+                                + "of koppel optioneel je TorBox-account.\n\n"
                                 + "Download alleen spellen die je mag gebruiken.")
-                        .setPositiveButton("Verder", (d, i) -> prefs.edit().putBoolean("introDone", true).apply())
-                        .setNeutralButton("TorBox koppelen", (d, i) -> {
+                        .setNegativeButton("TorBox koppelen", (d, i) -> {
                             prefs.edit().putBoolean("introDone", true).apply();
                             TorBoxSetup.open(this, null);
-                        }),
+                        })
+                        .setPositiveButton("Starten", (d, i) -> prefs.edit().putBoolean("introDone", true).apply()),
                 false);
     }
     void addSource() {
@@ -2414,9 +2414,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         }
         if (errors.isEmpty()) {
             if (!notice.isEmpty())
-                show(dialog("Melding").setMessage(notice), false);
-            else if (pending == 0)
-                search();
+                confirm("Melding", notice, "Sluiten", () -> {});
             return;
         }
         StringBuilder msg = new StringBuilder();
@@ -2598,27 +2596,14 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             pick(index, false);
     }
     void filterMenu() {
-        int visibleCount = visibleActiveSystems().size();
-        List<String> options =
-                new ArrayList<>(Arrays.asList("Alle spellen\nAlle beschikbare spellen doorbladeren",
-                        "Favorieten",
-                        "Blader per systeem   ·   " + visibleCount
-                                + "\nKies een console om alle beschikbare spellen te bekijken."));
-        List<Runnable> actions = new ArrayList<>(Arrays.asList(() -> {
+        // Pure console selector ONLY (Weergave, Favorieten, Zichtbare platformen & Meer laden each live in their own single location!)
+        List<String> options = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        options.add("Alle spellen\nAlle beschikbare spellen doorbladeren");
+        actions.add(() -> {
             query = "";
             changeFilter("Alles");
-        }, () -> changeFilter("★"), () -> platforms.browse("")));
-        options.add(1,
-                "Weergave   ·   " + (listView() ? "Rij (onder elkaar)" : "Raster (grote tegels)")
-                        + "\nWissel tussen grote speltegels en een lijst onder elkaar.");
-        actions.add(1, () -> setListView(!listView()));
-        options.add("Zichtbare platformen   ·   " + visibleCount
-                + "\nBeheer je hoofdmap en schakel consoles aan of uit.");
-        actions.add(() -> platforms.visibleMenu(""));
-        if (canLoadMoreBlue() || libraryEnabled()) {
-            options.add("Meer spellen laden\nVolgende pagina ophalen.");
-            actions.add(this::more);
-        }
+        });
         for (String value : filters.subList(3, filters.size())) {
             options.add(Systems.label(value) + "\n" + value);
             actions.add(() -> changeFilter(value));
@@ -3094,60 +3079,47 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             });
         });
     }
-    void more() {
-        ArrayList<String> labels = new ArrayList<>();
-        List<Runnable> actions = new ArrayList<>();
-        if (canLoadMoreBlue()) {
-            labels.add("BlueRoms  ·  pagina " + (bluePage + 1));
-            actions.add(this::loadMoreBlue);
-        }
-        if (libraryEnabled()) {
-            labels.add("Mijn bibliotheek  ·  volgende 100 per type");
-            actions.add(() -> {
-                int gen = generation, next = libraryPage + 1;
-                boolean news = links.pro();
-                doWork(
-                        ()
-                                -> {
-                            Box box = accountBox();
-                            return new JSONArray[] {box.library(false, next * 100),
-                                    box.library(true, next * 100),
-                                    news ? box.newsLibrary(next * 100) : new JSONArray()};
-                        },
-                        pages -> {
-                            if (gen != generation || next != libraryPage + 1 || !libraryEnabled()
-                                    || news != links.pro())
-                                return;
-                            if (pages[0].length() + pages[1].length() + pages[2].length() == 0) {
-                                toast("Einde van de bibliotheek.");
-                                return;
-                            }
-                            for (int i = 0; i < pages.length; i++) {
-                                if (pages[i].length() == 0)
-                                    continue;
-                                String id = i == 0 ? "Mijn torrents"
-                                        : i == 1   ? "Mijn webdownloads"
-                                                   : "Mijn nieuwsgroepen";
-                                List<Game> result =
-                                        new ArrayList<>(feeds.getOrDefault(id, Collections.emptyList()));
-                                result.addAll(Catalog.library(pages[i], i == 1, i == 2));
-                                feeds.put(id, result);
-                            }
-                            libraryPage = next;
-                            render();
-                            toast("Bibliotheek aangevuld");
-                        });
-            });
-        }
-        if (labels.isEmpty()) {
-            toast("Geen actieve bron met meer pagina’s.");
+    void loadMoreTorBoxLibrary() {
+        if (!libraryEnabled()) {
+            toast("Zet eerst 'Toon mijn bestanden in de catalogus' aan.");
             return;
         }
         if (pending > 0) {
             toast("Wacht tot de bronnen geladen zijn.");
             return;
         }
-        menu("Meer laden", labels, i -> actions.get(i).run());
+        int gen = generation, next = libraryPage + 1;
+        boolean news = links.pro();
+        doWork(
+                () -> {
+                    Box box = accountBox();
+                    return new JSONArray[] {box.library(false, next * 100),
+                            box.library(true, next * 100),
+                            news ? box.newsLibrary(next * 100) : new JSONArray()};
+                },
+                pages -> {
+                    if (gen != generation || next != libraryPage + 1 || !libraryEnabled()
+                            || news != links.pro())
+                        return;
+                    if (pages[0].length() + pages[1].length() + pages[2].length() == 0) {
+                        toast("Einde van je TorBox-bibliotheek.");
+                        return;
+                    }
+                    for (int i = 0; i < pages.length; i++) {
+                        if (pages[i].length() == 0)
+                            continue;
+                        String id = i == 0 ? "Mijn torrents"
+                                : i == 1   ? "Mijn webdownloads"
+                                           : "Mijn nieuwsgroepen";
+                        List<Game> result =
+                                new ArrayList<>(feeds.getOrDefault(id, Collections.emptyList()));
+                        result.addAll(Catalog.library(pages[i], i == 1, i == 2));
+                        feeds.put(id, result);
+                    }
+                    libraryPage = next;
+                    render();
+                    toast("TorBox-bibliotheek aangevuld");
+                });
     }
     static final String[] THEMES = {"Licht", "Donker", "Systeem"};
     int themeIndex() {
@@ -3301,10 +3273,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         });
         page("Downloadmethode", opts, Collections.emptySet(), i -> acts.get(i).run(), this::downloadMethodMenu);
     }
-    void catalogues() {
-        reload(true);
-        toast("BlueRoms wordt ververst…");
-    }
     boolean modeTwo;
     void refreshModeMenu() {
         ui.post(() -> {
@@ -3455,18 +3423,17 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         page("Geluid en muziek", opts, Collections.emptySet(), i -> acts.get(i).run(), this::audioSettings);
     }
     void controls() {
-        String gestures = "Tik op een spel om het te bekijken. "
-                + (dual() || controls.pad ? "Houd een tegel vast voor een voorvertoning."
-                        : "Houd een tegel vast om je favorieten te wijzigen.")
+        String gestures = "Tik op een spel om de winkelpagina te openen."
+                + (!dual() && !controls.pad ? " Houd een tegel vast om favoriet aan/uit te zetten." : "")
                 + (shelf().mobile() ? "\nVeeg omhoog om verder te bladeren."
-                        : "\nVeeg naar links of rechts om te bladeren.")
-                + "\nTik op Download om te beginnen. Zijn er meerdere versies, kies dan eerst het juiste bestand.";
-        String keys = "A   Open de selectie     B   Terug\n"
-                + controls.mediaLabel() + "   Zoek / Foto's     " + controls.favLabel() + "   Favoriet\n"
-                + "L1 / R1   Systeem     L2 / R2   Pagina     L3   Filter     R3   Menu\n"
+                        : "\nVeeg opzij of gebruik L2 / R2 voor pagina's.")
+                + "\nTik op Download om te starten.";
+        String keys = "A   Openen / kiezen     B   Terug\n"
+                + controls.mediaLabel() + "   Zoeken (winkel) · Foto's (spel)     " + controls.favLabel() + "   Favoriet\n"
+                + "L1 / R1   Systeem · Foto     L2 / R2   Pagina     L3   Filter / Sorteren     R3   Menu\n"
                 + "Start   Instellingen     Select   Downloads";
         confirm("Bediening", controls.pad ? keys + "\n\n" + gestures
-                : gestures + "\n\nSluit een controller aan voor vaste pagina’s, een focusring en knopaanwijzingen.",
+                : gestures + "\n\nSluit een controller aan voor knopaanwijzingen en een focusring.",
                 "Sluiten", () -> {});
     }
     Box accountBox() throws Exception {
@@ -3488,40 +3455,41 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             TorBoxSetup.open(this, onLinked);
             return;
         }
-        page("TorBox   ·   " + links.status(),
-                Arrays.asList("Account controleren",
-                        libraryEnabled() ? "Bibliotheek verbergen" : "Toon mijn bestanden in de catalogus",
-                        "Meer resultaten laden", "Account loskoppelen"),
-                Collections.emptySet(),
-                i -> {
-                    if (i == 0)
-                        links.check(true);
-                    if (i == 1) {
-                        prefs.edit().putBoolean("library", !libraryEnabled()).apply();
+        List<String> opts = new ArrayList<>();
+        List<Runnable> acts = new ArrayList<>();
+        opts.add("Account controleren");
+        acts.add(() -> links.check(true));
+        opts.add(libraryEnabled() ? "Bibliotheek verbergen" : "Toon mijn bestanden in de catalogus");
+        acts.add(() -> {
+            prefs.edit().putBoolean("library", !libraryEnabled()).apply();
+            reload(true);
+            account(onLinked);
+        });
+        if (libraryEnabled()) {
+            opts.add("Meer TorBox-bestanden laden");
+            acts.add(this::loadMoreTorBoxLibrary);
+        }
+        opts.add("Account loskoppelen");
+        acts.add(() -> {
+            if (hasActiveDownload() || DownloadQueue.size(this) > 0) {
+                downloads();
+                return;
+            }
+            confirm("Account loskoppelen?",
+                    "De lokale sleutel en taak worden gewist. Opdrachten op TorBox zelf blijven bestaan.",
+                    "Loskoppelen", () -> {
+                        if (job != null)
+                            job.clear();
+                        authGeneration++;
+                        links.reset();
+                        vault.remove(Vault.ACCOUNT);
+                        prefs.edit().remove("library").remove("history").apply();
                         reload(true);
-                        account(onLinked);
-                    }
-                    if (i == 2)
-                        more();
-                    if (i == 3 && (hasActiveDownload() || DownloadQueue.size(this) > 0)) {
-                        downloads();
-                        return;
-                    }
-                    if (i == 3)
-                        confirm("Account loskoppelen?",
-                                "De lokale sleutel en taak worden gewist. Opdrachten op TorBox zelf blijven "
-                                        + "bestaan.",
-                                "Loskoppelen", () -> {
-                                    if (job != null)
-                                        job.clear();
-                                    authGeneration++;
-                                    links.reset();
-                                    vault.remove(Vault.ACCOUNT);
-                                    prefs.edit().remove("library").remove("history").apply();
-                                    reload(true);
-                                    toast("Losgekoppeld");
-                                });
-                }, () -> account(onLinked));
+                        toast("Losgekoppeld");
+                    });
+        });
+        page("TorBox   ·   " + links.status(), opts, Collections.emptySet(),
+                i -> acts.get(i).run(), () -> account(onLinked));
     }
     void device(JSONObject j, int id, Runnable onLinked) throws Exception {
         if (id != authGeneration)
@@ -3824,40 +3792,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             toast(message(e));
         }
     }
-    void manual() {
-        manual(null);
-    }
     String torrentSystem;
-    void manual(String preset) {
-        boolean news = links.pro();
-        page("Eigen bestand",
-                Arrays.asList("Magnet of directe HTTPS-bestandslink", "Lokaal .torrent-bestand",
-                        "Lokaal .nzb-bestand" + (news ? "" : "   ·   Pro nodig")
-                                + "\nControleer je TorBox Pro-account bij Instellingen › TorBox."),
-                news ? Collections.emptySet() : Collections.singleton(2), i -> {
-                    if (i == 1 || i == 2) {
-                        torrentSystem = preset;
-                        picker(i == 2 ? 14 : 12);
-                        return;
-                    }
-                    input("Eigen bestandslink", "", "magnet:?xt=urn:btih:… of https://…/spel.gb", true, v -> {
-                        boolean magnet = Box.magnet(v);
-                        String file = magnet ? "Eigen magnet" : Files.safe(https(v).getPath());
-                        Receive<String> add = system -> {
-                            Game g = new Game(file, system, "Eigen link");
-                            g.link = v;
-                            g.file = magnet ? "" : file;
-                            require(magnet || Systems.fits(system, file),
-                                    "Dit bestand past niet bij je systeem.");
-                            candidate(g, null);
-                        };
-                        if (preset == null)
-                            systems(add);
-                        else
-                            add.got(preset);
-                    });
-                }, () -> manual(preset));
-    }
     void newsFile(String system, byte[] bytes) {
         if (!links.pro()) {
             toast("Controleer je TorBox Pro-abonnement bij Instellingen.");

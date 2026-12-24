@@ -140,20 +140,19 @@ final class ScreenChecks {
             rows.add("Regel " + (i + 1));
         int[] picked = {-1};
         t.runOnMainSync(() -> m.menu("Opties", rows, index -> picked[0] = index));
-        t.awaitUi(() -> focused(0) && SoloPage.get(m.current).more.isShown(), "next page button");
+        t.awaitUi(() -> focused(0), "long list opens focused at row 0");
         SoloPage page = SoloPage.get(m.current);
-        int target = page.nextPage;
-        t.runOnMainSync(() -> page.more.performClick());
-        t.awaitUi(() -> target > 0 && focused(target), "next fully visible list row");
-        t.ok(picked[0] == -1 && page.list.getSelectedView().getTop() >= 0
+        for (int step = 0; step < 12; step++)
+            press(KeyEvent.KEYCODE_DPAD_DOWN);
+        t.awaitUi(() -> focused(12), "D-pad scrolls smoothly down long list");
+        t.ok(picked[0] == -1 && page.list.getSelectedView() != null
+                        && page.list.getSelectedView().getTop() >= 0
                         && page.list.getSelectedView().getBottom() <= page.list.getHeight(),
-                "More moves to a visible focused option without activating it");
-        t.runOnMainSync(() -> page.list.setSelection(rows.size() - 1));
-        t.awaitUi(() -> page.nextPage == 0, "back to list start");
-        t.runOnMainSync(() -> page.more.performClick());
-        t.awaitUi(() -> focused(0), "first option focused");
+                "long list moves focus smoothly into view without activating an option");
+        t.runOnMainSync(() -> page.list.setSelection(0));
+        t.awaitUi(() -> focused(0), "jump to first option focused");
         t.ok(picked[0] == -1 && page.list.getFirstVisiblePosition() == 0,
-                "jump to start preserves the menu and does not choose an option");
+                "returning to start preserves the menu and does not choose an option");
         press(KeyEvent.KEYCODE_BUTTON_B);
         t.awaitUi(() -> m.current == null, "exit long list");
     }
@@ -246,6 +245,16 @@ final class ScreenChecks {
                     "Bladeren opened and focused on Duo");
             t.waitForIdleSync();
             Remote rem = (Remote) m.second.getChildAt(0);
+            t.runOnMainSync(() -> {
+                boolean hasDup = false;
+                for (int r = 0; r < rem.choices.getCount(); r++) {
+                    String txt = String.valueOf(rem.choices.getItemAtPosition(r));
+                    if (txt.startsWith("Weergave") || txt.startsWith("Favorieten")
+                            || txt.startsWith("Zichtbare platformen") || txt.startsWith("Meer spellen laden"))
+                        hasDup = true;
+                }
+                t.ok(!hasDup, "Bladeren contains only console choices with zero duplicate settings/dock actions");
+            });
             for (int step = 0; step < 10; step++)
                 t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
             int[] vis = new int[7];

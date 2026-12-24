@@ -20,9 +20,6 @@ final class ChipBar extends Motion.FadingHScroll {
             signature = "";
         }
     }
-    private static final List<String> PRIORITY = Arrays.asList(
-            "DS", "3DS", "GBA", "GBC", "GB", "NES", "SNES", "N64", "GC",
-            "Wii", "WiiU", "Switch", "PS1", "PS2", "PS3", "PSP", "Vita", "DC", "Saturn", "MD");
 
     ChipBar(Context c, Main owner) {
         super(c, 0, 24f);
@@ -91,11 +88,6 @@ final class ChipBar extends Motion.FadingHScroll {
             strip.addView(c, chipLp());
             if (active)
                 activeView = c;
-        }
-
-        if (visible.size() > shown.size() || visible.size() > 0) {
-            TextView more = chip("Meer…", "Alle systemen", false, NAVY, 0, null, () -> m.platforms.browse(""));
-            strip.addView(more, chipLp());
         }
 
         final View target = activeView;

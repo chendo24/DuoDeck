@@ -205,12 +205,6 @@ final class ContextCard extends View {
             hint = "NTSC (USA) draait op 60Hz; Europa (PAL) heeft vaker Nederlandse of Europese talen.";
         } else if (title.equals("Knoppenindeling")) {
             hint = "Past knop-hints (Y/X) en sneltoetsen dynamisch aan je controller aan.";
-        } else if (title.equals("BlueRoms & catalogus")) {
-            String[] tips = {"Haal direct de nieuwste spellen op van BlueRoms.",
-                    "Laad de volgende pagina spellen van BlueRoms.",
-                    "No-Intro en Redump vullen extra consoles aan."};
-            if (n < tips.length)
-                hint = tips[n];
         } else if (code != null) {
             glyph = "sys:" + code;
             hint = Systems.policy(m.prefs, code);
@@ -225,7 +219,7 @@ final class ContextCard extends View {
                              : "Verwijdert je optionele GitHub-token van dit toestel.";
         } else if (title.equals("Geluid en muziek"))
             hint = "UI-geluiden en achtergrondmuziek voor DuoShop.";
-        else if (title.equals("TorBox koppelen") || title.equals("Inloggen bij TorBox"))
+        else if (title.equals("Inloggen bij TorBox"))
             detail = "Open TorBox Instellingen, kopieer je API-sleutel en DuoShop vult hem vanzelf in.";
         else if (title.startsWith("ZIP   ·")) {
             String system = title.substring("ZIP   ·   ".length());
@@ -263,14 +257,18 @@ final class ContextCard extends View {
             hint = n == 0    ? "Een eigen systeemmap heeft altijd voorrang."
                     : n == 1 ? "Bepaal welke consoles zichtbaar zijn."
                     : n == 2 ? "Na uitpakken ruimt DuoShop de tijdelijke ZIP op."
+                    : n == 3 ? "Kies een eigen ROM-map of ZIP-regel per console."
                     : n == 4 ? "Exporteer of herstel je favorieten en instellingen (zonder sleutels)."
-                             : "Opslag op het toestel of een SD-kaart.";
+                    : n == 5 ? "Voeg een eigen console toe op basis van bestaande extensies."
+                             : "Uitleg over ES-DE-mappen en hoofdmap volgen.";
         } else if (title.startsWith("TorBox   ·")) {
-            String[] tips = {"Controleer direct je verbinding, abonnement en geldigheid.",
-                    "Toon of verberg je eigen TorBox-bibliotheek in de winkel.",
-                    "Laad de volgende honderd resultaten per soort.", "Je online bestanden blijven staan."};
-            if (n < tips.length)
-                detail = tips[n];
+            hint = action.startsWith("Account controleren")
+                    ? "Controleer direct je verbinding, abonnement en geldigheid."
+                    : action.startsWith("Account loskoppelen")
+                            ? "Je online bestanden in TorBox blijven gewoon staan."
+                    : action.startsWith("Meer ")
+                            ? "Laad de volgende 100 TorBox-bestanden per type."
+                            : "Toon of verberg je eigen TorBox-bibliotheek in de winkel.";
         }
         if (heading.isEmpty())
             heading = title;

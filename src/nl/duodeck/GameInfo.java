@@ -64,6 +64,7 @@ final class GameInfo {
     final List<View> duoQuickThumbs = new ArrayList<>();
     final List<View> soloShotViews = new ArrayList<>();
     boolean soloFullScreenMounted;
+    boolean soloPhoneLayout;
 
     AlertDialog dialog;
     int photoIndex = 0;
@@ -151,7 +152,7 @@ final class GameInfo {
                 Media.loadUrl(m, u, this::onImageLoaded);
         }
 
-        // Build bottom quick-action / related-game strip (up to 3 rich interactive cards)
+        // Build related-games strip ONLY when real related titles exist (never pad with duplicate Volledig scherm / Favoriet / Map tiles!)
         if (d != null && !d.related.isEmpty()) {
             for (int i = 0; i < Math.min(3, d.related.size()); i++) {
                 final BlueRoms.Offer rel = d.related.get(i);
@@ -166,27 +167,10 @@ final class GameInfo {
                 }));
             }
         }
-        if (quickCards.isEmpty()) {
-            boolean hasMedia = !photos.isEmpty() || (g != null && Media.get(g) != null);
-            if (hasMedia) {
-                quickCards.add(new QuickCard("photo", "Volledig scherm",
-                        m.controls.mediaLabel() + " · Bekijk foto's groot",
-                        0xff0ea5e9, null, this::openLightbox));
-            }
-            boolean starred = m.stars.contains(store.base.key());
-            quickCards.add(new QuickCard(starred ? "liked" : "heart",
-                    starred ? "In favorieten" : "Favoriet",
-                    m.controls.favLabel() + (starred ? " · Bewaard ♥" : " · Bewaar spel"),
-                    0xffe11d48, null, this::toggleFavorite));
-            quickCards.add(new QuickCard("folder", "ROM-map & ZIP",
-                    Systems.folder(store.base.system),
-                    0xffd97706, null, () -> {
-                m.playSfx(SoundEngine.OPEN);
-                m.platforms.details(store.base.system);
-            }));
-        }
         if (cardIndex >= quickCards.size())
             cardIndex = Math.max(0, quickCards.size() - 1);
+        if (quickCards.isEmpty() && focusZone == 1)
+            focusZone = 0;
         if (photos.isEmpty() && focusZone == 0 && !quickCards.isEmpty())
             focusZone = 1;
     }
@@ -291,6 +275,15 @@ final class GameInfo {
     void refreshControls() {
         if (soloBackBtn != null)
             soloBackBtn.setText((m.controls.pad ? "B   " : "‹   ") + "Terug");
+        if (soloFavBtn != null && soloFavBtn.getLayoutParams() != null) {
+            int wantW = dp(m, m.controls.pad ? 72 : 44);
+            if (soloFavBtn.getLayoutParams().width != wantW) {
+                soloFavBtn.getLayoutParams().width = wantW;
+                soloFavBtn.requestLayout();
+            }
+            soloFavBtn.invalidate();
+        }
+        rebuildSoloContent();
         updateDuoFocusVisuals();
         redrawTop();
     }
@@ -312,6 +305,15 @@ final class GameInfo {
         if (m.controls.isFavKey(k)) {
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0)
                 toggleFavorite();
+            return true;
+        }
+        if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN)
+                stepPhoto(k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
+            return true;
+        }
+        if (k == KeyEvent.KEYCODE_BUTTON_A || k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) {
+            // Strictly 1-button-1-function: [X] Volledig scherm opens lightbox, B closes; A never duplicates either!
             return true;
         }
         if (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN) {
@@ -460,7 +462,7 @@ final class GameInfo {
         BlueRoms.Details d = details();
         boolean pad = m.controls.pad || m.dual();
 
-        // 1. INTERACTIVE PHOTO FILMSTRIP SECTION
+        // 1. INTERACTIVE PHOTO FILMSTRIP SECTION (strictly photo selector; [X] Volledig scherm on top opens lightbox!)
         LinearLayout galHead = new LinearLayout(ctx);
         galHead.setOrientation(LinearLayout.HORIZONTAL);
         galHead.setGravity(Gravity.CENTER_VERTICAL);
@@ -469,7 +471,7 @@ final class GameInfo {
         TextView galLbl = new TextView(ctx);
         galLbl.setText(photos.isEmpty()
                 ? (store.blueLoading ? "Foto's laden…" : "Geen foto's")
-                : "Foto's & screenshots");
+                : "Foto's");
         galLbl.setTypeface(black);
         galLbl.setTextSize(12.5f);
         galLbl.setTextColor(ink);
@@ -479,10 +481,8 @@ final class GameInfo {
         duoGalleryCount.setTypeface(bold);
         duoGalleryCount.setTextSize(11f);
         duoGalleryCount.setTextColor(soft);
-        if (!photos.isEmpty()) {
-            duoGalleryCount.setText((photoIndex + 1) + " / " + photos.size()
-                    + (pad && photos.size() > 1 ? "  ·  L1 / R1" : ""));
-        }
+        if (pad && photos.size() > 1)
+            duoGalleryCount.setText("L1 / R1");
         galHead.addView(duoGalleryCount, -2, -2);
         duoRoot.addView(galHead, new LinearLayout.LayoutParams(-1, -2));
 
@@ -538,7 +538,8 @@ final class GameInfo {
                 cell.setSoundEffectsEnabled(false);
                 Motion.pressable(cell, .94f);
                 cell.setOnClickListener(v -> {
-                    boolean alreadySelected = (focusZone == 0 && photoIndex == pos);
+                    if (MediaLightbox.active != null)
+                        return;
                     if (m.second != null && m.second.getChildAt(0) instanceof Remote) {
                         Remote rem = (Remote) m.second.getChildAt(0);
                         if (rem.buttonFocus >= 0) {
@@ -548,8 +549,6 @@ final class GameInfo {
                     }
                     focusZone = 0;
                     selectPhoto(pos, true);
-                    if (alreadySelected)
-                        openLightbox();
                 });
 
                 LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(tw, th);
@@ -591,7 +590,8 @@ final class GameInfo {
         descView.setTypeface(body);
         descView.setTextSize(11.8f);
         descView.setTextColor(ink);
-        descView.setMaxLines(filesLine.isEmpty() ? 4 : 3);
+        int maxDescLines = quickCards.isEmpty() ? (filesLine.isEmpty() ? 7 : 6) : (filesLine.isEmpty() ? 4 : 3);
+        descView.setMaxLines(maxDescLines);
         descView.setEllipsize(TextUtils.TruncateAt.END);
         String emuTip = d != null && !d.emulator.isEmpty() ? "Emulator-tip: " + d.emulator : "";
         String mapInfo = "Map: " + Systems.folder(store.base.system) + "  ·  "
@@ -705,6 +705,8 @@ final class GameInfo {
                 tile.setSoundEffectsEnabled(false);
                 Motion.pressable(tile, .95f);
                 tile.setOnClickListener(v -> {
+                    if (MediaLightbox.active != null)
+                        return;
                     if (m.second != null && m.second.getChildAt(0) instanceof Remote) {
                         Remote rem = (Remote) m.second.getChildAt(0);
                         if (rem.buttonFocus >= 0) {
@@ -738,10 +740,9 @@ final class GameInfo {
                 ? (Remote) m.second.getChildAt(0) : null;
         boolean inFooter = rem != null && rem.buttonFocus >= 0;
 
-        if (duoGalleryCount != null && !photos.isEmpty()) {
+        if (duoGalleryCount != null) {
             boolean pad = m.controls.pad || m.dual();
-            duoGalleryCount.setText((photoIndex + 1) + " / " + photos.size()
-                    + (pad && photos.size() > 1 ? "  ·  L1 / R1" : ""));
+            duoGalleryCount.setText(pad && photos.size() > 1 ? "L1 / R1" : "");
         }
         for (int i = 0; i < duoThumbViews.size(); i++) {
             FrameLayout cell = duoThumbViews.get(i);
@@ -813,11 +814,10 @@ final class GameInfo {
         if (isConfirm) {
             if (rem.buttonFocus >= 0) {
                 rem.triggerFooter();
-            } else if (focusZone == 0 && !photos.isEmpty()) {
-                openLightbox();
             } else if (focusZone == 1 && cardIndex >= 0 && cardIndex < quickCards.size()) {
                 quickCards.get(cardIndex).action.run();
             }
+            // Note: focusZone == 0 (photo filmstrip) is strictly for browsing photos; [X] Volledig scherm is the ONE control for fullscreen!
             return true;
         }
         if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
@@ -848,11 +848,13 @@ final class GameInfo {
         }
         if (k == KeyEvent.KEYCODE_DPAD_UP) {
             if (rem.buttonFocus >= 0) {
-                rem.buttonFocus = -1;
-                focusZone = !quickCards.isEmpty() ? 1 : 0;
-                m.playSfx(SoundEngine.MOVE);
-                rem.focus();
-                updateDuoFocusVisuals();
+                if (!photos.isEmpty() || !quickCards.isEmpty()) {
+                    rem.buttonFocus = -1;
+                    focusZone = !quickCards.isEmpty() ? 1 : 0;
+                    m.playSfx(SoundEngine.MOVE);
+                    rem.focus();
+                    updateDuoFocusVisuals();
+                }
             } else if (focusZone == 1 && !photos.isEmpty()) {
                 focusZone = 0;
                 m.playSfx(SoundEngine.MOVE);
@@ -1115,10 +1117,33 @@ final class GameInfo {
             return insets;
         });
 
-        // 1. Clean Top Header Bar (Winkel › Spel + Spelgegevens + Favorite Heart)
+        // 1. Clean Top Header Bar (matches SoloPage: Landscape puts Terug top-left; Portrait puts Terug in bottom thumb bar!)
+        android.graphics.Rect bounds = m.getWindowManager().getCurrentWindowMetrics().getBounds();
+        boolean phoneLayout = bounds.height() > bounds.width() * 1.04f && bounds.height() > dp(m, 510);
+        boolean swappedDuo = m.dual() && m.swapped;
+        soloPhoneLayout = phoneLayout;
+
         LinearLayout head = ui.line(false);
         head.setPadding(dp(m, 16), dp(m, 10), dp(m, 16), dp(m, 12));
         head.setMinimumHeight(dp(m, 64));
+
+        soloBackBtn = ui.label((m.controls.pad ? "B   " : "‹   ") + "Terug", black, phoneLayout ? 15 : 14,
+                phoneLayout ? ink : WHITE);
+        soloBackBtn.setGravity(Gravity.CENTER);
+        soloBackBtn.setBackground(phoneLayout ? ui.choices(false) : ui.shape(0x26ffffff, 14, 0x44ffffff));
+        soloBackBtn.setMinHeight(dp(m, 48));
+        soloBackBtn.setFocusable(false);
+        soloBackBtn.setSoundEffectsEnabled(false);
+        Motion.pressable(soloBackBtn, .96f);
+        soloBackBtn.setOnClickListener(v -> {
+            if (dialog != null && dialog.isShowing())
+                dialog.cancel();
+        });
+        if (!phoneLayout) {
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(m, 100), dp(m, 48));
+            blp.rightMargin = dp(m, 14);
+            head.addView(soloBackBtn, blp);
+        }
 
         LinearLayout titles = ui.line(true);
         Game g = game();
@@ -1134,46 +1159,57 @@ final class GameInfo {
         titles.addView(heading, -1, -2);
         head.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
 
-        soloFavBtn = new View(m) {
-            @Override
-            protected void onDraw(Canvas c) {
-                boolean starred = m.stars.contains(store.base.key());
-                int heartCol = starred ? (!night ? 0xffe11d48 : 0xffff4554) : WHITE;
-                icon(c, starred ? "liked" : "heart", getWidth() / 2f, getHeight() / 2f,
-                        Math.min(getWidth(), getHeight()) * .54f, heartCol);
-            }
-        };
-        styleSoloFavBtn();
-        soloFavBtn.setSoundEffectsEnabled(false);
-        Motion.pressable(soloFavBtn, .92f);
-        soloFavBtn.setOnClickListener(v -> toggleFavorite());
-        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(dp(m, 44), dp(m, 44));
-        flp.leftMargin = dp(m, 10);
-        head.addView(soloFavBtn, flp);
+        if (!swappedDuo) {
+            soloFavBtn = new View(m) {
+                @Override
+                protected void onDraw(Canvas c) {
+                    boolean starred = m.stars.contains(store.base.key());
+                    int heartCol = starred ? (!night ? 0xffe11d48 : 0xffff4554) : WHITE;
+                    float vw = getWidth(), vh = getHeight(), cy = vh / 2f;
+                    if (m.controls.pad && vw >= vh * 1.25f) {
+                        float r = vh * .28f, kx = vw * .30f;
+                        c.drawCircle(kx, cy, r, fill(starred ? 0xffe11d48 : 0x33ffffff));
+                        text(c, m.controls.favLabel(), kx, cy - .5f, r * 1.05f, r * 1.8f, WHITE, pixel, true);
+                        icon(c, starred ? "liked" : "heart", vw * .72f, cy, vh * .48f, heartCol);
+                    } else {
+                        icon(c, starred ? "liked" : "heart", vw / 2f, cy,
+                                Math.min(vw, vh) * .54f, heartCol);
+                    }
+                }
+            };
+            styleSoloFavBtn();
+            soloFavBtn.setFocusable(false);
+            soloFavBtn.setSoundEffectsEnabled(false);
+            Motion.pressable(soloFavBtn, .92f);
+            soloFavBtn.setOnClickListener(v -> toggleFavorite());
+            LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(dp(m, m.controls.pad ? 72 : 44), dp(m, 44));
+            flp.leftMargin = dp(m, 10);
+            head.addView(soloFavBtn, flp);
+        } else {
+            soloFavBtn = null;
+        }
         page.addView(head, new LinearLayout.LayoutParams(-1, -2));
 
-        // 2. Full-Height Scrollable Content (weight = 1 -> NEVER clips bottom footer!)
-        soloScroll = sv;
-        sv.setVerticalScrollBarEnabled(true);
-        sv.setClipToPadding(false);
-        soloBody.setPadding(dp(m, 16), dp(m, 14), dp(m, 16), dp(m, 16));
-        page.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+        // 2. Full-Height Content (Swapped Duo mounts Duo panel so it never duplicates the showcase on the 2nd display!)
+        if (swappedDuo) {
+            View duoPanel = buildDuoPanel(m);
+            duoPanel.setPadding(dp(m, 14), dp(m, 10), dp(m, 14), dp(m, 10));
+            page.addView(duoPanel, new LinearLayout.LayoutParams(-1, 0, 1f));
+        } else {
+            soloScroll = sv;
+            sv.setVerticalScrollBarEnabled(true);
+            sv.setClipToPadding(false);
+            soloBody.setPadding(dp(m, 16), dp(m, 14), dp(m, 16), dp(m, 16));
+            page.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+        }
 
-        // 3. Clean Full-Width Thumb-Reach Footer Bar
-        LinearLayout foot = ui.line(false);
-        foot.setPadding(dp(m, 16), dp(m, 10), dp(m, 16), dp(m, 10));
-        soloBackBtn = ui.label((m.controls.pad ? "B   " : "‹   ") + "Terug", black, 15, ink);
-        soloBackBtn.setGravity(Gravity.CENTER);
-        soloBackBtn.setBackground(ui.choices(false));
-        soloBackBtn.setMinHeight(dp(m, 48));
-        soloBackBtn.setSoundEffectsEnabled(false);
-        Motion.pressable(soloBackBtn, .96f);
-        soloBackBtn.setOnClickListener(v -> {
-            if (dialog != null && dialog.isShowing())
-                dialog.cancel();
-        });
-        foot.addView(soloBackBtn, new LinearLayout.LayoutParams(-1, dp(m, 48)));
-        page.addView(foot, new LinearLayout.LayoutParams(-1, dp(m, 68)));
+        // 3. Clean Full-Width Thumb-Reach Footer Bar (Portrait Phone only — Landscape uses top-left Terug!)
+        if (phoneLayout) {
+            LinearLayout foot = ui.line(false);
+            foot.setPadding(dp(m, 16), dp(m, 10), dp(m, 16), dp(m, 10));
+            foot.addView(soloBackBtn, new LinearLayout.LayoutParams(-1, dp(m, 48)));
+            page.addView(foot, new LinearLayout.LayoutParams(-1, dp(m, 68)));
+        }
 
         soloPageRoot = page;
         content.addView(page, new FrameLayout.LayoutParams(-1, -1));
@@ -1188,11 +1224,14 @@ final class GameInfo {
         if (!soloFullScreenMounted || dialog == null || !dialog.isShowing())
             return;
         if (soloBackBtn != null) {
-            soloBackBtn.setTextColor(ink);
-            soloBackBtn.setBackground(m.sheets.choices(false));
+            soloBackBtn.setTextColor(soloPhoneLayout ? ink : WHITE);
+            soloBackBtn.setBackground(soloPhoneLayout ? m.sheets.choices(false)
+                    : m.sheets.shape(0x26ffffff, 14, 0x44ffffff));
         }
         styleSoloFavBtn();
         rebuildSoloContent();
+        if (duoRoot != null)
+            rebuildDuoPanelContent();
         if (soloPageRoot != null)
             soloPageRoot.invalidate();
         mountSoloFullScreen();
@@ -1222,6 +1261,25 @@ final class GameInfo {
 
         // 1. Uncropped Swipeable Photo Strip (full 4:3 / 16:9 artwork over ambient dark backdrop — ZERO slicing!)
         if (!photos.isEmpty()) {
+            if (m.controls.pad) {
+                LinearLayout ph = new LinearLayout(m);
+                ph.setOrientation(LinearLayout.HORIZONTAL);
+                ph.setGravity(Gravity.CENTER_VERTICAL);
+                ph.setPadding(dp(m, 2), 0, dp(m, 2), dp(m, 6));
+                TextView pLbl = new TextView(m);
+                pLbl.setText("Foto's");
+                pLbl.setTypeface(display);
+                pLbl.setTextSize(15f);
+                pLbl.setTextColor(ink);
+                ph.addView(pLbl, new LinearLayout.LayoutParams(0, -2, 1));
+                TextView pHint = new TextView(m);
+                pHint.setText((photos.size() > 1 ? "L1 / R1  ·  " : "") + m.controls.mediaLabel() + " Volledig scherm");
+                pHint.setTypeface(bold);
+                pHint.setTextSize(11.5f);
+                pHint.setTextColor(soft);
+                ph.addView(pHint, -2, -2);
+                soloBody.addView(ph, new LinearLayout.LayoutParams(-1, -2));
+            }
             HorizontalScrollView hs = new Motion.FadingHScroll(m, 0, 28f);
             soloPhotoScroll = hs;
             hs.setHorizontalScrollBarEnabled(false);
@@ -1285,6 +1343,7 @@ final class GameInfo {
                 f.addView(shot, new FrameLayout.LayoutParams(-1, -1));
                 soloShotViews.add(shot);
                 soloPhotoFrames.add(f);
+                f.setFocusable(false);
                 f.setSoundEffectsEnabled(false);
                 Motion.pressable(f, .95f);
                 f.setOnClickListener(v -> {

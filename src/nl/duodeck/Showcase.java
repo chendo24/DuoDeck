@@ -105,19 +105,23 @@ final class Showcase {
      * OR subtle free-storage readout + optional favorite heart on right.
      */
     static void drawTopBar(Canvas c, Main m, float w, String section, Game g, HitMap hits) {
+        boolean modal = m.current != null && m.current.isShowing();
+        boolean picker = modal && (m.versions != null
+                || "Kies bestand".equals(m.currentTitle) || "Kies bron".equals(m.currentTitle));
+        Game favGame = picker ? null : g;
         boolean cloudLinked = DownloadMethod.hasAnyCloud(m.vault);
         String dlMethod = DownloadMethod.current(m.prefs);
-        boolean needCloudChip = !cloudLinked && !DownloadMethod.AUTO.equals(dlMethod)
+        boolean needCloudChip = !modal && !cloudLinked && !DownloadMethod.AUTO.equals(dlMethod)
                 && !DownloadMethod.DIRECT.equals(dlMethod);
         boolean hasRoot = m.prefs.contains("map." + Systems.ROOT);
-        boolean showFavKey = g != null && (m.controls.pad || m.dual());
-        float rightEdge = w - (g == null ? 16 : showFavKey ? 68 : 44);
+        boolean showFavKey = favGame != null && (m.controls.pad || m.dual());
+        float rightEdge = w - (favGame == null ? 16 : showFavKey ? 68 : 44);
         android.text.TextPaint measureP = new android.text.TextPaint(1);
         measureP.setTypeface(bold);
         measureP.setTextSize(10.8f);
 
-        // Show setup chips ONLY when actually needed (never nag for TorBox when Direct/Auto works out of the box!)
-        if (!hasRoot) {
+        // Show clickable setup chips ONLY on the Home shelf (never duplicate inside Settings / Store / Library / Opslag modals!)
+        if (!modal && !hasRoot) {
             String mapTxt = "ROM-map kiezen";
             float mapW = measureP.measureText(mapTxt) + 20;
             float mapLeft = rightEdge - mapW;
@@ -141,7 +145,7 @@ final class Showcase {
                 hits.torbox.set(tbLeft - 4, 4, rightEdge + 4, 44);
             rightEdge = tbLeft - 8;
         }
-        // When setup is ready, show calm, genuinely helpful free storage space on the ROM device!
+        // Calm free storage readout (read-only inside modals so Opslag/Settings never duplicate clickable storage buttons!)
         if (!needCloudChip && hasRoot) {
             String free = m.freeSpaceLabel();
             if (!free.isEmpty()) {
@@ -150,14 +154,15 @@ final class Showcase {
                 drawChip(c, free, fl, 24, 21,
                         night ? 0xff162034 : button,
                         border, soft, bold, false);
-                if (hits != null)
+                if (hits != null && !modal)
                     hits.map.set(fl - 4, 4, rightEdge + 4, 44);
                 rightEdge = fl - 8;
             }
         }
         // Live Download Progress Pill right in the TOP SCREEN header bar beside free storage —
-        // keeps ALL bottom-screen Filter / Raster-Rij / Search controls 100% visible at all times!
-        boolean showDlPill = m.hasActiveDownload() && !"Downloads".equals(section);
+        // suppress on Downloads screen AND when THIS exact game already displays its own Hero progress card!
+        boolean sameGameProgress = m.store != null && m.store.visible() && m.store.assigned();
+        boolean showDlPill = m.hasActiveDownload() && !"Downloads".equals(section) && !sameGameProgress;
         if (showDlPill) {
             BackgroundRunner.Active bg = BackgroundRunner.active;
             Transfer.Task tk = Transfer.current;
@@ -192,11 +197,11 @@ final class Showcase {
                 } else {
                     pill(c, trackL, trackY, Math.max(6f, trackW * Math.max(2, pct) / 100f), 3.2f, 1.6f, SEA);
                 }
-                if (hits != null)
+                if (hits != null && !modal)
                     hits.download.set(dlLeft - 4, 4, rightEdge + 4, 44);
                 rightEdge = dlLeft - 10f;
             }
-        } else {
+        } else if (!modal) {
             // Compact non-blocking status pill right beside free storage for catalog loading, errors, or toasts —
             // keeps ALL bottom-screen Search / Raster-Rij / Filter buttons 100% visible & clickable!
             String topMsg = m.banner();
@@ -246,11 +251,9 @@ final class Showcase {
         String crumb = (section == null || section.isEmpty()) ? "DuoShop" : "DuoShop   ›   " + section;
         float crumbMax = Math.max(96f, Math.min(w * .48f, rightEdge - 56f));
         text(c, crumb, 51, 24, 15.5f, crumbMax, ink, display, false);
-        if (hits != null)
-            hits.crumb.set(10, 4, 51 + crumbMax, 44);
-        if (g != null) {
+        if (favGame != null) {
             Game favKeyGame = m.gameInfoMgr != null && m.gameInfoMgr.visible() ? m.gameInfoMgr.store.base
-                    : (m.store != null && m.store.visible() ? m.store.base : g);
+                    : (m.store != null && m.store.visible() ? m.store.base : favGame);
             boolean starred = m.stars.contains(favKeyGame.key());
             float hy = 24;
             if (showFavKey) {
@@ -326,9 +329,7 @@ final class Showcase {
             }
             // Clearly show dynamic controller media shortcut ([X] Foto's / [Y] Foto's) right on the cover in Detail view!
             if (detail && g != null && (m.controls.pad || m.dual())) {
-                int mediaCount = 1;
-                if (g.blue != null && g.blue.details != null && !g.blue.details.screenshots.isEmpty())
-                    mediaCount = g.blue.details.screenshots.size() + (g.blue.details.covers.isEmpty() ? 0 : 1);
+                int mediaCount = Math.max(1, MediaLightbox.buildGallery(g).size());
                 String mTxt = mediaCount > 1 ? "Foto's · " + mediaCount : "Foto's";
                 android.text.TextPaint mp = new android.text.TextPaint(1);
                 mp.setTypeface(black);
@@ -568,64 +569,48 @@ final class Showcase {
             c.restore();
         }
 
-        // Truly useful ROM & Device status pill beneath cover art (ZERO meaningless "Uitgave"!)
+        // Clean informational ROM status pill beneath cover art (NEVER duplicates bottom Store CTAs or TorBox/Map buttons!)
+        boolean pickerOpen = m.versions != null || "Kies bestand".equals(m.currentTitle) || "Kies bron".equals(m.currentTitle);
         boolean isSaved = m.isOwned(g);
-        boolean activeDl = detail && m.store != null && m.store.assigned();
         boolean infoOnly = g.guide || (g.blue != null && !BlueRoms.playable(g.system));
         String spaceWarn = m.storageWarning(g);
         boolean lowSpace = !isSaved && !spaceWarn.isEmpty();
         String folderShort = Systems.folder(g.system);
-        String state;
-        int pillBg;
-        int iconCol;
-        String pillIcon;
-        if (activeDl) {
-            BackgroundRunner.Active bgAct = BackgroundRunner.active;
-            if (bgAct != null && m.store != null && m.store.base.key().equals(bgAct.entry.key))
-                state = bgAct.summary();
-            else
-                state = m.job != null ? m.job.status : "Downloaden…";
-            pillBg = SEA;
-            iconCol = WHITE;
-            pillIcon = "download";
-        } else if (isSaved) {
+        String state = "";
+        int pillBg = 0;
+        int iconCol = WHITE;
+        String pillIcon = "info";
+        if (!detail && !pickerOpen && isSaved) {
             state = "Al in je ROM-map";
             pillBg = OK;
-            iconCol = WHITE;
             pillIcon = "check";
-        } else if (infoOnly) {
+        } else if (!detail && !pickerOpen && infoOnly) {
             state = "Alleen info";
             pillBg = night ? 0xff252d40 : 0xff3b4a66;
             iconCol = 0xffcbd5e1;
             pillIcon = "info";
-        } else if (DownloadMethod.needsAccount(DownloadMethod.current(m.prefs), g, m.vault)) {
-            state = "TorBox koppelen";
-            pillBg = 0xff5b47c5;
-            iconCol = 0xffffb020;
-            pillIcon = "box";
         } else if (lowSpace) {
             state = "Weinig ruimte · " + m.freeSpaceLabel();
             pillBg = 0xffb45309;
-            iconCol = WHITE;
             pillIcon = "info";
-        } else {
+        } else if (!detail && !pickerOpen) {
             String zipHint = Systems.keep(m.prefs, g.system) ? "" : " · uitpakken";
             state = "Map: " + folderShort + zipHint;
             pillBg = night ? 0xff192338 : NAVY;
             iconCol = 0xff60a5fa;
             pillIcon = "folder";
         }
-        RectF statusRect = new RectF(nx - 102, h * .915f - 16, nx + 102, h * .915f + 16);
-        c.drawRoundRect(statusRect, 14, 14, fill(pillBg));
-        icon(c, pillIcon, statusRect.left + 20, h * .915f, 15, iconCol);
-        text(c, state, statusRect.centerX() + 10, h * .915f, 12.2f, 158, WHITE, bold, true);
-        if (hits != null)
-            hits.status.set(statusRect.left - 8, statusRect.top - 6, statusRect.right + 8, statusRect.bottom + 6);
+        if (!state.isEmpty()) {
+            RectF statusRect = new RectF(nx - 102, h * .915f - 16, nx + 102, h * .915f + 16);
+            c.drawRoundRect(statusRect, 14, 14, fill(pillBg));
+            icon(c, pillIcon, statusRect.left + 20, h * .915f, 15, iconCol);
+            text(c, state, statusRect.centerX() + 10, h * .915f, 12.2f, 158, WHITE, bold, true);
+        }
     }
 
     /** Handles direct touch taps on Duo's 16:9 top screen (Showcase or ContextCard). */
     static boolean handleTap(Main m, HitMap hits, Game g, float ax, float ay) {
-        if (m == null || hits == null)
+        if (m == null || hits == null || MediaLightbox.active != null)
             return false;
         if (!hits.download.isEmpty() && hits.download.contains(ax, ay)) {
             m.playSfx(SoundEngine.OPEN);
@@ -659,49 +644,17 @@ final class Showcase {
         }
         for (int i = 0; i < hits.shotRects.size(); i++) {
             if (hits.shotRects.get(i).contains(ax, ay)) {
+                String startUrl = i < hits.shotUrls.size() ? hits.shotUrls.get(i) : null;
+                if (g != null && MediaLightbox.openForGame(m, g, startUrl))
+                    return true;
                 m.playSfx(SoundEngine.OPEN);
-                List<String> all = g != null && g.blue != null && g.blue.details != null
-                        && !g.blue.details.screenshots.isEmpty()
-                        ? g.blue.details.screenshots : hits.shotUrls;
-                String shotTitle = (g != null ? displayTitle(g) + "  ·  " : "") + "Schermafbeeldingen";
-                openLightbox(m, all, i, shotTitle, null);
+                openLightbox(m, hits.shotUrls, i, "Foto's", null);
                 return true;
             }
         }
         if (g != null && !hits.cover.isEmpty() && hits.cover.contains(ax, ay)) {
-            m.playSfx(SoundEngine.OPEN);
-            List<String> gallery = new ArrayList<>();
-            if (g.blue != null && g.blue.details != null && !g.blue.details.covers.isEmpty())
-                gallery.addAll(g.blue.details.covers);
-            else if (hits.coverUrl != null && !hits.coverUrl.isEmpty())
-                gallery.add(hits.coverUrl);
-            if (g.blue != null && g.blue.details != null && !g.blue.details.screenshots.isEmpty())
-                gallery.addAll(g.blue.details.screenshots);
-            Bitmap direct = Media.get(g);
-            if (!gallery.isEmpty() || direct != null) {
-                openLightbox(m, gallery, 0, displayTitle(g), direct);
+            if (MediaLightbox.openForGame(m, g, hits.coverUrl))
                 return true;
-            }
-        }
-        if (g != null && !hits.status.isEmpty() && hits.status.contains(ax, ay)) {
-            m.playSfx(SoundEngine.OPEN);
-            if (m.store != null && m.store.visible() && m.store.assigned())
-                m.downloads();
-            else if (DownloadMethod.needsAccount(DownloadMethod.current(m.prefs), g, m.vault))
-                m.account();
-            else if (m.store != null && m.store.visible())
-                m.store.info();
-            else
-                m.open();
-            return true;
-        }
-        if (!hits.crumb.isEmpty() && hits.crumb.contains(ax, ay)) {
-            m.playSfx(SoundEngine.BACK);
-            if (m.current != null && m.current.isShowing())
-                m.current.cancel();
-            else
-                m.goHome();
-            return true;
         }
         return false;
     }

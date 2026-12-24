@@ -31,8 +31,6 @@ final class Remote extends FrameLayout {
     Motion.ListGlide choicesGlide;
     int lastListHeight;
     TextView header;
-    TextView accept;
-    TextView mediaPill;
     boolean autoFooterFocus;
     BaseAdapter adapter;
     ViewTreeObserver.OnGlobalFocusChangeListener listener;
@@ -53,7 +51,7 @@ final class Remote extends FrameLayout {
     // Bespoke Store Command Deck & Dual-Screen GameInfo state
     boolean storeDeck;
     boolean gameInfoDeck;
-    int storeSlot = 0; // 0 = Hero CTA, 1 = Favoriet, 2 = Bronnen/Spelinfo, 3 = Map & opties
+    int storeSlot = 0; // 0 = Hero CTA, 1..storeBentoCount() = Bento tiles ([Bronnen], Spelinfo, ROM-map & opties)
     int storeBackingRow = -1;
     LinearLayout storeBody;
     View heroCard;
@@ -149,11 +147,15 @@ final class Remote extends FrameLayout {
             TextView message = d.findViewById(android.R.id.message);
             if (message != null)
                 message.setTextSize(upper ? 18 : 15);
+            // Hide duplicate TorBoxSetup action buttons on top screen when Duo bottom Remote owns the controls!
+            for (String tbTag : new String[] {"tbTopOpen", "tbTopPaste", "tbTopSignup"}) {
+                View tbBtn = w.getDecorView().findViewWithTag(tbTag);
+                if (tbBtn != null)
+                    tbBtn.setVisibility(upper ? GONE : VISIBLE);
+            }
             for (int i = -3; i < 0; i++) {
                 Button b = d.getButton(i);
-                if (b != null && b.getVisibility() == VISIBLE) {
-                    b.setAlpha(upper ? 0 : 1);
-                    b.setOnTouchListener(upper ? (v, e) -> true : null);
+                if (b != null) {
                     View panel = b;
                     while (panel.getParent() instanceof ViewGroup) {
                         ViewGroup parent = (ViewGroup) panel.getParent();
@@ -163,7 +165,7 @@ final class Remote extends FrameLayout {
                             break;
                         panel = parent;
                     }
-                    panel.setAlpha(upper ? 0 : 1);
+                    panel.setVisibility(upper ? GONE : VISIBLE);
                 }
             }
         }
@@ -239,25 +241,6 @@ final class Remote extends FrameLayout {
                 && m.store.edition == m.currentGame
                 && !"Kies bestand".equals(m.currentTitle) && !"Kies bron".equals(m.currentTitle);
 
-        if (isStore || isGameInfo) {
-            // Visible, clickable dynamic controller shortcut pill ([X] Foto's / [Y] Foto's) right in the header!
-            mediaPill = label(m.controls.mediaLabel() + "  Foto's",
-                    night ? WHITE : SEA, 11.5f);
-            mediaPill.setPadding(dp(9), dp(2), dp(9), dp(2));
-            GradientDrawable mpBg = round(night ? 0xff2b161c : 0xffffeef0, 10);
-            mpBg.setStroke(dp(1), night ? 0xff6b2633 : 0xfff3aeb6);
-            mediaPill.setBackground(mpBg);
-            mediaPill.setSoundEffectsEnabled(false);
-            Motion.pressable(mediaPill, .94f);
-            mediaPill.setOnClickListener(v -> {
-                if (isGameInfo && m.gameInfoMgr != null)
-                    m.gameInfoMgr.openLightbox();
-                else
-                    MediaLightbox.openForGame(m, m.currentGame);
-            });
-            headerBar.addView(mediaPill, -2, dp(24));
-        }
-
         if (isGameInfo) {
             gameInfoDeck = true;
             header.setText("Winkel   ›   " + Systems.label(m.gameInfoMgr.store.base.system) + "   ›   Spelgegevens");
@@ -266,7 +249,8 @@ final class Remote extends FrameLayout {
             storeDeck = true;
             position = Math.max(0, Math.min(list.getCount() - 1, Math.max(m.option, list.getSelectedItemPosition())));
             storeBackingRow = position;
-            storeSlot = position == 0 && m.store.lastDuoSlot == 2 ? 2 : listRowToStoreSlot(position);
+            int maxSlot = storeBentoCount();
+            storeSlot = Math.min(maxSlot, position == 0 && m.store.lastDuoSlot > 0 ? m.store.lastDuoSlot : listRowToStoreSlot(position));
             header.setText("Winkel   ›   " + Systems.label(m.currentGame.system));
             storeBody = new LinearLayout(context);
             storeBody.setOrientation(LinearLayout.VERTICAL);
@@ -443,7 +427,9 @@ final class Remote extends FrameLayout {
                             && ("Zichtbare platformen".equals(Main.live.currentTitle)
                                     || "Bronnen".equals(Main.live.currentTitle)
                                     || "Downloadmethode".equals(Main.live.currentTitle)
-                                    || "Sorteren & filteren".equals(Main.live.currentTitle))
+                                    || "Sorteren & filteren".equals(Main.live.currentTitle)
+                                    || "Geluid en muziek".equals(Main.live.currentTitle)
+                                    || "Opslag en uitpakken".equals(Main.live.currentTitle))
                             && (action.endsWith("   ·   Aan") || action.endsWith("   ·   Uit"));
                     boolean on = choice && action.endsWith("   ·   Aan");
                     String headline = choice ? action.split("   ·   ", 2)[0] : action;
@@ -564,62 +550,66 @@ final class Remote extends FrameLayout {
         } else {
             header.setText(Main.live.nav.trail(Main.live.nav.page, true));
             String title = Main.live.currentTitle;
+            int visibleActionCount = 0;
+            for (int id : new int[] {-3, -2, -1}) {
+                Button b = d.getButton(id);
+                if (b != null && b.getVisibility() == VISIBLE)
+                    visibleActionCount++;
+            }
             TextView mid = label(title.startsWith("Zoek") ? "Voer je zoekopdracht in."
                             : "Inloggen bij TorBox".equals(title)
-                            ? "Open TorBox Instellingen of plak je API-sleutel boven."
+                            ? "Open TorBox Instellingen, kopieer je API-sleutel en keer terug."
                             : title.startsWith("TorBox-account gecontroleerd")
                             ? "Je TorBox-account is actief en klaar voor gebruik."
                             : title.startsWith("TorBox-controle")
                             ? "Controleer je verbinding of koppel je sleutel opnieuw."
                             : title.equals("Welkom bij DuoShop")
-                            ? "Koppel één keer je TorBox-sleutel om direct te downloaden."
-                            : title.equals("Bronnen controleren") || title.equals("BlueRoms")
-                            ? "Je voegt alleen de lijst toe. Een spel download je zelf vanuit de winkel."
+                            ? "Koppel TorBox of start direct met Direct Turbo HTTPS."
                             : title.startsWith("Lokaal") ? "Controleer de map en bestandsnaam boven."
                             : title.contains("toegang")  ? "Controleer de rechten voordat je verdergaat."
+                            : visibleActionCount == 1    ? "Lees boven of sluit dit venster."
                                                          : "Bevestig of ga terug.",
                     soft, 16);
             mid.setTypeface(body);
             EditText edit = d.getWindow().getDecorView().findViewWithTag("input");
             activeEdit = edit;
             if (edit != null) {
-                layout.height = -1;
-                box.setLayoutParams(layout);
                 if ("Inloggen bij TorBox".equals(title)) {
-                    LinearLayout quick = new LinearLayout(context);
-                    quick.setGravity(Gravity.CENTER);
-                    LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(-1, dp(44));
-                    qlp.bottomMargin = dp(4);
-                    box.addView(quick, qlp);
-                    TextView openTb = button(quick, "TorBox Instellingen  ›", true,
-                            () -> TorBoxSetup.launchInApp(Main.live, TorBoxSetup.SETTINGS_URL));
-                    GradientDrawable tbBg = round(0xff6d5bd0, 12);
-                    openTb.setBackground(tbBg);
-                    TextView pasteTb = button(quick, "Sleutel plakken", false, () -> {
-                        try {
-                            android.content.ClipboardManager cm =
-                                    Main.live.getSystemService(android.content.ClipboardManager.class);
-                            android.content.ClipData clip = cm == null ? null : cm.getPrimaryClip();
-                            CharSequence raw = clip == null || clip.getItemCount() == 0
-                                    ? null : clip.getItemAt(0).getText();
-                            if (raw != null && raw.toString().trim().length() >= 12) {
-                                String v = raw.toString().trim();
-                                edit.setText(v);
-                                edit.setSelection(v.length());
-                                Main.live.playSfx(SoundEngine.FAV_ON);
-                                Main.live.toast("API-sleutel geplakt — druk op Koppelen ✓");
-                            } else {
-                                Main.live.toast("Klembord bevat nog geen TorBox API-sleutel.");
-                            }
-                        } catch (Exception ignored) {
-                            Main.live.toast("Klembord kon niet worden gelezen.");
-                        }
-                    });
+                    // Clean 1-button-1-function TorBox Duo deck (NO duplicate top buttons, NO 5-row QWERTY bloat!)
+                    TextView topStatus = d.getWindow().getDecorView().findViewWithTag("tbStatusBadge");
+                    LinearLayout tbWrap = new LinearLayout(context);
+                    tbWrap.setOrientation(LinearLayout.VERTICAL);
+                    tbWrap.setGravity(Gravity.CENTER);
+                    tbWrap.setPadding(dp(4), dp(6), dp(4), dp(4));
+                    LinearLayout row1 = new LinearLayout(context);
+                    row1.setGravity(Gravity.CENTER);
+                    TextView openTb = button(row1, "TorBox Instellingen  ›", true,
+                            () -> TorBoxSetup.openSettingsFrom(Main.live, topStatus));
                     openTb.setTag("quickTb");
+                    TextView pasteTb = button(row1, "Sleutel plakken", false,
+                            () -> TorBoxSetup.pasteInto(Main.live, edit, topStatus));
                     pasteTb.setTag("quick");
-                    quick.setTag("tbQuickRow");
+                    LinearLayout.LayoutParams r1lp = new LinearLayout.LayoutParams(-1, dp(48));
+                    r1lp.bottomMargin = dp(8);
+                    tbWrap.addView(row1, r1lp);
+
+                    LinearLayout row2 = new LinearLayout(context);
+                    row2.setGravity(Gravity.CENTER);
+                    TextView signupTb = button(row2, "Nog geen account? Gratis aanmaken  ›", false,
+                            () -> TorBoxSetup.launchInApp(Main.live, TorBoxSetup.SIGNUP_URL));
+                    signupTb.setTag("quick");
+                    tbWrap.addView(row2, new LinearLayout.LayoutParams(-1, dp(42)));
+
+                    kbGrid.clear();
+                    kbGrid.add(Arrays.asList(openTb, pasteTb));
+                    kbGrid.add(Collections.singletonList(signupTb));
+                    kbLetterStart = 0;
+                    box.addView(tbWrap, new LinearLayout.LayoutParams(-1, 0, 1));
+                } else {
+                    layout.height = -1;
+                    box.setLayoutParams(layout);
+                    keys(context, box, edit, 0, title.startsWith("Zoek"));
                 }
-                keys(context, box, edit, 0, title.startsWith("Zoek"));
             } else
                 box.addView(mid, new LinearLayout.LayoutParams(-1, 0, 1));
             View msg = d.findViewById(android.R.id.message);
@@ -633,35 +623,53 @@ final class Remote extends FrameLayout {
             if (scroll != null) {
                 final ScrollView foundScroll = scroll;
                 topScroll = foundScroll;
-                LinearLayout arrows = new LinearLayout(context);
-                arrows.setGravity(Gravity.CENTER);
-                box.addView(arrows, -1, dp(48));
-                button(arrows, "▲   Lees terug", false, () -> foundScroll.pageScroll(FOCUS_UP));
-                button(arrows, "▼   Lees verder", false, () -> foundScroll.pageScroll(FOCUS_DOWN));
-                Runnable syncArrows = () -> arrows.setVisibility(
+                LinearLayout scrollBar = new LinearLayout(context);
+                scrollBar.setGravity(Gravity.CENTER);
+                if (Main.live != null && Main.live.controls.pad) {
+                    TextView cue = label("↕   D-pad om boven te scrollen", soft, 12.5f);
+                    cue.setTypeface(bold);
+                    scrollBar.addView(cue, -2, -2);
+                    box.addView(scrollBar, -1, dp(28));
+                } else {
+                    button(scrollBar, "▲   Lees terug", false, () -> foundScroll.pageScroll(FOCUS_UP));
+                    button(scrollBar, "▼   Lees verder", false, () -> foundScroll.pageScroll(FOCUS_DOWN));
+                    box.addView(scrollBar, -1, dp(46));
+                }
+                Runnable syncScrollBar = () -> scrollBar.setVisibility(
                         foundScroll.canScrollVertically(-1) || foundScroll.canScrollVertically(1) ? VISIBLE : GONE);
-                topScrollLayoutListener = (v, l, t, r, b, ol, ot, or, ob) -> foundScroll.post(syncArrows);
+                topScrollLayoutListener = (v, l, t, r, b, ol, ot, or, ob) -> foundScroll.post(syncScrollBar);
                 foundScroll.addOnLayoutChangeListener(topScrollLayoutListener);
-                foundScroll.post(syncArrows);
+                foundScroll.post(syncScrollBar);
             }
         }
         LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, dp(48));
         rowLp.topMargin = dp(4);
         box.addView(row, rowLp);
+        boolean padNow = Main.live != null && Main.live.controls.pad;
+        boolean hasKbSubmit = choices == null && !storeDeck && !gameInfoDeck
+                && activeEdit != null && !kbGrid.isEmpty()
+                && !(Main.live != null && "Inloggen bij TorBox".equals(Main.live.currentTitle));
         for (int id : new int[] {-3, -2, -1}) {
             Button b = d.getButton(id);
             if (b != null && b.getVisibility() == VISIBLE) {
                 actionOrder.add(b);
-                buttons.put(b,
-                        button(row, ((choices != null || storeDeck || gameInfoDeck) && id == -2 ? "B   " : "") + b.getText().toString(),
-                                id == -1, () -> b.performClick()));
+                String rawTxt = b.getText().toString();
+                boolean isCancelBtn = id == -2 && ("Terug".equals(rawTxt) || "Annuleren".equals(rawTxt));
+                String prefix = isCancelBtn && (choices != null || storeDeck || gameInfoDeck || padNow)
+                        ? (padNow ? "B   " : "‹   ")
+                        : (id == -1 && hasKbSubmit && padNow ? "Start   " : "");
+                buttons.put(b, button(row, prefix + rawTxt, id == -1, () -> b.performClick()));
             }
         }
         if (choices != null || storeDeck || gameInfoDeck) {
-            accept = button(row, gameInfoDeck ? "A   Openen" : "A   Bevestigen", true, this::activate);
             profile();
-            // Skip leading disabled rows cleanly; if every row is disabled (e.g. empty Downloads), focus Terug directly!
-            if (choices != null && adapter != null && !adapter.isEnabled(position)) {
+            // Skip leading disabled rows cleanly; if every row is disabled (e.g. empty Downloads) or empty GameInfo, focus Terug directly!
+            if (gameInfoDeck && Main.live != null && Main.live.gameInfoMgr != null
+                    && Main.live.gameInfoMgr.photos.isEmpty() && Main.live.gameInfoMgr.quickCards.isEmpty()
+                    && !actionOrder.isEmpty()) {
+                buttonFocus = 0;
+                autoFooterFocus = true;
+            } else if (choices != null && adapter != null && !adapter.isEnabled(position)) {
                 int firstEn = findEnabled(position, 1);
                 if (firstEn < 0)
                     firstEn = findEnabled(position - 1, -1);
@@ -674,7 +682,7 @@ final class Remote extends FrameLayout {
                 }
             }
         } else if (!actionOrder.isEmpty()) {
-            // If an on-screen controller keyboard is active, start focus right on the keyboard (Q)!
+            // If an on-screen controller keyboard or TorBox action grid is active, start focus right at the first key/button!
             if (activeEdit != null && !kbGrid.isEmpty()) {
                 buttonFocus = -1;
                 boolean isTorBox = Main.live != null && "Inloggen bij TorBox".equals(Main.live.currentTitle);
@@ -701,18 +709,21 @@ final class Remote extends FrameLayout {
     // Store Command Deck (Proportional Fit-All-In-View Game Store UI for Duo)
     // -------------------------------------------------------------------------
 
+    private int storeBentoCount() {
+        Main m = Main.live;
+        return m != null && m.store != null && m.store.alternatives >= 0 ? 3 : 2;
+    }
+
     private int listRowToStoreSlot(int listRow) {
         Main m = Main.live;
         if (m == null || m.store == null || listRow <= 0)
             return 0;
-        if (m.store.alternatives == listRow)
-            return 2;
-        if (m.store.favIndex == listRow)
-            return 1;
-        int total = m.store.labels.size();
-        if (listRow == total - 1)
+        if (m.store.alternatives >= 0) {
+            if (m.store.alternatives == listRow)
+                return 1;
             return 3;
-        return 1;
+        }
+        return 2;
     }
 
     private int storeSlotToListRow(int slot) {
@@ -720,17 +731,20 @@ final class Remote extends FrameLayout {
         if (m == null || m.store == null || slot <= 0)
             return 0;
         int total = Math.max(1, m.store.labels.size());
-        if (slot == 1)
-            return m.store.favIndex >= 0 ? m.store.favIndex : Math.min(1, total - 1);
+        if (m.store.alternatives >= 0) {
+            if (slot == 1)
+                return m.store.alternatives;
+            if (slot == 3)
+                return total - 1;
+            return 0;
+        }
         if (slot == 2)
-            return m.store.alternatives >= 0 ? m.store.alternatives : 0;
-        if (slot == 3)
             return total - 1;
         return 0;
     }
 
     private void syncStoreSelection(int slot) {
-        storeSlot = Math.max(0, Math.min(3, slot));
+        storeSlot = Math.max(0, Math.min(storeBentoCount(), slot));
         buttonFocus = -1;
         int rowIdx = storeSlotToListRow(storeSlot);
         storeBackingRow = rowIdx;
@@ -755,6 +769,7 @@ final class Remote extends FrameLayout {
         if (!valid() || m == null || m.store == null)
             return;
         Store st = m.store;
+        boolean multi = st.alternatives >= 0;
         if (slot == 0) {
             long tok = m.sound != null ? m.sound.lastPlayToken() : 0L;
             ListView list = dialog.getListView();
@@ -764,17 +779,20 @@ final class Remote extends FrameLayout {
                 st.primary();
             if (m.sound != null && m.sound.lastPlayToken() == tok)
                 m.playSfx(SoundEngine.SELECT);
-        } else if (slot == 1) {
-            st.toggleFavorite();
-        } else if (slot == 2) {
+        } else if (multi) {
             m.playSfx(SoundEngine.OPEN);
-            if (st.offers.size() > 1)
+            if (slot == 1)
                 st.versions();
-            else
+            else if (slot == 2)
                 st.infoDetails();
-        } else if (slot == 3) {
+            else if (slot == 3)
+                st.info();
+        } else {
             m.playSfx(SoundEngine.OPEN);
-            st.info();
+            if (slot == 1)
+                st.infoDetails();
+            else if (slot == 2)
+                st.info();
         }
     }
 
@@ -816,6 +834,8 @@ final class Remote extends FrameLayout {
         hero.setSoundEffectsEnabled(false);
         Motion.pressable(hero, .97f);
         hero.setOnClickListener(v -> {
+            if (!valid())
+                return;
             syncStoreSelection(0);
             activateStoreSlot(0);
         });
@@ -861,10 +881,10 @@ final class Remote extends FrameLayout {
         heroTop.addView(heroCopy, new LinearLayout.LayoutParams(0, -2, 1));
 
         if (isProgress) {
-            TextView stop = label("Stoppen", WHITE, 12.5f);
-            stop.setBackground(round(SEA, 11));
-            stop.setPadding(dp(10), dp(5), dp(10), dp(5));
-            heroTop.addView(stop, -2, -2);
+            TextView dlPill = label("Downloads ›", WHITE, 12.5f);
+            dlPill.setBackground(round(SEA, 11));
+            dlPill.setPadding(dp(10), dp(5), dp(10), dp(5));
+            heroTop.addView(dlPill, -2, -2);
         } else if (g.bytes > 0) {
             String sz = Main.size(g.bytes).replaceFirst("^[\\s·]+", "");
             TextView szPill = label(sz, solidHero ? WHITE : ink, 12.5f);
@@ -886,60 +906,65 @@ final class Remote extends FrameLayout {
         heroLp.bottomMargin = dp(8);
         storeBody.addView(hero, heroLp);
 
-        // 2. 3-TILE HORIZONTAL BENTO ACTION GRID (proportional weight=1 so it ALWAYS fits cleanly!)
+        // 2. NON-OVERLAPPING HORIZONTAL BENTO ACTION GRID (Favorite lives ONCE in top-right [Y] ♥!)
+        // Multi-offer (when chosen & unblocked): [Bronnen · N] [Spelinfo] [ROM-map & opties]; otherwise: [Spelinfo] [ROM-map & opties]
+        boolean multi = st.alternatives >= 0;
+        int tileCount = multi ? 3 : 2;
+        if (storeSlot > tileCount)
+            storeSlot = tileCount;
         LinearLayout bento = new LinearLayout(ctx);
         bento.setOrientation(LinearLayout.HORIZONTAL);
-        boolean starred = m.stars.contains(st.base.key());
-        String favHint = m.controls.favLabel() + " · " + (starred ? "Bewaard ♥" : "Bewaar");
-        String[][] tiles = {
-            {starred ? "liked" : "heart", starred ? "In favorieten" : "Favoriet", favHint},
-            {st.offers.size() > 1 ? "search" : "photo",
-                    st.offers.size() > 1 ? "Bronnen · " + st.offers.size() : "Spelinfo",
-                    st.offers.size() > 1 ? "Kies bron" : "Foto's & info"},
-            {"folder", "Map & opties", Systems.folder(g.system)}
-        };
-        for (int i = 0; i < 3; i++) {
+        String[][] tiles = multi
+                ? new String[][] {
+                    {"search", "Bronnen · " + st.offers.size(), "Kies bestand"},
+                    {"photo", "Spelinfo", "Foto's & dossier"},
+                    {"folder", "ROM-map & opties", Systems.folder(g.system)}
+                }
+                : new String[][] {
+                    {"photo", "Spelinfo", "Foto's & dossier"},
+                    {"folder", "ROM-map & opties", Systems.folder(g.system)}
+                };
+        int[] accents = multi
+                ? new int[] {0xff2563eb, 0xff0ea5e9, 0xffd97706}
+                : new int[] {0xff0ea5e9, 0xffd97706};
+        bentoCards[0] = bentoCards[1] = bentoCards[2] = null;
+        for (int i = 0; i < tileCount; i++) {
             final int slotIdx = i + 1;
             boolean hot = storeSlot == slotIdx && buttonFocus < 0;
             String iconKey = tiles[i][0];
-            int accentCol = i == 0 ? 0xffe11d48 : i == 1 ? 0xff2563eb : 0xffd97706;
+            int accentCol = accents[i];
 
             LinearLayout tile = new LinearLayout(ctx);
             tile.setOrientation(LinearLayout.VERTICAL);
             tile.setGravity(Gravity.CENTER);
-            tile.setPadding(dp(6), dp(8), dp(6), dp(8));
-            int tileBg = hot ? (night ? 0xff2b161c : 0xfffff1f2)
-                    : (i == 0 && starred ? (night ? 0xff24131c : 0xfffff5f7) : surface);
+            tile.setPadding(dp(8), dp(8), dp(8), dp(8));
+            int tileBg = hot ? (night ? 0xff2b161c : 0xfffff1f2) : surface;
             if (hot)
                 tile.setBackground(focusFrame(tileBg, 14,
                         night ? WHITE : SEA,
                         night ? 0xff0c111d : WHITE));
             else {
                 GradientDrawable shape = round(tileBg, 14);
-                shape.setStroke(dp(1), i == 0 && starred ? 0xfff43f5e : border);
+                shape.setStroke(dp(1), border);
                 tile.setBackground(shape);
             }
 
             View med = new View(ctx) {
                 protected void onDraw(Canvas c) {
                     float s = getWidth(), mid = s / 2f;
-                    boolean fillHeart = iconKey.equals("liked");
-                    int bgC = fillHeart ? 0xffe11d48
-                            : iconKey.equals("heart") ? (night ? 0xff26324b : 0xffeae4d8) : accentCol;
-                    c.drawRoundRect(0, 0, s, s, s * .34f, s * .34f, fill(bgC));
-                    icon(c, iconKey, mid, mid, s * .56f,
-                            iconKey.equals("heart") ? (night ? WHITE : 0xffe11d48) : WHITE);
+                    c.drawRoundRect(0, 0, s, s, s * .34f, s * .34f, fill(accentCol));
+                    icon(c, iconKey, mid, mid, s * .56f, WHITE);
                 }
             };
-            tile.addView(med, dp(34), dp(34));
+            tile.addView(med, dp(36), dp(36));
 
-            TextView tLabel = label(tiles[i][1], hot ? (night ? WHITE : SEA) : ink, 13);
+            TextView tLabel = label(tiles[i][1], hot ? (night ? WHITE : SEA) : ink, 13.5f);
             tLabel.setSingleLine(true);
             tLabel.setEllipsize(TextUtils.TruncateAt.END);
-            tLabel.setPadding(0, dp(5), 0, dp(1));
+            tLabel.setPadding(0, dp(6), 0, dp(1));
             tile.addView(tLabel, -1, -2);
 
-            TextView tSub = label(tiles[i][2], soft, 10.5f);
+            TextView tSub = label(tiles[i][2], soft, 11f);
             tSub.setTypeface(body);
             tSub.setSingleLine(true);
             tSub.setEllipsize(TextUtils.TruncateAt.END);
@@ -948,6 +973,8 @@ final class Remote extends FrameLayout {
             tile.setSoundEffectsEnabled(false);
             Motion.pressable(tile, .95f);
             tile.setOnClickListener(v -> {
+                if (!valid())
+                    return;
                 syncStoreSelection(slotIdx);
                 activateStoreSlot(slotIdx);
             });
@@ -958,64 +985,8 @@ final class Remote extends FrameLayout {
             bento.addView(tile, tlp);
         }
         LinearLayout.LayoutParams bentoLp = new LinearLayout.LayoutParams(-1, 0, 1);
-        bentoLp.bottomMargin = dp(8);
+        bentoLp.bottomMargin = dp(4);
         storeBody.addView(bento, bentoLp);
-
-        // 3. COMPACT ACTION STRIP — render storage warning AND any missing setup chips (never hide setup behind warning!)
-        boolean linked = !DownloadMethod.needsAccount(
-                DownloadMethod.current(m.prefs), st.selected != null ? st.selected : g, m.vault);
-        boolean hasFolder = m.prefs.contains("map." + g.system) || m.prefs.contains("map." + Systems.ROOT);
-        String spaceWarn = m.storageWarning(g);
-        if (!spaceWarn.isEmpty()) {
-            TextView warnChip = label("⚠ " + spaceWarn,
-                    night ? 0xfffcd34d : 0xff92400e, 11f);
-            warnChip.setBackground(round(night ? 0xff352812 : 0xfffef3c7, 10));
-            warnChip.setSingleLine(true);
-            warnChip.setEllipsize(TextUtils.TruncateAt.END);
-            warnChip.setPadding(dp(8), 0, dp(8), 0);
-            LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-1, dp(26));
-            if (!linked || !hasFolder)
-                wlp.bottomMargin = dp(5);
-            storeBody.addView(warnChip, wlp);
-        }
-        if (!linked || !hasFolder) {
-            LinearLayout strip = new LinearLayout(ctx);
-            strip.setOrientation(LinearLayout.HORIZONTAL);
-            if (!linked) {
-                TextView tbChip = label("TorBox koppelen ›",
-                        night ? 0xffc4b5fd : 0xff5b47c5, 11.5f);
-                tbChip.setBackground(round(night ? 0xff221c3a : 0xffede9fe, 11));
-                tbChip.setSingleLine(true);
-                tbChip.setEllipsize(TextUtils.TruncateAt.END);
-                tbChip.setPadding(dp(8), 0, dp(8), 0);
-                tbChip.setSoundEffectsEnabled(false);
-                Motion.pressable(tbChip, .96f);
-                tbChip.setOnClickListener(v -> {
-                    m.playSfx(SoundEngine.OPEN);
-                    m.account();
-                });
-                strip.addView(tbChip, new LinearLayout.LayoutParams(0, dp(30), 1));
-            }
-            if (!hasFolder) {
-                TextView mapChip = label("ROM-map kiezen ›",
-                        night ? 0xfffcd34d : 0xff92400e, 11.5f);
-                mapChip.setBackground(round(night ? 0xff352812 : 0xfffef3c7, 11));
-                mapChip.setSingleLine(true);
-                mapChip.setEllipsize(TextUtils.TruncateAt.END);
-                mapChip.setPadding(dp(8), 0, dp(8), 0);
-                mapChip.setSoundEffectsEnabled(false);
-                Motion.pressable(mapChip, .96f);
-                mapChip.setOnClickListener(v -> {
-                    m.playSfx(SoundEngine.OPEN);
-                    m.folderGuide(null);
-                });
-                LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, dp(30), 1);
-                if (!linked)
-                    mlp.leftMargin = dp(8);
-                strip.addView(mapChip, mlp);
-            }
-            storeBody.addView(strip, new LinearLayout.LayoutParams(-1, -2));
-        }
         Motion.noFocusHighlight(storeBody);
     }
 
@@ -1024,17 +995,8 @@ final class Remote extends FrameLayout {
     // Confirmations, Info/Release Notes & Inputs — ZERO leaked Presentation focus!)
     // -------------------------------------------------------------------------
 
-    private boolean canAccept() {
-        if (accept == null || accept.getVisibility() != VISIBLE)
-            return false;
-        if (storeDeck || gameInfoDeck)
-            return true;
-        return choices != null && adapter != null && position >= 0 && position < adapter.getCount()
-                && adapter.isEnabled(position);
-    }
-
     private int footerCount() {
-        return actionOrder.size() + (canAccept() ? 1 : 0);
+        return actionOrder.size();
     }
 
     void triggerFooter() {
@@ -1052,13 +1014,6 @@ final class Remote extends FrameLayout {
 
     private void triggerFocusedFooter() {
         Main m = Main.live;
-        if (buttonFocus == actionOrder.size() && canAccept()) {
-            long tok = m != null && m.sound != null ? m.sound.lastPlayToken() : 0L;
-            activate();
-            if (m != null && m.sound != null && m.sound.lastPlayToken() == tok)
-                m.playSfx(SoundEngine.SELECT);
-            return;
-        }
         if (buttonFocus >= 0 && buttonFocus < actionOrder.size()) {
             Button target = actionOrder.get(buttonFocus);
             if (m != null)
@@ -1100,19 +1055,18 @@ final class Remote extends FrameLayout {
                 return true;
             }
         }
-        // Controller-first tactile keyboard handling (2D D-pad + Y/L1 backspace + X/R1 space + L2 clear + Start submit; B ALWAYS exits!)
+        // Controller-first tactile keyboard handling (strictly 1-button-1-function: Y=Wis, X=Spatie, L2=Leeg, Start=Submit, B=Terug!)
         if (choices == null && !storeDeck && activeEdit != null && !kbGrid.isEmpty()) {
+            boolean isTorBoxDeck = m != null && "Inloggen bij TorBox".equals(m.currentTitle);
             boolean isKbDpad = k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN
                     || k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT;
             boolean isKbConfirm = k == KeyEvent.KEYCODE_BUTTON_A || k == KeyEvent.KEYCODE_DPAD_CENTER
                     || (k == KeyEvent.KEYCODE_ENTER && buttonFocus >= 0);
             boolean isKbSubmit = k == KeyEvent.KEYCODE_BUTTON_START
                     || (k == KeyEvent.KEYCODE_ENTER && buttonFocus < 0);
-            boolean isKbBacksp = k == KeyEvent.KEYCODE_BUTTON_L1
-                    || (m != null && m.controls.isFavKey(k));
-            boolean isKbSpace = k == KeyEvent.KEYCODE_BUTTON_R1
-                    || (m != null && m.controls.isMediaKey(k));
-            boolean isKbClear = k == KeyEvent.KEYCODE_BUTTON_L2;
+            boolean isKbBacksp = !isTorBoxDeck && m != null && m.controls.isFavKey(k);
+            boolean isKbSpace = !isTorBoxDeck && m != null && m.controls.isMediaKey(k);
+            boolean isKbClear = !isTorBoxDeck && k == KeyEvent.KEYCODE_BUTTON_L2;
             if (!isKbDpad && !isKbConfirm && !isKbSubmit && !isKbBacksp && !isKbSpace && !isKbClear)
                 return false;
             if (e.getAction() != KeyEvent.ACTION_DOWN)
@@ -1277,6 +1231,7 @@ final class Remote extends FrameLayout {
             return true;
         }
         if (storeDeck) {
+            int maxBento = storeBentoCount();
             if (isConfirm) {
                 if (buttonFocus >= 0)
                     triggerFocusedFooter();
@@ -1291,14 +1246,14 @@ final class Remote extends FrameLayout {
                     m.playSfx(SoundEngine.MOVE);
                     syncStoreSelection(1);
                 } else {
-                    focusButton(storeSlot == 3 && canAccept() ? actionOrder.size() : 0);
+                    focusButton(0);
                 }
                 return true;
             }
             if (k == KeyEvent.KEYCODE_DPAD_UP) {
                 if (buttonFocus >= 0) {
                     m.playSfx(SoundEngine.MOVE);
-                    syncStoreSelection(storeSlot == 0 ? 1 : storeSlot);
+                    syncStoreSelection(storeSlot == 0 ? 1 : Math.min(maxBento, storeSlot));
                 } else if (storeSlot > 0) {
                     m.playSfx(SoundEngine.MOVE);
                     syncStoreSelection(0);
@@ -1309,8 +1264,8 @@ final class Remote extends FrameLayout {
                 int delta = k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1;
                 if (buttonFocus >= 0 && footerCount() > 0) {
                     focusButton(Math.floorMod(buttonFocus + delta, footerCount()));
-                } else if (storeSlot >= 1 && storeSlot <= 3) {
-                    int next = 1 + Math.floorMod((storeSlot - 1) + delta, 3);
+                } else if (storeSlot >= 1 && storeSlot <= maxBento) {
+                    int next = 1 + Math.floorMod((storeSlot - 1) + delta, maxBento);
                     m.playSfx(SoundEngine.MOVE);
                     syncStoreSelection(next);
                 }
@@ -1841,11 +1796,6 @@ final class Remote extends FrameLayout {
 
         String favLbl = Main.live != null ? Main.live.controls.favLabel() : "Y";
         String spLbl = Main.live != null ? Main.live.controls.mediaLabel() : "X";
-        TextView hint = label(favLbl + "/L1 Wis  ·  " + spLbl + "/R1 Spatie  ·  Start ✓  ·  B Sluit",
-                night ? 0xffcbd5e1 : soft, 10.5f);
-        hint.setTypeface(bold);
-        hint.setPadding(dp(8), 0, 0, 0);
-        bar.addView(hint, -2, -2);
 
         LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(-1, dp(34));
         barLp.bottomMargin = dp(4);
@@ -1892,9 +1842,14 @@ final class Remote extends FrameLayout {
                 String k = line.substring(i, i + 1);
                 boolean isSpecial = k.equals("⌫") || k.equals("␣") || k.equals("×")
                         || k.equals("⚭") || k.equals("⇧");
-                String title = k.equals("⌫") ? ("[" + favLbl + "]  ⌫ Wis")
-                        : k.equals("␣")      ? ("[" + spLbl + "]  Spatie")
-                        : k.equals("×")      ? "[L2]  Leeg"
+                boolean padHintKb = Main.live != null && Main.live.controls.pad;
+                boolean tightSpecialRow = line.length() > 3;
+                String title = k.equals("⌫")
+                        ? (padHintKb ? (tightSpecialRow ? "[" + favLbl + "] ⌫" : "[" + favLbl + "]  ⌫ Wis") : "⌫ Wis")
+                        : k.equals("␣")
+                        ? (padHintKb ? (tightSpecialRow ? "[" + spLbl + "] ␣" : "[" + spLbl + "]  Spatie") : "Spatie")
+                        : k.equals("×")
+                        ? (padHintKb ? (tightSpecialRow ? "[L2] ×" : "[L2]  Leeg") : "Leeg")
                         : k.equals("⚭")      ? (mode == 2 ? "abc" : "!@#")
                         : k.equals("⇧")      ? (mode == 1 ? "abc" : "ABC")
                                              : k;
@@ -1986,16 +1941,20 @@ final class Remote extends FrameLayout {
             return;
         Main m = Main.live;
         boolean pad = m.controls.pad;
-        if (mediaPill != null)
-            mediaPill.setText(m.controls.mediaLabel() + "  Foto's");
+        boolean hasKbSubmit = choices == null && !storeDeck && !gameInfoDeck
+                && activeEdit != null && !kbGrid.isEmpty()
+                && !"Inloggen bij TorBox".equals(m.currentTitle);
         if (activeEdit != null && kbBox != null)
             keys(getContext(), kbBox, activeEdit, kbMode, kbSearch);
-        if (accept != null) {
-            accept.setVisibility(pad ? VISIBLE : GONE);
-            Button back = dialog.getButton(-2);
-            if (buttons.containsKey(back))
-                buttons.get(back).setText((pad ? "B   " : "‹   ") + back.getText());
+        Button back = dialog.getButton(-2);
+        if (back != null && buttons.containsKey(back)) {
+            String rawBack = back.getText().toString();
+            boolean isCancelBtn = "Terug".equals(rawBack) || "Annuleren".equals(rawBack);
+            buttons.get(back).setText((isCancelBtn ? (pad ? "B   " : "‹   ") : "") + rawBack);
         }
+        Button pos = dialog.getButton(-1);
+        if (pos != null && buttons.containsKey(pos) && hasKbSubmit)
+            buttons.get(pos).setText((pad ? "Start   " : "") + pos.getText());
         if (buttonFocus >= footerCount())
             buttonFocus = footerCount() - 1;
         focus();
@@ -2080,11 +2039,6 @@ final class Remote extends FrameLayout {
             boolean focused = buttonFocus == i;
             styleFooterButton(v, yes, focused, false);
         }
-        if (accept != null && accept.getVisibility() == VISIBLE) {
-            boolean enabled = canAccept();
-            boolean acceptFocused = enabled && buttonFocus == actionOrder.size();
-            styleFooterButton(accept, true, acceptFocused, !enabled);
-        }
         if (storeDeck)
             rebuildStoreDeck();
         if (gameInfoDeck && Main.live != null && Main.live.gameInfoMgr != null)
@@ -2103,9 +2057,7 @@ final class Remote extends FrameLayout {
             return;
         if (gameInfoDeck && Main.live != null && Main.live.gameInfoMgr != null) {
             GameInfo gi = Main.live.gameInfoMgr;
-            if (gi.focusZone == 0 && !gi.photos.isEmpty())
-                gi.openLightbox();
-            else if (gi.focusZone == 1 && gi.cardIndex >= 0 && gi.cardIndex < gi.quickCards.size())
+            if (gi.focusZone == 1 && gi.cardIndex >= 0 && gi.cardIndex < gi.quickCards.size())
                 gi.quickCards.get(gi.cardIndex).action.run();
             return;
         }

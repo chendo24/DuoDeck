@@ -9,10 +9,23 @@ import android.view.View;
 /** Play Store / Nintendo eShop split hero header rendered on SoloPage's dark atmospheric console band. */
 final class Summary extends View {
     final Main m;
+    final RectF lastArtRect = new RectF();
     Summary(Main owner) {
         super(owner);
         m = owner;
         setAccessibilityHeading(true);
+        setFocusable(false);
+        setSoundEffectsEnabled(false);
+        setOnClickListener(v -> {
+            Game g = m.currentGame;
+            if (g == null)
+                return;
+            // Fallback lightbox trigger ONLY when StoreDetail has no screenshot/cover carousel below!
+            BlueRoms.Details d = g.blue == null ? null : g.blue.details;
+            boolean hasCarousel = d != null && (!d.screenshots.isEmpty() || d.covers.size() > 1);
+            if (!hasCarousel)
+                MediaLightbox.openForGame(m, g, null);
+        });
         update();
     }
     void update() {
@@ -116,6 +129,7 @@ final class Summary extends View {
         float safeH = Math.max(50f, h - 5f);
         float artMaxW = Math.min(safeH - 12, w < 520 ? w * .30f : w * .28f);
         RectF artArea = new RectF(5, 5, 5 + artMaxW, safeH - 8);
+        lastArtRect.set(artArea);
         artwork(c, g, artArea);
 
         float x = artArea.right + (w < 520 ? 15 : 22);
@@ -126,27 +140,21 @@ final class Summary extends View {
         String dev = d != null && !d.developer.isEmpty() ? d.developer
                 : !g.author.isEmpty() ? g.author
                 : d != null && !d.genre.isEmpty() ? d.genre : "";
-        boolean hasChips = (g.blue != null && (!g.blue.score.isEmpty() || d != null && !d.score.isEmpty()))
-                || g.bytes > 0 || !g.region.equals("—");
 
         boolean tightHero = safeH < 114f;
         float badgeH = tightHero ? 18f : 21f;
-        float gap = tightHero ? 3f : 5f;
-        float chipsH = hasChips ? (tightHero ? 21f : 24f) : 0;
+        float gap = tightHero ? 4f : 6f;
         float devH = dev.isEmpty() ? 0 : (tightHero ? 15f : 18f);
-        float maxTitleH = Math.max(18f, safeH - badgeH - gap - chipsH - (chipsH > 0 ? gap : 0) - 2f);
+        float maxTitleH = Math.max(18f, safeH - badgeH - gap - (devH > 0 ? gap + devH : 0) - 2f);
         StaticLayout title = block(displayTitle(g), len,
-                Math.min(safeH * (tightHero ? .34f : .44f), maxTitleH),
-                tightHero ? 18f : (w < 520 ? 22 : 28),
+                Math.min(safeH * (tightHero ? .44f : .56f), maxTitleH),
+                tightHero ? 19f : (w < 520 ? 23 : 29),
                 tightHero ? 2 : 3, WHITE, display);
-        if (devH > 0 && badgeH + gap + title.getHeight() + gap + devH + (chipsH > 0 ? gap + chipsH : 0) > safeH) {
+        if (devH > 0 && badgeH + gap + title.getHeight() + gap + devH > safeH) {
             dev = "";
             devH = 0;
         }
-        if (badgeH + gap + title.getHeight() + (chipsH > 0 ? gap + chipsH : 0) > safeH) {
-            title = block(displayTitle(g), len, maxTitleH, tightHero ? 16f : 20f, 1, WHITE, display);
-        }
-        float total = badgeH + gap + title.getHeight() + (devH > 0 ? gap + devH : 0) + (chipsH > 0 ? gap + chipsH : 0);
+        float total = badgeH + gap + title.getHeight() + (devH > 0 ? gap + devH : 0);
         float y = Math.max(2, (safeH - total) / 2);
 
         // Console pill + translucent source pill (strictly bounded within hero text column)
@@ -165,14 +173,8 @@ final class Summary extends View {
         c.restore();
         y += title.getHeight() + gap;
 
-        // Developer / genre line
-        if (!dev.isEmpty()) {
+        // Developer / genre line (Score, Region, Year & Format appear ONCE in StoreDetail highlights below!)
+        if (!dev.isEmpty())
             text(c, dev, x, y + devH * .44f, tightHero ? 11.5f : 13, len, 0xffffb4bc, bold, false);
-            y += devH + gap;
-        }
-
-        // Compact highlights chips (score, size, region)
-        if (hasChips)
-            chipRow(c, g, x, y + chipsH * .48f, len);
     }
 }

@@ -24,7 +24,7 @@ final class SoloPage extends LinearLayout {
     final int index;
     final View original;
     final LinearLayout bar, trail, thumb;
-    final TextView back, path, title, more;
+    final TextView back, path, title;
     final Summary summary;
     final StoreDetail detail;
     final View fav;
@@ -32,7 +32,6 @@ final class SoloPage extends LinearLayout {
     final boolean game;
     int desk, high, rowHeight, gap;
     boolean compact, small, phone;
-    int nextPage = -1;
 
     static BaseAdapter unwrap(ListView list) {
         ListAdapter a = list == null ? null : list.getAdapter();
@@ -117,29 +116,6 @@ final class SoloPage extends LinearLayout {
         if (!game)
             trail.addView(title, -1, -2);
         bar.addView(trail, new LayoutParams(0, -2, 1));
-        more = ui.label("", black, 14, tint);
-        more.setGravity(Gravity.CENTER);
-        more.setVisibility(GONE);
-        more.setOnClickListener(v -> {
-            if (dialog == m.current && dialog.isShowing() && nextPage >= 0) {
-                int target = nextPage;
-                if (list.canScrollVertically(1) && list.getChildCount() == 1
-                        && list.getChildAt(0).getBottom() > list.getHeight()) {
-                    list.smoothScrollBy(Math.max(1, list.getHeight() * 4 / 5), 240);
-                    return;
-                }
-                boolean hadFocus = !list.isInTouchMode();
-                listGlide.toTop(target, list.getPaddingTop(), hadFocus ? () -> {
-                    if (dialog == m.current && dialog.isShowing() && !list.isInTouchMode()
-                            && target < list.getCount() && list.getAdapter().isEnabled(target))
-                        Sheets.selectRow(list, target);
-                } : null);
-            }
-        });
-        more.setFocusable(false);
-        more.setSoundEffectsEnabled(false);
-        Motion.pressable(more, .95f);
-        bar.addView(more, ui.dp(88), ui.dp(48));
         fav = game ? new View(owner) {
             @Override
             protected void onDraw(Canvas c) {
@@ -222,25 +198,6 @@ final class SoloPage extends LinearLayout {
                     wasBot = canDown;
                     SoloPage.this.invalidate();
                 }
-                if (game)
-                    return;
-                boolean partial = view.getChildAt(count - 1).getBottom() > view.getHeight();
-                boolean further = start + count < total || partial;
-                boolean moved = start > 0 || view.getChildAt(0).getTop() < 0;
-                int next = further ? Math.min(total - 1, start + Math.max(1, count - (partial ? 1 : 0)))
-                        : moved ? 0 : -1;
-                if (next == nextPage)
-                    return;
-                nextPage = next;
-                // onScroll can fire inside the list's first layout, after the thumb bar has
-                // measured its children. Apply changes on the next UI turn for real tap bounds.
-                more.post(() -> {
-                    if (dialog != m.current || nextPage != next)
-                        return;
-                    more.setText(next == 0 ? "↑  Begin" : "↓  Meer");
-                    more.setVisibility(next < 0 ? GONE : VISIBLE);
-                    more.requestLayout();
-                });
             }
         });
         addView(list, new LayoutParams(-1, 0, 1));
@@ -288,8 +245,6 @@ final class SoloPage extends LinearLayout {
         LinearLayout owner = (LinearLayout) back.getParent();
         if (owner != null)
             owner.removeView(back);
-        if (more.getParent() instanceof ViewGroup)
-            ((ViewGroup) more.getParent()).removeView(more);
         thumb.setVisibility(phone ? VISIBLE : GONE);
         String action = dialog.getButton(-2).getText().toString();
         int buttonHeight = ui.dp(48);
@@ -297,24 +252,10 @@ final class SoloPage extends LinearLayout {
         if (phone) {
             thumb.getLayoutParams().width = width;
             thumb.addView(back, new LayoutParams(0, buttonHeight, 1));
-            if (!game) {
-                LayoutParams params = new LayoutParams(ui.dp(108), buttonHeight);
-                params.leftMargin = ui.dp(9);
-                thumb.addView(more, params);
-            } else {
-                more.setVisibility(GONE);
-            }
             if (!m.controls.pad && "Terug".equals(action) && m.nav.page != null && m.nav.page.parent == null)
                 action = "Terug naar de winkel";
         } else {
             bar.addView(back, 0, new LayoutParams(ui.dp(action.length() > 5 ? 119 : 100), buttonHeight));
-            if (!game) {
-                LayoutParams moreLp = new LayoutParams(ui.dp(88), buttonHeight);
-                moreLp.leftMargin = ui.dp(8);
-                bar.addView(more, moreLp);
-            } else {
-                more.setVisibility(GONE);
-            }
         }
         back.setText((m.controls.pad ? "B   " : "‹   ") + action);
         back.setContentDescription(action);
@@ -325,13 +266,9 @@ final class SoloPage extends LinearLayout {
             back.setTextColor(WHITE);
             back.setBackground(ui.shape(0x26ffffff, 14, 0x44ffffff));
         }
-        more.setTextColor(phone ? tint : WHITE);
-        more.setBackground(phone ? ui.shape(surface, 14, border) : ui.shape(0x26ffffff, 14, 0x44ffffff));
     }
     void colors() {
         path.setTextColor(0xddffffff);
-        more.setTextColor(phone ? tint : WHITE);
-        more.setBackground(phone ? ui.shape(surface, 14, border) : ui.shape(0x26ffffff, 14, 0x44ffffff));
         title.setTextColor(WHITE);
         if (phone) {
             back.setTextColor(ink);
@@ -442,10 +379,6 @@ final class SoloPage extends LinearLayout {
             if (!game)
                 bar.setPadding(0, ui.dp(small ? 1 : 2), 0, ui.dp(small ? 3 : 8));
             positionActions(handheld, width);
-            if (!game && number > visible) {
-                more.setVisibility(VISIBLE);
-                more.setText(nextPage == 0 ? "↑  Begin" : "↓  Meer");
-            }
             title.setTextSize(compact || small ? 21 : 26);
             path.setTextSize(game ? 15 : 13);
             if (summary != null) {
@@ -598,11 +531,11 @@ final class SoloPage extends LinearLayout {
             liveSub.setPadding(0, ui.dp(2), 0, 0);
             copy.addView(liveSub, -1, -2);
             top.addView(copy, new LayoutParams(0, -2, 1));
-            TextView stopPill = ui.label("Stoppen", black, 12, WHITE);
-            stopPill.setGravity(Gravity.CENTER);
-            stopPill.setBackground(ui.shape(SEA, 12, 0));
-            stopPill.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
-            top.addView(stopPill, -2, -2);
+            TextView dlPill = ui.label("Downloads ›", black, 12, WHITE);
+            dlPill.setGravity(Gravity.CENTER);
+            dlPill.setBackground(ui.shape(SEA, 12, 0));
+            dlPill.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
+            top.addView(dlPill, -2, -2);
             card.addView(top, -1, -2);
             Downloads.SmoothBar barProg = new Downloads.SmoothBar(m);
             barProg.update(livePct, liveIndet);
@@ -771,7 +704,9 @@ final class SoloPage extends LinearLayout {
         boolean choice = ("Zichtbare platformen".equals(m.currentTitle)
                 || "Bronnen".equals(m.currentTitle)
                 || "Downloadmethode".equals(m.currentTitle)
-                || "Sorteren & filteren".equals(m.currentTitle))
+                || "Sorteren & filteren".equals(m.currentTitle)
+                || "Geluid en muziek".equals(m.currentTitle)
+                || "Opslag en uitpakken".equals(m.currentTitle))
                 && (action.endsWith("   ·   Aan") || action.endsWith("   ·   Uit"));
         boolean on = choice && action.endsWith("   ·   Aan");
         String headline = choice ? action.split("   ·   ", 2)[0] : action;

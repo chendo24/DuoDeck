@@ -773,12 +773,15 @@ final class Library {
                     ? "Alle consoles   ·   " + allItems.size() + sizePart
                     : Systems.label(systemFilter) + "   ·   " + shown.size() + sizePart;
             rows.add(new Row(null, false, "cycle_system", "Filter   ·   " + filterLbl,
-                    "Tik of druk op L1 / R1 om per console te filteren", "sliders", 0xff2563eb));
+                    m.controls.pad ? "L1 / R1 om per console te filteren" : "Tik om per console te filteren",
+                    "filter", 0xff2563eb));
         }
         if (shown.size() > 1) {
             rows.add(new Row(null, false, "cycle_sort",
                     "Sorteren   ·   " + SORT_LABELS[sortMode],
-                    "Tik of druk op L3 · Console, Grootste eerst, A–Z of Nieuwste", "sliders", 0xff6d5bd0));
+                    m.controls.pad ? "L3 · Console, Grootste eerst, A–Z of Nieuwste"
+                            : "Console, Grootste eerst, A–Z of Nieuwste",
+                    "filter", 0xff6d5bd0));
         }
         if (!missingPlaylists.isEmpty()) {
             int n = missingPlaylists.size();
@@ -833,9 +836,7 @@ final class Library {
 
         if (hasAnyRomFolder() && !scanning) {
             rows.add(new Row(null, false, "rescan",
-                    "Bibliotheek opnieuw scannen"
-                            + (allItems.isEmpty() ? "" : "   ·   " + allItems.size()
-                                    + (totalBytes > 0 ? Main.size(totalBytes) : "")),
+                    "Bibliotheek opnieuw scannen",
                     "Ververst je ROM-mappen en spellen-metadata", "search", 0xff2563eb));
         }
 
@@ -1548,26 +1549,23 @@ final class Library {
             y += 4f;
         }
 
-        // Frosted Specs Panel (Bestand, Map, Emulator/Tip)
+        // Frosted Specs Panel (Bestand, Map, Emulator — no redundant "Tip: A = opties" noise!)
         RectF infoCard = new RectF(lx, y, lx + lw, h * .91f);
         if (infoCard.height() >= 48f) {
             c.drawRoundRect(infoCard, 15, 15, fill(surface));
             stroke(c, infoCard, 15, 1.2f, border);
             float ix = infoCard.left + 13f, iw = infoCard.width() - 26f, iy = infoCard.top + 16f;
-            String tipVal = bd != null && !bd.emulator.isEmpty()
-                    ? bd.emulator : "A = opties of verwijderen";
-            String[][] specs = {
-                {"Bestand", it.rom.name},
-                {"Map", it.rom.folder.isEmpty() ? Systems.path(m.prefs, it.rom.system) : it.rom.folder},
-                {bd != null && !bd.emulator.isEmpty() ? "Emulator" : "Tip", tipVal}
-            };
-            float rowGap = Math.max(15f, Math.min(21f, (infoCard.bottom - 9f - iy) / specs.length));
+            List<String[]> specs = new ArrayList<>();
+            specs.add(new String[] {"Bestand", it.rom.name});
+            specs.add(new String[] {"Map", it.rom.folder.isEmpty() ? Systems.path(m.prefs, it.rom.system) : it.rom.folder});
+            if (bd != null && !bd.emulator.isEmpty())
+                specs.add(new String[] {"Emulator", bd.emulator});
+            float rowGap = Math.max(15f, Math.min(22f, (infoCard.bottom - 9f - iy) / Math.max(1, specs.size())));
             for (String[] sp : specs) {
                 if (iy > infoCard.bottom - 8f)
                     break;
                 text(c, sp[0], ix, iy, 10.8f, 66f, soft, bold, false);
-                text(c, sp[1], ix + 70f, iy, 11.3f, iw - 70f,
-                        "Tip".equals(sp[0]) ? tint : ink, black, false);
+                text(c, sp[1], ix + 70f, iy, 11.3f, iw - 70f, ink, black, false);
                 iy += rowGap;
             }
         }

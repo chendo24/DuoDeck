@@ -689,16 +689,13 @@ final class Store {
         action(button() + "\n" + message(), this::primary);
         alternatives = -1;
         favIndex = -1;
-        boolean pureTouchStore = !m.dual() && !m.controls.pad;
         if (chosen && !platformBlocked() && offers.size() > 1) {
             alternatives = labels.size();
             action(otherLabel(), this::alternatives);
         }
-        if (!pureTouchStore) {
-            favIndex = labels.size();
-            action(favoriteLabel(), this::toggleFavorite);
-            action("Bestand, map & opties\n" + Systems.path(m.prefs, base.system) + " · ZIP", this::info);
-        }
+        // Single unified ROM-map & opties action (Favorite lives ONCE in top-right heart + Y key; never duplicated in list!)
+        action("ROM-map & opties\n" + Systems.path(m.prefs, base.system)
+                + " · " + (Systems.keep(m.prefs, base.system) ? "ZIP bewaren" : "ZIP uitpakken"), this::info);
         dialog = m.choices(Scene.displayTitle(edition), edition, labels, Collections.emptySet(),
                 i -> actions.get(i).run(), this::show);
         android.widget.ListView lv = dialog.getListView();
@@ -733,31 +730,31 @@ final class Store {
     }
     void info() {
         m.store = this;
+        if (!(edition.guide && group.choices.size() > 1)) {
+            m.platforms.details(base.system);
+            return;
+        }
         List<String> opts = new ArrayList<>();
         List<Runnable> acts = new ArrayList<>();
         opts.add("ROM-map en ZIP\n" + Systems.path(m.prefs, base.system)
                 + " · " + (Systems.keep(m.prefs, base.system) ? "ZIP bewaren" : "ZIP uitpakken"));
         acts.add(() -> m.platforms.details(base.system));
-        if (edition.guide && group.choices.size() > 1) {
-            opts.add("Versies   ·   " + group.choices.size() + "\nRegio, taal en versies");
-            acts.add(() -> {
-                List<String> editions = new ArrayList<>();
-                for (Game v : group.choices) editions.add(v.edition + "\n" + v.file + Main.size(v.bytes));
-                m.menu("Versies", editions, i -> {
-                    edition = group.choices.get(i);
-                    explicitEdition = true;
-                    if (chosen && identified(selected) != edition) {
-                        selected = null;
-                        chosen = false;
-                        cache = "";
-                        issue = "";
-                    }
-                    show();
-                });
+        opts.add("Versies   ·   " + group.choices.size() + "\nRegio, taal en versies");
+        acts.add(() -> {
+            List<String> editions = new ArrayList<>();
+            for (Game v : group.choices) editions.add(v.edition + "\n" + v.file + Main.size(v.bytes));
+            m.menu("Versies", editions, i -> {
+                edition = group.choices.get(i);
+                explicitEdition = true;
+                if (chosen && identified(selected) != edition) {
+                    selected = null;
+                    chosen = false;
+                    cache = "";
+                    issue = "";
+                }
+                show();
             });
-        }
-        opts.add("Volledige spelgegevens\nBekijk bestandsnaam, regio, herkomst en opslagpad.");
-        acts.add(this::infoDetails);
+        });
         m.page("Map & opties", opts, Collections.emptySet(), i -> acts.get(i).run(), this::info);
     }
     void infoDetails() {

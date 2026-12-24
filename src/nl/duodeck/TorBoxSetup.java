@@ -111,6 +111,7 @@ final class TorBoxSetup {
             steps.addView(row, rp);
         }
         TextView openSettings = ui.label("TorBox Instellingen openen  ›", black, 14, WHITE);
+        openSettings.setTag("tbTopOpen");
         openSettings.setGravity(Gravity.CENTER);
         openSettings.setMinHeight(ui.dp(48));
         openSettings.setMinimumHeight(ui.dp(48));
@@ -129,6 +130,7 @@ final class TorBoxSetup {
 
         // Live status badge (lights up green when key is detected from clipboard)
         TextView statusBadge = ui.label("Plak hieronder je API-sleutel:", bold, 13, ink);
+        statusBadge.setTag("tbStatusBadge");
         LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(-1, -2);
         sbLp.bottomMargin = ui.dp(6);
         root.addView(statusBadge, sbLp);
@@ -147,6 +149,7 @@ final class TorBoxSetup {
         inputRow.addView(field, new LinearLayout.LayoutParams(0, -2, 1));
 
         TextView pasteBtn = ui.label("Plakken", black, 14, WHITE);
+        pasteBtn.setTag("tbTopPaste");
         pasteBtn.setGravity(Gravity.CENTER);
         pasteBtn.setMinHeight(ui.dp(48));
         pasteBtn.setMinimumHeight(ui.dp(48));
@@ -163,6 +166,7 @@ final class TorBoxSetup {
 
         // Subtle helper link to create a TorBox account inside the same Custom Tab
         TextView signup = ui.label("Nog geen TorBox-account? Gratis aanmaken ›", bold, 13, tint);
+        signup.setTag("tbTopSignup");
         signup.setGravity(Gravity.CENTER);
         signup.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
         signup.setFocusable(true);
@@ -236,31 +240,9 @@ final class TorBoxSetup {
             }
         };
 
-        pasteBtn.setOnClickListener(v -> {
-            try {
-                ClipboardManager cm = m.getSystemService(ClipboardManager.class);
-                ClipData clip = cm == null ? null : cm.getPrimaryClip();
-                CharSequence raw = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getText();
-                if (raw != null && raw.toString().trim().length() >= 12 && raw.length() <= 512) {
-                    String val = raw.toString().trim();
-                    field.setText(val);
-                    field.setSelection(val.length());
-                    statusBadge.setText("✓ API-sleutel geplakt — tik op Koppelen!");
-                    statusBadge.setTextColor(OK);
-                    m.playSfx(SoundEngine.OPEN);
-                } else {
-                    m.toast("Klembord bevat nog geen TorBox API-sleutel.");
-                }
-            } catch (Exception ignored) {
-                m.toast("Klembord kon niet worden gelezen.");
-            }
-        });
+        pasteBtn.setOnClickListener(v -> pasteInto(m, field, statusBadge));
 
-        openSettings.setOnClickListener(v -> {
-            statusBadge.setText("Tik bij TorBox op \"Copy API Key\" en keer terug naar DuoShop…");
-            statusBadge.setTextColor(0xff6d5bd0);
-            launchInApp(m, SETTINGS_URL);
-        });
+        openSettings.setOnClickListener(v -> openSettingsFrom(m, statusBadge));
 
         Runnable resumeCheck = () -> field.postDelayed(checkClipboard, 220);
         m.authResume = resumeCheck;
@@ -291,5 +273,38 @@ final class TorBoxSetup {
             if (id == m.authGeneration)
                 m.authGeneration++;
         });
+    }
+
+    static void openSettingsFrom(Main m, TextView statusBadge) {
+        if (statusBadge != null) {
+            statusBadge.setText("Tik bij TorBox op \"Copy API Key\" en keer terug naar DuoShop…");
+            statusBadge.setTextColor(0xff6d5bd0);
+        }
+        launchInApp(m, SETTINGS_URL);
+    }
+
+    static void pasteInto(Main m, EditText field, TextView statusBadge) {
+        if (m == null || field == null)
+            return;
+        try {
+            ClipboardManager cm = m.getSystemService(ClipboardManager.class);
+            ClipData clip = cm == null ? null : cm.getPrimaryClip();
+            CharSequence raw = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getText();
+            if (raw != null && raw.toString().trim().length() >= 12 && raw.length() <= 512) {
+                String val = raw.toString().trim();
+                field.setText(val);
+                field.setSelection(val.length());
+                if (statusBadge != null) {
+                    statusBadge.setText("✓ API-sleutel geplakt — tik op Koppelen!");
+                    statusBadge.setTextColor(OK);
+                }
+                m.playSfx(SoundEngine.FAV_ON);
+                m.toast("API-sleutel geplakt — druk op Koppelen ✓");
+            } else {
+                m.toast("Klembord bevat nog geen TorBox API-sleutel.");
+            }
+        } catch (Exception ignored) {
+            m.toast("Klembord kon niet worden gelezen.");
+        }
     }
 }

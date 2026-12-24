@@ -627,6 +627,30 @@ final class Scene {
                     c.drawCircle(j, k, 3, p);
                 }
                 break;
+            case "filter":
+                // Crisp funnel icon strictly for Filter & Sorteren (distinct from Instellingen gear!)
+                a.moveTo(4, 6);
+                a.lineTo(28, 6);
+                a.lineTo(19, 16.5f);
+                a.lineTo(19, 25);
+                a.lineTo(13, 27.5f);
+                a.lineTo(13, 16.5f);
+                a.close();
+                c.drawPath(a, p);
+                break;
+            case "settings":
+                // Clean 8-tooth console settings cog icon (distinct from Filter funnel!)
+                c.drawCircle(16, 16, 4.6f, p);
+                c.drawCircle(16, 16, 9.5f, p);
+                for (int i = 0; i < 8; i++) {
+                    double ang = i * Math.PI / 4.0;
+                    float x1 = 16f + (float) Math.cos(ang) * 9.5f;
+                    float y1 = 16f + (float) Math.sin(ang) * 9.5f;
+                    float x2 = 16f + (float) Math.cos(ang) * 13.0f;
+                    float y2 = 16f + (float) Math.sin(ang) * 13.0f;
+                    c.drawLine(x1, y1, x2, y2, p);
+                }
+                break;
             case "next":
                 c.drawLine(12, 7, 21, 16, p);
                 c.drawLine(21, 16, 12, 25, p);
@@ -888,7 +912,7 @@ final class Scene {
         float topY = frame.top + h * .34f;
         text(c, displayTitle(g), textX, topY, titleSize, textW, ink, black, false);
 
-        // Bottom metadata row: colored console pill + console label + crimson size
+        // Bottom metadata row: colored console pill + non-redundant region/year + crimson size (NO "[PS2] PlayStation 2" echo!)
         float subY = frame.top + h * .71f;
         float pillH = Math.max(14f, Math.min(17.5f, h * .30f));
         String code = shortCode(g.system);
@@ -902,26 +926,35 @@ final class Scene {
 
         float metaX = pillR.right + 7f;
         String sz = g.bytes > 0 ? Main.size(g.bytes).replaceFirst("^[\\s·]+", "") : "";
-        String sysName = !available && g.guide && m.browser.here()
-                ? g.system + " · Titellijst" : Systems.label(g.system);
+        String year = g.blue != null && g.blue.date != null && g.blue.date.length() >= 4
+                ? g.blue.date.substring(0, 4) : "";
+        String reg = !g.region.equals("—") && !g.region.isEmpty() ? g.region : "";
+        String meta = !available && g.guide && m.browser.here()
+                ? "Titellijst"
+                : (!reg.isEmpty() && !year.isEmpty()) ? reg + " · " + year
+                : !reg.isEmpty() ? reg
+                : !year.isEmpty() ? year
+                : (sz.isEmpty() ? Systems.label(g.system) : "");
         float subSize = Math.max(10.5f, Math.min(12.5f, h * .21f));
-        if (!sz.isEmpty() && textX + textW - metaX > 90f) {
+        if (!sz.isEmpty() && !meta.isEmpty() && textX + textW - metaX > 90f) {
             String szLabel = "·  " + sz;
             TextPaint szP = new TextPaint(1);
             szP.setTypeface(black);
             szP.setTextSize(subSize);
             float szW = szP.measureText(szLabel) + 4f;
-            float sysAvail = Math.max(30f, textX + textW - metaX - szW - 6f);
-            text(c, sysName, metaX, subY, subSize, sysAvail, soft, bold, false);
+            float metaAvail = Math.max(30f, textX + textW - metaX - szW - 6f);
+            text(c, meta, metaX, subY, subSize, metaAvail, soft, bold, false);
             TextPaint sp2 = new TextPaint(1);
             sp2.setTypeface(bold);
             sp2.setTextSize(subSize);
-            float realSysW = Math.min(sysAvail, sp2.measureText(sysName));
-            float szLeft = metaX + realSysW + 6f;
+            float realMetaW = Math.min(metaAvail, sp2.measureText(meta));
+            float szLeft = metaX + realMetaW + 6f;
             float szMaxW = Math.max(1f, textX + textW - szLeft);
             text(c, szLabel, szLeft, subY, subSize, szMaxW, tint, black, false);
+        } else if (!sz.isEmpty()) {
+            text(c, sz, metaX, subY, subSize, Math.max(30f, textX + textW - metaX), tint, black, false);
         } else {
-            text(c, sysName, metaX, subY, subSize, Math.max(30f, textX + textW - metaX), soft, bold, false);
+            text(c, meta, metaX, subY, subSize, Math.max(30f, textX + textW - metaX), soft, bold, false);
         }
     }
 }

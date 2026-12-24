@@ -28,7 +28,7 @@ final class DeckView extends FrameLayout {
     float dockBoxLeft, dockBoxRight, dockR3Left, dockR3W;
     List<Catalog.Group> known;
     final Set<String> ambiguous = new HashSet<>();
-    final String[] tools = {"home", "pad", "library", "liked", "download", "menu"};
+    final String[] tools = {"home", "pad", "library", "liked", "download", "settings"};
     final String[] names = {"Home", "Systemen", "Bibliotheek", "Favorieten", "Downloads", "Instellingen"};
     final int[] colors = {0xffd91e2a, 0xff0f9d6e, 0xff2563eb, 0xffe11d48, 0xff6d5bd0, 0xff3b4a66};
     float downX, downY;
@@ -301,7 +301,7 @@ final class DeckView extends FrameLayout {
         top = (listProfile ? 51f : 56f) + (fieldH - rowStep * lines) * .5f;
         left = (width - colStep * cols) * .5f;
         dockY = height - 30f;
-        boolean dockHasR3 = m.controls.pad || m.dual();
+        boolean dockHasR3 = m.controls.pad;
         dockR3W = dockHasR3 ? 58f : 0f;
         float dockPad = Math.min(12f, width * .025f);
         dockStep = Math.min(68f, (width - dockPad * 2f - dockR3W) / tools.length);
@@ -525,16 +525,9 @@ final class DeckView extends FrameLayout {
         if (m.query.isEmpty()) {
             float searchW = padHint ? 54f : 38f;
             float togLeft = 186f + searchW + 4f;
-            float midLeft = togLeft + 60f;
             gridHit(186, 2, searchW, 45, "Zoeken", m::search);
             gridHit(togLeft, 2, 29, 45, "Weergave: Raster", () -> m.setListView(false));
             gridHit(togLeft + 29, 2, 29, 45, "Weergave: Rij", () -> m.setListView(true));
-            gridHit(midLeft, 2, Math.max(16, width - 96 - midLeft), 45, "Status", () -> {
-                if (!m.banner().isEmpty())
-                    m.statusMenu();
-                else
-                    m.filterMenu();
-            });
             gridHit(width - 96, 2, 96, 45, "Sorteren & filteren", m::sortFilterMenu);
         } else {
             float togLeft = width - 160f;
@@ -552,7 +545,7 @@ final class DeckView extends FrameLayout {
             gridHit(width - 96, 2, 96, 45, "Sorteren & filteren", m::sortFilterMenu);
         }
         if (m.rows.isEmpty()) {
-            gridHit(0, top, width, height - 119, "BlueRoms of zoeken", m::emptyAction);
+            gridHit(0, top, width, height - 119, emptyCtaLabel(), m::emptyAction);
         } else if (listScroll()) {
             if (listShelf == null)
                 listShelf = new ListShelf(this);
@@ -576,8 +569,6 @@ final class DeckView extends FrameLayout {
                 m.tool(action);
             });
         }
-        if (padHint && dockR3W > 0f)
-            gridHit(dockR3Left, dockY - 28f, dockR3W, 56f, "R3 Menu", m::toggleDockFocus);
         if (!listScroll() && !m.rows.isEmpty()) {
             int pages = Math.max(1, (m.rows.size() + per() - 1) / per());
             if (pages > 1 || m.canLoadMoreBlue()) {
@@ -910,7 +901,7 @@ final class DeckView extends FrameLayout {
             if (m.controls.pad)
                 keycap(c, "L3", srcLeft + 16, 24.5f);
             else
-                icon(c, "menu", srcLeft + 15, 24.5f, 14, pillLight ? SEA : WHITE);
+                icon(c, "filter", srcLeft + 15, 24.5f, 14, pillLight ? SEA : WHITE);
             text(c, filtOn ? "Filter •" : "Filter", srcLeft + (m.controls.pad ? 54 : 51), 24.5f, 11.8f, 52,
                     pillLight ? SEA : WHITE, black, true);
             if (m.topFocus == 4)
@@ -939,37 +930,20 @@ final class DeckView extends FrameLayout {
             float midLeft = togBox.right + 4f;
             float countSpace = srcLeft - midLeft - 4f;
             if (countSpace >= 46f) {
-                boolean isLoading = m.pending > 0 || m.blueLoadingMore || (m.browser.here() && m.browser.loading);
-                boolean hasErr = !isLoading && !m.errors.isEmpty();
-                if (isLoading) {
-                    float pulse = Motion.enabled()
-                            ? (0.45f + 0.55f * (float) Math.abs(Math.sin(SystemClock.uptimeMillis() / 360.0)))
-                            : 1f;
-                    int dotAlpha = Math.round(255 * pulse);
-                    float cx = midLeft + countSpace * .5f;
-                    c.drawCircle(cx - 23f, 24.5f, 3.2f, fill((dotAlpha << 24) | (night ? 0x38bdf8 : 0xffffff)));
-                    text(c, "Laden…", cx + 4f, 24.5f, 11.2f, countSpace - 18f,
-                            night ? soft : 0xf0ffffff, bold, true);
-                    if (Motion.enabled())
-                        needsFrame = true;
-                } else if (hasErr) {
-                    text(c, "! " + m.errors.size() + " offline", midLeft + countSpace / 2, 24.5f, 11.0f,
-                            countSpace - 4f, night ? 0xfffcd34d : 0xfffff4d7, black, true);
-                } else {
-                    String note = listScroll()
-                            ? String.format(java.util.Locale.forLanguageTag("nl-NL"), "%,d", total)
-                                    + (total == 1 ? " spel" : " spellen")
-                                    + (m.canLoadMoreBlue() ? " +" : "")
-                            : pages > 1
-                                    ? (page() + 1) + " / " + pages + (m.canLoadMoreBlue() ? " +" : "")
-                                    : total + (total == 1 ? " spel" : " spellen");
-                    if (!listScroll() && countSpace >= 125)
-                        note = String.format(java.util.Locale.forLanguageTag("nl-NL"), "%,d", total)
+                // Status/loading/downloads live ONCE in Duo Top Screen header; bottom header shows clean read-only game count!
+                String note = listScroll()
+                        ? String.format(java.util.Locale.forLanguageTag("nl-NL"), "%,d", total)
                                 + (total == 1 ? " spel" : " spellen")
-                                + (pages > 1 ? "  ·  " + (page() + 1) + "/" + pages : "");
-                    text(c, note, midLeft + countSpace / 2, 24.5f, 11.5f, countSpace - 4f,
-                            night ? soft : 0xe6ffffff, bold, true);
-                }
+                                + (m.canLoadMoreBlue() ? " +" : "")
+                        : pages > 1
+                                ? (page() + 1) + " / " + pages + (m.canLoadMoreBlue() ? " +" : "")
+                                : total + (total == 1 ? " spel" : " spellen");
+                if (!listScroll() && countSpace >= 125)
+                    note = String.format(java.util.Locale.forLanguageTag("nl-NL"), "%,d", total)
+                            + (total == 1 ? " spel" : " spellen")
+                            + (pages > 1 ? "  ·  " + (page() + 1) + "/" + pages : "");
+                text(c, note, midLeft + countSpace / 2, 24.5f, 11.5f, countSpace - 4f,
+                        night ? soft : 0xe6ffffff, bold, true);
             }
             RectF filterPill = new RectF(srcLeft, 9, width - 12, 40);
             boolean filtOn = m.hasActiveSortOrFilter();
@@ -980,7 +954,7 @@ final class DeckView extends FrameLayout {
             if (m.controls.pad)
                 keycap(c, "L3", srcLeft + 16, 24.5f);
             else
-                icon(c, "menu", srcLeft + 15, 24.5f, 14, pillLight ? SEA : WHITE);
+                icon(c, "filter", srcLeft + 15, 24.5f, 14, pillLight ? SEA : WHITE);
             text(c, filtOn ? "Filter •" : "Filter", srcLeft + (m.controls.pad ? 54 : 51), 24.5f, 11.8f, 52,
                     pillLight ? SEA : WHITE, black, true);
             if (m.topFocus == 3)
@@ -1102,13 +1076,17 @@ final class DeckView extends FrameLayout {
                 star = m.filter.equals("★");
         boolean busy = rootWait || m.pending > 0 || m.shiftPending || m.browser.here() && m.browser.loading;
         if (busy) {
-            LoadingOverlay.drawGameParade(c, x, y - 22, 118);
-            needsFrame = true;
+            // On Duo bottom screen (mode == 2), Top Screen already animates the GameParade — avoid double loading animation!
+            if (mode != 2) {
+                LoadingOverlay.drawGameParade(c, x, y - 22, 118);
+                needsFrame = true;
+            }
             String busyTitle = rootWait ? "ROM-map scannen…"
                     : Systems.entries.containsKey(m.filter) ? Systems.label(m.filter) + " laden…"
                     : "Spellen ophalen…";
-            text(c, busyTitle, x, y + 54, 19, width - 36, ink, display, true);
-            text(c, m.activeRomSummary(), x, y + 76, 12.5f, width - 36, soft, bold, true);
+            float ty = mode == 2 ? y - 6f : y + 54f;
+            text(c, busyTitle, x, ty, 19, width - 36, ink, display, true);
+            text(c, m.activeRomSummary(), x, ty + 22f, 12.5f, width - 36, soft, bold, true);
             return;
         }
         c.drawCircle(x, y - 38, 34, fill(surface));
@@ -1132,32 +1110,26 @@ final class DeckView extends FrameLayout {
                                 ? "Markeer een spel met " + m.controls.favLabel() + "."
                                 : "Open een spel en tik op het hartje."
                         : Systems.entries.containsKey(m.filter) && m.query.isEmpty()
-                        ? "Kies een ander systeem met L1 / R1."
+                        ? (m.controls.pad ? "Kies een ander systeem met L1 / R1." : "Kies een ander systeem.")
                         : "Probeer een andere titel of een ander systeem.",
                 x, y + 39, 13, width - 30, soft, bold, true);
         RectF cta = new RectF(x - 78, y + 57, x + 78, y + 87);
         boolean ctaHot = m.focus < 0 && m.topFocus < 0 && (m.dual() || m.controls.pad || m.controls.keys);
         c.drawRoundRect(cta, 16, 16, fill(SEA));
-        text(c,
-                rootIssue                                                                    ? "Platformen kiezen"
-                        : noSource                                                           ? "Bronnen openen"
-                        : star || Main.WITH_FILE.equals(m.filter)                            ? "Alle spellen"
-                        : Systems.entries.containsKey(m.filter) && m.query.isEmpty()         ? "Systeem beheren"
-                                                                                             : "Opnieuw zoeken",
-                x, y + 72, 13, 140, WHITE, black, true);
+        text(c, emptyCtaLabel(), x, y + 72, 13, 140, WHITE, black, true);
         if (ctaHot)
             ring(c, cta, 16f, -36f, 1f);
     }
-    void sourcePill(Canvas c, float mid, float y, float w) {
-        RectF r = new RectF(mid - w / 2, y - 16, mid + w / 2, y + 16);
-        c.drawRoundRect(r, 16, 16, fill(night ? 0xff3b1820 : 0xfffde8ea));
-        stroke(c, r, 16, 1f, night ? 0xff7f2330 : 0xfff6c0c5);
-        if (m.controls.pad)
-            keycap(c, "L3", mid - w * .323f, y);
-        else
-            icon(c, "add", mid - w * .318f, y, 15, tint);
-        text(c, "Bronnen", mid + w * (m.controls.pad ? .141f : .087f), y, 12.5f,
-                w * (m.controls.pad ? .62f : .67f), tint, black, true);
+    String emptyCtaLabel() {
+        boolean rootIssue = Systems.follows(m.prefs) && m.rootState != null && !m.rootState.loading
+                && (!m.rootState.ready || m.visiblePlatforms().isEmpty());
+        boolean noSource = m.activeRomSourceCount() == 0 && !m.libraryEnabled() && !m.browser.here();
+        boolean star = m.filter.equals("★");
+        return rootIssue ? "Platformen kiezen"
+                : noSource ? "Bronnen openen"
+                : star || Main.WITH_FILE.equals(m.filter) ? "Alle spellen"
+                : Systems.entries.containsKey(m.filter) && m.query.isEmpty() ? "Systeem beheren"
+                : "Opnieuw zoeken";
     }
     void keycap(Canvas c, String label, float x, float y) {
         pill(c, x - 11.5f, y - 7f, 23, 17, 5, night ? 0xff111622 : 0xffc8c2b4);
@@ -1268,7 +1240,7 @@ final class DeckView extends FrameLayout {
     }
     void dock(Canvas c) {
         float y = dockY, x = dockLeft;
-        boolean hasR3 = (m.controls.pad || m.dual()) && dockR3W > 0f;
+        boolean hasR3 = m.controls.pad && dockR3W > 0f;
         RectF box = new RectF(dockBoxLeft, y - 28, hasR3 ? dockBoxRight : dockR3Left, y + 28);
         shadow(c, box, 16, 2.5f, night ? 0x65000000 : 0x1e0f172a);
         c.drawRoundRect(box, 16, 16, fill(surface));
