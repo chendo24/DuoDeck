@@ -2,8 +2,10 @@ package nl.duodeck;
 
 import android.content.Context;
 import android.graphics.*;
+import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.*;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.*;
 
 /**
@@ -78,6 +80,7 @@ final class Inktdoos extends View {
             m.prefs.edit().putInt("inktkleur", wijzer).apply();
             m.applyTheme();
         }
+        beschrijf();
         ververs();
     }
     /** Returns false when the key leaves the box, so the buttons below can take over. */
@@ -147,6 +150,24 @@ final class Inktdoos extends View {
         m.playSfx(SoundEngine.SELECT);
         kies();
         return true;
+    }
+    /** A screen reader walks along the pencils with its volume or swipe gesture, a double tap takes one. */
+    @Override
+    public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+        super.onInitializeAccessibilityNodeInfo(info);
+        info.setClassName("android.widget.SeekBar");
+        info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
+        info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
+        info.addAction(new AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, "deze kleur kiezen"));
+    }
+    @Override
+    public boolean performAccessibilityAction(int actie, Bundle b) {
+        boolean verder = actie == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD;
+        if (verder || actie == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) {
+            naar(Math.floorMod(wijzer + (verder ? 1 : -1), Papier.INKTEN.length));
+            return true;
+        }
+        return actie == AccessibilityNodeInfo.ACTION_CLICK ? performClick() : super.performAccessibilityAction(actie, b);
     }
     private int plek(float x, float y) {
         int k = Math.max(0, Math.min(KOLOMMEN - 1, (int) (x / Math.max(1f, kolom)))), r = y < rij ? 0 : 1;

@@ -20,8 +20,24 @@ final class Podium extends View {
     private float schaal() {
         return m.primary == null || m.primary.scale <= 0 ? 1 : m.primary.scale;
     }
+    /**
+     * The page of another game lies on top. There is one stage for both, so drawing this game here would
+     * turn its page back again and again. Closing the page refreshes the shelf.
+     */
+    private boolean bedekt() {
+        if (m.current == null || !m.current.isShowing())
+            return false;
+        SoloPage blad = SoloPage.get(m.current);
+        Catalog.Game open = blad != null && blad.summary != null ? blad.summary.game() : m.currentGame != null ? m.currentGame
+                : m.gameInfoMgr != null && m.gameInfoMgr.visible() ? m.gameInfoMgr.game() : null;
+        return open != null && (m.game() == null || !Media.key(open).equals(Media.key(m.game())));
+    }
     @Override
     protected void onDraw(Canvas c) {
+        if (bedekt()) {
+            Papier.vel(c, 0, 0, getWidth(), getHeight());
+            return;
+        }
         float s = schaal(), w = getWidth() / s, h = getHeight() / s;
         c.scale(s, s);
         Showcase.podium(c, m, m.game(), new RectF(0, 0, w, h), this, false, raak);

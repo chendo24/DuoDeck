@@ -566,6 +566,14 @@ final class Schrift {
             setGravity(Gravity.CENTER);
             setIncludeFontPadding(false);
         }
+        /** The key in front of the word is only drawn; read aloud it is just the word. */
+        @Override
+        public void setText(CharSequence t, BufferType soort) {
+            super.setText(t, soort);
+            String s = t == null ? "" : t.toString();
+            if (s.length() > 4 && s.startsWith("   ", 1))
+                setContentDescription(s.substring(4));
+        }
         @Override
         public void setBackground(Drawable d) {
             vreemd = d != null;

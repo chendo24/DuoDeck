@@ -378,7 +378,9 @@ final class LoadingOverlay {
             drawLoop(c, new RectF(Papier.px(c) * 9, h * .34f, w + 2, h * .93f), klok());
             Papier.spiraal(c, 0, 0, h, Papier.px(c) * 8);
             float y = Papier.titel(c, title, Showcase.KANT, 26, w * .8f, h * .24f, 40, 22, 2, 1) + 9;
-            if (!subtitle.isEmpty())
+            if (Papier.etiketBreed(null, subtitle, 26) > w * .8f)
+                Papier.briefje(c, subtitle, Showcase.KANT, y, w * .8f, 16, 2);
+            else if (!subtitle.isEmpty())
                 Papier.etiket(c, null, subtitle, Showcase.KANT, y + 13, 26, Papier.kaart, Papier.inkt, w * .8f);
             if (Motion.enabled())
                 Motion.straks(this, STAP);

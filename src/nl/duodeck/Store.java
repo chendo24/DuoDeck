@@ -217,12 +217,11 @@ final class Store {
             }
             BlueRoms.Details loaded = details;
             m.ui.post(() -> {
-                if (Main.live != m || m.store != this || edition != target) {
-                    if (m.store == this && edition != target)
-                        blueLoading = false;
+                // also when another page lies on top: this one may come back
+                if (edition == target)
+                    blueLoading = false;
+                if (Main.live != m || m.store != this || edition != target)
                     return;
-                }
-                blueLoading = false;
                 if (loaded != null) {
                     BlueRoms.applyDetails(target, loaded);
                     if (target.available()) {
@@ -250,6 +249,9 @@ final class Store {
                     if (page != null && page.detail != null)
                         page.detail.bind();
                     refresh();
+                    // the number of photos on its button, also when the rows stay the same
+                    if (m.second != null && m.second.getChildAt(0) instanceof Remote)
+                        ((Remote) m.second.getChildAt(0)).rebuildStoreDeck();
                     Media.redraw(m);
                 }
             });

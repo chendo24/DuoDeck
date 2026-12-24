@@ -52,7 +52,7 @@ final class StoreDetail extends LinearLayout {
         String zip = Systems.keep(m.prefs, g.system) ? arcKind + " bewaren" : arcKind + " uitpakken";
         // rows of the page above, and with two screens the page on the other one, tell part of it already
         boolean kaal = m.store != null && m.store.favIndex >= 0;
-        boolean loading = g.blue != null && !g.offline && d == null;
+        boolean loading = g.blue != null && !g.offline && d == null && m.store != null && m.store.blueLoading;
 
         String nextSig = night + "|" + Papier.accent + "|" + g.key() + "|" + (d != null) + "|" + loading + "|"
                 + g.language + "|" + g.file + "|" + g.author + "|" + linked + "|" + dest + "|" + zip

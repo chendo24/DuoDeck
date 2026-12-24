@@ -110,6 +110,7 @@ final class ContextCard extends View {
         ListView list = d.getListView();
         int n = list != null && list.getSelectedItemPosition() >= 0 ? list.getSelectedItemPosition()
                                                                     : Math.max(0, m.option);
+        lees(m.currentGame != null ? displayTitle(m.currentGame) + ", " + Systems.label(m.currentGame.system) : Nav.label(m.currentTitle));
         if (m.gameInfoMgr != null && m.gameInfoMgr.visible()) {
             hits.clear();
             m.gameInfoMgr.drawTopCard(c, w, h);
@@ -310,7 +311,13 @@ final class ContextCard extends View {
             if (eigen > 0)
                 labels.add("check|" + eigen + (eigen == 1 ? " spel" : " spellen") + " in je map");
         }
+        lees(heading + (heading.endsWith("?") ? " " : ". ") + regel(detail));
         teken(c, w, h, title, heading, regel(detail), regel(hint), glyph, labels);
+    }
+    /** What a screen reader says about this card. */
+    private void lees(String s) {
+        if (!s.contentEquals(getContentDescription() == null ? "" : getContentDescription()))
+            setContentDescription(s);
     }
     /** One running line: rows keep their words apart with hard spaces, which would break in odd places here. */
     /** True for a window with one button: there is nothing to answer, only something to read. */
@@ -382,6 +389,18 @@ final class ContextCard extends View {
                 return k.startsWith("Controleren") ? "Elke update wordt eerst nagekeken op versie, SHA-256 en handtekening."
                         : k.startsWith("Handmatig") ? "Voor als de gewone weg niet lukt. Je haalt het bestand dan zelf binnen."
                         : k.startsWith("Optioneel") || k.startsWith("GitHub-token v") ? "Met een eigen token mag DuoShop vaker bij GitHub kijken." : "";
+            case "ZIP":
+                return k.startsWith("Automatisch") ? "Je emulator kan het spel meteen openen. De ZIP zelf wordt daarna opgeruimd."
+                        : k.startsWith("ZIP bewaren") ? "Voor emulators die zelf in een ZIP kijken. Er wordt niets uitgepakt."
+                        : k.startsWith("Standaard") ? "Verander je later de keuze voor alle consoles, dan gaat deze console mee." : "";
+            case "Map & opties":
+                return k.startsWith("ROM-map") ? "Kies een andere map voor deze console, of bepaal wat er met een ZIP gebeurt."
+                        : k.startsWith("Versies") ? "Een spel komt vaak in meer landen uit. Kies welke uitgave je wilt."
+                        : k.startsWith("Volledige") ? "Alles wat de bron van dit spel weet, met de foto's erbij." : "";
+            case "Kies downloadmethode":
+                return k.startsWith("Automatisch") ? "DuoShop zoekt uit welke weg voor dit spel het snelst is."
+                        : k.startsWith("Direct") ? "Haalt dit spel rechtstreeks bij de bron op. Valt de verbinding weg, dan gaat hij later verder."
+                        : k.startsWith("TorBox") ? "TorBox haalt dit spel op en jij downloadt het daar." : "";
             case "Instellingen":
                 return k.startsWith("Downloadmethode") ? "Bepaalt hoe spellen binnenkomen: rechtstreeks van de bron of via TorBox."
                         : k.startsWith("TorBox") ? "Koppel je eigen TorBox-account. Zonder account kun je gewoon rechtstreeks downloaden."

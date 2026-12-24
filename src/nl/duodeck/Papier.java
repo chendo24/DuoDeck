@@ -644,6 +644,26 @@ final class Papier {
     private static final android.util.LruCache<String, android.text.StaticLayout> briefjes = new android.util.LruCache<>(16);
     /** An explanation of a few lines on its own card, x and y = top left. Returns the y below it. */
     static float briefje(Canvas c, String tekst, float x, float y, float breed, float maat, int regels) {
+        android.text.StaticLayout blok = blok(tekst, breed, maat, regels);
+        float rand = maat * .6f, vol = blokBreed(blok), onder = y + blok.getHeight() + rand;
+        kaart(c, new RectF(x, y, x + vol + rand * 2, onder), 6, kaart, Papier.rand, 1);
+        c.save();
+        c.translate(x + rand, y + rand / 2);
+        blok.draw(c);
+        c.restore();
+        return onder;
+    }
+    /** Width and height of such a card, before it is drawn. */
+    static PointF briefjeMaat(String tekst, float breed, float maat, int regels) {
+        android.text.StaticLayout blok = blok(tekst, breed, maat, regels);
+        return new PointF(blokBreed(blok) + maat * 1.2f, blok.getHeight() + maat * .6f);
+    }
+    private static float blokBreed(android.text.StaticLayout blok) {
+        float vol = 0;
+        for (int i = 0; i < blok.getLineCount(); i++) vol = Math.max(vol, blok.getLineWidth(i));
+        return vol;
+    }
+    private static android.text.StaticLayout blok(String tekst, float breed, float maat, int regels) {
         String id = tekst + "|" + (int) breed + "|" + (int) (maat * 10) + "|" + regels + "|" + inkt;
         android.text.StaticLayout blok = briefjes.get(id);
         float rand = maat * .6f;
@@ -658,15 +678,7 @@ final class Papier {
                            .setEllipsize(android.text.TextUtils.TruncateAt.END).build();
             briefjes.put(id, blok);
         }
-        float vol = 0;
-        for (int i = 0; i < blok.getLineCount(); i++) vol = Math.max(vol, blok.getLineWidth(i));
-        float onder = y + blok.getHeight() + rand;
-        kaart(c, new RectF(x, y, x + vol + rand * 2, onder), 6, kaart, Papier.rand, 1);
-        c.save();
-        c.translate(x + rand, y + rand / 2);
-        blok.draw(c);
-        c.restore();
-        return onder;
+        return blok;
     }
     /** How high titel() will be, before it is drawn. */
     static float titelHoogte(Canvas c, String tekst, float breed, float hoog, float groot, float klein, int regels) {

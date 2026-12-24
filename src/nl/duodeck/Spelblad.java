@@ -106,11 +106,14 @@ final class Spelblad {
             case "Inloggen & Download":
             case "In wachtrij zetten":
                 s.soort = RUST;
+                // the heading of the button already says so
+                s.regel = s.regel.replaceFirst("\\s*·\\s*in wachtrij zetten$", "");
                 break;
             case "Platform verborgen":
             case "Alleen info":
                 s.prent = "Alleen info".equals(knop) ? "info" : "lock";
-                s.regel = netjes(st.message());
+                s.regel = st.missed.size() > 2 && st.message().startsWith("Niet bereikbaar")
+                        ? "Niet bereikbaar  ·  " + st.missed.size() + " bronnen" : netjes(st.message());
                 s.maat = "";
                 if (st.platformBlocked()) {
                     s.fout = m.platformReason(st.base.system);
@@ -121,7 +124,7 @@ final class Spelblad {
                 boolean bezig = knop.endsWith("…");
                 s.soort = bezig ? DICHT : KIES;
                 s.prent = bezig || knop.startsWith("Zoek") ? "search" : knop.startsWith("Lijst") ? "refresh" : "list";
-                s.regel = netjes(st.message());
+                s.regel = knop.startsWith("Zoek op") ? "Kijkt of je dit spel daar kunt downloaden." : netjes(st.message());
                 s.maat = "";
         }
         return s;
@@ -436,7 +439,7 @@ final class Spelblad {
             y += groot / 2 + 9 * d;
             List<String> deel = new ArrayList<>();
             if (onbekend)
-                deel.add(fase.length > 1 ? fase[1] + "…" : "Even geduld…");
+                deel.add(fase.length < 2 ? "Even geduld…" : fase[1].matches(".*[%….]") ? fase[1] : fase[1] + "…");
             else {
                 if (!past && !s.fase.startsWith("Downl"))
                     deel.add(s.fase);
@@ -1030,9 +1033,7 @@ final class Spelblad {
         }
         /** With the number, once it is known. */
         private String naam() {
-            Catalog.Game g = m.currentGame;
-            BlueRoms.Details d = g == null || g.blue == null ? null : g.blue.details;
-            int n = d == null || d.screenshots.isEmpty() ? 0 : d.screenshots.size() + (d.covers.isEmpty() ? 0 : 1);
+            int n = MediaLightbox.aantal(m.currentGame);
             return n > 1 ? "Foto's · " + n : "Foto's";
         }
     }

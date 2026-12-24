@@ -57,9 +57,8 @@ final class MediaLightbox {
         new MediaLightbox(m, list, startIdx, title == null ? "" : title, fallback);
     }
 
-    static boolean openForGame(Main m, Catalog.Game g) {
-        if (m == null || g == null)
-            return false;
+    /** Every picture of a game, in the order in which they lie on the table. */
+    private static List<String> beelden(Catalog.Game g) {
         List<String> gallery = new ArrayList<>();
         if (g.blue != null && g.blue.details != null && !g.blue.details.screenshots.isEmpty())
             gallery.addAll(g.blue.details.screenshots);
@@ -72,9 +71,21 @@ final class MediaLightbox {
             gallery.remove(g.picture);
             gallery.add(0, g.picture);
         }
-        Bitmap direct = Media.get(g);
-        if (gallery.isEmpty() && direct == null)
+        return gallery;
+    }
+    /** How many pictures there are; a cover alone does not count as an album. */
+    static int aantal(Catalog.Game g) {
+        return g == null || g.blue == null || g.blue.details == null || g.blue.details.screenshots.isEmpty() ? 0 : beelden(g).size();
+    }
+    static boolean openForGame(Main m, Catalog.Game g) {
+        if (m == null || g == null)
             return false;
+        List<String> gallery = beelden(g);
+        Bitmap direct = Media.get(g);
+        if (gallery.isEmpty() && direct == null) {
+            m.toast("Geen afbeeldingen beschikbaar voor dit spel.");
+            return false;
+        }
         Bitmap fb = gallery.isEmpty() || (g.picture != null && g.picture.equals(gallery.get(0))) ? direct : null;
         m.playSfx(SoundEngine.OPEN);
         open(m, gallery, 0, displayTitle(g), fb);
@@ -178,6 +189,7 @@ final class MediaLightbox {
             if (active == this)
                 active = null;
             tafel.wis();
+            Remote.fotos(m);
         });
 
         active = this;
@@ -305,16 +317,22 @@ final class MediaLightbox {
     /** Nothing to enlarge while there is no picture. */
     private void toonActie() {
         actie.setVisibility(tafel.zicht(index) == null && !voorkant(index) ? View.INVISIBLE : View.VISIBLE);
+        Remote.fotos(m);
+    }
+    /** What A does now; null while there is nothing to do. */
+    String actieTekst() {
+        return actie.getVisibility() == View.VISIBLE ? actie.getContentDescription().toString() : null;
     }
 
     /** A or the button at the side: enlarge the photo, or stand the cover up as a box; again to undo. */
-    private void doeActie() {
+    void doeActie() {
         if (actie.getVisibility() != View.VISIBLE)
             return;
         m.playSfx(SoundEngine.SELECT);
         if (voorkant(index)) {
             tafel.zetDoos(!tafel.doosje);
             actie.zet(tafel.doosje ? "Plat" : "3D-doosje", tafel.doosje ? "photo" : "box");
+            Remote.fotos(m);
         } else
             tafel.vergroot(tafel.zoomDoel > 1.01f ? 1 : GROOT, tafel.getWidth() / 2f, tafel.getHeight() / 2f, true);
     }
@@ -323,6 +341,7 @@ final class MediaLightbox {
             actie.zet(tafel.zoomDoel > 1.01f ? "Passend" : "Groter", "search");
         else
             actie.zet("3D-doosje", "box");
+        Remote.fotos(m);
     }
 
     boolean handleKey(KeyEvent e) {
@@ -670,8 +689,27 @@ final class MediaLightbox {
             float br = k.width() / density, ho = k.height() / density;
             if (br > 40)
                 Papier.titel(c, title, k.left / density, k.top / density + (album.zij ? 0 : 4), br, album.zij ? ho : 40,
-                        album.zij ? 24 : 22, 14, album.zij ? 6 : 2, 1);
+                        album.zij ? smal(br) : 22, 14, album.zij ? 9 : 2, 1);
             c.restore();
+        }
+        private float maat, voor;
+        /** Beside a photo there is little width: the largest letters that need the fewest strips. */
+        private float smal(float br) {
+            if (voor == br)
+                return maat;
+            voor = br;
+            int minst = 99;
+            android.text.TextPaint t = new android.text.TextPaint(1);
+            t.setTypeface(display);
+            for (float m = 24; m >= 16; m--) {
+                t.setTextSize(m);
+                int n = android.text.StaticLayout.Builder.obtain(title, 0, title.length(), t, Math.max(1, (int) (br - 9 - m * .62f))).build().getLineCount();
+                if (n < minst) {
+                    minst = n;
+                    maat = m;
+                }
+            }
+            return maat;
         }
         /** Edge of a photo further down the pile. */
         private void stapel(Canvas c, float graden) {
@@ -997,11 +1035,17 @@ final class MediaLightbox {
             if (hoofd && hot)
                 Papier.kniplijn(c, new RectF(in.left + 3, in.top + 3, in.right - 3, in.bottom - 3), Papier.opAccent, 0);
             float inhoud = Math.min(w - 8, breed() - 14), x = (w - inhoud) / 2, cy = in.centerY();
+            // a narrow button writes a little smaller before it leaves letters out
+            android.text.TextPaint t = new android.text.TextPaint(1);
+            t.setTypeface(bold);
+            float maat = 17;
+            t.setTextSize(maat);
+            while (maat > 13 && t.measureText(tekst) > w - x - 33) t.setTextSize(maat -= .5f);
             if (toets != null)
                 Papier.toets(c, toets, x + 11, cy, 21, !hot && !hoofd || hoofd);
             else
                 icon(c, prent, x + 11, cy, 20, kleur);
-            text(c, tekst, x + 29, cy, 17, w - x - 32, kleur, bold, false);
+            text(c, tekst, x + 29, cy, maat, w - x - 32, kleur, bold, false);
         }
     }
 }

@@ -204,7 +204,7 @@ final class Showcase {
         float h = 23, cy = 25, heel = Papier.etiketBreed("info", kort, h), w = Math.min(ruimte, heel), left = right - w;
         if (heel > ruimte && !m.notice.isEmpty()) {
             // too long for one line: a note of a few lines beside the title
-            float onder = Papier.briefje(c, kort, naastTitel, cy - h / 2, right - naastTitel, 14, 3);
+            float onder = Papier.briefje(c, kort, naastTitel, cy - h / 2, right - naastTitel, 14, 6);
             if (hits != null)
                 hits.topStatus.set(naastTitel - 4, 0, right + 4, onder + 4);
             return;
@@ -373,7 +373,7 @@ final class Showcase {
         }
         List<String> shots = bd == null ? Collections.<String>emptyList() : bd.screenshots;
         if (detail) {
-            int n = shots.isEmpty() ? 1 : shots.size() + (bd.covers.isEmpty() ? 0 : 1);
+            int n = MediaLightbox.aantal(g);
             String s = n > 1 ? "Foto's · " + n : "Foto's";
             boolean toets = m.controls.pad;
             float b = Papier.etiketBreed("photo", s, 20), extra = toets ? 22 : 0;
