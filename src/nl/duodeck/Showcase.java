@@ -278,22 +278,21 @@ final class Showcase {
         }
         float in = Motion.enabled() ? Math.min(1, stage.leeftijd() / 260f) : 1;
         // the heart sits in the corner of the page: state and button in one
-        Game base = m.store != null && m.store.visible() && m.store.base != null ? m.store.base : g;
+        Game base = host instanceof Summary ? ((Summary) host).hart() : g;
         boolean hart = m.stars.contains(base.key());
         RectF hoek = new RectF(v.right - px * 3 - 28, y - 2, v.right - px * 3, y + 24);
-        Papier.kaart(c, hoek, 7, hart ? Papier.accent : Papier.kaart, Papier.rand, 1);
-        icon(c, hart ? "liked" : "heart", hoek.centerX(), hoek.centerY(), 16, hart ? Papier.opAccent : Papier.inkt);
-        if (hits != null)
+        // beside the work page the row with its button already is the heart
+        boolean rij = detail && m.controls.pad;
+        if (!rij) {
+            Papier.kaart(c, hoek, 7, hart ? Papier.accent : Papier.kaart, Papier.rand, 1);
+            Spelblad.beeld(c, hart ? "liked" : "heart", hoek.centerX(), hoek.centerY(), 16, hart ? Papier.opAccent : Papier.inkt, Papier.kaart);
+        }
+        if (hits != null && !rij)
             hits.fav.set(hoek.left - 14, v.top, v.right, hoek.bottom + 14);
         float vrij = hoek.left - 6 - x;
         Papier.etiket(c, "sys:" + g.system, console(g.system), x, y + h / 2, h, Papier.kaart, Papier.inkt, breed ? Math.min(vrij, breedte) : vrij);
         y = Papier.titel(c, displayTitle(g), x, y + h + 7, breedte, v.height() * (breed ? .40f : .22f), breed ? 27 : 26, breed ? 16 : 17,
                     breed ? 4 : 3, in) + 9;
-        String issue = detail ? m.store.issue : "";
-        if (!issue.isEmpty()) {
-            Papier.etiket(c, "info", issue, x, y + 10, 20, Papier.GOUD, 0xff10142a, breedte);
-            y += 25;
-        }
         BlueRoms.Details bd = g.blue == null ? null : g.blue.details;
         float fx = x, fh = 19, onder = breed ? v.bottom - 34 : v.top + v.height() * .385f;
         for (String f : feiten(m, g, detail)) {
@@ -321,12 +320,14 @@ final class Showcase {
             String s = n > 1 ? "Foto's · " + n : "Foto's";
             boolean toets = m.controls.pad;
             float b = Papier.etiketBreed("photo", s, 20), extra = toets ? 22 : 0;
-            float l = Math.max(x, Math.min(v.right - px * 3 - b - extra, box.right - b * .6f)), ly = box.top + (breed ? 4 : 16);
+            float l = Math.max(x, Math.min(v.right - px * 3 - b - extra, box.right - b * .6f)), ly = breed ? box.top + 4 : Math.max(box.top + 16, fx > x ? y + fh + 13 : 0);
             Papier.etiket(c, "photo", s, l, ly, 20, Papier.kaart, Papier.inkt, b);
             if (toets)
                 Papier.toets(c, m.controls.mediaLabel(), l + b + 11, ly, 17, true);
         }
-        drawState(c, m, g, detail, Math.min(v.left + v.width() * bx, v.right - 100), v.bottom - 16, hits);
+        // progress, folder and warnings stand on the work page beside it
+        if (!detail)
+            drawState(c, m, g, false, Math.min(v.left + v.width() * bx, v.right - 100), v.bottom - 16, hits);
         if (Media.alpha(g) < 255 || in < 1)
             host.postInvalidateOnAnimation();
         c.restore();

@@ -160,13 +160,18 @@ final class Spelblad {
     }
 
     static final class Baan extends View {
-        private static final String[] DING = {"gum", "slijper", "inktpot", "boeken"};
-        private static final float[] PLEK = {.13f, .37f, .62f, .87f};
+        private static final String[][] SPUL = {{}, {"slijper"}, {"gum", "boeken"}, {"gum", "inktpot", "boeken"}, {"gum", "slijper", "inktpot", "boeken"}};
+        private static final float[][] VAST = {{}, {.5f}, {.24f, .78f}, {.15f, .5f, .85f}, {.13f, .37f, .62f, .87f}};
+        /** The things on the ruler; a short ruler holds fewer. */
+        private String[] ding = SPUL[4];
+        private float[] waarDing = VAST[4];
         private static final Map<String, float[]> vorm = new HashMap<>();
         final Main m;
         final float d;
         /** Shows how to turn the box; keep = room at the upper left for a button of the page. */
         boolean hint;
+        /** Little room: only how far and how long; the amounts stand in the button. */
+        boolean kort;
         float vrij, laag;
         /** Asked after the box has turned, so the page with the box draws again. */
         Runnable mee = () -> {};
@@ -232,12 +237,12 @@ final class Spelblad {
         }
         private float begin, eind, maat, dm;
         private float plek(int i) {
-            return begin + maat * .9f + (eind - begin - maat * 1.8f) * PLEK[i];
+            return begin + maat * .9f + (eind - begin - maat * 1.8f) * waarDing[i];
         }
         /** Where Krabbel can stand still: on the ruler or on top of a thing, never half in the air. */
         private float rust(float x) {
-            for (int i = 0; i < DING.length; i++) {
-                float[] v = vorm(DING[i]);
+            for (int i = 0; i < ding.length; i++) {
+                float[] v = vorm(ding[i]);
                 float p = plek(i), half = (v[2] - v[0]) * dm / 2, a = maat * .62f, ver = Math.abs(x - p);
                 if (ver > half * .7f && ver < half + a)
                     return ver < half + a * .5f ? p + Math.signum(x - p) * half * .5f : p + Math.signum(x - p) * (half + a);
@@ -245,8 +250,8 @@ final class Spelblad {
             return x;
         }
         private float hoogte(float x) {
-            for (int i = 0; i < DING.length; i++) {
-                float[] v = vorm(DING[i]);
+            for (int i = 0; i < ding.length; i++) {
+                float[] v = vorm(ding[i]);
                 float half = (v[2] - v[0]) * dm / 2, a = maat * .62f, ver = Math.abs(x - plek(i)), top = (v[3] - v[1]) * dm;
                 if (ver <= half * .7f)
                     return top;
@@ -270,7 +275,11 @@ final class Spelblad {
             float van0 = vrij > 0 && ly - maat * 1.3f < laag ? vrij : 0;
             begin = van0 + maat * 1.15f;
             eind = w - maat * 1.25f;
-            lucht(c, w, ly, px, !loopt ? 0 : waar < .5f ? 1 : -1);
+            float strook = (eind - begin - maat * 1.8f) / dm;
+            int past = strook < 0 ? 0 : strook < 2.5f ? 1 : strook < 3.9f ? 2 : strook < 5.6f ? 3 : 4;
+            ding = SPUL[past];
+            waarDing = VAST[past];
+            lucht(c, w, ly, px, !loopt ? 0 : rechts(w, begin + (eind - begin) * Math.max(0, waar)) ? 1 : -1);
 
             // the ruler, coloured as far as the download has come
             float r = w - px * 3, deel = s.soort == KLAAR ? 1 : Math.max(0, s.deel);
@@ -296,9 +305,9 @@ final class Spelblad {
             // flags and the things in the way
             Papier.prent(c, "start", van0 + maat * .36f, ly - vak * .75f, vak * 1.5f);
             Papier.prent(c, "vlag", w - maat * .40f, ly - vak * .75f, vak * 1.5f);
-            for (int i = 0; i < DING.length; i++) {
-                float[] v = vorm(DING[i]);
-                Papier.prent(c, DING[i], plek(i) + ((v[0] + v[2]) / 2 - .5f) * -dm, ly - dm / 2 + (1 - v[3]) * dm, dm);
+            for (int i = 0; i < ding.length; i++) {
+                float[] v = vorm(ding[i]);
+                Papier.prent(c, ding[i], plek(i) + ((v[0] + v[2]) / 2 - .5f) * -dm, ly - dm / 2 + (1 - v[3]) * dm, dm);
             }
 
             // Krabbel
@@ -369,11 +378,12 @@ final class Spelblad {
                 return;
             float vak = 16 * px;
             int kaart = Papier.kaart, lijn = Papier.zacht;
-            if (kant >= 0 && vrij == 0)
+            if (kant >= 0 && vrij == 0 && (w > 460 * d || kant > 0))
                 Papier.prent(c, "wolk", w * .13f, ly * .25f, vak * 1.5f, lijn, kaart, kaart);
             if (kant <= 0)
                 Papier.prent(c, "wolk", w * .90f, ly * .30f, vak, lijn, kaart, kaart);
-            Papier.prent(c, "wolk", w * .45f, ly * .56f, vak, lijn, kaart, kaart);
+            if (!kort)
+                Papier.prent(c, "wolk", w * .45f, ly * .56f, vak, lijn, kaart, kaart);
             for (float[] p : new float[][] {{.05f, .42f}, {.24f, .47f}, {.55f, .42f}, {.70f, .53f}, {.80f, .22f}, {.965f, .52f}}) {
                 if (kant != 0 && p[0] < .5f == kant < 0)
                     continue;
@@ -395,10 +405,13 @@ final class Spelblad {
                 c.drawRect(sx, sy, sx + px * (1 + i % 2), sy + px, fill(kleur[i % 4]));
             }
         }
+        private boolean rechts(float w, float kx) {
+            return w - 6 * d - kx > kx - vrij;
+        }
         /** Progress in words, on the side where Krabbel is not. */
         private void cijfers(Canvas c, float w, float ly, float kx) {
-            boolean rechts = kx < w * .5f;
-            float l = rechts ? Math.max(w * .46f, kx + maat * .8f) : vrij > 0 ? vrij : 4 * d, max = (rechts ? w - 6 * d : kx - maat * .8f) - l;
+            boolean rechts = rechts(w, kx);
+            float l = rechts ? Math.max(vrij > 0 ? vrij : w * .46f, kx + maat * .8f) : vrij > 0 ? vrij : 4 * d, max = (rechts ? w - 6 * d : kx - maat * .8f) - l;
             boolean onbekend = s.deel < 0;
             float hoog = Math.min(ly - 6 * d, 74 * d), groot = Math.min(36, hoog / d * .50f) * d, y = 5 * d + groot / 2;
             float x = l;
@@ -408,12 +421,26 @@ final class Spelblad {
                 text(c, p, x, y, groot, b + 4, Papier.inkt, display, false);
                 x += b + 9 * d;
             }
-            text(c, s.fase, x, y + (onbekend ? 0 : groot * .06f), (onbekend ? 22 : 18) * d, max - (x - l), Papier.accentTekst, black, false);
+            boolean past = breed(s.fase, (onbekend ? 22 : 18) * d, black) <= max - (x - l) + 2;
+            if (past || onbekend)
+                text(c, s.fase, x, y + (onbekend ? 0 : groot * .06f), (onbekend ? 22 : 18) * d, max - (x - l), Papier.accentTekst, black, false);
             float rij = 18 * d;
             y += groot / 2 + 9 * d;
-            String een = s.cijfers, twee = s.rest;
+            String een = kort ? "" : s.cijfers, twee = past || s.fase.startsWith("Downl") ? s.rest : s.fase;
             if (!twee.isEmpty() && breed(een + "  ·  " + twee, 15.5f * d, bold) <= max) {
                 een = een.isEmpty() ? twee : een + "  ·  " + twee;
+                twee = "";
+            }
+            // what does not fit moves to the next line, or goes
+            int knip = een.lastIndexOf("  ·  ");
+            if (knip > 0 && !twee.isEmpty() && breed(een, 15.5f * d, bold) > max) {
+                String deel = een.substring(knip + 5) + "  ·  " + twee;
+                een = een.substring(0, knip);
+                if (breed(deel, 15.5f * d, bold) <= max)
+                    twee = deel;
+            }
+            if (een.isEmpty()) {
+                een = twee;
                 twee = "";
             }
             if (onbekend)
@@ -500,6 +527,12 @@ final class Spelblad {
         }
     }
 
+    /** Leaves out the last parts of a line rather than breaking off in the middle of one. */
+    static String inkorten(String s, float maat, float max) {
+        for (int i = s.lastIndexOf(" · "); i > 0 && breed(s, maat, bold) > max; i = s.lastIndexOf(" · "))
+            s = s.substring(0, i).trim();
+        return s;
+    }
     /** A picture that keeps an open heart open, also on dark paper. */
     static void beeld(Canvas c, String prent, float x, float y, float maat, int inkt, int bodem) {
         if ("heart".equals(prent))
@@ -616,7 +649,7 @@ final class Spelblad {
             float som = groot + (twee ? klein + 3 * d : 0), y = cy - som / 2 + groot / 2;
             text(c, titel, x, y, groot, r - x, inkt, black, false);
             if (twee)
-                text(c, regel, x, cy + som / 2 - klein / 2, klein, r - x, inkt2, bold, false);
+                text(c, inkorten(regel, klein, r - x), x, cy + som / 2 - klein / 2, klein, r - x, inkt2, bold, false);
             if (leef && (druk != doel || geduwdVak == vak && nu - geduwd < 160))
                 postInvalidateOnAnimation();
         }

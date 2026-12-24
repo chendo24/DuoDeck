@@ -104,6 +104,7 @@ final class SoloPage extends ViewGroup {
         list.setDivider(null);
         list.setClipToPadding(false);
         list.setVerticalFadingEdgeEnabled(false);
+        list.setVerticalScrollBarEnabled(false);
         list.setSoundEffectsEnabled(false);
         list.setOverScrollMode(OVER_SCROLL_NEVER);
         detail = game ? new StoreDetail(owner) : null;
@@ -213,6 +214,8 @@ final class SoloPage extends ViewGroup {
                 }
                 if (game)
                     return;
+                if (phone)
+                    SoloPage.this.invalidate();
                 boolean partial = view.getChildAt(count - 1).getBottom() > view.getHeight();
                 boolean further = start + count < total || partial;
                 boolean moved = start > 0 || view.getChildAt(0).getTop() < 0;
@@ -439,6 +442,7 @@ final class SoloPage extends ViewGroup {
             int baanH = Math.max(ui.dp(112), Math.min(ui.dp(196), Math.round(h * .335f))), t = ui.dp(small ? 7 : 12);
             baan.vrij = terug + ui.dp(12);
             baan.laag = t + knopH;
+            baan.kort = small;
             vast(baan, l + marge, oy, b - marge * 2, baanH);
             vast(back, l + marge, oy + t, terug, knopH);
             int y = baanH + ui.dp(8), bh = briefjes.hoog();
@@ -515,6 +519,23 @@ final class SoloPage extends ViewGroup {
         Papier.vel(c, 0, 0, getWidth(), getHeight());
         if (vouw > 0)
             c.drawRect(x, 0, x + px, getHeight(), fill(Papier.schaduw));
+        else if (!game)
+            leegte(c, px);
+    }
+    /** A short list on a phone leaves room: Krabbel keeps it company on his ruler. */
+    private void leegte(Canvas c, float px) {
+        int n = list.getChildCount();
+        float vak = 16 * px, ly = Math.round((balk - ui.dp(30)) / px) * px;
+        if (n == 0 || list.getFirstVisiblePosition() > 0 || list.getLastVisiblePosition() < list.getCount() - 1
+                || list.getTop() + list.getChildAt(n - 1).getBottom() > ly - vak * 2 - ui.dp(26))
+            return;
+        float l = getPaddingLeft() + marge, r = getWidth() - getPaddingRight() - marge;
+        Papier.liniaal(c, l, ly, r - px, px * 5);
+        Papier.krabbel(c, "idle", l + vak * 1.6f, ly, vak * 2, false);
+        String prent = Zijblad.prent(Zijblad.titel(m.currentTitle)[0]);
+        float maat = prent.startsWith("sys:") ? vak * 1.4f : vak * 2, voet = maat * (prent.startsWith("sys:") ? .5f : .44f);
+        icon(c, prent, r - vak * 1.6f, ly - voet, maat, Papier.inkt);
+        Papier.prent(c, "boeken", r - vak * 4f, ly - vak * .47f, vak);
     }
     @Override
     protected void dispatchDraw(Canvas c) {
@@ -579,6 +600,8 @@ final class SoloPage extends ViewGroup {
             }
             Spelblad.Knop knop = recycled instanceof Spelblad.Knop ? (Spelblad.Knop) recycled : new Spelblad.Knop(m, 0);
             knop.setLayoutParams(new AbsListView.LayoutParams(-1, ui.dp(small ? 64 : 82)));
+            if (small && s.loopt() && !s.cijfers.isEmpty())
+                s.regel = s.cijfers;
             knop.hoofd(s, false, m.controls.pad, false);
             knop.toets = m.controls.pad && enabled ? "A" : "";
             knop.setAlpha(enabled ? 1 : .6f);
@@ -593,6 +616,9 @@ final class SoloPage extends ViewGroup {
             row.setAlpha(enabled ? 1f : .52f);
             if (DisplayChoice.bind(m, dialog, i, row, false)) {
                 row.setBackground(rowSelector());
+                ViewGroup.LayoutParams vak = row.getChildCount() < 2 ? null : row.getChildAt(1).getLayoutParams();
+                if (vak != null && vak.width > 0 && small)
+                    vak.width = Math.min(vak.width, ui.dp(184));
                 View namen = row.getChildAt(0);
                 if (namen instanceof ViewGroup)
                     for (int k = 0; k < ((ViewGroup) namen).getChildCount(); k++)
@@ -652,7 +678,7 @@ final class SoloPage extends ViewGroup {
         h.root.setPadding(px, py, px, py);
         h.root.setAlpha(enabled ? 1f : .52f);
 
-        String glyphKind = Sheets.symbol(action);
+        String glyphKind = Zijblad.symbool(action);
         if ("grid".equals(glyphKind) && parts.length > 1) {
             String subKind = Sheets.symbol(parts[1]);
             if (!"grid".equals(subKind))

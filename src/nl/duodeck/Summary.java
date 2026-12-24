@@ -32,9 +32,13 @@ final class Summary extends View {
     }
     /** Beside a list of files this follows the chosen row. */
     Game game() {
-        if (!detail && m.versions != null && m.option >= 0 && m.option < m.versions.size())
+        if (!detail && m.currentGame != null && m.versions != null && m.option >= 0 && m.option < m.versions.size())
             return m.versions.get(m.option);
-        return m.currentGame;
+        return m.currentGame != null || m.store == null ? m.currentGame : m.store.edition;
+    }
+    /** The heart belongs to the game, not to one file of it. */
+    Game hart() {
+        return m.store != null && m.store.base != null ? m.store.base : game();
     }
     void update() {
         Game g = game();
@@ -117,9 +121,12 @@ final class Summary extends View {
         if (g == null || System.nanoTime() - tik < 250_000_000L)
             return true;
         tik = System.nanoTime();
-        // beside a list only the box answers; everything else belongs to the page of the game
-        if (detail || hits.cover.contains(x, y))
+        if (!detail && hits.fav.contains(x, y))
+            m.favorite(hart());
+        else if (detail || hits.cover.contains(x, y))
+            // beside a list the box and the heart answer; everything else belongs to the page of the game
             Showcase.handleTap(m, hits, g, x, y);
+        invalidate();
         return true;
     }
 }

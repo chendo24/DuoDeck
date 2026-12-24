@@ -67,7 +67,7 @@ final class Zijblad extends View {
         float ly = h - (laag ? 30 : 44) * d, vak = 16 * px, k = laag ? vak * 1.5f : vak * 2;
         Papier.liniaal(c, l, ly, r - px * 2, px * 5);
         String prent = uitleg[0];
-        float groot = Math.round(Math.min(b * .42f, (laag ? 64 : 112) * d) / vak * 2) / 2f * vak;
+        float groot = Math.round(Math.min(b * .48f, (laag ? 64 : 150) * d) / vak * 2) / 2f * vak;
         float px0 = r - groot / 2 - 8 * d;
         RectF kaart = new RectF(px0 - groot * .62f, ly - groot * 1.16f, px0 + groot * .62f, ly);
         if (kaart.right > r)
@@ -128,7 +128,7 @@ final class Zijblad extends View {
     static String[] uitleg(Main m, String titel, int n, String regel) {
         String actie = regel.split("\n", 2)[0].replace("＋   ", "").replace("★   ", "").replace("☆   ", "").trim();
         String hoofd = actie.split("   ·   ", 2)[0].trim(), kop = titel(titel)[0];
-        String prent = actie.isEmpty() ? prent(kop) : Sheets.symbol(actie), t = "";
+        String prent = actie.isEmpty() ? prent(kop) : symbool(actie), t = "";
         if ("grid".equals(prent))
             prent = prent(kop);
         String code = Systems.canonical(kop);
@@ -219,21 +219,34 @@ final class Zijblad extends View {
             t = m.hasActiveDownload() ? "Kies een regel om te pauzeren, te stoppen of iets voor te laten gaan." : "Hier zie je wat er loopt, wacht en klaar is.";
         else if (kop.equals("Bibliotheek"))
             t = "Alles wat al in je ROM-map staat.";
+        else if (kop.equals("Inktkleur"))
+            t = "Kleur van de knoppen, de rug van het schrift en Krabbel.";
         else if (kop.equals("Ga naar letter"))
             t = "Spring meteen naar de spellen met deze letter.";
         else if (kop.equals("Tweede scherm kiezen"))
             t = "Op dit scherm komt de uitklappagina van je spel.";
-        else if (m.modeDialog != null && m.modeDialog == m.current)
+        else if (m.modeDialog != null && m.modeDialog == m.current) {
+            prent = n == 0 ? "screen" : n == 1 ? m.listView() ? "list" : "grid" : prent;
             t = n == 0 ? "Eén scherm toont alles naast elkaar. Duo gebruikt je tweede scherm erbij." : n == 1 ? "Raster toont grote hoezen. Rij toont een lijst met meer gegevens."
                     : "Kies schermen, weergave, thema en knoppen.";
-        else if (code != null) {
+        } else if (code != null) {
             prent = "sys:" + code;
             t = actie.startsWith("Eigen ROM-map") ? "Een eigen map gaat voor op de hoofdmap."
-                    : actie.startsWith("Eigen map los") ? "Opgeslagen spellen blijven op hun plek." : Systems.policy(m.prefs, code);
-        }
+                    : actie.startsWith("Eigen map los") ? "Opgeslagen spellen blijven op hun plek."
+                    : actie.startsWith("Platform uitschakelen") ? "Je spellen blijven gewoon op het toestel staan."
+                    : actie.startsWith("ZIP") ? "Uitpakken laat alleen de spelbestanden over." : "Regel hier de map en de ZIP van dit systeem.";
+        } else if (kop.equals("Bladeren"))
+            t = "Kies wat er op de plank staat.";
         if (t.isEmpty() && !hoofd.isEmpty() && n >= 0 && regel.contains("\n"))
             t = "";
         return new String[] {prent, t};
+    }
+    /** Picture for a row; a few rows deserve a clearer one than their words suggest. */
+    static String symbool(String actie) {
+        return actie.startsWith("Volledige spelgegevens") || actie.startsWith("Formaten en mapinfo") ? "info"
+                : actie.startsWith("Meer spellen laden") ? "refresh" : actie.startsWith("Blader per systeem") ? "pad"
+                : actie.equals("Bronnen") ? "link" : actie.startsWith("Bronnen verversen") || actie.startsWith("Updates") ? "refresh"
+                : actie.startsWith("Versies") ? "list" : Sheets.symbol(actie);
     }
     /** The picture that belongs to a page as a whole. */
     static String prent(String kop) {
