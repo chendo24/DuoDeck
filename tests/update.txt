@@ -35,9 +35,10 @@ DuoShop (pakket nl.duodeck) release-installaties op Android 16 AVD
 0.9.0.1 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 0.9.0.2 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 0.9.0.3 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+0.9.0.4 Signer #1 certificate SHA-256 digest: a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
 
-Definitieve build 0.9.0.3:
-SHA-256 van dist/DuoShop.apk  c16780d594e757046d6645dab2af3633cdb4af7c7232abc172b503d888372c2c
-Android 16 via adb install -r  versionName 0.9.0.3  versionCode 40  (35.850.359 bytes / 34,19 MB)
+Definitieve build 0.9.0.4:
+SHA-256 van dist/DuoShop.apk  aed1e8207291e5b54c0331ba1d0d76907568e7acc85a2a1f11e3eb1815c41be5
+Android 16 via adb install -r  versionName 0.9.0.4  versionCode 41  (35.850.359 bytes / 34,19 MB)
 Uitlijning 16 KiB (zipalign -c -P 16 4), javac -Xlint:all,-serial,-deprecation,-options -Werror op de app (0 waarschuwingen), native C++ 7-Zip .so (arm64-v8a & x86_64, ZIP_STORED), voorwaartse ZIP-paden (0 backslashes) en APK Signature Scheme v3 gecontroleerd.
-Suites op 0.9.0.3: Deck36 dual OK 1294 tests, Deck36 single OK 1126 tests, DuoSolo26 romsources+live OK 72 tests (zonder Edge Emulation, certificaat van de site verlopen), DuoSolo26 phone OK 30 tests, DuoSolo26 losse onderdelen OK 871 tests, 7 x 1500 willekeurige tikken met monkey (0 crashes van DuoShop).
+Suites op 0.9.0.4: Deck36 dual OK 1296 tests, Deck36 single OK 1128 tests, DuoSolo26 romsources+live OK 72 tests (zonder Edge Emulation, certificaat van de site verlopen), DuoSolo26 phone OK 30 tests, DuoSolo26 losse onderdelen OK 873 tests, 3 x 1500 willekeurige tikken met monkey (0 crashes van DuoShop).

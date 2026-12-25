@@ -1,6 +1,6 @@
-# DuoShop 0.9.0.3 voor Android en de Retroid Pocket Duo
+# DuoShop 0.9.0.4 voor Android en de Retroid Pocket Duo
 
-[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v0.9.0.3/DuoShop.apk) · [Release en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.0.3) · [Duo Rij-weergave](screenshots/onder-rij.png) · [Duo spel boven](screenshots/duo-spel-boven.png) · [Duo Store Command Deck](screenshots/duo-spel-onder.png) · [Telefoon](screenshots/telefoon.png) · [Spelpagina telefoon](screenshots/telefoon-spel.png) · [Eén scherm](screenshots/enkel.png) · [OLED-donker](screenshots/enkel-donker.png) · [Duo donker](screenshots/duo-donker.png)
+[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v0.9.0.4/DuoShop.apk) · [Release en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.0.4) · [Duo Rij-weergave](screenshots/onder-rij.png) · [Duo spel boven](screenshots/duo-spel-boven.png) · [Duo Store Command Deck](screenshots/duo-spel-onder.png) · [Telefoon](screenshots/telefoon.png) · [Spelpagina telefoon](screenshots/telefoon-spel.png) · [Eén scherm](screenshots/enkel.png) · [OLED-donker](screenshots/enkel-donker.png) · [Duo donker](screenshots/duo-donker.png)
 
 ![DuoShop op twee Android-schermen](screenshots/duo.png)
 
@@ -8,7 +8,13 @@
 
 <sub>De schermafbeeldingen hierboven zijn getekend door de app zelf in een testomgeving, niet gefotografeerd op een toestel.</sub>
 
-## Wat is er nieuw in 0.9.0.3?
+## Wat is er nieuw in 0.9.0.4?
+
+- **Dop is nu ook het logo in de app**: in de kop staat hij achter zijn spelcomputer, net als op het app-icoon, in plaats van het rode tasje. Je ziet die kop op een telefoon die je rechtop houdt. Op de Retroid Pocket Duo verandert er niets.
+
+> **Direct bijwerken:** open **Instellingen › Updates › Controleren op updates** om direct naar `0.9.0.4` bij te werken met behoud van al je mappen, favorieten en TorBox-koppeling.
+
+## Wat was er nieuw in 0.9.0.3?
 
 - **Van het spel naar je Bibliotheek**: heb je een spel al, dan staat er op de spelpagina **Staat in Bibliotheek**. Tik erop en de **Bibliotheek** opent precies bij dat spel, uitgeklapt. Je kunt het daar meteen verwijderen of aanpassen, en met `B` ben je weer terug bij het spel.
 - **Nieuwe downloads staan er meteen tussen**: open je de **Bibliotheek**, dan kijkt DuoShop of je nieuwste downloads al in de lijst staan. Zo niet, dan leest hij eerst je ROM-map opnieuw, en je ziet dat hij bezig is.
@@ -96,7 +102,7 @@ De hele app is opnieuw getekend als een schrift uit de DS-tijd, met alles van 0.
 
 ## Van spel naar ROM-map
 
-1. Installeer `dist/DuoShop.apk` (`versionCode 40`, dezelfde persoonlijke ondertekeningssleutel behoudt je mappen, koppelingen en favorieten).
+1. Installeer `dist/DuoShop.apk` (`versionCode 41`, dezelfde persoonlijke ondertekeningssleutel behoudt je mappen, koppelingen en favorieten).
 2. **BlueRoms**, **ROMSFUN**, **Edge Emulation**, **Internet Archive**, **HexRom**, **ConsoleROMs**, **Retrostic** en **PS2 CHD** staan direct klaar als ROM-bronnen; via **Instellingen › Bronnen** schakel je elke bron naar wens **Aan** of **Uit**, kies je je **Regio-voorkeur** en bepaal je of je bij het downloaden zelf een bron wilt kiezen.
 3. Kies je voorkeur onder **Instellingen › Downloadmethode** (standaard **Automatisch** — **Direct Turbo HTTPS** werkt meteen zonder account!, optioneel **Alleen via Wi-Fi**) of koppel optioneel **TorBox** in één scherm onder **Instellingen › TorBox**.
 4. Kies eenmalig je ROM-map. Is de map nog leeg, dan maakt DuoShop met één tik alle benodigde consolemappen automatisch aan en herkent direct welke ROM's je al hebt (beheer je spellen daarna in **Bibliotheek** met opslagoverzicht, multi-disc `.m3u` en veilig verwijderen).

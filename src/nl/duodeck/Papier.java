@@ -501,6 +501,8 @@ final class Papier {
                 case 's': v[i] = 0xffc9d2df; break;
                 case 'g': v[i] = 0xffff9fb0; break;
                 case 'h': v[i] = 0xffe6788c; break;
+                case 'u': v[i] = 0xff2f6fd0; break;
+                case 'y': v[i] = GOUD; break;
                 case 'd': v[i] = a == 0 ? 0 : Scene.mix(a, 0xff10142a, .25f); break;
                 default: v[i] = 0;
             }

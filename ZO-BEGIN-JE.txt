@@ -1,6 +1,6 @@
-DuoShop 0.9.0.3   •   Android en Retroid Pocket Duo
+DuoShop 0.9.0.4   •   Android en Retroid Pocket Duo
 
-Installeer dist/DuoShop.apk over je bestaande versie (versionCode 40 met
+Installeer dist/DuoShop.apk over je bestaande versie (versionCode 41 met
 dezelfde persoonlijke ondertekeningssleutel behoudt al je mappen,
 koppelingen en favorieten). Via Instellingen > Updates > Controleren op
 updates werk je ook direct vanuit de app bij naar de nieuwste versie.
@@ -10,6 +10,10 @@ Pak dist/DuoShop-Windows.zip volledig uit. Start Naar-Retroid.cmd op je pc
 met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
 de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
 Of kopieer dist/DuoShop.apk via USB naar Downloads en open hem.
+
+Nieuw in 0.9.0.4
+- Dop is nu ook het logo in de kop van de app, op een telefoon die je
+  rechtop houdt. Op de Retroid Pocket Duo verandert er niets.
 
 Nieuw in 0.9.0.3
 - Heb je een spel al, dan opent "Staat in Bibliotheek" de Bibliotheek

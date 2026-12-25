@@ -29,9 +29,9 @@ final class Scene {
         panel = Papier.papier;
         tint = Papier.accentTekst;
     }
-    /** The shop's own mark: a paper bag with a pencil line, in the owner's ink. */
+    /** The shop's own mark, the same as the app icon: Dop comes up from behind a handheld, with a cap in the owner's ink. */
     static void shopLogo(Canvas c, float cx, float cy, float size) {
-        Papier.prent(c, "tas", cx, cy, size, Papier.inkt, Papier.accent, 0xffffffff);
+        Papier.prent(c, "logo", cx, cy, size, Papier.inkt, Papier.accent, 0xfffcfdfe);
     }
     static final int[] colors = {0xffd91e2a, 0xff1d6fe2, 0xff0f9d6e, 0xff6c5ce7, 0xffea580c, 0xff009ac7,
             0xffc93384, 0xff2b8a57, 0xff5342b8, 0xffd97706, 0xff0066b2, 0xff475569};

@@ -136,6 +136,7 @@ public final class Checks extends Instrumentation {
             new RomSourcesChecks(this).unit(c);
             checkCatalog(c);
             checkAddonsUnit(c);
+            checkPrenten(c);
             checkBox();
             DavChecks.run(this);
             checkNew(c);
@@ -2967,6 +2968,20 @@ public final class Checks extends Instrumentation {
         ok("folder".equals(Zijblad.prent("Update- & DLC-map   ·   Nintendo Switch"))
                         && "trash".equals(Zijblad.prent("Updates & DLC · Mario Kart 8 Deluxe")),
                 "Zijblad.prent maps Update- & DLC-map and per-game cleanup headers accurately");
+    }
+
+    void checkPrenten(Context c) {
+        Papier.laad(c);
+        String fout = "";
+        for (Map.Entry<String, String> e : Papier.prenten.entrySet())
+            if (!e.getValue().matches("[.kabweposghduy]{256}"))
+                fout += ' ' + e.getKey();
+        ok(Papier.prenten.size() > 20 && fout.isEmpty(), "every pixel picture is sixteen by sixteen and has only known colours" + fout);
+        // in the dark the lines are light: his eyes must stay dark
+        android.graphics.Bitmap logo = Papier.prent("logo", 0xffc9ffe9, 0xffff6242, 0xfffcfdfe);
+        ok(logo != null && logo.getPixel(4, 7) == 0xff10142a && logo.getPixel(6, 7) == 0xfffcfdfe && logo.getPixel(4, 3) == 0xffff6242
+                        && logo.getPixel(1, 14) == 0xff2f6fd0 && logo.getPixel(0, 0) == 0,
+                "the shop's mark is Dop behind his handheld, with eyes that show in the dark too");
     }
 
     void checkOnline() throws Exception {
