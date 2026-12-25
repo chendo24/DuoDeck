@@ -417,7 +417,7 @@ final class Updates {
         if (!m.getPackageManager().canRequestPackageInstalls()) {
             m.confirm("Installatierecht nodig",
                     "Sta updates door DuoShop toe en kies daarna opnieuw Controleren op updates.",
-                    "Instellingen", () -> {
+                    "Android-instellingen", () -> {
                         try {
                             m.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                                     Uri.parse("package:nl.duodeck")));

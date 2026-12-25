@@ -865,12 +865,12 @@ public final class Checks extends Instrumentation {
         float[] was = {0};
         runOnMainSync(() -> {
             was[0] = m.toneel.extra;
-            m.stick.zet(.15f);
+            m.stick.zet(.15f, 0);
         });
         SystemClock.sleep(90);
         runOnMainSync(() -> {
             ok(Math.abs(m.toneel.extra - was[0]) < .5f, "a stick that hangs a little does nothing");
-            m.stick.zet(1);
+            m.stick.zet(1, 0);
         });
         awaitUi(() -> m.toneel.extra - was[0] > 60, "the right stick gets hold of the box");
         float[] verst = {0};
@@ -879,23 +879,52 @@ public final class Checks extends Instrumentation {
             return m.toneel.extra - was[0] > 400;
         }, "the right stick turns the box round and round");
         ok(verst[0] < .34f, "the scenery sways on by itself while the box turns, " + verst[0]);
-        runOnMainSync(() -> m.stick.zet(0));
+        runOnMainSync(() -> m.stick.zet(0, 0));
         awaitUi(rust, "without the stick the box comes to rest on its front or its back");
         runOnMainSync(() -> {
             was[0] = m.toneel.extra;
-            m.stick.zet(-1);
+            m.stick.zet(-1, 0);
         });
         awaitUi(() -> m.toneel.extra - was[0] < -40, "and to the left it turns the other way");
         runOnMainSync(() -> {
             MediaLightbox.open(m, Collections.singletonList("https://www.blueroms.ws/static/game/1/imgs/covers/cover1.png"), 0, "Stick", null);
             ok(m.toneelNu() == null, "under the photos no box turns");
+            ok(m.draaitNu() == null, "a flat photo is not turned by the right stick");
             if (m.dual())
                 ok(m.second.getForeground() != null && m.second.getAlpha() == 1, "the lower screen goes dark under the photos, not white");
             MediaLightbox.active.dismiss();
         });
         awaitUi(() -> MediaLightbox.active == null && (m.second == null || m.second.getForeground() == null), "after the photos the lower screen is light again");
-        runOnMainSync(() -> m.stick.zet(0));
+        runOnMainSync(() -> m.stick.zet(0, 0));
         awaitUi(rust, "box at rest again");
+        // the enlarged cover, stood up as a box, turns with the same stick
+        String[] twee = {"https://www.blueroms.ws/static/game/1/imgs/covers/cover1.png", "https://www.blueroms.ws/static/game/1/imgs/screenshots/s1.png"};
+        runOnMainSync(() -> {
+            MediaLightbox.open(m, Arrays.asList(twee), 0, "Stick", null);
+            MediaLightbox.active.tafel.zetDoos(true);
+        });
+        awaitUi(() -> m.draaitNu() == MediaLightbox.active.tafel && MediaLightbox.active.tafel.rust(), "the enlarged box stands");
+        runOnMainSync(() -> {
+            was[0] = MediaLightbox.active.tafel.hoek();
+            verst[0] = m.toneel.extra;
+            m.stick.zet(1, 0);
+        });
+        awaitUi(() -> MediaLightbox.active.tafel.hoek() - was[0] > 200, "the right stick turns the enlarged box");
+        runOnMainSync(() -> m.stick.zet(-1, 0));
+        awaitUi(() -> MediaLightbox.active.tafel.hoek() < was[0], "and back again the other way");
+        runOnMainSync(() -> m.stick.zet(0, 0));
+        SystemClock.sleep(60);
+        runOnMainSync(() -> was[0] = MediaLightbox.active.tafel.hoek());
+        SystemClock.sleep(200);
+        runOnMainSync(() -> {
+            MediaLightbox groot = MediaLightbox.active;
+            ok(Math.abs(groot.tafel.hoek() - was[0]) < .5f, "the enlarged box stays the way the stick left it");
+            ok(Math.abs(m.toneel.extra - verst[0]) < .5f, "the box on the page behind it does not turn along");
+            groot.handleKey(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DPAD_RIGHT));
+            ok(groot.index == 1 && !groot.tafel.doosje && m.draaitNu() == null, "the arrows turn over to the next photo, as everywhere");
+            groot.dismiss();
+        });
+        awaitUi(() -> MediaLightbox.active == null, "photos closed again");
     }
     private void teken(DeckView v) {
         android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(v.getWidth(), v.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
@@ -1573,7 +1602,7 @@ public final class Checks extends Instrumentation {
                             new OwnedRoms.Entry("3DS", "Legend of Zelda, The - Ocarina of Time 3D (USA).3ds",
                                     "SD > Roms > n3ds", 536870912L));
                     Store ownedStore = new Store(m, Store.singleGroup(zelda3ds));
-                    ok(m.isOwned(zelda3ds) && ownedStore.saved() && "Opgeslagen".equals(ownedStore.button())
+                    ok(m.isOwned(zelda3ds) && ownedStore.saved() && Store.IN_BIEB.equals(ownedStore.button())
                                     && ownedStore.fileLine().contains("Ocarina of Time 3D"),
                             "externally copied ROM automatically detected in Store to prevent double downloads");
                     m.owned = Collections.emptyMap();
@@ -1934,8 +1963,15 @@ public final class Checks extends Instrumentation {
             runOnMainSync(() -> press(m, 97));
             awaitUi(() -> m.libraryMgr != null && m.libraryMgr.visible() && "Bibliotheek".equals(m.currentTitle),
                     "Cancelling delete prompt returns cleanly to Bibliotheek");
-            runOnMainSync(() -> press(m, 97));
+            runOnMainSync(() -> {
+                Library.Row r = m.libraryMgr.rows.get(m.option);
+                ok(r.child && "delete_rom".equals(r.actionId), "the row of the game is still open, on the button he came from");
+                press(m, 97);
+                ok(m.libraryMgr.expandedId == null, "B folds the row up first");
+                press(m, 97);
+            });
             awaitUi(() -> m.current == null || !m.current.isShowing(), "B closes Bibliotheek cleanly");
+            new VoorraadChecks(this).live(m);
 
             // Updates & DLC live UI verification: Library pills + per-game cleanup sheet + Store Updates & DLC page!
             Addons.ScanResult savedAddons = m.ownedAddons;
@@ -2000,7 +2036,10 @@ public final class Checks extends Instrumentation {
                     press(m, 97);
                 });
                 awaitUi(() -> m.libraryMgr != null && m.libraryMgr.visible(), "B returns from addon cleanup to Bibliotheek");
-                runOnMainSync(() -> press(m, 97));
+                runOnMainSync(() -> {
+                    press(m, 97);
+                    press(m, 97);
+                });
                 awaitUi(() -> m.current == null || !m.current.isShowing(), "B closes Bibliotheek");
 
                 // Store Updates & DLC integration: multi-file Switch BlueRoms + sibling offer tests 4-tile 2x2 Bento + Updates & DLC page!
@@ -2219,7 +2258,7 @@ public final class Checks extends Instrumentation {
             awaitUi(() -> infoStoreBox[0] != null && infoStoreBox[0].visible(), "Store open for Spelgegevens test");
             runOnMainSync(() -> infoStoreBox[0].infoDetails());
             awaitUi(() -> m.gameInfoMgr != null && m.gameInfoMgr.visible()
-                            && "Spelgegevens".equals(m.currentTitle) && m.gameInfoMgr.photos.size() == 3,
+                            && GameInfo.TITLE.equals(m.currentTitle) && m.gameInfoMgr.photos.size() == 3,
                     "Spelgegevens opens rich dual-screen photo dossier with screenshots + cover");
             runOnMainSync(() -> {
                 press(m, 103); // R1 -> photo 1

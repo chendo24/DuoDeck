@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * One screen: the box on its scenery, beside it or below it photos, facts, words and files.
  */
 final class GameInfo {
-    static final String TITLE = "Spelgegevens";
+    static final String TITLE = "Spelinfo";
 
     static final class Photo {
         final String url;
@@ -563,7 +563,7 @@ final class GameInfo {
         BlueRoms.Details own = ownDetails();
         List<String[]> specs = new ArrayList<>();
         if (store.saved() && (boven || m.dual() || !m.isOwned(g)))
-            specs.add(new String[] {"Status", "✓ Al in je ROM-map"});
+            specs.add(new String[] {"Status", "✓ " + Store.IN_BIEB});
         if (!boven) {
             String genre = d != null && !d.genre.isEmpty() ? d.genre : Main.genreOf(g);
             if (echt(genre))

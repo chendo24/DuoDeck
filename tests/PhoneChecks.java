@@ -132,8 +132,8 @@ final class PhoneChecks {
                     beforeScroll[1] = sp.list.getChildAt(0).getTop();
                 }
             });
-            ui(() -> m.store.sourcesSheet());
-            t.awaitUi(() -> m.current != null && "Spelgegevens".equals(m.currentTitle),
+            ui(() -> m.store.alternatives());
+            t.awaitUi(() -> m.current != null && GameInfo.TITLE.equals(m.currentTitle),
                     "game page Spelgegevens button opens game details sheet");
             ui(() -> {
                 View decor = m.current.getWindow().getDecorView();
@@ -416,19 +416,6 @@ final class PhoneChecks {
             t.ok(m.vault.has(id) && Checks.FAKE.equals(m.vault.get(id)) && none.urls.isEmpty()
                             && !m.prefs.getString("sources", "").contains(Checks.FAKE),
                     "single indexer saved, key only in vault and no query sent");
-            Catalog.Source src = m.sources.get(n);
-            ui(() -> {
-                m.vault.remove(id);
-                m.source(src);
-            });
-            t.awaitUi(() -> page() != null && page().list.getChildCount() > 0, "unkeyed indexer menu");
-            t.ok(page().list.getAdapter().isEnabled(0) && !page().list.getAdapter().isEnabled(2)
-                            && page().list.getAdapter().isEnabled(3), "unkeyed source keeps removal accessible");
-            t.tapChoice(m, 0);
-            t.awaitUi(() -> m.current != null && m.current.getCurrentFocus() instanceof EditText,
-                    "top choice directly opens key prompt");
-            t.ok(m.sources.size() == n + 1 && !m.vault.has(id) && none.urls.isEmpty(),
-                    "key prompt can be cancelled without a duplicate source");
         } finally {
             ui(() -> {
                 if (m.current != null)

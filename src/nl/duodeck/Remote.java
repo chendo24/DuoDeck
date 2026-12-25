@@ -210,7 +210,7 @@ final class Remote extends FrameLayout {
 
         if (isGameInfo) {
             gameInfoDeck = true;
-            header.setText("Winkel   ›   " + Systems.label(m.gameInfoMgr.store.base.system) + "   ›   Spelgegevens");
+            header.setText("Winkel   ›   " + Systems.label(m.gameInfoMgr.store.base.system) + "   ›   " + GameInfo.TITLE);
             box.addView(m.gameInfoMgr.buildDuoPanel(context), new LinearLayout.LayoutParams(-1, 0, 1));
         } else if (isStore) {
             storeDeck = true;
@@ -347,7 +347,7 @@ final class Remote extends FrameLayout {
                         return 1;
                     if (Main.live != null && Main.live.libraryMgr != null && Main.live.libraryMgr.visible())
                         return 3;
-                    if (Main.live != null && dialog == Main.live.modeDialog && (i == 0 || i == 1))
+                    if (Main.live != null && dialog == Main.live.modeDialog && i == 0)
                         return 2;
                     return 0;
                 }
@@ -386,8 +386,8 @@ final class Remote extends FrameLayout {
                             : Math.max(dp(160), context.getResources().getDisplayMetrics().heightPixels - dp(122));
                     // Adaptive fit-all-in-view: menus with <= 8 items fit 100% cleanly on Duo without scrolling or clipped rows!
                     int visibleRows;
-                    // the two rows with blocks need the height of a button, the others share what is left
-                    int vast = Main.live != null && dialog == Main.live.modeDialog ? 2 : 0, blok = dp(50);
+                    // the row with blocks needs the height of a button, the others share what is left
+                    int vast = Main.live != null && dialog == Main.live.modeDialog ? 1 : 0, blok = dp(50);
                     if (vast > 0) {
                         free -= vast * (blok + gap);
                         count -= vast;
@@ -1247,20 +1247,13 @@ final class Remote extends FrameLayout {
                 focusButton(Math.floorMod(buttonFocus + delta, footerCount()));
                 return true;
             }
-            // Handle DisplayChoice segmented rows directly on Duo (Schermmodus / Weergave)
+            // Handle DisplayChoice segmented row directly on Duo (Schermmodus)
             if (m != null && dialog == m.modeDialog) {
                 boolean want = delta > 0;
                 if (position == 0) {
                     if (want != m.duoMode()) {
                         m.playSfx(SoundEngine.TAB);
                         m.setDuo(want);
-                    }
-                    return true;
-                }
-                if (position == 1) {
-                    if (want != m.listView()) {
-                        m.playSfx(SoundEngine.TAB);
-                        m.setListView(want);
                     }
                     return true;
                 }

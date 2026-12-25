@@ -24,8 +24,28 @@ final class BiebRij extends View {
     private boolean hot, was;
     private float downX, downY, vorigX;
     private boolean sleept;
-    /** True while a finger rests on a row that handles its own taps. */
-    static boolean vinger;
+    private static boolean vinger;
+    private static long los;
+    /** True while a finger rests on such a list, and just after: the list passes a tap on a moment later. New rows would swallow it. */
+    static boolean vinger() {
+        return vinger || android.os.SystemClock.uptimeMillis() - los < 120;
+    }
+    /** A new list: whatever lay on the one before has nothing to do with it. */
+    static void los() {
+        vinger = false;
+        los = 0;
+    }
+    private static void let(MotionEvent e) {
+        boolean ligt = e.getActionMasked() != MotionEvent.ACTION_UP && e.getActionMasked() != MotionEvent.ACTION_CANCEL;
+        if (vinger && !ligt)
+            los = android.os.SystemClock.uptimeMillis();
+        vinger = ligt;
+    }
+    /** A row without places of its own leaves the finger to the list. */
+    private static final View.OnTouchListener OP_LIJST = (v, e) -> {
+        let(e);
+        return false;
+    };
     Tekenaar tekenaar;
     Tik tik;
     /** Runs when this row becomes the chosen one. */
@@ -86,6 +106,12 @@ final class BiebRij extends View {
         }
     }
     @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (getParent() instanceof ListView)
+            ((ListView) getParent()).setOnTouchListener(OP_LIJST);
+    }
+    @Override
     protected void onDetachedFromWindow() {
         if (tik != null)
             vinger = false;
@@ -125,7 +151,7 @@ final class BiebRij extends View {
         if (tik == null)
             return super.onTouchEvent(e);
         float x = e.getX() / eenheid, y = e.getY() / eenheid;
-        vinger = e.getActionMasked() != MotionEvent.ACTION_UP && e.getActionMasked() != MotionEvent.ACTION_CANCEL;
+        let(e);
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 downX = vorigX = x;

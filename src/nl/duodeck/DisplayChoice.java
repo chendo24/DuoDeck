@@ -15,9 +15,8 @@ final class DisplayChoice {
     }
     /** breed is the width of the row in pixels; 0 when the row is as wide as its screen. */
     static boolean bind(Main m, AlertDialog d, int index, LinearLayout row, boolean companion, int breed) {
-        if (m == null || d == null || d != m.modeDialog || (index != 0 && index != 1))
+        if (m == null || d == null || d != m.modeDialog || index != 0)
             return false;
-        boolean viewRow = index == 1;
         Context c = row.getContext();
         float dp = c.getResources().getDisplayMetrics().density;
         android.content.res.Configuration beeld = c.getResources().getConfiguration();
@@ -25,14 +24,14 @@ final class DisplayChoice {
         float ruimte = breed > 0 ? breed / dp : beeld.screenWidthDp;
         boolean smal = ruimte < (breed > 0 ? 480 : 565), naast = smal && breed > 0 && ruimte > 340 && beeld.screenHeightDp < 440;
         boolean slim = smal && !naast;
-        boolean secondSelected = viewRow ? m.listView() : m.duoMode();
+        boolean secondSelected = m.duoMode();
         row.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         row.setOrientation(slim ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout names = new LinearLayout(c);
         names.setOrientation(LinearLayout.VERTICAL);
         TextView label = new TextView(c);
-        label.setText(viewRow ? "Weergave" : "Schermmodus");
+        label.setText("Schermmodus");
         label.setTextColor(ink);
         label.setTypeface(black);
         label.setTextSize(smal ? 16 : 18);
@@ -41,8 +40,7 @@ final class DisplayChoice {
         while (naast && label.getTextSize() > 11.5f * dp && label.getPaint().measureText(label.getText().toString()) > 107 * dp)
             label.setTextSize(TypedValue.COMPLEX_UNIT_PX, label.getTextSize() - dp / 2);
         names.addView(label, -1, -2);
-        String uitleg = !viewRow && !companion && secondSelected && !m.dual() ? "Zet je tweede scherm aan voor Duo."
-                : viewRow ? "Past zich dynamisch aan je scherm aan." : "";
+        String uitleg = !companion && secondSelected && !m.dual() ? "Zet je tweede scherm aan voor Duo." : "";
         if (!uitleg.isEmpty()) {
             TextView detail = new TextView(c);
             detail.setTypeface(body);
@@ -63,14 +61,14 @@ final class DisplayChoice {
         LinearLayout control = new LinearLayout(c);
         for (int i = 0; i < 2; i++) {
             boolean target = i == 1;
-            Blokje part = new Blokje(c, viewRow ? (target ? "list" : "grid") : (target ? "duo" : "screen")) {
+            Blokje part = new Blokje(c, target ? "duo" : "screen") {
                 @Override
                 public void setSelected(boolean selected) {
                     // ListView propagates its focus to every child. Only the chosen segment is selected.
                     super.setSelected(target == secondSelected);
                 }
             };
-            part.setText(viewRow ? (target ? "Rij" : "Raster") : (target ? "Duo" : "Eén scherm"));
+            part.setText(target ? "Duo" : "Eén scherm");
             part.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
             part.setTypeface(black);
             part.setMinHeight(Math.round((companion ? 45 : 46) * dp));
@@ -81,13 +79,9 @@ final class DisplayChoice {
             part.setStateDescription(target == secondSelected ? "Gekozen" : "Niet gekozen");
             part.setOnClickListener(v -> {
                 if (d == m.current && d == m.modeDialog && d.isShowing()) {
-                    boolean cur = viewRow ? m.listView() : m.duoMode();
-                    if (target != cur) {
+                    if (target != m.duoMode()) {
                         m.playSfx(SoundEngine.TAB);
-                        if (viewRow)
-                            m.setListView(target);
-                        else
-                            m.setDuo(target);
+                        m.setDuo(target);
                     }
                 }
             });
@@ -145,17 +139,13 @@ final class DisplayChoice {
             return false;
         ListView list = d.getListView();
         int pos = list.getSelectedItemPosition();
-        if (!list.hasFocus() || (pos != 0 && pos != 1) || list.getSelectedView() == null)
+        if (!list.hasFocus() || pos != 0 || list.getSelectedView() == null)
             return false;
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
             boolean want = code == KeyEvent.KEYCODE_DPAD_RIGHT;
-            boolean cur = pos == 1 ? m.listView() : m.duoMode();
-            if (want != cur) {
+            if (want != m.duoMode()) {
                 m.playSfx(SoundEngine.TAB);
-                if (pos == 1)
-                    m.setListView(want);
-                else
-                    m.setDuo(want);
+                m.setDuo(want);
             }
         }
         return true;

@@ -104,6 +104,15 @@ final class Library {
     final Set<String> detailsRequested = new HashSet<>();
     String systemFilter = "Alles";
     String expandedId = null;
+    /** The game he came for from its own page, until its row is found. */
+    private Game doel;
+    /** That row. Until he opens or closes something, B there goes straight back to the page of the game. */
+    private String gekomenVoor;
+    /** What the list was made of, to see whether a new scan brought anything. */
+    private List<OwnedRoms.Entry> getoond = Collections.emptyList();
+    /** The row that led to the page he comes back from; it may stand somewhere else by now. */
+    private Row vanaf;
+    private Addons.ScanResult getoondeAddons;
     int sortMode = 0;
     boolean scanning = false;
     boolean enriching = false;
@@ -131,6 +140,27 @@ final class Library {
         m.libraryMgr = mgr;
         mgr.show();
     }
+    /** From the page of a game: the list opens at that game, with its buttons in sight. */
+    static void open(Main m, Game spel) {
+        Library mgr = new Library(m);
+        mgr.doel = spel;
+        m.libraryMgr = mgr;
+        m.nav.vanSpel = true;
+        mgr.show();
+    }
+    /** The same page once more, after a page that lay over it. */
+    private void heropen() {
+        Library mgr = new Library(m);
+        mgr.systemFilter = systemFilter;
+        mgr.expandedId = expandedId;
+        mgr.gekomenVoor = gekomenVoor;
+        mgr.doel = doel;
+        Nav.Page p = m.nav.restoring;
+        if (p != null && p.row >= 0 && p.row < rows.size())
+            mgr.vanaf = rows.get(p.row);
+        m.libraryMgr = mgr;
+        mgr.show();
+    }
 
     boolean visible() {
         if (m.libraryMgr != this || m.current == null || !m.current.isShowing())
@@ -139,7 +169,7 @@ final class Library {
     }
 
     boolean collapseIfExpanded() {
-        if (expandedId == null)
+        if (expandedId == null || expandedId.equals(gekomenVoor))
             return false;
         String prev = expandedId;
         expandedId = null;
@@ -676,14 +706,16 @@ final class Library {
                             public void run() {
                                 if (Main.live != m || !visible() || gen != scanGen)
                                     return;
-                                if (BiebRij.vinger) {
-                                    // new rows under a finger would swallow the tap
+                                if (BiebRij.vinger()) {
                                     m.ui.postDelayed(this, 120);
                                     return;
                                 }
-                                it.resolved = matched;
-                                it.title = Scene.displayTitle(matched);
-                                it.sourceLabel = matched.source == null ? "" : matched.source;
+                                Item nu = item(it.id);
+                                if (nu == null)
+                                    return;
+                                nu.resolved = matched;
+                                nu.title = Scene.displayTitle(matched);
+                                nu.sourceLabel = matched.source == null ? "" : matched.source;
                                 if (!matched.picture.isEmpty())
                                     Media.load(m, matched);
                                 rebuildRows();
@@ -930,6 +962,12 @@ final class Library {
                             return;
                         BlueRoms.applyDetails(it.resolved, d);
                         Fotos.bewaar(it.resolved, d);
+                        Item nu = item(it.id);
+                        if (nu != null && nu != it && nu.resolved != null && nu.resolved != it.resolved
+                                && nu.resolved.blue != null && bo.identity.equals(nu.resolved.blue.identity)) {
+                            BlueRoms.applyDetails(nu.resolved, d);
+                            Fotos.bewaar(nu.resolved, d);
+                        }
                         if (it.resolved.picture != null && !it.resolved.picture.isEmpty()
                                 && Media.get(it.resolved) == null)
                             Media.load(m, it.resolved);
@@ -959,30 +997,123 @@ final class Library {
             if (showToast)
                 clearMissEntries(app);
             SharedPreferences sp = Transfer.prefs(app);
+            int nr = m.voorraad.begin();
             List<OwnedRoms.Entry> fresh = OwnedRoms.scanAll(app, sp);
             Addons.ScanResult freshAddons = Addons.scanAll(app, sp);
-            Map<String, OwnedRoms.Entry> idx = new HashMap<>(fresh.size() * 2);
-            for (OwnedRoms.Entry e : fresh) {
-                // here, in the background; the list on the screen then finds them ready
-                e.displayTitle();
-                String k = e.sleutel();
-                if (!k.isEmpty())
-                    idx.put(k, e);
-            }
             m.ui.post(() -> {
-                m.owned = idx.isEmpty() ? Collections.emptyMap() : Collections.unmodifiableMap(idx);
-                m.ownedAddons = freshAddons;
-                if (Main.live != m || !visible() || gen != scanGen)
-                    return;
-                scanning = false;
-                populateFromScan(fresh, freshAddons);
-                rebuildRows();
-                enrichMissingAsync();
-                if (showToast)
-                    m.toast(fresh.size() == 1 ? "1 spel gevonden in je ROM-mappen"
-                            : fresh.size() + " spellen gevonden in je ROM-mappen");
+                m.voorraad.zet(fresh, null, nr);
+                m.voorraad.zetAddons(freshAddons, nr);
+                gescand(gen, showToast);
             });
         });
+    }
+    /** All folders were read for this list. */
+    private void gescand(int gen, boolean showToast) {
+        if (Main.live != m || !visible() || gen != scanGen)
+            return;
+        if (BiebRij.vinger()) {
+            m.ui.postDelayed(() -> gescand(gen, showToast), 120);
+            return;
+        }
+        scanning = false;
+        vul();
+        rebuildRows();
+        if (doel != null ? !naarDoel() : gekomenVoor != null && item(gekomenVoor) == null)
+            nietGevonden();
+        enrichMissingAsync();
+        if (showToast)
+            m.toast(getoond.size() == 1 ? "1 spel gevonden in je ROM-mappen"
+                    : getoond.size() + " spellen gevonden in je ROM-mappen");
+    }
+    /** The row of this file now; a new scan makes new ones. */
+    private Item item(String id) {
+        for (Item it : allItems)
+            if (it.id.equals(id))
+                return it;
+        return null;
+    }
+    private void vul() {
+        getoond = m.voorraad.lijst();
+        getoondeAddons = m.ownedAddons;
+        populateFromScan(getoond, getoondeAddons);
+    }
+    /** The ROM folders were read somewhere else: an open list takes over what is new, and the choice stays on its row. */
+    void vernieuwd() {
+        if (!visible())
+            return;
+        if (BiebRij.vinger()) {
+            m.ui.postDelayed(this::vernieuwd, 120);
+            return;
+        }
+        if (getoond != m.voorraad.lijst() || getoondeAddons != m.ownedAddons)
+            vul();
+        else if (bijwerken() == bijgewerkt)
+            return;
+        rebuildRows();
+        if (doel != null)
+            naarDoel();
+    }
+    /** True while something he expects is not in the list yet. */
+    private boolean bijwerken() {
+        return doel != null || m.voorraad.wacht();
+    }
+    /** What the rows on the screen say about that. */
+    private boolean bijgewerkt;
+
+    /** The file of the game he came for: the one its receipt names, else the one the shop recognises. */
+    private Item zoekDoel() {
+        Set<String> bon = OwnedRoms.bonBestanden(m.prefs.getString("local:" + doel.key(), ""));
+        for (Item it : allItems)
+            if (OwnedRoms.hoortBij(it.rom, bon))
+                return it;
+        OwnedRoms.Entry eigen = m.ownedFile(doel);
+        for (Item it : allItems)
+            if (eigen != null && (it.rom == eigen || !eigen.docId.isEmpty() && eigen.docId.equals(it.rom.docId)))
+                return it;
+        return null;
+    }
+    /** Opens the row of that game when it is there; an open page goes to it. */
+    private boolean naarDoel() {
+        Item it = zoekDoel();
+        if (it == null)
+            return false;
+        doel = null;
+        expandedId = gekomenVoor = it.id;
+        if (!"Alles".equals(systemFilter) && !systemFilter.equals(it.rom.system))
+            systemFilter = "Alles";
+        rebuildRows();
+        if (adapter != null) {
+            int kop = kop(it.id);
+            syncSelection(eersteKnop(kop));
+            BiebRij.toonGroep(m, dialog, kop, onder(kop));
+        }
+        return true;
+    }
+    private int kop(String id) {
+        for (int i = 0; i < rows.size(); i++)
+            if (!rows.get(i).child && rows.get(i).item != null && id.equals(rows.get(i).item.id))
+                return i;
+        return 0;
+    }
+    private int onder(int kop) {
+        while (kop + 1 < rows.size() && rows.get(kop + 1).child)
+            kop++;
+        return kop;
+    }
+    /** The choice starts on a row that only opens a page, never on the one that deletes. */
+    private int eersteKnop(int kop) {
+        for (int i = kop + 1; i < rows.size() && rows.get(i).child; i++)
+            if (!"delete_rom".equals(rows.get(i).actionId))
+                return i;
+        return kop;
+    }
+    /** All folders were read and it is not there: said at once, and the page of the game looks again as well. */
+    private void nietGevonden() {
+        doel = null;
+        gekomenVoor = null;
+        rebuildRows();
+        m.toast("Dit spel staat niet meer in je ROM-mappen");
+        m.refreshLocal();
     }
 
     private boolean hasAnyRomFolder() {
@@ -1044,7 +1175,13 @@ final class Library {
             prevItemId = cur.item != null ? cur.item.id : null;
             prevActionId = cur.actionId;
         }
+        // nothing to choose from until now, so the cursor has no place yet
+        boolean leeg = rows.size() == 1 && ("scanning".equals(rows.get(0).actionId) || "empty".equals(rows.get(0).actionId));
         rows.clear();
+        bijgewerkt = bijwerken();
+        if (bijgewerkt && !allItems.isEmpty())
+            rows.add(new Row(null, false, "scanning", "Bibliotheek wordt bijgewerkt…",
+                    doel != null ? "Je ziet dit spel hier zo staan." : "Je nieuwe download komt er zo bij."));
         List<Item> shown = new ArrayList<>(allItems.size());
         long shownBytes = 0L;
         for (Item it : allItems) {
@@ -1146,7 +1283,7 @@ final class Library {
                         "Je ROM-mappen worden gecontroleerd op spellen."));
             } else if (!hasAnyRomFolder()) {
                 rows.add(new Row(null, false, "pick_folder", "Kies eerst je ROM-map",
-                        "Stel je hoofdmap in om al je geïnstalleerde spellen hier te beheren."));
+                        "Stel je ROM-map in om al je geïnstalleerde spellen hier te beheren."));
             } else {
                 rows.add(new Row(null, false, "empty", "Nog geen spellen gevonden",
                         "Download spellen in de winkel — ze verschijnen hier automatisch!"));
@@ -1183,7 +1320,7 @@ final class Library {
                     if (lv.getSelectedItemPosition() >= 0 && lv.getSelectedItemPosition() != matchedRow)
                         Sheets.selectRow(lv, matchedRow);
                 }
-            } else if (!scanning && m.controls.pad && !m.dual() && dialog != null && dialog.getListView() != null) {
+            } else if ((!scanning || leeg) && m.controls.pad && !m.dual() && dialog != null && dialog.getListView() != null) {
                 // while the page was still looking there was nothing to choose, so the cursor had no place yet
                 ListView lv = dialog.getListView();
                 lv.post(() -> {
@@ -1224,22 +1361,24 @@ final class Library {
     }
 
     private void show() {
-        // Seed immediately from cached m.owned if available, then refresh asynchronously from disk
-        if (!m.owned.isEmpty()) {
-            List<OwnedRoms.Entry> seed = new ArrayList<>(m.owned.values());
-            Map<String, String> namen = new HashMap<>();
-            for (OwnedRoms.Entry e : seed)
-                namen.computeIfAbsent(e.system, Systems::label);
-            seed.sort(Comparator
-                    .comparingInt((OwnedRoms.Entry e) -> {
-                        int idx = Main.CONSOLE_ORDER.indexOf(e.system);
-                        return idx >= 0 ? idx : 100;
-                    })
-                    .thenComparing(e -> namen.get(e.system), String.CASE_INSENSITIVE_ORDER)
-                    .thenComparing(OwnedRoms.Entry::displayTitle, String.CASE_INSENSITIVE_ORDER));
-            populateFromScan(seed, m.ownedAddons);
+        // what is known stands there at once; after that the folders are read again
+        BiebRij.los();
+        vul();
+        if (doel != null && naarDoel()) {
+            // the page opens right at the game: its own row on top, the choice on the first button under it
+            int kop = kop(expandedId), knop = eersteKnop(kop);
+            m.nav.beginBij(knop, Math.round((KOP_HOOG + SPEL_HOOG + (knop - kop - 1) * KNOP_HOOG) * BiebRij.eenheid(m)));
+        } else {
+            rebuildRows();
+            for (int i = 0; vanaf != null && i < rows.size(); i++) {
+                Row r = rows.get(i);
+                if (Objects.equals(r.actionId, vanaf.actionId) && (r.item == null ? vanaf.item == null
+                        : vanaf.item != null && r.item.id.equals(vanaf.item.id))) {
+                    m.nav.restoring.row = m.nav.restoring.scrollPos = i;
+                    break;
+                }
+            }
         }
-        rebuildRows();
         adapter = new BaseAdapter() {
             public int getCount() {
                 return rows.size();
@@ -1273,7 +1412,7 @@ final class Library {
         dialog = m.show(b, false);
         podium = BiebPodium.hang(m, dialog, new Naast());
         if (m.nav.page != null)
-            m.nav.page.reopen = () -> Library.open(m, systemFilter);
+            m.nav.page.reopen = this::heropen;
         ListView list = dialog.getListView();
         if (list != null) {
             list.setOnItemClickListener((p, v, i, id) -> handleClick(i));
@@ -1291,8 +1430,13 @@ final class Library {
                     m.second.refresh();
             }
         });
-        if (hasAnyRomFolder())
+        if (hasAnyRomFolder()) {
+            if (doel != null)
+                // his console first, the round along all folders takes longer
+                m.voorraad.zoek(doel.system);
             scanAsync(false);
+        } else if (doel != null)
+            nietGevonden();
     }
 
     void handleClick(int index) {
@@ -1308,25 +1452,13 @@ final class Library {
             String clickedId = row.item.id;
             boolean expanding = !clickedId.equals(expandedId);
             expandedId = expanding ? clickedId : null;
+            doel = null;
+            gekomenVoor = null;
             m.playSfx(expanding ? SoundEngine.OPEN : SoundEngine.BACK);
             rebuildRows();
-            int target = 0;
-            for (int i = 0; i < rows.size(); i++) {
-                if (!rows.get(i).child && rows.get(i).item != null && clickedId.equals(rows.get(i).item.id)) {
-                    target = i;
-                    // the choice starts on a row that only opens a page, never on the one that deletes
-                    for (int k = i + 1; expanding && target == i && k < rows.size() && rows.get(k).child; k++)
-                        if (!"delete_rom".equals(rows.get(k).actionId))
-                            target = k;
-                    break;
-                }
-            }
-            syncSelection(target);
-            int kop = target;
-            while (kop > 0 && rows.get(kop).child) kop--;
-            int onder = kop;
-            while (onder + 1 < rows.size() && rows.get(onder + 1).child) onder++;
-            BiebRij.toonGroep(m, dialog, kop, onder);
+            int kop = kop(clickedId);
+            syncSelection(expanding ? eersteKnop(kop) : kop);
+            BiebRij.toonGroep(m, dialog, kop, onder(kop));
             return;
         }
         switch (row.actionId) {
@@ -1338,6 +1470,8 @@ final class Library {
                 break;
             case "make_m3u":
                 m.playSfx(SoundEngine.SELECT);
+                // the discs come together under a new name
+                gekomenVoor = null;
                 createMissingPlaylists();
                 break;
             case "clean_dups":
@@ -1361,26 +1495,7 @@ final class Library {
             case "open_store":
                 if (row.item != null && row.item.resolved != null) {
                     m.playSfx(SoundEngine.OPEN);
-                    Game target = row.item.resolved;
-                    // Don't feed a fake BlueRoms.Offer (empty identity) or stub Details into Store!
-                    if (target.blue != null && (target.blue.identity == null || target.blue.identity.isEmpty())) {
-                        Game clean = new Game(target.title, target.system, target.source);
-                        clean.file = target.file;
-                        clean.bytes = target.bytes;
-                        clean.picture = target.picture;
-                        target = clean;
-                    } else if (target.blue != null && target.blue.details != null
-                            && target.blue.details.developer.isEmpty() && target.blue.details.files.isEmpty()) {
-                        Game fresh = new Game(target.title, target.system, target.source);
-                        fresh.file = target.file;
-                        fresh.bytes = target.bytes;
-                        fresh.picture = target.picture;
-                        fresh.blue = new BlueRoms.Offer(target.title, target.system,
-                                target.blue.download, target.blue.identity, target.picture,
-                                target.blue.date, target.blue.score, target.bytes);
-                        target = fresh;
-                    }
-                    new Store(m, Store.singleGroup(target)).open();
+                    Store.bekijk(m, row.item.resolved);
                 }
                 break;
             case "folder_opts":
@@ -1391,7 +1506,7 @@ final class Library {
                 break;
             case "pick_folder":
                 m.playSfx(SoundEngine.OPEN);
-                m.folderGuide(() -> Library.open(m));
+                m.kiesRomMap(() -> Library.open(m));
                 break;
             case "rescan":
                 m.playSfx(SoundEngine.SELECT);
@@ -1560,8 +1675,7 @@ final class Library {
             long freed = (Long) res[1];
             @SuppressWarnings("unchecked")
             Set<String> removedIds = (Set<String>) res[2];
-            if (!removedIds.isEmpty() && m.ownedAddons != null)
-                m.ownedAddons = m.ownedAddons.withoutDocIds(removedIds);
+            m.voorraad.addonsWeg(removedIds);
             String freedStr = freed > 0L ? " (" + Main.maat(freed) + " vrijgemaakt)" : "";
             m.toast(addonMelding(label, cnt, targets.size()) + freedStr);
             m.refreshLocal();
@@ -1626,27 +1740,10 @@ final class Library {
                     ? " (" + Main.maat(item.rom.size) + " vrijgemaakt)"
                     : "";
             m.toast(verwijderMelding(item.title, blijft) + freed);
-            // Update in-memory owned/local maps preserving any surviving duplicate copy of the same game!
-            String delKey = OwnedRoms.key(item.rom.system, item.rom.name);
-            OwnedRoms.Entry survivor = null;
-            if (!delKey.isEmpty()) {
-                for (Item other : allItems) {
-                    if (other != null && other.rom != null
-                            && !other.rom.docId.equals(item.rom.docId)
-                            && delKey.equals(OwnedRoms.key(other.rom.system, other.rom.name))) {
-                        survivor = other.rom;
-                        break;
-                    }
-                }
-            }
-            if (!delKey.isEmpty() && m.owned.containsKey(delKey)) {
-                Map<String, OwnedRoms.Entry> nextOwned = new HashMap<>(m.owned);
-                if (survivor != null)
-                    nextOwned.put(delKey, survivor);
-                else
-                    nextOwned.remove(delKey);
-                m.owned = nextOwned.isEmpty() ? Collections.emptyMap() : Collections.unmodifiableMap(nextOwned);
-            }
+            // a second copy of the same game stays, and keeps it marked as owned
+            m.voorraad.weg(item.rom);
+            String delKey = item.rom.sleutel();
+            boolean survivor = m.owned.containsKey(delKey);
             if (!m.local.isEmpty()) {
                 Set<String> nextLocal = new HashSet<>(m.local);
                 boolean changed = false;
@@ -1657,7 +1754,7 @@ final class Library {
                         changed = true;
                     }
                 }
-                if (survivor == null) {
+                if (!survivor) {
                     if (!delKey.isEmpty())
                         changed |= nextLocal.remove(delKey);
                     if (item.resolved != null && !m.prefs.contains("local:" + item.resolved.key()))
@@ -1666,6 +1763,7 @@ final class Library {
                 if (changed)
                     m.local = nextLocal;
             }
+            m.voorraad.lokaalVeranderd();
             m.refreshLocal();
             Library.open(m, systemFilter);
         });
@@ -1780,6 +1878,8 @@ final class Library {
         }
     }
 
+    /** Heights of the heading of a console, a game and a button with an explanation under it. */
+    private static final int KOP_HOOG = 34, SPEL_HOOG = 64, KNOP_HOOG = 54;
     /** A game from the ROM folder: its box on the ruler, its name and its size. */
     private BiebRij spelrij(Context ctx, int i, boolean hot, boolean duo, View oud) {
         Row row = rows.get(i);
@@ -1792,7 +1892,7 @@ final class Library {
         while (vorige >= 0 && rows.get(vorige).child) vorige--;
         boolean eerste = groepen && (vorige < 0 || rows.get(vorige).item == null
                 || !rows.get(vorige).item.rom.system.equals(it.rom.system));
-        float kop = eerste ? 34 : 0;
+        float kop = eerste ? KOP_HOOG : 0;
         Telling som = eerste ? telling(it.rom.system) : null;
         String telling = som == null ? "" : som.aantal + " · " + maat(som.groot), groot = maat(it.rom.size);
         BlueRoms.Details meta = g == null ? null : Fotos.van(g);
@@ -1811,7 +1911,7 @@ final class Library {
                 zelfde.hot(hot);
             return zelfde;
         }
-        BiebRij v = new BiebRij(ctx, kop + 64, duo, hot, row.toString());
+        BiebRij v = new BiebRij(ctx, kop + SPEL_HOOG, duo, hot, row.toString());
         v.tekenaar = (c, w, h, aan) -> {
             float px = Papier.px(c);
             if (kop > 0)
@@ -1892,7 +1992,8 @@ final class Library {
 
     /** One line about an empty or busy library; the page above tells the rest. */
     private BiebRij berichtrij(Context ctx, Row row, boolean duo, View oud) {
-        boolean samen = samen(duo), zoekt = "scanning".equals(row.actionId);
+        // beside other games the page above shows the chosen one, so this line has to tell it all
+        boolean samen = samen(duo) && allItems.isEmpty(), zoekt = "scanning".equals(row.actionId);
         Object[] merk = {"bericht", samen, zoekt, row.toString(), row.label, row.subtitle};
         BiebRij zelfde = BiebRij.weer(oud, ctx, merk);
         if (zelfde != null)
@@ -1925,10 +2026,10 @@ final class Library {
         if (code.equals(systemFilter))
             return;
         systemFilter = code;
-        expandedId = null;
+        dicht();
         m.playSfx(SoundEngine.TAB);
         rebuildRows();
-        syncSelection(0);
+        syncSelection(bovenaan());
     }
     /** How far the tabs were pushed aside, and at which console that was. */
     private String tabsBij;
@@ -2026,10 +2127,19 @@ final class Library {
             return;
         sortMode = nieuw;
         m.prefs.edit().putInt("libSort", sortMode).apply();
-        expandedId = null;
+        dicht();
         m.playSfx(SoundEngine.TAB);
         rebuildRows();
-        syncSelection(0);
+        syncSelection(bovenaan());
+    }
+    /** Another look at the list: no row is open any more, and none is waited for. */
+    private void dicht() {
+        expandedId = gekomenVoor = null;
+        doel = null;
+    }
+    /** The first row that can be chosen; the line about an update cannot. */
+    private int bovenaan() {
+        return !rows.isEmpty() && "scanning".equals(rows.get(0).actionId) && rows.size() > 1 ? 1 : 0;
     }
     /** The four ways to sort, on one strip. */
     private BiebRij sorteerrij(Context ctx, Row row, boolean hot, boolean duo) {

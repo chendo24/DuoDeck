@@ -124,6 +124,7 @@ final class WegChecks {
                         s.level = 77 + maat[0];
                     v.bind(s);
                     long begin = Spelblad.plek;
+                    boolean rent = loopt(s);
                     for (int n = 0; n < 48; n++, ms += Spelblad.Baan.STAP * 3) {
                         boolean kijk = n % 24 == 5 || n == 47;
                         if (kijk)
@@ -132,7 +133,7 @@ final class WegChecks {
                         v.teken(k, ms);
                         boolean groot = w >= 62 * d && h >= 24 * d;
                         // the first picture only takes the time
-                        if (groot && loopt(soort[i]) && n > 0)
+                        if (groot && rent && n > 0)
                             goed[4] &= Spelblad.plek == voor + 3 * Weg.VAART;
                         // the flag is not in the picture until he sprints to it
                         if (groot && soort[i] == Spelblad.KLAAR && n == 0)
@@ -153,9 +154,9 @@ final class WegChecks {
                     }
                     if (w < 62 * d || h < 24 * d)
                         continue;
-                    if (loopt(soort[i]))
+                    if (rent)
                         goed[1] &= Spelblad.rent && Spelblad.level.zaad == 77 + maat[0] && Spelblad.plek > begin;
-                    else if (soort[i] != Spelblad.RUST)
+                    else
                         goed[2] &= !Spelblad.rent && Spelblad.level.vlak(Spelblad.plek, 0);
                     if (soort[i] == Spelblad.KLAAR)
                         goed[3] &= Spelblad.level.vlak(Spelblad.plek, Weg.FINISH) && Spelblad.plek + Weg.FINISH == Spelblad.vlag && Spelblad.waar > .5f;
@@ -165,14 +166,228 @@ final class WegChecks {
         });
         t.ok(goed[0], "the road stays inside its part of the page " + waar[0]);
         t.ok(goed[1], "he keeps running as long as the download runs");
-        t.ok(goed[2], "paused, waiting, done or fallen he is on level road");
+        t.ok(goed[2], "waiting, getting ready, paused, done or fallen he is on level road");
         t.ok(goed[3], "a finished download ends at the flag");
         t.ok(goed[4], "he never stands still during a download, however slowly the megabytes come");
         t.ok(goed[5], "the flag stays out of the picture until everything is in");
         t.runOnMainSync(this::halverwege);
+        daden();
+        t.runOnMainSync(() -> {
+            wacht(c);
+            warmt(c);
+            werk(c);
+            handen(c);
+            stilstaand(c);
+        });
     }
-    private static boolean loopt(int soort) {
-        return soort == Spelblad.LOOPT;
+    private static boolean loopt(Spelblad.Stand s) {
+        Spelblad.Daad d = Spelblad.Baan.daad(s);
+        return d == Spelblad.Daad.LOOP || d == Spelblad.Daad.ZOEK || d == Spelblad.Daad.PAK || d == Spelblad.Daad.BEWAAR;
+    }
+
+    // ---- What he does for every status ----
+    private void daden() {
+        int[] soort = {Spelblad.RUST, Spelblad.KIES, Spelblad.DICHT, Spelblad.RIJ, Spelblad.WACHT, Spelblad.PAUZE, Spelblad.FOUT, Spelblad.KLAAR};
+        Spelblad.Daad[] daad = {Spelblad.Daad.AFWACHTEN, Spelblad.Daad.AFWACHTEN, Spelblad.Daad.AFWACHTEN, Spelblad.Daad.ZIT, Spelblad.Daad.ZIT,
+                Spelblad.Daad.SLAAP, Spelblad.Daad.VAL, Spelblad.Daad.KLAAR};
+        String mis = "";
+        for (int i = 0; i < soort.length; i++)
+            if (Spelblad.Baan.daad(stand(soort[i], 0)) != daad[i])
+                mis += " " + soort[i];
+        String[][] fasen = {{"WARM", "Voorbereiden…", "TorBox voorbereiden", "Magnet ophalen…", "ROMSFUN aftellen (12 s)…", "Downloadlink ophalen…",
+                                    "Direct mislukt · TorBox als laatste keuze…", "Snelste directe download zoeken…", "NZB ophalen…", "In de cloud"},
+                {"LOOP", "Downloaden"}, {"ZOEK", "ZIP controleren", "7Z controleren"}, {"PAK", "Uitpakken"}, {"BEWAAR", "Opslaan", "ZIP bewaren", "7Z bewaren"},
+                {"AFWACHTEN", "Kies één spel"}};
+        for (String[] rij : fasen)
+            for (int i = 1; i < rij.length; i++)
+                if (!Spelblad.Baan.daad(met(rij[i])).name().equals(rij[0]))
+                    mis += " " + rij[i];
+        t.ok(mis.isEmpty(), "every status and every step of a download has its own act" + mis);
+    }
+    private static Spelblad.Stand met(String fase) {
+        Spelblad.Stand s = stand(Spelblad.LOOPT, .4f);
+        s.fase = fase;
+        return s;
+    }
+    /** A page that is driven picture by picture, without a screen. */
+    private static final class Proef {
+        final Spelblad.Baan v;
+        final Canvas k;
+        long ms = 2_000_000_000L / Spelblad.Baan.STAP * Spelblad.Baan.STAP;
+        Proef(Context c) {
+            Papier.laad(c);
+            float d = c.getResources().getDisplayMetrics().density;
+            int w = Math.round(600 * d), h = Math.round(185 * d);
+            v = new Spelblad.Baan(c, null);
+            v.layout(0, 0, w, h);
+            k = new Canvas(Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888));
+        }
+        void zet(Spelblad.Stand s, String spel) {
+            s.spel = spel;
+            v.bind(s);
+        }
+        void beeld() {
+            v.teken(k, ms);
+            ms += Spelblad.Baan.STAP;
+        }
+        void beelden(int n) {
+            for (int i = 0; i < n; i++) beeld();
+        }
+    }
+    /** Nothing moves before he is asked to. */
+    private void wacht(Context c) {
+        Proef p = new Proef(c);
+        boolean stil = true;
+        for (int soort : new int[] {Spelblad.RUST, Spelblad.KIES, Spelblad.DICHT, Spelblad.RIJ}) {
+            p.zet(stand(soort, 0), "wacht " + soort);
+            for (int n = 0; n < 700; n++) {
+                p.beeld();
+                stil &= Spelblad.plek == Weg.START && !Spelblad.rent && Spelblad.vooruit == Spelblad.Baan.RUSTPUNT;
+            }
+        }
+        t.ok(stil, "before the download he waits at the start, and the land does not move");
+    }
+    /** Getting ready is the level being drawn. */
+    private void warmt(Context c) {
+        Proef p = new Proef(c);
+        p.zet(stand(Spelblad.RUST, 0), "warm");
+        p.beelden(5);
+        p.zet(met("Voorbereiden…"), "warm");
+        boolean goed = true;
+        float eerder = Spelblad.vooruit;
+        for (int n = 0; n < 100; n++) {
+            p.beeld();
+            goed &= Spelblad.plek == Weg.START && !Spelblad.rent && Spelblad.vooruit >= eerder && Spelblad.vooruit - eerder <= 1;
+            eerder = Spelblad.vooruit;
+        }
+        t.ok(goed && eerder >= Weg.VOOR, "while it gets ready he stays put and the pencil draws ahead, " + eerder);
+
+        p.zet(stand(Spelblad.RUST, 0), "lang gelezen");
+        p.beelden(5);
+        p.ms += 400 * Spelblad.Baan.STAP;
+        p.zet(met("Voorbereiden…"), "lang gelezen");
+        p.beeld();
+        float eerste = Spelblad.vooruit;
+        p.beelden(60);
+        t.ok(eerste <= Spelblad.Baan.RUSTPUNT + 3 && Spelblad.vooruit >= Weg.VOOR,
+                "after a long read the pencil still starts where it lay, " + eerste);
+
+        p.zet(stand(Spelblad.RUST, 0), "andere versie");
+        p.beelden(5);
+        Spelblad.Stand terug = stand(Spelblad.KLAAR, 1);
+        terug.binnen = false;
+        p.zet(terug, "andere versie");
+        boolean stil = true;
+        for (int n = 0; n < 60; n++) {
+            p.beeld();
+            stil &= !Spelblad.rent;
+        }
+        t.ok(stil, "a game that was there already is no reason for a party");
+    }
+    /** Downloading, checking, unpacking and saving flow into each other without a leap. */
+    private void werk(Context c) {
+        Proef p = new Proef(c);
+        p.zet(stand(Spelblad.RUST, 0), "werk");
+        p.beelden(5);
+        boolean vloeit = true;
+        float kol = 600 * c.getResources().getDisplayMetrics().density / Papier.px(p.k);
+        for (String fase : new String[] {"Downloaden", "ZIP controleren", "Uitpakken", "Opslaan", "Downloaden", "Voorbereiden…", "Downloaden"}) {
+            p.zet(met(fase), "werk");
+            // a mirror that fails is over at once
+            for (int n = 0, tot = fase.startsWith("Voor") ? 5 : 30; n < tot; n++) {
+                long plek = Spelblad.plek;
+                float waar = Spelblad.waar;
+                p.beeld();
+                vloeit &= Spelblad.rent && Spelblad.plek - plek == Weg.VAART && Math.abs(Spelblad.waar - waar) * kol <= 4;
+            }
+        }
+        t.ok(vloeit, "one step of the download flows into the next, and he runs on");
+        long[] snel = {5_000_000, 7_000_000, 5_000_000, 3_000_000, 5_000_000, 9_000_000, 0};
+        int[] stap = {2, 3, 3, 2, 2, 3, 2};
+        boolean tempo = true;
+        for (int i = 0; i < snel.length; i++) {
+            Spelblad.Stand s = met("Downloaden");
+            s.snel = snel[i];
+            p.zet(s, "werk");
+            for (int n = 0; n < 6; n++) {
+                long plek = Spelblad.plek;
+                p.beeld();
+                tempo &= Spelblad.plek - plek == stap[i];
+            }
+        }
+        t.ok(tempo, "a fast line makes him take longer steps, without flickering in between");
+        p.zet(met("Voorbereiden…"), "werk");
+        p.beelden(400);
+        long plek = Spelblad.plek;
+        p.beelden(20);
+        t.ok(!Spelblad.rent && Spelblad.plek == plek && Spelblad.level.vlak(plek, 0), "when it keeps getting ready he stops on level road");
+        p.zet(met("Downloaden"), "werk");
+        p.beelden(60);
+        p.zet(stand(Spelblad.RUST, 0), "werk");
+        p.beelden(400);
+        plek = Spelblad.plek;
+        p.beelden(100);
+        t.ok(!Spelblad.rent && Spelblad.plek == plek && Spelblad.level.vlak(plek, 0) && Spelblad.vooruit == Spelblad.Baan.RUSTPUNT,
+                "a cancelled download lets him run on to level road, and there he waits");
+    }
+    /** What he carries comes, changes and goes. */
+    private void handen(Context c) {
+        Proef p = new Proef(c);
+        p.zet(met("Downloaden"), "handen");
+        p.beelden(20);
+        t.ok(Spelblad.houdt == 0, "downloading his hands are empty");
+        p.zet(met("ZIP controleren"), "handen");
+        p.beeld();
+        boolean klein = Spelblad.houdt == Weg.LOEP && Spelblad.uitgeklapt < 1;
+        p.beelden(20);
+        t.ok(klein && Spelblad.houdt == Weg.LOEP && Spelblad.uitgeklapt == 1, "checking he unfolds a glass");
+        p.zet(met("Uitpakken"), "handen");
+        p.beeld();
+        boolean dicht = Spelblad.houdt == Weg.LOEP && Spelblad.uitgeklapt < 1;
+        p.beelden(3);
+        boolean boven = Spelblad.houdt == Weg.DOOS && Spelblad.val > 8;
+        p.beelden(20);
+        t.ok(dicht && boven && Spelblad.houdt == Weg.DOOS && Spelblad.val == 0 && Spelblad.uitgeklapt == 1, "the glass folds away and a box drops onto his hands");
+        p.zet(met("7Z bewaren"), "handen");
+        p.beeld();
+        dicht = Spelblad.houdt == Weg.DOOS && Spelblad.uitgeklapt < 1;
+        p.beelden(3);
+        boolean open = Spelblad.houdt == Weg.MAP && Spelblad.uitgeklapt < 1;
+        p.beelden(20);
+        t.ok(dicht && open && Spelblad.houdt == Weg.MAP && Spelblad.uitgeklapt == 1, "the box folds down and a folder folds up");
+        p.zet(stand(Spelblad.KLAAR, 1), "handen");
+        p.beeld();
+        dicht = Spelblad.houdt == Weg.MAP && Spelblad.uitgeklapt < 1;
+        p.beelden(6);
+        boolean leeg = Spelblad.houdt == 0;
+        p.beelden(200);
+        t.ok(dicht && leeg && Spelblad.houdt == 0 && Spelblad.vast == 0, "at the finish it folds away and nothing is left");
+        p.zet(stand(Spelblad.RUST, 0), "handen");
+        p.beeld();
+        t.ok(Spelblad.plek == Weg.START && !Spelblad.rent && Spelblad.vlag == Weg.GEEN, "when the game is removed again he is back at a start, without running");
+        p.zet(met("Uitpakken"), "halfweg uitpakken");
+        p.beeld();
+        t.ok(Spelblad.houdt == Weg.DOOS && Spelblad.val == 0 && Spelblad.uitgeklapt == 1 && Spelblad.rent,
+                "a page that opens halfway unpacking has the box at once");
+    }
+    /** Animations off: one picture for every act. */
+    private void stilstaand(Context c) {
+        Proef p = new Proef(c);
+        p.v.stil = true;
+        boolean goed = true;
+        String[] fasen = {"Voorbereiden…", "Downloaden", "ZIP controleren", "Uitpakken", "Opslaan"};
+        int[] vast = {0, 0, Weg.LOEP, Weg.DOOS, Weg.MAP};
+        float eerder = 0;
+        for (int i = 0; i < fasen.length; i++) {
+            Spelblad.Stand s = met(fasen[i]);
+            s.deel = i * .2f;
+            p.zet(s, "stilstaand");
+            p.beeld();
+            goed &= Spelblad.houdt == vast[i] && (vast[i] == 0 || Spelblad.uitgeklapt == 1 && Spelblad.val == 0) && !Spelblad.rent && Spelblad.plek == Weg.START
+                    && (i == 0 || Spelblad.waar > eerder);
+            eerder = i == 0 ? 0 : Spelblad.waar;
+        }
+        t.ok(goed, "without animations every act is a still picture, at the place of the progress");
     }
     /** Another download makes another level, but only of what nobody has seen yet. */
     private void wissel() {
@@ -214,6 +429,7 @@ final class WegChecks {
         s.spel = "wegproef";
         s.soort = soort;
         s.deel = deel;
+        s.binnen = soort == Spelblad.KLAAR;
         s.fase = deel < 0 ? "Bestand opzoeken" : "Downloaden";
         s.kop = "Download gelukt!";
         s.cijfers = deel < 0 ? "" : "638 MB / 2,58 GB  ·  5,4 MB/s";

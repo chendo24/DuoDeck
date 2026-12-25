@@ -884,10 +884,10 @@ final class Werkblad {
         float t = oy, k = kop;
         if (wijs) {
             v.gridHit(l1.left - 6, t, l1.width() + 7, k, "Vorig systeem", () -> m.shift(-1));
-            v.gridHit(tab.left, t, tab.width(), k, v.filterName(), m::filterMenu);
+            v.gridHit(tab.left, t, tab.width(), k, v.filterName(), () -> m.platforms.browse(""));
             v.gridHit(r1.left - 1, t, r1.width() + 4, k, "Volgend systeem", () -> m.shift(1));
         } else
-            v.gridHit(tab.left, t, tab.width(), k, "Systeem · " + v.filterName(), m::filterMenu);
+            v.gridHit(tab.left, t, tab.width(), k, "Systeem · " + v.filterName(), () -> m.platforms.browse(""));
         for (int i = 0; i < tabs.size(); i++) {
             String code = tabs.get(i);
             int ver = tabVer.get(i);

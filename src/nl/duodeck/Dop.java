@@ -17,7 +17,8 @@ final class Dop {
     /** Milliseconds per picture. */
     static final int STAP = 90;
     static final String RUST = "rust", DICHT = "dicht", REN = "ren", LUCHT = "lucht", LAND = "land", JUICH = "juich", SLAAP = "slaap",
-                        VAL = "val", KLIM = "klim", ZWAAI = "zwaai", KUNST = "kunst";
+                        VAL = "val", KLIM = "klim", ZWAAI = "zwaai", KUNST = "kunst", ZIT = "zit", WARM = "warm", DRAAG = "draag",
+                        DRAAG_LUCHT = "draaglucht", DRAAG_LAND = "draagland", ZOEK = "zoek", ZOEK_LUCHT = "zoeklucht";
     /** Cells from his feet to the top of his cap when he stands still. */
     static final int GROOT = 25, KLEIN = 16;
 

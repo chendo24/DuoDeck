@@ -2454,8 +2454,7 @@ final class BackgroundRunner {
         MAIN.post(() -> {
             Main m = Main.live;
             if (m != null) {
-                if (!cur.entry.key.isEmpty())
-                    m.local.add(cur.entry.key);
+                m.voorraad.erbij(cur.entry.key, system, !isAddon);
                 if (!isAddon && m.store != null)
                     m.store.gelukt(cur.entry.key);
                 m.refreshLocal();

@@ -246,7 +246,7 @@ final class Net {
         c.setUseCaches(false);
         c.setConnectTimeout(12000);
         c.setReadTimeout(30000);
-        c.setRequestProperty("User-Agent", "DuoShop/0.9.0.2 Android personal");
+        c.setRequestProperty("User-Agent", "DuoShop/0.9.0.3 Android personal");
         c.setRequestProperty("Accept-Encoding", "identity");
         if ("api.github.com".equals(hostLow)
                 && u.getPath().matches("/repos/chendo24/DuoDeck/releases/assets/[0-9]+"))

@@ -245,13 +245,11 @@ final class Store {
         if (!id.isEmpty() && seen.add(id))
             offers.add(g);
     }
-    boolean userSearched;
     void result(List<Game> hits, String failed, int gen) {
         if (m.store != this || gen != request || Main.live != m)
             return;
         if (failed != null)
             missed.add(failed);
-        int before = offers.size();
         for (Game g : hits)
             if (g.available() && !g.unsupported()
                     && (g.system.equals(base.system) || g.system.equals(Systems.UNKNOWN))
@@ -273,17 +271,7 @@ final class Store {
                                 .thenComparingInt(g -> RegionPref.rank(g, pref))
                                 .thenComparingInt(Store::directSpeedTier)));
             }
-            boolean notifyUser = userSearched;
-            userSearched = false;
             refresh();
-            if (notifyUser) {
-                if (offers.size() > before && offers.size() > 1 && visible())
-                    versions();
-                else if (offers.size() > before)
-                    m.toast("Nieuwe uitgave gevonden!");
-                else
-                    m.toast("Geen andere uitgave gevonden in je actieve bronnen.");
-            }
         }
     }
     void select(Game offer) {
@@ -758,11 +746,10 @@ final class Store {
                 if (active || qIdx >= 0) {
                     m.downloads();
                 } else if (stored) {
-                    m.confirm("Al opgeslagen",
-                            o.label + (have == null ? "" : "\n" + have.name
-                                    + (have.size > 0L ? " (" + Main.maat(have.size) + ")" : "")
-                                    + "\nMap: " + have.folder) + "\n\n" + EERST_WISSEN,
-                            "Sluiten", () -> {});
+                    if (saved())
+                        Library.open(m, base);
+                    else
+                        Library.open(m, base.system);
                 } else {
                     downloadAddons(Collections.singletonList(o), false);
                 }
@@ -771,8 +758,6 @@ final class Store {
         opts.add("Update- & DLC-map\n" + Addons.displayPath(m.prefs, base.system));
         acts.add(() -> m.addonFolderSetup(base.system, this::openAddons));
     }
-    /** Saving over a stored file is refused, so no button offers it. */
-    private static final String EERST_WISSEN = "Opnieuw ophalen? Verwijder het eerst in de Bibliotheek.";
     private void downloadAddons(List<Addons.Offer> list, boolean includeBase) {
         if (list == null || list.isEmpty())
             return;
@@ -969,6 +954,11 @@ final class Store {
         return one.isEmpty() ? "Niet beschikbaar in je actieve bronnen." : "Niet beschikbaar op " + one + ".";
     }
     String receipt = "", savedFolder = "Op apparaat", savedFile = "";
+    /** The names of the files on the receipt, and of the folders they stand in. */
+    private final Set<String> bonNamen = new LinkedHashSet<>();
+    /** The release he asked for last on this page, and the receipt of that moment. */
+    private Game besteld;
+    private String bonToen = "";
     void readReceipt() {
         String record = m.prefs.getString("local:" + base.key(), "");
         if (record.equals(receipt))
@@ -976,6 +966,12 @@ final class Store {
         receipt = record;
         savedFolder = "Op apparaat";
         savedFile = "";
+        bonNamen.clear();
+        for (String id : OwnedRoms.bonBestanden(record)) {
+            String[] deel = id.split("/");
+            for (int i = Math.max(0, deel.length - 2); i < deel.length; i++)
+                bonNamen.add(deel[i]);
+        }
         try {
             JSONArray rows = new JSONArray(record);
             boolean group = rows.optJSONArray(0) != null;
@@ -1069,7 +1065,7 @@ final class Store {
             String method = DownloadMethod.current(m.prefs);
             String via;
             if (selected.ref != null) {
-                via = "Via Mijn bibliotheek · TorBox";
+                via = "Via Mijn TorBox";
             } else if (DownloadMethod.isDirectSource(selected)
                     && (DownloadMethod.AUTO.equals(method) || DownloadMethod.DIRECT.equals(method))) {
                 via = "Direct Turbo · Via " + provider(selected);
@@ -1131,7 +1127,7 @@ final class Store {
             return "In wachtrij (#" + Math.max(1, rank) + ")";
         }
         if (saved())
-            return gelukt ? "Download gelukt!" : "Opgeslagen";
+            return gelukt ? "Download gelukt!" : !haaltAndere() ? IN_BIEB : issue.isEmpty() ? "Andere versie ophalen" : "Probeer opnieuw";
         if (platformBlocked())
             return "Platform verborgen";
         if (unsupportedBlue())
@@ -1150,13 +1146,13 @@ final class Store {
         if (!offers.isEmpty())
             return "Kies bestand   ·   " + offers.size();
         if (base.offline)
-            return "Lijst verversen";
+            return "Bronnen verversen";
         if (hasSources() && !tried)
             return "Zoek in bronnen";
         return "Alleen info";
     }
     static String provider(Game g) {
-        return g.ref != null ? "Mijn bibliotheek" : g.source;
+        return g.ref != null ? "Mijn TorBox" : g.source;
     }
     String message() {
         if (assigned()) {
@@ -1165,16 +1161,8 @@ final class Store {
                 return bg.methodBadge + " · " + bg.sourceUsed + " · actief op de achtergrond";
             return m.job != null && m.job.retry ? m.job.status : "Bekijk je download of stop de overdracht.";
         }
-        DownloadQueue.Entry qe = queuedEntry();
-        if (qe != null) {
-            if (qe.paused)
-                return "Gepauzeerd · tik om Downloads te openen";
-            int rank = unpausedQueueRank();
-            boolean waitWifi = BackgroundRunner.wifiOnlyEnabled(m) && !BackgroundRunner.isWifiOrUnmetered(m);
-            return waitWifi ? "Wacht op Wi-Fi · hervat automatisch"
-                    : BackgroundRunner.waitsForInternet(m) ? BackgroundRunner.WAITS_FOR_INTERNET
-                    : "Wachtrij #" + Math.max(1, rank) + " · start automatisch op de achtergrond";
-        }
+        if (queuedEntry() != null)
+            return downloadSubtitle();
         if (saved())
             return destination() + "\n" + fileLine();
         if (platformBlocked())
@@ -1222,15 +1210,29 @@ final class Store {
             return "Bronnen zoeken…\nBeschikbare bronnen worden gecontroleerd.";
         if (offers.size() > 1)
             return "Andere bron   ·   " + offers.size() + "\nKies uit de beschikbare bestanden.";
-        return "Spelinformatie\nBekijk details, bestanden en regio.";
+        return "Spelinfo\nBekijk foto's, details en bestanden.";
+    }
+    /** Opens the page of a game that comes from a list of files instead of the shelf. */
+    static void bekijk(Main m, Game g) {
+        // no BlueRoms offer without an identity, and no empty details: the page then looks the game up itself
+        if (g.blue != null && (g.blue.identity == null || g.blue.identity.isEmpty())) {
+            Game kaal = new Game(g.title, g.system, g.source);
+            kaal.file = g.file;
+            kaal.bytes = g.bytes;
+            kaal.picture = g.picture;
+            g = kaal;
+        } else if (g.blue != null && g.blue.details != null && g.blue.details.developer.isEmpty()
+                && g.blue.details.files.isEmpty() && g.blue.details.screenshots.isEmpty()) {
+            Game vers = new Game(g.title, g.system, g.source);
+            vers.file = g.file;
+            vers.bytes = g.bytes;
+            vers.picture = g.picture;
+            vers.blue = new BlueRoms.Offer(g.title, g.system, g.blue.download, g.blue.identity, g.picture, g.blue.date, g.blue.score, g.bytes);
+            g = vers;
+        }
+        new Store(m, singleGroup(g)).open();
     }
     void alternatives() {
-        if (offers.size() > 1)
-            versions();
-        else
-            infoDetails();
-    }
-    void sourcesSheet() {
         if (offers.size() > 1)
             versions();
         else
@@ -1457,26 +1459,48 @@ final class Store {
     }
     /** Is a release picked by hand another file than the one that is there, such as disc 2? Then both can stand side by side. */
     static boolean andereUitgave(Game g, String aanwezig) {
+        // a source that does not name its file can only be recognised by its title
+        if (g.file.isEmpty() && (g.edition == null || g.edition.isEmpty()) && !g.title.isEmpty()
+                && OwnedRoms.titleKey(g.title).equals(OwnedRoms.titleKey(aanwezig)))
+            return false;
         String nieuw = normalize(uitgaveNaam(g).replaceFirst("(?i)\\.(?:[a-z0-9]{2,4})$", "")), oud = normalize(aanwezig);
         return !oud.isEmpty() && !nieuw.isEmpty() && !oud.startsWith(nieuw);
+    }
+    /** What every page says of a game that is there already; the button leads to it. */
+    static final String IN_BIEB = "Staat in Bibliotheek";
+    /** The game is there, and he picked another release of it by hand. */
+    boolean haaltAndere() {
+        if (selected == null || !selected.gekozen || platformBlocked() || unsupportedBlue())
+            return false;
+        Set<String> aanwezig = new LinkedHashSet<>();
+        if (m.local.contains(base.key())) {
+            readReceipt();
+            // what came in since he asked for it is this very release, whatever its file is called
+            if (selected == besteld && !receipt.equals(bonToen))
+                return false;
+            aanwezig.addAll(bonNamen);
+        }
+        OwnedRoms.Entry oe = ownedEntry();
+        if (oe != null) {
+            aanwezig.add(oe.name);
+            for (android.net.Uri u : oe.extraDocUris)
+                aanwezig.add(String.valueOf(u.getLastPathSegment()).replaceFirst(".*/", ""));
+        }
+        for (String naam : aanwezig)
+            if (!andereUitgave(selected, naam))
+                return false;
+        return !aanwezig.isEmpty();
     }
     void primary() {
         if (assigned() || m.queueIndex(base.key()) >= 0) {
             m.downloads();
         } else if (saved()) {
-            OwnedRoms.Entry oe = ownedEntry();
-            boolean external = oe != null && !m.local.contains(base.key());
-            String body = base.title + "\n" + destination()
-                    + (fileLine().isEmpty() ? "" : "\n" + fileLine())
-                    + (external ? "\n\nAutomatisch gevonden in je ROM-map." : "");
-            boolean kon = selected != null && !platformBlocked() && !unsupportedBlue();
-            if (kon && selected.gekozen && andereUitgave(selected, oe != null ? oe.name : fileLine())) {
+            // saving over a stored file is refused, so the way to change it is its row in the Bibliotheek
+            if (gelukt || !haaltAndere())
+                Library.open(m, base);
+            else
                 m.confirm("Andere versie ophalen", fileLine() + "\nstaat al in je ROM-map.\n\nErbij komt:\n" + uitgaveNaam(selected),
                         "Toch downloaden", () -> startChosenDownload(false));
-                return;
-            }
-            m.confirm(external ? "Al in je ROM-map" : kon ? "Al opgeslagen" : "Opgeslagen",
-                    body + "\n\n" + EERST_WISSEN, "Sluiten", () -> {});
         } else if (platformBlocked()) {
             m.platforms.visibleMenu("");
         } else if (unsupportedBlue()) {
@@ -1519,17 +1543,12 @@ final class Store {
     void chooseMethodToDownload(boolean allowSourcePrompt) {
         m.store = this;
         List<String> opts = new ArrayList<>();
-        List<String> methods = new ArrayList<>();
-        opts.add("Automatisch (Aanbevolen)\nDirect Turbo HTTPS altijd eerst · TorBox als laatste keuze");
-        methods.add(DownloadMethod.AUTO);
-        opts.add("Direct (Turbo HTTPS)\nAlleen Direct Turbo · 4-stromen + hervatten (geen account)");
-        methods.add(DownloadMethod.DIRECT);
-        opts.add("TorBox (laatste keuze)   ·   " + (m.vault.has(Vault.ACCOUNT) ? "Gekoppeld" : "Koppelen")
-                + "\nAlleen via TorBox cloud-CDN");
-        methods.add(DownloadMethod.TORBOX);
+        for (String methode : DownloadMethod.ALL)
+            opts.add(DownloadMethod.label(methode)
+                    + (DownloadMethod.TORBOX.equals(methode) ? "   ·   " + (m.vault.has(Vault.ACCOUNT) ? "Gekoppeld" : "Koppelen") : "")
+                    + "\n" + DownloadMethod.summary(methode));
         m.page("Kies downloadmethode", opts, Collections.emptySet(), i -> {
-            String picked = methods.get(i);
-            continueWithMethod(picked, allowSourcePrompt);
+            continueWithMethod(DownloadMethod.ALL.get(i), allowSourcePrompt);
         }, () -> chooseMethodToDownload(allowSourcePrompt));
     }
     String chosenMethod = "";
@@ -1767,6 +1786,8 @@ final class Store {
         if (selected == null || !selected.available() || selected.unsupported())
             return;
         issue = "";
+        besteld = selected;
+        bonToen = m.prefs.getString("local:" + base.key(), "");
         String romSha1 = "";
         // Pin only a single-file reference from the identified edition. A ZIP/7Z has a different hash.
         if (edition.guide && identified(selected) == edition && edition.sha1.matches("(?i)[0-9a-f]{40}")

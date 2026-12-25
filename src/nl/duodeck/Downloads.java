@@ -1086,29 +1086,8 @@ final class Downloads {
                     m.platforms.details(e.system);
                 break;
             case "open_game":
-                if (e.resolved != null) {
-                    Game target = e.resolved;
-                    if (target.blue != null && (target.blue.identity == null || target.blue.identity.isEmpty())) {
-                        Game clean = new Game(target.title, target.system, target.source);
-                        clean.file = target.file;
-                        clean.bytes = target.bytes;
-                        clean.picture = target.picture;
-                        target = clean;
-                    } else if (target.blue != null && target.blue.details != null
-                            && target.blue.details.developer.isEmpty()
-                            && target.blue.details.files.isEmpty()
-                            && target.blue.details.screenshots.isEmpty()) {
-                        Game fresh = new Game(target.title, target.system, target.source);
-                        fresh.file = target.file;
-                        fresh.bytes = target.bytes;
-                        fresh.picture = target.picture;
-                        fresh.blue = new BlueRoms.Offer(target.title, target.system,
-                                target.blue.download, target.blue.identity, target.picture,
-                                target.blue.date, target.blue.score, target.bytes);
-                        target = fresh;
-                    }
-                    new Store(m, Store.singleGroup(target)).open();
-                }
+                if (e.resolved != null)
+                    Store.bekijk(m, e.resolved);
                 break;
             case "remove_queued": {
                 BackgroundRunner.Active curBg = BackgroundRunner.active;

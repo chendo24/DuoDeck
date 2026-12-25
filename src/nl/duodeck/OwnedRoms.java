@@ -589,25 +589,15 @@ final class OwnedRoms {
         return s.uitEditie.isEmpty() ? null : index.get(s.uitEditie);
     }
 
-    /** Fast normalized lookup index used by the Store to highlight already-owned ROMs. */
-    static Map<String, Entry> scan(Context ctx, SharedPreferences prefs) {
-        List<Entry> all = scanAll(ctx, prefs);
-        if (all.isEmpty())
-            return Collections.emptyMap();
-        Map<String, Entry> found = new HashMap<>(all.size() * 2);
-        for (Entry e : all) {
-            String k = key(e.system, e.name);
-            if (!k.isEmpty())
-                found.put(k, e);
-        }
-        return Collections.unmodifiableMap(found);
-    }
-
     /**
      * Full list of every genuine ROM file / single-game disc subfolder on device/SD storage,
      * with exact SAF document URIs for safe deletion from Bibliotheek.
      */
     static List<Entry> scanAll(Context ctx, SharedPreferences prefs) {
+        return scanAll(ctx, prefs, null);
+    }
+    /** The same for a few consoles only; alleen = null reads them all. */
+    static List<Entry> scanAll(Context ctx, SharedPreferences prefs, Set<String> alleen) {
         if (ctx == null || prefs == null)
             return Collections.emptyList();
         ContentResolver cr = ctx.getContentResolver();
@@ -622,7 +612,7 @@ final class OwnedRoms {
                 String rootId = getTreeDocumentId(rootTree);
                 Set<String> scannedDirs = new HashSet<>();
                 for (String code : Systems.all) {
-                    if (Systems.UNKNOWN.equals(code))
+                    if (Systems.UNKNOWN.equals(code) || alleen != null && !alleen.contains(code))
                         continue;
                     Systems sys = Systems.entries.get(code);
                     if (sys == null)
@@ -647,7 +637,7 @@ final class OwnedRoms {
 
         // 2. Scan explicit per-system override folders (take priority on identical document IDs)
         for (String code : Systems.all) {
-            if (Systems.UNKNOWN.equals(code))
+            if (Systems.UNKNOWN.equals(code) || alleen != null && !alleen.contains(code))
                 continue;
             String mapStr = prefs.getString("map." + code, null);
             if (mapStr == null)
@@ -662,14 +652,58 @@ final class OwnedRoms {
         }
 
         List<Entry> result = new ArrayList<>(byDocId.values());
-        result.sort(Comparator
+        for (Entry e : result) {
+            // here, in the background; the screen then finds them ready
+            e.displayTitle();
+            e.sleutel();
+        }
+        sorteer(result);
+        return result;
+    }
+    /** The order of the Bibliotheek: by console, then by title. */
+    static void sorteer(List<Entry> lijst) {
+        Map<String, String> namen = new HashMap<>();
+        for (Entry e : lijst)
+            namen.computeIfAbsent(e.system, Systems::label);
+        lijst.sort(Comparator
                 .comparingInt((Entry e) -> {
                     int idx = Main.CONSOLE_ORDER.indexOf(e.system);
                     return idx >= 0 ? idx : 100;
                 })
-                .thenComparing(e -> Systems.label(e.system), String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(e -> namen.get(e.system), String.CASE_INSENSITIVE_ORDER)
                 .thenComparing(Entry::displayTitle, String.CASE_INSENSITIVE_ORDER));
-        return result;
+    }
+    /** The files a receipt speaks of; empty when it cannot be read. */
+    static Set<String> bonBestanden(String bon) {
+        Set<String> ids = new LinkedHashSet<>();
+        try {
+            JSONArray rijen = new JSONArray(bon);
+            boolean groep = rijen.optJSONArray(0) != null;
+            for (int i = 0; i < (groep ? rijen.length() : 1); i++)
+                ids.add(getDocumentId(Uri.parse((groep ? rijen.getJSONArray(i) : rijen).getString(0))));
+        } catch (Exception ignored) {
+        }
+        return ids;
+    }
+    /** Is this file, or one that belongs to it, one of these documents? */
+    static boolean hoortBij(Entry e, Set<String> docIds) {
+        if (e.docId.isEmpty() || docIds.isEmpty())
+            return false;
+        if (docIds.contains(e.docId))
+            return true;
+        for (String id : docIds)
+            if (e.isFolder && id.startsWith(e.docId + "/"))
+                return true;
+        for (Uri u : e.extraDocUris)
+            try {
+                String deel = getDocumentId(u);
+                // a disc in a folder of its own: the receipt names the files inside it
+                for (String id : docIds)
+                    if (id.equals(deel) || id.startsWith(deel + "/"))
+                        return true;
+            } catch (Exception ignored) {
+            }
+        return false;
     }
 
     /**

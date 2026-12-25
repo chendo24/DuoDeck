@@ -1,4 +1,4 @@
-# Bronnen, metadata en downloadroute (DuoShop 0.9.0.2)
+# Bronnen, metadata en downloadroute (DuoShop 0.9.0.3)
 
 ## Acht ingebouwde ROM-bronnen (los aan/uit te zetten)
 
@@ -47,6 +47,7 @@ Onder **Instellingen › Downloadmethode** kies je je standaard downloadroute, s
 
 ## Bibliotheek & multi-disc `.m3u`
 
+- **Altijd bij (`Voorraad`)**: na elke download, verwijdering of andere map weet DuoShop welke console opnieuw gelezen moet worden. Open je de **Bibliotheek** terwijl een nieuwe download er nog niet tussen staat, dan leest hij eerst en toont hij zolang dat hij bezig is.
 - **Bibliotheek, sortering & opslagwaarschuwing**: via **Bibliotheek** op de onderste balk scant `OwnedRoms.scanAll` je ingestelde ROM-mappen met strenge spel-only filtering: systeem-, emulator- en hulpmappen (`BIOS`, `sysdata`, `gpu_drivers`, `firmware`, `keys`, `nand`, `saves`, `shaders`, `textures`), Turnip/Adreno/Vulkan-driver `.zip`-bestanden en dubbele multi-track `.bin`-bestanden worden automatisch uitgesloten, met per-console extensiecontrole. Je sorteert direct op *Console*, *Grootste eerst*, *A–Z* of *Nieuwste eerst* (`L3`), ziet het GB-totaal per console en krijgt vóór het downloaden een Android SAF-vrije-ruimtewaarschuwing (`Root.COLUMN_AVAILABLE_BYTES`, microSD-veilig). Herkende spellen worden automatisch verrijkt met **spelhoes, console-icoon, score, genre, releasejaar, emulator-tip en gameplay-screenshots**. Verwijderen via **Spel verwijderen uit map** wist na bevestiging uitsluitend het geselecteerde spelbestand via Android SAF (en weigert systeem- of hoofdmappen te verwijderen), waardoor het spel ook direct uit launchers zoals Cocoon of ES-DE verdwijnt.
 - **Automatische multi-disc `.m3u`-afspeellijsten (`Playlists`)**: bij het opslaan van een tweede of volgende disc op CD/DVD-systemen (o.a. PS1, PS2, PS3, Dreamcast, Saturn, GameCube, PSP, Mega-CD, PC Engine CD, 3DO, Neo Geo CD, PC-FX, CD-i en CD32) maakt of ververst DuoShop automatisch `<Spel (Regio)>.m3u` met strikte regioscheiding en formaatprioriteit (`chd > cue > gdi > ... > img`), plus een 1-tik knop **Multi-disc .m3u maken** in **Bibliotheek**.
 
@@ -57,4 +58,4 @@ Onder **Instellingen › Downloadmethode** kies je je standaard downloadroute, s
 
 ## App-updates
 
-`chendo24/DuoDeck` is publiek, dus **Instellingen › Updates › Controleren op updates** werkt direct zonder GitHub-token en ondersteunt volledige 4-delige versienummers (`0.9.0.2` → nieuwer). DuoShop streamt de APK direct naar schijf (zonder geheugenpiek), zoekt primair naar `DuoShop.apk` (met terugval op `DuoDeck.apk` voor oudere releases) en controleert repository-ID (`1507707308`), eigenaar (`29347681`), stabiele release-tag, exact één `release-assets.githubusercontent.com`-redirect, SHA-256 en de persoonlijke APK-ondertekening (`a68ae2e5…`).
+`chendo24/DuoDeck` is publiek, dus **Instellingen › Updates › Controleren op updates** werkt direct zonder GitHub-token en ondersteunt volledige 4-delige versienummers (`0.9.0.3` → nieuwer). DuoShop streamt de APK direct naar schijf (zonder geheugenpiek), zoekt primair naar `DuoShop.apk` (met terugval op `DuoDeck.apk` voor oudere releases) en controleert repository-ID (`1507707308`), eigenaar (`29347681`), stabiele release-tag, exact één `release-assets.githubusercontent.com`-redirect, SHA-256 en de persoonlijke APK-ondertekening (`a68ae2e5…`).

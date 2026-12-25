@@ -653,8 +653,7 @@ public final class Transfer extends JobService {
                 m.toast(failure);
                 return;
             }
-            if (!key.isEmpty())
-                m.local.add(key);
+            m.voorraad.erbij(key, system, true);
             if (m.store != null)
                 m.store.gelukt(key);
             m.job.clear();

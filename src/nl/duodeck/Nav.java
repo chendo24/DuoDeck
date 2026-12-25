@@ -9,7 +9,7 @@ final class Nav {
     static final class Page {
         final String label;
         final String gameKey;
-        final Page parent;
+        Page parent;
         int row;
         int scrollPos, scrollTop;
         boolean hasScroll;
@@ -26,6 +26,20 @@ final class Nav {
     final Main m;
     Page page, restoring, through;
     int serial;
+    /** Where the next page starts when it opens at something: the row, and how far below the top. Used once. */
+    private int beginRij = -1, beginTop;
+    /** The Bibliotheek opens from the page of a game: B goes back to that page, also when he came to it from the Bibliotheek. */
+    boolean vanSpel;
+    void beginBij(int rij, int top) {
+        if (restoring != null) {
+            restoring.row = restoring.scrollPos = rij;
+            restoring.scrollTop = top;
+            restoring.hasScroll = true;
+        } else {
+            beginRij = rij;
+            beginTop = top;
+        }
+    }
     Nav(Main m) {
         this.m = m;
     }
@@ -117,7 +131,12 @@ final class Nav {
         int sPos = restoring == null ? 0 : restoring.scrollPos;
         int sTop = restoring == null ? 0 : restoring.scrollTop;
         boolean sHas = restoring != null && restoring.hasScroll;
-        if (restoring == null) {
+        if (restoring == null && vanSpel && parent != null) {
+            // going round and round makes no longer way back: what lies between the first Bibliotheek and this game drops out
+            for (Page p = parent.parent; p != null; p = p.parent)
+                if (p.label.equals(name))
+                    parent.parent = p;
+        } else if (restoring == null) {
             for (Page p = parent; p != null; p = p.parent)
                 if (p.label.equals(name) && p.gameKey.equals(gKey)) {
                     row = p.row;
@@ -128,6 +147,13 @@ final class Nav {
                     break;
                 }
         }
+        if (restoring == null && beginRij >= 0) {
+            row = sPos = beginRij;
+            sTop = beginTop;
+            sHas = true;
+        }
+        beginRij = -1;
+        vanSpel = false;
         page = new Page(name, gKey, parent);
         page.row = row;
         page.scrollPos = sPos;

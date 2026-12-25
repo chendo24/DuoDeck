@@ -36,7 +36,7 @@ final class Platforms {
                                                         + "uitzonderingen blijven gelden."
                                          : "Je bewaart de ZIP. Eigen instellingen per systeem blijven "
                                                         + "gelden."),
-                        "Per systeem   ·   " + folderSystemCount()
+                        "Systeemmappen   ·   " + folderSystemCount()
                                 + "\nKies een andere ROM-map of stel een uitzondering voor ZIP in.",
                         "Back-up & herstel\nFavorieten en instellingen veilig exporteren of terugzetten.",
                         "Eigen systeem toevoegen\nGebruik de formaten van een bestaand systeem.",
@@ -118,20 +118,13 @@ final class Platforms {
                 visibleMenu(query);
             });
             if (state != null && !state.loading && !state.ready) {
-                labels.add("Hoofdmap kiezen\n" + state.error);
+                labels.add("Hoofdmap kiezen\n" + state.error + "\nOf zet hoofdmap volgen uit.");
                 actions.add(() -> {
                     Nav.Page back = m.nav.page;
                     m.afterFolder = () -> m.nav.restore(back);
                     m.folder(ROOT);
                 });
             }
-        } else if (!hasRoot) {
-            labels.add("Hoofdmap kiezen\nKies ROMs om automatisch alleen je eigen mappen te tonen.");
-            actions.add(() -> {
-                Nav.Page back = m.nav.page;
-                m.afterFolder = () -> m.nav.restore(back);
-                m.folder(ROOT);
-            });
         }
         labels.add("Zoek platform" + (query.isEmpty() ? "" : "   ·   " + query)
                 + "\nZoek op naam, afkorting of mapnaam.");
@@ -142,16 +135,8 @@ final class Platforms {
         }
         String q = norm(query);
         if (follow) {
-            if (state == null || state.loading) {
-                disabled.add(labels.size());
-                labels.add("Hoofdmap wordt gescand…\nEven geduld, directe submappen worden gecontroleerd.");
-                actions.add(() -> {});
-            } else if (!state.ready) {
-                disabled.add(labels.size());
-                labels.add("Hoofdmap niet beschikbaar\n" + state.error
-                        + "\nKies de hoofdmap opnieuw of zet hoofdmap volgen uit.");
-                actions.add(() -> {});
-            } else {
+            // while it scans or when it went wrong, the rows above already say so
+            if (state != null && !state.loading && state.ready) {
                 List<String> found = new ArrayList<>(state.folders.known.keySet());
                 List<String> conflicts = new ArrayList<>(state.folders.conflicts);
                 found.removeIf(code -> !matches(code, state.folders.known.get(code), q, query));
@@ -232,7 +217,11 @@ final class Platforms {
     void browse(String query) {
         List<String> codes = new ArrayList<>(), labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
-        List<String> visible = m.visibleActiveSystems();
+        List<String> visible = new ArrayList<>(m.visibleActiveSystems());
+        // also what only comes with the user's own files, just like L1 and R1
+        for (String code : m.cycleFilters())
+            if (!"Alles".equals(code) && !visible.contains(code))
+                visible.add(code);
         if (visible.isEmpty()) {
             labels.add("Geen zichtbare platformen\n" + m.platformEmptyReason()
                     + "\nTik om Zichtbare platformen te openen.");
@@ -374,14 +363,11 @@ final class Platforms {
         opts.add(catalogus(code));
         acts.add(() -> m.browser.enter(code));
         if (folderKnown) {
-            opts.add((on ? "Platform uitschakelen" : "Platform inschakelen") + "\n"
-                    + (on ? "Verberg " + s.label + " in de winkel en bij keuzes."
-                          : "Toon " + s.label + " weer zodra de map klopt."));
-            acts.add(() -> {
-                m.prefs.edit().putBoolean("hide." + code, on).apply();
-                m.onPlatformsChanged();
-                details(code);
-            });
+            // on and off is one list for all consoles; from here only the way to it, for a console that is off
+            if (!on && (!follows(m.prefs) || m.rootState != null && m.rootState.ready && m.rootState.folders.known.containsKey(code))) {
+                opts.add("Zichtbare platformen\nZet " + s.label + " hier weer aan.");
+                acts.add(() -> visibleMenu(s.label));
+            }
             boolean los = !m.prefs.contains("map." + code) && !m.prefs.contains("map." + ROOT);
             opts.add("Eigen ROM-map kiezen\n" + target(m.prefs, code) + (los ? "" : "\n" + path(m.prefs, code)));
             acts.add(() -> {
@@ -410,8 +396,9 @@ final class Platforms {
                         details(code);
                     }));
         }
-        opts.add("Formaten en mapinfo\n" + (folderKnown ? policy(m.prefs, code)
-                : "Alleen metadata · nog geen bekende systeemmap."));
+        // what happens to a ZIP stands in the row above
+        opts.add("Formaten en mapinfo\n" + (!folderKnown ? "Alleen metadata · nog geen bekende systeemmap."
+                : s.ext.isEmpty() ? "Alleen archiefopslag" : String.join(", ", new TreeSet<>(s.ext)) + " en archieven"));
         acts.add(() -> m.confirm("Formaten · " + s.label,
                 "Systeemcode   " + code + "\nES-DE-map   " + folder(code) + "\n\n"
                         + (!folderKnown ? "Alleen metadata · nog geen bekende systeemmap voor downloads."

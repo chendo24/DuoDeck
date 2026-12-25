@@ -9,7 +9,7 @@ import android.view.*;
  * Everything plays inside the rectangle it is given, so it works on the upper screen of a dual device,
  * on one half of a single screen and at the head of a phone page. Nothing leaves that rectangle.
  */
-final class Toneel {
+final class Toneel implements Stick.Draait {
     private static final long DICHT = 150, WACHT = 90, RUST = 120, OPEN = 460, WIEG = 14000;
     private Catalog.Game nu, vorig;
     private String sleutel = "";
@@ -28,8 +28,21 @@ final class Toneel {
     final RectF doos = new RectF();
 
     /** The view this page was drawn in last. */
-    View gast() {
+    @Override
+    public View gast() {
         return gast;
+    }
+    @Override
+    public boolean staat() {
+        return !doos.isEmpty();
+    }
+    @Override
+    public boolean kantelt() {
+        return false;
+    }
+    @Override
+    public void draai(float graden, float helling) {
+        draai(graden);
     }
     /** The game that stands here now. */
     Catalog.Game spel() {
@@ -68,7 +81,8 @@ final class Toneel {
         vaart = graden;
         laatst = SystemClock.uptimeMillis();
     }
-    void los() {
+    @Override
+    public void los() {
         vast = false;
         // a stick can turn it round and round; it comes to rest the short way
         extra -= Math.round(extra / 360) * 360;

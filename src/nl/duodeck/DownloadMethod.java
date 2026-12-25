@@ -101,28 +101,6 @@ final class DownloadMethod {
         return !vault.has(Vault.ACCOUNT);
     }
 
-    /** Clean user-facing route label displayed on the game's Download button subtitle. */
-    static String previewRoute(SharedPreferences prefs, Vault vault, Catalog.Game g) {
-        if (g == null)
-            return "";
-        if (g.ref != null)
-            return "Via TorBox · Mijn bibliotheek";
-        String m = current(prefs);
-        if (DIRECT.equals(m))
-            return isDirectSource(g) ? "Direct Turbo · " + g.source : "Direct Turbo · zoekt spiegel";
-        if (TORBOX.equals(m))
-            return "Via TorBox · " + g.source;
-        // AUTO
-        if (isDirectSource(g))
-            return "Direct Turbo · " + g.source;
-        if (g.blue != null) {
-            if (hasAnyCloud(vault))
-                return "Direct Turbo eerst · TorBox reserve";
-            return "Direct Turbo · snelste spiegel";
-        }
-        return hasAnyCloud(vault) ? "Via TorBox · " + g.source : "Via " + g.source;
-    }
-
     static String linkedSummary(Vault vault) {
         if (vault != null && vault.has(Vault.ACCOUNT))
             return "TorBox gekoppeld";

@@ -1,14 +1,26 @@
-# DuoShop 0.9.0.2 voor Android en de Retroid Pocket Duo
+# DuoShop 0.9.0.3 voor Android en de Retroid Pocket Duo
 
-[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v0.9.0.2/DuoShop.apk) · [Release en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.0.2) · [Duo Rij-weergave](screenshots/onder-rij.png) · [Duo spel boven](screenshots/duo-spel-boven.png) · [Duo Store Command Deck](screenshots/duo-spel-onder.png) · [Telefoon](screenshots/telefoon.png) · [Spelpagina telefoon](screenshots/telefoon-spel.png) · [Eén scherm](screenshots/enkel.png) · [OLED-donker](screenshots/enkel-donker.png) · [Duo donker](screenshots/duo-donker.png)
+[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v0.9.0.3/DuoShop.apk) · [Release en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.0.3) · [Duo Rij-weergave](screenshots/onder-rij.png) · [Duo spel boven](screenshots/duo-spel-boven.png) · [Duo Store Command Deck](screenshots/duo-spel-onder.png) · [Telefoon](screenshots/telefoon.png) · [Spelpagina telefoon](screenshots/telefoon-spel.png) · [Eén scherm](screenshots/enkel.png) · [OLED-donker](screenshots/enkel-donker.png) · [Duo donker](screenshots/duo-donker.png)
 
 ![DuoShop op twee Android-schermen](screenshots/duo.png)
 
-[Spelpagina landschap](screenshots/spel-enkel.png) · [Schermmodus & Weergave](screenshots/schermmodus.png) · [Zichtbare platformen](screenshots/zichtbare-platformen.png) · [Instellingen boven](screenshots/instellingen-boven.png) · [Instellingen onder](screenshots/instellingen-onder.png)
+[Spelpagina landschap](screenshots/spel-enkel.png) · [Schermmodus](screenshots/schermmodus.png) · [Zichtbare platformen](screenshots/zichtbare-platformen.png) · [Instellingen boven](screenshots/instellingen-boven.png) · [Instellingen onder](screenshots/instellingen-onder.png)
 
 <sub>De schermafbeeldingen hierboven zijn getekend door de app zelf in een testomgeving, niet gefotografeerd op een toestel.</sub>
 
-## Wat is er nieuw in 0.9.0.2?
+## Wat is er nieuw in 0.9.0.3?
+
+- **Van het spel naar je Bibliotheek**: heb je een spel al, dan staat er op de spelpagina **Staat in Bibliotheek**. Tik erop en de **Bibliotheek** opent precies bij dat spel, uitgeklapt. Je kunt het daar meteen verwijderen of aanpassen, en met `B` ben je weer terug bij het spel.
+- **Nieuwe downloads staan er meteen tussen**: open je de **Bibliotheek**, dan kijkt DuoShop of je nieuwste downloads al in de lijst staan. Zo niet, dan leest hij eerst je ROM-map opnieuw, en je ziet dat hij bezig is.
+- **Dop wacht op jou**: hij staat klaar aan het begin van zijn level en begint pas als je op **Download** tikt.
+- **Elke stap ziet er anders uit**: Dop warmt op bij het voorbereiden, rent tijdens het downloaden, loopt met een vergrootglas langs de weg bij het controleren, maakt een doos open bij het uitpakken en draagt je spel weg bij het opslaan. In de wachtrij gaat hij zitten. De ene beweging loopt over in de andere.
+- **Ook vergrote hoezen draai je met `R3`**: maak je van een hoes een 3D-doosje, dan duw je de rechterstick opzij om het te draaien, net als overal. Met de pijltjes ga je naar de volgende foto.
+- **Nieuw app-icoon**: Dop duikt op achter een spelcomputer.
+- **Niets dubbel meer**: knoppen en instellingen die op meer plekken stonden, hebben nu één vaste plek en overal dezelfde naam. Wisselen tussen **Raster** en **Rij** doe je bijvoorbeeld alleen nog met de schakelaar boven de plank.
+
+> **Direct bijwerken:** open **Instellingen › Updates › Controleren op updates** om direct naar `0.9.0.3` bij te werken met behoud van al je mappen, favorieten en TorBox-koppeling.
+
+## Wat was er nieuw in 0.9.0.2?
 
 - **Downloaden is een level geworden**: op de spelpagina rent Dop tijdens het downloaden over een lange weg die een potlood voor hem tekent. De finish is eerst niet te zien. Er zijn trappen, gaten, heuvels, schansen, hekjes en bruggen, in acht werelden: dorp, bureau, strand, winter, woestijn, ruimte, stad en kasteel. Elke download krijgt een eigen level. Ook bij een klein spel rent hij door, en als het bestand binnen is zet hij een sprint in naar de vlag.
 - **Updates & DLC**: bij spellen voor Switch, 3DS, Wii U, PS3, PS4, Vita, PSP en Xbox 360 staat er een knop **Updates & DLC** als de bron ze heeft. Haal ze los binnen of zet alles in één keer in de wachtrij. Ze komen standaard in een map naast je spellen, zodat je frontend ze niet als losse spellen toont. In je **Bibliotheek** zie je met `UPD` en `DLC` wat je hebt, en je ruimt ze daar ook op.
@@ -66,7 +78,7 @@ De hele app is opnieuw getekend als een schrift uit de DS-tijd, met alles van 0.
 - **Hoezen en foto's blijven niet meer leeg**: wat één keer niet laadt, wordt opnieuw gevraagd.
 - **Geen flits meer** bij het openen van een pagina of het omzetten van een schakelaar, licht of donker.
 - **Foto's kijken zonder fel licht**: het onderscherm wordt donker zolang de foto's openstaan.
-- **"Download gelukt!"** staat er zolang je op de pagina blijft; kom je later terug, dan staat er "Al in je ROM-map".
+- **"Download gelukt!"** staat er zolang je op de pagina blijft; kom je later terug, dan staat er "Staat in Bibliotheek".
 - **Meldingen zijn altijd helemaal te lezen**, ook als er een pagina openstaat of als de tekst lang is.
 - **Een mislukte download raakt niet kwijt**: hij blijft in **Downloads** staan met de reden en **Probeer opnieuw**.
 - **Kleine, vierkante en liggende schermen**: ruim twintig plekken waar tekst of knoppen niet pasten zijn goed gezet.
@@ -84,10 +96,10 @@ De hele app is opnieuw getekend als een schrift uit de DS-tijd, met alles van 0.
 
 ## Van spel naar ROM-map
 
-1. Installeer `dist/DuoShop.apk` (`versionCode 39`, dezelfde persoonlijke ondertekeningssleutel behoudt je mappen, koppelingen en favorieten).
+1. Installeer `dist/DuoShop.apk` (`versionCode 40`, dezelfde persoonlijke ondertekeningssleutel behoudt je mappen, koppelingen en favorieten).
 2. **BlueRoms**, **ROMSFUN**, **Edge Emulation**, **Internet Archive**, **HexRom**, **ConsoleROMs**, **Retrostic** en **PS2 CHD** staan direct klaar als ROM-bronnen; via **Instellingen › Bronnen** schakel je elke bron naar wens **Aan** of **Uit**, kies je je **Regio-voorkeur** en bepaal je of je bij het downloaden zelf een bron wilt kiezen.
 3. Kies je voorkeur onder **Instellingen › Downloadmethode** (standaard **Automatisch** — **Direct Turbo HTTPS** werkt meteen zonder account!, optioneel **Alleen via Wi-Fi**) of koppel optioneel **TorBox** in één scherm onder **Instellingen › TorBox**.
-4. Kies eenmalig je `ROMs`-hoofdmap. Is de map nog leeg, dan maakt DuoShop met één tik alle benodigde consolemappen automatisch aan en herkent direct welke ROM's je al hebt (beheer je spellen daarna in **Bibliotheek** met opslagoverzicht, multi-disc `.m3u` en veilig verwijderen).
+4. Kies eenmalig je ROM-map. Is de map nog leeg, dan maakt DuoShop met één tik alle benodigde consolemappen automatisch aan en herkent direct welke ROM's je al hebt (beheer je spellen daarna in **Bibliotheek** met opslagoverzicht, multi-disc `.m3u` en veilig verwijderen).
 5. Blader met **`L1`/`R1`** (consoles), **`L2`/`R2`** (pagina's naast het raster), **`X`** (Zoeken met recente chips), **`L3`** (Filter & *Verras me!*), **`R3`** (snel naar onderste menubalk) of in **Raster** / oneindige **Rij**-weergave, open een spel en tik op **Download** (of zet meerdere spellen direct in de wachtrij — ook op de achtergrond, met pauzeren en hervatten!).
 
 **Downloadbeveiliging:** directe Turbo-downloads accepteren uitsluitend strikt toegestane HTTPS-443 hosts (`sto.romsfast.com`, `edgeemu.net`, `www.edgeemu.net`, `archive.org`, `*.archive.org`, `s*.hexrom.com`, `downloads.consoleroms.com`, `downloads.retrostic.com`, `download.ps2chd.com`) met SSRF/publieke-IP-controle. De optionele TorBox-route verstuurt je API-sleutel uitsluitend naar `api.torbox.app` / `webdav.torbox.app` en nooit naar CDN's of ROM-bronnen; wachtrij-, offline- en back-upbestanden bevatten nooit tokens, sleutels of map-URI's.
@@ -98,7 +110,7 @@ Voor overdracht vanaf Windows pak je `dist/DuoShop-Windows.zip` uit en start je 
 
 | Je wilt | Ga naar |
 | --- | --- |
-| Geïnstalleerde spellen bekijken, sorteren (`L3`), multi-disc `.m3u` maken of verwijderen | **Bibliotheek** op de onderste balk (`L1`/`R1` per console, `L3` sorteert op console/grootte/A–Z/nieuwste) |
+| Geïnstalleerde spellen bekijken, sorteren (`L3`), multi-disc `.m3u` maken of verwijderen | **Bibliotheek** op de onderste balk, of tik bij een spel op **Staat in Bibliotheek** (`L1`/`R1` per console, `L3` sorteert op console/grootte/A–Z/nieuwste) |
 | Favorieten & instellingen lokaal back-uppen of herstellen (zonder geheimen) | **Instellingen › Opslag en uitpakken › Back-up & herstel** |
 | Vanuit een lange spellenlijst direct naar de onderste balk springen | Druk op **`R3`** (`[R3] Menu` / `[R3] Lijst`) |
 | Snel zoeken met de controller (incl. recente zoekchips) | Druk op **`X`** (Retro) / **`Y`** (Xbox) op Home of tik op **`[X] 🔍`** |
@@ -113,7 +125,8 @@ Voor overdracht vanaf Windows pak je `dist/DuoShop-Windows.zip` uit en start je 
 | Door alle consoles bladeren | **`L1` / `R1`**, of vasthouden om door te lopen, in de bovenbalk of **Systemen** op de onderste balk |
 | Naar vorige/volgende pagina spellen | **`L2` / `R2`** (of `‹` / `›`) direct naast het spellenraster |
 | Thema aanpassen (standaard Systeem) of Retro/Xbox-indeling kiezen | **Instellingen › Beeld en bediening** |
-| Wisselen tussen Raster en oneindige Rij | 1-tik **`[▦ | ☰]`** in de bovenbalk (of D-pad omhoog) of **Instellingen › Beeld en bediening › Weergave** |
+| Wisselen tussen Raster en oneindige Rij | De schakelaar **`[▦ | ☰]`** boven de plank; op brede schermen kom je er ook met D-pad omhoog |
+| Het doosje draaien, ook bij vergrote foto's | Duw de rechterstick (`R3`) opzij, of veeg erover |
 | Geluid, crossfade-muziek of eigen muziek instellen | **Instellingen › Beeld en bediening › Geluid en muziek** |
 | Zichtbare consoles of ROM-hoofdmap beheren | **Instellingen › Opslag en uitpakken** |
 | Direct bijwerken naar de nieuwste versie | **Instellingen › Updates › Controleren op updates** |

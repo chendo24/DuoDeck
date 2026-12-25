@@ -148,8 +148,7 @@ final class Connections {
                             if (slotResult != null)
                                 details.append("Downloadslots:  ").append(slotResult.free())
                                         .append(" van ").append(slotResult.total).append(" vrij\n");
-                            details.append("Mijn bibliotheek:  ")
-                                    .append(m.libraryEnabled() ? "Zichtbaar in winkel" : "Verborgen");
+                            details.append("TorBox-bestanden in de winkel:  ").append(m.libraryEnabled() ? "Aan" : "Uit");
                             m.confirm("TorBox-account gecontroleerd ✓", details.toString(),
                                     "Sluiten", m::account);
                         }
@@ -170,19 +169,10 @@ final class Connections {
                 n++;
         return n;
     }
-    void findSource() {
-        m.account();
-    }
     void menu() {
         m.account();
     }
     boolean auto() {
         return m.prefs.getBoolean("automaticSearch", true);
-    }
-    void add(boolean news) {
-        m.account();
-    }
-    void key(Source src, boolean fresh) throws Exception {
-        m.account();
     }
 }

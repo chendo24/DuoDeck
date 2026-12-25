@@ -75,8 +75,8 @@ final class ScreenChecks {
         press(KeyEvent.KEYCODE_DPAD_LEFT);
         t.awaitUi(() -> !m.duoMode() && !m.dual() && focused(0), "one screen via D-pad");
         t.runOnMainSync(() -> {
-            t.ok(m.prefs.getInt("display", -1) == -2 && m.current.getListView().getCount() == 7,
-                    "single preference remembered with Schermmodus, Weergave, Geluid en muziek, Thema, Inktkleur, Knoppenindeling and Bediening");
+            t.ok(m.prefs.getInt("display", -1) == -2 && m.current.getListView().getCount() == 6,
+                    "single preference remembered with Schermmodus, Geluid en muziek, Thema, Inktkleur, Knoppenindeling and Bediening");
             SoloPage page = SoloPage.get(m.current);
             t.ok(page != null && page.getWidth() == m.primary.getWidth() && page.summary == null,
                     "full-window settings without game preview");
@@ -89,18 +89,10 @@ final class ScreenChecks {
                     "one two-position control with an unambiguous active segment");
             solo.performClick();
             t.ok(page.dialog == m.current && !m.duoMode(), "tapping the active segment is idempotent");
-            // Toggle Weergave (Row 1: Raster | Rij) via DisplayChoice segment control
-            ViewGroup viewRow = (ViewGroup) page.list.getChildAt(1);
-            ViewGroup viewControl = (ViewGroup) viewRow.getChildAt(1);
-            TextView gridSeg = (TextView) viewControl.getChildAt(0);
-            TextView listSeg = (TextView) viewControl.getChildAt(1);
-            t.ok(gridSeg.getText().toString().equals("Raster") && listSeg.getText().toString().equals("Rij")
-                            && gridSeg.isSelected() && !listSeg.isSelected(),
-                    "Weergave control offers Raster and Rij segments");
-            listSeg.performClick();
-            t.ok(m.listView(), "tapping Rij switches to list view");
-            gridSeg.performClick();
-            t.ok(!m.listView(), "tapping Raster restores grid view");
+            boolean dubbel = false;
+            for (int i = 0; i < page.list.getCount(); i++)
+                dubbel |= String.valueOf(page.list.getItemAtPosition(i)).startsWith("Weergave");
+            t.ok(!dubbel, "Raster and Rij are only chosen above the shelf");
             duo.performClick();
         });
         t.awaitUi(() -> m.duoMode() && focused(0) && m.dual() == attached, "touch Duo");
@@ -257,14 +249,14 @@ final class ScreenChecks {
         press(KeyEvent.KEYCODE_BUTTON_B);
         t.awaitUi(() -> m.current == null, "back to shop");
         t.ok(m.index == selected && m.generation == generation, "back restores the same game");
-        // Verify Duo real InputDispatcher scrolling on Bladeren (row 10 must be physically scrolled into view!)
+        // Verify Duo real InputDispatcher scrolling on Systemen (row 10 must be physically scrolled into view!)
         if (m.dual()) {
-            t.runOnMainSync(m::filterMenu);
-            t.awaitUi(() -> "Bladeren".equals(m.currentTitle) && m.current != null
+            t.runOnMainSync(() -> m.platforms.browse(""));
+            t.awaitUi(() -> m.currentTitle.startsWith("Systemen") && m.current != null
                             && m.current.getWindow() != null
                             && m.current.getWindow().getDecorView().hasWindowFocus()
                             && m.second.getChildAt(0) instanceof Remote,
-                    "Bladeren opened and focused on Duo");
+                    "Systemen opened and focused on Duo");
             t.waitForIdleSync();
             Remote rem = (Remote) m.second.getChildAt(0);
             t.runOnMainSync(() -> {
@@ -275,7 +267,7 @@ final class ScreenChecks {
                             || txt.startsWith("Zichtbare platformen") || txt.startsWith("Meer spellen laden"))
                         hasDup = true;
                 }
-                t.ok(!hasDup, "Bladeren contains only console choices with zero duplicate settings/dock actions");
+                t.ok(!hasDup, "Systemen contains only console choices with zero duplicate settings/dock actions");
             });
             for (int step = 0; step < 10; step++)
                 t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
@@ -292,17 +284,17 @@ final class ScreenChecks {
                     vis[5] = fv;
                     vis[6] = rem.choices.getLastVisiblePosition();
                     return vis[0] == 10 && vis[1] >= 0 && vis[2] == 1;
-                }, "real InputDispatcher DPAD_DOWN smoothly glides Duo Bladeren row 10 into view");
+                }, "real InputDispatcher DPAD_DOWN smoothly glides Duo Systemen row 10 into view");
             } catch (AssertionError err) {
                 throw new AssertionError(err.getMessage() + " (pos=" + vis[0] + ", top=" + vis[1]
                         + ", inView=" + vis[2] + ", count=" + vis[3] + ", bf=" + vis[4]
                         + ", fv=" + vis[5] + ", lv=" + vis[6] + ")");
             }
             t.ok(vis[0] == 10 && vis[1] >= 0 && vis[2] == 1,
-                    "real InputDispatcher DPAD_DOWN scrolls Duo Bladeren row 10 physically into view (pos="
+                    "real InputDispatcher DPAD_DOWN scrolls Duo Systemen row 10 physically into view (pos="
                             + vis[0] + ", top=" + vis[1] + ", inView=" + vis[2] + ")");
             press(KeyEvent.KEYCODE_BUTTON_B);
-            t.awaitUi(() -> m.current == null, "back from Bladeren");
+            t.awaitUi(() -> m.current == null, "back from Systemen");
         }
     }
     /** Regression #80: Settings -> Bronnen UP from Regio-voorkeur (9) to Bron kiezen (8) must NEVER jump up to PS2 CHD. */

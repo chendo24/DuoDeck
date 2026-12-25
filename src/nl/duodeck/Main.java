@@ -95,6 +95,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     Set<String> local = new HashSet<>();
     volatile Map<String, OwnedRoms.Entry> owned = Collections.emptyMap();
     volatile Addons.ScanResult ownedAddons = Addons.ScanResult.EMPTY;
+    final Voorraad voorraad = new Voorraad(this);
     volatile long freeStorageBytes = -1L;
     List<Addons.LocalFile> addonsFor(Game g) {
         if (g == null)
@@ -238,30 +239,39 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     void refreshLocal() {
         Context app = getApplicationContext();
-        Transfer.io.execute(() -> {
+        // a running transfer keeps its own thread busy until it ends; there is nothing to recover then either
+        java.util.function.Consumer<Runnable> waar = Transfer.current == null ? Transfer.io::execute : this::async;
+        waar.accept(() -> {
             if (!BackgroundRunner.isRunning() && Transfer.current == null)
                 Transfer.recover(app);
             SharedPreferences sp = Transfer.prefs(app);
+            int nr = voorraad.begin();
             Set<String> saved = Transfer.local(app);
-            Map<String, OwnedRoms.Entry> scanned = OwnedRoms.scan(app, sp);
+            List<OwnedRoms.Entry> scanned = OwnedRoms.scanAll(app, sp);
             Addons.ScanResult scannedAddons = Addons.scanAll(app, sp);
             long freeBytes = queryFreeStorage(app, sp);
             ui.post(() -> {
                 if (live == this) {
-                    local = saved;
-                    owned = scanned;
-                    ownedAddons = scannedAddons;
+                    voorraad.zetLokaal(saved, nr);
+                    voorraad.zetAddons(scannedAddons, nr);
+                    voorraad.zet(scanned, null, nr);
                     freeStorageBytes = freeBytes;
-                    // refresh() looks itself whether a page of the game is in sight
-                    if (store != null)
-                        store.refresh();
-                    if (hideOwned)
-                        render();
-                    else
-                        status();
+                    bezitVeranderd();
                 }
             });
         });
+    }
+    /** What stands in the ROM folders was read again: every page that shows it looks once more. */
+    void bezitVeranderd() {
+        // refresh() looks itself whether a page of the game is in sight
+        if (store != null)
+            store.refresh();
+        if (libraryMgr != null)
+            libraryMgr.vernieuwd();
+        if (hideOwned)
+            render();
+        else
+            status();
     }
     void playSfx(int id) {
         if (sound != null)
@@ -729,7 +739,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                         after.run();
                                 }
                             };
-                            AlertDialog prompt = show(dialog("Nieuwe spellenmap klaarzetten")
+                            AlertDialog prompt = show(dialog("Nieuwe ROM-map klaarzetten")
                                     .setMessage("Deze map bevat nog geen losse consolemappen (zoals snes, gba of ps2).\n\n"
                                             + "Wil je dat DuoShop alle benodigde consolemappen automatisch aanmaakt?")
                                     .setPositiveButton("Ja, maak mappen aan", (d, i) -> {
@@ -1248,9 +1258,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (MediaLightbox.active != null && MediaLightbox.active.m == this)
             MediaLightbox.active.dismiss();
         String pageKey = sheets.game != null ? (store != null ? store.base.key() : sheets.game.key())
-                : (store != null && (GameInfo.TITLE.equals(sheets.title) || "Map & opties".equals(sheets.title)
-                        || "ROM-map & opties".equals(sheets.title)
-                        || "Bestand, map & opties".equals(sheets.title) || "Versies".equals(sheets.title)
+                : (store != null && (GameInfo.TITLE.equals(sheets.title) || "ROM-map & opties".equals(sheets.title) || "Versies".equals(sheets.title)
                         || "Kies downloadmethode".equals(sheets.title) || "Updates & DLC".equals(sheets.title))
                         ? store.base.key() : "");
         // photos that still stand open would hide another page and keep its keys
@@ -1486,6 +1494,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (downloadsMgr != null && downloadsMgr.visible())
             return downloadsMgr.toneel(rijNu());
         return currentGame != null ? toneel : null;
+    }
+    /** What the right stick turns now: the enlarged box, or the one on the page. */
+    Stick.Draait draaitNu() {
+        MediaLightbox groot = MediaLightbox.active;
+        if (groot != null && (busyDialog == null || !busyDialog.isShowing()))
+            return groot.tafel.doosje ? groot.tafel : null;
+        return toneelNu();
     }
     /** The page that was here goes once the new one is on the glass, so nothing shines through in between. */
     private void ruimOp(AlertDialog oud, AlertDialog nieuw) {
@@ -1837,9 +1852,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     boolean libraryEnabled() {
         return vault.has(Vault.ACCOUNT) && prefs.getBoolean("library", false);
     }
-    void sourcesMenu() {
-        sourcesSettings();
-    }
     void sourcesSettings() {
         List<String> opts = new ArrayList<>();
         List<Runnable> acts = new ArrayList<>();
@@ -1896,103 +1908,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 browser.resortRegions();
             sourcesSettings();
         }, this::regionPrefMenu);
-    }
-    int legacyCount() {
-        try {
-            return new JSONArray(prefs.getString("legacySources", "[]")).length();
-        } catch (Exception e) {
-            return 0;
-        }
-    }
-    void legacySourcesMenu() {
-        StringBuilder body = new StringBuilder(
-                "Deze eerdere eigen bronnen worden in deze versie niet meer actief geladen, "
-                        + "maar zijn veilig bewaard:\n");
-        try {
-            JSONArray a = new JSONArray(prefs.getString("legacySources", "[]"));
-            for (int i = 0; i < a.length(); i++) {
-                JSONObject o = a.optJSONObject(i);
-                if (o == null)
-                    continue;
-                body.append("\n· ").append(clean(o.optString("name", o.optString("type", "Onbekend")), 42));
-                String type = o.optString("type", "");
-                if (!type.isEmpty())
-                    body.append(" (").append(clean(type, 24)).append(")");
-            }
-        } catch (Exception ignored) {
-        }
-        confirm("Oude bronnen (inactief)", body.toString(), "Sluiten", () -> {});
-    }
-    void source(Source s) {
-        List<String> list = new ArrayList<>(Arrays.asList(
-                enabled(s) ? "Uitschakelen" : "Inschakelen", "Controleren en voorbeeld", "Verwijderen"));
-        if (!s.url.isEmpty()) {
-            list.add("Eigen sleutel instellen");
-            if (vault.has(s.id))
-                list.add("Sleutel wissen");
-        }
-        boolean locked = s.type.equals("newznab") && !links.pro();
-        Set<Integer> disabled = locked ? new HashSet<>(Arrays.asList(0, 1, 3)) : Collections.emptySet();
-        if (locked)
-            list.set(0, "Nieuwsgroepen   ·   Pro nodig");
-        boolean keyFirst = !locked && s.indexer() && !vault.has(s.id);
-        if (keyFirst) {
-            list.add(0, list.remove(3));
-            disabled = Collections.singleton(2);
-        }
-        page(s.name, list, disabled, row -> {
-            int i = keyFirst ? (row == 0 ? 3 : row - 1) : row;
-            if (i == 0) {
-                prefs.edit().putBoolean("on." + s.id, !enabled(s)).apply();
-                if (!enabled(s))
-                    forget(s);
-                reload(true);
-                source(s);
-            }
-            if (i == 1) {
-                if (s.searchable() && query.isEmpty() && !BlueRoms.is(s)) {
-                    input("Zoek bij " + s.name, "", "Titel van een spel", false,
-                            value -> test(s, clean(value, 80)));
-                    return;
-                }
-                test(s, query);
-            }
-            if (i == 2)
-                confirm("Bron verwijderen?", s.info(), "Verwijderen", () -> {
-                    sources.remove(s);
-                    forget(s);
-                    saveSources();
-                    SharedPreferences.Editor ed = prefs.edit().remove("on." + s.id);
-                    if (BlueRoms.is(s))
-                        ed.putBoolean("blueRemoved", true);
-                    ed.apply();
-                    vault.remove(s.id);
-                    reload(true);
-                });
-            if (i == 3 && s.indexer()) {
-                try {
-                    links.key(s, false);
-                } catch (Exception e) {
-                    toast(message(e));
-                }
-            } else if (i == 3)
-                input("Alleen voor " + s.url, "", "Eigen bronsleutel", true, v -> doWork(() -> {
-                    vault.put(s.id, v);
-                    return true;
-                }, ok -> reload(true)));
-            if (i == 4) {
-                vault.remove(s.id);
-                reload(true);
-            }
-        }, () -> source(s));
-    }
-    void test(Source s, String q) {
-        doWork("Bron controleren…", s.name + " wordt getest", () -> fetch(s, q, blueScope().isEmpty() ? null : blueScope()), hits -> {
-            StringBuilder b = new StringBuilder(s.info() + "\n\n" + hits.size() + " resultaten\n");
-            for (Game g : hits.subList(0, Math.min(5, hits.size())))
-                b.append("\n").append(g.title).append("  ·  ").append(g.system);
-            confirm("Test · " + s.name, b.toString(), "Sluiten", () -> {});
-        });
     }
     List<Game> fetch(Source s, String q) throws Exception {
         return fetch(s, q, null);
@@ -3047,7 +2962,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (pending > 0)
             return "Catalogi laden…   " + pending + " resterend";
         if (!errors.isEmpty() && errors.keySet().stream().anyMatch(copies::containsKey))
-            return "Offline lijst · verversen nodig";
+            return "Offline lijst · ververs je bronnen";
         if (!errors.isEmpty())
             return errors.size() == 1 ? "1 bron offline   ·   Details"
                                       : "Bronmeldingen (" + errors.size() + ")   ·   Details";
@@ -3305,21 +3220,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         } else
             pick(index, false);
     }
-    void filterMenu() {
-        // only consoles: view, favourites and platforms each have their own place
-        List<String> options = new ArrayList<>();
-        List<Runnable> actions = new ArrayList<>();
-        options.add("Alle spellen\nAlle beschikbare spellen doorbladeren");
-        actions.add(() -> {
-            query = "";
-            changeFilter("Alles");
-        });
-        for (String value : filters.subList(3, filters.size())) {
-            options.add(Systems.label(value) + "\n" + value);
-            actions.add(() -> changeFilter(value));
-        }
-        page("Bladeren", options, Collections.emptySet(), i -> actions.get(i).run(), this::filterMenu);
-    }
     final Platforms platforms = new Platforms(this);
     void emptyAction() {
         if (activeRomSourceCount() == 0 && !libraryEnabled() && !browser.here()) {
@@ -3523,7 +3423,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             boolean needCloud = !DownloadMethod.hasAnyCloud(vault) && !DownloadMethod.AUTO.equals(method)
                     && !DownloadMethod.DIRECT.equals(method);
             if (!prefs.contains("map." + Systems.ROOT))
-                folderGuide(null);
+                kiesRomMap(null);
             else if (needCloud)
                 account();
             else
@@ -3534,7 +3434,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             if (slot == 0) {
                 topFocus = -1;
                 playSfx(SoundEngine.OPEN);
-                filterMenu();
+                platforms.browse("");
             } else if (slot == 1) {
                 topFocus = -1;
                 playSfx(SoundEngine.OPEN);
@@ -3558,7 +3458,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (slot == 0) {
             topFocus = -1;
             playSfx(SoundEngine.OPEN);
-            filterMenu();
+            platforms.browse("");
         } else if (slot == 1) {
             topFocus = -1;
             playSfx(SoundEngine.OPEN);
@@ -3941,7 +3841,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     void loadMoreTorBoxLibrary() {
         if (!libraryEnabled()) {
-            toast("Zet eerst 'Toon mijn bestanden in de catalogus' aan.");
+            toast("Zet eerst 'TorBox-bestanden in de winkel' aan.");
             return;
         }
         if (pending > 0) {
@@ -3962,7 +3862,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                             || news != links.pro())
                         return;
                     if (pages[0].length() + pages[1].length() + pages[2].length() == 0) {
-                        toast("Einde van je TorBox-bibliotheek.");
+                        toast("Geen TorBox-bestanden meer.");
                         return;
                     }
                     for (int i = 0; i < pages.length; i++) {
@@ -3978,7 +3878,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     }
                     libraryPage = next;
                     render();
-                    toast("TorBox-bibliotheek aangevuld");
+                    toast("TorBox-bestanden aangevuld");
                 });
     }
     static final String[] THEMES = {"Licht", "Donker", "Systeem"};
@@ -4069,7 +3969,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         String tbSub = vault.has(Vault.ACCOUNT) ? links.status() : "Optioneel · Direct Turbo werkt direct";
         String mapSub = prefs.contains("map." + Systems.ROOT)
                 ? visibleActiveSystems().size() + " consoles"
-                        + (freeSpaceLabel().isEmpty() ? "" : " · " + freeSpaceLabel())
+                        // on two screens it already stands at the top right
+                        + (dual() || freeSpaceLabel().isEmpty() ? "" : " · " + freeSpaceLabel())
                 : "Kies je ROM-map";
         page("Instellingen",
                 Arrays.asList("Downloadmethode\n" + methodSub,
@@ -4079,7 +3980,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         "Beeld en bediening\n" + (dual() ? "Duo" : "Eén scherm")
                                 + " · " + THEMES[themeIndex()],
                         "Updates   ·   " + Updates.version(this)
-                                + "\nControleren op updates"),
+                                + "\nBijwerken, zelf downloaden of een GitHub-token"),
                 Collections.emptySet(), i -> {
                     if (i == 0)
                         downloadMethodMenu();
@@ -4177,8 +4078,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     topFocus = order.length > 0 ? order[0] : -1;
             }
         }
-        if (current != null && current == modeDialog)
-            herlees();
     }
     /** Reads the rows of the open page again, without opening it anew. */
     void herlees() {
@@ -4200,11 +4099,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         List<Runnable> actions = new ArrayList<>();
         options.add("Schermmodus\nIn Duo staan de spelgegevens boven en de knoppen beneden.");
         actions.add(() -> setDuo(!duoMode()));
-        options.add("Weergave\nKies grote tegels (Raster) of spellen onder elkaar (Rij).");
-        actions.add(() -> {
-            setListView(!listView());
-            appearance();
-        });
         if (dual()) {
             options.add("Boven en onder wisselen\nVerplaats het raster en de bediening naar het andere scherm.");
             actions.add(() -> {
@@ -4310,6 +4204,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 + "L1 / R1   Systeem · Foto     L2 / R2   Pagina\n"
                 + "Houd L1 of R1 vast om door te lopen\n"
                 + "L3   Filter / Sorteren     R3   Menu\n"
+                + "R3 opzij duwen   Doosje draaien\n"
                 + "Start   Instellingen     Select   Downloads";
         confirm("Bediening", controls.pad ? keys + "\n\n" + gestures
                 : gestures + "\n\nSluit een controller aan voor knopaanwijzingen en een focusring.",
@@ -4321,13 +4216,16 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void account() {
         account(null);
     }
+    /** For a button that says it already: straight to the folders of Android. */
+    void kiesRomMap(Runnable after) {
+        afterFolder = after;
+        folder(Systems.ROOT);
+    }
+    /** For someone who asked for something else and first needs a folder. */
     void folderGuide(Runnable after) {
-        confirm("Kies je spellenmap",
-                "Selecteer je ROMs-map. DuoShop zet elk spel daarna automatisch in de juiste consolemap.",
-                "Map kiezen", () -> {
-                    afterFolder = after;
-                    folder(Systems.ROOT);
-                });
+        confirm("Kies je ROM-map",
+                "DuoShop zet elk spel daarna vanzelf in de juiste consolemap.",
+                "ROM-map kiezen", () -> kiesRomMap(after));
     }
     void account(Runnable onLinked) {
         if (!vault.has(Vault.ACCOUNT)) {
@@ -4338,7 +4236,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         List<Runnable> acts = new ArrayList<>();
         opts.add("Account controleren");
         acts.add(() -> links.check(true));
-        opts.add(libraryEnabled() ? "Bibliotheek verbergen" : "Toon mijn bestanden in de catalogus");
+        opts.add("TorBox-bestanden in de winkel   ·   " + (libraryEnabled() ? "Aan" : "Uit") + "\nJe eigen spelbestanden tussen de resultaten.");
         acts.add(() -> {
             prefs.edit().putBoolean("library", !libraryEnabled()).apply();
             reload(true);
@@ -4370,70 +4268,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         page("TorBox   ·   " + links.status(), opts, Collections.emptySet(),
                 i -> acts.get(i).run(), () -> account(onLinked));
     }
-    void device(JSONObject j, int id, Runnable onLinked) throws Exception {
-        if (id != authGeneration)
-            return;
-        String code = j.getString("code");
-        require(code.matches("[0-9]{6}"), "Ongeldige koppelcode.");
-        String token = j.getString("device_code");
-        long interval = Math.max(5, j.getLong("interval")) * 1000L;
-        long expires = SystemClock.elapsedRealtime() + Math.min(1800, j.getLong("expires_in")) * 1000L;
-        AlertDialog d = show(
-                dialog("Koppelcode   " + code)
-                        .setMessage("Open https://tor.box/link op je telefoon en voer deze code in. Deel de "
-                                + "code met niemand. DuoShop controleert de koppeling automatisch."),
-                true);
-        d.setOnDismissListener(x -> {
-            if (current == d) {
-                current = null;
-                currentGame = null;
-                versions = null;
-                nav.page = null;
-                primary.refresh();
-                if (second != null)
-                    second.refresh();
-            }
-            if (id == authGeneration)
-                authGeneration++;
-        });
-        ui.postDelayed(new Runnable() {
-            public void run() {
-                if (id != authGeneration || !d.isShowing())
-                    return;
-                if (SystemClock.elapsedRealtime() >= expires) {
-                    d.dismiss();
-                    toast("Code verlopen.");
-                    return;
-                }
-                if (!active) {
-                    ui.postDelayed(this, interval);
-                    return;
-                }
-                async(() -> {
-                    try {
-                        String k = new Box(net, null).redeem(token);
-                        ui.post(() -> {
-                            if (id != authGeneration)
-                                return;
-                            if (k == null)
-                                ui.postDelayed(this, interval);
-                            else {
-                                d.dismiss();
-                                connect(k, ++authGeneration, onLinked);
-                            }
-                        });
-                    } catch (Exception e) {
-                        ui.post(() -> {
-                            if (id == authGeneration) {
-                                d.dismiss();
-                                toast(message(e));
-                            }
-                        });
-                    }
-                });
-            }
-        }, interval);
-    }
     void connect(String key, int gen, Runnable onLinked) {
         doWork("TorBox koppelen…", "API-sleutel en abonnement worden geverifieerd", () -> new Box(net, key).verify(), ok -> {
             if (gen != authGeneration)
@@ -4450,15 +4284,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             if (!prefs.contains("map." + Systems.ROOT)) {
                 confirm("TorBox gekoppeld! ✓",
                         "Je account (" + ok.name()
-                                + ") is klaar. Wil je nu meteen je ROMs-map kiezen zodat je direct spellen kunt downloaden?",
-                        "Kies ROM-map", () -> folderGuide(null));
+                                + ") is klaar. Kies nu je ROM-map; DuoShop zet elk spel daarna in de juiste consolemap.",
+                        "ROM-map kiezen", () -> kiesRomMap(null));
                 return;
             }
-            confirm("Mijn TorBox", "Ook je eigen beschikbare spelbestanden tussen de resultaten tonen?",
-                    "Tonen", () -> {
-                        prefs.edit().putBoolean("library", true).apply();
-                        reload(true);
-                    });
+            // the page of the account has the switch for the user's own files
+            account();
         });
     }
     void systems(Receive<String> action) {
@@ -4802,10 +4633,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                     : hit ? "Direct beschikbaar"
                                           : "Eerst ophalen"));
         } else
-            review(g, torrent, g.ref == null ? "Beschikbaarheid nog niet bevestigd" : "In je bibliotheek");
+            review(g, torrent, g.ref == null ? "Beschikbaarheid nog niet bevestigd" : "In Mijn TorBox");
     }
     void review(Game g, byte[] torrent, String state) {
-        String origin = g.ref != null          ? "Mijn bibliotheek"
+        String origin = g.ref != null          ? "Mijn TorBox"
                 : torrent != null              ? "Lokaal .torrent-bestand"
                 : g.link.startsWith("magnet:") ? "Magnet"
                                                : Uri.parse(g.link).getHost();

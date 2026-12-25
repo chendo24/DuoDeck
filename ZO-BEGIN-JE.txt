@@ -1,6 +1,6 @@
-DuoShop 0.9.0.2   •   Android en Retroid Pocket Duo
+DuoShop 0.9.0.3   •   Android en Retroid Pocket Duo
 
-Installeer dist/DuoShop.apk over je bestaande versie (versionCode 39 met
+Installeer dist/DuoShop.apk over je bestaande versie (versionCode 40 met
 dezelfde persoonlijke ondertekeningssleutel behoudt al je mappen,
 koppelingen en favorieten). Via Instellingen > Updates > Controleren op
 updates werk je ook direct vanuit de app bij naar de nieuwste versie.
@@ -11,18 +11,17 @@ met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
 de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
 Of kopieer dist/DuoShop.apk via USB naar Downloads en open hem.
 
-Nieuw in 0.9.0.2
-- Downloaden is een level: Dop rent over een lange weg naar de vlag, en
-  elke download heeft een eigen level in een van acht werelden.
-- Updates & DLC voor Switch, 3DS, Wii U, PS3, PS4, Vita, PSP en Xbox 360,
-  in een eigen map en met labels in je Bibliotheek.
-- Direct downloaden gaat altijd voor TorBox. Valt het internet weg, dan
-  wacht de wachtrij en gaat hij vanzelf verder.
-- Dubbele ROM's opruimen, alle ontbrekende favorieten in een keer
-  downloaden en L2/R2 vasthouden om door te bladeren.
+Nieuw in 0.9.0.3
+- Heb je een spel al, dan opent "Staat in Bibliotheek" de Bibliotheek
+  precies bij dat spel, zodat je het meteen kunt verwijderen of aanpassen.
+- De Bibliotheek leest je ROM-map eerst opnieuw als een nieuwe download
+  er nog niet tussen staat.
+- Dop wacht tot je op Download tikt en doet bij elke stap iets anders.
+- Een vergrote hoes draai je als 3D-doosje met R3.
+- Nieuw app-icoon, en dubbele knoppen en instellingen zijn weg.
 
 Aan de slag
-1. Kies je ROMs-map: DuoShop maakt ontbrekende consolemappen automatisch
+1. Kies je ROM-map: DuoShop maakt ontbrekende consolemappen automatisch
    aan en toont al je echte spellen met metadata in Bibliotheek.
 2. Direct Turbo HTTPS werkt meteen zonder account! Wil je ook TorBox
    gebruiken, koppel dat dan in 1 scherm onder Instellingen > TorBox.

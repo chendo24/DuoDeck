@@ -188,6 +188,10 @@ final class MediaLightbox {
         Motion.noFocusHighlight(album);
         dialog.setContentView(album);
         dialog.setOnKeyListener((dlg, code, event) -> handleKey(event));
+        dialog.getWindow().getDecorView().setOnGenericMotionListener((v, e) -> {
+            m.stick.volg(e);
+            return false;
+        });
         dialog.setOnDismissListener(d -> {
             if (active == this)
                 active = null;
@@ -405,7 +409,7 @@ final class MediaLightbox {
                     || k == KeyEvent.KEYCODE_ESCAPE || KeyEvent.isGamepadButton(k);
         int dx = k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : k == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0,
             dy = k == KeyEvent.KEYCODE_DPAD_UP ? -1 : k == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : 0;
-        // an enlarged photo and a standing box take the arrows; L1 and R1 always turn over
+        // an enlarged photo takes the arrows; L1 and R1 always turn over
         if ((dx != 0 || dy != 0) && tafel.stuur(dx, dy))
             return true;
         if (k == KeyEvent.KEYCODE_BUTTON_L1 || k == KeyEvent.KEYCODE_DPAD_LEFT) {
@@ -512,11 +516,11 @@ final class MediaLightbox {
     }
 
     /** Draws the pile and takes the fingers. */
-    final class Tafel extends View {
+    final class Tafel extends View implements Stick.Draait {
         private int oud = -1, kant;
         private long sinds = -10000;
         private float vanX, dragX, downX, downY, lastX, lastY;
-        private boolean dragging, geknepen, neer;
+        private boolean dragging, geknepen, neer, stick;
         private long tik;
         private VelocityTracker velocity;
         private final ScaleGestureDetector knijp;
@@ -591,20 +595,43 @@ final class MediaLightbox {
             }
             invalidate();
         }
-        /** Arrow keys on an enlarged photo or a box; false when they are free to turn over. */
+        @Override
+        public View gast() {
+            return this;
+        }
+        @Override
+        public boolean staat() {
+            return doosje;
+        }
+        @Override
+        public boolean kantelt() {
+            return true;
+        }
+        /** How far the box is turned, in degrees. */
+        float hoek() {
+            return draai;
+        }
+        /** Whether the box has reached the way it was asked to stand. */
+        boolean rust() {
+            return Math.abs(draai - draaiDoel) <= .15f && Math.abs(kantel - kantelDoel) <= .1f && Math.abs(vaart) <= 4;
+        }
+        /** The right stick turns the box, just like on every other page; it stays the way it is let go. */
+        @Override
+        public void draai(float graden, float helling) {
+            stick = true;
+            draaiDoel = draai += graden;
+            kantelDoel = kantel = Math.max(-28, Math.min(32, kantel - helling));
+            vaart = 0;
+        }
+        @Override
+        public void los() {
+            stick = false;
+            vorig = SystemClock.uptimeMillis();
+        }
+        /** Arrow keys on an enlarged photo; false when they are free to turn over. A box is turned with the right stick. */
         boolean stuur(int dx, int dy) {
-            if (doosje) {
-                draaiDoel += dx * 45;
-                kantelDoel = Math.max(-28, Math.min(32, kantelDoel - dy * 12));
-                vaart = 0;
-                vorig = SystemClock.uptimeMillis();
-                if (!Motion.enabled()) {
-                    draai = draaiDoel;
-                    kantel = kantelDoel;
-                }
-                invalidate();
-                return true;
-            }
+            if (doosje)
+                return false;
             zoomKlaar();
             if (zoom <= 1.01f)
                 return false;
@@ -819,7 +846,7 @@ final class MediaLightbox {
             float dt = Math.min(48, Math.max(0, nu - vorig)) / 1000f;
             vorig = nu;
             boolean loopt = false;
-            if (!dragging && beweeg) {
+            if (!dragging && !stick && beweeg) {
                 if (Math.abs(vaart) > 4) {
                     draaiDoel += vaart * dt;
                     draai = draaiDoel;
@@ -835,10 +862,12 @@ final class MediaLightbox {
             RectF p = album.plek;
             Bitmap b = beeld(index);
             float hoek = ((draai + 180) % 360 + 360) % 360 - 180;
-            Doos.teken(c, game, b, p.centerX(), p.bottom - p.height() * .10f, p.width() * .86f, p.height() * .84f, hoek, kantel, 1, true);
+            // the side of a wide box comes far forward halfway a turn, and is larger there
+            float breed = b == null ? .7f : b.getWidth() / (float) Math.max(1, b.getHeight()), hoog = Math.min(.84f, 1.05f - .22f * breed);
+            Doos.teken(c, game, b, p.centerX(), p.bottom - p.height() * .10f, p.width() * .86f, p.height() * hoog, hoek, kantel, 1, true);
             c.save();
             c.scale(density, density);
-            String s = (urls.size() > 1 ? (index + 1) + " / " + urls.size() + "  ·  " : "") + (m.controls.pad ? "Draai met ◀ ▶" : "Sleep om te draaien");
+            String s = (urls.size() > 1 ? (index + 1) + " / " + urls.size() + "  ·  " : "") + (m.controls.pad ? "Draai met R3" : "Sleep om te draaien");
             float br = Papier.etiketBreed(null, s, 26);
             Papier.etiket(c, null, s, p.centerX() / density - br / 2, p.bottom / density - 14, 26, Papier.kaart, Papier.inkt, br);
             c.restore();

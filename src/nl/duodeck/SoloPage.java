@@ -651,7 +651,7 @@ final class SoloPage extends ViewGroup {
             knop.setAlpha(enabled ? 1 : .6f);
             return knop;
         }
-        if (dialog == m.modeDialog && (i == 0 || i == 1)) {
+        if (dialog == m.modeDialog && i == 0) {
             LinearLayout row = ui.line(false);
             row.setMinimumHeight(rowHeight);
             int px = ui.dp(compact || small ? 12 : 16);

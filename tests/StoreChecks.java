@@ -387,7 +387,7 @@ final class StoreChecks {
                             && m.store.message().contains("BlueRoms") && empty.urls.size() == 1,
                     "empty lookup shows clean BlueRoms info without legacy source clutter");
             t.tapChoice(m, 0);
-            t.awaitUi(() -> "Spelgegevens".equals(m.currentTitle),
+            t.awaitUi(() -> GameInfo.TITLE.equals(m.currentTitle),
                     "opens game details cleanly");
             back(m);
             t.awaitUi(() -> m.store.visible(), "return from details to game");
@@ -516,8 +516,33 @@ final class StoreChecks {
             t.awaitUi(() -> m.current == null, "back after completed job");
             t.runOnMainSync(() -> new Store(m, group(g)).open());
             t.awaitUi(() -> m.store.visible(), "opened again after the download");
-            t.ok(m.store.button().equals("Opgeslagen") && Spelblad.stand(m).kop.equals("Al in je ROM-map"),
-                    "leaving the page and coming back says that the game is in the ROM folder");
+            t.ok(m.store.button().equals(Store.IN_BIEB) && Spelblad.stand(m).kop.equals(Store.IN_BIEB),
+                    "leaving the page and coming back says that the game is in the Bibliotheek");
+            // the scan that follows a download may still be on its way: the list then looks for the file itself
+            Net bezig = m.net;
+            t.runOnMainSync(() -> {
+                // the list looks for posters in the background
+                m.net = new Net((u, key, type, body) -> {
+                    throw new java.io.IOException("offline");
+                });
+                m.owned = Collections.emptyMap();
+                m.store.primary();
+                Library.Row eerste = m.libraryMgr.rows.isEmpty() ? null : m.libraryMgr.rows.get(0);
+                t.ok(m.libraryMgr.visible() && eerste != null && "scanning".equals(eerste.actionId),
+                        "a game that is not in the list yet is looked for before anything else");
+            });
+            t.awaitUi(() -> m.libraryMgr != null && m.libraryMgr.visible() && m.libraryMgr.expandedId != null, "the new game appears by itself");
+            t.runOnMainSync(() -> {
+                Library.Row r = m.libraryMgr.rows.get(m.option);
+                t.ok(r.child && r.item.rom.name.equals(name + ".nds") && !"delete_rom".equals(r.actionId),
+                        "the Bibliotheek opens at the file that was just saved");
+            });
+            t.awaitUi(() -> m.libraryMgr != null && !m.libraryMgr.scanning, "the round along all folders is done");
+            t.ok(m.libraryMgr.expandedId != null && !"scanning".equals(m.libraryMgr.rows.get(0).actionId),
+                    "the full scan leaves the row open and takes the message away");
+            back(m);
+            t.awaitUi(() -> m.store != null && m.store.visible(), "B from the Bibliotheek is the page of the game");
+            t.runOnMainSync(() -> m.net = bezig);
             t.runOnMainSync(() -> {
                 m.store.gelukt("iets anders");
                 boolean ander = m.store.gelukt;
@@ -528,7 +553,7 @@ final class StoreChecks {
             t.awaitUi(() -> !m.store.visible(), "game information over the page");
             back(m);
             t.awaitUi(() -> m.store.visible(), "back on the page of the game");
-            t.ok(Spelblad.stand(m).kop.equals("Al in je ROM-map"), "the good news is over after a look at another page");
+            t.ok(Spelblad.stand(m).kop.equals(Store.IN_BIEB), "the good news is over after a look at another page");
             back(m);
             t.awaitUi(() -> m.current == null, "back after a second look");
             Main.Job check = m.new Job(g);

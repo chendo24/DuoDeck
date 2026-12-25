@@ -103,7 +103,7 @@ final class Podium extends Delen.Vak {
         }
         if (raak.map.contains(x, y)) {
             m.playSfx(SoundEngine.OPEN);
-            m.folderGuide(null);
+            m.kiesRomMap(null);
             return;
         }
         m.focus = -1;

@@ -221,6 +221,7 @@ final class ContextCard extends Delen.Vak {
                     : action.startsWith("Alleen directe") ? "Toon alleen spellen met directe Turbo HTTPS-download."
                     : action.startsWith("Alleen nog niet") ? "Verbergt spellen die al in je ROM-map staan."
                     : action.startsWith("Alle filters") ? "Zet sortering en filters terug naar standaard."
+                    : action.startsWith("Ontbrekende") ? "Zet al je favorieten die je nog niet hebt in de wachtrij."
                     : "Sorteert de huidige spellenlijst direct opnieuw.";
         } else if (title.equals("Back-up & herstel")) {
             hint = "Slaat alleen favorieten en instellingen op — nooit API-sleutels of wachtwoorden.";
@@ -241,7 +242,7 @@ final class ContextCard extends Delen.Vak {
                     ? "Zet alles wat nog ontbreekt in één keer in de wachtrij."
                     : action.startsWith("Update- & DLC-map")
                             ? "Kies of wijzig de opslagmap voor updates en DLC van deze console."
-                    : action.contains("Opgeslagen") ? "Staat al in je map."
+                    : action.contains("Opgeslagen") ? "Bekijk of verwijder het in Bibliotheek."
                     : action.contains("In wachtrij") || action.contains("Bezig met") ? "Bekijk deze download."
                     : "Download deze update of DLC naar je ingestelde map.";
         } else if (title.startsWith("Updates & DLC · ")) {
@@ -284,11 +285,6 @@ final class ContextCard extends Delen.Vak {
             heading = m.duoMode() ? "Duo" : "Eén scherm";
             detail = m.duoMode() ? "Het spel staat op het ene scherm, de bediening op het andere." : "Alles staat samen op één scherm.";
             hint = "Wissel met links en rechts, of tik.";
-        } else if (d == m.modeDialog && n == 1) {
-            heading = m.listView() ? "Rij (oneindige lijst)" : "Raster (grote tegels)";
-            detail = m.listView() ? "Spellen onder elkaar, met bij elk spel meer gegevens." : "Hoezen naast elkaar, zoveel als er op de plank passen.";
-            hint = "Wissel met links en rechts, of tik.";
-            glyph = m.listView() ? "list" : "grid";
         } else if (title.equals("Zichtbare platformen")) {
             String sysCode = Systems.canonical(heading);
             if (sysCode != null)
@@ -313,7 +309,7 @@ final class ContextCard extends Delen.Vak {
                             ? "Je online bestanden in TorBox blijven gewoon staan."
                     : action.startsWith("Meer ")
                             ? "Laad de volgende 100 TorBox-bestanden per type."
-                            : "Toon of verberg je eigen TorBox-bibliotheek in de winkel.";
+                            : "Toon of verberg je eigen TorBox-bestanden in de winkel.";
         }
         if (heading.isEmpty())
             heading = Nav.label(title);
@@ -386,8 +382,7 @@ final class ContextCard extends Delen.Vak {
         String t = title.split("   ·   ", 2)[0], k = heading;
         if (Systems.canonical(t) != null)
             return k.startsWith("Bekijk catalogus") ? "Alle spellen van deze console bij elkaar."
-                    : k.startsWith("Platform uit") ? "Je spellen en mappen blijven gewoon staan. Hier zet je de console ook weer aan."
-                    : k.startsWith("Platform in") ? "De console komt terug in de winkel en in je lijst met systemen."
+                    : k.startsWith("Zichtbare") ? "Daar zet je een console aan of uit. Je spellen en mappen blijven gewoon staan."
                     : k.startsWith("Eigen ROM-map") ? "Een eigen map krijgt voorrang op de hoofdmap."
                     : k.startsWith("ZIP") ? "Uitpakken laat alleen de spelbestanden over. Bewaren houdt de ZIP heel, handig voor arcade."
                     : k.startsWith("Formaten") ? "Welke bestanden DuoShop herkent en in welke map ze komen."
@@ -435,10 +430,9 @@ final class ContextCard extends Delen.Vak {
                 return k.startsWith("Automatisch") ? "Je emulator kan het spel meteen openen. De ZIP zelf wordt daarna opgeruimd."
                         : k.startsWith("ZIP bewaren") ? "Voor emulators die zelf in een ZIP kijken. Er wordt niets uitgepakt."
                         : k.startsWith("Standaard") ? "Verander je later de keuze voor alle consoles, dan gaat deze console mee." : "";
-            case "Map & opties":
+            case "ROM-map & opties":
                 return k.startsWith("ROM-map") ? "Kies een andere map voor deze console, of bepaal wat er met een ZIP gebeurt."
-                        : k.startsWith("Versies") ? "Een spel komt vaak in meer landen uit. Kies welke uitgave je wilt."
-                        : k.startsWith("Volledige") ? "Alles wat de bron van dit spel weet, met de foto's erbij." : "";
+                        : k.startsWith("Versies") ? "Een spel komt vaak in meer landen uit. Kies welke uitgave je wilt." : "";
             case "Kies downloadmethode":
                 return k.startsWith("Automatisch") ? "DuoShop zoekt uit welke weg voor dit spel het snelst is."
                         : k.startsWith("Direct") ? "Haalt dit spel rechtstreeks bij de bron op. Valt de verbinding weg, dan gaat hij later verder."
@@ -448,7 +442,7 @@ final class ContextCard extends Delen.Vak {
                         : k.startsWith("TorBox") ? "Koppel je eigen TorBox-account. Zonder account kun je gewoon rechtstreeks downloaden."
                         : k.startsWith("Bronnen") ? "Kies uit welke lijsten de winkel zijn spellen haalt."
                         : k.startsWith("Opslag") ? "Kies je ROM-map, welke consoles je ziet en of ZIP-bestanden worden uitgepakt."
-                        : k.startsWith("Beeld") ? "Eén scherm of Duo, raster of rij, thema, inktkleur, geluid en je controller."
+                        : k.startsWith("Beeld") ? "Eén scherm of Duo, thema, inktkleur, geluid en je controller."
                         : "Kijkt of er een nieuwere DuoShop is en zet hem voor je klaar.";
             case "Beeld en bediening":
                 return k.startsWith("Boven en onder") ? "De winkel en de bediening ruilen van scherm. Kies het nog eens om terug te ruilen."
@@ -468,12 +462,10 @@ final class ContextCard extends Delen.Vak {
                 return k.startsWith("Hoofdmap") ? "De map waarin al je spellen terechtkomen, per console een eigen submap."
                         : k.startsWith("Zichtbare") ? "Welke consoles je in de winkel ziet."
                         : k.startsWith("ZIP") ? "Pakt een download meteen uit, zodat je emulator hem kan openen."
-                        : k.startsWith("Per systeem") ? "Voor een console die het net iets anders moet dan de rest."
+                        : k.startsWith("Systeemmappen") ? "Voor een console die het net iets anders moet dan de rest."
                         : k.startsWith("Back-up") ? "Handig bij een nieuw toestel of na opnieuw installeren."
                         : k.startsWith("Eigen systeem") ? "Voor een console die er nog niet bij staat."
                         : k.startsWith("Hoe werken") ? "Welke mapnamen DuoShop herkent en wat je dan ziet." : "";
-            case "Bladeren":
-                return k.startsWith("Alle spellen") ? "Alles uit je bronnen bij elkaar." : "";
             case "Genre":
                 return k.startsWith("Alle") ? "Laat elk genre zien." : "Laat alleen spellen uit dit genre zien.";
             case "Ga naar letter":

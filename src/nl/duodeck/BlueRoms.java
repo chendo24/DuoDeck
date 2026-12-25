@@ -64,13 +64,6 @@ final class BlueRoms {
     static Source source() throws Exception {
         return new Source(new JSONObject().put("type", TYPE).put("name", NAME));
     }
-    static void add(Main m) {
-        try {
-            m.preview(Collections.singletonList(source()));
-        } catch (Exception e) {
-            m.toast(message(e));
-        }
-    }
     private static final Pattern HAAKJES = Pattern.compile("\\([^()]*\\)|\\[[^\\[\\]]*\\]");
     /** Search terms are accent-folded words. Punctuation and region tags only dilute BlueRoms' search. */
     static String query(String raw) {

@@ -48,9 +48,9 @@ final class Sheets {
         if (k.startsWith("bronmeldingen") || k.startsWith("melding")) return "info";
         if (k.startsWith("duoshop ")) return "download";
         if (k.startsWith("koppelcode")) return "link";
-        if (k.startsWith("platform uitschakelen") || k.startsWith("platform inschakelen")) return "screen";
+        if (k.startsWith("zichtbare platformen")) return "screen";
         if (k.startsWith("formaten en mapinfo") || k.startsWith("volledige spelgegevens")) return "info";
-        if (k.startsWith("bibliotheek") || k.startsWith("toon mijn bestanden")) return "library";
+        if (k.startsWith("bibliotheek") || k.startsWith("torbox-bestanden")) return "library";
         if (k.startsWith("zip")) return "box";
         if (k.startsWith("hoe werken")) return "vraag";
         if (k.startsWith("licht")) return "sun";
@@ -59,7 +59,6 @@ final class Sheets {
         if (k.startsWith("instellingen")) return "gear";
         if (k.startsWith("welkom")) return "dop";
         if (k.startsWith("handmatig bijwerken")) return "link";
-        if (k.startsWith("weergave   ·   rij")) return "list";
         if (k.startsWith("meer resultaten") || k.startsWith("meer spellen") || k.startsWith("meer laden")) return "add";
         if (k.startsWith("account controleren") || k.startsWith("torbox-account gecontroleerd")) return "check";
         if (k.startsWith("niet gelukt") || k.startsWith("geen verbinding")) return "info";
@@ -98,7 +97,7 @@ final class Sheets {
         if (k.startsWith("prowlarr") || k.startsWith("integraties") || k.contains("indexer")
                 || k.contains("newznab") || k.contains("nieuwsgroep"))
             return "link";
-        if (k.equals("opgeslagen") || k.equals("download gelukt!"))
+        if (k.equals("staat in bibliotheek") || k.equals("download gelukt!"))
             return "check";
         if (k.startsWith("opslag") || k.startsWith("hoofdmap"))
             return "folder";
@@ -341,12 +340,6 @@ final class Sheets {
             desc.setPadding(0, dp(13), 0, dp(2));
             container.addView(desc, -1, -2);
         }
-        if (title.equals("Bronnen")) {
-            TextView sub = label("Kies een bron om deze te testen of te beheren.", body, 16, soft);
-            sub.setTag("head_sub");
-            sub.setPadding(0, dp(12), 0, 0);
-            container.addView(sub, -1, -2);
-        }
         View stripe = new View(m) {
             {
                 setTag("head_lat");
@@ -472,7 +465,6 @@ final class Sheets {
             kleur(headRoot, "head_meta", soft);
             kleur(headRoot, "summary", soft);
             kleur(headRoot, "brief", ink);
-            kleur(headRoot, "head_sub", soft);
         }
         kleur(w.getDecorView(), "inktuitleg", ink);
         View breed = w.getDecorView().findViewWithTag("breed");
@@ -859,7 +851,7 @@ final class Sheets {
         View brief = kop.findViewWithTag("brief");
         if (!strook && brief != null && brief.getVisibility() == View.VISIBLE)
             return;
-        for (String tag : new String[] {"head_path", "head_glyph", "head_lat", "head_sub"}) {
+        for (String tag : new String[] {"head_path", "head_glyph", "head_lat"}) {
             View v = kop.findViewWithTag(tag);
             if (v != null)
                 v.setVisibility(strook ? View.GONE : View.VISIBLE);

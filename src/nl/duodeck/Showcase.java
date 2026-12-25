@@ -575,7 +575,7 @@ final class Showcase {
         String krap = bezit ? "" : m.storageWarning(g), tekst, prent;
         int vul = Papier.kaart, kleur = Papier.inkt;
         if (bezit) {
-            tekst = "Al in je ROM-map";
+            tekst = Store.IN_BIEB;
             prent = "check";
             vul = Papier.GOED;
             kleur = 0xff10142a;
@@ -625,11 +625,11 @@ final class Showcase {
         if (geenBron)
             return new String[] {"Je winkel begint hier", "Zet minstens één bron aan", "Bronnen openen"};
         if (fout)
-            return new String[] {"Geen systemen te zien", m.platformEmptyReason(), "Systemen kiezen"};
+            return new String[] {"Geen systemen te zien", m.platformEmptyReason(), "Zichtbare platformen"};
         if (m.verbergt())
             return new String[] {"Niets over", "Je filters verbergen alles", "Filters wissen"};
         if (systeem && m.query.isEmpty())
-            return new String[] {"Geen spellen", "Kies een ander systeem of kijk de map na", "Systeem beheren"};
+            return new String[] {"Geen spellen", "Kies een ander systeem of kijk de map na", "ROM-map & opties"};
         if (favs && m.query.isEmpty())
             return new String[] {"Nog geen favorieten",
                     m.controls.pad ? "Markeer een spel met " + m.controls.favLabel() : "Open een spel en tik op het hartje",
@@ -689,7 +689,7 @@ final class Showcase {
         if (!hits.map.isEmpty() && hits.map.contains(ax, ay)) {
             m.playSfx(SoundEngine.OPEN);
             if (!m.prefs.contains("map." + Systems.ROOT))
-                m.folderGuide(null);
+                m.kiesRomMap(null);
             else
                 m.platforms.home();
             return true;

@@ -255,7 +255,7 @@ final class Zijblad extends View {
             t = actie.isEmpty() ? "Je gekoppelde account."
                     : actie.startsWith("Account controleren") ? "Controleert je verbinding, abonnement en geldigheid."
                     : actie.startsWith("Account loskoppelen") ? "Je online bestanden blijven gewoon staan."
-                    : actie.startsWith("Meer ") ? "Laadt de volgende honderd bestanden per soort." : "Toon of verberg je eigen TorBox-bibliotheek in de winkel.";
+                    : actie.startsWith("Meer ") ? "Laadt de volgende honderd bestanden per soort." : "Toon of verberg je eigen TorBox-bestanden in de winkel.";
         } else if (kop.equals("ZIP")) {
             String sys = titel(titel)[1];
             prent = "sys:" + sys;
@@ -273,19 +273,17 @@ final class Zijblad extends View {
         else if (kop.equals("Tweede scherm kiezen"))
             t = "Op dit scherm komt de uitklappagina van je spel.";
         else if (m.modeDialog != null && m.modeDialog == m.current) {
-            prent = n == 0 ? "screen" : n == 1 ? m.listView() ? "list" : "grid" : prent;
-            t = n == 0 ? "Eén scherm toont alles naast elkaar. Duo gebruikt je tweede scherm erbij." : n == 1 ? "Raster toont grote hoezen. Rij toont een lijst met meer gegevens."
-                    : "Kies schermen, weergave, thema en knoppen.";
+            prent = n == 0 ? "screen" : prent;
+            t = n == 0 ? "Eén scherm toont alles naast elkaar. Duo gebruikt je tweede scherm erbij."
+                    : "Kies schermen, thema, geluid en knoppen.";
         } else if (code != null) {
             prent = "sys:" + code;
             t = actie.startsWith("Eigen ROM-map") ? "Een eigen map gaat voor op de hoofdmap."
                     : actie.startsWith("Eigen map los") ? "Opgeslagen spellen blijven op hun plek."
-                    : actie.startsWith("Platform uitschakelen") ? "Je spellen blijven gewoon op het toestel staan."
                     : actie.startsWith("ZIP") ? "Uitpakken laat alleen de spelbestanden over." : "Regel hier de map en de ZIP van dit systeem.";
-        } else if (kop.equals("Bladeren"))
-            t = "Kies wat er op de plank staat.";
+        }
         // a chosen row gets the words that also stand on the upper screen of a pair, never the row once more
-        String eigen = n < 0 || m.modeDialog != null && m.modeDialog == m.current && n < 2 ? "" : ContextCard.uitleg(titel, hoofd, "");
+        String eigen = n < 0 || m.modeDialog != null && m.modeDialog == m.current && n < 1 ? "" : ContextCard.uitleg(titel, hoofd, "");
         if (!eigen.isEmpty())
             t = eigen;
         return new String[] {prent, t};
@@ -334,7 +332,6 @@ final class Zijblad extends View {
             case "Versies":
             case "Eén bestand kiezen":
                 return "download";
-            case "Map & opties":
             case "ROM-map & opties":
             case "Opslag en uitpakken":
             case "ZIP":

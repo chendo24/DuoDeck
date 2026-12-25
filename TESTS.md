@@ -1,10 +1,25 @@
-# DuoShop 0.9.0.2 · bouw en verificatie
+# DuoShop 0.9.0.3 · bouw en verificatie
 
-De APK heet `dist/DuoShop.apk` met pakketnaam `nl.duodeck`, app-naam **DuoShop**, `versionName 0.9.0.2`, `versionCode 39`, en gebruikt dezelfde persoonlijke ondertekeningssleutel als alle versies tot en met 0.9.0.1. `build.ps1` bouwt en ondertekent hem en schrijft `dist/DuoShop.apk.sha256`; omvang en SHA-256 staan bij de [release](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.0.2). Compileren met `javac -Xlint:all,-serial,-deprecation,-options -Werror` geeft **0 waarschuwingen**.
+De APK heet `dist/DuoShop.apk` met pakketnaam `nl.duodeck`, app-naam **DuoShop**, `versionName 0.9.0.3`, `versionCode 40`, en gebruikt dezelfde persoonlijke ondertekeningssleutel als alle versies tot en met 0.9.0.2. `build.ps1` bouwt en ondertekent hem en schrijft `dist/DuoShop.apk.sha256`; omvang en SHA-256 staan bij de [release](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.0.3). Compileren met `javac -Xlint:all,-serial,-deprecation,-options -Werror` geeft **0 waarschuwingen**.
 
-[Manifest](tests/manifest.txt) · [Ondertekening](tests/ondertekening.txt) · [Installatievergelijking](tests/update.txt) · [Bronnen-checks](tests/RomSourcesChecks.java) · [BlueRoms-checks](tests/BlueRomsChecks.java) · [PlatformChecks](tests/PlatformChecks.java) · [Hoofdtest](tests/Checks.java) · [Schermmodus](tests/ScreenChecks.java) · [Telefoon](tests/PhoneChecks.java) · [Weg en levels](tests/WegChecks.java) · [Downloadmotor](tests/MotorChecks.java) · [Bibliotheek](tests/BiebChecks.java) · [Dubbele ROM's](tests/DubbelChecks.java) · [Bladeren](tests/PaginaChecks.java) · [Uitgave en regio](tests/UitgaveChecks.java) · [Winkel en bronnen](tests/StoreChecks.java) · [Opslag](tests/Advanced.java) · [WebDAV](tests/DavChecks.java)
+[Manifest](tests/manifest.txt) · [Ondertekening](tests/ondertekening.txt) · [Installatievergelijking](tests/update.txt) · [Bronnen-checks](tests/RomSourcesChecks.java) · [BlueRoms-checks](tests/BlueRomsChecks.java) · [PlatformChecks](tests/PlatformChecks.java) · [Hoofdtest](tests/Checks.java) · [Schermmodus](tests/ScreenChecks.java) · [Telefoon](tests/PhoneChecks.java) · [Weg en levels](tests/WegChecks.java) · [Downloadmotor](tests/MotorChecks.java) · [Bibliotheek](tests/BiebChecks.java) · [Voorraad](tests/VoorraadChecks.java) · [Dubbele ROM's](tests/DubbelChecks.java) · [Bladeren](tests/PaginaChecks.java) · [Uitgave en regio](tests/UitgaveChecks.java) · [Winkel en bronnen](tests/StoreChecks.java) · [Opslag](tests/Advanced.java) · [WebDAV](tests/DavChecks.java)
 
-## Verificatiematrix op Android 16 (`0.9.0.2`)
+## Verificatiematrix op Android 16 (`0.9.0.3`)
+
+| Proef | Resultaat |
+| --- | --- |
+| Twee displays (`Deck36`, `emulator-5676`) | **OK 1.294 tests** (`-e saf yes -e flow yes -e dual yes -e live yes -e bluelive yes -e github yes`), met echte SAF-mappen, live bronnen en de live GitHub-update. Nieuw zijn onder meer tests voor de weg van de spelpagina naar de Bibliotheek en terug, het opnieuw lezen na een download, Dop per stap en het draaien van een vergrote hoes. |
+| Eén display (`Deck36`, `emulator-5676`) | **OK 1.126 tests** (`-e flow yes -e bluelive yes`, tweede scherm tijdelijk weg met `emu multidisplay del 1`). |
+| Telefoon (`DuoSolo26`, `emulator-5680`) | **OK 30 tests** (`-e phone yes`, 1080 × 2400 staand). |
+| ROM-bronnen (`DuoSolo26`, `emulator-5680`) | **OK 72 tests** (`-e romsources yes -e romsourceslive yes`), waarvan 17 tegen de echte bronnen. De live-test van **Edge Emulation** is niet gelukt: het certificaat van edgeemu.net is op 25 december 2026 om 15:42 GMT verlopen en DuoShop weigert die verbinding. Die test is daarna overgeslagen om de andere zeven bronnen te kunnen nagaan. |
+| Losse onderdelen (`DuoSolo26`, `emulator-5680`) | **OK 871 tests** (`am instrument -w nl.duodeck.tests/nl.duodeck.Checks`). Deze zitten ook in de proeven op één en twee displays. |
+| Willekeurig tikken met `monkey` | 7 volledige rondes van 1.500 tikken en bewegingen (`--pct-syskeys 0 --pct-flip 0 --throttle 60`, telefoon en Duo): **0 crashes, 0 ANR's van DuoShop**. Een extra ronde brak af toen de schermafdruk-hulp van Android zelf crashte. |
+| Pakket & lint | `javac -Xlint:all,-serial,-deprecation,-options -Werror` op app en tests: **0 waarschuwingen**. `tests/pakket.py`: **OK**. `install/overdracht.py --selftest`: **OK**. `zipalign -c -P 16 4`: **OK**. |
+| Echte Retroid Pocket Duo | geïnstalleerd als update over 0.9.0.2 en met de hand nagelopen: winkel, Bibliotheek, van de spelpagina naar de Bibliotheek en terug, en een vergrote hoes. Geen crash, en alle spellen en mappen bleven staan. Het draaien met de echte rechterstick en een echte download zijn daar niet nagegaan. |
+
+Niet getest: downloaden via een TorBox-account.
+
+## Vorige release: verificatiematrix op Android 16 (`0.9.0.2`)
 
 | Proef | Resultaat |
 | --- | --- |

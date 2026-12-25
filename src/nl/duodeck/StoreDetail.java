@@ -47,10 +47,6 @@ final class StoreDetail extends LinearLayout {
         }
         BlueRoms.Details own = g.blue == null ? null : g.blue.details;
         BlueRoms.Details meta = Fotos.van(g);
-        boolean linked = m.vault.has(Vault.ACCOUNT);
-        String dest = Systems.path(m.prefs, g.system);
-        String arcKind = "7z".equals(Systems.ext(g.file)) ? "7Z" : "ZIP";
-        String zip = Systems.keep(m.prefs, g.system) ? arcKind + " bewaren" : arcKind + " uitpakken";
         // only while something is really on its way: fetching that failed is over as well
         boolean loading = ((m.store != null && m.store.blueLoading && m.store.edition == g)
                 || Fotos.komt(g)) && !g.offline && meta == null;
@@ -59,11 +55,9 @@ final class StoreDetail extends LinearLayout {
                 + "|" + System.identityHashCode(own) + "|" + System.identityHashCode(meta)
                 + "|" + g.key() + "|" + loading + "|" + g.edition + "|" + g.region + "|" + g.version
                 + "|" + g.bytes + "|" + g.language + "|" + g.file + "|" + g.author
-                + "|" + linked + "|" + dest + "|" + zip
                 + "|" + (m.store != null ? m.store.offers.size() : 0)
                 + "|" + (m.store != null) + "," + m.dual() + "|"
-                + DownloadMethod.current(m.prefs)
-                + "|" + (meta == null ? 0 : meta.related.size() + 1)
+                + (meta == null ? 0 : meta.related.size() + 1)
                 + "|" + (meta == null ? 0 : meta.screenshots.size() + meta.covers.size() * 10 + 1);
         if (nextSig.equals(signature)) {
             refreshLoadedImages(g, own);
@@ -107,14 +101,13 @@ final class StoreDetail extends LinearLayout {
         }
 
         // 3. About this copy: only to read, what can be done stands once in the rows above
-        addHeading("Over dit spel", null);
         LinearLayout specs = ui.line(true);
         specs.setBackground(new Papier.Blad(Papier.kaart, Papier.rand, dp(6), 1));
         specs.setPadding(dp(15), dp(5), dp(17), dp(8));
         int[] rowCount = {0};
         String dev = meta != null && !meta.developer.isEmpty() ? meta.developer : g.author;
         if (!dev.isEmpty())
-            specRow(specs, rowCount, "Ontwikkelaar", dev);
+            specRow(specs, rowCount, "Maker", dev);
         if (meta != null && !meta.publisher.isEmpty() && !meta.publisher.equalsIgnoreCase(dev))
             specRow(specs, rowCount, "Uitgever", meta.publisher);
         String rawDate = meta != null && !meta.date.isEmpty() ? meta.date : g.blue != null ? g.blue.date : "";
@@ -149,22 +142,13 @@ final class StoreDetail extends LinearLayout {
         } else if (!g.file.isEmpty() && !g.file.equalsIgnoreCase(release)) {
             specRow(specs, rowCount, "Bestand", g.file);
         }
-        // the row "ROM-map & opties" already names the folder
-        if (m.store == null)
-            specRow(specs, rowCount, "Opslagmap", dest + " · " + zip);
-        else if (!m.dual() && "7z".equals(Systems.ext(g.file)))
-            specRow(specs, rowCount, "Archief",
-                    Systems.keep(m.prefs, g.system)
-                            ? "7Z-archief blijft behouden voor " + Systems.label(g.system) + "."
-                            : "7Z-archief wordt automatisch uitgepakt voor " + Systems.label(g.system) + ".");
+        // folder and ZIP stand in the row "ROM-map & opties", the method under the button
         if (meta != null && !meta.emulator.isEmpty())
-            specRow(specs, rowCount, "Emulator-tip", meta.emulator);
-        String dlMethod = DownloadMethod.current(m.prefs);
-        specRow(specs, rowCount, "Methode",
-                DownloadMethod.TORBOX.equals(dlMethod) ? "TorBox · " + (linked ? "Gekoppeld ✓" : "Nog niet gekoppeld")
-                        : DownloadMethod.DIRECT.equals(dlMethod) ? "Direct (Turbo HTTPS)"
-                        : linked ? "Automatisch · Direct & TorBox ✓" : "Automatisch · Direct (Turbo HTTPS)");
-        addSection(specs, -1, -2, 18);
+            specRow(specs, rowCount, "Emulator", meta.emulator);
+        if (rowCount[0] > 0) {
+            addHeading("Gegevens", null);
+            addSection(specs, -1, -2, 18);
+        }
 
         // 4. More games, standing on a ruler
         if (meta != null && !meta.related.isEmpty()) {

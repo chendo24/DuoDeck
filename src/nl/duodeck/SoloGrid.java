@@ -157,11 +157,11 @@ final class SoloGrid {
         chipBar.sync();
         setupVisible = showSetupBar();
         if (setupVisible)
-            v.gridHit(edge, target + 58, w - edge * 2, 56, setupChipKind() == 1 ? "TorBox inloggen" : "Kies ROM-map", () -> {
+            v.gridHit(edge, target + 58, w - edge * 2, 56, setupChipKind() == 1 ? "TorBox inloggen" : "ROM-map kiezen", () -> {
                 if (setupChipKind() == 1)
                     m.account();
                 else
-                    m.folderGuide(null);
+                    m.kiesRomMap(null);
             });
         float y = meta(), hoog = 38, fl = w - edge - 84, tl = fl - 8 - 64;
         if (tl - edge >= 92)
@@ -284,7 +284,7 @@ final class SoloGrid {
         c.drawRect(vak, fill(Papier.accent));
         icon(c, account ? "box" : "folder", vak.centerX(), vak.centerY(), 28, Papier.opAccent);
         RectF k = Papier.knop(c, new RectF(r.right - 90, r.centerY() - 18, r.right - 9, r.centerY() + 18), 7, Papier.accent, 2,
-                (account ? "TorBox inloggen" : "Kies ROM-map").equals(v.druk) ? 1 : 0);
+                (account ? "TorBox inloggen" : "ROM-map kiezen").equals(v.druk) ? 1 : 0);
         text(c, account ? "Inloggen" : "Kiezen", k.centerX(), k.centerY(), 15, k.width() - 8, Papier.opAccent, black, true);
         float x = vak.right + 10, breed = r.right - 98 - x;
         text(c, account ? "Koppel je TorBox" : "Kies je ROM-map", x, r.centerY() - 9, 16, breed, Papier.inkt, black, false);

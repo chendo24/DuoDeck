@@ -99,7 +99,7 @@ function boog(f, hoog = 20) {
 
 /* ================= 3 Dop: de stift ================= */
 function dopLijf(b, q) {
-  const sq = q.sq | 0, br = 14 + (sq <= -2 ? 2 : 0) - (sq >= 2 ? 2 : 0), x0 = -br / 2, h = 13 + sq, bodem = q.zit ? -2 : -4, top = bodem - h, op = q.dop || 0;
+  const sq = q.sq | 0, br = 14 + (sq <= -2 ? 2 : 0) - (sq >= 2 ? 2 : 0), x0 = -br / 2, h = 13 + sq, bodem = q.zit ? -2 : -4 - (q.kruk || 0), top = bodem - h, op = q.dop || 0;
   for (const [s, d] of [[-1, q.vl || [0, 0]], [1, q.vr || [0, 0]]]) {
     const hx = s * 3 - 1, fx = hx + d[0], fy = d[1];
     if (!q.zit) b.lijn(hx, bodem, fx, fy - 2, C.ink, 2);
@@ -121,7 +121,7 @@ function dop(b, x, y, br, scheef = 0) {
 function vilt(b, top) { b.r(-5, top - 2, 10, 2, C.s); b.r(2, top - 2, 3, 2, C.t); b.r(-3, top - 5, 6, 3, C.a); b.r(-2, top - 7, 5, 2, C.a); b.r(1, top - 5, 2, 3, C.d); b.r(0, top - 8, 2, 1, C.a); }
 /* ---- dezelfde Dop in zestien pixels, voor naast de hoesjes ---- */
 function kleinLijf(b, q) {
-  const sq = Math.max(-2, Math.min(1, q.sq | 0)), h = 8 + sq, bodem = q.zit ? -1 : -2, top = bodem - h, br = 9 + (sq <= -2 ? 2 : 0), x0 = -(br - 1) / 2, op = q.dop || 0;
+  const sq = Math.max(-2, Math.min(1, q.sq | 0)), h = 8 + sq, bodem = q.zit ? -1 : -2 - (q.kruk || 0), top = bodem - h, br = 9 + (sq <= -2 ? 2 : 0), x0 = -(br - 1) / 2, op = q.dop || 0;
   for (const [s, d] of [[-1, q.vl || [0, 0]], [1, q.vr || [0, 0]]]) {
     const hx = s * 2, fx = hx + d[0], fy = d[1];
     if (!q.zit) b.lijn(hx, bodem, fx, fy - 1, C.ink);
@@ -226,9 +226,44 @@ function mens(wie, v, x, y, anim, f, o) {
   const k = f % 96, wuif = k > 60 && k < 80;
   zet({ sq: k % 16 < 8 ? 0 : -1, oog: k === 22 || k === 23 || k === 52 ? 'dicht' : wuif ? 'blij' : 'open', kx: o.kx ?? (k > 28 && k < 38 ? 1 : k > 40 && k < 50 ? -1 : 0), ky: o.ky || 0, punt: k % 16 < 8 ? 0 : 1, ar: wuif ? [k % 4 < 2 ? 5 : 2, -8] : [2, 4], mond: wuif ? 'open' : 'lach', dop: k > 84 && k < 88 ? 2 : 0 });
 }
+/* ---- wat hij doet terwijl een download bezig is ---- */
+/** Een blokje om op te zitten; hij wordt er zelf voor getekend, met zijn benen ervoor. */
+function kruk(v, x, y, b, h) { stempel(v, x, y, q => { q.r(-b, -h, b * 2, h, C.d); q.r(-b, -h, b * 2, 2, C.a); }); }
+/** Benen die om de beurt naar voren zwaaien; f loopt rond in zestien. */
+const bungel = (f, g) => { const z = Math.sin(f * TAU / 16); return [-1, 1].map(s => [Math.round((s * .5 - s * z) * g), -1 - Math.round(Math.max(0, -s * z) * g * .7)]); };
+/** Warmlopen: op de plaats rennen, uitrekken, twee hupjes. */
+function warm(f) {
+  if (f < 12) {
+    const k = f % 6, til = [-2, -4, -2][k % 3], l = k < 3;
+    return { q: { vl: [0, l ? til : 0], vr: [0, l ? 0 : til], al: [-3, l ? -1 : 3], ar: [3, l ? 3 : -1], oog: 'open', mond: 'open' }, dy: [0, -1, -1][k % 3], hoek: 0 };
+  }
+  if (f < 24) {
+    const i = f - 12, vol = i > 1 && i < 10, a = vol ? [3, -12] : [6, -3];
+    return { q: { sq: vol ? 2 : 0, al: [-a[0], a[1]], ar: a, oog: vol ? 'dicht' : 'open', mond: vol ? 'o' : 'lach', vl: [-1, 0], vr: [1, 0] }, dy: 0, hoek: vol ? (i < 6 ? -.17 : .17) : 0 };
+  }
+  const j = (f - 24) % 6, y = [0, -4, -7, -4, 0, 0][j], los = y < 0;
+  return { q: { sq: [-3, 2, 1, 0, -3, -1][j], vl: los ? [-2, -2] : [-1, 0], vr: los ? [2, -2] : [1, 0], al: los ? [-4, -6] : [-4, 2], ar: los ? [4, -6] : [4, 2], oog: los ? 'blij' : 'open', mond: los ? 'open' : 'lach', blos: f > 29 }, dy: y, hoek: 0 };
+}
+/** Rennen zoals in ren, met de armen zoals het werk het vraagt. */
+function loop(f, arm) {
+  const a = f % 6 * TAU / 6, voet = d => [Math.round(Math.cos(a + d) * 5), Math.min(0, -Math.round(Math.sin(a + d) * 4))], op = [0, -1, -2, 0, -1, -2][f % 6];
+  return { q: { vl: voet(0), vr: voet(Math.PI), kx: 1, dop: op < -1 ? 1 : 0, ...arm(a) }, dy: op };
+}
+const HOOG = { al: [-3, -17], ar: [3, -17] };
+const LOS = { vl: [-3, -3], vr: [3, -1] };
+
 /** De bewegingen van de kleine Dop. */
 function mini(v, x, y, anim, f, o = {}) {
   const zet = (q, dx = 0, dy = 0, opt) => stempel(v, x + dx, y + dy, b => kleinLijf(b, q), opt);
+  if (anim === 'zit') { const [l, r] = bungel(f % 16, 1); kruk(v, x, y, 4, 4); return zet({ kruk: 3, vl: l, vr: r, al: [-1, 3], ar: [1, 3], oog: f === 22 || f === 23 ? 'dicht' : 'open' }); }
+  if (anim === 'warm') { const w = warm(f % 36), k = a => a && [Math.round(a[0] * .5), Math.round(a[1] * .5)]; return zet({ ...w.q, vl: k(w.q.vl), vr: k(w.q.vr), al: k(w.q.al), ar: k(w.q.ar) }, 0, Math.round(w.dy * .5)); }
+  if (anim === 'draag' || anim === 'zoek') {
+    const k = f % 6, a = k * TAU / 6, voet = d => [Math.round(Math.cos(a + d) * 3), Math.min(0, -Math.round(Math.sin(a + d) * 2.2))], op = [0, -1, -1, 0, -1, -1][k];
+    return zet({ vl: voet(0), vr: voet(Math.PI), kx: 1, ...(anim === 'draag' ? { al: [-1, -8], ar: [1, -8] } : { al: [-2, 1], ar: [3, 0] }) }, 0, op);
+  }
+  if (anim === 'draaglucht') return zet({ al: [-1, -8], ar: [1, -8], vl: [-1, -1], vr: [2, 0], mond: 'open' });
+  if (anim === 'draagland') return zet({ sq: -2, al: [-1, -8], ar: [1, -8], vl: [-1, 0], vr: [1, 0], mond: 'recht' });
+  if (anim === 'zoeklucht') return zet({ al: [-2, -2], ar: [3, -1], vl: [-1, -1], vr: [2, 0], mond: 'o' });
   if (anim === 'ren') {
     const k = f % 6, a = k * TAU / 6, voet = d => [Math.round(Math.cos(a + d) * 3), Math.min(0, -Math.round(Math.sin(a + d) * 2.2))], op = [0, -1, -1, 0, -1, -1][k];
     return zet({ vl: voet(0), vr: voet(Math.PI), al: [-1 - (Math.cos(a) > 0 ? 1 : 0), Math.cos(a) > 0 ? 0 : 1], ar: [1 + (Math.cos(a) > 0 ? 0 : 1), Math.cos(a) > 0 ? 1 : 0], kx: 1, dop: k === 2 || k === 5 ? 1 : 0, mond: 'open' }, 0, op);
@@ -263,11 +298,22 @@ function groot(v, x, y, anim, f) {
   if (anim === 'klim') { const k = f % 4; return zet({ kx: 1, al: k < 2 ? [-2, 3] : [-2, 1], ar: k < 2 ? [4, -9] : [4, -3], vl: k < 2 ? [2, -3] : [0, 0], vr: k < 2 ? [2, 0] : [3, -4], oog: 'open', mond: 'lach' }, k % 2 ? -2 : 0); }
   if (anim === 'val') return zet({ zit: true, sq: -1, vl: [-4, 0], vr: [4, 0], al: [-4, 3], ar: [4, 3], oog: 'x', mond: 'recht', scheef: 3 });
   if (anim === 'zwaai') return zet({ oog: 'blij', mond: 'open', ar: [f % 4 < 2 ? 5 : 2, -8] });
+  if (anim === 'zit') {
+    const [l, r] = bungel(f % 16, 4);
+    kruk(v, x, y, 8, 9);
+    return zet({ kruk: 7, vl: l, vr: r, al: [-3, 5], ar: [3, 5], oog: f === 22 || f === 23 ? 'dicht' : 'open', ky: f % 16 < 8 ? 1 : 0, mond: 'lach' });
+  }
+  if (anim === 'warm') { const w = warm(f % 36); return stempel(v, x, y + w.dy, b => dopLijf(b, w.q), { hoek: w.hoek, om: 0 }); }
+  if (anim === 'draag') { const w = loop(f, () => ({ ...HOOG, oog: 'open', mond: 'lach' })); return stempel(v, x, y + w.dy, b => dopLijf(b, w.q), { hoek: .1, om: 0 }); }
+  if (anim === 'zoek') { const w = loop(f, a => ({ al: [Math.round(-Math.cos(a) * 4) - 1, 2], ar: [6, 0], oog: 'groot', ky: 1, mond: 'o' })); return stempel(v, x, y + w.dy, b => dopLijf(b, w.q), { hoek: .1, om: 0 }); }
+  if (anim === 'draaglucht') return zet({ ...HOOG, ...LOS, oog: 'groot', mond: 'open', dop: 1 });
+  if (anim === 'draagland') return zet({ ...HOOG, sq: -3, vl: [-2, 0], vr: [2, 0], oog: 'dicht', mond: 'recht' });
+  if (anim === 'zoeklucht') return zet({ ...LOS, al: [-4, -4], ar: [6, -2], oog: 'groot', mond: 'o', dop: 2 });
   return mens(stift, v, x, y, anim, f, { kaal: true });
 }
 const REEKS = {
-  groot: { rust: 96, dicht: 1, ren: 6, lucht: 1, land: 1, juich: 40, slaap: 40, val: 1, klim: 4, zwaai: 4, kunst: 104 },
-  klein: { rust: 48, dicht: 1, ren: 6, lucht: 1, land: 1, juich: 14, slaap: 36, val: 1, klim: 4, zwaai: 4, kunst: 104 },
+  groot: { rust: 96, dicht: 1, ren: 6, lucht: 1, land: 1, juich: 40, slaap: 40, val: 1, klim: 4, zwaai: 4, kunst: 104, zit: 32, warm: 36, draag: 6, draaglucht: 1, draagland: 1, zoek: 6, zoeklucht: 1 },
+  klein: { rust: 48, dicht: 1, ren: 6, lucht: 1, land: 1, juich: 14, slaap: 36, val: 1, klim: 4, zwaai: 4, kunst: 104, zit: 32, warm: 36, draag: 6, draaglucht: 1, draagland: 1, zoek: 6, zoeklucht: 1 },
 };
 const speel = (v, maat, x, y, anim, f) => (maat === 'groot' ? groot : mini)(v, x, y, anim, f);
 

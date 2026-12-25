@@ -43,8 +43,11 @@ final class Weg {
     private static final int BOOM = 8, HUIS = 9, VLAG = 10, BOEKEN = 11, POT = 12, LANTAARN = 13, MOLEN = 14, GUMMETJE = 15, LAMP = 16, MOK = 17,
                              PALM = 18, PARASOL = 19, BURCHT = 20, BOOT = 21, DEN = 22, SNEEUWPOP = 23, IGLO = 24, CACTUS = 25, ROTS = 26, TENT = 27,
                              RAKET = 28, KOEPEL = 29, SCHOTEL = 30, KRISTAL = 31, FLAT = 32, KANTOOR = 33, TOREN = 34, POORT = 35;
+    /** What he takes along while a download is being handled, what flies out of and into it, and the start. */
+    static final int DOOS = 36, MAP = 37, LOEP = 38;
+    private static final int CASSETTE = 39, SCHIJF = 40, VEL = 41, PAAL = 42;
     /** How many different things there are. */
-    static final int DINGEN = 36;
+    static final int DINGEN = 43;
     /** The worlds: a village, a desk, the beach, winter, the desert, space, a city, a castle. */
     private static final int[][] LANGS = {{BOOM, HUIS, LANTAARN, BOOM, MOLEN, HUIS, VLAG}, {BOEKEN, MOK, LAMP, GUMMETJE, POT}, {PALM, PARASOL, BURCHT, PALM, BOOT},
             {DEN, SNEEUWPOP, DEN, IGLO, LANTAARN}, {CACTUS, ROTS, TENT, CACTUS, ROTS}, {RAKET, KRISTAL, SCHOTEL, KOEPEL, KRISTAL},
@@ -379,6 +382,58 @@ final class Weg {
                 }
                 v.r(0, 1, 1, 1, GRIJS);
                 break;
+            case DOOS:
+                // open cardboard, its flaps standing out
+                v.r(-10, -8, 20, 8, BRUIN);
+                v.r(6, -8, 4, 8, 0xff8a5830);
+                v.r(-10, -10, 20, 2, 0xff8a5830);
+                v.r(-2, -8, 4, 8, ZAND);
+                for (int i = 0; i < 5; i++) {
+                    v.r(-11 - i, -10 - i, 3, 2, ZAND);
+                    v.r(8 + i, -10 - i, 3, 2, ZAND);
+                }
+                break;
+            case MAP:
+                // an open folder with its paper peeping out
+                v.r(-10, -13, 8, 3, 0xffcfa552);
+                v.r(-10, -11, 20, 10, 0xffcfa552);
+                v.r(-7, -12, 13, 7, WIT);
+                for (int i = 0; i < 2; i++) v.r(-5, -10 + i * 2, 9, 1, GRIJS);
+                for (int j = 0; j < 7; j++) v.r(-12 + j / 3, -7 + j, 24 - j / 3 * 2, 1, ZAND);
+                break;
+            case LOEP:
+                // the zero point is the hand that holds it
+                v.r(-1, -1, 3, 3, BRUIN);
+                v.r(2, 0, 3, 3, BRUIN);
+                v.bol(9, 2, 6, 6, GRIJS);
+                v.bol(9, 2, 4, 4, 0xffb8dcff);
+                v.r(7, 0, 2, 3, WIT);
+                hoek = beeld == 1 ? .14 : beeld == 3 ? -.14 : 0;
+                break;
+            case CASSETTE:
+                v.r(-3, -4, 7, 6, NACHT);
+                v.r(-2, -3, 5, 3, accent);
+                v.r(-2, 2, 5, 1, GRIJS);
+                break;
+            case SCHIJF:
+                v.bol(0, 0, 3, 3, STAAL);
+                v.r(-2, -2, 2, 2, WIT);
+                v.r(0, 0, 1, 1, NACHT);
+                break;
+            case VEL:
+                v.r(-2, -3, 5, 7, WIT);
+                v.r(-1, -1, 3, 1, GRIJS);
+                v.r(-1, 1, 3, 1, GRIJS);
+                break;
+            case PAAL:
+                // a post that points the way he is going to run
+                v.r(0, -11, 2, 11, GRIJS);
+                v.r(-4, -17, 8, 7, WIT);
+                v.r(4, -15, 2, 3, WIT);
+                v.r(-2, -15, 2, 1, accent);
+                v.r(0, -14, 2, 1, accent);
+                v.r(-2, -13, 2, 1, accent);
+                break;
             default:
                 ding(v, wat, beeld);
         }
@@ -614,6 +669,66 @@ final class Weg {
         prent(gum ? GUM : POTLOOD, 1, tik < 0 ? 0 : (int) (tik % 4)).teken(c, x, y, u);
     }
 
+    /** The start of his level, on its foot. */
+    static void paal(Canvas c, float x, float y, float u) {
+        verf();
+        prent(PAAL, 1, 0).teken(c, x, y, u);
+    }
+    /**
+     * What he has with him: a box or folder on his raised hands, or a glass in front of him. op = how far it is
+     * unfolded, val = cells it still has to drop, gang as in gang().
+     */
+    static void last(Canvas c, int wat, float op, int val, float x, float voet, float u, int gang, long tik) {
+        verf();
+        // the hands go along with his step
+        int veer = gang == 0 ? (int) Math.floorMod(tik, 3L) : 0;
+        if (wat == LOEP) {
+            prent(LOEP, op, (int) Math.floorMod(tik / 2, 4L)).teken(c, x + (gang == 1 ? 13 : 14) * u, voet - (gang == 1 ? 12 : 10 + veer) * u, u);
+            return;
+        }
+        // never through the roof
+        float y = Math.max(15 * u, voet - (27 + veer + val - (gang == 2 ? 3 : 0)) * u);
+        prent(wat, op, 0).teken(c, x + (gang == 0 ? 3 : 0) * u, y, u);
+    }
+    /**
+     * Little things that jump out of the box and stay behind (uit), or drop into the folder from the upper right.
+     * mond = the opening, sinds = pictures since it was there, top = as high as they may come. They stay close to
+     * him, so they never cross the words.
+     */
+    static void strooi(Canvas c, boolean uit, float x, float mond, float u, long tik, long sinds, float top) {
+        verf();
+        float hoogst = Math.max(3 * u, Math.min(mond - 3 * u, top));
+        int duur = uit ? 20 : 12, stuks = uit ? 4 : 3;
+        for (int k = 0; k < stuks; k++) {
+            long t = tik + k * duur / stuks;
+            int a = (int) Math.floorMod(t, (long) duur), welk = (int) Math.floorMod(Math.floorDiv(t, (long) duur) + k, 4L);
+            if (a > sinds)
+                continue;
+            float bx, by;
+            if (uit) {
+                bx = x - (2 + a * .75f) * u;
+                by = mond - Math.round(a * 2.5f - a * a * .19f) * u;
+            } else {
+                float p = a / (float) duur;
+                bx = x + Math.round(15 * (1 - p)) * u;
+                by = mond - Math.round(13 * (1 - p) + 3 * Math.sin(p * Math.PI) - 2 * p) * u;
+            }
+            by = Math.max(hoogst, by);
+            if (!uit)
+                prent(welk % 2 == 0 ? VEL : CASSETTE, 1, 0).teken(c, bx, by, u);
+            else if (welk < 2)
+                prent(welk == 0 ? CASSETTE : SCHIJF, 1, 0).teken(c, bx, by, u);
+            else if (welk == 2) {
+                Paint goud = Scene.fill(Papier.GOUD);
+                c.drawRect(bx - 2 * u, by, bx + 3 * u, by + u, goud);
+                c.drawRect(bx, by - 2 * u, bx + u, by + 3 * u, goud);
+            } else {
+                c.drawRect(bx, by, bx + 2 * u, by + 2 * u, Scene.fill(Papier.accent));
+                c.drawRect(bx + 3 * u, by + 3 * u, bx + 5 * u, by + 4 * u, Scene.fill(Papier.GOED));
+            }
+        }
+    }
+
     private static final Rect uit = new Rect();
     private static final RectF in = new RectF();
     private static final Paint hard = new Paint();
@@ -648,31 +763,42 @@ final class Weg {
         long plek = Motion.enabled() ? tik * VAART : START;
         c.save();
         c.clipRect(l, vak.top, l + kol * u, vak.bottom);
-        land(c, wachten, l, grond, u, kol, (int) ((grond - vak.top) / u), plek, held, punt, tik, true, 0, GEEN);
-        loper(c, wachten, l + held * u, grond, u, plek, tik, 0);
+        land(c, wachten, l, grond, u, kol, (int) ((grond - vak.top) / u), plek, held, punt, tik, true, tik, false, 0, GEEN);
+        loper(c, wachten, l + held * u, grond, u, plek, tik, 0, VAART, 0);
         c.restore();
     }
-    /** Dop at a run on this place of the road; hup = cells he hops over it of his own accord. */
-    static void loper(Canvas c, Level lv, float x, float grond, float u, long plek, long tik, int hup) {
-        boolean springt = lv.springt(plek), los = springt || hup > 0;
-        float voet = grond - (lv.voet(plek) + (springt ? 0 : hup)) * u;
-        if (!los) {
+    /** How he goes over this place: 0 on his feet, 1 in the air, 2 just landed. stap = cells of his last step. */
+    static int gang(Level lv, long plek, int stap, int hup) {
+        return lv.springt(plek) || hup > 0 ? 1 : lv.springt(plek - stap) ? 2 : 0;
+    }
+    /** Where his feet are; hup = cells he hops over the road of his own accord. */
+    static float voeten(Level lv, float grond, float u, long plek, int hup) {
+        return grond - (lv.voet(plek) + (lv.springt(plek) ? 0 : hup)) * u;
+    }
+    /** Dop at a run on this place of the road; vast = what he has with him (DOOS, MAP, LOEP or 0). */
+    static void loper(Canvas c, Level lv, float x, float grond, float u, long plek, long tik, int hup, int stap, int vast) {
+        int gang = gang(lv, plek, stap, hup);
+        float voet = voeten(lv, grond, u, plek, hup);
+        if (gang != 1) {
             Paint stof = Scene.fill(Papier.zacht);
             int k = (int) (tik % 3);
             c.drawRect(x - (13 + k * 2) * u, voet - (2 + k) * u, x - (11 + k) * u, voet - (1 + k) * u + (k == 2 ? 0 : u), stof);
             c.drawRect(x - (17 + k) * u, voet - (3 - k) * u, x - (16 + k) * u, voet - (2 - k) * u, stof);
         }
-        Dop.teken(c, true, los ? Dop.LUCHT : lv.springt(plek - VAART) ? Dop.LAND : Dop.REN, (int) (tik % 60000), x, voet, u, false,
-                Papier.inkt, Papier.accent);
+        String houding = vast == DOOS || vast == MAP ? gang == 1 ? Dop.DRAAG_LUCHT : gang == 2 ? Dop.DRAAG_LAND : Dop.DRAAG
+                : vast == LOEP ? gang == 1 ? Dop.ZOEK_LUCHT : Dop.ZOEK : gang == 1 ? Dop.LUCHT : gang == 2 ? Dop.LAND : Dop.REN;
+        Dop.teken(c, true, houding, (int) (tik % 60000), x, voet, u, false, Papier.inkt, Papier.accent);
     }
+
     /**
      * Everything but Dop. He is at this place of the road and in column held; the road is drawn up to column punt
      * and lies there as a plan after it. lucht = rows above the lowest road that are free of words, tik = how many
-     * pictures the land has moved. kleur = a line of ink below the drawn part, 0 for none; vlag = the place of the
+     * pictures the land has moved, sterren = he picks up stars. pen = the picture of the pencil at work, -1 = it
+     * rests; gum = it is rubbing out. kleur = a line of ink below the drawn part, 0 for none; vlag = the place of the
      * finish, or GEEN.
      */
-    static void land(Canvas c, Level lv, float l, float grond, float u, int kol, int lucht, long plek, int held, int punt, long tik, boolean loopt,
-            int kleur, long vlag) {
+    static void land(Canvas c, Level lv, float l, float grond, float u, int kol, int lucht, long plek, int held, int punt, long tik, boolean sterren,
+            long pen, boolean gum, int kleur, long vlag) {
         verf();
         long s = plek - held;
         // the sky passes by slower than the road, each cloud at its own distance from the next
@@ -703,7 +829,7 @@ final class Weg {
             strook(c, lv, plan, s, punt + 1, kol, l, grond, u, hard);
         // stars to pick up on the way
         Paint goud = Scene.fill(Papier.GOUD);
-        for (long i = Math.floorDiv(s, 38L); loopt && i * 38 < s + punt; i++) {
+        for (long i = Math.floorDiv(s, 38L); sterren && i * 38 < s + punt; i++) {
             long hier = i * 38 + 9;
             int x = (int) (hier - s), h = lv.hoogte(hier), y = Math.min(lucht - 4, (h == GAT ? 14 : h) + 34);
             if (x > held + 2 && x < punt + 6) {
@@ -721,7 +847,7 @@ final class Weg {
         if (punt >= kol + 12)
             return;
         int ph = lv.hoogte(s + punt);
-        potlood(c, l + punt * u, grond - ((ph == GAT ? 12 : ph) + 1) * u, u, loopt ? tik : -1, false);
+        potlood(c, l + punt * u, grond - ((ph == GAT ? 12 : ph) + 1) * u, u, pen, gum);
     }
     private static final Paint verfje = new Paint();
     private static Paint streep(int kleur) {
