@@ -1017,18 +1017,17 @@ final class Library {
         enriching = false;
         final int gen = ++scanGen;
         rebuildRows();
+        // a round that is under way will do, unless he asks for a new one or waits for a game that may be newer
+        if (!showToast && doel == null && m.voorraad.meelopen(() -> gescand(gen, false)))
+            return;
         Context app = m.getApplicationContext();
         m.async(() -> {
             loadMetaCache(app);
             if (showToast)
                 clearMissEntries(app);
-            SharedPreferences sp = Transfer.prefs(app);
-            int nr = m.voorraad.begin();
-            List<OwnedRoms.Entry> fresh = OwnedRoms.scanAll(app, sp);
-            Addons.ScanResult freshAddons = Addons.scanAll(app, sp);
+            Voorraad.Ronde ronde = m.voorraad.lees(app, Transfer.prefs(app));
             m.ui.post(() -> {
-                m.voorraad.zet(fresh, null, nr);
-                m.voorraad.zetAddons(freshAddons, nr);
+                m.voorraad.neemRonde(ronde);
                 gescand(gen, showToast);
             });
         });
@@ -1599,8 +1598,9 @@ final class Library {
             m.toast(count < sets.size() ? count + " van " + sets.size() + " .m3u playlists aangemaakt"
                     : count == 1 ? "1 multi-disc .m3u aangemaakt ✓"
                     : count + " multi-disc .m3u playlists aangemaakt ✓");
-            if (visible())
-                scanAsync(false);
+            // a round that is under way may have been past that folder already
+            m.voorraad.veranderd();
+            m.refreshLocal();
         });
     }
 
@@ -1640,7 +1640,7 @@ final class Library {
                 return;
             }
             Item temp = new Item(picked, grp.title, null, "");
-            confirmDelete(temp, grp.keep.name);
+            confirmDelete(temp, grp.keep);
         }, () -> openDuplicateGroup(grp));
     }
 
@@ -1758,15 +1758,18 @@ final class Library {
                 : "Deze kopie blijft staan: " + blijft;
     }
 
+    static final String VERANDERD = "Je ROM-map is veranderd. Er is niets verwijderd, kijk nog een keer.";
     static String verwijderMelding(String title, String blijft) {
         return blijft.isEmpty() ? title + " verwijderd ✓" : "Dubbele kopie verwijderd ✓";
     }
 
     void confirmDelete(Item item) {
-        confirmDelete(item, "");
+        confirmDelete(item, null);
     }
 
-    private void confirmDelete(Item item, String blijft) {
+    /** houd = the copy that stays, null for a game that goes. */
+    void confirmDelete(Item item, OwnedRoms.Entry houd) {
+        String blijft = houd == null ? "" : houd.name;
         String sizeStr = item.rom.size > 0 ? Main.maat(item.rom.size) : "";
         String extraWarn = "";
         if (item.rom.isFolder) {
@@ -1783,15 +1786,25 @@ final class Library {
                 + extraWarn
                 + "\n\n" + verwijderSlot(blijft);
         m.playSfx(SoundEngine.OPEN);
-        m.confirm(verwijderVraag(blijft), body, "Verwijderen", () -> executeDelete(item, blijft));
+        m.confirm(verwijderVraag(blijft), body, "Verwijderen", () -> executeDelete(item, houd));
     }
 
-    private void executeDelete(Item item, String blijft) {
+    private void executeDelete(Item item, OwnedRoms.Entry houd) {
         Context app = m.getApplicationContext();
+        String blijft = houd == null ? "" : houd.name;
         m.doWork(blijft.isEmpty() ? "Spel verwijderen…" : "Kopie verwijderen…", item.title, () -> {
-            OwnedRoms.deleteEntry(app, item.rom);
-            return Boolean.TRUE;
+            // the row may be older than the folder, and what is gone cannot be brought back
+            boolean zo = OwnedRoms.nogZo(app, Transfer.prefs(app), item.rom, houd);
+            if (zo)
+                OwnedRoms.deleteEntry(app, item.rom);
+            return zo;
         }, ok -> {
+            if (!ok) {
+                m.toast(VERANDERD);
+                m.refreshLocal();
+                Library.open(m, systemFilter);
+                return;
+            }
             m.playSfx(SoundEngine.BACK);
             String freed = item.rom.size > 0
                     ? " (" + Main.maat(item.rom.size) + " vrijgemaakt)"

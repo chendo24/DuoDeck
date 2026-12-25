@@ -71,6 +71,8 @@ final class LijstChecks {
         Set<String> lokaal = m.local;
         boolean weg = m.hideOwned, lijst = m.listView(), meer = m.blueHasMore, pad = m.controls.pad, direct = m.directOnly;
         Catalog.Source blauw = m.blueSource();
+        // the buttons of the pad do this by themselves, the keys of this test do not
+        t.setInTouchMode(false);
         try {
             t.runOnMainSync(() -> {
                 m.net = new Net((u, key, type, body) -> {

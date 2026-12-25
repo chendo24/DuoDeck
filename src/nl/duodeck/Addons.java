@@ -761,6 +761,18 @@ final class Addons {
         return null;
     }
 
+    private static String findChildDir(Mappen mappen, Uri tree, String parentDocId, Set<String> lowerCandidates) {
+        List<Mappen.Rij> rijen = mappen.lees(tree, parentDocId);
+        if (rijen != null)
+            for (Mappen.Rij r : rijen)
+                if (r.map && r.id != null && r.naam != null && lowerCandidates.contains(r.naam.toLowerCase(Locale.ROOT)))
+                    return r.id;
+        return null;
+    }
+    private static String findChildDirExact(Mappen mappen, Uri tree, String parentDocId, String exactName) {
+        return findChildDir(mappen, tree, parentDocId, Collections.singleton(exactName.toLowerCase(Locale.ROOT)));
+    }
+
     private static String findChildDirExact(ContentResolver cr, Uri tree, String parentDocId, String exactName) {
         return findChildDir(cr, tree, parentDocId, Collections.singleton(exactName.toLowerCase(Locale.ROOT)));
     }
@@ -812,7 +824,12 @@ final class Addons {
     static FolderInfo detectFolders(Context ctx, SharedPreferences sp, String system) {
         if (ctx == null || sp == null || !supported(system))
             return new FolderInfo(null, null, "", "", "");
-        ContentResolver cr = ctx.getContentResolver();
+        try (Mappen mappen = new Mappen(ctx)) {
+            return detectFolders(mappen, sp, system);
+        }
+    }
+    private static FolderInfo detectFolders(Mappen mappen, SharedPreferences sp, String system) {
+        ContentResolver cr = mappen.cr;
         Uri updUri = null, dlcUri = null;
         String updPath = "", dlcPath = "", layout = "";
 
@@ -866,14 +883,14 @@ final class Addons {
                     sysNames.add(system.toLowerCase(Locale.ROOT));
 
                     // 2a. _addons/<sys>/Updates & DLC
-                    String addonsId = findChildDirExact(cr, rootTree, rootId, ROOT_ADDONS_DIR);
+                    String addonsId = findChildDirExact(mappen, rootTree, rootId, ROOT_ADDONS_DIR);
                     if (addonsId != null) {
-                        String sysAddonsId = findChildDir(cr, rootTree, addonsId, sysNames);
+                        String sysAddonsId = findChildDir(mappen, rootTree, addonsId, sysNames);
                         if (sysAddonsId != null) {
                             if (updUri == null) {
-                                String uid = findChildDir(cr, rootTree, sysAddonsId, UPDATE_DIR_NAMES);
+                                String uid = findChildDir(mappen, rootTree, sysAddonsId, UPDATE_DIR_NAMES);
                                 if (uid == null)
-                                    uid = findChildDir(cr, rootTree, sysAddonsId, COMBINED_DIR_NAMES);
+                                    uid = findChildDir(mappen, rootTree, sysAddonsId, COMBINED_DIR_NAMES);
                                 if (uid != null) {
                                     updUri = buildDocumentUriUsingTree(rootTree, uid);
                                     updPath = Systems.location(uid);
@@ -881,9 +898,9 @@ final class Addons {
                                 }
                             }
                             if (dlcUri == null) {
-                                String did = findChildDir(cr, rootTree, sysAddonsId, DLC_DIR_NAMES);
+                                String did = findChildDir(mappen, rootTree, sysAddonsId, DLC_DIR_NAMES);
                                 if (did == null)
-                                    did = findChildDir(cr, rootTree, sysAddonsId, COMBINED_DIR_NAMES);
+                                    did = findChildDir(mappen, rootTree, sysAddonsId, COMBINED_DIR_NAMES);
                                 if (did != null) {
                                     dlcUri = buildDocumentUriUsingTree(rootTree, did);
                                     dlcPath = Systems.location(did);
@@ -895,8 +912,8 @@ final class Addons {
                     // 2b. Top-level Updates/<sys> or _updates/<sys>, DLC/<sys> or _dlc/<sys>, <sys>_updates, <sys>_dlc
                     if (updUri == null) {
                         Set<String> uRoots = new HashSet<>(Arrays.asList("updates", "update", "_updates", "_update"));
-                        String uRoot = findChildDir(cr, rootTree, rootId, uRoots);
-                        String uid = uRoot != null ? findChildDir(cr, rootTree, uRoot, sysNames) : null;
+                        String uRoot = findChildDir(mappen, rootTree, rootId, uRoots);
+                        String uid = uRoot != null ? findChildDir(mappen, rootTree, uRoot, sysNames) : null;
                         if (uid == null) {
                             Set<String> flatU = new HashSet<>();
                             for (String sn : sysNames) {
@@ -905,7 +922,7 @@ final class Addons {
                                 flatU.add(sn + "_update");
                                 flatU.add(sn + " updates");
                             }
-                            uid = findChildDir(cr, rootTree, rootId, flatU);
+                            uid = findChildDir(mappen, rootTree, rootId, flatU);
                         }
                         if (uid != null) {
                             updUri = buildDocumentUriUsingTree(rootTree, uid);
@@ -915,8 +932,8 @@ final class Addons {
                     }
                     if (dlcUri == null) {
                         Set<String> dRoots = new HashSet<>(Arrays.asList("dlc", "dlcs", "_dlc", "_dlcs"));
-                        String dRoot = findChildDir(cr, rootTree, rootId, dRoots);
-                        String did = dRoot != null ? findChildDir(cr, rootTree, dRoot, sysNames) : null;
+                        String dRoot = findChildDir(mappen, rootTree, rootId, dRoots);
+                        String did = dRoot != null ? findChildDir(mappen, rootTree, dRoot, sysNames) : null;
                         if (did == null) {
                             Set<String> flatD = new HashSet<>();
                             for (String sn : sysNames) {
@@ -925,7 +942,7 @@ final class Addons {
                                 flatD.add(sn + "_dlcs");
                                 flatD.add(sn + " dlc");
                             }
-                            did = findChildDir(cr, rootTree, rootId, flatD);
+                            did = findChildDir(mappen, rootTree, rootId, flatD);
                         }
                         if (did != null) {
                             dlcUri = buildDocumentUriUsingTree(rootTree, did);
@@ -937,13 +954,13 @@ final class Addons {
                 }
             } else {
                 try {
-                    Uri consoleUri = resolveConsoleDirReadOnly(cr, sp, system);
+                    Uri consoleUri = resolveConsoleDirReadOnly(mappen, sp, system);
                     if (consoleUri != null) {
                         String consoleId = Files.parentId(consoleUri);
                         if (updUri == null) {
-                            String uid = findChildDir(cr, consoleUri, consoleId, UPDATE_DIR_NAMES);
+                            String uid = findChildDir(mappen, consoleUri, consoleId, UPDATE_DIR_NAMES);
                             if (uid == null)
-                                uid = findChildDir(cr, consoleUri, consoleId, COMBINED_DIR_NAMES);
+                                uid = findChildDir(mappen, consoleUri, consoleId, COMBINED_DIR_NAMES);
                             if (uid != null) {
                                 updUri = buildDocumentUriUsingTree(consoleUri, uid);
                                 updPath = Systems.location(uid);
@@ -951,9 +968,9 @@ final class Addons {
                             }
                         }
                         if (dlcUri == null) {
-                            String did = findChildDir(cr, consoleUri, consoleId, DLC_DIR_NAMES);
+                            String did = findChildDir(mappen, consoleUri, consoleId, DLC_DIR_NAMES);
                             if (did == null)
-                                did = findChildDir(cr, consoleUri, consoleId, COMBINED_DIR_NAMES);
+                                did = findChildDir(mappen, consoleUri, consoleId, COMBINED_DIR_NAMES);
                             if (did != null) {
                                 dlcUri = buildDocumentUriUsingTree(consoleUri, did);
                                 dlcPath = Systems.location(did);
@@ -970,12 +987,12 @@ final class Addons {
         return new FolderInfo(updUri, dlcUri, updPath, dlcPath, layout);
     }
 
-    private static Uri resolveConsoleDirReadOnly(ContentResolver cr, SharedPreferences sp, String system) {
+    private static Uri resolveConsoleDirReadOnly(Mappen mappen, SharedPreferences sp, String system) {
         String map = sp.getString("map." + system, null);
         if (map != null) {
             try {
                 Uri tree = Uri.parse(map);
-                Systems.granted(cr, tree);
+                Systems.granted(mappen.cr, tree);
                 return tree;
             } catch (Exception ignored) {
                 return null;
@@ -986,7 +1003,7 @@ final class Addons {
             return null;
         try {
             Uri rootTree = Uri.parse(rootStr);
-            Systems.Folders folders = Systems.scan(cr, rootTree);
+            Systems.Folders folders = mappen.hoofdmap(rootTree);
             String found = folders.known.get(system);
             if (found == null)
                 return null;
@@ -1128,22 +1145,26 @@ final class Addons {
     static ScanResult scanAll(Context ctx, SharedPreferences sp) {
         if (ctx == null || sp == null)
             return ScanResult.EMPTY;
-        ContentResolver cr = ctx.getContentResolver();
+        try (Mappen mappen = new Mappen(ctx)) {
+            return scanAll(mappen, sp);
+        }
+    }
+    static ScanResult scanAll(Mappen mappen, SharedPreferences sp) {
         Map<String, LocalFile> byDocId = new LinkedHashMap<>();
         Set<String> scannedDirIds = new HashSet<>();
 
         for (String system : SUPPORTED_SYSTEMS) {
             if (!Systems.hasFolder(system))
                 continue;
-            FolderInfo info = detectFolders(ctx, sp, system);
+            FolderInfo info = detectFolders(mappen, sp, system);
             boolean strictCustom = LAYOUT_CUSTOM.equals(info.sourceLayout);
             if (info.updateDir != null)
-                scanAddonDir(cr, info.updateDir, Files.parentId(info.updateDir), system,
+                scanAddonDir(mappen, info.updateDir, Files.parentId(info.updateDir), system,
                         strictCustom ? "" : UPDATE, info.updatePath, 0, scannedDirIds, byDocId);
             if (info.dlcDir != null)
-                scanAddonDir(cr, info.dlcDir, Files.parentId(info.dlcDir), system,
+                scanAddonDir(mappen, info.dlcDir, Files.parentId(info.dlcDir), system,
                         strictCustom ? "" : DLC, info.dlcPath, 0, scannedDirIds, byDocId);
-            scanExtraLocationsForSystem(cr, sp, system, scannedDirIds, byDocId);
+            scanExtraLocationsForSystem(mappen, sp, system, scannedDirIds, byDocId);
         }
         if (byDocId.isEmpty())
             return ScanResult.EMPTY;
@@ -1159,63 +1180,54 @@ final class Addons {
         return new ScanResult(list);
     }
 
-    private static void scanExtraLocationsForSystem(ContentResolver cr, SharedPreferences sp, String system,
+    private static void scanExtraLocationsForSystem(Mappen mappen, SharedPreferences sp, String system,
             Set<String> scannedDirIds, Map<String, LocalFile> out) {
-        Uri consoleUri = resolveConsoleDirReadOnly(cr, sp, system);
+        Uri consoleUri = resolveConsoleDirReadOnly(mappen, sp, system);
         if (consoleUri != null) {
             String consoleId = Files.parentId(consoleUri);
             String consoleLabel = Systems.location(consoleId);
-            try (Cursor cur = cr.query(buildChildDocumentsUriUsingTree(consoleUri, consoleId),
-                    new String[] {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
-                            Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED},
-                    null, null, null)) {
-                if (cur != null) {
-                    int n = 0;
-                    while (cur.moveToNext() && ++n <= MAX_ADDON_FILES_PER_DIR) {
-                        String docId = cur.getString(0);
-                        String name = cur.getString(1);
-                        String mime = cur.getString(2);
-                        long size = cur.isNull(3) ? 0L : cur.getLong(3);
-                        long mod = cur.isNull(4) ? 0L : cur.getLong(4);
-                        if (docId == null || name == null || name.isEmpty() || name.startsWith("."))
-                            continue;
-                        if (Document.MIME_TYPE_DIR.equals(mime)) {
-                            String low = name.toLowerCase(Locale.ROOT);
-                            if (UPDATE_DIR_NAMES.contains(low))
-                                scanAddonDir(cr, consoleUri, docId, system, UPDATE,
-                                        Systems.location(docId), 0, scannedDirIds, out);
-                            else if (DLC_DIR_NAMES.contains(low))
-                                scanAddonDir(cr, consoleUri, docId, system, DLC,
-                                        Systems.location(docId), 0, scannedDirIds, out);
-                            else if (COMBINED_DIR_NAMES.contains(low))
-                                scanAddonDir(cr, consoleUri, docId, system, "",
-                                        Systems.location(docId), 0, scannedDirIds, out);
-                            continue;
-                        }
-                        if (size <= 0L || !Systems.fits(system, name) || hasBaseTid(system, name))
-                            continue;
-                        // next to the games, a name with both markers may be the game with everything in it
-                        if (switchTitleId(name).isEmpty() && ctrKind(system, name) == null
-                                && UPDATE_PAT.matcher(name).find() && DLC_PAT.matcher(name).find())
-                            continue;
-                        String kind = classify(system, name);
-                        if (isAddonKind(kind) && !out.containsKey(docId)) {
-                            Uri docUri = buildDocumentUriUsingTree(consoleUri, docId);
-                            out.put(docId, new LocalFile(system, kind, name, consoleLabel, size, mod,
-                                    consoleUri, docUri, docId, consoleId));
-                        }
-                    }
+            List<Mappen.Rij> rijen = mappen.lees(consoleUri, consoleId);
+            int n = 0;
+            for (Mappen.Rij r : rijen == null ? Collections.<Mappen.Rij>emptyList() : rijen) {
+                if (++n > MAX_ADDON_FILES_PER_DIR)
+                    break;
+                String docId = r.id, name = r.naam;
+                if (docId == null || name == null || name.isEmpty() || name.startsWith("."))
+                    continue;
+                if (r.map) {
+                    String low = name.toLowerCase(Locale.ROOT);
+                    if (UPDATE_DIR_NAMES.contains(low))
+                        scanAddonDir(mappen, consoleUri, docId, system, UPDATE,
+                                Systems.location(docId), 0, scannedDirIds, out);
+                    else if (DLC_DIR_NAMES.contains(low))
+                        scanAddonDir(mappen, consoleUri, docId, system, DLC,
+                                Systems.location(docId), 0, scannedDirIds, out);
+                    else if (COMBINED_DIR_NAMES.contains(low))
+                        scanAddonDir(mappen, consoleUri, docId, system, "",
+                                Systems.location(docId), 0, scannedDirIds, out);
+                    continue;
                 }
-            } catch (Exception ignored) {
+                if (r.maat <= 0L || !Systems.fits(system, name) || hasBaseTid(system, name))
+                    continue;
+                // next to the games, a name with both markers may be the game with everything in it
+                if (switchTitleId(name).isEmpty() && ctrKind(system, name) == null
+                        && UPDATE_PAT.matcher(name).find() && DLC_PAT.matcher(name).find())
+                    continue;
+                String kind = classify(system, name);
+                if (isAddonKind(kind) && !out.containsKey(docId)) {
+                    Uri docUri = buildDocumentUriUsingTree(consoleUri, docId);
+                    out.put(docId, new LocalFile(system, kind, name, consoleLabel, r.maat, r.tijd,
+                            consoleUri, docUri, docId, consoleId));
+                }
             }
         }
         String rootStr = sp.getString("map." + Systems.ROOT, null);
         if (rootStr != null) {
             try {
                 Uri rootTree = Uri.parse(rootStr);
-                Systems.granted(cr, rootTree);
+                Systems.granted(mappen.cr, rootTree);
                 String rootId = getTreeDocumentId(rootTree);
-                String addonsId = findChildDirExact(cr, rootTree, rootId, ROOT_ADDONS_DIR);
+                String addonsId = findChildDirExact(mappen, rootTree, rootId, ROOT_ADDONS_DIR);
                 if (addonsId != null) {
                     Set<String> sysNames = new HashSet<>();
                     sysNames.add(Systems.subfolder(sp, system).toLowerCase(Locale.ROOT));
@@ -1223,15 +1235,15 @@ final class Addons {
                     if (s != null)
                         for (String d : s.dirs)
                             sysNames.add(d.toLowerCase(Locale.ROOT));
-                    String sysAddonsId = findChildDir(cr, rootTree, addonsId, sysNames);
+                    String sysAddonsId = findChildDir(mappen, rootTree, addonsId, sysNames);
                     if (sysAddonsId != null) {
-                        String uid = findChildDir(cr, rootTree, sysAddonsId, UPDATE_DIR_NAMES);
+                        String uid = findChildDir(mappen, rootTree, sysAddonsId, UPDATE_DIR_NAMES);
                         if (uid != null)
-                            scanAddonDir(cr, rootTree, uid, system, UPDATE,
+                            scanAddonDir(mappen, rootTree, uid, system, UPDATE,
                                     Systems.location(uid), 0, scannedDirIds, out);
-                        String did = findChildDir(cr, rootTree, sysAddonsId, DLC_DIR_NAMES);
+                        String did = findChildDir(mappen, rootTree, sysAddonsId, DLC_DIR_NAMES);
                         if (did != null)
-                            scanAddonDir(cr, rootTree, did, system, DLC,
+                            scanAddonDir(mappen, rootTree, did, system, DLC,
                                     Systems.location(did), 0, scannedDirIds, out);
                     }
                 }
@@ -1240,54 +1252,45 @@ final class Addons {
         }
     }
 
-    private static void scanAddonDir(ContentResolver cr, Uri tree, String dirDocId, String system,
+    private static void scanAddonDir(Mappen mappen, Uri tree, String dirDocId, String system,
             String defaultKind, String folderLabel, int depth, Set<String> scannedDirIds,
             Map<String, LocalFile> out) {
         if (dirDocId == null || depth > 1 || !scannedDirIds.add(dirDocId))
             return;
-        try (Cursor cur = cr.query(buildChildDocumentsUriUsingTree(tree, dirDocId),
-                new String[] {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
-                        Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED},
-                null, null, null)) {
-            if (cur == null)
-                return;
-            int count = 0;
-            while (cur.moveToNext() && ++count <= MAX_ADDON_FILES_PER_DIR) {
-                String docId = cur.getString(0);
-                String name = cur.getString(1);
-                String mime = cur.getString(2);
-                long size = cur.isNull(3) ? 0L : cur.getLong(3);
-                long mod = cur.isNull(4) ? 0L : cur.getLong(4);
-                if (docId == null || name == null || name.isEmpty() || name.startsWith(".")
-                        || name.equalsIgnoreCase("noload.txt") || name.toLowerCase(Locale.ROOT).endsWith(".part"))
-                    continue;
-                if (Document.MIME_TYPE_DIR.equals(mime)) {
-                    if (depth == 0) {
-                        String low = name.toLowerCase(Locale.ROOT);
-                        String subKind = UPDATE_DIR_NAMES.contains(low) ? UPDATE
-                                : DLC_DIR_NAMES.contains(low) ? DLC : defaultKind;
-                        scanAddonDir(cr, tree, docId, system, subKind,
-                                folderLabel + " › " + name, depth + 1, scannedDirIds, out);
-                    }
-                    continue;
+        List<Mappen.Rij> rijen = mappen.lees(tree, dirDocId);
+        int count = 0;
+        for (Mappen.Rij r : rijen == null ? Collections.<Mappen.Rij>emptyList() : rijen) {
+            if (++count > MAX_ADDON_FILES_PER_DIR)
+                break;
+            String docId = r.id, name = r.naam;
+            if (docId == null || name == null || name.isEmpty() || name.startsWith(".")
+                    || name.equalsIgnoreCase("noload.txt") || name.toLowerCase(Locale.ROOT).endsWith(".part"))
+                continue;
+            if (r.map) {
+                if (depth == 0) {
+                    String low = name.toLowerCase(Locale.ROOT);
+                    String subKind = UPDATE_DIR_NAMES.contains(low) ? UPDATE
+                            : DLC_DIR_NAMES.contains(low) ? DLC : defaultKind;
+                    scanAddonDir(mappen, tree, docId, system, subKind,
+                            folderLabel + " › " + name, depth + 1, scannedDirIds, out);
                 }
-                if (size <= 0L || !Systems.fits(system, name) || hasBaseTid(system, name))
-                    continue;
-                String detected = classify(system, name);
-                // the folder never turns a whole game or bundle into something to delete
-                if (!isAddonKind(detected) && isWholeGameName(name))
-                    continue;
-                // In shared/custom folders (defaultKind empty), NEVER coerce unclassified base ROMs into Update/DLC!
-                if (!isAddonKind(detected) && !isAddonKind(defaultKind))
-                    continue;
-                String kind = isAddonKind(detected) ? detected : defaultKind;
-                if (!out.containsKey(docId)) {
-                    Uri docUri = buildDocumentUriUsingTree(tree, docId);
-                    out.put(docId, new LocalFile(system, kind, name, folderLabel, size, mod,
-                            tree, docUri, docId, dirDocId));
-                }
+                continue;
             }
-        } catch (Exception ignored) {
+            if (r.maat <= 0L || !Systems.fits(system, name) || hasBaseTid(system, name))
+                continue;
+            String detected = classify(system, name);
+            // the folder never turns a whole game or bundle into something to delete
+            if (!isAddonKind(detected) && isWholeGameName(name))
+                continue;
+            // In shared/custom folders (defaultKind empty), NEVER coerce unclassified base ROMs into Update/DLC!
+            if (!isAddonKind(detected) && !isAddonKind(defaultKind))
+                continue;
+            String kind = isAddonKind(detected) ? detected : defaultKind;
+            if (!out.containsKey(docId)) {
+                Uri docUri = buildDocumentUriUsingTree(tree, docId);
+                out.put(docId, new LocalFile(system, kind, name, folderLabel, r.maat, r.tijd,
+                        tree, docUri, docId, dirDocId));
+            }
         }
     }
 

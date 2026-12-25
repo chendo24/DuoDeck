@@ -421,6 +421,7 @@ final class Platforms {
                                         android.net.Uri.parse(old), 3);
                             } catch (Exception ignored) {
                             }
+                        m.refreshLocal();
                         details(code);
                     }));
         }

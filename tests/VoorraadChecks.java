@@ -1,6 +1,11 @@
 package nl.duodeck;
 
+import android.app.AlertDialog;
+import android.content.*;
 import android.net.Uri;
+import android.provider.DocumentsContract;
+import android.util.AtomicFile;
+import java.io.*;
 import java.util.*;
 
 /** The list of files in the ROM folders, and the way from the page of a game to its row in the Bibliotheek. */
@@ -32,8 +37,10 @@ final class VoorraadChecks {
     void live(Main m) {
         Map<String, OwnedRoms.Entry> bezit = m.owned;
         Set<String> lokaal = m.local;
+        Addons.ScanResult addons = m.ownedAddons;
         try {
             t.runOnMainSync(() -> volgorde(m));
+            boek(m);
             naarSpel(m);
             opKomst(m, "");
             naElkaar(m, "");
@@ -44,6 +51,7 @@ final class VoorraadChecks {
             t.runOnMainSync(() -> {
                 m.owned = bezit;
                 m.local = lokaal;
+                m.voorraad.zetAddons(addons, m.voorraad.begin());
             });
         }
     }
@@ -112,6 +120,201 @@ final class VoorraadChecks {
         v.weg(ander);
         boolean eerst = !v.zet(Collections.singletonList(b), gba, halverwege) && v.wacht();
         t.ok(eerst && v.zet(Collections.singletonList(b), gba, v.begin()) && !v.wacht(), "a look that does not count leaves the wait for the new game");
+    }
+
+    /** The list on disk: what a start makes of it, and when it holds its tongue. */
+    private void boek(Main m) {
+        Context c = m.getApplicationContext();
+        Uri mag = null;
+        for (UriPermission p : c.getContentResolver().getPersistedUriPermissions())
+            if (p.isReadPermission() && p.isWritePermission())
+                mag = p.getUri();
+        Uri boom = mag;
+        AtomicFile f = new AtomicFile(new File(c.getNoBackupFilesDir(), "voorraad.v1"));
+        SharedPreferences sp = c.getSharedPreferences("voorraad-proef", 0);
+        Voorraad v = m.voorraad;
+        byte[] was = null;
+        try {
+            was = f.getBaseFile().exists() ? f.readFully() : null;
+            t.ok(Mappen.aanwezig(c, "primary:ROMs") && !Mappen.aanwezig(c, "FFFF-FFFF:ROMs"), "a card that is not there is known as such");
+
+            // the main folder stands on a card that is not there: nothing of it is found, and nothing is forgotten
+            String kaart = "content://com.android.externalstorage.documents/tree/FFFF-FFFF%3AROMs";
+            sp.edit().clear().putString("map.Hoofdmap", kaart).commit();
+            OwnedRoms.Entry los = new OwnedRoms.Entry("GBA", "Kaartspel (USA).gba", "Roms › gba", 12, Uri.parse(kaart),
+                    Uri.parse(kaart + "/document/" + Uri.encode("FFFF-FFFF:ROMs/gba/Kaartspel (USA).gba")), "FFFF-FFFF:ROMs/gba/Kaartspel (USA).gba",
+                    "FFFF-FFFF:ROMs/gba", false, 5L);
+            VoorraadBoek.schrijf(c, VoorraadBoek.mappen(sp), Arrays.asList(los, rom("NES", "Hierspel (USA).nes")), Collections.emptyList(),
+                    Collections.emptySet());
+            Voorraad.Ronde weg = v.lees(c, sp);
+            t.runOnMainSync(() -> {
+                v.zet(Collections.singletonList(rom("NES", "Oud (USA).nes")), null, weg.nr - 1);
+                v.neemRonde(weg);
+            });
+            Main.catalogIO.submit(() -> {}).get();
+            String op = new String(f.readFully(), java.nio.charset.StandardCharsets.UTF_8);
+            t.ok(weg.spellen.isEmpty() && weg.afwezig.equals(Collections.singleton("FFFF-FFFF")) && op.contains("Kaartspel")
+                    && !op.contains("Hierspel"), "a round without the card keeps what stood on it in the list on disk, and only that");
+            t.ok(VoorraadBoek.lees(c, sp, 1).spellen.isEmpty(), "but a start without the card does not show it");
+
+            // who comes along waits for the last round that began
+            int[] keer = new int[1];
+            Voorraad.Ronde een = v.lees(c, sp), twee = v.lees(c, sp);
+            t.runOnMainSync(() -> {
+                boolean mee = v.meelopen(() -> keer[0]++);
+                v.neemRonde(een);
+                boolean wacht = keer[0] == 0;
+                v.neemRonde(twee);
+                t.ok(mee && wacht && keer[0] == 1 && !v.meelopen(() -> keer[0]++),
+                        "one round along the folders at a time: a second one waits for the outcome");
+            });
+            Voorraad.Ronde drie = v.lees(c, sp);
+            t.runOnMainSync(() -> {
+                v.veranderd();
+                t.ok(!v.meelopen(() -> keer[0]++), "a round that began before a change is no good to wait for");
+                v.neemRonde(drie);
+            });
+            if (boom == null)
+                return;
+
+            String root = DocumentsContract.getTreeDocumentId(boom);
+            java.util.function.Function<String, Uri> doc = n -> DocumentsContract.buildDocumentUriUsingTree(boom, root + "/" + n);
+            List<OwnedRoms.Entry> spellen = new ArrayList<>(Arrays.asList(
+                    new OwnedRoms.Entry("GBA", "Één & twee (USA).gba", "Roms › gba", 12, boom, doc.apply("gba/Één & twee (USA).gba"),
+                            root + "/gba/Één & twee (USA).gba", root + "/gba", false, 5L),
+                    new OwnedRoms.Entry("PS1", "Lijst.m3u", "Roms › psx", 34, boom, doc.apply("psx/Lijst.m3u"), root + "/psx/Lijst.m3u",
+                            root + "/psx", false, 6L, Arrays.asList(doc.apply("psx/A (Disc 1).cue"), doc.apply("psx/A (Disc 2).cue"))),
+                    new OwnedRoms.Entry("PS1", "Map", "Roms › psx › Map", 56, boom, doc.apply("psx/Map"), root + "/psx/Map",
+                            root + "/psx", true, 7L, Collections.emptyList(), "Map/Map.cue")));
+            OwnedRoms.sorteer(spellen);
+            Uri inMap = doc.apply("switch/Updates & DLC");
+            List<Addons.LocalFile> erbij = Collections.singletonList(new Addons.LocalFile("Switch", Addons.UPDATE,
+                    "Proef [0100ABCD12340800][v65536].nsp", "Roms › switch", 78, 8L, inMap, doc.apply("switch/Updates & DLC/Proef [0100ABCD12340800][v65536].nsp"),
+                    root + "/switch/Updates & DLC/Proef [0100ABCD12340800][v65536].nsp", root + "/switch/Updates & DLC"));
+            sp.edit().clear().putString("map.Hoofdmap", boom.toString()).commit();
+            List<OwnedRoms.Entry> metVreemd = new ArrayList<>(spellen);
+            metVreemd.add(rom("NES", "Mag niet meer (USA).nes"));
+            VoorraadBoek.schrijf(c, VoorraadBoek.mappen(sp), metVreemd, erbij, Collections.emptySet());
+            Voorraad.Ronde terug = VoorraadBoek.lees(c, sp, 1);
+            t.runOnMainSync(() -> {
+                v.zet(spellen, null, v.begin());
+                t.ok(!v.zet(terug.spellen, null, v.begin()) && terug.spellen.size() == 3,
+                        "the list comes back from disk as it was, without the game in a folder that may not be opened");
+                v.zetAddons(new Addons.ScanResult(erbij), v.begin());
+                Addons.ScanResult nu = m.ownedAddons;
+                v.zetAddons(terug.addons, v.begin());
+                t.ok(m.ownedAddons == nu && nu.all.size() == 1 && terug.bonnen == null,
+                        "and so do the updates; the receipts wait until the files were looked at");
+            });
+
+            byte[] heel = f.readFully();
+            boolean stil = true;
+            for (int n : new int[] {0, 3, 40, heel.length / 2, heel.length - 1}) {
+                FileOutputStream uit = f.startWrite();
+                uit.write(heel, 0, n);
+                f.finishWrite(uit);
+                stil &= VoorraadBoek.lees(c, sp, 1) == null;
+            }
+            t.ok(stil, "a list that was cut short is not believed");
+
+            VoorraadBoek.schrijf(c, VoorraadBoek.mappen(sp), spellen, erbij, Collections.emptySet());
+            sp.edit().putString("map.GB", boom.toString()).commit();
+            boolean ander = VoorraadBoek.lees(c, sp, 1) == null;
+            sp.edit().clear().commit();
+            t.ok(ander && VoorraadBoek.lees(c, sp, 1) == null, "a list of other folders is not shown");
+
+            // the start itself
+            m.prefs.edit().putString("map.GB", boom.toString()).commit();
+            VoorraadBoek.schrijf(c, VoorraadBoek.mappen(m.prefs), spellen, erbij, Collections.emptySet());
+            t.runOnMainSync(() -> {
+                v.zet(Collections.emptyList(), null, v.begin());
+                v.haalOp();
+            });
+            t.awaitUi(() -> v.lijst().size() == 3 && m.owned.size() == 3, "after a start the last known list stands there before any folder was read");
+            t.runOnMainSync(() -> {
+                v.haalOp();
+                v.zet(spellen.subList(0, 1), null, v.begin());
+            });
+            android.os.SystemClock.sleep(600);
+            t.runOnMainSync(() -> t.ok(v.lijst().size() == 1, "what was really read is never replaced by the list on disk"));
+
+            // and the round writes down what it finds
+            Voorraad.Ronde echt = v.lees(c, m.prefs);
+            t.runOnMainSync(() -> v.neemRonde(echt));
+            Main.catalogIO.submit(() -> {}).get();
+            Voorraad.Ronde bewaard = VoorraadBoek.lees(c, m.prefs, 1);
+            t.runOnMainSync(() -> t.ok(echt.afwezig.isEmpty() && bewaard != null && bewaard.spellen.size() == echt.spellen.size()
+                            && !v.zet(bewaard.spellen, null, v.begin()),
+                    "a round puts its outcome on disk for the next start"));
+            long tijd = f.getBaseFile().lastModified();
+            Voorraad.Ronde weer = v.lees(c, m.prefs);
+            t.runOnMainSync(() -> v.neemRonde(weer));
+            Main.catalogIO.submit(() -> {}).get();
+            t.ok(f.getBaseFile().lastModified() == tijd, "and does not write when nothing changed");
+            verwijder(m, boom, v);
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        } finally {
+            m.prefs.edit().remove("map.GB").commit();
+            c.deleteSharedPreferences("voorraad-proef");
+            f.delete();
+            if (was != null)
+                try {
+                    FileOutputStream uit = f.startWrite();
+                    uit.write(was);
+                    f.finishWrite(uit);
+                } catch (IOException ignored) {
+                }
+        }
+    }
+
+    /** The button itself, with a real file: a row may come from the list of last time. */
+    private void verwijder(Main m, Uri boom, Voorraad v) throws Exception {
+        String naam = "Verwijderproef (USA).gb";
+        Uri doc = DocumentsContract.createDocument(m.getContentResolver(), Files.directory(boom), "application/octet-stream", naam);
+        try {
+            try (OutputStream uit = m.getContentResolver().openOutputStream(doc, "w")) {
+                uit.write(Net.utf("proef"));
+            }
+            OwnedRoms.Entry rom = gb(m, naam);
+            OwnedRoms.Entry kopie = new OwnedRoms.Entry("GB", "Verwijderproef (USA).zip", rom.folder, 5, boom, rom.docUri,
+                    rom.docId.replace(".gb", ".zip"), rom.consoleFolderId, false, 5L);
+            t.runOnMainSync(() -> {
+                v.zet(Arrays.asList(rom, kopie), null, v.begin());
+                Library.open(m);
+            });
+            druk(m, rom, kopie);
+            t.awaitUi(() -> m.notice.equals(Library.VERANDERD) && m.libraryMgr.visible(), "he is told that nothing was removed");
+            t.ok(gb(m, naam) != null, "a duplicate stays when the copy that would be left is gone");
+            t.awaitUi(() -> !v.lijst().contains(kopie), "and the list is read again");
+            druk(m, rom, null);
+            t.awaitUi(() -> m.notice.contains("verwijderd ✓") && m.libraryMgr.visible(), "the game itself is removed");
+            t.ok(gb(m, naam) == null, "a game that stands there goes");
+            t.runOnMainSync(() -> t.press(m, 97));
+            t.awaitUi(() -> m.current == null, "back from the Bibliotheek");
+        } finally {
+            try {
+                DocumentsContract.deleteDocument(m.getContentResolver(), doc);
+            } catch (Exception weg) {
+                // removed by the test itself
+            }
+        }
+    }
+    private static OwnedRoms.Entry gb(Main m, String naam) {
+        for (OwnedRoms.Entry e : OwnedRoms.scanAll(m, m.prefs, Collections.singleton("GB")))
+            if (e.name.equals(naam))
+                return e;
+        return null;
+    }
+    private void druk(Main m, OwnedRoms.Entry rom, OwnedRoms.Entry houd) {
+        AlertDialog[] was = new AlertDialog[1];
+        t.runOnMainSync(() -> {
+            was[0] = m.current;
+            m.libraryMgr.confirmDelete(new Library.Item(rom, "Verwijderproef", null, ""), houd);
+        });
+        t.awaitUi(() -> m.current != null && m.current != was[0] && m.current.getButton(-1) != null
+                && "Verwijderen".contentEquals(m.current.getButton(-1).getText()), "question before removing");
+        t.runOnMainSync(() -> m.current.getButton(-1).performClick());
     }
 
     private static Library.Row rij(Main m) {

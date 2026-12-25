@@ -975,207 +975,221 @@ PASS 974  a receipt finds the row of its file, also when that lies inside a play
 PASS 975  and when the disc has a folder of its own
 PASS 976  a file that is reached through another folder now is taken over
 PASS 977  a look that does not count leaves the wait for the new game
-PASS 978  the button of a game that is there says that it stands in the Bibliotheek
-PASS 979  it opens at that very game, and leaves it folded: 22 Spel 31 (USA).gba null
-PASS 980  the row of the game is in sight at once
-PASS 981  new games above it do not move the row he looks at, 0.41812226 0.41812226 22.0 25 Spel 31 (USA).gba
-PASS 982  he unfolds the row himself, and does not stand on the button that deletes
-PASS 983  after that B first folds the row up, as for every other game
-PASS 984  going round makes no longer way back, 3
-PASS 985  another release is asked for, and the page tells when that failed
-PASS 986  a release without a file name is not taken for another one
-PASS 987  a receipt alone keeps the button
-PASS 988  a file that is nowhere opens no row
-PASS 989  a game that is found later is chosen as soon as it is there
-PASS 990  its row is marked, also after a finger
-PASS 991  unfolding never takes the row of the game away, 0 of 47
-PASS 992  and the chosen button is in sight
-PASS 993  it folds up again
-PASS 994  and then its row stays where it was, 319.0 319
-PASS 995  and never shows another part of the list first, 0 of 44
-PASS 996  down goes on to the next game
-PASS 997  the next game unfolds with all its buttons in sight, 17 19 19 of 13-20
-PASS 998  down goes on to the next game
-PASS 999  the next game unfolds with all its buttons in sight, 18 20 20 of 14-21
-PASS 1000  down goes on to the next game
-PASS 1001  the next game unfolds with all its buttons in sight, 19 21 21 of 15-22
-PASS 1002  the row of the game stands half out of sight, at the top
-PASS 1003  it folds up from there, at the top
-PASS 1004  and then the row is whole again, at the top
-PASS 1005  the row of the game stands half out of sight, at the bottom
-PASS 1006  it folds up from there, at the bottom
-PASS 1007  and then the row is whole again, at the bottom
-PASS 1008  forty games, and more in the shop
-PASS 1009  however fast he goes down, he waits at the last game and not in the menu
-PASS 1010  only the strip under the list tells that more is on its way
-PASS 1011  it says that games are being fetched, asked for once
-PASS 1012  R3 still goes to the menu and back
-PASS 1013  what he already passed keeps its place
-PASS 1014  the new games are under it, and he goes on with the first of them
-PASS 1015  the next page of the list stops at the last game too
-PASS 1016  the third page is asked for before he is there
-PASS 1017  a page that fails moves nothing
-PASS 1018  it is not asked for again by itself
-PASS 1019  the strip offers to try again
-PASS 1020  down at the last game tries again
-PASS 1021  who goes up again does not want to go on any more
-PASS 1022  two games less while a filter hides what he has
-PASS 1023  the last page came in under the filter
-PASS 1024  his game is still the chosen one
-PASS 1025  without the filter the hidden games stand where they stood
-PASS 1026  at the end of everything he stays at the last game
-PASS 1027  and it says that this was all
-PASS 1028  with only keys down still leads to the menu
-PASS 1029  he goes on with the first source that has more, without waiting for the slowest
-PASS 1030  a page that comes in among the favourites keeps the order of the console it was asked for
-PASS 1031  and he stays there when yet another source comes in
-PASS 1032  an empty page that is loading does not lead to the menu either
-PASS 1033  a short list
-PASS 1034  Bibliotheek item attaches 1 Update + 1 DLC pill to Mario Kart 8 Deluxe
-PASS 1035  Expanding game with addons reveals Updates & DLC verwijderen action
-PASS 1036  Cleanup sheet shows bulk delete + individual selectable Update & DLC items
-PASS 1037  Store Updates & DLC page reflects locally saved status for Update v3.0.5 & DLC Wave 1-6 + folder row
-PASS 1038  the game page opens anew with one row less
-PASS 1039  the page that makes way keeps its own rows, so a tap cannot crash it
-PASS 1040  a tap on the page that makes way opens nothing of the new one
-PASS 1041  Next page from 17/17+ advances cleanly to 18/24 (not 24/24): before=17 after=18/24
-PASS 1042  R1 advances Spelgegevens cinema photo to index 1
-PASS 1043  L1 steps Spelgegevens cinema photo back to index 0
-PASS 1044  Spelgegevens without related games adds zero duplicate Volledig scherm / Favoriet / Map quick cards
-PASS 1045  A on Spelgegevens photo filmstrip does NOT duplicate [X] Volledig scherm
-PASS 1046  X (mediaKey) is the single controller shortcut that opens MediaLightbox from Spelgegevens
-PASS 1047  B closes MediaLightbox cleanly back to Spelgegevens
-PASS 1048  Single-screen ListShelf stays attached with 0px jump while Store is open
-PASS 1049  ListShelf restores exact 0px scroll offset after closing Store item (0/-74 vs 0/-74)
-PASS 1050  Main tracks BlueRoms query and visible platform scope accurately
-PASS 1051  Main.fetch sends a keyless scoped BlueRoms search with zero /download/ crawl
-PASS 1052  Browser.combine keeps BlueRoms on top and adds only missing No-Intro/Redump titles
-PASS 1053  reload feeds BlueRoms with the real query and GBA scope and shows the result in the shop
-PASS 1054  shop filters out consoles missing from the root folder
-PASS 1055  disabling GBA removes it immediately from the shop
-PASS 1056  hidden system cannot be selected as active filter and visible platforms toggle is present
-PASS 1057  disabled platform blocks browsing its catalogue until re-enabled
-PASS 1058  L3 opens Filter without reloading
-PASS 1059  back restores the same game
-PASS 1060  single preference remembered with Schermmodus, Geluid en muziek, Thema, Inktkleur, Knoppenindeling and Bediening
-PASS 1061  full-window settings without game preview
-PASS 1062  one two-position control with an unambiguous active segment
-PASS 1063  tapping the active segment is idempotent
-PASS 1064  Raster and Rij are only chosen above the shelf
-PASS 1065  Duo without a connected panel remains a usable single-window store
-PASS 1066  one A switches exactly once
-PASS 1067  single shelf uses the entire window, without a second panel
-PASS 1068  separate covers and reachable toolbar 1920 x 1080
-PASS 1069  shelf, news line and dock do not overlap 1920 x 1080
-PASS 1070  pop-up page beside a full work page 1920 x 1080
-PASS 1071  separate covers and reachable toolbar 1280 x 960
-PASS 1072  shelf, news line and dock do not overlap 1280 x 960
-PASS 1073  pop-up page beside a full work page 1280 x 960
-PASS 1074  separate covers and reachable toolbar 1080 x 1920
-PASS 1075  separate covers and reachable toolbar 2400 x 1080
-PASS 1076  shelf, news line and dock do not overlap 2400 x 1080
-PASS 1077  pop-up page beside a full work page 2400 x 1080
-PASS 1078  separate covers and reachable toolbar 720 x 1600
-PASS 1079  separate covers and reachable toolbar 1280 x 720
-PASS 1080  shelf, news line and dock do not overlap 1280 x 720
-PASS 1081  pop-up page beside a full work page 1280 x 720
-PASS 1082  separate covers and reachable toolbar 640 x 640
-PASS 1083  shelf, news line and dock do not overlap 640 x 640
-PASS 1084  16:9 handheld shelf holds 4 x 2 covers beside the pop-up page
-PASS 1085  Rij list view uses full-width stacked rows
-PASS 1086  Raster view restores dynamic multi-column grid
-PASS 1087  selected tile is visible
-PASS 1088  pop-up page of the game with its native actions beside or below it
-PASS 1089  opening a game keeps its pop-up page in the same place
-PASS 1090  opening a tile creates no download
-PASS 1091  B preserves selection and page after game details
-PASS 1092  long list moves focus smoothly into view without activating an option
-PASS 1093  returning to start preserves the menu and does not choose an option
-PASS 1094  same active file chooser and same highlight after enabling Duo
-PASS 1095  same dialog and focus after return to single, no implicit action
-PASS 1096  A selects the highlighted file once without pressing Download
-PASS 1097  editor, query and keyboard preserved over display changes
-PASS 1098  store search reaches BlueRoms
-PASS 1099  leaving search restores the full browsing query
-PASS 1100  stable three-level breadcrumbs
-PASS 1101  global ZIP switch keeps row and location
-PASS 1102  file chooser is a child page
-PASS 1103  back does not confirm the first version
-PASS 1104  file selection updates page, no download until Download
-PASS 1105  touch-mode list gets visible focus before A
-PASS 1106  list and controller agree on second option
-PASS 1107  one A gesture with repeat activates precisely the visible row once
-PASS 1108  no implicit confirmation of follow-up dialog
-PASS 1109  B returns to parent without confirming
-PASS 1110  library shows its cursor before the first key
-PASS 1111  input retains editor focus in touch mode
-PASS 1112  new TorBox wizard requires zero clunky device-code approval requests
-PASS 1113  account linked, choice resumed without automatic submission
-PASS 1114  explicit action, then create and status only
-PASS 1115  no requestdl before confirming save
-PASS 1116  complete flow, CDN redirect through to SAF readback
-PASS 1117  saved marker verified against SAF size and name
-PASS 1118  missing file no longer marked as saved
-PASS 1119  Account controleren reads live TorBox active/free download slots
-PASS 1120  no ZIP ticket before confirmation
-PASS 1121  TorBox ZIP only, selected file ID and anonymous CDN hop
-PASS 1122  background ZIP choice to SAF, readback and authentic local marker
-PASS 1123  no ZIP left on storage
-PASS 1124  unconfirmed region needs a choice
-PASS 1125  verified system and edition
-PASS 1126  do not substitute other releases
-PASS 1127  empty lookup shows clean BlueRoms info without legacy source clutter
-PASS 1128  back to game without submitting anything
-PASS 1129  cache miss shows live TorBox slot count (4/5) without triggering an order
-PASS 1130  Pro enables the news integration
-PASS 1131  open title performs only a scoped index lookup
-PASS 1132  same detail page goes from Download to Download gelukt!
-PASS 1133  one POST, selected Usenet file, ticket and anonymous verified CDN only
-PASS 1134  no account key crosses to the NZB index
-PASS 1135  unpacked to the exact ES-DE nds directory and read back
-PASS 1136  no archive left and local state verified
-PASS 1137  receipt shows actual extracted filename and saved confirmation
-PASS 1138  saved path is independent of later folder settings
-PASS 1139  leaving the page and coming back says that the game is in the Bibliotheek
-PASS 1140  a game that is not in the list yet is looked for before anything else
-PASS 1141  the Bibliotheek opens at the file that was just saved
-PASS 1142  the full scan leaves him at his game and takes the message away
-PASS 1143  only the download of this very game is good news here
-PASS 1144  the good news is over after a look at another page
-PASS 1145  mismatched file cannot start automatically
-PASS 1146  mismatched size cannot start automatically
-PASS 1147  duplicate filename needs a file choice
-PASS 1148  never auto-pick a multi-file torrent or news task
-PASS 1149  no network request for a file before pressing Download
-PASS 1150  one tap to uncompressed GB override, source never contacted
-PASS 1151  opening BlueRoms title fetches only public /game/ metadata without credentials
-PASS 1152  only TorBox delivers bytes; no secret goes to BlueRoms or CDN; trackers stripped
-PASS 1153  BlueRoms ZIP unpacked to SAF and magnet never persisted on Game
-PASS 1154  only cache and slot inquiry on game open, no creation
-PASS 1155  one torrent request, single game only, no fallback
-PASS 1156  no secret sent to delivery server
-PASS 1157  cached magnet to exact raw game, SAF verified
-PASS 1158  no unneeded archive was written or request left pending
-PASS 1159  only cache and slot inquiry on game open, no creation
-PASS 1160  one torrent request, single game only, no fallback
-PASS 1161  no secret sent to delivery server
-PASS 1162  magnet ZIP to exact extracted game, SAF verified
-PASS 1163  no unneeded archive was written or request left pending
-PASS 1164  only cache and slot inquiry on game open, no creation
-PASS 1165  one torrent request, single game only, no fallback
-PASS 1166  no secret sent to delivery server
-PASS 1167  ambiguous multi-file result stops before requestdl for manual choice
-PASS 1168  no unneeded archive was written or request left pending
-PASS 1169  only cache and slot inquiry on game open, no creation
-PASS 1170  one torrent request, single game only, no fallback
-PASS 1171  no secret sent to delivery server
-PASS 1172  verified .bin uses only the explicit Atari system folder
-PASS 1173  no unneeded archive was written or request left pending
-PASS 1174  visible percentage in the download action
-PASS 1175  UIDT continues while both app windows are in the background
-PASS 1176  Android UIDT service started on API 34+
-PASS 1177  stale notification cannot cancel another transfer
-PASS 1178  cancel never opens another download
-PASS 1179  clean cancel removes part marker
-PASS 1180  cancelled file never published
-OK 1180 tests
+PASS 978  a card that is not there is known as such
+PASS 979  a round without the card keeps what stood on it in the list on disk, and only that
+PASS 980  but a start without the card does not show it
+PASS 981  one round along the folders at a time: a second one waits for the outcome
+PASS 982  a round that began before a change is no good to wait for
+PASS 983  the list comes back from disk as it was, without the game in a folder that may not be opened
+PASS 984  and so do the updates; the receipts wait until the files were looked at
+PASS 985  a list that was cut short is not believed
+PASS 986  a list of other folders is not shown
+PASS 987  what was really read is never replaced by the list on disk
+PASS 988  a round puts its outcome on disk for the next start
+PASS 989  and does not write when nothing changed
+PASS 990  a duplicate stays when the copy that would be left is gone
+PASS 991  a game that stands there goes
+PASS 992  the button of a game that is there says that it stands in the Bibliotheek
+PASS 993  it opens at that very game, and leaves it folded: 22 Spel 31 (USA).gba null
+PASS 994  the row of the game is in sight at once
+PASS 995  new games above it do not move the row he looks at, 0.41812226 0.41812226 22.0 25 Spel 31 (USA).gba
+PASS 996  he unfolds the row himself, and does not stand on the button that deletes
+PASS 997  after that B first folds the row up, as for every other game
+PASS 998  going round makes no longer way back, 3
+PASS 999  another release is asked for, and the page tells when that failed
+PASS 1000  a release without a file name is not taken for another one
+PASS 1001  a receipt alone keeps the button
+PASS 1002  a file that is nowhere opens no row
+PASS 1003  a game that is found later is chosen as soon as it is there
+PASS 1004  its row is marked, also after a finger
+PASS 1005  unfolding never takes the row of the game away, 0 of 56
+PASS 1006  and the chosen button is in sight
+PASS 1007  it folds up again
+PASS 1008  and then its row stays where it was, 319.0 319
+PASS 1009  and never shows another part of the list first, 0 of 44
+PASS 1010  down goes on to the next game
+PASS 1011  the next game unfolds with all its buttons in sight, 17 19 19 of 13-20
+PASS 1012  down goes on to the next game
+PASS 1013  the next game unfolds with all its buttons in sight, 18 20 20 of 14-21
+PASS 1014  down goes on to the next game
+PASS 1015  the next game unfolds with all its buttons in sight, 19 21 21 of 15-22
+PASS 1016  the row of the game stands half out of sight, at the top
+PASS 1017  it folds up from there, at the top
+PASS 1018  and then the row is whole again, at the top
+PASS 1019  the row of the game stands half out of sight, at the bottom
+PASS 1020  it folds up from there, at the bottom
+PASS 1021  and then the row is whole again, at the bottom
+PASS 1022  forty games, and more in the shop
+PASS 1023  however fast he goes down, he waits at the last game and not in the menu
+PASS 1024  only the strip under the list tells that more is on its way
+PASS 1025  it says that games are being fetched, asked for once
+PASS 1026  R3 still goes to the menu and back
+PASS 1027  what he already passed keeps its place
+PASS 1028  the new games are under it, and he goes on with the first of them
+PASS 1029  the next page of the list stops at the last game too
+PASS 1030  the third page is asked for before he is there
+PASS 1031  a page that fails moves nothing
+PASS 1032  it is not asked for again by itself
+PASS 1033  the strip offers to try again
+PASS 1034  down at the last game tries again
+PASS 1035  who goes up again does not want to go on any more
+PASS 1036  two games less while a filter hides what he has
+PASS 1037  the last page came in under the filter
+PASS 1038  his game is still the chosen one
+PASS 1039  without the filter the hidden games stand where they stood
+PASS 1040  at the end of everything he stays at the last game
+PASS 1041  and it says that this was all
+PASS 1042  with only keys down still leads to the menu
+PASS 1043  he goes on with the first source that has more, without waiting for the slowest
+PASS 1044  a page that comes in among the favourites keeps the order of the console it was asked for
+PASS 1045  and he stays there when yet another source comes in
+PASS 1046  an empty page that is loading does not lead to the menu either
+PASS 1047  a short list
+PASS 1048  Bibliotheek item attaches 1 Update + 1 DLC pill to Mario Kart 8 Deluxe
+PASS 1049  Expanding game with addons reveals Updates & DLC verwijderen action
+PASS 1050  Cleanup sheet shows bulk delete + individual selectable Update & DLC items
+PASS 1051  Store Updates & DLC page reflects locally saved status for Update v3.0.5 & DLC Wave 1-6 + folder row
+PASS 1052  the game page opens anew with one row less
+PASS 1053  the page that makes way keeps its own rows, so a tap cannot crash it
+PASS 1054  a tap on the page that makes way opens nothing of the new one
+PASS 1055  Next page from 17/17+ advances cleanly to 18/24 (not 24/24): before=17 after=18/24
+PASS 1056  R1 advances Spelgegevens cinema photo to index 1
+PASS 1057  L1 steps Spelgegevens cinema photo back to index 0
+PASS 1058  Spelgegevens without related games adds zero duplicate Volledig scherm / Favoriet / Map quick cards
+PASS 1059  A on Spelgegevens photo filmstrip does NOT duplicate [X] Volledig scherm
+PASS 1060  X (mediaKey) is the single controller shortcut that opens MediaLightbox from Spelgegevens
+PASS 1061  B closes MediaLightbox cleanly back to Spelgegevens
+PASS 1062  Single-screen ListShelf stays attached with 0px jump while Store is open
+PASS 1063  ListShelf restores exact 0px scroll offset after closing Store item (0/-74 vs 0/-74)
+PASS 1064  Main tracks BlueRoms query and visible platform scope accurately
+PASS 1065  Main.fetch sends a keyless scoped BlueRoms search with zero /download/ crawl
+PASS 1066  Browser.combine keeps BlueRoms on top and adds only missing No-Intro/Redump titles
+PASS 1067  reload feeds BlueRoms with the real query and GBA scope and shows the result in the shop
+PASS 1068  shop filters out consoles missing from the root folder
+PASS 1069  disabling GBA removes it immediately from the shop
+PASS 1070  hidden system cannot be selected as active filter and visible platforms toggle is present
+PASS 1071  disabled platform blocks browsing its catalogue until re-enabled
+PASS 1072  L3 opens Filter without reloading
+PASS 1073  back restores the same game
+PASS 1074  single preference remembered with Schermmodus, Geluid en muziek, Thema, Inktkleur, Knoppenindeling and Bediening
+PASS 1075  full-window settings without game preview
+PASS 1076  one two-position control with an unambiguous active segment
+PASS 1077  tapping the active segment is idempotent
+PASS 1078  Raster and Rij are only chosen above the shelf
+PASS 1079  Duo without a connected panel remains a usable single-window store
+PASS 1080  one A switches exactly once
+PASS 1081  single shelf uses the entire window, without a second panel
+PASS 1082  separate covers and reachable toolbar 1920 x 1080
+PASS 1083  shelf, news line and dock do not overlap 1920 x 1080
+PASS 1084  pop-up page beside a full work page 1920 x 1080
+PASS 1085  separate covers and reachable toolbar 1280 x 960
+PASS 1086  shelf, news line and dock do not overlap 1280 x 960
+PASS 1087  pop-up page beside a full work page 1280 x 960
+PASS 1088  separate covers and reachable toolbar 1080 x 1920
+PASS 1089  separate covers and reachable toolbar 2400 x 1080
+PASS 1090  shelf, news line and dock do not overlap 2400 x 1080
+PASS 1091  pop-up page beside a full work page 2400 x 1080
+PASS 1092  separate covers and reachable toolbar 720 x 1600
+PASS 1093  separate covers and reachable toolbar 1280 x 720
+PASS 1094  shelf, news line and dock do not overlap 1280 x 720
+PASS 1095  pop-up page beside a full work page 1280 x 720
+PASS 1096  separate covers and reachable toolbar 640 x 640
+PASS 1097  shelf, news line and dock do not overlap 640 x 640
+PASS 1098  16:9 handheld shelf holds 4 x 2 covers beside the pop-up page
+PASS 1099  Rij list view uses full-width stacked rows
+PASS 1100  Raster view restores dynamic multi-column grid
+PASS 1101  selected tile is visible
+PASS 1102  pop-up page of the game with its native actions beside or below it
+PASS 1103  opening a game keeps its pop-up page in the same place
+PASS 1104  opening a tile creates no download
+PASS 1105  B preserves selection and page after game details
+PASS 1106  long list moves focus smoothly into view without activating an option
+PASS 1107  returning to start preserves the menu and does not choose an option
+PASS 1108  same active file chooser and same highlight after enabling Duo
+PASS 1109  same dialog and focus after return to single, no implicit action
+PASS 1110  A selects the highlighted file once without pressing Download
+PASS 1111  editor, query and keyboard preserved over display changes
+PASS 1112  store search reaches BlueRoms
+PASS 1113  leaving search restores the full browsing query
+PASS 1114  stable three-level breadcrumbs
+PASS 1115  global ZIP switch keeps row and location
+PASS 1116  file chooser is a child page
+PASS 1117  back does not confirm the first version
+PASS 1118  file selection updates page, no download until Download
+PASS 1119  touch-mode list gets visible focus before A
+PASS 1120  list and controller agree on second option
+PASS 1121  one A gesture with repeat activates precisely the visible row once
+PASS 1122  no implicit confirmation of follow-up dialog
+PASS 1123  B returns to parent without confirming
+PASS 1124  library shows its cursor before the first key
+PASS 1125  input retains editor focus in touch mode
+PASS 1126  new TorBox wizard requires zero clunky device-code approval requests
+PASS 1127  account linked, choice resumed without automatic submission
+PASS 1128  explicit action, then create and status only
+PASS 1129  no requestdl before confirming save
+PASS 1130  complete flow, CDN redirect through to SAF readback
+PASS 1131  saved marker verified against SAF size and name
+PASS 1132  missing file no longer marked as saved
+PASS 1133  Account controleren reads live TorBox active/free download slots
+PASS 1134  no ZIP ticket before confirmation
+PASS 1135  TorBox ZIP only, selected file ID and anonymous CDN hop
+PASS 1136  background ZIP choice to SAF, readback and authentic local marker
+PASS 1137  no ZIP left on storage
+PASS 1138  unconfirmed region needs a choice
+PASS 1139  verified system and edition
+PASS 1140  do not substitute other releases
+PASS 1141  empty lookup shows clean BlueRoms info without legacy source clutter
+PASS 1142  back to game without submitting anything
+PASS 1143  cache miss shows live TorBox slot count (4/5) without triggering an order
+PASS 1144  Pro enables the news integration
+PASS 1145  open title performs only a scoped index lookup
+PASS 1146  same detail page goes from Download to Download gelukt!
+PASS 1147  one POST, selected Usenet file, ticket and anonymous verified CDN only
+PASS 1148  no account key crosses to the NZB index
+PASS 1149  unpacked to the exact ES-DE nds directory and read back
+PASS 1150  no archive left and local state verified
+PASS 1151  receipt shows actual extracted filename and saved confirmation
+PASS 1152  saved path is independent of later folder settings
+PASS 1153  leaving the page and coming back says that the game is in the Bibliotheek
+PASS 1154  a game that is not in the list yet is looked for before anything else
+PASS 1155  the Bibliotheek opens at the file that was just saved
+PASS 1156  the full scan leaves him at his game and takes the message away
+PASS 1157  only the download of this very game is good news here
+PASS 1158  the good news is over after a look at another page
+PASS 1159  mismatched file cannot start automatically
+PASS 1160  mismatched size cannot start automatically
+PASS 1161  duplicate filename needs a file choice
+PASS 1162  never auto-pick a multi-file torrent or news task
+PASS 1163  no network request for a file before pressing Download
+PASS 1164  one tap to uncompressed GB override, source never contacted
+PASS 1165  opening BlueRoms title fetches only public /game/ metadata without credentials
+PASS 1166  only TorBox delivers bytes; no secret goes to BlueRoms or CDN; trackers stripped
+PASS 1167  BlueRoms ZIP unpacked to SAF and magnet never persisted on Game
+PASS 1168  only cache and slot inquiry on game open, no creation
+PASS 1169  one torrent request, single game only, no fallback
+PASS 1170  no secret sent to delivery server
+PASS 1171  cached magnet to exact raw game, SAF verified
+PASS 1172  no unneeded archive was written or request left pending
+PASS 1173  only cache and slot inquiry on game open, no creation
+PASS 1174  one torrent request, single game only, no fallback
+PASS 1175  no secret sent to delivery server
+PASS 1176  magnet ZIP to exact extracted game, SAF verified
+PASS 1177  no unneeded archive was written or request left pending
+PASS 1178  only cache and slot inquiry on game open, no creation
+PASS 1179  one torrent request, single game only, no fallback
+PASS 1180  no secret sent to delivery server
+PASS 1181  ambiguous multi-file result stops before requestdl for manual choice
+PASS 1182  no unneeded archive was written or request left pending
+PASS 1183  only cache and slot inquiry on game open, no creation
+PASS 1184  one torrent request, single game only, no fallback
+PASS 1185  no secret sent to delivery server
+PASS 1186  verified .bin uses only the explicit Atari system folder
+PASS 1187  no unneeded archive was written or request left pending
+PASS 1188  visible percentage in the download action
+PASS 1189  UIDT continues while both app windows are in the background
+PASS 1190  Android UIDT service started on API 34+
+PASS 1191  stale notification cannot cancel another transfer
+PASS 1192  cancel never opens another download
+PASS 1193  clean cancel removes part marker
+PASS 1194  cancelled file never published
+OK 1194 tests

@@ -17,7 +17,7 @@ import javax.net.ssl.HttpsURLConnection;
  * magic-byte-checked GZIP decoding, and cooperative cancellation.
  */
 final class Web {
-    static final String BROWSER_UA = "DuoShop/0.9.0.6 Android personal";
+    static final String BROWSER_UA = "DuoShop/0.9.0.7 Android personal";
     private static final int MAX_COOKIES = 64;
     private static final int MAX_HOPS = 6;
 

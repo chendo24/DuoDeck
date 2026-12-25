@@ -19,6 +19,40 @@ final class Voorraad {
     /** Consoles that a new download is still missing from, with the number of that download. */
     final Map<String, Integer> verwacht = new HashMap<>();
     private int alles, addons, lokaal;
+    /** The folders that the list speaks of, in words; null while no whole round stands here, and then nothing goes to disk. */
+    private String mappen;
+    /** The cards that were not there in that round. */
+    private Set<String> afwezig = new HashSet<>();
+    /** What stands on disk; the same objects as long as nothing changed. */
+    private List<OwnedRoms.Entry> geschreven;
+    private Addons.ScanResult geschrevenAddons;
+    private String geschrevenMappen;
+    private final AtomicInteger opdracht = new AtomicInteger();
+    /** The round along all folders that is under way, 0 for none, and who waits for its outcome. */
+    private final AtomicInteger onderweg = new AtomicInteger();
+    private final List<Runnable> wachters = new ArrayList<>();
+    /** The last time that something in the folders, or the choice of folders, was changed here. */
+    private volatile int verandering;
+
+    /** What one round along all folders found; spellen is null when it broke off. */
+    static final class Ronde {
+        final int nr;
+        final String mappen;
+        final List<OwnedRoms.Entry> spellen;
+        final Addons.ScanResult addons;
+        /** The receipts of the shop whose files stand there; null when nobody looked. */
+        final Set<String> bonnen;
+        /** The cards that were not there: what is on them is not gone. */
+        final Set<String> afwezig;
+        Ronde(int nr, String mappen, List<OwnedRoms.Entry> spellen, Addons.ScanResult addons, Set<String> bonnen, Set<String> afwezig) {
+            this.nr = nr;
+            this.mappen = mappen;
+            this.spellen = spellen;
+            this.addons = addons;
+            this.bonnen = bonnen;
+            this.afwezig = afwezig;
+        }
+    }
 
     Voorraad(Main owner) {
         m = owner;
@@ -41,11 +75,106 @@ final class Voorraad {
         return !verwacht.isEmpty();
     }
 
+    /** After a start: what the last round found stands there at once. Call this before the first round begins. */
+    void haalOp() {
+        Context app = m.getApplicationContext();
+        int nr = begin();
+        m.async(() -> {
+            Ronde bewaard = VoorraadBoek.lees(app, Transfer.prefs(app), nr);
+            if (bewaard == null)
+                return;
+            // the names and covers of the rows
+            Library.loadMetaCache(app);
+            m.ui.post(() -> {
+                if (Main.live != m || alles > nr)
+                    return;
+                over(bewaard);
+                staatEr();
+                m.bezitVeranderd();
+            });
+        });
+    }
+    /** Reads all folders; not on the thread of the screen. */
+    Ronde lees(Context app, SharedPreferences sp) {
+        int nr = begin();
+        onderweg.accumulateAndGet(nr, Math::max);
+        String zo = VoorraadBoek.mappen(sp);
+        try (Mappen ronde = new Mappen(app)) {
+            List<OwnedRoms.Entry> spellen = OwnedRoms.scanAll(ronde, sp, null);
+            Addons.ScanResult erbij = Addons.scanAll(ronde, sp);
+            Set<String> bonnen = Transfer.local(app, ronde);
+            return new Ronde(nr, zo, ronde.gebroken() ? null : spellen, erbij, bonnen, ronde.afwezig());
+        } catch (RuntimeException | OutOfMemoryError e) {
+            // who waits for this round must hear that it is over
+            return new Ronde(nr, zo, null, null, null, new HashSet<>());
+        }
+    }
+    /** Takes over a whole round. */
+    void neemRonde(Ronde r) {
+        if (r.spellen != null && Main.live == m) {
+            over(r);
+            bewaar();
+        }
+        if (onderweg.compareAndSet(r.nr, 0)) {
+            List<Runnable> nu = new ArrayList<>(wachters);
+            wachters.clear();
+            for (Runnable w : nu)
+                w.run();
+        }
+    }
+    private void over(Ronde r) {
+        if (r.bonnen != null)
+            zetLokaal(r.bonnen, r.nr);
+        zetAddons(r.addons, r.nr);
+        zet(r.spellen, null, r.nr);
+        if (r.nr == alles) {
+            mappen = r.mappen;
+            afwezig = r.afwezig;
+        }
+    }
+    /**
+     * Is a round along all folders under way, then klaar runs when its outcome stands here; two at once only wait for
+     * each other. A round that began before the last change may have missed it, and is no good for that.
+     */
+    boolean meelopen(Runnable klaar) {
+        return onderweg.get() > verandering && wachters.add(klaar);
+    }
+    /** Something in the folders, or the choice of folders, was changed here. */
+    int veranderd() {
+        return verandering = begin();
+    }
+    /** Puts the list on disk when it is another one than stands there. */
+    private void bewaar() {
+        if (mappen == null || lijst() == geschreven && m.ownedAddons == geschrevenAddons && mappen.equals(geschrevenMappen))
+            return;
+        staatEr();
+        List<OwnedRoms.Entry> spellen = geschreven;
+        Addons.ScanResult erbij = geschrevenAddons;
+        String zo = geschrevenMappen;
+        Set<String> weg = new HashSet<>(afwezig);
+        Context app = m.getApplicationContext();
+        int nr = opdracht.incrementAndGet();
+        Main.catalogIO.execute(() -> {
+            if (nr != opdracht.get())
+                return;
+            try {
+                VoorraadBoek.schrijf(app, zo, spellen, erbij.all, weg);
+            } catch (Exception vol) {
+                // the next start then reads the folders first
+            }
+        });
+    }
+    private void staatEr() {
+        geschreven = lijst();
+        geschrevenAddons = m.ownedAddons;
+        geschrevenMappen = mappen;
+    }
+
     /** A download put a file down: that console is looked at right away; the round along all folders takes longer. */
     void erbij(String key, String system, boolean spel) {
         if (!key.isEmpty())
             m.local.add(key);
-        lokaal = begin();
+        lokaal = veranderd();
         if (spel && Systems.hasFolder(system)) {
             verwacht.put(system, begin());
             zoek(system);
@@ -57,11 +186,20 @@ final class Voorraad {
         Set<String> alleen = Collections.singleton(system);
         m.async(() -> {
             int nr = begin();
-            List<OwnedRoms.Entry> gevonden = OwnedRoms.scanAll(app, Transfer.prefs(app), alleen);
+            List<OwnedRoms.Entry> gevonden;
+            Set<String> weg;
+            try (Mappen mappen = new Mappen(app)) {
+                gevonden = OwnedRoms.scanAll(mappen, Transfer.prefs(app), alleen);
+                weg = mappen.afwezig();
+            }
             m.ui.post(() -> {
-                if (Main.live == m && zet(gevonden, alleen, nr))
+                // a card that was taken out since the last round
+                if (afwezig.addAll(weg))
+                    geschreven = null;
+                if (Main.live == m && zet(gevonden, alleen, nr)) {
+                    bewaar();
                     m.bezitVeranderd();
-                else if (Main.live == m && m.libraryMgr != null)
+                } else if (Main.live == m && m.libraryMgr != null)
                     m.libraryMgr.vernieuwd();
             });
         });
@@ -122,7 +260,8 @@ final class Voorraad {
         List<OwnedRoms.Entry> nieuw = new ArrayList<>(lijst());
         nieuw.removeIf(e -> e == rom || e.docId.equals(rom.docId) && e.system.equals(rom.system) && e.name.equals(rom.name));
         neem(nieuw);
-        gezien.put(rom.system, begin());
+        gezien.put(rom.system, veranderd());
+        bewaar();
     }
 
     void zetLokaal(Set<String> bonnen, int nr) {
@@ -144,7 +283,8 @@ final class Voorraad {
     }
     void addonsWeg(Set<String> docIds) {
         m.ownedAddons = m.ownedAddons.withoutDocIds(docIds);
-        addons = begin();
+        addons = veranderd();
+        bewaar();
     }
     private static boolean gelijk(Addons.ScanResult a, Addons.ScanResult b) {
         if (a.all.size() != b.all.size())

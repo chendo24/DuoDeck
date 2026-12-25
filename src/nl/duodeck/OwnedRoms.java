@@ -613,15 +613,30 @@ final class OwnedRoms {
     static List<Entry> scanAll(Context ctx, SharedPreferences prefs, Set<String> alleen) {
         if (ctx == null || prefs == null)
             return Collections.emptyList();
-        ContentResolver cr = ctx.getContentResolver();
+        try (Mappen mappen = new Mappen(ctx)) {
+            return scanAll(mappen, prefs, alleen);
+        }
+    }
+    /** One folder to look through; the rows of the round are made in this order. */
+    private static final class Plek {
+        final Uri tree;
+        final String id, code;
+        Plek(Uri tree, String id, String code) {
+            this.tree = tree;
+            this.id = id;
+            this.code = code;
+        }
+    }
+    static List<Entry> scanAll(Mappen mappen, SharedPreferences prefs, Set<String> alleen) {
         Map<String, Entry> byDocId = new LinkedHashMap<>();
+        List<Plek> plekken = new ArrayList<>();
 
         // 1. Scan known system subfolders under the configured ES-DE ROM root
         String rootStr = prefs.getString("map." + Systems.ROOT, null);
         if (rootStr != null) {
             try {
                 Uri rootTree = Uri.parse(rootStr);
-                Systems.Folders folders = Systems.scan(cr, rootTree);
+                Systems.Folders folders = mappen.hoofdmap(rootTree);
                 String rootId = getTreeDocumentId(rootTree);
                 Set<String> scannedDirs = new HashSet<>();
                 for (String code : Systems.all) {
@@ -641,7 +656,7 @@ final class OwnedRoms {
                         String dirId = Systems.childId(rootId, dirName);
                         if (!scannedDirs.add(dirId))
                             continue;
-                        scanFolder(cr, rootTree, dirId, code, Systems.location(dirId), byDocId, true);
+                        plekken.add(new Plek(rootTree, dirId, code));
                     }
                 }
             } catch (Exception ignored) {
@@ -657,12 +672,20 @@ final class OwnedRoms {
                 continue;
             try {
                 Uri tree = Uri.parse(mapStr);
-                Systems.granted(cr, tree);
-                String treeId = getTreeDocumentId(tree);
-                scanFolder(cr, tree, treeId, code, Systems.location(treeId), byDocId, true);
+                Systems.granted(mappen.cr, tree);
+                plekken.add(new Plek(tree, getTreeDocumentId(tree), code));
             } catch (Exception ignored) {
             }
         }
+
+        // the storage is slow and we are not: it is asked for the next folders while the first ones are worked out
+        for (Plek p : plekken)
+            mappen.vooruit(p.tree, p.id, r -> !r.naam.startsWith(".") && !isNonGameDir(r.naam));
+        for (Plek p : plekken)
+            try {
+                scanFolder(mappen, p.tree, p.id, p.code, Systems.location(p.id), byDocId, true);
+            } catch (Exception ignored) {
+            }
 
         List<Entry> result = new ArrayList<>(byDocId.values());
         for (Entry e : result)
@@ -714,6 +737,26 @@ final class OwnedRoms {
             } catch (Exception ignored) {
             }
         return false;
+    }
+
+    /**
+     * Reads the console of this file again: is it still the same game with the same parts, and is the copy that stays
+     * really there? A list from before may call a folder one game while something else was put in it since.
+     */
+    static boolean nogZo(Context ctx, SharedPreferences prefs, Entry e, Entry blijft) {
+        boolean zelfde = false, kopie = blijft == null;
+        for (Entry nu : scanAll(ctx, prefs, Collections.singleton(e.system))) {
+            zelfde |= nu.docId.equals(e.docId) && nu.isFolder == e.isFolder && nu.innerSheetPath.equals(e.innerSheetPath)
+                    && delen(nu).equals(delen(e));
+            kopie |= blijft != null && nu.docId.equals(blijft.docId);
+        }
+        return zelfde && kopie;
+    }
+    private static Set<String> delen(Entry e) {
+        Set<String> ids = new HashSet<>();
+        for (Uri u : e.extraDocUris)
+            ids.add(getDocumentId(u));
+        return ids;
     }
 
     /**
@@ -883,7 +926,7 @@ final class OwnedRoms {
         return refs;
     }
 
-    private static void scanFolder(ContentResolver cr, Uri tree, String parentDocId,
+    private static void scanFolder(Mappen mappen, Uri tree, String parentDocId,
             String system, String folderLabel, Map<String, Entry> out, boolean descendDirs) {
         List<RawFile> files = new ArrayList<>();
         Map<String, RawFile> cueParent = new HashMap<>();
@@ -892,47 +935,36 @@ final class OwnedRoms {
         RawFile soleCueSheet = null;
         int cueSheetTotal = 0;
         boolean discSys = DISC_SYSTEMS.contains(system);
-        try (Cursor cur = cr.query(buildChildDocumentsUriUsingTree(tree, parentDocId),
-                new String[] {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
-                        Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED},
-                null, null, null)) {
-            if (cur == null)
-                return;
-            int count = 0;
-            while (cur.moveToNext() && ++count <= MAX_FILES_PER_SYSTEM) {
-                String docId = cur.getString(0);
-                String name = cur.getString(1);
-                String mime = cur.getString(2);
-                long size = cur.isNull(3) ? -1L : cur.getLong(3);
-                long mod = cur.isNull(4) ? 0L : cur.getLong(4);
-                if (docId == null || name == null || name.isEmpty() || name.startsWith("."))
-                    continue;
-                if (Document.MIME_TYPE_DIR.equals(mime)) {
-                    if (descendDirs && !isNonGameDir(name))
-                        scanGameSubdir(cr, tree, parentDocId, docId, name, system, folderLabel, mod, out);
-                    continue;
-                }
-                if (!isRomFile(system, name, size))
-                    continue;
-                RawFile rf = new RawFile(docId, name, size, mod);
-                files.add(rf);
-                if (discSys && ("cue".equals(rf.ext) || "gdi".equals(rf.ext))) {
-                    cueSheetTotal++;
-                    soleCueSheet = cueSheetTotal == 1 ? rf : null;
-                    String stem = stripExt(name).trim().toLowerCase(Locale.ROOT);
-                    if (!stem.isEmpty())
-                        cueParent.putIfAbsent(stem, rf);
-                } else if (discSys && "m3u".equals(rf.ext)) {
-                    m3uFiles.add(rf);
-                }
-            }
-        } catch (Exception ignored) {
+        List<Mappen.Rij> rijen = mappen.lees(tree, parentDocId);
+        if (rijen == null)
             return;
+        for (Mappen.Rij r : rijen.size() > MAX_FILES_PER_SYSTEM ? rijen.subList(0, MAX_FILES_PER_SYSTEM) : rijen) {
+            String docId = r.id, name = r.naam;
+            if (docId == null || name == null || name.isEmpty() || name.startsWith("."))
+                continue;
+            if (r.map) {
+                if (descendDirs && !isNonGameDir(name))
+                    scanGameSubdir(mappen, tree, parentDocId, docId, name, system, folderLabel, r.tijd, out);
+                continue;
+            }
+            if (!isRomFile(system, name, r.maat))
+                continue;
+            RawFile rf = new RawFile(docId, name, r.maat, r.tijd);
+            files.add(rf);
+            if (discSys && ("cue".equals(rf.ext) || "gdi".equals(rf.ext))) {
+                cueSheetTotal++;
+                soleCueSheet = cueSheetTotal == 1 ? rf : null;
+                String stem = stripExt(name).trim().toLowerCase(Locale.ROOT);
+                if (!stem.isEmpty())
+                    cueParent.putIfAbsent(stem, rf);
+            } else if (discSys && "m3u".equals(rf.ext)) {
+                m3uFiles.add(rf);
+            }
         }
         // Parse actual .m3u playlist contents so ONLY explicitly referenced discs are collapsed/associated (never unrelated backups!)
         if (discSys && !m3uFiles.isEmpty()) {
             for (RawFile m3u : m3uFiles) {
-                Set<String> targets = readM3uTargets(cr, buildDocumentUriUsingTree(tree, m3u.docId));
+                Set<String> targets = readM3uTargets(mappen.cr, buildDocumentUriUsingTree(tree, m3u.docId));
                 for (String ref : targets) {
                     m3uByTarget.putIfAbsent(ref, m3u);
                 }
@@ -1003,96 +1035,90 @@ final class OwnedRoms {
      *   other file in the folder is a companion .bin/.img/.iso track of that exact sheet (never hides another region/chd!).
      * - Otherwise recurses 1 level so every individual ROM is listed and deletable independently.
      */
-    private static void scanGameSubdir(ContentResolver cr, Uri tree, String consoleFolderId,
+    private static void scanGameSubdir(Mappen mappen, Uri tree, String consoleFolderId,
             String subDocId, String dirName, String system, String folderLabel, long dirMod,
             Map<String, Entry> out) {
         if (isNonGameDir(dirName))
             return;
         boolean discSys = DISC_SYSTEMS.contains(system);
         if (!discSys) {
-            scanFolder(cr, tree, subDocId, system, folderLabel + " › " + dirName, out, false);
+            scanFolder(mappen, tree, subDocId, system, folderLabel + " › " + dirName, out, false);
             return;
         }
-        try (Cursor cur = cr.query(buildChildDocumentsUriUsingTree(tree, subDocId),
-                new String[] {Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE},
-                null, null, null)) {
-            if (cur == null)
-                return;
-            int seen = 0;
-            long totalSize = 0L;
-            boolean hasRom = false, hasSubdir = false, hasNonRom = false, truncated = false;
-            String soleSheetName = null;
-            int sheetCount = 0;
-            List<String> nonSheetFiles = new ArrayList<>();
-            List<String> rawTracks = new ArrayList<>();
-            while (cur.moveToNext()) {
-                if (++seen > MAX_SUBDIR_FILES) {
-                    truncated = true;
+        List<Mappen.Rij> rijen = mappen.lees(tree, subDocId);
+        if (rijen == null)
+            return;
+        int seen = 0;
+        long totalSize = 0L;
+        boolean hasRom = false, hasSubdir = false, hasNonRom = false, truncated = false;
+        String soleSheetName = null;
+        int sheetCount = 0;
+        List<String> nonSheetFiles = new ArrayList<>();
+        List<String> rawTracks = new ArrayList<>();
+        for (Mappen.Rij r : rijen) {
+            if (++seen > MAX_SUBDIR_FILES) {
+                truncated = true;
+                break;
+            }
+            String name = r.naam;
+            if (r.map) {
+                hasSubdir = true;
+                continue;
+            }
+            if (name == null || name.isEmpty() || name.startsWith("."))
+                continue;
+            totalSize += Math.max(0L, r.maat);
+            if (isRomFile(system, name, r.maat)) {
+                hasRom = true;
+                String ext = Systems.ext(name);
+                if ("cue".equals(ext) || "gdi".equals(ext)) {
+                    sheetCount++;
+                    soleSheetName = name;
+                } else {
+                    nonSheetFiles.add(name);
+                }
+            } else if ("raw".equals(Systems.ext(name))) {
+                rawTracks.add(name);
+            } else {
+                hasNonRom = true;
+            }
+        }
+        if (!hasRom)
+            return;
+        // .raw is an audio track of a .gdi and a stray file anywhere else
+        if (!rawTracks.isEmpty()) {
+            if (sheetCount == 1 && "gdi".equals(Systems.ext(soleSheetName)))
+                nonSheetFiles.addAll(rawTracks);
+            else
+                hasNonRom = true;
+        }
+        boolean allTracksMatchSheet = sheetCount == 1 && soleSheetName != null && !nonSheetFiles.isEmpty();
+        if (allTracksMatchSheet) {
+            String sheetStem = stripExt(soleSheetName).trim().toLowerCase(Locale.ROOT);
+            for (String nf : nonSheetFiles) {
+                String ext = Systems.ext(nf);
+                if (!("bin".equals(ext) || "img".equals(ext) || "iso".equals(ext) || "raw".equals(ext))) {
+                    allTracksMatchSheet = false;
                     break;
                 }
-                String name = cur.getString(0);
-                String mime = cur.getString(1);
-                long size = cur.isNull(2) ? -1L : cur.getLong(2);
-                if (Document.MIME_TYPE_DIR.equals(mime)) {
-                    hasSubdir = true;
-                    continue;
-                }
-                if (name == null || name.isEmpty() || name.startsWith("."))
-                    continue;
-                totalSize += Math.max(0L, size);
-                if (isRomFile(system, name, size)) {
-                    hasRom = true;
-                    String ext = Systems.ext(name);
-                    if ("cue".equals(ext) || "gdi".equals(ext)) {
-                        sheetCount++;
-                        soleSheetName = name;
-                    } else {
-                        nonSheetFiles.add(name);
-                    }
-                } else if ("raw".equals(Systems.ext(name))) {
-                    rawTracks.add(name);
-                } else {
-                    hasNonRom = true;
-                }
-            }
-            if (!hasRom)
-                return;
-            // .raw is an audio track of a .gdi and a stray file anywhere else
-            if (!rawTracks.isEmpty()) {
-                if (sheetCount == 1 && "gdi".equals(Systems.ext(soleSheetName)))
-                    nonSheetFiles.addAll(rawTracks);
-                else
-                    hasNonRom = true;
-            }
-            boolean allTracksMatchSheet = sheetCount == 1 && soleSheetName != null && !nonSheetFiles.isEmpty();
-            if (allTracksMatchSheet) {
-                String sheetStem = stripExt(soleSheetName).trim().toLowerCase(Locale.ROOT);
-                for (String nf : nonSheetFiles) {
-                    String ext = Systems.ext(nf);
-                    if (!("bin".equals(ext) || "img".equals(ext) || "iso".equals(ext) || "raw".equals(ext))) {
+                String stem = stripExt(nf).trim();
+                if (!TRACK_ONLY_BIN.matcher(stem).matches()) {
+                    String trackBase = DISC_TRACK.matcher(stem).replaceFirst("").trim().toLowerCase(Locale.ROOT);
+                    if (!trackBase.equals(sheetStem)) {
                         allTracksMatchSheet = false;
                         break;
                     }
-                    String stem = stripExt(nf).trim();
-                    if (!TRACK_ONLY_BIN.matcher(stem).matches()) {
-                        String trackBase = DISC_TRACK.matcher(stem).replaceFirst("").trim().toLowerCase(Locale.ROOT);
-                        if (!trackBase.equals(sheetStem)) {
-                            allTracksMatchSheet = false;
-                            break;
-                        }
-                    }
                 }
             }
-            boolean singleGameDiscFolder = !hasSubdir && !hasNonRom && !truncated && allTracksMatchSheet;
-            if (singleGameDiscFolder) {
-                Uri subUri = buildDocumentUriUsingTree(tree, subDocId);
-                out.put(subDocId, new Entry(system, dirName, folderLabel + " › " + dirName, totalSize,
-                        tree, subUri, subDocId, consoleFolderId, true, dirMod,
-                        Collections.emptyList(), dirName + "/" + soleSheetName));
-            } else {
-                scanFolder(cr, tree, subDocId, system, folderLabel + " › " + dirName, out, false);
-            }
-        } catch (Exception ignored) {
+        }
+        boolean singleGameDiscFolder = !hasSubdir && !hasNonRom && !truncated && allTracksMatchSheet;
+        if (singleGameDiscFolder) {
+            Uri subUri = buildDocumentUriUsingTree(tree, subDocId);
+            out.put(subDocId, new Entry(system, dirName, folderLabel + " › " + dirName, totalSize,
+                    tree, subUri, subDocId, consoleFolderId, true, dirMod,
+                    Collections.emptyList(), dirName + "/" + soleSheetName));
+        } else {
+            scanFolder(mappen, tree, subDocId, system, folderLabel + " › " + dirName, out, false);
         }
     }
 }

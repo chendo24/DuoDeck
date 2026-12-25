@@ -1,10 +1,26 @@
-# DuoShop 0.9.0.6 · bouw en verificatie
+# DuoShop 0.9.0.7 · bouw en verificatie
 
-De APK heet `dist/DuoShop.apk` met pakketnaam `nl.duodeck`, app-naam **DuoShop**, `versionName 0.9.0.6`, `versionCode 43`, en gebruikt dezelfde persoonlijke ondertekeningssleutel als alle versies tot en met 0.9.0.5. `build.ps1` bouwt en ondertekent hem en schrijft `dist/DuoShop.apk.sha256`; omvang en SHA-256 staan bij de [release](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.0.6). Compileren met `javac -Xlint:all,-serial,-deprecation,-options -Werror` geeft **0 waarschuwingen**.
+De APK heet `dist/DuoShop.apk` met pakketnaam `nl.duodeck`, app-naam **DuoShop**, `versionName 0.9.0.7`, `versionCode 44`, en gebruikt dezelfde persoonlijke ondertekeningssleutel als alle versies tot en met 0.9.0.6. `build.ps1` bouwt en ondertekent hem en schrijft `dist/DuoShop.apk.sha256`; omvang en SHA-256 staan bij de [release](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.0.7). Compileren met `javac -Xlint:all,-serial,-deprecation,-options -Werror` geeft **0 waarschuwingen**.
 
 [Manifest](tests/manifest.txt) · [Ondertekening](tests/ondertekening.txt) · [Installatievergelijking](tests/update.txt) · [Bronnen-checks](tests/RomSourcesChecks.java) · [BlueRoms-checks](tests/BlueRomsChecks.java) · [PlatformChecks](tests/PlatformChecks.java) · [Hoofdtest](tests/Checks.java) · [Schermmodus](tests/ScreenChecks.java) · [Telefoon](tests/PhoneChecks.java) · [Weg en levels](tests/WegChecks.java) · [Downloadmotor](tests/MotorChecks.java) · [Bibliotheek](tests/BiebChecks.java) · [Voorraad](tests/VoorraadChecks.java) · [Lijst en bijladen](tests/LijstChecks.java) · [Dubbele ROM's](tests/DubbelChecks.java) · [Bladeren](tests/PaginaChecks.java) · [Uitgave en regio](tests/UitgaveChecks.java) · [Winkel en bronnen](tests/StoreChecks.java) · [Opslag](tests/Advanced.java) · [WebDAV](tests/DavChecks.java)
 
-## Verificatiematrix op Android 16 (`0.9.0.6`)
+## Verificatiematrix op Android 16 (`0.9.0.7`)
+
+| Proef | Resultaat |
+| --- | --- |
+| Twee displays (`Deck36`, `emulator-5676`) | **OK 1.387 tests** (`-e saf yes -e flow yes -e dual yes -e live yes -e bluelive yes -e github yes`), met echte SAF-mappen, live bronnen en de live GitHub-update. Nieuw zijn tests voor de onthouden lijst van de Bibliotheek (terug van schijf, andere mappen, kapot bestand, kaart weg), voor één ronde langs de mappen tegelijk, en voor verwijderen als er in de map iets veranderd is. |
+| Eén display (`Deck36`, `emulator-5676`) | **OK 1.194 tests** (`-e flow yes -e bluelive yes`, tweede scherm tijdelijk weg met `emu multidisplay del 1`). |
+| Telefoon (`DuoSolo26`, `emulator-5680`) | **OK 30 tests** (`-e phone yes`, 1080 × 2400 staand). |
+| ROM-bronnen (`DuoSolo26`, `emulator-5680`) | **OK 79 tests** (`-e romsources yes -e romsourceslive yes`), waarvan 18 tegen de echte bronnen. Een eerdere poging brak af op een weggevallen netwerkverbinding; de herhaling slaagde helemaal. |
+| Losse onderdelen (`DuoSolo26`, `emulator-5680`) | **OK 879 tests** (`am instrument -w nl.duodeck.tests/nl.duodeck.Checks`). Deze zitten ook in de proeven op één en twee displays. |
+| Willekeurig tikken met `monkey` | 4 rondes van 1.500 tikken en bewegingen (`--pct-syskeys 0 --pct-flip 0 --throttle 60`, telefoon en Duo): **0 crashes, 0 ANR's van DuoShop**. |
+| Bibliotheek na opnieuw starten (`emulator-5676`) | Met 1.994 proefspellen staat de lijst er 0,4 tot 0,5 seconde na het openen. Zonder onthouden lijst, dus de allereerste keer, is dat ongeveer 4 seconden. In 0.9.0.6 was het ongeveer 11 seconden met 1.680 proefspellen, bij elke start. |
+| Eén ronde langs de mappen (`emulator-5676`) | 268 mappen met 1.680 proefspellen: 2,2 seconde, tegen 7,7 seconde in 0.9.0.6. De uitkomst van de oude en de nieuwe ronde is regel voor regel gelijk (4.063 regels, drie manieren om de mappen te kiezen). |
+| Pakket & lint | `javac -Xlint:all,-serial,-deprecation,-options -Werror` op app en tests: **0 waarschuwingen**. `tests/pakket.py`: **OK**. `install/overdracht.py --selftest`: **OK**. `zipalign -c -P 16 4`: **OK**. |
+
+Niet getest: deze versie op een echte Retroid Pocket Duo (0.9.0.3 is daar wel nagelopen), een echte SD-kaart, en downloaden via een TorBox-account.
+
+## Vorige release: verificatiematrix op Android 16 (`0.9.0.6`)
 
 | Proef | Resultaat |
 | --- | --- |

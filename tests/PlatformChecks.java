@@ -243,6 +243,22 @@ final class PlatformChecks {
                     foundProbe = oe;
             t.ok(foundProbe != null && foundProbe.canDelete() && "probe".equals(foundProbe.displayTitle()),
                     "OwnedRoms.scanAll discovers SAF ROM with deletable docUri for Bibliotheek");
+            // a row from the list of last time may be older than the folder
+            OwnedRoms.Entry probe = foundProbe, elders = new OwnedRoms.Entry("DS", "probe.zip", "nds", 4, tree, nds,
+                    foundProbe.consoleFolderId + "/probe.zip", foundProbe.consoleFolderId, false, 0L);
+            t.ok(OwnedRoms.nogZo(c, prefs, probe, null) && OwnedRoms.nogZo(c, prefs, probe, probe)
+                            && !OwnedRoms.nogZo(c, prefs, probe, elders) && !OwnedRoms.nogZo(c, prefs, elders, null),
+                    "a duplicate only goes when the copy that stays is really there");
+            Uri spelMap = createDocument(cr, psx, Document.MIME_TYPE_DIR, "Proef (USA)");
+            for (String deel : new String[] {"Proef (USA).cue", "Proef (USA).bin"})
+                vul(cr, spelMap, deel);
+            OwnedRoms.Entry heleMap = ps1(c, prefs, "Proef (USA)");
+            t.ok(heleMap != null && heleMap.isFolder && OwnedRoms.nogZo(c, prefs, heleMap, null), "a folder with one game goes as a whole");
+            Uri later = vul(cr, spelMap, "Later erbij (Europe).chd");
+            t.ok(!OwnedRoms.nogZo(c, prefs, heleMap, null), "but not when another game was put in it since");
+            deleteDocument(cr, later);
+            vul(cr, spelMap, "opgeslagen spel.srm");
+            t.ok(!OwnedRoms.nogZo(c, prefs, heleMap, null), "and not when a file of your own was put in it");
             // Safety check: OwnedRoms.deleteEntry MUST refuse deleting the console folder itself!
             OwnedRoms.Entry unsafeFolder = new OwnedRoms.Entry("DS", "nds", "nds", 0,
                     tree, nds, foundProbe.consoleFolderId, foundProbe.consoleFolderId, true, 0L);
@@ -266,6 +282,19 @@ final class PlatformChecks {
             }
             prefs.edit().clear().commit();
         }
+    }
+    private static Uri vul(ContentResolver cr, Uri map, String naam) throws Exception {
+        Uri f = createDocument(cr, map, "application/octet-stream", naam);
+        try (OutputStream os = cr.openOutputStream(f, "w")) {
+            os.write(Net.utf("DATA-" + naam));
+        }
+        return f;
+    }
+    private static OwnedRoms.Entry ps1(Context c, SharedPreferences prefs, String naam) {
+        for (OwnedRoms.Entry e : OwnedRoms.scanAll(c, prefs))
+            if ("PS1".equals(e.system) && naam.equals(e.name))
+                return e;
+        return null;
     }
     void ui(Main m) throws Exception {
         String oldRoot = m.prefs.getString("map.Hoofdmap", null);

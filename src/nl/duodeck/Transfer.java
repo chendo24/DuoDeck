@@ -242,6 +242,12 @@ public final class Transfer extends JobService {
         }
     }
     static Set<String> local(Context c) {
+        try (Mappen ronde = new Mappen(c)) {
+            return local(c, ronde);
+        }
+    }
+    /** The receipts whose files stand there; ronde has mostly read the folders already that they stand in. */
+    static Set<String> local(Context c, Mappen ronde) {
         Set<String> found = new HashSet<>();
         for (Map.Entry<String, ?> entry : prefs(c).getAll().entrySet()) {
             if (!entry.getKey().startsWith("local:"))
@@ -255,6 +261,8 @@ public final class Transfer extends JobService {
                     JSONArray item = group ? row.getJSONArray(n) : row;
                     Uri file = Uri.parse(item.getString(0));
                     Files.directory(file);
+                    if (ronde.heeft(file, item.getString(2), item.getLong(1)))
+                        continue;
                     try (Cursor cur = c.getContentResolver().query(
                                  file, new String[] {"_size", "_display_name"}, null, null, null)) {
                         valid = cur != null && cur.moveToFirst() && cur.getLong(0) == item.getLong(1)

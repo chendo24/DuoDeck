@@ -252,16 +252,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 Transfer.recover(app);
             SharedPreferences sp = Transfer.prefs(app);
             Library.loadMetaCache(app);
-            int nr = voorraad.begin();
-            Set<String> saved = Transfer.local(app);
-            List<OwnedRoms.Entry> scanned = OwnedRoms.scanAll(app, sp);
-            Addons.ScanResult scannedAddons = Addons.scanAll(app, sp);
+            Voorraad.Ronde ronde = voorraad.lees(app, sp);
             long freeBytes = queryFreeStorage(app, sp);
             ui.post(() -> {
                 if (live == this) {
-                    voorraad.zetLokaal(saved, nr);
-                    voorraad.zetAddons(scannedAddons, nr);
-                    voorraad.zet(scanned, null, nr);
+                    voorraad.neemRonde(ronde);
                     freeStorageBytes = freeBytes;
                     bezitVeranderd();
                 }
@@ -358,6 +353,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         prefLuister = (p, sleutel) -> {
             if (sleutel == null || sleutel.startsWith("hide.") || sleutel.startsWith("map.") || sleutel.equals("followRoot"))
                 prefVersie++;
+            if (sleutel == null || sleutel.startsWith("map.") || sleutel.startsWith("addonMap."))
+                voorraad.veranderd();
         };
         prefs.registerOnSharedPreferenceChangeListener(prefLuister);
         sound = new SoundEngine(this, prefs);
@@ -366,6 +363,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         net.prefs = prefs;
         vault = new Vault(this);
         applyTheme();
+        voorraad.haalOp();
         dm = getSystemService(DisplayManager.class);
         swapped = prefs.getBoolean("swap", false);
         stars = new HashSet<>(prefs.getStringSet("stars", Collections.emptySet()));
