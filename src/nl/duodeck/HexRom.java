@@ -174,6 +174,29 @@ final class HexRom {
             out.append(suffix.replace(" ", "%20").replace("#", "%23"));
         return out.toString();
     }
+    static String sanitizeFileName(String raw) {
+        try {
+            if (raw == null || raw.isEmpty())
+                return "";
+            String cleaned = raw
+                    .replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}\\p{Cf}]+", "_")
+                    .trim();
+            while (cleaned.startsWith(".") || cleaned.startsWith("_"))
+                cleaned = cleaned.substring(1).trim();
+            while (cleaned.endsWith("."))
+                cleaned = cleaned.substring(0, cleaned.length() - 1).trim();
+            if (cleaned.length() > 148) {
+                int dot = cleaned.lastIndexOf('.');
+                if (dot > 0 && cleaned.length() - dot <= 8)
+                    cleaned = cleaned.substring(0, 148 - (cleaned.length() - dot)) + cleaned.substring(dot);
+                else
+                    cleaned = cleaned.substring(0, 148);
+            }
+            return cleaned.isEmpty() ? "" : Files.safe(cleaned);
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
     static String safeFileFromUrl(String url) {
         try {
             if (url == null)
@@ -186,17 +209,7 @@ final class HexRom {
             int slash = cleanUrl.lastIndexOf('/');
             if (slash <= 0 || slash + 1 >= cleanUrl.length())
                 return "";
-            String decoded = android.net.Uri.decode(cleanUrl.substring(slash + 1))
-                    .replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}\\p{Cf}]+", "_")
-                    .trim();
-            if (decoded.length() > 148) {
-                int dot = decoded.lastIndexOf('.');
-                if (dot > 0 && decoded.length() - dot <= 8)
-                    decoded = decoded.substring(0, 148 - (decoded.length() - dot)) + decoded.substring(dot);
-                else
-                    decoded = decoded.substring(0, 148);
-            }
-            return Files.safe(decoded);
+            return sanitizeFileName(android.net.Uri.decode(cleanUrl.substring(slash + 1)));
         } catch (Exception ignored) {
             return "";
         }
@@ -224,8 +237,8 @@ final class HexRom {
             this.title = title;
             this.system = system;
             this.slug = slug;
-            this.cover = cover;
-            this.genre = genre;
+            this.cover = cover == null ? "" : cover;
+            this.genre = genre == null ? "" : genre;
         }
         String identity() {
             return slug;
@@ -234,6 +247,7 @@ final class HexRom {
             Game g = new Game(title, system, NAME);
             g.hexrom = this;
             g.picture = cover;
+            g.genre = genre;
             g.description = (genre != null && !genre.isEmpty() ? genre + " · " : "") + Systems.label(system);
             return g;
         }
@@ -245,10 +259,10 @@ final class HexRom {
             CARD_TAG = Pattern.compile("(?s)<div class=\"tag[^\"]*\">([^<]{1,80})</div>"),
             CARD_IMG = Pattern.compile("<img[^>]+src=\"(https://hexrom\\.com/[^\"]{1,280}\\.(?:png|jpe?g|webp|gif))\""),
             CARD_TITLE = Pattern.compile("(?s)<h2>([^<]{1,180})</h2>"),
-            CARD_SYS = Pattern.compile("(?s)<p>([^<]{1,80})</p>"),
+            CARD_SYS = Pattern.compile("(?s)<p>\\s*([^<]{1,200}?)\\s*</p>"),
             CARD_LINK = Pattern.compile("<a[^>]+href=\"https://hexrom\\.com/([a-z0-9-]{2,140})/\""),
             DL_LINK = Pattern.compile(
-                    "href=\"(https://s[0-9]{1,3}\\.hexrom\\.com/rom/[^\"]{1,500}\\.(?:zip|7z|iso|chd|cia|3ds|nds|gba|gbc|gb|nes|sfc|z64))\"",
+                    "href=\"(https://s[0-9]{1,3}\\.hexrom\\.com/rom/[^\"]{1,500}\\.(?:zip|7z|iso|chd|cia|3ds|nds|gba|gbc|gb|nes|sfc|z64|rvz|wbfs|cso|nsp|xci|pbp))\"",
                     Pattern.CASE_INSENSITIVE);
 
     static String resolveSystem(String raw, String fallback) {
@@ -308,10 +322,12 @@ final class HexRom {
                 continue;
             String cover = "";
             Matcher im = CARD_IMG.matcher(block);
-            if (im.find()) {
+            while (im.find()) {
                 String cand = encodePathSpaces(im.group(1));
-                if (picture(cand))
+                if (picture(cand)) {
                     cover = cand;
+                    break;
+                }
             }
             String genre = "";
             Matcher gm = CARD_TAG.matcher(block);

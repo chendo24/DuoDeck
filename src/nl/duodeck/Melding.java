@@ -12,6 +12,7 @@ final class Melding {
     private final Main m;
     private TextView strook;
     private String staat = "";
+    private int versie = -1;
 
     Melding(Main m) {
         this.m = m;
@@ -43,11 +44,12 @@ final class Melding {
         View d = w == null ? null : w.getDecorView();
         if (!(d instanceof FrameLayout))
             return;
-        if (strook != null && strook.getParent() == d && staat.equals(m.notice))
+        if (strook != null && strook.getParent() == d && staat.equals(m.notice) && versie == Papier.versie)
             return;
         boolean nieuw = !staat.equals(m.notice);
         weg();
         staat = m.notice;
+        versie = Papier.versie;
         float dp = m.getResources().getDisplayMetrics().density;
         TextView t = new TextView(d.getContext());
         t.setText(m.notice.replace("   ·   ", " · "));

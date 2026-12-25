@@ -108,6 +108,8 @@ final class BlueRoms {
         final Map<String, String> soort = new HashMap<>();
         /** The scenery that fits what the source writes about the game; empty when that says too little. */
         String thema = "";
+        /** Plain-text game overview from BlueRoms or LaunchBox GamesDB (optional). */
+        String overview = "";
         Details(String genre, String developer, String publisher, String score, String date, String download) {
             this(genre, developer, publisher, score, date, download,
                     "", "", "", "", "", 0,
@@ -149,9 +151,9 @@ final class BlueRoms {
             this.title = title;
             this.system = system;
             this.download = download;
-            this.identity = identity;
-            this.cover = cover;
-            this.date = date;
+            this.identity = identity == null ? "" : identity;
+            this.cover = cover == null ? "" : cover;
+            this.date = date == null ? "" : date;
             this.score = score == null ? "" : score;
             this.bytes = bytes;
         }
@@ -198,6 +200,8 @@ final class BlueRoms {
     static String formatDate(String date) {
         if (date == null || date.isEmpty())
             return "";
+        if (date.matches("[0-9]{4}"))
+            return date;
         try {
             return java.time.LocalDate.parse(date)
                     .format(java.time.format.DateTimeFormatter.ofPattern("d MMM uuuu", Locale.forLanguageTag("nl")));
@@ -512,7 +516,9 @@ final class BlueRoms {
                 region, torrentName, languages, revision, emulator, bytes, files,
                 covers.subList(0, Math.min(6, covers.size())), screenshots.subList(0, Math.min(8, screenshots.size())), related);
         uit.soort.putAll(soort);
-        uit.thema = Decor.thema(genre, verhaal(html) + " " + String.join(" ", schermen.values()));
+        String story = verhaal(html);
+        uit.overview = clean(story.replaceAll("\\s+", " ").trim(), 600);
+        uit.thema = Decor.thema(genre, story + " " + String.join(" ", schermen.values()));
         return uit;
     }
     /** What the source writes about the game. Its page carries that text, but keeps it out of sight. */
@@ -545,6 +551,8 @@ final class BlueRoms {
         String author = !d.developer.isEmpty() ? d.developer : d.publisher;
         if (!author.isEmpty())
             game.author = author;
+        if (!d.genre.isEmpty())
+            game.genre = d.genre;
         if (game.region.equals("—") && !d.region.isEmpty())
             game.region = d.region;
         if (game.language.equals("—") && !d.languages.isEmpty())
@@ -733,14 +741,23 @@ final class BlueRoms {
                 List<Future<Page>> futures = new ArrayList<>();
                 for (String code : targets)
                     futures.add(pool.submit(() -> browse(net, rawQuery, code, page)));
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(16);
                 for (Future<Page> future : futures) {
                     try {
-                        pages.add(future.get());
+                        long rem = Math.max(1L, deadline - System.nanoTime());
+                        pages.add(future.get(rem, TimeUnit.NANOSECONDS));
                     } catch (ExecutionException e) {
                         if (firstError == null)
                             firstError = e.getCause() instanceof Exception ? (Exception) e.getCause() : e;
                     } catch (InterruptedException e) {
+                        for (Future<Page> f : futures)
+                            f.cancel(true);
                         Thread.currentThread().interrupt();
+                        if (firstError == null)
+                            firstError = e;
+                        break;
+                    } catch (Exception e) {
+                        future.cancel(true);
                         if (firstError == null)
                             firstError = e;
                     }

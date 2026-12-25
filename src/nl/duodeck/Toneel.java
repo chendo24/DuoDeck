@@ -56,12 +56,15 @@ final class Toneel {
         sinds = vouw = SystemClock.uptimeMillis();
         open = 0;
         extra = 0;
+        extraDoel = 0;
         vaart = 0;
     }
+    private float extraDoel;
     /** Turns the box by hand; degrees. */
     void draai(float graden) {
         vast = true;
         extra += graden;
+        extraDoel = extra > 90 ? 180 : extra < -90 ? -180 : 0;
         vaart = graden;
         laatst = SystemClock.uptimeMillis();
     }
@@ -69,11 +72,15 @@ final class Toneel {
         vast = false;
         // a stick can turn it round and round; it comes to rest the short way
         extra -= Math.round(extra / 360) * 360;
+        extraDoel = extra > 90 ? 180 : extra < -90 ? -180 : 0;
         laatst = SystemClock.uptimeMillis();
     }
-    /** Half a turn, to look at the back. */
+    /** Half a turn, to look at the back — animates smoothly to the opposite face. */
     void keerOm() {
-        extra += extra < 90 ? 180 : -180;
+        vast = false;
+        extra -= Math.round(extra / 360) * 360;
+        extraDoel = Math.abs(extra) < 90 ? 180 : 0;
+        vaart = extraDoel - extra;
         laatst = SystemClock.uptimeMillis();
     }
 
@@ -146,7 +153,7 @@ final class Toneel {
                         Math.min(1, rijs * 5), true);
             }
             doos.set(cx - m[0] / 2, voet - m[1], cx + m[0] / 2, voet);
-            if (rijs < 1 || beweeg && (vast || t < WIEG || Math.abs(extra) > .3f && Math.abs(Math.abs(extra) - 180) > .3f))
+            if (rijs < 1 || beweeg && (vast || t < WIEG || Math.abs(extra - extraDoel) > .3f))
                 loopt = true;
         } else
             doos.setEmpty();
@@ -162,9 +169,9 @@ final class Toneel {
         return loopt;
     }
     private float hoek(long nuTijd, boolean beweeg) {
-        if (!vast && extra != 0) {
-            // spring back to the nearest resting side
-            float doel = extra > 90 ? 180 : extra < -90 ? -180 : 0, dt = Math.min(48, nuTijd - laatst) / 1000f;
+        if (!vast && extra != extraDoel) {
+            // spring smoothly toward the target face
+            float doel = extraDoel, dt = Math.min(48, nuTijd - laatst) / 1000f;
             laatst = nuTijd;
             extra = beweeg ? doel + (extra - doel) * (float) Math.exp(-dt * 7) : doel;
             vaart = extra - doel;

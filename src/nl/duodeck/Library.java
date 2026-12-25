@@ -212,15 +212,25 @@ final class Library {
         try {
             JSONObject all = loadMetaCache(app);
             all.put(key, entry);
-            // Bound cache cleanly to 600 entries max
+            // Bound cache cleanly to 600 entries max: evict misses first, then oldest timestamps
             if (all.length() > 600) {
-                Iterator<String> it = all.keys();
                 int drop = all.length() - 550;
-                List<String> toRemove = new ArrayList<>();
-                while (it.hasNext() && toRemove.size() < drop)
-                    toRemove.add(it.next());
-                for (String k : toRemove)
-                    all.remove(k);
+                List<String> keys = new ArrayList<>(all.length());
+                Iterator<String> it = all.keys();
+                while (it.hasNext())
+                    keys.add(it.next());
+                keys.sort((a, b) -> {
+                    JSONObject oa = all.optJSONObject(a), ob = all.optJSONObject(b);
+                    boolean ma = oa != null && oa.optBoolean("miss", false);
+                    boolean mb = ob != null && ob.optBoolean("miss", false);
+                    if (ma != mb)
+                        return ma ? -1 : 1;
+                    long ta = oa == null ? 0L : oa.optLong("ts", 0L);
+                    long tb = ob == null ? 0L : ob.optLong("ts", 0L);
+                    return Long.compare(ta, tb);
+                });
+                for (int i = 0; i < drop && i < keys.size(); i++)
+                    all.remove(keys.get(i));
             }
             metaVers = true;
         } catch (Exception ignored) {
@@ -247,33 +257,60 @@ final class Library {
     private static JSONObject serializeMeta(Game g) {
         JSONObject o = new JSONObject();
         try {
+            BlueRoms.Details d = Fotos.van(g);
+            String pic = Media.coverUrl(g);
             o.put("title", g.title == null ? "" : g.title);
-            o.put("picture", g.picture == null ? "" : g.picture);
+            o.put("picture", pic == null ? "" : pic);
             o.put("source", g.source == null ? "" : g.source);
             o.put("ts", System.currentTimeMillis());
+            String score = d != null && !d.score.isEmpty() ? d.score
+                    : g.blue != null && g.blue.score != null ? g.blue.score : "";
+            String date = d != null && !d.date.isEmpty() ? d.date
+                    : g.blue != null && g.blue.date != null ? g.blue.date : "";
+            String genre = d != null && !d.genre.isEmpty() ? d.genre : Main.genreOf(g);
+            if (!score.isEmpty())
+                o.put("score", score);
+            if (!date.isEmpty())
+                o.put("date", date);
+            if (!genre.isEmpty())
+                o.put("genre", genre);
             if (g.blue != null) {
-                o.put("score", g.blue.score == null ? "" : g.blue.score);
-                o.put("date", g.blue.date == null ? "" : g.blue.date);
-                o.put("blueId", g.blue.identity == null ? "" : g.blue.identity);
-                if (g.blue.details != null) {
-                    o.put("genre", g.blue.details.genre == null ? "" : g.blue.details.genre);
-                    o.put("thema", g.blue.details.thema);
-                    o.put("emulator", g.blue.details.emulator == null ? "" : g.blue.details.emulator);
-                    if (!g.blue.details.score.isEmpty())
-                        o.put("score", g.blue.details.score);
-                    if (!g.blue.details.date.isEmpty())
-                        o.put("date", g.blue.details.date);
-                    if (!g.blue.details.screenshots.isEmpty()) {
-                        JSONArray shots = new JSONArray();
-                        for (int i = 0; i < Math.min(6, g.blue.details.screenshots.size()); i++)
-                            shots.put(g.blue.details.screenshots.get(i));
-                        o.put("fotos", shots);
-                    }
+                if (g.blue.identity != null && !g.blue.identity.isEmpty())
+                    o.put("blueId", g.blue.identity);
+                if (g.blue.download != null && !g.blue.download.isEmpty())
+                    o.put("blueDl", g.blue.download);
+            }
+            if (d != null) {
+                if (!d.developer.isEmpty())
+                    o.put("developer", d.developer);
+                if (!d.publisher.isEmpty())
+                    o.put("publisher", d.publisher);
+                if (!d.overview.isEmpty())
+                    o.put("overview", d.overview);
+                if (!d.thema.isEmpty())
+                    o.put("thema", d.thema);
+                if (!d.emulator.isEmpty())
+                    o.put("emulator", d.emulator);
+                if (!d.screenshots.isEmpty()) {
+                    JSONArray shots = new JSONArray();
+                    for (int i = 0; i < Math.min(6, d.screenshots.size()); i++)
+                        shots.put(d.screenshots.get(i));
+                    o.put("fotos", shots);
                 }
-            } else {
-                String genre = Main.genreOf(g);
-                if (!genre.isEmpty())
-                    o.put("genre", genre);
+                if (!d.covers.isEmpty()) {
+                    JSONArray covers = new JSONArray();
+                    for (int i = 0; i < Math.min(4, d.covers.size()); i++)
+                        covers.put(d.covers.get(i));
+                    o.put("covers", covers);
+                }
+                if (!d.soort.isEmpty()) {
+                    JSONObject soort = new JSONObject();
+                    for (Map.Entry<String, String> se : d.soort.entrySet())
+                        if (se.getKey() != null && se.getValue() != null)
+                            soort.put(se.getKey(), se.getValue());
+                    if (soort.length() > 0)
+                        o.put("soort", soort);
+                }
             }
         } catch (Exception ignored) {
         }
@@ -288,6 +325,9 @@ final class Library {
         String src = o.optString("source", "Bibliotheek");
         String score = o.optString("score", "");
         String genre = o.optString("genre", "");
+        String dev = o.optString("developer", "");
+        String pub = o.optString("publisher", "");
+        String overview = o.optString("overview", "");
         String date = o.optString("date", "");
         String emulator = o.optString("emulator", "");
         String blueId = o.optString("blueId", "");
@@ -298,23 +338,54 @@ final class Library {
         g.file = rom.name;
         g.bytes = rom.size;
         g.picture = pic;
-        if (!blueId.isEmpty() || !score.isEmpty() || !genre.isEmpty() || !date.isEmpty() || !emulator.isEmpty()) {
-            BlueRoms.Offer bo = new BlueRoms.Offer(g.title, rom.system, blueDl, blueId, pic, date, score, rom.size);
-            List<String> shots = new ArrayList<>();
-            JSONArray sa = o.optJSONArray("fotos");
-            if (sa != null)
-                for (int i = 0; i < sa.length(); i++) {
-                    String u = sa.optString(i, "");
-                    if (!u.isEmpty())
-                        shots.add(u);
-                }
-            if (!genre.isEmpty() || !emulator.isEmpty() || !shots.isEmpty()) {
-                List<String> covers = pic.isEmpty() ? Collections.emptyList() : Collections.singletonList(pic);
-                bo.details = new BlueRoms.Details(genre, "", "", score, date, blueDl,
-                        "", "", "", "", emulator, rom.size,
-                        Collections.emptyList(), covers, shots, Collections.emptyList());
-                bo.details.thema = o.optString("thema", "");
+        g.genre = genre;
+        if (!dev.isEmpty())
+            g.author = dev;
+        List<String> shots = new ArrayList<>();
+        JSONArray sa = o.optJSONArray("fotos");
+        if (sa != null)
+            for (int i = 0; i < sa.length(); i++) {
+                String u = sa.optString(i, "");
+                if (!u.isEmpty())
+                    shots.add(u);
             }
+        List<String> covers = new ArrayList<>();
+        JSONArray ca = o.optJSONArray("covers");
+        if (ca != null)
+            for (int i = 0; i < ca.length(); i++) {
+                String u = ca.optString(i, "");
+                if (!u.isEmpty())
+                    covers.add(u);
+            }
+        if (covers.isEmpty() && !pic.isEmpty())
+            covers.add(pic);
+        boolean hasDetails = !genre.isEmpty() || !dev.isEmpty() || !pub.isEmpty()
+                || !emulator.isEmpty() || !overview.isEmpty() || !shots.isEmpty();
+        BlueRoms.Details d = null;
+        if (hasDetails) {
+            d = new BlueRoms.Details(genre, dev, pub, score, date, blueDl,
+                    "", "", "", "", emulator, rom.size,
+                    Collections.emptyList(), covers, shots, Collections.emptyList());
+            d.overview = overview;
+            d.thema = o.optString("thema", "");
+            JSONObject so = o.optJSONObject("soort");
+            if (so != null) {
+                Iterator<String> sk = so.keys();
+                while (sk.hasNext()) {
+                    String key = sk.next();
+                    String val = so.optString(key, "");
+                    if (!key.isEmpty() && !val.isEmpty())
+                        d.soort.put(key, val);
+                }
+            }
+            BlueRoms.Details prev = Fotos.van(g);
+            if (prev == null || !d.screenshots.isEmpty() || !d.developer.isEmpty()
+                    || (prev.screenshots.isEmpty() && prev.developer.isEmpty()))
+                Fotos.bewaar(g, d);
+        }
+        if (!blueId.isEmpty()) {
+            BlueRoms.Offer bo = new BlueRoms.Offer(g.title, rom.system, blueDl, blueId, pic, date, score, rom.size);
+            bo.details = d;
             g.blue = bo;
         }
         return g;
@@ -328,7 +399,7 @@ final class Library {
         String norm = Catalog.searchText(Guide.title(clean));
         Set<String> out = new LinkedHashSet<>();
         for (String w : norm.split("\\s+")) {
-            if (w.length() >= 2 && !w.equals("the") && !w.equals("and") && !w.equals("of"))
+            if (w.length() >= 2 && !w.equals("the") && !w.equals("and") && !w.equals("of") && !w.equals("version"))
                 out.add(w);
             else if (w.length() == 1 && (Character.isDigit(w.charAt(0))
                     || w.equals("x") || w.equals("y") || w.equals("z")))
@@ -364,6 +435,9 @@ final class Library {
         int bestScore = 0;
         for (Game cand : candidates) {
             if (cand == null || !system.equals(cand.system))
+                continue;
+            if (LaunchBoxMeta.HACK_OR_EXTRA.matcher(cand.title).find()
+                    && !LaunchBoxMeta.HACK_OR_EXTRA.matcher(romName).find())
                 continue;
             String candKey = OwnedRoms.titleKey(cand.title);
             if (candKey.isEmpty())
@@ -435,17 +509,19 @@ final class Library {
     private Game resolveGame(OwnedRoms.Entry rom, Map<String, Game> winkel, Map<String, Game> kopie,
             Map<String, JSONObject> historyMeta) {
         String k = rom.sleutel();
-        // 1. Live store rows / feeds / offline cache (richest live object)
+        // 1. Live store rows / feeds (richest live object when it has cover or BlueRoms metadata)
         Game live = k.isEmpty() ? null : winkel.get(k);
-        if (live != null)
+        JSONObject diskEntry = getMetaEntry(k);
+        if (live != null && (!live.picture.isEmpty() || diskEntry == null || diskEntry.optString("picture", "").isEmpty()))
             return live;
         // 2. Persistent Bibliotheek metadata cache (BEFORE stripped m.copies offline snapshots!)
-        JSONObject diskEntry = getMetaEntry(k);
         if (diskEntry != null) {
             Game cached = deserializeMeta(rom, diskEntry);
             if (cached != null)
                 return cached;
         }
+        if (live != null)
+            return live;
         // 3. Persisted DuoShop download history metadata
         JSONObject hist = !k.isEmpty() ? historyMeta.get(k) : null;
         if (hist != null) {
@@ -597,8 +673,7 @@ final class Library {
         if (k.isEmpty())
             return false;
         JSONObject prev = getMetaEntry(k);
-        if (prev != null && prev.optBoolean("miss", false)
-                && now - prev.optLong("ts", 0L) < MISS_TTL_MS)
+        if (prev != null && now - prev.optLong("ts", 0L) < MISS_TTL_MS)
             return false;
         return true;
     }
@@ -608,7 +683,7 @@ final class Library {
         if (q.length() < 2)
             return new LookupResult(null, true);
         boolean anyReachable = false;
-        // 1. BlueRoms (highest quality covers, ratings, release dates & screenshots)
+        // 1. BlueRoms (curated covers, scores, dates, emulator tips & screenshots)
         if (BlueRoms.supported(rom.system)) {
             try {
                 BlueRoms.Page p = BlueRoms.browse(m.net, q, rom.system, 1);
@@ -623,7 +698,67 @@ final class Library {
             } catch (Exception ignored) {
             }
         }
-        // 2. HexRom fallback (3DS, Wii, GC, PS2, PSP, GBA, N64, DS, SNES, NES, PS1)
+        // 2. LaunchBox GamesDB (100% free, zero API key, 75+ consoles: HD boxart, screenshots, rating, genre, dev, pub, overview!)
+        if (m.net.transport == Net.HTTPS && LaunchBoxMeta.supported(rom.system)) {
+            try {
+                BlueRoms.Details lb = LaunchBoxMeta.lookup(m.net, rom.system, rom.displayTitle(), RegionPref.current(m.prefs));
+                anyReachable = true;
+                if (lb != null && (!lb.covers.isEmpty() || !lb.screenshots.isEmpty() || !lb.genre.isEmpty())) {
+                    Game g = new Game(rom.displayTitle(), rom.system, LaunchBoxMeta.NAME);
+                    g.file = rom.name;
+                    g.bytes = rom.size;
+                    Fotos.applyMetaToGame(g, lb);
+                    if ((g.picture == null || g.picture.isEmpty()) && Guide.all.containsKey(rom.system)) {
+                        String stem = OwnedRoms.stripExt(rom.name);
+                        if (!stem.isEmpty()) {
+                            try {
+                                String thumbUrl = Guide.all.get(rom.system).thumbnail(stem);
+                                Bitmap b = Media.fetchImage(Media.validate(thumbUrl));
+                                if (b != null) {
+                                    b.prepareToDraw();
+                                    String uk = Media.urlKey(thumbUrl);
+                                    Media.recordLoaded(uk, b);
+                                    g.picture = thumbUrl;
+                                    Kleuren.meetVast(g, b);
+                                    try { Media.store(m, uk, b); } catch (Exception ignored) {}
+                                }
+                            } catch (Exception ignored) {}
+                        }
+                    }
+                    Fotos.bewaar(g, lb);
+                    return new LookupResult(g, false);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        // 3. Direct No-Intro / Redump exact boxart via Libretro Thumbnails (instant, zero API call)
+        Guide guide = Guide.all.get(rom.system);
+        if (m.net.transport == Net.HTTPS && guide != null) {
+            String stem = OwnedRoms.stripExt(rom.name);
+            if (!stem.isEmpty()) {
+                try {
+                    String thumbUrl = guide.thumbnail(stem);
+                    Bitmap b = Media.fetchImage(Media.validate(thumbUrl));
+                    if (b != null) {
+                        b.prepareToDraw();
+                        String uk = Media.urlKey(thumbUrl);
+                        Media.recordLoaded(uk, b);
+                        Game g = new Game(rom.displayTitle(), rom.system, guide.brand());
+                        g.file = rom.name;
+                        g.bytes = rom.size;
+                        g.picture = thumbUrl;
+                        Kleuren.meetVast(g, b);
+                        try {
+                            Media.store(m, uk, b);
+                        } catch (Exception ignored) {
+                        }
+                        return new LookupResult(g, false);
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        // 4. ROM source fallbacks (HexRom, ConsoleROMs, ROMSFUN, Retrostic, PS2 CHD)
         if (HexRom.supported(rom.system)) {
             try {
                 List<Game> hits = HexRom.fetch(m.net, q, rom.system, 1);
@@ -638,7 +773,6 @@ final class Library {
             } catch (Exception ignored) {
             }
         }
-        // 3. ConsoleROMs fallback (51 retro systems including GB/GBC/NES/SMS/GG/Atari/PCE)
         if (ConsoleRoms.supported(rom.system)) {
             try {
                 List<Game> hits = ConsoleRoms.fetch(m.net, q, rom.system, 1);
@@ -653,36 +787,53 @@ final class Library {
             } catch (Exception ignored) {
             }
         }
-        // 4. Direct No-Intro / Redump exact boxart fallback via libretro-thumbnails (zero API call)
-        Guide guide = Guide.all.get(rom.system);
-        if (guide != null) {
-            String stem = OwnedRoms.stripExt(rom.name);
-            if (!stem.isEmpty()) {
-                try {
-                    String thumbUrl = guide.thumbnail(stem);
-                    Bitmap b = Media.fetchImage(Media.validate(thumbUrl));
-                    if (b != null) {
-                        String uk = Media.urlKey(thumbUrl);
-                        Media.recordLoaded(uk, b);
-                        try {
-                            Media.store(m, uk, b);
-                        } catch (Exception ignored) {
-                        }
-                        Game g = new Game(rom.displayTitle(), rom.system, guide.brand());
-                        g.file = rom.name;
-                        g.bytes = rom.size;
-                        g.picture = thumbUrl;
-                        return new LookupResult(g, false);
-                    }
-                } catch (Exception ignored) {
+        if (RomsFun.supported(rom.system)) {
+            try {
+                List<Game> hits = RomSources.fetch(m.net, RomSources.ROMSFUN, q, rom.system, 1);
+                anyReachable = true;
+                Game hit = bestMatch(rom.system, rom.name, hits);
+                if (hit != null) {
+                    hit.file = rom.name;
+                    if (hit.bytes <= 0)
+                        hit.bytes = rom.size;
+                    return new LookupResult(hit, false);
                 }
+            } catch (Exception ignored) {
+            }
+        }
+        if (Ps2Chd.supported(rom.system)) {
+            try {
+                List<Game> hits = Ps2Chd.fetch(m.net, q, rom.system, 1);
+                anyReachable = true;
+                Game hit = bestMatch(rom.system, rom.name, hits);
+                if (hit != null) {
+                    hit.file = rom.name;
+                    if (hit.bytes <= 0)
+                        hit.bytes = rom.size;
+                    return new LookupResult(hit, false);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        if (Retrostic.supported(rom.system)) {
+            try {
+                List<Game> hits = Retrostic.fetch(m.net, q, rom.system, 1);
+                anyReachable = true;
+                Game hit = bestMatch(rom.system, rom.name, hits);
+                if (hit != null) {
+                    hit.file = rom.name;
+                    if (hit.bytes <= 0)
+                        hit.bytes = rom.size;
+                    return new LookupResult(hit, false);
+                }
+            } catch (Exception ignored) {
             }
         }
         // Only cache a 24h miss when at least one remote source was actually reachable!
         return new LookupResult(null, anyReachable);
     }
 
-    /** Lazily loads full BlueRoms details (genre, emulator tip & gameplay screenshots) for the highlighted game. */
+    /** Lazily loads full free details (genre, score, dev, pub, emulator tip & gameplay screenshots) for the highlighted game. */
     private void ensureDetails(Item it) {
         if (it == null || it.resolved == null)
             return;
@@ -690,8 +841,11 @@ final class Library {
         if (bo == null || bo.details != null || bo.identity == null || bo.identity.isEmpty()) {
             Fotos.zoek(m, it.resolved, () -> {
                 String k = OwnedRoms.key(it.rom.system, it.rom.name);
-                if (bo != null && !k.isEmpty())
-                    m.subPool.execute(() -> saveMetaEntry(m.getApplicationContext(), k, serializeMeta(it.resolved)));
+                if (!k.isEmpty() && Fotos.van(it.resolved) != null) {
+                    Context appCtx = m.getApplicationContext();
+                    JSONObject snap = serializeMeta(it.resolved);
+                    m.subPool.execute(() -> saveMetaEntry(appCtx, k, snap));
+                }
                 if (visible())
                     refreshTopScreen();
             });
@@ -705,11 +859,19 @@ final class Library {
             try {
                 BlueRoms.Details d = BlueRoms.details(m.net, bo);
                 if (d != null) {
-                    bo.details = d;
-                    if (!k.isEmpty())
-                        saveMetaEntry(app, k, serializeMeta(it.resolved));
                     m.ui.post(() -> {
-                        if (Main.live == m && visible())
+                        if (Main.live != m)
+                            return;
+                        BlueRoms.applyDetails(it.resolved, d);
+                        Fotos.bewaar(it.resolved, d);
+                        if (it.resolved.picture != null && !it.resolved.picture.isEmpty()
+                                && Media.get(it.resolved) == null)
+                            Media.load(m, it.resolved);
+                        if (!k.isEmpty()) {
+                            JSONObject snap = serializeMeta(it.resolved);
+                            m.subPool.execute(() -> saveMetaEntry(app, k, snap));
+                        }
+                        if (visible())
                             refreshTopScreen();
                     });
                 }
@@ -837,8 +999,10 @@ final class Library {
         for (Item it : shown) {
             if (it.id.equals(expandedId))
                 expandedStillExists = true;
-            String scoreTag = it.resolved != null && it.resolved.blue != null
-                    ? formatBadgeScore(it.resolved.blue.score) : "";
+            BlueRoms.Details meta = it.resolved == null ? null : Fotos.van(it.resolved);
+            String rawScore = meta != null && !meta.score.isEmpty() ? meta.score
+                    : it.resolved != null && it.resolved.blue != null ? it.resolved.blue.score : "";
+            String scoreTag = formatBadgeScore(rawScore);
             StringBuilder sub = new StringBuilder();
             if (!scoreTag.isEmpty())
                 sub.append("★ ").append(scoreTag);
@@ -1320,7 +1484,10 @@ final class Library {
         float kop = eerste ? 34 : 0;
         Telling som = eerste ? telling(it.rom.system) : null;
         String telling = som == null ? "" : som.aantal + " · " + maat(som.groot), groot = maat(it.rom.size);
-        String cijfer = g != null && g.blue != null ? formatBadgeScore(g.blue.score) : "";
+        BlueRoms.Details meta = g == null ? null : Fotos.van(g);
+        String rawCijfer = meta != null && !meta.score.isEmpty() ? meta.score
+                : g != null && g.blue != null ? g.blue.score : "";
+        String cijfer = formatBadgeScore(rawCijfer);
         // everything the drawing below looks at; the box is known by its picture, or else by its console and title
         Object[] merk = {"spel", duo, toetsen, it.id, row.toString(), it.title, it.rom.name, it.rom.folder, it.rom.system, open, samen,
                 groepen, availableSystems.size() > 1 && "Alles".equals(systemFilter), eerste, telling, groot, cijfer,
@@ -1605,7 +1772,7 @@ final class Library {
         Game g = it.resolved;
         haalHoes(g);
         blad.leeg(g, it.title);
-        BlueRoms.Details bd = g != null && g.blue != null ? g.blue.details : null;
+        BlueRoms.Details bd = Fotos.van(g);
         // a low page has room for one line of facts; the file name below ends in the extension anyway
         boolean krap = !boven && podium != null && podium.krap();
         blad.feit("sys:" + it.rom.system, krap ? shortCode(it.rom.system) : Systems.label(it.rom.system), BiebBlad.KAART);
@@ -1616,7 +1783,8 @@ final class Library {
         String datum = bd != null && !bd.date.isEmpty() ? bd.date : g != null && g.blue != null && g.blue.date != null ? g.blue.date : "";
         blad.feit(null, BlueRoms.formatDate(datum), BiebBlad.KAART);
         blad.feit(null, g != null ? Main.genreOf(g) : "", BiebBlad.KAART);
-        blad.score = g != null && g.blue != null ? formatBadgeScore(bd != null && !bd.score.isEmpty() ? bd.score : g.blue.score) : "";
+        String rawScore = bd != null && !bd.score.isEmpty() ? bd.score : g != null && g.blue != null ? g.blue.score : "";
+        blad.score = formatBadgeScore(rawScore);
         blad.fotos = Fotos.spelfotos(g);
         blad.onder.add(new BiebBlad.Slip("box", it.rom.name, BiebBlad.KAART));
         blad.onder.add(new BiebBlad.Slip("folder", it.rom.folder.isEmpty() ? Systems.path(m.prefs, it.rom.system) : it.rom.folder, BiebBlad.KAART));
@@ -1647,6 +1815,9 @@ final class Library {
     }
     /** The same page beside or above the list on a device with one screen. */
     private final class Naast implements BiebPodium.Maker {
+        private Item laatst;
+        private BlueRoms.Details laatstMeta;
+        private boolean laatstBezig, laatstKrap;
         public Game spel() {
             Item it = gekozen(podium == null ? m.option : podium.keuze());
             return it == null ? null : it.resolved;
@@ -1658,13 +1829,22 @@ final class Library {
             int n = podium == null ? m.option : podium.keuze();
             Item it = gekozen(n);
             if (it != null) {
-                vulBlad(it, false);
+                BlueRoms.Details meta = it.resolved == null ? null : Fotos.van(it.resolved);
+                boolean krap = podium != null && podium.krap();
+                if (it != laatst || meta != laatstMeta || enriching != laatstBezig || krap != laatstKrap) {
+                    laatst = it;
+                    laatstMeta = meta;
+                    laatstBezig = enriching;
+                    laatstKrap = krap;
+                    vulBlad(it, false);
+                }
                 blad.vast = false;
                 blad.balk = podium == null ? 0 : podium.balk;
                 blad.marge = podium == null ? 0 : podium.onderrand;
                 blad.teken(c, m, v, host, false, hits);
                 return 0;
             }
+            laatst = null;
             float px = Papier.px(c);
             Papier.spiraal(c, v.left, v.top, v.bottom, px * 8);
             return overzicht(c, new RectF(v.left + px * 16, v.top + 12 + (podium == null ? 0 : podium.balk), v.right - px * 5, v.bottom - 12), n, false);
@@ -1707,7 +1887,11 @@ final class Library {
             for (Playlists.MultiDiscSet s : missingPlaylists)
                 for (Playlists.DiscRef d : s.discs)
                     for (Item it : allItems)
-                        if (it.rom.system.equals(s.system) && it.rom.name.equals(d.fileName) && !plank.contains(it))
+                        if (it.rom.system.equals(s.system)
+                                && (it.rom.name.equals(d.fileName)
+                                        || (!it.rom.innerSheetPath.isEmpty()
+                                                && it.rom.innerSheetPath.equalsIgnoreCase(d.fileName)))
+                                && !plank.contains(it))
                             plank.add(it);
         } else {
             boolean alles = "Alles".equals(systemFilter) || "rescan".equals(actie);

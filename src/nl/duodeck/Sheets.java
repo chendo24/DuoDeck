@@ -66,10 +66,13 @@ final class Sheets {
         if (k.startsWith("spel verwijderen") || k.contains("verwijderen uit map")) return "trash";
         if (k.startsWith("foto")) return "photo";
         if (k.startsWith("blueroms")) return "badge:BR";
+        if (k.startsWith("romsfun")) return "badge:RF";
         if (k.startsWith("hexrom")) return "badge:HR";
+        if (k.startsWith("edge emulation")) return "badge:EE";
         if (k.startsWith("consoleroms")) return "badge:CR";
         if (k.startsWith("retrostic")) return "badge:RS";
         if (k.startsWith("ps2 chd")) return "badge:PC";
+        if (k.startsWith("internet archive")) return "badge:IA";
         if (k.startsWith("direct (turbo")) return "download";
         if (k.startsWith("automatisch")) return "star";
         if (k.startsWith("methode kiezen")) return "gear";
@@ -146,14 +149,20 @@ final class Sheets {
         switch (s) {
             case "badge:BR":
                 return Papier.INKTEN[6];
+            case "badge:RF":
+                return Papier.INKTEN[1];
             case "badge:HR":
                 return Papier.INKTEN[7];
+            case "badge:EE":
+                return Papier.INKTEN[3];
             case "badge:CR":
                 return Papier.INKTEN[4];
             case "badge:RS":
                 return Papier.INKTEN[9];
             case "badge:PC":
                 return Papier.INKTEN[13];
+            case "badge:IA":
+                return Papier.INKTEN[11];
             case "trash":
                 return Papier.MIS;
             case "check":
@@ -425,7 +434,7 @@ final class Sheets {
                     Schrift.Schakel k = new Schrift.Schakel(m);
                     k.setTypeface(black);
                     k.setTextSize(14);
-                    k.toon(name, aan);
+                    k.toon(name.substring(0, name.length() - 10), aan);
                     row.addView(k, dp(74), dp(32));
                 } else {
                     Schrift.Pijl pijl = new Schrift.Pijl(m);
@@ -682,6 +691,7 @@ final class Sheets {
     }
     private AlertDialog bladVan;
     private int bladStand;
+    private boolean bladPagina;
     /** Windows that get a whole page of their own on a single screen as well. */
     private static boolean bladzijde(String title) {
         return title.startsWith("Welkom bij") || title.equals(Inktdoos.TITEL);
@@ -701,13 +711,15 @@ final class Sheets {
         // a page reaches the edges of the glass, so its note keeps clear of the camera and the gesture bar
         WindowInsets rand = vol && !boven ? m.primary.getRootWindowInsets() : null;
         Insets veilig = rand == null ? Insets.NONE : DeckView.safe(rand, !m.controls.pad);
-        int stand = (boven ? 1 : 0) + (vol ? 2 : 0) + (schrift ? 4 : 0) + (opVel ? 8 : 0) + frame.width() * 16 + veilig.left * 1000000;
+        int stand = Objects.hash(boven, vol, schrift, opVel, frame.width(), frame.height(),
+                veilig.left, veilig.top, veilig.right, veilig.bottom, Papier.versie);
         ViewGroup inhoud = d.findViewById(android.R.id.content);
         View kaart = inhoud == null ? null : inhoud.getChildAt(0);
         if (bladVan == d && bladStand == stand || kaart == null || kaart instanceof SoloPage)
             return;
         bladVan = d;
         bladStand = stand;
+        bladPagina = vol || schrift || opVel;
         View kop = decor.findViewWithTag("heading");
         ViewGroup.LayoutParams lp = kaart.getLayoutParams();
         FrameLayout.LayoutParams fp = lp instanceof FrameLayout.LayoutParams ? (FrameLayout.LayoutParams) lp : new FrameLayout.LayoutParams(-1, -2);
@@ -780,8 +792,10 @@ final class Sheets {
             fp.gravity = (veld != null ? Gravity.TOP : Gravity.CENTER_VERTICAL) | Gravity.CENTER_HORIZONTAL;
             fp.topMargin = veld != null ? dp(10) : 0;
             kaart.setBackground(new Schrift.Briefje(density));
-        } else if (!lijst)
+        } else if (!lijst) {
+            w.setBackgroundDrawable(new Schrift.Briefje(density));
             w.setLayout(breedte(d, frame, dp(32)), WindowManager.LayoutParams.WRAP_CONTENT);
+        }
         kaart.setLayoutParams(fp);
         if (!boven && title(d).equals(Inktdoos.TITEL) && frame.height() < dp(470) && kop != null) {
             // on a low screen the pencils get the room
@@ -800,12 +814,12 @@ final class Sheets {
         TextView uitleg = decor.findViewWithTag("inktuitleg");
         if (uitleg != null)
             uitleg.setTextSize(boven ? 21 : 16);
-        if (boven && veld != null)
-            veld.setMinimumHeight(dp(m.currentTitle.startsWith("Zoek") ? 96 : 60));
+        if (veld != null)
+            veld.setMinimumHeight(dp(boven ? (m.currentTitle.startsWith("Zoek") ? 96 : 60) : (kort(frame) ? 44 : 54)));
     }
     /** True while this window is a page of its own, so nothing behind it needs to be dimmed. */
     boolean pagina(AlertDialog d) {
-        return bladVan == d && (bladStand & 14) != 0;
+        return bladVan == d && bladPagina;
     }
     private static void toon(View v, String tag, boolean aan) {
         if (tag.equals(v.getTag()))

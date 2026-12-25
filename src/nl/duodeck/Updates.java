@@ -209,7 +209,15 @@ final class Updates {
         require(a != null && b != null && a.length == 1 && b.length == 1 && a[0].equals(b[0]),
                 "Ondertekening wijkt af. Update gestopt.");
     }
-    static File readAssetToFile(Context c, Reply r, JSONObject a) throws Exception {
+    static final class StagedAsset {
+        final File file;
+        final String sha256;
+        StagedAsset(File file, String sha256) {
+            this.file = file;
+            this.sha256 = sha256;
+        }
+    }
+    static StagedAsset readAssetToFile(Context c, Reply r, JSONObject a) throws Exception {
         long size = a.getLong("size");
         require(r.status == 200 && (r.size < 0 || r.size == size) && !r.type.contains("html"),
                 "GitHub-download geweigerd.");
@@ -232,7 +240,7 @@ final class Updates {
             require(total == size
                             && (a.isNull("digest") || ("sha256:" + hex).equalsIgnoreCase(a.optString("digest"))),
                     "Onvolledig of gewijzigd releasebestand.");
-            return f;
+            return new StagedAsset(f, hex);
         } catch (Exception e) {
             f.delete();
             throw e;
@@ -245,36 +253,28 @@ final class Updates {
         require(sum.matches("(?i)[a-f0-9]{64}  " + expectedName), "Ongeldige controlesom.");
         long id = rel.apk.getLong("id");
         require(id > 0, "Onbekend bestand.");
-        File f;
+        StagedAsset staged;
         URI target = null;
         try (Reply r = net.transport.send(https(API + "/releases/assets/" + id), token, null, null)) {
             if (r.status == 200) {
-                f = readAssetToFile(c, r, rel.apk);
+                staged = readAssetToFile(c, r, rel.apk);
             } else {
                 require(r.status == 302 && r.location != null, "GitHub-download geweigerd.");
                 target = redirect(r.location, token);
-                f = null;
+                staged = null;
             }
         }
-        if (f == null) {
+        if (staged == null) {
             try (Reply r = net.transport.send(target, null, null, null)) {
-                f = readAssetToFile(c, r, rel.apk);
+                staged = readAssetToFile(c, r, rel.apk);
             }
         }
         try {
-            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
-            byte[] buf = new byte[65536];
-            try (InputStream in = new FileInputStream(f)) {
-                int n;
-                while ((n = in.read(buf)) != -1)
-                    md.update(buf, 0, n);
-            }
-            String hex = String.format(Locale.ROOT, "%064x", new java.math.BigInteger(1, md.digest()));
-            require(hex.equalsIgnoreCase(sum.substring(0, 64)), "SHA-256 wijkt af. Update gestopt.");
-            verifyStagedFile(c, rel.tag, f);
-            return f;
+            require(staged.sha256.equalsIgnoreCase(sum.substring(0, 64)), "SHA-256 wijkt af. Update gestopt.");
+            verifyStagedFile(c, rel.tag, staged.file);
+            return staged.file;
         } catch (Exception e) {
-            f.delete();
+            staged.file.delete();
             throw e;
         }
     }

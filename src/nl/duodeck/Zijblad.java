@@ -195,13 +195,17 @@ final class Zijblad extends View {
                     : actie.isEmpty() ? "Kies hoe DuoShop spellen ophaalt." : "Zet aan om bij elk spel zelf te kiezen: Direct of TorBox.";
         else if (kop.equals("Bronnen"))
             t = actie.startsWith("BlueRoms") ? BlueRoms.PLATFORMS.size() + " consoles, met hoezen en schermafbeeldingen."
+                    : actie.startsWith("ROMSFUN") ? "Breed aanbod voor nieuwere én retroconsoles, rechtstreeks als ZIP."
                     : actie.startsWith("HexRom") ? "3DS, Wii, GameCube, PS2, PSP, GBA, N64 en meer."
-                    : actie.startsWith("ConsoleROMs") ? "51 retroconsoles, rechtstreeks als ZIP."
+                    : actie.startsWith("Edge Emulation") ? "No-Intro-catalogus voor Nintendo, Sega en handhelds, rechtstreeks als 7Z."
+                    : actie.startsWith("ConsoleROMs") ? "37 retroconsoles, rechtstreeks als ZIP."
                     : actie.startsWith("Retrostic") ? Retrostic.PLATFORMS.size() + " retroconsoles, rechtstreeks als ZIP."
                     : actie.startsWith("PS2 CHD") ? "PlayStation 2 in klein CHD-formaat, meteen speelbaar."
+                    : actie.startsWith("Internet Archive") ? "No-Intro-archieven voor 20 retroconsoles, zonder account."
                     : actie.startsWith("Bron kiezen") ? "DuoShop kiest zelf de beste bron. Zet aan om bij Download zelf te kiezen."
                     : actie.startsWith("Regio-voorkeur") ? "Welke uitgave voorgaat als er meer zijn: USA, Europa of Japan."
-                    : actie.isEmpty() ? "Hier komen de spellen vandaan. Zet aan wat je wilt gebruiken." : "Vernieuwt alle bronnen die aanstaan.";
+                    : actie.startsWith("Bronnen verversen") ? "Vernieuwt alle bronnen die aanstaan."
+                    : "Hier komen de spellen vandaan. Zet aan wat je wilt gebruiken.";
         else if (kop.equals("Sorteren & filteren"))
             t = actie.startsWith("Verras me") ? "Opent een goed beoordeeld spel dat je nog niet hebt."
                     : actie.startsWith("Genre") ? "Toon alleen spellen in één genre."

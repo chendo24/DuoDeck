@@ -67,7 +67,8 @@ final class MediaLightbox {
     }
     /** How many pictures there are; a cover alone does not count as an album. */
     static int aantal(Catalog.Game g) {
-        return Fotos.spelfotos(g).isEmpty() ? 0 : buildGallery(g).size();
+        int n = buildGallery(g).size();
+        return n > 1 ? n : 0;
     }
     static boolean openForGame(Main m, Catalog.Game g, String startUrl) {
         if (m == null || g == null)
@@ -113,7 +114,9 @@ final class MediaLightbox {
     }
     private static boolean hoort(Catalog.Game g, String url) {
         BlueRoms.Details d = Fotos.van(g);
-        return url.equals(g.picture) || g.blue != null && url.equals(g.blue.cover)
+        String cover = Media.coverUrl(g);
+        return url.equals(g.picture) || (!cover.isEmpty() && url.equals(cover))
+                || g.blue != null && url.equals(g.blue.cover)
                 || d != null && (d.covers.contains(url) || d.screenshots.contains(url));
     }
     /** Is this the front of the box? */
@@ -123,8 +126,10 @@ final class MediaLightbox {
         if (urls.isEmpty())
             return fallback != null;
         String u = urls.get(i);
-        return game.picture != null && !game.picture.isEmpty() ? u.equals(game.picture)
-                : game.blue != null && u.equals(game.blue.cover);
+        String cover = Media.coverUrl(game);
+        if (!cover.isEmpty() && u.equals(cover))
+            return true;
+        return i == 0 && "Spelhoes".equals(Fotos.naam(game, u));
     }
 
     private int dp(float v) {
@@ -275,7 +280,7 @@ final class MediaLightbox {
     }
     /** Not there yet can also mean: a full queue, or pushed out of the cache by its neighbours. Then once more. */
     private void gehaald(int i, int keer) {
-        if (active != this && active != null)
+        if (active != this)
             return;
         if (beeld(i) == null && mini[i] == null) {
             if (keer < 2)
@@ -292,6 +297,21 @@ final class MediaLightbox {
         if (i == index && actie != null)
             toonActie();
         tafel.invalidate();
+    }
+
+    void refreshTheme() {
+        if (active != this || dialog == null || !dialog.isShowing())
+            return;
+        Window w = dialog.getWindow();
+        if (w != null)
+            w.setBackgroundDrawable(new ColorDrawable(Papier.papier));
+        album.invalidate();
+        tafel.invalidate();
+        film.invalidate();
+        sluit.invalidate();
+        actie.invalidate();
+        for (View v : thumbs)
+            v.invalidate();
     }
 
     void step(int dir) {
@@ -353,11 +373,14 @@ final class MediaLightbox {
         if (actie.getVisibility() != View.VISIBLE)
             return;
         m.playSfx(SoundEngine.SELECT);
-        if (voorkant(index)) {
+        if (tafel.zoomDoel > 1.01f) {
+            tafel.vergroot(1, tafel.getWidth() / 2f, tafel.getHeight() / 2f, true);
+        } else if (voorkant(index)) {
             tafel.zetDoos(!tafel.doosje);
             actie.zet(tafel.doosje ? "Plat" : "3D-doosje", tafel.doosje ? "photo" : "box");
-        } else
-            tafel.vergroot(tafel.zoomDoel > 1.01f ? 1 : GROOT, tafel.getWidth() / 2f, tafel.getHeight() / 2f, true);
+        } else {
+            tafel.vergroot(GROOT, tafel.getWidth() / 2f, tafel.getHeight() / 2f, true);
+        }
     }
     private void zoomTekst() {
         if (!voorkant(index) || tafel.zoomDoel > 1.01f)

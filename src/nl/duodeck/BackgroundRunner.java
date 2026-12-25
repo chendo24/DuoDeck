@@ -29,8 +29,15 @@ final class BackgroundRunner {
     static final int DONE_BASE_ID = 66300;
 
     static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
-    static final ExecutorService MIRROR_POOL = Executors.newFixedThreadPool(4);
+    static final ExecutorService MIRROR_POOL = newMirrorPool();
     static final Handler MAIN = new Handler(Looper.getMainLooper());
+
+    private static ExecutorService newMirrorPool() {
+        ThreadPoolExecutor exec = new ThreadPoolExecutor(
+                12, 12, 30L, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
+        exec.allowCoreThreadTimeOut(true);
+        return exec;
+    }
 
     static volatile Active active;
     static volatile String startingKey = "";
@@ -64,9 +71,10 @@ final class BackgroundRunner {
         volatile int seeds = -1, peers = -1;
         volatile long cloudSpeed;
         volatile Reply openStream;
+        volatile boolean stagedLocally;
         volatile boolean committing;
         volatile boolean pausedBySystem;
-        long lastNotifMs, speedStartMs, speedStartBytes;
+        long lastNotifMs, speedStartMs, speedStartBytes, lastWifiCheckMs;
 
         Active(DownloadQueue.Entry e) {
             entry = opdracht = e;
@@ -474,7 +482,7 @@ final class BackgroundRunner {
     private static boolean isLocalOnly(Active a) {
         if (a == null)
             return false;
-        if (a.openStream != null && a.openStream.localFile != null)
+        if (a.stagedLocally || (a.openStream != null && a.openStream.localFile != null))
             return true;
         String ph = a.phase;
         return "ZIP controleren".equals(ph) || "7Z controleren".equals(ph)
@@ -760,11 +768,13 @@ final class BackgroundRunner {
             }
         }
         boolean isDirectKind = "hexrom".equals(e.kind) || "consoleroms".equals(e.kind)
-                || "retrostic".equals(e.kind) || "ps2chd".equals(e.kind) || allowedRawDirect;
+                || "retrostic".equals(e.kind) || "ps2chd".equals(e.kind)
+                || "romsource".equals(e.kind) || allowedRawDirect;
 
         if (isDirectKind) {
             updatePhase(app, cur, "Downloadlink ophalen…");
-            ResolvedDirect resolved = resolveEntryDirectUrl(net, sp, e);
+            ResolvedDirect resolved = resolveEntryDirectUrl(net, sp, e, cur.cancelFlag, prog);
+            checkCancel(cur);
             cur.fileName = resolved.fileName;
             if (DownloadMethod.AUTO.equals(method) || DownloadMethod.DIRECT.equals(method)) {
                 cur.methodBadge = "Direct Turbo";
@@ -812,14 +822,16 @@ final class BackgroundRunner {
         // Step A: If TorBox is linked and magnet is ALREADY CACHED -> instant TorBox CDN!
         boolean hasTb = vault.has(Vault.ACCOUNT);
         if (hasTb) {
+            Boolean hit = null;
             try {
                 Box box = new Box(net, vault.get(Vault.ACCOUNT));
-                Boolean hit = box.cached(magnet);
-                if (Boolean.TRUE.equals(hit)) {
-                    cur.methodBadge = "TorBox · Direct";
-                    return runViaTorBoxSubmit(app, net, vault, sp, tree, cur, magnet, prog);
-                }
+                hit = box.cached(magnet);
             } catch (Exception ignored) {
+            }
+            checkCancel(cur);
+            if (Boolean.TRUE.equals(hit)) {
+                cur.methodBadge = "TorBox · Direct";
+                return runViaTorBoxSubmit(app, net, vault, sp, tree, cur, magnet, prog);
             }
         }
         // Step B: Not cached on TorBox (or no TorBox linked) -> try fast Direct Turbo HTTPS mirror FIRST!
@@ -887,7 +899,8 @@ final class BackgroundRunner {
         }
     }
 
-    private static ResolvedDirect resolveEntryDirectUrl(Net net, SharedPreferences sp, DownloadQueue.Entry e)
+    private static ResolvedDirect resolveEntryDirectUrl(Net net, SharedPreferences sp, DownloadQueue.Entry e,
+            AtomicBoolean cancelFlag, Files.Progress prog)
             throws Exception {
         String url = e.link;
         String file = e.expectedFile;
@@ -912,12 +925,22 @@ final class BackgroundRunner {
             g.ps2chd = new Ps2Chd.Offer(e.title, e.arg1, e.arg2, e.picture, e.expectedBytes);
             url = Ps2Chd.resolveDownload(net, g);
             if (!g.file.isEmpty()) file = g.file;
+        } else if ("romsource".equals(e.kind) && !e.arg1.isEmpty() && !e.arg2.isEmpty()) {
+            Catalog.Game g = new Catalog.Game(e.title, e.system, RomSources.name(e.arg1));
+            g.file = e.expectedFile;
+            g.region = e.region;
+            g.crc32 = e.crc32;
+            g.md5 = e.md5;
+            g.sha1 = e.expectedSha1;
+            g.offer = new RomSources.Offer(e.arg1, e.title, e.system, e.arg2, e.link, e.expectedBytes,
+                    e.expectedFile, e.picture, e.region, e.genre, e.description, e.crc32, e.md5, e.expectedSha1);
+            url = RomSources.resolveDownload(net, g, regionPref, cancelFlag, prog);
+            if (!g.file.isEmpty()) file = g.file;
         }
         require(url != null && url.startsWith("https://"), "Geen directe downloadlink gevonden.");
         if (file == null || file.isEmpty()) {
-            try {
-                file = Files.safe(https(url).getPath());
-            } catch (Exception ignored) {
+            file = HexRom.safeFileFromUrl(url);
+            if (file.isEmpty()) {
                 String cleanTitle = e.title.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}\\p{Cf}]+", " ")
                         .replaceAll("\\s+", " ").trim();
                 if (cleanTitle.isEmpty()) cleanTitle = "game";
@@ -955,9 +978,10 @@ final class BackgroundRunner {
             return null;
         final int regionPref = RegionPref.current(sp);
         Catalog.Game base = new Catalog.Game(title, system, "");
-        List<Callable<ResolvedDirect>> tasks = new ArrayList<>();
+        // Tier 1: zero-wait fast HTTPS mirrors (Edge, ConsoleROMs, PS2 CHD, Retrostic, HexRom)
+        List<Callable<ResolvedDirect>> tier1 = new ArrayList<>();
         if (sp.getBoolean("on." + ConsoleRoms.ID, true) && ConsoleRoms.supported(system)) {
-            tasks.add(() -> {
+            tier1.add(() -> {
                 List<Catalog.Game> hits = new ArrayList<>();
                 for (Catalog.Game g : ConsoleRoms.fetch(net, q, system, 1))
                     if (Store.sameTitleMatch(base, g))
@@ -966,14 +990,30 @@ final class BackgroundRunner {
                     hits.sort((a, b) -> Integer.compare(RegionPref.rank(a, regionPref), RegionPref.rank(b, regionPref)));
                     Catalog.Game g = hits.get(0);
                     String u = ConsoleRoms.resolveDownload(net, g);
-                    String fn = g.file.isEmpty() ? Files.safe(https(u).getPath()) : g.file;
+                    String fn = g.file.isEmpty() ? HexRom.safeFileFromUrl(u) : g.file;
                     return new ResolvedDirect(u, fn, ConsoleRoms.NAME);
                 }
                 return null;
             });
         }
+        if (sp.getBoolean("on." + EdgeRoms.ID, true) && EdgeRoms.supported(system)) {
+            tier1.add(() -> {
+                List<Catalog.Game> hits = new ArrayList<>();
+                for (Catalog.Game g : RomSources.fetch(net, RomSources.EDGE, q, system, 1))
+                    if (Store.sameTitleMatch(base, g))
+                        hits.add(g);
+                if (!hits.isEmpty()) {
+                    hits.sort((a, b) -> Integer.compare(RegionPref.rank(a, regionPref), RegionPref.rank(b, regionPref)));
+                    Catalog.Game g = hits.get(0);
+                    String u = RomSources.resolveDownload(net, g, regionPref, cancelFlag, null);
+                    String fn = g.file.isEmpty() ? HexRom.safeFileFromUrl(u) : g.file;
+                    return new ResolvedDirect(u, fn, RomSources.name(RomSources.EDGE));
+                }
+                return null;
+            });
+        }
         if (sp.getBoolean("on." + Ps2Chd.ID, true) && Ps2Chd.supported(system)) {
-            tasks.add(() -> {
+            tier1.add(() -> {
                 List<Catalog.Game> hits = new ArrayList<>();
                 for (Catalog.Game g : Ps2Chd.fetch(net, q, system, 1))
                     if (Store.sameTitleMatch(base, g))
@@ -982,14 +1022,14 @@ final class BackgroundRunner {
                     hits.sort((a, b) -> Integer.compare(RegionPref.rank(a, regionPref), RegionPref.rank(b, regionPref)));
                     Catalog.Game g = hits.get(0);
                     String u = Ps2Chd.resolveDownload(net, g);
-                    String fn = g.file.isEmpty() ? Files.safe(https(u).getPath()) : g.file;
+                    String fn = g.file.isEmpty() ? HexRom.safeFileFromUrl(u) : g.file;
                     return new ResolvedDirect(u, fn, Ps2Chd.NAME);
                 }
                 return null;
             });
         }
         if (sp.getBoolean("on." + Retrostic.ID, true) && Retrostic.supported(system)) {
-            tasks.add(() -> {
+            tier1.add(() -> {
                 List<Catalog.Game> hits = new ArrayList<>();
                 for (Catalog.Game g : Retrostic.fetch(net, q, system, 1))
                     if (Store.sameTitleMatch(base, g))
@@ -998,14 +1038,14 @@ final class BackgroundRunner {
                     hits.sort((a, b) -> Integer.compare(RegionPref.rank(a, regionPref), RegionPref.rank(b, regionPref)));
                     Catalog.Game g = hits.get(0);
                     String u = Retrostic.resolveDownload(net, g);
-                    String fn = g.file.isEmpty() ? Files.safe(https(u).getPath()) : g.file;
+                    String fn = g.file.isEmpty() ? HexRom.safeFileFromUrl(u) : g.file;
                     return new ResolvedDirect(u, fn, Retrostic.NAME);
                 }
                 return null;
             });
         }
         if (sp.getBoolean("on." + HexRom.ID, true) && HexRom.supported(system)) {
-            tasks.add(() -> {
+            tier1.add(() -> {
                 List<Catalog.Game> hits = new ArrayList<>();
                 for (Catalog.Game g : HexRom.fetch(net, q, system, 1))
                     if (Store.sameTitleMatch(base, g))
@@ -1014,12 +1054,40 @@ final class BackgroundRunner {
                     hits.sort((a, b) -> Integer.compare(RegionPref.rank(a, regionPref), RegionPref.rank(b, regionPref)));
                     Catalog.Game g = hits.get(0);
                     String u = HexRom.resolveDownload(net, g, regionPref);
-                    String fn = g.file.isEmpty() ? Files.safe(https(u).getPath()) : g.file;
+                    String fn = g.file.isEmpty() ? HexRom.safeFileFromUrl(u) : g.file;
                     return new ResolvedDirect(u, fn, HexRom.NAME);
                 }
                 return null;
             });
         }
+        ResolvedDirect fast = raceMirrors(tier1, cancelFlag, 14);
+        if (fast != null || (cancelFlag != null && cancelFlag.get()))
+            return fast;
+        // Tier 2: slower/countdown/large-archive mirrors (ROMSFUN, Internet Archive) only when Tier 1 found nothing
+        List<Callable<ResolvedDirect>> tier2 = new ArrayList<>();
+        for (String type : new String[]{RomSources.ROMSFUN, RomSources.IA}) {
+            if (!sp.getBoolean("on." + RomSources.id(type), true) || !RomSources.supported(type, system))
+                continue;
+            tier2.add(() -> {
+                List<Catalog.Game> hits = new ArrayList<>();
+                for (Catalog.Game g : RomSources.fetch(net, type, q, system, 1))
+                    if (Store.sameTitleMatch(base, g))
+                        hits.add(g);
+                if (!hits.isEmpty()) {
+                    hits.sort((a, b) -> Integer.compare(RegionPref.rank(a, regionPref), RegionPref.rank(b, regionPref)));
+                    Catalog.Game g = hits.get(0);
+                    String u = RomSources.resolveDownload(net, g, regionPref, cancelFlag, null);
+                    String fn = g.file.isEmpty() ? HexRom.safeFileFromUrl(u) : g.file;
+                    return new ResolvedDirect(u, fn, RomSources.name(type));
+                }
+                return null;
+            });
+        }
+        return raceMirrors(tier2, cancelFlag, 18);
+    }
+
+    private static ResolvedDirect raceMirrors(List<Callable<ResolvedDirect>> tasks,
+            AtomicBoolean cancelFlag, int timeoutSeconds) {
         if (tasks.isEmpty())
             return null;
         ExecutorCompletionService<ResolvedDirect> ecs = new ExecutorCompletionService<>(MIRROR_POOL);
@@ -1035,7 +1103,7 @@ final class BackgroundRunner {
                 }
             }));
         }
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(18);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds);
         int remaining = futs.size();
         try {
             while (remaining > 0) {
@@ -1080,7 +1148,9 @@ final class BackgroundRunner {
             Active cur, String url, String rawFileName, boolean allowCloudCdn, Files.Progress prog)
             throws Exception {
         checkCancel(cur);
-        String name = (rawFileName == null || rawFileName.isEmpty()) ? "" : Files.safe(rawFileName);
+        String name = (rawFileName == null || rawFileName.isEmpty()) ? "" : HexRom.sanitizeFileName(rawFileName);
+        if (name.isEmpty())
+            name = HexRom.safeFileFromUrl(url);
         if (name.isEmpty())
             name = Files.safe(https(url).getPath());
         cur.fileName = name;
@@ -1095,6 +1165,7 @@ final class BackgroundRunner {
             Files.checkDestinationName(app.getContentResolver(), tree, name);
         prog.phase("Downloaden");
         File resumeFile = DownloadQueue.partialFile(app, cur.entry.id);
+        cur.stagedLocally = false;
         boolean succeeded = false;
         try (Reply r = DirectDownloader.open(app, net, url, allowCloudCdn, prog, cur.cancelFlag,
                 total -> {
@@ -1108,6 +1179,7 @@ final class BackgroundRunner {
                         Files.checkSpace(app.getContentResolver(), tree, total);
                     }
                 }, sameVolAsCache, resumeFile, cur.preservePartial)) {
+            cur.stagedLocally = r.localFile != null;
             cur.openStream = r;
             long exactSize = r.size > 0 ? r.size : -1L;
             if (exactSize > 0)
@@ -1129,7 +1201,13 @@ final class BackgroundRunner {
             succeeded = true;
             return result;
         } finally {
+            boolean localOnly = isLocalOnly(cur);
             cur.openStream = null;
+            if (!succeeded && !localOnly && !cur.committing && !cur.stoppedByUser.get() && !cur.pausedByUser.get()
+                    && net.transport == Net.HTTPS && wifiOnlyEnabled(app) && !isWifiOrUnmetered(app)) {
+                cur.pausedByWifi.set(true);
+                cur.preservePartial.set(true);
+            }
             // Clean up staged partial ONLY after extraction/SAF save exits and NOT paused!
             if (succeeded || !cur.preservePartial.get())
                 DownloadQueue.deletePartialFile(app, cur.entry.id);
@@ -1196,7 +1274,9 @@ final class BackgroundRunner {
         cur.fileName = item.name;
         cur.totalBytes = item.size;
         prog.phase("Downloaden");
+        cur.stagedLocally = false;
         try (Reply r = box.open(ref, item)) {
+            cur.stagedLocally = r.localFile != null;
             cur.openStream = r;
             return saveStreamToSaf(app, sp, tree, cur, item, r, prog);
         } finally {
@@ -1356,19 +1436,22 @@ final class BackgroundRunner {
             public synchronized void transferred(long done, long total) throws Exception {
                 if (cur.stoppedByUser.get())
                     checkCancel(cur);
-                if (wifiOnlyEnabled(app) && !isWifiOrUnmetered(app) && !cur.committing
-                        && !cur.stoppedByUser.get() && !cur.pausedByUser.get() && !isLocalOnly(cur)
-                        && "Downloaden".equals(cur.phase)) {
-                    cur.pausedByWifi.set(true);
-                    cur.preservePartial.set(true);
-                    cur.cancelFlag.set(true);
-                    throw new InterruptedIOException("Wi-Fi verbroken");
+                long now = SystemClock.elapsedRealtime();
+                if (now - cur.lastWifiCheckMs >= 1000L) {
+                    cur.lastWifiCheckMs = now;
+                    if (wifiOnlyEnabled(app) && !isWifiOrUnmetered(app) && !cur.committing
+                            && !cur.stoppedByUser.get() && !cur.pausedByUser.get() && !isLocalOnly(cur)
+                            && "Downloaden".equals(cur.phase)) {
+                        cur.pausedByWifi.set(true);
+                        cur.preservePartial.set(true);
+                        cur.cancelFlag.set(true);
+                        throw new InterruptedIOException("Wi-Fi verbroken");
+                    }
                 }
                 if (done > cur.doneBytes)
                     cur.doneBytes = done;
                 if (total > 0)
                     cur.totalBytes = total;
-                long now = SystemClock.elapsedRealtime();
                 if (cur.speedStartMs == 0) {
                     cur.speedStartMs = now;
                     cur.speedStartBytes = cur.doneBytes;

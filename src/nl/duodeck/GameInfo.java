@@ -113,8 +113,17 @@ final class GameInfo {
     }
 
     BlueRoms.Details details() {
+        return Fotos.van(game());
+    }
+
+    private BlueRoms.Details ownDetails() {
         Game g = game();
         return g != null && g.blue != null ? g.blue.details : null;
+    }
+
+    private boolean isMetadataLoading() {
+        Game g = game();
+        return store.blueLoading || Fotos.komt(g);
     }
 
     void collectMediaAndCards() {
@@ -174,7 +183,8 @@ final class GameInfo {
     /** The photo when it is there; for the cover also the one the shop already has from its own source. */
     private Bitmap beeld(String u) {
         Bitmap b = Media.getUrl(u);
-        return b == null && game() != null && u.equals(game().picture) ? Media.get(game()) : b;
+        Game g = game();
+        return b == null && g != null && u.equals(Media.coverUrl(g)) ? Media.get(g) : b;
     }
 
     void onDetailsLoaded() {
@@ -212,7 +222,7 @@ final class GameInfo {
     private void show() {
         m.store = store;
         collectMediaAndCards();
-        if (Fotos.spelfotos(game()).isEmpty())
+        if (details() == null || Fotos.spelfotos(game()).isEmpty())
             store.loadBlueDetails();
 
         View soloView = buildSoloContainer();
@@ -329,7 +339,8 @@ final class GameInfo {
             return true;
         }
         if (k == KeyEvent.KEYCODE_BUTTON_A || k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) {
-            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && soloKaart >= 0)
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0
+                    && soloKaart >= 0 && soloKaart < quickCards.size())
                 quickCards.get(soloKaart).action.run();
             return true;
         }
@@ -396,7 +407,10 @@ final class GameInfo {
         return photoIndex;
     }
     private static boolean voorkant(Game g, Photo p) {
-        return g != null && g.picture != null && g.picture.equals(p.url);
+        if (g == null || p == null)
+            return false;
+        String cover = Media.coverUrl(g);
+        return (!cover.isEmpty() && cover.equals(p.url)) || "Spelhoes".equals(p.caption);
     }
 
     boolean handleTopTap(float ax, float ay) {
@@ -460,16 +474,24 @@ final class GameInfo {
     private boolean zelfde(Object[] van, Game g) {
         if (g == null)
             return van.length == 1;
-        return van.length > 1 && van[0] == g && van[1] == details() && van[2] == g.blue && van[3] == g.ref && van[4] == g.description
-                && van[5] == g.title && van[6] == g.file && (Long) van[7] == g.bytes && van[8] == Main.genreOf(g) && van[9] == g.author
-                && van[10] == g.region && van[11] == g.language && van[12] == g.source && van[13] == g.system;
+        return van.length > 1 && van[0] == g && van[1] == details() && van[2] == g.blue && van[3] == g.ref
+                && Objects.equals(van[4], g.description) && Objects.equals(van[5], g.title)
+                && Objects.equals(van[6], g.file) && (Long) van[7] == g.bytes
+                && Objects.equals(van[8], Main.genreOf(g)) && Objects.equals(van[9], g.author)
+                && Objects.equals(van[10], g.region) && Objects.equals(van[11], g.language)
+                && Objects.equals(van[12], g.source) && Objects.equals(van[13], g.system);
     }
     private String leesOmschrijving() {
         Game g = game();
-        if (g == null || g.description == null)
+        if (g == null)
             return "";
         BlueRoms.Details d = details();
-        Set<String> bekend = new HashSet<>();
+        if (d != null && d.overview != null && !d.overview.trim().isEmpty())
+            return d.overview.trim();
+        if (g.description == null || g.description.isEmpty())
+            return "";
+        Set<String> bekend = new HashSet<>(Arrays.asList(
+                "zip", "7z", "chd", "iso", "rom", "no-intro", "redump", "direct", "magnet"));
         String datum = datum();
         for (String s : new String[] {Main.genreOf(g), d == null ? "" : d.genre, d == null ? "" : d.developer, d == null ? "" : d.publisher,
                      g.author, g.region, g.language, g.source, Store.provider(g), g.system, shortCode(g.system), Systems.label(g.system),
@@ -538,6 +560,7 @@ final class GameInfo {
     private List<String[]> buildSpecRows(boolean boven) {
         Game g = game();
         BlueRoms.Details d = details();
+        BlueRoms.Details own = ownDetails();
         List<String[]> specs = new ArrayList<>();
         if (store.saved() && (boven || m.dual() || !m.isOwned(g)))
             specs.add(new String[] {"Status", "✓ Al in je ROM-map"});
@@ -558,15 +581,18 @@ final class GameInfo {
         }
         if (g != null && echt(g.language))
             specs.add(new String[] {"Talen", g.language});
-        if (d != null && echt(d.revision))
-            specs.add(new String[] {"Versie", d.revision});
+        String ver = own != null && echt(own.revision) ? own.revision : (g != null && echt(g.version) ? g.version : "");
+        if (echt(ver))
+            specs.add(new String[] {"Versie", ver});
+        if (d != null && echt(d.emulator))
+            specs.add(new String[] {"Emulator", d.emulator});
         String src = store.selected != null ? Store.provider(store.selected) : g != null ? g.source : "";
         if (echt(src))
             specs.add(new String[] {"Bron", src});
         // on a single screen the label under the box already tells whether it unpacks
         specs.add(new String[] {"ROM-map", Systems.path(m.prefs, store.base.system) + (!boven && !m.dual() ? "" : "  ·  "
                 + (Systems.keep(m.prefs, store.base.system) ? "archief bewaren" : "automatisch uitpakken"))});
-        if ((d == null || d.files.isEmpty()) && g != null && !g.file.isEmpty())
+        if ((own == null || own.files.isEmpty()) && g != null && !g.file.isEmpty())
             specs.add(new String[] {"Bestand", g.file});
         return specs;
     }
@@ -757,7 +783,7 @@ final class GameInfo {
                     r -= 66;
                 }
             }
-            text(c, photos.isEmpty() ? store.blueLoading ? "Foto's laden…" : "Geen foto's" : "Foto's", 0, cy, 17, r, Papier.inkt, display, false);
+            text(c, photos.isEmpty() ? isMetadataLoading() ? "Foto's laden…" : "Geen foto's" : "Foto's", 0, cy, 17, r, Papier.inkt, display, false);
         }
     }
     private static final String VOL = "Volledig scherm";
@@ -819,7 +845,7 @@ final class GameInfo {
         protected void onDraw(Canvas c) {
             float d = getResources().getDisplayMetrics().density, w = getWidth() / d, h = getHeight() / d;
             c.scale(d, d);
-            if (store.blueLoading) {
+            if (isMetadataLoading()) {
                 LoadingOverlay.drawLoop(c, new RectF(0, 0, w, h), LoadingOverlay.klok());
                 if (Motion.enabled())
                     Motion.straks(this, Dop.straks(LoadingOverlay.STAP));
@@ -873,7 +899,7 @@ final class GameInfo {
         duoPhotoScroll = null;
         Game g = game();
         BlueRoms.Details d = details();
-
+        BlueRoms.Details own = ownDetails();
         // 1. The photos
         duoGalleryCount = new FotoKop(ctx);
         LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, dp(ctx, 24));
@@ -907,15 +933,15 @@ final class GameInfo {
         LinearLayout lijst = new LinearLayout(ctx);
         lijst.setOrientation(LinearLayout.VERTICAL);
         lijst.setPadding(dp(ctx, 14), dp(ctx, 6), dp(ctx, 8), dp(ctx, 4));
-        if (d == null && store.blueLoading)
+        if (d == null && isMetadataLoading())
             lijst.addView(tekst(ctx, "Uitgebreide spelgegevens, screenshots en archiefinhoud worden opgehaald…", body, 16, Papier.inkt), -1, -2);
         else {
             List<String[]> feiten = buildSpecRows(true);
-            if (d != null && !d.files.isEmpty()) {
+            if (own != null && !own.files.isEmpty()) {
                 StringBuilder s = new StringBuilder();
-                for (int i = 0; i < Math.min(3, d.files.size()); i++)
-                    s.append(i > 0 ? "  ·  " : "").append(d.files.get(i));
-                feiten.add(new String[] {"Pakket (" + d.files.size() + ")", s.toString(), "breed"});
+                for (int i = 0; i < Math.min(3, own.files.size()); i++)
+                    s.append(i > 0 ? "  ·  " : "").append(own.files.get(i));
+                feiten.add(new String[] {"Pakket (" + own.files.size() + ")", s.toString(), "breed"});
             }
             vulFeiten(lijst, feiten, 15.5f, true);
         }
@@ -1580,6 +1606,7 @@ final class GameInfo {
         soloPhotoScroll = null;
         soloDual = m.dual();
         BlueRoms.Details d = details();
+        BlueRoms.Details own = ownDetails();
         android.util.DisplayMetrics dm = m.getResources().getDisplayMetrics();
         boolean laag = dm.heightPixels < dp(m, 430);
 
@@ -1615,7 +1642,7 @@ final class GameInfo {
         lijst.setOrientation(LinearLayout.VERTICAL);
         lijst.setPadding(dp(m, 15), dp(m, 18), dp(m, 10), dp(m, 13));
         vulFeiten(lijst, buildSpecRows(soloDual), 16, false);
-        if (d == null && store.blueLoading) {
+        if (d == null && isMetadataLoading()) {
             TextView t = tekst(m, "Uitgebreide spelgegevens, screenshots en archiefinhoud worden opgehaald…", body, 15, Papier.inkt);
             t.setPadding(0, dp(m, 8), 0, 0);
             lijst.addView(t, -1, -2);
@@ -1635,13 +1662,13 @@ final class GameInfo {
             t.setPadding(dp(m, 14), dp(m, 11), dp(m, 14), dp(m, 14));
             soloBody.addView(t, new LinearLayout.LayoutParams(-1, -2));
         }
-        if (d != null && !d.files.isEmpty()) {
-            sectie("Bestanden in pakket (" + d.files.size() + ")");
+        if (own != null && !own.files.isEmpty()) {
+            sectie("Bestanden in pakket (" + own.files.size() + ")");
             StringBuilder s = new StringBuilder();
-            for (int i = 0; i < Math.min(8, d.files.size()); i++)
-                s.append(i > 0 ? "\n" : "").append("• ").append(d.files.get(i));
-            if (d.files.size() > 8)
-                s.append("\n+ nog ").append(d.files.size() - 8);
+            for (int i = 0; i < Math.min(8, own.files.size()); i++)
+                s.append(i > 0 ? "\n" : "").append("• ").append(own.files.get(i));
+            if (own.files.size() > 8)
+                s.append("\n+ nog ").append(own.files.size() - 8);
             TextView t = tekst(m, s.toString(), bold, 15, Papier.inkt);
             t.setBackground(new Papier.Blad(Papier.kaart, Papier.rand, dp(m, 5), 1));
             t.setPadding(dp(m, 14), dp(m, 10), dp(m, 14), dp(m, 13));

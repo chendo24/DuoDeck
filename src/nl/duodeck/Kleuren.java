@@ -72,8 +72,14 @@ final class Kleuren {
     static Kleuren meet(Bitmap b, int reserve) {
         final int n = 28;
         Bitmap klein = Bitmap.createScaledBitmap(b, n, n, true);
-        if (klein.getConfig() == Bitmap.Config.HARDWARE)
-            klein = klein.copy(Bitmap.Config.ARGB_8888, false);
+        if (klein.getConfig() == Bitmap.Config.HARDWARE) {
+            Bitmap soft = klein.copy(Bitmap.Config.ARGB_8888, false);
+            if (klein != b)
+                klein.recycle();
+            if (soft == null)
+                return systeem2(reserve);
+            klein = soft;
+        }
         int[] v = new int[n * n];
         klein.getPixels(v, 0, n, 0, 0, n, n);
         // a copy of its own goes at once; a 28 x 28 source comes back as itself

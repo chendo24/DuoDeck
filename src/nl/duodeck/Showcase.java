@@ -86,9 +86,15 @@ final class Showcase {
         }
         // this is the only place for messages on two screens: for those few seconds it gets all the room
         boolean meldt = !m.notice.isEmpty() && (g != null || !laadt(m));
+        boolean mapFocus = !modal && m.dual() && m.topFocus == Main.TOP_MAP;
+        boolean mapFocusedDrawn = false;
         if (!hasRoot && !modal && !meldt) {
             float b = Papier.etiketBreed("folder", "ROM-map kiezen", h);
             Papier.etiket(c, "folder", "ROM-map kiezen", right - b, cy, h, Papier.GOUD, 0xff10142a, b);
+            if (mapFocus) {
+                Papier.kniplijn(c, new RectF(right - b - 3, cy - h / 2 - 3, right + 3, cy + h / 2 + 3), Papier.accent, 0);
+                mapFocusedDrawn = true;
+            }
             if (hits != null)
                 hits.map.set(right - b - 4, 0, right + 3, 46);
             right -= b + 7;
@@ -100,6 +106,10 @@ final class Showcase {
             String s = DownloadMethod.shortBadge(method) + " koppelen";
             float b = Papier.etiketBreed("link", s, h);
             Papier.etiket(c, "link", s, right - b, cy, h, PAARS, WHITE, b);
+            if (mapFocus && !mapFocusedDrawn) {
+                Papier.kniplijn(c, new RectF(right - b - 3, cy - h / 2 - 3, right + 3, cy + h / 2 + 3), Papier.accent, 0);
+                mapFocusedDrawn = true;
+            }
             if (hits != null)
                 hits.torbox.set(right - b - 4, 0, right + 3, 46);
             right -= b + 7;
@@ -108,6 +118,10 @@ final class Showcase {
             if (!free.isEmpty() && !(werkblad(m) && !m.storageWarning(m.currentGame).isEmpty())) {
                 float b = Papier.etiketBreed(null, free, h);
                 Papier.etiket(c, null, free, right - b, cy, h, Papier.kaart, Papier.inkt2, b);
+                if (mapFocus && !mapFocusedDrawn) {
+                    Papier.kniplijn(c, new RectF(right - b - 3, cy - h / 2 - 3, right + 3, cy + h / 2 + 3), Papier.accent, 0);
+                    mapFocusedDrawn = true;
+                }
                 if (hits != null && !modal)
                     hits.map.set(right - b - 4, 0, right + 3, 46);
                 right -= b + 7;
@@ -162,6 +176,8 @@ final class Showcase {
             // nothing runs any more, so no ruler either: Downloads tells why
             float b = Math.min(w, Papier.etiketBreed("info", "Download mislukt", h));
             Papier.etiket(c, "info", "Download mislukt", left + w - b, cy, h, Papier.MIS, 0xff10142a, b);
+            if (hits != null && m.dual() && m.topFocus == Main.TOP_STATUS)
+                Papier.kniplijn(c, new RectF(left + w - b - 3, cy - h / 2 - 3, left + w + 3, cy + h / 2 + 3), Papier.accent, 0);
             if (hits != null)
                 hits.download.set(left + w - b - 4, 0, left + w + 4, 46);
             return;
@@ -174,6 +190,8 @@ final class Showcase {
         // the ink already tells that it is downloading; only another step gets a word of its own
         String tekst = onbekend || w < 160 || "Downloaden".equals(phase) ? haalt(m) : phase + " " + haalt(m);
         vulling(c, m, tekst, left, cy, h, w, onbekend ? -1 : Math.max(2, pct) / 100f);
+        if (hits != null && m.dual() && m.topFocus == Main.TOP_STATUS)
+            Papier.kniplijn(c, new RectF(left - 3, cy - h / 2 - 3, left + w + 3, cy + h / 2 + 3), Papier.accent, 0);
         if (hits != null)
             hits.download.set(left - 4, 0, left + w + 4, 46);
     }
@@ -231,11 +249,15 @@ final class Showcase {
         if (heel > ruimte && !m.notice.isEmpty()) {
             // too long for one line: a note of a few lines beside the title
             float onder = Papier.briefje(c, kort, naastTitel, cy - h / 2, right - naastTitel, 14, 6);
+            if (hits != null && m.dual() && m.topFocus == Main.TOP_STATUS)
+                Papier.kniplijn(c, new RectF(naastTitel - 3, cy - h / 2 - 3, right + 3, onder + 3), Papier.accent, 0);
             if (hits != null)
                 hits.topStatus.set(naastTitel - 4, 0, right + 4, onder + 4);
             return;
         }
         Papier.etiket(c, "info", kort, left, cy, h, fout ? Papier.GOUD : Papier.kaart, fout ? 0xff10142a : Papier.inkt, w);
+        if (hits != null && m.dual() && m.topFocus == Main.TOP_STATUS)
+            Papier.kniplijn(c, new RectF(left - 3, cy - h / 2 - 3, right + 3, cy + h / 2 + 3), Papier.accent, 0);
         if (laadt) {
             Papier.balk(c, new RectF(left + 6, cy + h / 2 - 1, right - 6, cy + h / 2 + 4), -1, Papier.accent);
             View v = gastheer(m);
@@ -298,8 +320,10 @@ final class Showcase {
     }
     /** The score of a game for its stamp, or nothing. */
     private static String cijfer(Game g) {
-        BlueRoms.Details bd = g.blue == null ? null : g.blue.details;
-        return formatBadgeScore(bd != null && !bd.score.isEmpty() ? bd.score : g.blue != null ? g.blue.score : "");
+        BlueRoms.Details meta = Fotos.van(g);
+        String s = meta != null && !meta.score.isEmpty() ? meta.score
+                : g.blue != null && g.blue.score != null ? g.blue.score : "";
+        return formatBadgeScore(s);
     }
     /** Facts and photos below the title. */
     private static void onderTitel(Canvas c, Main m, Game g, float x, float y, float breedte, float h, boolean detail, View host, HitMap hits) {
@@ -404,17 +428,24 @@ final class Showcase {
     private static void hoek(Canvas c, Main m, Game g, RectF v, float x, float y, float h, float breedte, boolean breed, boolean detail,
             View host, HitMap hits) {
         float px = Papier.px(c);
-        // the heart sits in the corner of the page: state and button in one
-        Game base = host instanceof Summary ? ((Summary) host).hart() : g;
-        boolean hart = m.stars.contains(base.key());
-        RectF hoek = new RectF(v.right - px * 3 - 28, y - 2, v.right - px * 3, y + 24);
-        Papier.kaart(c, hoek, 7, hart ? Papier.accent : Papier.kaart, Papier.rand, 1);
-        Spelblad.beeld(c, hart ? "liked" : "heart", hoek.centerX(), hoek.centerY(), 16, hart ? Papier.opAccent : Papier.inkt, Papier.kaart);
-        if (detail)
-            hoek.left -= harttoets(c, m, hoek.left, hoek.centerY());
-        if (hits != null)
-            hits.fav.set(hoek.left - 14, v.top, v.right, hoek.bottom + 14);
-        float vrij = hoek.left - 6 - x;
+        float hoekLinks;
+        if (hits != null && hits.kaal) {
+            // GameInfo.Pagina renders its own Hart view in this corner: keep room for it without drawing a duplicate.
+            hoekLinks = v.right - px * 3 - 28 - (m.controls.pad ? 30 : 0);
+        } else {
+            // the heart sits in the corner of the page: state and button in one
+            Game base = host instanceof Summary ? ((Summary) host).hart() : g;
+            boolean hart = m.stars.contains(base.key());
+            RectF hoek = new RectF(v.right - px * 3 - 28, y - 2, v.right - px * 3, y + 24);
+            Papier.kaart(c, hoek, 7, hart ? Papier.accent : Papier.kaart, Papier.rand, 1);
+            Spelblad.beeld(c, hart ? "liked" : "heart", hoek.centerX(), hoek.centerY(), 16, hart ? Papier.opAccent : Papier.inkt, Papier.kaart);
+            if (detail)
+                hoek.left -= harttoets(c, m, hoek.left, hoek.centerY());
+            if (hits != null)
+                hits.fav.set(hoek.left - 14, v.top, v.right, hoek.bottom + 14);
+            hoekLinks = hoek.left;
+        }
+        float vrij = hoekLinks - 6 - x;
         if (breed)
             vrij = Math.min(vrij, breedte);
         String naam = console(g.system);
@@ -477,11 +508,13 @@ final class Showcase {
     }
     /** Short facts, each for its own slip of paper. */
     static List<String> feiten(Main m, Game g, boolean detail) {
-        BlueRoms.Details bd = g.blue == null ? null : g.blue.details;
-        String from = detail && m.store.selected != null ? Store.provider(m.store.selected) : Store.provider(g);
+        BlueRoms.Details meta = Fotos.van(g);
+        String from = detail && m.store != null && m.store.selected != null
+                ? Store.provider(m.store.selected) : Store.provider(g);
         List<String> feiten = new ArrayList<>();
         String size = Main.maat(g.bytes);
-        String date = bd != null && !bd.date.isEmpty() ? bd.date : g.blue != null ? g.blue.date : "";
+        String date = meta != null && !meta.date.isEmpty() ? meta.date
+                : g.blue != null && g.blue.date != null ? g.blue.date : "";
         String genre = Main.genreOf(g);
         String ext = !g.file.isEmpty() && g.file.contains(".") ? Systems.ext(g.file).toUpperCase(Locale.ROOT) : "";
         if (ext.length() > 4)
@@ -492,8 +525,11 @@ final class Showcase {
             feiten.add(date.substring(0, 4));
         if (!genre.isEmpty())
             feiten.add(genre);
-        else if (date.length() < 4 && !g.author.isEmpty() && !from.equalsIgnoreCase(g.author))
-            feiten.add(g.author);
+        else {
+            String dev = meta != null && !meta.developer.isEmpty() ? meta.developer : g.author;
+            if (date.length() < 4 && !dev.isEmpty() && !from.equalsIgnoreCase(dev))
+                feiten.add(dev);
+        }
         if (!g.region.equals("—") && !g.region.isEmpty())
             feiten.add(g.region);
         return feiten;
@@ -618,7 +654,7 @@ final class Showcase {
             if (Motion.enabled() && v != null)
                 Motion.straks(v, Dop.straks(Dop.STAP));
         } else
-            Dop.leef(c, v, leegSinds, m.sources.isEmpty() && !m.browser.here(), cx, voet, voet, cel, false);
+            Dop.leef(c, v, leegSinds, m.activeRomSourceCount() == 0 && !m.browser.here(), cx, voet, voet, cel, false);
     }
     private static void drawEmpty(Canvas c, Main m, float w, float h) {
         boolean favs = "★".equals(m.filter) && !m.browser.here(), systeem = Systems.entries.containsKey(m.filter);

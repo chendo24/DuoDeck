@@ -14,7 +14,7 @@ final class TouchShelf extends GridView {
     final Motion.ListGlide glide;
     List<Group> data = Collections.emptyList();
     List<Group> sourceRef;
-    int offset, columns, first, last, cellHeight;
+    int offset, columns, first, last, cellHeight, thumbVersie = -1;
     int pendingPos = -1, pendingTop;
     boolean scrolling, bound, hasPending, adjustingLayout;
     String firstKey = "";
@@ -33,6 +33,7 @@ final class TouchShelf extends GridView {
         setClipToPadding(false);
         setPadding(0, 0, 0, Math.round(18 * grid.v.getResources().getDisplayMetrics().density));
         setScrollBarStyle(SCROLLBARS_INSIDE_OVERLAY);
+        thumbVersie = Papier.versie;
         setVerticalScrollbarThumbDrawable(new Papier.Blad(Papier.strook, 0, 0, 0));
         glide = new Motion.ListGlide(this, () -> {
             snapshot();
@@ -320,6 +321,10 @@ final class TouchShelf extends GridView {
         glide.reveal(pos, Math.round(24 * host.getResources().getDisplayMetrics().density));
     }
     void redraw() {
+        if (thumbVersie != Papier.versie) {
+            thumbVersie = Papier.versie;
+            setVerticalScrollbarThumbDrawable(new Papier.Blad(Papier.strook, 0, 0, 0));
+        }
         for (int i = 0; i < getChildCount(); i++)
             getChildAt(i).invalidate();
     }

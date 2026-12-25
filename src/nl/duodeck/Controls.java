@@ -208,7 +208,9 @@ final class Controls implements InputManager.InputDeviceListener {
                 && (code >= KeyEvent.KEYCODE_DPAD_UP && code <= KeyEvent.KEYCODE_DPAD_CENTER
                         || KeyEvent.isGamepadButton(code) || code == KeyEvent.KEYCODE_ENTER)) {
             keys = true;
-            m.shelf().invalidate();
+            DeckView sh = m.shelf();
+            if (sh != null)
+                sh.invalidate();
         }
     }
 

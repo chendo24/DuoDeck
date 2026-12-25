@@ -63,6 +63,14 @@ public final class Checks extends Instrumentation {
                 finishPassed();
                 return;
             }
+            if ("yes".equals(opts.getString("romsources"))) {
+                RomSourcesChecks rs = new RomSourcesChecks(this);
+                rs.unit(c);
+                if ("yes".equals(opts.getString("romsourceslive")))
+                    rs.live();
+                finishPassed();
+                return;
+            }
             if (Build.MODEL.contains("SDK")) {
                 SharedPreferences sp = Transfer.prefs(c);
                 SharedPreferences.Editor ed = sp.edit()
@@ -71,6 +79,9 @@ public final class Checks extends Instrumentation {
                         .putBoolean("on." + ConsoleRoms.ID, true)
                         .putBoolean("on." + Retrostic.ID, true)
                         .putBoolean("on." + Ps2Chd.ID, true)
+                        .putBoolean("on." + RomsFun.ID, false)
+                        .putBoolean("on." + EdgeRoms.ID, false)
+                        .putBoolean("on." + InternetArchive.ID, false)
                         .putBoolean("askSource", false)
                         .putBoolean("hideOwned", false)
                         .putBoolean("wifiOnly", false)
@@ -117,6 +128,7 @@ public final class Checks extends Instrumentation {
             new WegChecks(this).unit(c);
             new MagnetChecks(this).contracts();
             new BlueRomsChecks(this).unit(c);
+            new RomSourcesChecks(this).unit(c);
             checkCatalog(c);
             checkBox();
             DavChecks.run(this);
@@ -137,7 +149,7 @@ public final class Checks extends Instrumentation {
             b.putString("stream",
                     log + "\nFAILED " + failure.getClass().getSimpleName() + " at "
                             + failure.getStackTrace()[0]
-                            + (failure instanceof AssertionError ? " " + failure.getMessage() : "")
+                            + (failure.getMessage() != null ? " " + failure.getMessage() : "")
                             + (failure.getCause() == null ? ""
                                                           : " cause " + failure.getCause().getClass().getSimpleName()
                                                                   + " " + failure.getCause().getMessage()
@@ -1325,18 +1337,21 @@ public final class Checks extends Instrumentation {
                                 && m.current.getListView().getItemAtPosition(2).toString().startsWith("Bronnen"),
                         "Start opens streamlined 6-row settings with Downloadmethode, TorBox and Bronnen");
                 press(m, 97);
-                // Regression #5: Dedicated Bronnen tab lists all 5 vetted ROM sources + Bron kiezen + Regio-voorkeur
+                // Regression #5: Dedicated Bronnen tab lists all 8 vetted ROM sources in role order + Bron kiezen + Regio-voorkeur
                 m.sourcesSettings();
-                ok("Bronnen".equals(m.currentTitle) && m.current.getListView().getCount() == 8
+                ok("Bronnen".equals(m.currentTitle) && m.current.getListView().getCount() == 11
                                 && m.current.getListView().getItemAtPosition(0).toString().contains("BlueRoms")
-                                && m.current.getListView().getItemAtPosition(1).toString().contains("HexRom")
-                                && m.current.getListView().getItemAtPosition(2).toString().contains("ConsoleROMs")
-                                && m.current.getListView().getItemAtPosition(3).toString().contains("Retrostic")
-                                && m.current.getListView().getItemAtPosition(4).toString().contains("PS2 CHD")
-                                && m.current.getListView().getItemAtPosition(5).toString().contains("Bron kiezen bij downloaden")
-                                && m.current.getListView().getItemAtPosition(6).toString().contains("Regio-voorkeur")
+                                && m.current.getListView().getItemAtPosition(1).toString().contains("ROMSFUN")
+                                && m.current.getListView().getItemAtPosition(2).toString().contains("HexRom")
+                                && m.current.getListView().getItemAtPosition(3).toString().contains("Edge Emulation")
+                                && m.current.getListView().getItemAtPosition(4).toString().contains("ConsoleROMs")
+                                && m.current.getListView().getItemAtPosition(5).toString().contains("Retrostic")
+                                && m.current.getListView().getItemAtPosition(6).toString().contains("PS2 CHD")
+                                && m.current.getListView().getItemAtPosition(7).toString().contains("Internet Archive")
+                                && m.current.getListView().getItemAtPosition(8).toString().contains("Bron kiezen bij downloaden")
+                                && m.current.getListView().getItemAtPosition(9).toString().contains("Regio-voorkeur")
                                 && !m.askSourceOnDownload(),
-                        "Bronnen tab lists all 5 ROM sources, opt-in Bron kiezen and Regio-voorkeur");
+                        "Bronnen tab lists all 8 ROM sources in role order, opt-in Bron kiezen and Regio-voorkeur");
                 press(m, 97);
                 // 0.8.0.1 UI regressions: Wi-Fi-only toggle, Opslag Backup row (no BIOS-sectie), Storage warning, Recent search chips, Verras me!
                 m.downloadMethodMenu();

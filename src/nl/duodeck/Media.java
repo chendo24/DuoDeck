@@ -16,7 +16,7 @@ import java.net.URI;
 import org.json.*;
 
 /**
- * Isolated, bounded bitmap cache. Only built-in feeds can populate picture.
+ * Isolated, bounded bitmap cache. Only vetted built-in feeds & free metadata CDNs can supply images.
  * No raw response, executable data, source URL or credentials on disk.
  */
 final class Media {
@@ -81,8 +81,8 @@ final class Media {
         }
     };
     static final Map<String, Long> loadedAt = new ConcurrentHashMap<>();
-    /** A second name for a picture in images, so that one picture takes up its room only once. */
-    private static final Map<String, String> ook = new ConcurrentHashMap<>();
+    /** Bounded alias map from game key -> url key, so one picture occupies RAM only once. */
+    private static final LruCache<String, String> ook = new LruCache<>(1200);
     static final Map<String, Long> requests = new ConcurrentHashMap<>();
     static final Map<String, List<Runnable>> pendingCallbacks = new ConcurrentHashMap<>();
     static final int FADE_MS = 220;
@@ -107,6 +107,72 @@ final class Media {
         long nu = SystemClock.uptimeMillis();
         loadedAt.values().removeIf(t -> nu - t >= FADE_MS);
     }
+    private static void pruneRequests() {
+        long now = System.currentTimeMillis();
+        requests.entrySet().removeIf(e -> e.getValue() != Long.MAX_VALUE && e.getValue() <= now);
+    }
+
+    private static boolean failedLibretro(String url) {
+        if (url == null || !url.startsWith("https://raw.githubusercontent.com/libretro-thumbnails/"))
+            return false;
+        String uk = urlKey(url);
+        if (images.get(uk) != null)
+            return false;
+        Long state = requests.get(uk);
+        return state != null && state != Long.MAX_VALUE && state > System.currentTimeMillis();
+    }
+
+    private static String bestDetailsCover(Game g) {
+        BlueRoms.Details d = Fotos.van(g);
+        if (d != null && !d.covers.isEmpty()) {
+            for (String c : d.covers)
+                if (Fotos.VOOR.equals(d.soort.getOrDefault(c, Fotos.VOOR)))
+                    return c;
+            return d.covers.get(0);
+        }
+        return "";
+    }
+
+    private static boolean preferDetailsOverLibretro(String url, String alt) {
+        if (url == null || !url.startsWith("https://raw.githubusercontent.com/libretro-thumbnails/")
+                || alt == null || alt.isEmpty() || alt.equals(url))
+            return false;
+        if (images.get(urlKey(url)) != null)
+            return false;
+        if (images.get(urlKey(alt)) != null)
+            return true;
+        return failedLibretro(url);
+    }
+
+    /** Returns the best validated cover URL for a game (direct picture, Libretro No-Intro thumbnail, or enriched front cover). */
+    static String coverUrl(Game g) {
+        if (g == null)
+            return "";
+        if (g.picture != null && !g.picture.isEmpty()) {
+            String alt = bestDetailsCover(g);
+            if (preferDetailsOverLibretro(g.picture, alt))
+                return alt;
+            return g.picture;
+        }
+        String libretro = "";
+        if (g.system != null && Guide.all.containsKey(g.system)) {
+            if (g.guide && g.edition != null && !g.edition.isEmpty())
+                libretro = Guide.all.get(g.system).thumbnail(g.edition);
+            else if (g.offer != null && (RomSources.EDGE.equals(g.offer.type) || RomSources.IA.equals(g.offer.type))) {
+                String ed = g.edition != null && !g.edition.isEmpty() ? g.edition
+                        : (g.file != null && !g.file.isEmpty() ? OwnedRoms.stripExt(g.file) : "");
+                if (!ed.isEmpty())
+                    libretro = Guide.all.get(g.system).thumbnail(ed);
+            }
+        }
+        if (!libretro.isEmpty()) {
+            String alt = bestDetailsCover(g);
+            if (preferDetailsOverLibretro(libretro, alt))
+                return alt;
+            return libretro;
+        }
+        return bestDetailsCover(g);
+    }
 
     static int alphaForKey(String k) {
         // asked for every picture on every frame, long after the last one has faded in
@@ -129,8 +195,9 @@ final class Media {
     static int alpha(Game g) {
         if (g == null || loadedAt.isEmpty())
             return 255;
-        if (g.picture != null && !g.picture.isEmpty()) {
-            String uk = urlKey(g.picture);
+        String url = coverUrl(g);
+        if (!url.isEmpty()) {
+            String uk = urlKey(url);
             if (images.get(uk) != null)
                 return alphaForKey(uk);
         }
@@ -148,14 +215,12 @@ final class Media {
         if (g == null || get(g) != null)
             return false;
         String k = key(g);
-        if (Long.valueOf(Long.MAX_VALUE).equals(requests.get(k + "_net"))
-                || Long.valueOf(Long.MAX_VALUE).equals(requests.get(k + "_local")))
+        if (Long.valueOf(Long.MAX_VALUE).equals(requests.get(k + "_local")))
             return true;
-        if (g.picture != null && !g.picture.isEmpty()) {
-            String uk = urlKey(g.picture);
-            if (Long.valueOf(Long.MAX_VALUE).equals(requests.get(uk + "_net"))
-                    || Long.valueOf(Long.MAX_VALUE).equals(requests.get(uk + "_url"))
-                    || Long.valueOf(Long.MAX_VALUE).equals(requests.get(uk + "_local")))
+        String url = coverUrl(g);
+        if (!url.isEmpty()) {
+            String uk = urlKey(url);
+            if (Long.valueOf(Long.MAX_VALUE).equals(requests.get(uk)))
                 return true;
         }
         return false;
@@ -164,12 +229,14 @@ final class Media {
     static boolean loadingUrl(String url) {
         if (url == null || url.isEmpty() || getUrl(url) != null)
             return false;
-        Long t = requests.get(urlKey(url) + "_url");
+        Long t = requests.get(urlKey(url));
         return t != null && t == Long.MAX_VALUE;
     }
+
     static URI validate(String link) throws Exception {
         URI u = https(link);
         if (BlueRoms.picture(link) || BlueRoms.screenshot(link)
+                || RomSources.picture(link) || LaunchBoxMeta.picture(link)
                 || HexRom.picture(link) || ConsoleRoms.picture(link)
                 || Retrostic.picture(link) || Ps2Chd.picture(link))
             return u;
@@ -182,6 +249,7 @@ final class Media {
                 "Onbekende beeldbron.");
         return u;
     }
+
     static String digest(byte[] data) {
         try {
             byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(data);
@@ -190,6 +258,7 @@ final class Media {
             throw new IllegalStateException(e);
         }
     }
+
     static String id(Game g) {
         if (g.mediaId == null) {
             String identity = g.blue != null ? "blue:" + g.blue.identity
@@ -197,26 +266,34 @@ final class Media {
                     : g.consoleroms != null ? "consoleroms:" + g.consoleroms.identity()
                     : g.retrostic != null ? "retrostic:" + g.retrostic.identity()
                     : g.ps2chd != null ? "ps2chd:" + g.ps2chd.identity()
+                    : g.offer != null ? "offer:" + g.offer.identity()
                     : g.ref == null ? g.link : g.ref.path() + g.ref.id;
             g.mediaId = digest(utf(new JSONArray(Arrays.asList(g.system, g.title, g.source, g.version,
                     g.file, g.crc32, g.md5, g.sha1, identity)).toString()));
         }
         return g.mediaId;
     }
+
     static String key(Game g) {
         return id(g) + "_0";
     }
+
     static Bitmap get(Game g) {
         if (g == null)
             return null;
-        // its cover may have changed since a picture was kept under its own name
-        Bitmap image = g.picture != null && !g.picture.isEmpty() ? images.get(urlKey(g.picture)) : null;
+        String url = coverUrl(g);
+        Bitmap image = !url.isEmpty() ? images.get(urlKey(url)) : null;
         return image != null ? image : beeld(key(g));
     }
+
     static Bitmap decode(Reply r) throws Exception {
         require(r.status == 200 && r.size <= 3 * MB && r.type.matches("image/(png|jpe?g|gif|webp)"),
                 "Ongeldige afbeelding.");
-        byte[] b = read(r.in, 3 * MB);
+        return decodeBytes(read(r.in, 3 * MB));
+    }
+
+    static Bitmap decodeBytes(byte[] b) throws Exception {
+        require(b != null && b.length > 0 && b.length <= 3 * MB, "Ongeldige afbeelding.");
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inJustDecodeBounds = true;
         BitmapFactory.decodeByteArray(b, 0, b.length, o);
@@ -231,6 +308,7 @@ final class Media {
         require(image != null, "Onleesbaar spelbeeld.");
         return image;
     }
+
     static File file(Context c, String key) {
         return new File(new File(c.getCacheDir(), "beelden"), key + ".png");
     }
@@ -262,13 +340,13 @@ final class Media {
         return b;
     }
     /** Keeps a picture that is already on the screen, and under its second name when it has one. */
-    private static void bewaar(Context c, String key, Bitmap b, String ook) {
+    private static void bewaar(Context c, String key, Bitmap b, String ookKey) {
         inpakker.execute(() -> {
             try {
                 if (b != null)
                     store(c, key, b);
-                if (ook != null)
-                    storeAlias(c, key, ook);
+                if (ookKey != null)
+                    storeAlias(c, key, ookKey);
             } catch (Exception ignored) {
             }
         });
@@ -335,9 +413,13 @@ final class Media {
         }
     }
     private static void teken(Main m) {
-        if (Main.live != m)
+        if (wacht == m)
+            wacht = null;
+        if (Main.live != m) {
+            alles = false;
+            nieuw.clear();
             return;
-        wacht = null;
+        }
         boolean vol = alles;
         // on two screens the upper page shows one cover, so another game's cover can leave it alone
         DeckView stil = vol || !m.dual() || boven(m) ? null : m.topDeck();
@@ -390,33 +472,23 @@ final class Media {
             daar.add(m.store.selected);
             daar.add(m.store.edition);
         }
-        for (Game g : nieuw)
+        for (Game g : nieuw) {
+            String gp = coverUrl(g);
             for (Game d : daar)
-                if (d != null && (id(d).equals(id(g)) || !g.picture.isEmpty() && g.picture.equals(d.picture)))
+                if (d != null && (id(d).equals(id(g)) || (!gp.isEmpty() && gp.equals(coverUrl(d)))))
                     return true;
+        }
         return false;
     }
     /** Only the rows that draw a picture are drawn again; building all rows anew is kept for when something else changed. */
     private static void rijen(Main m, ListView lijst, boolean vol) {
-        if (vol || mist(m, lijst)) {
+        if (vol) {
             lijst.invalidateViews();
             return;
         }
         for (int i = 0; i < lijst.getChildCount(); i++)
             if (lijst.getChildAt(i) instanceof BiebRij)
                 lijst.getChildAt(i).invalidate();
-    }
-    /** A library row asks for its missing cover while it is built, so then it has to be built again. */
-    private static boolean mist(Main m, ListView lijst) {
-        if (m.libraryMgr == null || !m.libraryMgr.visible())
-            return false;
-        for (int i = 0; i < lijst.getChildCount(); i++) {
-            Library.Item it = m.libraryMgr.selectedItem(lijst.getFirstVisiblePosition() + i);
-            Game g = it == null ? null : it.resolved;
-            if (g != null && !g.picture.isEmpty() && get(g) == null)
-                return true;
-        }
-        return false;
     }
     /** The page above a single screen list shows the chosen cover; rebuilding the rows used to take it along. */
     private static void podium(View v) {
@@ -438,6 +510,8 @@ final class Media {
         // a page that is open keeps its desk and its pictures, so that it is still there when the player returns
         boolean dicht = m == null || m.current == null || !m.current.isShowing();
         vergeet();
+        pruneRequests();
+        InternetArchive.trimCache();
         ConsoleIcons.ruimOp();
         if (dicht)
             Schrift.ruimOp();
@@ -449,13 +523,22 @@ final class Media {
         images.trimToSize(24 * MB);
         return true;
     }
+
     static Bitmap fetchImage(URI initial) throws Exception {
+        String host = initial.getHost() == null ? "" : initial.getHost().toLowerCase(Locale.ROOT);
+        if (host.equals("romsfun.com") || host.equals("www.romsfun.com")) {
+            Web web = new Web(null, Web.BROWSER_UA, h -> h.equals("romsfun.com") || h.equals("www.romsfun.com"));
+            Web.BinaryResponse br = web.getBytes(initial.toString(), 3 * MB);
+            require(br.status == 200, "Afbeelding niet beschikbaar (HTTP " + br.status + ").");
+            return decodeBytes(br.data);
+        }
         try (Reply r = Net.HTTPS.send(initial, null, null, null)) {
             if (r.status == 200)
                 return decode(r);
             throw new Problem("Afbeelding niet beschikbaar (HTTP " + r.status + ").");
         }
     }
+
     static synchronized void storeAlias(Context c, String srcKey, String dstKey) throws IOException {
         File zie = verwijzing(c, dstKey);
         if (srcKey.equals(dstKey) || zie.isFile() || file(c, dstKey).isFile() || !file(c, srcKey).isFile())
@@ -464,25 +547,58 @@ final class Media {
             out.write(utf(srcKey));
         }
     }
+
     static void load(Main m, Game g) {
-        if (g == null)
+        if (m == null || g == null)
             return;
-        String k = key(g);
         if (get(g) != null)
             return;
-        String url = g.guide && Guide.all.containsKey(g.system) ? Guide.all.get(g.system).thumbnail(g.edition)
-                                                                : g.picture;
+        String k = key(g);
+        String url = coverUrl(g);
         boolean remote = !g.offline && !url.isEmpty();
-        boolean useUrlKey = !g.picture.isEmpty() && !g.guide && !g.offline;
+        URI checked = null;
+        if (remote) {
+            try {
+                checked = validate(url);
+            } catch (Exception invalid) {
+                remote = false;
+                url = "";
+            }
+        }
+        boolean useUrlKey = !url.isEmpty() && !g.offline;
         String cacheKey = useUrlKey ? urlKey(url) : k;
-        String task = cacheKey + (remote ? "_net" : "_local");
+        String task = useUrlKey ? cacheKey : (k + "_local");
         long state = requests.getOrDefault(task, 0L);
-        if (state > System.currentTimeMillis()) {
-            if (state == Long.MAX_VALUE)
-                naarVoren(task);
+        if (state == Long.MAX_VALUE) {
+            naarVoren(task);
+            if (useUrlKey) {
+                pendingCallbacks.compute(task, (tk, list) -> {
+                    if (list == null) list = new ArrayList<>();
+                    if (list.size() < 16)
+                        list.add(() -> {
+                            Main t = Main.live != null ? Main.live : m;
+                            if (t != null) {
+                                Bitmap b = images.get(cacheKey);
+                                if (b != null && !cacheKey.equals(k)) {
+                                    ook.put(k, cacheKey);
+                                    Kleuren.meetVast(g, b);
+                                }
+                                redraw(t, g);
+                            }
+                        });
+                    return list;
+                });
+                if (requests.getOrDefault(task, 0L) != Long.MAX_VALUE)
+                    firePending(m, task);
+            }
             return;
         }
+        if (state > System.currentTimeMillis())
+            return;
         requests.put(task, Long.MAX_VALUE);
+        final String finalUrl = url;
+        final URI finalChecked = checked;
+        final boolean isRemote = remote;
         try {
             pool.execute(new Taak(task, () -> {
                 Main target = Main.live != null ? Main.live : m;
@@ -490,23 +606,21 @@ final class Media {
                     Bitmap b = lees(m, cacheKey);
                     if (b == null && !cacheKey.equals(k))
                         b = lees(m, k);
-                    if (b == null && !url.isEmpty() && !cacheKey.equals(urlKey(url)))
-                        b = lees(m, urlKey(url));
-                    boolean vers = b == null && remote;
+                    if (b == null && !finalUrl.isEmpty() && !cacheKey.equals(urlKey(finalUrl)))
+                        b = lees(m, urlKey(finalUrl));
+                    boolean vers = b == null && isRemote && finalChecked != null;
                     if (vers)
-                        b = fetchImage(validate(url));
+                        b = fetchImage(finalChecked);
                     if (b != null) {
                         b.prepareToDraw();
-                        // here, so that the first frame with this cover does not have to
                         Kleuren.meetVast(g, b);
                         recordLoaded(cacheKey, b);
                         String tweede = cacheKey.equals(k) ? null : k;
-                        if (tweede != null) {
+                        if (tweede != null)
                             ook.put(k, cacheKey);
-                            loadedAt.put(k, SystemClock.uptimeMillis());
-                        }
                         requests.remove(task);
                         target.ui.post(() -> redraw(target, g));
+                        firePending(target, task);
                         if (vers || tweede != null)
                             bewaar(m, cacheKey, vers ? b : null, tweede);
                         return;
@@ -514,7 +628,7 @@ final class Media {
                 } catch (Throwable ignored) {
                 }
                 requests.put(task, System.currentTimeMillis() + 90000);
-                // the home made cover takes its place
+                firePending(target, task);
                 target.ui.post(() -> {
                     if (Main.live != target)
                         return;
@@ -522,11 +636,16 @@ final class Media {
                     if (target.primary.mobile() && target.primary.solo.phone != null)
                         target.primary.solo.phone.redraw();
                 });
-            }, () -> requests.remove(task)));
+            }, () -> {
+                requests.remove(task);
+                firePending(m, task);
+            }));
         } catch (RejectedExecutionException closed) {
             requests.remove(task);
+            firePending(m, task);
         }
     }
+
     /**
      * One picture on one view. When it is neither here nor on its way it is asked for again: the queue may have
      * been full, the network away, or other pictures pushed it out. After a while it gives up.
@@ -543,11 +662,19 @@ final class Media {
                 om = nu + 1100L * ++keer;
                 if (loadUrl(m, url, v::postInvalidateOnAnimation))
                     return;
-                om = Math.max(om, nu + requests.getOrDefault(urlKey(url) + "_url", 0L) - System.currentTimeMillis());
+                Long backoff = requests.get(urlKey(url));
+                if (backoff == null) {
+                    // Permanently invalid URL: stop retrying immediately
+                    keer = 8;
+                    return;
+                }
+                long waitMs = Math.max(0L, Math.min(15000L, backoff - System.currentTimeMillis()));
+                om = Math.max(om, nu + waitMs);
             }
-            Motion.straks(v, om - nu + 20);
+            Motion.straks(v, Math.min(15000L, Math.max(60L, om - nu + 20)));
         }
     }
+
     private static final LruCache<String, String> sleutels = new LruCache<>(1000);
     /** Every picture asks for its key several times per frame. */
     static String urlKey(String url) {
@@ -556,9 +683,11 @@ final class Media {
             sleutels.put(url, k = "url_" + digest(utf(url)));
         return k;
     }
+
     static Bitmap getUrl(String url) {
         return url == null || url.isEmpty() ? null : images.get(urlKey(url));
     }
+
     private static void firePending(Main m, String task) {
         List<Runnable> list = pendingCallbacks.remove(task);
         if (list == null || list.isEmpty())
@@ -577,6 +706,7 @@ final class Media {
             }
         });
     }
+
     /**
      * Loads a validated image URL asynchronously. Returns true when cached or queued/in-flight,
      * and false when the URL is invalid or currently in error backoff (never triggers a draw spin loop).
@@ -585,7 +715,7 @@ final class Media {
         if (m == null || url == null || url.isEmpty())
             return false;
         String k = urlKey(url);
-        String task = k + "_url";
+        String task = k;
         // a picture that failed is asked for on every frame: look at the waiting time before the address
         if (images.get(k) == null) {
             long wacht = requests.getOrDefault(task, 0L);

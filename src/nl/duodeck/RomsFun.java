@@ -1,0 +1,494 @@
+package nl.duodeck;
+
+import java.io.InterruptedIOException;
+import java.net.URI;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.*;
+import org.json.*;
+
+/**
+ * ROMSFUN public WordPress REST catalogue (with embedded cover media, genres & publisher in 1 call)
+ * and cancelable, RegionPref-aware two-step public ticket download flow.
+ */
+final class RomsFun {
+    static final String TYPE = RomSources.ROMSFUN;
+    static final String ID = TYPE + ":";
+    static final String BASE = "https://romsfun.com";
+    private static final int MAX_VARIANTS_TO_TRY = 4;
+    private static final Pattern KEY_PATTERN = Pattern.compile("[a-z0-9-]+-[0-9]{1,12}");
+    private static final Pattern INFERIOR = Pattern.compile(
+            "(?i)\\b(demo|beta|proto|prototype|sample|kiosk|unl|unlicensed|aftermarket|pirate|hack|homebrew|translation)\\b");
+
+    static final Map<String, String> SLUGS = new LinkedHashMap<>();
+    static final Map<String, String> BY_ID = new LinkedHashMap<>();
+    static final Map<String, String> BY_SLUG = new LinkedHashMap<>();
+    static final Map<String, String> ID_BY_CODE = new LinkedHashMap<>();
+
+    private static void map(String code, String slug, String id) {
+        SLUGS.put(code, slug);
+        BY_ID.put(id, code);
+        BY_SLUG.put(slug, code);
+        ID_BY_CODE.put(code, id);
+    }
+
+    static {
+        map("3DO", "3do", "9174");
+        map("A2600", "atari-2600", "16629");
+        map("A7800", "atari-7800", "28299");
+        map("Jaguar", "atari-jaguar", "20428");
+        map("Amiga", "amiga", "15341");
+        map("FDS", "fds", "35067");
+        map("FMTowns", "fujitsu-fm-towns-marty", "16124");
+        map("GB", "game-boy", "95");
+        map("GBC", "game-boy-color", "11");
+        map("GC", "gamecube", "13");
+        map("GP32", "gamepark-gp32", "19255");
+        map("GBA", "game-boy-advance", "4");
+        map("J2ME", "j2me", "19132");
+        map("MAME", "mame", "14211");
+        map("MSX", "microsoft-msx", "15524");
+        map("MSX2", "microsoft-msx2", "13048");
+        map("DOS", "ms-dos", "19282");
+        map("MUGEN", "mugen", "20570");
+        map("PC98", "nec-pc-9801", "18747");
+        map("PCFX", "nec-pc-fx", "18060");
+        map("PCECD", "turbografx-cd", "12977");
+        map("PCE", "turbografx", "12922");
+        map("NeoGeo", "neo-geo", "9922");
+        map("AES", "neo-geo-aes", "18040");
+        map("NeoCD", "neo-geo-cd", "17973");
+        map("NGPC", "snk-neo-geo-pocket-color", "18735");
+        map("NES", "nes", "12");
+        map("3DS", "nintendo-3ds", "91");
+        map("N64", "nintendo-64", "9");
+        map("DS", "nintendo-ds", "3");
+        map("PokeMini", "nintendo-pokemon-mini", "19197");
+        map("Satellaview", "nintendo-satellaview", "21585");
+        map("Switch", "switch", "106");
+        map("VB", "nintendo-virtual-boy", "16610");
+        map("Wii", "nintendo-wii", "10");
+        map("NGage", "nokia-n-gage", "16035");
+        map("OpenBOR", "openbor", "19630");
+        map("OUYA", "ouya", "12883");
+        map("CDi", "philips-cd-i", "9362");
+        map("PS1", "playstation", "7");
+        map("Vita", "ps-vita", "89");
+        map("PS2", "playstation-2", "8");
+        map("PS3", "ps3", "15");
+        map("PS4", "playstation-4", "87");
+        map("PSP", "playstation-portable", "5");
+        map("ScummVM", "scummvm", "17977");
+        map("32X", "32x", "9692");
+        map("MegaCD", "sega-cd", "9814");
+        map("DC", "dreamcast", "2390");
+        map("GG", "sega-game-gear", "9476");
+        map("MD", "sega-genesis", "14");
+        map("Lindbergh", "lindbergh", "21512");
+        map("SMS", "sega-master-system", "9806");
+        map("Naomi", "sega-naomi", "18266");
+        map("Pico", "sega-pico", "26927");
+        map("RingEdge", "sega-ringedge", "20401");
+        map("RingEdge2", "sega-ringedge-2", "21513");
+        map("Saturn", "sega-saturn", "92");
+        map("SG1000", "sega-sg-1000", "18711");
+        map("X1", "sharp-x1", "18710");
+        map("X68000", "sharp-x68000", "18709");
+        map("SNES", "super-nintendo", "6");
+        map("TeknoParrot", "teknoparrot", "19192");
+        map("WiiU", "wii-u", "86");
+        map("Win", "windows", "9989");
+        map("Win3", "windows-3x", "27583");
+        map("WS", "wonderswan", "19606");
+        map("WSC", "wonderswan-color", "13034");
+        map("Xbox", "xbox", "90");
+        map("Xbox360", "xbox-360", "94");
+        map("XboxOne", "xbox-one", "88");
+    }
+
+    private static final Map<String, String> BY_SLUG_ID = new LinkedHashMap<>();
+    static {
+        for (Map.Entry<String, String> e : SLUGS.entrySet())
+            BY_SLUG_ID.put(e.getValue(), ID_BY_CODE.get(e.getKey()));
+    }
+
+    static boolean supported(String system) {
+        return system != null && SLUGS.containsKey(system) && Systems.hasFolder(system);
+    }
+
+    static int supportedCount() {
+        int n = 0;
+        for (String code : SLUGS.keySet())
+            if (Systems.hasFolder(code))
+                n++;
+        return n;
+    }
+
+    private static boolean isRomsFunHost(String host) {
+        return "romsfun.com".equals(host) || "www.romsfun.com".equals(host);
+    }
+
+    private static String niceSlug(String raw) {
+        if (raw == null || raw.isEmpty())
+            return "";
+        String[] parts = raw.split("[-_]+");
+        StringBuilder sb = new StringBuilder();
+        for (String p : parts) {
+            if (p.isEmpty())
+                continue;
+            if (sb.length() > 0)
+                sb.append(' ');
+            if (p.equalsIgnoreCase("rpg") || p.equalsIgnoreCase("fps") || p.equalsIgnoreCase("mmo"))
+                sb.append(p.toUpperCase(Locale.ROOT));
+            else
+                sb.append(Character.toUpperCase(p.charAt(0))).append(p.substring(1));
+        }
+        return sb.toString();
+    }
+
+    private static String extractGenres(JSONObject p) {
+        JSONArray cls = p.optJSONArray("class_list");
+        if (cls == null)
+            return "";
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < cls.length() && out.size() < 3; i++) {
+            String c = cls.optString(i, "");
+            if (c.startsWith("genre-") && c.length() > 6) {
+                String g = niceSlug(c.substring(6));
+                if (!g.isEmpty() && !out.contains(g))
+                    out.add(g);
+            }
+        }
+        return String.join(", ", out);
+    }
+
+    private static String extractPublisher(JSONObject p) {
+        JSONArray cls = p.optJSONArray("class_list");
+        if (cls == null)
+            return "";
+        for (int i = 0; i < cls.length(); i++) {
+            String c = cls.optString(i, "");
+            if (c.startsWith("pub-") && c.length() > 4)
+                return niceSlug(c.substring(4));
+            if (c.startsWith("publisher-") && c.length() > 10)
+                return niceSlug(c.substring(10));
+        }
+        return "";
+    }
+
+    private static String embeddedCover(JSONObject p) {
+        JSONObject emb = p.optJSONObject("_embedded");
+        if (emb == null)
+            return "";
+        JSONArray media = emb.optJSONArray("wp:featuredmedia");
+        if (media == null || media.length() == 0)
+            return "";
+        JSONObject first = media.optJSONObject(0);
+        return first == null ? "" : first.optString("source_url", "");
+    }
+
+    static List<RomSources.Offer> search(Net net, String q, String scope) throws Exception {
+        return search(net, q, scope, 1);
+    }
+
+    static List<RomSources.Offer> search(Net net, String q, String scope, int page) throws Exception {
+        String code = scope == null || scope.isEmpty() ? null : Systems.canonical(scope);
+        if (scope != null && !scope.isEmpty() && (code == null || !supported(code)))
+            return Collections.emptyList();
+        String slug = code == null ? null : SLUGS.get(code);
+        String term = q == null ? "" : q.trim();
+        Web web = new Web(net, Web.BROWSER_UA, RomsFun::isRomsFunHost);
+        StringBuilder url = new StringBuilder(BASE)
+                .append("/wp-json/wp/v2/rom?per_page=40&_embed=wp:featuredmedia")
+                .append("&_fields=id,slug,link,title,featured_media,console,class_list,_links,_embedded");
+        if (slug != null)
+            url.append("&console=").append(RomSources.enc(BY_SLUG_ID.get(slug)));
+        if (page > 1)
+            url.append("&page=").append(page);
+        if (term.isEmpty())
+            url.append("&orderby=date&order=desc");
+        else
+            url.append("&search=").append(RomSources.enc(term));
+
+        Web.Response r = web.get(url.toString());
+        if (page > 1 && r.status == 400 && r.body.contains("rest_post_invalid_page_number"))
+            return Collections.emptyList();
+        Net.require(r.status == 200, "ROMSFUN is niet bereikbaar (HTTP " + r.status + ").");
+        JSONArray posts;
+        try {
+            posts = new JSONArray(r.body);
+        } catch (JSONException e) {
+            throw new Net.Problem("ROMSFUN gaf onverwachte catalogusdata terug.");
+        }
+        List<JSONObject> kept = new ArrayList<>();
+        List<String> missingMediaIds = new ArrayList<>();
+        for (int i = 0; i < posts.length(); i++) {
+            JSONObject p = posts.optJSONObject(i);
+            if (p == null)
+                continue;
+            String system = systemOf(p);
+            if (system == null || !Systems.hasFolder(system))
+                continue;
+            if (code != null && !system.equals(code))
+                continue;
+            kept.add(p);
+            if (embeddedCover(p).isEmpty()) {
+                long media = p.optLong("featured_media", 0);
+                if (media > 0)
+                    missingMediaIds.add(String.valueOf(media));
+            }
+        }
+        Map<String, String> covers = new LinkedHashMap<>();
+        if (!missingMediaIds.isEmpty()) {
+            try {
+                String murl = BASE + "/wp-json/wp/v2/media?include=" + String.join(",", missingMediaIds)
+                        + "&per_page=100&_fields=id,source_url";
+                Web.Response mr = web.get(murl);
+                if (mr.status == 200) {
+                    JSONArray media = new JSONArray(mr.body);
+                    for (int i = 0; i < media.length(); i++) {
+                        JSONObject m = media.optJSONObject(i);
+                        if (m != null)
+                            covers.put(m.optString("id"), m.optString("source_url"));
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        List<RomSources.Offer> out = new ArrayList<>();
+        for (JSONObject p : kept) {
+            long id = p.optLong("id", 0);
+            String slugValue = p.optString("slug");
+            if (id <= 0 || slugValue.isEmpty())
+                continue;
+            String rawTitle = RomSources.html(p.optJSONObject("title") == null ? ""
+                    : p.optJSONObject("title").optString("rendered"));
+            rawTitle = rawTitle.replaceAll("\\s+", " ").trim();
+            if (rawTitle.isEmpty())
+                continue;
+            String system = systemOf(p);
+            String cover = embeddedCover(p);
+            if (cover.isEmpty())
+                cover = covers.getOrDefault(String.valueOf(p.optLong("featured_media", 0)), "");
+            cover = HexRom.encodePathSpaces(cover);
+            if (!RomSources.picture(cover))
+                cover = "";
+            String genre = extractGenres(p);
+            String publisher = extractPublisher(p);
+            String region = Guide.parseRegion(rawTitle);
+            String lang = Guide.parseLanguage(rawTitle);
+            String key = slugValue + "-" + id;
+            String desc = (genre.isEmpty() ? "" : genre + " · ") + Systems.label(system);
+            out.add(new RomSources.Offer(RomSources.ROMSFUN, rawTitle, system, key, "", 0, "", cover,
+                    region, genre, desc, "", "", "", "", lang, "", publisher));
+        }
+        return out;
+    }
+
+    private static String systemOf(JSONObject p) {
+        JSONArray consoles = p.optJSONArray("console");
+        if (consoles != null)
+            for (int i = 0; i < consoles.length(); i++) {
+                String code = BY_ID.get(String.valueOf(consoles.opt(i)));
+                if (code != null && Systems.hasFolder(code))
+                    return code;
+            }
+        String link = p.optString("link");
+        Matcher m = Pattern.compile("romsfun\\.com/roms/([^/]+)/").matcher(link);
+        if (m.find()) {
+            String code = BY_SLUG.get(m.group(1));
+            if (code != null && Systems.hasFolder(code))
+                return code;
+        }
+        return null;
+    }
+
+    private static final class Variant {
+        final String url, label;
+        final int score, order;
+
+        Variant(String url, String label, int score, int order) {
+            this.url = url;
+            this.label = label;
+            this.score = score;
+            this.order = order;
+        }
+    }
+
+    private static String attr(String html, String name) {
+        Matcher m = Pattern.compile("(?i)\\b" + Pattern.quote(name) + "\\s*=\\s*\"([^\"]*)\"").matcher(html);
+        return m.find() ? RomSources.html(m.group(1)) : "";
+    }
+
+    private static List<Variant> variants(String html, String key, int regionPref) {
+        List<Variant> out = new ArrayList<>();
+        Matcher m = Pattern.compile("href=\"https://romsfun\\.com/download/([^/\"]+)/([0-9]+)\"[^>]*>(.*?)</a>",
+                Pattern.CASE_INSENSITIVE | Pattern.DOTALL).matcher(html);
+        Set<String> seen = new HashSet<>();
+        while (m.find()) {
+            if (!m.group(1).equals(key) || !seen.add(m.group(2)))
+                continue;
+            String label = RomSources.stripTags(m.group(3));
+            boolean inferior = INFERIOR.matcher(label).find();
+            int regRank = RegionPref.rankFileName(label, regionPref);
+            int score = (inferior ? 100 : 0) + regRank * 10;
+            out.add(new Variant(BASE + "/download/" + m.group(1) + "/" + m.group(2), label, score, out.size()));
+        }
+        out.sort(Comparator.comparingInt((Variant v) -> v.score).thenComparingInt(v -> v.order));
+        return out;
+    }
+
+    private static void sleepCancelable(int seconds, AtomicBoolean cancelFlag, Files.Progress progress)
+            throws Exception {
+        if (seconds <= 0)
+            return;
+        long end = System.currentTimeMillis() + seconds * 1000L;
+        int lastShown = -1;
+        while (true) {
+            if (Thread.currentThread().isInterrupted() || (cancelFlag != null && cancelFlag.get()))
+                throw new InterruptedIOException();
+            if (progress != null)
+                progress.check();
+            long remMs = end - System.currentTimeMillis();
+            if (remMs <= 0)
+                return;
+            int remSec = (int) ((remMs + 999L) / 1000L);
+            if (progress != null && remSec != lastShown) {
+                lastShown = remSec;
+                progress.phase("ROMSFUN aftellen (" + remSec + " s)…");
+            }
+            try {
+                Thread.sleep(Math.min(200L, remMs));
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                throw new InterruptedIOException();
+            }
+        }
+    }
+
+    static String resolveDownload(Net net, Catalog.Game game) throws Exception {
+        return resolveDownload(net, game, RegionPref.AUTO, null, null);
+    }
+
+    static String resolveDownload(Net net, Catalog.Game game, int regionPref,
+            AtomicBoolean cancelFlag, Files.Progress progress) throws Exception {
+        RomSources.Offer offer = game == null ? null : game.offer;
+        if (offer == null || !RomSources.ROMSFUN.equals(offer.type))
+            throw new Net.Problem("Geen ROMSFUN-downloadinformatie.");
+        Net.require(offer.key != null && KEY_PATTERN.matcher(offer.key).matches(),
+                "Ongeldig ROMSFUN-speladres.");
+
+        Web web = new Web(net, Web.BROWSER_UA, RomsFun::isRomsFunHost, cancelFlag);
+        String main = BASE + "/download/" + offer.key;
+        Web.Response page = web.get(main);
+        Net.require(page.status == 200, "ROMSFUN-downloadpagina niet bereikbaar (HTTP " + page.status + ").");
+        List<Variant> variants = variants(page.body, offer.key, regionPref);
+        if (variants.isEmpty())
+            throw new Net.Problem("Geen downloadvariant gevonden op ROMSFUN.");
+
+        int tried = 0, inspected = 0;
+        for (Variant v : variants) {
+            if (tried >= MAX_VARIANTS_TO_TRY || ++inspected > 12)
+                break;
+            if (Thread.currentThread().isInterrupted() || (cancelFlag != null && cancelFlag.get()))
+                throw new InterruptedIOException();
+            if (progress != null)
+                progress.check();
+            Web.Response variant = web.get(v.url, main);
+            if (variant.status == 403 || variant.status == 429 || variant.status >= 500)
+                throw new Net.Problem("ROMSFUN tijdelijk niet beschikbaar (HTTP " + variant.status + ").");
+            if (variant.status != 200)
+                continue;
+            String key = attr(variant.body, "data-rf-key");
+            if (key.isEmpty())
+                continue; // members-only variant; try the next public release
+            tried++;
+
+            // Strictly validate AJAX endpoint from untrusted HTML (SSRF defense!)
+            String rawAjax = attr(variant.body, "data-ajax-url");
+            String ajax = BASE + "/wp-admin/admin-ajax.php";
+            if (!rawAjax.isEmpty()) {
+                URI au = Net.https(rawAjax);
+                String ah = au.getHost() == null ? "" : au.getHost().toLowerCase(Locale.ROOT);
+                Net.require(isRomsFunHost(ah) && au.getPath() != null && au.getPath().startsWith("/wp-admin/"),
+                        "ROMSFUN-downloadadres geblokkeerd.");
+                ajax = au.toString();
+            }
+
+            int countdown = 7;
+            try {
+                String cd = attr(variant.body, "data-countdown");
+                if (!cd.isEmpty())
+                    countdown = Integer.parseInt(cd);
+            } catch (Exception ignored) {
+            }
+
+            Web.Response ticketReply = web.post(ajax, "action=k_get_download", v.url);
+            if (ticketReply.status == 403 || ticketReply.status == 429 || ticketReply.status >= 500)
+                throw new Net.Problem("ROMSFUN tijdelijk niet beschikbaar (HTTP " + ticketReply.status + ").");
+            if (ticketReply.status != 200)
+                continue;
+            JSONObject ticketJson;
+            try {
+                ticketJson = new JSONObject(ticketReply.body);
+            } catch (Exception e) {
+                continue;
+            }
+            JSONObject ticketData = ticketJson.optJSONObject("data");
+            if (!ticketJson.optBoolean("success") || ticketData == null)
+                continue;
+            String ticket = ticketData.optString("ticket");
+            if (ticket.isEmpty())
+                continue;
+
+            int wait = ticketData.optInt("wait", countdown);
+            if (wait <= 0)
+                wait = countdown;
+            wait = Math.max(0, Math.min(30, wait));
+            sleepCancelable(wait, cancelFlag, progress);
+
+            for (int tries = 0; tries < 4; tries++) {
+                if (Thread.currentThread().isInterrupted() || (cancelFlag != null && cancelFlag.get()))
+                    throw new InterruptedIOException();
+                Web.Response linkReply = web.post(ajax, "action=k_get_download&ticket=" + RomSources.enc(ticket), v.url);
+                if (linkReply.status == 403 || linkReply.status == 429 || linkReply.status >= 500)
+                    throw new Net.Problem("ROMSFUN tijdelijk niet beschikbaar (HTTP " + linkReply.status + ").");
+                if (linkReply.status != 200)
+                    break;
+                JSONObject linkJson;
+                try {
+                    linkJson = new JSONObject(linkReply.body);
+                } catch (Exception e) {
+                    break;
+                }
+                JSONObject data = linkJson.optJSONObject("data");
+                if (linkJson.optBoolean("success") && data != null) {
+                    String url = data.optString("download_url");
+                    if (url.isEmpty()) {
+                        Matcher hm = Pattern.compile("href=\"([^\"]+)\"").matcher(data.optString("html"));
+                        if (hm.find())
+                            url = RomSources.html(hm.group(1));
+                    }
+                    if (!url.isEmpty()) {
+                        url = HexRom.encodePathSpaces(url);
+                        URI uri = Net.https(url);
+                        Net.require("sto.romsfast.com".equalsIgnoreCase(uri.getHost()),
+                                "ROMSFUN gaf een onbekende downloadserver terug.");
+                        String fn = HexRom.safeFileFromUrl(url);
+                        if (!Files.supported(fn.isEmpty() ? uri.getPath() : fn))
+                            break;
+                        if ((game.file == null || game.file.isEmpty()) && !fn.isEmpty())
+                            game.file = fn;
+                        return url;
+                    }
+                }
+                if (data != null && "too_early".equals(data.optString("code"))) {
+                    sleepCancelable(Math.max(1, Math.min(10, data.optInt("wait_left", 1))), cancelFlag, progress);
+                    continue;
+                }
+                break;
+            }
+        }
+        throw new Net.Problem("Geen openbare ROMSFUN-downloadlink gevonden. Probeer een andere uitgave.");
+    }
+}

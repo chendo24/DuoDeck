@@ -169,6 +169,7 @@ final class Platforms {
                     boolean on = enabled(m.prefs, code);
                     String real = state.folders.known.get(code);
                     String extra = BlueRoms.playable(code) ? "BlueRoms"
+                            : hasAnyDirectSource(code) ? "ROM-bronnen"
                             : Guide.all.containsKey(code) ? "Titellijst" : "Eigen bron";
                     labels.add(label(code) + "   ·   " + (on ? "Aan" : "Uit") + "\nMap: " + real
                             + "   ·   " + extra);
@@ -194,8 +195,7 @@ final class Platforms {
             for (String code : codes) {
                 boolean on = enabled(m.prefs, code);
                 String extra = BlueRoms.playable(code) ? "BlueRoms"
-                        : (HexRom.supported(code) || ConsoleRoms.supported(code) || Retrostic.supported(code)
-                                || Ps2Chd.supported(code)) ? "ROM-bronnen"
+                        : hasAnyDirectSource(code) ? "ROM-bronnen"
                         : Guide.all.containsKey(code) ? "Titellijst" : "Eigen bron";
                 labels.add(label(code) + "   ·   " + (on ? "Aan" : "Uit") + "\nMap: " + folder(code)
                         + "   ·   " + extra);
@@ -208,6 +208,13 @@ final class Platforms {
         }
         m.page("Zichtbare platformen", labels, disabled, i -> actions.get(i).run(), () -> visibleMenu(query));
     }
+    private static boolean hasAnyDirectSource(String code) {
+        for (RomSources.Spec spec : RomSources.SPECS)
+            if (RomSources.isDirect(spec.type) && RomSources.supported(spec.type, code))
+                return true;
+        return false;
+    }
+
     boolean matches(String code, String folderName, String q, String raw) {
         if (q.isEmpty())
             return true;

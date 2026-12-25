@@ -19,7 +19,10 @@ final class Guide {
                          ROM = Pattern.compile(
                                  "^rom\\s*\\(\\s*name\\s+\"(.+?)\"\\s+size\\s+(\\d{1,15})(.*)\\)$"),
                          HASH = Pattern.compile("\\s(crc|md5|sha1)\\s+([0-9a-fA-F]+)(?=\\s|$)"),
-                         LANGUAGE = Pattern.compile("\\((?:[A-Z][a-z],)+[A-Z][a-z]\\)"),
+                         LANGUAGE = Pattern.compile(
+                                 "\\(((?:(?:En|Fr|De|Es|It|Nl|Pt|Ja|Ko|Zh|Sv|No|Da|Fi|Pl|Ru|Ca|El|Hr|Hu|Cs|Sk|Ro|Tr|Uk|Ar|He)(?:-[A-Za-z]{2,4})?)(?:,(?:(?:En|Fr|De|Es|It|Nl|Pt|Ja|Ko|Zh|Sv|No|Da|Fi|Pl|Ru|Ca|El|Hr|Hu|Cs|Sk|Ro|Tr|Uk|Ar|He)(?:-[A-Za-z]{2,4})?))*)\\)"),
+                         REGION_TAG = Pattern.compile(
+                                 "(?i)\\(((?:USA|Europe|Japan|World|Australia|Canada|Brazil|Korea|China|Taiwan|Asia|France|Germany|Spain|Italy|Netherlands|Sweden|UK|United Kingdom|Scandinavia)(?:,\\s*(?:USA|Europe|Japan|World|Australia|Canada|Brazil|Korea|China|Taiwan|Asia|France|Germany|Spain|Italy|Netherlands|Sweden|UK|United Kingdom|Scandinavia))*)\\)"),
                          RELEASE = Pattern.compile(
                                  "(?i)\\((Rev [^)]*|v[0-9.]+|Demo|Beta[^)]*|Proto[^)]*|Disc [^)]*)\\)"),
                          END = Pattern.compile(" (?:\\([^()]*\\)\\s*)+$"),
@@ -56,9 +59,63 @@ final class Guide {
         return BASE + kind + "/" + enc(system) + ".dat";
     }
     String thumbnail(String title) {
+        return libretroImage("Named_Boxarts", title);
+    }
+    String snap(String title) {
+        return libretroImage("Named_Snaps", title);
+    }
+    String titleScreen(String title) {
+        return libretroImage("Named_Titles", title);
+    }
+    private String libretroImage(String kindDir, String title) {
         String file = THUMB.matcher(title).replaceAll("_");
-        return "https://raw.githubusercontent.com/libretro-thumbnails/" + repo + "/master/Named_Boxarts/"
+        return "https://raw.githubusercontent.com/libretro-thumbnails/" + repo + "/master/" + kindDir + "/"
                 + enc(file) + ".png";
+    }
+    private static final String REG_TOK =
+            "(?:USA|US|U\\.S\\.(?:A\\.)?|NTSC-?[UJ]|Europe|EUR|EU|PAL|Japan|JPN|JP|World|Australia|Canada|Brazil|Korea|China|Taiwan|Asia|France|Germany|Spain|Italy|Netherlands|Dutch|NL|Sweden|UK|U\\.K\\.|United Kingdom|Scandinavia)";
+    private static final Pattern TAG_BLOCK = Pattern.compile("[(\\[]([^)\\]]+)[)\\]]"),
+            DASH_SUFFIX = Pattern.compile("(?i)(?:^|\\s)[-–—]\\s*(" + REG_TOK + "(?:\\s*[,/]\\s*" + REG_TOK + ")*)$");
+
+    static String parseRegion(String raw) {
+        if (raw == null || raw.isEmpty())
+            return "—";
+        Matcher m = REGION_TAG.matcher(raw);
+        if (m.find())
+            return clean(m.group(1), 64);
+        // Inspect ONLY parenthesized/bracketed tags or trailing dash suffix — never title words
+        // (avoids false positives like "Super Mario World" -> "World" or "The Last of Us" -> "USA").
+        StringBuilder tagText = new StringBuilder();
+        Matcher tm = TAG_BLOCK.matcher(raw);
+        while (tm.find())
+            tagText.append('(').append(tm.group(1)).append(") ");
+        Matcher dm = DASH_SUFFIX.matcher(raw);
+        if (dm.find())
+            tagText.append('(').append(dm.group(1).trim()).append(')');
+        String tags = tagText.toString();
+        if (tags.isEmpty())
+            return "—";
+        if (RegionPref.isUsa(tags))
+            return "USA";
+        if (RegionPref.isEurope(tags))
+            return "Europe";
+        if (RegionPref.isJapan(tags))
+            return "Japan";
+        if (RegionPref.isWorld(tags))
+            return "World";
+        return "—";
+    }
+    static String parseLanguage(String raw) {
+        if (raw == null || raw.isEmpty())
+            return "—";
+        Matcher lang = LANGUAGE.matcher(raw);
+        return lang.find() ? lang.group(1).replace(",", ", ") : "—";
+    }
+    static String parseVersion(String raw) {
+        if (raw == null || raw.isEmpty())
+            return "";
+        Matcher version = RELEASE.matcher(raw);
+        return version.find() ? version.group(1) : "";
     }
     static String title(String full) {
         String name = END.matcher(full).replaceFirst("").trim();
@@ -70,13 +127,9 @@ final class Guide {
         Game g = new Game(title(full), code, brand());
         g.guide = true;
         g.edition = full;
-        g.region = region.isEmpty() ? "—" : region;
-        Matcher lang = LANGUAGE.matcher(full);
-        if (lang.find())
-            g.language = lang.group().replace("(", "").replace(")", "").replace(",", ", ");
-        Matcher version = RELEASE.matcher(full);
-        if (version.find())
-            g.version = version.group(1);
+        g.region = region.isEmpty() ? parseRegion(full) : region;
+        g.language = parseLanguage(full);
+        g.version = parseVersion(full);
         return g;
     }
     List<Game> parse(byte[] data) throws Exception {
@@ -85,6 +138,7 @@ final class Guide {
         boolean game = false, header = false;
         String label = "", region = "", rom = "";
         int parts = 0;
+        long totalBytes = 0L;
         try (BufferedReader r =
                         new BufferedReader(new InputStreamReader(new ByteArrayInputStream(data), "UTF-8"))) {
             for (String line; (line = r.readLine()) != null;) {
@@ -100,9 +154,13 @@ final class Guide {
                     game = true;
                     label = region = rom = "";
                     parts = 0;
+                    totalBytes = 0L;
                 } else if (game && (line.startsWith("rom ") || line.startsWith("rom("))) {
                     if (parts++ == 0)
                         rom = line;
+                    Matcher rm = ROM.matcher(line);
+                    if (rm.matches())
+                        totalBytes += Indexer.size(rm.group(2));
                 } else if (game && line.equals(")")) {
                     game = false;
                     if (label.isEmpty() || label.length() > 270 || label.contains("://"))
@@ -125,6 +183,8 @@ final class Guide {
                                     g.sha1 = value;
                             }
                         }
+                    } else if (parts > 1 && totalBytes > 0 && totalBytes <= Files.MAX) {
+                        g.bytes = totalBytes;
                     }
                     games.add(g);
                 } else if (game && line.startsWith("name ")) {

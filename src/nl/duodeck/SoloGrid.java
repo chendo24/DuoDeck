@@ -32,7 +32,10 @@ final class SoloGrid {
         return height > width * 1.44f && !v.m.rows.isEmpty() && v.m.rows.size() <= 6;
     }
     boolean showSetupBar() {
-        return scroll && setupChipKind() != 0 && !spacious;
+        return scroll && setupChipKind() != 0;
+    }
+    boolean wantSpacious(int width, int height) {
+        return scroll && !list && narrow && !showSetupBar() && shortShelf(width, height);
     }
     boolean podium() {
         return !podiumVak.isEmpty();
@@ -48,8 +51,8 @@ final class SoloGrid {
         narrow = w < 506;
         scroll = !gamepad && height > width * 1.04f;
         target = Math.max(scroll ? 54 : 44, 48 * density / v.scale);
-        spacious = scroll && !list && narrow && shortShelf(width, height);
         setupVisible = showSetupBar();
+        spacious = wantSpacious(width, height);
         podiumVak.setEmpty();
         if (!scroll) {
             float x = 0, y = 0;
@@ -166,9 +169,19 @@ final class SoloGrid {
                 if (!m.banner().isEmpty())
                     m.statusMenu();
             });
-        // two narrow halves side by side: either of them turns the switch
-        v.gridHit(tl - 2, y - 2, 34, hoog + 6, "Weergave: Raster", () -> m.setListView(!m.listView()));
-        v.gridHit(tl + 32, y - 2, 34, hoog + 6, "Weergave: Rij", () -> m.setListView(!m.listView()));
+        // two halves side by side: each selects its own view mode explicitly
+        v.gridHit(tl - 2, y - 2, 34, hoog + 6, "Weergave: Raster", () -> {
+            if (m.listView()) {
+                m.playSfx(SoundEngine.TAB);
+                m.setListView(false);
+            }
+        });
+        v.gridHit(tl + 32, y - 2, 34, hoog + 6, "Weergave: Rij", () -> {
+            if (!m.listView()) {
+                m.playSfx(SoundEngine.TAB);
+                m.setListView(true);
+            }
+        });
         v.gridHit(fl, y - 2, 84 + edge, hoog + 6, "Sorteren & filteren", m::sortFilterMenu);
         if (m.rows.isEmpty())
             v.gridHit(0, top, w, bottom - top, Showcase.leeg(m)[2], m::emptyAction);
@@ -334,7 +347,8 @@ final class SoloGrid {
         Plank.latdeel(c, 0, voet, breed, Plank.LAT);
         float mw = breed - 30, mh = voet - 8;
         Plank.hoes(c, v, g, mx, voet, mw, mh, 0, 1, false);
-        String score = g.blue != null && !g.blue.score.isEmpty() ? formatBadgeScore(g.blue.score) : "";
+        String rawScore = Main.scoreOf(g);
+        String score = !rawScore.isEmpty() ? formatBadgeScore(rawScore) : "";
         float[] q = Plank.maat(g, mw, mh);
         if (!score.isEmpty()) {
             float sb = Papier.etiketBreed(null, score, 17);

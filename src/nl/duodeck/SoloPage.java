@@ -233,8 +233,9 @@ final class SoloPage extends ViewGroup {
         return m.nav.trail(m.nav.page, false).replace("   ›   ", "  ›  ");
     }
     private void knoppen() {
-        CharSequence naam = dialog.getButton(-2).getText();
-        String action = naam.toString();
+        Button neg = dialog.getButton(-2);
+        CharSequence naam = neg == null ? null : neg.getText();
+        String action = naam == null || naam.length() == 0 ? "Terug" : naam.toString();
         back.setText((m.controls.pad ? "B   " : "‹   ") + action);
         back.setContentDescription(action);
         back.zet(m.controls.pad ? "" : "back", m.controls.pad ? "B" : "", action);
@@ -301,6 +302,9 @@ final class SoloPage extends ViewGroup {
         bind();
         for (int i = 0; i < getChildCount(); i++)
             getChildAt(i).invalidate();
+        if (content != null)
+            for (int i = 0; i < content.getChildCount(); i++)
+                content.getChildAt(i).invalidate();
         invalidate();
     }
     void reselect(int at, boolean allowScrollRestore) {
@@ -454,7 +458,9 @@ final class SoloPage extends ViewGroup {
             int laagst = ui.dp(112), baanH = Math.max(laagst, Math.min(ui.dp(196), Math.round(h * .335f))), t = ui.dp(small ? 7 : 12);
             int y = ui.dp(8), bh = 0;
             if (briefjes.getChildCount() > 0) {
-                briefjes.measure(MeasureSpec.makeMeasureSpec(b - marge * 2, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                int maxNoteH = Math.max(ui.dp(44), h - y - laagst - ui.dp(small ? 116 : 140));
+                briefjes.measure(MeasureSpec.makeMeasureSpec(b - marge * 2, MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(maxNoteH, MeasureSpec.AT_MOST));
                 bh = briefjes.getMeasuredHeight();
                 // notes take their room from the ruler first, the rows below keep theirs
                 int rijen = Math.max(0, list.getCount() - list.getFooterViewsCount());
@@ -624,7 +630,10 @@ final class SoloPage extends ViewGroup {
         String action = parts[0].replace("＋   ", "").replace("★   ", "").replace("☆   ", "");
         if (game && i == 0) {
             Spelblad.Stand s = Spelblad.stand(m);
-            bind();
+            if (isInLayout())
+                post(this::bind);
+            else
+                bind();
             if (phone) {
                 // the button itself stays in sight at the foot; this row is the ruler
                 Loopbaan rij = recycled instanceof Loopbaan ? (Loopbaan) recycled : new Loopbaan();

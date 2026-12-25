@@ -31,7 +31,7 @@ final class Scene {
     }
     /** The shop's own mark: a paper bag with a pencil line, in the owner's ink. */
     static void shopLogo(Canvas c, float cx, float cy, float size) {
-        Papier.prent(c, "tas", cx, cy, size, 0xff151a35, Papier.accent, 0xffffffff);
+        Papier.prent(c, "tas", cx, cy, size, Papier.inkt, Papier.accent, 0xffffffff);
     }
     static final int[] colors = {0xffd91e2a, 0xff1d6fe2, 0xff0f9d6e, 0xff6c5ce7, 0xffea580c, 0xff009ac7,
             0xffc93384, 0xff2b8a57, 0xff5342b8, 0xffd97706, 0xff0066b2, 0xff475569};
@@ -500,7 +500,8 @@ final class Scene {
             c.restore();
             return;
         }
-        String score = g.blue != null && !g.blue.score.isEmpty() ? formatBadgeScore(g.blue.score) : "";
+        String rawScore = Main.scoreOf(g);
+        String score = !rawScore.isEmpty() ? formatBadgeScore(rawScore) : "";
         if (!score.isEmpty()) {
             float sh = h * .38f, sw = Papier.etiketBreed("star", score, sh);
             Papier.etiket(c, "star", score, rechts - sw, midden, sh, Papier.GOUD, 0xff10142a, sw);
@@ -523,7 +524,8 @@ final class Scene {
         naam.draw(c);
         c.restore();
         String sz = g.bytes > 0 ? Main.maat(g.bytes) : "";
-        String jaar = g.blue != null && g.blue.date != null && g.blue.date.length() >= 4 ? g.blue.date.substring(0, 4) : "";
+        String rawDate = Main.dateOf(g);
+        String jaar = rawDate.length() >= 4 ? rawDate.substring(0, 4) : "";
         String regio = g.region.equals("—") ? "" : g.region;
         float subY = kop + naam.getHeight() + px + bijH / 2, maat = Math.min(16, h * .26f), ix = textX;
         TextPaint t = new TextPaint(1);

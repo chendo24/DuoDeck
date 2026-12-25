@@ -124,7 +124,8 @@ final class Inktdoos extends View {
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_LEFT:
             case KeyEvent.KEYCODE_DPAD_RIGHT:
-                m.playSfx(SoundEngine.MOVE);
+                if (geluid)
+                    m.playSfx(SoundEngine.MOVE);
                 naar(r * KOLOMMEN + Math.floorMod(k + (code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1), KOLOMMEN));
                 return true;
             case KeyEvent.KEYCODE_DPAD_UP:

@@ -62,7 +62,7 @@ final class DownloadMethod {
     static boolean isDirectSource(Catalog.Game g) {
         if (g == null)
             return false;
-        if (g.hexrom != null || g.consoleroms != null || g.retrostic != null || g.ps2chd != null)
+        if (RomSources.isDirect(g))
             return true;
         if (g.link != null && g.link.startsWith("https://")) {
             try {

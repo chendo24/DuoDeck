@@ -534,7 +534,7 @@ final class DecorTocht {
         for (int i = -18; i <= 18; i++) v.lucht.lijn(v.doos + i * v.w * .05, v.grond, v.doos + i * v.w * .14, v.h, 1, voeg);
         for (double q = .09; q < 1; q *= 1.55) v.lucht.vlak(0, v.grond + (int) (q * (v.h - v.grond)), v.w, 1, voeg);
         for (int i = 0; i < 9; i++) {
-            int x = v.r.nextInt(v.w), y = v.grond + 5 + v.r.nextInt(v.h - v.grond - 10), k = v.donker(vloer, .5f);
+            int x = v.r.nextInt(Math.max(1, v.w)), y = v.grond + 5 + v.r.nextInt(Math.max(1, v.h - v.grond - 10)), k = v.donker(vloer, .5f);
             v.lucht.lijn(x, y, x + 5, y + 3, 1, k);
             v.lucht.lijn(x + 5, y + 3, x + 7, y + 8, 1, k);
             v.lucht.lijn(x + 5, y + 3, x + 13, y + 2, 1, k);

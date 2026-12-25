@@ -1,19 +1,24 @@
 package nl.duodeck;
 
+import android.content.Context;
 import android.util.LruCache;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import nl.duodeck.Catalog.Game;
 
-/** Which pictures belong to a game, what each of them shows and in which order they lie on the table. */
+/**
+ * Unified free metadata & picture resolver across ALL consoles and ROM sources:
+ * BlueRoms (when available) + LaunchBox GamesDB (100+ consoles, zero API key, persistent disk cache)
+ * + Libretro Thumbnails fallback (boxarts, gameplay snaps & title screens).
+ */
 final class Fotos {
     static final String VOOR = "Voorkant", ACHTER = "Achterkant", SPEL = "Schijf of cartridge";
     private static final Pattern STIL = Pattern.compile("(?i)\\b(?:titles?|menus?|select(?:ion)?|loading|logos?|intro(?:duction)?"
             + "|language|options?|settings?|credits|copyright|splash|start screen|legal|cut-?scene|briefing|password"
             + "|high ?scores?|game over|ending|press start|prologue|publisher|developer|name entry|configuration)\\b");
-    /** What BlueRoms told, by title for games whose own source has no pictures and by its own address. */
-    private static final LruCache<String, BlueRoms.Details> gevonden = new LruCache<>(240);
+    /** Enriched metadata by title key (for any source) and by "@identity" (for BlueRoms offers). */
+    private static final LruCache<String, BlueRoms.Details> gevonden = new LruCache<>(320);
     /** Until when a game is not asked for again. */
     private static final Map<String, Long> wacht = new ConcurrentHashMap<>();
     private static final Set<String> onderweg = ConcurrentHashMap.newKeySet();
@@ -21,29 +26,37 @@ final class Fotos {
 
     /** What a picture of the package shows, from the words the source writes with it; empty for what does not belong here. */
     static String soort(String bijschrift) {
+        if (bijschrift == null)
+            return "";
         String s = bijschrift.toLowerCase(Locale.ROOT);
         return s.contains("front") ? VOOR : s.contains("back") ? ACHTER : s.contains("media") ? SPEL : "";
     }
     /** Is somebody playing here, or is it a title, a menu or a list of names? */
     static boolean spelend(String bijschrift) {
-        return !STIL.matcher(bijschrift).find();
+        return bijschrift == null || !STIL.matcher(bijschrift).find();
     }
-    private static String sleutel(Game g) {
+    static String sleutel(Game g) {
+        if (g == null)
+            return "";
         if (g.fotoSleutel == null) {
             String t = OwnedRoms.titleKey(g.title);
-            g.fotoSleutel = t.isEmpty() || Systems.UNKNOWN.equals(g.system) ? "" : g.system + " " + t;
+            g.fotoSleutel = t.isEmpty() || g.system == null || Systems.UNKNOWN.equals(g.system)
+                    ? "" : g.system + " " + t;
         }
         return g.fotoSleutel;
     }
-    /** The details the pictures come from: its own, or those of the same game at BlueRoms. */
+    /** The richest known metadata for this game: its own BlueRoms details, or cached/LaunchBox/BlueRoms details by title. */
     static BlueRoms.Details van(Game g) {
         if (g == null)
             return null;
-        BlueRoms.Details d = g.blue == null ? null : g.blue.details;
-        if (d != null && !d.screenshots.isEmpty())
-            return d;
-        BlueRoms.Details ander = gevonden.get(sleutel(g));
-        return ander == null || d != null && ander.screenshots.isEmpty() ? d : ander;
+        BlueRoms.Details eigen = g.blue == null ? null : g.blue.details;
+        if (eigen == null && !adres(g).isEmpty())
+            eigen = gevonden.get("@" + adres(g));
+        String k = sleutel(g);
+        BlueRoms.Details ander = k.isEmpty() ? null : gevonden.get(k);
+        if (eigen != null && (!eigen.screenshots.isEmpty() || ander == null || ander.screenshots.isEmpty()))
+            return eigen;
+        return ander != null ? ander : eigen;
     }
     static List<String> spelfotos(Game g) {
         BlueRoms.Details d = van(g);
@@ -51,23 +64,28 @@ final class Fotos {
     }
     /** Front of the box, then the game itself, then the rest of the package. */
     static List<String> stapel(Game g) {
-        LinkedHashSet<String> uit = new LinkedHashSet<>();
-        BlueRoms.Details d = van(g);
         if (g == null)
             return new ArrayList<>();
-        if (g.picture != null && !g.picture.isEmpty())
-            uit.add(g.picture);
-        else if (d != null)
-            for (String c : d.covers)
-                if (uit.isEmpty() && VOOR.equals(d.soort.get(c)))
+        LinkedHashSet<String> uit = new LinkedHashSet<>();
+        BlueRoms.Details d = van(g);
+        String primaryCover = Media.coverUrl(g);
+        if (!primaryCover.isEmpty())
+            uit.add(primaryCover);
+        else if (d != null) {
+            for (String c : d.covers) {
+                if (uit.isEmpty() && VOOR.equals(d.soort.getOrDefault(c, VOOR)))
                     uit.add(c);
+            }
+        }
         boolean voor = !uit.isEmpty();
         if (d != null) {
             uit.addAll(d.screenshots);
-            for (String c : d.covers)
+            for (String c : d.covers) {
                 // one front is enough; those of other countries only look like a mistake
-                if (!voor || !VOOR.equals(d.soort.get(c)))
+                String kind = d.soort.getOrDefault(c, VOOR);
+                if (!voor || !VOOR.equals(kind))
                     uit.add(c);
+            }
         }
         uit.remove("");
         uit.remove(null);
@@ -75,16 +93,21 @@ final class Fotos {
     }
     /** What stands under a picture. */
     static String naam(Game g, String url) {
+        if (g == null || url == null)
+            return "Afbeelding";
         BlueRoms.Details d = van(g);
-        if (url.equals(g.picture))
+        String cover = Media.coverUrl(g);
+        if (!cover.isEmpty() && url.equals(cover))
             return "Spelhoes";
         if (d != null && d.screenshots.contains(url))
             return "Schermafbeelding";
         String s = d == null ? null : d.soort.get(url);
+        if (s == null && d != null && !d.covers.isEmpty() && url.equals(d.covers.get(0)))
+            return "Spelhoes";
         return s == null ? "Andere hoes" : VOOR.equals(s) ? "Spelhoes" : s;
     }
     private static String adres(Game g) {
-        return g.blue == null || g.blue.identity == null ? "" : g.blue.identity;
+        return g == null || g.blue == null || g.blue.identity == null ? "" : g.blue.identity;
     }
     /** Under what this game is asked for: its own address when it has one, or else its title. */
     private static String vraag(Game g) {
@@ -92,34 +115,81 @@ final class Fotos {
     }
     /** A fresh list brings the same game anew: what its page told before still holds. True when it took something over. */
     static boolean neemOver(Game g) {
-        if (g == null || adres(g).isEmpty() || g.blue.details != null)
+        if (g == null)
             return false;
-        BlueRoms.Details d = gevonden.get("@" + adres(g));
+        if (!adres(g).isEmpty()) {
+            if (g.blue.details == null) {
+                BlueRoms.Details d = gevonden.get("@" + adres(g));
+                if (d != null) {
+                    g.blue.details = d;
+                    if (g.blue.download == null || g.blue.download.isEmpty())
+                        g.blue.freshDownload = d.download;
+                    BlueRoms.applyDetails(g, d);
+                    return true;
+                }
+            }
+            return false;
+        }
+        String k = sleutel(g);
+        if (!k.isEmpty()) {
+            BlueRoms.Details d = gevonden.get(k);
+            if (d != null)
+                return applyMetaToGame(g, d);
+        }
+        return false;
+    }
+    /** Applies safe game-level metadata (genre, developer, cover fallback) without overwriting release-specific fields. */
+    static boolean applyMetaToGame(Game g, BlueRoms.Details d) {
+        if (g == null || d == null)
+            return false;
+        boolean changed = false;
+        if ((g.genre == null || g.genre.isEmpty()) && !d.genre.isEmpty()) {
+            g.genre = d.genre;
+            changed = true;
+        }
+        if ((g.author == null || g.author.isEmpty()) && (!d.developer.isEmpty() || !d.publisher.isEmpty())) {
+            g.author = !d.developer.isEmpty() ? d.developer : d.publisher;
+            changed = true;
+        }
+        if ((g.picture == null || g.picture.isEmpty()) && !d.covers.isEmpty()) {
+            String first = d.covers.get(0);
+            if (VOOR.equals(d.soort.getOrDefault(first, VOOR))) {
+                g.picture = first;
+                changed = true;
+            }
+        }
+        return changed;
+    }
+    private static boolean compleet(Game g) {
+        if (g == null)
+            return true;
+        // BlueRoms games with loaded details are complete even if BlueRoms had 0 screenshots
+        if (!adres(g).isEmpty() && g.blue.details != null)
+            return true;
+        BlueRoms.Details d = van(g);
         if (d == null)
             return false;
-        g.blue.details = d;
-        // the list is newer than that page, so its own way to the file goes first
-        if (g.blue.download == null || g.blue.download.isEmpty())
-            g.blue.freshDownload = d.download;
-        BlueRoms.applyDetails(g, d);
-        return true;
+        return !d.screenshots.isEmpty() || (!d.genre.isEmpty() && (!d.developer.isEmpty() || !d.publisher.isEmpty()));
     }
-    /** Pictures borrowed by title do not tell the year, genre and region of the game itself. */
-    private static boolean compleet(Game g) {
-        return !spelfotos(g).isEmpty() && (adres(g).isEmpty() || g.blue.details != null);
-    }
-    private static boolean kan(Main m, Game g) {
-        // a borrowed network answers only what it was set up for
-        if (g == null || m.net.transport != Net.HTTPS || g.system == null || !BlueRoms.supported(g.system) || compleet(g)
-                || sleutel(g).isEmpty() || wacht.getOrDefault(vraag(g), 0L) > System.currentTimeMillis())
+    private static boolean blueEnabled(Main m) {
+        if (m == null)
             return false;
-        if (!adres(g).isEmpty())
-            return true;
-        // who switched this source off does not want to hear from it here either
         for (Catalog.Source s : m.sources)
             if (BlueRoms.is(s))
                 return m.enabled(s);
         return false;
+    }
+    private static boolean kan(Main m, Game g) {
+        // Synthetic test transports answer only what they were programmed for
+        if (g == null || m == null || m.net.transport != Net.HTTPS || g.system == null
+                || Systems.UNKNOWN.equals(g.system) || compleet(g) || sleutel(g).isEmpty()
+                || wacht.getOrDefault(vraag(g), 0L) > System.currentTimeMillis())
+            return false;
+        if (!adres(g).isEmpty())
+            return true;
+        return LaunchBoxMeta.supported(g.system)
+                || Guide.all.containsKey(g.system)
+                || (BlueRoms.supported(g.system) && blueEnabled(m));
     }
     /** Are words and pictures of this game still on their way? */
     static boolean komt(Game g) {
@@ -137,56 +207,238 @@ final class Fotos {
         } else
             zoek(m, g, () -> Media.redraw(m));
     }
-    /** Looks once for pictures from the game itself when there are none; klaar runs when something came in. */
-    static void zoek(Main m, Game g, Runnable klaar) {
+    /** Looks once for free metadata & pictures when missing; returns true if async fetch started. */
+    static boolean zoek(Main m, Game g, Runnable klaar) {
         if (!kan(m, g))
-            return;
+            return false;
         String k = vraag(g);
+        String titleKey = sleutel(g);
         BlueRoms.Offer eigen = adres(g).isEmpty() ? null : g.blue;
+        Context app = m.getApplicationContext();
+        boolean allowBlue = blueEnabled(m);
+        int regionPref = RegionPref.current(m.prefs);
         wacht.put(k, System.currentTimeMillis() + 30 * 60000);
         onderweg.add(k);
         m.async(() -> {
             BlueRoms.Details d = null;
             try {
-                d = haal(m.net, g);
+                d = haal(app, m.net, g, allowBlue, regionPref);
             } catch (Exception weg) {
-                // pictures are an extra; a moment without network does not count
+                // metadata is an extra; a moment without network retries after 60 s
                 wacht.put(k, System.currentTimeMillis() + 60000);
             }
             BlueRoms.Details binnen = d;
-            if (binnen != null)
+            if (binnen != null) {
                 bewaar(g, binnen);
+                boolean hasRichMeta = !binnen.genre.isEmpty() || !binnen.developer.isEmpty()
+                        || !binnen.publisher.isEmpty() || !binnen.score.isEmpty()
+                        || !binnen.date.isEmpty() || !binnen.overview.isEmpty();
+                if (!titleKey.isEmpty() && hasRichMeta)
+                    LaunchBoxMeta.putCached(app, titleKey, binnen);
+            }
             onderweg.remove(k);
             m.ui.post(() -> {
                 if (Main.live != m)
                     return;
-                if (binnen != null && eigen != null && g.blue == eigen)
-                    BlueRoms.applyDetails(g, binnen);
-                klaar.run();
+                if (binnen != null) {
+                    if (eigen != null && g.blue == eigen) {
+                        eigen.details = binnen;
+                        BlueRoms.applyDetails(g, binnen);
+                    } else {
+                        applyMetaToGame(g, binnen);
+                    }
+                    if (g.picture != null && !g.picture.isEmpty() && Media.get(g) == null)
+                        Media.load(m, g);
+                }
+                if (klaar != null)
+                    klaar.run();
             });
         });
+        return true;
     }
-    /** What BlueRoms knows about this game: at its own address, or else by its name; null when it is not there. */
+
+    /** Backwards-compatible overload used by unit/integration tests. */
     static BlueRoms.Details haal(Net net, Game g) throws Exception {
-        BlueRoms.Offer bo = adres(g).isEmpty() ? null : g.blue;
-        String vraag = BlueRoms.query(Guide.title(g.title));
-        if (bo == null && vraag.length() > 1) {
-            Game zelfde = Library.bestMatch(g.system, g.title, BlueRoms.browse(net, vraag, g.system, 1).games);
-            bo = zelfde == null ? null : zelfde.blue;
-        }
-        if (bo == null)
+        return haal(Main.live == null ? null : Main.live.getApplicationContext(), net, g, true, RegionPref.AUTO);
+    }
+
+    /**
+     * Multi-tier 100% free metadata lookup:
+     * 1. Persistent disk cache (meta_cache.json, 0 ms offline).
+     * 2. BlueRoms direct /game/ page when game already has a BlueRoms identity.
+     * 3. LaunchBox GamesDB (100+ consoles, zero API key: genre, dev, pub, date, rating, overview, boxart & snaps).
+     * 4. BlueRoms title match fallback (when enabled & supported, also gives related games).
+     * 5. Libretro Thumbnails deterministic snap + title screen probe (when No-Intro/Redump edition is known).
+     */
+    static BlueRoms.Details haal(Context app, Net net, Game g, boolean allowBlue, int regionPref) throws Exception {
+        if (g == null || net == null)
             return null;
-        BlueRoms.Details d = BlueRoms.details(net, bo);
-        if (d != null && bo.identity != null && !bo.identity.isEmpty())
-            gevonden.put("@" + bo.identity, d);
+        String titleKey = sleutel(g);
+        BlueRoms.Offer bo = adres(g).isEmpty() ? null : g.blue;
+
+        // Tier 0: Disk cache hit for non-BlueRoms games (BlueRoms needs its own related/files/token)
+        if (bo == null && app != null && !titleKey.isEmpty()) {
+            BlueRoms.Details cached = LaunchBoxMeta.getCached(app, titleKey);
+            if (cached != null)
+                return cached;
+        }
+
+        // Tier 1: Direct BlueRoms /game/ page when this game IS a BlueRoms offer
+        if (bo != null) {
+            BlueRoms.Details d = BlueRoms.details(net, bo);
+            if (d != null) {
+                gevonden.put("@" + bo.identity, d);
+                if (!titleKey.isEmpty())
+                    gevonden.put(titleKey, d);
+                return d;
+            }
+        }
+
+        boolean anyNetworkOk = false;
+        boolean anyNetError = false;
+
+        // Tier 2: BlueRoms title match when enabled & supported (gives screenshots + related games + emulator tip)
+        if (allowBlue && BlueRoms.supported(g.system)) {
+            String vraag = BlueRoms.query(Guide.title(g.title));
+            if (vraag.length() > 1) {
+                try {
+                    Game zelfde = Library.bestMatch(g.system, g.title, BlueRoms.browse(net, vraag, g.system, 1).games);
+                    anyNetworkOk = true;
+                    if (zelfde != null && zelfde.blue != null) {
+                        BlueRoms.Details d = BlueRoms.details(net, zelfde.blue);
+                        if (d != null) {
+                            if (zelfde.blue.identity != null && !zelfde.blue.identity.isEmpty())
+                                gevonden.put("@" + zelfde.blue.identity, d);
+                            if (!d.screenshots.isEmpty() || net.transport != Net.HTTPS)
+                                return d;
+                            // BlueRoms had metadata but no screenshots -> merge LaunchBox visuals/overview into BlueRoms!
+                            if (LaunchBoxMeta.supported(g.system)) {
+                                try {
+                                    BlueRoms.Details lb = LaunchBoxMeta.lookup(net, g.system, g.title, regionPref);
+                                    if (lb != null)
+                                        return mergeBlueWithLaunchBox(d, lb);
+                                } catch (Exception ignored) {
+                                }
+                            }
+                            return d;
+                        }
+                    }
+                } catch (Exception ignored) {
+                    anyNetError = true;
+                }
+            }
+        }
+
+        // Tier 3: LaunchBox GamesDB (100% free, zero API key, 75+ consoles — covers all non-BlueRoms systems & fallbacks!)
+        if (net.transport == Net.HTTPS && LaunchBoxMeta.supported(g.system)
+                && (app == null || !LaunchBoxMeta.isCachedMiss(app, titleKey))) {
+            try {
+                BlueRoms.Details lb = LaunchBoxMeta.lookup(net, g.system, g.title, regionPref);
+                anyNetworkOk = true;
+                if (lb != null)
+                    return lb;
+            } catch (Exception ignored) {
+                anyNetError = true;
+            }
+        }
+
+        // Tier 4: Deterministic Libretro Thumbnails (Named_Boxarts + Named_Snaps + Named_Titles)
+        BlueRoms.Details libretro = net.transport == Net.HTTPS ? probeLibretroThumbs(net, g) : null;
+        if (libretro != null)
+            return libretro;
+
+        if (!anyNetworkOk && anyNetError)
+            throw new java.io.IOException("Metadata tijdelijk onbereikbaar.");
+        if (anyNetworkOk && app != null && !titleKey.isEmpty())
+            LaunchBoxMeta.putMiss(app, titleKey);
+        return null;
+    }
+
+    private static BlueRoms.Details mergeBlueWithLaunchBox(BlueRoms.Details blue, BlueRoms.Details lb) {
+        List<String> covers = new ArrayList<>(blue.covers);
+        Map<String, String> soort = new HashMap<>(blue.soort);
+        for (String c : lb.covers) {
+            if (!covers.contains(c)) {
+                covers.add(c);
+                String s = lb.soort.get(c);
+                if (s != null)
+                    soort.put(c, s);
+            }
+        }
+        List<String> shots = !blue.screenshots.isEmpty() ? blue.screenshots : lb.screenshots;
+        BlueRoms.Details merged = new BlueRoms.Details(
+                !blue.genre.isEmpty() ? blue.genre : lb.genre,
+                !blue.developer.isEmpty() ? blue.developer : lb.developer,
+                !blue.publisher.isEmpty() ? blue.publisher : lb.publisher,
+                !blue.score.isEmpty() ? blue.score : lb.score,
+                !blue.date.isEmpty() ? blue.date : lb.date,
+                blue.download,
+                blue.region, blue.torrentName, blue.languages, blue.revision,
+                blue.emulator, blue.bytes,
+                blue.files, covers, shots, blue.related);
+        merged.overview = !blue.overview.isEmpty() ? blue.overview : lb.overview;
+        merged.thema = !blue.thema.isEmpty() ? blue.thema : lb.thema;
+        merged.soort.clear();
+        merged.soort.putAll(soort);
+        return merged;
+    }
+
+    private static BlueRoms.Details probeLibretroThumbs(Net net, Game g) {
+        Guide guide = g.system == null ? null : Guide.all.get(g.system);
+        if (guide == null)
+            return null;
+        String edition = !g.edition.isEmpty() ? g.edition
+                : (!g.file.isEmpty() ? OwnedRoms.stripExt(g.file) : "");
+        if (edition.isEmpty() || !edition.contains("("))
+            return null;
+        List<String> covers = new ArrayList<>();
+        List<String> shots = new ArrayList<>();
+        String boxUrl = guide.thumbnail(edition);
+        String snapUrl = guide.snap(edition);
+        String titleUrl = guide.titleScreen(edition);
+        if (urlExists(net, snapUrl))
+            shots.add(snapUrl);
+        if (urlExists(net, titleUrl))
+            shots.add(titleUrl);
+        if ((g.picture == null || g.picture.isEmpty()) && urlExists(net, boxUrl))
+            covers.add(boxUrl);
+        if (covers.isEmpty() && shots.isEmpty())
+            return null;
+        BlueRoms.Details d = new BlueRoms.Details(
+                g.genre == null ? "" : g.genre, "", "", "", "", "",
+                "", "", "", "", "", 0L,
+                Collections.emptyList(), covers, shots, Collections.emptyList());
+        for (String c : covers)
+            d.soort.put(c, VOOR);
         return d;
     }
-    static void bewaar(Game g, BlueRoms.Details d) {
-        gevonden.put(sleutel(g), d);
+
+    private static boolean urlExists(Net net, String url) {
+        try {
+            java.net.URI u = Media.validate(url);
+            try (Net.Reply r = net.transport.send(u, null, null, null)) {
+                return r.status == 200 && r.type.startsWith("image/");
+            }
+        } catch (Exception ignored) {
+            return false;
+        }
     }
+
+    static void bewaar(Game g, BlueRoms.Details d) {
+        if (g == null || d == null)
+            return;
+        String id = adres(g);
+        if (!id.isEmpty())
+            gevonden.put("@" + id, d);
+        String k = sleutel(g);
+        if (!k.isEmpty())
+            gevonden.put(k, d);
+    }
+
     static void vergeet() {
         gevonden.evictAll();
         wacht.clear();
         onderweg.clear();
+        LaunchBoxMeta.clearMemoryCache();
     }
 }

@@ -461,7 +461,7 @@ final class Downloads {
         rows.clear();
         boolean expandedStillExists = false;
         boolean waitingWifi = BackgroundRunner.wifiOnlyEnabled(m) && !BackgroundRunner.isWifiOrUnmetered(m);
-        int queuedCount = 0, pausedCount = 0, queuedSeen = 0;
+        int queuedCount = 0, waitingCount = 0, pausedCount = 0, queuedSeen = 0;
         Arrays.fill(inGroep, 0);
         for (Entry e : entries)
             inGroep[groep(e)]++;
@@ -470,6 +470,8 @@ final class Downloads {
                 queuedCount++;
                 if (e.paused)
                     pausedCount++;
+                else
+                    waitingCount++;
             }
         for (Entry e : entries) {
             if (e.id.equals(expandedId))
@@ -497,10 +499,10 @@ final class Downloads {
                 else
                     addHistoryActions(e);
             }
-            if (e.queued && queuedCount > 1 && ++queuedSeen == queuedCount)
-                // the one button that empties the queue closes the group it belongs to
-                rows.add(new Row(null, false, "clear_queue_top", "Wachtrij legen   ·   " + queuedCount,
-                        pausedCount > 0 ? "Haalt alles weg wat wacht, ook wat gepauzeerd is"
+            if (e.queued && ++queuedSeen == queuedCount && waitingCount > 0 && queuedCount > 1)
+                // the one button that empties waiting items closes the group it belongs to (paused items stay safe)
+                rows.add(new Row(null, false, "clear_queue_top", "Wachtrij legen   ·   " + waitingCount,
+                        pausedCount > 0 ? "Verwijdert wachtende spellen — gepauzeerde downloads blijven bewaard"
                                 : "Verwijdert alle wachtende spellen uit de wachtrij", "list", Papier.GOUD));
         }
         if (!expandedStillExists)
@@ -823,17 +825,31 @@ final class Downloads {
         if ("empty".equals(r.actionId))
             return;
         if ("clear_queue_top".equals(r.actionId)) {
-            m.playSfx(SoundEngine.SELECT);
-            // the choice goes to where the queue stood, not somewhere down in the finished ones
+            m.playSfx(SoundEngine.OPEN);
             int begin = 0;
             while (begin < i && (rows.get(begin).entry == null || !rows.get(begin).entry.queued)) begin++;
-            BackgroundRunner.Active activeBg = BackgroundRunner.active;
-            DownloadQueue.clearExcept(m, activeBg != null ? activeBg.entry.id : null);
-            expandedId = null;
-            m.status();
-            m.toast("Wachtrij geleegd ✓");
-            rebuildRows();
-            syncSelection(Math.min(begin, Math.max(0, rows.size() - 1)));
+            final int focusBack = begin;
+            m.confirm("Wachtrij legen?",
+                    "Alle wachtende spellen worden uit de wachtrij gehaald. Gepauzeerde en lopende downloads blijven veilig bewaard.",
+                    "Wachtrij legen", () -> {
+                        BackgroundRunner.Active activeBg = BackgroundRunner.active;
+                        DownloadQueue.clearWaiting(m, activeBg != null ? activeBg.entry.id : null);
+                        expandedId = null;
+                        m.status();
+                        open(m);
+                        Downloads next = m.downloadsMgr;
+                        if (next != null) {
+                            int target = Math.min(focusBack, Math.max(0, next.rows.size() - 1));
+                            m.option = target;
+                            if (m.nav.page != null)
+                                m.nav.page.row = target;
+                            m.ui.post(() -> {
+                                if (m.downloadsMgr == next && next.visible())
+                                    next.syncSelection(target);
+                            });
+                        }
+                        m.toast("Wachtrij geleegd ✓");
+                    });
             return;
         }
         if ("clear_history".equals(r.actionId)) {
@@ -1414,9 +1430,14 @@ final class Downloads {
         if (e.active && m.links.slots != null && Transfer.current == null && bg == null)
             blad.feit(null, m.links.slots.free() + " van " + m.links.slots.total + " plekken vrij", BiebBlad.KAART);
         if (g != null) {
-            blad.feit(null, g.blue != null && !g.blue.date.isEmpty() ? BlueRoms.formatDate(g.blue.date) : "", BiebBlad.STIL);
+            BlueRoms.Details meta = Fotos.van(g);
+            String dDate = meta != null && !meta.date.isEmpty() ? meta.date
+                    : g.blue != null && g.blue.date != null ? g.blue.date : "";
+            blad.feit(null, dDate.isEmpty() ? "" : BlueRoms.formatDate(dDate), BiebBlad.STIL);
             blad.feit(null, Main.genreOf(g), BiebBlad.STIL);
-            blad.score = g.blue != null ? formatBadgeScore(g.blue.score) : "";
+            String dScore = meta != null && !meta.score.isEmpty() ? meta.score
+                    : g.blue != null && g.blue.score != null ? g.blue.score : "";
+            blad.score = formatBadgeScore(dScore);
         }
         boolean heel = Systems.keep(m.prefs, e.system);
         if (!e.file.isEmpty())
@@ -1426,7 +1447,7 @@ final class Downloads {
         blad.voet = new BiebBlad.Slip(b.prent, b.kop, b.slip);
         return b;
     }
-    private static final int REGELS = 6;
+    private static final int REGELS = 10;
     /** The big figures: how far, how much, how fast; or why it went wrong. */
     private void cijfers(Canvas c, RectF r, Beeld b, float groot, boolean kaart) {
         boolean fout = b.stand == BiebBaan.VALT;
@@ -1465,7 +1486,7 @@ final class Downloads {
             // the reason of a failure has to be readable to its end; pagina() already made room for all its lines
             float ruim = r.right - x, plek = r.height() - (kaart ? 12 : 4);
             int regels = fout ? REGELS : 2;
-            while (fout && maat > 13 && BiebRij.hoogte(b.groot, ruim, maat, regels, body) > plek) maat -= .5f;
+            while (fout && maat > 11.5f && BiebRij.hoogte(b.groot, ruim, maat, regels, body) > plek) maat -= .5f;
             while (fout && regels > 2 && BiebRij.hoogte(b.groot, ruim, maat, regels, body) > plek) regels--;
             BiebRij.regels(c, b.groot, x, cy, ruim, maat, regels, Papier.inkt, fout ? body : bold);
         } else {
@@ -1505,8 +1526,8 @@ final class Downloads {
         float cijfer = groot * (breed ? 1.08f : 1.05f);
         // the reason of a failure gets the height its lines ask for, as far as the page allows
         if (b.stand == BiebBaan.VALT)
-            cijfer = Math.max(cijfer, Math.min(v.height() * .32f,
-                    BiebRij.hoogte(b.groot, over, 13.5f, REGELS, body) + (breed ? 13 : 5)));
+            cijfer = Math.max(cijfer, Math.min(v.height() * (breed ? .36f : .45f),
+                    BiebRij.hoogte(b.groot, over, 12.5f, REGELS, body) + (breed ? 13 : 5)));
         float rij = boven ? 76 : breed ? 54 : Math.max(54, Math.min(62, v.height() * .13f)), onder = rij + (breed || !telt ? 10 : 11.5f + cijfer);
         RectF boek = new RectF(v.left, v.top, v.right, v.bottom - onder);
         blad.staart = onder;
@@ -1515,8 +1536,9 @@ final class Downloads {
             float mh = cijfer;
             blad.middenHoog = mh + 10;
             blad.midden = (cc, vrij) -> {
-                float my = Math.min(vrij.top, vrij.bottom - mh - 5);
-                cijfers(cc, new RectF(vrij.left, my, vrij.right + (boven ? 14 : 18), my + mh), b, groot, true);
+                float my = vrij.top, bot = Math.min(vrij.bottom - 2, my + mh);
+                if (bot - my >= 24)
+                    cijfers(cc, new RectF(vrij.left, my, vrij.right + (boven ? 14 : 18), bot), b, groot, true);
             };
         }
         blad.teken(c, m, boek, host, boven, hits);

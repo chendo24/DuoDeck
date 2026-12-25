@@ -497,8 +497,8 @@ final class Schrift {
             RectF r = new RectF(v.getLeft(), v.getTop(), v.getRight(), v.getBottom());
             Papier.kaart(c, r, px * 4, Papier.kaart, Papier.rand, 2);
             Papier.tape(c, r.left + Math.min(r.width() * .22f, 90 * d), r.top, 74 * d, 17 * d, -3, Papier.accent);
-            float maat = 16 * Math.max(2, Math.round(98 * d / 16 / px)) * px;
-            if (metDop && r.top > maat + 4 * d)
+            float maat = 16 * Math.max(2, (int) Math.floor(82 * d / (16 * px))) * px;
+            if (metDop && r.top >= maat + 2 * d)
                 Dop.leef(c, this, begin, false, r.right - r.width() * .2f, r.top + px, r.top, Math.max(px, Dop.cel(c, maat)), true);
         }
     }

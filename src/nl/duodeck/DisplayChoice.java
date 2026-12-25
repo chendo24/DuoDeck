@@ -81,11 +81,14 @@ final class DisplayChoice {
             part.setStateDescription(target == secondSelected ? "Gekozen" : "Niet gekozen");
             part.setOnClickListener(v -> {
                 if (d == m.current && d == m.modeDialog && d.isShowing()) {
-                    m.playSfx(SoundEngine.TAB);
-                    if (viewRow)
-                        m.setListView(target);
-                    else
-                        m.setDuo(target);
+                    boolean cur = viewRow ? m.listView() : m.duoMode();
+                    if (target != cur) {
+                        m.playSfx(SoundEngine.TAB);
+                        if (viewRow)
+                            m.setListView(target);
+                        else
+                            m.setDuo(target);
+                    }
                 }
             });
             part.setFocusable(false);
@@ -127,7 +130,7 @@ final class DisplayChoice {
                 for (int i = 0; i < 2; i++) {
                     float t = Papier.stipY(r.centerY() + (i == 0 ? -h - px / 2 : px / 2));
                     c.drawRect(x, t, x + maat, t + h, fill(kleur));
-                    c.drawRect(x + px, t + px, x + maat - px, t + h - px, fill(grond == Papier.accent ? WHITE : Papier.accent));
+                    c.drawRect(x + px, t + px, x + maat - px, t + h - px, fill(grond == Papier.accent ? Papier.accent : Papier.kaart));
                 }
             } else
                 Scene.icon(c, prent, x + maat / 2, r.centerY(), maat, kleur);
@@ -145,11 +148,15 @@ final class DisplayChoice {
         if (!list.hasFocus() || (pos != 0 && pos != 1) || list.getSelectedView() == null)
             return false;
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-            m.playSfx(SoundEngine.TAB);
-            if (pos == 1)
-                m.setListView(code == KeyEvent.KEYCODE_DPAD_RIGHT);
-            else
-                m.setDuo(code == KeyEvent.KEYCODE_DPAD_RIGHT);
+            boolean want = code == KeyEvent.KEYCODE_DPAD_RIGHT;
+            boolean cur = pos == 1 ? m.listView() : m.duoMode();
+            if (want != cur) {
+                m.playSfx(SoundEngine.TAB);
+                if (pos == 1)
+                    m.setListView(want);
+                else
+                    m.setDuo(want);
+            }
         }
         return true;
     }

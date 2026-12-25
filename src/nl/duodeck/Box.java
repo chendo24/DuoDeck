@@ -308,9 +308,11 @@ final class Box {
         if (!(result instanceof JSONArray))
             return null;
         JSONArray list = (JSONArray) result;
-        for (int i = 0; i < list.length(); i++)
-            if (hash.equalsIgnoreCase(list.getJSONObject(i).getString("hash")))
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject row = list.optJSONObject(i);
+            if (row != null && hash.equalsIgnoreCase(row.optString("hash", "")))
                 return true;
+        }
         return false;
     }
     JSONArray library(boolean web, int offset) throws Exception {

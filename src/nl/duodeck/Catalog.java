@@ -35,21 +35,9 @@ final class Catalog {
             name = clean(required(j, "name"), 42);
             url = j.optString("url", "");
             require(!name.isEmpty(), "Bronnaam ontbreekt.");
-            if (BlueRoms.is(type)) {
+            if (RomSources.is(type)) {
                 keys(j, "type name");
-                require(BlueRoms.NAME.equals(name), "Gebruik de officiële bronnaam.");
-            } else if (HexRom.is(type)) {
-                keys(j, "type name");
-                require(HexRom.NAME.equals(name), "Gebruik de officiële bronnaam.");
-            } else if (ConsoleRoms.is(type)) {
-                keys(j, "type name");
-                require(ConsoleRoms.NAME.equals(name), "Gebruik de officiële bronnaam.");
-            } else if (Retrostic.is(type)) {
-                keys(j, "type name");
-                require(Retrostic.NAME.equals(name), "Gebruik de officiële bronnaam.");
-            } else if (Ps2Chd.is(type)) {
-                keys(j, "type name");
-                require(Ps2Chd.NAME.equals(name), "Gebruik de officiële bronnaam.");
+                require(RomSources.name(type).equals(name), "Gebruik de officiële bronnaam.");
             } else {
                 require(indexer(), "Deze bron wordt niet meer gebruikt.");
                 keys(j, "name type url");
@@ -62,39 +50,18 @@ final class Catalog {
             return type.equals("torznab") || type.equals("newznab");
         }
         boolean builtinRomSite() {
-            return BlueRoms.is(this) || HexRom.is(this) || ConsoleRoms.is(this)
-                    || Retrostic.is(this) || Ps2Chd.is(this);
+            return RomSources.is(this);
         }
         boolean searchable() {
             return builtinRomSite() || indexer();
         }
         String info() {
-            return BlueRoms.is(this) ? BlueRoms.DESC
-                    : HexRom.is(this) ? HexRom.DESC
-                    : ConsoleRoms.is(this) ? ConsoleRoms.DESC
-                    : Retrostic.is(this) ? Retrostic.DESC
-                    : Ps2Chd.is(this) ? Ps2Chd.DESC : url;
+            return RomSources.is(this) ? RomSources.spec(type).description : url;
         }
         List<Game> fetch(Net net, String key, String q) throws Exception {
-            if (BlueRoms.is(this)) {
+            if (RomSources.is(this)) {
                 require(key == null, "Deze bron heeft geen sleutel nodig.");
-                return BlueRoms.fetch(net, q, null);
-            }
-            if (HexRom.is(this)) {
-                require(key == null, "Deze bron heeft geen sleutel nodig.");
-                return HexRom.fetch(net, q, null);
-            }
-            if (ConsoleRoms.is(this)) {
-                require(key == null, "Deze bron heeft geen sleutel nodig.");
-                return ConsoleRoms.fetch(net, q, null);
-            }
-            if (Retrostic.is(this)) {
-                require(key == null, "Deze bron heeft geen sleutel nodig.");
-                return Retrostic.fetch(net, q, null);
-            }
-            if (Ps2Chd.is(this)) {
-                require(key == null, "Deze bron heeft geen sleutel nodig.");
-                return Ps2Chd.fetch(net, q, null);
+                return RomSources.fetch(net, type, q, null);
             }
             require(indexer() && !q.trim().isEmpty(), "Zoek eerst op titel.");
             return Indexer.parse(net.meta(url, key, q, true), this, name);
@@ -129,6 +96,8 @@ final class Catalog {
         ConsoleRoms.Offer consoleroms;
         Retrostic.Offer retrostic;
         Ps2Chd.Offer ps2chd;
+        RomSources.Offer offer;
+        String genre = "";
         String picture = "", crc32 = "", md5 = "", sha1 = "", mediaId;
         String locale() {
             return (region.equals("—") ? "" : "  ·  " + region)
@@ -160,8 +129,10 @@ final class Catalog {
         private String groep;
         /** Console and title as the shelf groups them; worked out once, every new list asks it of every game. */
         String groep() {
-            if (groep == null)
-                groep = system + " " + naam(Store.normalize(title), title);
+            if (groep == null) {
+                String keyTitle = OwnedRoms.titleKey(title);
+                groep = system + " " + naam(keyTitle.isEmpty() ? Store.normalize(title) : keyTitle, title);
+            }
             return groep;
         }
         /** What was worked out about this game and is asked on every frame; each holds what it was made from. */
@@ -181,7 +152,8 @@ final class Catalog {
                     || hexrom != null
                     || consoleroms != null
                     || retrostic != null
-                    || ps2chd != null);
+                    || ps2chd != null
+                    || offer != null);
         }
         boolean unsupported() {
             return !offline && ref == null
@@ -212,6 +184,7 @@ final class Catalog {
                     : consoleroms != null ? "Klaar voor download"
                     : retrostic != null   ? "Klaar voor download"
                     : ps2chd != null      ? "Klaar voor download"
+                    : offer != null       ? "Klaar voor download"
                     : ref != null         ? "In TorBox"
                     : unsupported()       ? "Alleen info"
                     : available()         ? "Klaar voor download"
@@ -339,6 +312,7 @@ final class Catalog {
                         : g.consoleroms != null ? "consoleroms:" + g.consoleroms.identity()
                         : g.retrostic != null ? "retrostic:" + g.retrostic.identity()
                         : g.ps2chd != null ? "ps2chd:" + g.ps2chd.identity()
+                        : g.offer != null ? "offer:" + g.offer.identity()
                         : g.ref != null ? "ref:" + g.ref.path() + ":" + g.ref.id + ":" + g.file
                         : g.indexer != null ? "idx:" + g.indexer.sourceId + ":" + g.indexer.link + ":" + g.file
                         : g.link;

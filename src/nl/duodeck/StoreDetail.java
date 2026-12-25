@@ -45,25 +45,29 @@ final class StoreDetail extends LinearLayout {
             signature = "";
             return;
         }
-        BlueRoms.Details d = g.blue == null ? null : g.blue.details, beeld = Fotos.van(g);
+        BlueRoms.Details own = g.blue == null ? null : g.blue.details;
+        BlueRoms.Details meta = Fotos.van(g);
         boolean linked = m.vault.has(Vault.ACCOUNT);
         String dest = Systems.path(m.prefs, g.system);
         String arcKind = "7z".equals(Systems.ext(g.file)) ? "7Z" : "ZIP";
         String zip = Systems.keep(m.prefs, g.system) ? arcKind + " bewaren" : arcKind + " uitpakken";
         // only while something is really on its way: fetching that failed is over as well
-        boolean loading = m.store != null && m.store.blueLoading && m.store.edition == g
-                && g.blue != null && !g.offline && d == null;
+        boolean loading = ((m.store != null && m.store.blueLoading && m.store.edition == g)
+                || Fotos.komt(g)) && !g.offline && meta == null;
 
-        String nextSig = night + "|" + Papier.accent + "|" + g.key() + "|" + (d != null) + "|" + loading + "|"
-                + g.language + "|" + g.file + "|" + g.author + "|" + linked + "|" + dest + "|" + zip
+        String nextSig = night + "|" + Papier.accent + "|" + System.identityHashCode(g)
+                + "|" + System.identityHashCode(own) + "|" + System.identityHashCode(meta)
+                + "|" + g.key() + "|" + loading + "|" + g.edition + "|" + g.region + "|" + g.version
+                + "|" + g.bytes + "|" + g.language + "|" + g.file + "|" + g.author
+                + "|" + linked + "|" + dest + "|" + zip
                 + "|" + (m.store != null ? m.store.offers.size() : 0)
                 + "|" + (m.store != null) + "," + m.dual() + "|"
                 + DownloadMethod.current(m.prefs)
-                + "|" + (d == null ? 0 : d.related.size() + 1)
-                + "|" + (beeld == null ? 0 : beeld.screenshots.size() + beeld.covers.size() * 10 + 1);
+                + "|" + (meta == null ? 0 : meta.related.size() + 1)
+                + "|" + (meta == null ? 0 : meta.screenshots.size() + meta.covers.size() * 10 + 1);
         if (nextSig.equals(signature)) {
-            refreshLoadedImages(g, d);
-            refreshLoadedImages(g, beeld);
+            refreshLoadedImages(g, own);
+            refreshLoadedImages(g, meta);
             return;
         }
         signature = nextSig;
@@ -75,13 +79,13 @@ final class StoreDetail extends LinearLayout {
 
         // 2. Photos, taped to the page (extra covers when there are no screenshots)
         List<String> gallery = new ArrayList<>();
-        final String galleryTitle = beeld != null && !beeld.screenshots.isEmpty() ? "Schermafbeeldingen" : "Hoezen";
+        final String galleryTitle = meta != null && !meta.screenshots.isEmpty() ? "Schermafbeeldingen" : "Hoezen";
         if (m.dual())
             gallery.clear();
-        else if (beeld != null && !beeld.screenshots.isEmpty())
-            gallery.addAll(beeld.screenshots);
-        else if (beeld != null && beeld.covers.size() > 1)
-            gallery.addAll(beeld.covers);
+        else if (meta != null && !meta.screenshots.isEmpty())
+            gallery.addAll(meta.screenshots);
+        else if (meta != null && meta.covers.size() > 1)
+            gallery.addAll(meta.covers);
         if (!gallery.isEmpty()) {
             addHeading(galleryTitle, String.valueOf(gallery.size()));
             LinearLayout row = strip(12);
@@ -108,40 +112,40 @@ final class StoreDetail extends LinearLayout {
         specs.setBackground(new Papier.Blad(Papier.kaart, Papier.rand, dp(6), 1));
         specs.setPadding(dp(15), dp(5), dp(17), dp(8));
         int[] rowCount = {0};
-        String dev = d != null && !d.developer.isEmpty() ? d.developer : g.author;
+        String dev = meta != null && !meta.developer.isEmpty() ? meta.developer : g.author;
         if (!dev.isEmpty())
             specRow(specs, rowCount, "Ontwikkelaar", dev);
-        if (d != null && !d.publisher.isEmpty())
-            specRow(specs, rowCount, "Uitgever", d.publisher);
-        String rawDate = d != null && !d.date.isEmpty() ? d.date : g.blue != null ? g.blue.date : "";
+        if (meta != null && !meta.publisher.isEmpty() && !meta.publisher.equalsIgnoreCase(dev))
+            specRow(specs, rowCount, "Uitgever", meta.publisher);
+        String rawDate = meta != null && !meta.date.isEmpty() ? meta.date : g.blue != null ? g.blue.date : "";
         String formattedDate = BlueRoms.formatDate(rawDate);
         // a year alone stands on the pop-up page already, just like region, score and format
         if (formattedDate.length() > 4)
             specRow(specs, rowCount, "Uitgebracht", formattedDate);
         if (!g.language.equals("—") && !g.language.isEmpty())
             specRow(specs, rowCount, "Talen", g.language);
-        String release = d != null && !d.torrentName.isEmpty() ? d.torrentName
+        String release = own != null && !own.torrentName.isEmpty() ? own.torrentName
                 : (g.guide && !g.edition.isEmpty() ? g.edition : "");
-        boolean singleDuplicateFile = d != null && d.files.size() == 1 && !release.isEmpty()
-                && (d.files.get(0).equalsIgnoreCase(release)
-                        || OwnedRoms.stripExt(d.files.get(0)).equalsIgnoreCase(OwnedRoms.stripExt(release)));
+        boolean singleDuplicateFile = own != null && own.files.size() == 1 && !release.isEmpty()
+                && (own.files.get(0).equalsIgnoreCase(release)
+                        || OwnedRoms.stripExt(own.files.get(0)).equalsIgnoreCase(OwnedRoms.stripExt(release)));
         if (!release.isEmpty() && !singleDuplicateFile)
             specRow(specs, rowCount, "Bestand", release);
-        if (d != null && !d.files.isEmpty()) {
+        if (own != null && !own.files.isEmpty()) {
             String fText;
-            if (d.files.size() == 1)
-                fText = d.files.get(0);
+            if (own.files.size() == 1)
+                fText = own.files.get(0);
             else {
-                StringBuilder sb = new StringBuilder(d.files.size() + " bestanden\n");
-                for (int i = 0; i < Math.min(3, d.files.size()); i++) {
+                StringBuilder sb = new StringBuilder(own.files.size() + " bestanden\n");
+                for (int i = 0; i < Math.min(3, own.files.size()); i++) {
                     if (i > 0) sb.append('\n');
-                    sb.append("• ").append(d.files.get(i));
+                    sb.append("• ").append(own.files.get(i));
                 }
-                if (d.files.size() > 3)
-                    sb.append("\n… en ").append(d.files.size() - 3).append(" meer");
+                if (own.files.size() > 3)
+                    sb.append("\n… en ").append(own.files.size() - 3).append(" meer");
                 fText = sb.toString();
             }
-            specRow(specs, rowCount, d.files.size() == 1 ? "Bestand" : "Bestanden", fText);
+            specRow(specs, rowCount, own.files.size() == 1 ? "Bestand" : "Bestanden", fText);
         } else if (!g.file.isEmpty() && !g.file.equalsIgnoreCase(release)) {
             specRow(specs, rowCount, "Bestand", g.file);
         }
@@ -153,6 +157,8 @@ final class StoreDetail extends LinearLayout {
                     Systems.keep(m.prefs, g.system)
                             ? "7Z-archief blijft behouden voor " + Systems.label(g.system) + "."
                             : "7Z-archief wordt automatisch uitgepakt voor " + Systems.label(g.system) + ".");
+        if (meta != null && !meta.emulator.isEmpty())
+            specRow(specs, rowCount, "Emulator-tip", meta.emulator);
         String dlMethod = DownloadMethod.current(m.prefs);
         specRow(specs, rowCount, "Methode",
                 DownloadMethod.TORBOX.equals(dlMethod) ? "TorBox · " + (linked ? "Gekoppeld ✓" : "Nog niet gekoppeld")
@@ -161,19 +167,19 @@ final class StoreDetail extends LinearLayout {
         addSection(specs, -1, -2, 18);
 
         // 4. More games, standing on a ruler
-        if (d != null && !d.related.isEmpty()) {
+        if (meta != null && !meta.related.isEmpty()) {
             boolean allSame = true;
-            for (BlueRoms.Offer rel : d.related)
+            for (BlueRoms.Offer rel : meta.related)
                 if (!g.system.equals(rel.system)) {
                     allSame = false;
                     break;
                 }
             addHeading(allSame ? "Meer op " + Systems.label(g.system) : "Misschien ook leuk", null);
             LinearLayout row = strip(4);
-            for (int i = 0; i < d.related.size(); i++) {
-                final BlueRoms.Offer rel = d.related.get(i);
-                Plankspel spel = new Plankspel(rel, i == 0, i == d.related.size() - 1);
-                spel.setContentDescription(displayTitle(rel.game()) + " · " + Systems.label(rel.system));
+            for (int i = 0; i < meta.related.size(); i++) {
+                final BlueRoms.Offer rel = meta.related.get(i);
+                Plankspel spel = new Plankspel(rel, i == 0, i == meta.related.size() - 1);
+                spel.setContentDescription(spel.titel + " · " + Systems.label(rel.system));
                 spel.setOnClickListener(v -> new Store(m, Store.singleGroup(rel.game())).open());
                 row.addView(spel, new LayoutParams(dp(122), dp(178)));
             }
@@ -246,7 +252,7 @@ final class StoreDetail extends LinearLayout {
     }
 
     private void updateImageTag(String url) {
-        if (url == null || url.isEmpty() || Media.getUrl(url) == null)
+        if (url == null || url.isEmpty())
             return;
         View v = findViewWithTag("img:" + url);
         if (v != null)
@@ -326,11 +332,13 @@ final class StoreDetail extends LinearLayout {
     /** A cover on its piece of the ruler, with its name below. */
     private final class Plankspel extends View {
         final BlueRoms.Offer rel;
+        final String titel;
         final boolean eerste, laatste;
         private final Media.Weer weer = new Media.Weer();
         Plankspel(BlueRoms.Offer rel, boolean eerste, boolean laatste) {
             super(m);
             this.rel = rel;
+            this.titel = displayTitle(rel.game());
             this.eerste = eerste;
             this.laatste = laatste;
             setTag("art:" + rel.cover);
@@ -376,7 +384,7 @@ final class StoreDetail extends LinearLayout {
             c.restore();
             if (!rel.system.equals(m.currentGame == null ? "" : m.currentGame.system))
                 Papier.etiket(c, null, shortCode(rel.system), r.left - px, r.top + dp(7), dp(18), Papier.strook, Papier.strookTekst, br);
-            lines(c, displayTitle(rel.game()), w / 2, lat + lh + dp(22), w - dp(12), dp(36), dp(15), 2, Papier.inkt, bold);
+            lines(c, titel, w / 2, lat + lh + dp(22), w - dp(12), dp(36), dp(15), 2, Papier.inkt, bold);
             if ((a < 255 || load) && Motion.enabled())
                 if (load)
                     Motion.straks(this, 120);

@@ -34,18 +34,39 @@ final class Ps2Chd {
         if (link == null || !link.startsWith(BASE + "/output/"))
             return false;
         String tail = link.substring(BASE.length());
-        return !tail.contains("..") && !tail.contains("?")
-                && tail.matches("(?i)/output/[A-Za-z0-9_./-]{1,220}\\.(?:png|jpe?g|webp|gif)");
+        if (tail.contains("..") || tail.contains("\\") || tail.contains("?")
+                || tail.matches("(?i).*%(?:2e|2f|5c).*"))
+            return false;
+        return tail.matches("(?i)/output/[A-Za-z0-9_.%()+'!&~$@/-]{1,260}\\.(?:png|jpe?g|webp|gif)");
+    }
+
+    static String formatGenre(String slug) {
+        if (slug == null || slug.isEmpty())
+            return "";
+        String[] parts = slug.split("[-_]+");
+        StringBuilder sb = new StringBuilder();
+        for (String p : parts) {
+            if (p.isEmpty())
+                continue;
+            if (sb.length() > 0)
+                sb.append(' ');
+            if (p.equalsIgnoreCase("rpg") || p.equalsIgnoreCase("fps"))
+                sb.append(p.toUpperCase(Locale.ROOT));
+            else
+                sb.append(Character.toUpperCase(p.charAt(0))).append(p.substring(1));
+        }
+        return sb.toString();
     }
 
     static final class Offer {
-        final String title, genreSlug, slug, cover;
+        final String title, genreSlug, genre, slug, cover;
         final long bytes;
         Offer(String title, String genreSlug, String slug, String cover, long bytes) {
             this.title = title;
-            this.genreSlug = genreSlug;
+            this.genreSlug = genreSlug == null ? "" : genreSlug;
+            this.genre = formatGenre(this.genreSlug);
             this.slug = slug;
-            this.cover = cover;
+            this.cover = cover == null ? "" : cover;
             this.bytes = bytes;
         }
         String identity() {
@@ -57,9 +78,8 @@ final class Ps2Chd {
             g.bytes = bytes;
             g.file = slug + ".chd";
             g.picture = cover;
-            String niceGenre = genreSlug.isEmpty() ? ""
-                    : Character.toUpperCase(genreSlug.charAt(0)) + genreSlug.substring(1);
-            g.description = (niceGenre.isEmpty() ? "" : niceGenre + " · ") + "CHD · PlayStation 2";
+            g.genre = genre;
+            g.description = (genre.isEmpty() ? "" : genre + " · ") + "CHD · PlayStation 2";
             return g;
         }
     }
@@ -118,8 +138,11 @@ final class Ps2Chd {
                 continue;
             String cover = "";
             Matcher im = IMG.matcher(block);
-            if (im.find() && picture(im.group(1)))
-                cover = im.group(1);
+            if (im.find()) {
+                String cand = HexRom.encodePathSpaces(im.group(1));
+                if (picture(cand))
+                    cover = cand;
+            }
             out.add(new Offer(title, genre, slug, cover, parseBytes(block)));
         }
         return out;

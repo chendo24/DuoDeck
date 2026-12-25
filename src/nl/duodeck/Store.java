@@ -52,9 +52,14 @@ final class Store {
     }
     /** A game keeps the cover it has on the shelf, whichever source its file comes from; only BlueRoms shows the box of each release. */
     private void zelfdeHoes() {
-        if (edition != base && base.picture != null && !base.picture.isEmpty()
-                && (edition.blue == null || edition.picture == null || edition.picture.isEmpty()))
-            edition.picture = base.picture;
+        if (edition != base) {
+            if (base.picture != null && !base.picture.isEmpty()
+                    && (edition.blue == null || edition.picture == null || edition.picture.isEmpty()))
+                edition.picture = base.picture;
+            else if ((base.picture == null || base.picture.isEmpty())
+                    && edition.picture != null && !edition.picture.isEmpty())
+                base.picture = edition.picture;
+        }
     }
     boolean visible() {
         return Main.live == m && m.current == dialog && dialog != null && dialog.isShowing();
@@ -117,20 +122,24 @@ final class Store {
     }
     static boolean sameName(Game base, Game result) {
         String target = normalize(base.title);
-        String filename = result.file.isEmpty() ? result.title : result.file;
-        String cleaned = stem(filename).replace('.', ' ').replace('_', ' ').trim();
         if (target.isEmpty())
             return false;
-        if (target.equals(normalize(Guide.title(cleaned))))
-            return true;
-        String simpler =
-                cleaned.replaceFirst("(?i)[ -]+(?:USA|EUR|Europe|Japan|World|PAL|NTSC|USA EU|EU|JPN)$", "");
-        for (String token :
-                new String[] {base.system, Systems.folder(base.system), Systems.label(base.system)}) {
-            String name =
-                    simpler.replaceFirst("(?i)(?:^|[ -]+)" + java.util.regex.Pattern.quote(token) + "$", "");
-            if (normalize(Guide.title(name)).equals(target))
+        String[] candidates = result.file.isEmpty() || result.file.equalsIgnoreCase(result.title)
+                ? new String[] {result.title}
+                : new String[] {result.file, result.title};
+        for (String filename : candidates) {
+            String cleaned = stem(filename).replace('.', ' ').replace('_', ' ').trim();
+            if (target.equals(normalize(Guide.title(cleaned))))
                 return true;
+            String simpler =
+                    cleaned.replaceFirst("(?i)[ -]+(?:USA|EUR|Europe|Japan|World|PAL|NTSC|USA EU|EU|JPN)$", "");
+            for (String token :
+                    new String[] {base.system, Systems.folder(base.system), Systems.label(base.system)}) {
+                String name =
+                        simpler.replaceFirst("(?i)(?:^|[ -]+)" + java.util.regex.Pattern.quote(token) + "$", "");
+                if (normalize(Guide.title(name)).equals(target))
+                    return true;
+            }
         }
         return false;
     }
@@ -170,6 +179,7 @@ final class Store {
                 : g.consoleroms != null ? "consoleroms:" + g.consoleroms.identity()
                 : g.retrostic != null ? "retrostic:" + g.retrostic.identity()
                 : g.ps2chd != null ? "ps2chd:" + g.ps2chd.identity()
+                : g.offer != null ? "offer:" + g.offer.identity()
                 : g.ref != null ? g.ref.path() + g.ref.id + "/" + g.file
                 : g.indexer != null
                 ? g.indexer.sourceId + "/" + (g.indexer.guid == null ? g.indexer.link : g.indexer.guid)
@@ -187,7 +197,7 @@ final class Store {
         for (Game g : hits)
             if (g.available() && !g.unsupported()
                     && (g.system.equals(base.system) || g.system.equals(Systems.UNKNOWN))
-                    && sameName(base, g))
+                    && sameTitleMatch(base, g))
                 add(g);
         if (--pending == 0) {
             if (!chosen && offers.size() == 1 && automatic(offers.get(0)))
@@ -227,7 +237,7 @@ final class Store {
             edition = known;
             zelfdeHoes();
         } else if (offer.blue != null || offer.hexrom != null || offer.consoleroms != null
-                || offer.retrostic != null || offer.ps2chd != null) {
+                || offer.retrostic != null || offer.ps2chd != null || offer.offer != null) {
             edition = offer;
             zelfdeHoes();
         } else {
@@ -253,12 +263,67 @@ final class Store {
         Game target = edition;
         if (target == null)
             return;
-        // also a game from the kept list, opened before the shop was in: its photos are only one page away
+        // Also for direct-source / kept games: reuse sibling BlueRoms details if present, or fetch free metadata via Fotos (LaunchBox + BlueRoms + Libretro)!
         if (target.offline || target.blue == null || target.blue.details != null) {
-            Fotos.zoek(m, target, () -> {
-                if (m.store == this && edition == target)
+            if (target.blue == null && !target.offline && Fotos.van(target) == null) {
+                BlueRoms.Offer peer = null;
+                for (Game c : group.choices) {
+                    if (c.blue != null && c.blue.details != null) {
+                        Fotos.bewaar(target, c.blue.details);
+                        Fotos.applyMetaToGame(target, c.blue.details);
+                        beeldenBinnen(target);
+                        return;
+                    }
+                    if (peer == null && c.blue != null && !c.blue.identity.isEmpty())
+                        peer = c.blue;
+                }
+                if (peer != null) {
+                    final BlueRoms.Offer sib = peer;
+                    final int gen = ++blueDetailsGen;
+                    blueLoading = true;
+                    m.async(() -> {
+                        BlueRoms.Details d = null;
+                        try {
+                            d = BlueRoms.details(m.net, sib);
+                        } catch (Exception ignored) {
+                        }
+                        if (d == null && m.net.transport == Net.HTTPS && LaunchBoxMeta.supported(target.system)) {
+                            try {
+                                d = LaunchBoxMeta.lookup(m.net, target.system, target.title, RegionPref.current(m.prefs));
+                            } catch (Exception ignored) {
+                            }
+                        }
+                        BlueRoms.Details loaded = d;
+                        m.ui.post(() -> {
+                            if (gen == blueDetailsGen && edition == target)
+                                blueLoading = false;
+                            if (Main.live != m)
+                                return;
+                            if (loaded != null) {
+                                if (sib.details == null && loaded.download != null && !loaded.download.isEmpty())
+                                    sib.details = loaded;
+                                Fotos.bewaar(target, loaded);
+                                Fotos.applyMetaToGame(target, loaded);
+                            }
+                            if (m.store == this && gen == blueDetailsGen && edition == target)
+                                beeldenBinnen(target);
+                            else if (m.store != null && m.store.edition == target)
+                                m.store.beeldenBinnen(target);
+                        });
+                    });
+                    return;
+                }
+            }
+            final int gen = blueDetailsGen + 1;
+            if (Fotos.zoek(m, target, () -> {
+                if (gen == blueDetailsGen && edition == target)
+                    blueLoading = false;
+                if (m.store == this && gen == blueDetailsGen && edition == target)
                     beeldenBinnen(target);
-            });
+            })) {
+                blueDetailsGen = gen;
+                blueLoading = true;
+            }
             return;
         }
         BlueRoms.Offer offer = target.blue;
@@ -271,16 +336,23 @@ final class Store {
             } catch (Exception ignored) {
                 // Public metadata enrichment is optional and never blocks browsing or downloading.
             }
+            if (details == null && m.net.transport == Net.HTTPS && LaunchBoxMeta.supported(target.system)) {
+                try {
+                    details = LaunchBoxMeta.lookup(m.net, target.system, target.title, RegionPref.current(m.prefs));
+                } catch (Exception ignored) {
+                }
+            }
             BlueRoms.Details loaded = details;
             m.ui.post(() -> {
-                // also when another page lies on top: this one may come back
+                // also when another page lies on top or the user navigated away: never discard fetched details!
                 if (gen == blueDetailsGen && edition == target)
                     blueLoading = false;
-                if (Main.live != m || m.store != this || gen != blueDetailsGen || edition != target)
+                if (Main.live != m)
                     return;
                 if (loaded != null) {
                     BlueRoms.applyDetails(target, loaded);
-                    if (target.available()) {
+                    Fotos.bewaar(target, loaded);
+                    if (m.store == this && target.available()) {
                         add(target);
                         if (!chosen) {
                             selected = target;
@@ -288,7 +360,10 @@ final class Store {
                         }
                     }
                 }
-                beeldenBinnen(target);
+                if (m.store == this && gen == blueDetailsGen && edition == target)
+                    beeldenBinnen(target);
+                else if (m.store != null && m.store.edition == target)
+                    m.store.beeldenBinnen(target);
             });
         });
     }
@@ -323,19 +398,11 @@ final class Store {
         tried = true;
         missed.clear();
         int gen = ++request;
-        String term = base.title;
+        String term = searchQuery(base.title);
         for (Source source : new ArrayList<>(m.sources)) {
             if (!source.searchable() || !m.enabled(source) || source.indexer() && !m.vault.has(source.id))
                 continue;
-            if (BlueRoms.is(source) && !BlueRoms.playable(base.system))
-                continue;
-            if (HexRom.is(source) && !HexRom.supported(base.system))
-                continue;
-            if (ConsoleRoms.is(source) && !ConsoleRoms.supported(base.system))
-                continue;
-            if (Retrostic.is(source) && !Retrostic.supported(base.system))
-                continue;
-            if (Ps2Chd.is(source) && !Ps2Chd.supported(base.system))
+            if (RomSources.is(source) && !RomSources.supported(source.type, base.system))
                 continue;
             pending++;
             m.async(() -> {
@@ -419,8 +486,20 @@ final class Store {
     boolean nothingFound() {
         return tried && pending == 0 && offers.isEmpty() && missed.isEmpty() && !base.offline;
     }
+    private String singleActiveSourceName() {
+        String only = null;
+        for (Source s : m.sources) {
+            if (s.builtinRomSite() && m.enabled(s)) {
+                if (only != null)
+                    return "";
+                only = s.name;
+            }
+        }
+        return only == null ? "" : only;
+    }
     String connectHint() {
-        return "Niet beschikbaar op BlueRoms.";
+        String one = singleActiveSourceName();
+        return one.isEmpty() ? "Niet beschikbaar in je actieve bronnen." : "Niet beschikbaar op " + one + ".";
     }
     String receipt = "", savedFolder = "Op apparaat", savedFile = "";
     void readReceipt() {
@@ -586,7 +665,7 @@ final class Store {
         if (base.offline)
             return "Lijst verversen";
         if (hasSources() && !tried)
-            return "Zoek op BlueRoms";
+            return "Zoek in bronnen";
         return "Alleen info";
     }
     static String provider(Game g) {
@@ -620,9 +699,9 @@ final class Store {
             return downloadSubtitle();
         }
         if (blueLoading)
-            return "Gegevens en downloadlink worden opgehaald van BlueRoms…";
+            return "Gegevens en schermafbeeldingen worden opgehaald…";
         if (pending > 0)
-            return "BlueRoms wordt doorzocht…";
+            return "Actieve bronnen worden doorzocht…";
         if (!offers.isEmpty())
             return "Controleer de uitgave voordat je downloadt.";
         if (base.offline)
@@ -634,7 +713,7 @@ final class Store {
         if (base.unsupported())
             return "Deze link wordt niet ondersteund.";
         if (hasSources())
-            return "Zoek dit spel op BlueRoms.";
+            return "Zoek dit spel in je actieve bronnen.";
         return connectHint();
     }
     String fileLine() {
@@ -682,7 +761,9 @@ final class Store {
         }
         String state = button() + "\n" + message();
         String other = otherLabel();
-        String envSig = m.storageWarning(edition);
+        String envSig = m.storageWarning(edition) + "|" + edition.bytes + "|" + edition.file
+                + "|" + edition.region + "|" + edition.version + "|" + Main.genreOf(edition)
+                + "|" + (Fotos.van(edition) != null);
         boolean labelsSame = state.equals(labels.get(0)) && (alternatives == -1 || other.equals(labels.get(alternatives)));
         boolean envSame = envSig.equals(lastEnvSig);
         if (labelsSame && envSame)
@@ -988,6 +1069,7 @@ final class Store {
         if (g.consoleroms != null) return ConsoleRoms.TYPE;
         if (g.retrostic != null) return Retrostic.TYPE;
         if (g.ps2chd != null) return Ps2Chd.TYPE;
+        if (g.offer != null) return g.offer.type;
         return "";
     }
 
@@ -1004,15 +1086,7 @@ final class Store {
             for (Source s : new ArrayList<>(m.sources)) {
                 if (!s.builtinRomSite() || !m.enabled(s) || haveTypes.contains(s.type))
                     continue;
-                if (BlueRoms.is(s) && !BlueRoms.playable(base.system))
-                    continue;
-                if (HexRom.is(s) && !HexRom.supported(base.system))
-                    continue;
-                if (ConsoleRoms.is(s) && !ConsoleRoms.supported(base.system))
-                    continue;
-                if (Retrostic.is(s) && !Retrostic.supported(base.system))
-                    continue;
-                if (Ps2Chd.is(s) && !Ps2Chd.supported(base.system))
+                if (RomSources.is(s) && !RomSources.supported(s.type, base.system))
                     continue;
                 extra.add(s);
             }
@@ -1136,7 +1210,8 @@ final class Store {
                 && Systems.fits(system, edition.file))
             romSha1 = edition.sha1;
         boolean approx = selected.blue != null || selected.hexrom != null
-                || selected.consoleroms != null || selected.retrostic != null || selected.ps2chd != null;
+                || selected.consoleroms != null || selected.retrostic != null || selected.ps2chd != null
+                || selected.offer != null;
         // If another download is active -> ALWAYS enqueue cleanly into persistent DownloadQueue!
         if (m.hasActiveDownload()) {
             int pos = m.enqueueDownload(selected, base.title, system, base.key(), method, approx, romSha1);

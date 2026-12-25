@@ -112,6 +112,7 @@ final class WebDav {
                     Thread.sleep(600);
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
+                    throw new java.io.InterruptedIOException("Onderbroken");
                 }
             r = get(net, u, key);
         }

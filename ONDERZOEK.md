@@ -1,5 +1,14 @@
 # Onderzoek DuoDeck
 
+## Bronnen-uitbreiding (december 2026)
+
+- **Drie nieuwe keyless bronnen toegevoegd**: **ROMSFUN** (71 systemen; WordPress REST-catalogus + publieke variant/ticket/signed-link-flow), **Edge Emulation** (46 systemen; één formulier-POST, directe ZIP-links) en **Internet Archive** (20 No-Intro-collecties; metadata-API, alleen originele archieven, directe bestandslinks en zes uur cache). Samen met BlueRoms en de vier bestaande directe bronnen zijn er nu **acht** ingebouwde bronnen.
+- **Eén bronregister (`RomSources`)**: systeemtabellen, officiële namen, zoeken, `browseMany` en `resolveDownload` staan per bron op één plek. `Catalog.Source`, `Store`, `DownloadMethod`, `Main` en `BackgroundRunner` gebruiken dit register, zodat nieuwe bronnen niet op meerdere plaatsen hardcoded hoeven te worden.
+- **Live controles hielden twee verouderde parsers tegen**: HexRom-padden rond de platformnaam in zoekkaarten met veel witruimte, waardoor `HexRom.fetch` live nul treffers gaf; Retrostic gebruikt in zoekresultaten inmiddels een gewone tabel zonder schema.org-attributen. Beide parsers accepteren nu zowel de oude als de live markup.
+- **Wachtrij en achtergrond**: nieuwe bronnen reizen als `kind = romsource` met bron-ID, offer-sleutel en directe URL door de persistente wachtrij; `BackgroundRunner` lost ze via hetzelfde register op. Ook de BlueRoms-magnetfallback (`findDirectMirror`) probeert nu ROMSFUN, Edge en Internet Archive mee naast de vier oudere directe bronnen. Bestaande wachtrij-items van HexRom, ConsoleROMs, Retrostic en PS2 CHD blijven werken.
+- **Downloadbeveiliging**: `DirectDownloader` accepteert naast de bestaande hosts nu ook `sto.romsfast.com`, `edgeemu.net`, `www.edgeemu.net`, `archive.org` en `*.archive.org`, steeds via HTTPS-443 en publieke-IP-controle.
+- **Onderzocht maar (nog) niet ingebouwd**: Vimm's Lair (Cloudflare/rate-limit), Myrient (stopt per 31 maart 2026), Minerva (archief-API), NPS (Google Sheets + torrents), Emuparadise (verborgen links/anti-bot), LoveROMs/LoveRetro (Cloudflare). Bronnen met verplichte captcha of onstabiele anti-bot zijn bewust niet als keyless bron toegevoegd.
+
 ## Versie 0.9.0.0 (ruitjespapier)
 
 - **Waarom papier**: de winkels en menu's uit de DS-tijd voelden tastbaar door dikke randen, harde schaduwen, knoppen die echt indrukken en twee schermen met elk een eigen taak. DuoShop neemt dat gevoel over met eigen vormen: schriftpapier, linialen, tabbladen, plakband en een eigen figuurtje. Er zitten geen logo's, figuren, muziek of letters van Nintendo in.

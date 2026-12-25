@@ -1,4 +1,4 @@
-"""Verify DuoShop 0.9.0.0 assets, native 7-Zip libs, console icons, audio pack, ES-DE mappings, APK checksum and removal of retired bundles."""
+"""Verify DuoShop 0.9.0.1 assets, native 7-Zip libs, console icons, audio pack, ES-DE mappings, APK checksum and removal of retired bundles."""
 import hashlib
 from pathlib import Path
 import zipfile
@@ -70,6 +70,9 @@ if apk.exists():
     assert checksum == hashlib.sha256(apk_bytes).hexdigest() + "  DuoShop.apk"
     with zipfile.ZipFile(apk) as z:
         names = set(z.namelist())
+        assert not any("\\" in n for n in names), (
+            "Windows backslash found in APK ZIP directory — Android AssetManager requires forward slashes"
+        )
         for retired in RETIRED:
             assert retired not in names, f"retired asset still inside APK: {retired}"
         for req in REQUIRED_ASSETS:
@@ -93,5 +96,5 @@ if apk.exists():
 
 manifest = (ROOT / "AndroidManifest.xml").read_text(encoding="utf-8")
 assert "duodeck://packs" not in manifest, "retired deep link still in AndroidManifest.xml"
-assert 'versionName="0.9.0.0"' in manifest and 'versionCode="37"' in manifest
-print("OK DuoShop 0.9.0.0 | native C++ 7z | 115 platforms | 101 ES-DE | 85 DAT indexes | 114 console icons | UI SFX + crossfade BGM")
+assert 'versionName="0.9.0.1"' in manifest and 'versionCode="38"' in manifest
+print("OK DuoShop 0.9.0.1 | native C++ 7z | 115 platforms | 101 ES-DE | 85 DAT indexes | 114 console icons | 8 ROM sources | LaunchBox+Libretro metadata")

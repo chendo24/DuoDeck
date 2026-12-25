@@ -1,6 +1,6 @@
-# DuoShop 0.9.0.0 voor Android en de Retroid Pocket Duo
+# DuoShop 0.9.0.1 voor Android en de Retroid Pocket Duo
 
-[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v0.9.0.0/DuoShop.apk) · [Release en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.0.0) · [Duo Rij-weergave](screenshots/onder-rij.png) · [Duo spel boven](screenshots/duo-spel-boven.png) · [Duo Store Command Deck](screenshots/duo-spel-onder.png) · [Telefoon](screenshots/telefoon.png) · [Spelpagina telefoon](screenshots/telefoon-spel.png) · [Eén scherm](screenshots/enkel.png) · [OLED-donker](screenshots/enkel-donker.png) · [Duo donker](screenshots/duo-donker.png)
+[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v0.9.0.1/DuoShop.apk) · [Release en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.0.1) · [Duo Rij-weergave](screenshots/onder-rij.png) · [Duo spel boven](screenshots/duo-spel-boven.png) · [Duo Store Command Deck](screenshots/duo-spel-onder.png) · [Telefoon](screenshots/telefoon.png) · [Spelpagina telefoon](screenshots/telefoon-spel.png) · [Eén scherm](screenshots/enkel.png) · [OLED-donker](screenshots/enkel-donker.png) · [Duo donker](screenshots/duo-donker.png)
 
 ![DuoShop op twee Android-schermen](screenshots/duo.png)
 
@@ -8,7 +8,17 @@
 
 <sub>De schermafbeeldingen hierboven zijn getekend door de app zelf in een testomgeving, niet gefotografeerd op een toestel.</sub>
 
-## Wat is er nieuw in 0.9.0.0? Ruitjespapier
+## Wat is er nieuw in 0.9.0.1?
+
+- **Onbeperkte, 100% gratis en nauwkeurige metadata voor elk spel**: nieuwe 4-laags metadata-pijplijn zonder API-sleutel met lokale schijfcache (`meta_cache.json`). Naast **BlueRoms** haalt DuoShop nu rechtstreeks van **LaunchBox GamesDB** (75+ consoles: genre, ontwikkelaar, uitgever, releasedatum/jaar, communityscore, samenvatting, voor-/achterkant/disc/cartridge-hoezen en gameplay-screenshots met automatische hack-filter) én **Libretro Thumbnails** (`Named_Boxarts`, `Named_Snaps`, `Named_Titles`). Scores, jaartallen en afbeeldingen verschijnen overal op de plank, in de winkelpagina, in **Spelinfo** en in je **Bibliotheek**.
+- **Alle 8 ingebouwde ROM-bronnen live geverifieerd op Android 16**: **BlueRoms**, **ROMSFUN** (volledig natieve Android-REST-catalogus + embedded covers + regio-gewogen ticketflow naar `sto.romsfast.com` met automatische `.rar`-skip), **Edge Emulation** (45 klassieke systemen met directe Libretro-hoezen), **Internet Archive** (streaming JSON-parser met 48 MiB-limiet), **HexRom**, **ConsoleROMs**, **Retrostic** en **PS2 CHD** werken allemaal stabiel via het uniforme `RomSources`-register.
+- **Zes rondes aan bug-, beveiligings- en UI-audits tot nul open bugs**:
+  - **UI & Dual/Single/Telefoon**: ongedimde, heldere **`Terug`**-knop bovenop de lightbox-dimmer op Duo; D-pad-navigatie naar de bovenste status-/map-chips op Duo; geen dubbel hartje meer op **Spelgegevens**; foutmeldingen op `Spelblad` en in `Downloads` breken netjes af zonder knoppen of titels te overlappen; `Wachtrij legen` vraagt bevestiging en laat gepauzeerde downloads veilig staan; schone Dual↔Single-overgangen voor `GameInfo`, zoekvensters en thema/inktwissels.
+  - **Engine, netwerk & beveiliging**: strikte RFC 6265 cookie-scope en `Expires`/`Max-Age`-verwerking in `Web` met directe socket-annulering; ZIP-bomb `archiveBytes`-ratio-bescherming in `Archives`; waterdichte Wi-Fi-only afhandeling zonder lokaal uitpakken als Wi-Fi-pauze te zien; strikte regioherkenning zonder valse positieven op subtitels (zoals *Wild World* of *Let Us*).
+
+> **Direct bijwerken:** open **Instellingen › Updates › Controleren op updates** om direct naar `0.9.0.1` bij te werken met behoud van al je mappen, favorieten en TorBox-koppeling.
+
+## Wat was er nieuw in 0.9.0.0? Ruitjespapier
 
 De hele app is opnieuw getekend als een schrift uit de DS-tijd, met alles van 0.8.0.3 en 0.8.0.4 erin en een grote ronde reparaties.
 
@@ -54,13 +64,13 @@ De hele app is opnieuw getekend als een schrift uit de DS-tijd, met alles van 0.
 
 ## Van spel naar ROM-map
 
-1. Installeer `dist/DuoShop.apk` (`versionCode 37`, dezelfde persoonlijke ondertekeningssleutel behoudt je mappen, koppelingen en favorieten).
-2. **BlueRoms**, **HexRom**, **ConsoleROMs**, **Retrostic** en **PS2 CHD** staan direct klaar als ROM-bronnen; via **Instellingen › Bronnen** schakel je elke bron naar wens **Aan** of **Uit**, kies je je **Regio-voorkeur** en bepaal je of je bij het downloaden zelf een bron wilt kiezen.
+1. Installeer `dist/DuoShop.apk` (`versionCode 38`, dezelfde persoonlijke ondertekeningssleutel behoudt je mappen, koppelingen en favorieten).
+2. **BlueRoms**, **ROMSFUN**, **Edge Emulation**, **Internet Archive**, **HexRom**, **ConsoleROMs**, **Retrostic** en **PS2 CHD** staan direct klaar als ROM-bronnen; via **Instellingen › Bronnen** schakel je elke bron naar wens **Aan** of **Uit**, kies je je **Regio-voorkeur** en bepaal je of je bij het downloaden zelf een bron wilt kiezen.
 3. Kies je voorkeur onder **Instellingen › Downloadmethode** (standaard **Automatisch** — **Direct Turbo HTTPS** werkt meteen zonder account!, optioneel **Alleen via Wi-Fi**) of koppel optioneel **TorBox** in één scherm onder **Instellingen › TorBox**.
 4. Kies eenmalig je `ROMs`-hoofdmap. Is de map nog leeg, dan maakt DuoShop met één tik alle benodigde consolemappen automatisch aan en herkent direct welke ROM's je al hebt (beheer je spellen daarna in **Bibliotheek** met opslagoverzicht, multi-disc `.m3u` en veilig verwijderen).
 5. Blader met **`L1`/`R1`** (consoles), **`L2`/`R2`** (pagina's naast het raster), **`X`** (Zoeken met recente chips), **`L3`** (Filter & *Verras me!*), **`R3`** (snel naar onderste menubalk) of in **Raster** / oneindige **Rij**-weergave, open een spel en tik op **Download** (of zet meerdere spellen direct in de wachtrij — ook op de achtergrond, met pauzeren en hervatten!).
 
-**Downloadbeveiliging:** directe Turbo-downloads accepteren uitsluitend strikt toegestane HTTPS-443 hosts (`s*.hexrom.com`, `downloads.consoleroms.com`, `downloads.retrostic.com`, `download.ps2chd.com`) met SSRF/publieke-IP-controle. De optionele TorBox-route verstuurt je API-sleutel uitsluitend naar `api.torbox.app` / `webdav.torbox.app` en nooit naar CDN's of ROM-bronnen; wachtrij-, offline- en back-upbestanden bevatten nooit tokens, sleutels of map-URI's.
+**Downloadbeveiliging:** directe Turbo-downloads accepteren uitsluitend strikt toegestane HTTPS-443 hosts (`sto.romsfast.com`, `edgeemu.net`, `www.edgeemu.net`, `archive.org`, `*.archive.org`, `s*.hexrom.com`, `downloads.consoleroms.com`, `downloads.retrostic.com`, `download.ps2chd.com`) met SSRF/publieke-IP-controle. De optionele TorBox-route verstuurt je API-sleutel uitsluitend naar `api.torbox.app` / `webdav.torbox.app` en nooit naar CDN's of ROM-bronnen; wachtrij-, offline- en back-upbestanden bevatten nooit tokens, sleutels of map-URI's.
 
 Voor overdracht vanaf Windows pak je `dist/DuoShop-Windows.zip` uit en start je **Naar-Retroid.cmd** (vereist Python 3). Beide apparaten op dezelfde vertrouwde wifi zetten: alleen de APK is maximaal tien minuten bereikbaar via een willekeurig lokaal HTTP-adres.
 
@@ -75,7 +85,7 @@ Voor overdracht vanaf Windows pak je `dist/DuoShop-Windows.zip` uit en start je 
 | Sorteren, op regio of directe downloads filteren of een willekeurig spel kiezen | **Filter** rechtsboven (of druk op **`L3`**, inclusief **Verras me!**) |
 | Downloads pauzeren/hervatten, wachtrij prioriteren of voortgang volgen | **Downloads** op de onderste balk (of `Select`, of tik op de voortgangspil bovenin) |
 | Downloadmethode of **Alleen via Wi-Fi** instellen | **Instellingen › Downloadmethode** |
-| ROM-bronnen, **Regio-voorkeur** of bronkeuze instellen | **Instellingen › Bronnen** (*BlueRoms*, *HexRom*, *ConsoleROMs*, *Retrostic*, *PS2 CHD*) |
+| ROM-bronnen, **Regio-voorkeur** of bronkeuze instellen | **Instellingen › Bronnen** (*BlueRoms*, *ROMSFUN*, *Edge Emulation*, *Internet Archive*, *HexRom*, *ConsoleROMs*, *Retrostic*, *PS2 CHD*) |
 | Uitgebreide spelinfo & fotogalerij bekijken | Open een spel › **Spelinfo** (`L1`/`R1` wisselt foto's, **`X`** opent volledig scherm) |
 | Screenshots op volledig scherm bekijken | Druk op **`X`** (Retro) / **`Y`** (Xbox) of tik op een foto (veeg of gebruik `L1`/`R1`) |
 | Favoriet schakelen vanaf het spel-detailscherm of Home | Druk op **`Y`** (Retro) / **`X`** (Xbox) of tik op het hartje |
@@ -92,4 +102,4 @@ Voor overdracht vanaf Windows pak je `dist/DuoShop-Windows.zip` uit en start je 
 
 [Bronnen en downloadroute](BRONNEN.md) · [Tests en zelf bouwen](TESTS.md) · [Onderzoek](ONDERZOEK.md)
 
-De meegeleverde letters **Duo Schrift Titel** en **Duo Schrift Knop** zijn aangepaste versies van [Jersey](https://github.com/scfried/soft-type-jersey) (The Soft Type Project Authors), **Duo Schrift Tekst** is een aangepaste versie van [Handjet](https://github.com/rosettatype/Handjet) (The Handjet Project Authors), alle drie onder de SIL Open Font License (`assets/schrift-OFL.txt`). De pixelprenten in `assets/prenten.txt` en alle decors zijn eigen werk. De 114 retro console-icoontjes vallen onder CC-BY-4.0 (`assets/console-icons-LICENSE.txt`). Native C++ `.7z`-ondersteuning gebruikt 7-Zip-JBinding-4Android (LGPL-2.1+), met zuivere Java-fallback via Apache Commons Compress (Apache-2.0) en Tukaani XZ for Java (Public Domain). DuoShop bevat geen ROM's en start of installeert geen spellen.
+De meegeleverde letters **Duo Schrift Titel** en **Duo Schrift Knop** zijn aangepaste versies van [Jersey](https://github.com/scfried/soft-type-jersey) (The Soft Type Project Authors), **Duo Schrift Tekst** is een aangepaste versie van [Handjet](https://github.com/rosettatype/Handjet) (The Handjet Project Authors), alle drie onder de SIL Open Font License (`assets/schrift-OFL.txt`). De pixelprenten in `assets/prenten.txt` en alle decors zijn eigen werk. De 114 retro console-icoontjes vallen onder CC-BY-4.0 (`assets/console-icons-LICENSE.txt`). Native C++ `.7z`-ondersteuning gebruikt 7-Zip-JBinding-4Android (LGPL-2.1+), met zuivere Java-fallback via Apache Commons Compress & Apache Commons IO (Apache-2.0) en Tukaani XZ for Java (Public Domain). De Windows-overdrachtshulp gebruikt Segno (BSD-3-Clause) voor lokale QR-codes. DuoShop bevat geen ROM's en start of installeert geen spellen.

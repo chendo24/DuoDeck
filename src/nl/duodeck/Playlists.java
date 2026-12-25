@@ -384,7 +384,7 @@ final class Playlists {
         String rootId = getTreeDocumentId(tree);
         require(folderId != null && !folderId.contains("/../") && !folderId.endsWith("/..")
                 && (folderId.equals(rootId) || folderId.startsWith(rootId + "/")
-                        || (rootId.endsWith(":") && folderId.startsWith(rootId))),
+                        || ((rootId.endsWith(":") || rootId.endsWith("/")) && folderId.startsWith(rootId))),
                 "Map valt buiten de gekozen ROM-map.");
         String content = formatM3u(discs);
         require(!content.isEmpty(), "Lege playlist.");

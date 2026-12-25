@@ -120,7 +120,7 @@ final class OwnedRoms {
     private static final Pattern HIGH_VERSION_TAG = Pattern.compile("(?i)\\[v[1-9]\\d{4,}\\]");
     private static final Pattern SWITCH_BASE_TID = Pattern.compile("(?i)\\[0100[0-9a-f]{9}000\\]");
     private static final Pattern UTILITY_ARCHIVE = Pattern.compile(
-            "(?i)(?:^(?:saves?|cheats?|mods?|patch(?:es)?|overlays?|bezels?|configs?|backups?|bios(?:es)?|firmware|drivers)(?:[._\\s\\-].*)?"
+            "(?i)(?:^(?:saves|save[._\\s\\-]?data|save[._\\s\\-]?states?|cheats?|mods?|patch(?:es)?|overlays?|bezels?|configs?|backups?|bios(?:es)?|firmware|drivers)(?:[._\\s\\-].*)?"
                     + "|[._\\s\\-](?:cheats?|mods?|patches|widescreen|60fps|save[._\\s\\-]?backup|backups?))\\.(?:zip|7z)$");
 
     private static final Set<String> DISC_SYSTEMS = new HashSet<>(Arrays.asList(
@@ -288,14 +288,15 @@ final class OwnedRoms {
         if (("Switch".equals(system) || "3DS".equals(system) || "WiiU".equals(system)
                 || "PS3".equals(system) || "Vita".equals(system))
                 && (UPDATE_OR_DLC_FILE.matcher(trimmed).find()
-                        || (HIGH_VERSION_TAG.matcher(trimmed).find()
+                        || ("Switch".equals(system) && HIGH_VERSION_TAG.matcher(trimmed).find()
                                 && !SWITCH_BASE_TID.matcher(trimmed).find())))
             return true;
-        // Guard against stray system BIOS .bin dumps inside disc folders (without blocking "Romance of the Three Kingdoms"!)
+        // Guard against stray system BIOS .bin dumps inside disc folders (without blocking "BioShock" or "Romance of the Three Kingdoms"!)
         if ("bin".equals(ext) && DISC_SYSTEMS.contains(system)) {
             String lower = trimmed.toLowerCase(Locale.ROOT);
-            if (lower.startsWith("bios") || lower.matches("rom[0-9].*") || lower.startsWith("scph")
-                    || lower.startsWith("ps1") || lower.startsWith("ps2") || lower.startsWith("ipl"))
+            if (lower.matches("^bios(?:[._\\s\\-0-9].*|\\.bin)$") || lower.matches("rom[0-9].*")
+                    || lower.startsWith("scph") || lower.startsWith("ps1") || lower.startsWith("ps2")
+                    || lower.startsWith("ipl"))
                 return true;
         }
         return false;
@@ -341,6 +342,9 @@ final class OwnedRoms {
             base = stem;
         base = TRAILING_ARTICLE.matcher(base).replaceAll("");
         base = LEADING_ARTICLE.matcher(base).replaceFirst("");
+        String strippedVer = base.replaceFirst("(?i)\\s+version$", "").trim();
+        if (!strippedVer.isEmpty())
+            base = strippedVer;
         String norm = Store.normalize(base);
         return norm.length() >= 2 ? norm : "";
     }
@@ -613,7 +617,7 @@ final class OwnedRoms {
                 String docId = cur.getString(0);
                 String name = cur.getString(1);
                 String mime = cur.getString(2);
-                long size = cur.isNull(3) ? 0L : cur.getLong(3);
+                long size = cur.isNull(3) ? -1L : cur.getLong(3);
                 long mod = cur.isNull(4) ? 0L : cur.getLong(4);
                 if (docId == null || name == null || name.isEmpty() || name.startsWith("."))
                     continue;
@@ -741,7 +745,7 @@ final class OwnedRoms {
                 }
                 String name = cur.getString(0);
                 String mime = cur.getString(1);
-                long size = cur.isNull(2) ? 0L : cur.getLong(2);
+                long size = cur.isNull(2) ? -1L : cur.getLong(2);
                 if (Document.MIME_TYPE_DIR.equals(mime)) {
                     hasSubdir = true;
                     continue;

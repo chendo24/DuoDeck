@@ -767,16 +767,18 @@ final class Werkblad {
         String titel = !toneel && !duo && wijs && m.game() != null && m.focus < 0 ? displayTitle(m.game()) : "";
         if (alles > 0)
             text(c, tel, r - telB / 2, y, 12.5f, telB, Papier.inkt2, bold, true);
-        float mx = b < 480 && !nieuw.isEmpty() ? r - telB - 34 : ox + b / 2;
+        int n = Math.min(pag, 9);
+        String pagTekst = pag > 9 ? (v.page() + 1) + " / " + pag + (m.canLoadMoreBlue() ? " +" : "") : "";
+        float stap = px * 6;
+        if (pag > 1)
+            midden = pag > 9 ? Plank.breed(pagTekst, 13) + 8 : n * stap;
+        float maxMx = r - telB - midden / 2 - 10;
+        float mx = b < 480 && !nieuw.isEmpty() ? Math.min(r - telB - 34, maxMx) : Math.min(ox + b / 2, maxMx);
         if (pag > 1) {
-            int n = Math.min(pag, 9);
             if (pag > 9) {
-                String t = (v.page() + 1) + " / " + pag + (m.canLoadMoreBlue() ? " +" : "");
-                midden = Plank.breed(t, 13) + 8;
-                text(c, t, mx, y, 13, midden, Papier.inkt, black, true);
+                text(c, pagTekst, mx, y, 13, midden, Papier.inkt, black, true);
             } else {
-                float stap = px * 6, x = mx - (n - 1) * stap / 2;
-                midden = n * stap;
+                float x = mx - (n - 1) * stap / 2;
                 for (int i = 0; i < n; i++, x += stap) {
                     boolean hier = i == v.page();
                     float q = hier ? px * 2 : px;
@@ -911,9 +913,19 @@ final class Werkblad {
             });
         } else
             v.gridHit(zoek.left - 2, t, zoek.width() + 4, k, "Zoeken", m::search);
-        // two narrow halves side by side: either of them turns the switch
-        v.gridHit(wissel.left - 2, t, wissel.width() / 2 + 2, k, "Weergave: Raster", () -> m.setListView(!m.listView()));
-        v.gridHit(wissel.centerX(), t, wissel.width() / 2 + 2, k, "Weergave: Rij", () -> m.setListView(!m.listView()));
+        // two halves side by side: each selects its own view mode explicitly
+        v.gridHit(wissel.left - 2, t, wissel.width() / 2 + 2, k, "Weergave: Raster", () -> {
+            if (m.listView()) {
+                m.playSfx(SoundEngine.TAB);
+                m.setListView(false);
+            }
+        });
+        v.gridHit(wissel.centerX(), t, wissel.width() / 2 + 2, k, "Weergave: Rij", () -> {
+            if (!m.listView()) {
+                m.playSfx(SoundEngine.TAB);
+                m.setListView(true);
+            }
+        });
         v.gridHit(filter.left - 2, t, filter.width() + 8, k, "Sorteren & filteren", m::sortFilterMenu);
         if (!m.dual())
             v.gridHit(ox, onder - 2, b, STROOK + 4, "Status", () -> {

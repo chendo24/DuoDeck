@@ -276,7 +276,7 @@ final class DeckView extends FrameLayout implements Delen.Gast {
             return;
         }
         setBackgroundColor(Papier.papier);
-        if (mode == 0 && (solo.list != m.listView() || solo.narrow && solo.spacious != solo.shortShelf(oldW, oldH)
+        if (mode == 0 && (solo.list != m.listView() || solo.narrow && solo.spacious != solo.wantSpacious(oldW, oldH)
                 || solo.scroll && solo.setupVisible != solo.showSetupBar()))
             solo.measure(oldW, oldH);
         first = page() * per();
@@ -524,6 +524,7 @@ final class DeckView extends FrameLayout implements Delen.Gast {
     @Override
     public boolean onInterceptTouchEvent(MotionEvent e) {
         if (!grid() || mobile() || listScroll() || m.current != null
+                || MediaLightbox.active != null
                 || (m.busyDialog != null && m.busyDialog.isShowing()))
             return false;
         int a = e.getActionMasked();
@@ -580,7 +581,18 @@ final class DeckView extends FrameLayout implements Delen.Gast {
     int[] topFocusOrder() {
         if (mobile())
             return new int[] {0};
-        return m.query.isEmpty() ? new int[] {0, 1, 2, 3} : new int[] {0, 1, 2, 3, 4};
+        int baseLen = m.query.isEmpty() ? 4 : 5;
+        boolean st = m.dualTopHasStatus();
+        boolean mp = m.dualTopHasMapOrCloud();
+        int[] out = new int[baseLen + (st ? 1 : 0) + (mp ? 1 : 0)];
+        for (int i = 0; i < baseLen; i++)
+            out[i] = i;
+        int idx = baseLen;
+        if (st)
+            out[idx++] = Main.TOP_STATUS;
+        if (mp)
+            out[idx] = Main.TOP_MAP;
+        return out;
     }
     String filterName() {
         if (m.filter.equals("Alles"))
@@ -601,12 +613,7 @@ final class DeckView extends FrameLayout implements Delen.Gast {
         boolean rand = getPaddingLeft() + getPaddingTop() + getPaddingRight() + getPaddingBottom() > 0;
         if (m.dual() && m.current != null && m.current.isShowing()) {
             // a page of its own lies over this paper
-            if (rand)
-                papier(c);
-            c.save();
-            c.translate(getPaddingLeft(), getPaddingTop());
-            Papier.vel(c, 0, 0, oldW, oldH);
-            c.restore();
+            Papier.vel(c, 0, 0, fullW, fullH);
             return;
         }
         if (mode == 1) {

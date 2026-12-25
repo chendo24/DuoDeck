@@ -22,11 +22,14 @@ final class Doos {
     }
     /** Depth of the box as part of its height. */
     static float diepte(String systeem) {
+        if (systeem == null)
+            return .2f;
         switch (systeem) {
-            case "PS1": case "Saturn": case "DC": case "CD": case "PCECD": case "3DO": case "CDi":
+            case "PS1": case "Saturn": case "DC": case "MegaCD": case "CD": case "PCECD": case "3DO": case "CDi":
+            case "NeoCD": case "PCFX": case "JaguarCD":
                 return .09f;
-            case "PS2": case "PS3": case "PS4": case "PS5": case "Xbox": case "X360": case "GC": case "Wii":
-            case "WiiU": case "Switch": case "Switch2": case "Vita": case "PSP":
+            case "PS2": case "PS3": case "PS4": case "PS5": case "Xbox": case "Xbox360": case "XboxOne": case "X360":
+            case "GC": case "Wii": case "WiiU": case "Switch": case "Switch2": case "Vita": case "PSP":
                 return .085f;
             case "DS": case "3DS":
                 return .12f;
@@ -36,10 +39,12 @@ final class Doos {
     }
     /** Colour of a plastic case, or 0 for a cardboard box. */
     static int kunststof(String systeem) {
+        if (systeem == null)
+            return 0;
         switch (systeem) {
             case "PS2": case "GC": case "DS":
                 return 0xff1b1d27;
-            case "PS1": case "Saturn": case "CD": case "PCECD": case "3DO":
+            case "PS1": case "Saturn": case "MegaCD": case "CD": case "PCECD": case "3DO": case "NeoCD": case "PCFX": case "JaguarCD":
                 return 0xff2b2e39;
             case "DC": case "Wii": case "3DS": case "PSP": case "Switch": case "Switch2":
                 return 0xffeef1f6;
@@ -49,7 +54,7 @@ final class Doos {
                 return 0xff2b66d6;
             case "WiiU":
                 return 0xff36b6e6;
-            case "Xbox": case "X360":
+            case "Xbox": case "Xbox360": case "XboxOne": case "X360":
                 return 0xff7cc142;
             default:
                 return 0;
@@ -263,6 +268,13 @@ final class Doos {
     private static Bitmap achter(Catalog.Game g, float vorm) {
         List<String> foto = Fotos.spelfotos(g);
         Bitmap f0 = foto.size() > 0 ? Media.getUrl(foto.get(0)) : null, f1 = foto.size() > 1 ? Media.getUrl(foto.get(1)) : null;
+        Main live = Main.live;
+        if (live != null) {
+            if (foto.size() > 0 && f0 == null && !Media.loadingUrl(foto.get(0)))
+                Media.loadUrl(live, foto.get(0), () -> Media.redraw(live));
+            if (foto.size() > 1 && f1 == null && !Media.loadingUrl(foto.get(1)))
+                Media.loadUrl(live, foto.get(1), () -> Media.redraw(live));
+        }
         String id = "achter" + (g == null ? "" : Media.key(g) + (Media.get(g) != null)) + (f0 != null) + (f1 != null);
         Bitmap b = platen.get(id);
         if (b != null)

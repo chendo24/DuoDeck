@@ -31,7 +31,27 @@ final class DirectDownloader {
         return h.matches("s[0-9]{1,3}\\.hexrom\\.com")
                 || h.equals("downloads.consoleroms.com")
                 || h.equals("downloads.retrostic.com")
-                || h.equals("download.ps2chd.com");
+                || h.equals("download.ps2chd.com")
+                || h.equals("sto.romsfast.com")
+                || h.equals("edgeemu.net")
+                || h.equals("www.edgeemu.net")
+                || h.equals("archive.org")
+                || h.matches("(?:ia|dn)[a-z0-9-]{1,24}\\.(?:us|ca)\\.archive\\.org");
+    }
+
+    private static String hostFamily(String host) {
+        if (host == null)
+            return "";
+        String h = host.toLowerCase(Locale.ROOT);
+        if (h.equals("archive.org") || h.endsWith(".archive.org"))
+            return "archive.org";
+        if (h.equals("edgeemu.net") || h.equals("www.edgeemu.net"))
+            return "edgeemu.net";
+        if (h.endsWith(".hexrom.com"))
+            return "hexrom.com";
+        if (Net.isCdn(h))
+            return "tb-cdn";
+        return h;
     }
 
     static boolean isAllowedCloudCdnHost(String host) {
@@ -109,7 +129,10 @@ final class DirectDownloader {
 
     static URI resolveRedirect(URI base, String loc, boolean allowCloudCdn) throws Problem {
         try {
-            return validateUrl(base.resolve(new URI(encodeRedirectLocation(loc))).toString(), allowCloudCdn);
+            URI next = validateUrl(base.resolve(new URI(encodeRedirectLocation(loc))).toString(), allowCloudCdn);
+            require(hostFamily(base.getHost()).equals(hostFamily(next.getHost())),
+                    "Cross-provider omleiding geblokkeerd: " + next.getHost());
+            return next;
         } catch (URISyntaxException e) {
             throw new Problem("Ongeldige omleidingslink.");
         }
@@ -127,7 +150,8 @@ final class DirectDownloader {
     }
 
     static Probe probe(String rawUrl, boolean allowCloudCdn, AtomicBoolean cancelFlag) throws Exception {
-        URI u = validateUrl(rawUrl, allowCloudCdn);
+        URI initial = validateUrl(rawUrl, allowCloudCdn);
+        URI u = initial;
         final AtomicReference<HttpsURLConnection> liveConn = new AtomicReference<>();
         final AtomicBoolean probeDone = new AtomicBoolean(false);
         Thread watch = null;
@@ -164,7 +188,7 @@ final class DirectDownloader {
                     String cleanCt = ct == null ? "" : ct.split(";")[0].trim().toLowerCase(Locale.ROOT);
                     require(!isBlockedContentType(cleanCt),
                             "Downloadserver gaf een ongeldig bestandstype terug (" + cleanCt + ").");
-                    String id = sourceIdentity(u, c.getHeaderField("ETag"), c.getHeaderField("Last-Modified"));
+                    String id = sourceIdentity(initial, c.getHeaderField("ETag"), c.getHeaderField("Last-Modified"));
                     if (code == 206) {
                         String cr = c.getHeaderField("Content-Range");
                         long total = parseTotalFromRange(cr);
@@ -314,8 +338,9 @@ final class DirectDownloader {
                     throw checkErr;
                 if (cancelFlag != null && cancelFlag.get())
                     throw e;
-                // Graceful fallback to single-stream resumable HTTPS (including on SocketTimeoutException!)
-                if (!(e instanceof InterruptedIOException) || e instanceof SocketTimeoutException) {
+                // Graceful fallback to single-stream resumable HTTPS (never fallback on permanent Problem errors!)
+                if (!(e instanceof Problem)
+                        && (!(e instanceof InterruptedIOException) || e instanceof SocketTimeoutException)) {
                     if (progress != null)
                         progress.phase("Downloaden");
                     return openResumableStream(p.finalUri, p.totalBytes, p.rangeSupported, p.contentType,
@@ -544,17 +569,32 @@ final class DirectDownloader {
                         try {
                             if (progress != null)
                                 progress.check();
-                            conn = openConn(uri, cursor, end);
-                            activeConns.add(conn);
-                            if ((cancelFlag != null && cancelFlag.get()) || error.get() != null)
-                                return;
-                            int code = conn.getResponseCode();
+                            URI reqUri = uri;
+                            int code = -1;
+                            for (int hop = 0; hop <= 4; hop++) {
+                                conn = openConn(reqUri, cursor, end);
+                                activeConns.add(conn);
+                                if ((cancelFlag != null && cancelFlag.get()) || error.get() != null)
+                                    return;
+                                code = conn.getResponseCode();
+                                if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                                    String loc = conn.getHeaderField("Location");
+                                    activeConns.remove(conn);
+                                    conn.disconnect();
+                                    conn = null;
+                                    reqUri = resolveRedirect(reqUri, loc, true);
+                                    continue;
+                                }
+                                break;
+                            }
+                            if (code == 403 || code == 404 || code == 410)
+                                throw new Problem("Bestand niet meer beschikbaar op server (HTTP " + code + ").");
                             if (code != 206 && !(code == 200 && cursor == 0 && end == totalBytes - 1))
                                 throw new IOException("Range geweigerd (HTTP " + code + ")");
                             String chunkCt = conn.getContentType();
                             String cleanChunkCt = chunkCt == null ? "" : chunkCt.split(";")[0].trim().toLowerCase(Locale.ROOT);
                             if (isBlockedContentType(cleanChunkCt))
-                                throw new IOException("Ongeldig chunk-type: " + cleanChunkCt);
+                                throw new Problem("Ongeldig chunk-type: " + cleanChunkCt);
                             if (code == 206) {
                                 String cr = conn.getHeaderField("Content-Range");
                                 long crTotal = parseTotalFromRange(cr);
@@ -574,9 +614,11 @@ final class DirectDownloader {
                                     cursor += n;
                                     cursors[idx].set(cursor);
                                     long nowDone = done.addAndGet(n);
-                                    if (trackResumeMeta && nowDone - lastMetaFlush.get() >= 262_144L) {
-                                        lastMetaFlush.set(nowDone);
-                                        writeMeta(dest, totalBytes, sourceId, starts, cursors, ends);
+                                    if (trackResumeMeta) {
+                                        long prevFlush = lastMetaFlush.get();
+                                        if (nowDone - prevFlush >= 2L * 1024L * 1024L
+                                                && lastMetaFlush.compareAndSet(prevFlush, nowDone))
+                                            writeMeta(dest, totalBytes, sourceId, starts, cursors, ends);
                                     }
                                     if (progress != null) {
                                         progress.transferred(nowDone, totalBytes);
@@ -588,7 +630,9 @@ final class DirectDownloader {
                                 throw new IOException("Chunk vroegtijdig afgebroken op " + cursor + "/" + end);
                         } catch (Throwable t) {
                             attempts++;
-                            if (attempts > MAX_RETRIES || (cancelFlag != null && cancelFlag.get())
+                            boolean permanent = t instanceof Problem
+                                    || (t instanceof InterruptedIOException && !(t instanceof SocketTimeoutException));
+                            if (permanent || attempts > MAX_RETRIES || (cancelFlag != null && cancelFlag.get())
                                     || error.get() != null) {
                                 error.compareAndSet(null, t);
                                 return;
@@ -678,39 +722,57 @@ final class DirectDownloader {
             if (progress != null)
                 progress.check();
             closeConn();
-            HttpsURLConnection c = openConn(uri, offset > 0 ? offset : -1, -1);
-            try {
-                int code = c.getResponseCode();
-                if (offset > 0) {
-                    require(code == 206, "Hervatten geweigerd (HTTP " + code + ").");
-                    String cr = c.getHeaderField("Content-Range");
-                    long crTotal = parseTotalFromRange(cr);
-                    require(cr != null && cr.trim().toLowerCase(Locale.ROOT).startsWith("bytes " + offset + "-")
-                                    && (knownTotal <= 0 || crTotal <= 0 || crTotal == knownTotal),
-                            "Ongeldige Content-Range bij hervatten.");
-                } else {
-                    require(code == 200 || code == 206, "Download mislukt (HTTP " + code + ").");
-                    if (knownTotal <= 0)
-                        knownTotal = c.getContentLengthLong();
-                }
-                String ct = c.getContentType();
-                String cleanCt = ct == null ? "" : ct.split(";")[0].trim().toLowerCase(Locale.ROOT);
-                require(!isBlockedContentType(cleanCt),
-                        "Downloadserver gaf een ongeldig bestandstype terug.");
-                InputStream is = c.getInputStream();
+            URI reqUri = uri;
+            for (int hop = 0; hop <= 4; hop++) {
+                HttpsURLConnection c = openConn(reqUri, offset > 0 ? offset : -1, -1);
                 synchronized (connLock) {
                     if (closed || (cancelFlag != null && cancelFlag.get())) {
-                        try { is.close(); } catch (Exception ignored) {}
                         c.disconnect();
                         throw new InterruptedIOException();
                     }
                     conn = c;
-                    inner = is;
                 }
-            } catch (Exception e) {
-                c.disconnect();
-                throw e;
+                try {
+                    int code = c.getResponseCode();
+                    if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                        String loc = c.getHeaderField("Location");
+                        closeConn();
+                        reqUri = resolveRedirect(reqUri, loc, true);
+                        continue;
+                    }
+                    if (offset > 0) {
+                        require(code == 206, "Hervatten geweigerd (HTTP " + code + ").");
+                        String cr = c.getHeaderField("Content-Range");
+                        long crTotal = parseTotalFromRange(cr);
+                        require(cr != null && cr.trim().toLowerCase(Locale.ROOT).startsWith("bytes " + offset + "-")
+                                        && (knownTotal <= 0 || crTotal <= 0 || crTotal == knownTotal),
+                                "Ongeldige Content-Range bij hervatten.");
+                    } else {
+                        require(code == 200 || code == 206, "Download mislukt (HTTP " + code + ").");
+                        if (knownTotal <= 0)
+                            knownTotal = c.getContentLengthLong();
+                    }
+                    String ct = c.getContentType();
+                    String cleanCt = ct == null ? "" : ct.split(";")[0].trim().toLowerCase(Locale.ROOT);
+                    require(!isBlockedContentType(cleanCt),
+                            "Downloadserver gaf een ongeldig bestandstype terug.");
+                    InputStream is = c.getInputStream();
+                    synchronized (connLock) {
+                        if (closed || (cancelFlag != null && cancelFlag.get())) {
+                            try { is.close(); } catch (Exception ignored) {}
+                            c.disconnect();
+                            conn = null;
+                            throw new InterruptedIOException();
+                        }
+                        inner = is;
+                    }
+                    return;
+                } catch (Exception e) {
+                    closeConn();
+                    throw e;
+                }
             }
+            throw new Problem("Te veel omleidingen bij directe download.");
         }
 
         private void closeConn() {
@@ -765,7 +827,7 @@ final class DirectDownloader {
                         return n;
                     }
                     if (n == -1) {
-                        if (knownTotal > 0 && pos < knownTotal && canResume && attempt < MAX_RETRIES)
+                        if (knownTotal > 0 && pos < knownTotal)
                             throw new IOException("Verbinding vroegtijdig afgebroken op " + pos + "/" + knownTotal);
                         return -1;
                     }
@@ -773,14 +835,22 @@ final class DirectDownloader {
                     IOException wrapped = io instanceof IOException ? (IOException) io : new IOException(io);
                     lastErr = wrapped;
                     if (closed || (cancelFlag != null && cancelFlag.get())
+                            || io instanceof Problem
                             || !canResume || pos <= 0 || attempt >= MAX_RETRIES)
                         throw wrapped;
                     closeConn();
-                    try {
-                        Thread.sleep(1000L * (attempt + 1));
-                    } catch (InterruptedException ie) {
-                        Thread.currentThread().interrupt();
-                        throw new InterruptedIOException();
+                    long waitEnd = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(1000L * (attempt + 1));
+                    while (System.nanoTime() < waitEnd) {
+                        if (closed || (cancelFlag != null && cancelFlag.get()))
+                            throw new InterruptedIOException();
+                        long remMs = Math.min(150L,
+                                Math.max(1L, TimeUnit.NANOSECONDS.toMillis(waitEnd - System.nanoTime())));
+                        try {
+                            Thread.sleep(remMs);
+                        } catch (InterruptedException ie) {
+                            Thread.currentThread().interrupt();
+                            throw new InterruptedIOException();
+                        }
                     }
                 }
             }

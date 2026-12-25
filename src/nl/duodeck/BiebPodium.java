@@ -204,22 +204,24 @@ final class BiebPodium extends View {
             case MotionEvent.ACTION_MOVE:
                 if (!sleept && Math.abs(x - downX) > 8 && t != null && !t.doos.isEmpty())
                     sleept = true;
-                if (sleept) {
+                if (sleept && t != null) {
                     t.draai((x - vorigX) * .9f);
                     vorigX = x;
                     invalidate();
                 }
                 return true;
             case MotionEvent.ACTION_UP:
-                if (sleept)
+                if (sleept && t != null)
                     t.los();
-                else if (Math.hypot(x - downX, y - downY) < 14)
+                else if (!sleept && Math.hypot(x - downX, y - downY) < 14)
                     Showcase.handleTap(m, hits, maker.spel(), x, y);
+                sleept = false;
                 invalidate();
                 return true;
             case MotionEvent.ACTION_CANCEL:
-                if (sleept)
+                if (sleept && t != null)
                     t.los();
+                sleept = false;
                 invalidate();
                 return true;
             default:

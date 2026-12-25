@@ -70,8 +70,17 @@ final class Retrostic {
         if (link == null || !link.startsWith(BASE + "/img/"))
             return false;
         String tail = link.substring(BASE.length());
-        return !tail.contains("..") && !tail.contains("?") && !tail.contains("spinner")
-                && tail.matches("(?i)/img/[a-z0-9_./-]{1,220}\\.(?:png|jpe?g|webp|gif)");
+        if (tail.contains("..") || tail.contains("?") || tail.contains("spinner")
+                || tail.matches("(?i).*%(?:2e|2f|5c).*"))
+            return false;
+        try {
+            String dec = decodePercent(tail);
+            if (dec.contains("..") || dec.contains("\\"))
+                return false;
+        } catch (Exception bad) {
+            return false;
+        }
+        return tail.matches("(?i)/img/[A-Za-z0-9_./%()-]{1,220}\\.(?:png|jpe?g|webp|gif)");
     }
 
     static final class Offer {
@@ -81,8 +90,8 @@ final class Retrostic {
             this.system = system;
             this.consoleSlug = consoleSlug;
             this.romSlug = romSlug;
-            this.cover = cover;
-            this.region = region;
+            this.cover = cover == null ? "" : cover;
+            this.region = region == null ? "" : region;
         }
         String identity() {
             return consoleSlug + "/" + romSlug;
@@ -100,9 +109,11 @@ final class Retrostic {
     }
 
     static final Pattern ROW = Pattern.compile("(?s)<tr\\b[^>]*itemtype=\"https://schema\\.org/VideoGame\"[^>]*>(.*?)</tr>"),
-            HREF = Pattern.compile("href=\"/roms/([a-z0-9-]+)/([a-z0-9-]+-[0-9]{1,10})\""),
+            PLAIN_ROW = Pattern.compile("(?s)<tr\\b[^>]*>(.*?)</tr>"),
+            HREF = Pattern.compile("href=\"(?:https://www\\.retrostic\\.com)?/roms/([a-z0-9-]+)/([a-z0-9-]+-[0-9]{1,10})\""),
             NAME_TAG = Pattern.compile("(?s)itemprop=\"name\"[^>]*>([^<]{1,180})<"),
-            IMG_SRC = Pattern.compile("data-src=\"(/img/[^\"]{1,220}\\.(?:png|jpe?g|webp|gif))\""),
+            PLAIN_TITLE = Pattern.compile("(?s)<td[^>]*>\\s*<a[^>]*>([^<]{1,180})</a>\\s*</td>"),
+            IMG_SRC = Pattern.compile("(?:data-)?src=\"(/img/[^\"]{1,220}\\.(?:png|jpe?g|webp|gif))\""),
             REGION = Pattern.compile("itemprop=\"gameLocation\"\\s+content=\"([A-Za-z0-9 ,/-]{1,24})\""),
             SESSION = Pattern.compile("name=\"session\"\\s+value=\"([A-Za-z0-9_-]{4,80})\""),
             DIRECT_DL = Pattern.compile("(https://downloads\\.retrostic\\.com/roms/[^\"'<>]{1,500}\\.(?:zip|7z|nes|sfc|smc|z64|n64|gb|gbc|gba|nds|iso|chd|bin|pbp|cso))",
@@ -142,10 +153,12 @@ final class Retrostic {
                 continue;
             String cover = "";
             Matcher im = IMG_SRC.matcher(block);
-            if (im.find()) {
-                String cand = BASE + im.group(1);
-                if (picture(cand))
+            while (im.find()) {
+                String cand = HexRom.encodePathSpaces(BASE + im.group(1));
+                if (picture(cand)) {
                     cover = cand;
+                    break;
+                }
             }
             String reg = "";
             Matcher rgm = REGION.matcher(block);
@@ -154,8 +167,45 @@ final class Retrostic {
                 reg = r.replaceAll("(?i)\\bUS\\b", "USA")
                         .replaceAll("(?i)\\bEU\\b", "Europe")
                         .replaceAll("(?i)\\bJP\\b", "Japan");
+            } else {
+                String parsedReg = Guide.parseRegion(title);
+                if (!"—".equals(parsedReg))
+                    reg = parsedReg;
             }
             out.add(new Offer(title, sys, slug, romSlug, cover, reg));
+        }
+        // Search results now use a plain table (title in the third cell, thumbnail in src=), while browse
+        // pages still carry schema.org rows. Accept both shapes without double-counting.
+        Matcher pm = PLAIN_ROW.matcher(html);
+        while (pm.find() && out.size() < MAX_RESULTS) {
+            String block = pm.group(1);
+            Matcher hm = HREF.matcher(block);
+            if (!hm.find())
+                continue;
+            String slug = hm.group(1), romSlug = hm.group(2);
+            String sys = PLATFORMS.get(slug);
+            if (sys == null || (scope != null && !scope.isEmpty() && !scope.equals(sys)))
+                continue;
+            String id = slug + "/" + romSlug;
+            if (!seen.add(id))
+                continue;
+            Matcher nm = PLAIN_TITLE.matcher(block);
+            if (!nm.find())
+                continue;
+            String title = BlueRoms.title(nm.group(1));
+            if (title.isEmpty() || title.matches("(?i).*(?:https?://|magnet:|apikey=|token=).*"))
+                continue;
+            String cover = "";
+            Matcher im = IMG_SRC.matcher(block);
+            while (im.find()) {
+                String cand = HexRom.encodePathSpaces(BASE + im.group(1));
+                if (picture(cand)) {
+                    cover = cand;
+                    break;
+                }
+            }
+            String parsedReg = Guide.parseRegion(title);
+            out.add(new Offer(title, sys, slug, romSlug, cover, "—".equals(parsedReg) ? "" : parsedReg));
         }
         return out;
     }

@@ -245,7 +245,7 @@ final class Net {
         c.setUseCaches(false);
         c.setConnectTimeout(12000);
         c.setReadTimeout(30000);
-        c.setRequestProperty("User-Agent", "DuoShop/0.9.0.0 Android personal");
+        c.setRequestProperty("User-Agent", "DuoShop/0.9.0.1 Android personal");
         c.setRequestProperty("Accept-Encoding", "identity");
         if ("api.github.com".equals(hostLow)
                 && u.getPath().matches("/repos/chendo24/DuoDeck/releases/assets/[0-9]+"))
@@ -259,11 +259,16 @@ final class Net {
             require(!isCdn(hostLow)
                             && !"release-assets.githubusercontent.com".equals(hostLow)
                             && !DirectDownloader.isAllowedDirectHost(hostLow)
-                            && !hostLow.endsWith("blueroms.ws")
-                            && !hostLow.endsWith("hexrom.com")
-                            && !hostLow.endsWith("consoleroms.com")
-                            && !hostLow.endsWith("retrostic.com")
-                            && !hostLow.endsWith("ps2chd.com"),
+                            && !isHostOrSub(hostLow, "blueroms.ws")
+                            && !isHostOrSub(hostLow, "romsfun.com")
+                            && !isHostOrSub(hostLow, "romsfast.com")
+                            && !isHostOrSub(hostLow, "hexrom.com")
+                            && !isHostOrSub(hostLow, "edgeemu.net")
+                            && !isHostOrSub(hostLow, "consoleroms.com")
+                            && !isHostOrSub(hostLow, "retrostic.com")
+                            && !isHostOrSub(hostLow, "ps2chd.com")
+                            && !isHostOrSub(hostLow, "archive.org")
+                            && !isHostOrSub(hostLow, "launchbox-app.com"),
                     "Onveilige bestemming voor aanmeldgegevens geblokkeerd.");
             if (u.getPath().endsWith("/api/v1/indexer") && body == null && u.getRawQuery() == null)
                 c.setRequestProperty("X-Api-Key", bearer);
@@ -300,6 +305,10 @@ final class Net {
             throw e;
         }
     };
+
+    static boolean isHostOrSub(String hostLow, String domain) {
+        return hostLow != null && (hostLow.equals(domain) || hostLow.endsWith("." + domain));
+    }
 
     static boolean release(URI u) {
         return u.getRawAuthority().equals("github.com") && u.getRawQuery() == null

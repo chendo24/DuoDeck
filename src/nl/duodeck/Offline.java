@@ -22,8 +22,7 @@ final class Offline {
         this.time = time;
     }
     static boolean allowed(String id) {
-        return BlueRoms.ID.equals(id) || HexRom.ID.equals(id) || ConsoleRoms.ID.equals(id)
-                || Retrostic.ID.equals(id) || Ps2Chd.ID.equals(id);
+        return id != null && id.endsWith(":") && RomSources.is(id.substring(0, id.length() - 1));
     }
     static String safe(String value, int limit) {
         if (value == null)
@@ -49,6 +48,11 @@ final class Offline {
             if (x.licence.isEmpty())
                 x.licence = "Niet opgegeven";
             x.description = safe(g.description, 300);
+            String reg = safe(g.region, 48);
+            x.region = reg.isEmpty() ? "—" : reg;
+            String lang = safe(g.language, 48);
+            x.language = lang.isEmpty() ? "—" : lang;
+            x.genre = safe(Main.genreOf(g), 64);
             x.bytes = g.bytes > 0 && g.bytes <= Files.MAX ? g.bytes : 0;
             x.offline = true;
             x.mediaId = Media.id(g);
@@ -126,7 +130,10 @@ final class Offline {
                             .put(g.file)
                             .put(g.description)
                             .put(g.mediaId)
-                            .put(g.bytes));
+                            .put(g.bytes)
+                            .put(g.region)
+                            .put(g.language)
+                            .put(g.genre));
         }
         require(a.length() > 0, "Lege catalogus. Vorige versie behouden.");
         byte[] bytes = utf(new JSONObject().put("v", 1).put("time", time).put("games", a).toString());
@@ -166,6 +173,15 @@ final class Offline {
                 long size = x.optLong(8, 0);
                 if (size > 0 && size <= Files.MAX)
                     g.bytes = size;
+                String reg = x.optString(9, "");
+                if (!reg.isEmpty())
+                    g.region = reg;
+                String lang = x.optString(10, "");
+                if (!lang.isEmpty())
+                    g.language = lang;
+                String gen = x.optString(11, "");
+                if (!gen.isEmpty())
+                    g.genre = gen;
                 rows.add(g);
             }
             return new Offline(snapshot(rows), time);

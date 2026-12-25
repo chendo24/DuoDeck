@@ -16,7 +16,7 @@ import org.json.*;
 final class ConsoleRoms {
     static final String TYPE = "consoleroms", ID = TYPE + ":", NAME = "ConsoleROMs",
             BASE = "https://www.consoleroms.com", DL_HOST = "downloads.consoleroms.com";
-    static final String DESC = "51 retro consoles met directe ZIP-archieven.";
+    static final String DESC = "37 retro consoles met directe ZIP-archieven.";
     static final int MAX_RESULTS = 48, MAX_READ = 2 * MB;
     static final Map<String, String> PLATFORMS, SCOPES;
     static {
@@ -102,7 +102,7 @@ final class ConsoleRoms {
             this.system = system;
             this.consoleSlug = consoleSlug;
             this.romSlug = romSlug;
-            this.cover = cover;
+            this.cover = cover == null ? "" : cover;
         }
         String identity() {
             return consoleSlug + "/" + romSlug;
@@ -175,10 +175,12 @@ final class ConsoleRoms {
                 continue;
             String cover = "";
             Matcher im = IMG_SRC.matcher(block);
-            if (im.find()) {
+            while (im.find()) {
                 String cand = HexRom.encodePathSpaces(im.group(1));
-                if (picture(cand))
+                if (picture(cand)) {
                     cover = cand;
+                    break;
+                }
             }
             out.add(new Offer(title, sys, slug, romSlug, cover));
         }

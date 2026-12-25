@@ -747,6 +747,7 @@ final class Spelblad {
         @Override
         protected void onMeasure(int ws, int hs) {
             int w = MeasureSpec.getSize(ws), h = Math.round(38 * d);
+            int hMode = MeasureSpec.getMode(hs), maxH = hMode == MeasureSpec.UNSPECIFIED ? Integer.MAX_VALUE : MeasureSpec.getSize(hs);
             float max = w - Papier.korrel * 6 - ic(38 * d) - 19 * d;
             blok = null;
             maat = 15.5f * d;
@@ -757,11 +758,33 @@ final class Spelblad {
                 t.setTypeface(bold);
                 t.setTextSize(maat);
                 t.setColor(DONKER);
+                int maxLines = 12;
                 blok = android.text.StaticLayout.Builder.obtain(tekst, 0, tekst.length(), t, (int) max).setIncludePad(false)
-                               .setLineSpacing(2 * d, 1).setMaxLines(4).setEllipsize(android.text.TextUtils.TruncateAt.END).build();
+                               .setLineSpacing(2 * d, 1).setMaxLines(maxLines).setEllipsize(android.text.TextUtils.TruncateAt.END).build();
+                if (blok.getLineCount() > 4) {
+                    maat = 13.5f * d;
+                    t.setTextSize(maat);
+                    blok = android.text.StaticLayout.Builder.obtain(tekst, 0, tekst.length(), t, (int) max).setIncludePad(false)
+                                   .setLineSpacing(2 * d, 1).setMaxLines(maxLines).setEllipsize(android.text.TextUtils.TruncateAt.END).build();
+                }
+                while (blok.getHeight() + Math.round(17 * d) > maxH && maat > 12f * d) {
+                    maat -= .5f * d;
+                    t.setTextSize(maat);
+                    blok = android.text.StaticLayout.Builder.obtain(tekst, 0, tekst.length(), t, (int) max).setIncludePad(false)
+                                   .setLineSpacing(2 * d, 1).setMaxLines(maxLines).setEllipsize(android.text.TextUtils.TruncateAt.END).build();
+                }
+                while (blok.getHeight() + Math.round(17 * d) > maxH && maxLines > 1) {
+                    maxLines--;
+                    blok = android.text.StaticLayout.Builder.obtain(tekst, 0, tekst.length(), t, (int) max).setIncludePad(false)
+                                   .setLineSpacing(2 * d, 1).setMaxLines(maxLines).setEllipsize(android.text.TextUtils.TruncateAt.END).build();
+                }
                 h = Math.max(h, blok.getHeight() + Math.round(17 * d));
             }
-            setMeasuredDimension(w, MeasureSpec.getMode(hs) == MeasureSpec.EXACTLY ? MeasureSpec.getSize(hs) : h);
+            if (hMode == MeasureSpec.EXACTLY)
+                h = maxH;
+            else if (hMode == MeasureSpec.AT_MOST)
+                h = Math.min(h, maxH);
+            setMeasuredDimension(w, h);
         }
         @Override
         protected void onDraw(Canvas c) {
@@ -821,6 +844,28 @@ final class Spelblad {
             p.topMargin = getChildCount() == 0 ? 0 : Math.round(6 * d);
             return p;
         }
+        int maxHoogte;
+        @Override
+        protected void onMeasure(int ws, int hs) {
+            int cap = MeasureSpec.getMode(hs) == MeasureSpec.UNSPECIFIED ? Integer.MAX_VALUE : MeasureSpec.getSize(hs);
+            if (maxHoogte > 0)
+                cap = Math.min(cap, maxHoogte);
+            if (cap == Integer.MAX_VALUE || getChildCount() == 0) {
+                super.onMeasure(ws, hs);
+                return;
+            }
+            int w = MeasureSpec.getSize(ws), count = getChildCount(), gap = Math.round(6 * d);
+            int used = 0;
+            for (int i = 0; i < count; i++) {
+                View ch = getChildAt(i);
+                int margin = i == 0 ? 0 : gap;
+                int left = Math.max(Math.round(38 * d), cap - used - margin - (count - 1 - i) * (Math.round(38 * d) + gap));
+                ch.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(left, MeasureSpec.AT_MOST));
+                used += margin + ch.getMeasuredHeight();
+            }
+            setMeasuredDimension(w, Math.min(cap, used));
+        }
     }
 
     // ---- The whole page under the hinge ----
@@ -869,6 +914,15 @@ final class Spelblad {
         }
         private int dp(float n) {
             return Math.round(n * d);
+        }
+        @Override
+        protected void onMeasure(int ws, int hs) {
+            // Keep hero CTA + bento tile row intact on compact Duo screens even with a long error note!
+            if (MeasureSpec.getMode(hs) != MeasureSpec.UNSPECIFIED)
+                briefjes.maxHoogte = Math.max(dp(44), MeasureSpec.getSize(hs) - dp(192));
+            else
+                briefjes.maxHoogte = 0;
+            super.onMeasure(ws, hs);
         }
         /** vak = the chosen button (0 is the big one), aan = false while the bar at the foot has the focus. */
         void zet(int vak, boolean aan) {

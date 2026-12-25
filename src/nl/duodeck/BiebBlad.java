@@ -121,9 +121,18 @@ final class BiebBlad {
             eind = Math.max(y + fh, doos.isEmpty() ? v.top + v.height() * .4f : doos.top - 2);
         float fx = x, stop = eind - middenHoog;
         boolean los = false;
-        if (hoog && voet != null)
-            feiten.add(voetAchter ? feiten.size() : 0, voet);
-        for (Slip s : feiten) {
+        List<Slip> lijst = feiten;
+        if (hoog && voet != null) {
+            lijst = new ArrayList<>(feiten.size() + 1);
+            if (voetAchter) {
+                lijst.addAll(feiten);
+                lijst.add(voet);
+            } else {
+                lijst.add(voet);
+                lijst.addAll(feiten);
+            }
+        }
+        for (Slip s : lijst) {
             float b = Math.min(breedte, Papier.etiketBreed(s.prent, s.tekst, fh));
             if (fx > x && fx + b > x + breedte + 3) {
                 fx = x;
@@ -199,6 +208,10 @@ final class BiebBlad {
             float in = shot == null ? 1 : Media.alphaUrl(url) / 255f;
             Papier.foto(c, shot, r, i == 0 ? -3f : i == 1 ? 2f : -1.5f, i == 0 ? Papier.accent : i == 1 ? Papier.GOUD : Papier.punt, in);
             if (hits != null) {
+                if (i == 0) {
+                    hits.shotRects.clear();
+                    hits.shotUrls.clear();
+                }
                 hits.shotRects.add(new RectF(r));
                 hits.shotUrls.add(url);
             }

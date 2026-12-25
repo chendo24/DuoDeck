@@ -96,8 +96,9 @@ final class Backup {
         JSONObject keepMap = new JSONObject();
         JSONObject hideMap = new JSONObject();
         JSONObject sourceOn = new JSONObject();
-        Set<String> allowedSources = new HashSet<>(Arrays.asList(
-                BlueRoms.ID, HexRom.ID, ConsoleRoms.ID, Retrostic.ID, Ps2Chd.ID));
+        Set<String> allowedSources = new HashSet<>();
+        for (RomSources.Spec spec : RomSources.SPECS)
+            allowedSources.add(RomSources.id(spec.type));
         for (Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
             String k = e.getKey();
             Object v = e.getValue();
@@ -246,8 +247,9 @@ final class Backup {
                 }
             }
         }
-        Set<String> allowedSources = new HashSet<>(Arrays.asList(
-                BlueRoms.ID, HexRom.ID, ConsoleRoms.ID, Retrostic.ID, Ps2Chd.ID));
+        Set<String> allowedSources = new HashSet<>();
+        for (RomSources.Spec spec : RomSources.SPECS)
+            allowedSources.add(RomSources.id(spec.type));
         JSONObject srcOn = root.optJSONObject("sourcesOn");
         if (srcOn != null) {
             Iterator<String> it = srcOn.keys();

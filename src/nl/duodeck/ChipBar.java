@@ -118,7 +118,7 @@ final class ChipBar extends Motion.FadingHScroll {
         tv.setSingleLine(true);
         int kant = dp(14), eind = kant;
         if (sysCode != null) {
-            tv.setCompoundDrawablesRelative(new Plank.Icoon("sys:" + sysCode, dp(20), Papier.inkt), null, null, null);
+            tv.setCompoundDrawablesRelative(new Plank.Icoon("sys:" + sysCode, dp(20), active ? Papier.strookTekst : Papier.inkt), null, null, null);
             tv.setCompoundDrawablePadding(dp(6));
             kant = dp(10);
             eind = dp(13);

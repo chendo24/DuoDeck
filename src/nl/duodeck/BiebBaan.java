@@ -69,16 +69,19 @@ final class BiebBaan {
                 nr = 0;
                 straks = nu % 3600 < 180 ? 180 - nu % 3600 : 3600 - nu % 3600;
         }
-        Dop.teken(c, pose, nr, Papier.stipX(x - maat / 2) + maat / 2, Papier.stipY(lat.top - maat) + maat, maat, false);
+        int pen = donker ? Papier.strookTekst : Papier.inkt;
+        int pen2 = donker ? Papier.rijTekst2(true) : Papier.inkt2;
+        Dop.teken(c, true, pose, nr, Papier.stipX(x - maat / 2) + maat / 2, Papier.stipY(lat.top - maat) + maat,
+                maat / 16f, false, pen, Papier.accent);
         if (stand == SLAAPT) {
             int n = leeft ? (int) (nu / 600 % 3) + 1 : 2;
             for (int i = 0; i < n; i++)
-                Scene.text(c, "z", x + maat * (.42f + i * .2f), lat.top - maat * (.62f + i * .16f), Math.max(11, maat * .24f), 20, Papier.inkt2,
+                Scene.text(c, "z", x + maat * (.42f + i * .2f), lat.top - maat * (.62f + i * .16f), Math.max(11, maat * .24f), 20, pen2,
                         Scene.pixel, true);
             straks = 600 - nu % 600;
         } else if (stand == RENT && deel != 0) {
             // two dashes of speed behind him
-            Paint p = Scene.fill(Papier.inkt2);
+            Paint p = Scene.fill(pen2);
             float s = nu / 130 % 2 * px * 2, l = x - maat * .5f;
             if (l - px * 6 > lat.left) {
                 c.drawRect(l - px * 5 - s, lat.top - maat * .62f, l - s, lat.top - maat * .62f + px, p);

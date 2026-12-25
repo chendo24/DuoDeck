@@ -200,15 +200,20 @@ final class ContextCard extends Delen.Vak {
                     : "Zet aan om bij elke game zelf tussen Direct Turbo of TorBox te kiezen.";
         } else if (title.equals("Bronnen")) {
             hint = action.startsWith("BlueRoms") ? BlueRoms.PLATFORMS.size() + " consoles · Covers, screenshots & hoge snelheid"
+                    : action.startsWith("ROMSFUN") ? "Breed aanbod voor nieuwere en retroconsoles · directe ZIP"
                     : action.startsWith("HexRom") ? "3DS, Wii, GameCube, PS2, PSP, GBA, N64 en meer · directe ZIP"
-                    : action.startsWith("ConsoleROMs") ? "51 retro consoles · directe ZIP-archieven"
+                    : action.startsWith("Edge Emulation") ? "No-Intro-bibliotheek voor Nintendo, Sega en handhelds · directe 7Z"
+                    : action.startsWith("ConsoleROMs") ? "37 retro consoles · directe ZIP-archieven"
                     : action.startsWith("Retrostic") ? Retrostic.PLATFORMS.size() + " retro consoles · directe ZIP-archieven"
                     : action.startsWith("PS2 CHD") ? "PlayStation 2 in compact CHD-formaat · direct speelbaar"
+                    : action.startsWith("Internet Archive") ? "No-Intro-collecties voor 20 retroconsoles · directe ZIP"
                     : action.startsWith("Bron kiezen")
                             ? "Standaard kiest DuoShop automatisch. Zet aan om zelf te kiezen bij Download."
                     : action.startsWith("Regio-voorkeur")
                             ? "Geeft voorrang aan USA (60Hz NTSC), Europa (PAL) of Japan bij meerdere uitgaven."
-                    : "Vernieuwt alle ingeschakelde ROM-bronnen direct.";
+                    : action.startsWith("Bronnen verversen")
+                            ? "Vernieuwt alle ingeschakelde ROM-bronnen direct."
+                    : "Kies uit welke bronnen DuoShop spellen ophaalt.";
         } else if (title.equals("Sorteren & filteren")) {
             hint = action.startsWith("Verras me") ? "Opent direct een top-beoordeeld spel dat je nog niet hebt."
                     : action.startsWith("Genre") ? "Toon alleen spellen in één gekozen genre."
@@ -381,9 +386,12 @@ final class ContextCard extends Delen.Vak {
                                                           : "Handig als je de ene keer Direct en de andere keer TorBox wilt.";
             case "Bronnen":
                 return k.startsWith("BlueRoms") ? "Met covers, schermafbeeldingen en hoge snelheid."
+                        : k.startsWith("ROMSFUN") ? "Grote verzameling voor handhelds en consoles, zonder account."
                         : k.startsWith("HexRom") ? "Nieuwere consoles en handhelds, zonder account."
+                        : k.startsWith("Edge Emulation") ? "No-Intro-verzameling met snelle directe 7Z-downloads."
                         : k.startsWith("ConsoleROMs") || k.startsWith("Retrostic") ? "Vooral oudere consoles, zonder account."
                         : k.startsWith("PS2 CHD") ? "Kleinere bestanden die je emulator meteen kan openen."
+                        : k.startsWith("Internet Archive") ? "Twintig No-Intro-sets rechtstreeks uit het archief."
                         : k.startsWith("Bron kiezen") ? "Vraagt bij elke download van welke bron je het spel wilt."
                         : k.startsWith("Regio-voorkeur") ? "Zijn er meer uitgaven van een spel, dan staat deze regio vooraan."
                         : k.startsWith("Bronnen verversen") ? "Haalt alles op wat er sinds de vorige keer bij is gekomen." : "";

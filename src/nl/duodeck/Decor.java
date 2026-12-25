@@ -292,12 +292,13 @@ final class Decor {
         return t;
     });
     private static final android.util.LruCache<String, Decor> boek = new android.util.LruCache<>(10);
-    private static final Set<String> bezig = Collections.synchronizedSet(new HashSet<>());
+    private static final java.util.concurrent.ConcurrentHashMap<String, List<Runnable>> bezig =
+            new java.util.concurrent.ConcurrentHashMap<>();
     /** What was asked for last and under which name it is kept: a page at rest asks the same on every frame. */
     private static final class Vraag {
         Catalog.Game spel;
         String soort, id;
-        int w, h, accent;
+        int w, h, doosPx, doosBPx, accent;
         boolean nacht, hoes;
     }
     private static Vraag laatst;
@@ -306,40 +307,60 @@ final class Decor {
     static Decor van(Catalog.Game g, int w, int h, float doos, float doosB, Runnable klaar) {
         boolean hoes = g != null && Media.get(g) != null;
         String soort = soort(g);
+        int doosPx = Math.round(w * doos), doosBPx = Math.round(w * doosB);
         Vraag q = laatst;
-        if (q == null || q.spel != g || !q.soort.equals(soort) || q.w != w || q.h != h || q.nacht != Scene.night || q.hoes != hoes
+        if (q == null || q.spel != g || !q.soort.equals(soort) || q.w != w || q.h != h
+                || q.doosPx != doosPx || q.doosBPx != doosBPx
+                || q.nacht != Scene.night || q.hoes != hoes
                 || g == null && q.accent != Papier.accent) {
             q = new Vraag();
             q.spel = g;
             q.soort = soort;
             q.w = w;
             q.h = h;
+            q.doosPx = doosPx;
+            q.doosBPx = doosBPx;
             q.nacht = Scene.night;
             q.hoes = hoes;
             q.accent = Papier.accent;
-            q.id = (g == null ? "" + q.accent : Media.key(g)) + soort + w + 'x' + h + q.nacht + hoes;
+            q.id = (g == null ? "" + q.accent : Media.key(g)) + soort + w + 'x' + h
+                    + '@' + doosPx + ',' + doosBPx + q.nacht + hoes;
             laatst = q;
         }
         String id = q.id;
         Decor d = boek.get(id);
         if (d != null)
             return d;
-        if (!bezig.add(id))
+        List<Runnable> wachters = Collections.synchronizedList(new ArrayList<>());
+        if (klaar != null)
+            wachters.add(klaar);
+        List<Runnable> bestaand = bezig.putIfAbsent(id, wachters);
+        if (bestaand != null) {
+            if (klaar != null)
+                bestaand.add(klaar);
             return null;
+        }
         Kleuren k = Kleuren.van(g);
         boolean nacht = Scene.night;
         android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
         tekenaar.execute(() -> {
+            Decor nieuw = null;
             try {
-                Decor nieuw = maak(soort, k, nacht, g == null ? "" : g.title, g == null ? "" : g.system, w, h,
-                        Math.round(w * doos), Math.round(w * doosB));
-                ui.post(() -> {
-                    boek.put(id, nieuw);
-                    if (klaar != null)
-                        klaar.run();
-                });
+                nieuw = maak(soort, k, nacht, g == null ? "" : g.title, g == null ? "" : g.system, w, h,
+                        doosPx, doosBPx);
+                boek.put(id, nieuw);
             } finally {
-                bezig.remove(id);
+                List<Runnable> lijst = bezig.remove(id);
+                if (nieuw != null && lijst != null && !lijst.isEmpty()) {
+                    List<Runnable> kopie;
+                    synchronized (lijst) {
+                        kopie = new ArrayList<>(lijst);
+                    }
+                    ui.post(() -> {
+                        for (Runnable r : kopie)
+                            r.run();
+                    });
+                }
             }
         });
         return null;

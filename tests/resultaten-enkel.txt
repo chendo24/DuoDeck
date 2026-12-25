@@ -1,4 +1,5 @@
-﻿
+﻿OK
+
 PASS 1  a cover measured by the loader gives the same colours as on the main thread
 PASS 2  the first measurement of a cover stays
 PASS 3  a picture that just came in still fades
@@ -172,536 +173,574 @@ PASS 170  PS2 CHD parses game cards, GB sizes and validated cover URLs
 PASS 171  PS2 CHD resolves verified direct download.ps2chd.com .chd URL lazily
 PASS 172  TorBox Plan sums base plan slots + additional_concurrent_slots
 PASS 173  TorBox State exposes live seeds, peers, download_speed and active slot flag
-PASS 174  case insensitive search and exact URL deduplication
-PASS 175  distinct versions retained
-PASS 176  system filter
-PASS 177  favorites
-PASS 178  scenery for the genre Action:actie
-PASS 179  scenery for the genre Adventure:avontuur
-PASS 180  scenery for the genre Action · Adventure:avontuur
-PASS 181  scenery for the genre Compilation:museum
-PASS 182  scenery for the genre DLC · Add-on:museum
-PASS 183  scenery for the genre Special edition:museum
-PASS 184  scenery for the genre Educational:klas
-PASS 185  scenery for the genre Gambling:casino
-PASS 186  scenery for the genre Puzzle:blokken
-PASS 187  scenery for the genre Racing · Driving:race
-PASS 188  scenery for the genre Role-playing (RPG):kasteel
-PASS 189  scenery for the genre Simulation:modelbaan
-PASS 190  scenery for the genre Simulator:modelbaan
-PASS 191  scenery for the genre Sports:sport
-PASS 192  scenery for the genre Strategy · tactics:kaart
-PASS 193  scenery for the genre Simulation Strategy:kaart
-PASS 194  scenery for the genre Arcade:speelhal
-PASS 195  scenery for the genre Action Arcade:speelhal
-PASS 196  scenery for the genre Pinball:speelhal
-PASS 197  scenery for the genre Beat ’em Up:arena
-PASS 198  scenery for the genre Fighting:arena
-PASS 199  scenery for the genre Board Game:blokken
-PASS 200  scenery for the genre Card Game:blokken
-PASS 201  scenery for the genre Fan-made:werkbank
-PASS 202  scenery for the genre Hack:werkbank
-PASS 203  scenery for the genre Homemade:werkbank
-PASS 204  scenery for the genre Horror:spook
-PASS 205  scenery for the genre Maze:doolhof
-PASS 206  scenery for the genre Music:podium
-PASS 207  scenery for the genre Rhythm:podium
-PASS 208  scenery for the genre Open world:stad
-PASS 209  scenery for the genre Open-world:stad
-PASS 210  scenery for the genre Platformer:heuvels
-PASS 211  scenery for the genre Shooter:leger
-PASS 212  scenery for the genre Stealth:leger
-PASS 213  scenery for the genre Anime:bloesem
-PASS 214  scenery for the genre Family:kermis
-PASS 215  scenery for the genre Party:kermis
-PASS 216  scenery for the genre Fantasy:kasteel
-PASS 217  scenery for the genre Flight:wolken
-PASS 218  scenery for the genre Hack-and-slash:slagveld
-PASS 219  scenery for the genre Sandbox:speeltuin
-PASS 220  scenery for the genre Sci-fi:toekomst
-PASS 221  scenery for the genre Survival:overleven
-PASS 222  scenery for the genre Wrestling:sport
-PASS 223  scenery for the genre Misc:winkel
-PASS 224  scenery for the genre Other:winkel
-PASS 225  scenery follows details that arrive later
-PASS 226  title folding unchanged for 
-PASS 227  title folding unchanged for ???
-PASS 228  title folding unchanged for The Legend of Zelda: Link's Awakening
-PASS 229  title folding unchanged for Pokémon Émeraude (Europe) [!]
-PASS 230  title folding unchanged for FINAL FANTASY VII - Disc 2 of 3
-PASS 231  title folding unchanged for Assassin’s Creed III
-PASS 232  title folding unchanged for Straße & Öl_2.0
-PASS 233  title folding unchanged for ポケットモンスター ピカチュウ
-PASS 234  title folding unchanged for İstanbul Kebab
-PASS 235  title folding unchanged for Kelvin K and Ⅷ
-PASS 236  title folding unchanged for Ｆ５１ ½
-PASS 237  title folding unchanged for Tab	here there
-PASS 238  title folding unchanged for A-Train `99 'n' more
-PASS 239  changing a returned queue does not change the queue that is kept
-PASS 240  a queue written elsewhere is read again
-PASS 241  invalid package
-PASS 242  invalid package
-PASS 243  invalid package
-PASS 244  invalid package
-PASS 245  invalid package
-PASS 246  reject ROM type from metadata endpoint
-PASS 247  Torznab accepts magnets only
-PASS 248  no external entities
-PASS 249  Android Keystore encrypted round trip
-PASS 250  origin and path isolation
-PASS 251  unsupported link before submission
-PASS 252  unsupported link before submission
-PASS 253  unsupported link before submission
-PASS 254  unsupported link before submission
-PASS 255  unsupported link before submission
-PASS 256  unsupported link before submission
-PASS 257  unsupported link before submission
-PASS 258  unsupported link before submission
-PASS 259  unsupported link before submission
-PASS 260  validate account only at API
-PASS 261  single selected magnet cache hit and miss
-PASS 262  multipart torrent submission
-PASS 263  uncached waiting state
-PASS 264  single safe file, excludes infected, zipped and APK
-PASS 265  two verified CDN hosts
-PASS 266  file-specific ticket
-PASS 267  no bearer or token on CDN
-PASS 268  verified suffix cx
-PASS 269  verified suffix io
-PASS 270  verified suffix pw
-PASS 271  verified suffix sh
-PASS 272  verified suffix st
-PASS 273  verified suffix to
-PASS 274  verified suffix earth
-PASS 275  redirect blocked
-PASS 276  redirect blocked
-PASS 277  redirect blocked
-PASS 278  redirect blocked
-PASS 279  redirect blocked
-PASS 280  redirect blocked
-PASS 281  redirect blocked
-PASS 282  redirect blocked
-PASS 283  untrusted first hop
-PASS 284  API redirect never followed
-PASS 285  no JSON as ROM
-PASS 286  rate limit and no fallback
-PASS 287  direct candidate submitted only to API
-PASS 288  webdownload_id to web_id
-PASS 289  local torrent upload only to API
-PASS 290  single GitHub asset URL goes only to TorBox, no source connection
-PASS 291  invalid release
-PASS 292  invalid release
-PASS 293  invalid release
-PASS 294  invalid release
-PASS 295  GitHub hoster failure
-PASS 296  no alternate release route
-PASS 297  device code flow with pending answer
-PASS 298  TorBox in-app URL prefills validated 6-digit code on hardcoded host
-PASS 299  invalid TorBox code rejected
-PASS 300  TorBox login uses an in-app Custom Tab overlay intent
-PASS 301  untrusted TorBox redirect rejected
-PASS 302  personal library page and file
-PASS 303  update notes strip raw Markdown, blockquotes, italics and stray escapes while preserving bullets
-PASS 304  OwnedRoms excludes sysdata, BIOS, GPU drivers, shaders, saves and nand directories
-PASS 305  OwnedRoms blocks GPU drivers, BIOS and firmware while accepting authentic console ROMs (including Driver game)
-PASS 306  Library.bestMatch matches exact titles with cover metadata while guarding against sequel mismatches
-PASS 307  transfer speed formats cleanly in kB/s and MB/s
-PASS 308  WebDAV reads selected item
-PASS 309  secret CDN URL discarded, one exact WebDAV path
-PASS 310  only refresh stale cache once, no redirect, no second create
-PASS 311  stale after bounded refresh
-PASS 312  refresh refuses redirect https://evil.example/
-PASS 313  refresh refuses redirect https://webdav.torbox.app/
-PASS 314  refresh refuses redirect //webdav.torbox.app
-PASS 315  refresh refuses redirect /selected
-PASS 316  refresh refuses redirect /?token=invalid
-PASS 317  DAV redirect, access, quota, type or size rejected
-PASS 318  DAV redirect, access, quota, type or size rejected
-PASS 319  DAV redirect, access, quota, type or size rejected
-PASS 320  DAV redirect, access, quota, type or size rejected
-PASS 321  DAV redirect, access, quota, type or size rejected
-PASS 322  DAV redirect, access, quota, type or size rejected
-PASS 323  DAV redirect, access, quota, type or size rejected
-PASS 324  DAV redirect, access, quota, type or size rejected
-PASS 325  DAV redirect, access, quota, type or size rejected
-PASS 326  DAV redirect, access, quota, type or size rejected
-PASS 327  wrong, missing, ambiguous or unsafe TorBox match
-PASS 328  wrong, missing, ambiguous or unsafe TorBox match
-PASS 329  wrong, missing, ambiguous or unsafe TorBox match
-PASS 330  wrong, missing, ambiguous or unsafe TorBox match
-PASS 331  wrong, missing, ambiguous or unsafe TorBox match
-PASS 332  wrong, missing, ambiguous or unsafe TorBox match
-PASS 333  wrong, missing, ambiguous or unsafe TorBox match
-PASS 334  wrong, missing, ambiguous or unsafe TorBox match
-PASS 335  wrong, missing, ambiguous or unsafe TorBox match
-PASS 336  wrong, missing, ambiguous or unsafe TorBox match
-PASS 337  wrong, missing, ambiguous or unsafe TorBox match
-PASS 338  wrong, missing, ambiguous or unsafe TorBox match
-PASS 339  wrong, missing, ambiguous or unsafe TorBox match
-PASS 340  unsafe DAV path
-PASS 341  unsafe DAV path
-PASS 342  unsafe DAV path
-PASS 343  unsafe DAV path
-PASS 344  unsafe DAV path
-PASS 345  unsafe DAV path
-PASS 346  unsafe DAV path
-PASS 347  unsafe DAV path
-PASS 348  unsafe DAV path
-PASS 349  DAV authority pinned
-PASS 350  DAV authority pinned
-PASS 351  DAV authority pinned
-PASS 352  DAV authority pinned
-PASS 353  DAV authority pinned
-PASS 354  DAV authority pinned
-PASS 355  no alternate route on untrusted ticket
-PASS 356  no alternate route on untrusted ticket
-PASS 357  no alternate route on untrusted ticket
-PASS 358  no alternate route on untrusted ticket
-PASS 359  Raw GitHub host marked unsupported
-PASS 360  OTA recognizes patch after 2.4
-PASS 361  long ROM filename routes via myitem fallback without hitting search 422
-PASS 362  search HTTP 422 falls back cleanly to myitem
-PASS 363  unsafe myitem fallback rejected
-PASS 364  unsafe myitem never reaches WebDAV
-PASS 365  cold cache retains title, size and update time
-PASS 366  offline search works without download candidates
-PASS 367  no URLs, magnets or credentials persisted
-PASS 368  empty response preserves last good catalogue
-PASS 369  prior snapshot readable after bad refresh
-PASS 370  removed source leaves no cache behind
-PASS 371  private feed ignored by disk cache
-PASS 372  offline record cannot initiate a transfer
-PASS 373  no credential/link text in snapshot, slash in title retained
-PASS 374  only BlueRoms public browse metadata can be cached
-PASS 375  exclude personal library
-PASS 376  presentation-only title cleanup
-PASS 377  night setting follows system, light stays light
-PASS 378  system day and explicit dark
-PASS 379  wait for presence, completion and file list
-PASS 380  status retry never repeats creation or downloads early
-PASS 381  wrong task status id
-PASS 382  terminal TorBox failure
-PASS 383  429 starts Retry-After
-PASS 384  second attempt blocked before network
-PASS 385  Retry-After respected
-PASS 386  expired download stays closed
-PASS 387  retry requests a fresh verified link without a create call
-PASS 388  exact length
-PASS 389  unexpected ZIP
-PASS 390  HTML response
-PASS 391  wrong size
-PASS 392  short unknown-length stream
-PASS 393  low storage
-PASS 394  remote tree
-PASS 395  5 GiB disc size
-PASS 396  distinct action icons for single and dual controls
-PASS 397  113+ console categories including Overig
-PASS 398  canonical aliases
-PASS 399  ambiguous files and incompatible console
-PASS 400  no standalone descriptors or APK
-PASS 401  arcade default preserved
-PASS 402  real ZIP allowed, TorBox whole-pack ZIP excluded
-PASS 403  identity scoped by release and retained offline
-PASS 404  image URI cannot reach file
-PASS 405  wrong image host
-PASS 406  encoded image traversal
-PASS 407  no image redirects
-PASS 408  no fake bitmap
-PASS 409  oversized bitmap
-PASS 410  stable upgrade version order
-PASS 411  4-part semantic versions (0.7.0.4 -> 0.7.0.5) accepted and invalid current version rejected
-PASS 412  Updates prefers DuoShop.apk while staying compatible with legacy DuoDeck.apk releases
-PASS 413  DirectDownloader enforces strict ROM host allowlist and rejects untrusted/loopback hosts
-PASS 414  DirectDownloader parses HTTP 206 Content-Range totals accurately
-PASS 415  DownloadMethod exposes only Auto, Direct Turbo HTTPS and TorBox (no RealDebrid/AllDebrid)
-PASS 416  DownloadMethod defaults to AUTO with opt-in askOnDownload off
-PASS 417  DownloadMethod persists selected delivery method and opt-in prompt toggle
-PASS 418  Direct ROM sources require zero cloud account in AUTO and DIRECT modes
-PASS 419  Native C++ 7-Zip (lib7-Zip-JBinding.so, 16 KiB aligned) loads cleanly on Android ABI
-PASS 420  OwnedRoms keeps revised Switch base ...000 games and excludes ...800 updates & ...001 DLCs
-PASS 421  OwnedRoms scopes GPU driver & BIOS keywords without false-blocking real game titles
-PASS 422  OwnedRoms strips bracket tags and compound .iso.gz extensions cleanly
-PASS 423  Scene.shortCode displays crisp 4-char console badges (A2600 -> 2600, Xbox360 -> X360)
-PASS 424  Systems supports m3u, rpx, xex and agb ROM extensions
-PASS 425  ConsoleRoms preserves live /roms/new-geo scope and parses both new-geo and neo-geo
-PASS 426  HexRom search mode never misassigns untagged games to scope while browse mode keeps them
-PASS 427  BlueRoms.unescape decodes common typographic & accented HTML entities
-PASS 428  Catalog.filter merges accent-folded titles (Pokémon + Pokemon) into one multi-source group
-PASS 429  Media.loadUrl returns false cleanly for invalid URLs without spinning
-PASS 430  Guide.thumbnail sanitizes quotes cleanly
-PASS 431  Box safely handles JSONObject.NULL data responses without throwing JSONException
-PASS 432  BackgroundRunner.canStartFromJob clears stale UIDT state when queue was emptied
-PASS 433  DownloadQueue.prepend re-inserts system-paused item at head ahead of queued entries
-PASS 434  DownloadQueue.remove shifts deferred startingKey to new head entry without blocking removed game
-PASS 435  DownloadQueue.remove clears idle UIDT scheduling state when last queued entry is removed
-PASS 436  Backup.buildJson strictly excludes all SAF URIs, API keys, and unknown secret prefs
-PASS 437  Backup.parse validates schema & counts
-PASS 438  Backup.apply merges favorites and restores downloadMethod, controllerLayout, and non-secret prefs cleanly
-PASS 439  Backup.parse rejects non-DuoShop JSON
-PASS 440  Backup.parse rejects future schema version
-PASS 441  Backup.parse rejects invalid JSON
-PASS 442  Backup.parse rejects deeply nested JSON before StackOverflow
-PASS 443  RegionPref.rank orders USA/Europe/Japan accurately per user preference
-PASS 444  RegionPref.matchesFilter filters USA/Europe/Japan game groups accurately
-PASS 445  RegionPref word boundaries never misclassify 'Duke' as UK/Europe or 'Musashi' as USA
-PASS 446  Playlists parses (Disc N of M), prioritizes .cue over .img, blocks dotfiles, and supports GC/PSP/PS3 .m3u
-PASS 447  Playlists.baseWithoutDisc groups same-region discs and NEVER mixes USA with Europe
-PASS 448  DownloadQueue.moveToFront promotes queued entry to #1 priority
-PASS 449  DownloadQueue distinguishes paused items from unpaused queued count
-PASS 450  DownloadQueue.popNext skips paused entries and pops first unpaused entry
-PASS 451  DownloadQueue.resume unpauses entry and moves it to #1 priority
-PASS 452  DirectDownloader v2 .meta binds resume cursors to source identity & rejects size/mirror mismatches
-PASS 453  DownloadQueue.clear deletes paused partial and .meta files cleanly
-PASS 454  Net.isPublicAddress blocks CGNAT, 0/8, benchmark, multicast, reserved, 6to4, Teredo & doc IPv6
-PASS 455  Net.containsSecret catches multi-encoded case-insensitive secret leaks without rejecting literal %25
-PASS 456  HexRom.encodePathSpaces encodes '#' and bracket chars in ROM paths cleanly
-PASS 457  RegionPref.rankFileName never mistakes 'World' in game title for a World region tag
-PASS 458  RegionPref avoids title & (Wii U) false hits, handles (NL)/(US), and includes (World) for Japan
-PASS 459  Store.sameTitleMatch rejects subtitled spin-offs/sequels while matching genuine editions
-PASS 460  OwnedRoms keeps Turnip Boy and PS2 .zso while filtering Update/DLC variants
-PASS 461  Playlists preserves multi-side disc ordering & safe subfolder CUE paths while rejecting traversal
-PASS 462  DownloadQueue strips magnet trackers/passkeys and persists TorBox refs across resume
-PASS 463  DownloadQueue.clearExcept preserves active entry while clearing queued items
-PASS 464  oversized release tag rejected
-PASS 465  Updates.Release.newer handles oversized version numbers without NumberFormatException
-PASS 466  Library.bestMatch never cross-matches single-letter sequels (Pokemon X vs Pokemon Y)
-PASS 467  tokenless public release flow sends no Authorization header
-PASS 468  optional token release flow and anonymous redirected asset
-PASS 469  bad SHA256
-PASS 470  different owner
-PASS 471  repo alias
-PASS 472  release prerelease
-PASS 473  release asset alias
-PASS 474  redirect different repo
-PASS 475  redirect host boundary
-PASS 476  release redirect chain
-PASS 477  wrong package
-PASS 478  wrong signing certificate
-PASS 479  wrong version code
-PASS 480  wrong version name
-PASS 481  invalid APK
-PASS 482  identical signed app refused
-PASS 483  LIVE BlueRoms: GBA browse returns scored list with pagination
-PASS 484  LIVE BlueRoms: public /game/ page exposes metadata without visiting /download/
-PASS 485  LIVE BlueRoms: public /game/ page exposes region, files or screenshots
-PASS 486  LIVE BlueRoms: public cover image decodes cleanly
-PASS 487  LIVE BlueRoms: scoped search stays within the chosen platform
-PASS 488  real grid measured
-PASS 489  single screen always labels games with their platform
-PASS 490  right, down by number of columns
-PASS 491  up, left to first tile
-PASS 492  up from top row focuses top header bar
-PASS 493  header right moves to Zoeken
-PASS 494  header right moves to Raster/Rij toggle
-PASS 495  header right moves to Filter
-PASS 496  down from top header returns cleanly to shelf
-PASS 497  right past row 0 end flips directly to row 0 of next page
-PASS 498  left from row 0 col 0 returns to row 0 right edge of previous page
-PASS 499  first page remains valid
-PASS 500  infinite vertical Rij ListShelf active with all games
-PASS 501  Rij downward scroll across 10 items stays strictly monotonic with zero jump-back at step 4/8
-PASS 502  R3 in Rij list jumps directly to bottom dock menu without opening the game
-PASS 503  second R3 returns smoothly from bottom dock menu back to Rij list
-PASS 504  Rij up from item 0 enters top header bar
-PASS 505  Rij mode R1/L1 console cycle from Alle spellen survives adapter changes with zero crash
-PASS 506  Raster view restored cleanly after Rij
-PASS 507  retro console hardware icons loaded from assets/systems (N64=true PS2=true Switch=true GBA=true 3DS=true)
-PASS 508  SoundEngine initialized with UI SFX and seamless BGM
-PASS 509  page ten reached using R2
-PASS 510  down from edge clamps to last tile in short row
-PASS 511  cannot select empty tile beyond last result
-PASS 512  entire 6-tab bottom toolbar (incl. Bibliotheek) accessible from partial last row
-PASS 513  up restores previous tile
-PASS 514  B leaves toolbar
-PASS 515  L2 returns to previous page
-PASS 516  A opens game versions
-PASS 517  B closes game sheet
-PASS 518  R1 in Rij list mode from Alle spellen switches console smoothly without layout crash
-PASS 519  favourites never offer a next page of the shop
-PASS 520  X opens search input
-PASS 521  Select opens accordion Downloads manager
-PASS 522  Start opens streamlined 6-row settings with Downloadmethode, TorBox and Bronnen
-PASS 523  Bronnen tab lists all 5 ROM sources, opt-in Bron kiezen and Regio-voorkeur
-PASS 524  Downloadmethode includes Alleen via Wi-Fi toggle
-PASS 525  Opslag en uitpakken exposes Back-up & herstel without BIOS-sectie
-PASS 526  Main.storageWarning warns when free space < download+unpack size
-PASS 527  Main.storageWarning stays silent when plenty of free space exists
-PASS 528  Recent searches deduplicate case-insensitively and cap cleanly at 6 chips
-PASS 529  Controls dynamically classifies Retro vs Xbox descriptors and defaults Retro to Y/X
-PASS 530  Xbox controller layout switches UI labels & keys dynamically to X=fav / Y=search+media
-PASS 531  Top-right Filter opens Sorteren & filteren with Verras me!, Regio, and Alleen directe downloads
-PASS 532  Verras me! picks a game and opens its Store page
-PASS 533  Header controls (Zoeken, Raster/Rij, Filter) stay 100% present during active download AND Catalogi laden
-PASS 534  BackgroundRunner refuses re-enqueuing an actively downloading game (prevents double download/unpack)
-PASS 535  Multi-game persistent DownloadQueue tracks multiple queued titles cleanly while active
-PASS 536  Store button shows In wachtrij zetten while another download is active
-PASS 537  In wachtrij zetten adds directly to persistent queue without Al een download bezig popup
-PASS 538  OwnedRoms matches external ROM filenames across articles/tags with zero sequel collisions
-PASS 539  externally copied ROM automatically detected in Store to prevent double downloads
-PASS 540  Download button clearly shows active source (Via BlueRoms)
-PASS 541  the owned answer follows a new scan and a file name filled in later
-PASS 542  opt-in askSource reflects source & choice cue on Download button
-PASS 543  opt-in Kies bron chooser cleanly lists matching ROM sources with sizes
-PASS 544  toggling favorite updates UI in-place with zero dialog recreation or black flash
-PASS 545  MediaLightbox opens edge-to-edge on index 0
-PASS 546  R1 steps forward in MediaLightbox
-PASS 547  L1 steps backward in MediaLightbox
-PASS 548  B dismisses MediaLightbox cleanly
-PASS 549  other game never displays Lopende download while a different game downloads
-PASS 550  Downloads SmoothBar uses smooth indeterminate wave at 1% preparing
-PASS 551  Completed download preserves cover art URL, score, genre and method badge
-PASS 552  Downloads SmoothBar switches smoothly to determinate at 42%
-PASS 553  Downloads exposes Voltooide downloads wissen cleanly with zero Downloadmethode clutter
-PASS 554  expanding completed download exposes Uit lijst verwijderen action
-PASS 555  LoadingOverlay displays synchronized Duo combo (and survives second.refresh()) without modifying m.current
-PASS 556  the shelf stands still under the waiting pages of two screens
-PASS 557  and moves on when they are gone
-PASS 558  LoadingOverlay dismisses cleanly on both screens
-PASS 559  L1/R1 cycle includes all visible consoles (47)
-PASS 560  R1 cycles logically DS -> 3DS -> GBA -> GBC -> GB -> NES without shrinking ([DS, 3DS, GBA, GBC, GB, NES])
-PASS 561  L1 reverses cleanly back to Alles
-PASS 562  Dutch size and version in game selection
-PASS 563  version prefix not duplicated
-PASS 564  Downloads displays Voltooide downloads wissen row
-PASS 565  Bibliotheek displays installed ROM item
-PASS 566  Expanding Bibliotheek game reveals Spel verwijderen uit map action
-PASS 567  R1 advances Spelgegevens cinema photo to index 1
-PASS 568  L1 steps Spelgegevens cinema photo back to index 0
-PASS 569  Spelgegevens without related games adds zero duplicate Volledig scherm / Favoriet / Map quick cards
-PASS 570  A on Spelgegevens photo filmstrip does NOT duplicate [X] Volledig scherm
-PASS 571  X (mediaKey) is the single controller shortcut that opens MediaLightbox from Spelgegevens
-PASS 572  B closes MediaLightbox cleanly back to Spelgegevens
-PASS 573  Single-screen ListShelf stays attached with 0px jump while Store is open
-PASS 574  ListShelf restores exact 0px scroll offset after closing Store item (0/-74 vs 0/-74)
-PASS 575  Main tracks BlueRoms query and visible platform scope accurately
-PASS 576  Main.fetch sends a keyless scoped BlueRoms search with zero /download/ crawl
-PASS 577  Browser.combine keeps BlueRoms on top and adds only missing No-Intro/Redump titles
-PASS 578  reload feeds BlueRoms with the real query and GBA scope and shows the result in the shop
-PASS 579  shop filters out consoles missing from the root folder
-PASS 580  disabling GBA removes it immediately from the shop
-PASS 581  hidden system cannot be selected as active filter and visible platforms toggle is present
-PASS 582  disabled platform blocks browsing its catalogue until re-enabled
-PASS 583  L3 opens Filter without reloading
-PASS 584  back restores the same game
-PASS 585  single preference remembered with Schermmodus, Weergave, Geluid en muziek, Thema, Inktkleur, Knoppenindeling and Bediening
-PASS 586  full-window settings without game preview
-PASS 587  one two-position control with an unambiguous active segment
-PASS 588  tapping the active segment is idempotent
-PASS 589  Weergave control offers Raster and Rij segments
-PASS 590  tapping Rij switches to list view
-PASS 591  tapping Raster restores grid view
-PASS 592  Duo without a connected panel remains a usable single-window store
-PASS 593  one A switches exactly once
-PASS 594  single shelf uses the entire window, without a second panel
-PASS 595  separate covers and reachable toolbar 1920 x 1080
-PASS 596  shelf, news line and dock do not overlap 1920 x 1080
-PASS 597  pop-up page beside a full work page 1920 x 1080
-PASS 598  separate covers and reachable toolbar 1280 x 960
-PASS 599  shelf, news line and dock do not overlap 1280 x 960
-PASS 600  pop-up page beside a full work page 1280 x 960
-PASS 601  separate covers and reachable toolbar 1080 x 1920
-PASS 602  separate covers and reachable toolbar 2400 x 1080
-PASS 603  shelf, news line and dock do not overlap 2400 x 1080
-PASS 604  pop-up page beside a full work page 2400 x 1080
-PASS 605  separate covers and reachable toolbar 720 x 1600
-PASS 606  separate covers and reachable toolbar 1280 x 720
-PASS 607  shelf, news line and dock do not overlap 1280 x 720
-PASS 608  pop-up page beside a full work page 1280 x 720
-PASS 609  separate covers and reachable toolbar 640 x 640
-PASS 610  shelf, news line and dock do not overlap 640 x 640
-PASS 611  16:9 handheld shelf holds 4 x 2 covers beside the pop-up page
-PASS 612  Rij list view uses full-width stacked rows
-PASS 613  Raster view restores dynamic multi-column grid
-PASS 614  selected tile is visible
-PASS 615  pop-up page of the game with its native actions beside or below it
-PASS 616  opening a game keeps its pop-up page in the same place
-PASS 617  opening a tile creates no download
-PASS 618  B preserves selection and page after game details
-PASS 619  long list moves focus smoothly into view without activating an option
-PASS 620  returning to start preserves the menu and does not choose an option
-PASS 621  same active file chooser and same highlight after enabling Duo
-PASS 622  same dialog and focus after return to single, no implicit action
-PASS 623  A selects the highlighted file once without pressing Download
-PASS 624  editor, query and keyboard preserved over display changes
-PASS 625  store search reaches BlueRoms
-PASS 626  leaving search restores the full browsing query
-PASS 627  stable three-level breadcrumbs
-PASS 628  global ZIP switch keeps row and location
-PASS 629  file chooser is a child page
-PASS 630  back does not confirm the first version
-PASS 631  file selection updates page, no download until Download
-PASS 632  touch-mode list gets visible focus before A
-PASS 633  list and controller agree on second option
-PASS 634  one A gesture with repeat activates precisely the visible row once
-PASS 635  no implicit confirmation of follow-up dialog
-PASS 636  B returns to parent without confirming
-PASS 637  library shows its cursor before the first key
-PASS 638  input retains editor focus in touch mode
-PASS 639  new TorBox wizard requires zero clunky device-code approval requests
-PASS 640  account linked, choice resumed without automatic submission
-PASS 641  explicit action, then create and status only
-PASS 642  no requestdl before confirming save
-PASS 643  complete flow, CDN redirect through to SAF readback
-PASS 644  saved marker verified against SAF size and name
-PASS 645  missing file no longer marked as saved
-PASS 646  Account controleren reads live TorBox active/free download slots
-PASS 647  no ZIP ticket before confirmation
-PASS 648  TorBox ZIP only, selected file ID and anonymous CDN hop
-PASS 649  background ZIP choice to SAF, readback and authentic local marker
-PASS 650  no ZIP left on storage
-PASS 651  unconfirmed region needs a choice
-PASS 652  verified system and edition
-PASS 653  do not substitute other releases
-PASS 654  empty lookup shows clean BlueRoms info without legacy source clutter
-PASS 655  back to game without submitting anything
-PASS 656  cache miss shows live TorBox slot count (4/5) without triggering an order
-PASS 657  Pro enables the news integration
-PASS 658  open title performs only a scoped index lookup
-PASS 659  same detail page goes from Download to Download gelukt!
-PASS 660  one POST, selected Usenet file, ticket and anonymous verified CDN only
-PASS 661  no account key crosses to the NZB index
-PASS 662  unpacked to the exact ES-DE nds directory and read back
-PASS 663  no archive left and local state verified
-PASS 664  receipt shows actual extracted filename and saved confirmation
-PASS 665  saved path is independent of later folder settings
-PASS 666  leaving the page and coming back says that the game is in the ROM folder
-PASS 667  only the download of this very game is good news here
-PASS 668  the good news is over after a look at another page
-PASS 669  mismatched file cannot start automatically
-PASS 670  mismatched size cannot start automatically
-PASS 671  duplicate filename needs a file choice
-PASS 672  never auto-pick a multi-file torrent or news task
-PASS 673  no network request for a file before pressing Download
-PASS 674  one tap to uncompressed GB override, source never contacted
-PASS 675  opening BlueRoms title fetches only public /game/ metadata without credentials
-PASS 676  only TorBox delivers bytes; no secret goes to BlueRoms or CDN; trackers stripped
-PASS 677  BlueRoms ZIP unpacked to SAF and magnet never persisted on Game
-PASS 678  only cache and slot inquiry on game open, no creation
-PASS 679  one torrent request, single game only, no fallback
-PASS 680  no secret sent to delivery server
-PASS 681  cached magnet to exact raw game, SAF verified
-PASS 682  no unneeded archive was written or request left pending
-PASS 683  only cache and slot inquiry on game open, no creation
-PASS 684  one torrent request, single game only, no fallback
-PASS 685  no secret sent to delivery server
-PASS 686  magnet ZIP to exact extracted game, SAF verified
-PASS 687  no unneeded archive was written or request left pending
-PASS 688  only cache and slot inquiry on game open, no creation
-PASS 689  one torrent request, single game only, no fallback
-PASS 690  no secret sent to delivery server
-PASS 691  ambiguous multi-file result stops before requestdl for manual choice
-PASS 692  no unneeded archive was written or request left pending
-PASS 693  only cache and slot inquiry on game open, no creation
-PASS 694  one torrent request, single game only, no fallback
-PASS 695  no secret sent to delivery server
-PASS 696  verified .bin uses only the explicit Atari system folder
-PASS 697  no unneeded archive was written or request left pending
-PASS 698  visible percentage in the download action
-PASS 699  UIDT continues while both app windows are in the background
-PASS 700  Android UIDT service started on API 34+
-PASS 701  stale notification cannot cancel another transfer
-PASS 702  cancel never opens another download
-PASS 703  clean cancel removes part marker
-PASS 704  cancelled file never published
-OK 704 tests
-
+PASS 174  source registry lists all eight built-in catalogues with colon IDs in priority order
+PASS 175  registry routes each source to its own supported-system table
+PASS 176  ROMSFUN search falls back to media lookup when _embedded is absent
+PASS 177  ROMSFUN _embedded resolves cover, genres and publisher in a single HTTP request
+PASS 178  ROMSFUN shelf paging keeps the console filter and requests newest first
+PASS 179  ROMSFUN resolves the public variant through ticket and signed-link requests
+PASS 180  ROMSFUN rejects off-host data-ajax-url (SSRF protection)
+PASS 181  Edge search parses clean title, region, Libretro cover, CRC32 and direct download URL
+PASS 182  BlueRoms magnet fallback uses Edge with colon-suffixed preference key
+PASS 183  Internet Archive streams /metadata/<id>/files, filters [BIOS]/derivatives, parses clean metadata & Libretro cover
+PASS 184  Internet Archive metadata is reused from the bounded cache
+PASS 185  ROM source offers preserve region, CRC32, MD5 and SHA-1 across DownloadQueue JSON round-trip
+PASS 186  Edge and Internet Archive offers resolve without another network request
+PASS 187  LaunchBoxMeta matches exact SNES game (ignoring hacks & sequels) and parses full __NUXT_DATA__ metadata [genre=Platform, Action dev=Nintendo EAD pub=Nintendo date=1990-11-21 score=9.2 covers=[https://images.launchbox-app.com/box-front.jpg, https://images.launchbox-app.com/box-back.jpg] shots=[https://images.launchbox-app.com/shot1.png]]
+PASS 188  Media.validate accepts allowlisted LaunchBox and ROMSFUN cover URLs and rejects off-host URLs
+PASS 189  LaunchBoxMeta persistent disk cache round-trips metadata cleanly
+PASS 190  Web blocks redirect to host outside allowHost predicate
+PASS 191  Web blocks cross-origin 307 POST redirect
+PASS 192  OwnedRoms.titleKey matches No-Intro 'Version' titles cleanly
+PASS 193  OwnedRoms keeps genuine games like Save the Homeland & BioShock while excluding BIOS/saves
+PASS 194  Doos uses canonical Xbox360 and MegaCD case geometry and plastic color
+PASS 195  DecorTocht slagveld renders safely on compact 40px height without IllegalArgumentException
+PASS 196  Guide parses No-Intro region, language and revision cleanly
+PASS 197  registry resolves a HexRom game through the shared download entry point
+PASS 198  registry resolves a ConsoleROMs game through the shared download entry point
+PASS 199  registry resolves a Retrostic game through the shared download entry point
+PASS 200  Retrostic parses the plain search-results table as well as schema.org browse rows
+PASS 201  registry resolves a PS2 CHD game and preserves formatted multi-word genre
+PASS 202  Guide.parseRegion inspects only tags and strict region dash suffixes (never subtitles like Wild World or Let Us)
+PASS 203  BlueRoms.formatDate preserves year-only dates alongside ISO YYYY-MM-DD
+PASS 204  LaunchBoxMeta hard-rejects hacks even when no official match is present
+PASS 205  Library.bestMatch hard-rejects ROM hacks when matching an official ROM
+PASS 206  LaunchBoxMeta falls back to numeric releaseYear when releaseDate is blank
+PASS 207  Ps2Chd.picture accepts percent-encoded names while blocking traversal
+PASS 208  HexRom.sanitizeFileName strips forbidden chars and truncates preserving extension
+PASS 209  ROMSFUN treats WP-JSON rest_post_invalid_page_number on page>1 as clean end-of-list
+PASS 210  ROMSFUN skips unsupported .rar variant and resolves next supported .zip
+PASS 211  Main.scoreOf/dateOf/ratingOf surface LaunchBox metadata on non-BlueRoms games
+PASS 212  Archives.inspect rejects entry whose compressedSize exceeds archiveBytes
+PASS 213  case insensitive search and exact URL deduplication
+PASS 214  distinct versions retained
+PASS 215  system filter
+PASS 216  favorites
+PASS 217  scenery for the genre Action:actie
+PASS 218  scenery for the genre Adventure:avontuur
+PASS 219  scenery for the genre Action Â· Adventure:avontuur
+PASS 220  scenery for the genre Compilation:museum
+PASS 221  scenery for the genre DLC Â· Add-on:museum
+PASS 222  scenery for the genre Special edition:museum
+PASS 223  scenery for the genre Educational:klas
+PASS 224  scenery for the genre Gambling:casino
+PASS 225  scenery for the genre Puzzle:blokken
+PASS 226  scenery for the genre Racing Â· Driving:race
+PASS 227  scenery for the genre Role-playing (RPG):kasteel
+PASS 228  scenery for the genre Simulation:modelbaan
+PASS 229  scenery for the genre Simulator:modelbaan
+PASS 230  scenery for the genre Sports:sport
+PASS 231  scenery for the genre Strategy Â· tactics:kaart
+PASS 232  scenery for the genre Simulation Strategy:kaart
+PASS 233  scenery for the genre Arcade:speelhal
+PASS 234  scenery for the genre Action Arcade:speelhal
+PASS 235  scenery for the genre Pinball:speelhal
+PASS 236  scenery for the genre Beat â€™em Up:arena
+PASS 237  scenery for the genre Fighting:arena
+PASS 238  scenery for the genre Board Game:blokken
+PASS 239  scenery for the genre Card Game:blokken
+PASS 240  scenery for the genre Fan-made:werkbank
+PASS 241  scenery for the genre Hack:werkbank
+PASS 242  scenery for the genre Homemade:werkbank
+PASS 243  scenery for the genre Horror:spook
+PASS 244  scenery for the genre Maze:doolhof
+PASS 245  scenery for the genre Music:podium
+PASS 246  scenery for the genre Rhythm:podium
+PASS 247  scenery for the genre Open world:stad
+PASS 248  scenery for the genre Open-world:stad
+PASS 249  scenery for the genre Platformer:heuvels
+PASS 250  scenery for the genre Shooter:leger
+PASS 251  scenery for the genre Stealth:leger
+PASS 252  scenery for the genre Anime:bloesem
+PASS 253  scenery for the genre Family:kermis
+PASS 254  scenery for the genre Party:kermis
+PASS 255  scenery for the genre Fantasy:kasteel
+PASS 256  scenery for the genre Flight:wolken
+PASS 257  scenery for the genre Hack-and-slash:slagveld
+PASS 258  scenery for the genre Sandbox:speeltuin
+PASS 259  scenery for the genre Sci-fi:toekomst
+PASS 260  scenery for the genre Survival:overleven
+PASS 261  scenery for the genre Wrestling:sport
+PASS 262  scenery for the genre Misc:winkel
+PASS 263  scenery for the genre Other:winkel
+PASS 264  scenery follows details that arrive later
+PASS 265  title folding unchanged for 
+PASS 266  title folding unchanged for ???
+PASS 267  title folding unchanged for The Legend of Zelda: Link's Awakening
+PASS 268  title folding unchanged for PokÃ©mon Ã‰meraude (Europe) [!]
+PASS 269  title folding unchanged for FINAL FANTASY VII - Disc 2 of 3
+PASS 270  title folding unchanged for Assassinâ€™s Creed III
+PASS 271  title folding unchanged for StraÃŸe & Ã–l_2.0
+PASS 272  title folding unchanged for ãƒã‚±ãƒƒãƒˆãƒ¢ãƒ³ã‚¹ã‚¿ãƒ¼ ãƒ”ã‚«ãƒãƒ¥ã‚¦
+PASS 273  title folding unchanged for Ä°stanbul Kebab
+PASS 274  title folding unchanged for Kelvin â„ª and â…§
+PASS 275  title folding unchanged for ï¼¦ï¼•ï¼‘ Â½
+PASS 276  title folding unchanged for Tab	hereÂ there
+PASS 277  title folding unchanged for A-Train `99 'n' more
+PASS 278  changing a returned queue does not change the queue that is kept
+PASS 279  a queue written elsewhere is read again
+PASS 280  invalid package
+PASS 281  invalid package
+PASS 282  invalid package
+PASS 283  invalid package
+PASS 284  invalid package
+PASS 285  reject ROM type from metadata endpoint
+PASS 286  Torznab accepts magnets only
+PASS 287  no external entities
+PASS 288  Android Keystore encrypted round trip
+PASS 289  origin and path isolation
+PASS 290  unsupported link before submission
+PASS 291  unsupported link before submission
+PASS 292  unsupported link before submission
+PASS 293  unsupported link before submission
+PASS 294  unsupported link before submission
+PASS 295  unsupported link before submission
+PASS 296  unsupported link before submission
+PASS 297  unsupported link before submission
+PASS 298  unsupported link before submission
+PASS 299  validate account only at API
+PASS 300  single selected magnet cache hit and miss
+PASS 301  multipart torrent submission
+PASS 302  uncached waiting state
+PASS 303  single safe file, excludes infected, zipped and APK
+PASS 304  two verified CDN hosts
+PASS 305  file-specific ticket
+PASS 306  no bearer or token on CDN
+PASS 307  verified suffix cx
+PASS 308  verified suffix io
+PASS 309  verified suffix pw
+PASS 310  verified suffix sh
+PASS 311  verified suffix st
+PASS 312  verified suffix to
+PASS 313  verified suffix earth
+PASS 314  redirect blocked
+PASS 315  redirect blocked
+PASS 316  redirect blocked
+PASS 317  redirect blocked
+PASS 318  redirect blocked
+PASS 319  redirect blocked
+PASS 320  redirect blocked
+PASS 321  redirect blocked
+PASS 322  untrusted first hop
+PASS 323  API redirect never followed
+PASS 324  no JSON as ROM
+PASS 325  rate limit and no fallback
+PASS 326  direct candidate submitted only to API
+PASS 327  webdownload_id to web_id
+PASS 328  local torrent upload only to API
+PASS 329  single GitHub asset URL goes only to TorBox, no source connection
+PASS 330  invalid release
+PASS 331  invalid release
+PASS 332  invalid release
+PASS 333  invalid release
+PASS 334  GitHub hoster failure
+PASS 335  no alternate release route
+PASS 336  device code flow with pending answer
+PASS 337  TorBox in-app URL prefills validated 6-digit code on hardcoded host
+PASS 338  invalid TorBox code rejected
+PASS 339  TorBox login uses an in-app Custom Tab overlay intent
+PASS 340  untrusted TorBox redirect rejected
+PASS 341  personal library page and file
+PASS 342  update notes strip raw Markdown, blockquotes, italics and stray escapes while preserving bullets
+PASS 343  OwnedRoms excludes sysdata, BIOS, GPU drivers, shaders, saves and nand directories
+PASS 344  OwnedRoms blocks GPU drivers, BIOS and firmware while accepting authentic console ROMs (including Driver game)
+PASS 345  Library.bestMatch matches exact titles with cover metadata while guarding against sequel mismatches
+PASS 346  transfer speed formats cleanly in kB/s and MB/s
+PASS 347  WebDAV reads selected item
+PASS 348  secret CDN URL discarded, one exact WebDAV path
+PASS 349  only refresh stale cache once, no redirect, no second create
+PASS 350  stale after bounded refresh
+PASS 351  refresh refuses redirect https://evil.example/
+PASS 352  refresh refuses redirect https://webdav.torbox.app/
+PASS 353  refresh refuses redirect //webdav.torbox.app
+PASS 354  refresh refuses redirect /selected
+PASS 355  refresh refuses redirect /?token=invalid
+PASS 356  DAV redirect, access, quota, type or size rejected
+PASS 357  DAV redirect, access, quota, type or size rejected
+PASS 358  DAV redirect, access, quota, type or size rejected
+PASS 359  DAV redirect, access, quota, type or size rejected
+PASS 360  DAV redirect, access, quota, type or size rejected
+PASS 361  DAV redirect, access, quota, type or size rejected
+PASS 362  DAV redirect, access, quota, type or size rejected
+PASS 363  DAV redirect, access, quota, type or size rejected
+PASS 364  DAV redirect, access, quota, type or size rejected
+PASS 365  DAV redirect, access, quota, type or size rejected
+PASS 366  wrong, missing, ambiguous or unsafe TorBox match
+PASS 367  wrong, missing, ambiguous or unsafe TorBox match
+PASS 368  wrong, missing, ambiguous or unsafe TorBox match
+PASS 369  wrong, missing, ambiguous or unsafe TorBox match
+PASS 370  wrong, missing, ambiguous or unsafe TorBox match
+PASS 371  wrong, missing, ambiguous or unsafe TorBox match
+PASS 372  wrong, missing, ambiguous or unsafe TorBox match
+PASS 373  wrong, missing, ambiguous or unsafe TorBox match
+PASS 374  wrong, missing, ambiguous or unsafe TorBox match
+PASS 375  wrong, missing, ambiguous or unsafe TorBox match
+PASS 376  wrong, missing, ambiguous or unsafe TorBox match
+PASS 377  wrong, missing, ambiguous or unsafe TorBox match
+PASS 378  wrong, missing, ambiguous or unsafe TorBox match
+PASS 379  unsafe DAV path
+PASS 380  unsafe DAV path
+PASS 381  unsafe DAV path
+PASS 382  unsafe DAV path
+PASS 383  unsafe DAV path
+PASS 384  unsafe DAV path
+PASS 385  unsafe DAV path
+PASS 386  unsafe DAV path
+PASS 387  unsafe DAV path
+PASS 388  DAV authority pinned
+PASS 389  DAV authority pinned
+PASS 390  DAV authority pinned
+PASS 391  DAV authority pinned
+PASS 392  DAV authority pinned
+PASS 393  DAV authority pinned
+PASS 394  no alternate route on untrusted ticket
+PASS 395  no alternate route on untrusted ticket
+PASS 396  no alternate route on untrusted ticket
+PASS 397  no alternate route on untrusted ticket
+PASS 398  Raw GitHub host marked unsupported
+PASS 399  OTA recognizes patch after 2.4
+PASS 400  long ROM filename routes via myitem fallback without hitting search 422
+PASS 401  search HTTP 422 falls back cleanly to myitem
+PASS 402  unsafe myitem fallback rejected
+PASS 403  unsafe myitem never reaches WebDAV
+PASS 404  cold cache retains title, size and update time
+PASS 405  offline search works without download candidates
+PASS 406  no URLs, magnets or credentials persisted
+PASS 407  empty response preserves last good catalogue
+PASS 408  prior snapshot readable after bad refresh
+PASS 409  removed source leaves no cache behind
+PASS 410  private feed ignored by disk cache
+PASS 411  offline record cannot initiate a transfer
+PASS 412  no credential/link text in snapshot, slash in title retained
+PASS 413  only BlueRoms public browse metadata can be cached
+PASS 414  exclude personal library
+PASS 415  presentation-only title cleanup
+PASS 416  night setting follows system, light stays light
+PASS 417  system day and explicit dark
+PASS 418  wait for presence, completion and file list
+PASS 419  status retry never repeats creation or downloads early
+PASS 420  wrong task status id
+PASS 421  terminal TorBox failure
+PASS 422  429 starts Retry-After
+PASS 423  second attempt blocked before network
+PASS 424  Retry-After respected
+PASS 425  expired download stays closed
+PASS 426  retry requests a fresh verified link without a create call
+PASS 427  exact length
+PASS 428  unexpected ZIP
+PASS 429  HTML response
+PASS 430  wrong size
+PASS 431  short unknown-length stream
+PASS 432  low storage
+PASS 433  remote tree
+PASS 434  5 GiB disc size
+PASS 435  distinct action icons for single and dual controls
+PASS 436  113+ console categories including Overig
+PASS 437  canonical aliases
+PASS 438  ambiguous files and incompatible console
+PASS 439  no standalone descriptors or APK
+PASS 440  arcade default preserved
+PASS 441  real ZIP allowed, TorBox whole-pack ZIP excluded
+PASS 442  identity scoped by release and retained offline
+PASS 443  image URI cannot reach file
+PASS 444  wrong image host
+PASS 445  encoded image traversal
+PASS 446  no image redirects
+PASS 447  no fake bitmap
+PASS 448  oversized bitmap
+PASS 449  stable upgrade version order
+PASS 450  4-part semantic versions (0.7.0.4 -> 0.7.0.5) accepted and invalid current version rejected
+PASS 451  Updates prefers DuoShop.apk while staying compatible with legacy DuoDeck.apk releases
+PASS 452  DirectDownloader enforces strict ROM host allowlist and rejects untrusted/loopback hosts
+PASS 453  DirectDownloader parses HTTP 206 Content-Range totals accurately
+PASS 454  DownloadMethod exposes only Auto, Direct Turbo HTTPS and TorBox (no RealDebrid/AllDebrid)
+PASS 455  DownloadMethod defaults to AUTO with opt-in askOnDownload off
+PASS 456  DownloadMethod persists selected delivery method and opt-in prompt toggle
+PASS 457  Direct ROM sources require zero cloud account in AUTO and DIRECT modes
+PASS 458  Native C++ 7-Zip (lib7-Zip-JBinding.so, 16 KiB aligned) loads cleanly on Android ABI
+PASS 459  OwnedRoms keeps revised Switch base ...000 games and excludes ...800 updates & ...001 DLCs
+PASS 460  OwnedRoms scopes GPU driver & BIOS keywords without false-blocking real game titles
+PASS 461  OwnedRoms strips bracket tags and compound .iso.gz extensions cleanly
+PASS 462  Scene.shortCode displays crisp 4-char console badges (A2600 -> 2600, Xbox360 -> X360)
+PASS 463  Systems supports m3u, rpx, xex and agb ROM extensions
+PASS 464  ConsoleRoms preserves live /roms/new-geo scope and parses both new-geo and neo-geo
+PASS 465  HexRom search mode never misassigns untagged games to scope while browse mode keeps them
+PASS 466  BlueRoms.unescape decodes common typographic & accented HTML entities
+PASS 467  Catalog.filter merges accent-folded titles (PokÃ©mon + Pokemon) into one multi-source group
+PASS 468  Media.loadUrl returns false cleanly for invalid URLs without spinning
+PASS 469  Guide.thumbnail sanitizes quotes cleanly
+PASS 470  Box safely handles JSONObject.NULL data responses without throwing JSONException
+PASS 471  BackgroundRunner.canStartFromJob clears stale UIDT state when queue was emptied
+PASS 472  DownloadQueue.prepend re-inserts system-paused item at head ahead of queued entries
+PASS 473  DownloadQueue.remove shifts deferred startingKey to new head entry without blocking removed game
+PASS 474  DownloadQueue.remove clears idle UIDT scheduling state when last queued entry is removed
+PASS 475  Backup.buildJson strictly excludes all SAF URIs, API keys, and unknown secret prefs
+PASS 476  Backup.parse validates schema & counts
+PASS 477  Backup.apply merges favorites and restores downloadMethod, controllerLayout, and non-secret prefs cleanly
+PASS 478  Backup.parse rejects non-DuoShop JSON
+PASS 479  Backup.parse rejects future schema version
+PASS 480  Backup.parse rejects invalid JSON
+PASS 481  Backup.parse rejects deeply nested JSON before StackOverflow
+PASS 482  RegionPref.rank orders USA/Europe/Japan accurately per user preference
+PASS 483  RegionPref.matchesFilter filters USA/Europe/Japan game groups accurately
+PASS 484  RegionPref word boundaries never misclassify 'Duke' as UK/Europe or 'Musashi' as USA
+PASS 485  Playlists parses (Disc N of M), prioritizes .cue over .img, blocks dotfiles, and supports GC/PSP/PS3 .m3u
+PASS 486  Playlists.baseWithoutDisc groups same-region discs and NEVER mixes USA with Europe
+PASS 487  DownloadQueue.moveToFront promotes queued entry to #1 priority
+PASS 488  DownloadQueue distinguishes paused items from unpaused queued count
+PASS 489  DownloadQueue.popNext skips paused entries and pops first unpaused entry
+PASS 490  DownloadQueue.resume unpauses entry and moves it to #1 priority
+PASS 491  DirectDownloader v2 .meta binds resume cursors to source identity & rejects size/mirror mismatches
+PASS 492  DownloadQueue.clear deletes paused partial and .meta files cleanly
+PASS 493  Net.isPublicAddress blocks CGNAT, 0/8, benchmark, multicast, reserved, 6to4, Teredo & doc IPv6
+PASS 494  Net.containsSecret catches multi-encoded case-insensitive secret leaks without rejecting literal %25
+PASS 495  HexRom.encodePathSpaces encodes '#' and bracket chars in ROM paths cleanly
+PASS 496  RegionPref.rankFileName never mistakes 'World' in game title for a World region tag
+PASS 497  RegionPref avoids title & (Wii U) false hits, handles (NL)/(US), and includes (World) for Japan
+PASS 498  Store.sameTitleMatch rejects subtitled spin-offs/sequels while matching genuine editions
+PASS 499  OwnedRoms keeps Turnip Boy and PS2 .zso while filtering Update/DLC variants
+PASS 500  Playlists preserves multi-side disc ordering & safe subfolder CUE paths while rejecting traversal
+PASS 501  DownloadQueue strips magnet trackers/passkeys and persists TorBox refs across resume
+PASS 502  DownloadQueue.clearExcept preserves active entry while clearing queued items
+PASS 503  oversized release tag rejected
+PASS 504  Updates.Release.newer handles oversized version numbers without NumberFormatException
+PASS 505  Library.bestMatch never cross-matches single-letter sequels (Pokemon X vs Pokemon Y)
+PASS 506  tokenless public release flow sends no Authorization header
+PASS 507  optional token release flow and anonymous redirected asset
+PASS 508  bad SHA256
+PASS 509  different owner
+PASS 510  repo alias
+PASS 511  release prerelease
+PASS 512  release asset alias
+PASS 513  redirect different repo
+PASS 514  redirect host boundary
+PASS 515  release redirect chain
+PASS 516  wrong package
+PASS 517  wrong signing certificate
+PASS 518  wrong version code
+PASS 519  wrong version name
+PASS 520  invalid APK
+PASS 521  identical signed app refused
+PASS 522  LIVE BlueRoms: GBA browse returns scored list with pagination
+PASS 523  LIVE BlueRoms: public /game/ page exposes metadata without visiting /download/
+PASS 524  LIVE BlueRoms: public /game/ page exposes region, files or screenshots
+PASS 525  LIVE BlueRoms: public cover image decodes cleanly
+PASS 526  LIVE BlueRoms: scoped search stays within the chosen platform
+PASS 527  real grid measured
+PASS 528  single screen always labels games with their platform
+PASS 529  right, down by number of columns
+PASS 530  up, left to first tile
+PASS 531  up from top row focuses top header bar
+PASS 532  header right moves to Zoeken
+PASS 533  header right moves to Raster/Rij toggle
+PASS 534  header right moves to Filter
+PASS 535  down from top header returns cleanly to shelf
+PASS 536  right past row 0 end flips directly to row 0 of next page
+PASS 537  left from row 0 col 0 returns to row 0 right edge of previous page
+PASS 538  first page remains valid
+PASS 539  infinite vertical Rij ListShelf active with all games
+PASS 540  Rij downward scroll across 10 items stays strictly monotonic with zero jump-back at step 4/8
+PASS 541  R3 in Rij list jumps directly to bottom dock menu without opening the game
+PASS 542  second R3 returns smoothly from bottom dock menu back to Rij list
+PASS 543  Rij up from item 0 enters top header bar
+PASS 544  Rij mode R1/L1 console cycle from Alle spellen survives adapter changes with zero crash
+PASS 545  Raster view restored cleanly after Rij
+PASS 546  retro console hardware icons loaded from assets/systems (N64=true PS2=true Switch=true GBA=true 3DS=true)
+PASS 547  SoundEngine initialized with UI SFX and seamless BGM
+PASS 548  page ten reached using R2
+PASS 549  down from edge clamps to last tile in short row
+PASS 550  cannot select empty tile beyond last result
+PASS 551  entire 6-tab bottom toolbar (incl. Bibliotheek) accessible from partial last row
+PASS 552  up restores previous tile
+PASS 553  B leaves toolbar
+PASS 554  L2 returns to previous page
+PASS 555  A opens game versions
+PASS 556  B closes game sheet
+PASS 557  R1 in Rij list mode from Alle spellen switches console smoothly without layout crash
+PASS 558  favourites never offer a next page of the shop
+PASS 559  X opens search input
+PASS 560  Select opens accordion Downloads manager
+PASS 561  Start opens streamlined 6-row settings with Downloadmethode, TorBox and Bronnen
+PASS 562  Bronnen tab lists all 8 ROM sources in role order, opt-in Bron kiezen and Regio-voorkeur
+PASS 563  Downloadmethode includes Alleen via Wi-Fi toggle
+PASS 564  Opslag en uitpakken exposes Back-up & herstel without BIOS-sectie
+PASS 565  Main.storageWarning warns when free space < download+unpack size
+PASS 566  Main.storageWarning stays silent when plenty of free space exists
+PASS 567  Recent searches deduplicate case-insensitively and cap cleanly at 6 chips
+PASS 568  Controls dynamically classifies Retro vs Xbox descriptors and defaults Retro to Y/X
+PASS 569  Xbox controller layout switches UI labels & keys dynamically to X=fav / Y=search+media
+PASS 570  Top-right Filter opens Sorteren & filteren with Verras me!, Regio, and Alleen directe downloads
+PASS 571  Verras me! picks a game and opens its Store page
+PASS 572  Header controls (Zoeken, Raster/Rij, Filter) stay 100% present during active download AND Catalogi laden
+PASS 573  BackgroundRunner refuses re-enqueuing an actively downloading game (prevents double download/unpack)
+PASS 574  Multi-game persistent DownloadQueue tracks multiple queued titles cleanly while active
+PASS 575  Store button shows In wachtrij zetten while another download is active
+PASS 576  In wachtrij zetten adds directly to persistent queue without Al een download bezig popup
+PASS 577  OwnedRoms matches external ROM filenames across articles/tags with zero sequel collisions
+PASS 578  externally copied ROM automatically detected in Store to prevent double downloads
+PASS 579  Download button clearly shows active source (Via BlueRoms)
+PASS 580  the owned answer follows a new scan and a file name filled in later
+PASS 581  opt-in askSource reflects source & choice cue on Download button
+PASS 582  opt-in Kies bron chooser cleanly lists matching ROM sources with sizes
+PASS 583  toggling favorite updates UI in-place with zero dialog recreation or black flash
+PASS 584  MediaLightbox opens edge-to-edge on index 0
+PASS 585  R1 steps forward in MediaLightbox
+PASS 586  L1 steps backward in MediaLightbox
+PASS 587  B dismisses MediaLightbox cleanly
+PASS 588  other game never displays Lopende download while a different game downloads
+PASS 589  Downloads SmoothBar uses smooth indeterminate wave at 1% preparing
+PASS 590  Completed download preserves cover art URL, score, genre and method badge
+PASS 591  Downloads SmoothBar switches smoothly to determinate at 42%
+PASS 592  Downloads exposes Voltooide downloads wissen cleanly with zero Downloadmethode clutter
+PASS 593  expanding completed download exposes Uit lijst verwijderen action
+PASS 594  LoadingOverlay displays synchronized Duo combo (and survives second.refresh()) without modifying m.current
+PASS 595  the shelf stands still under the waiting pages of two screens
+PASS 596  and moves on when they are gone
+PASS 597  LoadingOverlay dismisses cleanly on both screens
+PASS 598  L1/R1 cycle includes all visible consoles (78)
+PASS 599  R1 cycles logically DS -> 3DS -> GBA -> GBC -> GB -> NES without shrinking ([DS, 3DS, GBA, GBC, GB, NES])
+PASS 600  L1 reverses cleanly back to Alles
+PASS 601  Dutch size and version in game selection
+PASS 602  version prefix not duplicated
+PASS 603  Downloads displays Voltooide downloads wissen row
+PASS 604  Bibliotheek displays installed ROM item
+PASS 605  Expanding Bibliotheek game reveals Spel verwijderen uit map action
+PASS 606  R1 advances Spelgegevens cinema photo to index 1
+PASS 607  L1 steps Spelgegevens cinema photo back to index 0
+PASS 608  Spelgegevens without related games adds zero duplicate Volledig scherm / Favoriet / Map quick cards
+PASS 609  A on Spelgegevens photo filmstrip does NOT duplicate [X] Volledig scherm
+PASS 610  X (mediaKey) is the single controller shortcut that opens MediaLightbox from Spelgegevens
+PASS 611  B closes MediaLightbox cleanly back to Spelgegevens
+PASS 612  Single-screen ListShelf stays attached with 0px jump while Store is open
+PASS 613  ListShelf restores exact 0px scroll offset after closing Store item (0/-74 vs 0/-74)
+PASS 614  Main tracks BlueRoms query and visible platform scope accurately
+PASS 615  Main.fetch sends a keyless scoped BlueRoms search with zero /download/ crawl
+PASS 616  Browser.combine keeps BlueRoms on top and adds only missing No-Intro/Redump titles
+PASS 617  reload feeds BlueRoms with the real query and GBA scope and shows the result in the shop
+PASS 618  shop filters out consoles missing from the root folder
+PASS 619  disabling GBA removes it immediately from the shop
+PASS 620  hidden system cannot be selected as active filter and visible platforms toggle is present
+PASS 621  disabled platform blocks browsing its catalogue until re-enabled
+PASS 622  L3 opens Filter without reloading
+PASS 623  back restores the same game
+PASS 624  single preference remembered with Schermmodus, Weergave, Geluid en muziek, Thema, Inktkleur, Knoppenindeling and Bediening
+PASS 625  full-window settings without game preview
+PASS 626  one two-position control with an unambiguous active segment
+PASS 627  tapping the active segment is idempotent
+PASS 628  Weergave control offers Raster and Rij segments
+PASS 629  tapping Rij switches to list view
+PASS 630  tapping Raster restores grid view
+PASS 631  Duo without a connected panel remains a usable single-window store
+PASS 632  one A switches exactly once
+PASS 633  single shelf uses the entire window, without a second panel
+PASS 634  separate covers and reachable toolbar 1920 x 1080
+PASS 635  shelf, news line and dock do not overlap 1920 x 1080
+PASS 636  pop-up page beside a full work page 1920 x 1080
+PASS 637  separate covers and reachable toolbar 1280 x 960
+PASS 638  shelf, news line and dock do not overlap 1280 x 960
+PASS 639  pop-up page beside a full work page 1280 x 960
+PASS 640  separate covers and reachable toolbar 1080 x 1920
+PASS 641  separate covers and reachable toolbar 2400 x 1080
+PASS 642  shelf, news line and dock do not overlap 2400 x 1080
+PASS 643  pop-up page beside a full work page 2400 x 1080
+PASS 644  separate covers and reachable toolbar 720 x 1600
+PASS 645  separate covers and reachable toolbar 1280 x 720
+PASS 646  shelf, news line and dock do not overlap 1280 x 720
+PASS 647  pop-up page beside a full work page 1280 x 720
+PASS 648  separate covers and reachable toolbar 640 x 640
+PASS 649  shelf, news line and dock do not overlap 640 x 640
+PASS 650  16:9 handheld shelf holds 4 x 2 covers beside the pop-up page
+PASS 651  Rij list view uses full-width stacked rows
+PASS 652  Raster view restores dynamic multi-column grid
+PASS 653  selected tile is visible
+PASS 654  pop-up page of the game with its native actions beside or below it
+PASS 655  opening a game keeps its pop-up page in the same place
+PASS 656  opening a tile creates no download
+PASS 657  B preserves selection and page after game details
+PASS 658  long list moves focus smoothly into view without activating an option
+PASS 659  returning to start preserves the menu and does not choose an option
+PASS 660  same active file chooser and same highlight after enabling Duo
+PASS 661  same dialog and focus after return to single, no implicit action
+PASS 662  A selects the highlighted file once without pressing Download
+PASS 663  editor, query and keyboard preserved over display changes
+PASS 664  store search reaches BlueRoms
+PASS 665  leaving search restores the full browsing query
+PASS 666  stable three-level breadcrumbs
+PASS 667  global ZIP switch keeps row and location
+PASS 668  file chooser is a child page
+PASS 669  back does not confirm the first version
+PASS 670  file selection updates page, no download until Download
+PASS 671  touch-mode list gets visible focus before A
+PASS 672  list and controller agree on second option
+PASS 673  one A gesture with repeat activates precisely the visible row once
+PASS 674  no implicit confirmation of follow-up dialog
+PASS 675  B returns to parent without confirming
+PASS 676  library shows its cursor before the first key
+PASS 677  input retains editor focus in touch mode
+PASS 678  new TorBox wizard requires zero clunky device-code approval requests
+PASS 679  account linked, choice resumed without automatic submission
+PASS 680  explicit action, then create and status only
+PASS 681  no requestdl before confirming save
+PASS 682  complete flow, CDN redirect through to SAF readback
+PASS 683  saved marker verified against SAF size and name
+PASS 684  missing file no longer marked as saved
+PASS 685  Account controleren reads live TorBox active/free download slots
+PASS 686  no ZIP ticket before confirmation
+PASS 687  TorBox ZIP only, selected file ID and anonymous CDN hop
+PASS 688  background ZIP choice to SAF, readback and authentic local marker
+PASS 689  no ZIP left on storage
+PASS 690  unconfirmed region needs a choice
+PASS 691  verified system and edition
+PASS 692  do not substitute other releases
+PASS 693  empty lookup shows clean BlueRoms info without legacy source clutter
+PASS 694  back to game without submitting anything
+PASS 695  cache miss shows live TorBox slot count (4/5) without triggering an order
+PASS 696  Pro enables the news integration
+PASS 697  open title performs only a scoped index lookup
+PASS 698  same detail page goes from Download to Download gelukt!
+PASS 699  one POST, selected Usenet file, ticket and anonymous verified CDN only
+PASS 700  no account key crosses to the NZB index
+PASS 701  unpacked to the exact ES-DE nds directory and read back
+PASS 702  no archive left and local state verified
+PASS 703  receipt shows actual extracted filename and saved confirmation
+PASS 704  saved path is independent of later folder settings
+PASS 705  leaving the page and coming back says that the game is in the ROM folder
+PASS 706  only the download of this very game is good news here
+PASS 707  the good news is over after a look at another page
+PASS 708  mismatched file cannot start automatically
+PASS 709  mismatched size cannot start automatically
+PASS 710  duplicate filename needs a file choice
+PASS 711  never auto-pick a multi-file torrent or news task
+PASS 712  no network request for a file before pressing Download
+PASS 713  one tap to uncompressed GB override, source never contacted
+PASS 714  opening BlueRoms title fetches only public /game/ metadata without credentials
+PASS 715  only TorBox delivers bytes; no secret goes to BlueRoms or CDN; trackers stripped
+PASS 716  BlueRoms ZIP unpacked to SAF and magnet never persisted on Game
+PASS 717  only cache and slot inquiry on game open, no creation
+PASS 718  one torrent request, single game only, no fallback
+PASS 719  no secret sent to delivery server
+PASS 720  cached magnet to exact raw game, SAF verified
+PASS 721  no unneeded archive was written or request left pending
+PASS 722  only cache and slot inquiry on game open, no creation
+PASS 723  one torrent request, single game only, no fallback
+PASS 724  no secret sent to delivery server
+PASS 725  magnet ZIP to exact extracted game, SAF verified
+PASS 726  no unneeded archive was written or request left pending
+PASS 727  only cache and slot inquiry on game open, no creation
+PASS 728  one torrent request, single game only, no fallback
+PASS 729  no secret sent to delivery server
+PASS 730  ambiguous multi-file result stops before requestdl for manual choice
+PASS 731  no unneeded archive was written or request left pending
+PASS 732  only cache and slot inquiry on game open, no creation
+PASS 733  one torrent request, single game only, no fallback
+PASS 734  no secret sent to delivery server
+PASS 735  verified .bin uses only the explicit Atari system folder
+PASS 736  no unneeded archive was written or request left pending
+PASS 737  visible percentage in the download action
+PASS 738  UIDT continues while both app windows are in the background
+PASS 739  Android UIDT service started on API 34+
+PASS 740  stale notification cannot cancel another transfer
+PASS 741  cancel never opens another download
+PASS 742  clean cancel removes part marker
+PASS 743  cancelled file never published
+OK 743 tests

@@ -52,26 +52,32 @@ public final class Transfer extends JobService {
     }
     static void start(Main m, Box.Ref ref, Box.Item item, Uri tree, String key, String system)
             throws Exception {
-        require(current == null && !BackgroundRunner.isRunning(), "Er loopt al een download.");
-        Task t = new Task(m.getApplicationContext(), m.net, ref, item, tree, key, system);
-        if (m.job != null && m.job.key.equals(key)) {
-            t.expectedSha1 = m.job.expectedSha1;
-            t.romSha1 = m.job.romSha1;
-            t.gameTitle = m.job.title;
-            if (m.job.game != null) {
-                t.gamePicture = m.job.game.picture == null ? "" : m.job.game.picture;
-                t.gameSource = m.job.game.source == null ? "" : m.job.game.source;
-                t.gameScore = m.job.game.blue != null && m.job.game.blue.score != null ? m.job.game.blue.score : "";
-                t.gameGenre = Main.genreOf(m.job.game);
-                t.gameDate = m.job.game.blue != null && m.job.game.blue.date != null ? m.job.game.blue.date : "";
+        Task t;
+        boolean wifiOnly;
+        synchronized (BackgroundRunner.class) {
+            require(current == null && !BackgroundRunner.isRunning(), "Er loopt al een download.");
+            t = new Task(m.getApplicationContext(), m.net, ref, item, tree, key, system);
+            if (m.job != null && m.job.key.equals(key)) {
+                t.expectedSha1 = m.job.expectedSha1;
+                t.romSha1 = m.job.romSha1;
+                t.gameTitle = m.job.title;
+                if (m.job.game != null) {
+                    BlueRoms.Details meta = Fotos.van(m.job.game);
+                    String pic = Media.coverUrl(m.job.game);
+                    t.gamePicture = pic == null ? "" : pic;
+                    t.gameSource = m.job.game.source == null ? "" : m.job.game.source;
+                    t.gameScore = m.job.game.blue != null && m.job.game.blue.score != null && !m.job.game.blue.score.isEmpty()
+                            ? m.job.game.blue.score : (meta != null && meta.score != null ? meta.score : "");
+                    t.gameGenre = Main.genreOf(m.job.game);
+                    t.gameDate = m.job.game.blue != null && m.job.game.blue.date != null && !m.job.game.blue.date.isEmpty()
+                            ? m.job.game.blue.date : (meta != null && meta.date != null ? meta.date : "");
+                }
             }
+            wifiOnly = m.net.transport == Net.HTTPS && BackgroundRunner.wifiOnlyEnabled(m);
+            if (wifiOnly && !BackgroundRunner.isWifiOrUnmetered(m))
+                throw new Problem("Wacht op Wi-Fi (Alleen via Wi-Fi staat aan).");
+            current = t;
         }
-        boolean wifiOnly = m.net.transport == Net.HTTPS && BackgroundRunner.wifiOnlyEnabled(m);
-        if (wifiOnly && !BackgroundRunner.isWifiOrUnmetered(m)) {
-            current = null;
-            throw new Problem("Wacht op Wi-Fi (Alleen via Wi-Fi staat aan).");
-        }
-        current = t;
         ensureChannels(m.getApplicationContext());
         if (Build.VERSION.SDK_INT < 34) {
             DownloadService.start(m.getApplicationContext());
@@ -133,7 +139,7 @@ public final class Transfer extends JobService {
             return true;
         }
         Task t = current;
-        if (t == null || !t.run.equals(p.getExtras().getString("run")) || t.started)
+        if (t == null || !t.run.equals(p.getExtras().getString("run")) || t.started || t.cancelled)
             return false;
         t.params = p;
         t.service = this;
@@ -172,6 +178,12 @@ public final class Transfer extends JobService {
                     if (BackgroundRunner.isRunning() || current != null)
                         return;
                     if (f.getName().matches("box(?:7z)?-[0-9-]+[.]part"))
+                        f.delete();
+                }
+            File[] rootCache = c.getCacheDir().listFiles();
+            if (rootCache != null)
+                for (File f : rootCache) {
+                    if (f.isFile() && f.getName().matches("update-[0-9-]+[.]apk"))
                         f.delete();
                 }
             SharedPreferences store = prefs(c);
@@ -278,10 +290,10 @@ public final class Transfer extends JobService {
         final String key, system, run = UUID.randomUUID().toString();
         String marker;
         volatile Reply stream;
-        volatile boolean cancelled;
-        boolean committing, started;
+        volatile boolean cancelled, started;
+        boolean committing;
         int progress;
-        long lastUpdate, startedAt, speedStartMs, speedStartBytes;
+        long lastUpdate, startedAt, speedStartMs, speedStartBytes, lastWifiCheckMs;
         volatile long doneBytes, totalBytes, speedBytesPerSec;
         Transfer service;
         JobParameters params;
@@ -473,13 +485,15 @@ public final class Transfer extends JobService {
             update(0);
         }
         public void transferred(long done, long total) throws Exception {
+            long now = SystemClock.elapsedRealtime();
             if (net.transport == Net.HTTPS && !committing && "Downloaden".equals(phase)
-                    && BackgroundRunner.wifiOnlyEnabled(app) && !BackgroundRunner.isWifiOrUnmetered(app)) {
-                throw new Problem("Wacht op Wi-Fi (Alleen via Wi-Fi staat aan).");
+                    && now - lastWifiCheckMs >= 1000L) {
+                lastWifiCheckMs = now;
+                if (BackgroundRunner.wifiOnlyEnabled(app) && !BackgroundRunner.isWifiOrUnmetered(app))
+                    throw new Problem("Wacht op Wi-Fi (Alleen via Wi-Fi staat aan).");
             }
             doneBytes = done;
             totalBytes = total;
-            long now = SystemClock.elapsedRealtime();
             if (speedStartMs == 0) {
                 speedStartMs = now;
                 speedStartBytes = done;
@@ -569,7 +583,7 @@ public final class Transfer extends JobService {
             cancelled = true;
             if (!started) {
                 app.getSystemService(JobScheduler.class).cancel(ID);
-                finish("Gestopt vóór de overdracht.");
+                main.post(() -> finish("Gestopt vóór de overdracht."));
                 return;
             }
             Reply opened = stream;

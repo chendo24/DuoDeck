@@ -146,7 +146,8 @@ final class Plank {
     /** The tag that hangs from the ruler: which console, and what it costs in space. */
     static void prijs(Canvas c, Main m, Game g, float cx, float cy, float max, boolean console, boolean available) {
         String maat = g.bytes > 0 ? Main.maat(g.bytes) : "";
-        String score = g.blue != null && !g.blue.score.isEmpty() ? formatBadgeScore(g.blue.score) : "";
+        String rawScore = Main.scoreOf(g);
+        String score = !rawScore.isEmpty() ? formatBadgeScore(rawScore) : "";
         if (!available && g.guide && m.browser.here())
             maat = "Titel";
         String key = console ? "sys:" + g.system : null, tekst = maat.isEmpty() ? console ? shortCode(g.system) : "" : maat;

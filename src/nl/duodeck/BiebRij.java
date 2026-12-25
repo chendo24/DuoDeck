@@ -120,6 +120,8 @@ final class BiebRij extends View {
     }
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        if (MediaLightbox.active != null)
+            return true;
         if (tik == null)
             return super.onTouchEvent(e);
         float x = e.getX() / eenheid, y = e.getY() / eenheid;

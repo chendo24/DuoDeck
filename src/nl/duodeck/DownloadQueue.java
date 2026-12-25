@@ -17,7 +17,7 @@ final class DownloadQueue {
     static final class Entry {
         final String id;
         final String title, system, key, source, method;
-        final String kind; // "direct", "blueroms", "hexrom", "consoleroms", "retrostic", "ps2chd", "torbox_ref", "magnet", "indexer"
+        final String kind; // "direct", "blueroms", "hexrom", "consoleroms", "retrostic", "ps2chd", "romsource", "torbox_ref", "magnet", "indexer"
         final String link, arg1, arg2;
         final String expectedFile, expectedSha1, romSha1;
         final long expectedBytes;
@@ -25,6 +25,7 @@ final class DownloadQueue {
         final boolean refWeb, refNews;
         final long refId;
         final String picture, score, genre, releaseDate, description;
+        final String region, crc32, md5;
         final long addedAt;
         final boolean paused;
         final long pausedBytes;
@@ -39,7 +40,7 @@ final class DownloadQueue {
             this(id, title, system, key, source, method, kind, link, arg1, arg2,
                     expectedFile, expectedBytes, approxSize, expectedSha1, romSha1,
                     refWeb, refNews, refId, picture, score, genre, releaseDate, description,
-                    addedAt, false, 0L);
+                    addedAt, false, 0L, "—", "", "");
         }
 
         Entry(String id, String title, String system, String key, String source, String method,
@@ -49,6 +50,20 @@ final class DownloadQueue {
                 boolean refWeb, boolean refNews, long refId,
                 String picture, String score, String genre, String releaseDate, String description,
                 long addedAt, boolean paused, long pausedBytes) {
+            this(id, title, system, key, source, method, kind, link, arg1, arg2,
+                    expectedFile, expectedBytes, approxSize, expectedSha1, romSha1,
+                    refWeb, refNews, refId, picture, score, genre, releaseDate, description,
+                    addedAt, paused, pausedBytes, "—", "", "");
+        }
+
+        Entry(String id, String title, String system, String key, String source, String method,
+                String kind, String link, String arg1, String arg2,
+                String expectedFile, long expectedBytes, boolean approxSize,
+                String expectedSha1, String romSha1,
+                boolean refWeb, boolean refNews, long refId,
+                String picture, String score, String genre, String releaseDate, String description,
+                long addedAt, boolean paused, long pausedBytes,
+                String region, String crc32, String md5) {
             this.id = id != null && !id.isEmpty() ? id : UUID.randomUUID().toString();
             this.title = title == null ? "" : title;
             this.system = system == null ? "" : system;
@@ -72,6 +87,9 @@ final class DownloadQueue {
             this.genre = genre == null ? "" : genre;
             this.releaseDate = releaseDate == null ? "" : releaseDate;
             this.description = description == null ? "" : description;
+            this.region = region == null || region.isEmpty() ? "—" : region;
+            this.crc32 = crc32 == null ? "" : crc32;
+            this.md5 = md5 == null ? "" : md5;
             this.addedAt = addedAt > 0 ? addedAt : System.currentTimeMillis();
             this.paused = paused;
             this.pausedBytes = Math.max(0L, pausedBytes);
@@ -81,7 +99,7 @@ final class DownloadQueue {
             return new Entry(id, title, system, key, source, method, kind, link, arg1, arg2,
                     expectedFile, expectedBytes, approxSize, expectedSha1, romSha1,
                     refWeb, refNews, refId, picture, score, genre, releaseDate, description,
-                    addedAt, isPaused, isPaused ? Math.max(0L, savedBytes) : 0L);
+                    addedAt, isPaused, isPaused ? Math.max(0L, savedBytes) : 0L, region, crc32, md5);
         }
 
         Entry withTorBoxRef(Box.Ref ref) {
@@ -90,7 +108,7 @@ final class DownloadQueue {
             return new Entry(id, title, system, key, source, method, "torbox_ref", "", "", "",
                     expectedFile, expectedBytes, approxSize, expectedSha1, romSha1,
                     ref.web, ref.usenet, ref.id, picture, score, genre, releaseDate, description,
-                    addedAt, paused, pausedBytes);
+                    addedAt, paused, pausedBytes, region, crc32, md5);
         }
 
         private static String sanitizeMagnet(String raw) {
@@ -144,19 +162,28 @@ final class DownloadQueue {
                 arg1 = g.ps2chd.genreSlug == null ? "" : g.ps2chd.genreSlug;
                 arg2 = g.ps2chd.slug == null ? "" : g.ps2chd.slug;
                 link = "";
+            } else if (g.offer != null) {
+                kind = "romsource";
+                arg1 = g.offer.type == null ? "" : g.offer.type;
+                arg2 = g.offer.key == null ? "" : g.offer.key;
+                link = g.offer.downloadUrl == null ? "" : g.offer.downloadUrl;
             } else if (link.startsWith("magnet:")) {
                 kind = "magnet";
                 link = sanitizeMagnet(link);
             }
-            String score = g.blue != null && g.blue.score != null ? g.blue.score : "";
+            BlueRoms.Details meta = Fotos.van(g);
+            String score = g.blue != null && g.blue.score != null && !g.blue.score.isEmpty() ? g.blue.score
+                    : (meta != null && !meta.score.isEmpty() ? meta.score : "");
             String genre = Main.genreOf(g);
-            String relDate = g.blue != null && g.blue.date != null ? g.blue.date : "";
+            String relDate = g.blue != null && g.blue.date != null && !g.blue.date.isEmpty() ? g.blue.date
+                    : (meta != null && !meta.date.isEmpty() ? meta.date : "");
+            String pic = Media.coverUrl(g);
             return new Entry(UUID.randomUUID().toString(),
                     title, system, key, g.source, method, kind, link, arg1, arg2,
                     g.file, g.bytes, approxSize, g.sha1, romSha1,
                     refWeb, refNews, refId,
-                    g.picture, score, genre, relDate, g.description,
-                    System.currentTimeMillis());
+                    pic, score, genre, relDate, g.description,
+                    System.currentTimeMillis(), false, 0L, g.region, g.crc32, g.md5);
         }
 
         /** Reconstructs a display Game for Downloads cover art & Store preview using the true source kind. */
@@ -166,19 +193,25 @@ final class DownloadQueue {
             g.bytes = expectedBytes;
             g.picture = picture;
             g.description = description;
+            g.region = region;
+            g.genre = genre;
+            g.crc32 = crc32;
+            g.md5 = md5;
+            g.sha1 = expectedSha1;
             if ("hexrom".equals(kind) && !arg1.isEmpty()) {
                 g.hexrom = new HexRom.Offer(title, system, arg1, picture, genre);
             } else if ("consoleroms".equals(kind) && !arg1.isEmpty() && !arg2.isEmpty()) {
                 g.consoleroms = new ConsoleRoms.Offer(title, system, arg1, arg2, picture);
             } else if ("retrostic".equals(kind) && !arg1.isEmpty() && !arg2.isEmpty()) {
-                g.retrostic = new Retrostic.Offer(title, system, arg1, arg2, picture, "");
+                g.retrostic = new Retrostic.Offer(title, system, arg1, arg2, picture,
+                        "—".equals(region) ? "" : region);
             } else if ("ps2chd".equals(kind) && !arg1.isEmpty() && !arg2.isEmpty()) {
                 g.ps2chd = new Ps2Chd.Offer(title, arg1, arg2, picture, expectedBytes);
+            } else if ("romsource".equals(kind) && !arg1.isEmpty() && !arg2.isEmpty()) {
+                g.offer = new RomSources.Offer(arg1, title, system, arg2, link, expectedBytes, expectedFile,
+                        picture, region, genre, description, crc32, md5, expectedSha1);
             } else if ("blueroms".equals(kind) && !arg1.isEmpty()) {
-                BlueRoms.Offer bo = new BlueRoms.Offer(title, system, arg2, arg1, picture, releaseDate, score, expectedBytes);
-                if (!genre.isEmpty())
-                    bo.details = new BlueRoms.Details(genre, "", "", score, releaseDate, arg2);
-                g.blue = bo;
+                g.blue = new BlueRoms.Offer(title, system, arg2, arg1, picture, releaseDate, score, expectedBytes);
             } else if ("torbox_ref".equals(kind) && refId > 0) {
                 g.ref = new Box.Ref(refWeb, refNews, refId);
             } else if (!link.isEmpty()) {
@@ -212,6 +245,9 @@ final class DownloadQueue {
                     .put("genre", genre)
                     .put("releaseDate", releaseDate)
                     .put("description", description)
+                    .put("region", region)
+                    .put("crc32", crc32)
+                    .put("md5", md5)
                     .put("addedAt", addedAt)
                     .put("paused", paused)
                     .put("pausedBytes", pausedBytes);
@@ -244,7 +280,10 @@ final class DownloadQueue {
                     j.optString("description", ""),
                     j.optLong("addedAt", System.currentTimeMillis()),
                     j.optBoolean("paused", false),
-                    j.optLong("pausedBytes", 0L));
+                    j.optLong("pausedBytes", 0L),
+                    j.optString("region", "—"),
+                    j.optString("crc32", ""),
+                    j.optString("md5", ""));
         }
     }
 
@@ -585,6 +624,43 @@ final class DownloadQueue {
                 BackgroundRunner.onEntryRemoved(newHeadKey);
         }
         return !removedIds.isEmpty();
+    }
+
+    static void clearWaiting(Context app, String keepId) {
+        List<Entry> removed = new ArrayList<>();
+        boolean nowNoUnpaused;
+        synchronized (BackgroundRunner.class) {
+            BackgroundRunner.Active curActive = BackgroundRunner.active;
+            String activeId = curActive != null ? curActive.entry.id : "";
+            synchronized (LOCK) {
+                List<Entry> prev = loadLocked(app);
+                List<Entry> kept = new ArrayList<>();
+                for (Entry e : prev) {
+                    if (e.paused
+                            || (keepId != null && !keepId.isEmpty() && keepId.equals(e.id))
+                            || (!activeId.isEmpty() && activeId.equals(e.id)))
+                        kept.add(e);
+                    else
+                        removed.add(e);
+                }
+                if (kept.isEmpty())
+                    prefs(app).edit().remove(PREF_KEY).commit();
+                else
+                    saveLocked(app, kept);
+                boolean hasUnpaused = false;
+                for (Entry e : kept) {
+                    if (!e.paused) {
+                        hasUnpaused = true;
+                        break;
+                    }
+                }
+                nowNoUnpaused = !hasUnpaused;
+            }
+        }
+        for (Entry e : removed)
+            deletePartialFile(app, e.id);
+        if (!removed.isEmpty() && nowNoUnpaused)
+            BackgroundRunner.onQueueEmpty(app);
     }
 
     static void clear(Context app) {

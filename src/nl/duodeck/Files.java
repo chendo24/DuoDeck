@@ -78,8 +78,12 @@ final class Files {
     }
     static void copy(Reply reply, long expected, OutputStream out, Progress progress, String name)
             throws Exception {
+        copy(reply, expected, MAX, out, progress, name);
+    }
+    static void copy(Reply reply, long expected, long maxUnknown, OutputStream out, Progress progress, String name)
+            throws Exception {
         boolean unknownLen = expected < 0;
-        long limit = unknownLen ? MAX : expected;
+        long limit = unknownLen ? Math.min(MAX, maxUnknown > 0 ? maxUnknown : DirectDownloader.MAX_DIRECT_BYTES) : expected;
         require((unknownLen || (expected > 0 && expected <= MAX))
                         && (reply.size < 0 || unknownLen || reply.size == expected),
                 "Bestandsgrootte wijkt af. Opslag gestopt.");
@@ -177,7 +181,11 @@ final class Files {
                 queue.clear();
                 queue.offer(EOF);
                 try {
-                    writer.join(2000);
+                    out.close();
+                } catch (Exception ignored) {
+                }
+                try {
+                    writer.join(5000);
                 } catch (InterruptedException ignored) {
                     Thread.currentThread().interrupt();
                 }

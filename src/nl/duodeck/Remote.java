@@ -107,9 +107,7 @@ final class Remote extends FrameLayout {
             p.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         w.setAttributes(p);
         if (d.getListView() == null) {
-            boolean soloFullInfo = m.gameInfoMgr != null && m.gameInfoMgr.visible()
-                    && m.gameInfoMgr.soloFullScreenMounted;
-            if (soloFullInfo) {
+            if (richDuo) {
                 if (!upper)
                     m.gameInfoMgr.mountSoloFullScreen();
                 return;
@@ -135,6 +133,9 @@ final class Remote extends FrameLayout {
             }
         } else
             m.sheets.blad(d, upper);
+        float wantDim = upper || SoloPage.get(d) != null || m.sheets.pagina(d) ? 0 : .43f;
+        if (Math.abs(w.getAttributes().dimAmount - wantDim) > .01f)
+            w.setDimAmount(wantDim);
     }
 
     int dp(float n) {
@@ -1139,14 +1140,19 @@ final class Remote extends FrameLayout {
             }
             // Handle DisplayChoice segmented rows directly on Duo (Schermmodus / Weergave)
             if (m != null && dialog == m.modeDialog) {
+                boolean want = delta > 0;
                 if (position == 0) {
-                    m.playSfx(SoundEngine.TAB);
-                    m.setDuo(delta > 0);
+                    if (want != m.duoMode()) {
+                        m.playSfx(SoundEngine.TAB);
+                        m.setDuo(want);
+                    }
                     return true;
                 }
                 if (position == 1) {
-                    m.playSfx(SoundEngine.TAB);
-                    m.setListView(delta > 0);
+                    if (want != m.listView()) {
+                        m.playSfx(SoundEngine.TAB);
+                        m.setListView(want);
+                    }
                     return true;
                 }
             }
@@ -1771,6 +1777,12 @@ final class Remote extends FrameLayout {
             updateVisibleHighlights();
         if (inktdoos != null)
             inktdoos.invalidate();
+    }
+
+    /** The "Terug" button on the lower screen, kept un-dimmed while MediaLightbox covers the upper screen. */
+    TextView terugKnop() {
+        Button b = dialog.getButton(-2);
+        return b == null ? null : buttons.get(b);
     }
 
     /** This page still belongs to the window that is open. */

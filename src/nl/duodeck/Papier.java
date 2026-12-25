@@ -451,7 +451,6 @@ final class Papier {
         Bitmap b = sterren.get(n);
         if (b == null) {
             int s = n * 2 + 1;
-            b = Bitmap.createBitmap(s, s, Bitmap.Config.ALPHA_8);
             Bitmap argb = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
             for (int y = 0; y < s; y++)
                 for (int x = 0; x < s; x++) {

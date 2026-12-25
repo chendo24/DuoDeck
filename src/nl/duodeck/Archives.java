@@ -113,10 +113,16 @@ final class Archives {
         return parts[parts.length - 1];
     }
     static List<ZipEntry> inspect(ZipFile zip, int count, boolean keep) throws Exception {
+        return inspect(zip, count, TOTAL, keep);
+    }
+    static List<ZipEntry> inspect(ZipFile zip, int count, long archiveBytes, boolean keep) throws Exception {
         require(zip.size() == count, BAD);
         List<ZipEntry> items = new ArrayList<>();
         Set<String> names = new HashSet<>();
         long total = 0;
+        long totalCap = archiveBytes > 0 && archiveBytes <= TOTAL / 220L
+                ? Math.min(TOTAL, Math.max(8L * MB, archiveBytes * 220L))
+                : TOTAL;
         for (Enumeration<? extends ZipEntry> it = zip.entries(); it.hasMoreElements();) {
             ZipEntry e = it.nextElement();
             String path = e.getName();
@@ -130,8 +136,9 @@ final class Archives {
                                     .toLowerCase(Locale.ROOT)),
                     BAD);
             long n = e.getSize(), z = e.getCompressedSize();
-            require(n >= 0 && z >= 0 && n <= LIMIT && (total += n) <= TOTAL
-                            && n <= Math.max(1024 * 1024, z * 220),
+            require(n >= 0 && z >= 0 && (archiveBytes <= 0 || z <= archiveBytes) && n <= LIMIT
+                            && (total += n) <= totalCap
+                            && n <= Math.max(1024L * 1024L, z * 220L),
                     "ZIP te groot of verdachte compressie.");
             require(!ext.matches("zip|7z|rar|tar|gz|apk|jar|exe|dll|so|msi|lnk|sh|ps1|bat|cmd|js|html?|vbs|"
                             + "scr|com|m3u8?|gdi|ccd|mds|chm|dex|xml"),
@@ -284,7 +291,7 @@ final class Archives {
             if (ownTmp) {
                 p.phase("Downloaden");
                 try (OutputStream out = new BufferedOutputStream(new FileOutputStream(tmp), 512 * 1024)) {
-                    Files.copy(r, unknownLen ? -1L : f.size, out, p, f.name);
+                    Files.copy(r, unknownLen ? -1L : f.size, LIMIT, out, p, f.name);
                 }
                 require(tmp.length() > 0 && tmp.length() <= LIMIT, "ZIP groter dan 4 GiB. Kies een los bestand.");
             } else {
@@ -313,7 +320,7 @@ final class Archives {
             p.phase("ZIP controleren");
             int count = directory(tmp);
             try (ZipFile zip = new ZipFile(tmp)) {
-                List<ZipEntry> items = inspect(zip, count, keep);
+                List<ZipEntry> items = inspect(zip, count, tmp.length(), keep);
                 ZipEntry cue = null;
                 for (ZipEntry e : items)
                     if (Systems.ext(e.getName()).equals("cue")) {
@@ -448,7 +455,7 @@ final class Archives {
             if (ownTmp) {
                 p.phase("Downloaden");
                 try (OutputStream out = new BufferedOutputStream(new FileOutputStream(tmp), 512 * 1024)) {
-                    Files.copy(r, unknownLen ? -1L : f.size, out, p, f.name);
+                    Files.copy(r, unknownLen ? -1L : f.size, TOTAL, out, p, f.name);
                 }
                 require(tmp.length() > 0 && tmp.length() <= TOTAL, "7Z groter dan 8 GiB. Kies een los bestand.");
             } else {
@@ -476,9 +483,11 @@ final class Archives {
             p.check();
             if (keep) {
                 p.phase("7Z controleren");
+                long ratioCap = Math.min(TOTAL, Math.max(8L * MB, tmp.length() * 250L));
                 try (SevenZFile check7z = SevenZFile.builder().setFile(tmp).get()) {
                     long totalUnpacked = 0;
                     int entryCount = 0;
+                    boolean hasPlayable = false;
                     Set<String> seenNames = new HashSet<>();
                     byte[] vbuf = new byte[65536];
                     SevenZArchiveEntry e;
@@ -493,13 +502,15 @@ final class Archives {
                             continue;
                         }
                         long szEntry = e.getSize();
-                        require(szEntry >= 0 && szEntry <= TOTAL && (totalUnpacked += szEntry) <= TOTAL, BAD7Z);
+                        require(szEntry >= 0 && szEntry <= TOTAL && (totalUnpacked += szEntry) <= ratioCap, BAD7Z);
                         String lf = leaf(norm);
                         require(seenNames.add(java.text.Normalizer.normalize(lf, java.text.Normalizer.Form.NFC)
                                         .toLowerCase(Locale.ROOT)), BAD7Z);
                         String ext = Systems.ext(lf);
                         require(!ext.matches("zip|7z|rar|tar|gz|apk|jar|exe|dll|so|msi|lnk|sh|ps1|bat|cmd|js|"
                                 + "html?|vbs|scr|com|m3u8?|gdi|ccd|mds|chm|dex|xml"), BAD7Z);
+                        if (szEntry > 0 && Files.supported(lf))
+                            hasPlayable = true;
                         // Stream-verify actual payload readability & CRC (rejects encrypted or corrupt data streams!)
                         long gotBytes = 0;
                         int nr;
@@ -509,7 +520,7 @@ final class Archives {
                         }
                         require(gotBytes == szEntry, BAD7Z);
                     }
-                    require(entryCount > 0, BAD7Z);
+                    require(entryCount > 0 && hasPlayable, BAD7Z);
                 }
                 p.phase("7Z bewaren");
                 long sz = tmp.length();
@@ -545,6 +556,7 @@ final class Archives {
             List<ISimpleInArchiveItem> items = new ArrayList<>();
             Set<String> names = new HashSet<>();
             long total = 0;
+            long ratioCap = Math.min(TOTAL, Math.max(8L * MB, tmp.length() * 250L));
             boolean hasCue = false;
             for (ISimpleInArchiveItem e : rawItems) {
                 p.check();
@@ -561,8 +573,8 @@ final class Archives {
                                 .toLowerCase(Locale.ROOT)), BAD7Z);
                 Long szObj = e.getSize();
                 long n = szObj == null ? -1L : szObj;
-                require(n >= 0 && n <= TOTAL && (total += n) <= TOTAL,
-                        "7Z te groot of ongeldige bestandsgrootte.");
+                require(n >= 0 && n <= TOTAL && (total += n) <= ratioCap,
+                        "7Z te groot of verdachte compressie.");
                 require(!ext.matches("zip|7z|rar|tar|gz|apk|jar|exe|dll|so|msi|lnk|sh|ps1|bat|cmd|js|html?|vbs|"
                         + "scr|com|m3u8?|gdi|ccd|mds|chm|dex|xml"), BAD7Z);
                 if (ext.matches("txt|nfo|md|pdf|png|jpe?g") || name.equalsIgnoreCase("LICENSE"))
@@ -621,8 +633,9 @@ final class Archives {
                 final int[] headLen = {0};
                 final boolean[] validated = {false};
 
-                try (OutputStream rawOut = cr.openOutputStream(part, "w")) {
-                    require(rawOut != null, "Geen schrijftoegang.");
+                final OutputStream rawOut = cr.openOutputStream(part, "w");
+                require(rawOut != null, "Geen schrijftoegang.");
+                try {
                     if (rawOut instanceof FileOutputStream) {
                         android.system.StructStatVfs stat =
                                 android.system.Os.fstatvfs(((FileOutputStream) rawOut).getFD());
@@ -717,7 +730,11 @@ final class Archives {
                         ring.clear();
                         ring.offer(EOF);
                         try {
-                            writer.join(2000);
+                            rawOut.close();
+                        } catch (Exception ignored) {
+                        }
+                        try {
+                            writer.join(5000);
                         } catch (InterruptedException ignored) {
                             Thread.currentThread().interrupt();
                         }
@@ -726,6 +743,11 @@ final class Archives {
                         if (cause instanceof Problem) throw (Problem) cause;
                         if (cause instanceof Exception) throw (Exception) cause;
                         throw new IOException(cause);
+                    }
+                } finally {
+                    try {
+                        rawOut.close();
+                    } catch (Exception ignored) {
                     }
                 }
                 Files.checkDestinationName(cr, tree, target);
@@ -773,6 +795,7 @@ final class Archives {
                 List<SevenZArchiveEntry> items = new ArrayList<>();
                 Set<String> names = new HashSet<>();
                 long total = 0;
+                long ratioCap = Math.min(TOTAL, Math.max(8L * MB, tmp.length() * 250L));
                 int count = 0;
                 for (SevenZArchiveEntry e : seven.getEntries()) {
                     p.check();
@@ -788,8 +811,8 @@ final class Archives {
                     require(names.add(java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFC)
                                     .toLowerCase(Locale.ROOT)), BAD7Z);
                     long n = e.getSize();
-                    require(n >= 0 && n <= TOTAL && (total += n) <= TOTAL,
-                            "7Z te groot of ongeldige bestandsgrootte.");
+                    require(n >= 0 && n <= TOTAL && (total += n) <= ratioCap,
+                            "7Z te groot of verdachte compressie.");
                     require(!ext.matches("zip|7z|rar|tar|gz|apk|jar|exe|dll|so|msi|lnk|sh|ps1|bat|cmd|js|html?|vbs|"
                             + "scr|com|m3u8?|gdi|ccd|mds|chm|dex|xml"), BAD7Z);
                     if (ext.matches("txt|nfo|md|pdf|png|jpe?g") || name.equalsIgnoreCase("LICENSE"))

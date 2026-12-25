@@ -120,6 +120,7 @@ final class LoadingOverlay {
                 return;
             try {
                 if (isDuo) {
+                    w.setBackgroundDrawable(new ColorDrawable(Papier.papier));
                     w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
                     Main.fullscreen(w);
                 } else {
@@ -129,6 +130,9 @@ final class LoadingOverlay {
                     int cardH = Math.min(ui.dp(316), bounds.height() - ui.dp(48));
                     w.setLayout(maxW, cardH);
                 }
+                w.getDecorView().invalidate();
+                if (companionOverlay != null)
+                    companionOverlay.invalidate();
             } catch (Exception ignored) {
             }
         }

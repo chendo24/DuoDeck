@@ -429,9 +429,48 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             } catch (Exception ignored) {
             }
         }
-        // Keep only the vetted built-in ROM sources (BlueRoms, HexRom, ConsoleROMs, Retrostic, PS2 CHD).
+        for (RomSources.Spec spec : RomSources.SPECS) {
+            int existingIdx = -1;
+            for (int si = 0; si < sources.size(); si++) {
+                if (spec.type.equals(sources.get(si).type)) {
+                    existingIdx = si;
+                    break;
+                }
+            }
+            String expectedId = RomSources.id(spec.type);
+            if (existingIdx < 0) {
+                try {
+                    Source ns = RomSources.source(spec.type);
+                    sources.add(ns);
+                    if (!prefs.contains("on." + ns.id)) {
+                        boolean legacyOn = prefs.getBoolean("on." + spec.type, true);
+                        prefs.edit().putBoolean("on." + ns.id, legacyOn).apply();
+                    }
+                    changed = true;
+                } catch (Exception ignored) {
+                }
+            } else if (!expectedId.equals(sources.get(existingIdx).id)) {
+                // Migrate legacy un-coloned IDs (e.g. "romsfun" -> "romsfun:") while preserving user's toggle!
+                try {
+                    String oldId = sources.get(existingIdx).id;
+                    boolean wasOn = prefs.getBoolean("on." + oldId, true);
+                    sources.set(existingIdx, RomSources.source(spec.type));
+                    prefs.edit().putBoolean("on." + expectedId, wasOn).remove("on." + oldId).apply();
+                    changed = true;
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        // Keep only the vetted built-in ROM sources and order them by role: primair, aanvullend, fallback.
         if (sources.removeIf(s -> !s.builtinRomSite()))
             changed = true;
+        List<Source> ordered = new ArrayList<>(sources);
+        ordered.sort(Comparator.comparingInt(Main::sourcePriority));
+        if (!ordered.equals(sources)) {
+            sources.clear();
+            sources.addAll(ordered);
+            changed = true;
+        }
         if (changed)
             saveSources();
         else {
@@ -442,6 +481,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 saveSources();
             }
         }
+    }
+    static int sourcePriority(Source s) {
+        return RomSources.is(s) ? RomSources.priority(s) : 100;
     }
     int activeRomSourceCount() {
         int n = 0;
@@ -464,15 +506,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         for (Source s : sources) {
             if (!enabled(s))
                 continue;
-            if (BlueRoms.is(s) && BlueRoms.playable(code))
-                return true;
-            if (HexRom.is(s) && HexRom.supported(code))
-                return true;
-            if (ConsoleRoms.is(s) && ConsoleRoms.supported(code))
-                return true;
-            if (Retrostic.is(s) && Retrostic.supported(code))
-                return true;
-            if (Ps2Chd.is(s) && Ps2Chd.supported(code))
+            if (RomSources.is(s) && RomSources.supported(s.type, code))
                 return true;
         }
         return false;
@@ -701,7 +735,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         }
         boolean hasExtra = false;
         for (Source s : sources)
-            if (enabled(s) && (HexRom.is(s) || ConsoleRoms.is(s) || Retrostic.is(s) || Ps2Chd.is(s))) {
+            if (enabled(s) && RomSources.is(s) && !BlueRoms.is(s)) {
                 hasExtra = true;
                 break;
             }
@@ -853,6 +887,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void disconnect() {
         screen = -1;
         second = null;
+        clampTopFocus();
         if (presentation != null) {
             Presentation old = presentation;
             presentation = null;
@@ -1023,7 +1058,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         blocked = -1;
         sync();
         if (modeDialog != null && current == modeDialog) {
-            nav.page.row = 0;
+            if (nav.page != null)
+                nav.page.row = 0;
             appearance();
         }
         // Dismissing a touched Presentation otherwise leaves the gamepad on the other launcher's window.
@@ -1301,26 +1337,32 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     }
                 }
                 if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN) {
-                    boolean moved = true;
-                    if (lv != null && lv.hasFocus()) {
-                        int sel = lv.getSelectedItemPosition();
-                        ListAdapter ad = lv.getAdapter();
-                        moved = false;
-                        if (ad != null && sel >= 0) {
-                            int step = code == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : -1;
-                            for (int n = sel + step; n >= 0 && n < ad.getCount(); n += step) {
-                                if (ad.isEnabled(n)) {
-                                    moved = true;
-                                    break;
+                    View focused = d.getCurrentFocus();
+                    if (!(focused instanceof Inktdoos)) {
+                        boolean moved = true;
+                        if (lv != null && lv.hasFocus()) {
+                            int sel = lv.getSelectedItemPosition();
+                            ListAdapter ad = lv.getAdapter();
+                            moved = false;
+                            if (ad != null && sel >= 0) {
+                                int step = code == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : -1;
+                                for (int n = sel + step; n >= 0 && n < ad.getCount(); n += step) {
+                                    if (ad.isEnabled(n)) {
+                                        moved = true;
+                                        break;
+                                    }
                                 }
                             }
+                        } else if (lv == null && focused != null) {
+                            int dir = code == KeyEvent.KEYCODE_DPAD_DOWN ? View.FOCUS_DOWN : View.FOCUS_UP;
+                            moved = focused.focusSearch(dir) != null;
                         }
+                        if (moved)
+                            playSfx(SoundEngine.MOVE);
                     }
-                    if (moved)
-                        playSfx(SoundEngine.MOVE);
                 } else if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
                     View focused = d.getCurrentFocus();
-                    if (focused instanceof Button || klinktZelf(focused))
+                    if ((focused instanceof Button || klinktZelf(focused)) && !(focused instanceof Inktdoos))
                         playSfx(SoundEngine.MOVE);
                 } else if ((code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_ENTER
                         || code == KeyEvent.KEYCODE_DPAD_CENTER) && event.getRepeatCount() == 0) {
@@ -1434,10 +1476,51 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (current == d)
             d.dismiss();
     }
-    /** While photos fill one screen the other steps back under a dark sheet; see-through it would light up. */
+    /** While photos fill one screen the other steps back under a dark sheet; "B Terug" stays bright and tappable. */
     void demp(boolean aan) {
-        if (second != null)
-            second.setForeground(aan ? new android.graphics.drawable.ColorDrawable(Scene.night ? 0x99000000 : 0xb80a0d1c) : null);
+        if (second == null)
+            return;
+        if (!aan) {
+            second.setForeground(null);
+            return;
+        }
+        final int scrim = Scene.night ? 0x99000000 : 0xb80a0d1c;
+        second.setForeground(new android.graphics.drawable.Drawable() {
+            @Override
+            public void draw(android.graphics.Canvas c) {
+                c.drawColor(scrim);
+                if (second == null || !(second.getChildAt(0) instanceof Remote))
+                    return;
+                TextView terug = ((Remote) second.getChildAt(0)).terugKnop();
+                if (terug == null || terug.getVisibility() != View.VISIBLE
+                        || terug.getWidth() <= 0 || terug.getHeight() <= 0)
+                    return;
+                float ox = 0, oy = 0;
+                View cur = terug;
+                while (cur != null && cur != second) {
+                    ox += cur.getLeft() - cur.getScrollX();
+                    oy += cur.getTop() - cur.getScrollY();
+                    ViewParent p = cur.getParent();
+                    cur = p instanceof View ? (View) p : null;
+                }
+                if (cur != second)
+                    return;
+                c.save();
+                c.translate(ox, oy);
+                terug.draw(c);
+                c.restore();
+            }
+            @Override
+            public void setAlpha(int alpha) {}
+            @Override
+            public void setColorFilter(android.graphics.ColorFilter cf) {}
+            @Override
+            @SuppressWarnings("deprecation")
+            public int getOpacity() {
+                return android.graphics.PixelFormat.TRANSLUCENT;
+            }
+        });
+        second.invalidate();
     }
     /** The small buttons beside a field sound when they are pressed; the key itself stays silent, so it is heard once. */
     private static boolean klinktZelf(View v) {
@@ -1722,11 +1805,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             if (!s.builtinRomSite())
                 continue;
             boolean on = enabled(s);
-            String shortInfo = BlueRoms.is(s) ? BlueRoms.PLATFORMS.size() + " consoles · Magnets"
-                    : HexRom.is(s) ? "3DS, Wii, GC, PS2, PSP, GBA, N64 · ZIP"
-                    : ConsoleRoms.is(s) ? "51 consoles · ZIP"
-                    : Retrostic.is(s) ? Retrostic.PLATFORMS.size() + " consoles · ZIP"
-                    : "PlayStation 2 · compact CHD";
+            String shortInfo = RomSources.shortInfo(s.type);
             opts.add(s.name + "   ·   " + (on ? "Aan" : "Uit") + "\n" + shortInfo);
             acts.add(() -> {
                 boolean next = !enabled(s);
@@ -1880,11 +1959,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         require(!s.type.equals("newznab") || links.pro(), "Nieuwsgroepen vereisen Pro.");
         String key = s.url.isEmpty() ? null : vault.get(s.id);
         require(key == null || !key.equals(vault.get(Vault.ACCOUNT)), "Gebruik een aparte bronsleutel.");
-        List<Game> list = BlueRoms.is(s) ? BlueRoms.fetch(net, q, scope)
-                : HexRom.is(s) ? HexRom.fetch(net, q, scope)
-                : ConsoleRoms.is(s) ? ConsoleRoms.fetch(net, q, scope)
-                : Retrostic.is(s) ? Retrostic.fetch(net, q, scope)
-                : Ps2Chd.is(s) ? Ps2Chd.fetch(net, q, scope)
+        List<Game> list = RomSources.is(s) ? RomSources.fetch(net, s.type, q, scope)
                 : s.fetch(net, key, q);
         if (key != null)
             for (Game game : list)
@@ -2130,12 +2205,33 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         pick(pickedIdx, true);
         new Store(this, rows.get(pickedIdx)).open();
     }
+    static String scoreOf(Game g) {
+        if (g == null)
+            return "";
+        if (g.blue != null) {
+            if (g.blue.details != null && g.blue.details.score != null && !g.blue.details.score.isEmpty())
+                return g.blue.details.score;
+            if (g.blue.score != null && !g.blue.score.isEmpty())
+                return g.blue.score;
+        }
+        BlueRoms.Details d = Fotos.van(g);
+        return d != null && d.score != null ? d.score : "";
+    }
+    static String dateOf(Game g) {
+        if (g == null)
+            return "";
+        if (g.blue != null) {
+            if (g.blue.details != null && g.blue.details.date != null && !g.blue.details.date.isEmpty())
+                return g.blue.details.date;
+            if (g.blue.date != null && !g.blue.date.isEmpty())
+                return g.blue.date;
+        }
+        BlueRoms.Details d = Fotos.van(g);
+        return d != null && d.date != null ? d.date : "";
+    }
     static double ratingOf(Game g) {
-        if (g == null || g.blue == null)
-            return -1.0;
-        String raw = g.blue.details != null && g.blue.details.score != null && !g.blue.details.score.isEmpty()
-                ? g.blue.details.score : g.blue.score;
-        if (raw == null || raw.isEmpty())
+        String raw = scoreOf(g);
+        if (raw.isEmpty())
             return -1.0;
         try {
             return Double.parseDouble(raw.trim().replace(',', '.'));
@@ -2175,13 +2271,20 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     static String genreOf(Game g) {
         if (g == null)
             return "";
-        if (g.blue != null && g.blue.details != null && g.blue.details.genre != null
-                && !g.blue.details.genre.isEmpty())
-            return g.blue.details.genre;
+        if (g.blue != null) {
+            if (g.blue.details != null && g.blue.details.genre != null && !g.blue.details.genre.isEmpty())
+                return g.blue.details.genre;
+            return g.genre == null ? "" : g.genre;
+        }
+        BlueRoms.Details meta = Fotos.van(g);
+        if (meta != null && meta.genre != null && !meta.genre.isEmpty())
+            return meta.genre;
         if (g.hexrom != null && g.hexrom.genre != null && !g.hexrom.genre.isEmpty())
             return g.hexrom.genre;
-        if (g.ps2chd != null && g.ps2chd.genreSlug != null && !g.ps2chd.genreSlug.isEmpty())
-            return Character.toUpperCase(g.ps2chd.genreSlug.charAt(0)) + g.ps2chd.genreSlug.substring(1);
+        if (g.ps2chd != null && g.ps2chd.genre != null && !g.ps2chd.genre.isEmpty())
+            return g.ps2chd.genre;
+        if (g.genre != null && !g.genre.isEmpty())
+            return g.genre;
         return "";
     }
     List<String> availableGenres() {
@@ -2467,40 +2570,15 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                             return page.games;
                         });
                     }
-                } else if (HexRom.is(s)) {
-                    if (!blueSystem.isEmpty() && !HexRom.supported(blueSystem))
+                } else if (RomSources.is(s)) {
+                    if ((!blueSystem.isEmpty() && !RomSources.supported(s.type, blueSystem))
+                            || (Ps2Chd.is(s) && !visiblePlatforms().contains("PS2")))
                         feeds.put(s.id, Collections.emptyList());
                     else if (!all && scopeState.equals(prevExtraKey) && old.containsKey(s.id)
                             && !old.get(s.id).isEmpty() && !old.get(s.id).get(0).offline)
                         feeds.put(s.id, old.get(s.id));
                     else
-                        feed(s.id, gen, () -> HexRom.browseMany(net, q, extraTargets, 1, subPool));
-                } else if (ConsoleRoms.is(s)) {
-                    if (!blueSystem.isEmpty() && !ConsoleRoms.supported(blueSystem))
-                        feeds.put(s.id, Collections.emptyList());
-                    else if (!all && scopeState.equals(prevExtraKey) && old.containsKey(s.id)
-                            && !old.get(s.id).isEmpty() && !old.get(s.id).get(0).offline)
-                        feeds.put(s.id, old.get(s.id));
-                    else
-                        feed(s.id, gen, () -> ConsoleRoms.browseMany(net, q, extraTargets, 1, subPool));
-                } else if (Retrostic.is(s)) {
-                    if (!blueSystem.isEmpty() && !Retrostic.supported(blueSystem))
-                        feeds.put(s.id, Collections.emptyList());
-                    else if (!all && scopeState.equals(prevExtraKey) && old.containsKey(s.id)
-                            && !old.get(s.id).isEmpty() && !old.get(s.id).get(0).offline)
-                        feeds.put(s.id, old.get(s.id));
-                    else
-                        feed(s.id, gen, () -> Retrostic.browseMany(net, q, extraTargets, 1, subPool));
-                } else if (Ps2Chd.is(s)) {
-                    if (!blueSystem.isEmpty() && !Ps2Chd.supported(blueSystem))
-                        feeds.put(s.id, Collections.emptyList());
-                    else if (!visiblePlatforms().contains("PS2"))
-                        feeds.put(s.id, Collections.emptyList());
-                    else if (!all && scopeState.equals(prevExtraKey) && old.containsKey(s.id)
-                            && !old.get(s.id).isEmpty() && !old.get(s.id).get(0).offline)
-                        feeds.put(s.id, old.get(s.id));
-                    else
-                        feed(s.id, gen, () -> Ps2Chd.fetch(net, q, blueSystem, 1));
+                        feed(s.id, gen, () -> RomSources.browseMany(net, s.type, q, extraTargets, 1, subPool));
                 } else if (!all && !s.indexer() && old.containsKey(s.id)
                         && !old.get(s.id).isEmpty() && !old.get(s.id).get(0).offline)
                     feeds.put(s.id, old.get(s.id));
@@ -2666,6 +2744,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         }
         if (!filter.equals(prefs.getString("filter", null)) || !query.equals(prefs.getString("query", null)))
             prefs.edit().putString("filter", filter).putString("query", query).apply();
+        clampTopFocus();
         primary.refresh();
         if (dual())
             second.refresh();
@@ -2712,6 +2791,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         return rows.isEmpty() ? null : rows.get(index).first();
     }
     void status() {
+        clampTopFocus();
         if (store != null)
             store.refresh();
         if (primary != null) {
@@ -3158,8 +3238,67 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             second.invalidate();
         }
     }
+    static final int TOP_STATUS = 5, TOP_MAP = 6;
+
+    boolean dualTopHasStatus() {
+        if (!dual())
+            return false;
+        if (hasActiveDownload() && notice.isEmpty())
+            return true;
+        String msg = banner();
+        return (game() != null || !Showcase.laadt(this)) && !msg.isEmpty() && !msg.startsWith("↓");
+    }
+    boolean dualTopHasMapOrCloud() {
+        if (!dual())
+            return false;
+        if (!notice.isEmpty() && (game() != null || !Showcase.laadt(this)))
+            return false;
+        if (!prefs.contains("map." + Systems.ROOT))
+            return true;
+        String method = DownloadMethod.current(prefs);
+        boolean needCloud = !DownloadMethod.hasAnyCloud(vault) && !DownloadMethod.AUTO.equals(method)
+                && !DownloadMethod.DIRECT.equals(method);
+        return needCloud || !freeSpaceLabel().isEmpty();
+    }
+    private void clampTopFocus() {
+        if ((topFocus == TOP_STATUS && !dualTopHasStatus())
+                || (topFocus == TOP_MAP && !dualTopHasMapOrCloud()))
+            topFocus = dual() && (current == null || !current.isShowing()) ? 0 : -1;
+    }
+
     void activateTopFocus() {
         int slot = topFocus;
+        if (slot == TOP_STATUS) {
+            topFocus = -1;
+            if (hasActiveDownload() && notice.isEmpty()) {
+                playSfx(SoundEngine.OPEN);
+                downloads();
+            } else if (!banner().isEmpty()) {
+                AlertDialog before = current;
+                statusMenu();
+                if (current != before && current != null && current.isShowing())
+                    playSfx(SoundEngine.OPEN);
+                else
+                    redrawShelves();
+            } else {
+                redrawShelves();
+            }
+            return;
+        }
+        if (slot == TOP_MAP) {
+            topFocus = -1;
+            playSfx(SoundEngine.OPEN);
+            String method = DownloadMethod.current(prefs);
+            boolean needCloud = !DownloadMethod.hasAnyCloud(vault) && !DownloadMethod.AUTO.equals(method)
+                    && !DownloadMethod.DIRECT.equals(method);
+            if (!prefs.contains("map." + Systems.ROOT))
+                folderGuide(null);
+            else if (needCloud)
+                account();
+            else
+                platforms.home();
+            return;
+        }
         if (!query.isEmpty()) {
             if (slot == 0) {
                 topFocus = -1;
@@ -3281,8 +3420,19 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             bladWens = 0;
         switch (k) {
             case KeyEvent.KEYCODE_DPAD_UP:
-                if (topFocus >= 0)
+                if (topFocus >= TOP_STATUS)
                     break;
+                if (topFocus >= 0) {
+                    if (dual() && !activeShelf.mobile()) {
+                        int jump = dualTopHasStatus() ? TOP_STATUS : dualTopHasMapOrCloud() ? TOP_MAP : -1;
+                        if (jump >= 0) {
+                            topFocus = jump;
+                            playSfx(SoundEngine.MOVE);
+                            redrawShelves();
+                        }
+                    }
+                    break;
+                }
                 if (focus >= 0) {
                     focus = -1;
                     playSfx(SoundEngine.MOVE);
@@ -3316,6 +3466,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 }
                 break;
             case KeyEvent.KEYCODE_DPAD_DOWN:
+                if (topFocus >= TOP_STATUS) {
+                    topFocus = 0;
+                    playSfx(SoundEngine.MOVE);
+                    redrawShelves();
+                    break;
+                }
                 if (topFocus >= 0) {
                     topFocus = -1;
                     playSfx(SoundEngine.MOVE);
@@ -3648,6 +3804,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             if (second != null)
                 second.rebuild();
         }
+        if (melding != null)
+            melding.bij();
+        if (MediaLightbox.active != null)
+            MediaLightbox.active.refreshTheme();
+        if (busyHandle != null)
+            busyHandle.resize();
         invalidateTop(false);
     }
     void chooseTheme() {
@@ -4539,41 +4701,19 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                 update("Magnet ophalen…");
                         });
                         link = BlueRoms.selected(net, g);
-                    } else if (g.hexrom != null) {
+                    } else if (RomSources.isDirect(g)) {
                         ui.post(() -> {
                             if (job == this && live == Main.this && !cancelled)
                                 update("Downloadlink ophalen…");
                         });
-                        link = HexRom.resolveDownload(net, g);
-                        resolvedFile = g.file;
-                    } else if (g.consoleroms != null) {
-                        ui.post(() -> {
-                            if (job == this && live == Main.this && !cancelled)
-                                update("Downloadlink ophalen…");
-                        });
-                        link = ConsoleRoms.resolveDownload(net, g);
-                        resolvedFile = g.file;
-                    } else if (g.retrostic != null) {
-                        ui.post(() -> {
-                            if (job == this && live == Main.this && !cancelled)
-                                update("Downloadlink ophalen…");
-                        });
-                        link = Retrostic.resolveDownload(net, g);
+                        link = RomSources.resolveDownload(net, g, RegionPref.current(prefs), null, null);
                         if (g.file != null && !g.file.isEmpty())
                             resolvedFile = g.file;
                         else {
-                            try {
-                                resolvedFile = Files.safe(https(link).getPath());
-                            } catch (Exception ignored) {
-                            }
+                            String inferred = HexRom.safeFileFromUrl(link);
+                            if (!inferred.isEmpty())
+                                resolvedFile = inferred;
                         }
-                    } else if (g.ps2chd != null) {
-                        ui.post(() -> {
-                            if (job == this && live == Main.this && !cancelled)
-                                update("CHD-link ophalen…");
-                        });
-                        link = Ps2Chd.resolveDownload(net, g);
-                        resolvedFile = g.file;
                     }
                     if (g.indexer != null) {
                         require(index != null && (!g.indexer.news || links.pro()),
