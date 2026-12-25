@@ -19,6 +19,8 @@ final class RomsFun {
     private static final Pattern KEY_PATTERN = Pattern.compile("[a-z0-9-]+-[0-9]{1,12}");
     private static final Pattern INFERIOR = Pattern.compile(
             "(?i)\\b(demo|beta|proto|prototype|sample|kiosk|unl|unlicensed|aftermarket|pirate|hack|homebrew|translation)\\b");
+    /** Trial and altered variants, only downloaded when the offer asks for one by name. */
+    private static final Pattern NOT_RETAIL = Pattern.compile("(?i)\\b(demo|beta|proto(?:type)?|sample|kiosk|hack)\\b");
 
     static final Map<String, String> SLUGS = new LinkedHashMap<>();
     static final Map<String, String> BY_ID = new LinkedHashMap<>();
@@ -320,7 +322,7 @@ final class RomsFun {
         return m.find() ? RomSources.html(m.group(1)) : "";
     }
 
-    private static List<Variant> variants(String html, String key, int regionPref) {
+    private static List<Variant> variants(String html, String key, String system, int regionPref) {
         List<Variant> out = new ArrayList<>();
         Matcher m = Pattern.compile("href=\"https://romsfun\\.com/download/([^/\"]+)/([0-9]+)\"[^>]*>(.*?)</a>",
                 Pattern.CASE_INSENSITIVE | Pattern.DOTALL).matcher(html);
@@ -330,12 +332,167 @@ final class RomsFun {
                 continue;
             String label = RomSources.stripTags(m.group(3));
             boolean inferior = INFERIOR.matcher(label).find();
+            boolean isAddon = Addons.isAddonKind(Addons.classify(system, label));
             int regRank = RegionPref.rankFileName(label, regionPref);
-            int score = (inferior ? 100 : 0) + regRank * 10;
+            int score = (isAddon ? 500 : 0) + (inferior ? 100 : 0) + regRank * 10;
             out.add(new Variant(BASE + "/download/" + m.group(1) + "/" + m.group(2), label, score, out.size()));
         }
         out.sort(Comparator.comparingInt((Variant v) -> v.score).thenComparingInt(v -> v.order));
         return out;
+    }
+
+    /** Discovers public Update & DLC download variants on a ROMSFUN game download page. */
+    static List<Addons.Offer> listAddons(Net net, Catalog.Game game) {
+        if (net == null || game == null || game.offer == null || !TYPE.equals(game.offer.type)
+                || !Addons.supported(game.system))
+            return Collections.emptyList();
+        String key = game.offer.key;
+        if (key == null || !KEY_PATTERN.matcher(key).matches())
+            return Collections.emptyList();
+        try {
+            Web web = new Web(net, Web.BROWSER_UA, RomsFun::isRomsFunHost);
+            Web.Response page = web.get(BASE + "/download/" + key);
+            if (page.status != 200)
+                return Collections.emptyList();
+            List<Addons.Offer> out = new ArrayList<>();
+            Set<String> seen = new HashSet<>();
+            Matcher m = Pattern.compile("href=\"https://romsfun\\.com/download/([^/\"]+)/([0-9]+)\"[^>]*>(.*?)</a>",
+                    Pattern.CASE_INSENSITIVE | Pattern.DOTALL).matcher(page.body);
+            while (m.find()) {
+                if (!m.group(1).equals(key) || !seen.add(m.group(2)))
+                    continue;
+                String label = RomSources.stripTags(m.group(3));
+                String kind = Addons.classify(game.system, label);
+                if (!Addons.isAddonKind(kind))
+                    continue;
+                String vUrl = BASE + "/download/" + m.group(1) + "/" + m.group(2);
+                String nice = Addons.shortLabel(kind, label, game.title);
+                out.add(new Addons.Offer(kind, nice, label, "ROMSFUN", "romsource",
+                        TYPE, key, vUrl, 0L, true));
+            }
+            Addons.sortOffers(out);
+            return out;
+        } catch (Exception ignored) {
+            return Collections.emptyList();
+        }
+    }
+
+    private static final Pattern VARIANT_URL_PAT = Pattern.compile(
+            "^https://romsfun\\.com/download/([a-z0-9-]+-[0-9]{1,12})/[0-9]{1,12}$");
+
+    /** Resolves ONE explicit ROMSFUN variant URL (e.g. a specific Update or DLC link) to its CDN URL. */
+    static String resolveVariantUrl(Net net, String variantUrl, Catalog.Game game,
+            AtomicBoolean cancelFlag, Files.Progress progress) throws Exception {
+        Net.require(variantUrl != null && VARIANT_URL_PAT.matcher(variantUrl).matches(),
+                "Ongeldige ROMSFUN-variantlink.");
+        Matcher m = VARIANT_URL_PAT.matcher(variantUrl);
+        Net.require(m.matches(), "Ongeldige ROMSFUN-variantlink.");
+        String referer = BASE + "/download/" + m.group(1);
+        Web web = new Web(net, Web.BROWSER_UA, RomsFun::isRomsFunHost, cancelFlag);
+        String resolved = resolveSingleVariant(web, variantUrl, referer, game, cancelFlag, progress, null);
+        Net.require(resolved != null && !resolved.isEmpty(),
+                "Geen openbare ROMSFUN-downloadlink gevonden voor deze update/DLC.");
+        return resolved;
+    }
+
+    private static String resolveSingleVariant(Web web, String variantUrl, String referer,
+            Catalog.Game game, AtomicBoolean cancelFlag, Files.Progress progress, boolean[] open) throws Exception {
+        Web.Response variant = web.get(variantUrl, referer);
+        if (variant.status == 403 || variant.status == 429 || variant.status >= 500)
+            throw new Net.Problem("ROMSFUN tijdelijk niet beschikbaar (HTTP " + variant.status + ").");
+        if (variant.status != 200)
+            return null;
+        String key = attr(variant.body, "data-rf-key");
+        if (key.isEmpty())
+            return null; // members-only variant
+        if (open != null)
+            open[0] = true;
+
+        // Strictly validate AJAX endpoint from untrusted HTML (SSRF defense!)
+        String rawAjax = attr(variant.body, "data-ajax-url");
+        String ajax = BASE + "/wp-admin/admin-ajax.php";
+        if (!rawAjax.isEmpty()) {
+            URI au = Net.https(rawAjax);
+            String ah = au.getHost() == null ? "" : au.getHost().toLowerCase(Locale.ROOT);
+            Net.require(isRomsFunHost(ah) && au.getPath() != null && au.getPath().startsWith("/wp-admin/"),
+                    "ROMSFUN-downloadadres geblokkeerd.");
+            ajax = au.toString();
+        }
+
+        int countdown = 7;
+        try {
+            String cd = attr(variant.body, "data-countdown");
+            if (!cd.isEmpty())
+                countdown = Integer.parseInt(cd);
+        } catch (Exception ignored) {
+        }
+
+        Web.Response ticketReply = web.post(ajax, "action=k_get_download", variantUrl);
+        if (ticketReply.status == 403 || ticketReply.status == 429 || ticketReply.status >= 500)
+            throw new Net.Problem("ROMSFUN tijdelijk niet beschikbaar (HTTP " + ticketReply.status + ").");
+        if (ticketReply.status != 200)
+            return null;
+        JSONObject ticketJson;
+        try {
+            ticketJson = new JSONObject(ticketReply.body);
+        } catch (Exception e) {
+            return null;
+        }
+        JSONObject ticketData = ticketJson.optJSONObject("data");
+        if (!ticketJson.optBoolean("success") || ticketData == null)
+            return null;
+        String ticket = ticketData.optString("ticket");
+        if (ticket.isEmpty())
+            return null;
+
+        int wait = ticketData.optInt("wait", countdown);
+        if (wait <= 0)
+            wait = countdown;
+        wait = Math.max(0, Math.min(30, wait));
+        sleepCancelable(wait, cancelFlag, progress);
+
+        for (int tries = 0; tries < 4; tries++) {
+            if (Thread.currentThread().isInterrupted() || (cancelFlag != null && cancelFlag.get()))
+                throw new InterruptedIOException();
+            Web.Response linkReply = web.post(ajax, "action=k_get_download&ticket=" + RomSources.enc(ticket), variantUrl);
+            if (linkReply.status == 403 || linkReply.status == 429 || linkReply.status >= 500)
+                throw new Net.Problem("ROMSFUN tijdelijk niet beschikbaar (HTTP " + linkReply.status + ").");
+            if (linkReply.status != 200)
+                break;
+            JSONObject linkJson;
+            try {
+                linkJson = new JSONObject(linkReply.body);
+            } catch (Exception e) {
+                break;
+            }
+            JSONObject data = linkJson.optJSONObject("data");
+            if (linkJson.optBoolean("success") && data != null) {
+                String url = data.optString("download_url");
+                if (url.isEmpty()) {
+                    Matcher hm = Pattern.compile("href=\"([^\"]+)\"").matcher(data.optString("html"));
+                    if (hm.find())
+                        url = RomSources.html(hm.group(1));
+                }
+                if (!url.isEmpty()) {
+                    url = HexRom.encodePathSpaces(url);
+                    URI uri = Net.https(url);
+                    Net.require("sto.romsfast.com".equalsIgnoreCase(uri.getHost()),
+                            "ROMSFUN gaf een onbekende downloadserver terug.");
+                    String fn = HexRom.safeFileFromUrl(url);
+                    if (!Files.supported(fn.isEmpty() ? uri.getPath() : fn))
+                        break;
+                    if (game != null && (game.file == null || game.file.isEmpty()) && !fn.isEmpty())
+                        game.file = fn;
+                    return url;
+                }
+            }
+            if (data != null && "too_early".equals(data.optString("code"))) {
+                sleepCancelable(Math.max(1, Math.min(10, data.optInt("wait_left", 1))), cancelFlag, progress);
+                continue;
+            }
+            break;
+        }
+        return null;
     }
 
     private static void sleepCancelable(int seconds, AtomicBoolean cancelFlag, Files.Progress progress)
@@ -366,6 +523,20 @@ final class RomsFun {
         }
     }
 
+    /** False for a variant that must never stand in for the base game of this offer. */
+    static boolean isBaseVariant(String system, String title, String label) {
+        if (Addons.supported(system) && Addons.isAddonKind(Addons.classify(system, label))
+                && !Addons.isAddonKind(Addons.classify(system, title)))
+            return false;
+        Matcher m = NOT_RETAIL.matcher(label);
+        while (m.find()) {
+            String word = m.group(1).toLowerCase(Locale.ROOT);
+            if (!title.toLowerCase(Locale.ROOT).contains(word.startsWith("proto") ? "proto" : word))
+                return false;
+        }
+        return true;
+    }
+
     static String resolveDownload(Net net, Catalog.Game game) throws Exception {
         return resolveDownload(net, game, RegionPref.AUTO, null, null);
     }
@@ -382,112 +553,28 @@ final class RomsFun {
         String main = BASE + "/download/" + offer.key;
         Web.Response page = web.get(main);
         Net.require(page.status == 200, "ROMSFUN-downloadpagina niet bereikbaar (HTTP " + page.status + ").");
-        List<Variant> variants = variants(page.body, offer.key, regionPref);
+        List<Variant> variants = variants(page.body, offer.key, game.system, regionPref);
         if (variants.isEmpty())
             throw new Net.Problem("Geen downloadvariant gevonden op ROMSFUN.");
 
         int tried = 0, inspected = 0;
+        String title = offer.title + " " + (game.edition == null ? "" : game.edition);
         for (Variant v : variants) {
+            if (!isBaseVariant(game.system, title, v.label))
+                continue;
             if (tried >= MAX_VARIANTS_TO_TRY || ++inspected > 12)
                 break;
             if (Thread.currentThread().isInterrupted() || (cancelFlag != null && cancelFlag.get()))
                 throw new InterruptedIOException();
             if (progress != null)
                 progress.check();
-            Web.Response variant = web.get(v.url, main);
-            if (variant.status == 403 || variant.status == 429 || variant.status >= 500)
-                throw new Net.Problem("ROMSFUN tijdelijk niet beschikbaar (HTTP " + variant.status + ").");
-            if (variant.status != 200)
-                continue;
-            String key = attr(variant.body, "data-rf-key");
-            if (key.isEmpty())
-                continue; // members-only variant; try the next public release
-            tried++;
-
-            // Strictly validate AJAX endpoint from untrusted HTML (SSRF defense!)
-            String rawAjax = attr(variant.body, "data-ajax-url");
-            String ajax = BASE + "/wp-admin/admin-ajax.php";
-            if (!rawAjax.isEmpty()) {
-                URI au = Net.https(rawAjax);
-                String ah = au.getHost() == null ? "" : au.getHost().toLowerCase(Locale.ROOT);
-                Net.require(isRomsFunHost(ah) && au.getPath() != null && au.getPath().startsWith("/wp-admin/"),
-                        "ROMSFUN-downloadadres geblokkeerd.");
-                ajax = au.toString();
-            }
-
-            int countdown = 7;
-            try {
-                String cd = attr(variant.body, "data-countdown");
-                if (!cd.isEmpty())
-                    countdown = Integer.parseInt(cd);
-            } catch (Exception ignored) {
-            }
-
-            Web.Response ticketReply = web.post(ajax, "action=k_get_download", v.url);
-            if (ticketReply.status == 403 || ticketReply.status == 429 || ticketReply.status >= 500)
-                throw new Net.Problem("ROMSFUN tijdelijk niet beschikbaar (HTTP " + ticketReply.status + ").");
-            if (ticketReply.status != 200)
-                continue;
-            JSONObject ticketJson;
-            try {
-                ticketJson = new JSONObject(ticketReply.body);
-            } catch (Exception e) {
-                continue;
-            }
-            JSONObject ticketData = ticketJson.optJSONObject("data");
-            if (!ticketJson.optBoolean("success") || ticketData == null)
-                continue;
-            String ticket = ticketData.optString("ticket");
-            if (ticket.isEmpty())
-                continue;
-
-            int wait = ticketData.optInt("wait", countdown);
-            if (wait <= 0)
-                wait = countdown;
-            wait = Math.max(0, Math.min(30, wait));
-            sleepCancelable(wait, cancelFlag, progress);
-
-            for (int tries = 0; tries < 4; tries++) {
-                if (Thread.currentThread().isInterrupted() || (cancelFlag != null && cancelFlag.get()))
-                    throw new InterruptedIOException();
-                Web.Response linkReply = web.post(ajax, "action=k_get_download&ticket=" + RomSources.enc(ticket), v.url);
-                if (linkReply.status == 403 || linkReply.status == 429 || linkReply.status >= 500)
-                    throw new Net.Problem("ROMSFUN tijdelijk niet beschikbaar (HTTP " + linkReply.status + ").");
-                if (linkReply.status != 200)
-                    break;
-                JSONObject linkJson;
-                try {
-                    linkJson = new JSONObject(linkReply.body);
-                } catch (Exception e) {
-                    break;
-                }
-                JSONObject data = linkJson.optJSONObject("data");
-                if (linkJson.optBoolean("success") && data != null) {
-                    String url = data.optString("download_url");
-                    if (url.isEmpty()) {
-                        Matcher hm = Pattern.compile("href=\"([^\"]+)\"").matcher(data.optString("html"));
-                        if (hm.find())
-                            url = RomSources.html(hm.group(1));
-                    }
-                    if (!url.isEmpty()) {
-                        url = HexRom.encodePathSpaces(url);
-                        URI uri = Net.https(url);
-                        Net.require("sto.romsfast.com".equalsIgnoreCase(uri.getHost()),
-                                "ROMSFUN gaf een onbekende downloadserver terug.");
-                        String fn = HexRom.safeFileFromUrl(url);
-                        if (!Files.supported(fn.isEmpty() ? uri.getPath() : fn))
-                            break;
-                        if ((game.file == null || game.file.isEmpty()) && !fn.isEmpty())
-                            game.file = fn;
-                        return url;
-                    }
-                }
-                if (data != null && "too_early".equals(data.optString("code"))) {
-                    sleepCancelable(Math.max(1, Math.min(10, data.optInt("wait_left", 1))), cancelFlag, progress);
-                    continue;
-                }
-                break;
-            }
+            boolean[] open = {false};
+            String url = resolveSingleVariant(web, v.url, main, game, cancelFlag, progress, open);
+            if (url != null)
+                return url;
+            // only variants that were really public count towards the limit
+            if (open[0])
+                tried++;
         }
         throw new Net.Problem("Geen openbare ROMSFUN-downloadlink gevonden. Probeer een andere uitgave.");
     }

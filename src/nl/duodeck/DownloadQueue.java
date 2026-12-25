@@ -29,6 +29,13 @@ final class DownloadQueue {
         final long addedAt;
         final boolean paused;
         final long pausedBytes;
+        final String addonKind, addonFile, addonLabel;
+        /** The region of a release that was picked by hand, as in RegionPref; AUTO = follow the preference. */
+        int regio;
+        private Entry regio(int regio) {
+            this.regio = regio;
+            return this;
+        }
 
         Entry(String id, String title, String system, String key, String source, String method,
                 String kind, String link, String arg1, String arg2,
@@ -64,6 +71,21 @@ final class DownloadQueue {
                 String picture, String score, String genre, String releaseDate, String description,
                 long addedAt, boolean paused, long pausedBytes,
                 String region, String crc32, String md5) {
+            this(id, title, system, key, source, method, kind, link, arg1, arg2,
+                    expectedFile, expectedBytes, approxSize, expectedSha1, romSha1,
+                    refWeb, refNews, refId, picture, score, genre, releaseDate, description,
+                    addedAt, paused, pausedBytes, region, crc32, md5, "", "", "");
+        }
+
+        Entry(String id, String title, String system, String key, String source, String method,
+                String kind, String link, String arg1, String arg2,
+                String expectedFile, long expectedBytes, boolean approxSize,
+                String expectedSha1, String romSha1,
+                boolean refWeb, boolean refNews, long refId,
+                String picture, String score, String genre, String releaseDate, String description,
+                long addedAt, boolean paused, long pausedBytes,
+                String region, String crc32, String md5,
+                String addonKind, String addonFile, String addonLabel) {
             this.id = id != null && !id.isEmpty() ? id : UUID.randomUUID().toString();
             this.title = title == null ? "" : title;
             this.system = system == null ? "" : system;
@@ -93,13 +115,37 @@ final class DownloadQueue {
             this.addedAt = addedAt > 0 ? addedAt : System.currentTimeMillis();
             this.paused = paused;
             this.pausedBytes = Math.max(0L, pausedBytes);
+            this.addonKind = addonKind == null ? "" : addonKind;
+            this.addonFile = addonFile == null ? "" : addonFile;
+            this.addonLabel = addonLabel == null ? "" : addonLabel;
+        }
+
+        boolean isAddon() {
+            return Addons.isAddonKind(addonKind);
         }
 
         Entry withPaused(boolean isPaused, long savedBytes) {
             return new Entry(id, title, system, key, source, method, kind, link, arg1, arg2,
                     expectedFile, expectedBytes, approxSize, expectedSha1, romSha1,
                     refWeb, refNews, refId, picture, score, genre, releaseDate, description,
-                    addedAt, isPaused, isPaused ? Math.max(0L, savedBytes) : 0L, region, crc32, md5);
+                    addedAt, isPaused, isPaused ? Math.max(0L, savedBytes) : 0L, region, crc32, md5,
+                    addonKind, addonFile, addonLabel).regio(regio);
+        }
+
+        /** The same order under another id: it takes over the partial file of an earlier try. */
+        Entry withId(String newId) {
+            return new Entry(newId, title, system, key, source, method, kind, link, arg1, arg2,
+                    expectedFile, expectedBytes, approxSize, expectedSha1, romSha1,
+                    refWeb, refNews, refId, picture, score, genre, releaseDate, description,
+                    addedAt, paused, pausedBytes, region, crc32, md5,
+                    addonKind, addonFile, addonLabel).regio(regio);
+        }
+
+        /** Whether both orders fetch from the same place, so that what one saved fits the other. */
+        boolean sameSource(Entry other) {
+            // BlueRoms hands out a fresh download page every time (arg2); its identity (arg1) stays
+            return other != null && kind.equals(other.kind) && link.equals(other.link) && arg1.equals(other.arg1)
+                    && ("blueroms".equals(kind) || arg2.equals(other.arg2)) && addonFile.equals(other.addonFile);
         }
 
         Entry withTorBoxRef(Box.Ref ref) {
@@ -108,7 +154,30 @@ final class DownloadQueue {
             return new Entry(id, title, system, key, source, method, "torbox_ref", "", "", "",
                     expectedFile, expectedBytes, approxSize, expectedSha1, romSha1,
                     ref.web, ref.usenet, ref.id, picture, score, genre, releaseDate, description,
-                    addedAt, paused, pausedBytes, region, crc32, md5);
+                    addedAt, paused, pausedBytes, region, crc32, md5,
+                    addonKind, addonFile, addonLabel).regio(regio);
+        }
+
+        static Entry forAddon(Catalog.Game base, Addons.Offer addon, String method) {
+            BlueRoms.Details meta = Fotos.van(base);
+            String score = base.blue != null && base.blue.score != null && !base.blue.score.isEmpty() ? base.blue.score
+                    : (meta != null && !meta.score.isEmpty() ? meta.score : "");
+            String genre = Main.genreOf(base);
+            String relDate = base.blue != null && base.blue.date != null && !base.blue.date.isEmpty() ? base.blue.date
+                    : (meta != null && !meta.date.isEmpty() ? meta.date : "");
+            String pic = Media.coverUrl(base);
+            String displayTitle = Scene.displayTitle(base) + " · " + addon.label;
+            String useMethod = addon.direct ? DownloadMethod.DIRECT
+                    : (method == null || method.isEmpty() ? DownloadMethod.TORBOX : method);
+            return new Entry(UUID.randomUUID().toString(),
+                    displayTitle, base.system, addon.queueKey(base.key()),
+                    addon.sourceName, useMethod, addon.sourceKind,
+                    addon.variantUrl, addon.arg1, addon.arg2,
+                    addon.fileName, addon.bytes, true, "", "",
+                    false, false, -1L,
+                    pic, score, genre, relDate, base.description,
+                    System.currentTimeMillis(), false, 0L, base.region, "", "",
+                    addon.kind, addon.fileName, addon.label);
         }
 
         private static String sanitizeMagnet(String raw) {
@@ -183,7 +252,7 @@ final class DownloadQueue {
                     g.file, g.bytes, approxSize, g.sha1, romSha1,
                     refWeb, refNews, refId,
                     pic, score, genre, relDate, g.description,
-                    System.currentTimeMillis(), false, 0L, g.region, g.crc32, g.md5);
+                    System.currentTimeMillis(), false, 0L, g.region, g.crc32, g.md5).regio(g.gekozen ? Uitgave.regio(g) : RegionPref.AUTO);
         }
 
         /** Reconstructs a display Game for Downloads cover art & Store preview using the true source kind. */
@@ -250,7 +319,11 @@ final class DownloadQueue {
                     .put("md5", md5)
                     .put("addedAt", addedAt)
                     .put("paused", paused)
-                    .put("pausedBytes", pausedBytes);
+                    .put("pausedBytes", pausedBytes)
+                    .put("addonKind", addonKind)
+                    .put("addonFile", addonFile)
+                    .put("addonLabel", addonLabel)
+                    .put("regio", regio);
         }
 
         static Entry fromJson(JSONObject j) {
@@ -283,7 +356,10 @@ final class DownloadQueue {
                     j.optLong("pausedBytes", 0L),
                     j.optString("region", "—"),
                     j.optString("crc32", ""),
-                    j.optString("md5", ""));
+                    j.optString("md5", ""),
+                    j.optString("addonKind", ""),
+                    j.optString("addonFile", ""),
+                    j.optString("addonLabel", "")).regio(RegionPref.clamp(j.optInt("regio", RegionPref.AUTO)));
         }
     }
 
@@ -420,7 +496,20 @@ final class DownloadQueue {
                 saveLocked(app, list);
         }
         for (String rid : removedIds)
-            deletePartialFile(app, rid);
+            BackgroundRunner.cancelPrefetchAndDeletePartial(app, rid);
+    }
+
+    /** Takes a broken-off download out of the queue but keeps what it saved, for the list of failed ones. */
+    static void removeFailed(Context app, String id) {
+        if (id == null || id.isEmpty())
+            return;
+        synchronized (LOCK) {
+            List<Entry> list = loadLocked(app);
+            if (list.removeIf(e -> id.equals(e.id)))
+                saveLocked(app, list);
+        }
+        if (DirectDownloader.savedPartialBytes(partialFile(app, id)) <= 0L)
+            BackgroundRunner.cancelPrefetchAndDeletePartial(app, id);
     }
 
     static java.io.File partialFile(Context app, String entryId) {
@@ -439,6 +528,7 @@ final class DownloadQueue {
             return;
         try {
             java.io.File f = partialFile(app, entryId);
+            DirectDownloader.noteSource(f, null);
             if (f.exists())
                 f.delete();
             java.io.File meta = new java.io.File(f.getPath() + ".meta");
@@ -456,6 +546,10 @@ final class DownloadQueue {
             Set<String> live = new HashSet<>();
             for (Entry e : all(app))
                 live.add(partialFile(app, e.id).getName());
+            // a failed download can be tried again, so what it saved is still in use
+            Downloads.bewaar(app);
+            for (String id : Downloads.misluktIds())
+                live.add(partialFile(app, id).getName());
             java.io.File dir = new java.io.File(app.getApplicationContext().getCacheDir(), "paused");
             java.io.File[] files = dir.listFiles();
             if (files == null)
@@ -527,6 +621,7 @@ final class DownloadQueue {
         if (keyOrId == null || keyOrId.isEmpty())
             return false;
         String newHeadKey = "";
+        String nextPrefetchId = "";
         boolean moved = false;
         synchronized (LOCK) {
             List<Entry> list = loadLocked(app);
@@ -544,15 +639,21 @@ final class DownloadQueue {
                 saveLocked(app, list);
                 moved = true;
             }
+            BackgroundRunner.Active curAct = BackgroundRunner.active;
+            String activeId = curAct != null ? curAct.entry.id : "";
             for (Entry e : list) {
                 if (!e.paused) {
-                    newHeadKey = e.key;
-                    break;
+                    if (newHeadKey.isEmpty())
+                        newHeadKey = e.key;
+                    if (nextPrefetchId.isEmpty() && !e.id.equals(activeId))
+                        nextPrefetchId = e.id;
                 }
             }
         }
-        if (moved)
+        if (moved) {
             BackgroundRunner.onEntryRemoved(newHeadKey);
+            BackgroundRunner.onQueueReordered(app, nextPrefetchId);
+        }
         return moved;
     }
 
@@ -561,6 +662,7 @@ final class DownloadQueue {
         if (keyOrId == null || keyOrId.isEmpty())
             return false;
         String resumedKey = null;
+        String nextPrefetchId = "";
         synchronized (LOCK) {
             List<Entry> list = loadLocked(app);
             int idx = -1;
@@ -578,8 +680,17 @@ final class DownloadQueue {
             list.add(0, unpaused);
             saveLocked(app, list);
             resumedKey = unpaused.key;
+            BackgroundRunner.Active curAct = BackgroundRunner.active;
+            String activeId = curAct != null ? curAct.entry.id : "";
+            for (Entry cand : list) {
+                if (!cand.paused && !cand.id.equals(activeId)) {
+                    nextPrefetchId = cand.id;
+                    break;
+                }
+            }
         }
         BackgroundRunner.onEntryRemoved(resumedKey);
+        BackgroundRunner.onQueueReordered(app, nextPrefetchId);
         return true;
     }
 
@@ -616,7 +727,7 @@ final class DownloadQueue {
             }
         }
         for (String rid : removedIds)
-            deletePartialFile(app, rid);
+            BackgroundRunner.cancelPrefetchAndDeletePartial(app, rid);
         if (!removedIds.isEmpty()) {
             if (nowNoUnpaused)
                 BackgroundRunner.onQueueEmpty(app);
@@ -658,7 +769,7 @@ final class DownloadQueue {
             }
         }
         for (Entry e : removed)
-            deletePartialFile(app, e.id);
+            BackgroundRunner.cancelPrefetchAndDeletePartial(app, e.id);
         if (!removed.isEmpty() && nowNoUnpaused)
             BackgroundRunner.onQueueEmpty(app);
     }
@@ -698,7 +809,7 @@ final class DownloadQueue {
             }
         }
         for (Entry e : removed)
-            deletePartialFile(app, e.id);
+            BackgroundRunner.cancelPrefetchAndDeletePartial(app, e.id);
         if (!removed.isEmpty() && nowNoUnpaused)
             BackgroundRunner.onQueueEmpty(app);
     }

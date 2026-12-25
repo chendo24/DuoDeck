@@ -1,6 +1,6 @@
-# DuoShop 0.9.0.1 voor Android en de Retroid Pocket Duo
+# DuoShop 0.9.0.2 voor Android en de Retroid Pocket Duo
 
-[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v0.9.0.1/DuoShop.apk) · [Release en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.0.1) · [Duo Rij-weergave](screenshots/onder-rij.png) · [Duo spel boven](screenshots/duo-spel-boven.png) · [Duo Store Command Deck](screenshots/duo-spel-onder.png) · [Telefoon](screenshots/telefoon.png) · [Spelpagina telefoon](screenshots/telefoon-spel.png) · [Eén scherm](screenshots/enkel.png) · [OLED-donker](screenshots/enkel-donker.png) · [Duo donker](screenshots/duo-donker.png)
+[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v0.9.0.2/DuoShop.apk) · [Release en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.0.2) · [Duo Rij-weergave](screenshots/onder-rij.png) · [Duo spel boven](screenshots/duo-spel-boven.png) · [Duo Store Command Deck](screenshots/duo-spel-onder.png) · [Telefoon](screenshots/telefoon.png) · [Spelpagina telefoon](screenshots/telefoon-spel.png) · [Eén scherm](screenshots/enkel.png) · [OLED-donker](screenshots/enkel-donker.png) · [Duo donker](screenshots/duo-donker.png)
 
 ![DuoShop op twee Android-schermen](screenshots/duo.png)
 
@@ -8,7 +8,27 @@
 
 <sub>De schermafbeeldingen hierboven zijn getekend door de app zelf in een testomgeving, niet gefotografeerd op een toestel.</sub>
 
-## Wat is er nieuw in 0.9.0.1?
+## Wat is er nieuw in 0.9.0.2?
+
+- **Downloaden is een level geworden**: op de spelpagina rent Dop tijdens het downloaden over een lange weg die een potlood voor hem tekent. De finish is eerst niet te zien. Er zijn trappen, gaten, heuvels, schansen, hekjes en bruggen, in acht werelden: dorp, bureau, strand, winter, woestijn, ruimte, stad en kasteel. Elke download krijgt een eigen level. Ook bij een klein spel rent hij door, en als het bestand binnen is zet hij een sprint in naar de vlag.
+- **Updates & DLC**: bij spellen voor Switch, 3DS, Wii U, PS3, PS4, Vita, PSP en Xbox 360 staat er een knop **Updates & DLC** als de bron ze heeft. Haal ze los binnen of zet alles in één keer in de wachtrij. Ze komen standaard in een map naast je spellen, zodat je frontend ze niet als losse spellen toont. In je **Bibliotheek** zie je met `UPD` en `DLC` wat je hebt, en je ruimt ze daar ook op.
+- **Direct downloaden gaat altijd voor**: DuoShop kiest eerst een directe bron en pas daarna TorBox. Het onthoudt welke bronnen snel zijn en stapt over als er een vastloopt.
+- **Een haperende verbinding kost je niets meer**: valt het internet weg, dan wacht de wachtrij en gaat hij vanzelf verder. Wat al binnen is, blijft bewaard als de bron dat toelaat.
+- **De juiste uitgave**: DuoShop let beter op regio, versie en schijf, zodat je minder snel een hack, een demo of een ander deel krijgt.
+- **Dubbele ROM's opruimen**: heb je een spel twee keer, bijvoorbeeld als `.iso` en als `.chd`, dan wijst de **Bibliotheek** ze aan en raadt hij aan welke je houdt. Schijf 1 en schijf 2 horen bij elkaar en blijven staan.
+- **Alle favorieten in één keer**: zet elke favoriet die je nog niet hebt met één knop in de wachtrij.
+- **`L2`/`R2` vasthouden** bladert door de pagina's, net zoals `L1`/`R1` door de consoles.
+
+**Ook hersteld**
+
+- Komen er tijdens het bladeren nieuwe spellen bij, dan ga je naar de volgende pagina en niet meer ineens een heel stuk verder.
+- Lijsten in de instellingen schuiven rustig en springen niet meer terug.
+- Pauzeren, verdergaan, stoppen en **Probeer opnieuw** doen in **Downloads** precies wat er staat, ook bij updates en DLC.
+- Een tik terwijl de spelpagina net ververst, laat de app niet meer crashen.
+
+> **Direct bijwerken:** open **Instellingen › Updates › Controleren op updates** om direct naar `0.9.0.2` bij te werken met behoud van al je mappen, favorieten en TorBox-koppeling.
+
+## Wat was er nieuw in 0.9.0.1?
 
 - **Onbeperkte, 100% gratis en nauwkeurige metadata voor elk spel**: nieuwe 4-laags metadata-pijplijn zonder API-sleutel met lokale schijfcache (`meta_cache.json`). Naast **BlueRoms** haalt DuoShop nu rechtstreeks van **LaunchBox GamesDB** (75+ consoles: genre, ontwikkelaar, uitgever, releasedatum/jaar, communityscore, samenvatting, voor-/achterkant/disc/cartridge-hoezen en gameplay-screenshots met automatische hack-filter) én **Libretro Thumbnails** (`Named_Boxarts`, `Named_Snaps`, `Named_Titles`). Scores, jaartallen en afbeeldingen verschijnen overal op de plank, in de winkelpagina, in **Spelinfo** en in je **Bibliotheek**.
 - **Alle 8 ingebouwde ROM-bronnen live geverifieerd op Android 16**: **BlueRoms**, **ROMSFUN** (volledig natieve Android-REST-catalogus + embedded covers + regio-gewogen ticketflow naar `sto.romsfast.com` met automatische `.rar`-skip), **Edge Emulation** (45 klassieke systemen met directe Libretro-hoezen), **Internet Archive** (streaming JSON-parser met 48 MiB-limiet), **HexRom**, **ConsoleROMs**, **Retrostic** en **PS2 CHD** werken allemaal stabiel via het uniforme `RomSources`-register.
@@ -64,7 +84,7 @@ De hele app is opnieuw getekend als een schrift uit de DS-tijd, met alles van 0.
 
 ## Van spel naar ROM-map
 
-1. Installeer `dist/DuoShop.apk` (`versionCode 38`, dezelfde persoonlijke ondertekeningssleutel behoudt je mappen, koppelingen en favorieten).
+1. Installeer `dist/DuoShop.apk` (`versionCode 39`, dezelfde persoonlijke ondertekeningssleutel behoudt je mappen, koppelingen en favorieten).
 2. **BlueRoms**, **ROMSFUN**, **Edge Emulation**, **Internet Archive**, **HexRom**, **ConsoleROMs**, **Retrostic** en **PS2 CHD** staan direct klaar als ROM-bronnen; via **Instellingen › Bronnen** schakel je elke bron naar wens **Aan** of **Uit**, kies je je **Regio-voorkeur** en bepaal je of je bij het downloaden zelf een bron wilt kiezen.
 3. Kies je voorkeur onder **Instellingen › Downloadmethode** (standaard **Automatisch** — **Direct Turbo HTTPS** werkt meteen zonder account!, optioneel **Alleen via Wi-Fi**) of koppel optioneel **TorBox** in één scherm onder **Instellingen › TorBox**.
 4. Kies eenmalig je `ROMs`-hoofdmap. Is de map nog leeg, dan maakt DuoShop met één tik alle benodigde consolemappen automatisch aan en herkent direct welke ROM's je al hebt (beheer je spellen daarna in **Bibliotheek** met opslagoverzicht, multi-disc `.m3u` en veilig verwijderen).

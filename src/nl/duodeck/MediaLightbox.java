@@ -200,6 +200,9 @@ final class MediaLightbox {
             // the shelf lay still under the pictures
             if (Main.live == m && m.primary != null)
                 m.primary.invalidate();
+            // the game page held back new rows while the pictures stood open
+            if (Main.live == m && m.store != null)
+                m.store.refresh();
         });
 
         if (android.os.Build.VERSION.SDK_INT >= 33) {

@@ -35,6 +35,11 @@ final class Playlists {
         return idx >= 0 ? idx : 99;
     }
 
+    /** True for a bracketed tag that is nothing but a disc or side number, as discOrder reads it. */
+    static boolean isDiscTag(String tag) {
+        return DISC_TAG.matcher(tag).matches() && discOrder(tag) > 0;
+    }
+
     /** Normalized grouping key shared with OwnedRoms so loose discs always collapse under their .m3u cleanly. */
     static String m3uKey(String fileName) {
         if (fileName == null || fileName.isEmpty())

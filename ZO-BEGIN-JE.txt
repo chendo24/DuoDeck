@@ -1,6 +1,6 @@
-DuoShop 0.9.0.1   •   Android en Retroid Pocket Duo
+DuoShop 0.9.0.2   •   Android en Retroid Pocket Duo
 
-Installeer dist/DuoShop.apk over je bestaande versie (versionCode 38 met
+Installeer dist/DuoShop.apk over je bestaande versie (versionCode 39 met
 dezelfde persoonlijke ondertekeningssleutel behoudt al je mappen,
 koppelingen en favorieten). Via Instellingen > Updates > Controleren op
 updates werk je ook direct vanuit de app bij naar de nieuwste versie.
@@ -11,17 +11,15 @@ met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
 de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
 Of kopieer dist/DuoShop.apk via USB naar Downloads en open hem.
 
-Nieuw in 0.9.0.1
-- Onbeperkte, 100% gratis metadata (LaunchBox GamesDB + Libretro
-  Thumbnails + BlueRoms + lokale schijfcache): scores, genres, makers,
-  uitgevers, jaartallen, samenvattingen, hoezen en gameplay-screenshots
-  voor 75+ consoles — zonder API-sleutel.
-- Alle 8 ROM-bronnen (BlueRoms, ROMSFUN, Edge Emulation, Internet
-  Archive, HexRom, ConsoleROMs, Retrostic en PS2 CHD) live geverifieerd
-  op Android 16, inclusief natieve ROMSFUN-ticketdownloads.
-- UI- en stabiliteitspolish op Telefoon, Eén scherm en Duo: heldere
-  Terug-knop in MediaLightbox, D-pad naar bovenste status/map-chips,
-  veilige Wachtrij legen met bevestiging en 1.728/1.728 geslaagde tests.
+Nieuw in 0.9.0.2
+- Downloaden is een level: Dop rent over een lange weg naar de vlag, en
+  elke download heeft een eigen level in een van acht werelden.
+- Updates & DLC voor Switch, 3DS, Wii U, PS3, PS4, Vita, PSP en Xbox 360,
+  in een eigen map en met labels in je Bibliotheek.
+- Direct downloaden gaat altijd voor TorBox. Valt het internet weg, dan
+  wacht de wachtrij en gaat hij vanzelf verder.
+- Dubbele ROM's opruimen, alle ontbrekende favorieten in een keer
+  downloaden en L2/R2 vasthouden om door te bladeren.
 
 Aan de slag
 1. Kies je ROMs-map: DuoShop maakt ontbrekende consolemappen automatisch

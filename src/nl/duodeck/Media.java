@@ -128,7 +128,7 @@ final class Media {
             for (String c : d.covers)
                 if (Fotos.VOOR.equals(d.soort.getOrDefault(c, Fotos.VOOR)))
                     return c;
-            return d.covers.get(0);
+            // a back or a cartridge never stands in for the front: then the drawn box
         }
         return "";
     }

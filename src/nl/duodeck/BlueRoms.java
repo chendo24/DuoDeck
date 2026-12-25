@@ -110,6 +110,8 @@ final class BlueRoms {
         String thema = "";
         /** Plain-text game overview from BlueRoms or LaunchBox GamesDB (optional). */
         String overview = "";
+        /** Read back from meta_cache.json: not to be stamped as new again. */
+        boolean bewaard;
         Details(String genre, String developer, String publisher, String score, String date, String download) {
             this(genre, developer, publisher, score, date, download,
                     "", "", "", "", "", 0,
@@ -427,7 +429,8 @@ final class BlueRoms {
         String region = "", torrentName = "", languages = "", revision = "", emulator = "";
         long bytes = 0;
         List<String> files = new ArrayList<>();
-        String filesPanel = panelAfter(cleaned, "Game Files Information", 16000);
+        // room for every file of a package: the downloads of updates and DLC come from this list
+        String filesPanel = panelAfter(cleaned, "Game Files Information", 128000);
         if (!filesPanel.isEmpty()) {
             Matcher fm = FILES_FIELD.matcher(filesPanel);
             while (fm.find()) {
@@ -451,7 +454,7 @@ final class BlueRoms {
                     revision = clean(rev.group(1), 24);
             }
             Matcher fi = FILE_ITEM.matcher(filesPanel);
-            while (fi.find() && files.size() < 16) {
+            while (fi.find() && files.size() < 256) {
                 String f = clean(unescape(fi.group(1)).replaceAll("\\s+", " ").trim(), 180);
                 if (!f.isEmpty() && !f.contains("..") && !f.contains("://")
                         && !f.toLowerCase(Locale.ROOT).contains("magnet:"))

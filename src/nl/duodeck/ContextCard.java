@@ -202,11 +202,11 @@ final class ContextCard extends Delen.Vak {
             hint = action.startsWith("BlueRoms") ? BlueRoms.PLATFORMS.size() + " consoles · Covers, screenshots & hoge snelheid"
                     : action.startsWith("ROMSFUN") ? "Breed aanbod voor nieuwere en retroconsoles · directe ZIP"
                     : action.startsWith("HexRom") ? "3DS, Wii, GameCube, PS2, PSP, GBA, N64 en meer · directe ZIP"
-                    : action.startsWith("Edge Emulation") ? "No-Intro-bibliotheek voor Nintendo, Sega en handhelds · directe 7Z"
+                    : action.startsWith("Edge Emulation") ? "No-Intro-bibliotheek voor Nintendo, Sega en handhelds · directe ZIP"
                     : action.startsWith("ConsoleROMs") ? "37 retro consoles · directe ZIP-archieven"
                     : action.startsWith("Retrostic") ? Retrostic.PLATFORMS.size() + " retro consoles · directe ZIP-archieven"
                     : action.startsWith("PS2 CHD") ? "PlayStation 2 in compact CHD-formaat · direct speelbaar"
-                    : action.startsWith("Internet Archive") ? "No-Intro-collecties voor 20 retroconsoles · directe ZIP"
+                    : action.startsWith("Internet Archive") ? "No-Intro-collecties voor 20 retroconsoles · directe ZIP of 7Z"
                     : action.startsWith("Bron kiezen")
                             ? "Standaard kiest DuoShop automatisch. Zet aan om zelf te kiezen bij Download."
                     : action.startsWith("Regio-voorkeur")
@@ -235,7 +235,30 @@ final class ContextCard extends Delen.Vak {
                 hint = "Een eigen map krijgt voorrang op de hoofdmap.";
             if (action.startsWith("Eigen map los"))
                 hint = "Opgeslagen spellen blijven op hun plek.";
-        } else if (title.startsWith("Updates")) {
+        } else if (title.equals("Updates & DLC")) {
+            glyph = "download";
+            hint = action.startsWith("Alles in wachtrij")
+                    ? "Zet alles wat nog ontbreekt in één keer in de wachtrij."
+                    : action.startsWith("Update- & DLC-map")
+                            ? "Kies of wijzig de opslagmap voor updates en DLC van deze console."
+                    : action.contains("Opgeslagen") ? "Staat al in je map."
+                    : action.contains("In wachtrij") || action.contains("Bezig met") ? "Bekijk deze download."
+                    : "Download deze update of DLC naar je ingestelde map.";
+        } else if (title.startsWith("Updates & DLC · ")) {
+            glyph = "trash";
+            hint = action.startsWith("Alle updates & DLC")
+                    ? "Verwijdert alle losse updates en DLC van dit spel · basisspel blijft intact."
+                    : "Verwijdert alleen dit losse update-/DLC-bestand · basisspel blijft staan.";
+        } else if (title.startsWith("Update- & DLC-map")) {
+            glyph = "folder";
+            hint = action.startsWith("Aparte map naast")
+                    ? "Onzichtbaar voor Cocoon, ES-DE en Daijisho · ideaal voor Eden & Sudachi."
+                    : action.startsWith("Binnen ")
+                            ? "Met noload.txt en .nomedia voor ES-DE en Cocoon met Submappen uit."
+                            : action.startsWith("Zelf een map")
+                                    ? "Kies een eigen map op je toestel of SD-kaart."
+                                    : "Laat DuoShop bestaande Update- en DLC-mappen weer zelf herkennen.";
+        } else if (title.equals("Updates")) {
             hint = n == 0    ? "Controleert SHA-256, versie en handtekening · geen token nodig."
                     : n == 1 ? "Open de nieuwste release direct in je browser."
                     : n == 2 ? "Alleen nodig als je de anonieme GitHub-limiet raakt."
@@ -388,7 +411,7 @@ final class ContextCard extends Delen.Vak {
                 return k.startsWith("BlueRoms") ? "Met covers, schermafbeeldingen en hoge snelheid."
                         : k.startsWith("ROMSFUN") ? "Grote verzameling voor handhelds en consoles, zonder account."
                         : k.startsWith("HexRom") ? "Nieuwere consoles en handhelds, zonder account."
-                        : k.startsWith("Edge Emulation") ? "No-Intro-verzameling met snelle directe 7Z-downloads."
+                        : k.startsWith("Edge Emulation") ? "No-Intro-verzameling met snelle directe ZIP-downloads."
                         : k.startsWith("ConsoleROMs") || k.startsWith("Retrostic") ? "Vooral oudere consoles, zonder account."
                         : k.startsWith("PS2 CHD") ? "Kleinere bestanden die je emulator meteen kan openen."
                         : k.startsWith("Internet Archive") ? "Twintig No-Intro-sets rechtstreeks uit het archief."

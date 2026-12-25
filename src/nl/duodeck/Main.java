@@ -94,7 +94,32 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     Store store;
     Set<String> local = new HashSet<>();
     volatile Map<String, OwnedRoms.Entry> owned = Collections.emptyMap();
+    volatile Addons.ScanResult ownedAddons = Addons.ScanResult.EMPTY;
     volatile long freeStorageBytes = -1L;
+    List<Addons.LocalFile> addonsFor(Game g) {
+        if (g == null)
+            return Collections.emptyList();
+        OwnedRoms.Entry oe = ownedFile(g);
+        String fileHint = (oe != null && !oe.name.isEmpty()) ? oe.name : g.file;
+        List<Addons.LocalFile> matched = ownedAddons.forGame(g.system, g.title, fileHint);
+        if (oe != null && g.file != null && !g.file.isEmpty() && !g.file.equals(fileHint)) {
+            List<Addons.LocalFile> extra = ownedAddons.forGame(g.system, g.title, g.file);
+            if (!extra.isEmpty()) {
+                if (matched.isEmpty())
+                    return extra;
+                Set<String> seen = new HashSet<>();
+                List<Addons.LocalFile> merged = new ArrayList<>(matched.size() + extra.size());
+                for (Addons.LocalFile lf : matched)
+                    if (seen.add(lf.docId.isEmpty() ? lf.name : lf.docId))
+                        merged.add(lf);
+                for (Addons.LocalFile lf : extra)
+                    if (seen.add(lf.docId.isEmpty() ? lf.name : lf.docId))
+                        merged.add(lf);
+                return merged;
+            }
+        }
+        return matched;
+    }
     boolean isOwned(Game g) {
         return g != null && (local.contains(g.key()) || ownedFile(g) != null);
     }
@@ -219,12 +244,17 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             SharedPreferences sp = Transfer.prefs(app);
             Set<String> saved = Transfer.local(app);
             Map<String, OwnedRoms.Entry> scanned = OwnedRoms.scan(app, sp);
+            Addons.ScanResult scannedAddons = Addons.scanAll(app, sp);
             long freeBytes = queryFreeStorage(app, sp);
             ui.post(() -> {
                 if (live == this) {
                     local = saved;
                     owned = scanned;
+                    ownedAddons = scannedAddons;
                     freeStorageBytes = freeBytes;
+                    // refresh() looks itself whether a page of the game is in sight
+                    if (store != null)
+                        store.refresh();
                     if (hideOwned)
                         render();
                     else
@@ -240,7 +270,17 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void notificationOption(Runnable begin) {
         if (Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("asked", false)
                 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != 0) {
-            afterNotifications = begin;
+            // the page that asked is gone when the answer comes; what follows keeps the same way back
+            Nav.Page back = nav.parent();
+            afterNotifications = () -> {
+                Nav.Page oud = nav.through;
+                nav.through = back;
+                try {
+                    begin.run();
+                } finally {
+                    nav.through = oud;
+                }
+            };
             prefs.edit().putBoolean("asked", true).apply();
             requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, 45);
         } else
@@ -1211,7 +1251,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 : (store != null && (GameInfo.TITLE.equals(sheets.title) || "Map & opties".equals(sheets.title)
                         || "ROM-map & opties".equals(sheets.title)
                         || "Bestand, map & opties".equals(sheets.title) || "Versies".equals(sheets.title)
-                        || "Kies downloadmethode".equals(sheets.title))
+                        || "Kies downloadmethode".equals(sheets.title) || "Updates & DLC".equals(sheets.title))
                         ? store.base.key() : "");
         // photos that still stand open would hide another page and keep its keys
         if (MediaLightbox.active != null && !Objects.equals(sheets.title, currentTitle))
@@ -1236,6 +1276,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         d.setOnDismissListener(x -> {
             if (modeDialog == d)
                 modeDialog = null;
+            if (store != null && store.dialog == d)
+                store.cancelMirrorPrefetch();
             if (current == d) {
                 current = null;
                 currentGame = null;
@@ -2316,9 +2358,150 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             out.add(e.getKey() + "   ·   " + e.getValue());
         return out;
     }
+    Game bestOfferForBatch(Group grp) {
+        if (grp == null || grp.choices.isEmpty())
+            return null;
+        List<Game> usable = new ArrayList<>();
+        for (Game g : grp.choices)
+            if (g.available() && !g.unsupported())
+                usable.add(g);
+        if (usable.isEmpty())
+            return null;
+        int pref = RegionPref.current(prefs);
+        boolean directFirst = directOnly || !DownloadMethod.TORBOX.equals(DownloadMethod.current(prefs));
+        usable.sort(Store.opUitgave(grp.first().title, directFirst
+                ? Comparator.comparingInt(Store::directSpeedTier)
+                        .thenComparingInt(g -> RegionPref.rank(g, pref))
+                : Comparator.comparingInt((Game g) -> RegionPref.rank(g, pref))
+                        .thenComparingInt(Store::directSpeedTier)));
+        return usable.get(0);
+    }
+    List<Group> downloadableUnownedFavorites() {
+        if (stars.isEmpty() || rows.isEmpty())
+            return Collections.emptyList();
+        List<Group> out = new ArrayList<>();
+        Set<String> seenKeys = new HashSet<>();
+        for (Group grp : rows) {
+            Game first = grp.first();
+            String k = first.key();
+            if (k.isEmpty() || !seenKeys.add(k) || !stars.contains(k))
+                continue;
+            if (isOwned(first) || !platformVisible(first.system) || !Systems.hasFolder(first.system))
+                continue;
+            if (BackgroundRunner.isActiveKey(k) || queueIndex(k) >= 0 || (job != null && k.equals(job.key)))
+                continue;
+            if (bestOfferForBatch(grp) != null)
+                out.add(grp);
+        }
+        return out;
+    }
+    void confirmBatchFavorites(List<Group> todo) {
+        if (todo == null || todo.isEmpty()) {
+            toast("Alle zichtbare favorieten zijn al gedownload of in de wachtrij.");
+            return;
+        }
+        boolean hasRoot = prefs.contains("map." + Systems.ROOT);
+        if (!hasRoot) {
+            for (Group grp : todo) {
+                if (!prefs.contains("map." + grp.first().system)) {
+                    folderGuide(() -> confirmBatchFavorites(todo));
+                    return;
+                }
+            }
+        }
+        String method = DownloadMethod.current(prefs);
+        List<Group> ready = new ArrayList<>();
+        int skippedAuth = 0;
+        long estBytes = 0L;
+        for (Group grp : todo) {
+            Game first = grp.first();
+            String k = first.key();
+            if (isOwned(first) || !platformVisible(first.system) || !Systems.hasFolder(first.system)
+                    || !(prefs.contains("map." + Systems.ROOT) || prefs.contains("map." + first.system))
+                    || BackgroundRunner.isActiveKey(k) || queueIndex(k) >= 0 || (job != null && k.equals(job.key)))
+                continue;
+            Game best = bestOfferForBatch(grp);
+            if (best == null)
+                continue;
+            if (DownloadMethod.needsAccount(method, best, vault)) {
+                skippedAuth++;
+                continue;
+            }
+            ready.add(grp);
+            if (best.bytes > 0L)
+                estBytes += best.bytes;
+        }
+        if (ready.isEmpty()) {
+            if (skippedAuth > 0)
+                account(() -> confirmBatchFavorites(todo));
+            else
+                toast("Geen downloadbare favorieten beschikbaar.");
+            return;
+        }
+        StringBuilder body = new StringBuilder();
+        int preview = Math.min(5, ready.size());
+        for (int i = 0; i < preview; i++) {
+            Game g = ready.get(i).first();
+            body.append("• ").append(Scene.displayTitle(g))
+                    .append(" (").append(Scene.shortCode(g.system)).append(")\n");
+        }
+        if (ready.size() > preview)
+            body.append("… en nog ").append(ready.size() - preview).append(" meer\n");
+        if (estBytes > 0L)
+            body.append("\nGeschatte grootte: ~").append(maat(estBytes));
+        if (skippedAuth > 0)
+            body.append("\n").append(skippedAuth).append(" overgeslagen (TorBox vereist)");
+        body.append(DownloadMethod.TORBOX.equals(method)
+                ? "\n\nDownloads worden via TorBox in de wachtrij gezet en lopen automatisch door op de achtergrond."
+                : "\n\nDirect Turbo HTTPS wordt altijd eerst gebruikt. Alles loopt automatisch door op de achtergrond.");
+        String title = ready.size() == 1
+                ? "1 ontbrekende favoriet downloaden?"
+                : ready.size() + " ontbrekende favorieten downloaden?";
+        confirm(title, body.toString().trim(), "Alles in wachtrij", () -> {
+            notificationOption(() -> {
+                if (Main.live != this)
+                    return;
+                int added = 0;
+                for (Group grp : ready) {
+                    Game first = grp.first();
+                    String k = first.key();
+                    if (isOwned(first) || !platformVisible(first.system) || !Systems.hasFolder(first.system)
+                            || !(prefs.contains("map." + Systems.ROOT) || prefs.contains("map." + first.system))
+                            || BackgroundRunner.isActiveKey(k) || queueIndex(k) >= 0
+                            || (job != null && k.equals(job.key)))
+                        continue;
+                    Game best = bestOfferForBatch(grp);
+                    if (best == null || DownloadMethod.needsAccount(method, best, vault))
+                        continue;
+                    boolean approx = best.blue != null || best.hexrom != null
+                            || best.consoleroms != null || best.retrostic != null
+                            || best.ps2chd != null || best.offer != null;
+                    enqueueDownload(best, first.title, first.system, first.key(), method, approx, "");
+                    added++;
+                }
+                if (added > 0) {
+                    playSfx(SoundEngine.FAV_ON);
+                    toast(added == 1 ? "1 favoriet in wachtrij gezet ✓"
+                            : added + " favorieten in wachtrij gezet ✓");
+                    downloads();
+                } else {
+                    toast("Geen nieuwe favorieten toegevoegd.");
+                }
+            });
+        });
+    }
     void sortFilterMenu() {
         List<String> opts = new ArrayList<>();
         List<Runnable> acts = new ArrayList<>();
+        if ("★".equals(filter)) {
+            List<Group> missingFavs = downloadableUnownedFavorites();
+            if (!missingFavs.isEmpty()) {
+                opts.add("Ontbrekende favorieten downloaden   ·   " + missingFavs.size()
+                        + "\nZet alle " + missingFavs.size()
+                        + " nog niet gedownloade favorieten direct in de wachtrij");
+                acts.add(() -> confirmBatchFavorites(missingFavs));
+            }
+        }
         opts.add("Verras me!\nOpen een willekeurig top-beoordeeld spel dat je nog niet hebt");
         acts.add(this::surpriseMe);
         for (int i = 0; i < SORT_NAMES.length; i++) {
@@ -2500,6 +2683,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         bluePage = 1;
         blueHasMore = false;
         blueLoadingMore = false;
+        bladWens = 0;
         if (all)
             libraryPage = 0;
         Map<String, List<Game>> old = new HashMap<>(feeds);
@@ -2571,7 +2755,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         });
                     }
                 } else if (RomSources.is(s)) {
-                    if ((!blueSystem.isEmpty() && !RomSources.supported(s.type, blueSystem))
+                    if (nietOpStart(s.type, q, extraTargets.size())) {
+                        // nothing to ask and so nothing to warn about; a list saved offline still shows
+                        Offline copy = copies.get(s.id);
+                        feeds.put(s.id, copy != null ? copy.games : Collections.emptyList());
+                    } else if ((!blueSystem.isEmpty() && !RomSources.supported(s.type, blueSystem))
                             || (Ps2Chd.is(s) && !visiblePlatforms().contains("PS2")))
                         feeds.put(s.id, Collections.emptyList());
                     else if (!all && scopeState.equals(prevExtraKey) && old.containsKey(s.id)
@@ -2594,6 +2782,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     feed(key, gen, () -> Catalog.library(accountBox().library(web, 0), web));
             }
         render();
+    }
+    /** These give nothing for the page with all consoles when nothing is searched for. */
+    static boolean nietOpStart(String type, String query, int platforms) {
+        return query.isEmpty() && platforms > 1
+                && (RomSources.IA.equals(type) || RomSources.EDGE.equals(type));
     }
     List<Game> starFallbacks() {
         List<Game> saved = new ArrayList<>();
@@ -2703,42 +2896,45 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             rows = rank(rows, query);
         else if (sortMode == 1) {
             rows = new ArrayList<>(rows);
-            rows.sort((a, b) -> {
-                int cmp = Double.compare(ratingOf(b), ratingOf(a));
-                return cmp != 0 ? cmp : a.first().title.compareToIgnoreCase(b.first().title);
-            });
+            opWaarde(rows, Main::ratingOf, true, OP_TITEL);
         } else if (sortMode == 2) {
             rows = new ArrayList<>(rows);
             rows.sort(Comparator.comparing(g -> g.first().title, String.CASE_INSENSITIVE_ORDER));
         } else if (sortMode == 3) {
             rows = new ArrayList<>(rows);
-            rows.sort((a, b) -> {
-                int cmp = Long.compare(bytesOf(a, false), bytesOf(b, false));
-                return cmp != 0 ? cmp : a.first().title.compareToIgnoreCase(b.first().title);
-            });
+            opWaarde(rows, g -> bytesOf(g, false), false, OP_TITEL);
         } else if (sortMode == 4) {
             rows = new ArrayList<>(rows);
-            rows.sort((a, b) -> {
-                int cmp = Long.compare(bytesOf(b, true), bytesOf(a, true));
-                return cmp != 0 ? cmp : a.first().title.compareToIgnoreCase(b.first().title);
-            });
+            opWaarde(rows, g -> bytesOf(g, true), true, OP_TITEL);
         }
         index = 0;
+        boolean gevonden = false;
         for (int i = 0; !followFirst && i < rows.size(); i++)
             if (rows.get(i).first().isKey(previous)) {
                 index = i;
+                gevonden = true;
                 break;
             }
+        // his game left the list (star off, now in the ROM folder): the shelf stays where it stood
+        if (!gevonden && !followFirst && restore.isEmpty() && !previous.isEmpty())
+            index = Math.max(0, Math.min(stond, rows.size() - 1));
         // games that come in later push his game along; the page he looks at stays in front of him all the same
         if (vultAan && !followFirst && restore.isEmpty() && index / bladStap() != stond / bladStap()
                 && (current == null || !current.isShowing()))
             index = Math.max(0, Math.min(stond, rows.size() - 1));
-        if (pending == 0 && followsReady() && !(browser.here() && browser.loading && browser.items.isEmpty())) {
+        boolean paged = false;
+        if (pending == 0 && !blueLoadingMore && followsReady()
+                && !(browser.here() && browser.loading && browser.items.isEmpty())) {
             restore = "";
             if (!shiftPending && bladWens > 0) {
-                int stap = bladStap(), blad = Math.min(bladWens, (rows.size() - 1) / stap);
-                if (blad > index / stap)
-                    index = blad * stap;
+                if (!rows.isEmpty() && (current == null || !current.isShowing())) {
+                    int stap = bladStap(), blad = Math.min(bladWens, (rows.size() - 1) / stap);
+                    if (blad > index / stap) {
+                        index = blad * stap;
+                        paged = true;
+                        playSfx(SoundEngine.TAB);
+                    }
+                }
                 bladWens = 0;
             }
         }
@@ -2748,8 +2944,25 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         primary.refresh();
         if (dual())
             second.refresh();
+        if (paged) {
+            primary.selection(true);
+            if (dual())
+                second.selection(true);
+        }
         if (pending == 0 && platforms.geteld != null)
             platforms.geteld.run();
+    }
+    private static final Comparator<Group> OP_TITEL = (a, b) -> a.first().title.compareToIgnoreCase(b.first().title);
+    /** Each value is asked once: scores and sizes come in from other threads while the sort runs. */
+    static <T> void opWaarde(List<T> lijst, java.util.function.ToDoubleFunction<T> waarde, boolean hoogEerst,
+            Comparator<T> daarna) {
+        Map<T, Double> eens = new IdentityHashMap<>();
+        for (T t : lijst)
+            eens.put(t, waarde.applyAsDouble(t));
+        lijst.sort((a, b) -> {
+            int cmp = hoogEerst ? Double.compare(eens.get(b), eens.get(a)) : Double.compare(eens.get(a), eens.get(b));
+            return cmp != 0 ? cmp : daarna.compare(a, b);
+        });
     }
     static void prioritize(List<Group> groups, boolean onlyFiles) {
         if (onlyFiles) {
@@ -3034,17 +3247,29 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     int bladWens;
     void pageBy(int delta) {
         int stap = bladStap(), hier = index / stap;
-        boolean vult = shiftPending || pending > 0, kan = delta < 0 ? hier > 0 : (hier + 1) * stap < rows.size();
-        int wens = vult ? Math.max(0, Math.max(bladWens, hier) + delta) : 0;
+        boolean vult = shiftPending || pending > 0;
+        boolean kan = delta < 0 ? hier > 0 : (hier + 1) * stap < rows.size();
         if (vult && !kan) {
             focus = -1;
             topFocus = -1;
-            bladWens = wens;
+            bladWens = Math.max(0, Math.max(bladWens, hier) + delta);
             redrawShelves();
             return;
         }
+        if (!kan && delta > 0 && blueLoadingMore) {
+            focus = -1;
+            topFocus = -1;
+            bladWens = hier + 1;
+            redrawShelves();
+            return;
+        }
+        if (delta < 0)
+            bladWens = 0;
+        else if (vult)
+            bladWens = Math.max(0, Math.max(bladWens, hier) + delta);
+        else
+            bladWens = 0;
         blader(delta);
-        bladWens = wens;
     }
     /** Games between one page and the next. */
     private int bladStap() {
@@ -3058,6 +3283,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (s.listScroll()) {
             int step = Math.max(4, s.lines);
             int target = Math.max(0, Math.min(rows.size() - 1, index + delta * step));
+            if (delta > 0 && target == index && canLoadMoreBlue()) {
+                bladWens = index / step + 1;
+                loadMoreBlue();
+                return;
+            }
             if (delta > 0 && target >= rows.size() - 4 && canLoadMoreBlue())
                 loadMoreBlue();
             if (target != index)
@@ -3069,9 +3299,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (next >= 0 && next * per < rows.size()) {
             playSfx(SoundEngine.TAB);
             pick(Math.min(next * per + index % per, rows.size() - 1), true);
-        } else if (delta > 0 && canLoadMoreBlue())
+        } else if (delta > 0 && canLoadMoreBlue()) {
+            bladWens = index / per + 1;
             loadMoreBlue();
-        else
+        } else
             pick(index, false);
     }
     void filterMenu() {
@@ -3554,10 +3785,16 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                 playSfx(SoundEngine.TAB);
                                 pick(Math.min(nextPageStart + row * cols, rows.size() - 1), true);
                             } else if (canLoadMoreBlue()) {
+                                bladWens = pg + 1;
                                 loadMoreBlue();
+                            } else if (blueLoadingMore) {
+                                bladWens = pg + 1;
                             }
                         } else if (index == rows.size() - 1 && canLoadMoreBlue()) {
+                            bladWens = pg + 1;
                             loadMoreBlue();
+                        } else if (index == rows.size() - 1 && blueLoadingMore) {
+                            bladWens = pg + 1;
                         }
                     } else {
                         if (col > 0) {
@@ -3665,11 +3902,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     return;
                 blueLoadingMore = false;
                 if (failure != null) {
+                    bladWens = 0;
                     status();
                     toast(message(failure));
                     return;
                 }
                 if (!loadedKey.equals(blueLoaded) || !sources.contains(blue) || !enabled(blue)) {
+                    bladWens = 0;
                     status();
                     return;
                 }
@@ -3687,10 +3926,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         added++;
                     }
                 int before = rows.size();
-                restore = game() == null ? "" : game().key();
+                // Keep current page anchored via vulAan() instead of following a re-sorted tail game to the last page;
+                // if user requested the next page (bladWens > 0), render() advances cleanly by exactly +1 page!
+                restore = "";
                 followFirst = false;
                 feeds.put(blue.id, curList);
-                render();
+                vulAan();
                 if (added > 0)
                     toast("Pagina " + next + " geladen  ·  " + Math.max(0, rows.size() - before) + " nieuwe titels");
                 else
@@ -4362,13 +4603,46 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 }
                 Files.directory(uri);
                 int rw = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+                if (folderSystem.startsWith("addon:")) {
+                    String addonSys = folderSystem.substring(6);
+                    String oldUpd = prefs.getString("addonMap." + addonSys + "." + Addons.UPDATE, null);
+                    String oldDlc = prefs.getString("addonMap." + addonSys + "." + Addons.DLC, null);
+                    Addons.validateCustomFolder(prefs, addonSys, uri);
+                    getContentResolver().takePersistableUriPermission(uri, rw);
+                    prefs.edit().remove("picker").apply();
+                    Addons.saveCustomFolder(this, prefs, addonSys, uri);
+                    // a download may still write into the old folder
+                    boolean loopt = BackgroundRunner.isRunning() || Transfer.current != null;
+                    for (String oldUri : new String[]{oldUpd, oldDlc}) {
+                        if (!loopt && oldUri != null && !oldUri.isEmpty() && !prefs.getAll().containsValue(oldUri))
+                            try {
+                                getContentResolver().releasePersistableUriPermission(Uri.parse(oldUri), rw);
+                            } catch (Exception ignored) {
+                            }
+                    }
+                    toast("Update- & DLC-map voor " + Systems.label(addonSys) + " ingesteld ✓");
+                    refreshLocal();
+                    if (cont != null) {
+                        Nav.Page prevThrough = nav.through;
+                        nav.through = back;
+                        try {
+                            cont.run();
+                        } finally {
+                            nav.through = prevThrough;
+                        }
+                    } else if (back != null) {
+                        nav.restore(back);
+                    }
+                    return;
+                }
                 getContentResolver().takePersistableUriPermission(uri, rw);
                 String old = prefs.getString("map." + folderSystem, null);
                 boolean isRoot = Systems.ROOT.equals(folderSystem);
                 if (isRoot)
                     Systems.clearChildren(prefs);
                 prefs.edit().putString("map." + folderSystem, uri.toString()).remove("picker").apply();
-                if (old != null && !prefs.getAll().containsValue(old))
+                if (old != null && !prefs.getAll().containsValue(old)
+                        && !BackgroundRunner.isRunning() && Transfer.current == null)
                     try {
                         getContentResolver().releasePersistableUriPermission(Uri.parse(old), rw);
                     } catch (Exception ignored) {
@@ -4575,6 +4849,63 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         int pos = BackgroundRunner.enqueue(this, entry, net);
         status();
         return pos;
+    }
+    int enqueueAddon(Game base, Addons.Offer addon, String method) {
+        DownloadQueue.Entry entry = DownloadQueue.Entry.forAddon(base, addon, method);
+        int pos = BackgroundRunner.enqueue(this, entry, net);
+        status();
+        return pos;
+    }
+    /** One-time Ruitjespapier prompt to set up frontend-safe Updates & DLC folders for a console. */
+    void addonFolderSetup(String system, Runnable onReady) {
+        addonFolderSetup(system, onReady, false);
+    }
+    void addonFolderSetup(String system, Runnable onReady, boolean forDownload) {
+        if (!Addons.supported(system)) {
+            toast("Updates & DLC worden voor dit systeem niet ondersteund.");
+            return;
+        }
+        String sysDir = Systems.subfolder(prefs, system);
+        String sysLabel = Systems.label(system);
+        List<String> opts = new ArrayList<>();
+        List<Runnable> acts = new ArrayList<>();
+        if (Addons.hasRootFolder(prefs)) {
+            opts.add("Aparte map naast " + sysDir + "   ·   Aanbevolen\n"
+                    + "Maakt _addons/" + sysDir + "/Updates & DLC (onzichtbaar in Cocoon & ES-DE, ideaal voor Eden)");
+            acts.add(() -> createAddonFolders(system, Addons.LAYOUT_BESIDE, onReady));
+        }
+        opts.add("Binnen " + sysDir + " aanmaken\n"
+                + "Maakt " + sysDir + "/Updates & DLC met noload.txt (ES-DE & Cocoon met Submappen uit)");
+        acts.add(() -> createAddonFolders(system, Addons.LAYOUT_INSIDE, onReady));
+        opts.add("Zelf een map kiezen\nKies een bestaande map op je toestel of SD-kaart");
+        acts.add(() -> {
+            afterFolder = onReady;
+            folder("addon:" + system);
+        });
+        if (!forDownload && !Addons.savedLayout(prefs, system).isEmpty()) {
+            opts.add("Instelling wissen\nLaat DuoShop mappen weer automatisch detecteren");
+            acts.add(() -> {
+                Addons.clearFolderChoice(prefs, system);
+                toast("Update- & DLC-map gewist");
+                refreshLocal();
+                if (onReady != null)
+                    onReady.run();
+            });
+        }
+        page("Update- & DLC-map   ·   " + sysLabel, opts, Collections.emptySet(),
+                i -> acts.get(i).run(), () -> addonFolderSetup(system, onReady, forDownload));
+    }
+    private void createAddonFolders(String system, String layout, Runnable onReady) {
+        Context app = getApplicationContext();
+        doWork("Update- & DLC-map maken…", Systems.label(system), () ->
+                Addons.createFolders(app, prefs, system, layout),
+                info -> {
+                    playSfx(SoundEngine.FAV_ON);
+                    toast("Update- & DLC-map aangemaakt ✓");
+                    refreshLocal();
+                    if (onReady != null)
+                        onReady.run();
+                });
     }
     void removeQueued(String key) {
         if (DownloadQueue.remove(this, key))

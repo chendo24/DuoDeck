@@ -112,10 +112,22 @@ final class Archives {
                     BAD);
         return parts[parts.length - 1];
     }
+    /** A bundle unpacked into an update/DLC folder leaves out the base game, when its Title ID shows it. */
+    static <T> void dropBaseGames(List<T> games, java.util.function.Function<T, String> path, String system) {
+        java.util.function.Predicate<T> base = g -> {
+            String p = path.apply(g).replace('\\', '/');
+            return Addons.hasBaseTid(system, p.substring(p.lastIndexOf('/') + 1));
+        };
+        if (!games.stream().allMatch(base))
+            games.removeIf(base);
+    }
     static List<ZipEntry> inspect(ZipFile zip, int count, boolean keep) throws Exception {
-        return inspect(zip, count, TOTAL, keep);
+        return inspect(zip, count, TOTAL, keep, false);
     }
     static List<ZipEntry> inspect(ZipFile zip, int count, long archiveBytes, boolean keep) throws Exception {
+        return inspect(zip, count, archiveBytes, keep, false);
+    }
+    static List<ZipEntry> inspect(ZipFile zip, int count, long archiveBytes, boolean keep, boolean extractAll) throws Exception {
         require(zip.size() == count, BAD);
         List<ZipEntry> items = new ArrayList<>();
         Set<String> names = new HashSet<>();
@@ -148,7 +160,8 @@ final class Archives {
             require(n > 0 && (keep || Files.supported(name) || ext.equals("cue")), BAD);
             items.add(e);
         }
-        require(items.size() > 0 && (keep || items.size() <= 64), "Geen losse spellen of te veel bestanden.");
+        require(items.size() > 0 && (keep || items.size() <= (extractAll ? 256 : 64)),
+                "Geen losse spellen of te veel bestanden.");
         return items;
     }
     static void crc(ZipEntry e, CheckedInputStream s) throws Exception {
@@ -272,6 +285,10 @@ final class Archives {
     }
     static Saved unpack(Context app, Uri tree, Box.Item f, Reply r, Files.Progress p, String system,
             boolean keep) throws Exception {
+        return unpack(app, tree, f, r, p, system, keep, false);
+    }
+    static Saved unpack(Context app, Uri tree, Box.Item f, Reply r, Files.Progress p, String system,
+            boolean keep, boolean extractAll) throws Exception {
         boolean unknownLen = r.size < 0;
         if (!unknownLen)
             require(f.size <= LIMIT, "ZIP groter dan 4 GiB. Kies een los bestand.");
@@ -320,7 +337,7 @@ final class Archives {
             p.phase("ZIP controleren");
             int count = directory(tmp);
             try (ZipFile zip = new ZipFile(tmp)) {
-                List<ZipEntry> items = inspect(zip, count, tmp.length(), keep);
+                List<ZipEntry> items = inspect(zip, count, tmp.length(), keep, extractAll);
                 ZipEntry cue = null;
                 for (ZipEntry e : items)
                     if (Systems.ext(e.getName()).equals("cue")) {
@@ -366,6 +383,77 @@ final class Archives {
                     }
                 }
                 require(!games.isEmpty(), "Geen spel voor " + system + " in deze ZIP.");
+                if (extractAll)
+                    dropBaseGames(games, ZipEntry::getName, system);
+                if (extractAll && games.size() > 1) {
+                    Map<String, ExistingChild> existing = listExistingChildren(cr, tree);
+                    Map<String, ExistingChild> skipped = new HashMap<>();
+                    long neededBytes = 0L;
+                    int toWriteCount = 0;
+                    for (ZipEntry ge : games) {
+                        String gName = leaf(ge.getName());
+                        ExistingChild ec = existing.get(gName.toLowerCase(Locale.ROOT));
+                        if (ec != null) {
+                            require(!ec.isDir && ec.size >= 0L && ec.size == ge.getSize(),
+                                    "Bestand bestaat al: " + gName + ". Kies een andere map.");
+                            skipped.put(gName, ec);
+                        } else {
+                            neededBytes += Math.max(0L, ge.getSize());
+                            toWriteCount++;
+                        }
+                    }
+                    Files.checkSpace(cr, tree, neededBytes);
+                    Saved multi = new Saved(leaf(games.get(0).getName()));
+                    List<Uri> newlyCreated = new ArrayList<>();
+                    long doneBytes = 0L;
+                    int writtenCount = 0;
+                    boolean allDone = false;
+                    try {
+                        for (ZipEntry ge : games) {
+                            p.check();
+                            String gName = leaf(ge.getName());
+                            ExistingChild already = skipped.get(gName);
+                            if (already != null) {
+                                multi.add(already.uri, gName, ge.getSize());
+                                continue;
+                            }
+                            final boolean lastFile = (writtenCount + 1 == toWriteCount);
+                            try (CheckedInputStream in = new CheckedInputStream(zip.getInputStream(ge), new CRC32())) {
+                                final ZipEntry curEntry = ge;
+                                final Step step = new Step(p, doneBytes, Math.max(1L, ge.getSize()), Math.max(1L, neededBytes));
+                                Files.Progress checked = new Files.Progress() {
+                                    public void check() throws Exception { step.check(); }
+                                    public void update(int n) throws Exception { step.update(n); }
+                                    public void transferred(long done, long total) throws Exception { step.transferred(done, total); }
+                                    public void prepare(Uri t, String nm) throws Exception { p.prepare(t, nm); }
+                                    public void commit() throws Exception {
+                                        crc(curEntry, in);
+                                        if (lastFile)
+                                            p.commit();
+                                    }
+                                    public void complete() { p.complete(); }
+                                };
+                                Reply extracted = new Reply(200, null, null, ge.getSize(), in);
+                                Uri dest = Files.saveAs(cr, tree, gName, ge.getSize(), extracted, checked);
+                                newlyCreated.add(dest);
+                                multi.add(dest, gName, ge.getSize());
+                                doneBytes += ge.getSize();
+                                writtenCount++;
+                            }
+                        }
+                        allDone = true;
+                    } finally {
+                        if (!allDone) {
+                            for (Uri u : newlyCreated)
+                                try {
+                                    deleteDocument(cr, u);
+                                } catch (Exception ignored) {
+                                }
+                        }
+                    }
+                    multi.name = games.size() + " bestanden (" + leaf(games.get(0).getName()) + ")";
+                    return multi;
+                }
                 int choice = games.size() == 1 ? 0 : p.choose(options);
                 require(choice >= 0 && choice < games.size(), "Geen spel gekozen.");
                 ZipEntry selected = games.get(choice);
@@ -436,6 +524,10 @@ final class Archives {
      */
     static Saved unpack7z(Context app, Uri tree, Box.Item f, Reply r, Files.Progress p, String system,
             boolean keep) throws Exception {
+        return unpack7z(app, tree, f, r, p, system, keep, false);
+    }
+    static Saved unpack7z(Context app, Uri tree, Box.Item f, Reply r, Files.Progress p, String system,
+            boolean keep, boolean extractAll) throws Exception {
         boolean unknownLen = r.size < 0;
         if (!unknownLen)
             require(f.size <= TOTAL, "7Z groter dan 8 GiB. Kies een los bestand.");
@@ -530,11 +622,11 @@ final class Archives {
                 }
             }
             if (native7zReady()) {
-                Saved fast = unpack7zNative(app, cr, tree, tmp, r, p, system);
+                Saved fast = unpack7zNative(app, cr, tree, tmp, r, p, system, extractAll);
                 if (fast != null)
                     return fast;
             }
-            return unpack7zJava(app, cr, tree, tmp, f, r, p, system, false);
+            return unpack7zJava(app, cr, tree, tmp, f, r, p, system, false, extractAll);
         } catch (EOFException e) {
             throw new Problem(BAD7Z);
         } finally {
@@ -545,7 +637,7 @@ final class Archives {
 
     /** Native C++ 7-Zip extraction with 2-thread 1 MiB pipelined SAF writer. Returns null to delegate CUE/BIN. */
     private static Saved unpack7zNative(Context app, ContentResolver cr, Uri tree, File tmp,
-            Reply r, Files.Progress p, String system) throws Exception {
+            Reply r, Files.Progress p, String system, boolean extractAll) throws Exception {
         p.phase("7Z controleren");
         try (RandomAccessFile raf = new RandomAccessFile(tmp, "r");
              IInArchive archive = SevenZip.openInArchive(ArchiveFormat.SEVEN_ZIP, new RandomAccessFileInStream(raf))) {
@@ -584,7 +676,7 @@ final class Archives {
                     hasCue = true;
                 items.add(e);
             }
-            require(!items.isEmpty() && items.size() <= 64,
+            require(!items.isEmpty() && items.size() <= (extractAll ? 256 : 64),
                     "Geen losse spellen of te veel bestanden in 7Z.");
             if (hasCue)
                 return null; // Delegate multi-track CUE+BIN validation cleanly to tracks7z
@@ -600,6 +692,8 @@ final class Archives {
                 }
             }
             require(!games.isEmpty(), "Geen spel voor " + system + " in deze 7Z.");
+            if (extractAll && games.size() > 1)
+                return null; // Delegate multi-file DLC/Update 7Z packs cleanly to sequential single-pass unpack7zJava
             int choice = games.size() == 1 ? 0 : p.choose(options);
             require(choice >= 0 && choice < games.size(), "Geen spel gekozen.");
             ISimpleInArchiveItem selected = games.get(choice);
@@ -789,7 +883,7 @@ final class Archives {
 
     /** Pure-Java fallback 7-Zip extractor (used on 32-bit devices or CUE/BIN sets). */
     private static Saved unpack7zJava(Context app, ContentResolver cr, Uri tree, File tmp,
-            Box.Item f, Reply r, Files.Progress p, String system, boolean keep) throws Exception {
+            Box.Item f, Reply r, Files.Progress p, String system, boolean keep, boolean extractAll) throws Exception {
         p.phase("7Z controleren");
         try (SevenZFile seven = SevenZFile.builder().setFile(tmp).get()) {
                 List<SevenZArchiveEntry> items = new ArrayList<>();
@@ -820,7 +914,7 @@ final class Archives {
                     require(n > 0 && (keep || Files.supported(name) || ext.equals("cue")), BAD7Z);
                     items.add(e);
                 }
-                require(!items.isEmpty() && (keep || items.size() <= 64),
+                require(!items.isEmpty() && (keep || items.size() <= (extractAll ? 256 : 64)),
                         "Geen losse spellen of te veel bestanden in 7Z.");
                 SevenZArchiveEntry cue = null;
                 for (SevenZArchiveEntry e : items)
@@ -853,6 +947,101 @@ final class Archives {
                     }
                 }
                 require(!games.isEmpty(), "Geen spel voor " + system + " in deze 7Z.");
+                if (extractAll)
+                    dropBaseGames(games, SevenZArchiveEntry::getName, system);
+                if (extractAll && games.size() > 1) {
+                    Map<String, ExistingChild> existing = listExistingChildren(cr, tree);
+                    Map<String, ExistingChild> skipped = new HashMap<>();
+                    long neededBytes = 0L;
+                    int toWriteCount = 0;
+                    Map<String, SevenZArchiveEntry> wanted = new LinkedHashMap<>();
+                    for (SevenZArchiveEntry ge : games) {
+                        String ep = ge.getName().replace('\\', '/');
+                        String gName = leaf(ep);
+                        ExistingChild ec = existing.get(gName.toLowerCase(Locale.ROOT));
+                        if (ec != null) {
+                            require(!ec.isDir && ec.size >= 0L && ec.size == ge.getSize(),
+                                    "Bestand bestaat al: " + gName + ". Kies een andere map.");
+                            skipped.put(gName, ec);
+                        } else {
+                            neededBytes += Math.max(0L, ge.getSize());
+                            toWriteCount++;
+                        }
+                        wanted.put(ep, ge);
+                    }
+                    Files.checkSpace(cr, tree, neededBytes);
+                    Saved multi = new Saved(leaf(games.get(0).getName().replace('\\', '/')));
+                    List<Uri> newlyCreated = new ArrayList<>();
+                    long doneBytes = 0L;
+                    int writtenCount = 0;
+                    boolean allDone = false;
+                    try {
+                        if (toWriteCount == 0) {
+                            for (SevenZArchiveEntry ge : games) {
+                                String gName = leaf(ge.getName().replace('\\', '/'));
+                                ExistingChild already = skipped.get(gName);
+                                if (already != null)
+                                    multi.add(already.uri, gName, ge.getSize());
+                            }
+                        } else {
+                            try (SevenZFile seq = SevenZFile.builder().setFile(tmp).get()) {
+                                SevenZArchiveEntry cur;
+                                while ((cur = seq.getNextEntry()) != null) {
+                                    if (cur.isDirectory())
+                                        continue;
+                                    String ep = cur.getName() == null ? "" : cur.getName().replace('\\', '/');
+                                    if (!wanted.containsKey(ep))
+                                        continue;
+                                    p.check();
+                                    String gName = leaf(ep);
+                                    ExistingChild already = skipped.get(gName);
+                                    if (already != null) {
+                                        multi.add(already.uri, gName, cur.getSize());
+                                        continue;
+                                    }
+                                    final boolean lastFile = (writtenCount + 1 == toWriteCount);
+                                    final SevenZFile seqRef = seq;
+                                    InputStream seqIn = new InputStream() {
+                                        @Override public int read() throws IOException { return seqRef.read(); }
+                                        @Override public int read(byte[] b, int off, int len) throws IOException {
+                                            return seqRef.read(b, off, len);
+                                        }
+                                    };
+                                    final Step step = new Step(p, doneBytes, Math.max(1L, cur.getSize()), Math.max(1L, neededBytes));
+                                    Files.Progress wrapped = new Files.Progress() {
+                                        public void check() throws Exception { step.check(); }
+                                        public void update(int n) throws Exception { step.update(n); }
+                                        public void transferred(long done, long total) throws Exception { step.transferred(done, total); }
+                                        public void prepare(Uri t, String nm) throws Exception { p.prepare(t, nm); }
+                                        public void commit() throws Exception {
+                                            if (lastFile)
+                                                p.commit();
+                                        }
+                                        public void complete() { p.complete(); }
+                                    };
+                                    Reply extracted = new Reply(200, null, null, cur.getSize(), seqIn);
+                                    Uri dest = Files.saveAs(cr, tree, gName, cur.getSize(), extracted, wrapped);
+                                    newlyCreated.add(dest);
+                                    multi.add(dest, gName, cur.getSize());
+                                    doneBytes += cur.getSize();
+                                    writtenCount++;
+                                }
+                            }
+                        }
+                        require(multi.rows.length() == games.size(), BAD7Z);
+                        allDone = true;
+                    } finally {
+                        if (!allDone) {
+                            for (Uri u : newlyCreated)
+                                try {
+                                    deleteDocument(cr, u);
+                                } catch (Exception ignored) {
+                                }
+                        }
+                    }
+                    multi.name = games.size() + " bestanden (" + leaf(games.get(0).getName().replace('\\', '/')) + ")";
+                    return multi;
+                }
                 int choice = games.size() == 1 ? 0 : p.choose(options);
                 require(choice >= 0 && choice < games.size(), "Geen spel gekozen.");
                 SevenZArchiveEntry selected = games.get(choice);
@@ -979,5 +1168,42 @@ final class Archives {
                 } catch (Exception ignored) {
                 }
         }
+    }
+
+    private static final class ExistingChild {
+        final Uri uri;
+        final long size;
+        final boolean isDir;
+        ExistingChild(Uri uri, long size, boolean isDir) {
+            this.uri = uri;
+            this.size = size;
+            this.isDir = isDir;
+        }
+    }
+
+    private static Map<String, ExistingChild> listExistingChildren(ContentResolver cr, Uri tree) throws Exception {
+        Map<String, ExistingChild> out = new HashMap<>();
+        Uri children = buildChildDocumentsUriUsingTree(tree, Files.parentId(tree));
+        String[] cols = {
+                Document.COLUMN_DOCUMENT_ID,
+                Document.COLUMN_DISPLAY_NAME,
+                Document.COLUMN_MIME_TYPE,
+                Document.COLUMN_SIZE
+        };
+        try (android.database.Cursor c = cr.query(children, cols, null, null, null)) {
+            require(c != null, "Kan map niet lezen.");
+            while (c.moveToNext()) {
+                String docId = c.getString(0);
+                String name = c.getString(1);
+                String mime = c.getString(2);
+                long sz = c.isNull(3) ? -1L : c.getLong(3);
+                if (docId != null && name != null) {
+                    Uri uri = buildDocumentUriUsingTree(tree, docId);
+                    boolean isDir = Document.MIME_TYPE_DIR.equals(mime);
+                    out.putIfAbsent(name.toLowerCase(Locale.ROOT), new ExistingChild(uri, sz, isDir));
+                }
+            }
+        }
+        return out;
     }
 }

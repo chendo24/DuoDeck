@@ -41,7 +41,7 @@ final class RomSources {
             new Spec(RETROSTIC, Retrostic.NAME, Retrostic.DESC, "Aanvullend", 50),
             new Spec(PS2CHD, Ps2Chd.NAME, Ps2Chd.DESC, "Specialist", 60),
             new Spec(IA, "Internet Archive",
-                    "Open No-Intro-collecties als extra fallback voor cartridge-systemen. "
+                    "Open No-Intro-collecties als reserve voor cartridge-systemen. "
                             + "Eén download per titel, zonder account.",
                     "Fallback", 70)));
 
@@ -89,7 +89,7 @@ final class RomSources {
         if (HEXROM.equals(type))
             return "3DS, Wii, GC, PS2, PSP, GBA, N64 · ZIP";
         if (EDGE.equals(type))
-            return "Aanvullend · " + EdgeRoms.supportedCount() + " klassieke systemen · ZIP";
+            return "Aanvullend · " + EdgeRoms.supportedCount() + " klassieke systemen · directe ZIP";
         if (CONSOLEROMS.equals(type))
             return ConsoleRoms.SCOPES.size() + " consoles · ZIP";
         if (RETROSTIC.equals(type))
@@ -97,7 +97,7 @@ final class RomSources {
         if (PS2CHD.equals(type))
             return "PlayStation 2 · compact CHD";
         if (IA.equals(type))
-            return "Fallback · " + InternetArchive.SETS.size() + " No-Intro-sets · ZIP/7Z";
+            return "Reserve · " + InternetArchive.SETS.size() + " No-Intro-sets · ZIP of 7Z";
         return "";
     }
 

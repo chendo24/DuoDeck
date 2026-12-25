@@ -52,7 +52,9 @@ final class OwnedRoms {
             "downloadedimages", "downloadedmedia", "metadata", "esde", "cocoon", "daijisho",
             "pegasus", "beacon", "launchbox", "android", "lostfound", "macosx",
             "systemvolumeinformation",
-            "update", "updates", "dlc", "dlcs", "addon", "addons", "extra", "extras", "tool",
+            "update", "updates", "upd", "dlc", "dlcs", "addon", "addons",
+            "updatesanddlc", "updatesdlc", "updatedlc", "dlcandupdates", "dlcupdates", "updateanddlc",
+            "extra", "extras", "tool",
             "tools", "util", "utils", "utilities", "app", "apps", "apk", "apks", "doc", "docs",
             "documentation", "readme", "emulator", "emulators", "core", "cores", "retroarch",
             "azahar", "citra", "dolphin", "nethersx2", "aethersx2", "duckstation", "ppsspp",
@@ -234,6 +236,196 @@ final class OwnedRoms {
         }
     }
 
+    private static final Pattern PRE_RELEASE_TAG = Pattern.compile(
+            "(?i)[(\\[](?:beta|proto|demo|sample|kiosk|test|preview|alpha)(?:\\s*[^)\\]]*)?[)\\]]");
+    private static final Pattern MOD_OR_TRANSLATION_TAG = Pattern.compile(
+            "(?i)(?:\\[h\\d+[a-z]?\\]|[(\\[][^)\\]]*(?:\\bt[+\\-][a-z]{2,}|\\b(?:translated|translation|hack|kaizo|undub|redux|randomizer|msu-?1|fastrom|mod|patch(?:ed)?|60fps|widescreen|fan(?:\\s+made)?)\\b)[^)\\]]*[)\\]])");
+    private static final Pattern ANY_TAG = Pattern.compile("\\([^()]*\\)|\\[[^\\[\\]]*\\]");
+    private static final String REGION = "(?:usa|us|europe|eur|japan|jpn|jp|world|asia|korea|china|taiwan|hong kong"
+            + "|france|germany|spain|italy|uk|netherlands|australia|brazil|canada|sweden|norway|denmark|finland|russia"
+            + "|scandinavia|latin america|greece|portugal|poland|austria|belgium|switzerland|ireland|new zealand|mexico"
+            + "|india|israel|turkey|south africa|ntsc|pal|ntsc-u|ntsc-j|u|e|j|w|k|ue|eu|ju|uj|je|ej|jue|uje|eju)";
+    private static final Pattern REGION_LIST = Pattern.compile(REGION + "(?:\\s*,\\s*" + REGION + ")*");
+    private static final String LANG = "(?:en|fr|de|es|it|nl|pt|sv|no|da|fi|ja|zh|ko|pl|ru|el|cs|hu|tr|ar|ca|hr|he)(?:-[a-z]{2,4})?";
+    /** Neutral tag contents: a list of two or more languages, a revision, a trial version. */
+    private static final Pattern NEUTRAL_TAG = Pattern.compile(
+            LANG + "(?:\\s*[,+]\\s*" + LANG + ")+"
+                    + "|rev(?:ision)?[ ._\\-]?(?:\\d+(?:\\.\\d+)*|[a-z])?"
+                    + "|(?:beta|proto|prototype|demo|sample|kiosk|test|preview|alpha)(?:\\s*\\d{1,2})?");
+    private static final Pattern VERSION_TAG = Pattern.compile("v(?:er(?:sion)?)?[ ._]?\\d+(?:\\.\\d+)*[a-z]?");
+    private static final Pattern DUMP_TAG = Pattern.compile("(?i)\\[(!|[abfopt]\\d*)\\]");
+    private static final Set<String> EAST_REGIONS = new HashSet<>(Arrays.asList(
+            "japan", "jpn", "jp", "j", "korea", "k", "china", "asia", "taiwan", "hong kong", "ntsc-j"));
+    /** On these systems another version is another file, and a much smaller file is rarely a copy. */
+    private static final Set<String> VERSIONED_SYSTEMS = new HashSet<>(Arrays.asList("Switch", "3DS", "WiiU"));
+    /** Names that say nothing about which game is inside. */
+    private static final Pattern GENERIC_KEY = Pattern.compile(
+            "(?:eboot|disc|disk|game|default|image|rom|boot|main|track|data|cd|dvd)\\d*");
+
+    static final class DuplicateGroup {
+        final String system;
+        final String title;
+        final List<Entry> entries;
+        final Entry keep;
+        final long reclaimableBytes;
+
+        DuplicateGroup(String system, String title, List<Entry> entries, Entry keep, long reclaimableBytes) {
+            this.system = system;
+            this.title = title;
+            this.entries = Collections.unmodifiableList(entries);
+            this.keep = keep;
+            this.reclaimableBytes = Math.max(0L, reclaimableBytes);
+        }
+    }
+
+    private static int formatRank(String fileName) {
+        String ext = Systems.ext(fileName);
+        if ("chd".equals(ext) || "rvz".equals(ext) || "wua".equals(ext) || "nsz".equals(ext)
+                || "xcz".equals(ext) || "cso".equals(ext) || "zso".equals(ext)
+                || "pbp".equals(ext) || "wia".equals(ext))
+            return 0;
+        if ("zip".equals(ext) || "7z".equals(ext))
+            return 2;
+        return 1;
+    }
+
+    /**
+     * What makes files of one title different releases: every tag that is not neutral, an eastern-only
+     * region, and media that differ from the usual dump.
+     */
+    private static String releaseKey(String system, String name) {
+        boolean versions = VERSIONED_SYSTEMS.contains(system), east = false, west = false;
+        List<String> own = new ArrayList<>();
+        Matcher m = ANY_TAG.matcher(stripExt(name).replace('_', ' '));
+        while (m.find()) {
+            String tag = m.group().toLowerCase(Locale.ROOT);
+            String inner = tag.substring(1, tag.length() - 1).trim();
+            if (REGION_LIST.matcher(inner).matches()) {
+                for (String region : inner.split(",")) {
+                    if (EAST_REGIONS.contains(region.trim()))
+                        east = true;
+                    else
+                        west = true;
+                }
+            } else if (!NEUTRAL_TAG.matcher(inner).matches() && !DUMP_TAG.matcher(tag).matches()
+                    && !Playlists.isDiscTag(tag) && (versions || !VERSION_TAG.matcher(inner).matches())) {
+                own.add(tag);
+            }
+        }
+        Collections.sort(own);
+        String ext = Systems.ext(name);
+        return own + (east && !west ? "|east" : "") + ("fds".equals(ext) || "ndd".equals(ext) ? "|" + ext : "");
+    }
+
+    /** [!] first, then unmarked, then altered or fixed, then bad, over, pirated or trained dumps. */
+    private static int dumpRank(String name) {
+        int rank = 1;
+        Matcher m = DUMP_TAG.matcher(name);
+        while (m.find()) {
+            char c = Character.toLowerCase(m.group(1).charAt(0));
+            if (c == 'b' || c == 'o' || c == 'p' || c == 't')
+                return 3;
+            rank = c == '!' ? 0 : 2;
+        }
+        return rank;
+    }
+
+    private static String place(Entry e) {
+        return e.system + "|" + e.consoleFolderId + "|" + e.folder + "|" + titleKey(e.name);
+    }
+
+    /** True when the sizes show that the recommended copy may not be the complete one. */
+    private static boolean doubtfulSizes(Entry keep, List<Entry> all) {
+        boolean versioned = VERSIONED_SYSTEMS.contains(keep.system);
+        for (Entry e : all) {
+            if (e == keep)
+                continue;
+            boolean archive = formatRank(e.name) == 2;
+            // an unpacked file smaller than its archive is probably half extracted
+            if (archive && formatRank(keep.name) == 1 && keep.size < e.size)
+                return true;
+            if (versioned && (keep.size * 3 < e.size || (!archive && e.size * 3 < keep.size)))
+                return true;
+        }
+        return false;
+    }
+
+    /**
+     * Detects genuine duplicate ROM copies (e.g. .zip + unpacked ROM, or duplicate USA + Europe dumps)
+     * while strictly excluding multi-disc sets (Disc 1 vs Disc 2), multi-tape/part sets, .m3u playlists,
+     * and ROM hacks / fan translations / undubs / mods.
+     * Recommends keeping retail over Demo/Beta/Proto, then best playable format (.chd/.rvz > unpacked > archive),
+     * then the user's preferred region.
+     */
+    static List<DuplicateGroup> findDuplicates(List<Entry> entries, int regionPref) {
+        if (entries == null || entries.size() < 2)
+            return Collections.emptyList();
+        Map<String, List<Entry>> buckets = new LinkedHashMap<>();
+        // a .cue/.gdi needs the data files around it, so those are no copies of anything
+        Set<String> sheets = new HashSet<>();
+        for (Entry e : entries) {
+            if (e != null && e.system != null && e.name != null && !e.isFolder
+                    && ("cue".equals(Systems.ext(e.name)) || "gdi".equals(Systems.ext(e.name))))
+                sheets.add(place(e));
+        }
+        for (Entry e : entries) {
+            if (e == null || e.system == null || Systems.UNKNOWN.equals(e.system) || e.name == null)
+                continue;
+            if ("m3u".equals(Systems.ext(e.name)))
+                continue;
+            if (MOD_OR_TRANSLATION_TAG.matcher(e.name).find())
+                continue;
+            String tk = titleKey(e.name);
+            if (tk.isEmpty() || GENERIC_KEY.matcher(tk).matches())
+                continue;
+            String ext = e.isFolder ? "" : Systems.ext(e.name);
+            boolean bare = e.extraDocUris.isEmpty();
+            if (bare && ("cue".equals(ext) || "gdi".equals(ext)
+                    || (DISC_SYSTEMS.contains(e.system) && ("bin".equals(ext) || "img".equals(ext)))))
+                continue;
+            if (("bin".equals(ext) || "img".equals(ext) || "iso".equals(ext) || "raw".equals(ext))
+                    && sheets.contains(place(e)))
+                continue;
+            int discOrd = Playlists.discOrder(e.name);
+            String bucketKey = e.system + "|" + tk + "|" + discOrd + "|" + releaseKey(e.system, e.name);
+            buckets.computeIfAbsent(bucketKey, k -> new ArrayList<>()).add(e);
+        }
+        List<DuplicateGroup> out = new ArrayList<>();
+        for (List<Entry> bucket : buckets.values()) {
+            if (bucket.size() < 2)
+                continue;
+            List<Entry> sorted = new ArrayList<>(bucket);
+            sorted.sort((a, b) -> {
+                int pa = PRE_RELEASE_TAG.matcher(a.name).find() ? 1 : 0;
+                int pb = PRE_RELEASE_TAG.matcher(b.name).find() ? 1 : 0;
+                int cmp = Integer.compare(pa, pb);
+                if (cmp != 0) return cmp;
+                cmp = Integer.compare(dumpRank(a.name), dumpRank(b.name));
+                if (cmp != 0) return cmp;
+                cmp = Integer.compare(formatRank(a.name), formatRank(b.name));
+                if (cmp != 0) return cmp;
+                cmp = Integer.compare(RegionPref.rankFileName(a.name, regionPref),
+                        RegionPref.rankFileName(b.name, regionPref));
+                if (cmp != 0) return cmp;
+                cmp = Long.compare(b.size, a.size);
+                if (cmp != 0) return cmp;
+                return a.name.compareToIgnoreCase(b.name);
+            });
+            Entry keep = sorted.get(0);
+            if (doubtfulSizes(keep, sorted))
+                continue;
+            long reclaim = 0L;
+            for (int i = 1; i < sorted.size(); i++)
+                reclaim += Math.max(0L, sorted.get(i).size);
+            out.add(new DuplicateGroup(keep.system, keep.displayTitle(), sorted, keep, reclaim));
+        }
+        out.sort((a, b) -> {
+            int cmp = Long.compare(b.reclaimableBytes, a.reclaimableBytes);
+            return cmp != 0 ? cmp : a.title.compareToIgnoreCase(b.title);
+        });
+        return out;
+    }
+
     static String stripExt(String raw) {
         if (raw == null)
             return "";
@@ -285,11 +477,7 @@ final class OwnedRoms {
             return true;
         if (UTILITY_ARCHIVE.matcher(trimmed).matches())
             return true;
-        if (("Switch".equals(system) || "3DS".equals(system) || "WiiU".equals(system)
-                || "PS3".equals(system) || "Vita".equals(system))
-                && (UPDATE_OR_DLC_FILE.matcher(trimmed).find()
-                        || ("Switch".equals(system) && HIGH_VERSION_TAG.matcher(trimmed).find()
-                                && !SWITCH_BASE_TID.matcher(trimmed).find())))
+        if (Addons.supported(system) && Addons.isAddonKind(Addons.classify(system, trimmed)))
             return true;
         // Guard against stray system BIOS .bin dumps inside disc folders (without blocking "BioShock" or "Romance of the Three Kingdoms"!)
         if ("bin".equals(ext) && DISC_SYSTEMS.contains(system)) {
@@ -531,24 +719,78 @@ final class OwnedRoms {
             SharedPreferences sp = Transfer.prefs(ctx);
             SharedPreferences.Editor ed = sp.edit();
             boolean changed = false;
-            String targetUri = e.docUri != null ? e.docUri.toString() : "";
-            String targetKey = key(e.system, e.name);
+            Set<String> targetUris = new HashSet<>();
+            Set<String> targetDocIds = new HashSet<>();
+            List<String> folderPrefixes = new ArrayList<>();
+            if (e.docUri != null)
+                targetUris.add(e.docUri.toString());
+            if (!e.docId.isEmpty()) {
+                targetDocIds.add(e.docId);
+                if (e.isFolder)
+                    folderPrefixes.add(e.docId + "/");
+            }
+            for (Uri cu : e.extraDocUris) {
+                if (cu == null)
+                    continue;
+                targetUris.add(cu.toString());
+                try {
+                    String compDocId = getDocumentId(cu);
+                    if (compDocId != null && !compDocId.isEmpty()) {
+                        targetDocIds.add(compDocId);
+                        folderPrefixes.add(compDocId + "/");
+                    }
+                } catch (Exception ignored2) {
+                }
+            }
+            String innerLeaf = "";
+            if (e.isFolder && !e.innerSheetPath.isEmpty()) {
+                int sl = e.innerSheetPath.lastIndexOf('/');
+                innerLeaf = sl >= 0 ? e.innerSheetPath.substring(sl + 1) : e.innerSheetPath;
+            }
             for (Map.Entry<String, ?> pref : sp.getAll().entrySet()) {
                 String k = pref.getKey();
                 if (!k.startsWith("local:") || !(pref.getValue() instanceof String))
                     continue;
                 String raw = (String) pref.getValue();
-                boolean match = (!targetUri.isEmpty() && raw.contains(targetUri));
-                if (!match && k.startsWith("local:" + e.system + " ")) {
-                    try {
-                        JSONArray arr = new JSONArray(raw);
-                        JSONArray first = arr.optJSONArray(0) != null ? arr.getJSONArray(0) : arr;
-                        String file = first.optString(2, "");
-                        if (file.equalsIgnoreCase(e.name)
-                                || (!targetKey.isEmpty() && targetKey.equals(key(e.system, file))))
-                            match = true;
-                    } catch (Exception ignored) {
+                boolean match = false;
+                try {
+                    JSONArray arr = new JSONArray(raw);
+                    boolean grouped = arr.optJSONArray(0) != null;
+                    int count = grouped ? arr.length() : 1;
+                    for (int ri = 0; ri < count && !match; ri++) {
+                        JSONArray row = grouped ? arr.optJSONArray(ri) : arr;
+                        if (row == null)
+                            continue;
+                        String rowUriStr = row.optString(0, "");
+                        if (!rowUriStr.isEmpty()) {
+                            if (targetUris.contains(rowUriStr)) {
+                                match = true;
+                            } else {
+                                try {
+                                    String rowDocId = getDocumentId(Uri.parse(rowUriStr));
+                                    if (rowDocId != null && !rowDocId.isEmpty()) {
+                                        if (targetDocIds.contains(rowDocId)) {
+                                            match = true;
+                                        } else {
+                                            for (String prefix : folderPrefixes) {
+                                                if (rowDocId.startsWith(prefix)) {
+                                                    match = true;
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                    }
+                                } catch (Exception ignored2) {
+                                }
+                            }
+                        } else if (k.startsWith("local:" + e.system + " ")) {
+                            String file = row.optString(2, "");
+                            if (file.equalsIgnoreCase(e.name)
+                                    || (!innerLeaf.isEmpty() && file.equalsIgnoreCase(innerLeaf)))
+                                match = true;
+                        }
                     }
+                } catch (Exception ignored) {
                 }
                 if (match) {
                     ed.remove(k);
@@ -658,7 +900,7 @@ final class OwnedRoms {
         List<RawFile> kept = new ArrayList<>(files.size());
         for (RawFile rf : files) {
             RawFile parent = null;
-            if (discSys && "bin".equals(rf.ext) && cueSheetTotal > 0) {
+            if (discSys && ("bin".equals(rf.ext) || "img".equals(rf.ext)) && cueSheetTotal > 0) {
                 String stem = stripExt(rf.name).trim();
                 if (TRACK_ONLY_BIN.matcher(stem).matches()) {
                     // Only attach generic track01.bin when this folder has a SINGLE unambiguous .cue/.gdi sheet (never .m3u)!
@@ -738,6 +980,7 @@ final class OwnedRoms {
             String soleSheetName = null;
             int sheetCount = 0;
             List<String> nonSheetFiles = new ArrayList<>();
+            List<String> rawTracks = new ArrayList<>();
             while (cur.moveToNext()) {
                 if (++seen > MAX_SUBDIR_FILES) {
                     truncated = true;
@@ -762,12 +1005,21 @@ final class OwnedRoms {
                     } else {
                         nonSheetFiles.add(name);
                     }
+                } else if ("raw".equals(Systems.ext(name))) {
+                    rawTracks.add(name);
                 } else {
                     hasNonRom = true;
                 }
             }
             if (!hasRom)
                 return;
+            // .raw is an audio track of a .gdi and a stray file anywhere else
+            if (!rawTracks.isEmpty()) {
+                if (sheetCount == 1 && "gdi".equals(Systems.ext(soleSheetName)))
+                    nonSheetFiles.addAll(rawTracks);
+                else
+                    hasNonRom = true;
+            }
             boolean allTracksMatchSheet = sheetCount == 1 && soleSheetName != null && !nonSheetFiles.isEmpty();
             if (allTracksMatchSheet) {
                 String sheetStem = stripExt(soleSheetName).trim().toLowerCase(Locale.ROOT);

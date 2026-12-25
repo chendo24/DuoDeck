@@ -111,7 +111,7 @@ final class Downloads {
             bewaard = Transfer.prefs(c);
             try {
                 JSONArray a = new JSONArray(bewaard.getString(MISLUKT, "[]"));
-                for (int i = 0; i < a.length() && mislukt.size() < 5; i++) {
+                for (int i = 0; i < a.length(); i++) {
                     JSONObject o = a.getJSONObject(i);
                     mislukt.add(new Mislukt(DownloadQueue.Entry.fromJson(o.getJSONObject("opdracht")), o.optString("reden"), o.optLong("tijd")));
                 }
@@ -137,7 +137,6 @@ final class Downloads {
         synchronized (mislukt) {
             mislukt.removeIf(x -> x.opdracht.key.equals(e.key));
             mislukt.add(0, new Mislukt(e, reden, System.currentTimeMillis()));
-            while (mislukt.size() > 5) mislukt.remove(mislukt.size() - 1);
             schrijf();
         }
     }
@@ -145,6 +144,41 @@ final class Downloads {
         synchronized (mislukt) {
             if (mislukt.removeIf(x -> key == null || x.opdracht.key.equals(key)))
                 schrijf();
+        }
+    }
+    /** The order of the failed download of this game, or null. */
+    static DownloadQueue.Entry misluktVan(String key) {
+        synchronized (mislukt) {
+            for (Mislukt x : mislukt)
+                if (x.opdracht.key.equals(key))
+                    return x.opdracht;
+            return null;
+        }
+    }
+    static List<String> misluktIds() {
+        synchronized (mislukt) {
+            List<String> ids = new ArrayList<>();
+            for (Mislukt x : mislukt)
+                ids.add(x.opdracht.id);
+            return ids;
+        }
+    }
+    /** Takes it off the list for good: what it saved goes too, unless the order with id `houdId` carries on with it. */
+    static void vergeet(Context c, String key, String houdId) {
+        DownloadQueue.Entry weg = misluktVan(key);
+        vergeet(key);
+        if (weg == null || weg.id.equals(houdId))
+            return;
+        for (DownloadQueue.Entry e : DownloadQueue.all(c))
+            if (weg.id.equals(e.id))
+                return;
+        BackgroundRunner.cancelPrefetchAndDeletePartial(c, weg.id);
+    }
+    /** For tests: read the list again from the preferences. */
+    static void herlaadMislukt() {
+        synchronized (mislukt) {
+            mislukt.clear();
+            bewaard = null;
         }
     }
     /** The same, also on the page of the game when that lies below this one. */
@@ -182,6 +216,12 @@ final class Downloads {
     /** The background download behind this row; null for a task at TorBox, which can run beside it. */
     private static BackgroundRunner.Active bgOf(Entry e) {
         return e != null && e.id.startsWith("active_bg:") ? BackgroundRunner.active : null;
+    }
+
+    /** Active pipelined pre-download matching a queued row, if any. */
+    private static BackgroundRunner.Prefetch prefetchOf(Entry e) {
+        BackgroundRunner.Prefetch pf = BackgroundRunner.activePrefetch;
+        return pf != null && e != null && !e.active && e.queued && !e.paused && e.key.equals(pf.key) ? pf : null;
     }
 
     int activeProgressPct() {
@@ -301,34 +341,63 @@ final class Downloads {
         return true;
     }
 
+    static String baseTitleOf(String key, String title) {
+        if (title == null)
+            return "";
+        if (key != null && key.contains("|addon:")) {
+            int sep = title.indexOf(" · DLC");
+            if (sep <= 0)
+                sep = title.indexOf(" · Update");
+            if (sep <= 0)
+                sep = title.indexOf(" · ");
+            if (sep > 0)
+                return title.substring(0, sep).trim();
+        }
+        return title;
+    }
+
     private Game resolveGame(String key, String title, String system) {
-        if (key != null && !key.isEmpty()) {
+        boolean isAddon = key != null && key.contains("|addon:");
+        String lookupKey = isAddon ? key.substring(0, key.indexOf("|addon:")) : key;
+        String lookupTitle = baseTitleOf(key, title);
+        if (lookupKey != null && !lookupKey.isEmpty()) {
             for (Catalog.Group grp : m.rows)
-                if (grp.first().key().equals(key))
+                if (grp.first().key().equals(lookupKey))
                     return grp.first();
             for (List<Game> feed : m.feeds.values())
                 for (Game g : feed)
-                    if (g.key().equals(key))
+                    if (g.key().equals(lookupKey))
                         return g;
             for (Offline off : m.copies.values())
                 for (Game g : off.games)
-                    if (g.key().equals(key))
+                    if (g.key().equals(lookupKey))
                         return g;
         }
-        if (title != null && !title.isEmpty()) {
+        if (lookupTitle != null && !lookupTitle.isEmpty()) {
             for (Catalog.Group grp : m.rows)
-                if (grp.first().title.equalsIgnoreCase(title)
+                if (grp.first().title.equalsIgnoreCase(lookupTitle)
                         && (system.isEmpty() || grp.first().system.equalsIgnoreCase(system)))
                     return grp.first();
             for (List<Game> feed : m.feeds.values())
                 for (Game g : feed)
-                    if (g.title.equalsIgnoreCase(title)
+                    if (g.title.equalsIgnoreCase(lookupTitle)
                             && (system.isEmpty() || g.system.equalsIgnoreCase(system)))
                         return g;
         }
-        if (title != null && !title.isEmpty() && system != null && !system.isEmpty())
-            return new Game(title, system, "Downloads");
+        if (lookupTitle != null && !lookupTitle.isEmpty() && system != null && !system.isEmpty())
+            return new Game(lookupTitle, system, "Downloads");
         return null;
+    }
+
+    private Game addonSafeResolved(DownloadQueue.Entry q, Game live) {
+        if (!q.isAddon())
+            return (live != null && !live.picture.isEmpty()) ? live : q.toDisplayGame();
+        if (live != null && !"Downloads".equals(live.source))
+            return live;
+        String baseTitle = baseTitleOf(q.key, q.title);
+        Game clean = new Game(baseTitle.isEmpty() ? q.title : baseTitle, q.system, "Downloads");
+        clean.picture = q.picture == null ? "" : q.picture;
+        return clean;
     }
 
     private void loadEntries() {
@@ -336,11 +405,15 @@ final class Downloads {
         BackgroundRunner.Active bg = BackgroundRunner.active;
         String activeBgId = bg != null ? bg.entry.id : "";
         if (bg != null) {
+            String bgPath = bg.entry.isAddon()
+                    ? (bg.destTree != null ? Systems.location(Files.parentId(bg.destTree))
+                            : Addons.displayPath(m.prefs, bg.entry.system))
+                    : Systems.path(m.prefs, bg.entry.system);
             Entry e = new Entry("active_bg:" + bg.entry.id, bg.entry.title, bg.entry.system, bg.fileName,
-                    Systems.path(m.prefs, bg.entry.system), bg.entry.key, bg.totalBytes,
+                    bgPath, bg.entry.key, bg.totalBytes,
                     System.currentTimeMillis(), true, false, false, 0L, 0, -1, bg.methodBadge);
             Game live = resolveGame(bg.entry.key, bg.entry.title, bg.entry.system);
-            e.resolved = (live != null && !live.picture.isEmpty()) ? live : bg.displayGame;
+            e.resolved = addonSafeResolved(bg.entry, live);
             if (e.resolved != null)
                 Media.load(m, e.resolved);
             entries.add(e);
@@ -367,14 +440,15 @@ final class Downloads {
             if (BackgroundRunner.isActiveKey(q.key) || DownloadQueue.indexOf(m, q.key) >= 0 || m.job != null && q.key.equals(m.job.key))
                 continue;
             if (laterGelukt(gelukt, q.key, x.tijd)) {
-                vergeet(q.key);
+                vergeet(m, q.key, null);
                 continue;
             }
-            Entry e = new Entry("fout:" + q.key, q.title, q.system, q.expectedFile, Systems.path(m.prefs, q.system), q.key,
+            String errPath = q.isAddon() ? Addons.displayPath(m.prefs, q.system) : Systems.path(m.prefs, q.system);
+            Entry e = new Entry("fout:" + q.key, q.title, q.system, q.expectedFile, errPath, q.key,
                     q.expectedBytes, x.tijd, false, false, false, 0L, 0, -1, DownloadMethod.shortBadge(q.method));
             e.fout = x.reden;
             Game live = resolveGame(q.key, q.title, q.system);
-            e.resolved = live != null && !live.picture.isEmpty() ? live : q.toDisplayGame();
+            e.resolved = addonSafeResolved(q, live);
             if (e.resolved != null)
                 Media.load(m, e.resolved);
             entries.add(e);
@@ -386,13 +460,14 @@ final class Downloads {
                 continue;
             int qPos = qj.paused ? 0 : (++unpausedPos);
             long pBytes = qj.paused
-                    ? Math.max(qj.pausedBytes, DirectDownloader.savedPartialBytes(DownloadQueue.partialFile(m, qj.id)))
+                    ? DirectDownloader.savedPartialBytes(DownloadQueue.partialFile(m, qj.id))
                     : 0L;
+            String qPath = qj.isAddon() ? Addons.displayPath(m.prefs, qj.system) : Systems.path(m.prefs, qj.system);
             Entry e = new Entry("queue:" + qj.key, qj.title, qj.system, qj.expectedFile,
-                    Systems.path(m.prefs, qj.system), qj.key, qj.expectedBytes,
+                    qPath, qj.key, qj.expectedBytes,
                     qj.addedAt, false, true, qj.paused, pBytes, qPos, -1, DownloadMethod.shortBadge(qj.method));
             Game live = resolveGame(qj.key, qj.title, qj.system);
-            e.resolved = (live != null && !live.picture.isEmpty()) ? live : qj.toDisplayGame();
+            e.resolved = addonSafeResolved(qj, live);
             if (e.resolved != null)
                 Media.load(m, e.resolved);
             entries.add(e);
@@ -421,12 +496,16 @@ final class Downloads {
                 Game resolved = resolveGame(k, t, sys);
                 // Preserve persisted cover art, score, genre & source even after changing consoles/restarting app!
                 if (resolved == null || (resolved.picture.isEmpty() && !pic.isEmpty())) {
-                    Game rebuilt = new Game(t, sys, src.isEmpty() ? "Downloads" : src);
-                    rebuilt.file = f;
-                    rebuilt.bytes = sz;
+                    String safeTitle = baseTitleOf(k, t);
+                    String cleanTitle = safeTitle.isEmpty() ? t : safeTitle;
+                    Game rebuilt = new Game(cleanTitle, sys, src.isEmpty() ? "Downloads" : src);
+                    if (k == null || !k.contains("|addon:")) {
+                        rebuilt.file = f;
+                        rebuilt.bytes = sz;
+                    }
                     rebuilt.picture = pic;
                     if (!score.isEmpty() || !genre.isEmpty() || !date.isEmpty()) {
-                        BlueRoms.Offer bo = new BlueRoms.Offer(t, sys, "", "", pic, date, score, sz);
+                        BlueRoms.Offer bo = new BlueRoms.Offer(cleanTitle, sys, "", "", pic, date, score, sz);
                         if (!genre.isEmpty())
                             bo.details = new BlueRoms.Details(genre, "", "", score, date, "");
                         rebuilt.blue = bo;
@@ -461,6 +540,7 @@ final class Downloads {
         rows.clear();
         boolean expandedStillExists = false;
         boolean waitingWifi = BackgroundRunner.wifiOnlyEnabled(m) && !BackgroundRunner.isWifiOrUnmetered(m);
+        boolean waitingNet = BackgroundRunner.waitsForInternet(m);
         int queuedCount = 0, waitingCount = 0, pausedCount = 0, queuedSeen = 0;
         Arrays.fill(inGroep, 0);
         for (Entry e : entries)
@@ -476,12 +556,18 @@ final class Downloads {
         for (Entry e : entries) {
             if (e.id.equals(expandedId))
                 expandedStillExists = true;
+            BackgroundRunner.Prefetch pf = prefetchOf(e);
             String sub = !e.fout.isEmpty() ? "Mislukt  ·  " + e.fout
                     : e.active ? activeStatusLine(e)
                     : e.paused ? "⏸ Gepauzeerd"
                             + (e.pausedBytes > 0 ? "  ·  " + Main.maat(e.pausedBytes) + " bewaard" : "")
                             + (e.size > 0 ? " / " + Main.maat(e.size) : "")
-                    : e.queued ? (waitingWifi ? "Wacht op Wi-Fi" : "Wachtrij #" + e.queuePos)
+                    : e.queued && pf != null && (pf.progress > 0 || pf.completed)
+                            ? (pf.completed ? "Alvast gedownload · wacht op uitpakken"
+                                    : "Alvast downloaden  " + pf.progress + " %"
+                                            + (pf.speedBps > 0 ? "  ·  " + Transfer.Task.formatSpeed(pf.speedBps) : ""))
+                    : e.queued ? (waitingWifi ? "Wacht op Wi-Fi"
+                            : waitingNet ? BackgroundRunner.WAITS_FOR_INTERNET : "Wachtrij #" + e.queuePos)
                             + (e.methodBadge.isEmpty() ? "" : "  ·  " + e.methodBadge)
                             + (e.size > 0 ? Main.size(e.size) : "")
                     : "Opgeslagen ✓"
@@ -581,6 +667,10 @@ final class Downloads {
         for (DownloadQueue.Entry qe : ql)
             sb.append(',').append(qe.id).append(':').append(qe.paused ? 'P' : 'Q');
         sb.append('|').append(BackgroundRunner.wifiOnlyEnabled(m) && !BackgroundRunner.isWifiOrUnmetered(m) ? "W1" : "W0");
+        sb.append(BackgroundRunner.waitsForInternet(m) ? "N1" : "N0");
+        sb.append(bg != null && keepsProgress(bg) ? "K1" : "K0");
+        BackgroundRunner.Prefetch pf = BackgroundRunner.activePrefetch;
+        sb.append('|').append(pf != null ? ("P1:" + pf.entryId + ":" + pf.completed) : "P0");
         sb.append('|').append(m.prefs.getString("historyList", "[]").length());
         for (Mislukt x : misluktNu())
             sb.append('!').append(x.opdracht.key).append(x.tijd);
@@ -594,13 +684,22 @@ final class Downloads {
                 String nu = activeStatusLine(r.entry);
                 if (!Objects.equals(nu, r.subtitle))
                     rows.set(i, new Row(r.entry, false, r.actionId, r.label, nu, r.glyph, r.tintColor));
+            } else if (!r.child && r.entry != null && r.entry.queued) {
+                BackgroundRunner.Prefetch pf = prefetchOf(r.entry);
+                if (pf != null && (pf.progress > 0 || pf.completed)) {
+                    String nu = pf.completed ? "Alvast gedownload · wacht op uitpakken"
+                            : "Alvast downloaden  " + pf.progress + " %"
+                                    + (pf.speedBps > 0 ? "  ·  " + Transfer.Task.formatSpeed(pf.speedBps) : "");
+                    if (!Objects.equals(nu, r.subtitle))
+                        rows.set(i, new Row(r.entry, false, r.actionId, r.label, nu, r.glyph, r.tintColor));
+                }
             }
         }
         ververs(dialog != null ? dialog.getListView() : null);
         if (m.second != null && m.second.getChildAt(0) instanceof Remote)
             ververs(((Remote) m.second.getChildAt(0)).choices);
         Entry nu = selectedEntry(podium != null && podium.zichtbaar() ? podium.keuze() : m.option);
-        if (nu != null && !nu.active)
+        if (nu != null && !nu.active && prefetchOf(nu) == null)
             return;
         if (podium != null)
             podium.invalidate();
@@ -626,10 +725,20 @@ final class Downloads {
 
     /** The same button under every download, whatever its state. */
     private Row folderRow(Entry e) {
+        if (e.key != null && e.key.contains("|addon:")) {
+            return new Row(e, true, "change_folder", "Update- & DLC-map",
+                    Addons.displayPath(m.prefs, e.system), "folder", Papier.GOUD);
+        }
         return new Row(e, true, "change_folder", "ROM-map & opties",
                 Systems.path(m.prefs, e.system) + "  ·  "
                         + (Systems.keep(m.prefs, e.system) ? "ZIP bewaren" : "ZIP uitpakken"),
                 "folder", Papier.GOUD);
+    }
+
+    /** Only a direct download that really writes a partial file can carry on later. */
+    private boolean keepsProgress(BackgroundRunner.Active bg) {
+        boolean torbox = bg.methodBadge != null && bg.methodBadge.startsWith("TorBox");
+        return !torbox && DirectDownloader.savedPartialBytes(DownloadQueue.partialFile(m, bg.entry.id)) > 0L;
     }
 
     private void addActiveActions(Entry e) {
@@ -638,8 +747,7 @@ final class Downloads {
             if (!bg.committing) {
                 // only a direct download keeps what it has; TorBox starts its transfer again
                 boolean torbox = bg.methodBadge != null && bg.methodBadge.startsWith("TorBox");
-                boolean bewaart = !torbox && (DownloadMethod.DIRECT.equals(bg.entry.method)
-                        || bg.methodBadge != null && bg.methodBadge.startsWith("Direct"));
+                boolean bewaart = keepsProgress(bg);
                 rows.add(new Row(e, true, "pause_bg", bewaart ? "Pauzeren (voortgang bewaren)" : "Pauzeren",
                         bewaart ? "Bewaar gedownloade data en hervat later waar je was gebleven"
                                 : torbox ? "Stopt nu en hervat later automatisch via TorBox" : "Stopt nu en begint later opnieuw",
@@ -703,8 +811,11 @@ final class Downloads {
             rows.add(new Row(e, true, "open_game", "Spel bekijken in winkel",
                     "Kies een andere uitgave of bron", "tas", Papier.accent));
         }
+        DownloadQueue.Entry broken = misluktVan(e.key);
+        boolean saved = broken != null
+                && DirectDownloader.savedPartialBytes(DownloadQueue.partialFile(m, broken.id)) > 0L;
         rows.add(new Row(e, true, "remove_failed", "Uit lijst verwijderen",
-                "Verwijdert deze melding", "trash", Papier.MIS));
+                saved ? "Verwijdert deze melding en het bewaarde deel" : "Verwijdert deze melding", "trash", Papier.MIS));
     }
 
     private void addHistoryActions(Entry e) {
@@ -917,6 +1028,7 @@ final class Downloads {
                 syncSelection(0);
                 break;
             case "remove_failed":
+                vergeet(m, e.key, null);
                 streep(e.key);
                 expandedId = null;
                 rebuildRows();
@@ -968,7 +1080,10 @@ final class Downloads {
                 }
                 break;
             case "change_folder":
-                m.platforms.details(e.system);
+                if (e.key != null && e.key.contains("|addon:"))
+                    m.addonFolderSetup(e.system, () -> open(m));
+                else
+                    m.platforms.details(e.system);
                 break;
             case "open_game":
                 if (e.resolved != null) {
@@ -1082,8 +1197,9 @@ final class Downloads {
         /** What is going on, how much there is, how fast it goes, and a line about the source. */
         String kop = "", groot = "", snel = "", bron = "", prent = "download";
         int slip = BiebBlad.KAART;
+        boolean preKlaar;
         boolean procent() {
-            return deel > 0 && deel < 1 || stand == BiebBaan.RENT && deel >= 0;
+            return deel > 0 && deel < 1 || stand == BiebBaan.RENT && deel >= 0 || preKlaar;
         }
         String regel() {
             return stand == BiebBaan.VALT ? groot : plak(kop, groot, snel);
@@ -1106,9 +1222,9 @@ final class Downloads {
         return b.isEmpty() ? a : a.isEmpty() ? b : (i > 0 && b.endsWith(a.substring(i)) ? a.substring(0, i) : a) + " van " + b;
     }
     private static String nog(long rest, long perSeconde) {
-        if (rest <= 0 || perSeconde <= 0)
+        if (rest <= 0 || perSeconde < 16_000L)
             return "";
-        long s = rest / perSeconde;
+        long s = (rest + perSeconde - 1L) / perSeconde;
         return s < 60 ? "nog " + Math.max(1, s) + " sec" : s < 3600 ? "nog " + (s + 30) / 60 + " min"
                 : s < 86400 ? "nog " + s / 3600 + " u " + s % 3600 / 60 + " min" : "";
     }
@@ -1143,10 +1259,12 @@ final class Downloads {
             b.deel = activeIndeterminate(e) ? -1 : vloeiend(e);
             if (bg != null || t != null) {
                 long klaar = bg != null ? bg.doneBytes : t.doneBytes, heel = bg != null ? bg.totalBytes : t.totalBytes,
-                     snel = bg != null ? bg.speedBps : t.speedBytesPerSec;
+                     snel = bg != null ? bg.currentSpeed() : t.speedBytesPerSec;
+                long phaseStart = bg != null ? bg.phaseStartMs : t.phaseStartMs;
+                boolean etaReady = phaseStart <= 0L || SystemClock.elapsedRealtime() - phaseStart >= 2000L;
                 b.kop = bg != null ? bg.phase : t.phase;
                 b.groot = klaar > 0 && b.deel >= 0 ? van(klaar, heel) : maat(heel);
-                b.snel = b.deel >= 0 ? plak(Transfer.Task.formatSpeed(snel), nog(heel - klaar, snel)) : "";
+                b.snel = b.deel >= 0 ? plak(Transfer.Task.formatSpeed(snel), etaReady ? nog(heel - klaar, snel) : "") : "";
                 if (bg != null)
                     b.bron = helpers(bg.seeds, bg.peers, bg.cloudSpeed);
             } else if (j != null) {
@@ -1176,11 +1294,25 @@ final class Downloads {
             b.prent = "pause";
             b.slip = BiebBlad.GOUD;
         } else if (e.queued) {
-            boolean wifi = BackgroundRunner.wifiOnlyEnabled(m) && !BackgroundRunner.isWifiOrUnmetered(m);
-            b.kop = wifi ? "Wacht op Wi-Fi" : e.queuePos <= 1 ? "Als volgende aan de beurt" : "Nummer " + e.queuePos + " in de wachtrij";
-            b.groot = maat(e.size);
-            b.prent = wifi ? "wifi" : "list";
-            b.slip = wifi ? BiebBlad.GOUD : BiebBlad.KAART;
+            BackgroundRunner.Prefetch pf = prefetchOf(e);
+            if (pf != null && (pf.progress > 0 || pf.completed)) {
+                b.stand = pf.completed ? BiebBaan.KLAAR : BiebBaan.RENT;
+                b.preKlaar = pf.completed;
+                b.deel = Math.max(0.01f, Math.min(1f, pf.progress / 100f));
+                b.pct = pf.progress;
+                b.kop = pf.completed ? "Alvast gedownload" : "Alvast downloaden " + pf.progress + "%";
+                b.groot = pf.totalBytes > 0 ? van(pf.doneBytes, pf.totalBytes) : maat(e.size);
+                b.snel = pf.completed ? "Wacht op uitpakken" : Transfer.Task.formatSpeed(pf.speedBps);
+                b.prent = "download";
+                b.slip = BiebBlad.ACCENT;
+            } else {
+                boolean wifi = BackgroundRunner.wifiOnlyEnabled(m) && !BackgroundRunner.isWifiOrUnmetered(m);
+                boolean net = BackgroundRunner.waitsForInternet(m);
+                b.kop = wifi ? "Wacht op Wi-Fi" : net ? BackgroundRunner.WAITS_FOR_INTERNET : e.queuePos <= 1 ? "Als volgende aan de beurt" : "Nummer " + e.queuePos + " in de wachtrij";
+                b.groot = maat(e.size);
+                b.prent = wifi || net ? "wifi" : "list";
+                b.slip = wifi || net ? BiebBlad.GOUD : BiebBlad.KAART;
+            }
         } else {
             b.stand = BiebBaan.KLAAR;
             b.deel = 1;
@@ -1335,39 +1467,51 @@ final class Downloads {
         boolean eerste = vorige < 0 || rows.get(vorige).entry == null || groep(rows.get(vorige).entry) != groep;
         String naam = groep == 1 ? "Mislukt" : groep == 2 ? "Wachtrij" : "Klaar", telling = "" + inGroep[groep];
         float kop = eerste ? 34 : 0;
+        BackgroundRunner.Prefetch initPf = prefetchOf(e);
+        boolean prefetchedRow = initPf != null;
+        boolean initPfLive = initPf != null && (initPf.progress > 0 || initPf.completed);
         Beeld b = beeld(e);
-        String sub = groep == 1 ? b.groot : groep == 2 ? plak(b.stand == BiebBaan.SLAAPT || "wifi".equals(b.prent) ? b.kop : "", b.groot, e.methodBadge)
+        String sub = groep == 1 ? b.groot : groep == 2 ? plak(b.stand == BiebBaan.SLAAPT || "wifi".equals(b.prent) || initPfLive ? b.kop : "",
+                initPfLive ? b.snel : b.groot, initPfLive ? "" : e.methodBadge)
                 : plak(b.groot, e.methodBadge, e.path);
         // everything the drawing below looks at; the box is known by its picture, or else by its console and title
         Game g = e.resolved;
         Object[] merk = {"briefje", duo, toetsen, e.id, r.toString(), r.label, groep, eerste, eerste ? telling : "", open, samen,
-                b.stand, b.deel, b.slip, b.prent, sub, e.queuePos, e.system, e.methodBadge, System.identityHashCode(g == null ? null : Media.get(g)),
+                b.stand, b.deel, b.slip, b.prent, sub, prefetchedRow, initPfLive, e.queuePos, e.system, e.methodBadge, System.identityHashCode(g == null ? null : Media.get(g)),
                 g == null ? null : g.system, g == null ? null : g.title, g == null ? null : g.picture};
-        BiebRij zelfde = BiebRij.weer(oud, ctx, merk);
+        BiebRij zelfde = prefetchedRow ? null : BiebRij.weer(oud, ctx, merk);
         if (zelfde != null) {
             if (duo)
                 zelfde.hot(hot);
             return zelfde;
         }
         BiebRij v = new BiebRij(ctx, kop + 64, duo, hot, r.toString());
+        v.levend = prefetchedRow;
         v.tekenaar = (c, w, h, aan) -> {
             float px = Papier.px(c);
             if (kop > 0)
                 BiebRij.kop(c, groep == 1 ? "info" : groep == 2 ? "list" : "check", naam, telling, w, kop);
             RectF k = new RectF(px, kop + 2, w - px * 2, h - 3);
             BiebRij.vel(c, k, aan, open);
+            BackgroundRunner.Prefetch lpf = prefetchedRow ? prefetchOf(e) : null;
+            boolean lPfLive = lpf != null && (lpf.progress > 0 || lpf.completed);
+            Beeld lb = prefetchedRow ? beeld(e) : b;
+            String lSub = prefetchedRow
+                    ? (lPfLive ? plak(lb.kop, lb.snel)
+                            : plak("wifi".equals(lb.prent) ? lb.kop : "", lb.groot, e.methodBadge))
+                    : sub;
             int tekst = Papier.rijTekst(aan), bij = Papier.rijTekst2(aan);
             float cy = k.centerY(), rand = k.right - 13;
             // the note, stuck on with a piece of tape
             RectF n = new RectF(k.left + 10, cy - 16, k.left + 42, cy + 18);
-            int vul = b.slip == BiebBlad.KAART ? Papier.kaart : new BiebBlad.Slip(null, "", b.slip).vul(), inkt = Papier.op(vul);
+            int vul = lb.slip == BiebBlad.KAART ? Papier.kaart : new BiebBlad.Slip(null, "", lb.slip).vul(), inkt = Papier.op(vul);
             Papier.kaart(c, n, 2, vul, Papier.rand, 1);
-            Papier.tape(c, n.centerX(), n.top, 18, 7, -4, b.slip == BiebBlad.GOUD ? Papier.accent : Papier.GOUD);
-            if (groep == 2 && b.stand == BiebBaan.WACHT && !"wifi".equals(b.prent))
+            Papier.tape(c, n.centerX(), n.top, 18, 7, -4, lb.slip == BiebBlad.GOUD ? Papier.accent : Papier.GOUD);
+            if (groep == 2 && lb.stand == BiebBaan.WACHT && !"wifi".equals(lb.prent) && !lPfLive)
                 text(c, "" + e.queuePos, n.centerX(), n.centerY() + 2, 24, 30, inkt, display, true);
             else
-                Papier.prent(c, b.prent, n.centerX(), n.centerY() + 2, 20, inkt,
-                        "info".equals(b.prent) ? Papier.op(inkt) : Scene.mix(inkt, vul, .35f), Scene.mix(inkt, vul, .7f));
+                Papier.prent(c, lb.prent, n.centerX(), n.centerY() + 2, 20, inkt,
+                        "info".equals(lb.prent) ? Papier.op(inkt) : Scene.mix(inkt, vul, .35f), Scene.mix(inkt, vul, .7f));
             if (e.resolved != null)
                 Doos.teken(c, e.resolved, Media.get(e.resolved), k.left + 70, k.bottom - px * 2.5f, 38, k.height() - 11, Doos.DRAAI, Doos.KANTEL, 1, false);
             float x = k.left + 98;
@@ -1383,15 +1527,17 @@ final class Downloads {
                 return 0;
             }
             long straks = 0;
-            if ((b.stand == BiebBaan.SLAAPT && b.deel > 0 || b.stand == BiebBaan.VALT) && w > 400) {
+            if (((lb.stand == BiebBaan.SLAAPT || lb.stand == BiebBaan.RENT) && lb.deel > 0
+                    || (lPfLive && lb.stand == BiebBaan.KLAAR) || lb.stand == BiebBaan.VALT) && w > 400) {
                 float baan = Math.min(150, w * .24f);
-                straks = BiebBaan.teken(c, new RectF(rand - baan, k.top + 5, rand, k.bottom - 9), 12, b.deel, b.stand, true, aan);
+                straks = BiebBaan.teken(c, new RectF(rand - baan, k.top + 5, rand, k.bottom - 9), 12, lb.deel,
+                        lb.stand, true, aan);
                 rand -= baan + 12;
             }
             BiebRij.titel(c, r.label, x, cy - 10, rand - x, tekst);
             BiebRij.console(c, e.system, x + 9, cy + 10, 15, Scene.night != aan);
             // whole parts give way: how it is fetched, then what the note with the bars already says
-            String regel = sub;
+            String regel = lSub;
             if (groep == 2)
                 for (String[] weg : new String[][] {{" · " + e.methodBadge, ""}, {"Gepauzeerd · ", ""}, {" bewaard", ""}})
                     if (BiebRij.breed(regel, 15, body) > rand - x - 24)
@@ -1443,7 +1589,7 @@ final class Downloads {
         if (!e.file.isEmpty())
             blad.onder.add(new BiebBlad.Slip("box", e.file, BiebBlad.KAART));
         blad.onder.add(new BiebBlad.Slip("folder", plak(e.path.isEmpty() ? Systems.path(m.prefs, e.system) : e.path,
-                heel ? "ZIP bewaren" : b.stand == BiebBaan.KLAAR ? "" : "uitpakken"), BiebBlad.KAART));
+                heel ? "ZIP bewaren" : (!e.queued && b.stand == BiebBaan.KLAAR) ? "" : "uitpakken"), BiebBlad.KAART));
         blad.voet = new BiebBlad.Slip(b.prent, b.kop, b.slip);
         return b;
     }

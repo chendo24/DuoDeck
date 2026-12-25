@@ -279,8 +279,7 @@ final class TouchShelf extends GridView {
         // with a controller Android lays the grid out around the last place asked for, however far he scrolled since
         int plek = -1, boven = 0;
         if (bound && !gevraagd && !hasPending && !isInTouchMode() && getChildCount() > 0
-                && getFirstVisiblePosition() < data.size()
-                && (getSelectedItemPosition() < getFirstVisiblePosition() || getSelectedItemPosition() > getLastVisiblePosition())) {
+                && getFirstVisiblePosition() < data.size()) {
             plek = getFirstVisiblePosition();
             boven = getChildAt(0).getTop();
             super.setSelection(plek);

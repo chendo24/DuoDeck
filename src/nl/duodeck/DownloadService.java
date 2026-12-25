@@ -221,7 +221,10 @@ public final class DownloadService extends Service {
             int queued = DownloadQueue.unpausedSize(app, bg.entry.id);
             String title = bg.entry.title + "  ·  " + Systems.label(bg.entry.system);
             String summary = bg.summaryLine() + (queued > 0 ? "  ·  +" + queued + " in wachtrij" : "");
-            String folder = Systems.path(Transfer.prefs(app), bg.entry.system);
+            String folder = bg.entry.isAddon()
+                    ? (bg.destTree != null ? Systems.location(Files.parentId(bg.destTree))
+                            : Addons.displayPath(Transfer.prefs(app), bg.entry.system))
+                    : Systems.path(Transfer.prefs(app), bg.entry.system);
             String big = summary + "\n" + bg.methodBadge + " (" + bg.sourceUsed + ")  →  " + folder;
             boolean indet = bg.progress <= 0 && !bg.phase.startsWith("Downloaden") && !bg.phase.startsWith("Uitpakken");
             PendingIntent cancel = PendingIntent.getBroadcast(app, FG_ID,

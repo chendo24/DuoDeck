@@ -38,7 +38,7 @@ final class DavChecks {
              "secret CDN URL discarded, one exact WebDAV path");
         Fake refresh = new Fake(ticket(), hits(), status(404, null), status(303, "/"), bytes("GAME"));
         try (Reply stream = open(refresh)) {
-            t.ok(refresh.urls.subList(2, 5).equals(Arrays.asList(exact, WebDav.BASE + "refresh", exact)),
+            t.ok(stream != null && refresh.urls.subList(2, 5).equals(Arrays.asList(exact, WebDav.BASE + "refresh", exact)),
                  "only refresh stale cache once, no redirect, no second create");
         }
         Fake stale = new Fake(ticket(), hits(), status(404, null), status(200, null), status(404, null));

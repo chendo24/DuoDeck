@@ -305,11 +305,112 @@ final class ScreenChecks {
             t.awaitUi(() -> m.current == null, "back from Bladeren");
         }
     }
+    /** Regression #80: Settings -> Bronnen UP from Regio-voorkeur (9) to Bron kiezen (8) must NEVER jump up to PS2 CHD. */
+    void bronnenScroll() {
+        if (!m.dual())
+            return;
+        boolean wasPad = m.controls.pad;
+        t.runOnMainSync(() -> {
+            m.controls.pad = true;
+            m.sourcesSettings();
+        });
+        try {
+            t.awaitUi(() -> "Bronnen".equals(m.currentTitle) && m.current != null
+                            && m.current.getWindow() != null
+                            && m.current.getWindow().getDecorView().hasWindowFocus()
+                            && m.second.getChildAt(0) instanceof Remote
+                            && ((Remote) m.second.getChildAt(0)).choices != null
+                            && ((Remote) m.second.getChildAt(0)).choices.getChildCount() > 0,
+                    "Bronnen opened on Duo for controller scroll check");
+            t.waitForIdleSync();
+            Remote rem = (Remote) m.second.getChildAt(0);
+            // Step down via real InputDispatcher (switches Window to real !isInTouchMode() controller mode) to index 9 (Regio-voorkeur)
+            for (int step = 0; step < 9; step++)
+                t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
+            int[] state9 = new int[5];
+            t.awaitUi(() -> {
+                state9[0] = rem.position;
+                state9[1] = rem.choices.getFirstVisiblePosition();
+                state9[2] = rem.choices.getLastVisiblePosition();
+                View c = rem.choices.getChildAt(rem.position - state9[1]);
+                state9[3] = c != null ? c.getTop() : -999;
+                state9[4] = c != null && c.getBottom() <= rem.choices.getHeight() + 2 ? 1 : 0;
+                return state9[0] == 9 && state9[3] >= 0 && state9[4] == 1 && !rem.choicesGlide.running;
+            }, "Bronnen smoothly reaches row 9 (Regio-voorkeur) fully in view");
+
+            // Exact user repro: press UP once from Regio-voorkeur (9) to Bron kiezen bij downloaden (8)
+            t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);
+            android.os.SystemClock.sleep(380);
+            int[] state8 = new int[6];
+            t.runOnMainSync(() -> {
+                state8[0] = rem.position;
+                state8[1] = rem.choices.getFirstVisiblePosition();
+                state8[2] = rem.choices.getLastVisiblePosition();
+                View c = rem.choices.getChildAt(rem.position - state8[1]);
+                state8[3] = c != null ? c.getTop() : -999;
+                state8[4] = c != null && c.getBottom() <= rem.choices.getHeight() + 2 ? 1 : 0;
+                View prevSw = rem.choices.getChildAt(7 - state8[1]);
+                state8[5] = prevSw != null && prevSw.getTag() instanceof Remote.ChoiceHolder
+                        && ((Remote.ChoiceHolder) prevSw.getTag()).chev.getVisibility() == View.INVISIBLE ? 1 : 0;
+            });
+            t.ok(state8[0] == 8 && state8[3] >= 0 && state8[4] == 1
+                            && state8[1] >= Math.max(0, state9[1] - 2) && state8[5] == 1,
+                    "Bronnen UP from Regio-voorkeur stays smoothly on Bron kiezen (8) with zero jump-up or GONE relayout"
+                            + " (pos=" + state8[0] + ", fv9=" + state9[1] + ", fv8=" + state8[1]
+                            + ", lv8=" + state8[2] + ", top=" + state8[3] + ", inView=" + state8[4]
+                            + ", chevInvis=" + state8[5] + ")");
+
+            // Walk all the way UP from 8 -> 0 and assert EVERY row stays smoothly visible with zero teleport
+            for (int expect = 7; expect >= 0; expect--) {
+                t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);
+                final int exp = expect;
+                int[] st = new int[4];
+                t.awaitUi(() -> {
+                    st[0] = rem.position;
+                    int fv = rem.choices.getFirstVisiblePosition();
+                    View c = rem.choices.getChildAt(rem.position - fv);
+                    st[1] = c != null ? c.getTop() : -999;
+                    st[2] = c != null && c.getBottom() <= rem.choices.getHeight() + 2 ? 1 : 0;
+                    st[3] = fv;
+                    return st[0] == exp && st[1] >= 0 && st[2] == 1;
+                }, "Bronnen UP step to row " + exp + " stays cleanly visible");
+            }
+
+            // Rapidly step down to row 9, open Regio-voorkeur, then press B and verify exact scroll restore
+            for (int step = 0; step < 9; step++)
+                t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
+            t.awaitUi(() -> rem.position == 9 && !rem.choicesGlide.running, "rapid DPAD_DOWN reaches row 9 cleanly");
+            t.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_A);
+            t.awaitUi(() -> "Regio-voorkeur".equals(m.currentTitle), "A opens Regio-voorkeur from row 9");
+            t.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_B);
+            t.awaitUi(() -> "Bronnen".equals(m.currentTitle) && m.second.getChildAt(0) instanceof Remote
+                            && ((Remote) m.second.getChildAt(0)).choices != null
+                            && ((Remote) m.second.getChildAt(0)).position == 9,
+                    "Back from Regio-voorkeur restores Bronnen row 9");
+            android.os.SystemClock.sleep(250);
+            t.runOnMainSync(() -> {
+                Remote r2 = (Remote) m.second.getChildAt(0);
+                int fv = r2.choices.getFirstVisiblePosition();
+                View c = r2.choices.getChildAt(9 - fv);
+                t.ok(c != null && c.getTop() >= 0 && c.getBottom() <= r2.choices.getHeight() + 2,
+                        "Returning from Regio-voorkeur restores Bronnen scroll directly on row 9");
+            });
+            press(KeyEvent.KEYCODE_BUTTON_B);
+            t.awaitUi(() -> m.current == null, "back from Bronnen to shop");
+        } finally {
+            t.runOnMainSync(() -> {
+                m.controls.pad = wasPad;
+                while (m.current != null && m.current.isShowing())
+                    m.current.cancel();
+            });
+        }
+    }
     void run() {
         boolean saved = m.prefs.contains("display"), preferred = m.prefs.contains("duoDisplay");
         int display = m.prefs.getInt("display", -1), prior = m.prefs.getInt("duoDisplay", -1);
         try {
             sources();
+            bronnenScroll();
             menu();
             game();
             longList();

@@ -111,6 +111,13 @@ final class ListShelf extends ListView {
     }
 
     @Override
+    public void setSelection(int position) {
+        if (glide != null && !glide.hopping)
+            glide.cancel();
+        gevraagd = true;
+        super.setSelection(position);
+    }
+    @Override
     public void setSelectionFromTop(int position, int y) {
         if (glide != null && !glide.hopping)
             glide.cancel();
@@ -122,8 +129,7 @@ final class ListShelf extends ListView {
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         // with a controller Android lays the list out around the last place asked for, however far he scrolled since
-        if (bound && !gevraagd && !isInTouchMode() && getChildCount() > 0 && getFirstVisiblePosition() < data.size()
-                && (getSelectedItemPosition() < getFirstVisiblePosition() || getSelectedItemPosition() > getLastVisiblePosition()))
+        if (bound && !gevraagd && !isInTouchMode() && getChildCount() > 0 && getFirstVisiblePosition() < data.size())
             super.setSelectionFromTop(getFirstVisiblePosition(), getChildAt(0).getTop() - getPaddingTop());
         gevraagd = false;
         super.onLayout(changed, l, t, r, b);

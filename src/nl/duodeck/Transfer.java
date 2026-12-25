@@ -294,7 +294,7 @@ public final class Transfer extends JobService {
         boolean committing;
         int progress;
         long lastUpdate, startedAt, speedStartMs, speedStartBytes, lastWifiCheckMs;
-        volatile long doneBytes, totalBytes, speedBytesPerSec;
+        volatile long phaseStartMs, doneBytes, totalBytes, speedBytesPerSec;
         Transfer service;
         JobParameters params;
         Task(Context app, Net net, Box.Ref ref, Box.Item item, Uri tree, String key, String system) {
@@ -314,6 +314,22 @@ public final class Transfer extends JobService {
                 return String.format(Locale.forLanguageTag("nl-NL"), "%.1f MB/s", bps / 1_000_000.0);
             return Math.max(1, bps / 1000L) + " kB/s";
         }
+        static String formatEta(long remainingBytes, long bps) {
+            if (remainingBytes <= 0L || bps < 16_000L)
+                return "";
+            long sec = (remainingBytes + bps - 1L) / bps;
+            if (sec <= 0L || sec >= 36L * 3600L)
+                return "";
+            if (sec < 60L)
+                return "~" + sec + "s";
+            long min = sec / 60L;
+            long remS = sec % 60L;
+            if (min < 60L)
+                return remS > 0L ? ("~" + min + "m " + remS + "s") : ("~" + min + "m");
+            long hrs = min / 60L;
+            long remM = min % 60L;
+            return remM > 0L ? ("~" + hrs + "u " + remM + "m") : ("~" + hrs + "u");
+        }
         String summaryLine() {
             StringBuilder sb = new StringBuilder(phase).append("  ").append(progress).append(" %");
             if (totalBytes >= 100_000L && doneBytes > 0) {
@@ -322,8 +338,15 @@ public final class Transfer extends JobService {
                 sb.append("  ·  ").append(d).append(" / ").append(tot);
             }
             String sp = formatSpeed(speedBytesPerSec);
-            if (!sp.isEmpty() && ("Downloaden".equals(phase) || "Uitpakken".equals(phase)))
+            if (!sp.isEmpty() && ("Downloaden".equals(phase) || "Uitpakken".equals(phase))) {
                 sb.append("  ·  ").append(sp);
+                if (phaseStartMs > 0L && SystemClock.elapsedRealtime() - phaseStartMs >= 2000L
+                        && totalBytes > doneBytes && doneBytes > 0L) {
+                    String eta = formatEta(totalBytes - doneBytes, speedBytesPerSec);
+                    if (!eta.isEmpty())
+                        sb.append("  ·  ").append(eta);
+                }
+            }
             return sb.toString();
         }
         void launch() {
@@ -480,7 +503,8 @@ public final class Transfer extends JobService {
             lastUpdate = 0;
             doneBytes = 0;
             speedBytesPerSec = 0;
-            speedStartMs = SystemClock.elapsedRealtime();
+            phaseStartMs = SystemClock.elapsedRealtime();
+            speedStartMs = phaseStartMs;
             speedStartBytes = 0;
             update(0);
         }
@@ -495,13 +519,17 @@ public final class Transfer extends JobService {
             doneBytes = done;
             totalBytes = total;
             if (speedStartMs == 0) {
+                if (phaseStartMs == 0L)
+                    phaseStartMs = now;
                 speedStartMs = now;
                 speedStartBytes = done;
                 return;
             }
             long dt = now - speedStartMs;
             if (dt >= 700) {
-                speedBytesPerSec = Math.max(0, (done - speedStartBytes) * 1000L / dt);
+                long inst = Math.max(0L, (done - speedStartBytes) * 1000L / dt);
+                long prev = speedBytesPerSec;
+                speedBytesPerSec = prev > 0L ? (prev * 4L + inst * 6L) / 10L : inst;
                 if (dt >= 2500) {
                     speedStartMs = now;
                     speedStartBytes = done;

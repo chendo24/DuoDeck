@@ -24,6 +24,9 @@ final class LaunchBoxMeta {
     private static final long HIT_TTL_MS = 7L * 24L * 60L * 60L * 1000L;
     private static final long MISS_TTL_MS = 12L * 60L * 60L * 1000L;
     private static final int MAX_READ = 2 * MB;
+    private static final long PAUZE_MS = 5L * 60L * 1000L;
+    /** After a refusal LaunchBox is left alone until this moment. */
+    static volatile long nietVoor;
 
     /** Maps canonical DuoShop system codes to accepted LaunchBox platform names (lowercased). */
     static final Map<String, Set<String>> PLATFORMS = new LinkedHashMap<>();
@@ -476,17 +479,33 @@ final class LaunchBoxMeta {
         String q = BlueRoms.query(stripEditionWord(Guide.title(title)));
         if (q.length() < 2)
             return null;
+        // a pause is a failed question, never "no data"
+        if (System.currentTimeMillis() < nietVoor)
+            throw new IOException("LaunchBox is even niet bereikbaar.");
         Web web = new Web(net, Web.BROWSER_UA, h -> "gamesdb.launchbox-app.com".equals(h));
         Web.Response searchResp = web.get(BASE + "/games/results/" + RomSources.enc(q), null, MAX_READ);
-        if (searchResp.status != 200)
+        if (!gevonden(searchResp.status))
             return null;
         String detailPath = searchBestPath(searchResp.body, system, title);
         if (detailPath == null)
             return null;
         Web.Response detailResp = web.get(BASE + detailPath, BASE + "/games/results/" + RomSources.enc(q), MAX_READ);
-        if (detailResp.status != 200)
+        if (!gevonden(detailResp.status))
             return null;
         return parseDetails(detailResp.body, regionPref);
+    }
+
+    /** True for an answer, false for "not found"; anything else failed and says nothing about the game. */
+    private static boolean gevonden(int status) throws IOException {
+        if (status == 200) {
+            nietVoor = 0L;
+            return true;
+        }
+        if (status == 404)
+            return false;
+        if (status == 429 || status == 403 || status == 503)
+            nietVoor = System.currentTimeMillis() + PAUZE_MS;
+        throw new IOException("LaunchBox antwoordde met HTTP " + status + ".");
     }
 
     // ---- Persistent secret-free on-disk metadata cache (meta_cache.json) ----
@@ -513,7 +532,12 @@ final class LaunchBoxMeta {
         return diskCache;
     }
 
-    static synchronized BlueRoms.Details getCached(Context app, String key) {
+    static BlueRoms.Details getCached(Context app, String key) {
+        return getCached(app, key, -1);
+    }
+
+    /** A fresh hit; one made under another region preference counts as expired (-1: any region). */
+    static synchronized BlueRoms.Details getCached(Context app, String key, int regionPref) {
         if (app == null || key == null || key.isEmpty())
             return null;
         JSONObject all = loadCache(app);
@@ -526,7 +550,18 @@ final class LaunchBoxMeta {
             return null;
         if (ts > 0 && now - ts > HIT_TTL_MS)
             return null;
+        // files from before this field count for every region
+        if (regionPref >= 0 && o.has("regio") && o.optInt("regio") != regionPref)
+            return null;
         return fromJson(o);
+    }
+
+    /** A kept hit however old, for when the network fails. */
+    static synchronized BlueRoms.Details getOud(Context app, String key) {
+        if (app == null || key == null || key.isEmpty())
+            return null;
+        JSONObject o = loadCache(app).optJSONObject(key);
+        return o == null || o.optBoolean("miss", false) ? null : fromJson(o);
     }
 
     static synchronized boolean isCachedMiss(Context app, String key) {
@@ -538,12 +573,19 @@ final class LaunchBoxMeta {
         return System.currentTimeMillis() - o.optLong("ts", 0L) < MISS_TTL_MS;
     }
 
-    static synchronized void putCached(Context app, String key, BlueRoms.Details d) {
+    static void putCached(Context app, String key, BlueRoms.Details d) {
+        putCached(app, key, d, -1);
+    }
+
+    static synchronized void putCached(Context app, String key, BlueRoms.Details d, int regionPref) {
         if (app == null || key == null || key.isEmpty() || d == null)
             return;
         try {
             JSONObject all = loadCache(app);
-            all.put(key, toJson(d));
+            JSONObject hit = toJson(d);
+            if (regionPref >= 0)
+                hit.put("regio", regionPref);
+            all.put(key, hit);
             evictIfNeeded(all);
             diskDirty = true;
             flush(app);
@@ -567,6 +609,7 @@ final class LaunchBoxMeta {
     }
 
     static synchronized void clearMemoryCache() {
+        nietVoor = 0L;
         diskCache = null;
         diskDirty = false;
     }
@@ -665,6 +708,7 @@ final class LaunchBoxMeta {
                 Collections.emptyList());
         d.overview = o.optString("overview", "");
         d.thema = o.optString("thema", "");
+        d.bewaard = true;
         JSONObject soort = o.optJSONObject("soort");
         if (soort != null) {
             Iterator<String> it = soort.keys();

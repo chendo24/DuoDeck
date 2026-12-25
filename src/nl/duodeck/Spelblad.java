@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 import nl.duodeck.Catalog.Game;
 
 /**
- * The parts of a game page: the ruler on which Dop walks to the finish, the big button, the yellow
+ * The parts of a game page: the road that is drawn as far as the download has come, the big button, the yellow
  * notes and the paper buttons. The lower screen of a dual device, a handheld with one screen and a
  * phone all use these same parts; only the arrangement differs.
  */
@@ -32,6 +32,8 @@ final class Spelblad {
         String spel = "", kop = "", regel = "", maat = "", prent = "download", fase = "", cijfers = "", rest = "";
         /** What went wrong, in full; it gets a note of its own. */
         String fout = "";
+        /** Which level Dop runs: every download has its own; 0 = whatever he is in. */
+        long level;
         boolean loopt() {
             return soort == LOOPT;
         }
@@ -57,11 +59,13 @@ final class Spelblad {
             s.deel = -1;
             s.kop = "Bekijk of stop download";
             if (bg != null && s.spel.equals(bg.entry.key)) {
+                s.level = Weg.zaad(bg.entry.id);
                 boolean cijfers = "Downloaden".equals(bg.phase) || "Uitpakken".equals(bg.phase) || "Opslaan".equals(bg.phase);
-                voortgang(s, bg.phase, bg.indeterminate() ? -1 : bg.progress, bg.doneBytes, bg.totalBytes, cijfers ? bg.speedBps : 0);
+                voortgang(s, bg.phase, bg.indeterminate() ? -1 : bg.progress, bg.doneBytes, bg.totalBytes, cijfers ? bg.currentSpeed() : 0);
                 String naam = !bg.fileName.isEmpty() ? bg.fileName : bg.entry.title;
                 s.regel = naam.isEmpty() ? s.regel : naam + "  ·  " + s.regel;
             } else if (t != null) {
+                s.level = Weg.zaad(t.file.name + System.identityHashCode(t));
                 boolean snel = "Downloaden".equals(t.phase) || "Uitpakken".equals(t.phase);
                 voortgang(s, t.phase, t.progress, t.doneBytes, t.totalBytes, snel ? t.speedBytesPerSec : 0);
                 s.regel = t.file.name;
@@ -83,14 +87,18 @@ final class Spelblad {
             }
         if (qe != null) {
             boolean wifi = BackgroundRunner.wifiOnlyEnabled(m) && !BackgroundRunner.isWifiOrUnmetered(m);
-            s.soort = qe.paused ? PAUZE : wifi ? WACHT : RIJ;
-            s.prent = qe.paused ? "pause" : wifi ? "wifi" : "list";
+            boolean net = BackgroundRunner.waitsForInternet(m);
+            s.soort = qe.paused ? PAUZE : wifi || net ? WACHT : RIJ;
+            s.prent = qe.paused ? "pause" : wifi || net ? "wifi" : "list";
             // the heading already says that it waits or stands still
             int punt = s.regel.indexOf(" · ");
             if (s.soort != WACHT && punt > 0)
                 s.regel = s.regel.substring(punt + 3, punt + 4).toUpperCase(Locale.ROOT) + s.regel.substring(punt + 4);
-            if (qe.expectedBytes > 0 && qe.pausedBytes > 0)
-                s.deel = Math.min(1, qe.pausedBytes / (float) qe.expectedBytes);
+            if (net && !qe.paused)
+                s.regel = BackgroundRunner.WAITS_FOR_INTERNET;
+            long bewaard = DirectDownloader.savedPartialBytes(DownloadQueue.partialFile(m, qe.id));
+            if (qe.expectedBytes > 0 && bewaard > 0)
+                s.deel = Math.min(1, bewaard / (float) qe.expectedBytes);
             return s;
         }
         if (st.saved()) {
@@ -163,25 +171,41 @@ final class Spelblad {
         return t.measureText(tekst);
     }
 
-    // ---- The ruler ----
-    /** Shared between every ruler of one game, so a rebuilt page never makes Dop start again. */
+    // ---- The road ----
+    /** Shared between every road of one game, so a rebuilt page never makes Dop start again. */
     private static String loper = "";
-    private static float waar = -1;
+    /** Where Dop is on the page, as a part of its width; below 0 = not put down yet. */
+    static float waar = -1;
+    /** Where he is on the road, how many pictures he has run, and since which picture he runs or stands. */
+    static long plek = Weg.START, gelopen, vorige, staat;
+    /** The level he is in, and where its flag stands. */
+    static Weg.Level level = new Weg.Level(1);
+    static long vlag = Weg.GEEN;
+    static boolean rent;
     private static int vorigeSoort = -1;
-    private static long sprong, sinds;
+    /** When he was asked to jump, and when he reached the finish just now. */
+    private static long sprong, feest;
 
     /** Dop jumps the moment a download is asked for. */
     static void spring() {
         sprong = SystemClock.uptimeMillis();
     }
 
+    /**
+     * Dop and the pencil that draws his road. While nothing is asked of him he strolls from one resting place to the
+     * next. Every download is a level of its own: he runs through it for as long as it takes, and only when everything
+     * is in does the flag come into the picture, and he sprints to it. The land slides by underneath in whole paper
+     * pixels, one picture every STAP. Without animations his place on the page tells how far the download is.
+     */
     static final class Baan extends View {
-        private static final String[][] SPUL = {{}, {"slijper"}, {"gum", "boeken"}, {"gum", "inktpot", "boeken"}, {"gum", "slijper", "inktpot", "boeken"}};
-        private static final float[][] VAST = {{}, {.5f}, {.24f, .78f}, {.15f, .5f, .85f}, {.13f, .37f, .62f, .87f}};
-        /** The things on the ruler; a short ruler holds fewer. */
-        private String[] ding = SPUL[4];
-        private float[] waarDing = VAST[4];
-        private static final Map<String, float[]> vorm = new HashMap<>();
+        static final int STAP = Dop.STAP;
+        /** Cells he sprints with every picture, and steps in a level: that far along he is when a page opens halfway. */
+        private static final int SPRINT = 6, LANG = 2400;
+        /** Pictures he rests there, and the ones in which he waves. */
+        private static final int RUSTIG = 36, ZWAAI_VAN = 8, ZWAAI_TOT = 28;
+        /** Cells he needs on his left, and on his right for the pencil. */
+        private static final int LINKS = 15, RECHTS = Weg.VOOR + 8;
+        private static final int[] HUP = {5, 9, 11, 11, 9, 5};
         final Main m;
         final float d;
         /** Tells that the box itself can be turned; vrij = room at the upper left for a button of the page. */
@@ -196,12 +220,15 @@ final class Spelblad {
         Stand s = new Stand();
         private final int slop;
         private float x0, y0;
-        private long tik, frame;
+        private long tik;
         /** The words of the hint and their width. */
         private String hintTekst = "", hintVan = "";
         private float hintBreed, hintMaat;
-        /** Where the little stars stand, as parts of the sky. */
-        private static final float[][] STERREN = {{.05f, .42f}, {.24f, .47f}, {.55f, .42f}, {.70f, .53f}, {.80f, .22f}, {.965f, .52f}};
+        /** How far down the words of the progress came the last time; the clouds stay below them. */
+        private float onder;
+        /** Cells the pencil is ahead of him, and how many it may be: a good part of the level when the words are high enough. */
+        private float voor = -1;
+        private int ruimte = Weg.VOOR;
 
         Baan(Context c, Main m) {
             super(c);
@@ -216,14 +243,17 @@ final class Spelblad {
             if (!nieuw.spel.equals(loper)) {
                 loper = nieuw.spel;
                 waar = -1;
+                level = new Weg.Level(nieuw.level != 0 ? nieuw.level : System.nanoTime());
+                plek = Weg.START + (nieuw.loopt() && nieuw.deel > 0 ? Math.round(nieuw.deel * LANG) * (long) Weg.VAART : 0);
+                vlag = Weg.GEEN;
+                gelopen = staat = 0;
+                rent = false;
                 vorigeSoort = -1;
-                sprong = 0;
+                sprong = feest = 0;
             }
             if (nieuw.soort != vorigeSoort) {
-                // a download that starts begins at the flag; one that was already going is met on the way
-                if (nieuw.soort == LOOPT && vorigeSoort >= 0 && vorigeSoort != PAUZE)
-                    waar = 0;
-                sinds = vorigeSoort < 0 ? 0 : SystemClock.uptimeMillis();
+                // only a finish that was reached on this page is a party
+                feest = nieuw.soort == KLAAR && vorigeSoort >= 0 ? -1 : 0;
                 vorigeSoort = nieuw.soort;
             }
             s = nieuw;
@@ -232,190 +262,182 @@ final class Spelblad {
                     : s.soort == KLAAR ? s.kop : "Dop de viltstift");
             invalidate();
         }
-        /** Left, top, right and bottom of the drawing inside a picture, as parts of its size. */
-        private static float[] vorm(String naam) {
-            float[] v = vorm.get(naam);
-            if (v != null)
-                return v;
-            Bitmap b = Papier.prent(naam, DONKER, Papier.accent, 0xffffffff);
-            v = new float[] {0, 0, 1, 1};
-            if (b != null) {
-                int l = 99, t = 99, r = 0, o = 0, n = b.getWidth();
-                for (int y = 0; y < b.getHeight(); y++)
-                    for (int x = 0; x < n; x++)
-                        if (b.getPixel(x, y) >>> 24 != 0) {
-                            l = Math.min(l, x);
-                            t = Math.min(t, y);
-                            r = Math.max(r, x + 1);
-                            o = Math.max(o, y + 1);
+        /** Strolls for fun, or runs on because something is going on. */
+        private static boolean kuiert(int soort) {
+            return soort == RUST || soort == KIES || soort == RIJ;
+        }
+        private static boolean draaft(int soort) {
+            return soort == LOOPT || soort == DICHT;
+        }
+        /** The column where he wants to be; leef = the road moves, so it need not tell how far he is. */
+        static float doel(Stand s, int links, int rechts, int kol, boolean leef) {
+            if (s.soort == KLAAR)
+                return Math.max(links, kol - Weg.FINISH - 17);
+            boolean weet = !leef && (s.soort == LOOPT || s.soort == PAUZE || s.soort == WACHT) && s.deel >= 0;
+            return links + (rechts - links) * (weet ? Math.min(1, s.deel) : .2f);
+        }
+        /** Brings the run up to this picture. */
+        private void loop(long nu, float doel, int kol) {
+            int n = (int) Math.max(0, Math.min(3, nu - vorige));
+            boolean kuier = kuiert(s.soort), door = draaft(s.soort);
+            if (rent)
+                voor += Math.max(-Weg.VAART * n, Math.min(Weg.VAART * n, ruimte - voor));
+            for (long bij = nu - n + 1; bij <= nu; bij++) {
+                float ver = doel - waar * kol;
+                if (s.soort == KLAAR) {
+                    // the last stretch: he is at the flag when the picture has come to a stop
+                    long rest = vlag - Weg.FINISH - plek, stap = Math.min(rest, SPRINT);
+                    if (rest <= 0) {
+                        waar = doel / kol;
+                        if (rent) {
+                            rent = false;
+                            staat = bij;
+                            if (feest < 0)
+                                feest = nu * STAP;
                         }
-                if (r > l)
-                    v = new float[] {l / (float) n, t / (float) n, r / (float) n, o / (float) n};
-            }
-            vorm.put(naam, v);
-            return v;
-        }
-        private float begin, eind, maat, dm;
-        private float plek(int i) {
-            return begin + maat * .9f + (eind - begin - maat * 1.8f) * waarDing[i];
-        }
-        /** Where Dop can stand still: on the ruler or on top of a thing, never half in the air. */
-        private float rust(float x) {
-            for (int i = 0; i < ding.length; i++) {
-                float[] v = vorm(ding[i]);
-                float p = plek(i), half = (v[2] - v[0]) * dm / 2, a = maat * .62f, ver = Math.abs(x - p);
-                if (ver > half * .7f && ver < half + a)
-                    return ver < half + a * .5f ? p + Math.signum(x - p) * half * .5f : p + Math.signum(x - p) * (half + a);
-            }
-            return x;
-        }
-        private float hoogte(float x) {
-            for (int i = 0; i < ding.length; i++) {
-                float[] v = vorm(ding[i]);
-                float half = (v[2] - v[0]) * dm / 2, a = maat * .62f, ver = Math.abs(x - plek(i)), top = (v[3] - v[1]) * dm;
-                if (ver <= half * .7f)
-                    return top;
-                if (ver < half + a) {
-                    float t = (ver - half * .7f) / (half * .3f + a);
-                    return top * (1 - t) + maat * .42f * 4 * t * (1 - t);
+                        break;
+                    }
+                    rent = true;
+                    waar += ver * stap / rest / kol;
+                    plek += stap;
+                    gelopen++;
+                    continue;
+                }
+                if (!rent && (door || Math.abs(ver) >= 1 || kuier && bij - staat >= RUSTIG))
+                    rent = true;
+                if (!rent)
+                    break;
+                // to a bed he goes twice as fast
+                int stap = door || kuier ? Weg.VAART : Weg.VAART * 2;
+                plek += stap;
+                gelopen++;
+                float mag = Math.max(.6f, Math.abs(ver) * .06f);
+                ver -= ver > 0 ? Math.min(ver, Math.min(mag, stap)) : Math.max(ver, -Math.min(mag, 3));
+                waar = (doel - ver) / kol;
+                if (!door && Math.abs(ver) < 1 && (kuier ? level.rust(plek) : level.vlak(plek, 0))) {
+                    rent = false;
+                    staat = bij;
                 }
             }
-            return 0;
+            vorige = nu;
+        }
+        /** Makes the level fit what is going on. What is in the picture never changes; what comes after it may. */
+        private void baken(int held, int kol) {
+            long links = plek - held, rechts = links + kol;
+            if (s.soort != KLAAR)
+                vlag = Weg.GEEN;
+            else if (vlag == Weg.GEEN && feest < 0)
+                vlag = level.plant(rechts);
+            else if (vlag == Weg.GEEN) {
+                // it was finished before this page opened
+                plek = Weg.START;
+                vlag = plek + Weg.FINISH;
+            }
+            if (s.level != 0)
+                level.verder(s.level, links, rechts);
         }
         @Override
         protected void onDraw(Canvas c) {
-            float px = Papier.px(c), w = getWidth(), h = getHeight(), lh = px * 6, ly = Math.round((h - lh - px * 3) / px) * px;
-            if (h < px * 24)
+            teken(c, SystemClock.uptimeMillis());
+        }
+        /** Draws the page at this moment; every call goes on from the one before. */
+        void teken(Canvas c, long ms) {
+            float w = getWidth(), h = getHeight(), px = Papier.px(c), u = h >= Weg.KRAP * px ? px : LoadingOverlay.cel(c, w, h, 62, Weg.KRAP);
+            int kol = (int) (w / u), rijen = (int) (h / u);
+            if (h < px * 24 || kol < 62 || rijen < 24)
                 return;
-            long nu = SystemClock.uptimeMillis();
+            long nu = ms / STAP;
             boolean leef = Motion.enabled(), loopt = s.loopt();
-            float vak = 16 * px, ruim = ly - px * 2;
-            maat = vak * (ruim >= vak * 2 + 34 * d ? 2 : ruim >= vak * 1.5f + 10 * d ? 1.5f : 1);
-            dm = maat >= vak * 2 ? vak * 1.5f : vak;
-            float van0 = vrij > 0 && ly - maat * 1.3f < laag ? vrij : 0;
-            begin = van0 + maat * 1.15f;
-            eind = w - maat * 1.25f;
-            float strook = (eind - begin - maat * 1.8f) / dm;
-            int past = strook < 0 ? 0 : strook < 2.5f ? 1 : strook < 3.9f ? 2 : strook < 5.6f ? 3 : 4;
-            ding = SPUL[past];
-            waarDing = VAST[past];
-            lucht(c, w, ly, px, !loopt ? 0 : rechts(w, begin + (eind - begin) * Math.max(0, waar)) ? 1 : -1);
-
-            // the ruler, coloured as far as the download has come
-            float r = w - px * 3, deel = s.soort == KLAAR ? 1 : Math.max(0, s.deel);
-            Papier.liniaal(c, 0, ly, r, lh);
-            float van = px, tot = px + (r - px * 2) * deel;
-            if (loopt && s.deel < 0) {
-                float stuk = (r - px * 2) * .22f, t = leef ? nu % 2400 / 2400f : .3f;
-                van = Math.max(px, Math.round((px - stuk + (r + stuk) * t) / px) * px);
-                tot = Math.min(r - px, van + stuk);
+            float l = Papier.stipX((w - kol * u) / 2), grond = Papier.stipY(h - Math.max(6, Math.min(10, rijen - Weg.KRAP + 6)) * u);
+            // under a button of the page there is no room for his head
+            int links = vrij > 0 && grond - laag < (Weg.KRAP - 6) * u ? Math.min(kol / 2, (int) Math.ceil(vrij / u) + LINKS) : LINKS;
+            int rechts = Math.max(links, kol - RECHTS);
+            float doel = doel(s, links, rechts, kol, leef);
+            if (waar < 0 || !leef) {
+                waar = doel / kol;
+                vorige = nu;
+                staat = nu - 100;
+                // nobody saw him run to it
+                feest = Math.max(0, feest);
             }
-            if (tot > van + px) {
-                int kleur = s.soort == KLAAR ? Papier.GOED : s.soort == PAUZE || s.soort == WACHT ? Papier.GOUD : Papier.accent;
-                c.drawRect(van, ly + px, tot, ly + lh - px, fill(kleur));
-                Paint streep = fill(DONKER);
-                int i = 0;
-                for (float x = px * 4; x < tot - px; x += px * 4, i++)
-                    if (x >= van)
-                        c.drawRect(x, ly + px, x + px * .75f, ly + px + (i % 5 == 0 ? px * 3 : px * 1.5f), streep);
-                if (tot < r - px * 2)
-                    c.drawRect(tot, ly + px, tot + px, ly + lh - px, fill(Papier.rand));
+            float hy = Math.max(12 * d, Math.min(24 * d, (grond - (Weg.KRAP - 6) * u) / 2));
+            boolean uitleg = hint && !loopt && rijen >= Weg.KRAP + 6 && s.soort != PAUZE && s.soort != WACHT;
+            ruimte = !leef || lucht(uitleg, hy, grond, u) < 42 ? Weg.VOOR : Math.max(Weg.VOOR, Math.round(kol * .42f));
+            if (voor < 0 || !leef)
+                voor = ruimte;
+            baken(Math.round(waar * kol), kol);
+            if (leef)
+                loop(nu, doel, kol);
+            else {
+                plek = Weg.START;
+                vlag = s.soort == KLAAR ? plek + Weg.FINISH : Weg.GEEN;
+                rent = false;
+                staat = nu - 100;
             }
-
-            // flags and the things in the way
-            Papier.prent(c, "start", van0 + maat * .36f, ly - vak * .75f, vak * 1.5f);
-            Papier.prent(c, "vlag", w - maat * .40f, ly - vak * .75f, vak * 1.5f);
-            for (int i = 0; i < ding.length; i++) {
-                float[] v = vorm(ding[i]);
-                Papier.prent(c, ding[i], plek(i) + ((v[0] + v[2]) / 2 - .5f) * -dm, ly - dm / 2 + (1 - v[3]) * dm, dm);
-            }
+            int held = Math.round(waar * kol), stil = (int) Math.min(100, nu - staat);
+            boolean klaar = s.soort == KLAAR && !rent, juicht = klaar && feest > 0 && ms - feest < 5000 && leef;
+            // the pencil is ahead of him, and at the finish it draws the rest in one go
+            int punt = held + Math.round(voor) + (klaar ? stil * 9 : 0);
+            boolean weetje = uitleg && !juicht && !(s.soort == KLAAR && feest != 0 && rent);
+            int lucht = lucht(weetje, hy, grond, u);
+            int kleur = s.soort == KLAAR ? Papier.GOED : s.soort == PAUZE || s.soort == WACHT ? Papier.GOUD : loopt && s.deel >= 0 ? Papier.accent : 0;
+            c.save();
+            c.clipRect(l, 0, l + kol * u, h);
+            Weg.land(c, level, l, grond, u, kol, lucht, plek, held, punt, gelopen, rent, kleur, vlag);
 
             // Dop
-            float doel = s.soort == KLAAR ? eind : loopt && s.deel < 0 ? rust(begin + (eind - begin) * Math.max(0, waar)) : rust(begin + (eind - begin) * Math.max(0, s.deel));
-            boolean glijdt = false, links = false;
-            if (waar < 0 || !leef)
-                waar = w <= 0 ? -1 : (doel - begin) / Math.max(1, eind - begin);
+            float x = l + held * u, voet = grond - level.voet(plek) * u;
+            int hup = leef && sprong > 0 ? (int) Math.min(99, (ms - sprong) / STAP) : 99;
+            if (rent || loopt && !leef)
+                Weg.loper(c, level, x, grond, u, plek, gelopen, hup < HUP.length ? HUP[hup] : 0);
             else {
-                float x = begin + (eind - begin) * waar, ver = doel - x, dt = Math.min(200, nu - frame) / 1000f;
-                float stap = Math.max(130 * d, Math.abs(ver) * 2.4f) * dt;
-                if (Math.abs(ver) > px * .5f) {
-                    links = ver < 0;
-                    x += Math.abs(ver) <= stap ? ver : Math.signum(ver) * stap;
-                    glijdt = Math.abs(doel - x) > px * .5f;
-                    waar = (x - begin) / Math.max(1, eind - begin);
-                }
+                if (hup <= HUP.length) {
+                    dop(c, hup < HUP.length ? Dop.LUCHT : Dop.LAND, 0, x, voet - (hup < HUP.length ? HUP[hup] : 0) * u, u);
+                    Motion.straks(this, Dop.straks(STAP));
+                } else if (kuiert(s.soort)) {
+                    boolean zwaait = leef && stil >= ZWAAI_VAN && stil < ZWAAI_TOT;
+                    dop(c, zwaait ? Dop.ZWAAI : Dop.RUST, zwaait ? stil - ZWAAI_VAN : 0, x, voet, u);
+                    if (zwaait)
+                        Motion.straks(this, Dop.straks(STAP));
+                    else if (leef)
+                        // when nobody has touched anything for a while he waits here
+                        Motion.sier(this, (stil < ZWAAI_VAN ? ZWAAI_VAN - stil : Math.max(1, RUSTIG - stil)) * STAP - ms % STAP);
+                } else if (s.soort == FOUT)
+                    dop(c, Dop.VAL, 0, x, voet, u);
+                else if (s.soort == PAUZE || s.soort == WACHT) {
+                    dop(c, Dop.SLAAP, leef ? stil + (int) (nu % 40) : 0, x, voet, u);
+                    if (leef)
+                        Motion.sier(this, Dop.straks(STAP));
+                } else
+                    Dop.leef(c, this, feest > 0 ? feest : staat * STAP, juicht, x, voet, lucht * u, u, false);
             }
-            frame = nu;
-            float kx = begin + (eind - begin) * waar, hoog = hoogte(kx), t = (nu - sprong) / 460f;
-            boolean feest = s.soort == KLAAR && !glijdt && nu - sinds < 9000 && sinds > 0;
-            String pose = leef && nu % 3400 < 150 ? Dop.DICHT : Dop.RUST;
-            int nr = 0;
-            int volgende = leef ? (int) (nu % 3400 < 150 ? 150 - nu % 3400 : 3400 - nu % 3400) : 0;
-            if (leef && sprong > 0 && t < 1) {
-                hoog += Math.round((float) Math.sin(Math.min(1, t * 1.15f) * Math.PI) * maat * .55f / px) * px;
-                pose = t > .87f ? Dop.LAND : Dop.LUCHT;
-                volgende = 16;
-            } else if (glijdt) {
-                pose = hoogte(kx) > 0 && hoogte(kx + px) != hoogte(kx) ? Dop.LUCHT : Dop.REN;
-                nr = Dop.tik(70);
-                volgende = 16;
-            } else if (loopt) {
-                pose = Dop.REN;
-                nr = Dop.tik(Dop.STAP);
-                volgende = Dop.straks(Dop.STAP);
-            } else if (s.soort == KLAAR) {
-                pose = feest ? Dop.JUICH : Dop.ZWAAI;
-                nr = feest ? (int) ((nu - sinds) / Dop.STAP) : 0;
-                volgende = feest ? Dop.STAP : 0;
-            } else if (s.soort == PAUZE || s.soort == WACHT) {
-                pose = Dop.SLAAP;
-                volgende = 0;
-            } else if (s.soort == FOUT) {
-                pose = Dop.VAL;
-                volgende = 0;
+            if (juicht) {
+                snippers(c, x, voet, px, ms - feest, u);
+                Motion.straks(this, Dop.straks(STAP));
             }
-            float voet = ly - Math.round(hoog / px) * px;
-            Dop.teken(c, pose, nr, Math.round(kx / px) * px, voet, maat, links);
-            if (feest)
-                snippers(c, kx, ly, px, nu);
-            if (s.soort == PAUZE || s.soort == WACHT)
-                Papier.prent(c, s.soort == PAUZE ? "pause" : "wifi", kx + maat * .72f, voet - maat * .95f, vak);
+            if (!rent && (s.soort == PAUZE || s.soort == WACHT))
+                Papier.prent(c, s.soort == PAUZE ? "pause" : "wifi", x + 20 * u, voet - 27 * u, 16 * u);
+            c.restore();
             if (loopt)
-                cijfers(c, w, ly, kx);
-            else if (hint && s.soort != PAUZE && s.soort != WACHT && (s.soort != KLAAR || !feest))
-                uitleg(c, w, ly, px);
-            if (leef && volgende > 0 && isShown())
-                if (volgende <= 16)
-                    postInvalidateOnAnimation();
-                else
-                    Motion.stap(this, volgende);
+                cijfers(c, w, grond, x, u);
+            else if (weetje)
+                uitleg(c, w, hy, px);
+            if (leef && rent)
+                Motion.straks(this, Dop.straks(STAP));
         }
-        /** Clouds and stars; kant = the side that is needed for words: 1 right, -1 left. */
-        private void lucht(Canvas c, float w, float ly, float px, int kant) {
-            if (ly < 60 * d)
-                return;
-            float vak = 16 * px;
-            int kaart = Papier.kaart, lijn = Papier.zacht;
-            if (kant >= 0 && vrij == 0 && (w > 460 * d || kant > 0))
-                Papier.prent(c, "wolk", w * .13f, ly * .25f, vak * 1.5f, lijn, kaart, kaart);
-            if (kant <= 0)
-                Papier.prent(c, "wolk", w * .90f, ly * .30f, vak, lijn, kaart, kaart);
-            if (!kort)
-                Papier.prent(c, "wolk", w * .45f, ly * .56f, vak, lijn, kaart, kaart);
-            for (float[] p : STERREN) {
-                if (kant != 0 && p[0] < .5f == kant < 0)
-                    continue;
-                float x = Math.round(p[0] * w / px) * px, y = Math.round(p[1] * ly / px) * px;
-                c.drawRect(x - px, y, x + px * 2, y + px, fill(lijn));
-                c.drawRect(x, y - px, x + px, y + px * 2, fill(lijn));
-            }
+        /** Rows above the road that are free of words. */
+        private int lucht(boolean weetje, float hy, float grond, float u) {
+            float woorden = s.loopt() ? Math.min(Math.max(onder, 58 * d), grond - 30 * u) : weetje ? hy + 10 * d : 0;
+            return (int) ((grond - woorden) / u);
+        }
+        private static void dop(Canvas c, String pose, int nr, float x, float voet, float u) {
+            Dop.teken(c, true, pose, nr, x, voet, u, false, Papier.inkt, Papier.accent);
         }
         /** Square paper snippets that fall while he cheers. */
-        private void snippers(Canvas c, float x, float y, float px, long nu) {
+        private void snippers(Canvas c, float x, float y, float px, long duur, float u) {
             int[] kleur = {Papier.accent, Papier.GOUD, Papier.GOED, Papier.inkt2};
             for (int i = 0; i < 14; i++) {
-                float t = ((nu - sinds) / 1500f + i * .173f) % 1f, sx = x + ((i * 37) % 100 / 50f - 1) * maat * 1.3f;
-                float sy = y - maat * 2 + t * maat * 1.9f;
+                float t = (duur / 1500f + i * .173f) % 1f, sx = x + ((i * 37) % 100 / 50f - 1) * 32 * u, sy = y - 50 * u + t * 48 * u;
                 if (sy < 0)
                     continue;
                 sx = Math.round((sx + (float) Math.sin(t * 9 + i) * px * 2) / px) * px;
@@ -423,13 +445,11 @@ final class Spelblad {
                 c.drawRect(sx, sy, sx + px * (1 + i % 2), sy + px, fill(kleur[i % 4]));
             }
         }
-        private boolean rechts(float w, float kx) {
-            return w - 6 * d - kx > kx - vrij;
-        }
-        /** Progress in words, on the side where Dop is not. */
-        private void cijfers(Canvas c, float w, float ly, float kx) {
-            boolean rechts = rechts(w, kx);
-            float l = rechts ? Math.max(vrij > 0 ? vrij : w * .46f, kx + maat * .8f) : vrij > 0 ? vrij : 4 * d, max = (rechts ? w - 6 * d : kx - maat * .8f) - l;
+        /** Progress in words, on the side with the most room: past the pencil, or behind Dop. */
+        private void cijfers(Canvas c, float w, float ly, float kx, float u) {
+            float voor = kx + Weg.VRIJ * u, na = kx - 20 * u;
+            boolean rechts = w - 6 * d - voor > na - vrij;
+            float l = rechts ? Math.max(vrij > 0 ? vrij : w * .46f, voor) : vrij > 0 ? vrij : 4 * d, max = (rechts ? w - 6 * d : na) - l;
             boolean onbekend = s.deel < 0;
             float hoog = Math.min(ly - 6 * d, 74 * d), groot = Math.min(36, hoog / d * .50f) * d, y = 5 * d + groot / 2;
             float x = l, fm = (onbekend ? 22 : 18) * d;
@@ -456,24 +476,34 @@ final class Spelblad {
                 if (!s.rest.isEmpty())
                     deel.add(s.rest);
             }
-            // as many on a line as fit, as many lines as stay clear of the flags and the things on the ruler
-            float rij = 18 * d, letter = 15.5f * d, bodem = ly - 24 * Papier.px(c);
-            String regel = "";
-            for (int i = 0; i <= deel.size(); i++) {
-                String erbij = i == deel.size() ? null : regel.isEmpty() ? deel.get(i) : regel + "  ·  " + deel.get(i);
-                if (erbij != null && (regel.isEmpty() || breed(erbij, letter, bold) <= max)) {
-                    regel = erbij;
-                    continue;
-                }
-                if (!regel.isEmpty())
-                    text(c, regel, l, y, letter, max, Papier.inkt, bold, false);
-                y += rij;
-                if (erbij == null || y + rij * .3f > bodem)
-                    break;
-                regel = deel.get(i);
+            // before him lies only the plan, behind him stand trees
+            float rij = 18 * d, letter = 15.5f * d, bodem = ly - (rechts ? 20 : 34) * u;
+            int ruim = Math.max(1, (int) Math.floor((bodem - y - rij * .3f) / rij) + 1);
+            List<String> regels = regels(deel, letter, max);
+            // too much: the time that is left is worth more than the amounts, which stand in Downloads as well
+            while (deel.size() > 1 && (regels.size() > ruim || breed(deel.get(0), letter, bold) > max)) {
+                deel.remove(0);
+                regels = regels(deel, letter, max);
             }
+            for (String regel : regels) {
+                text(c, regel, l, y, letter, max, Papier.inkt, bold, false);
+                y += rij;
+            }
+            onder = y - rij * .4f;
         }
-        private void uitleg(Canvas c, float w, float ly, float px) {
+        /** As many parts on a line as fit. */
+        private static List<String> regels(List<String> deel, float letter, float max) {
+            List<String> uit = new ArrayList<>();
+            for (String s : deel) {
+                String samen = uit.isEmpty() ? s : uit.get(uit.size() - 1) + "  ·  " + s;
+                if (!uit.isEmpty() && breed(samen, letter, bold) <= max)
+                    uit.set(uit.size() - 1, samen);
+                else
+                    uit.add(s);
+            }
+            return uit;
+        }
+        private void uitleg(Canvas c, float w, float y, float px) {
             String waar = !m.dual() ? "" : m.swapped ? "onder " : "boven ";
             String van = m.controls.pad ? "pad" + waar : waar;
             float maatT = 15.5f * d;
@@ -486,7 +516,7 @@ final class Spelblad {
             }
             String t = hintTekst;
             float b = hintBreed, ic = 16 * px * (px * 16 < 15 * d ? 1.5f : px * 16 > 30 * d ? .5f : 1);
-            float l = Math.max(vrij, (w - b - ic) / 2 - 4 * d), y = Math.max(Math.max(12 * d, ic / 2), Math.min(24 * d, (ly - maat - dm) * .5f));
+            float l = Math.max(vrij, (w - b - ic) / 2 - 4 * d);
             if (l + b + ic + 8 * d > w - 8 * d)
                 return;
             icon(c, "box", l + ic / 2, y, ic, Papier.inkt2);
@@ -875,8 +905,11 @@ final class Spelblad {
         final Baan baan;
         final Briefjes briefjes;
         final Knop hoofd;
-        /** [Bronnen] Spelinfo, ROM-map & opties: each stands here only once. The heart is on the other page. */
-        final Knop[] tegels = new Knop[3];
+        final LinearLayout rij1, rij2;
+        final LayoutParams hoofdLp, rij1Lp, rij2Lp;
+        /** [Bronnen] [Updates & DLC] Spelinfo, ROM-map & opties: 2–3 in one row, or crisp 2×2 grid when 4. */
+        final Knop[] tegels = new Knop[4];
+        private int layoutCount = -1;
 
         Dek(Context c, Main m, IntConsumer kies) {
             super(c);
@@ -895,33 +928,78 @@ final class Spelblad {
             addView(briefjes, bp);
             hoofd = new Knop(c, 0);
             hoofd.setOnClickListener(v -> kies.accept(0));
-            LayoutParams hp = new LayoutParams(-1, dp(86));
-            hp.topMargin = dp(10);
-            addView(hoofd, hp);
-            LinearLayout rij = new LinearLayout(c);
-            for (int i = 0; i < 3; i++) {
+            hoofdLp = new LayoutParams(-1, dp(86));
+            hoofdLp.topMargin = dp(10);
+            addView(hoofd, hoofdLp);
+            rij1 = new LinearLayout(c);
+            rij1Lp = new LayoutParams(-1, dp(68));
+            rij1Lp.topMargin = dp(10);
+            addView(rij1, rij1Lp);
+            rij2 = new LinearLayout(c);
+            rij2Lp = new LayoutParams(-1, dp(60));
+            rij2Lp.topMargin = dp(6);
+            rij2.setVisibility(GONE);
+            addView(rij2, rij2Lp);
+            for (int i = 0; i < 4; i++) {
                 int vak = i + 1;
                 tegels[i] = new Knop(c, vak);
                 tegels[i].setOnClickListener(v -> kies.accept(vak));
-                LayoutParams p = new LayoutParams(0, -1, 1);
-                p.leftMargin = i == 0 ? 0 : dp(10);
-                rij.addView(tegels[i], p);
             }
-            LayoutParams rp = new LayoutParams(-1, dp(68));
-            rp.topMargin = dp(10);
-            addView(rij, rp);
+            placeTiles(2);
             Motion.noFocusHighlight(this);
+        }
+        private void placeTiles(int count) {
+            if (count == layoutCount)
+                return;
+            layoutCount = count;
+            rij1.removeAllViews();
+            rij2.removeAllViews();
+            if (count == 4) {
+                hoofdLp.height = dp(72);
+                hoofdLp.topMargin = dp(8);
+                rij1Lp.height = dp(60);
+                rij1Lp.topMargin = dp(8);
+                rij2Lp.height = dp(60);
+                rij2Lp.topMargin = dp(6);
+                for (int i = 0; i < 2; i++) {
+                    LayoutParams p = new LayoutParams(0, -1, 1);
+                    p.leftMargin = i == 0 ? 0 : dp(8);
+                    rij1.addView(tegels[i], p);
+                }
+                for (int i = 2; i < 4; i++) {
+                    LayoutParams p = new LayoutParams(0, -1, 1);
+                    p.leftMargin = i == 2 ? 0 : dp(8);
+                    rij2.addView(tegels[i], p);
+                }
+                rij2.setVisibility(VISIBLE);
+            } else {
+                hoofdLp.height = dp(86);
+                hoofdLp.topMargin = dp(10);
+                rij1Lp.height = dp(68);
+                rij1Lp.topMargin = dp(10);
+                for (int i = 0; i < count; i++) {
+                    LayoutParams p = new LayoutParams(0, -1, 1);
+                    p.leftMargin = i == 0 ? 0 : dp(8);
+                    rij1.addView(tegels[i], p);
+                }
+                rij2.setVisibility(GONE);
+            }
+            hoofd.setLayoutParams(hoofdLp);
+            rij1.setLayoutParams(rij1Lp);
+            rij2.setLayoutParams(rij2Lp);
         }
         private int dp(float n) {
             return Math.round(n * d);
         }
         @Override
         protected void onMeasure(int ws, int hs) {
-            // Keep hero CTA + bento tile row intact on compact Duo screens even with a long error note!
-            if (MeasureSpec.getMode(hs) != MeasureSpec.UNSPECIFIED)
-                briefjes.maxHoogte = Math.max(dp(44), MeasureSpec.getSize(hs) - dp(192));
-            else
+            // Keep hero CTA + bento tile row(s) intact on compact Duo screens even with a long error note!
+            if (MeasureSpec.getMode(hs) != MeasureSpec.UNSPECIFIED) {
+                int reserve = layoutCount == 4 ? dp(224) : dp(192);
+                briefjes.maxHoogte = Math.max(dp(44), MeasureSpec.getSize(hs) - reserve);
+            } else {
                 briefjes.maxHoogte = 0;
+            }
             super.onMeasure(ws, hs);
         }
         /** vak = the chosen button (0 is the big one), aan = false while the bar at the foot has the focus. */
@@ -940,13 +1018,20 @@ final class Spelblad {
             map = map.substring(map.lastIndexOf('›') + 1).trim();
             int i = 0;
             if (st.alternatives >= 0) {
-                tegels[i].tegel("search", "Bronnen · " + st.offers.size(), "Kies bestand", "", aan && vak == 1);
+                tegels[i].tegel("search", "Bronnen · " + st.offers.size(), "Kies bestand", "", aan && vak == i + 1);
+                i++;
+            }
+            if (st.addonsIndex >= 0) {
+                tegels[i].tegel("download", "Updates & DLC · " + st.addons.size(), st.addonsShortSub(), "", aan && vak == i + 1);
                 i++;
             }
             tegels[i].tegel("info", "Spelinfo", "Foto's en details", "", aan && vak == i + 1);
             i++;
             tegels[i].tegel("folder", "ROM-map & opties", map, "", aan && vak == i + 1);
-            tegels[2].setVisibility(i == 2 ? VISIBLE : GONE);
+            i++;
+            placeTiles(i);
+            for (int k = 0; k < tegels.length; k++)
+                tegels[k].setVisibility(k < i ? VISIBLE : GONE);
         }
         /** Squared paper that joins the paper of the page around it. */
         @Override

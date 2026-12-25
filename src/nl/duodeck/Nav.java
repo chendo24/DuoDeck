@@ -92,6 +92,22 @@ final class Nav {
                     page.hasScroll = false;
                 }
             }
+        } else if (restoring == null && page != null && m.dual() && !m.swapped
+                && m.second != null && m.second.getChildAt(0) instanceof Remote) {
+            Remote rem = (Remote) m.second.getChildAt(0);
+            if (rem.choices != null && rem.choices.getChildCount() > 0) {
+                int fv = rem.choices.getFirstVisiblePosition();
+                int padTop = rem.choices.getPaddingTop();
+                int topOffset = rem.choices.getChildAt(0).getTop() - padTop;
+                int idx = page.row - fv;
+                if (idx >= 0 && idx < rem.choices.getChildCount()) {
+                    page.scrollPos = page.row;
+                    page.scrollTop = Math.max(0, rem.choices.getChildAt(idx).getTop() - padTop);
+                    page.hasScroll = fv > 0 || topOffset < -rem.dp(6);
+                } else {
+                    page.hasScroll = false;
+                }
+            }
         }
         String name = game && !title.equals("Kies bestand") && !title.equals("Kies bron")
                 ? "Spel" : label(title);

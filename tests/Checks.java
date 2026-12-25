@@ -126,10 +126,16 @@ public final class Checks extends Instrumentation {
             new StoreChecks(this).contracts(c);
             new PlatformChecks(this).unit(c);
             new WegChecks(this).unit(c);
+            new UitgaveChecks(this).unit();
+            new PaginaChecks(this).unit(c);
+            new BiebChecks(this).unit(c);
+            new DubbelChecks(this).unit(c);
+            new MotorChecks(this).unit(c);
             new MagnetChecks(this).contracts();
             new BlueRomsChecks(this).unit(c);
             new RomSourcesChecks(this).unit(c);
             checkCatalog(c);
+            checkAddonsUnit(c);
             checkBox();
             DavChecks.run(this);
             checkNew(c);
@@ -935,6 +941,49 @@ public final class Checks extends Instrumentation {
             m.changeFilter(vooraf);
         });
         awaitUi(() -> m.current == null && m.filter.equals(vooraf), "back at the first console");
+
+        // L2 and R2 held down in Tegelmodus page smoothly at the exact same pace as L1/R1 without blocking console rail
+        boolean wasList = m.listView();
+        int[] pageStep = {0};
+        runOnMainSync(() -> {
+            if (wasList)
+                m.setListView(false);
+            m.pick(0, false);
+            pageStep[0] = m.shelf().per();
+        });
+        if (pageStep[0] > 0 && m.rows.size() >= pageStep[0] * 4) {
+            int per = pageStep[0];
+            runOnMainSync(() -> {
+                m.key(new android.view.KeyEvent(0, 0, android.view.KeyEvent.ACTION_DOWN,
+                        android.view.KeyEvent.KEYCODE_BUTTON_R2, 0));
+                ok(m.index == per && !m.houd.vast() && !m.houd.loopt(),
+                        "R2 first press flips one tile page without tripping L1/R1 console hold state");
+                for (int i = 1; i < 6; i++)
+                    m.key(new android.view.KeyEvent(0, 0, android.view.KeyEvent.ACTION_DOWN,
+                            android.view.KeyEvent.KEYCODE_BUTTON_R2, i));
+                ok(m.index == per, "Android OS repeats on R2 do not double-flip tile pages");
+            });
+            awaitUi(() -> m.index >= per * 3, "holding R2 smoothly repeats across multiple tile pages");
+            int[] gestopt = {0};
+            runOnMainSync(() -> {
+                m.key(new android.view.KeyEvent(0, 0, android.view.KeyEvent.ACTION_UP,
+                        android.view.KeyEvent.KEYCODE_BUTTON_R2, 0));
+                gestopt[0] = m.index;
+            });
+            SystemClock.sleep(500);
+            runOnMainSync(() -> ok(m.index == gestopt[0], "releasing R2 stops paging immediately"));
+            runOnMainSync(() -> m.key(new android.view.KeyEvent(0, 0, android.view.KeyEvent.ACTION_DOWN,
+                    android.view.KeyEvent.KEYCODE_BUTTON_L2, 0)));
+            awaitUi(() -> m.index == 0, "holding L2 smoothly pages back to page 0 and stops at wall");
+            runOnMainSync(() -> {
+                m.key(new android.view.KeyEvent(0, 0, android.view.KeyEvent.ACTION_UP,
+                        android.view.KeyEvent.KEYCODE_BUTTON_L2, 0));
+                if (wasList)
+                    m.setListView(true);
+            });
+        } else if (wasList) {
+            runOnMainSync(() -> m.setListView(true));
+        }
     }
     void checkWisselen(Main m) {
         String vooraf = m.filter;
@@ -1887,6 +1936,252 @@ public final class Checks extends Instrumentation {
                     "Cancelling delete prompt returns cleanly to Bibliotheek");
             runOnMainSync(() -> press(m, 97));
             awaitUi(() -> m.current == null || !m.current.isShowing(), "B closes Bibliotheek cleanly");
+
+            // Updates & DLC live UI verification: Library pills + per-game cleanup sheet + Store Updates & DLC page!
+            Addons.ScanResult savedAddons = m.ownedAddons;
+            try {
+                runOnMainSync(() -> {
+                    Uri fakeTree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3AROMs");
+                    OwnedRoms.Entry mk8Rom = new OwnedRoms.Entry("Switch",
+                            "Mario Kart 8 Deluxe [0100152000022000][v0].nsp", "Interne opslag › ROMs › switch",
+                            7_200_000_000L, fakeTree,
+                            Uri.parse("content://com.android.externalstorage.documents/tree/primary%3AROMs/document/primary%3AROMs%2Fswitch%2FMK8.nsp"),
+                            "primary:ROMs/switch/MK8.nsp", "primary:ROMs/switch", false, 1700000000000L);
+                    Map<String, OwnedRoms.Entry> swMap = new LinkedHashMap<>();
+                    swMap.put(OwnedRoms.key("Switch", mk8Rom.name), mk8Rom);
+                    m.owned = swMap;
+                    Addons.LocalFile updFile = new Addons.LocalFile("Switch", Addons.UPDATE,
+                            "Mario Kart 8 Deluxe (World) (v1376256) (v3.0.5) (Update).nsp",
+                            "Interne opslag › ROMs › _addons › switch › Updates", 2_710_000_000L, 1700000001000L,
+                            fakeTree,
+                            Uri.parse("content://com.android.externalstorage.documents/tree/primary%3AROMs/document/primary%3AROMs%2F_addons%2Fswitch%2FUpdates%2FMK8_upd.nsp"),
+                            "primary:ROMs/_addons/switch/Updates/MK8_upd.nsp", "primary:ROMs/_addons/switch/Updates");
+                    Addons.LocalFile dlcFile = new Addons.LocalFile("Switch", Addons.DLC,
+                            "Mario Kart 8 Deluxe - Wave 1-6 (World) (DLC Unlocker) (eShop).nsp",
+                            "Interne opslag › ROMs › _addons › switch › DLC", 132_000L, 1700000002000L,
+                            fakeTree,
+                            Uri.parse("content://com.android.externalstorage.documents/tree/primary%3AROMs/document/primary%3AROMs%2F_addons%2Fswitch%2FDLC%2FMK8_dlc.nsp"),
+                            "primary:ROMs/_addons/switch/DLC/MK8_dlc.nsp", "primary:ROMs/_addons/switch/DLC");
+                    m.ownedAddons = new Addons.ScanResult(Arrays.asList(updFile, dlcFile));
+                    Library.open(m);
+                });
+                awaitUi(() -> m.libraryMgr != null && m.libraryMgr.visible() && !m.libraryMgr.allItems.isEmpty(),
+                        "Bibliotheek opens with Switch game and attached Updates & DLC");
+                runOnMainSync(() -> {
+                    int mkRow = -1;
+                    for (int li = 0; li < m.libraryMgr.rows.size(); li++)
+                        if (m.libraryMgr.rows.get(li).item != null
+                                && m.libraryMgr.rows.get(li).item.rom.name.contains("Mario Kart 8")) {
+                            mkRow = li;
+                            break;
+                        }
+                    ok(mkRow >= 0 && m.libraryMgr.rows.get(mkRow).item.updateCount == 1
+                                    && m.libraryMgr.rows.get(mkRow).item.dlcCount == 1,
+                            "Bibliotheek item attaches 1 Update + 1 DLC pill to Mario Kart 8 Deluxe");
+                    m.libraryMgr.handleClick(mkRow);
+                    int cleanRow = -1;
+                    for (int li = 0; li < m.libraryMgr.rows.size(); li++)
+                        if ("clean_game_addons".equals(m.libraryMgr.rows.get(li).actionId)) {
+                            cleanRow = li;
+                            break;
+                        }
+                    ok(cleanRow >= 0, "Expanding game with addons reveals Updates & DLC verwijderen action");
+                    m.libraryMgr.handleClick(cleanRow);
+                });
+                awaitUi(() -> m.current != null && m.currentTitle.startsWith("Updates & DLC")
+                                && m.current.getListView() != null && m.current.getListView().getCount() == 3,
+                        "Per-game Updates & DLC cleanup sheet lists Alle verwijderen + Update v3.0.5 + DLC Wave 1-6");
+                runOnMainSync(() -> {
+                    android.widget.ListView lv = m.current.getListView();
+                    ok(lv.getItemAtPosition(0).toString().contains("Alle updates & DLC verwijderen")
+                                    && lv.getItemAtPosition(1).toString().contains("v3.0.5")
+                                    && lv.getItemAtPosition(2).toString().contains("Wave 1-6"),
+                            "Cleanup sheet shows bulk delete + individual selectable Update & DLC items");
+                    press(m, 97);
+                });
+                awaitUi(() -> m.libraryMgr != null && m.libraryMgr.visible(), "B returns from addon cleanup to Bibliotheek");
+                runOnMainSync(() -> press(m, 97));
+                awaitUi(() -> m.current == null || !m.current.isShowing(), "B closes Bibliotheek");
+
+                // Store Updates & DLC integration: multi-file Switch BlueRoms + sibling offer tests 4-tile 2x2 Bento + Updates & DLC page!
+                Store[] addonStoreBox = {null};
+                runOnMainSync(() -> {
+                    Game swGame = new Game("Mario Kart 8 Deluxe", "Switch", "BlueRoms");
+                    swGame.bytes = 7_200_000_000L;
+                    BlueRoms.Offer bo = new BlueRoms.Offer("Mario Kart 8 Deluxe", "Switch",
+                            "/download/abc12345678901234567", "switch/mario_kart_8_deluxe",
+                            "", "2017-04-28", "9.6", swGame.bytes);
+                    bo.details = new BlueRoms.Details("Racing", "Nintendo", "Nintendo", "9.6",
+                            "2017-04-28", "/download/abc12345678901234567", "World", "MK8", "EN,NL", "",
+                            "Eden", swGame.bytes,
+                            Arrays.asList(
+                                    "Mario Kart 8 Deluxe (World) (Rev 4).7z",
+                                    "Mario Kart 8 Deluxe (World) (v1376256) (v3.0.5) (Update).nsp",
+                                    "Mario Kart 8 Deluxe - Wave 1-6 (World) (DLC Unlocker) (eShop).7z"),
+                            Collections.emptyList(), Collections.emptyList(), Collections.emptyList());
+                    swGame.blue = bo;
+                    Game swAlt = new Game("Mario Kart 8 Deluxe", "Switch", "BlueRoms");
+                    swAlt.bytes = 7_100_000_000L;
+                    swAlt.file = "Mario Kart 8 Deluxe (USA).nsp";
+                    swAlt.blue = new BlueRoms.Offer("Mario Kart 8 Deluxe", "Switch",
+                            "/download/xyz98765432109876543", "switch/mario_kart_8_deluxe_alt",
+                            "", "2017-04-28", "9.6", swAlt.bytes);
+                    Catalog.Group swGrp = new Catalog.Group();
+                    swGrp.choices.add(swGame);
+                    swGrp.choices.add(swAlt);
+                    addonStoreBox[0] = new Store(m, swGrp);
+                    addonStoreBox[0].open();
+                });
+                awaitUi(() -> addonStoreBox[0] != null && addonStoreBox[0].visible()
+                                && addonStoreBox[0].alternatives >= 0
+                                && addonStoreBox[0].addonsIndex >= 0 && addonStoreBox[0].addons.size() == 2,
+                        "Store detects Switch Update + DLC alongside Bronnen and exposes 4-tile Bento");
+                if (m.dual() && !m.swapped) {
+                    runOnMainSync(() -> {
+                        Remote rem = (Remote) m.second.getChildAt(0);
+                        ok(rem != null && rem.werkblad != null
+                                        && rem.werkblad.rij1.getChildCount() == 2
+                                        && rem.werkblad.rij2.getChildCount() == 2
+                                        && rem.werkblad.rij2.getVisibility() == android.view.View.VISIBLE,
+                                "Duo 4-tile Store renders crisp 2x2 Bento grid with zero truncation");
+                        rem.handleKey(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DPAD_DOWN));
+                        int s1 = rem.storeSlot;
+                        rem.handleKey(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DPAD_RIGHT));
+                        int s2 = rem.storeSlot;
+                        rem.handleKey(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DPAD_DOWN));
+                        int s4 = rem.storeSlot;
+                        rem.handleKey(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DPAD_LEFT));
+                        int s3 = rem.storeSlot;
+                        rem.handleKey(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DPAD_UP));
+                        int s1Back = rem.storeSlot;
+                        rem.handleKey(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DPAD_UP));
+                        int s0Back = rem.storeSlot;
+                        ok(s1 == 1 && s2 == 2 && s4 == 4 && s3 == 3 && s1Back == 1 && s0Back == 0,
+                                "2x2 Bento D-pad navigation cycles 0->1->2->4->3->1->0 deterministically (got "
+                                        + s1 + "," + s2 + "," + s4 + "," + s3 + "," + s1Back + "," + s0Back + ")");
+                    });
+                }
+                runOnMainSync(() -> addonStoreBox[0].openAddons());
+                awaitUi(() -> "Updates & DLC".equals(m.currentTitle) && m.current != null
+                                && m.current.getListView() != null && m.current.getListView().getCount() >= 3,
+                        "Store Updates & DLC page lists Update v3.0.5, DLC Wave 1-6, and folder setup row");
+                runOnMainSync(() -> {
+                    android.widget.ListView lv = m.current.getListView();
+                    boolean hasUpd = false, hasDlc = false, hasMap = false;
+                    for (int ai = 0; ai < lv.getCount(); ai++) {
+                        String txt = lv.getItemAtPosition(ai).toString();
+                        if (txt.contains("Update v3.0.5") && txt.contains("Opgeslagen")) hasUpd = true;
+                        if (txt.contains("Wave 1-6") && txt.contains("Opgeslagen")) hasDlc = true;
+                        if (txt.startsWith("Update- & DLC-map")) hasMap = true;
+                    }
+                    ok(hasUpd && hasDlc && hasMap,
+                            "Store Updates & DLC page reflects locally saved status for Update v3.0.5 & DLC Wave 1-6 + folder row");
+                    press(m, 97);
+                });
+                awaitUi(() -> addonStoreBox[0] != null && addonStoreBox[0].visible(),
+                        "B returns from Updates & DLC back to Store cleanly");
+                // a row that comes or goes opens the page anew; the old one stays on the glass until the new one is drawn
+                runOnMainSync(() -> {
+                    Store s = addonStoreBox[0];
+                    android.widget.ListView oud = s.dialog.getListView();
+                    int rijen = oud.getCount();
+                    Object eerste = oud.getItemAtPosition(1);
+                    Game weg = s.offers.remove(s.offers.size() - 1);
+                    s.show();
+                    ok(s.dialog.getListView() != oud && s.dialog.getListView().getCount() == rijen - 1,
+                            "the game page opens anew with one row less");
+                    ok(oud.getCount() == rijen && oud.getAdapter().getCount() == rijen
+                                    && eerste.equals(oud.getAdapter().getItem(1)),
+                            "the page that makes way keeps its own rows, so a tap cannot crash it");
+                    int slot = m.nav.page.row;
+                    oud.performItemClick(null, 1, 1);
+                    ok(m.current == s.dialog && m.nav.page.row == slot,
+                            "a tap on the page that makes way opens nothing of the new one");
+                    s.offers.add(weg);
+                    s.show();
+                });
+                awaitUi(() -> addonStoreBox[0].visible() && addonStoreBox[0].alternatives >= 0,
+                        "the game page has all its rows again");
+                runOnMainSync(() -> press(m, 97));
+                awaitUi(() -> m.current == null || !m.current.isShowing(), "B closes Store cleanly");
+
+                // Pagination regression (user-reported 17/17+ -> 24/24+): advancing from last loaded page when
+                // newly loaded higher-rated games sort above the tail game MUST land on page 18/24 (never jump to 24/24)!
+                runOnMainSync(() -> {
+                    Map<String, List<Game>> savedFeeds = new LinkedHashMap<>(m.feeds);
+                    int savedSort = m.sortMode;
+                    String savedFilter = m.filter;
+                    int savedIndex = m.index;
+                    boolean savedHasMore = m.blueHasMore;
+                    boolean savedLoadingMore = m.blueLoadingMore;
+                    int savedBladWens = m.bladWens;
+                    try {
+                        DeckView sh = m.shelf();
+                        int per = Math.max(1, sh.per());
+                        if (!sh.listScroll()) {
+                            m.filter = "Alles";
+                            m.sortMode = 1; // Hoogste rating: new higher-rated batch sorts ABOVE old page-17 tail!
+                            m.feeds.clear();
+                            List<Game> batch1 = new ArrayList<>();
+                            int p17Count = 17 * per;
+                            for (int bi = 0; bi < p17Count; bi++) {
+                                Game g = new Game("Page17Game " + bi, "GBA", "BlueRoms");
+                                g.blue = new BlueRoms.Offer(g.title, "GBA", "/download/p17_" + bi,
+                                        "gba/p17_" + bi, "", "2004-01-01",
+                                        bi == p17Count - 1 ? "5.0" : "8.0", 8_000_000L);
+                                batch1.add(g);
+                            }
+                            m.feeds.put("test_page17", batch1);
+                            m.blueHasMore = true;
+                            m.blueLoadingMore = false;
+                            m.bladWens = 0;
+                            m.render();
+                            // Stand on page 17 (0-indexed 16), specifically on the lowest-rated tail game
+                            m.index = p17Count - 1;
+                            int pageBefore = sh.page() + 1;
+                            // Simulate user pressing Next Page on 17/17+ -> triggers load-more with bladWens = 17 (page 18)
+                            m.bladWens = sh.page() + 1;
+                            m.blueLoadingMore = true;
+                            // Now simulate loadMoreBlue() arriving with 7 new pages of HIGHER-rated (9.5) games!
+                            List<Game> combined = new ArrayList<>(batch1);
+                            for (int ni = 0; ni < 7 * per; ni++) {
+                                Game g = new Game("NewTopGame " + ni, "GBA", "BlueRoms");
+                                g.blue = new BlueRoms.Offer(g.title, "GBA", "/download/new_" + ni,
+                                        "gba/new_" + ni, "", "2005-01-01", "9.5", 8_000_000L);
+                                combined.add(g);
+                            }
+                            m.feeds.put("test_page17", combined);
+                            m.blueLoadingMore = false;
+                            m.restore = "";
+                            m.followFirst = false;
+                            m.vulAan();
+                            int pageAfter = sh.page() + 1;
+                            int totalPagesAfter = (m.rows.size() + per - 1) / per;
+                            ok(pageBefore == 17 && totalPagesAfter == 24 && pageAfter == 18,
+                                    "Next page from 17/17+ advances cleanly to 18/24 (not 24/24): before="
+                                            + pageBefore + " after=" + pageAfter + "/" + totalPagesAfter);
+                        }
+                    } finally {
+                        m.feeds.clear();
+                        m.feeds.putAll(savedFeeds);
+                        m.sortMode = savedSort;
+                        m.filter = savedFilter;
+                        m.blueHasMore = savedHasMore;
+                        m.blueLoadingMore = savedLoadingMore;
+                        m.bladWens = savedBladWens;
+                        m.render();
+                        m.index = Math.max(0, Math.min(savedIndex, Math.max(0, m.rows.size() - 1)));
+                    }
+                });
+            } finally {
+                runOnMainSync(() -> {
+                    m.ownedAddons = savedAddons;
+                    if (m.current != null && m.current.isShowing()) {
+                        m.nav.page = null;
+                        m.current.dismiss();
+                    }
+                });
+            }
         } finally {
             runOnMainSync(() -> {
                 SharedPreferences.Editor ed = m.prefs.edit();
@@ -2193,7 +2488,7 @@ public final class Checks extends Instrumentation {
         Box ticket = new Box(new Net(retry), FAKE);
         rejected("expired download stays closed", () -> ticket.open(ref, item));
         try (Reply r = ticket.open(ref, item)) {
-            ok(retry.urls.size() == 4 && retry.urls.get(0).contains("requestdl")
+            ok(r != null && retry.urls.size() == 4 && retry.urls.get(0).contains("requestdl")
                             && retry.urls.get(2).contains("requestdl") && retry.urls.get(3).endsWith("fresh"),
                     "retry requests a fresh verified link without a create call");
         }
@@ -2431,6 +2726,210 @@ public final class Checks extends Instrumentation {
             });
         }
     }
+    void checkAddonsUnit(Context c) throws Exception {
+        ok(Addons.supported("Switch") && Addons.supported("3DS") && Addons.supported("WiiU")
+                        && !Addons.supported("GBA") && !Addons.supported("SNES"),
+                "Addons.supported enables modern Update/DLC consoles and keeps retro systems clean");
+        ok(Addons.BASE.equals(Addons.classify("Switch", "Mario Kart 8 Deluxe (World) (Rev 4).7z"))
+                        && Addons.UPDATE.equals(Addons.classify("Switch",
+                                "Mario Kart 8 Deluxe (World) (v1376256) (v3.0.5) (Update).nsp"))
+                        && Addons.DLC.equals(Addons.classify("Switch",
+                                "Mario Kart 8 Deluxe - Wave 1-6 (World) (DLC Unlocker) (eShop).7z"))
+                        && Addons.DLC.equals(Addons.classify("Switch",
+                                "Legend of Zelda, The - Breath of the Wild - DLC Pack 1 (World) (DLC).7z"))
+                        && Addons.UPDATE.equals(Addons.classify("Switch",
+                                "Hades_II_Update_v1.0.131497_NSW-VENOM/v-hades_ii_v262144.nsp")),
+                "Addons.classify separates Base, Update, and DLC files across real Switch scene/No-Intro names");
+        ok(Addons.BASE.equals(Addons.classify("Switch", "Game [0100152000022000][v0].nsp"))
+                        && Addons.UPDATE.equals(Addons.classify("Switch", "[0100152000022800][v1376256].nsp"))
+                        && Addons.DLC.equals(Addons.classify("Switch", "[0100152000022001][v0].nsp")),
+                "Addons.classify strictly honors Switch 16-hex Title ID suffixes (000=base, 800=update, other=DLC)");
+        ok("Update v3.0.5".equals(Addons.shortLabel(Addons.UPDATE,
+                        "Mario Kart 8 Deluxe (World) (v1376256) (v3.0.5) (Update).nsp", "Mario Kart 8 Deluxe"))
+                        && "DLC · Wave 1-6".equals(Addons.shortLabel(Addons.DLC,
+                                "Mario Kart 8 Deluxe - Wave 1-6 (World) (DLC Unlocker) (eShop).7z", "Mario Kart 8 Deluxe")),
+                "Addons.shortLabel extracts crisp human-readable Update version & DLC pack labels");
+        String mkKey = OwnedRoms.key("Switch", "Mario Kart 8 Deluxe");
+        String botwKey = OwnedRoms.key("Switch", "The Legend of Zelda: Breath of the Wild");
+        ok(mkKey.equals(Addons.gameKeyForAddon("Switch",
+                        "Mario Kart 8 Deluxe - Wave 1-6 (World) (DLC Unlocker) (eShop).nsp"))
+                        && mkKey.equals(Addons.gameKeyForAddon("Switch",
+                                "Mario Kart 8 Deluxe (World) (v1376256) (v3.0.5) (Update).nsp"))
+                        && botwKey.equals(Addons.gameKeyForAddon("Switch",
+                                "Legend of Zelda, The - Breath of the Wild - DLC Pack 2 (World) (DLC) (eShop).nsp")),
+                "Addons.gameKeyForAddon matches Update & DLC filenames back to their base game key");
+        // BlueRoms multi-file extraction + Direct-over-TorBox dedup merge
+        Game sw = new Game("Mario Kart 8 Deluxe", "Switch", "BlueRoms");
+        sw.blue = new BlueRoms.Offer("Mario Kart 8 Deluxe", "Switch", "/download/abcdefghijklmnop1234",
+                "switch/mario_kart_8_deluxe", "", "2017-04-28", "9.6", 7000000000L);
+        BlueRoms.Details det = new BlueRoms.Details("Racing", "Nintendo", "Nintendo", "9.6", "2017-04-28",
+                "/download/abcdefghijklmnop1234", "World", "MK8", "EN", "", "Eden", 7000000000L,
+                Arrays.asList(
+                        "Mario Kart 8 Deluxe (World) (Rev 4).7z",
+                        "Mario Kart 8 Deluxe (World) (v1376256) (v3.0.5) (Update).nsp",
+                        "Mario Kart 8 Deluxe - Wave 1-6 (World) (DLC Unlocker) (eShop).7z",
+                        "readme.nfo"),
+                Collections.emptyList(), Collections.emptyList(), Collections.emptyList());
+        List<Addons.Offer> blueOffers = Addons.fromBlueRoms(sw, det);
+        ok(blueOffers.size() == 2 && Addons.UPDATE.equals(blueOffers.get(0).kind)
+                        && Addons.DLC.equals(blueOffers.get(1).kind),
+                "Addons.fromBlueRoms extracts only playable Update & DLC files (Updates sorted first)");
+        Addons.Offer directUpd = new Addons.Offer(Addons.UPDATE, "Update v3.0.5",
+                "Mario Kart 8 Deluxe (World) (v1376256) (v3.0.5) (Update).nsp", "ROMSFUN", "romsource",
+                RomSources.ROMSFUN, "mario-kart-8-deluxe-123",
+                "https://romsfun.com/download/mario-kart-8-deluxe-123/999", 0L, true);
+        @SuppressWarnings("unchecked")
+        List<Addons.Offer> merged = Addons.mergeOffers(Collections.singletonList(directUpd), blueOffers);
+        ok(merged.size() == 2 && merged.get(0).direct && "ROMSFUN".equals(merged.get(0).sourceName),
+                "Addons.mergeOffers deduplicates identical Update offers preferring Direct HTTPS over TorBox");
+        // DownloadQueue.Entry.forAddon JSON round-trip
+        DownloadQueue.Entry qEntry = DownloadQueue.Entry.forAddon(sw, merged.get(0), DownloadMethod.DIRECT);
+        DownloadQueue.Entry qRound = DownloadQueue.Entry.fromJson(qEntry.toJson());
+        ok(qRound.isAddon() && Addons.UPDATE.equals(qRound.addonKind)
+                        && qRound.addonFile.equals(merged.get(0).fileName)
+                        && "Update v3.0.5".equals(qRound.addonLabel)
+                        && !qRound.key.equals(sw.key()),
+                "DownloadQueue.Entry.forAddon round-trips addon fields cleanly with distinct queue key");
+        // ScanResult Title ID fallback matching + LocalFile.canDelete safety guards
+        Uri fakeTree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3AROMs");
+        Addons.LocalFile tidUpd = new Addons.LocalFile("Switch", Addons.UPDATE,
+                "[0100152000022800][v1376256].nsp", "Updates", 2000000L, 1L,
+                fakeTree, Uri.parse("content://com.android.externalstorage.documents/tree/primary%3AROMs/document/primary%3AROMs%2Fupd.nsp"),
+                "primary:ROMs/upd.nsp", "primary:ROMs");
+        Addons.LocalFile badMarker = new Addons.LocalFile("Switch", Addons.UPDATE,
+                "noload.txt", "Updates", 0L, 1L,
+                fakeTree, Uri.parse("content://com.android.externalstorage.documents/tree/primary%3AROMs/document/primary%3AROMs%2Fnoload.txt"),
+                "primary:ROMs/noload.txt", "primary:ROMs");
+        Addons.ScanResult scanRes = new Addons.ScanResult(Collections.singletonList(tidUpd));
+        List<Addons.LocalFile> matchedByTid = scanRes.forGame("Switch", "Mario Kart 8 Deluxe",
+                "Mario Kart 8 Deluxe [0100152000022000].nsp");
+        ok(matchedByTid.size() == 1 && tidUpd.canDelete() && !badMarker.canDelete(),
+                "Addons.ScanResult matches Title-ID-only Switch updates and LocalFile.canDelete protects noload.txt");
+        // Pass-1 audit regression suite: Switch HOS bit-12 DLC TID, false-positive guards, scene prefixes, queueKey hashing, strict matchLocalAddon, icon precedence
+        ok("0100152000022000".equals(Addons.switchBaseTid("0100152000023001"))
+                        && "0100152000022000".equals(Addons.switchBaseTid("0100152000022800"))
+                        && Addons.DLC.equals(Addons.classify("Switch", "[0100152000023001][v0].nsp")),
+                "Switch HOS bit-12 AOC DLC Title ID maps cleanly to Base Title ID");
+        Addons.LocalFile bit12Dlc = new Addons.LocalFile("Switch", Addons.DLC,
+                "[0100152000023001][v0].nsp", "DLC", 131072L, 2L,
+                fakeTree, Uri.parse("content://com.android.externalstorage.documents/tree/primary%3AROMs/document/primary%3AROMs%2Fdlc12.nsp"),
+                "primary:ROMs/dlc12.nsp", "primary:ROMs");
+        Addons.ScanResult bothScan = new Addons.ScanResult(Arrays.asList(tidUpd, bit12Dlc));
+        List<Addons.LocalFile> matchedBoth = bothScan.forGame("Switch", "Mario Kart 8 Deluxe",
+                "Mario Kart 8 Deluxe [0100152000022000].nsp");
+        Addons.ScanResult afterDrop = bothScan.withoutDocIds(Collections.singleton("primary:ROMs/dlc12.nsp"));
+        ok(matchedBoth.size() == 2 && afterDrop.all.size() == 1
+                        && afterDrop.forGame("Switch", "Mario Kart 8 Deluxe", "Mario Kart 8 Deluxe [0100152000022000].nsp").size() == 1,
+                "ScanResult links bit-12 Switch DLC TID and withoutDocIds removes deleted addons synchronously");
+        ok(Addons.BASE.equals(Addons.classify("Switch", "DLC Quest (USA).nsp"))
+                        && Addons.BASE.equals(Addons.classify("Switch", "Pokemon Sword + Expansion Pass [0100ABF008968000][v0].nsp"))
+                        && Addons.BASE.equals(Addons.classify("Switch", "Super Smash Bros Ultimate [01006A800016E000] (Update).nsp"))
+                        && !OwnedRoms.isNonGameFile("Switch", "DLC Quest (USA).nsp", 100_000_000L)
+                        && OwnedRoms.isNonGameFile("Switch", "Mario Kart 8 Deluxe (v3.0.5) (Update).nsp", 2_000_000_000L),
+                "Authoritative Switch base TID and strict DLC regex protect DLC Quest and Expansion Pass base games");
+        ok("Update v1.0.131497".equals(Addons.shortLabel(Addons.UPDATE,
+                        "Hades_II_Update_v1.0.131497_NSW-VENOM/v-hades_ii_v262144.nsp", "Hades II"))
+                        && OwnedRoms.key("Switch", "Hades II").equals(
+                                Addons.gameKeyForAddon("Switch", "v-hades_ii_v262144.nsp"))
+                        && botwKey.equals(Addons.gameKeyForAddon("Switch", "The Legend of Zelda - Breath of the Wild DLC Pack 1.nsp"))
+                        && mkKey.equals(Addons.gameKeyForAddon("Switch", "Mario Kart 8 Deluxe v3.0.5 Update.nsp")),
+                "shortLabel uses full archive path and gameKeyForAddon handles scene prefixes, pre-Update semver & un-dashed DLC");
+        String longPrefix = "Super_Smash_Bros_Ultimate_World_Fighter_Pass_Character_Costume_Music_Bundle_Edition_";
+        Addons.Offer qDlc1 = new Addons.Offer(Addons.DLC, "DLC-pakket", longPrefix + "Pack_01.nsp",
+                "BlueRoms", "blueroms", "id", "/dl/1", "", 1000L, false);
+        Addons.Offer qDlc2 = new Addons.Offer(Addons.DLC, "DLC-pakket", longPrefix + "Pack_02.nsp",
+                "BlueRoms", "blueroms", "id", "/dl/2", "", 1000L, false);
+        ok(!qDlc1.queueKey("Switch|ssbu").equals(qDlc2.queueKey("Switch|ssbu")),
+                "Offer.queueKey hashes full addon identity so long filenames never collide");
+        Addons.LocalFile oldUpd = new Addons.LocalFile("Switch", Addons.UPDATE,
+                "Mario Kart 8 Deluxe [0100152000022800] (v2.0.0) (Update).nsp", "Updates", 1000L, 1L,
+                fakeTree, Uri.parse("content://x/d1"), "d1", "p");
+        Addons.LocalFile genericDlc = new Addons.LocalFile("Switch", Addons.DLC,
+                "Some Other Costume Pack (DLC).nsp", "DLC", 1000L, 1L,
+                fakeTree, Uri.parse("content://x/d2"), "d2", "p");
+        Addons.Offer newUpdOffer = new Addons.Offer(Addons.UPDATE, "Update v3.0.5",
+                "Mario Kart 8 Deluxe [0100152000022800] (v3.0.5) (Update).nsp", "BlueRoms", "blueroms", "id", "/dl/u", "", 2000L, false);
+        ok(Store.matchLocalAddon(newUpdOffer, Collections.singletonList(oldUpd)) == null
+                        && Store.matchLocalAddon(qDlc1, Collections.singletonList(genericDlc)) == null
+                        && Store.matchLocalAddon(merged.get(0), Collections.singletonList(
+                                new Addons.LocalFile("Switch", Addons.UPDATE, "MK8 (v3.0.5) (Update).nsp",
+                                        "Updates", 2000L, 1L, fakeTree, Uri.parse("content://x/d3"), "d3", "p"))) != null,
+                "Store.matchLocalAddon strictly separates distinct Update versions and generic DLC labels");
+        ok("folder".equals(Sheets.symbol("Update- & DLC-map"))
+                        && "folder".equals(Sheets.symbol("Updates & DLC-map"))
+                        && "trash".equals(Sheets.symbol("Updates & DLC verwijderen · 2"))
+                        && "download".equals(Sheets.symbol("Updates & DLC · 2"))
+                        && "refresh".equals(Sheets.symbol("Updates"))
+                        && "folder".equals(Zijblad.symbool("Update- & DLC-map"))
+                        && "download".equals(Zijblad.symbool("Updates & DLC · 2"))
+                        && "refresh".equals(Zijblad.symbool("Updates")),
+                "Sheets.symbol and Zijblad.symbool map Updates & DLC, folder, delete, and app Updates icons cleanly");
+        // Pass-2 audit regressions: standalone DLC, leaf-first classify, bundle dirs, hyphenated titles, Switch Update TID+ver dedupe, custom folder safety
+        ok(Addons.DLC.equals(Addons.classify("Switch", "Mario Kart 8 Deluxe - DLC.nsp"))
+                        && Addons.DLC.equals(Addons.classify("Switch", "Super Smash Bros Ultimate - All DLC.nsp"))
+                        && Addons.DLC.equals(Addons.classify("Switch", "Super_Smash_Bros_Ultimate_DLC_NSW-VENOM/v-ssbu_dlc.nsp"))
+                        && Addons.DLC.equals(Addons.classify("3DS", "Fire Emblem Awakening - DLC.cia"))
+                        && Addons.DLC.equals(Addons.classify("Switch", "Switch · DLC"))
+                        && Addons.BASE.equals(Addons.classify("Switch", "DLC Quest (USA).nsp"))
+                        && Addons.BASE.equals(Addons.classify("Switch", "DLC_Quest.nsp"))
+                        && Addons.BASE.equals(Addons.classify("Switch", "DLC-Quest (USA).nsp"))
+                        && "Mario Kart 8 Deluxe".equals(Downloads.baseTitleOf(
+                                "Switch|mk8|addon:dlc:abc", "Mario Kart 8 Deluxe · DLC · Wave 1-6")),
+                "Addons.DLC_PAT detects standalone DLC while protecting DLC Quest variants & Downloads.baseTitleOf strips multi-dot DLC labels");
+        ok(Addons.UPDATE.equals(Addons.classify("Switch",
+                        "Mario_Kart_8_Deluxe_[0100152000022000]/Mario Kart 8 Deluxe [0100152000022800][v1376256].nsp"))
+                        && Addons.UPDATE.equals(Addons.classify("Switch",
+                                "Zelda BOTW (DLC) + Update/Zelda BOTW Update v1.6.0.nsp")),
+                "Addons.classify evaluates leaf TID & markers before parent directory");
+        BlueRoms.Details bundleDet = new BlueRoms.Details("Adventure", "Nintendo", "Nintendo", "9.7",
+                "2017-03-03", "/download/bundle12345678901234", "World", "BOTW", "EN", "", "Eden", 15000000000L,
+                Arrays.asList(
+                        "Zelda BOTW (DLC) + Update/Zelda BOTW (World).nsp",
+                        "Zelda BOTW (DLC) + Update/Zelda BOTW Update v1.6.0.nsp",
+                        "Zelda BOTW (DLC) + Update/Zelda BOTW DLC Pack 1.nsp"),
+                Collections.emptyList(), Collections.emptyList(), Collections.emptyList());
+        List<Addons.Offer> bundleOffers = Addons.fromBlueRoms(sw, bundleDet);
+        ok(bundleOffers.size() == 2 && Addons.UPDATE.equals(bundleOffers.get(0).kind)
+                        && Addons.DLC.equals(bundleOffers.get(1).kind),
+                "Addons.fromBlueRoms never misclassifies base ROM inside a mixed (DLC) + Update bundle directory");
+        ok(OwnedRoms.key("Switch", "Pac-Man World Re-PAC").equals(
+                        Addons.gameKeyForAddon("Switch", "Pac-Man World Re-PAC (Update v1.0.2).nsp"))
+                        && OwnedRoms.key("Switch", "F-Zero 99").equals(
+                                Addons.gameKeyForAddon("Switch", "F-Zero 99 (Update v1.5.0).nsp"))
+                        && OwnedRoms.key("Switch", "R-Type Final 2").equals(
+                                Addons.gameKeyForAddon("Switch", "R-Type Final 2 (Update v1.0.9).nsp")),
+                "Addons.gameKeyForAddon preserves real hyphenated titles (Pac-Man, F-Zero, R-Type)");
+        Addons.Offer upd304 = new Addons.Offer(Addons.UPDATE, "Update v3.0.4",
+                "MK8 [0100152000022800][v1310720].nsp", "BlueRoms", "blueroms", "id", "/dl/1", "", 1000L, false);
+        Addons.Offer upd305 = new Addons.Offer(Addons.UPDATE, "Update v3.0.5",
+                "MK8 [0100152000022800][v1376256].nsp", "BlueRoms", "blueroms", "id", "/dl/2", "", 2000L, false);
+        ok(!upd304.dedupeKey().equals(upd305.dedupeKey()),
+                "Addons.Offer.dedupeKey keeps distinct Switch update versions sharing the same 800 Update TID");
+        SharedPreferences testSp = c.getSharedPreferences("addon_val_test", Context.MODE_PRIVATE);
+        testSp.edit().clear().putString("map." + Systems.ROOT,
+                "content://com.android.externalstorage.documents/tree/primary%3AROMs").commit();
+        boolean rejectedVolRoot = false, rejectedOtherSys = false, acceptedGood = false;
+        try {
+            Addons.validateCustomFolder(testSp, "Switch",
+                    Uri.parse("content://com.android.externalstorage.documents/tree/primary%3A"));
+        } catch (Exception expected) { rejectedVolRoot = true; }
+        try {
+            Addons.validateCustomFolder(testSp, "Switch",
+                    Uri.parse("content://com.android.externalstorage.documents/tree/primary%3AROMs%2Fn3ds"));
+        } catch (Exception expected) { rejectedOtherSys = true; }
+        try {
+            Addons.validateCustomFolder(testSp, "Switch",
+                    Uri.parse("content://com.android.externalstorage.documents/tree/primary%3AROMs%2F_addons%2Fswitch"));
+            acceptedGood = true;
+        } catch (Exception ignored) {}
+        testSp.edit().clear().commit();
+        ok(rejectedVolRoot && rejectedOtherSys && acceptedGood,
+                "Addons.validateCustomFolder blocks volume root & other consoles' ROM folders while accepting _addons");
+        ok("folder".equals(Zijblad.prent("Update- & DLC-map   ·   Nintendo Switch"))
+                        && "trash".equals(Zijblad.prent("Updates & DLC · Mario Kart 8 Deluxe")),
+                "Zijblad.prent maps Update- & DLC-map and per-game cleanup headers accurately");
+    }
+
     void checkOnline() throws Exception {
         new StoreChecks(this).online(getTargetContext());
         new BlueRomsChecks(this).live();

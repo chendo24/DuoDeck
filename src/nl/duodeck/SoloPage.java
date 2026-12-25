@@ -107,7 +107,9 @@ final class SoloPage extends ViewGroup {
             return insets;
         });
         boolean vanSpel = m.store != null && m.nav.page != null && !m.nav.page.gameKey.isEmpty()
-                && m.nav.page.gameKey.equals(m.store.base.key());
+                && m.nav.page.gameKey.equals(m.store.base.key())
+                // this page keeps its own explanation beside it
+                && !"Updates & DLC".equals(m.currentTitle);
         summary = !alleen && (m.currentGame != null || vanSpel) ? new Summary(owner, game) : null;
         uitleg = !alleen && summary == null ? new Zijblad(owner, this) : null;
         kop = game ? null : new Zijblad.Kop(owner, this);

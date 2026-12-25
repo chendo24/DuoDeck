@@ -52,10 +52,10 @@ final class DownloadMethod {
 
     static String summary(String method) {
         if (DIRECT.equals(method))
-            return "Geen account nodig · 4-stromen Turbo HTTPS + hervatten";
+            return "Alleen Direct Turbo HTTPS · 4-stromen + hervatten (geen account)";
         if (TORBOX.equals(method))
-            return "Via TorBox cloud-CDN (magnets, webdl & slots)";
-        return "Snelste route: Direct Turbo HTTPS of gecachete TorBox";
+            return "Laatste keuze · alleen via TorBox cloud-CDN";
+        return "Direct Turbo HTTPS altijd eerst · TorBox pas als laatste keuze";
     }
 
     /** True if the given Game represents a direct-HTTPS ROM source (not a magnet/torrent). */
@@ -117,8 +117,8 @@ final class DownloadMethod {
             return "Direct Turbo · " + g.source;
         if (g.blue != null) {
             if (hasAnyCloud(vault))
-                return "Auto (TorBox / Direct)";
-            return "Auto · Directe spiegel";
+                return "Direct Turbo eerst · TorBox reserve";
+            return "Direct Turbo · snelste spiegel";
         }
         return hasAnyCloud(vault) ? "Via TorBox · " + g.source : "Via " + g.source;
     }

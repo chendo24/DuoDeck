@@ -18,7 +18,7 @@ final class Fotos {
             + "|language|options?|settings?|credits|copyright|splash|start screen|legal|cut-?scene|briefing|password"
             + "|high ?scores?|game over|ending|press start|prologue|publisher|developer|name entry|configuration)\\b");
     /** Enriched metadata by title key (for any source) and by "@identity" (for BlueRoms offers). */
-    private static final LruCache<String, BlueRoms.Details> gevonden = new LruCache<>(320);
+    private static final LruCache<String, BlueRoms.Details> gevonden = new LruCache<>(1200);
     /** Until when a game is not asked for again. */
     private static final Map<String, Long> wacht = new ConcurrentHashMap<>();
     private static final Set<String> onderweg = ConcurrentHashMap.newKeySet();
@@ -233,8 +233,9 @@ final class Fotos {
                 boolean hasRichMeta = !binnen.genre.isEmpty() || !binnen.developer.isEmpty()
                         || !binnen.publisher.isEmpty() || !binnen.score.isEmpty()
                         || !binnen.date.isEmpty() || !binnen.overview.isEmpty();
-                if (!titleKey.isEmpty() && hasRichMeta)
-                    LaunchBoxMeta.putCached(app, titleKey, binnen);
+                // what came from disk keeps its own age and region
+                if (!titleKey.isEmpty() && hasRichMeta && !binnen.bewaard)
+                    LaunchBoxMeta.putCached(app, titleKey, binnen, regionPref);
             }
             onderweg.remove(k);
             m.ui.post(() -> {
@@ -278,7 +279,7 @@ final class Fotos {
 
         // Tier 0: Disk cache hit for non-BlueRoms games (BlueRoms needs its own related/files/token)
         if (bo == null && app != null && !titleKey.isEmpty()) {
-            BlueRoms.Details cached = LaunchBoxMeta.getCached(app, titleKey);
+            BlueRoms.Details cached = LaunchBoxMeta.getCached(app, titleKey, regionPref);
             if (cached != null)
                 return cached;
         }
@@ -296,6 +297,8 @@ final class Fotos {
 
         boolean anyNetworkOk = false;
         boolean anyNetError = false;
+        boolean lbKan = net.transport == Net.HTTPS && LaunchBoxMeta.supported(g.system);
+        boolean lbOk = false, lbFout = false;
 
         // Tier 2: BlueRoms title match when enabled & supported (gives screenshots + related games + emulator tip)
         if (allowBlue && BlueRoms.supported(g.system)) {
@@ -318,6 +321,7 @@ final class Fotos {
                                     if (lb != null)
                                         return mergeBlueWithLaunchBox(d, lb);
                                 } catch (Exception ignored) {
+                                    // BlueRoms itself answered; its words are enough for now
                                 }
                             }
                             return d;
@@ -330,16 +334,25 @@ final class Fotos {
         }
 
         // Tier 3: LaunchBox GamesDB (100% free, zero API key, 75+ consoles — covers all non-BlueRoms systems & fallbacks!)
-        if (net.transport == Net.HTTPS && LaunchBoxMeta.supported(g.system)
+        if (lbKan
                 && (app == null || !LaunchBoxMeta.isCachedMiss(app, titleKey))) {
             try {
                 BlueRoms.Details lb = LaunchBoxMeta.lookup(net, g.system, g.title, regionPref);
                 anyNetworkOk = true;
+                lbOk = true;
                 if (lb != null)
                     return lb;
             } catch (Exception ignored) {
                 anyNetError = true;
+                lbFout = true;
             }
+        }
+
+        // a question failed: an old answer is better than none
+        if (anyNetError && bo == null && app != null && !titleKey.isEmpty()) {
+            BlueRoms.Details oud = LaunchBoxMeta.getOud(app, titleKey);
+            if (oud != null)
+                return oud;
         }
 
         // Tier 4: Deterministic Libretro Thumbnails (Named_Boxarts + Named_Snaps + Named_Titles)
@@ -347,9 +360,10 @@ final class Fotos {
         if (libretro != null)
             return libretro;
 
-        if (!anyNetworkOk && anyNetError)
+        if (lbFout || !anyNetworkOk && anyNetError)
             throw new java.io.IOException("Metadata tijdelijk onbereikbaar.");
-        if (anyNetworkOk && app != null && !titleKey.isEmpty())
+        // a miss is what LaunchBox itself says; without LaunchBox for this system, what BlueRoms says
+        if ((lbKan ? lbOk : anyNetworkOk) && app != null && !titleKey.isEmpty())
             LaunchBoxMeta.putMiss(app, titleKey);
         return null;
     }

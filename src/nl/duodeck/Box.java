@@ -279,6 +279,27 @@ final class Box {
         require(id > 0, "Geen taaknummer ontvangen. Controleer Mijn TorBox.");
         return new Ref(web, id);
     }
+    /** The torrent of this magnet in the user's own list, when TorBox refuses it as added before; null if unknown. */
+    Ref existing(String magnet) throws Exception {
+        java.util.regex.Matcher m =
+                java.util.regex.Pattern.compile("(?i)[?&]xt=urn:btih:([0-9a-f]{40}|[a-z2-7]{32})(?:&|$)").matcher(magnet);
+        if (!magnet.startsWith("magnet:?") || !m.find())
+            return null;
+        String hash = BlueRoms.hexHash(m.group(1));
+        for (int offset = 0; offset < 500; offset += 100) {
+            // not the cached list: the torrent may have been added a moment ago
+            JSONArray list = callArray(
+                    "torrents/mylist?files=false&limit=100&bypass_cache=true&offset=" + offset, null, null);
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject row = list.optJSONObject(i);
+                if (row != null && hash.equalsIgnoreCase(row.optString("hash", "")) && row.optLong("id", -1) > 0)
+                    return new Ref(false, row.getLong("id"));
+            }
+            if (list.length() < 100)
+                break;
+        }
+        return null;
+    }
     Ref news(byte[] nzb, boolean preserve) throws Exception {
         Indexer.checkNzb(nzb);
         require(verify().pro(), "Nieuwsgroepen vereisen een actief Pro-abonnement.");

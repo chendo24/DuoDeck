@@ -89,6 +89,8 @@ final class Catalog {
         String fotoSleutel;
         String author, description, licence, region, language, art, version, source, link = "", file = "";
         boolean offline, guide;
+        /** Picked by hand from a list of releases: then its region counts for more than the preference. */
+        boolean gekozen;
         String edition = "", searchLabel;
         Indexer indexer;
         BlueRoms.Offer blue;

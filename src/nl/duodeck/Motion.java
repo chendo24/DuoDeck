@@ -125,17 +125,23 @@ final class Motion {
                 list.setSelection(clamped);
                 return;
             }
+            int padTop = list.getPaddingTop();
+            int padBot = list.getPaddingBottom();
+            int h = list.getHeight();
+            int innerH = Math.max(1, h - padTop - padBot);
             if (clamped >= first && clamped <= last) {
                 View child = list.getChildAt(clamped - first);
                 if (child != null) {
-                    if (child.getTop() < margin)
-                        list.scrollListBy(child.getTop() - margin);
-                    else if (child.getBottom() > list.getHeight() - margin)
-                        list.scrollListBy(child.getBottom() - (list.getHeight() - margin));
+                    int eff = Math.min(margin, Math.max(0, (innerH - child.getHeight()) / 2));
+                    if (child.getTop() < padTop + eff)
+                        list.scrollListBy(child.getTop() - (padTop + eff));
+                    else if (child.getBottom() > h - padBot - eff)
+                        list.scrollListBy(child.getBottom() - (h - padBot - eff));
                 }
             } else {
                 int rowH = Math.max(48, list.getChildAt(0).getHeight());
-                int y = clamped > last ? Math.max(margin, list.getHeight() - rowH - margin) : margin;
+                int eff = Math.min(margin, Math.max(0, (innerH - rowH) / 2));
+                int y = clamped > last ? Math.max(eff, innerH - rowH - eff) : eff;
                 if (list instanceof android.widget.ListView)
                     ((android.widget.ListView) list).setSelectionFromTop(clamped, y);
                 else
@@ -161,10 +167,13 @@ final class Motion {
                 lastMs = now;
 
                 int h = list.getHeight();
+                int padTop = list.getPaddingTop();
+                int padBot = list.getPaddingBottom();
+                int innerH = Math.max(1, h - padTop - padBot);
                 int first = list.getFirstVisiblePosition();
                 int last = list.getLastVisiblePosition();
                 int rowH = Math.max(48, list.getChildAt(0).getHeight());
-                int margin = toTopMode ? 0 : Math.min(lookaheadPx, Math.max(0, (h - rowH) / 2));
+                int margin = toTopMode ? 0 : Math.min(lookaheadPx, Math.max(0, (innerH - rowH) / 2));
 
                 int numCols = list instanceof android.widget.GridView
                         ? Math.max(1, ((android.widget.GridView) list).getNumColumns()) : 1;
@@ -175,7 +184,7 @@ final class Motion {
                     hopping = true;
                     try {
                         if (list instanceof android.widget.ListView)
-                            ((android.widget.ListView) list).setSelectionFromTop(hop, Math.max(0, h - rowH * 2));
+                            ((android.widget.ListView) list).setSelectionFromTop(hop, Math.max(0, innerH - rowH * 2));
                         else
                             list.setSelection(hop);
                     } finally {
@@ -207,19 +216,19 @@ final class Motion {
                     }
                     if (toTopMode) {
                         dy = child.getTop() - topPx;
-                    } else if (child.getHeight() >= h) {
+                    } else if (child.getHeight() >= innerH) {
                         // Variable-height row taller than viewport: align top edge cleanly without oscillation
-                        dy = child.getTop();
+                        dy = child.getTop() - padTop;
                         if (Math.abs(dy) <= 2f) {
                             finish();
                             return;
                         }
                     } else {
-                        int effMargin = Math.min(margin, Math.max(0, (h - child.getHeight()) / 2));
-                        if (child.getTop() < effMargin) {
-                            dy = child.getTop() - effMargin;
-                        } else if (child.getBottom() > h - effMargin) {
-                            dy = child.getBottom() - (h - effMargin);
+                        int effMargin = Math.min(margin, Math.max(0, (innerH - child.getHeight()) / 2));
+                        if (child.getTop() < padTop + effMargin) {
+                            dy = child.getTop() - (padTop + effMargin);
+                        } else if (child.getBottom() > h - padBot - effMargin) {
+                            dy = child.getBottom() - (h - padBot - effMargin);
                         } else {
                             finish();
                             return;
@@ -228,13 +237,13 @@ final class Motion {
                 } else if (targetPos > last) {
                     View tail = list.getChildAt(list.getChildCount() - 1);
                     int rowsBeyond = Math.max(1, (targetPos - last + numCols - 1) / numCols);
-                    dy = (tail.getBottom() - (h - margin)) + rowsBeyond * rowH;
+                    dy = (tail.getBottom() - (h - padBot - margin)) + rowsBeyond * rowH;
                     if (dy < 8f)
                         dy = rowH;
                 } else {
                     View head = list.getChildAt(0);
                     int rowsBefore = Math.max(1, (first - targetPos + numCols - 1) / numCols);
-                    dy = (head.getTop() - margin) - rowsBefore * rowH;
+                    dy = (head.getTop() - (padTop + margin)) - rowsBefore * rowH;
                     if (dy > -8f)
                         dy = -rowH;
                 }

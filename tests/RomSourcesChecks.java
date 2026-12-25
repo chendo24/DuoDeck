@@ -387,6 +387,154 @@ final class RomSourcesChecks {
         } finally {
             tinyZip.delete();
         }
+
+        // 11. Direct-First, Smart .chd & Fastest-Mirror ranking (TorBox strictly last resort)
+        Catalog.Game gBlue = new Catalog.Game("Super Mario 64", "N64", BlueRoms.NAME);
+        gBlue.blue = new BlueRoms.Offer("Super Mario 64", "N64", "/download/1", "n64/sm64", "", "", "9.8", 8_000_000);
+        Catalog.Game gRf = new RomSources.Offer(RomSources.ROMSFUN, "Super Mario 64", "N64", "sm64-1", "", 8_000_000,
+                "sm64.zip", "", "USA", "", "", "", "", "").game();
+        Catalog.Game gIa = new RomSources.Offer(RomSources.IA, "Super Mario 64", "N64", "ia/sm64", "", 8_000_000,
+                "sm64.zip", "", "USA", "", "", "", "", "").game();
+        Catalog.Game gCr = new ConsoleRoms.Offer("Super Mario 64", "N64", "n64", "sm64", "").game();
+        Catalog.Game gEdge = new RomSources.Offer(RomSources.EDGE, "Super Mario 64", "N64", "download/1",
+                "https://edgeemu.net/download/1", 8_000_000, "sm64.zip", "", "USA", "", "", "", "", "").game();
+        Catalog.Game gChd = new Ps2Chd.Offer("Mafia", "action", "mafia-usa", "", 1_400_000_000L).game();
+        t.ok(Store.directSpeedTier(gChd) == 0 && Store.directSpeedTier(gCr) == 1 && Store.directSpeedTier(gEdge) == 1
+                        && Store.directSpeedTier(gRf) == 2 && Store.directSpeedTier(gIa) == 3
+                        && Store.directSpeedTier(gBlue) == 4,
+                "Store.directSpeedTier puts ready-to-play .chd first, fast Direct Turbo next, countdown/IA after, and TorBox/BlueRoms dead last");
+
+        // raceMirrorsRanked prefers Range-capable Turbo mirror with lowest latency over non-Range or slower mirrors
+        HostSpeed.clearForTests(c);
+        DirectDownloader.Probe noRange = new DirectDownloader.Probe(
+                java.net.URI.create("https://edgeemu.net/download/1"), 10_000_000, false, "application/zip", "e1");
+        DirectDownloader.Probe slowTurbo = new DirectDownloader.Probe(
+                java.net.URI.create("https://downloads.retrostic.com/roms/a.zip"), 10_000_000, true, "application/zip", "r1");
+        DirectDownloader.Probe fastTurbo = new DirectDownloader.Probe(
+                java.net.URI.create("https://downloads.consoleroms.com/roms/a.zip"), 10_000_000, true, "application/zip", "c1");
+        List<java.util.concurrent.Callable<BackgroundRunner.ResolvedDirect>> raceTasks = Arrays.asList(
+                () -> new BackgroundRunner.ResolvedDirect("https://edgeemu.net/download/1", "a.zip", "Edge Emulation", noRange, 40L),
+                () -> { Thread.sleep(60L); return new BackgroundRunner.ResolvedDirect("https://downloads.retrostic.com/roms/a.zip", "a.zip", "Retrostic", slowTurbo, 320L); },
+                () -> { Thread.sleep(80L); return new BackgroundRunner.ResolvedDirect("https://downloads.consoleroms.com/roms/a.zip", "a.zip", "ConsoleROMs", fastTurbo, 95L); });
+        List<BackgroundRunner.ResolvedDirect> ranked = BackgroundRunner.raceMirrorsRanked(raceTasks, null, 5, true);
+        t.ok(ranked.size() == 3
+                        && "ConsoleROMs".equals(ranked.get(0).sourceName)
+                        && "Retrostic".equals(ranked.get(1).sourceName)
+                        && "Edge Emulation".equals(ranked.get(2).sourceName),
+                "raceMirrorsRanked picks fastest live Range-capable Turbo mirror first while keeping backups for failover");
+
+        // 12. HostSpeed EMA throughput, failure/slow-mirror penalty, recovery & .chd priority
+        HostSpeed.clearForTests(c);
+        HostSpeed.recordSuccess(c, "https://downloads.retrostic.com/roms/a.zip", 20_000_000L, 1000L); // 20 MB/s
+        HostSpeed.recordSuccess(c, "https://downloads.consoleroms.com/roms/a.zip", 1_000_000L, 1000L); // 1 MB/s
+        long scoreFast = HostSpeed.score(c, "https://downloads.retrostic.com/roms/a.zip", false, true, 300L);
+        long scoreSlow = HostSpeed.score(c, "https://downloads.consoleroms.com/roms/a.zip", false, true, 50L);
+        t.ok(scoreFast > scoreSlow,
+                "HostSpeed prefers proven 20 MB/s host over lower-ping 1 MB/s host");
+        HostSpeed.recordFailure(c, "https://downloads.retrostic.com/roms/a.zip", true);
+        long scoreAfterFail = HostSpeed.score(c, "https://downloads.retrostic.com/roms/a.zip", false, true, 50L);
+        t.ok(scoreAfterFail < scoreSlow,
+                "HostSpeed strongly deprioritizes host after slow-mirror/HTTP failure");
+        HostSpeed.recordSuccess(c, "https://downloads.retrostic.com/roms/a.zip", 15_000_000L, 1000L);
+        t.ok(HostSpeed.score(c, "https://downloads.retrostic.com/roms/a.zip", false, true, 100L) > scoreSlow,
+                "HostSpeed resets failure penalty after subsequent successful transfer");
+        long scoreChd = HostSpeed.score(c, "https://download.ps2chd.com/mafia.chd", true, true, 250L);
+        long scoreZip = HostSpeed.score(c, "https://downloads.retrostic.com/mafia.zip", false, true, 30L);
+        t.ok(scoreChd > scoreZip,
+                "HostSpeed ranks ready-to-play .chd ahead of compressed .zip on disc consoles");
+        // Verify raceMirrorsRanked honors waitForChd + .chd priority
+        DirectDownloader.Probe chdProbe = new DirectDownloader.Probe(
+                java.net.URI.create("https://download.ps2chd.com/mafia.chd"), 1_200_000_000L, true, "application/octet-stream", "chd1");
+        List<java.util.concurrent.Callable<BackgroundRunner.ResolvedDirect>> chdRace = Arrays.asList(
+                () -> new BackgroundRunner.ResolvedDirect("https://downloads.retrostic.com/mafia.zip", "mafia.zip", "Retrostic", slowTurbo, 30L),
+                () -> { Thread.sleep(450L); return new BackgroundRunner.ResolvedDirect("https://download.ps2chd.com/mafia.chd", "Mafia (USA).chd", Ps2Chd.NAME, chdProbe, 220L); });
+        List<BackgroundRunner.ResolvedDirect> chdRanked = BackgroundRunner.raceMirrorsRanked(
+                c, chdRace, null, new java.util.concurrent.atomic.AtomicBoolean(false), 5, true, true);
+        t.ok(chdRanked.size() == 2 && Ps2Chd.NAME.equals(chdRanked.get(0).sourceName) && chdRanked.get(0).isChd(),
+                "raceMirrorsRanked waits briefly for .chd and ranks ready-to-play .chd #1 ahead of .zip");
+        HostSpeed.clearForTests(c);
+
+        // 13. SlowMirrorException & Store-to-BackgroundRunner prefetched mirror handoff
+        DirectDownloader.SlowMirrorException sme = new DirectDownloader.SlowMirrorException(120_000L);
+        t.ok(sme.measuredBps == 120_000L && sme.getMessage().contains("120 kB/s"),
+                "SlowMirrorException exposes measured speed and clear Dutch diagnostic");
+        BackgroundRunner.ResolvedDirect handoffSample = new BackgroundRunner.ResolvedDirect(
+                "https://downloads.consoleroms.com/roms/a.zip", "a.zip", "ConsoleROMs", fastTurbo, 85L);
+        BackgroundRunner.putPrefetchedMirror("N64|sm64", handoffSample);
+        BackgroundRunner.ResolvedDirect taken1 = BackgroundRunner.takePrefetchedMirror("N64|sm64");
+        BackgroundRunner.ResolvedDirect taken2 = BackgroundRunner.takePrefetchedMirror("N64|sm64");
+        t.ok(taken1 == handoffSample && taken2 == null && taken1.probeBytes() == 10_000_000L,
+                "BackgroundRunner prefetched mirror handoff is single-use and carries probed size");
+
+        // 14. Transfer.Task.formatEta smooth formatting & edge cases
+        t.ok("~45s".equals(Transfer.Task.formatEta(45_000_000L, 1_000_000L))
+                        && "~2m 15s".equals(Transfer.Task.formatEta(135_000_000L, 1_000_000L))
+                        && "~1u 12m".equals(Transfer.Task.formatEta(4_320_000_000L, 1_000_000L))
+                        && Transfer.Task.formatEta(0L, 1_000_000L).isEmpty()
+                        && Transfer.Task.formatEta(10_000_000L, 5_000L).isEmpty()
+                        && Transfer.Task.formatEta(200_000_000_000L, 1_000_000L).isEmpty(),
+                "Transfer.Task.formatEta formats seconds, minutes, hours and suppresses invalid/extreme ETAs");
+
+        // 15. OwnedRoms.findDuplicates (catches real duplicates, strictly guards multi-disc, .m3u & sequels)
+        List<OwnedRoms.Entry> dupSample = Arrays.asList(
+                new OwnedRoms.Entry("GBA", "Pokemon - Emerald Version (USA).zip", "gba", 6_500_000L),
+                new OwnedRoms.Entry("GBA", "Pokemon - Emerald Version (USA).gba", "gba", 16_777_216L),
+                new OwnedRoms.Entry("PS2", "God of War (USA).iso", "ps2", 4_300_000_000L),
+                new OwnedRoms.Entry("PS2", "God of War (USA).chd", "ps2", 2_400_000_000L),
+                new OwnedRoms.Entry("PS1", "Final Fantasy VII (USA) (Disc 1).chd", "psx", 420_000_000L),
+                new OwnedRoms.Entry("PS1", "Final Fantasy VII (USA) (Disc 2).chd", "psx", 430_000_000L),
+                new OwnedRoms.Entry("PS1", "Final Fantasy VII (USA).m3u", "psx", 120L),
+                new OwnedRoms.Entry("PS1", "Final Fantasy VIII (USA) (Disc 1).chd", "psx", 450_000_000L),
+                new OwnedRoms.Entry("NDS", "Mario Kart DS (USA).nds", "nds", 33_554_432L),
+                new OwnedRoms.Entry("NDS", "Mario Kart DS (Europe).nds", "nds", 33_554_432L));
+        List<OwnedRoms.DuplicateGroup> dupsEu = OwnedRoms.findDuplicates(dupSample, RegionPref.EUROPE);
+        t.ok(dupsEu.size() == 3,
+                "findDuplicates finds exactly 3 duplicate groups and never flags Disc 1 vs Disc 2, .m3u, or FFVII vs FFVIII (got "
+                        + dupsEu.size() + ")");
+        t.ok("PS2".equals(dupsEu.get(0).system) && dupsEu.get(0).keep.name.endsWith(".chd")
+                        && dupsEu.get(0).reclaimableBytes == 4_300_000_000L,
+                "findDuplicates sorts largest reclaimable space first and keeps .chd over .iso");
+        boolean keptGba = false, keptEuDs = false;
+        for (OwnedRoms.DuplicateGroup dg : dupsEu) {
+            if ("GBA".equals(dg.system))
+                keptGba = dg.keep.name.endsWith(".gba") && dg.reclaimableBytes == 6_500_000L;
+            if ("NDS".equals(dg.system))
+                keptEuDs = dg.keep.name.contains("(Europe)");
+        }
+        t.ok(keptGba && keptEuDs,
+                "findDuplicates keeps unpacked .gba over .zip and respects RegionPref.EUROPE");
+        List<OwnedRoms.DuplicateGroup> dupsUs = OwnedRoms.findDuplicates(dupSample, RegionPref.USA);
+        boolean keptUsDs = false;
+        for (OwnedRoms.DuplicateGroup dg : dupsUs)
+            if ("NDS".equals(dg.system))
+                keptUsDs = dg.keep.name.contains("(USA)");
+        t.ok(keptUsDs, "findDuplicates respects RegionPref.USA when choosing recommended copy");
+
+        // Same-disc duplicate (.zip + .chd for Disc 1) IS caught while Disc 2 stays untouched
+        List<OwnedRoms.Entry> sameDiscSample = Arrays.asList(
+                new OwnedRoms.Entry("PS1", "Metal Gear Solid (USA) (Disc 1).chd", "psx", 380_000_000L),
+                new OwnedRoms.Entry("PS1", "Metal Gear Solid (USA) (Disc 1).zip", "psx", 410_000_000L),
+                new OwnedRoms.Entry("PS1", "Metal Gear Solid (USA) (Disc 2).chd", "psx", 390_000_000L));
+        List<OwnedRoms.DuplicateGroup> sameDiscDups = OwnedRoms.findDuplicates(sameDiscSample, RegionPref.USA);
+        t.ok(sameDiscDups.size() == 1 && sameDiscDups.get(0).entries.size() == 2
+                        && sameDiscDups.get(0).keep.name.endsWith("(Disc 1).chd"),
+                "findDuplicates catches same-disc .zip/.chd duplicate without touching Disc 2");
+
+        // Retail beats Demo/Beta even if Demo is .chd; hacks/translations/undubs & multi-tape NEVER collide!
+        List<OwnedRoms.Entry> edgeDupsSample = Arrays.asList(
+                new OwnedRoms.Entry("PS1", "Crash Bandicoot (USA).iso", "psx", 500_000_000L),
+                new OwnedRoms.Entry("PS1", "Crash Bandicoot (USA) (Demo).chd", "psx", 200_000_000L),
+                new OwnedRoms.Entry("GBA", "Mother 3 (Japan).gba", "gba", 33_554_432L),
+                new OwnedRoms.Entry("GBA", "Mother 3 (Japan) [T+Eng1.2].gba", "gba", 33_554_432L),
+                new OwnedRoms.Entry("SNES", "Super Mario World (USA).sfc", "snes", 524_288L),
+                new OwnedRoms.Entry("SNES", "Super Mario World (USA) [h1].sfc", "snes", 524_288L),
+                new OwnedRoms.Entry("PS2", "Persona 3 FES (USA).chd", "ps2", 2_500_000_000L),
+                new OwnedRoms.Entry("PS2", "Persona 3 FES (USA) [Undub].chd", "ps2", 2_500_000_000L),
+                new OwnedRoms.Entry("C64", "Last Ninja (Europe) (Tape 1 of 2).t64", "c64", 65_000L),
+                new OwnedRoms.Entry("C64", "Last Ninja (Europe) (Tape 2 of 2).t64", "c64", 65_000L));
+        List<OwnedRoms.DuplicateGroup> edgeDups = OwnedRoms.findDuplicates(edgeDupsSample, RegionPref.USA);
+        t.ok(edgeDups.size() == 1 && edgeDups.get(0).keep.name.equals("Crash Bandicoot (USA).iso"),
+                "findDuplicates keeps retail .iso over Demo .chd and never flags [T+Eng1.2]/[h1]/[Undub]/(Tape 1 of 2 vs 2 of 2) as duplicates");
     }
 
     /** Live smoke test against all 8 public ROM sources + LaunchBox GamesDB free metadata. */
@@ -466,5 +614,28 @@ final class RomSourcesChecks {
         if (!pc.isEmpty())
             t.ok(RomSources.resolveDownload(net, pc.get(0)).startsWith("https://"),
                     "live PS2 CHD game resolves its download URL through the registry");
+
+        // 6. Live Direct-First speed race (fastest live Range-capable direct mirror wins, TorBox untouched)
+        SharedPreferences racePrefs = t.getTargetContext().getSharedPreferences("live-race-check", 0);
+        racePrefs.edit().clear().commit();
+        HostSpeed.clearForTests(t.getTargetContext());
+        List<BackgroundRunner.ResolvedDirect> liveRanked = BackgroundRunner.findDirectMirrors(
+                t.getTargetContext(), net, racePrefs, "Super Mario 64", "N64", null, "");
+        t.ok(!liveRanked.isEmpty() && liveRanked.get(0).probe != null && liveRanked.get(0).probeMs > 0,
+                "live Direct-First mirror race picks fastest verified HTTPS server ("
+                        + (liveRanked.isEmpty() ? "none"
+                                : liveRanked.get(0).sourceName + " " + liveRanked.get(0).probeMs + "ms range="
+                                        + liveRanked.get(0).turboCapable() + " / " + liveRanked.size() + " mirrors")
+                        + ")");
+
+        // 7. Live PS2 smart .chd preference race (Ps2Chd wins #1 when available)
+        List<BackgroundRunner.ResolvedDirect> livePs2 = BackgroundRunner.findDirectMirrors(
+                t.getTargetContext(), net, racePrefs, "Mafia", "PS2", null, "");
+        t.ok(!livePs2.isEmpty() && livePs2.get(0).isChd(),
+                "live PS2 mirror race prefers ready-to-play .chd ("
+                        + (livePs2.isEmpty() ? "none"
+                                : livePs2.get(0).sourceName + " " + livePs2.get(0).fileName + " "
+                                        + livePs2.get(0).probeMs + "ms")
+                        + ")");
     }
 }

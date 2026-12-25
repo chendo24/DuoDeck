@@ -389,6 +389,10 @@ final class Platforms {
                 m.afterFolder = () -> m.nav.restore(back);
                 m.folder(code);
             });
+            if (Addons.supported(code)) {
+                opts.add("Update- & DLC-map\n" + Addons.displayPath(m.prefs, code));
+                acts.add(() -> m.addonFolderSetup(code, () -> details(code)));
+            }
             // the folder stands in the row above
             opts.add("ZIP   ·   " + (keep(m.prefs, code) ? "Bewaren\nHet hele archief blijft intact."
                                                           : "Automatisch uitpakken\nDe spelbestanden komen los in de map."));
@@ -422,7 +426,9 @@ final class Platforms {
                     "Loskoppelen", () -> {
                         String old = m.prefs.getString("map." + code, null);
                         m.prefs.edit().remove("map." + code).apply();
-                        if (old != null && !m.prefs.getAll().containsValue(old))
+                        // a running download may still write there; access that stays does no harm
+                        if (old != null && !m.prefs.getAll().containsValue(old)
+                                && !BackgroundRunner.isRunning() && Transfer.current == null)
                             try {
                                 m.getContentResolver().releasePersistableUriPermission(
                                         android.net.Uri.parse(old), 3);

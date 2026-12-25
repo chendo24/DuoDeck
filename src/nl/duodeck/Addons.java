@@ -1,0 +1,1334 @@
+package nl.duodeck;
+import static android.provider.DocumentsContract.*;
+import static nl.duodeck.Net.*;
+
+import android.content.*;
+import android.database.Cursor;
+import android.net.Uri;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.*;
+import java.util.regex.*;
+
+/**
+ * Categorizes, locates, stores, scans and cleans up game Updates & DLC packages
+ * (Switch, 3DS, Wii U, PS3, PS Vita, PSP, Xbox 360, PS4).
+ *
+ * Frontend compatibility (verified against CocoonFE, ES-DE, Daijisho, Beacon & Eden/Sudachi/Azahar):
+ * - CocoonFE does NOT honor noload.txt/.nomedia; when "Scan Subfolders" is enabled it scans subdirectories
+ *   inside ROMs/switch/. Therefore the recommended layout places addons OUTSIDE the console ROM folder
+ *   (ROMs/_addons/<console>/Updates and ROMs/_addons/<console>/DLC) — 100% invisible to Cocoon, ES-DE,
+ *   Daijisho and Beacon while ideal for Eden External Content Folder and emulator NAND installers.
+ * - An optional "inside console folder" layout (ROMs/<console>/Updates & DLC) is also supported and
+ *   automatically writes empty noload.txt and .nomedia marker files for ES-DE compatibility.
+ * - Existing user-created Update/DLC folders (inside or beside the console folder, or custom SAF trees)
+ *   are detected automatically before ever prompting to create new folders.
+ */
+final class Addons {
+    static final String BASE = "", UPDATE = "update", DLC = "dlc";
+    static final String LAYOUT_BESIDE = "beside", LAYOUT_INSIDE = "inside", LAYOUT_CUSTOM = "custom";
+    static final String ROOT_ADDONS_DIR = "_addons";
+    static final String DIR_UPDATES = "Updates", DIR_DLC = "DLC";
+
+    private static final Set<String> SUPPORTED_SYSTEMS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "Switch", "3DS", "WiiU", "PS3", "Vita", "PSP", "Xbox360", "PS4")));
+
+    /** Full 16-hex Switch Title ID (bracketed [0100...], parenthesized, or standalone token). */
+    private static final Pattern SWITCH_TID = Pattern.compile(
+            "(?i)(?:^|[\\[\\(\\s._\\-/])(0100[0-9a-f]{12})(?=$|[\\]\\)\\s._\\-/])");
+    /** Strict DLC markers: matches standalone/tagged DLC while excluding title-initial "DLC Quest" & "+ Expansion Pass". */
+    private static final Pattern DLC_PAT = Pattern.compile(
+            "(?i)(?:\\[\\s*dlc(?:\\s+[^\\]]*)?\\s*\\]|\\(\\s*dlc(?:\\s+[^)]*)?\\s*\\)"
+                    + "|(?<![a-z0-9])dlc(?![a-z0-9])(?![._\\s\\-]+quest\\b)"
+                    + "|(?<!\\+\\s)\\b(?:booster\\s+course\\s+pass|expansion\\s+pass|season\\s+pass|add[\\-\\s]?on(?:s)?|fighters?\\s+pass|wave\\s*\\d+\\s*[\\-–]\\s*\\d+|challenger[\\s_]*pack[\\s_]*\\d+)\\b)");
+    private static final Pattern UPDATE_PAT = Pattern.compile(
+            "(?i)(?:\\[\\s*(?:upd|update|patch)(?:\\s+[^\\]]*)?\\s*\\]|\\(\\s*(?:upd|update|patch)(?:\\s+[^)]*)?\\s*\\)"
+                    + "|(?:^|[._\\s\\-/])(?:update|upd)(?:[._\\s\\-]*v?\\d|$|[._\\s\\-/])"
+                    + "|(?:^|[._\\s\\-])v\\d+(?:\\.\\d+){1,3}[._\\s\\-]*(?:upd|update)(?:$|[._\\s\\-\\)\\]])"
+                    + "|(?:^|[._\\s\\-])patch[._\\s\\-]*v?\\d+(?:\\.\\d+)+)");
+    /** "TU5" is only read as a title update on Xbox 360. */
+    private static final Pattern XBOX_TU_PAT = Pattern.compile("(?i)(?:^|[._\\s\\-\\(\\[])tu\\s?\\d+(?=$|[._\\s\\-\\)\\]])");
+    /** 3DS and Wii U Title IDs; the first eight digits give the kind. */
+    private static final Pattern CTR_TID = Pattern.compile(
+            "(?i)(?:^|[\\[\\(\\s._\\-/])((?:00040000|0004000e|0004008c|00050000|0005000e|0005000c)[0-9a-f]{8})(?=$|[\\]\\)\\s._\\-/])");
+    /** File types that are always a whole game, whatever the name says. */
+    private static final Set<String> FULL_GAME_EXTS = new HashSet<>(Arrays.asList(
+            "xci", "xcz", "3ds", "cci", "cxi", "zcci", "wua", "wud", "wux", "iso", "cso", "zso", "chd", "vpk"));
+    private static final Pattern BUNDLE_WORD = Pattern.compile(
+            "(?i)(?:^|[^a-z0-9])(?:(?:incl|included)(?![a-z0-9])|(?:base|game)[\\s_]*\\+)");
+    /** "Update 1.2 incl. DLC" has no game in it. */
+    private static final Pattern ADDON_FIRST = Pattern.compile("(?i)^[^a-z0-9]*(?:update|upd|patch|dlc|all[\\s_]+dlc)(?![a-z])(?![._\\s\\-]+quest\\b)");
+    private static final Pattern BUNDLE_DIR = Pattern.compile(
+            "(?i)\\+|(?:^|[^a-z0-9])(?:base|game|incl|included)(?![a-z0-9])");
+    /** A version written without "v" behind the word update or patch. */
+    private static final Pattern UPDATE_VER = Pattern.compile(
+            "(?i)(?:^|[^a-z])(?:update|upd|patch)[ ._\\-]*v?(\\d+(?:\\.\\d+){1,3})");
+    /** Matches both bracketed [v1376256] / (v393216) AND unbracketed _v262144 Switch version numbers. */
+    private static final Pattern HIGH_VER_TAG = Pattern.compile("(?i)(?:^|[\\(\\[._\\s\\-])v([1-9]\\d{4,})(?=$|[\\)\\]._\\s\\-])");
+    private static final Pattern SEMVER_TAG = Pattern.compile("(?i)(?:^|[\\(\\[\\s._\\-/])v(\\d+(?:\\.\\d+){1,3})(?=[\\)\\]\\s._\\-/]|$)");
+    private static final Pattern DLC_PACK_LABEL = Pattern.compile(
+            "(?i)\\b((?:wave\\s*\\d+(?:\\s*[\\-–]\\s*\\d+)?|dlc\\s*pack\\s*\\d+|challenger\\s*pack\\s*\\d+|part\\s*\\d+|booster\\s+course\\s+pass"
+                    + "|expansion\\s+pass|season\\s+pass|fighters?\\s+pass(?:\\s*vol\\.?\\s*\\d+)?|dlc\\s+unlocker))\\b");
+    /** Lowercase scene group prefix (e.g. v-hades_ii_v262144); case-sensitive so Pac-Man/F-Zero/R-Type are untouched. */
+    private static final Pattern SCENE_PREFIX = Pattern.compile("^[a-z]{1,3}-(?=[a-z0-9]{2,}[_.\\-])");
+    private static final Pattern TRAILING_VER_NUM = Pattern.compile("(?i)[._\\s\\-]+v\\d+(?:\\.\\d+)*(?:[._\\s\\-]*(?:update|upd|patch).*)?$");
+    private static final Pattern STRIP_ADDON_SUFFIX = Pattern.compile(
+            "(?i)(?:(?:\\s*[\\-–—:]\\s*|\\s+)(?:wave\\s*\\d+.*|dlc\\s*pack.*|challenger\\s*pack.*|dlc\\s+unlocker.*|booster\\s+course.*|expansion\\s+pass.*|season\\s+pass.*|fighters?\\s+pass.*)"
+                    + "|[._\\s\\-]+(?:update|upd|dlc)(?:[._\\s\\-].*)?)$");
+    private static final Pattern TRAILING_TAGS = Pattern.compile("\\s*(?:(?:\\([^()]*\\)|\\[[^\\[\\]]*\\])\\s*)+$");
+
+    private static final Set<String> UPDATE_DIR_NAMES = new HashSet<>(Arrays.asList(
+            "update", "updates", "upd", "patch", "patches"));
+    private static final Set<String> DLC_DIR_NAMES = new HashSet<>(Arrays.asList(
+            "dlc", "dlcs", "addon", "addons", "add-on", "add-ons"));
+    private static final Set<String> COMBINED_DIR_NAMES = new HashSet<>(Arrays.asList(
+            "updates_and_dlc", "updatesanddlc", "updates-and-dlc", "dlc_and_updates", "updates_dlc", "update_dlc",
+            "updates & dlc", "update & dlc", "updates and dlc", "dlc & updates", "dlc and updates"));
+
+    private static final int MAX_ADDON_FILES_PER_DIR = 1000;
+
+    static boolean supported(String system) {
+        return system != null && SUPPORTED_SYSTEMS.contains(system) && Systems.hasFolder(system);
+    }
+
+    static boolean isAddonKind(String kind) {
+        return UPDATE.equals(kind) || DLC.equals(kind);
+    }
+
+    static String kindLabel(String kind) {
+        return UPDATE.equals(kind) ? "Update" : DLC.equals(kind) ? "DLC" : "Basisspel";
+    }
+
+    /** Extracts exact 16-hex Switch Title ID (lowercase) if present, else empty string. */
+    static String switchTitleId(String rawName) {
+        if (rawName == null || rawName.isEmpty())
+            return "";
+        Matcher m = SWITCH_TID.matcher(rawName);
+        return m.find() ? m.group(1).toLowerCase(Locale.ROOT) : "";
+    }
+
+    /**
+     * Per Nintendo Switch HOS spec:
+     * - Base:   (tid & 0x1FFF) == 0x0000  (e.g. 0100152000022000)
+     * - Update: (tid & 0x1FFF) == 0x0800  (e.g. 0100152000022800)
+     * - DLC:    bit 12 set (base + 0x1000 | dlcIndex, e.g. 0100152000023001)
+     * Masking `tid & ~0x1FFFL` maps Base, Update AND all DLCs to the EXACT same 16-hex Base Title ID!
+     */
+    static String switchBaseTid(String rawName) {
+        String hex = switchTitleId(rawName);
+        if (hex.isEmpty())
+            return "";
+        try {
+            long tid = Long.parseUnsignedLong(hex, 16);
+            return String.format(Locale.ROOT, "%016x", tid & ~0x1FFFL);
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    /** Returns true when a Switch filename carries an authoritative Base Game Title ID (...000 with bit 12 = 0). */
+    static boolean hasSwitchBaseTid(String rawName) {
+        String hex = switchTitleId(rawName);
+        if (hex.isEmpty())
+            return false;
+        try {
+            long tid = Long.parseUnsignedLong(hex, 16);
+            return (tid & 0x1FFFL) == 0L;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    /** The kind a 3DS or Wii U Title ID states, or null without such an ID. */
+    private static String ctrKind(String system, String name) {
+        if (name == null || !("3DS".equals(system) || "WiiU".equals(system)))
+            return null;
+        Matcher m = CTR_TID.matcher(name);
+        if (!m.find())
+            return null;
+        String high = m.group(1).substring(0, 8).toLowerCase(Locale.ROOT);
+        return high.endsWith("0000") ? BASE : high.endsWith("e") ? UPDATE : DLC;
+    }
+
+    /** True when the Title ID in this name says it is the base game itself. */
+    static boolean hasBaseTid(String system, String name) {
+        return hasSwitchBaseTid(name) || BASE.equals(ctrKind(system, name));
+    }
+
+    /** A whole game, or a bundle with the game in it: never advise deleting such a file. */
+    static boolean isWholeGameName(String leaf) {
+        if (FULL_GAME_EXTS.contains(Systems.ext(leaf)))
+            return true;
+        if (ADDON_FIRST.matcher(leaf).find())
+            return false;
+        if (BUNDLE_WORD.matcher(leaf).find())
+            return true;
+        int plus = leaf.indexOf('+');
+        if (plus < 0)
+            return false;
+        String left = leaf.substring(0, plus);
+        return !DLC_PAT.matcher(left).find() && !UPDATE_PAT.matcher(left).find();
+    }
+
+    /** Classifies a single filename or path segment (without parent directory inheritance). */
+    private static String classifySegment(String system, String seg) {
+        if (seg == null || seg.isEmpty())
+            return BASE;
+        String hex = switchTitleId(seg);
+        if (!hex.isEmpty()) {
+            try {
+                long tid = Long.parseUnsignedLong(hex, 16);
+                long low13 = tid & 0x1FFFL;
+                if (low13 == 0L)
+                    return BASE;
+                if (low13 == 0x0800L)
+                    return UPDATE;
+                return DLC;
+            } catch (Exception ignored) {
+            }
+        }
+        String ctr = ctrKind(system, seg);
+        if (ctr != null)
+            return ctr;
+        if (DLC_PAT.matcher(seg).find())
+            return DLC;
+        if (UPDATE_PAT.matcher(seg).find())
+            return UPDATE;
+        if ("Xbox360".equals(system) && XBOX_TU_PAT.matcher(seg).find())
+            return UPDATE;
+        if ("Switch".equals(system) && HIGH_VER_TAG.matcher(seg).find())
+            return UPDATE;
+        return BASE;
+    }
+
+    /**
+     * Classifies a filename, relative path, or download variant label into BASE, UPDATE, or DLC.
+     * Always evaluates the leaf filename FIRST so a parent folder's TID or mixed bundle name never overrides
+     * the file's own authoritative Title ID or Update/DLC kind; falls back to parent path only when requested.
+     */
+    static String classify(String system, String rawPathOrName) {
+        return classify(system, rawPathOrName, true);
+    }
+
+    static String classify(String system, String rawPathOrName, boolean allowDirFallback) {
+        if (rawPathOrName == null || rawPathOrName.isEmpty())
+            return BASE;
+        String full = rawPathOrName.replace('\\', '/').trim();
+        int slash = full.lastIndexOf('/');
+        String leaf = slash >= 0 && slash + 1 < full.length() ? full.substring(slash + 1) : full;
+        String dir = slash > 0 ? full.substring(0, slash) : "";
+        // 1. Leaf filename is strictly authoritative (TID, DLC, Update, high integer Switch version)
+        if (!switchTitleId(leaf).isEmpty() || ctrKind(system, leaf) != null)
+            return classifySegment(system, leaf);
+        if (isWholeGameName(leaf))
+            return BASE;
+        String leafKind = classifySegment(system, leaf);
+        if (isAddonKind(leafKind))
+            return leafKind;
+        // 2. Fallback to parent directory only when leaf had no TID/markers and caller allows dir inheritance
+        if (allowDirFallback && !dir.isEmpty()) {
+            // only the nearest folder, and never one that names a bundle
+            String parent = dir.substring(dir.lastIndexOf('/') + 1);
+            if (!BUNDLE_DIR.matcher(parent).find())
+                return classifySegment(system, parent);
+        }
+        return BASE;
+    }
+
+    /** Extracts exact normalized version token for an Update (e.g. "3.0.5" or "1376256"), or empty if unversioned. */
+    static String versionToken(String rawName) {
+        if (rawName == null || rawName.isEmpty())
+            return "";
+        String norm = rawName.replace('\\', '/');
+        Matcher sem = SEMVER_TAG.matcher(norm);
+        if (sem.find())
+            return "v" + trimZeros(sem.group(1));
+        Matcher word = UPDATE_VER.matcher(norm);
+        if (word.find())
+            return "v" + trimZeros(word.group(1));
+        Matcher hv = HIGH_VER_TAG.matcher(norm);
+        if (hv.find())
+            return "v" + hv.group(1);
+        return "";
+    }
+
+    private static String trimZeros(String version) {
+        // one dot stays, so "2.0.0" is not mistaken for a plain version number
+        return version.replaceFirst("(?<=\\.\\d{1,9})(?:\\.0+)+$", "");
+    }
+
+    /** Two version tokens only contradict each other when both are of one sort (1.2.1 or 393216). */
+    static boolean versionClash(String a, String b) {
+        return !a.isEmpty() && !b.isEmpty() && a.indexOf('.') >= 0 == b.indexOf('.') >= 0 && !a.equals(b);
+    }
+
+    /** The most telling pack name: a numbered pack before "part N", a numbered pass, or a bare pass name. */
+    private static String packName(String text) {
+        String best = "";
+        int bestRank = 9;
+        Matcher m = DLC_PACK_LABEL.matcher(text);
+        while (m.find()) {
+            String found = m.group(1);
+            String low = found.toLowerCase(Locale.ROOT);
+            int rank = !low.matches("(?s).*\\d.*") ? 3 : low.startsWith("fighter") ? 2 : low.startsWith("part") ? 1 : 0;
+            if (rank < bestRank) {
+                best = found;
+                bestRank = rank;
+            }
+        }
+        return best;
+    }
+
+    /** Extracts exact normalized non-generic DLC pack identifier (e.g. "wave16", "dlcpack1"), or empty if generic. */
+    static String dlcPackToken(String rawName) {
+        if (rawName == null || rawName.isEmpty())
+            return "";
+        String pack = packName(rawName.replace('\\', '/').replace('_', ' '));
+        // a pass without a number names the whole series, not one pack
+        return pack.matches("(?s).*\\d.*") ? Store.normalize(pack) : "";
+    }
+
+    /** Extracts a concise, friendly label for an Update or DLC (e.g. "Update v3.0.5" or "DLC · Wave 1-6"). */
+    static String shortLabel(String kind, String rawPathOrName, String gameTitle) {
+        String full = rawPathOrName == null ? "" : rawPathOrName.replace('\\', '/').trim();
+        int slash = full.lastIndexOf('/');
+        String leaf = slash >= 0 && slash + 1 < full.length() ? full.substring(slash + 1) : full;
+        String fullStem = OwnedRoms.stripExt(full).replace('_', ' ').replaceAll("\\s+", " ").trim();
+        String leafStem = OwnedRoms.stripExt(leaf).replace('_', ' ').replaceAll("\\s+", " ").trim();
+        if (UPDATE.equals(kind)) {
+            Matcher ver = SEMVER_TAG.matcher(fullStem);
+            if (ver.find())
+                return "Update v" + ver.group(1);
+            Matcher word = UPDATE_VER.matcher(fullStem);
+            if (word.find())
+                return "Update v" + word.group(1);
+            Matcher hv = HIGH_VER_TAG.matcher(fullStem);
+            if (hv.find())
+                return "Update v" + hv.group(1);
+            return "Update";
+        }
+        if (DLC.equals(kind)) {
+            String pack = packName(fullStem);
+            if (!pack.isEmpty()) {
+                String found = pack.replaceAll("\\s+", " ").trim();
+                if (found.toLowerCase(Locale.ROOT).startsWith("dlc"))
+                    return found;
+                return "DLC · " + found;
+            }
+            if (gameTitle != null && !gameTitle.isEmpty()) {
+                String clean = TRAILING_TAGS.matcher(leafStem).replaceFirst("").trim();
+                String lowClean = clean.toLowerCase(Locale.ROOT);
+                String lowTitle = gameTitle.trim().toLowerCase(Locale.ROOT);
+                if (lowClean.startsWith(lowTitle) && clean.length() > lowTitle.length() + 3) {
+                    String rest = clean.substring(lowTitle.length()).replaceFirst("^[\\s\\-–—:]+", "").trim();
+                    if (!rest.isEmpty() && rest.length() <= 48)
+                        return rest.toLowerCase(Locale.ROOT).startsWith("dlc") ? rest : "DLC · " + rest;
+                }
+            }
+            return "DLC-pakket";
+        }
+        return leafStem.isEmpty() ? kindLabel(kind) : leafStem;
+    }
+
+    /** Derives the normalized game lookup key (same namespace as OwnedRoms.key) for an Update/DLC filename. */
+    static String gameKeyForAddon(String system, String fileName) {
+        if (system == null || system.isEmpty() || fileName == null || fileName.isEmpty())
+            return "";
+        String leaf = fileName.replace('\\', '/');
+        int slash = leaf.lastIndexOf('/');
+        if (slash >= 0 && slash + 1 < leaf.length())
+            leaf = leaf.substring(slash + 1);
+        String rawStem = OwnedRoms.stripExt(leaf).trim();
+        if (!rawStem.contains(" "))
+            rawStem = SCENE_PREFIX.matcher(rawStem).replaceFirst("").trim();
+        String stem = rawStem.replace('_', ' ').trim();
+        return OwnedRoms.key(system, baseTitle(TRAILING_TAGS.matcher(Guide.title(stem)).replaceFirst("").trim()));
+    }
+
+    /** An add-on tag with more words of the name after it. */
+    private static final Pattern TAG_MIDWAY =
+            Pattern.compile("(?i)(?<=\\S)\\s*[\\[(](?:DLC|UPD|Update)\\b[^\\])]*[\\])](?=\\s*[\\p{L}\\p{N}])");
+    /** Second guess for "Game - Name of the DLC": the title before the last " - " or before a tag halfway, or empty. */
+    static String altGameKeyForAddon(String system, String fileName) {
+        if (system == null || system.isEmpty() || fileName == null || fileName.isEmpty())
+            return "";
+        String leaf = fileName.replace('\\', '/');
+        leaf = leaf.substring(leaf.lastIndexOf('/') + 1);
+        String stem = OwnedRoms.stripExt(leaf).replace('_', ' ').trim();
+        String noTags = TRAILING_TAGS.matcher(Guide.title(stem)).replaceFirst("").trim();
+        int dash = noTags.lastIndexOf(" - ");
+        if (dash <= 0) {
+            // "Hollow Knight [DLC] Godmaster": what stands before the tag is the game
+            Matcher tag = TAG_MIDWAY.matcher(stem);
+            if (!tag.find())
+                return "";
+            String voor = OwnedRoms.key(system, baseTitle(Guide.title(stem.substring(0, tag.start())).trim()));
+            return voor.equals(gameKeyForAddon(system, fileName)) ? "" : voor;
+        }
+        // "Zelda - Breath of the Wild DLC Pack 1": the part after the dash is still the game's own title
+        String tail = noTags.substring(dash + 3).trim();
+        if (!baseTitle(tail).equals(tail))
+            return "";
+        String alt = OwnedRoms.key(system, baseTitle(noTags.substring(0, dash).trim()));
+        return alt.equals(gameKeyForAddon(system, fileName)) ? "" : alt;
+    }
+
+    /** Strips version and Update/DLC suffixes from a name without tags. */
+    private static String baseTitle(String noTags) {
+        String cleaned = noTags;
+        for (int pass = 0; pass < 3; pass++) {
+            String prev = cleaned;
+            cleaned = TRAILING_VER_NUM.matcher(cleaned).replaceFirst("").trim();
+            cleaned = STRIP_ADDON_SUFFIX.matcher(cleaned).replaceFirst("").trim();
+            cleaned = TRAILING_TAGS.matcher(cleaned).replaceFirst("").trim();
+            if (cleaned.equals(prev))
+                break;
+        }
+        return cleaned.isEmpty() ? noTags : cleaned;
+    }
+
+    private static String shortHash16(String input) {
+        try {
+            byte[] d = MessageDigest.getInstance("SHA-256")
+                    .digest((input == null ? "" : input).getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(16);
+            for (int i = 0; i < 8; i++)
+                sb.append(String.format(Locale.ROOT, "%02x", d[i] & 0xff));
+            return sb.toString();
+        } catch (Exception ignored) {
+            return Integer.toHexString(input == null ? 0 : input.hashCode());
+        }
+    }
+
+    /** A downloadable Update or DLC offer discovered from BlueRoms, ROMSFUN, or sibling catalog entries. */
+    static final class Offer {
+        final String kind; // UPDATE or DLC
+        final String label;
+        final String fileName; // Exact leaf filename or variant label
+        final String sourceName; // "ROMSFUN" or "BlueRoms" etc.
+        final String sourceKind; // "romsource" or "blueroms" or "direct"
+        final String arg1, arg2, variantUrl;
+        final long bytes;
+        final boolean direct;
+
+        Offer(String kind, String label, String fileName, String sourceName, String sourceKind,
+                String arg1, String arg2, String variantUrl, long bytes, boolean direct) {
+            this.kind = kind;
+            this.label = label == null ? kindLabel(kind) : label;
+            this.fileName = fileName == null ? "" : fileName;
+            this.sourceName = sourceName == null ? "" : sourceName;
+            this.sourceKind = sourceKind == null ? "" : sourceKind;
+            this.arg1 = arg1 == null ? "" : arg1;
+            this.arg2 = arg2 == null ? "" : arg2;
+            this.variantUrl = variantUrl == null ? "" : variantUrl;
+            this.bytes = Math.max(0L, bytes);
+            this.direct = direct;
+        }
+
+        String dedupeKey() {
+            String tid = switchTitleId(fileName);
+            if (!tid.isEmpty()) {
+                if (UPDATE.equals(kind)) {
+                    String vt = versionToken(fileName.isEmpty() ? label : fileName);
+                    return vt.isEmpty() ? kind + "|tid:" + tid : kind + "|tid:" + tid + "|ver:" + vt;
+                }
+                return kind + "|tid:" + tid;
+            }
+            if (UPDATE.equals(kind)) {
+                String vt = versionToken(fileName.isEmpty() ? label : fileName);
+                if (!vt.isEmpty())
+                    return kind + "|ver:" + vt;
+            }
+            if (DLC.equals(kind)) {
+                String pt = dlcPackToken(fileName.isEmpty() ? label : fileName);
+                if (!pt.isEmpty())
+                    return kind + "|pack:" + pt;
+            }
+            String norm = Store.normalize(label + " " + OwnedRoms.stripExt(fileName));
+            return kind + "|" + norm;
+        }
+
+        String queueKey(String baseGameKey) {
+            String sig = shortHash16(kind + "|" + fileName + "|" + label + "|" + variantUrl);
+            return baseGameKey + "|addon:" + kind + ":" + sig;
+        }
+    }
+
+    /** Extracts downloadable Update & DLC offers from a BlueRoms game's Details.files list. */
+    static List<Offer> fromBlueRoms(Catalog.Game game, BlueRoms.Details d) {
+        if (game == null || d == null || d.files.isEmpty() || !supported(game.system))
+            return Collections.emptyList();
+        BlueRoms.Offer bo = game.blue;
+        if (bo == null || bo.identity.isEmpty())
+            return Collections.emptyList();
+        String dlPath = !d.download.isEmpty() ? d.download : bo.activeDownload();
+        if (dlPath == null || dlPath.isEmpty())
+            return Collections.emptyList();
+        // Detect multi-file bundle folders (e.g. "Zelda (DLC) + Update/" containing base ROM + updates/DLC together):
+        // in bundle folders, never let the folder name turn a plain base ROM into a fake Update/DLC!
+        Map<String, Integer> dirPlayableCount = new HashMap<>();
+        Set<String> dirHasLeafAddon = new HashSet<>();
+        for (String rawFile : d.files) {
+            if (rawFile == null || rawFile.isEmpty())
+                continue;
+            String normPath = rawFile.replace('\\', '/');
+            int slash = normPath.lastIndexOf('/');
+            String leaf = slash >= 0 && slash + 1 < normPath.length() ? normPath.substring(slash + 1) : normPath;
+            if (!Systems.fits(game.system, leaf))
+                continue;
+            String dir = slash > 0 ? normPath.substring(0, slash) : "";
+            if (!dir.isEmpty()) {
+                dirPlayableCount.put(dir, dirPlayableCount.getOrDefault(dir, 0) + 1);
+                if (isAddonKind(classify(game.system, leaf, false)))
+                    dirHasLeafAddon.add(dir);
+            }
+        }
+        List<Offer> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (String rawFile : d.files) {
+            if (rawFile == null || rawFile.isEmpty())
+                continue;
+            String normPath = rawFile.replace('\\', '/');
+            int slash = normPath.lastIndexOf('/');
+            String leaf = slash >= 0 && slash + 1 < normPath.length() ? normPath.substring(slash + 1) : normPath;
+            if (!Systems.fits(game.system, leaf))
+                continue;
+            String dir = slash > 0 ? normPath.substring(0, slash) : "";
+            boolean isBundleDir = !dir.isEmpty() && dirPlayableCount.getOrDefault(dir, 0) > 1
+                    && dirHasLeafAddon.contains(dir);
+            String kind = classify(game.system, normPath, !isBundleDir);
+            if (!isAddonKind(kind))
+                continue;
+            String label = shortLabel(kind, isBundleDir ? leaf : normPath, game.title);
+            Offer o = new Offer(kind, label, leaf, BlueRoms.NAME, "blueroms",
+                    bo.identity, dlPath, "", 0L, false);
+            if (seen.add(o.dedupeKey()))
+                out.add(o);
+        }
+        sortOffers(out);
+        return out;
+    }
+
+    static void sortOffers(List<Offer> list) {
+        list.sort((a, b) -> {
+            int ka = UPDATE.equals(a.kind) ? 0 : 1;
+            int kb = UPDATE.equals(b.kind) ? 0 : 1;
+            if (ka != kb)
+                return Integer.compare(ka, kb);
+            if (a.direct != b.direct)
+                return a.direct ? -1 : 1;
+            return a.label.compareToIgnoreCase(b.label);
+        });
+    }
+
+    @SafeVarargs
+    static List<Offer> mergeOffers(List<Offer>... lists) {
+        Map<String, Offer> byKey = new LinkedHashMap<>();
+        for (List<Offer> list : lists) {
+            if (list == null)
+                continue;
+            for (Offer o : list) {
+                if (o == null || !isAddonKind(o.kind))
+                    continue;
+                String dk = o.dedupeKey();
+                Offer existing = byKey.get(dk);
+                if (existing == null || (!existing.direct && o.direct))
+                    byKey.put(dk, o);
+            }
+        }
+        List<Offer> merged = new ArrayList<>(byKey.values());
+        sortOffers(merged);
+        return merged;
+    }
+
+    // ---- Local downloaded Update/DLC files on SAF storage ----
+
+    static final class LocalFile {
+        final String system;
+        final String kind; // UPDATE or DLC
+        final String name;
+        final String label;
+        final String gameKey;
+        final String altGameKey;
+        final String switchBaseTid;
+        final String folder;
+        final long size;
+        final long lastModified;
+        final Uri treeUri;
+        final Uri docUri;
+        final String docId;
+        final String parentFolderId;
+
+        LocalFile(String system, String kind, String name, String folder, long size, long lastModified,
+                Uri treeUri, Uri docUri, String docId, String parentFolderId) {
+            this.system = system;
+            this.kind = kind;
+            this.name = name == null ? "" : name;
+            this.label = shortLabel(kind, this.name, "");
+            this.gameKey = gameKeyForAddon(system, this.name);
+            this.altGameKey = altGameKeyForAddon(system, this.name);
+            this.switchBaseTid = "Switch".equals(system) ? switchBaseTid(this.name) : "";
+            this.folder = folder == null ? "" : folder;
+            this.size = Math.max(0L, size);
+            this.lastModified = lastModified;
+            this.treeUri = treeUri;
+            this.docUri = docUri;
+            this.docId = docId == null ? "" : docId;
+            this.parentFolderId = parentFolderId == null ? "" : parentFolderId;
+        }
+
+        boolean canDelete() {
+            return treeUri != null && docUri != null && !docId.isEmpty()
+                    && !parentFolderId.isEmpty()
+                    && !docId.equals(parentFolderId)
+                    && !name.isEmpty() && !name.startsWith(".")
+                    && !name.equalsIgnoreCase("noload.txt")
+                    && !name.equalsIgnoreCase(".nomedia")
+                    && !hasBaseTid(system, name);
+        }
+    }
+
+    static final class ScanResult {
+        final List<LocalFile> all;
+        final Map<String, List<LocalFile>> byGameKey;
+        final Map<String, List<LocalFile>> bySwitchBaseTid;
+
+        ScanResult(List<LocalFile> all) {
+            this.all = Collections.unmodifiableList(all);
+            Map<String, List<LocalFile>> gk = new HashMap<>();
+            Map<String, List<LocalFile>> sp = new HashMap<>();
+            for (LocalFile f : all) {
+                if (!f.gameKey.isEmpty())
+                    gk.computeIfAbsent(f.gameKey, k -> new ArrayList<>()).add(f);
+                if (!f.altGameKey.isEmpty())
+                    gk.computeIfAbsent(f.altGameKey, k -> new ArrayList<>()).add(f);
+                if (!f.switchBaseTid.isEmpty())
+                    sp.computeIfAbsent(f.switchBaseTid, k -> new ArrayList<>()).add(f);
+            }
+            this.byGameKey = Collections.unmodifiableMap(gk);
+            this.bySwitchBaseTid = Collections.unmodifiableMap(sp);
+        }
+
+        static final ScanResult EMPTY = new ScanResult(Collections.emptyList());
+
+        ScanResult withoutDocIds(Set<String> removedDocIds) {
+            if (removedDocIds == null || removedDocIds.isEmpty() || all.isEmpty())
+                return this;
+            List<LocalFile> kept = new ArrayList<>(all.size());
+            for (LocalFile f : all)
+                if (!removedDocIds.contains(f.docId))
+                    kept.add(f);
+            return kept.isEmpty() ? EMPTY : new ScanResult(kept);
+        }
+
+        List<LocalFile> forGame(String system, String titleOrFile, String fallbackFile) {
+            if (all.isEmpty() || system == null || !supported(system))
+                return Collections.emptyList();
+            List<LocalFile> found = new ArrayList<>();
+            Set<String> seen = new HashSet<>();
+            String k1 = OwnedRoms.key(system, titleOrFile);
+            if (!k1.isEmpty()) {
+                List<LocalFile> hits = byGameKey.get(k1);
+                if (hits != null)
+                    for (LocalFile f : hits)
+                        if (seen.add(f.docId))
+                            found.add(f);
+            }
+            if (fallbackFile != null && !fallbackFile.isEmpty()) {
+                String k2 = OwnedRoms.key(system, fallbackFile);
+                if (!k2.isEmpty() && !k2.equals(k1)) {
+                    List<LocalFile> hits = byGameKey.get(k2);
+                    if (hits != null)
+                        for (LocalFile f : hits)
+                            if (seen.add(f.docId))
+                                found.add(f);
+                }
+                if ("Switch".equals(system)) {
+                    String baseTid = switchBaseTid(fallbackFile);
+                    if (!baseTid.isEmpty()) {
+                        List<LocalFile> hits = bySwitchBaseTid.get(baseTid);
+                        if (hits != null)
+                            for (LocalFile f : hits)
+                                if (seen.add(f.docId))
+                                    found.add(f);
+                    }
+                }
+            }
+            if (found.size() > 1) {
+                found.sort((a, b) -> {
+                    int ka = UPDATE.equals(a.kind) ? 0 : 1;
+                    int kb = UPDATE.equals(b.kind) ? 0 : 1;
+                    if (ka != kb)
+                        return Integer.compare(ka, kb);
+                    return a.name.compareToIgnoreCase(b.name);
+                });
+            }
+            return found;
+        }
+    }
+
+    // ---- SAF Folder Discovery, Layout Persistence & Creation ----
+
+    static final class FolderInfo {
+        final Uri updateDir;
+        final Uri dlcDir;
+        final String updatePath;
+        final String dlcPath;
+        final String sourceLayout; // LAYOUT_BESIDE, LAYOUT_INSIDE, LAYOUT_CUSTOM, or ""
+
+        FolderInfo(Uri updateDir, Uri dlcDir, String updatePath, String dlcPath, String sourceLayout) {
+            this.updateDir = updateDir;
+            this.dlcDir = dlcDir;
+            this.updatePath = updatePath == null ? "" : updatePath;
+            this.dlcPath = dlcPath == null ? "" : dlcPath;
+            this.sourceLayout = sourceLayout == null ? "" : sourceLayout;
+        }
+
+        boolean has(String kind) {
+            return UPDATE.equals(kind) ? updateDir != null : DLC.equals(kind) && dlcDir != null;
+        }
+
+        Uri dir(String kind) {
+            return UPDATE.equals(kind) ? updateDir : DLC.equals(kind) ? dlcDir : null;
+        }
+
+        String path(String kind) {
+            return UPDATE.equals(kind) ? updatePath : DLC.equals(kind) ? dlcPath : "";
+        }
+
+        boolean hasAny() {
+            return updateDir != null || dlcDir != null;
+        }
+    }
+
+    private static String prefMapKey(String system, String kind) {
+        return "addonMap." + system + "." + kind;
+    }
+
+    private static String prefLayoutKey(String system) {
+        return "addonLayout." + system;
+    }
+
+    static String savedLayout(SharedPreferences p, String system) {
+        return p == null || system == null ? "" : p.getString(prefLayoutKey(system), "");
+    }
+
+    static boolean hasRootFolder(SharedPreferences p) {
+        return p != null && p.contains("map." + Systems.ROOT);
+    }
+
+    static String displayPath(SharedPreferences p, String system) {
+        if (p == null || system == null)
+            return "Wordt gevraagd bij download";
+        String customUpd = p.getString(prefMapKey(system, UPDATE), null);
+        String customDlc = p.getString(prefMapKey(system, DLC), null);
+        if (customUpd != null || customDlc != null) {
+            try {
+                Uri u = Uri.parse(customUpd != null ? customUpd : customDlc);
+                return "Eigen map · " + Systems.location(getTreeDocumentId(u));
+            } catch (Exception ignored) {
+                return "Eigen map";
+            }
+        }
+        String layout = savedLayout(p, system);
+        String sysDir = Systems.subfolder(p, system);
+        if (LAYOUT_BESIDE.equals(layout) && hasRootFolder(p))
+            return ROOT_ADDONS_DIR + " › " + sysDir + " › Updates & DLC";
+        if (LAYOUT_INSIDE.equals(layout))
+            return sysDir + " › Updates & DLC (noload.txt)";
+        return "Automatisch scannen of aanmaken";
+    }
+
+    private static String findChildDir(ContentResolver cr, Uri tree, String parentDocId,
+            Set<String> lowerCandidates) {
+        try (Cursor cur = cr.query(buildChildDocumentsUriUsingTree(tree, parentDocId),
+                new String[] {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE},
+                null, null, null)) {
+            if (cur == null)
+                return null;
+            while (cur.moveToNext()) {
+                String docId = cur.getString(0);
+                String name = cur.getString(1);
+                String mime = cur.getString(2);
+                if (docId != null && name != null && Document.MIME_TYPE_DIR.equals(mime)) {
+                    if (lowerCandidates.contains(name.toLowerCase(Locale.ROOT)))
+                        return docId;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    private static String findChildDirExact(ContentResolver cr, Uri tree, String parentDocId, String exactName) {
+        return findChildDir(cr, tree, parentDocId, Collections.singleton(exactName.toLowerCase(Locale.ROOT)));
+    }
+
+    private static boolean hasChildFile(ContentResolver cr, Uri tree, String parentDocId, String fileName) {
+        try (Cursor cur = cr.query(buildChildDocumentsUriUsingTree(tree, parentDocId),
+                new String[] {Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
+            if (cur == null)
+                return false;
+            while (cur.moveToNext()) {
+                String n = cur.getString(0);
+                if (n != null && n.equalsIgnoreCase(fileName))
+                    return true;
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
+    private static Uri ensureChildDir(ContentResolver cr, Uri tree, String parentDocId, String dirName)
+            throws Exception {
+        String existing = findChildDirExact(cr, tree, parentDocId, dirName);
+        if (existing != null)
+            return buildDocumentUriUsingTree(tree, existing);
+        Uri parentUri = buildDocumentUriUsingTree(tree, parentDocId);
+        Uri created = createDocument(cr, parentUri, Document.MIME_TYPE_DIR, dirName);
+        require(created != null, "Kon submap '" + dirName + "' niet aanmaken.");
+        return created;
+    }
+
+    private static void ensureMarkerFile(ContentResolver cr, Uri tree, String dirDocId, String fileName) {
+        try {
+            if (hasChildFile(cr, tree, dirDocId, fileName))
+                return;
+            Uri dirUri = buildDocumentUriUsingTree(tree, dirDocId);
+            String mime = fileName.endsWith(".txt") ? "text/plain" : "application/octet-stream";
+            Uri f = createDocument(cr, dirUri, mime, fileName);
+            if (f != null) {
+                try (OutputStream out = cr.openOutputStream(f, "w")) {
+                    if (out != null)
+                        out.flush();
+                } catch (Exception ignored) {
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    static FolderInfo detectFolders(Context ctx, SharedPreferences sp, String system) {
+        if (ctx == null || sp == null || !supported(system))
+            return new FolderInfo(null, null, "", "", "");
+        ContentResolver cr = ctx.getContentResolver();
+        Uri updUri = null, dlcUri = null;
+        String updPath = "", dlcPath = "", layout = "";
+
+        // 1. Explicit custom SAF picks
+        String cUpd = sp.getString(prefMapKey(system, UPDATE), null);
+        if (cUpd != null) {
+            try {
+                Uri u = Uri.parse(cUpd);
+                Systems.granted(cr, u);
+                updUri = u;
+                updPath = Systems.location(getTreeDocumentId(u));
+                layout = LAYOUT_CUSTOM;
+            } catch (Exception ignored) {
+            }
+        }
+        String cDlc = sp.getString(prefMapKey(system, DLC), null);
+        if (cDlc != null) {
+            try {
+                Uri u = Uri.parse(cDlc);
+                Systems.granted(cr, u);
+                dlcUri = u;
+                dlcPath = Systems.location(getTreeDocumentId(u));
+                if (layout.isEmpty())
+                    layout = LAYOUT_CUSTOM;
+            } catch (Exception ignored) {
+            }
+        }
+        if (updUri != null && dlcUri != null)
+            return new FolderInfo(updUri, dlcUri, updPath, dlcPath, layout);
+
+        String saved = savedLayout(sp, system);
+        boolean checkBesideFirst = !LAYOUT_INSIDE.equals(saved);
+
+        for (int pass = 0; pass < 2; pass++) {
+            boolean besidePass = (pass == 0) == checkBesideFirst;
+            if (besidePass) {
+                String rootStr = sp.getString("map." + Systems.ROOT, null);
+                if (rootStr == null)
+                    continue;
+                try {
+                    Uri rootTree = Uri.parse(rootStr);
+                    Systems.granted(cr, rootTree);
+                    String rootId = getTreeDocumentId(rootTree);
+                    String sysDir = Systems.subfolder(sp, system);
+                    Set<String> sysNames = new HashSet<>();
+                    sysNames.add(sysDir.toLowerCase(Locale.ROOT));
+                    Systems s = Systems.entries.get(system);
+                    if (s != null)
+                        for (String d : s.dirs)
+                            sysNames.add(d.toLowerCase(Locale.ROOT));
+                    sysNames.add(system.toLowerCase(Locale.ROOT));
+
+                    // 2a. _addons/<sys>/Updates & DLC
+                    String addonsId = findChildDirExact(cr, rootTree, rootId, ROOT_ADDONS_DIR);
+                    if (addonsId != null) {
+                        String sysAddonsId = findChildDir(cr, rootTree, addonsId, sysNames);
+                        if (sysAddonsId != null) {
+                            if (updUri == null) {
+                                String uid = findChildDir(cr, rootTree, sysAddonsId, UPDATE_DIR_NAMES);
+                                if (uid == null)
+                                    uid = findChildDir(cr, rootTree, sysAddonsId, COMBINED_DIR_NAMES);
+                                if (uid != null) {
+                                    updUri = buildDocumentUriUsingTree(rootTree, uid);
+                                    updPath = Systems.location(uid);
+                                    if (layout.isEmpty()) layout = LAYOUT_BESIDE;
+                                }
+                            }
+                            if (dlcUri == null) {
+                                String did = findChildDir(cr, rootTree, sysAddonsId, DLC_DIR_NAMES);
+                                if (did == null)
+                                    did = findChildDir(cr, rootTree, sysAddonsId, COMBINED_DIR_NAMES);
+                                if (did != null) {
+                                    dlcUri = buildDocumentUriUsingTree(rootTree, did);
+                                    dlcPath = Systems.location(did);
+                                    if (layout.isEmpty()) layout = LAYOUT_BESIDE;
+                                }
+                            }
+                        }
+                    }
+                    // 2b. Top-level Updates/<sys> or _updates/<sys>, DLC/<sys> or _dlc/<sys>, <sys>_updates, <sys>_dlc
+                    if (updUri == null) {
+                        Set<String> uRoots = new HashSet<>(Arrays.asList("updates", "update", "_updates", "_update"));
+                        String uRoot = findChildDir(cr, rootTree, rootId, uRoots);
+                        String uid = uRoot != null ? findChildDir(cr, rootTree, uRoot, sysNames) : null;
+                        if (uid == null) {
+                            Set<String> flatU = new HashSet<>();
+                            for (String sn : sysNames) {
+                                flatU.add(sn + "_updates");
+                                flatU.add(sn + "-updates");
+                                flatU.add(sn + "_update");
+                                flatU.add(sn + " updates");
+                            }
+                            uid = findChildDir(cr, rootTree, rootId, flatU);
+                        }
+                        if (uid != null) {
+                            updUri = buildDocumentUriUsingTree(rootTree, uid);
+                            updPath = Systems.location(uid);
+                            if (layout.isEmpty()) layout = LAYOUT_BESIDE;
+                        }
+                    }
+                    if (dlcUri == null) {
+                        Set<String> dRoots = new HashSet<>(Arrays.asList("dlc", "dlcs", "_dlc", "_dlcs"));
+                        String dRoot = findChildDir(cr, rootTree, rootId, dRoots);
+                        String did = dRoot != null ? findChildDir(cr, rootTree, dRoot, sysNames) : null;
+                        if (did == null) {
+                            Set<String> flatD = new HashSet<>();
+                            for (String sn : sysNames) {
+                                flatD.add(sn + "_dlc");
+                                flatD.add(sn + "-dlc");
+                                flatD.add(sn + "_dlcs");
+                                flatD.add(sn + " dlc");
+                            }
+                            did = findChildDir(cr, rootTree, rootId, flatD);
+                        }
+                        if (did != null) {
+                            dlcUri = buildDocumentUriUsingTree(rootTree, did);
+                            dlcPath = Systems.location(did);
+                            if (layout.isEmpty()) layout = LAYOUT_BESIDE;
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+            } else {
+                try {
+                    Uri consoleUri = resolveConsoleDirReadOnly(cr, sp, system);
+                    if (consoleUri != null) {
+                        String consoleId = Files.parentId(consoleUri);
+                        if (updUri == null) {
+                            String uid = findChildDir(cr, consoleUri, consoleId, UPDATE_DIR_NAMES);
+                            if (uid == null)
+                                uid = findChildDir(cr, consoleUri, consoleId, COMBINED_DIR_NAMES);
+                            if (uid != null) {
+                                updUri = buildDocumentUriUsingTree(consoleUri, uid);
+                                updPath = Systems.location(uid);
+                                if (layout.isEmpty()) layout = LAYOUT_INSIDE;
+                            }
+                        }
+                        if (dlcUri == null) {
+                            String did = findChildDir(cr, consoleUri, consoleId, DLC_DIR_NAMES);
+                            if (did == null)
+                                did = findChildDir(cr, consoleUri, consoleId, COMBINED_DIR_NAMES);
+                            if (did != null) {
+                                dlcUri = buildDocumentUriUsingTree(consoleUri, did);
+                                dlcPath = Systems.location(did);
+                                if (layout.isEmpty()) layout = LAYOUT_INSIDE;
+                            }
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            if (updUri != null && dlcUri != null)
+                break;
+        }
+        return new FolderInfo(updUri, dlcUri, updPath, dlcPath, layout);
+    }
+
+    private static Uri resolveConsoleDirReadOnly(ContentResolver cr, SharedPreferences sp, String system) {
+        String map = sp.getString("map." + system, null);
+        if (map != null) {
+            try {
+                Uri tree = Uri.parse(map);
+                Systems.granted(cr, tree);
+                return tree;
+            } catch (Exception ignored) {
+                return null;
+            }
+        }
+        String rootStr = sp.getString("map." + Systems.ROOT, null);
+        if (rootStr == null)
+            return null;
+        try {
+            Uri rootTree = Uri.parse(rootStr);
+            Systems.Folders folders = Systems.scan(cr, rootTree);
+            String found = folders.known.get(system);
+            if (found == null)
+                return null;
+            String rootId = getTreeDocumentId(rootTree);
+            return buildDocumentUriUsingTree(rootTree, Systems.childId(rootId, found));
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    static FolderInfo createFolders(Context ctx, SharedPreferences sp, String system, String layout)
+            throws Exception {
+        require(ctx != null && sp != null && supported(system),
+                "Updates & DLC worden voor dit systeem niet ondersteund.");
+        ContentResolver cr = ctx.getContentResolver();
+        if (LAYOUT_BESIDE.equals(layout)) {
+            String rootStr = sp.getString("map." + Systems.ROOT, null);
+            require(rootStr != null, "Kies eerst een hoofdmap om mappen naast " + Systems.folder(system) + " te maken.");
+            Uri rootTree = Uri.parse(rootStr);
+            Systems.granted(cr, rootTree);
+            String rootId = getTreeDocumentId(rootTree);
+            String sysDir = Systems.subfolder(sp, system);
+            Uri addonsRoot = ensureChildDir(cr, rootTree, rootId, ROOT_ADDONS_DIR);
+            String addonsId = getDocumentId(addonsRoot);
+            ensureMarkerFile(cr, rootTree, addonsId, "noload.txt");
+            ensureMarkerFile(cr, rootTree, addonsId, ".nomedia");
+            Uri sysRoot = ensureChildDir(cr, rootTree, addonsId, sysDir);
+            String sysRootId = getDocumentId(sysRoot);
+            Uri updDir = ensureChildDir(cr, rootTree, sysRootId, DIR_UPDATES);
+            Uri dlcDir = ensureChildDir(cr, rootTree, sysRootId, DIR_DLC);
+            ensureMarkerFile(cr, rootTree, getDocumentId(updDir), "noload.txt");
+            ensureMarkerFile(cr, rootTree, getDocumentId(updDir), ".nomedia");
+            ensureMarkerFile(cr, rootTree, getDocumentId(dlcDir), "noload.txt");
+            ensureMarkerFile(cr, rootTree, getDocumentId(dlcDir), ".nomedia");
+            sp.edit().putString(prefLayoutKey(system), LAYOUT_BESIDE)
+                    .remove(prefMapKey(system, UPDATE))
+                    .remove(prefMapKey(system, DLC))
+                    .apply();
+            return new FolderInfo(updDir, dlcDir,
+                    Systems.location(getDocumentId(updDir)),
+                    Systems.location(getDocumentId(dlcDir)), LAYOUT_BESIDE);
+        }
+        Uri consoleTree = Systems.destination(ctx, sp, system);
+        String consoleId = Files.parentId(consoleTree);
+        Uri updDir = ensureChildDir(cr, consoleTree, consoleId, DIR_UPDATES);
+        Uri dlcDir = ensureChildDir(cr, consoleTree, consoleId, DIR_DLC);
+        ensureMarkerFile(cr, consoleTree, getDocumentId(updDir), "noload.txt");
+        ensureMarkerFile(cr, consoleTree, getDocumentId(updDir), ".nomedia");
+        ensureMarkerFile(cr, consoleTree, getDocumentId(dlcDir), "noload.txt");
+        ensureMarkerFile(cr, consoleTree, getDocumentId(dlcDir), ".nomedia");
+        sp.edit().putString(prefLayoutKey(system), LAYOUT_INSIDE)
+                .remove(prefMapKey(system, UPDATE))
+                .remove(prefMapKey(system, DLC))
+                .apply();
+        return new FolderInfo(updDir, dlcDir,
+                Systems.location(getDocumentId(updDir)),
+                Systems.location(getDocumentId(dlcDir)), LAYOUT_INSIDE);
+    }
+
+    /** Validates a custom addon folder before granting SAF permissions: refuses volume root, ROM root, ancestors, or any console ROM folder. */
+    static void validateCustomFolder(SharedPreferences sp, String system, Uri treeUri) throws Exception {
+        require(sp != null && system != null && treeUri != null, "Ongeldige mapkeuze.");
+        String chosenId = getTreeDocumentId(treeUri);
+        require(chosenId != null && !chosenId.isEmpty() && !chosenId.endsWith(":"),
+                "Kies een aparte submap voor Updates & DLC, niet de hoofdmap van je opslag.");
+        String chosenLow = chosenId.toLowerCase(Locale.ROOT);
+        String rootStr = sp.getString("map." + Systems.ROOT, null);
+        if (rootStr != null) {
+            String rootId = getTreeDocumentId(Uri.parse(rootStr));
+            if (rootId != null && !rootId.isEmpty()) {
+                String rootLow = rootId.toLowerCase(Locale.ROOT);
+                require(!chosenLow.equals(rootLow),
+                        "Kies een aparte map voor Updates & DLC, niet je ROM-hoofdmap.");
+                require(!rootLow.startsWith(chosenLow + "/"),
+                        "Kies een aparte map voor Updates & DLC, geen bovenliggende map van je ROM-hoofdmap.");
+                for (String code : Systems.all) {
+                    if (Systems.UNKNOWN.equals(code))
+                        continue;
+                    String sub = Systems.subfolder(sp, code);
+                    if (!sub.isEmpty() && chosenLow.equals(Systems.childId(rootId, sub).toLowerCase(Locale.ROOT)))
+                        throw new Problem("Kies een aparte map voor Updates & DLC, niet de spelmap " + sub + ".");
+                    String defSub = Systems.folder(code);
+                    if (!defSub.isEmpty() && !defSub.equalsIgnoreCase(sub)
+                            && chosenLow.equals(Systems.childId(rootId, defSub).toLowerCase(Locale.ROOT)))
+                        throw new Problem("Kies een aparte map voor Updates & DLC, niet de spelmap " + defSub + ".");
+                }
+            }
+        }
+        for (String code : Systems.all) {
+            String sm = sp.getString("map." + code, null);
+            if (sm != null) {
+                String smId = getTreeDocumentId(Uri.parse(sm));
+                if (smId != null && chosenLow.equals(smId.toLowerCase(Locale.ROOT)))
+                    throw new Problem("Kies een aparte map voor Updates & DLC, niet een spelmap.");
+                require(smId == null || !smId.toLowerCase(Locale.ROOT).startsWith(chosenLow + "/"),
+                        "Kies een aparte map voor Updates & DLC, geen bovenliggende map van een spelmap.");
+            }
+        }
+    }
+
+    /** Validates and persists a custom addon folder, refusing ROM root or any console base ROM folder. */
+    static void saveCustomFolder(Context ctx, SharedPreferences sp, String system, Uri treeUri) throws Exception {
+        validateCustomFolder(sp, system, treeUri);
+        sp.edit()
+                .putString(prefLayoutKey(system), LAYOUT_CUSTOM)
+                .putString(prefMapKey(system, UPDATE), treeUri.toString())
+                .putString(prefMapKey(system, DLC), treeUri.toString())
+                .apply();
+    }
+
+    static void clearFolderChoice(SharedPreferences sp, String system) {
+        if (sp == null || system == null)
+            return;
+        sp.edit()
+                .remove(prefLayoutKey(system))
+                .remove(prefMapKey(system, UPDATE))
+                .remove(prefMapKey(system, DLC))
+                .apply();
+    }
+
+    static Uri destination(Context ctx, SharedPreferences sp, String system, String kind) throws Exception {
+        require(supported(system) && isAddonKind(kind), "Ongeldige Update- of DLC-bestemming.");
+        FolderInfo info = detectFolders(ctx, sp, system);
+        Uri existing = info.dir(kind);
+        if (existing != null)
+            return existing;
+        String layout = savedLayout(sp, system);
+        if (LAYOUT_BESIDE.equals(layout) || LAYOUT_INSIDE.equals(layout)) {
+            FolderInfo created = createFolders(ctx, sp, system, layout);
+            Uri u = created.dir(kind);
+            require(u != null, "Kon de Update- of DLC-map niet openen.");
+            return u;
+        }
+        throw new Problem("Stel eerst een Update- en DLC-map in voor " + Systems.label(system) + ".");
+    }
+
+    // ---- Scanning & Safe Deletion of Local Update/DLC Files ----
+
+    static ScanResult scanAll(Context ctx, SharedPreferences sp) {
+        if (ctx == null || sp == null)
+            return ScanResult.EMPTY;
+        ContentResolver cr = ctx.getContentResolver();
+        Map<String, LocalFile> byDocId = new LinkedHashMap<>();
+        Set<String> scannedDirIds = new HashSet<>();
+
+        for (String system : SUPPORTED_SYSTEMS) {
+            if (!Systems.hasFolder(system))
+                continue;
+            FolderInfo info = detectFolders(ctx, sp, system);
+            boolean strictCustom = LAYOUT_CUSTOM.equals(info.sourceLayout);
+            if (info.updateDir != null)
+                scanAddonDir(cr, info.updateDir, Files.parentId(info.updateDir), system,
+                        strictCustom ? "" : UPDATE, info.updatePath, 0, scannedDirIds, byDocId);
+            if (info.dlcDir != null)
+                scanAddonDir(cr, info.dlcDir, Files.parentId(info.dlcDir), system,
+                        strictCustom ? "" : DLC, info.dlcPath, 0, scannedDirIds, byDocId);
+            scanExtraLocationsForSystem(cr, sp, system, scannedDirIds, byDocId);
+        }
+        if (byDocId.isEmpty())
+            return ScanResult.EMPTY;
+        List<LocalFile> list = new ArrayList<>(byDocId.values());
+        list.sort((a, b) -> {
+            int cmp = a.system.compareToIgnoreCase(b.system);
+            if (cmp != 0) return cmp;
+            int ka = UPDATE.equals(a.kind) ? 0 : 1;
+            int kb = UPDATE.equals(b.kind) ? 0 : 1;
+            if (ka != kb) return Integer.compare(ka, kb);
+            return a.name.compareToIgnoreCase(b.name);
+        });
+        return new ScanResult(list);
+    }
+
+    private static void scanExtraLocationsForSystem(ContentResolver cr, SharedPreferences sp, String system,
+            Set<String> scannedDirIds, Map<String, LocalFile> out) {
+        Uri consoleUri = resolveConsoleDirReadOnly(cr, sp, system);
+        if (consoleUri != null) {
+            String consoleId = Files.parentId(consoleUri);
+            String consoleLabel = Systems.location(consoleId);
+            try (Cursor cur = cr.query(buildChildDocumentsUriUsingTree(consoleUri, consoleId),
+                    new String[] {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
+                            Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED},
+                    null, null, null)) {
+                if (cur != null) {
+                    int n = 0;
+                    while (cur.moveToNext() && ++n <= MAX_ADDON_FILES_PER_DIR) {
+                        String docId = cur.getString(0);
+                        String name = cur.getString(1);
+                        String mime = cur.getString(2);
+                        long size = cur.isNull(3) ? 0L : cur.getLong(3);
+                        long mod = cur.isNull(4) ? 0L : cur.getLong(4);
+                        if (docId == null || name == null || name.isEmpty() || name.startsWith("."))
+                            continue;
+                        if (Document.MIME_TYPE_DIR.equals(mime)) {
+                            String low = name.toLowerCase(Locale.ROOT);
+                            if (UPDATE_DIR_NAMES.contains(low))
+                                scanAddonDir(cr, consoleUri, docId, system, UPDATE,
+                                        Systems.location(docId), 0, scannedDirIds, out);
+                            else if (DLC_DIR_NAMES.contains(low))
+                                scanAddonDir(cr, consoleUri, docId, system, DLC,
+                                        Systems.location(docId), 0, scannedDirIds, out);
+                            else if (COMBINED_DIR_NAMES.contains(low))
+                                scanAddonDir(cr, consoleUri, docId, system, "",
+                                        Systems.location(docId), 0, scannedDirIds, out);
+                            continue;
+                        }
+                        if (size <= 0L || !Systems.fits(system, name) || hasBaseTid(system, name))
+                            continue;
+                        // next to the games, a name with both markers may be the game with everything in it
+                        if (switchTitleId(name).isEmpty() && ctrKind(system, name) == null
+                                && UPDATE_PAT.matcher(name).find() && DLC_PAT.matcher(name).find())
+                            continue;
+                        String kind = classify(system, name);
+                        if (isAddonKind(kind) && !out.containsKey(docId)) {
+                            Uri docUri = buildDocumentUriUsingTree(consoleUri, docId);
+                            out.put(docId, new LocalFile(system, kind, name, consoleLabel, size, mod,
+                                    consoleUri, docUri, docId, consoleId));
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        String rootStr = sp.getString("map." + Systems.ROOT, null);
+        if (rootStr != null) {
+            try {
+                Uri rootTree = Uri.parse(rootStr);
+                Systems.granted(cr, rootTree);
+                String rootId = getTreeDocumentId(rootTree);
+                String addonsId = findChildDirExact(cr, rootTree, rootId, ROOT_ADDONS_DIR);
+                if (addonsId != null) {
+                    Set<String> sysNames = new HashSet<>();
+                    sysNames.add(Systems.subfolder(sp, system).toLowerCase(Locale.ROOT));
+                    Systems s = Systems.entries.get(system);
+                    if (s != null)
+                        for (String d : s.dirs)
+                            sysNames.add(d.toLowerCase(Locale.ROOT));
+                    String sysAddonsId = findChildDir(cr, rootTree, addonsId, sysNames);
+                    if (sysAddonsId != null) {
+                        String uid = findChildDir(cr, rootTree, sysAddonsId, UPDATE_DIR_NAMES);
+                        if (uid != null)
+                            scanAddonDir(cr, rootTree, uid, system, UPDATE,
+                                    Systems.location(uid), 0, scannedDirIds, out);
+                        String did = findChildDir(cr, rootTree, sysAddonsId, DLC_DIR_NAMES);
+                        if (did != null)
+                            scanAddonDir(cr, rootTree, did, system, DLC,
+                                    Systems.location(did), 0, scannedDirIds, out);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private static void scanAddonDir(ContentResolver cr, Uri tree, String dirDocId, String system,
+            String defaultKind, String folderLabel, int depth, Set<String> scannedDirIds,
+            Map<String, LocalFile> out) {
+        if (dirDocId == null || depth > 1 || !scannedDirIds.add(dirDocId))
+            return;
+        try (Cursor cur = cr.query(buildChildDocumentsUriUsingTree(tree, dirDocId),
+                new String[] {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
+                        Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED},
+                null, null, null)) {
+            if (cur == null)
+                return;
+            int count = 0;
+            while (cur.moveToNext() && ++count <= MAX_ADDON_FILES_PER_DIR) {
+                String docId = cur.getString(0);
+                String name = cur.getString(1);
+                String mime = cur.getString(2);
+                long size = cur.isNull(3) ? 0L : cur.getLong(3);
+                long mod = cur.isNull(4) ? 0L : cur.getLong(4);
+                if (docId == null || name == null || name.isEmpty() || name.startsWith(".")
+                        || name.equalsIgnoreCase("noload.txt") || name.toLowerCase(Locale.ROOT).endsWith(".part"))
+                    continue;
+                if (Document.MIME_TYPE_DIR.equals(mime)) {
+                    if (depth == 0) {
+                        String low = name.toLowerCase(Locale.ROOT);
+                        String subKind = UPDATE_DIR_NAMES.contains(low) ? UPDATE
+                                : DLC_DIR_NAMES.contains(low) ? DLC : defaultKind;
+                        scanAddonDir(cr, tree, docId, system, subKind,
+                                folderLabel + " › " + name, depth + 1, scannedDirIds, out);
+                    }
+                    continue;
+                }
+                if (size <= 0L || !Systems.fits(system, name) || hasBaseTid(system, name))
+                    continue;
+                String detected = classify(system, name);
+                // the folder never turns a whole game or bundle into something to delete
+                if (!isAddonKind(detected) && isWholeGameName(name))
+                    continue;
+                // In shared/custom folders (defaultKind empty), NEVER coerce unclassified base ROMs into Update/DLC!
+                if (!isAddonKind(detected) && !isAddonKind(defaultKind))
+                    continue;
+                String kind = isAddonKind(detected) ? detected : defaultKind;
+                if (!out.containsKey(docId)) {
+                    Uri docUri = buildDocumentUriUsingTree(tree, docId);
+                    out.put(docId, new LocalFile(system, kind, name, folderLabel, size, mod,
+                            tree, docUri, docId, dirDocId));
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Safely deletes ONE verified non-directory local Update or DLC file from SAF storage. */
+    static boolean deleteLocalFile(Context ctx, LocalFile file) throws Exception {
+        require(ctx != null && file != null && file.canDelete(),
+                "Dit update- of DLC-bestand kan niet veilig worden verwijderd.");
+        Files.directory(file.treeUri);
+        String treeRootId = getTreeDocumentId(file.treeUri);
+        require(!file.docId.equals(treeRootId) && !file.docId.equals(file.parentFolderId),
+                "Een map mag niet als update-bestand worden verwijderd.");
+        String expectedPrefix = file.parentFolderId.endsWith(":") || file.parentFolderId.endsWith("/")
+                ? file.parentFolderId : file.parentFolderId + "/";
+        require(file.docId.startsWith(expectedPrefix)
+                        && file.docId.indexOf('/', expectedPrefix.length()) < 0,
+                "Onveilig bestandspad geweigerd.");
+        ContentResolver cr = ctx.getContentResolver();
+        try (Cursor meta = cr.query(file.docUri,
+                new String[] {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_MIME_TYPE}, null, null, null)) {
+            if (meta != null && meta.moveToFirst()) {
+                require(!Document.MIME_TYPE_DIR.equals(meta.getString(1)),
+                        "Een map mag niet als update-bestand worden verwijderd.");
+            }
+        } catch (IllegalArgumentException gone) {
+            return true;
+        }
+        boolean deleted = false;
+        try {
+            deleted = deleteDocument(cr, file.docUri);
+        } catch (java.io.FileNotFoundException gone) {
+            deleted = true;
+        }
+        if (!deleted) {
+            try (Cursor check = cr.query(file.docUri, new String[] {Document.COLUMN_DOCUMENT_ID}, null, null, null)) {
+                if (check == null || !check.moveToFirst())
+                    deleted = true;
+            } catch (IllegalArgumentException gone) {
+                deleted = true;
+            }
+        }
+        require(deleted, "Verwijderen mislukt. Controleer of je opslag of SD-kaart beschrijfbaar is.");
+        return true;
+    }
+}

@@ -12,20 +12,75 @@ final class Store {
     final Main m;
     final Group group;
     final List<Game> offers = new ArrayList<>();
-    final List<String> labels = new ArrayList<>();
-    final List<Runnable> actions = new ArrayList<>();
+    /** The rows of the page that is open now. Every page gets lists of its own, see show(). */
+    List<String> labels = new ArrayList<>();
+    List<Runnable> actions = new ArrayList<>();
     final Set<String> seen = new HashSet<>();
     final List<String> missed = new ArrayList<>();
+    final List<Addons.Offer> addons = new ArrayList<>();
+    final List<Addons.Offer> romsFunAddons = new ArrayList<>();
     final Game base;
     Game selected, edition, cacheHit;
     AlertDialog dialog;
-    int pending, request, blueDetailsGen, alternatives = -1, infoIndex = -1, lastDuoSlot = 0;
-    boolean tried, chosen, blueLoading, sourceSearched;
+    int pending, request, blueDetailsGen, alternatives = -1, addonsIndex = -1, infoIndex = -1, lastDuoSlot = 0;
+    boolean tried, chosen, blueLoading, sourceSearched, romsFunAddonsFetched;
     String issue = "", cache = "";
+    BackgroundRunner.ResolvedDirect preResolvedMirror;
+    long preResolvedAtMs;
+    boolean mirrorSearching, mirrorChecked;
+    int mirrorGen;
+    java.util.concurrent.atomic.AtomicBoolean mirrorCancel;
+    Runnable pendingMirrorLookup;
+
+    private static final class CachedMirror {
+        final BackgroundRunner.ResolvedDirect mirror;
+        final long atMs;
+        CachedMirror(BackgroundRunner.ResolvedDirect mirror, long atMs) {
+            this.mirror = mirror;
+            this.atMs = atMs;
+        }
+    }
+    private static final long MIRROR_CACHE_TTL_MS = 5L * 60L * 1000L;
+    private static final Map<String, CachedMirror> MIRROR_CACHE =
+            new LinkedHashMap<String, CachedMirror>(32, 0.75f, true) {
+                private static final long serialVersionUID = 1;
+                @Override protected boolean removeEldestEntry(Map.Entry<String, CachedMirror> e) {
+                    return size() > 32;
+                }
+            };
+
+    /** Speed-first tier ordering: ready-to-play .chd first, then zero-wait Direct Turbo, TorBox/magnets strictly last. */
+    static int directSpeedTier(Game g) {
+        if (g == null)
+            return 5;
+        boolean direct = DownloadMethod.isDirectSource(g);
+        if (g.ps2chd != null || (direct && g.file != null && "chd".equals(Systems.ext(g.file))))
+            return 0; // Ready-to-play .chd: zero extraction + ~40% smaller!
+        if (g.consoleroms != null || g.hexrom != null || g.retrostic != null)
+            return 1;
+        if (g.offer != null) {
+            if (RomSources.EDGE.equals(g.offer.type))
+                return 1;
+            if (RomSources.ROMSFUN.equals(g.offer.type))
+                return 2;
+            if (RomSources.IA.equals(g.offer.type))
+                return 3;
+            return 1;
+        }
+        if (direct)
+            return 1;
+        return 4; // BlueRoms / TorBox / magnet / cloud — strictly last resort!
+    }
+
+    /** Releases that may not stand in for the title (beta, demo, hack, another disc) go last; they stay to be chosen. */
+    static Comparator<Game> opUitgave(String gevraagd, Comparator<Game> daarna) {
+        return Comparator.comparingInt((Game g) -> Uitgave.past(gevraagd, Uitgave.naam(g)) ? 0 : 1)
+                .thenComparing(daarna);
+    }
+
     private boolean preferDirectOffers() {
         String method = DownloadMethod.current(m.prefs);
-        return m.directOnly || DownloadMethod.DIRECT.equals(method)
-                || (DownloadMethod.AUTO.equals(method) && !m.vault.has(Vault.ACCOUNT));
+        return m.directOnly || !DownloadMethod.TORBOX.equals(method);
     }
     Store(Main m, Group group) {
         this.m = m;
@@ -37,11 +92,11 @@ final class Store {
         if (offers.size() > 1) {
             int pref = RegionPref.current(m.prefs);
             boolean directFirst = preferDirectOffers();
-            offers.sort(directFirst
-                    ? Comparator.comparingInt((Game g) -> DownloadMethod.isDirectSource(g) ? 0 : 1)
+            offers.sort(opUitgave(base.title, directFirst
+                    ? Comparator.comparingInt(Store::directSpeedTier)
                             .thenComparingInt(g -> RegionPref.rank(g, pref))
                     : Comparator.comparingInt((Game g) -> RegionPref.rank(g, pref))
-                            .thenComparingInt(g -> DownloadMethod.isDirectSource(g) ? 0 : 1));
+                            .thenComparingInt(Store::directSpeedTier)));
         }
         if (!offers.isEmpty()) {
             selected = offers.get(0);
@@ -69,6 +124,9 @@ final class Store {
         if (!base.key().equals(key))
             return false;
         issue = why;
+        preResolvedMirror = null;
+        preResolvedAtMs = 0L;
+        mirrorChecked = false;
         refresh();
         return visible() && selected != null && MediaLightbox.active == null;
     }
@@ -205,12 +263,15 @@ final class Store {
             if (!chosen && offers.size() > 1) {
                 int pref = RegionPref.current(m.prefs);
                 boolean directFirst = preferDirectOffers();
-                offers.sort(Comparator
-                        .comparingInt((Game g) -> g.ref != null ? 0
-                                : g.indexer != null && g.indexer.news ? 2 : 1)
-                        .thenComparingInt(g -> directFirst ? (DownloadMethod.isDirectSource(g) ? 0 : 1) : 0)
-                        .thenComparingInt(g -> RegionPref.rank(g, pref))
-                        .thenComparingInt(g -> DownloadMethod.isDirectSource(g) ? 0 : 1));
+                offers.sort(opUitgave(base.title, directFirst
+                        ? Comparator.comparingInt(Store::directSpeedTier)
+                                .thenComparingInt(g -> g.ref != null ? 0
+                                        : g.indexer != null && g.indexer.news ? 2 : 1)
+                                .thenComparingInt(g -> RegionPref.rank(g, pref))
+                        : Comparator.comparingInt((Game g) -> g.ref != null ? 0
+                                        : g.indexer != null && g.indexer.news ? 2 : 1)
+                                .thenComparingInt(g -> RegionPref.rank(g, pref))
+                                .thenComparingInt(Store::directSpeedTier)));
             }
             boolean notifyUser = userSearched;
             userSearched = false;
@@ -253,6 +314,100 @@ final class Store {
             m.currentGame = edition;
         loadBlueDetails();
         availability();
+        startMirrorPrefetch();
+    }
+
+    void cancelMirrorPrefetch() {
+        mirrorGen++;
+        if (pendingMirrorLookup != null) {
+            m.ui.removeCallbacks(pendingMirrorLookup);
+            pendingMirrorLookup = null;
+        }
+        if (mirrorCancel != null) {
+            mirrorCancel.set(true);
+            mirrorCancel = null;
+        }
+        mirrorSearching = false;
+    }
+
+    private String enabledDirectSig() {
+        StringBuilder sb = new StringBuilder();
+        for (String id : new String[]{Ps2Chd.ID, ConsoleRoms.ID, HexRom.ID, EdgeRoms.ID, Retrostic.ID, RomsFun.ID, InternetArchive.ID})
+            sb.append(m.prefs.getBoolean("on." + id, true) ? '1' : '0');
+        return sb.toString();
+    }
+
+    private boolean isMirrorHealthy(BackgroundRunner.ResolvedDirect mirror) {
+        if (mirror == null || mirror.url == null || mirror.url.isEmpty())
+            return false;
+        HostSpeed.Stat st = HostSpeed.stat(m.getApplicationContext(), mirror.url);
+        return st == null || st.activeFails(System.currentTimeMillis()) == 0;
+    }
+
+    /** Silently pre-resolves the fastest direct mirror after 350ms on the Store page so clicking Download starts in 0 ms! */
+    void startMirrorPrefetch() {
+        cancelMirrorPrefetch();
+        preResolvedMirror = null;
+        preResolvedAtMs = 0L;
+        mirrorChecked = false;
+        Game target = selected;
+        if (!visible() || target == null || target.blue == null || m.net.transport != Net.HTTPS)
+            return;
+        if (saved() || assigned() || platformBlocked() || unsupportedBlue() || queuedEntry() != null)
+            return;
+        if (DownloadMethod.TORBOX.equals(DownloadMethod.current(m.prefs)))
+            return;
+        final String cacheKey = target.key() + "|" + Uitgave.naam(target) + (target.gekozen ? "!" : "|") + RegionPref.current(m.prefs) + "|" + enabledDirectSig();
+        synchronized (MIRROR_CACHE) {
+            CachedMirror cm = MIRROR_CACHE.get(cacheKey);
+            if (cm != null && cm.mirror != null
+                    && android.os.SystemClock.elapsedRealtime() - cm.atMs < MIRROR_CACHE_TTL_MS) {
+                if (isMirrorHealthy(cm.mirror)) {
+                    preResolvedMirror = cm.mirror;
+                    preResolvedAtMs = cm.atMs;
+                    mirrorChecked = true;
+                    refresh();
+                    return;
+                }
+                MIRROR_CACHE.remove(cacheKey);
+            }
+        }
+        mirrorSearching = true;
+        refresh();
+        final int gen = ++mirrorGen;
+        Runnable job = () -> {
+            pendingMirrorLookup = null;
+            if (Main.live != m || m.store != this || !visible() || gen != mirrorGen || selected != target) {
+                if (gen == mirrorGen)
+                    mirrorSearching = false;
+                return;
+            }
+            java.util.concurrent.atomic.AtomicBoolean cancel = new java.util.concurrent.atomic.AtomicBoolean(false);
+            mirrorCancel = cancel;
+            m.subPool.execute(() -> {
+                List<BackgroundRunner.ResolvedDirect> mirrors = BackgroundRunner.findDirectMirrors(
+                        m.getApplicationContext(), m.net, m.prefs, target.title, target.system, Uitgave.naam(target),
+                        target.gekozen ? Uitgave.regio(target) : RegionPref.AUTO, cancel, "");
+                BackgroundRunner.ResolvedDirect best = mirrors.isEmpty() ? null : mirrors.get(0);
+                long nowMs = android.os.SystemClock.elapsedRealtime();
+                if (!cancel.get() && best != null) {
+                    synchronized (MIRROR_CACHE) {
+                        MIRROR_CACHE.put(cacheKey, new CachedMirror(best, nowMs));
+                    }
+                }
+                m.ui.post(() -> {
+                    if (Main.live != m || m.store != this || gen != mirrorGen || selected != target)
+                        return;
+                    mirrorSearching = false;
+                    mirrorChecked = true;
+                    preResolvedMirror = best;
+                    preResolvedAtMs = best != null ? nowMs : 0L;
+                    refresh();
+                });
+            });
+        };
+        pendingMirrorLookup = job;
+        m.ui.postDelayed(job, 350L);
     }
     static Group singleGroup(Game g) {
         Group grp = new Group();
@@ -386,11 +541,323 @@ final class Store {
             page.summary.update();
         if (page != null && page.detail != null)
             page.detail.bind();
+        refreshAddons();
         refresh();
         // the number of photos on its button, also when the rows stay the same
         if (m.second != null && m.second.getChildAt(0) instanceof Remote)
             ((Remote) m.second.getChildAt(0)).rebuildStoreDeck();
         Media.redraw(m);
+    }
+    /** Discovers available Updates & DLCs from BlueRoms file lists, ROMSFUN variants, and sibling offers. */
+    void refreshAddons() {
+        if (!Addons.supported(base.system)) {
+            addons.clear();
+            return;
+        }
+        List<Addons.Offer> blueList = new ArrayList<>();
+        Set<String> checkedBlue = new HashSet<>();
+        List<Game> candidates = new ArrayList<>();
+        if (edition != null) candidates.add(edition);
+        if (selected != null) candidates.add(selected);
+        candidates.addAll(offers);
+        candidates.addAll(group.choices);
+        Game romsFunCandidate = null;
+        for (Game g : candidates) {
+            if (g == null)
+                continue;
+            if (g.blue != null && !g.blue.identity.isEmpty() && checkedBlue.add(g.blue.identity)) {
+                BlueRoms.Details d = g.blue.details != null ? g.blue.details : Fotos.van(g);
+                if (d != null && !d.files.isEmpty())
+                    blueList.addAll(Addons.fromBlueRoms(g, d));
+            }
+            if (romsFunCandidate == null && g.offer != null && RomSources.ROMSFUN.equals(g.offer.type))
+                romsFunCandidate = g;
+        }
+        @SuppressWarnings("unchecked")
+        List<Addons.Offer> merged = Addons.mergeOffers(romsFunAddons, blueList);
+        addons.clear();
+        addons.addAll(merged);
+        if (!romsFunAddonsFetched && romsFunCandidate != null && !base.offline && m.net.transport == Net.HTTPS) {
+            romsFunAddonsFetched = true;
+            final Game rf = romsFunCandidate;
+            m.subPool.execute(() -> {
+                List<Addons.Offer> found = RomsFun.listAddons(m.net, rf);
+                if (found.isEmpty())
+                    return;
+                m.ui.post(() -> {
+                    if (Main.live != m || m.store != this)
+                        return;
+                    romsFunAddons.clear();
+                    romsFunAddons.addAll(found);
+                    refreshAddons();
+                    refresh();
+                });
+            });
+        }
+    }
+    String addonsLabel() {
+        int upd = 0, dlc = 0;
+        for (Addons.Offer o : addons) {
+            if (Addons.UPDATE.equals(o.kind)) upd++;
+            else if (Addons.DLC.equals(o.kind)) dlc++;
+        }
+        List<Addons.LocalFile> ownedLocal = m.addonsFor(base);
+        List<String> parts = new ArrayList<>();
+        if (upd > 0) parts.add(upd == 1 ? "1 update" : upd + " updates");
+        if (dlc > 0) parts.add(dlc == 1 ? "1 DLC" : dlc + " DLC's");
+        if (!ownedLocal.isEmpty()) parts.add(ownedLocal.size() + " al in map");
+        String sub = parts.isEmpty() ? "Updates & DLC voor " + Systems.label(base.system) : String.join(" · ", parts);
+        return "Updates & DLC   ·   " + addons.size() + "\n" + sub;
+    }
+    String addonsShortSub() {
+        int upd = 0, dlc = 0;
+        for (Addons.Offer o : addons) {
+            if (Addons.UPDATE.equals(o.kind)) upd++;
+            else if (Addons.DLC.equals(o.kind)) dlc++;
+        }
+        if (upd > 0 && dlc > 0)
+            return upd + " upd · " + dlc + " DLC";
+        if (upd > 0)
+            return upd == 1 ? addons.get(0).label : upd + " updates";
+        if (dlc > 0)
+            return dlc == 1 ? addons.get(0).label : dlc + " DLC's";
+        return "Updates & DLC";
+    }
+    static Addons.LocalFile matchLocalAddon(Addons.Offer o, List<Addons.LocalFile> locals) {
+        if (o == null || locals == null || locals.isEmpty())
+            return null;
+        String oTid = Addons.switchTitleId(o.fileName);
+        String oStem = Store.normalize(OwnedRoms.stripExt(o.fileName));
+        String oVer = Addons.UPDATE.equals(o.kind)
+                ? Addons.versionToken(o.fileName.isEmpty() ? o.label : o.fileName) : "";
+        String oPack = Addons.DLC.equals(o.kind)
+                ? Addons.dlcPackToken(o.fileName.isEmpty() ? o.label : o.fileName) : "";
+        String oLabel = Store.normalize(o.label);
+        boolean specificLabel = !oLabel.isEmpty() && !"update".equals(oLabel)
+                && !"dlc".equals(oLabel) && !"dlcpakket".equals(oLabel) && !"dlcunlocker".equals(oLabel)
+                // the name of a pass without a number stands for all of its packs
+                && !oLabel.matches("dlc(?:boostercoursepass|expansionpass|seasonpass|fighterspass)");
+        for (Addons.LocalFile lf : locals) {
+            if (!o.kind.equals(lf.kind))
+                continue;
+            String lVer = Addons.UPDATE.equals(o.kind)
+                    ? Addons.versionToken(lf.name.isEmpty() ? lf.label : lf.name) : "";
+            // Updates with two distinct explicit versions NEVER match each other (even with same Switch Update TID);
+            // a dotted version and a version number say nothing about each other
+            if (Addons.versionClash(oVer, lVer))
+                continue;
+            // 1. Authoritative Switch Title ID match
+            if (!oTid.isEmpty()) {
+                String lTid = Addons.switchTitleId(lf.name);
+                if (!lTid.isEmpty()) {
+                    if (oTid.equals(lTid))
+                        return lf;
+                    continue; // Distinct explicit Switch TIDs never match each other
+                }
+            }
+            // 2. Exact normalized filename stem match
+            String lStem = Store.normalize(OwnedRoms.stripExt(lf.name));
+            if (!oStem.isEmpty() && oStem.equals(lStem))
+                return lf;
+            // 3. Exact version token match for Updates (e.g. v3.0.5 or v1376256)
+            if (!oVer.isEmpty() && oVer.equals(lVer))
+                return lf;
+            // 4. Exact non-generic DLC pack identifier match (e.g. wave16, dlcpack1)
+            if (!oPack.isEmpty()) {
+                String lPack = Addons.dlcPackToken(lf.name.isEmpty() ? lf.label : lf.name);
+                if (!lPack.isEmpty() && oPack.equals(lPack))
+                    return lf;
+            }
+            // 5. Exact non-generic label match (NEVER generic "update" or "dlcpakket")
+            if (specificLabel && oLabel.equals(Store.normalize(lf.label)))
+                return lf;
+        }
+        return null;
+    }
+    /** The add-ons page as it was last opened, and the text of its rows then. */
+    AlertDialog addonsDialog;
+    private String addonsStand = "";
+    void openAddons() {
+        m.store = this;
+        refreshAddons();
+        if (addons.isEmpty()) {
+            m.toast("Geen updates of DLC gevonden voor dit spel.");
+            return;
+        }
+        List<String> opts = new ArrayList<>();
+        List<Runnable> acts = new ArrayList<>();
+        addonRijen(opts, acts);
+        addonsStand = String.join("\n\n", opts);
+        addonsDialog = m.choices("Updates & DLC", null, opts, Collections.emptySet(), i -> acts.get(i).run(),
+                this::openAddons);
+    }
+    /** A download moved on while the add-ons page is in sight: open it anew, the cursor on the same row. */
+    private void verversAddons() {
+        // not from inside a click or a finished piece of work: that one is about to open its own page
+        if (addonsDialog == null || Main.live != m || m.store != this || m.current != addonsDialog
+                || !addonsDialog.isShowing() || m.nav.through != null)
+            return;
+        refreshAddons();
+        if (addons.isEmpty())
+            return;
+        List<String> opts = new ArrayList<>();
+        addonRijen(opts, new ArrayList<>());
+        if (String.join("\n\n", opts).equals(addonsStand))
+            return;
+        if (m.nav.page != null)
+            m.nav.page.row = bundelVerschoven(m.nav.page.row, addonsStand.startsWith(ALLES),
+                    opts.get(0).startsWith(ALLES));
+        openAddons();
+    }
+    private static final String ALLES = "Alles in wachtrij";
+    /** The row of the cursor when "Alles in wachtrij" came or went on top of the list. */
+    static int bundelVerschoven(int rij, boolean had, boolean heeft) {
+        if (had == heeft)
+            return rij;
+        return heeft ? rij + 1 : Math.max(0, rij - 1);
+    }
+    static String bundelRegel(boolean metBasis, int aantal, String eerste) {
+        if (!metBasis)
+            return "Alle " + aantal + " ontbrekende updates & DLC's achter elkaar";
+        return aantal == 1 ? "Basisspel + " + eerste + " achter elkaar"
+                : "Basisspel + " + aantal + " updates/DLC's direct achter elkaar";
+    }
+    private void addonRijen(List<String> opts, List<Runnable> acts) {
+        List<Addons.LocalFile> locals = m.addonsFor(base);
+        List<Addons.Offer> missing = new ArrayList<>();
+        for (Addons.Offer o : addons) {
+            String qk = o.queueKey(base.key());
+            boolean queuedOrActive = BackgroundRunner.isActiveKey(qk) || m.queueIndex(qk) >= 0;
+            if (matchLocalAddon(o, locals) == null && !m.local.contains(qk) && !queuedOrActive)
+                missing.add(o);
+        }
+        boolean canQueueBase = !saved() && !assigned() && m.queueIndex(base.key()) < 0
+                && selected != null && !platformBlocked() && !unsupportedBlue();
+        if (missing.size() >= 2 || (canQueueBase && !missing.isEmpty())) {
+            opts.add(ALLES + "   ·   " + (missing.size() + (canQueueBase ? 1 : 0)) + "\n"
+                    + bundelRegel(canQueueBase, missing.size(), missing.get(0).label));
+            acts.add(() -> downloadAddons(new ArrayList<>(missing), canQueueBase));
+        }
+        for (Addons.Offer o : addons) {
+            Addons.LocalFile have = matchLocalAddon(o, locals);
+            String qk = o.queueKey(base.key());
+            // a receipt of an earlier download counts, also when the file is not recognised by its name
+            boolean stored = have != null || m.local.contains(qk);
+            boolean active = BackgroundRunner.isActiveKey(qk);
+            int qIdx = m.queueIndex(qk);
+            String badge = stored ? "Opgeslagen ✓"
+                    : active ? "Bezig met downloaden"
+                    : qIdx >= 0 ? "In wachtrij"
+                    : o.direct ? "Direct Turbo" : "Via TorBox";
+            String detail = have != null
+                    ? (have.size > 0L ? Main.maat(have.size) + " · " : "") + have.folder
+                    : (o.bytes > 0L ? Main.maat(o.bytes) + " · " : "") + o.sourceName
+                            + (o.fileName.isEmpty() ? "" : " · " + o.fileName);
+            opts.add(o.label + "   ·   " + badge + "\n" + detail);
+            acts.add(() -> {
+                if (active || qIdx >= 0) {
+                    m.downloads();
+                } else if (stored) {
+                    m.confirm("Al opgeslagen",
+                            o.label + (have == null ? "" : "\n" + have.name
+                                    + (have.size > 0L ? " (" + Main.maat(have.size) + ")" : "")
+                                    + "\nMap: " + have.folder) + "\n\n" + EERST_WISSEN,
+                            "Sluiten", () -> {});
+                } else {
+                    downloadAddons(Collections.singletonList(o), false);
+                }
+            });
+        }
+        opts.add("Update- & DLC-map\n" + Addons.displayPath(m.prefs, base.system));
+        acts.add(() -> m.addonFolderSetup(base.system, this::openAddons));
+    }
+    /** Saving over a stored file is refused, so no button offers it. */
+    private static final String EERST_WISSEN = "Opnieuw ophalen? Verwijder het eerst in de Bibliotheek.";
+    private void downloadAddons(List<Addons.Offer> list, boolean includeBase) {
+        if (list == null || list.isEmpty())
+            return;
+        String system = base.system;
+        if (!Addons.supported(system) || !m.platformVisible(system)) {
+            m.toast(m.platformReason(system));
+            return;
+        }
+        boolean needsTb = false;
+        for (Addons.Offer o : list)
+            if (!o.direct) {
+                needsTb = true;
+                break;
+            }
+        // the game itself goes along with the current method, which may need the account on its own
+        if (includeBase && selected != null
+                && DownloadMethod.needsAccount(DownloadMethod.current(m.prefs), selected, m.vault))
+            needsTb = true;
+        if (needsTb && !m.vault.has(Vault.ACCOUNT)) {
+            m.account(() -> {
+                if (m.store == this)
+                    downloadAddons(list, includeBase);
+            });
+            return;
+        }
+        if (!m.prefs.contains("map." + system) && !m.prefs.contains("map." + Systems.ROOT)) {
+            m.folderGuide(() -> {
+                if (m.store == this)
+                    downloadAddons(list, includeBase);
+            });
+            return;
+        }
+        boolean needUpd = false, needDlc = false;
+        for (Addons.Offer o : list) {
+            if (Addons.UPDATE.equals(o.kind)) needUpd = true;
+            if (Addons.DLC.equals(o.kind)) needDlc = true;
+        }
+        final boolean reqUpd = needUpd, reqDlc = needDlc;
+        android.content.Context app = m.getApplicationContext();
+        m.doWork("Update- & DLC-map controleren…", Systems.label(system), () ->
+                Addons.detectFolders(app, m.prefs, system),
+                info -> {
+                    boolean ready = (!reqUpd || info.has(Addons.UPDATE)) && (!reqDlc || info.has(Addons.DLC));
+                    if (ready) {
+                        enqueueAddonsReady(list, includeBase);
+                    } else {
+                        m.addonFolderSetup(system, () -> enqueueAddonsReady(list, includeBase), true);
+                    }
+                });
+    }
+    private void enqueueAddonsReady(List<Addons.Offer> list, boolean includeBase) {
+        if (m.store != this || Main.live != m)
+            return;
+        m.notificationOption(() -> {
+            if (m.store != this || Main.live != m)
+                return;
+            int added = 0;
+            boolean bezig = m.hasActiveDownload();
+            String naam = "";
+            if (includeBase && selected != null && !saved() && !assigned() && m.queueIndex(base.key()) < 0) {
+                String method = DownloadMethod.current(m.prefs);
+                boolean approx = selected.blue != null || selected.hexrom != null
+                        || selected.consoleroms != null || selected.retrostic != null || selected.ps2chd != null
+                        || selected.offer != null;
+                // a mirror left from an earlier choice must not come along
+                BackgroundRunner.takePrefetchedMirror(base.key());
+                m.enqueueDownload(selected, base.title, base.system, base.key(), method, approx, "");
+                naam = Scene.displayTitle(base);
+                added++;
+            }
+            for (Addons.Offer o : list) {
+                String qk = o.queueKey(base.key());
+                if (!BackgroundRunner.isActiveKey(qk) && m.queueIndex(qk) < 0) {
+                    m.enqueueAddon(base, o, o.direct ? DownloadMethod.DIRECT : DownloadMethod.TORBOX);
+                    naam = o.label;
+                    added++;
+                }
+            }
+            m.playSfx(SoundEngine.FAV_ON);
+            if (added > 1)
+                m.toast(added + " bestanden in downloadwachtrij gezet ✓");
+            else if (added == 1)
+                m.toast(naam + (bezig ? " in wachtrij gezet ✓" : " gestart ✓"));
+            openAddons();
+        });
     }
     void query() {
         if (pending > 0 || !hasSources() || platformBlocked())
@@ -590,6 +1057,7 @@ final class Store {
             int rank = unpausedQueueRank();
             boolean waitWifi = BackgroundRunner.wifiOnlyEnabled(m) && !BackgroundRunner.isWifiOrUnmetered(m);
             return waitWifi ? "Wacht op Wi-Fi · hervat automatisch"
+                    : BackgroundRunner.waitsForInternet(m) ? BackgroundRunner.WAITS_FOR_INTERNET
                     : "Wachtrij #" + Math.max(1, rank) + " · start automatisch op de achtergrond";
         }
         if (saved()) {
@@ -605,11 +1073,30 @@ final class Store {
             } else if (DownloadMethod.isDirectSource(selected)
                     && (DownloadMethod.AUTO.equals(method) || DownloadMethod.DIRECT.equals(method))) {
                 via = "Direct Turbo · Via " + provider(selected);
+            } else if (selected.blue != null && (DownloadMethod.AUTO.equals(method) || DownloadMethod.DIRECT.equals(method))) {
+                if (preResolvedMirror != null) {
+                    long pBytes = preResolvedMirror.probeBytes();
+                    String sz = pBytes > 0L ? " · " + Main.maat(pBytes) : "";
+                    via = "Direct Turbo · Via " + preResolvedMirror.sourceName + sz
+                            + (preResolvedMirror.vreemd ? " · andere regio" : "");
+                } else if (mirrorSearching) {
+                    via = "Direct Turbo · snelste spiegel zoeken…";
+                } else if (mirrorChecked) {
+                    via = DownloadMethod.AUTO.equals(method) && DownloadMethod.hasAnyCloud(m.vault)
+                            ? "Via BlueRoms · TorBox (reserve)"
+                            : DownloadMethod.DIRECT.equals(method)
+                                    ? "Geen directe spiegel gevonden"
+                                    : "Geen directe spiegel · koppel TorBox";
+                } else if (DownloadMethod.AUTO.equals(method)) {
+                    via = DownloadMethod.hasAnyCloud(m.vault)
+                            ? "Direct Turbo · snelste spiegel (TorBox reserve)"
+                            : "Direct Turbo · snelste spiegel";
+                } else {
+                    via = "Direct Turbo · zoekt spiegel";
+                }
             } else {
                 String badge = DownloadMethod.AUTO.equals(method)
-                        ? (DownloadMethod.hasAnyCloud(m.vault)
-                                ? DownloadMethod.shortBadge(DownloadMethod.preferredCloud(m.prefs, m.vault)) + " / Direct"
-                                : "Direct Turbo")
+                        ? (DownloadMethod.hasAnyCloud(m.vault) ? "Direct / TorBox" : "Direct Turbo")
                         : DownloadMethod.shortBadge(method);
                 via = "Via " + provider(selected) + " · " + badge;
             }
@@ -685,6 +1172,7 @@ final class Store {
             int rank = unpausedQueueRank();
             boolean waitWifi = BackgroundRunner.wifiOnlyEnabled(m) && !BackgroundRunner.isWifiOrUnmetered(m);
             return waitWifi ? "Wacht op Wi-Fi · hervat automatisch"
+                    : BackgroundRunner.waitsForInternet(m) ? BackgroundRunner.WAITS_FOR_INTERNET
                     : "Wachtrij #" + Math.max(1, rank) + " · start automatisch op de achtergrond";
         }
         if (saved())
@@ -750,21 +1238,30 @@ final class Store {
     }
     String lastEnvSig = "";
     void refresh() {
-        if (!visible())
+        if (!visible()) {
+            verversAddons();
             return;
-        if (alternatives == -1 && chosen && !platformBlocked() && offers.size() > 1) {
-            // the new row comes in above the others, so the cursor moves down with its own row
-            if (m.nav.page != null && m.nav.page.row > 0)
-                m.nav.page.row++;
+        }
+        refreshAddons();
+        boolean wantAddons = !addons.isEmpty() && !platformBlocked() && !unsupportedBlue();
+        boolean addAlt = alternatives == -1 && chosen && !platformBlocked() && offers.size() > 1;
+        boolean addAddons = addonsIndex == -1 && wantAddons;
+        if (addAlt || addAddons) {
+            // a new page would close the photos; MediaLightbox calls again when they are shut
+            if (MediaLightbox.active != null && MediaLightbox.active.m == m)
+                return;
             show();
             return;
         }
         String state = button() + "\n" + message();
         String other = otherLabel();
+        String addonsStr = addonsIndex >= 0 && wantAddons ? addonsLabel() : "";
         String envSig = m.storageWarning(edition) + "|" + edition.bytes + "|" + edition.file
                 + "|" + edition.region + "|" + edition.version + "|" + Main.genreOf(edition)
-                + "|" + (Fotos.van(edition) != null);
-        boolean labelsSame = state.equals(labels.get(0)) && (alternatives == -1 || other.equals(labels.get(alternatives)));
+                + "|" + (Fotos.van(edition) != null) + "|" + addonsStr;
+        boolean labelsSame = state.equals(labels.get(0))
+                && (alternatives == -1 || other.equals(labels.get(alternatives)))
+                && (addonsIndex == -1 || addonsStr.equals(labels.get(addonsIndex)));
         boolean envSame = envSig.equals(lastEnvSig);
         if (labelsSame && envSame)
             return;
@@ -773,6 +1270,8 @@ final class Store {
             labels.set(0, state);
             if (alternatives >= 0)
                 labels.set(alternatives, other);
+            if (addonsIndex >= 0 && addonsIndex < labels.size() && !addonsStr.isEmpty())
+                labels.set(addonsIndex, addonsStr);
             BaseAdapter base = SoloPage.unwrap(dialog.getListView());
             if (base != null)
                 base.notifyDataSetChanged();
@@ -792,6 +1291,8 @@ final class Store {
         actions.add(run);
     }
     void open() {
+        if (m.store != null && m.store != this)
+            m.store.cancelMirrorPrefetch();
         m.store = this;
         loadBlueDetails();
         if (selected == null && !saved() && !platformBlocked() && m.links.auto())
@@ -817,14 +1318,24 @@ final class Store {
         if (!visible())
             gelukt = false;
         m.store = this;
-        labels.clear();
-        actions.clear();
+        refreshAddons();
+        boolean eerder = !labels.isEmpty();
+        int oudAlt = alternatives, oudAddons = addonsIndex;
+        // the page before stays on the glass until this one is drawn: a tap there with other rows under it crashes the list
+        labels = new ArrayList<>();
+        actions = new ArrayList<>();
+        final List<Runnable> doen = actions;
         action(button() + "\n" + message(), this::primary);
         alternatives = -1;
+        addonsIndex = -1;
         infoIndex = -1;
         if (chosen && !platformBlocked() && offers.size() > 1) {
             alternatives = labels.size();
             action(otherLabel(), this::alternatives);
+        }
+        if (!addons.isEmpty() && !platformBlocked() && !unsupportedBlue()) {
+            addonsIndex = labels.size();
+            action(addonsLabel(), this::openAddons);
         }
         // the page under the hinge has a button for this; everywhere else this row is the one way to it
         if (!m.dual() || m.swapped) {
@@ -834,20 +1345,54 @@ final class Store {
         // Favourite stands once: the heart at the top right, with its own key
         action("ROM-map & opties\n" + Systems.path(m.prefs, base.system)
                 + " · " + (Systems.keep(m.prefs, base.system) ? "ZIP bewaren" : "ZIP uitpakken"), this::info);
+        if (eerder)
+            houdPlek(oudAlt == -1 && alternatives >= 0, oudAddons == -1 && addonsIndex >= 0);
         dialog = m.choices(Scene.displayTitle(edition), edition, labels, Collections.emptySet(),
-                i -> actions.get(i).run(), this::show);
+                i -> doen.get(i).run(), this::show);
+        final AlertDialog blad = dialog;
         android.widget.ListView lv = dialog.getListView();
         if (lv != null) {
             final Nav.Page storePage = m.nav.page;
             lv.setOnItemClickListener((av, view, idx, id) -> {
-                if (m.current != dialog || idx < 0 || idx >= actions.size())
+                if (m.current != blad || idx < 0 || idx >= doen.size())
                     return;
                 long tok = m.sound != null ? m.sound.lastPlayToken() : 0L;
-                m.nav.selected(storePage, idx, i -> actions.get(i).run());
+                m.nav.selected(storePage, idx, i -> doen.get(i).run());
                 if (m.sound != null && m.sound.lastPlayToken() == tok)
                     m.playSfx(SoundEngine.SELECT);
             });
         }
+        if (preResolvedMirror != null
+                && (android.os.SystemClock.elapsedRealtime() - preResolvedAtMs >= MIRROR_CACHE_TTL_MS
+                        || !isMirrorHealthy(preResolvedMirror))) {
+            preResolvedMirror = null;
+            preResolvedAtMs = 0L;
+            mirrorChecked = false;
+        }
+        if (!mirrorChecked && !mirrorSearching && preResolvedMirror == null)
+            startMirrorPrefetch();
+    }
+    /** Rows came in above the others: the cursor and the Duo tile stay on the same thing. */
+    private void houdPlek(boolean altErbij, boolean addonsErbij) {
+        if (!altErbij && !addonsErbij)
+            return;
+        int addonsOp = alternatives >= 0 ? 2 : 1;
+        lastDuoSlot = verschoven(lastDuoSlot, altErbij, addonsErbij, addonsOp);
+        // the page Nav.begin() is about to take the row from
+        Nav.Page page = m.nav.restoring;
+        if (page == null)
+            for (page = m.nav.parent(); page != null; page = page.parent)
+                if ("Spel".equals(page.label) && page.gameKey.equals(base.key()))
+                    break;
+        if (page != null)
+            page.row = verschoven(page.row, altErbij, addonsErbij, addonsOp);
+    }
+    static int verschoven(int rij, boolean altErbij, boolean addonsErbij, int addonsOp) {
+        if (altErbij && rij >= 1)
+            rij++;
+        if (addonsErbij && rij >= addonsOp)
+            rij++;
+        return rij;
     }
     /** False when a screen came or went: the open page then has a row it no longer needs, or misses one. */
     boolean passend() {
@@ -866,6 +1411,7 @@ final class Store {
         }
         m.choices("Kies bestand", edition, labels, Collections.emptySet(), n -> {
             Game game = list.get(n);
+            game.gekozen = true;
             select(game);
             show();
         }, this::versions);
@@ -906,6 +1452,14 @@ final class Store {
     void connect() {
         infoDetails();
     }
+    private static String uitgaveNaam(Game g) {
+        return !g.file.isEmpty() ? g.file : g.edition != null && !g.edition.isEmpty() ? g.edition : g.title;
+    }
+    /** Is a release picked by hand another file than the one that is there, such as disc 2? Then both can stand side by side. */
+    static boolean andereUitgave(Game g, String aanwezig) {
+        String nieuw = normalize(uitgaveNaam(g).replaceFirst("(?i)\\.(?:[a-z0-9]{2,4})$", "")), oud = normalize(aanwezig);
+        return !oud.isEmpty() && !nieuw.isEmpty() && !oud.startsWith(nieuw);
+    }
     void primary() {
         if (assigned() || m.queueIndex(base.key()) >= 0) {
             m.downloads();
@@ -915,12 +1469,14 @@ final class Store {
             String body = base.title + "\n" + destination()
                     + (fileLine().isEmpty() ? "" : "\n" + fileLine())
                     + (external ? "\n\nAutomatisch gevonden in je ROM-map." : "");
-            if (selected != null && !platformBlocked() && !unsupportedBlue()) {
-                m.confirm(external ? "Al in je ROM-map" : "Al opgeslagen", body,
-                        "Opnieuw downloaden", () -> startChosenDownload(false));
-            } else {
-                m.confirm(external ? "Al in je ROM-map" : "Opgeslagen", body, "Sluiten", () -> {});
+            boolean kon = selected != null && !platformBlocked() && !unsupportedBlue();
+            if (kon && selected.gekozen && andereUitgave(selected, oe != null ? oe.name : fileLine())) {
+                m.confirm("Andere versie ophalen", fileLine() + "\nstaat al in je ROM-map.\n\nErbij komt:\n" + uitgaveNaam(selected),
+                        "Toch downloaden", () -> startChosenDownload(false));
+                return;
             }
+            m.confirm(external ? "Al in je ROM-map" : kon ? "Al opgeslagen" : "Opgeslagen",
+                    body + "\n\n" + EERST_WISSEN, "Sluiten", () -> {});
         } else if (platformBlocked()) {
             m.platforms.visibleMenu("");
         } else if (unsupportedBlue()) {
@@ -964,12 +1520,12 @@ final class Store {
         m.store = this;
         List<String> opts = new ArrayList<>();
         List<String> methods = new ArrayList<>();
-        opts.add("Automatisch (Aanbevolen)\nSnelste route: Direct Turbo HTTPS of gecachete TorBox");
+        opts.add("Automatisch (Aanbevolen)\nDirect Turbo HTTPS altijd eerst · TorBox als laatste keuze");
         methods.add(DownloadMethod.AUTO);
-        opts.add("Direct (Turbo HTTPS)\nGeen account nodig · 4-stromen + hervatten");
+        opts.add("Direct (Turbo HTTPS)\nAlleen Direct Turbo · 4-stromen + hervatten (geen account)");
         methods.add(DownloadMethod.DIRECT);
-        opts.add("TorBox   ·   " + (m.vault.has(Vault.ACCOUNT) ? "Gekoppeld" : "Koppelen")
-                + "\nVia TorBox cloud-CDN");
+        opts.add("TorBox (laatste keuze)   ·   " + (m.vault.has(Vault.ACCOUNT) ? "Gekoppeld" : "Koppelen")
+                + "\nAlleen via TorBox cloud-CDN");
         methods.add(DownloadMethod.TORBOX);
         m.page("Kies downloadmethode", opts, Collections.emptySet(), i -> {
             String picked = methods.get(i);
@@ -1150,20 +1706,28 @@ final class Store {
             beginForSelected();
             return;
         }
+        int pref = RegionPref.current(m.prefs);
+        list.sort(opUitgave(base.title, preferDirectOffers()
+                ? Comparator.comparingInt(Store::directSpeedTier)
+                        .thenComparingInt(g -> RegionPref.rank(g, pref))
+                : (a, b) -> 0));
         List<String> rows = new ArrayList<>();
         for (Game g : list) {
             String src = provider(g);
+            boolean direct = DownloadMethod.isDirectSource(g);
             String fmt = g.ps2chd != null ? "CHD"
                     : !g.file.isEmpty() && g.file.contains(".")
                             ? g.file.substring(g.file.lastIndexOf('.') + 1).toUpperCase(Locale.ROOT)
-                            : g.blue != null ? "Magnet" : "ZIP";
+                            : g.blue != null ? "TorBox" : "ZIP";
             String sz = Main.maat(g.bytes);
-            String head = src + "   ·   " + (sz.isEmpty() ? fmt : sz + " · " + fmt);
-            String detail = !g.region.equals("—") && !g.region.isEmpty() ? g.region
-                    : !g.file.isEmpty() ? g.file : Systems.label(g.system);
+            String route = direct ? "Direct Turbo" : "TorBox (laatste keuze)";
+            String head = src + "   ·   " + (sz.isEmpty() ? route : sz + " · " + fmt);
+            String detail = route + " · " + (!g.region.equals("—") && !g.region.isEmpty() ? g.region
+                    : !g.file.isEmpty() ? g.file : Systems.label(g.system));
             rows.add(head + "\n" + detail);
         }
         m.choices("Kies bron", edition, rows, Collections.emptySet(), n -> {
+            list.get(n).gekozen = true;
             select(list.get(n));
             beginForSelected();
         }, this::showSourcePicker);
@@ -1212,6 +1776,13 @@ final class Store {
         boolean approx = selected.blue != null || selected.hexrom != null
                 || selected.consoleroms != null || selected.retrostic != null || selected.ps2chd != null
                 || selected.offer != null;
+        // only the mirror found for this choice may go along; an older one is dropped
+        BackgroundRunner.takePrefetchedMirror(base.key());
+        if (preResolvedMirror != null
+                && android.os.SystemClock.elapsedRealtime() - preResolvedAtMs < MIRROR_CACHE_TTL_MS
+                && isMirrorHealthy(preResolvedMirror)
+                && !DownloadMethod.TORBOX.equals(method))
+            BackgroundRunner.putPrefetchedMirror(base.key(), preResolvedMirror, preResolvedAtMs);
         // If another download is active -> ALWAYS enqueue cleanly into persistent DownloadQueue!
         if (m.hasActiveDownload()) {
             int pos = m.enqueueDownload(selected, base.title, system, base.key(), method, approx, romSha1);

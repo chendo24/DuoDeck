@@ -4,6 +4,7 @@ import static nl.duodeck.Scene.*;
 
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.*;
 import android.util.AtomicFile;
 import android.view.*;
@@ -29,6 +30,9 @@ final class Library {
     private static final Pattern NUMBER_TOK = Pattern.compile(
             "\\b(?:\\d+|i|ii|iii|iv|v|vi|vii|viii|ix|x|xi|xii|y|z|zero|dx|ds|3d|64|2d|advance|ultra|ex|sp|hd|turbo|deluxe|plus|remix)\\b");
     private static volatile JSONObject memMetaCache;
+    /** Games of which a question failed: not asked again for a while, so the next games get their turn. */
+    private static final Map<String, Long> later = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final long LATER_MS = 5L * 60L * 1000L;
 
     static final class Item {
         final String id;
@@ -38,14 +42,33 @@ final class Library {
         String sourceLabel;
         /** The size in words; a thousand of these take too long to make with every tap. */
         final String maat;
+        final List<Addons.LocalFile> addons;
+        final int updateCount, dlcCount;
+        final long addonsBytes;
 
         Item(OwnedRoms.Entry rom, String title, Game resolved, String sourceLabel) {
+            this(rom, title, resolved, sourceLabel, Collections.emptyList());
+        }
+
+        Item(OwnedRoms.Entry rom, String title, Game resolved, String sourceLabel, List<Addons.LocalFile> addons) {
             this.rom = rom;
             this.id = !rom.docId.isEmpty() ? rom.docId : (rom.system + "|" + rom.name);
             this.title = title;
             this.resolved = resolved;
             this.sourceLabel = sourceLabel == null ? "" : sourceLabel;
             maat = maat(rom.size);
+            this.addons = addons == null || addons.isEmpty()
+                    ? Collections.emptyList() : Collections.unmodifiableList(new ArrayList<>(addons));
+            int u = 0, d = 0;
+            long ab = 0L;
+            for (Addons.LocalFile af : this.addons) {
+                if (Addons.UPDATE.equals(af.kind)) u++;
+                else if (Addons.DLC.equals(af.kind)) d++;
+                ab += Math.max(0L, af.size);
+            }
+            this.updateCount = u;
+            this.dlcCount = d;
+            this.addonsBytes = ab;
         }
     }
 
@@ -76,6 +99,8 @@ final class Library {
     final List<String> availableSystems = new ArrayList<>();
     final List<Row> rows = new ArrayList<>();
     final List<Playlists.MultiDiscSet> missingPlaylists = new ArrayList<>();
+    final List<OwnedRoms.DuplicateGroup> duplicateGroups = new ArrayList<>();
+    final List<Addons.LocalFile> unmatchedAddons = new ArrayList<>();
     final Set<String> detailsRequested = new HashSet<>();
     String systemFilter = "Alles";
     String expandedId = null;
@@ -172,6 +197,7 @@ final class Library {
     }
 
     private static synchronized void clearMissEntries(Context app) {
+        later.clear();
         if (app == null)
             return;
         try {
@@ -539,9 +565,12 @@ final class Library {
         return plain;
     }
 
-    private void populateFromScan(List<OwnedRoms.Entry> scanned) {
+    private void populateFromScan(List<OwnedRoms.Entry> scanned, Addons.ScanResult addonScan) {
         allItems.clear();
         availableSystems.clear();
+        unmatchedAddons.clear();
+        Addons.ScanResult scanAddons = addonScan != null ? addonScan : Addons.ScanResult.EMPTY;
+        Set<String> matchedAddonIds = new HashSet<>();
         Set<String> sysSet = new LinkedHashSet<>();
         Map<String, JSONObject> histMeta = loadHistoryMeta();
         for (OwnedRoms.Entry rom : scanned)
@@ -564,11 +593,30 @@ final class Library {
             // the first pages at once, the others when their row comes into view
             if (resolved != null && !resolved.picture.isEmpty() && hoezen++ < 20)
                 Media.load(m, resolved);
-            allItems.add(new Item(rom, title, resolved, src));
+            List<Addons.LocalFile> gameAddons = scanAddons.forGame(rom.system, title, rom.name);
+            for (Addons.LocalFile af : gameAddons)
+                matchedAddonIds.add(af.docId);
+            allItems.add(new Item(rom, title, resolved, src, gameAddons));
         }
-        // only new files can bring new sets of discs; opening a row or sorting cannot
+        for (Addons.LocalFile af : scanAddons.all) {
+            if (!matchedAddonIds.contains(af.docId) && af.canDelete())
+                unmatchedAddons.add(af);
+        }
+        // only new files can bring new sets of discs or duplicates; opening a row or sorting cannot
         missingPlaylists.clear();
         missingPlaylists.addAll(Playlists.findMissingSets(scanned));
+        duplicateGroups.clear();
+        for (OwnedRoms.DuplicateGroup dg : OwnedRoms.findDuplicates(scanned, RegionPref.current(m.prefs))) {
+            boolean hasDeletable = false;
+            for (OwnedRoms.Entry de : dg.entries) {
+                if (de != dg.keep && de.canDelete()) {
+                    hasDeletable = true;
+                    break;
+                }
+            }
+            if (hasDeletable)
+                duplicateGroups.add(dg);
+        }
         availableSystems.addAll(sysSet);
         if (!"Alles".equals(systemFilter) && !sysSet.contains(systemFilter))
             systemFilter = "Alles";
@@ -576,10 +624,14 @@ final class Library {
 
     private static final class LookupResult {
         final Game game;
-        final boolean confirmedMiss;
+        final boolean confirmedMiss, failed;
         LookupResult(Game game, boolean confirmedMiss) {
+            this(game, confirmedMiss, false);
+        }
+        LookupResult(Game game, boolean confirmedMiss, boolean failed) {
             this.game = game;
             this.confirmedMiss = confirmedMiss;
+            this.failed = failed;
         }
     }
 
@@ -637,6 +689,8 @@ final class Library {
                                 rebuildRows();
                             }
                         });
+                    } else if (res.failed) {
+                        later.put(k, System.currentTimeMillis() + LATER_MS);
                     } else if (res.confirmedMiss) {
                         JSONObject miss = new JSONObject();
                         try {
@@ -670,7 +724,7 @@ final class Library {
         if (it.resolved.picture != null && !it.resolved.picture.isEmpty())
             return false;
         String k = OwnedRoms.key(it.rom.system, it.rom.name);
-        if (k.isEmpty())
+        if (k.isEmpty() || later.getOrDefault(k, 0L) > now)
             return false;
         JSONObject prev = getMetaEntry(k);
         if (prev != null && now - prev.optLong("ts", 0L) < MISS_TTL_MS)
@@ -678,13 +732,18 @@ final class Library {
         return true;
     }
 
+    /** A source that is switched off under Bronnen never hears the titles of the user's own files. */
+    private boolean bronAan(String type) {
+        return m.prefs.getBoolean("on." + RomSources.id(type), true);
+    }
+
     private LookupResult lookupRemoteMeta(OwnedRoms.Entry rom) {
         String q = BlueRoms.query(rom.displayTitle());
         if (q.length() < 2)
             return new LookupResult(null, true);
-        boolean anyReachable = false;
+        boolean anyReachable = false, failed = false;
         // 1. BlueRoms (curated covers, scores, dates, emulator tips & screenshots)
-        if (BlueRoms.supported(rom.system)) {
+        if (BlueRoms.supported(rom.system) && bronAan(RomSources.BLUEROMS)) {
             try {
                 BlueRoms.Page p = BlueRoms.browse(m.net, q, rom.system, 1);
                 anyReachable = true;
@@ -696,6 +755,7 @@ final class Library {
                     return new LookupResult(hit, false);
                 }
             } catch (Exception ignored) {
+                failed = true;
             }
         }
         // 2. LaunchBox GamesDB (100% free, zero API key, 75+ consoles: HD boxart, screenshots, rating, genre, dev, pub, overview!)
@@ -729,6 +789,7 @@ final class Library {
                     return new LookupResult(g, false);
                 }
             } catch (Exception ignored) {
+                failed = true;
             }
         }
         // 3. Direct No-Intro / Redump exact boxart via Libretro Thumbnails (instant, zero API call)
@@ -759,7 +820,7 @@ final class Library {
             }
         }
         // 4. ROM source fallbacks (HexRom, ConsoleROMs, ROMSFUN, Retrostic, PS2 CHD)
-        if (HexRom.supported(rom.system)) {
+        if (HexRom.supported(rom.system) && bronAan(RomSources.HEXROM)) {
             try {
                 List<Game> hits = HexRom.fetch(m.net, q, rom.system, 1);
                 anyReachable = true;
@@ -771,9 +832,10 @@ final class Library {
                     return new LookupResult(hit, false);
                 }
             } catch (Exception ignored) {
+                failed = true;
             }
         }
-        if (ConsoleRoms.supported(rom.system)) {
+        if (ConsoleRoms.supported(rom.system) && bronAan(RomSources.CONSOLEROMS)) {
             try {
                 List<Game> hits = ConsoleRoms.fetch(m.net, q, rom.system, 1);
                 anyReachable = true;
@@ -785,9 +847,10 @@ final class Library {
                     return new LookupResult(hit, false);
                 }
             } catch (Exception ignored) {
+                failed = true;
             }
         }
-        if (RomsFun.supported(rom.system)) {
+        if (RomsFun.supported(rom.system) && bronAan(RomSources.ROMSFUN)) {
             try {
                 List<Game> hits = RomSources.fetch(m.net, RomSources.ROMSFUN, q, rom.system, 1);
                 anyReachable = true;
@@ -799,9 +862,10 @@ final class Library {
                     return new LookupResult(hit, false);
                 }
             } catch (Exception ignored) {
+                failed = true;
             }
         }
-        if (Ps2Chd.supported(rom.system)) {
+        if (Ps2Chd.supported(rom.system) && bronAan(RomSources.PS2CHD)) {
             try {
                 List<Game> hits = Ps2Chd.fetch(m.net, q, rom.system, 1);
                 anyReachable = true;
@@ -813,9 +877,10 @@ final class Library {
                     return new LookupResult(hit, false);
                 }
             } catch (Exception ignored) {
+                failed = true;
             }
         }
-        if (Retrostic.supported(rom.system)) {
+        if (Retrostic.supported(rom.system) && bronAan(RomSources.RETROSTIC)) {
             try {
                 List<Game> hits = Retrostic.fetch(m.net, q, rom.system, 1);
                 anyReachable = true;
@@ -827,10 +892,11 @@ final class Library {
                     return new LookupResult(hit, false);
                 }
             } catch (Exception ignored) {
+                failed = true;
             }
         }
-        // Only cache a 24h miss when at least one remote source was actually reachable!
-        return new LookupResult(null, anyReachable);
+        // Only cache a 24h miss when a source answered and no question failed
+        return new LookupResult(null, anyReachable && !failed, failed);
     }
 
     /** Lazily loads full free details (genre, score, dev, pub, emulator tip & gameplay screenshots) for the highlighted game. */
@@ -892,7 +958,9 @@ final class Library {
             loadMetaCache(app);
             if (showToast)
                 clearMissEntries(app);
-            List<OwnedRoms.Entry> fresh = OwnedRoms.scanAll(app, Transfer.prefs(app));
+            SharedPreferences sp = Transfer.prefs(app);
+            List<OwnedRoms.Entry> fresh = OwnedRoms.scanAll(app, sp);
+            Addons.ScanResult freshAddons = Addons.scanAll(app, sp);
             Map<String, OwnedRoms.Entry> idx = new HashMap<>(fresh.size() * 2);
             for (OwnedRoms.Entry e : fresh) {
                 // here, in the background; the list on the screen then finds them ready
@@ -903,10 +971,11 @@ final class Library {
             }
             m.ui.post(() -> {
                 m.owned = idx.isEmpty() ? Collections.emptyMap() : Collections.unmodifiableMap(idx);
+                m.ownedAddons = freshAddons;
                 if (Main.live != m || !visible() || gen != scanGen)
                     return;
                 scanning = false;
-                populateFromScan(fresh);
+                populateFromScan(fresh, freshAddons);
                 rebuildRows();
                 enrichMissingAsync();
                 if (showToast)
@@ -935,6 +1004,30 @@ final class Library {
     private Telling telling(String system) {
         Telling t = perSysteem.get(system);
         return t == null ? GEEN : t;
+    }
+
+    private List<Addons.LocalFile> filteredUnmatchedAddons() {
+        if ("Alles".equals(systemFilter))
+            return unmatchedAddons;
+        List<Addons.LocalFile> out = new ArrayList<>();
+        for (Addons.LocalFile af : unmatchedAddons)
+            if (systemFilter.equals(af.system))
+                out.add(af);
+        return out;
+    }
+
+    static List<OwnedRoms.DuplicateGroup> voorConsole(List<OwnedRoms.DuplicateGroup> groups, String filter) {
+        if ("Alles".equals(filter))
+            return groups;
+        List<OwnedRoms.DuplicateGroup> out = new ArrayList<>();
+        for (OwnedRoms.DuplicateGroup dg : groups)
+            if (filter.equals(dg.system))
+                out.add(dg);
+        return out;
+    }
+
+    private List<OwnedRoms.DuplicateGroup> filteredDuplicateGroups() {
+        return voorConsole(duplicateGroups, systemFilter);
     }
 
     private void rebuildRows() {
@@ -993,6 +1086,28 @@ final class Library {
             rows.add(new Row(null, false, "make_m3u",
                     "Multi-disc .m3u maken   ·   " + n + (n == 1 ? " spel" : " spellen"),
                     "Bundelt losse Disc 1/2/3-bestanden automatisch voor Cocoon & ES-DE"));
+        }
+        List<OwnedRoms.DuplicateGroup> shownDups = filteredDuplicateGroups();
+        if (!shownDups.isEmpty()) {
+            int dn = shownDups.size();
+            long reclaimBytes = 0L;
+            for (OwnedRoms.DuplicateGroup dg : shownDups)
+                reclaimBytes += dg.reclaimableBytes;
+            String saveTag = reclaimBytes > 0L ? Main.maat(reclaimBytes) + " te besparen · " : "";
+            rows.add(new Row(null, false, "clean_dups",
+                    "Dubbele ROM's opruimen   ·   " + dn + (dn == 1 ? " spel" : " spellen"),
+                    saveTag + "veilig per spel kiezen welke kopie weg mag"));
+        }
+        List<Addons.LocalFile> shownOrphans = filteredUnmatchedAddons();
+        if (!shownOrphans.isEmpty()) {
+            int an = shownOrphans.size();
+            long ab = 0L;
+            for (Addons.LocalFile af : shownOrphans)
+                ab += af.size;
+            String saveTag = ab > 0L ? Main.maat(ab) + " vrij te maken · " : "";
+            rows.add(new Row(null, false, "clean_orphan_addons",
+                    "Losse updates & DLC opruimen   ·   " + an,
+                    saveTag + "na installatie in je emulator veilig te verwijderen"));
         }
 
         boolean expandedStillExists = false;
@@ -1090,6 +1205,12 @@ final class Library {
         return g != null && (g.available() || g.blue != null && !g.blue.identity.isEmpty());
     }
     private void addItemActions(Item it) {
+        if (!it.addons.isEmpty()) {
+            String freed = it.addonsBytes > 0L ? Main.maat(it.addonsBytes) + " vrij te maken · " : "";
+            rows.add(new Row(it, true, "clean_game_addons",
+                    "Updates & DLC verwijderen   ·   " + it.addons.size(),
+                    freed + "kies welke updates/DLC weg mogen (basisspel blijft staan)"));
+        }
         if (it.rom.canDelete()) {
             rows.add(new Row(it, true, "delete_rom", "Spel verwijderen uit map",
                     "Verwijdert " + it.rom.name + " definitief (verdwijnt ook uit Cocoon)"));
@@ -1116,7 +1237,7 @@ final class Library {
                     })
                     .thenComparing(e -> namen.get(e.system), String.CASE_INSENSITIVE_ORDER)
                     .thenComparing(OwnedRoms.Entry::displayTitle, String.CASE_INSENSITIVE_ORDER));
-            populateFromScan(seed);
+            populateFromScan(seed, m.ownedAddons);
         }
         rebuildRows();
         adapter = new BaseAdapter() {
@@ -1219,6 +1340,20 @@ final class Library {
                 m.playSfx(SoundEngine.SELECT);
                 createMissingPlaylists();
                 break;
+            case "clean_dups":
+                m.playSfx(SoundEngine.OPEN);
+                openDuplicateCleaner();
+                break;
+            case "clean_game_addons":
+                if (row.item != null) {
+                    m.playSfx(SoundEngine.OPEN);
+                    openAddonsCleaner(row.item.title, row.item.addons);
+                }
+                break;
+            case "clean_orphan_addons":
+                m.playSfx(SoundEngine.OPEN);
+                openAddonsCleaner("Losse updates & DLC", filteredUnmatchedAddons());
+                break;
             case "delete_rom":
                 if (row.item != null)
                     confirmDelete(row.item);
@@ -1297,7 +1432,170 @@ final class Library {
         });
     }
 
+    private void openDuplicateCleaner() {
+        List<OwnedRoms.DuplicateGroup> groups = new ArrayList<>(filteredDuplicateGroups());
+        if (groups.isEmpty()) {
+            m.toast("Geen dubbele ROM's gevonden.");
+            return;
+        }
+        List<String> opts = new ArrayList<>();
+        for (OwnedRoms.DuplicateGroup grp : groups) {
+            String save = grp.reclaimableBytes > 0L ? " · " + Main.maat(grp.reclaimableBytes) + " vrij te maken" : "";
+            opts.add(grp.title + "   ·   " + grp.entries.size() + " kopieën\n"
+                    + Systems.label(grp.system) + save + " · bewaar " + grp.keep.name);
+        }
+        m.page("Dubbele ROM's opruimen", opts, Collections.emptySet(),
+                i -> openDuplicateGroup(groups.get(i)), this::openDuplicateCleaner);
+    }
+
+    private void openDuplicateGroup(OwnedRoms.DuplicateGroup grp) {
+        List<String> opts = new ArrayList<>();
+        List<OwnedRoms.Entry> copies = grp.entries;
+        for (OwnedRoms.Entry e : copies) {
+            boolean recommended = (e == grp.keep);
+            String sz = e.size > 0L ? Main.maat(e.size) : "";
+            String head = (recommended ? "★ Aanbevolen   ·   " : "Verwijderen   ·   ") + e.name;
+            String detail = (recommended ? "Beste kopie om te bewaren" : "Tik om deze dubbele kopie te verwijderen")
+                    + (sz.isEmpty() ? "" : " · " + sz)
+                    + (e.folder.isEmpty() ? "" : " · " + e.folder);
+            opts.add(head + "\n" + detail);
+        }
+        // the copy to keep cannot be picked: the choice starts at the first one that may go
+        m.page(grp.title, opts, Collections.singleton(copies.indexOf(grp.keep)), i -> {
+            OwnedRoms.Entry picked = copies.get(i);
+            if (!picked.canDelete()) {
+                m.toast("Dit bestand kan niet worden verwijderd.");
+                return;
+            }
+            Item temp = new Item(picked, grp.title, null, "");
+            confirmDelete(temp, grp.keep.name);
+        }, () -> openDuplicateGroup(grp));
+    }
+
+    /** Per-game (or orphan) Updates & DLC cleanup sheet: pick individual files or wipe all while keeping base game intact. */
+    private void openAddonsCleaner(String title, List<Addons.LocalFile> files) {
+        List<Addons.LocalFile> list = new ArrayList<>();
+        if (files != null)
+            for (Addons.LocalFile f : files)
+                if (f != null && f.canDelete())
+                    list.add(f);
+        if (list.isEmpty()) {
+            m.toast("Geen losse updates of DLC gevonden om op te ruimen.");
+            return;
+        }
+        List<String> opts = new ArrayList<>();
+        List<Runnable> acts = new ArrayList<>();
+        if (list.size() >= 2) {
+            long tot = 0L;
+            for (Addons.LocalFile f : list)
+                tot += f.size;
+            String sz = tot > 0L ? "   ·   " + Main.maat(tot) : "";
+            opts.add("Alle updates & DLC verwijderen" + sz + "\nVerwijdert alle " + list.size()
+                    + " losse bestanden · basisspel blijft behouden");
+            acts.add(() -> confirmDeleteAddons(title, list));
+        }
+        for (Addons.LocalFile f : list) {
+            String kindTag = Addons.kindLabel(f.kind);
+            String sz = f.size > 0L ? "   ·   " + Main.maat(f.size) : "";
+            String head = kindTag + " · " + f.label + sz;
+            String sub = f.name + (f.folder.isEmpty() ? "" : " · " + f.folder);
+            opts.add(head + "\n" + sub);
+            acts.add(() -> confirmDeleteAddons(f.label, Collections.singletonList(f)));
+        }
+        m.page("Updates & DLC · " + title, opts, Collections.emptySet(),
+                i -> acts.get(i).run(), () -> openAddonsCleaner(title, list));
+    }
+
+    private void confirmDeleteAddons(String label, List<Addons.LocalFile> targets) {
+        long tot = 0L;
+        for (Addons.LocalFile f : targets)
+            tot += f.size;
+        StringBuilder body = new StringBuilder();
+        if (targets.size() == 1) {
+            Addons.LocalFile f = targets.get(0);
+            body.append(Addons.kindLabel(f.kind)).append(" · ").append(f.label)
+                    .append(f.size > 0L ? " (" + Main.maat(f.size) + ")" : "")
+                    .append("\nBestand: ").append(f.name)
+                    .append(f.folder.isEmpty() ? "" : "\nMap: " + f.folder);
+        } else {
+            body.append(targets.size()).append(" losse update-/DLC-bestanden")
+                    .append(tot > 0L ? " (" + Main.maat(tot) + " totaal)" : "")
+                    .append("\n");
+            for (int i = 0; i < Math.min(4, targets.size()); i++)
+                body.append("\n• ").append(targets.get(i).name);
+            if (targets.size() > 4)
+                body.append("\n… en ").append(targets.size() - 4).append(" meer");
+        }
+        body.append("\n\nAlleen de geselecteerde losse update-/DLC-bestanden worden verwijderd. "
+                + "Je basisspel en geïnstalleerde emulator-data blijven intact.");
+        m.playSfx(SoundEngine.OPEN);
+        m.confirm(targets.size() == 1 ? "Update/DLC verwijderen?" : "Updates & DLC verwijderen?",
+                body.toString(), "Verwijderen", () -> executeDeleteAddons(label, targets));
+    }
+
+    private void executeDeleteAddons(String label, List<Addons.LocalFile> targets) {
+        Context app = m.getApplicationContext();
+        m.doWork("Updates & DLC verwijderen…", label, () -> {
+            int okCount = 0;
+            long freed = 0L;
+            Set<String> removedIds = new HashSet<>();
+            Exception err = null;
+            for (Addons.LocalFile f : targets) {
+                try {
+                    Addons.deleteLocalFile(app, f);
+                    okCount++;
+                    freed += f.size;
+                    if (!f.docId.isEmpty())
+                        removedIds.add(f.docId);
+                } catch (Exception e) {
+                    err = e;
+                }
+            }
+            if (okCount == 0 && err != null)
+                throw err;
+            return new Object[] {okCount, freed, removedIds};
+        }, res -> {
+            m.playSfx(SoundEngine.BACK);
+            int cnt = (Integer) res[0];
+            long freed = (Long) res[1];
+            @SuppressWarnings("unchecked")
+            Set<String> removedIds = (Set<String>) res[2];
+            if (!removedIds.isEmpty() && m.ownedAddons != null)
+                m.ownedAddons = m.ownedAddons.withoutDocIds(removedIds);
+            String freedStr = freed > 0L ? " (" + Main.maat(freed) + " vrijgemaakt)" : "";
+            m.toast(addonMelding(label, cnt, targets.size()) + freedStr);
+            m.refreshLocal();
+            Library.open(m, systemFilter);
+        });
+    }
+
+    /** What is said after removing updates and DLC; a part that stayed behind is never called done. */
+    static String addonMelding(String label, int gelukt, int totaal) {
+        if (gelukt < totaal)
+            return gelukt + " van " + totaal + " updates/DLC verwijderd";
+        return totaal == 1 ? label + " verwijderd ✓" : gelukt + " updates/DLC verwijderd ✓";
+    }
+
+    // blijft: the name of the copy that stays when a duplicate is removed, empty for a game that goes
+    static String verwijderVraag(String blijft) {
+        return blijft.isEmpty() ? "Spel verwijderen?" : "Dubbele kopie verwijderen?";
+    }
+
+    static String verwijderSlot(String blijft) {
+        return blijft.isEmpty() ? "Dit verwijdert het spel definitief uit je ROM-map. "
+                + "Daardoor verdwijnt het ook automatisch uit Cocoon en andere launchers."
+                : "Deze kopie blijft staan: " + blijft;
+    }
+
+    static String verwijderMelding(String title, String blijft) {
+        return blijft.isEmpty() ? title + " verwijderd ✓" : "Dubbele kopie verwijderd ✓";
+    }
+
     void confirmDelete(Item item) {
+        confirmDelete(item, "");
+    }
+
+    private void confirmDelete(Item item, String blijft) {
         String sizeStr = item.rom.size > 0 ? Main.maat(item.rom.size) : "";
         String extraWarn = "";
         if (item.rom.isFolder) {
@@ -1312,15 +1610,14 @@ final class Library {
                 + "\nBestand: " + item.rom.name
                 + (item.rom.folder.isEmpty() ? "" : "\nMap: " + item.rom.folder)
                 + extraWarn
-                + "\n\nDit verwijdert het spel definitief uit je ROM-map. "
-                + "Daardoor verdwijnt het ook automatisch uit Cocoon en andere launchers.";
+                + "\n\n" + verwijderSlot(blijft);
         m.playSfx(SoundEngine.OPEN);
-        m.confirm("Spel verwijderen?", body, "Verwijderen", () -> executeDelete(item));
+        m.confirm(verwijderVraag(blijft), body, "Verwijderen", () -> executeDelete(item, blijft));
     }
 
-    private void executeDelete(Item item) {
+    private void executeDelete(Item item, String blijft) {
         Context app = m.getApplicationContext();
-        m.doWork("Spel verwijderen…", item.title, () -> {
+        m.doWork(blijft.isEmpty() ? "Spel verwijderen…" : "Kopie verwijderen…", item.title, () -> {
             OwnedRoms.deleteEntry(app, item.rom);
             return Boolean.TRUE;
         }, ok -> {
@@ -1328,37 +1625,43 @@ final class Library {
             String freed = item.rom.size > 0
                     ? " (" + Main.maat(item.rom.size) + " vrijgemaakt)"
                     : "";
-            m.toast(item.title + " verwijderd ✓" + freed);
-            // Immediately drop deleted entry from in-memory owned/local maps so Library doesn't flash it back!
+            m.toast(verwijderMelding(item.title, blijft) + freed);
+            // Update in-memory owned/local maps preserving any surviving duplicate copy of the same game!
             String delKey = OwnedRoms.key(item.rom.system, item.rom.name);
+            OwnedRoms.Entry survivor = null;
+            if (!delKey.isEmpty()) {
+                for (Item other : allItems) {
+                    if (other != null && other.rom != null
+                            && !other.rom.docId.equals(item.rom.docId)
+                            && delKey.equals(OwnedRoms.key(other.rom.system, other.rom.name))) {
+                        survivor = other.rom;
+                        break;
+                    }
+                }
+            }
             if (!delKey.isEmpty() && m.owned.containsKey(delKey)) {
                 Map<String, OwnedRoms.Entry> nextOwned = new HashMap<>(m.owned);
-                nextOwned.remove(delKey);
+                if (survivor != null)
+                    nextOwned.put(delKey, survivor);
+                else
+                    nextOwned.remove(delKey);
                 m.owned = nextOwned.isEmpty() ? Collections.emptyMap() : Collections.unmodifiableMap(nextOwned);
             }
             if (!m.local.isEmpty()) {
                 Set<String> nextLocal = new HashSet<>(m.local);
-                boolean changed = !delKey.isEmpty() && nextLocal.remove(delKey);
-                if (item.resolved != null)
-                    changed |= nextLocal.remove(item.resolved.key());
-                changed |= nextLocal.remove(new Game(item.title, item.rom.system, "").key());
-                if (!delKey.isEmpty()) {
-                    for (Iterator<String> it2 = nextLocal.iterator(); it2.hasNext(); ) {
-                        String lk = it2.next();
-                        if (!m.prefs.contains("local:" + lk)) {
-                            it2.remove();
-                            changed = true;
-                            continue;
-                        }
-                        int sep = lk.indexOf(' ');
-                        if (sep > 0 && item.rom.system.equals(lk.substring(0, sep))) {
-                            String rest = lk.substring(sep + 1).replace(" [catalogus]", "").trim();
-                            if (delKey.equals(OwnedRoms.key(item.rom.system, rest))) {
-                                it2.remove();
-                                changed = true;
-                            }
-                        }
+                boolean changed = false;
+                for (Iterator<String> it2 = nextLocal.iterator(); it2.hasNext(); ) {
+                    String lk = it2.next();
+                    if (!m.prefs.contains("local:" + lk)) {
+                        it2.remove();
+                        changed = true;
                     }
+                }
+                if (survivor == null) {
+                    if (!delKey.isEmpty())
+                        changed |= nextLocal.remove(delKey);
+                    if (item.resolved != null && !m.prefs.contains("local:" + item.resolved.key()))
+                        changed |= nextLocal.remove(item.resolved.key());
                 }
                 if (changed)
                     m.local = nextLocal;
@@ -1425,8 +1728,10 @@ final class Library {
         Row row = rows.get(i);
         BiebRij v;
         if (row.child) {
-            v = BiebRij.actie(oud, ctx, duo, hot, toetsen(), true, prent(row), row.label, samen(duo) ? bondig(row) : kort(row.subtitle),
-                    "delete_rom".equals(row.actionId) ? BiebRij.WEG : BiebRij.GEWOON);
+            int soort = "delete_rom".equals(row.actionId) || "clean_game_addons".equals(row.actionId)
+                    ? BiebRij.WEG : BiebRij.GEWOON;
+            v = BiebRij.actie(oud, ctx, duo, hot, toetsen(), true, prent(row), row.label,
+                    samen(duo) ? bondig(row) : kort(row.subtitle), soort);
         } else if (row.item != null)
             v = spelrij(ctx, i, hot, duo, oud);
         else
@@ -1457,11 +1762,17 @@ final class Library {
     /** The explanation of a button without the file name and folder that the page already shows. */
     private static String bondig(Row r) {
         return "delete_rom".equals(r.actionId) ? "Voorgoed, ook uit Cocoon en andere launchers"
-                : "open_store".equals(r.actionId) ? "Details, schermen en andere uitgaven" : "Andere map kiezen, ZIP bewaren of uitpakken";
+                : "clean_game_addons".equals(r.actionId) ? "Kies per bestand · basisspel blijft behouden"
+                : "open_store".equals(r.actionId) ? "Details, schermen en andere uitgaven"
+                : "Andere map kiezen, ZIP bewaren of uitpakken";
     }
     private static String prent(Row r) {
         switch (r.actionId) {
-            case "delete_rom": return "trash";
+            case "delete_rom":
+            case "clean_dups":
+            case "clean_game_addons":
+            case "clean_orphan_addons":
+                return "trash";
             case "open_store": return "tas";
             case "rescan": return "refresh";
             case "make_m3u": return "boeken";
@@ -1491,6 +1802,7 @@ final class Library {
         // everything the drawing below looks at; the box is known by its picture, or else by its console and title
         Object[] merk = {"spel", duo, toetsen, it.id, row.toString(), it.title, it.rom.name, it.rom.folder, it.rom.system, open, samen,
                 groepen, availableSystems.size() > 1 && "Alles".equals(systemFilter), eerste, telling, groot, cijfer,
+                it.updateCount, it.dlcCount,
                 System.identityHashCode(g == null ? null : Media.get(g)),
                 g == null ? null : g.system, g == null ? null : g.title, g == null ? null : g.picture};
         BiebRij zelfde = BiebRij.weer(oud, ctx, merk);
@@ -1514,13 +1826,23 @@ final class Library {
                     Doos.DRAAI, Doos.KANTEL, 1, false);
             if (aan && samen) {
                 rand -= BiebRij.knop(c, open ? "Sluiten" : "Opties", rand, cy, toetsen) + 10;
-                BiebRij.kopregel(c, it.title, x, cy, rand - x, tekst);
+                if (it.updateCount > 0 || it.dlcCount > 0) {
+                    BiebRij.titel(c, it.title, x, cy - 10, rand - x, tekst);
+                    drawAddonPills(c, x, cy + 10, rand - x, it.updateCount, it.dlcCount);
+                } else {
+                    BiebRij.kopregel(c, it.title, x, cy, rand - x, tekst);
+                }
                 return 0;
             }
             BiebRij.hoek(c, rand - 5, cy, open, bij);
             rand -= 24;
             if (open && samen) {
-                BiebRij.kopregel(c, it.title, x, cy, rand - x, tekst);
+                if (it.updateCount > 0 || it.dlcCount > 0) {
+                    BiebRij.titel(c, it.title, x, cy - 10, rand - x, tekst);
+                    drawAddonPills(c, x, cy + 10, rand - x, it.updateCount, it.dlcCount);
+                } else {
+                    BiebRij.kopregel(c, it.title, x, cy, rand - x, tekst);
+                }
                 return 0;
             }
             float breed = Math.max(groot.isEmpty() ? 0 : BiebRij.breed(groot, 16, bold), cijfer.isEmpty() ? 0 : 36);
@@ -1537,10 +1859,35 @@ final class Library {
                 BiebRij.console(c, it.rom.system, x + 9, cy + 10, 15, Scene.night != aan);
                 bx += 24;
             }
-            text(c, samen ? it.rom.name : it.rom.name + " · " + it.rom.folder, bx, cy + 10, 15, x + ruim - bx, bij, body, false);
+            if (it.updateCount > 0 || it.dlcCount > 0)
+                bx += drawAddonPills(c, bx, cy + 10, x + ruim - bx, it.updateCount, it.dlcCount);
+            if (x + ruim - bx > 24)
+                text(c, samen ? it.rom.name : it.rom.name + " · " + it.rom.folder, bx, cy + 10, 15, x + ruim - bx, bij, body, false);
             return 0;
         };
         return v.merk(merk);
+    }
+
+    /** Crisp Ruitjespapier paper pills showing attached Update & DLC counts on a Library game row. */
+    private static float drawAddonPills(Canvas c, float x, float cy, float maxW, int upd, int dlc) {
+        float used = 0f;
+        if (upd > 0) {
+            String t = upd > 1 ? "UPD · " + upd : "UPD";
+            float pw = Papier.etiketBreed(null, t, 18);
+            if (used + pw <= maxW) {
+                Papier.etiket(c, t, x + used, cy, 18, Papier.GOUD, Papier.op(Papier.GOUD));
+                used += pw + 5f;
+            }
+        }
+        if (dlc > 0) {
+            String t = dlc > 1 ? "DLC · " + dlc : "DLC";
+            float pw = Papier.etiketBreed(null, t, 18);
+            if (used + pw <= maxW) {
+                Papier.etiket(c, t, x + used, cy, 18, Papier.GOED, Papier.op(Papier.GOED));
+                used += pw + 5f;
+            }
+        }
+        return used > 0f ? used + 3f : 0f;
     }
 
     /** One line about an empty or busy library; the page above tells the rest. */
@@ -1788,6 +2135,16 @@ final class Library {
         blad.fotos = Fotos.spelfotos(g);
         blad.onder.add(new BiebBlad.Slip("box", it.rom.name, BiebBlad.KAART));
         blad.onder.add(new BiebBlad.Slip("folder", it.rom.folder.isEmpty() ? Systems.path(m.prefs, it.rom.system) : it.rom.folder, BiebBlad.KAART));
+        if (!it.addons.isEmpty()) {
+            List<String> ap = new ArrayList<>();
+            if (it.updateCount > 0)
+                ap.add(it.updateCount == 1 ? "1 update" : it.updateCount + " updates");
+            if (it.dlcCount > 0)
+                ap.add(it.dlcCount == 1 ? "1 DLC" : it.dlcCount + " DLC's");
+            if (it.addonsBytes > 0L)
+                ap.add(maat(it.addonsBytes));
+            blad.feit("download", String.join(" · ", ap), BiebBlad.GOUD);
+        }
         blad.voet = enriching && (g == null || g.picture == null || g.picture.isEmpty()) ? new BiebBlad.Slip("search", "Poster ophalen…", BiebBlad.GOUD)
                 : new BiebBlad.Slip("check", "In je ROM-map", BiebBlad.GOED);
     }

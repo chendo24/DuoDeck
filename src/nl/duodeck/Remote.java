@@ -22,6 +22,8 @@ final class Remote extends FrameLayout {
     final float density;
     int position;
     int buttonFocus = -1;
+    int backingTarget = -1;
+    long backingSyncAt;
     AdapterView.OnItemSelectedListener selection;
     ListView choices;
     Motion.ListGlide choicesGlide;
@@ -250,8 +252,49 @@ final class Remote extends FrameLayout {
         } else if (list != null && list.getCount() > 0) {
             position = Math.max(0, Math.min(list.getCount() - 1,
                     Math.max(m != null ? m.option : 0, list.getSelectedItemPosition())));
+            // 0 = none, 1 = pending initial restore, 2 = restored (prevent second callback from clobbering)
+            final int[] restoreScroll = {
+                m != null && m.nav.page != null && m.nav.page.hasScroll
+                        && m.nav.page.scrollPos == position && m.nav.page.scrollTop >= 0 ? 1 : 0
+            };
+            final int restoreScrollTop = restoreScroll[0] == 1 ? m.nav.page.scrollTop : 0;
             header.setText(counter(position, list.getCount()));
             choices = new ListView(context) {
+                private boolean gevraagd;
+                @Override
+                public void setSelection(int pos) {
+                    if (choicesGlide != null && !choicesGlide.hopping)
+                        choicesGlide.cancel();
+                    gevraagd = true;
+                    super.setSelection(pos);
+                }
+                @Override
+                public void setSelectionFromTop(int pos, int y) {
+                    if (choicesGlide != null && !choicesGlide.hopping)
+                        choicesGlide.cancel();
+                    gevraagd = true;
+                    super.setSelectionFromTop(pos, y);
+                }
+                @Override
+                protected void onLayout(boolean changed, int l, int t, int r, int b) {
+                    // With a controller (!isInTouchMode()), Android's ListView re-anchors around its stale
+                    // mSelectedPosition on every requestLayout(), jumping far up the list. Anchor on the first
+                    // visible ENABLED row so AOSP's lookForSelectablePosition() never shifts disabled top rows away.
+                    if (!gevraagd && !isInTouchMode() && getChildCount() > 0) {
+                        ListAdapter ad = getAdapter();
+                        int first = getFirstVisiblePosition();
+                        int count = getCount();
+                        int padTop = getPaddingTop();
+                        for (int k = 0; k < getChildCount() && first + k < count; k++) {
+                            if (ad == null || ad.isEnabled(first + k)) {
+                                super.setSelectionFromTop(first + k, getChildAt(k).getTop() - padTop);
+                                break;
+                            }
+                        }
+                    }
+                    gevraagd = false;
+                    super.onLayout(changed, l, t, r, b);
+                }
                 @Override
                 protected void dispatchDraw(Canvas c) {
                     super.dispatchDraw(c);
@@ -259,6 +302,8 @@ final class Remote extends FrameLayout {
                         Schrift.meer(c, getWidth(), getHeight(), canScrollVertically(-1), canScrollVertically(1));
                 }
             };
+            choices.setFocusable(false);
+            choices.setFocusableInTouchMode(false);
             choices.setDivider(null);
             choices.setDividerHeight(listGapPx(list.getCount()));
             choices.setPadding(0, dp(1), 0, dp(1));
@@ -272,10 +317,24 @@ final class Remote extends FrameLayout {
             choices.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
                 int nh = b - t;
                 if (nh > 0 && nh != lastListHeight && valid() && adapter != null) {
+                    final boolean firstMeasure = lastListHeight == 0;
                     lastListHeight = nh;
-                    choices.setDividerHeight(listGapPx(adapter.getCount()));
-                    adapter.notifyDataSetChanged();
-                    scrollChoiceIntoView(position, true);
+                    // Post outside performLayout() so setSelectionFromTop's requestLayout() is never dropped by ViewRootImpl!
+                    choices.post(() -> {
+                        if (!valid() || adapter == null)
+                            return;
+                        choices.setDividerHeight(listGapPx(adapter.getCount()));
+                        adapter.notifyDataSetChanged();
+                        if ((restoreScroll[0] == 1 || (firstMeasure && restoreScroll[0] == 2))
+                                && position < choices.getCount()) {
+                            restoreScroll[0] = 2;
+                            choices.setSelectionFromTop(position, restoreScrollTop);
+                            choices.post(this::updateVisibleHighlights);
+                        } else {
+                            restoreScroll[0] = 0;
+                            scrollChoiceIntoView(position, true);
+                        }
+                    });
                 }
             });
 
@@ -445,7 +504,12 @@ final class Remote extends FrameLayout {
             choices.setAdapter(adapter);
             choices.post(() -> {
                 if (valid()) {
-                    scrollChoiceIntoView(position, true);
+                    if (restoreScroll[0] == 1 && choices.getHeight() > 1 && position < choices.getCount()) {
+                        restoreScroll[0] = 2;
+                        choices.setSelectionFromTop(position, restoreScrollTop);
+                    } else if (restoreScroll[0] == 0) {
+                        scrollChoiceIntoView(position, true);
+                    }
                     updateVisibleHighlights();
                 }
             });
@@ -482,7 +546,7 @@ final class Remote extends FrameLayout {
                                 if (Main.live.nav.page != null)
                                     Main.live.nav.page.row = target;
                             }
-                            Sheets.selectRow(list, target);
+                            syncBacking(list, target);
                             header.setText(counter(target, list.getCount()));
                             updateVisibleHighlights();
                             redrawTop();
@@ -504,6 +568,15 @@ final class Remote extends FrameLayout {
                 public void onNothingSelected(AdapterView<?> v) {
                 }
                 public void onItemSelected(AdapterView<?> v, View child, int i, long id) {
+                    if (backingTarget >= 0) {
+                        if (i == backingTarget) {
+                            backingTarget = -1;
+                            return;
+                        }
+                        if (android.os.SystemClock.uptimeMillis() - backingSyncAt < 400L)
+                            return;
+                        backingTarget = -1;
+                    }
                     if (i >= 0 && i < list.getCount() && i != position)
                         setPosition(i, header);
                 }
@@ -676,38 +749,55 @@ final class Remote extends FrameLayout {
 
     private int storeBentoCount() {
         Main m = Main.live;
-        return m != null && m.store != null && m.store.alternatives >= 0 ? 3 : 2;
+        if (m == null || m.store == null)
+            return 2;
+        int n = 2;
+        if (m.store.alternatives >= 0) n++;
+        if (m.store.addonsIndex >= 0) n++;
+        return n;
     }
 
     private int listRowToStoreSlot(int listRow) {
         Main m = Main.live;
         if (m == null || m.store == null || listRow <= 0)
             return 0;
-        if (m.store.infoIndex == listRow)
-            return storeBentoCount() - 1;
-        if (m.store.alternatives >= 0) {
-            if (m.store.alternatives == listRow)
-                return 1;
-            return 3;
+        Store st = m.store;
+        int slot = 1;
+        if (st.alternatives >= 0) {
+            if (st.alternatives == listRow)
+                return slot;
+            slot++;
         }
-        return 2;
+        if (st.addonsIndex >= 0) {
+            if (st.addonsIndex == listRow)
+                return slot;
+            slot++;
+        }
+        if (st.infoIndex == listRow)
+            return slot;
+        return slot + 1;
     }
 
     private int storeSlotToListRow(int slot) {
         Main m = Main.live;
         if (m == null || m.store == null || slot <= 0)
             return 0;
-        int total = Math.max(1, m.store.labels.size());
-        if (slot == storeBentoCount() - 1)
-            return Math.max(0, m.store.infoIndex);
-        if (m.store.alternatives >= 0) {
-            if (slot == 1)
-                return m.store.alternatives;
-            if (slot == 3)
-                return total - 1;
-            return 0;
+        Store st = m.store;
+        int total = Math.max(1, st.labels.size());
+        int cur = 1;
+        if (st.alternatives >= 0) {
+            if (slot == cur)
+                return st.alternatives;
+            cur++;
         }
-        if (slot == 2)
+        if (st.addonsIndex >= 0) {
+            if (slot == cur)
+                return st.addonsIndex;
+            cur++;
+        }
+        if (slot == cur)
+            return Math.max(0, st.infoIndex);
+        if (slot == cur + 1)
             return total - 1;
         return 0;
     }
@@ -739,7 +829,6 @@ final class Remote extends FrameLayout {
             return;
         Store st = m.store;
         Spelblad.duw(slot);
-        boolean multi = st.alternatives >= 0;
         if (slot == 0) {
             long tok = m.sound != null ? m.sound.lastPlayToken() : 0L;
             ListView list = dialog.getListView();
@@ -749,21 +838,28 @@ final class Remote extends FrameLayout {
                 st.primary();
             if (m.sound != null && m.sound.lastPlayToken() == tok)
                 m.playSfx(SoundEngine.SELECT);
-        } else if (multi) {
-            m.playSfx(SoundEngine.OPEN);
-            if (slot == 1)
-                st.versions();
-            else if (slot == 2)
-                st.infoDetails();
-            else if (slot == 3)
-                st.info();
-        } else {
-            m.playSfx(SoundEngine.OPEN);
-            if (slot == 1)
-                st.infoDetails();
-            else if (slot == 2)
-                st.info();
+            return;
         }
+        m.playSfx(SoundEngine.OPEN);
+        int cur = 1;
+        if (st.alternatives >= 0) {
+            if (slot == cur) {
+                st.versions();
+                return;
+            }
+            cur++;
+        }
+        if (st.addonsIndex >= 0) {
+            if (slot == cur) {
+                st.openAddons();
+                return;
+            }
+            cur++;
+        }
+        if (slot == cur)
+            st.infoDetails();
+        else if (slot == cur + 1)
+            st.info();
     }
 
     void rebuildStoreDeck() {
@@ -1053,6 +1149,9 @@ final class Remote extends FrameLayout {
                 if (storeSlot == 0) {
                     m.playSfx(SoundEngine.MOVE);
                     syncStoreSelection(1);
+                } else if (maxBento == 4 && (storeSlot == 1 || storeSlot == 2)) {
+                    m.playSfx(SoundEngine.MOVE);
+                    syncStoreSelection(storeSlot + 2);
                 } else {
                     focusButton(0);
                 }
@@ -1061,7 +1160,13 @@ final class Remote extends FrameLayout {
             if (k == KeyEvent.KEYCODE_DPAD_UP) {
                 if (buttonFocus >= 0) {
                     m.playSfx(SoundEngine.MOVE);
-                    syncStoreSelection(storeSlot == 0 ? 1 : Math.min(maxBento, storeSlot));
+                    if (maxBento == 4)
+                        syncStoreSelection(storeSlot == 3 || storeSlot == 4 ? storeSlot : 3);
+                    else
+                        syncStoreSelection(storeSlot == 0 ? 1 : Math.min(maxBento, storeSlot));
+                } else if (maxBento == 4 && (storeSlot == 3 || storeSlot == 4)) {
+                    m.playSfx(SoundEngine.MOVE);
+                    syncStoreSelection(storeSlot - 2);
                 } else if (storeSlot > 0) {
                     m.playSfx(SoundEngine.MOVE);
                     syncStoreSelection(0);
@@ -1072,6 +1177,10 @@ final class Remote extends FrameLayout {
                 int delta = k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1;
                 if (buttonFocus >= 0 && footerCount() > 0) {
                     focusButton(Math.floorMod(buttonFocus + delta, footerCount()));
+                } else if (maxBento == 4 && storeSlot >= 1 && storeSlot <= 4) {
+                    int next = (storeSlot % 2 == 1) ? storeSlot + 1 : storeSlot - 1;
+                    m.playSfx(SoundEngine.MOVE);
+                    syncStoreSelection(next);
                 } else if (storeSlot >= 1 && storeSlot <= maxBento) {
                     int next = 1 + Math.floorMod((storeSlot - 1) + delta, maxBento);
                     m.playSfx(SoundEngine.MOVE);
@@ -1233,8 +1342,13 @@ final class Remote extends FrameLayout {
         h.stempel = stempel(h, hot);
         h.title.setTextColor(Papier.rijTekst(hot));
         h.sub.setTextColor(Papier.rijTekst2(hot));
-        // a switch leads nowhere: beside it only the key that turns it
-        h.chev.setVisibility(h.pill.getVisibility() == VISIBLE && !(hot && Main.live.controls.pad) ? GONE : VISIBLE);
+        // A switch leads nowhere: beside it only the key that turns it.
+        // Keep INVISIBLE (never GONE) in pad mode so focus changes never trigger requestLayout() or shift text.
+        boolean isSwitch = h.pill.getVisibility() == VISIBLE;
+        boolean pad = Main.live != null && Main.live.controls.pad;
+        int wantChev = isSwitch ? (pad ? (hot ? VISIBLE : INVISIBLE) : GONE) : VISIBLE;
+        if (h.chev.getVisibility() != wantChev)
+            h.chev.setVisibility(wantChev);
         if (h.chev instanceof Schrift.Pijl)
             ((Schrift.Pijl) h.chev).stand(hot);
     }
@@ -1258,6 +1372,16 @@ final class Remote extends FrameLayout {
         invalidate();
     }
 
+    private void syncBacking(ListView backing, int i) {
+        if (backing == null || i < 0 || i >= backing.getCount())
+            return;
+        if (backing.getSelectedItemPosition() != i) {
+            backingTarget = i;
+            backingSyncAt = android.os.SystemClock.uptimeMillis();
+        }
+        Sheets.selectRow(backing, i);
+    }
+
     void moveTo(int i) {
         if (!valid() || choices == null || adapter == null)
             return;
@@ -1272,9 +1396,7 @@ final class Remote extends FrameLayout {
             if (m.nav.page != null)
                 m.nav.page.row = i;
         }
-        ListView backing = dialog.getListView();
-        if (backing != null && i < backing.getCount())
-            Sheets.selectRow(backing, i);
+        syncBacking(dialog.getListView(), i);
         header.setText(counter(i, count));
         scrollChoiceIntoView(i, false);
         focus();
@@ -1298,7 +1420,15 @@ final class Remote extends FrameLayout {
             if (choicesGlide != null)
                 choicesGlide.cancel();
             int first = choices.getFirstVisiblePosition();
-            int top = choices.getChildCount() > 0 ? choices.getChildAt(0).getTop() : 0;
+            int anchorPos = first;
+            int anchorTop = choices.getChildCount() > 0 ? choices.getChildAt(0).getTop() - choices.getPaddingTop() : 0;
+            for (int k = 0; k < choices.getChildCount() && first + k < adapter.getCount(); k++) {
+                if (adapter.isEnabled(first + k)) {
+                    anchorPos = first + k;
+                    anchorTop = choices.getChildAt(k).getTop() - choices.getPaddingTop();
+                    break;
+                }
+            }
             int count = adapter.getCount();
             if (position >= count && count > 0)
                 position = count - 1;
@@ -1329,14 +1459,12 @@ final class Remote extends FrameLayout {
                         if (m.nav.page != null)
                             m.nav.page.row = position;
                     }
-                    ListView backing = dialog.getListView();
-                    if (backing != null && position >= 0 && position < backing.getCount())
-                        Sheets.selectRow(backing, position);
+                    syncBacking(dialog.getListView(), position);
                 }
                 if (position < first || position > choices.getLastVisiblePosition())
                     scrollChoiceIntoView(position, true);
                 else
-                    choices.setSelectionFromTop(Math.min(first, count - 1), top);
+                    choices.setSelectionFromTop(Math.min(anchorPos, count - 1), anchorTop);
             }
             header.setText(counter(position, count));
             focus();
@@ -1358,7 +1486,12 @@ final class Remote extends FrameLayout {
             });
             return;
         }
-        int lookahead = Math.min(dp(44), Math.max(dp(10), choices.getHeight() / 5));
+        int padTop = choices.getPaddingTop();
+        int padBot = choices.getPaddingBottom();
+        int innerH = Math.max(1, choices.getHeight() - padTop - padBot);
+        int rowH = Math.max(dp(44), choices.getChildAt(0).getHeight());
+        // Always reveal ~1 full neighbor row ahead when scrolling up or down
+        int lookahead = Math.min(Math.round(rowH * 1.15f), Math.max(dp(14), (innerH - rowH) / 3));
         if (!instant && choicesGlide != null && Motion.enabled()) {
             choicesGlide.reveal(clamped, lookahead);
             return;
@@ -1368,19 +1501,18 @@ final class Remote extends FrameLayout {
         int first = choices.getFirstVisiblePosition();
         int last = choices.getLastVisiblePosition();
         int margin = dp(6);
-        int rowH = Math.max(dp(44), choices.getChildAt(0).getHeight());
         if (clamped >= first && clamped <= last) {
             View child = choices.getChildAt(clamped - first);
             if (child != null) {
-                if (child.getTop() < margin)
-                    choices.scrollListBy(child.getTop() - margin);
-                else if (child.getBottom() > choices.getHeight() - margin)
-                    choices.scrollListBy(child.getBottom() - (choices.getHeight() - margin));
+                if (child.getTop() < padTop + margin)
+                    choices.scrollListBy(child.getTop() - (padTop + margin));
+                else if (child.getBottom() > choices.getHeight() - padBot - margin)
+                    choices.scrollListBy(child.getBottom() - (choices.getHeight() - padBot - margin));
             }
             return;
         }
         int y = clamped > last
-                ? Math.max(margin, choices.getHeight() - rowH - margin - dp(4))
+                ? Math.max(margin, innerH - rowH - margin - dp(4))
                 : margin;
         choices.setSelectionFromTop(clamped, y);
         choices.post(this::updateVisibleHighlights);

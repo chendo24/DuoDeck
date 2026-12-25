@@ -197,7 +197,7 @@ final class Zijblad extends View {
             t = actie.startsWith("BlueRoms") ? BlueRoms.PLATFORMS.size() + " consoles, met hoezen en schermafbeeldingen."
                     : actie.startsWith("ROMSFUN") ? "Breed aanbod voor nieuwere én retroconsoles, rechtstreeks als ZIP."
                     : actie.startsWith("HexRom") ? "3DS, Wii, GameCube, PS2, PSP, GBA, N64 en meer."
-                    : actie.startsWith("Edge Emulation") ? "No-Intro-catalogus voor Nintendo, Sega en handhelds, rechtstreeks als 7Z."
+                    : actie.startsWith("Edge Emulation") ? "No-Intro-catalogus voor Nintendo, Sega en handhelds, rechtstreeks als ZIP."
                     : actie.startsWith("ConsoleROMs") ? "37 retroconsoles, rechtstreeks als ZIP."
                     : actie.startsWith("Retrostic") ? Retrostic.PLATFORMS.size() + " retroconsoles, rechtstreeks als ZIP."
                     : actie.startsWith("PS2 CHD") ? "PlayStation 2 in klein CHD-formaat, meteen speelbaar."
@@ -220,6 +220,12 @@ final class Zijblad extends View {
             t = "USA draait op 60 Hz. Europa heeft vaker Nederlands of andere Europese talen.";
         else if (kop.equals("Knoppenindeling"))
             t = "Zo kloppen de letters op het scherm met de knoppen op je controller.";
+        else if (kop.equals("Updates & DLC"))
+            t = "Download updates en DLC voor dit spel naar de ingestelde map.";
+        else if (kop.startsWith("Updates & DLC · "))
+            t = "Verwijder losse updates of DLC nadat je emulator ze heeft geïnstalleerd. Je basisspel blijft staan.";
+        else if (kop.startsWith("Update- & DLC-map") || kop.startsWith("Updates & DLC-map"))
+            t = "Kies waar DuoShop updates en DLC opslaat. Een aparte map naast je ROM's blijft onzichtbaar voor Cocoon en ES-DE.";
         else if (kop.equals("Updates"))
             t = n == 0 ? "Controleert versie, SHA-256 en handtekening voor je installeert."
                     : n == 1 ? "Opent de nieuwste uitgave in je browser."
@@ -288,17 +294,28 @@ final class Zijblad extends View {
     static String symbool(String actie) {
         return actie.startsWith("Volledige spelgegevens") || actie.equals("Spelinfo") || actie.startsWith("Formaten en mapinfo") ? "info"
                 : actie.startsWith("Meer TorBox") ? "refresh"
+                : actie.startsWith("Updates & DLC-map") || actie.startsWith("Update- & DLC-map") ? "folder"
+                : actie.startsWith("Updates & DLC verwijderen") || actie.startsWith("Alle updates & DLC verwijderen") ? "trash"
+                : actie.startsWith("Updates & DLC") ? "download"
                 : actie.equals("Bronnen") ? "link" : actie.startsWith("Bronnen verversen") || actie.startsWith("Updates") ? "refresh"
                 : actie.startsWith("Versies") ? "list" : Sheets.symbol(actie);
     }
     /** The picture that belongs to a page as a whole. */
     static String prent(String kop) {
+        if (kop.startsWith("Update- & DLC-map") || kop.startsWith("Updates & DLC-map"))
+            return "folder";
+        if (kop.startsWith("Updates & DLC · "))
+            return "trash";
         switch (kop) {
             case "Instellingen":
                 return "gear";
             case "Downloads":
             case "Downloadmethode":
+            case "Updates & DLC":
                 return "download";
+            case "Update- & DLC-map":
+            case "Updates & DLC-map":
+                return "folder";
             case "Bibliotheek":
                 return "library";
             case "Systemen":

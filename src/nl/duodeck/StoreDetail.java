@@ -84,7 +84,7 @@ final class StoreDetail extends LinearLayout {
             gallery.clear();
         else if (meta != null && !meta.screenshots.isEmpty())
             gallery.addAll(meta.screenshots);
-        else if (meta != null && meta.covers.size() > 1)
+        else if (meta != null && (meta.covers.size() > 1 || meta.covers.size() == 1 && !meta.covers.get(0).equals(Media.coverUrl(g))))
             gallery.addAll(meta.covers);
         if (!gallery.isEmpty()) {
             addHeading(galleryTitle, String.valueOf(gallery.size()));

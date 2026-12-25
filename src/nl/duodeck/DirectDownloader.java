@@ -20,9 +20,21 @@ import javax.net.ssl.HttpsURLConnection;
  */
 final class DirectDownloader {
     static final int TURBO_STREAMS = 4;
-    static final long TURBO_MIN_BYTES = 6L * 1024L * 1024L;
+    static final long TURBO_MIN_BYTES = 2L * 1024L * 1024L;
     static final long MAX_DIRECT_BYTES = 8L * 1024L * 1024L * 1024L;
     static final int MAX_RETRIES = 4;
+    static final long SLOW_MIN_BYTES = 20L * 1024L * 1024L;
+    static final long SLOW_GRACE_MS = 10_000L;
+    static final long SLOW_MIN_BPS = 250_000L;
+
+    /** Thrown when a mirror crawls below SLOW_MIN_BPS while a faster backup mirror is available. */
+    static final class SlowMirrorException extends IOException {
+        final long measuredBps;
+        SlowMirrorException(long bps) {
+            super("Spiegel te traag (" + Transfer.Task.formatSpeed(bps) + "), wisselt naar snellere bron…");
+            this.measuredBps = bps;
+        }
+    }
 
     static boolean isAllowedDirectHost(String host) {
         if (host == null)
@@ -257,6 +269,22 @@ final class DirectDownloader {
     static Reply open(Context app, Net net, String rawUrl, boolean allowCloudCdn,
             Files.Progress progress, AtomicBoolean cancelFlag, Preflight preflight,
             boolean needsDoubleSpace, File resumeFile, AtomicBoolean preservePartial) throws Exception {
+        return open(app, net, rawUrl, allowCloudCdn, progress, cancelFlag, preflight,
+                needsDoubleSpace, resumeFile, preservePartial, null);
+    }
+
+    static Reply open(Context app, Net net, String rawUrl, boolean allowCloudCdn,
+            Files.Progress progress, AtomicBoolean cancelFlag, Preflight preflight,
+            boolean needsDoubleSpace, File resumeFile, AtomicBoolean preservePartial,
+            Probe preProbed) throws Exception {
+        return open(app, net, rawUrl, allowCloudCdn, progress, cancelFlag, preflight,
+                needsDoubleSpace, resumeFile, preservePartial, preProbed, false);
+    }
+
+    static Reply open(Context app, Net net, String rawUrl, boolean allowCloudCdn,
+            Files.Progress progress, AtomicBoolean cancelFlag, Preflight preflight,
+            boolean needsDoubleSpace, File resumeFile, AtomicBoolean preservePartial,
+            Probe preProbed, boolean allowSlowAbort) throws Exception {
         URI initial = validateUrl(rawUrl, allowCloudCdn);
         if (net != null && net.transport != Net.HTTPS) {
             URI u = initial;
@@ -275,11 +303,11 @@ final class DirectDownloader {
             throw new Problem("Te veel omleidingen.");
         }
 
-        Probe p = probe(rawUrl, allowCloudCdn, cancelFlag);
+        Probe p = preProbed != null ? preProbed : probe(rawUrl, allowCloudCdn, cancelFlag);
         if (preflight != null && p.totalBytes > 0)
             preflight.check(p.totalBytes);
         long freeCache = app.getCacheDir().getUsableSpace();
-        long existingBytes = resumeFile != null ? savedPartialBytes(resumeFile) : 0L;
+        long existingBytes = resumeFile != null ? savedPartialBytes(resumeFile, p.totalBytes, p.identity) : 0L;
         long neededBytes = Math.max(0L, p.totalBytes - existingBytes);
         long minFreeCache = (needsDoubleSpace ? neededBytes + p.totalBytes : neededBytes) + 128L * 1024L * 1024L;
         boolean canStageResumable = p.rangeSupported && p.totalBytes > 0 && freeCache > minFreeCache
@@ -298,8 +326,19 @@ final class DirectDownloader {
             }
             int streamCount = p.totalBytes >= TURBO_MIN_BYTES ? TURBO_STREAMS : 1;
             try {
-                downloadParallel(p.finalUri, p.totalBytes, dest, streamCount, progress, cancelFlag,
-                        resumeFile != null, p.identity);
+                try {
+                    downloadParallel(p.finalUri, p.totalBytes, dest, streamCount, progress, cancelFlag,
+                            resumeFile != null, p.identity, allowSlowAbort);
+                } catch (IOException first) {
+                    // same part layout (the saved cursors depend on it), but one connection at a time
+                    if (resumeFile == null || !isNetworkError(first) || (cancelFlag != null && cancelFlag.get())
+                            || savedPartialBytes(dest) <= 0L)
+                        throw first;
+                    if (progress != null)
+                        progress.check();
+                    downloadParallel(p.finalUri, p.totalBytes, dest, streamCount, 1, progress, cancelFlag,
+                            true, p.identity, false);
+                }
                 final boolean ownedByCaller = resumeFile != null;
                 FileInputStream fis = new FileInputStream(dest) {
                     @Override
@@ -318,6 +357,7 @@ final class DirectDownloader {
                 };
                 Reply rep = new Reply(200, null, p.contentType, p.totalBytes, fis);
                 rep.localFile = dest;
+                rep.resumedBytes = existingBytes;
                 return rep;
             } catch (Exception e) {
                 // Run progress.check() BEFORE deciding whether to delete partial bytes so Wi-Fi loss sets preservePartial first!
@@ -329,7 +369,10 @@ final class DirectDownloader {
                         checkErr = ce;
                     }
                 }
-                boolean keepPartial = resumeFile != null && preservePartial != null && preservePartial.get();
+                // what is already there stays for a next try; the caller decides when it is unusable
+                boolean saved = resumeFile != null && savedPartialBytes(dest) > 0L;
+                boolean keepPartial = resumeFile != null
+                        && (saved || (preservePartial != null && preservePartial.get()) || e instanceof SlowMirrorException);
                 if (!keepPartial) {
                     dest.delete();
                     deleteMeta(dest);
@@ -338,18 +381,54 @@ final class DirectDownloader {
                     throw checkErr;
                 if (cancelFlag != null && cancelFlag.get())
                     throw e;
-                // Graceful fallback to single-stream resumable HTTPS (never fallback on permanent Problem errors!)
-                if (!(e instanceof Problem)
+                if (e instanceof SlowMirrorException)
+                    throw e;
+                // Graceful fallback to single-stream resumable HTTPS (never fallback on permanent Problem or SlowMirror errors!)
+                // never start again from zero while there is something to resume
+                if (!saved && !(e instanceof Problem)
                         && (!(e instanceof InterruptedIOException) || e instanceof SocketTimeoutException)) {
                     if (progress != null)
                         progress.phase("Downloaden");
                     return openResumableStream(p.finalUri, p.totalBytes, p.rangeSupported, p.contentType,
-                            cancelFlag, progress);
+                            cancelFlag, progress, allowSlowAbort);
                 }
                 throw e;
             }
         }
-        return openResumableStream(p.finalUri, p.totalBytes, p.rangeSupported, p.contentType, cancelFlag, progress);
+        return openResumableStream(p.finalUri, p.totalBytes, p.rangeSupported, p.contentType,
+                cancelFlag, progress, allowSlowAbort);
+    }
+
+    /** A failure of the connection, not of the file, the user or the speed guard. */
+    static boolean isNetworkError(Throwable t) {
+        return t instanceof IOException && !(t instanceof Problem) && !(t instanceof SlowMirrorException)
+                && (!(t instanceof InterruptedIOException) || t instanceof SocketTimeoutException);
+    }
+
+    /** The source that is about to write into a partial file, kept as an extra line in its .meta. */
+    private static final Map<String, String> SOURCES = new ConcurrentHashMap<>();
+    private static final String SOURCE_LINE = "bron=";
+
+    static void noteSource(File dest, String source) {
+        if (dest == null)
+            return;
+        if (source == null || source.isEmpty())
+            SOURCES.remove(dest.getPath());
+        else
+            SOURCES.put(dest.getPath(), source.replaceAll("[\\r\\n]+", " ").trim());
+    }
+
+    /** The source the saved bytes came from; empty when there is nothing to resume or it is unknown. */
+    static String savedSource(File dest) {
+        if (savedPartialBytes(dest) <= 0L)
+            return "";
+        try {
+            for (String line : readMetaLines(metaFile(dest)))
+                if (line.startsWith(SOURCE_LINE))
+                    return line.substring(SOURCE_LINE.length());
+        } catch (Exception ignored) {
+        }
+        return "";
     }
 
     static File metaFile(File dest) {
@@ -372,6 +451,11 @@ final class DirectDownloader {
 
     /** Returns how many verified bytes are already saved in a paused partial file (0 if none). */
     static long savedPartialBytes(File dest) {
+        return savedPartialBytes(dest, -1L, null);
+    }
+
+    /** Returns verified bytes saved in `dest`, optionally enforcing exact `expectedTotal` and `expectedSourceId`. */
+    static long savedPartialBytes(File dest, long expectedTotal, String expectedSourceId) {
         if (dest == null || !dest.exists())
             return 0L;
         File meta = metaFile(dest);
@@ -385,6 +469,13 @@ final class DirectDownloader {
             int streams = Integer.parseInt(lines.get(2));
             if (total <= 0 || streams < 1 || streams > 8 || dest.length() != total || lines.size() < 4 + streams)
                 return 0L;
+            if (expectedTotal > 0L && total != expectedTotal)
+                return 0L;
+            if (expectedSourceId != null) {
+                String savedId = lines.get(3);
+                if (expectedSourceId.isEmpty() || !expectedSourceId.equals(savedId))
+                    return 0L;
+            }
             long sum = 0L;
             for (int i = 0; i < streams; i++) {
                 String[] parts = lines.get(4 + i).split(":");
@@ -434,6 +525,9 @@ final class DirectDownloader {
                     fw.write(Long.toString(ends[i]));
                     fw.write('\n');
                 }
+                String source = SOURCES.get(dest.getPath());
+                if (source != null)
+                    fw.write(SOURCE_LINE + source + "\n");
             }
             if (!tmp.renameTo(meta)) {
                 meta.delete();
@@ -487,6 +581,23 @@ final class DirectDownloader {
     static void downloadParallel(URI uri, long totalBytes, File dest, int requestedStreams,
             Files.Progress progress, AtomicBoolean cancelFlag, boolean trackResumeMeta,
             String sourceId) throws Exception {
+        downloadParallel(uri, totalBytes, dest, requestedStreams, progress, cancelFlag,
+                trackResumeMeta, sourceId, false);
+    }
+
+    static void downloadParallel(URI uri, long totalBytes, File dest, int requestedStreams,
+            Files.Progress progress, AtomicBoolean cancelFlag, boolean trackResumeMeta,
+            String sourceId, boolean allowSlowAbort) throws Exception {
+        downloadParallel(uri, totalBytes, dest, requestedStreams, TURBO_STREAMS, progress, cancelFlag,
+                trackResumeMeta, sourceId, allowSlowAbort);
+    }
+
+    /** requestedStreams = how the file is split up; threads = how many parts are fetched at the same time. */
+    private static void downloadParallel(URI uri, long totalBytes, File dest, int requestedStreams, int threads,
+            Files.Progress progress, AtomicBoolean cancelFlag, boolean trackResumeMeta,
+            String sourceId, boolean allowSlowAbort) throws Exception {
+        if (cancelFlag != null && cancelFlag.get())
+            throw new InterruptedIOException();
         int streams = Math.max(1, Math.min(TURBO_STREAMS, requestedStreams));
         long chunkSize = (totalBytes + streams - 1) / streams;
         int actualStreams = 0;
@@ -522,7 +633,10 @@ final class DirectDownloader {
         AtomicLong lastMetaFlush = new AtomicLong(initialDone);
         AtomicReference<Throwable> error = new AtomicReference<>();
         Set<HttpsURLConnection> activeConns = Collections.newSetFromMap(new ConcurrentHashMap<>());
-        ExecutorService exec = Executors.newFixedThreadPool(actualStreams);
+        final int workers = Math.max(1, Math.min(actualStreams, threads));
+        // with parts still waiting, shutdownNow() would drop them and their get() would never return
+        final boolean allAtOnce = workers == actualStreams;
+        ExecutorService exec = Executors.newFixedThreadPool(workers);
         List<Future<?>> futures = new ArrayList<>();
         if (progress != null) {
             progress.phase("Downloaden");
@@ -537,22 +651,46 @@ final class DirectDownloader {
         }
         Thread cancelWatch = null;
         AtomicBoolean parallelDone = new AtomicBoolean(false);
-        if (cancelFlag != null) {
+        final long sessionStartMs = android.os.SystemClock.elapsedRealtime();
+        final long startDone = initialDone;
+        // only a download that started at 0 and has little so far may be given up as slow: what it has is lost
+        final long slowLimit = slowLimit(totalBytes);
+        final boolean watchSlow = allowSlowAbort && totalBytes >= SLOW_MIN_BYTES && startDone == 0L;
+        if (cancelFlag != null || watchSlow) {
             cancelWatch = new Thread(() -> {
                 while (!parallelDone.get()) {
-                    if (cancelFlag.get() || error.get() != null) {
+                    if ((cancelFlag != null && cancelFlag.get()) || error.get() != null) {
                         for (HttpsURLConnection ac : activeConns) {
                             try { ac.disconnect(); } catch (Exception ignored) {}
                         }
+                        if (allAtOnce)
+                            exec.shutdownNow();
                         break;
+                    }
+                    if (watchSlow) {
+                        long elapsed = android.os.SystemClock.elapsedRealtime() - sessionStartMs;
+                        long curDone = done.get();
+                        if (elapsed >= SLOW_GRACE_MS && curDone < slowLimit) {
+                            long sessionBytes = Math.max(0L, curDone - startDone);
+                            long bps = sessionBytes * 1000L / elapsed;
+                            if (bps < SLOW_MIN_BPS) {
+                                error.compareAndSet(null, new SlowMirrorException(bps));
+                                for (HttpsURLConnection ac : activeConns) {
+                                    try { ac.disconnect(); } catch (Exception ignored) {}
+                                }
+                                exec.shutdownNow();
+                                break;
+                            }
+                        }
                     }
                     try { Thread.sleep(150); } catch (InterruptedException ie) { break; }
                 }
             }, "TurboCancelWatch");
-            cancelWatch.start();
         }
         try {
             for (int s = 0; s < actualStreams; s++) {
+                if ((cancelFlag != null && cancelFlag.get()) || error.get() != null)
+                    break;
                 final int idx = s;
                 final long end = ends[s];
                 if (cursors[idx].get() > end)
@@ -560,7 +698,7 @@ final class DirectDownloader {
                 futures.add(exec.submit(() -> {
                     long cursor = cursors[idx].get();
                     int attempts = 0;
-                    byte[] buf = new byte[32768];
+                    byte[] buf = new byte[65536];
                     while (cursor <= end) {
                         if ((cancelFlag != null && cancelFlag.get()) || error.get() != null
                                 || Thread.currentThread().isInterrupted())
@@ -613,6 +751,7 @@ final class DirectDownloader {
                                     out.write(buf, 0, n);
                                     cursor += n;
                                     cursors[idx].set(cursor);
+                                    attempts = 0; // only failures without progress in between count
                                     long nowDone = done.addAndGet(n);
                                     if (trackResumeMeta) {
                                         long prevFlush = lastMetaFlush.get();
@@ -630,7 +769,7 @@ final class DirectDownloader {
                                 throw new IOException("Chunk vroegtijdig afgebroken op " + cursor + "/" + end);
                         } catch (Throwable t) {
                             attempts++;
-                            boolean permanent = t instanceof Problem
+                            boolean permanent = t instanceof Problem || t instanceof SlowMirrorException
                                     || (t instanceof InterruptedIOException && !(t instanceof SocketTimeoutException));
                             if (permanent || attempts > MAX_RETRIES || (cancelFlag != null && cancelFlag.get())
                                     || error.get() != null) {
@@ -653,6 +792,8 @@ final class DirectDownloader {
                     }
                 }));
             }
+            if (cancelWatch != null)
+                cancelWatch.start();
             for (Future<?> f : futures)
                 f.get();
         } finally {
@@ -682,6 +823,10 @@ final class DirectDownloader {
         require(done.get() == totalBytes, "Download onvolledig (" + done.get() + "/" + totalBytes + ").");
     }
 
+    static long slowLimit(long totalBytes) {
+        return Math.min(totalBytes * 40L / 100L, 64L * 1024L * 1024L);
+    }
+
     /** Single-stream HTTPS Reply with automatic HTTP 206 Range resume on transient Wi-Fi drops. */
     static Reply openResumableStream(URI uri, long totalBytes, boolean rangeSupported,
             String contentType, AtomicBoolean cancelFlag) throws Exception {
@@ -690,7 +835,13 @@ final class DirectDownloader {
 
     static Reply openResumableStream(URI uri, long totalBytes, boolean rangeSupported,
             String contentType, AtomicBoolean cancelFlag, Files.Progress progress) throws Exception {
-        ResumingStream stream = new ResumingStream(uri, totalBytes, rangeSupported, cancelFlag, progress);
+        return openResumableStream(uri, totalBytes, rangeSupported, contentType, cancelFlag, progress, false);
+    }
+
+    static Reply openResumableStream(URI uri, long totalBytes, boolean rangeSupported,
+            String contentType, AtomicBoolean cancelFlag, Files.Progress progress,
+            boolean allowSlowAbort) throws Exception {
+        ResumingStream stream = new ResumingStream(uri, totalBytes, rangeSupported, cancelFlag, progress, allowSlowAbort);
         stream.openAt(0);
         return new Reply(200, null, contentType, stream.knownTotal, stream);
     }
@@ -700,6 +851,8 @@ final class DirectDownloader {
         final boolean canResume;
         final AtomicBoolean cancelFlag;
         final Files.Progress progress;
+        final boolean allowSlowAbort;
+        long startMs;
         final Object connLock = new Object();
         long knownTotal;
         long pos;
@@ -708,12 +861,13 @@ final class DirectDownloader {
         volatile boolean closed;
 
         ResumingStream(URI uri, long totalBytes, boolean canResume, AtomicBoolean cancelFlag,
-                Files.Progress progress) {
+                Files.Progress progress, boolean allowSlowAbort) {
             this.uri = uri;
             this.knownTotal = totalBytes;
             this.canResume = canResume;
             this.cancelFlag = cancelFlag;
             this.progress = progress;
+            this.allowSlowAbort = allowSlowAbort;
         }
 
         void openAt(long offset) throws Exception {
@@ -823,7 +977,19 @@ final class DirectDownloader {
                     }
                     int n = curIn.read(b, off, len);
                     if (n > 0) {
+                        if (startMs == 0L)
+                            startMs = android.os.SystemClock.elapsedRealtime();
                         pos += n;
+                        if (allowSlowAbort && knownTotal >= SLOW_MIN_BYTES && pos < slowLimit(knownTotal)) {
+                            long elapsed = android.os.SystemClock.elapsedRealtime() - startMs;
+                            if (elapsed >= SLOW_GRACE_MS) {
+                                long bps = pos * 1000L / elapsed;
+                                if (bps < SLOW_MIN_BPS) {
+                                    closeConn();
+                                    throw new SlowMirrorException(bps);
+                                }
+                            }
+                        }
                         return n;
                     }
                     if (n == -1) {
@@ -835,7 +1001,7 @@ final class DirectDownloader {
                     IOException wrapped = io instanceof IOException ? (IOException) io : new IOException(io);
                     lastErr = wrapped;
                     if (closed || (cancelFlag != null && cancelFlag.get())
-                            || io instanceof Problem
+                            || io instanceof Problem || io instanceof SlowMirrorException
                             || !canResume || pos <= 0 || attempt >= MAX_RETRIES)
                         throw wrapped;
                     closeConn();

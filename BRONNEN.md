@@ -1,4 +1,4 @@
-# Bronnen, metadata en downloadroute (DuoShop 0.9.0.1)
+# Bronnen, metadata en downloadroute (DuoShop 0.9.0.2)
 
 ## Acht ingebouwde ROM-bronnen (los aan/uit te zetten)
 
@@ -34,11 +34,11 @@ Via **Systemen** (of als aanvulling in het raster) haalt DuoShop op aanvraag ope
 
 Onder **Instellingen › Downloadmethode** kies je je standaard downloadroute, schakel je **Alleen via Wi-Fi** aan/uit of zet je **Methode kiezen bij downloaden** aan om per spel te kiezen:
 
-1. **Automatisch (Aanbevolen)**:
-   - Directe ROM-bronnen (ROMSFUN, Edge Emulation, Internet Archive, HexRom, ConsoleROMs, Retrostic, PS2 CHD) gebruiken direct **Direct Turbo HTTPS** (4 parallelle HTTP 206 Range-stromen + pauzeren/hervatten met `.meta` v2 chunk-cursors, geen account nodig!).
-   - Voor BlueRoms-magnets gebruikt DuoShop eerst **TorBox** als het spel gecachet is — en schakelt bij een ongecachete magnet (of als TorBox niet gekoppeld is) automatisch over op een snelle directe spiegel van je actieve bronnen (op volgorde van je **Regio-voorkeur**)!
-2. **Direct (Turbo HTTPS — zonder account)**: 4-stromen parallelle Range-download met hervatten op exact dezelfde byte-offset (`.meta` v2 gebonden aan `host + pad` en `ETag`/`Last-Modified`), uitsluitend op strikt toegestane HTTPS-443 hosts met publieke-IP SSRF-controle (`DirectDownloader`).
-3. **TorBox** (`api.torbox.app` + `*.tb-cdn.{cx,io,pw,sh,st,to,earth}` + `webdav.torbox.app`): magnets, webdl, persoonlijke bibliotheek, live seeders/peers en beschikbare downloadslots.
+1. **Automatisch (Aanbevolen — Direct eerst, TorBox als laatste keuze)**:
+   - Alle directe ROM-bronnen (PS2 CHD, ConsoleROMs, HexRom, Edge Emulation, Retrostic, ROMSFUN, Internet Archive) gaan direct via **Direct Turbo HTTPS** (4 parallelle HTTP 206 Range-stromen vanaf 2 MiB + pauzeren/hervatten met `.meta` v2 chunk-cursors, geen account nodig!). Bij een serverfout schakelt DuoShop automatisch over naar de snelste werkende backup-spiegel.
+   - Ook voor BlueRoms-titels zoekt DuoShop **eerst** parallel de snelste live HTTP 206 Range-capabele directe spiegel (op basis van gemeten responstijd + jouw **Regio-voorkeur**). Pas als **geen enkele** directe spiegel beschikbaar is, valt DuoShop terug op **TorBox als laatste keuze**.
+2. **Direct (Turbo HTTPS — zonder account)**: uitsluitend directe 4-stromen parallelle Range-downloads met hervatten op exact dezelfde byte-offset (`.meta` v2 gebonden aan `host + pad` en `ETag`/`Last-Modified`), op strikt toegestane HTTPS-443 hosts met publieke-IP SSRF-controle (`DirectDownloader`).
+3. **TorBox (laatste keuze)** (`api.torbox.app` + `*.tb-cdn.{cx,io,pw,sh,st,to,earth}` + `webdav.torbox.app`): magnets, webdl, persoonlijke bibliotheek, live seeders/peers en beschikbare downloadslots.
 
 ### Achtergrond-downloads, pauzeren/hervatten, wachtrij-prioriteit & zero-copy `.zip`/`.7z`
 
@@ -57,4 +57,4 @@ Onder **Instellingen › Downloadmethode** kies je je standaard downloadroute, s
 
 ## App-updates
 
-`chendo24/DuoDeck` is publiek, dus **Instellingen › Updates › Controleren op updates** werkt direct zonder GitHub-token en ondersteunt volledige 4-delige versienummers (`0.9.0.1` → nieuwer). DuoShop streamt de APK direct naar schijf (zonder geheugenpiek), zoekt primair naar `DuoShop.apk` (met terugval op `DuoDeck.apk` voor oudere releases) en controleert repository-ID (`1507707308`), eigenaar (`29347681`), stabiele release-tag, exact één `release-assets.githubusercontent.com`-redirect, SHA-256 en de persoonlijke APK-ondertekening (`a68ae2e5…`).
+`chendo24/DuoDeck` is publiek, dus **Instellingen › Updates › Controleren op updates** werkt direct zonder GitHub-token en ondersteunt volledige 4-delige versienummers (`0.9.0.2` → nieuwer). DuoShop streamt de APK direct naar schijf (zonder geheugenpiek), zoekt primair naar `DuoShop.apk` (met terugval op `DuoDeck.apk` voor oudere releases) en controleert repository-ID (`1507707308`), eigenaar (`29347681`), stabiele release-tag, exact één `release-assets.githubusercontent.com`-redirect, SHA-256 en de persoonlijke APK-ondertekening (`a68ae2e5…`).

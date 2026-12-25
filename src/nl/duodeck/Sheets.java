@@ -37,6 +37,12 @@ final class Sheets {
         if (k.startsWith("achtergrondmuziek") || k.startsWith("eigen achtergrond") || k.startsWith("eigen muziek")
                 || k.startsWith("standaardmuziek") || k.startsWith("standaard muziek")) return "e_noot";
         if (k.equals("bronnen")) return "boeken";
+        if (k.startsWith("updates & dlc-map") || k.startsWith("update- & dlc-map")
+                || k.startsWith("aparte map naast") || k.startsWith("binnen ")) return "folder";
+        if (k.startsWith("updates & dlc verwijderen") || k.startsWith("alle updates & dlc verwijderen")
+                || k.startsWith("losse updates & dlc")) return "trash";
+        if (k.startsWith("updates & dlc") || k.startsWith("alles in wachtrij")) return "download";
+        if (k.startsWith("update ") || k.startsWith("update ·") || k.startsWith("dlc")) return "box";
         if (k.startsWith("updates") || k.startsWith("bronnen verversen")) return "refresh";
         if (k.equals("bediening")) return "vraag";
         if (k.startsWith("bronmeldingen") || k.startsWith("melding")) return "info";
