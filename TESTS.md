@@ -1,17 +1,35 @@
-# DuoShop 0.9.0.5 · bouw en verificatie
+# DuoShop 0.9.0.6 · bouw en verificatie
 
-De APK heet `dist/DuoShop.apk` met pakketnaam `nl.duodeck`, app-naam **DuoShop**, `versionName 0.9.0.5`, `versionCode 42`, en gebruikt dezelfde persoonlijke ondertekeningssleutel als alle versies tot en met 0.9.0.4. `build.ps1` bouwt en ondertekent hem en schrijft `dist/DuoShop.apk.sha256`; omvang en SHA-256 staan bij de [release](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.0.5). Compileren met `javac -Xlint:all,-serial,-deprecation,-options -Werror` geeft **0 waarschuwingen**.
+De APK heet `dist/DuoShop.apk` met pakketnaam `nl.duodeck`, app-naam **DuoShop**, `versionName 0.9.0.6`, `versionCode 43`, en gebruikt dezelfde persoonlijke ondertekeningssleutel als alle versies tot en met 0.9.0.5. `build.ps1` bouwt en ondertekent hem en schrijft `dist/DuoShop.apk.sha256`; omvang en SHA-256 staan bij de [release](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.0.6). Compileren met `javac -Xlint:all,-serial,-deprecation,-options -Werror` geeft **0 waarschuwingen**.
 
-[Manifest](tests/manifest.txt) · [Ondertekening](tests/ondertekening.txt) · [Installatievergelijking](tests/update.txt) · [Bronnen-checks](tests/RomSourcesChecks.java) · [BlueRoms-checks](tests/BlueRomsChecks.java) · [PlatformChecks](tests/PlatformChecks.java) · [Hoofdtest](tests/Checks.java) · [Schermmodus](tests/ScreenChecks.java) · [Telefoon](tests/PhoneChecks.java) · [Weg en levels](tests/WegChecks.java) · [Downloadmotor](tests/MotorChecks.java) · [Bibliotheek](tests/BiebChecks.java) · [Voorraad](tests/VoorraadChecks.java) · [Dubbele ROM's](tests/DubbelChecks.java) · [Bladeren](tests/PaginaChecks.java) · [Uitgave en regio](tests/UitgaveChecks.java) · [Winkel en bronnen](tests/StoreChecks.java) · [Opslag](tests/Advanced.java) · [WebDAV](tests/DavChecks.java)
+[Manifest](tests/manifest.txt) · [Ondertekening](tests/ondertekening.txt) · [Installatievergelijking](tests/update.txt) · [Bronnen-checks](tests/RomSourcesChecks.java) · [BlueRoms-checks](tests/BlueRomsChecks.java) · [PlatformChecks](tests/PlatformChecks.java) · [Hoofdtest](tests/Checks.java) · [Schermmodus](tests/ScreenChecks.java) · [Telefoon](tests/PhoneChecks.java) · [Weg en levels](tests/WegChecks.java) · [Downloadmotor](tests/MotorChecks.java) · [Bibliotheek](tests/BiebChecks.java) · [Voorraad](tests/VoorraadChecks.java) · [Lijst en bijladen](tests/LijstChecks.java) · [Dubbele ROM's](tests/DubbelChecks.java) · [Bladeren](tests/PaginaChecks.java) · [Uitgave en regio](tests/UitgaveChecks.java) · [Winkel en bronnen](tests/StoreChecks.java) · [Opslag](tests/Advanced.java) · [WebDAV](tests/DavChecks.java)
 
-## Verificatiematrix op Android 16 (`0.9.0.5`)
+## Verificatiematrix op Android 16 (`0.9.0.6`)
+
+| Proef | Resultaat |
+| --- | --- |
+| Twee displays (`Deck36`, `emulator-5676`) | **OK 1.369 tests** (`-e saf yes -e flow yes -e dual yes -e live yes -e bluelive yes -e github yes`), met echte SAF-mappen, live bronnen en de live GitHub-update. Nieuw zijn tests voor het wachten onderaan de lijst, de strook onder het laatste spel, de vaste volgorde bij het bijladen, de weg naar een spel in de Bibliotheek en het uitklappen daar, ook met boven en onder gewisseld. |
+| Eén display (`Deck36`, `emulator-5676`) | **OK 1.180 tests** (`-e flow yes -e bluelive yes`, tweede scherm tijdelijk weg met `emu multidisplay del 1`). |
+| Telefoon (`DuoSolo26`, `emulator-5680`) | **OK 30 tests** (`-e phone yes`, 1080 × 2400 staand). |
+| ROM-bronnen (`DuoSolo26`, `emulator-5680`) | **OK 79 tests** (`-e romsources yes -e romsourceslive yes`), waarvan 18 tegen de echte bronnen (0 overgeslagen): ROMSFUN, HexRom, ConsoleROMs, Retrostic, PS2 CHD, Internet Archive en LaunchBox GamesDB. BlueRoms wordt live getest in de proeven op één en twee displays. |
+| Losse onderdelen (`DuoSolo26`, `emulator-5680`) | **OK 879 tests** (`am instrument -w nl.duodeck.tests/nl.duodeck.Checks`). Deze zitten ook in de proeven op één en twee displays. |
+| Willekeurig tikken met `monkey` | 4 rondes van 1.500 tikken en bewegingen (`--pct-syskeys 0 --pct-flip 0 --throttle 60`, telefoon en Duo): **0 crashes, 0 ANR's van DuoShop**. |
+| Openen van een grote Bibliotheek (`emulator-5680`) | Met 1.500 spellen ongeveer 0,2 seconde, tegen ongeveer 0,5 seconde ervoor. |
+| Met het oog bekeken | De strook en de weg naar de Bibliotheek op twee schermen, in licht en donker, ook met een netwerk dat niets doorlaat. |
+| Pakket & lint | `javac -Xlint:all,-serial,-deprecation,-options -Werror` op app en tests: **0 waarschuwingen**. `tests/pakket.py`: **OK**. `install/overdracht.py --selftest`: **OK**. `zipalign -c -P 16 4`: **OK**. |
+
+Alleen de lijst en de weg naar de Bibliotheek proberen kan met `-e lijst yes`; dat duurt ongeveer een halve minuut.
+
+Niet getest: deze versie op een echte Retroid Pocket Duo (0.9.0.3 is daar wel nagelopen), en downloaden via een TorBox-account.
+
+## Vorige release: verificatiematrix op Android 16 (`0.9.0.5`)
 
 | Proef | Resultaat |
 | --- | --- |
 | Twee displays (`Deck36`, `emulator-5676`) | **OK 1.301 tests** (`-e saf yes -e flow yes -e dual yes -e live yes -e bluelive yes -e github yes`), met echte SAF-mappen, live bronnen en de live GitHub-update. |
 | Eén display (`Deck36`, `emulator-5676`) | **OK 1.133 tests** (`-e flow yes -e bluelive yes`, tweede scherm tijdelijk weg met `emu multidisplay del 1`). |
 | Telefoon (`DuoSolo26`, `emulator-5680`) | **OK 30 tests** (`-e phone yes`, 1080 × 2400 staand). |
-| ROM-bronnen (`DuoSolo26`, `emulator-5680`) | **OK 78 tests** (`-e romsources yes -e romsourceslive yes`), waarvan 18 tegen alle 7 echte bronnen (0 overgeslagen): ROMSFUN officiële uitgaven eerst + live `statics.romsfun.com`-ticket, HexRom-labels met haakjes (`NDS`/`WII`/`NES`/`GB`/`A2600`/`C64`) + BIOS/emulator-filter, TLS-certificaatmelding, schone migratie zonder Edge Emulation, ConsoleROMs, Retrostic, PS2 CHD, Internet Archive en LaunchBox GamesDB. |
+| ROM-bronnen (`DuoSolo26`, `emulator-5680`) | **OK 78 tests** (`-e romsources yes -e romsourceslive yes`), waarvan 18 tegen de echte bronnen (zes ROM-bronnen en LaunchBox GamesDB, 0 overgeslagen): ROMSFUN officiële uitgaven eerst + live `statics.romsfun.com`-ticket, HexRom-labels met haakjes (`NDS`/`WII`/`NES`/`GB`/`A2600`/`C64`) + BIOS/emulator-filter, TLS-certificaatmelding, schone migratie zonder Edge Emulation, ConsoleROMs, Retrostic, PS2 CHD, Internet Archive en LaunchBox GamesDB. |
 | Losse onderdelen (`DuoSolo26`, `emulator-5680`) | **OK 878 tests** (`am instrument -w nl.duodeck.tests/nl.duodeck.Checks`). Deze zitten ook in de proeven op één en twee displays. |
 | Pakket & lint | `javac -Xlint:all,-serial,-deprecation,-options -Werror` op app en tests: **0 waarschuwingen**. `tests/pakket.py`: **OK**. `install/overdracht.py --selftest`: **OK**. `zipalign -c -P 16 4`: **OK**. |
 

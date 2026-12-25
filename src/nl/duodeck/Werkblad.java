@@ -758,7 +758,7 @@ final class Werkblad {
         boolean meldt = !m.dual() && !m.bericht().isEmpty();
         int alles = meldt ? 0 : m.rows.size(), pag = meldt ? 1 : paginas();
         String tel = String.format(Locale.forLanguageTag("nl-NL"), "%,d", alles) + (alles == 1 ? " spel" : " spellen")
-                + (m.canLoadMoreBlue() ? " +" : "");
+                + (m.canLoadMoreBlue() || m.blueLoadingMore ? " +" : "");
         // with two screens the news stands once, on the other one; here only the counters
         boolean duo = m.dual(), laadt = m.pending > 0 || m.blueLoadingMore || m.browser.here() && m.browser.loading;
         String nieuw = duo || alles == 0 && laadt && !meldt ? "" : m.hasActiveDownload() && m.bericht().isEmpty() ? "↓ " + Showcase.haalt(m) : m.banner();
@@ -768,7 +768,7 @@ final class Werkblad {
         if (alles > 0)
             text(c, tel, r - telB / 2, y, 12.5f, telB, Papier.inkt2, bold, true);
         int n = Math.min(pag, 9);
-        String pagTekst = pag > 9 ? (v.page() + 1) + " / " + pag + (m.canLoadMoreBlue() ? " +" : "") : "";
+        String pagTekst = pag > 9 ? (v.page() + 1) + " / " + pag + (m.canLoadMoreBlue() || m.blueLoadingMore ? " +" : "") : "";
         float stap = px * 6;
         if (pag > 1)
             midden = pag > 9 ? Plank.breed(pagTekst, 13) + 8 : n * stap;

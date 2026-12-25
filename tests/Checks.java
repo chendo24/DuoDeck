@@ -117,6 +117,24 @@ public final class Checks extends Instrumentation {
                 finishPassed();
                 return;
             }
+            if ("yes".equals(opts.getString("lijst"))) {
+                // only the list of the shop and the way to the Bibliotheek, to try one thing quickly
+                Main m = (Main) startActivitySync(new Intent(c, Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                String gb = Transfer.prefs(c).getString("map.GB", null), map = Transfer.prefs(c).getString("map." + Systems.ROOT, null);
+                // a source that is down only gives up after a while
+                for (int i = 0; i < 160 && !(m.started && m.pending == 0); i++)
+                    SystemClock.sleep(250);
+                awaitUi(() -> m.started && m.current == null && m.pending == 0, "app ready for the list");
+                try {
+                    m.prefs.edit().remove("map.GB").remove("map." + Systems.ROOT).commit();
+                    new LijstChecks(this).live(m);
+                    new VoorraadChecks(this).live(m);
+                } finally {
+                    m.prefs.edit().putString("map.GB", gb).putString("map." + Systems.ROOT, map).commit();
+                }
+                finishPassed();
+                return;
+            }
             if ("yes".equals(opts.getString("phone"))) {
                 new PhoneChecks(this).run(c);
                 finishPassed();
@@ -1259,7 +1277,7 @@ public final class Checks extends Instrumentation {
                 ok(m.index == 0 && m.focus == -1, "first page remains valid");
                 // Infinite vertical Rij ListShelf verification + 10-step smooth downward scroll regression (NEVER jump back up at step 4 or 8!)
                 m.setListView(true);
-                ok(grid.listScroll() && grid.listShelf != null && grid.listShelf.getCount() == m.rows.size(),
+                ok(grid.listScroll() && grid.listShelf != null && grid.listShelf.data.size() == m.rows.size(),
                         "infinite vertical Rij ListShelf active with all games");
                 ListShelf shelfRef = grid.listShelf;
                 int prevScroll = shelfRef.scrollOffsetPx();
@@ -1971,6 +1989,7 @@ public final class Checks extends Instrumentation {
             });
             awaitUi(() -> m.current == null || !m.current.isShowing(), "B closes Bibliotheek cleanly");
             new VoorraadChecks(this).live(m);
+            new LijstChecks(this).live(m);
 
             // Updates & DLC live UI verification: Library pills + per-game cleanup sheet + Store Updates & DLC page!
             Addons.ScanResult savedAddons = m.ownedAddons;

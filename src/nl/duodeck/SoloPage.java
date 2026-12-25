@@ -228,7 +228,16 @@ final class SoloPage extends ViewGroup {
             omslag = Spelblad.nieuw(m);
         }
         colors();
-        reselect(selected, m.nav.restoring != null || (m.nav.page != null && m.nav.page.hasScroll));
+        Nav.Page hier = m.nav.page;
+        if (!game && hier != null && hier.land)
+            listGlide.landen(selected, () -> hier.land = false);
+        else
+            reselect(selected, m.nav.restoring != null || (hier != null && hier.hasScroll));
+    }
+    /** The list goes to this row, and that comes to rest in the middle. */
+    void land(int rij) {
+        if (rij >= 0 && rij < list.getCount())
+            listGlide.landen(rij, null);
     }
     /** The path you came along. */
     String pad() {

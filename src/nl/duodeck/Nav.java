@@ -13,6 +13,8 @@ final class Nav {
         int row;
         int scrollPos, scrollTop;
         boolean hasScroll;
+        /** The list still has to bring this row to the middle of the page; until then nothing else moves it. */
+        boolean land;
         Runnable reopen;
         Page(String label, Page parent) {
             this(label, "", parent);
@@ -26,19 +28,12 @@ final class Nav {
     final Main m;
     Page page, restoring, through;
     int serial;
-    /** Where the next page starts when it opens at something: the row, and how far below the top. Used once. */
-    private int beginRij = -1, beginTop;
+    /** The row the next page opens at, when it opens at something. Used once. */
+    private int beginRij = -1;
     /** The Bibliotheek opens from the page of a game: B goes back to that page, also when he came to it from the Bibliotheek. */
     boolean vanSpel;
-    void beginBij(int rij, int top) {
-        if (restoring != null) {
-            restoring.row = restoring.scrollPos = rij;
-            restoring.scrollTop = top;
-            restoring.hasScroll = true;
-        } else {
-            beginRij = rij;
-            beginTop = top;
-        }
+    void beginBij(int rij) {
+        beginRij = rij;
     }
     Nav(Main m) {
         this.m = m;
@@ -147,10 +142,10 @@ final class Nav {
                     break;
                 }
         }
-        if (restoring == null && beginRij >= 0) {
-            row = sPos = beginRij;
-            sTop = beginTop;
-            sHas = true;
+        boolean land = beginRij >= 0;
+        if (land) {
+            row = beginRij;
+            sHas = false;
         }
         beginRij = -1;
         vanSpel = false;
@@ -159,6 +154,7 @@ final class Nav {
         page.scrollPos = sPos;
         page.scrollTop = sTop;
         page.hasScroll = sHas;
+        page.land = land;
         return page;
     }
     void restore(Page previous) {
@@ -195,10 +191,17 @@ final class Nav {
         final int index = at;
         m.option = current.row = at;
         list.setSelection(index);
+        // on one screen the list itself brings the row to its place
+        if (current.land && !m.dual())
+            return;
         list.post(() -> {
             if (m.current == d && page == current && d.isShowing()
-                    && (list.getSelectedItemPosition() < 0 || current.row == index))
-                Sheets.selectRow(list, index);
+                    && (list.getSelectedItemPosition() < 0 || current.row == index)) {
+                if (current.land && m.swapped)
+                    Sheets.naarMidden(list, index);
+                else
+                    Sheets.selectRow(list, index);
+            }
         });
     }
 }

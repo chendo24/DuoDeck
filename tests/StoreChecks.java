@@ -531,15 +531,19 @@ final class StoreChecks {
                 t.ok(m.libraryMgr.visible() && eerste != null && "scanning".equals(eerste.actionId),
                         "a game that is not in the list yet is looked for before anything else");
             });
-            t.awaitUi(() -> m.libraryMgr != null && m.libraryMgr.visible() && m.libraryMgr.expandedId != null, "the new game appears by itself");
+            t.awaitUi(() -> m.libraryMgr != null && m.libraryMgr.visible() && m.option < m.libraryMgr.rows.size()
+                    && m.libraryMgr.rows.get(m.option).item != null, "the new game appears by itself");
             t.runOnMainSync(() -> {
                 Library.Row r = m.libraryMgr.rows.get(m.option);
-                t.ok(r.child && r.item.rom.name.equals(name + ".nds") && !"delete_rom".equals(r.actionId),
+                t.ok(!r.child && m.libraryMgr.expandedId == null && r.item.rom.name.equals(name + ".nds"),
                         "the Bibliotheek opens at the file that was just saved");
             });
             t.awaitUi(() -> m.libraryMgr != null && !m.libraryMgr.scanning, "the round along all folders is done");
-            t.ok(m.libraryMgr.expandedId != null && !"scanning".equals(m.libraryMgr.rows.get(0).actionId),
-                    "the full scan leaves the row open and takes the message away");
+            t.runOnMainSync(() -> {
+                Library.Row r = m.libraryMgr.rows.get(m.option);
+                t.ok(r.item != null && r.item.rom.name.equals(name + ".nds") && !"scanning".equals(m.libraryMgr.rows.get(0).actionId),
+                        "the full scan leaves him at his game and takes the message away");
+            });
             back(m);
             t.awaitUi(() -> m.store != null && m.store.visible(), "B from the Bibliotheek is the page of the game");
             t.runOnMainSync(() -> m.net = bezig);

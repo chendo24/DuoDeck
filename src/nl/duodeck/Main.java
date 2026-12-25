@@ -90,6 +90,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     String bluePlatformsLoaded = "";
     int bluePage = 1;
     boolean blueHasMore, blueLoadingMore;
+    /** The place each game had when the next page of the shop came in: what he has passed stays there, the rest goes under it. */
+    Map<String, Integer> lading = new HashMap<>();
+    /** Down on the last game while more was on its way: the next one is chosen as soon as it is there. */
+    boolean wilVerder;
+    /** Fetching the next page went wrong: nothing asks for it by itself until he does. */
+    boolean laadMis;
     Job job;
     Store store;
     Set<String> local = new HashSet<>();
@@ -245,6 +251,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             if (!BackgroundRunner.isRunning() && Transfer.current == null)
                 Transfer.recover(app);
             SharedPreferences sp = Transfer.prefs(app);
+            Library.loadMetaCache(app);
             int nr = voorraad.begin();
             Set<String> saved = Transfer.local(app);
             List<OwnedRoms.Entry> scanned = OwnedRoms.scanAll(app, sp);
@@ -2518,12 +2525,14 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         final int page;
         final boolean more;
         final long tijd;
+        final Map<String, Integer> lading;
         Stand(Main m) {
             feeds = new LinkedHashMap<>(m.feeds);
             errors = new LinkedHashMap<>(m.errors);
             page = m.bluePage;
             more = m.blueHasMore;
             tijd = m.standTijd;
+            lading = new HashMap<>(m.lading);
         }
     }
     private final Map<String, Stand> standen = new LinkedHashMap<String, Stand>(16, .75f, true) {
@@ -2601,6 +2610,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         blueHasMore = false;
         blueLoadingMore = false;
         bladWens = 0;
+        lading.clear();
+        wilVerder = laadMis = false;
         if (all)
             libraryPage = 0;
         Map<String, List<Game>> old = new HashMap<>(feeds);
@@ -2635,6 +2646,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             errors.putAll(eerder.errors);
             bluePage = eerder.page;
             blueHasMore = eerder.more;
+            lading.putAll(eerder.lading);
             standTijd = eerder.tijd;
             render();
             return;
@@ -2730,7 +2742,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             "PS1", "PS2", "PS3", "PS4", "PSP", "Vita",
             "DC", "Saturn", "MD", "SMS", "GG", "MAME", "NeoGeo", "PCE", "A2600", "Xbox", "Xbox360");
 
-    private boolean vultAan;
+    boolean vultAan;
     /** Another source has come in while the shelf already stands there. */
     void vulAan() {
         vultAan = true;
@@ -2823,6 +2835,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             rows = new ArrayList<>(rows);
             opWaarde(rows, g -> bytesOf(g, true), true, OP_TITEL);
         }
+        if (sortMode == 0 && !lading.isEmpty() && !"★".equals(filter)) {
+            rows = new ArrayList<>(rows);
+            rows.sort(Comparator.comparingInt(g -> lading.getOrDefault(g.first().groep(), Integer.MAX_VALUE)));
+        }
         index = 0;
         boolean gevonden = false;
         for (int i = 0; !followFirst && i < rows.size(); i++)
@@ -2854,6 +2870,18 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 bladWens = 0;
             }
         }
+        if (wilVerder && vultAan && !shiftPending && opLijst() && index + 1 < rows.size()) {
+            wilVerder = false;
+            index++;
+            paged = true;
+            ui.post(() -> {
+                // its row is taller than the strip that stood there
+                if (opLijst() && shelf().listShelf != null)
+                    shelf().listShelf.reveal(index);
+            });
+        }
+        // a page without anything he may see is no reason to stop, as long as there is another one
+        wilVerder &= laadtNog() || canLoadMoreBlue();
         if (!filter.equals(prefs.getString("filter", null)) || !query.equals(prefs.getString("query", null)))
             prefs.edit().putString("filter", filter).putString("query", query).apply();
         clampTopFocus();
@@ -2958,7 +2986,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             return "Titels voor " + filter + " laden…";
         if (browser.here() && !browser.error.isEmpty())
             return (browser.items.isEmpty() ? "Lijst niet geladen" : "Eerdere lijst") + "   ·   Opnieuw";
-        if (blueLoadingMore)
+        // the list says so itself, right under its last game
+        if (blueLoadingMore && !shelf().listScroll())
             return "Volgende pagina laden…";
         if (pending > 0)
             return "Catalogi laden…   " + pending + " resterend";
@@ -3002,6 +3031,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void pick(int next, boolean scroll) {
         followFirst = false;
         bladWens = 0;
+        wilVerder = false;
         restore = "";
         if (!rows.isEmpty())
             index = Math.max(0, Math.min(rows.size() - 1, next));
@@ -3165,17 +3195,14 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         int stap = bladStap(), hier = index / stap;
         boolean vult = shiftPending || pending > 0;
         boolean kan = delta < 0 ? hier > 0 : (hier + 1) * stap < rows.size();
-        if (vult && !kan) {
+        if (!kan && (vult || delta > 0 && blueLoadingMore)) {
             focus = -1;
             topFocus = -1;
-            bladWens = Math.max(0, Math.max(bladWens, hier) + delta);
-            redrawShelves();
-            return;
-        }
-        if (!kan && delta > 0 && blueLoadingMore) {
-            focus = -1;
-            topFocus = -1;
-            bladWens = hier + 1;
+            int wens = vult ? Math.max(0, Math.max(bladWens, hier) + delta) : hier + 1;
+            // in the list he waits at the last game, where the strip shows what he waits for
+            if (delta > 0 && shelf().listScroll())
+                pick(rows.size() - 1, true);
+            bladWens = wens;
             redrawShelves();
             return;
         }
@@ -3204,8 +3231,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 loadMoreBlue();
                 return;
             }
-            if (delta > 0 && target >= rows.size() - 4 && canLoadMoreBlue())
-                loadMoreBlue();
+            if (delta > 0)
+                haalVooruit(target);
             if (target != index)
                 playSfx(SoundEngine.TAB);
             pick(target, true);
@@ -3550,6 +3577,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (k != KeyEvent.KEYCODE_BUTTON_L2 && k != KeyEvent.KEYCODE_BUTTON_R2
                 && k != KeyEvent.KEYCODE_DPAD_LEFT && k != KeyEvent.KEYCODE_DPAD_RIGHT)
             bladWens = 0;
+        if (k != KeyEvent.KEYCODE_DPAD_DOWN)
+            wilVerder = false;
         switch (k) {
             case KeyEvent.KEYCODE_DPAD_UP:
                 if (topFocus >= TOP_STATUS)
@@ -3613,23 +3642,18 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 }
                 if (focus < 0) {
                     if (rows.isEmpty()) {
+                        if (Showcase.laadt(this))
+                            break; // the games are on their way; the menu is not what he is after
                         focus = 0;
                         playSfx(SoundEngine.MOVE);
                         redrawShelves();
                     } else if (activeShelf.listScroll()) {
-                        if (index >= rows.size() - 1) {
-                            if (canLoadMoreBlue())
-                                loadMoreBlue();
-                            else {
-                                focus = 0;
-                                playSfx(SoundEngine.MOVE);
-                                pick(index, false);
-                            }
-                        } else {
+                        if (index >= rows.size() - 1)
+                            onderaan(e.getRepeatCount() == 0);
+                        else {
                             playSfx(SoundEngine.MOVE);
                             pick(index + 1, true);
-                            if (index >= rows.size() - 5 && canLoadMoreBlue())
-                                loadMoreBlue();
+                            haalVooruit(index);
                         }
                     } else if (index - index % activeShelf.cols + activeShelf.cols >= rows.size()
                             || !activeShelf.mobile()
@@ -3769,11 +3793,60 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         return true;
     }
 
+    /** The list lies open and the cursor stands on one of its games. */
+    private boolean opLijst() {
+        return shelf().listScroll() && focus < 0 && topFocus < 0 && (current == null || !current.isShowing());
+    }
+    /**
+     * Down on the last game of the list. The cursor stays there, however fast he goes: while more games are on their way
+     * the strip under it says so, and then it goes on by itself. R3 is the way to the menu; only without a controller,
+     * where that button is missing, down still leads there.
+     */
+    private void onderaan(boolean nieuw) {
+        if (nieuw)
+            laadMis = false;
+        if (!laadMis)
+            loadMoreBlue();
+        if (laadtNog() || canLoadMoreBlue()) {
+            wilVerder = laadtNog();
+            // from here he goes on by himself; what comes in no longer decides where he stands
+            followFirst = false;
+            restore = "";
+            ListShelf lijst = shelf().listShelf;
+            if (lijst != null)
+                lijst.reveal(index);
+        } else if (nieuw && !controls.pad) {
+            focus = 0;
+            playSfx(SoundEngine.MOVE);
+            pick(index, false);
+        }
+    }
+    /** Games are being fetched for the page he looks at. */
+    boolean laadtNog() {
+        return blueLoadingMore || Showcase.laadt(this);
+    }
+    /** The next page is asked for well before the last game, so that he seldom has to wait for it. */
+    void haalVooruit(int tot) {
+        if (magVooruit(tot))
+            loadMoreBlue();
+    }
+    boolean magVooruit(int tot) {
+        return !laadMis && tot >= rows.size() - Math.max(5, Math.min(24, rows.size() / 4)) && canLoadMoreBlue();
+    }
+
     int libraryPage = 0;
     /** Favourites are always shown in full, so a next page of the shop has nothing to add there. */
     boolean canLoadMoreBlue() {
         return !directOnly && !"★".equals(filter) && BlueRoms.enabled(this) > 0 && blueHasMore && !blueLoadingMore
                 && !shiftPending && pending == 0 && !blueLoaded.isEmpty() && blueLoaded.equals(blueState());
+    }
+    /** Every game keeps the place it has now, also one that a filter hides: it is back there when he takes the filter off. */
+    void legVast(String scope) {
+        // the console the page was asked for: by now he may already be on his way to another one
+        List<Group> alles = Catalog.filter(feeds.values(), query, scope.isEmpty() ? "Alles" : scope, stars, this::platformVisible);
+        prioritize(alles, false);
+        for (Group g : rank(alles, query))
+            lading.putIfAbsent(g.first().groep(), lading.size());
     }
     void loadMoreBlue() {
         if (!canLoadMoreBlue())
@@ -3787,6 +3860,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (targets.isEmpty())
             return;
         blueLoadingMore = true;
+        laadMis = false;
         status();
         async(() -> {
             BlueRoms.Page page = null;
@@ -3804,15 +3878,19 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 blueLoadingMore = false;
                 if (failure != null) {
                     bladWens = 0;
+                    wilVerder = false;
+                    laadMis = true;
                     status();
                     toast(message(failure));
                     return;
                 }
                 if (!loadedKey.equals(blueLoaded) || !sources.contains(blue) || !enabled(blue)) {
                     bladWens = 0;
+                    wilVerder = false;
                     status();
                     return;
                 }
+                legVast(scope);
                 bluePage = next;
                 blueHasMore = result.next;
                 List<Game> curList = new ArrayList<>(feeds.getOrDefault(blue.id, Collections.emptyList()));
@@ -3833,6 +3911,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 followFirst = false;
                 feeds.put(blue.id, curList);
                 vulAan();
+                if (shelf().listScroll())
+                    return; // the list shows it: the strip under the last game made room for the new ones
                 if (added > 0)
                     toast("Pagina " + next + " geladen  ·  " + Math.max(0, rows.size() - before) + " nieuwe titels");
                 else

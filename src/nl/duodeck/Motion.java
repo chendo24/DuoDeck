@@ -56,6 +56,12 @@ final class Motion {
         float carry;
         long lastMs;
         Runnable doneCallback;
+        /** How quickly it closes in on its row; a list that opens at a row takes it easier. */
+        private static final float VLOT = 18.5f, KALM = 7.5f;
+        private float tempo = VLOT;
+        /** The row a list opens at, until it stands in its place. */
+        private int landt = -1;
+        private int beurt;
 
         ListGlide(AbsListView view, Runnable stepHook) {
             list = view;
@@ -67,7 +73,86 @@ final class Motion {
             running = false;
             carry = 0f;
             doneCallback = null;
+            landt = -1;
+            beurt++;
             list.removeCallbacks(ticker);
+        }
+
+        /** A list that opens at a row is not there yet: who fills it in the meantime leaves its place alone. */
+        boolean landt() {
+            return landt >= 0;
+        }
+        /** Rows came in above it, or went: the same game has another number now. */
+        void verder(int pos) {
+            if (landt < 0)
+                return;
+            landt = pos;
+            if (running)
+                targetPos = pos;
+        }
+        /**
+         * The list opens at this row. It is never seen anywhere else: from the first picture on the row stands a little
+         * under its place, and comes up to just above the middle of the page.
+         */
+        void landen(int pos, Runnable begonnen) {
+            cancel();
+            landt = pos;
+            int nu = beurt;
+            list.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+                int keer, eerder = Integer.MAX_VALUE;
+                public boolean onPreDraw() {
+                    boolean telt = nu == beurt && landt >= 0 && landt < list.getCount();
+                    if (telt && (list.getHeight() <= 1 || list.getChildCount() == 0))
+                        return true;
+                    View rij = telt ? list.getChildAt(landt - list.getFirstVisiblePosition()) : null;
+                    if (telt) {
+                        int hoog = (rij != null ? rij : list.getChildAt(0)).getHeight(), nuTop = rij == null ? Integer.MIN_VALUE : rij.getTop();
+                        int wil = plek(hoog) + (enabled() ? hoog * 2 : 0);
+                        // others fill and measure the list while it opens; near its ends the row cannot come where it is asked
+                        if (keer == 0 || keer < 5 && (rij == null || nuTop != eerder && Math.abs(nuTop - list.getPaddingTop() - wil) > 1)) {
+                            keer++;
+                            eerder = nuTop;
+                            // after a finger the list has the focus but no chosen row
+                            if (list.isFocusable() && (!list.hasFocus() || list.isInTouchMode()))
+                                list.requestFocusFromTouch();
+                            zet(landt, wil);
+                            return false;
+                        }
+                    }
+                    android.view.ViewTreeObserver kijk = list.getViewTreeObserver();
+                    if (kijk.isAlive())
+                        kijk.removeOnPreDrawListener(this);
+                    if (telt) {
+                        if (begonnen != null)
+                            begonnen.run();
+                        targetPos = landt;
+                        topPx = list.getPaddingTop() + plek(rij == null ? list.getChildAt(0).getHeight() : rij.getHeight());
+                        toTopMode = true;
+                        tempo = KALM;
+                        start();
+                        if (onStep != null)
+                            onStep.run();
+                    }
+                    return true;
+                }
+            });
+            list.invalidate();
+        }
+        /** How far under the top edge a row of this height stands best. */
+        private int plek(int hoog) {
+            return Math.max(0, Math.round((list.getHeight() - list.getPaddingTop() - list.getPaddingBottom() - hoog) * .4f));
+        }
+        /** Puts a row in its place without ending the ride. */
+        void zet(int pos, int top) {
+            hopping = true;
+            try {
+                if (list instanceof android.widget.ListView)
+                    ((android.widget.ListView) list).setSelectionFromTop(pos, top);
+                else
+                    list.setSelection(pos);
+            } finally {
+                hopping = false;
+            }
         }
 
         void reveal(int pos, int lookahead) {
@@ -84,6 +169,8 @@ final class Motion {
             targetPos = clamped;
             lookaheadPx = Math.max(0, lookahead);
             toTopMode = false;
+            tempo = VLOT;
+            landt = -1;
             start();
         }
 
@@ -105,6 +192,8 @@ final class Motion {
             targetPos = clamped;
             topPx = topOffset;
             toTopMode = true;
+            tempo = VLOT;
+            landt = -1;
             doneCallback = onDone;
             start();
         }
@@ -160,6 +249,12 @@ final class Motion {
                 int count = list.getCount();
                 if (targetPos < 0 || targetPos >= count) {
                     cancel();
+                    return;
+                }
+                if (landt >= 0 && list.isLayoutRequested()) {
+                    // the rows were filled again: their places are only right after the layout
+                    lastMs = SystemClock.uptimeMillis();
+                    list.postOnAnimation(this);
                     return;
                 }
                 long now = SystemClock.uptimeMillis();
@@ -256,7 +351,7 @@ final class Motion {
                     return;
                 }
 
-                float k = 1f - (float) Math.exp(-dt * 18.5f);
+                float k = 1f - (float) Math.exp(-dt * tempo);
                 float raw = dy * k + carry;
                 int step = Math.round(raw);
                 carry = raw - step;
@@ -284,6 +379,7 @@ final class Motion {
                 running = false;
                 carry = 0f;
                 doneCallback = null;
+                landt = -1;
                 if (onStep != null)
                     onStep.run();
                 if (cb != null)

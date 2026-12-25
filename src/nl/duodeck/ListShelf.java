@@ -29,8 +29,8 @@ final class ListShelf extends ListView {
         m = view.m;
         loadMoreLater = () -> {
             loadMorePosted = false;
-            if (bound && !m.shiftPending && getParent() == host && m.canLoadMoreBlue())
-                m.loadMoreBlue();
+            if (bound && !m.shiftPending && getParent() == host)
+                m.haalVooruit(getLastVisiblePosition());
         };
         setFocusable(false);
         setFocusableInTouchMode(false);
@@ -49,6 +49,8 @@ final class ListShelf extends ListView {
         setOnItemClickListener((parent, child, pos, id) -> {
             if (valid(pos))
                 host.choose(pos);
+            else if (pos == data.size() && m.canLoadMoreBlue())
+                m.loadMoreBlue();
         });
         setOnItemLongClickListener((parent, child, pos, id) -> {
             if (!valid(pos))
@@ -59,28 +61,31 @@ final class ListShelf extends ListView {
         setOnScrollListener(new OnScrollListener() {
             public void onScroll(AbsListView view, int first, int visible, int total) {
                 randen();
-                if (bound && !m.shiftPending && !loadMorePosted && total > 0
-                        && first + visible >= total - 5 && m.canLoadMoreBlue()) {
-                    loadMorePosted = true;
-                    post(loadMoreLater);
-                }
+                if (total > 0)
+                    vooruit(first + visible - 1);
             }
             public void onScrollStateChanged(AbsListView view, int state) {
-                if (state == SCROLL_STATE_TOUCH_SCROLL)
+                if (state == SCROLL_STATE_TOUCH_SCROLL) {
                     glide.cancel();
+                    m.wilVerder = false;
+                }
                 scrolling = state != SCROLL_STATE_IDLE;
                 if (!scrolling) {
                     snapshot();
                     volg();
                     host.invalidate();
-                    if (bound && !m.shiftPending && !loadMorePosted
-                            && getLastVisiblePosition() >= data.size() - 5 && m.canLoadMoreBlue()) {
-                        loadMorePosted = true;
-                        post(loadMoreLater);
-                    }
+                    vooruit(getLastVisiblePosition());
                 }
             }
         });
+    }
+
+    /** The next page is fetched after this scroll or layout, not in the middle of it. */
+    private void vooruit(int tot) {
+        if (!bound || m.shiftPending || loadMorePosted || !m.magVooruit(tot))
+            return;
+        loadMorePosted = true;
+        post(loadMoreLater);
     }
 
     /** A finger moved the list: the pop-up page beside it shows a game that is still in sight. */
@@ -138,7 +143,7 @@ final class ListShelf extends ListView {
     boolean canScrollDown() {
         if (getChildCount() == 0 || data.isEmpty())
             return false;
-        if (getLastVisiblePosition() < data.size() - 1)
+        if (getLastVisiblePosition() < getCount() - 1)
             return true;
         View tail = getChildAt(getChildCount() - 1);
         return tail != null && tail.getBottom() > getHeight() - 2;
@@ -172,6 +177,7 @@ final class ListShelf extends ListView {
                 && m.rows.get(firstPos).first().key().equals(firstKey);
         int nextCellH = Math.max(40, rowPx);
         boolean sameScale = nextCellH == cellHeight;
+        boolean strook = m.laadtNog() || m.canLoadMoreBlue() || m.rows.size() > host.lines;
         int topPad = Math.round(6 * host.getResources().getDisplayMetrics().density);
         int vPad = Math.round(14 * host.getResources().getDisplayMetrics().density);
         if (!wasDetached && sourceRef == m.rows && data.size() == m.rows.size() && sameScale) {
@@ -187,17 +193,24 @@ final class ListShelf extends ListView {
                 lp.topMargin = topPx;
                 setLayoutParams(lp);
             }
+            if (voet != strook) {
+                voet = strook;
+                adapter.notifyDataSetChanged();
+            }
             redraw();
             bound = true;
             haalIn();
             return;
         }
+        // more games came in and another one stands in this row now: the rows themselves stay where they are
+        sameOrigin |= m.vultAan && !wasDetached && sameScale && m.index >= firstPos && m.index <= lastPos && m.rows.size() > lastPos;
         if (wasDetached || !(identical || sameOrigin) || !sameScale)
             glide.cancel();
         bound = false;
         scrolling = false;
         sourceRef = m.rows;
         data = new ArrayList<>(m.rows);
+        voet = strook;
         cellHeight = nextCellH;
         if (getPaddingTop() != topPad || getPaddingBottom() != vPad)
             setPadding(0, topPad, 0, vPad);
@@ -261,16 +274,21 @@ final class ListShelf extends ListView {
         if (!valid(pos) || scrolling)
             return;
         int lookahead = Math.max(cellHeight / 2, Math.round(20 * host.getResources().getDisplayMetrics().density));
-        glide.reveal(pos, lookahead);
-        if (!loadMorePosted && pos >= data.size() - 5 && m.canLoadMoreBlue()) {
-            loadMorePosted = true;
-            post(loadMoreLater);
-        }
+        // the last game comes with the strip under it
+        glide.reveal(pos, voet && pos == data.size() - 1 ? voetHoog() + getDividerHeight() + getPaddingBottom() : lookahead);
+        vooruit(pos);
     }
 
     void redraw() {
-        for (int i = 0; i < getChildCount(); i++)
-            getChildAt(i).invalidate();
+        for (int i = 0; i < getChildCount(); i++) {
+            View v = getChildAt(i);
+            v.invalidate();
+            if (v instanceof Voet)
+                v.setContentDescription(((Voet) v).tekst());
+        }
+    }
+    private int voetHoog() {
+        return Math.round(cellHeight * .74f);
     }
 
     @Override
@@ -285,15 +303,36 @@ final class ListShelf extends ListView {
 
     final BaseAdapter adapter = new BaseAdapter() {
         public int getCount() {
-            return data.size();
+            return data.size() + (voet && !data.isEmpty() ? 1 : 0);
+        }
+        public int getViewTypeCount() {
+            return 2;
+        }
+        public int getItemViewType(int i) {
+            return i < data.size() ? 0 : 1;
+        }
+        public boolean areAllItemsEnabled() {
+            return !voet;
+        }
+        public boolean isEnabled(int i) {
+            return i < data.size() || m.canLoadMoreBlue();
         }
         public Group getItem(int i) {
-            return data.get(i);
+            return i < data.size() ? data.get(i) : null;
         }
         public long getItemId(int i) {
             return i;
         }
         public View getView(int i, View convert, ViewGroup parent) {
+            if (i >= data.size()) {
+                Voet v = convert instanceof Voet ? (Voet) convert : new Voet();
+                int hoog = voetHoog();
+                if (v.getLayoutParams() == null || v.getLayoutParams().height != hoog)
+                    v.setLayoutParams(new AbsListView.LayoutParams(-1, hoog));
+                v.setContentDescription(v.tekst());
+                v.invalidate();
+                return v;
+            }
             RowView rv = convert instanceof RowView ? (RowView) convert : new RowView();
             rv.animate().cancel();
             rv.setScaleX(1f);
@@ -316,6 +355,51 @@ final class ListShelf extends ListView {
             return rv;
         }
     };
+
+    /** The strip under the last game: whether more is on its way, and otherwise that this was all of it. */
+    boolean voet;
+    final class Voet extends View {
+        Voet() {
+            super(host.getContext());
+        }
+        String tekst() {
+            return m.laadtNog() ? "Nieuwe spellen halen…" : !m.canLoadMoreBlue() ? "Einde van de lijst"
+                    : m.laadMis ? "Halen lukte niet · Opnieuw" : "Meer spellen halen";
+        }
+        @Override
+        protected void onDraw(Canvas c) {
+            c.scale(host.scale, host.scale);
+            float w = getWidth() / host.scale, h = getHeight() / host.scale, px = Papier.px(c), cy = h / 2;
+            boolean haalt = m.laadtNog(), loopt = haalt && Motion.enabled();
+            String tekst = tekst();
+            if (!haalt && !m.canLoadMoreBlue()) {
+                float b = Math.min(w - 60, Plank.breed(tekst, 14) + 20), l = 6 + px * 4, r = w - l;
+                c.drawRect(l, cy - px / 2, w / 2 - b / 2, cy + px / 2, fill(Papier.punt));
+                c.drawRect(w / 2 + b / 2, cy - px / 2, r, cy + px / 2, fill(Papier.punt));
+                text(c, tekst, w / 2, cy, 14, b, Papier.inkt2, bold, true);
+                return;
+            }
+            // the place of the next game, still empty: Dop runs where its cover comes
+            RectF vak = new RectF(6, 3, w - 6, h - 3);
+            Papier.kniplijn(c, vak, haalt ? Papier.accent : Papier.zacht, 0);
+            float maat = 16 * px * Math.max(1, Math.round((h - 12) / (16 * px))), x = vak.left + 28;
+            Dop.klein(c, haalt ? Dop.REN : Dop.RUST, loopt ? Dop.tik(Dop.STAP) : 0, x, vak.bottom - px * 2, maat, false);
+            float tx = vak.left + 58, eind = vak.right - 12;
+            if (haalt) {
+                // blocks that fill one after the other
+                int aan = loopt ? (int) (android.os.SystemClock.uptimeMillis() / 220 % 4) : 3;
+                for (int i = 0; i < 3; i++) {
+                    float bx = eind - (3 - i) * px * 7;
+                    c.drawRect(bx, cy - px * 2, bx + px * 4, cy + px * 2, fill(i < aan ? Papier.accent : Papier.punt));
+                }
+                eind -= px * 21 + 8;
+            } else if (m.controls.pad)
+                eind -= Papier.toets(c, "▼", eind - 11, cy, 20, true) + 8;
+            text(c, tekst, tx, cy, 17, eind - tx, Papier.inkt, bold, false);
+            if (loopt)
+                Motion.straks(this, Dop.straks(Dop.STAP));
+        }
+    }
 
     final class RowView extends View {
         int position;

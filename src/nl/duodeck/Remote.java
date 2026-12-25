@@ -323,8 +323,11 @@ final class Remote extends FrameLayout {
                     choices.post(() -> {
                         if (!valid() || adapter == null)
                             return;
-                        choices.setDividerHeight(listGapPx(adapter.getCount()));
-                        adapter.notifyDataSetChanged();
+                        // filling a list again that opens at a row would show its beginning for a moment
+                        if (!choicesGlide.landt()) {
+                            choices.setDividerHeight(listGapPx(adapter.getCount()));
+                            adapter.notifyDataSetChanged();
+                        }
                         if ((restoreScroll[0] == 1 || (firstMeasure && restoreScroll[0] == 2))
                                 && position < choices.getCount()) {
                             restoreScroll[0] = 2;
@@ -332,7 +335,8 @@ final class Remote extends FrameLayout {
                             choices.post(this::updateVisibleHighlights);
                         } else {
                             restoreScroll[0] = 0;
-                            scrollChoiceIntoView(position, true);
+                            if (!choicesGlide.landt())
+                                scrollChoiceIntoView(position, true);
                         }
                     });
                 }
@@ -502,12 +506,16 @@ final class Remote extends FrameLayout {
                 }
             };
             choices.setAdapter(adapter);
+            if (m != null && m.nav.page != null && m.nav.page.land) {
+                Nav.Page hier = m.nav.page;
+                choicesGlide.landen(position, () -> hier.land = false);
+            }
             choices.post(() -> {
                 if (valid()) {
                     if (restoreScroll[0] == 1 && choices.getHeight() > 1 && position < choices.getCount()) {
                         restoreScroll[0] = 2;
                         choices.setSelectionFromTop(position, restoreScrollTop);
-                    } else if (restoreScroll[0] == 0) {
+                    } else if (restoreScroll[0] == 0 && !choicesGlide.landt()) {
                         scrollChoiceIntoView(position, true);
                     }
                     updateVisibleHighlights();
@@ -1381,6 +1389,12 @@ final class Remote extends FrameLayout {
         int count = adapter.getCount();
         if (i < 0 || i >= count)
             return;
+        kies(i);
+        scrollChoiceIntoView(i, false);
+        focus();
+        redrawTop();
+    }
+    private void kies(int i) {
         buttonFocus = -1;
         position = i;
         Main m = Main.live;
@@ -1390,15 +1404,28 @@ final class Remote extends FrameLayout {
                 m.nav.page.row = i;
         }
         syncBacking(dialog.getListView(), i);
-        header.setText(counter(i, count));
-        scrollChoiceIntoView(i, false);
-        focus();
-        redrawTop();
+        header.setText(counter(i, adapter.getCount()));
     }
 
     void jumpTo(int i) {
         if (valid() && choices != null && adapter != null && adapter.getCount() > 0)
             moveTo(Math.max(0, Math.min(adapter.getCount() - 1, i)));
+    }
+
+    /** Rows came in above the chosen one, or went there: it has another number now and keeps its place on the screen. */
+    private int schoof;
+    void schuif(int naar) {
+        schoof += naar - position;
+        position = naar;
+    }
+    /** The list goes to this row, and that comes to rest in the middle. */
+    void land(int rij) {
+        if (!valid() || choices == null || adapter == null || rij < 0 || rij >= adapter.getCount())
+            return;
+        kies(rij);
+        choicesGlide.landen(rij, null);
+        focus();
+        redrawTop();
     }
 
     void refreshList() {
@@ -1410,12 +1437,18 @@ final class Remote extends FrameLayout {
             return;
         }
         if (adapter != null && choices != null) {
-            if (choicesGlide != null)
+            boolean landt = choicesGlide != null && choicesGlide.landt();
+            if (choicesGlide != null && !landt)
                 choicesGlide.cancel();
             int first = choices.getFirstVisiblePosition();
             int anchorPos = first;
             int anchorTop = choices.getChildCount() > 0 ? choices.getChildAt(0).getTop() - choices.getPaddingTop() : 0;
-            for (int k = 0; k < choices.getChildCount() && first + k < adapter.getCount(); k++) {
+            View gekozen = schoof == 0 ? null : choices.getChildAt(position - schoof - first);
+            schoof = 0;
+            if (gekozen != null) {
+                anchorPos = position;
+                anchorTop = gekozen.getTop() - choices.getPaddingTop();
+            } else for (int k = 0; k < choices.getChildCount() && first + k < adapter.getCount(); k++) {
                 if (adapter.isEnabled(first + k)) {
                     anchorPos = first + k;
                     anchorTop = choices.getChildAt(k).getTop() - choices.getPaddingTop();
@@ -1454,7 +1487,11 @@ final class Remote extends FrameLayout {
                     }
                     syncBacking(dialog.getListView(), position);
                 }
-                if (position < first || position > choices.getLastVisiblePosition())
+                if (landt) {
+                    choicesGlide.verder(position);
+                    if (choices.getChildCount() > 0)
+                        choicesGlide.zet(Math.min(anchorPos, count - 1), anchorTop);
+                } else if (gekozen == null && (position < first || position > choices.getLastVisiblePosition()))
                     scrollChoiceIntoView(position, true);
                 else
                     choices.setSelectionFromTop(Math.min(anchorPos, count - 1), anchorTop);

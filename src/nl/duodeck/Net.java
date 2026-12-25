@@ -35,21 +35,15 @@ final class Net {
             return "Verbinding onderbroken. Probeer later opnieuw.";
         return "Geen verbinding of toegang. Controleer wifi, bron en opslag.";
     }
+    /** Only when the certificate itself was turned down; a server that breaks off for another reason is just out of reach. */
     static boolean isCertError(Throwable t) {
-        boolean handshake = false;
         Throwable cur = t;
-        for (int depth = 0; cur != null && depth < 6; depth++, cur = cur.getCause()) {
+        for (int depth = 0; cur != null && depth < 6; depth++, cur = cur.getCause())
             if (cur instanceof java.security.cert.CertificateException
                     || cur instanceof java.security.cert.CertPathValidatorException
                     || cur instanceof javax.net.ssl.SSLPeerUnverifiedException)
                 return true;
-            if (cur instanceof SocketException || cur instanceof EOFException
-                    || cur instanceof InterruptedIOException)
-                return false;
-            if (cur instanceof javax.net.ssl.SSLHandshakeException)
-                handshake = true;
-        }
-        return handshake;
+        return false;
     }
     static String enc(String v) {
         return android.net.Uri.encode(v);
@@ -264,7 +258,7 @@ final class Net {
         c.setUseCaches(false);
         c.setConnectTimeout(12000);
         c.setReadTimeout(30000);
-        c.setRequestProperty("User-Agent", "DuoShop/0.9.0.5 Android personal");
+        c.setRequestProperty("User-Agent", "DuoShop/0.9.0.6 Android personal");
         c.setRequestProperty("Accept-Encoding", "identity");
         if ("api.github.com".equals(hostLow)
                 && u.getPath().matches("/repos/chendo24/DuoDeck/releases/assets/[0-9]+"))

@@ -236,7 +236,7 @@ final class SoloGrid {
             Plank.nieuws(c, v, nieuws, new RectF(edge, my - 16, tl - 8, my + 16), laadt);
         } else {
             int n = m.rows.size();
-            String tel = String.format(Locale.forLanguageTag("nl-NL"), "%,d", n) + (n == 1 ? " spel" : " spellen") + (m.canLoadMoreBlue() ? " +" : "");
+            String tel = String.format(Locale.forLanguageTag("nl-NL"), "%,d", n) + (n == 1 ? " spel" : " spellen") + (m.canLoadMoreBlue() || m.blueLoadingMore ? " +" : "");
             boolean systeem = Systems.entries.containsKey(m.filter);
             float x = edge + 2;
             if (!"Alles".equals(m.filter)) {

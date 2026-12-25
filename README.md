@@ -1,6 +1,6 @@
-# DuoShop 0.9.0.5 voor Android en de Retroid Pocket Duo
+# DuoShop 0.9.0.6 voor Android en de Retroid Pocket Duo
 
-[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v0.9.0.5/DuoShop.apk) · [Release en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.0.5) · [Duo Rij-weergave](screenshots/onder-rij.png) · [Duo spel boven](screenshots/duo-spel-boven.png) · [Duo Store Command Deck](screenshots/duo-spel-onder.png) · [Telefoon](screenshots/telefoon.png) · [Spelpagina telefoon](screenshots/telefoon-spel.png) · [Eén scherm](screenshots/enkel.png) · [OLED-donker](screenshots/enkel-donker.png) · [Duo donker](screenshots/duo-donker.png)
+[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v0.9.0.6/DuoShop.apk) · [Release en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.0.6) · [Duo Rij-weergave](screenshots/onder-rij.png) · [Duo spel boven](screenshots/duo-spel-boven.png) · [Duo Store Command Deck](screenshots/duo-spel-onder.png) · [Telefoon](screenshots/telefoon.png) · [Spelpagina telefoon](screenshots/telefoon-spel.png) · [Eén scherm](screenshots/enkel.png) · [OLED-donker](screenshots/enkel-donker.png) · [Duo donker](screenshots/duo-donker.png)
 
 ![DuoShop op twee Android-schermen](screenshots/duo.png)
 
@@ -8,11 +8,22 @@
 
 <sub>De schermafbeeldingen hierboven zijn getekend door de app zelf in een testomgeving, niet gefotografeerd op een toestel.</sub>
 
-## Wat is er nieuw in 0.9.0.5?
+## Wat is er nieuw in 0.9.0.6?
+
+- **De lijst wacht op nieuwe spellen**: ga je in de weergave **Rij** heel snel naar beneden, dan spring je niet meer naar **Home**. Je blijft bij het laatste spel staan, en in een strookje daaronder zie je dat er nieuwe spellen binnenkomen. Zodra ze er zijn, ga je vanzelf verder. Naar het menu ga je met `R3`. Veeg je met je vinger op een telefoon, dan staat die melding boven de lijst.
+- **Nieuwe spellen komen onderaan**: wat je al gezien hebt, blijft staan waar het stond. Dat geldt voor de gewone volgorde. Kies je zelf een sortering, dan houdt DuoShop zich daaraan.
+- **Eerder bijladen**: DuoShop haalt de volgende spellen op ruim voordat je onderaan bent, dus meestal zie je het strookje niet eens. Lukt het ophalen niet, dan kun je het daar opnieuw proberen.
+- **Rustiger naar je Bibliotheek**: met **Staat in Bibliotheek** ga je naar het spel zelf, midden in beeld en niet uitgeklapt. Druk op `A` om het uit te klappen; de rij van het spel blijft dan op haar plek. De lijst verspringt ook niet meer als DuoShop intussen je ROM-map leest. Een grote Bibliotheek opent bovendien sneller.
+- **Betere foutmelding**: DuoShop noemt het certificaat alleen nog als het certificaat van een bron echt is afgekeurd.
+- **Oude downloads van Edge Emulation**: open je zo'n download opnieuw, dan zoekt DuoShop het spel bij de andere bronnen.
+
+> **Direct bijwerken:** open **Instellingen › Updates › Controleren op updates** om direct naar `0.9.0.6` bij te werken met behoud van al je mappen, favorieten en TorBox-koppeling.
+
+## Wat was er nieuw in 0.9.0.5?
 
 - **ROMSFUN toont officiële spellen eerst en herstelt oudere klassiekers**: de catalogus zoekt op titel en sorteert officiële uitgaven vóór pure ROM-hacks (hacks blijven gewoon vindbaar als je erop zoekt). Daarnaast staat `statics.romsfun.com` nu naast `sto.romsfast.com` op de strikte download-allowlist, zodat ook klassiekers zoals *Pokémon FireRed / LeafGreen / Emerald* en *Super Mario 64* direct via ROMSFUN binnenkomen.
 - **HexRom vindt meer consoles en filtert ruis weg**: consolelabels met haakjes (`Nintendo DS (NDS)`, `Nintendo Wii (WII)`, `Nintendo (NES)`, `Gameboy (GB)`, `Atari 2600 (A2600)`, `Commodore 64 (C64)`) worden nu herkend, terwijl emulator- en BIOS-kaarten worden overgeslagen.
-- **Edge Emulation opgeruimd (7 gezonde ROM-bronnen)**: `edgeemu.net` is verwijderd omdat het beveiligingscertificaat is verlopen. Bij bijwerken vanaf een eerdere versie ruimt DuoShop oude Edge-instellingen stil op met behoud van je favorieten en mappen.
+- **Edge Emulation opgeruimd (7 gezonde ROM-bronnen)**: `edgeemu.net` is verwijderd omdat het beveiligingscertificaat is verlopen. Bij bijwerken vanaf een eerdere versie ruimt DuoShop oude Edge-instellingen stil op met behoud van je favorieten en mappen. Tien consoles hadden alleen deze bron en staan daarom niet meer in de winkel: Atari ST, Atari Jaguar CD, ColecoVision, Amiga CD32, Commodore Plus/4, VIC-20, Fairchild Channel F, Vectrex, ZX Spectrum en Watara Supervision.
 - **Duidelijke certificaatmelding**: bij een verlopen of ongeldig TLS-certificaat geeft DuoShop voortaan een heldere melding in plaats van een algemene wifi-/opslagfout.
 
 > **Direct bijwerken:** open **Instellingen › Updates › Controleren op updates** om direct naar `0.9.0.5` bij te werken met behoud van al je mappen, favorieten en TorBox-koppeling.
@@ -111,7 +122,7 @@ De hele app is opnieuw getekend als een schrift uit de DS-tijd, met alles van 0.
 
 ## Van spel naar ROM-map
 
-1. Installeer `dist/DuoShop.apk` (`versionCode 42`, dezelfde persoonlijke ondertekeningssleutel behoudt je mappen, koppelingen en favorieten).
+1. Installeer `dist/DuoShop.apk` (`versionCode 43`, dezelfde persoonlijke ondertekeningssleutel behoudt je mappen, koppelingen en favorieten).
 2. **BlueRoms**, **ROMSFUN**, **HexRom**, **ConsoleROMs**, **Retrostic**, **PS2 CHD** en **Internet Archive** staan direct klaar als ROM-bronnen; via **Instellingen › Bronnen** schakel je elke bron naar wens **Aan** of **Uit**, kies je je **Regio-voorkeur** en bepaal je of je bij het downloaden zelf een bron wilt kiezen.
 3. Kies je voorkeur onder **Instellingen › Downloadmethode** (standaard **Automatisch** — **Direct Turbo HTTPS** werkt meteen zonder account!, optioneel **Alleen via Wi-Fi**) of koppel optioneel **TorBox** in één scherm onder **Instellingen › TorBox**.
 4. Kies eenmalig je ROM-map. Is de map nog leeg, dan maakt DuoShop met één tik alle benodigde consolemappen automatisch aan en herkent direct welke ROM's je al hebt (beheer je spellen daarna in **Bibliotheek** met opslagoverzicht, multi-disc `.m3u` en veilig verwijderen).

@@ -35,6 +35,11 @@ final class VoorraadChecks {
         try {
             t.runOnMainSync(() -> volgorde(m));
             naarSpel(m);
+            opKomst(m, "");
+            naElkaar(m, "");
+            halfWeg(m, "");
+            if (m.dual())
+                gewisseld(m);
         } finally {
             t.runOnMainSync(() -> {
                 m.owned = bezit;
@@ -134,23 +139,43 @@ final class VoorraadChecks {
         t.waitForIdleSync();
         t.runOnMainSync(() -> {
             Library.Row r = rij(m);
-            t.ok(r != null && r.child && r.item.rom.name.equals(g.file) && !"delete_rom".equals(r.actionId),
-                    "it opens at that very game, unfolded, and not on the button that deletes");
+            t.ok(r != null && !r.child && r.item != null && r.item.rom.name.equals(g.file) && m.libraryMgr.expandedId == null,
+                    "it opens at that very game, and leaves it folded: " + m.option + " " + (r == null || r.item == null ? null : r.item.rom.name) + " " + m.libraryMgr.expandedId);
             t.ok(opScherm(m, m.option), "the row of the game is in sight at once");
+        });
+        t.awaitUi(() -> plek(m) > .25f && plek(m) < .55f, "and comes to rest a little above the middle of the page");
+        android.os.SystemClock.sleep(700);
+        // a scan that finds more games above it: the row he looks at does not move
+        t.runOnMainSync(() -> {
+            float was = plek(m);
+            int rij = m.option;
+            List<OwnedRoms.Entry> meer = new ArrayList<>();
+            for (int i = 0; i < 3; i++)
+                meer.add(rom("GBA", "Aap " + i + " (USA).gba"));
+            for (int i = 10; i < 50; i++)
+                meer.add(rom("GBA", "Spel " + i + " (USA).gba"));
+            m.voorraad.zet(meer, null, m.voorraad.begin());
+            m.libraryMgr.vernieuwd();
+            plekken[0] = was;
+            plekken[1] = rij;
+        });
+        t.waitForIdleSync();
+        t.runOnMainSync(() -> {
+            Library.Row r = rij(m);
+            t.ok(r != null && r.item != null && r.item.rom.name.equals(g.file) && m.option == plekken[1] + 3 && Math.abs(plek(m) - plekken[0]) < .02f,
+                    "new games above it do not move the row he looks at, " + plekken[0] + " " + plek(m) + " " + plekken[1] + " " + m.option
+                            + " " + (r == null || r.item == null ? null : r.item.rom.name));
             t.press(m, 97);
         });
         t.awaitUi(() -> m.store != null && m.store.visible(), "B goes straight back to the page of the game");
         t.runOnMainSync(() -> m.store.primary());
         t.awaitUi(() -> m.libraryMgr != null && m.libraryMgr.visible(), "again to the Bibliotheek");
         t.runOnMainSync(() -> {
-            Library.Row r = rij(m);
-            int kop = m.option;
-            while (kop > 0 && m.libraryMgr.rows.get(kop).child)
-                kop--;
-            m.libraryMgr.handleClick(kop);
             boolean dicht = m.libraryMgr.expandedId == null;
-            m.libraryMgr.handleClick(kop);
-            t.ok(r != null && r.child && dicht && m.libraryMgr.expandedId != null, "his row folds up and opens again");
+            m.libraryMgr.handleClick(m.option);
+            Library.Row r = rij(m);
+            t.ok(dicht && r != null && r.child && !"delete_rom".equals(r.actionId) && r.item.id.equals(m.libraryMgr.expandedId) && r.item.rom.name.equals(g.file),
+                    "he unfolds the row himself, and does not stand on the button that deletes");
             t.press(m, 97);
             t.ok(m.libraryMgr != null && m.libraryMgr.visible() && m.libraryMgr.expandedId == null,
                     "after that B first folds the row up, as for every other game");
@@ -225,10 +250,238 @@ final class VoorraadChecks {
         t.runOnMainSync(() -> m.current.dismiss());
         t.awaitUi(() -> m.current == null, "back in the shop");
     }
+    private static List<OwnedRoms.Entry> roms(String extra, int aantal) {
+        List<OwnedRoms.Entry> uit = new ArrayList<>();
+        for (int i = 0; i < aantal; i++)
+            uit.add(rom("GBA", extra + " " + i + " (USA).gba"));
+        for (int i = 10; i < 50; i++)
+            uit.add(rom("GBA", "Spel " + i + " (USA).gba"));
+        return uit;
+    }
+    /**
+     * The game he came for is only found while the Bibliotheek already stands there; the list goes to it. And when it is
+     * known at once, no picture shows another part of the list first.
+     */
+    private void opKomst(Main m, String hoe) {
+        Catalog.Game g = new Catalog.Game("Spel 38", "GBA", "BlueRoms");
+        g.file = "Spel 38 (USA).gba";
+        t.runOnMainSync(() -> {
+            List<OwnedRoms.Entry> zonder = roms("Aap", 0);
+            zonder.removeIf(e -> e.name.equals(g.file));
+            m.voorraad.zet(zonder, null, m.voorraad.begin());
+            Library.open(m);
+        });
+        t.awaitUi(() -> lijst(m) != null && lijst(m).getChildCount() > 0, "the Bibliotheek without the new game" + hoe);
+        t.waitForIdleSync();
+        boolean onder = m.dual() && !m.swapped;
+        if (!onder) {
+            // his finger was on the list; the system tells the window a moment later
+            t.setInTouchMode(true);
+            t.awaitUi(() -> lijst(m).isInTouchMode(), "the finger is noticed" + hoe);
+        }
+        t.runOnMainSync(() -> {
+            m.libraryMgr.doel = g;
+            m.voorraad.zet(roms("Aap", 0), null, m.voorraad.begin());
+            m.libraryMgr.vernieuwd();
+            Library.Row r = rij(m);
+            t.ok(r != null && r.item != null && r.item.rom.name.equals(g.file) && m.libraryMgr.expandedId == null,
+                    "a game that is found later is chosen as soon as it is there" + hoe);
+        });
+        t.awaitUi(() -> plek(m) > .2f && plek(m) < .55f, "and the list goes to it" + hoe);
+        android.os.SystemClock.sleep(600);
+        // open and shut: the row of the game itself is never away, and nothing starts with a jump
+        int[] weg = new int[2];
+        int kop = m.option;
+        t.runOnMainSync(() -> {
+            android.widget.ListView l = lijst(m);
+            t.ok(onder || l.getSelectedItemPosition() == kop, "its row is marked, also after a finger" + hoe);
+            int top = l.getChildAt(kop - l.getFirstVisiblePosition()).getTop();
+            l.getViewTreeObserver().addOnDrawListener(() -> {
+                if (m.libraryMgr == null || !m.libraryMgr.visible() || l.getChildCount() == 0)
+                    return;
+                android.view.View v = l.getChildAt(kop - l.getFirstVisiblePosition());
+                if (weg[0]++ == 0 && !onder && (v == null || Math.abs(v.getTop() - top) > 2) || v == null || v.getTop() < 0)
+                    weg[1]++;
+            });
+            m.libraryMgr.handleClick(kop);
+        });
+        t.waitForIdleSync();
+        android.os.SystemClock.sleep(900);
+        t.runOnMainSync(() -> {
+            Library.Row r = rij(m);
+            int laatste = kop;
+            while (laatste + 1 < m.libraryMgr.rows.size() && m.libraryMgr.rows.get(laatste + 1).child)
+                laatste++;
+            t.ok(weg[0] > 0 && weg[1] == 0 && opScherm(m, kop), "unfolding never takes the row of the game away" + hoe + ", " + weg[1] + " of " + weg[0]);
+            t.ok(r.child && opScherm(m, m.option) && laatste > kop && (onder || lijst(m).getSelectedItemPosition() == m.option),
+                    "and the chosen button is in sight" + hoe);
+            plekken[0] = lijst(m).getChildAt(kop - lijst(m).getFirstVisiblePosition()).getTop();
+            t.ok(m.libraryMgr.collapseIfExpanded(), "it folds up again" + hoe);
+        });
+        t.waitForIdleSync();
+        android.os.SystemClock.sleep(500);
+        t.runOnMainSync(() -> {
+            android.view.View v = lijst(m).getChildAt(kop - lijst(m).getFirstVisiblePosition());
+            t.ok(m.option == kop && weg[1] == 0 && v != null && (onder || Math.abs(v.getTop() - plekken[0]) <= 2),
+                    "and then its row stays where it was" + hoe + ", " + plekken[0] + " " + (v == null ? null : v.getTop()));
+            m.current.cancel();
+        });
+        t.awaitUi(() -> m.current == null, "the shop again" + hoe);
+        int[] beelden = new int[2];
+        t.runOnMainSync(() -> {
+            Library.open(m, g);
+            android.widget.ListView l = lijst(m);
+            l.getViewTreeObserver().addOnDrawListener(() -> {
+                if (l.getChildCount() == 0 || m.libraryMgr == null || !m.libraryMgr.visible())
+                    return;
+                beelden[0]++;
+                if (plek(m) < 0)
+                    beelden[1]++;
+            });
+        });
+        t.awaitUi(() -> plek(m) > .2f && plek(m) < .55f, "it opens at that game" + hoe);
+        android.os.SystemClock.sleep(700);
+        t.runOnMainSync(() -> t.ok(beelden[1] == 0, "and never shows another part of the list first" + hoe + ", " + beelden[1] + " of " + beelden[0]));
+        t.runOnMainSync(() -> m.current.cancel());
+        t.awaitUi(() -> m.current == null, "and the shop" + hoe);
+    }
+    /** One game is open, and he goes on with the buttons to the next one and opens that: the first folds up above it. */
+    private void naElkaar(Main m, String hoe) {
+        t.setInTouchMode(false);
+        t.runOnMainSync(() -> {
+            m.voorraad.zet(roms("Aap", 0), null, m.voorraad.begin());
+            Catalog.Game g = new Catalog.Game("Spel 25", "GBA", "BlueRoms");
+            g.file = "Spel 25 (USA).gba";
+            Library.open(m, g);
+        });
+        t.awaitUi(() -> plek(m) > .2f && plek(m) < .55f, "it opens in the middle of the list" + hoe);
+        android.os.SystemClock.sleep(500);
+        t.runOnMainSync(() -> m.libraryMgr.handleClick(m.option));
+        for (int ronde = 0; ronde < 3; ronde++) {
+            android.os.SystemClock.sleep(600);
+            for (int k = 0; k < 6 && rij(m).child; k++) {
+                t.runOnMainSync(() -> t.press(m, android.view.KeyEvent.KEYCODE_DPAD_DOWN));
+                android.os.SystemClock.sleep(160);
+            }
+            android.os.SystemClock.sleep(400);
+            String wie = "Spel " + (26 + ronde) + " (USA).gba";
+            t.runOnMainSync(() -> {
+                t.ok(!rij(m).child && rij(m).item.rom.name.equals(wie) && opScherm(m, m.option), "down goes on to the next game" + hoe);
+                m.libraryMgr.handleClick(m.option);
+            });
+            t.waitForIdleSync();
+            android.os.SystemClock.sleep(700);
+            t.runOnMainSync(() -> {
+                int kop = m.option, laatste = m.option;
+                while (kop > 0 && m.libraryMgr.rows.get(kop).child)
+                    kop--;
+                while (laatste + 1 < m.libraryMgr.rows.size() && m.libraryMgr.rows.get(laatste + 1).child)
+                    laatste++;
+                android.widget.ListView l = lijst(m);
+                t.ok(rij(m).child && rij(m).item.rom.name.equals(wie) && opScherm(m, kop) && opScherm(m, m.option) && opScherm(m, laatste),
+                        "the next game unfolds with all its buttons in sight" + hoe + ", " + kop + " " + m.option + " " + laatste + " of "
+                                + l.getFirstVisiblePosition() + "-" + l.getLastVisiblePosition());
+            });
+        }
+        t.runOnMainSync(() -> m.current.cancel());
+        t.awaitUi(() -> m.current == null, "the shop after two games" + hoe);
+    }
+    /** The row of the open game has half gone past an edge of the list; folded up it is chosen, and whole again. */
+    private void halfWeg(Main m, String hoe) {
+        t.setInTouchMode(false);
+        for (boolean boven : new boolean[] {true, false}) {
+            String rand = (boven ? ", at the top" : ", at the bottom") + hoe;
+            t.runOnMainSync(() -> {
+                Catalog.Game g = new Catalog.Game("Spel 25", "GBA", "BlueRoms");
+                g.file = "Spel 25 (USA).gba";
+                Library.open(m, g);
+            });
+            t.awaitUi(() -> plek(m) > .2f && plek(m) < .55f, "it opens in the middle of the list" + rand);
+            android.os.SystemClock.sleep(500);
+            int kop = m.option;
+            t.runOnMainSync(() -> m.libraryMgr.handleClick(kop));
+            android.os.SystemClock.sleep(600);
+            for (int k = 0; k < 6 && !boven && m.option >= kop; k++) {
+                t.runOnMainSync(() -> t.press(m, android.view.KeyEvent.KEYCODE_DPAD_UP));
+                android.os.SystemClock.sleep(160);
+            }
+            android.os.SystemClock.sleep(300);
+            t.runOnMainSync(() -> {
+                android.widget.ListView l = lijst(m);
+                android.view.View v = l.getChildAt(kop - l.getFirstVisiblePosition());
+                l.scrollListBy(boven ? v.getTop() + v.getHeight() / 2 : v.getTop() + v.getHeight() / 2 - l.getHeight());
+            });
+            android.os.SystemClock.sleep(200);
+            t.runOnMainSync(() -> {
+                android.widget.ListView l = lijst(m);
+                t.ok(l.getChildAt(kop - l.getFirstVisiblePosition()) != null && !opScherm(m, kop), "the row of the game stands half out of sight" + rand);
+                t.ok(m.libraryMgr.collapseIfExpanded(), "it folds up from there" + rand);
+            });
+            t.waitForIdleSync();
+            android.os.SystemClock.sleep(600);
+            t.runOnMainSync(() -> {
+                t.ok(m.option == kop && !rij(m).child && opScherm(m, kop), "and then the row is whole again" + rand);
+                m.current.cancel();
+            });
+            t.awaitUi(() -> m.current == null, "the shop after folding" + rand);
+        }
+    }
+    /** Upper and lower exchanged: the list is then the ordinary one of the page, on the upper screen. */
+    private void gewisseld(Main m) {
+        boolean vooraf = m.swapped;
+        try {
+            wissel(m, true);
+            opKomst(m, ", with the screens exchanged");
+            naElkaar(m, ", with the screens exchanged");
+            halfWeg(m, ", with the screens exchanged");
+            Catalog.Game g = new Catalog.Game("Spel 31", "GBA", "BlueRoms");
+            g.file = "Spel 31 (USA).gba";
+            t.runOnMainSync(() -> Library.open(m, g));
+            t.awaitUi(() -> plek(m) > .2f && plek(m) < .55f, "exchanged: it opens at another game");
+            t.waitForIdleSync();
+            t.runOnMainSync(() -> {
+                plekken[0] = plek(m);
+                plekken[1] = m.option;
+                t.ok(lijst(m).getSelectedItemPosition() == m.option, "exchanged: the cursor stands on it");
+                m.voorraad.zet(roms("Aap", 3), null, m.voorraad.begin());
+                m.libraryMgr.vernieuwd();
+            });
+            t.waitForIdleSync();
+            t.runOnMainSync(() -> {
+                t.ok(m.option == plekken[1] + 3 && Math.abs(plek(m) - plekken[0]) < .02f,
+                        "exchanged: new games above it do not move its row, " + plekken[0] + " " + plek(m));
+                m.current.cancel();
+            });
+            t.awaitUi(() -> m.current == null, "exchanged: back in the shop");
+        } finally {
+            wissel(m, vooraf);
+        }
+    }
+    private void wissel(Main m, boolean om) {
+        t.runOnMainSync(() -> {
+            if (m.current != null)
+                m.current.cancel();
+            m.swapped = om;
+            m.primary.rebuild();
+            if (m.second != null)
+                m.second.rebuild();
+        });
+        t.waitForIdleSync();
+    }
+    private final float[] plekken = new float[2];
+    private static android.widget.ListView lijst(Main m) {
+        boolean onder = m.dual() && !m.swapped && m.second != null && m.second.getChildAt(0) instanceof Remote;
+        return onder ? ((Remote) m.second.getChildAt(0)).choices : m.current.getListView();
+    }
+    /** How far down the page the chosen row stands: 0 is the top, 1 the bottom; below 0 when it is not in sight. */
+    private static float plek(Main m) {
+        android.widget.ListView l = lijst(m);
+        android.view.View v = l == null ? null : l.getChildAt(m.option - l.getFirstVisiblePosition());
+        return v == null ? -1 : (v.getTop() + v.getBottom()) / 2f / l.getHeight();
+    }
     /** Is this row whole on the screen that shows the list? */
     private static boolean opScherm(Main m, int rij) {
-        boolean onder = m.dual() && !m.swapped && m.second != null && m.second.getChildAt(0) instanceof Remote;
-        android.widget.ListView l = onder ? ((Remote) m.second.getChildAt(0)).choices : m.current.getListView();
+        android.widget.ListView l = lijst(m);
         android.view.View v = l == null ? null : l.getChildAt(rij - l.getFirstVisiblePosition());
         return v != null && v.getTop() >= 0 && v.getBottom() <= l.getHeight();
     }

@@ -1,6 +1,6 @@
-DuoShop 0.9.0.5   •   Android en Retroid Pocket Duo
+DuoShop 0.9.0.6   •   Android en Retroid Pocket Duo
 
-Installeer dist/DuoShop.apk over je bestaande versie (versionCode 42 met
+Installeer dist/DuoShop.apk over je bestaande versie (versionCode 43 met
 dezelfde persoonlijke ondertekeningssleutel behoudt al je mappen,
 koppelingen en favorieten). Via Instellingen > Updates > Controleren op
 updates werk je ook direct vanuit de app bij naar de nieuwste versie.
@@ -11,6 +11,14 @@ met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
 de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
 Of kopieer dist/DuoShop.apk via USB naar Downloads en open hem.
 
+Nieuw in 0.9.0.6
+- Snel naar beneden in de lijst brengt je niet meer bij Home. Je blijft bij
+  het laatste spel tot de nieuwe spellen er zijn, en gaat dan vanzelf door.
+  Een strookje onder de lijst laat zien dat ze worden opgehaald.
+- Nieuwe spellen komen onder de spellen die je al gezien hebt.
+- "Staat in Bibliotheek" brengt je rustig naar het spel, niet uitgeklapt.
+  Druk op A om het uit te klappen.
+
 Nieuw in 0.9.0.5
 - ROMSFUN toont officiële spellen nu vóór ROM-hacks en ondersteunt naast
   sto.romsfast.com ook statics.romsfun.com voor oudere klassiekers.
@@ -18,7 +26,10 @@ Nieuw in 0.9.0.5
   Nintendo (NES), Nintendo Wii (WII) en Gameboy (GB)) en slaat emulator- en
   BIOS-kaarten over.
 - Edge Emulation is verwijderd omdat het certificaat van edgeemu.net is
-  verlopen; oude instellingen worden automatisch opgeschoond.
+  verlopen; oude instellingen worden automatisch opgeschoond. Tien
+  consoles hadden alleen deze bron en staan niet meer in de winkel: Atari
+  ST, Jaguar CD, ColecoVision, Amiga CD32, Commodore Plus/4, VIC-20,
+  Channel F, Vectrex, ZX Spectrum en Watara Supervision.
 - Bij een verlopen of ongeldig certificaat toont DuoShop een duidelijke
   melding in plaats van een algemene verbindingsfout.
 

@@ -105,8 +105,8 @@ final class Library {
     String systemFilter = "Alles";
     String expandedId = null;
     /** The game he came for from its own page, until its row is found. */
-    private Game doel;
-    /** That row. Until he opens or closes something, B there goes straight back to the page of the game. */
+    Game doel;
+    /** That row, until he opens or closes something: when the file turns out to be gone he is told so. */
     private String gekomenVoor;
     /** What the list was made of, to see whether a new scan brought anything. */
     private List<OwnedRoms.Entry> getoond = Collections.emptyList();
@@ -140,7 +140,7 @@ final class Library {
         m.libraryMgr = mgr;
         mgr.show();
     }
-    /** From the page of a game: the list opens at that game, with its buttons in sight. */
+    /** From the page of a game: the list opens at that game. What he wants with it is up to him, so its row stays folded. */
     static void open(Main m, Game spel) {
         Library mgr = new Library(m);
         mgr.doel = spel;
@@ -169,21 +169,47 @@ final class Library {
     }
 
     boolean collapseIfExpanded() {
-        if (expandedId == null || expandedId.equals(gekomenVoor))
+        if (expandedId == null)
             return false;
-        String prev = expandedId;
-        expandedId = null;
-        rebuildRows();
-        int target = 0;
-        for (int i = 0; i < rows.size(); i++) {
-            if (!rows.get(i).child && rows.get(i).item != null && prev.equals(rows.get(i).item.id)) {
-                target = i;
-                break;
-            }
-        }
-        syncSelection(target);
+        klap(expandedId, false);
         m.playSfx(SoundEngine.BACK);
         return true;
+    }
+    /** Folds the row of this game open or shut; the row itself stays where he sees it. */
+    private void klap(String id, boolean open) {
+        Remote onder = onderlijst();
+        ListView lijst = onder != null ? onder.choices : dialog == null ? null : dialog.getListView();
+        View rij = lijst == null ? null : lijst.getChildAt(kop(id) - lijst.getFirstVisiblePosition());
+        int top = rij == null ? 0 : rij.getTop(), hoog = rij == null ? 0 : rij.getHeight();
+        SoloPage pagina = onder == null ? SoloPage.get(dialog) : null;
+        if (pagina != null)
+            pagina.listGlide.cancel();
+        expandedId = open ? id : null;
+        rebuildRows();
+        int kop = Math.max(0, kop(id)), knop = open ? eersteKnop(kop) : kop;
+        syncSelection(knop);
+        // the rows have other numbers now, and only stand in their new places after the layout
+        Runnable groep = () -> {
+            if (!visible() || onderlijst() != onder)
+                return;
+            if (open && id.equals(expandedId))
+                BiebRij.toonGroep(m, dialog, kop(id), onder(kop(id)));
+            else if (!open && onder != null && expandedId == null && m.option == knop)
+                onder.jumpTo(knop);
+        };
+        if (rij == null) {
+            groep.run();
+            return;
+        }
+        if (onder == null) {
+            // a row that had half gone past an edge is whole again now that he chooses it
+            top = Math.max(lijst.getPaddingTop(), Math.min(top, lijst.getHeight() - lijst.getPaddingBottom() - hoog));
+            float een = BiebRij.eenheid(m);
+            int y = top - lijst.getPaddingTop()
+                    + (knop == kop ? 0 : hoog + lijst.getDividerHeight() + Math.round((knop - kop - 1) * KNOP_HOOG * een));
+            lijst.setSelectionFromTop(knop, Math.min(y, lijst.getHeight() - Math.round(KNOP_HOOG * een)));
+        }
+        Sheets.blijf(lijst, kop, top, groep);
     }
 
     void cycleSystem(int delta) {
@@ -206,7 +232,7 @@ final class Library {
         return memMetaCache.optJSONObject(key);
     }
 
-    private static synchronized JSONObject loadMetaCache(Context app) {
+    static synchronized JSONObject loadMetaCache(Context app) {
         if (memMetaCache != null)
             return memMetaCache;
         if (app == null)
@@ -1016,7 +1042,9 @@ final class Library {
             return;
         }
         scanning = false;
-        vul();
+        // nothing else in the folders: the rows that stand there are still right
+        if (showToast || !metBewaard || getoond != m.voorraad.lijst() || getoondeAddons != m.ownedAddons)
+            vul();
         rebuildRows();
         if (doel != null ? !naarDoel() : gekomenVoor != null && item(gekomenVoor) == null)
             nietGevonden();
@@ -1032,7 +1060,13 @@ final class Library {
                 return it;
         return null;
     }
+    /** The rows know the covers and names that were kept from before; right after the start these may still have to be read. */
+    private boolean metBewaard;
+    private static synchronized boolean bewaardGelezen() {
+        return memMetaCache != null;
+    }
     private void vul() {
+        metBewaard = bewaardGelezen();
         getoond = m.voorraad.lijst();
         getoondeAddons = m.ownedAddons;
         populateFromScan(getoond, getoondeAddons);
@@ -1072,22 +1106,39 @@ final class Library {
                 return it;
         return null;
     }
-    /** Opens the row of that game when it is there; an open page goes to it. */
+    /** Chooses the row of that game when it is there; an open page goes to it. */
     private boolean naarDoel() {
         Item it = zoekDoel();
         if (it == null)
             return false;
         doel = null;
-        expandedId = gekomenVoor = it.id;
+        gekomenVoor = it.id;
         if (!"Alles".equals(systemFilter) && !systemFilter.equals(it.rom.system))
             systemFilter = "Alles";
         rebuildRows();
-        if (adapter != null) {
-            int kop = kop(it.id);
-            syncSelection(eersteKnop(kop));
-            BiebRij.toonGroep(m, dialog, kop, onder(kop));
-        }
+        if (adapter != null)
+            land(kop(it.id));
         return true;
+    }
+    /** The open list goes to this row, and that comes to rest in the middle of the page. */
+    private void land(int rij) {
+        m.option = rij;
+        if (m.nav.page != null)
+            m.nav.page.row = rij;
+        Remote onder = onderlijst();
+        SoloPage solo = onder == null ? SoloPage.get(dialog) : null;
+        if (onder != null)
+            onder.land(rij);
+        else if (solo != null)
+            solo.land(rij);
+        else if (dialog != null)
+            Sheets.naarMidden(dialog.getListView(), rij);
+        refreshTopScreen();
+    }
+    /** The list on the lower screen, when this page has one there. */
+    private Remote onderlijst() {
+        return m.dual() && !m.swapped && m.second != null && m.second.getChildAt(0) instanceof Remote
+                ? (Remote) m.second.getChildAt(0) : null;
     }
     private int kop(String id) {
         for (int i = 0; i < rows.size(); i++)
@@ -1298,7 +1349,11 @@ final class Library {
 
         int matchedRow = -1;
         if (adapter != null) {
+            // where the chosen row stands on a single screen, before the rows are made again
+            ListView solo = dialog == null || onderlijst() != null ? null : dialog.getListView();
+            View stond = solo == null ? null : solo.getChildAt(m.option - solo.getFirstVisiblePosition());
             adapter.notifyDataSetChanged();
+            int was = m.option;
             if (prevActionId != null && !rows.isEmpty()) {
                 for (int ri = 0; ri < rows.size(); ri++) {
                     Row candidate = rows.get(ri);
@@ -1313,18 +1368,26 @@ final class Library {
                 }
             }
             if (matchedRow >= 0 && matchedRow < rows.size() && adapter.isEnabled(matchedRow)) {
-                if (m.dual() && !m.swapped && m.second != null && m.second.getChildAt(0) instanceof Remote) {
-                    ((Remote) m.second.getChildAt(0)).position = matchedRow;
-                } else if (dialog != null && dialog.getListView() != null) {
-                    ListView lv = dialog.getListView();
-                    if (lv.getSelectedItemPosition() >= 0 && lv.getSelectedItemPosition() != matchedRow)
-                        Sheets.selectRow(lv, matchedRow);
+                if (onderlijst() != null) {
+                    onderlijst().schuif(matchedRow);
+                } else if (solo != null && matchedRow != was) {
+                    SoloPage pagina = SoloPage.get(dialog);
+                    if (pagina != null)
+                        pagina.listGlide.verder(matchedRow);
+                    if (stond != null && pagina != null)
+                        pagina.listGlide.zet(matchedRow, stond.getTop() - solo.getPaddingTop());
+                    else if (stond != null)
+                        solo.setSelectionFromTop(matchedRow, stond.getTop() - solo.getPaddingTop());
+                    else if (solo.getSelectedItemPosition() >= 0)
+                        Sheets.selectRow(solo, matchedRow);
                 }
             } else if ((!scanning || leeg) && m.controls.pad && !m.dual() && dialog != null && dialog.getListView() != null) {
                 // while the page was still looking there was nothing to choose, so the cursor had no place yet
                 ListView lv = dialog.getListView();
                 lv.post(() -> {
-                    if (m.current != dialog || lv.getSelectedView() != null && lv.getSelectedView().isSelected())
+                    SoloPage pagina = SoloPage.get(dialog);
+                    if (m.current != dialog || lv.getSelectedView() != null && lv.getSelectedView().isSelected()
+                            || pagina != null && pagina.listGlide.landt())
                         return;
                     for (int ri = 0; ri < lv.getCount(); ri++)
                         if (lv.getAdapter().isEnabled(ri)) {
@@ -1365,9 +1428,7 @@ final class Library {
         BiebRij.los();
         vul();
         if (doel != null && naarDoel()) {
-            // the page opens right at the game: its own row on top, the choice on the first button under it
-            int kop = kop(expandedId), knop = eersteKnop(kop);
-            m.nav.beginBij(knop, Math.round((KOP_HOOG + SPEL_HOOG + (knop - kop - 1) * KNOP_HOOG) * BiebRij.eenheid(m)));
+            m.nav.beginBij(kop(gekomenVoor));
         } else {
             rebuildRows();
             for (int i = 0; vanaf != null && i < rows.size(); i++) {
@@ -1451,14 +1512,10 @@ final class Library {
         if (!row.child && "toggle".equals(row.actionId) && row.item != null) {
             String clickedId = row.item.id;
             boolean expanding = !clickedId.equals(expandedId);
-            expandedId = expanding ? clickedId : null;
             doel = null;
             gekomenVoor = null;
             m.playSfx(expanding ? SoundEngine.OPEN : SoundEngine.BACK);
-            rebuildRows();
-            int kop = kop(clickedId);
-            syncSelection(expanding ? eersteKnop(kop) : kop);
-            BiebRij.toonGroep(m, dialog, kop, onder(kop));
+            klap(clickedId, expanding);
             return;
         }
         switch (row.actionId) {

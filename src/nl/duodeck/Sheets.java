@@ -449,6 +449,31 @@ final class Sheets {
         if (list.requestFocusFromTouch())
             list.setSelection(index);
     }
+    /** Chooses this row and shows it a little above the middle, on a page that has no ride of its own. */
+    static void naarMidden(ListView list, int index) {
+        selectRow(list, index);
+        if (list.getSelectedItemPosition() == index)
+            list.setSelectionFromTop(index, Math.round(list.getHeight() * .35f));
+    }
+    /** Once the changed rows are laid out this one stands at the height where it stood, and then the rest may move. */
+    static void blijf(ListView list, int index, int top, Runnable daarna) {
+        list.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+            int keer;
+            public boolean onPreDraw() {
+                if (list.isLayoutRequested() && ++keer < 4)
+                    return true;
+                android.view.ViewTreeObserver kijk = list.getViewTreeObserver();
+                if (kijk.isAlive())
+                    kijk.removeOnPreDrawListener(this);
+                View rij = list.getChildAt(index - list.getFirstVisiblePosition());
+                if (rij != null && rij.getTop() != top)
+                    list.scrollListBy(rij.getTop() - top);
+                daarna.run();
+                return true;
+            }
+        });
+        list.invalidate();
+    }
     void style(AlertDialog d) {
         Window w = d.getWindow();
         Motion.noFocusHighlight(w.getDecorView());

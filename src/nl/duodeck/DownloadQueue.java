@@ -277,8 +277,10 @@ final class DownloadQueue {
             } else if ("ps2chd".equals(kind) && !arg1.isEmpty() && !arg2.isEmpty()) {
                 g.ps2chd = new Ps2Chd.Offer(title, arg1, arg2, picture, expectedBytes);
             } else if ("romsource".equals(kind) && !arg1.isEmpty() && !arg2.isEmpty()) {
-                g.offer = new RomSources.Offer(arg1, title, system, arg2, link, expectedBytes, expectedFile,
-                        picture, region, genre, description, crc32, md5, expectedSha1);
+                // a source that was dropped has nothing to offer: the page of the game then asks the others itself
+                if (RomSources.is(arg1))
+                    g.offer = new RomSources.Offer(arg1, title, system, arg2, link, expectedBytes, expectedFile,
+                            picture, region, genre, description, crc32, md5, expectedSha1);
             } else if ("blueroms".equals(kind) && !arg1.isEmpty()) {
                 g.blue = new BlueRoms.Offer(title, system, arg2, arg1, picture, releaseDate, score, expectedBytes);
             } else if ("torbox_ref".equals(kind) && refId > 0) {

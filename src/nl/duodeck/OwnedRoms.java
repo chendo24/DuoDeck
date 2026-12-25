@@ -213,7 +213,7 @@ final class OwnedRoms {
             return name + Main.size(size);
         }
 
-        private String titel, sleutel;
+        private String titel, sleutel, dubbel;
         String displayTitle() {
             if (titel == null) {
                 String stem = stripExt(name).replace('_', ' ').trim();
@@ -226,6 +226,18 @@ final class OwnedRoms {
             if (sleutel == null)
                 sleutel = key(system, name);
             return sleutel;
+        }
+        /** Files with the same one are copies of the same game; empty for a file that is never a copy. */
+        String dubbelSleutel() {
+            if (dubbel == null)
+                dubbel = OwnedRoms.dubbelSleutel(this);
+            return dubbel;
+        }
+        /** Works out beforehand, away from the screen, what the Bibliotheek asks of every file when it opens. */
+        void vooraf() {
+            displayTitle();
+            sleutel();
+            dubbelSleutel();
         }
 
         boolean canDelete() {
@@ -350,6 +362,20 @@ final class OwnedRoms {
         return false;
     }
 
+    private static String dubbelSleutel(Entry e) {
+        if (e.system == null || Systems.UNKNOWN.equals(e.system) || e.name == null || "m3u".equals(Systems.ext(e.name))
+                || MOD_OR_TRANSLATION_TAG.matcher(e.name).find())
+            return "";
+        String tk = titleKey(e.name);
+        if (tk.isEmpty() || GENERIC_KEY.matcher(tk).matches())
+            return "";
+        String ext = e.isFolder ? "" : Systems.ext(e.name);
+        if (e.extraDocUris.isEmpty() && ("cue".equals(ext) || "gdi".equals(ext)
+                || (DISC_SYSTEMS.contains(e.system) && ("bin".equals(ext) || "img".equals(ext)))))
+            return "";
+        return e.system + "|" + tk + "|" + Playlists.discOrder(e.name) + "|" + releaseKey(e.system, e.name);
+    }
+
     /**
      * Detects genuine duplicate ROM copies (e.g. .zip + unpacked ROM, or duplicate USA + Europe dumps)
      * while strictly excluding multi-disc sets (Disc 1 vs Disc 2), multi-tape/part sets, .m3u playlists,
@@ -369,26 +395,13 @@ final class OwnedRoms {
                 sheets.add(place(e));
         }
         for (Entry e : entries) {
-            if (e == null || e.system == null || Systems.UNKNOWN.equals(e.system) || e.name == null)
+            if (e == null || e.dubbelSleutel().isEmpty())
                 continue;
-            if ("m3u".equals(Systems.ext(e.name)))
-                continue;
-            if (MOD_OR_TRANSLATION_TAG.matcher(e.name).find())
-                continue;
-            String tk = titleKey(e.name);
-            if (tk.isEmpty() || GENERIC_KEY.matcher(tk).matches())
-                continue;
-            String ext = e.isFolder ? "" : Systems.ext(e.name);
-            boolean bare = e.extraDocUris.isEmpty();
-            if (bare && ("cue".equals(ext) || "gdi".equals(ext)
-                    || (DISC_SYSTEMS.contains(e.system) && ("bin".equals(ext) || "img".equals(ext)))))
-                continue;
+            String ext = e.isFolder || sheets.isEmpty() ? "" : Systems.ext(e.name);
             if (("bin".equals(ext) || "img".equals(ext) || "iso".equals(ext) || "raw".equals(ext))
                     && sheets.contains(place(e)))
                 continue;
-            int discOrd = Playlists.discOrder(e.name);
-            String bucketKey = e.system + "|" + tk + "|" + discOrd + "|" + releaseKey(e.system, e.name);
-            buckets.computeIfAbsent(bucketKey, k -> new ArrayList<>()).add(e);
+            buckets.computeIfAbsent(e.dubbelSleutel(), k -> new ArrayList<>()).add(e);
         }
         List<DuplicateGroup> out = new ArrayList<>();
         for (List<Entry> bucket : buckets.values()) {
@@ -652,11 +665,8 @@ final class OwnedRoms {
         }
 
         List<Entry> result = new ArrayList<>(byDocId.values());
-        for (Entry e : result) {
-            // here, in the background; the screen then finds them ready
-            e.displayTitle();
-            e.sleutel();
-        }
+        for (Entry e : result)
+            e.vooraf();
         sorteer(result);
         return result;
     }

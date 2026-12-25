@@ -144,9 +144,9 @@ final class RomSourcesChecks {
         droppedTls.initCause(new java.net.SocketException("Connection reset by peer"));
         t.ok(Net.message(expiredTls).contains("certificaat")
                         && Net.message(new javax.net.ssl.SSLPeerUnverifiedException("Hostname mismatch")).contains("certificaat")
-                        && Net.message(new javax.net.ssl.SSLHandshakeException("Handshake failed")).contains("certificaat")
+                        && !Net.message(new javax.net.ssl.SSLHandshakeException("Handshake failed")).contains("certificaat")
                         && !Net.message(droppedTls).contains("certificaat"),
-                "Net.message explains expired/invalid TLS certificates clearly without misclassifying socket resets");
+                "Net.message blames the certificate only when the certificate was turned down");
 
         // 4. Internet Archive: streaming /metadata/<id>/files parser, [BIOS] filter, clean title + Libretro cover + cache.
         InternetArchive.trimCache();
@@ -198,6 +198,9 @@ final class RomSourcesChecks {
                         && restored.offer != null && "USA".equals(restored.region)
                         && "deadbeef".equals(restored.crc32) && "0123456789abcdef0123456789abcdef01234567".equals(restored.sha1),
                 "ROM source offers preserve region, CRC32, MD5 and SHA-1 across DownloadQueue JSON round-trip");
+        Catalog.Game oud = DownloadQueue.Entry.fromJson(entry.toJson().put("arg1", "edgeemu")).toDisplayGame();
+        t.ok(oud.offer == null && !oud.available() && oud.title.equals(restored.title),
+                "an old download from a source that was dropped offers nothing, so its page asks the other sources");
         t.ok(RomSources.resolveDownload(new Net(new Checks.Fake()), offerGame).equals(iaOffers.get(0).downloadUrl),
                 "Internet Archive offers resolve without another network request");
 
