@@ -146,7 +146,8 @@ final class BiebChecks {
                         && "3 updates/DLC verwijderd ✓".equals(Library.addonMelding("Spel", 3, 3))
                         && "1 van 2 updates/DLC verwijderd".equals(Library.addonMelding("Spel", 1, 2)),
                 "a partly failed removal of updates and DLC is not reported as done");
-        t.ok(RomSources.shortInfo(RomSources.EDGE).endsWith("directe ZIP")
+        t.ok(RomSources.shortInfo(RomSources.ROMSFUN).startsWith("Primair")
+                        && RomSources.shortInfo(RomSources.ROMSFUN).endsWith("ZIP")
                         && RomSources.shortInfo(RomSources.IA).startsWith("Reserve")
                         && RomSources.shortInfo(RomSources.IA).endsWith("ZIP of 7Z"),
                 "source texts are Dutch and name the right archive");

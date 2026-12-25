@@ -197,7 +197,6 @@ final class Zijblad extends View {
             t = actie.startsWith("BlueRoms") ? BlueRoms.PLATFORMS.size() + " consoles, met hoezen en schermafbeeldingen."
                     : actie.startsWith("ROMSFUN") ? "Breed aanbod voor nieuwere én retroconsoles, rechtstreeks als ZIP."
                     : actie.startsWith("HexRom") ? "3DS, Wii, GameCube, PS2, PSP, GBA, N64 en meer."
-                    : actie.startsWith("Edge Emulation") ? "No-Intro-catalogus voor Nintendo, Sega en handhelds, rechtstreeks als ZIP."
                     : actie.startsWith("ConsoleROMs") ? "37 retroconsoles, rechtstreeks als ZIP."
                     : actie.startsWith("Retrostic") ? Retrostic.PLATFORMS.size() + " retroconsoles, rechtstreeks als ZIP."
                     : actie.startsWith("PS2 CHD") ? "PlayStation 2 in klein CHD-formaat, meteen speelbaar."

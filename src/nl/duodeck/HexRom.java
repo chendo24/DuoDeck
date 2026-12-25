@@ -65,20 +65,27 @@ final class HexRom {
         SCOPES = Collections.unmodifiableMap(s);
         Map<String, String> l = new HashMap<>();
         l.put("nintendo 3ds", "3DS");
+        l.put("3ds", "3DS");
         l.put("nintendo ds", "DS");
+        l.put("nds", "DS");
         l.put("gameboy advance", "GBA");
         l.put("game boy advance", "GBA");
+        l.put("gba", "GBA");
         l.put("gameboy color", "GBC");
         l.put("game boy color", "GBC");
+        l.put("gbc", "GBC");
         l.put("gameboy", "GB");
         l.put("game boy", "GB");
+        l.put("gb", "GB");
         l.put("nintendo 64", "N64");
+        l.put("n64", "N64");
         l.put("super nintendo", "SNES");
         l.put("snes", "SNES");
         l.put("nintendo", "NES");
         l.put("nes", "NES");
         l.put("gamecube", "GC");
         l.put("nintendo gamecube", "GC");
+        l.put("gc", "GC");
         l.put("nintendo wii", "Wii");
         l.put("wii", "Wii");
         l.put("playstation", "PS1");
@@ -107,14 +114,18 @@ final class HexRom {
         l.put("xbox 360", "Xbox360");
         l.put("mame 0.37b11", "MAME");
         l.put("atari 2600", "A2600");
+        l.put("a2600", "A2600");
         l.put("atari 5200 supersystem", "A5200");
         l.put("atari 7800 prosystem", "A7800");
         l.put("atari lynx", "Lynx");
         l.put("atari jaguar", "Jaguar");
         l.put("nintendo famicom disk system", "FDS");
         l.put("famicom disk system", "FDS");
+        l.put("nintendo virtual boy", "VB");
+        l.put("virtual boy", "VB");
         l.put("amiga 500", "Amiga");
         l.put("commodore 64", "C64");
+        l.put("c64", "C64");
         l.put("neo geo pocket", "NGP");
         l.put("neo geo pocket color", "NGPC");
         LABEL_MAP = Collections.unmodifiableMap(l);
@@ -263,17 +274,43 @@ final class HexRom {
             CARD_LINK = Pattern.compile("<a[^>]+href=\"https://hexrom\\.com/([a-z0-9-]{2,140})/\""),
             DL_LINK = Pattern.compile(
                     "href=\"(https://s[0-9]{1,3}\\.hexrom\\.com/rom/[^\"]{1,500}\\.(?:zip|7z|iso|chd|cia|3ds|nds|gba|gbc|gb|nes|sfc|z64|rvz|wbfs|cso|nsp|xci|pbp))\"",
-                    Pattern.CASE_INSENSITIVE);
+                    Pattern.CASE_INSENSITIVE),
+            PAREN_SUFFIX = Pattern.compile("\\s*\\(([^()]{1,32})\\)\\s*$"),
+            BIOS_WORD = Pattern.compile("\\bbios\\b");
 
     static String resolveSystem(String raw, String fallback) {
         if (raw != null && !raw.trim().isEmpty()) {
             String low = raw.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
-            String mapped = LABEL_MAP.get(low);
+            if (low.contains("emulator") || BIOS_WORD.matcher(low).find())
+                return "";
+            String cleaned = low.replaceAll("\\s+roms?$", "").trim();
+            String mapped = LABEL_MAP.get(cleaned);
             if (mapped != null)
                 return mapped;
-            String canon = Systems.canonical(raw.trim());
+            String canon = Systems.canonical(cleaned);
             if (canon != null)
                 return canon;
+            Matcher pm = PAREN_SUFFIX.matcher(cleaned);
+            if (pm.find()) {
+                String base = cleaned.substring(0, pm.start()).trim();
+                if (!base.isEmpty()) {
+                    mapped = LABEL_MAP.get(base);
+                    if (mapped != null)
+                        return mapped;
+                    canon = Systems.canonical(base);
+                    if (canon != null)
+                        return canon;
+                }
+                String inner = pm.group(1).trim();
+                if (!inner.isEmpty()) {
+                    mapped = LABEL_MAP.get(inner);
+                    if (mapped != null)
+                        return mapped;
+                    canon = Systems.canonical(inner);
+                    if (canon != null)
+                        return canon;
+                }
+            }
             return "";
         }
         return fallback != null ? fallback : "";
@@ -331,8 +368,12 @@ final class HexRom {
             }
             String genre = "";
             Matcher gm = CARD_TAG.matcher(block);
-            if (gm.find())
+            if (gm.find()) {
                 genre = clean(BlueRoms.title(gm.group(1)), 42);
+                String gLow = genre.toLowerCase(Locale.ROOT);
+                if (gLow.contains("emulator") || BIOS_WORD.matcher(gLow).find())
+                    continue;
+            }
             out.add(new Offer(title, sys, slug, cover, genre));
         }
         // 2. Also parse structured Schema.org ItemList JSON-LD on console browse pages ONLY!

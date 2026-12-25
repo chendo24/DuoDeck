@@ -11,7 +11,7 @@ import org.json.JSONObject;
 final class RomSources {
     static final String BLUEROMS = BlueRoms.TYPE, HEXROM = HexRom.TYPE, CONSOLEROMS = ConsoleRoms.TYPE,
             RETROSTIC = Retrostic.TYPE, PS2CHD = Ps2Chd.TYPE;
-    static final String ROMSFUN = "romsfun", EDGE = "edgeemu", IA = "internetarchive";
+    static final String ROMSFUN = "romsfun", IA = "internetarchive";
 
     static final class Spec {
         final String type, name, description, role;
@@ -33,10 +33,6 @@ final class RomSources {
                             + "Downloadlinks worden pas opgehaald na de korte aftelling.",
                     "Primair", 10),
             new Spec(HEXROM, HexRom.NAME, HexRom.DESC, "Aanvullend", 20),
-            new Spec(EDGE, "Edge Emulation",
-                    "Snelle directe downloads voor klassieke Nintendo-, Sega-, Atari- en handheldsystemen. "
-                            + "Geen wachtrij en geen aftelling.",
-                    "Aanvullend", 30),
             new Spec(CONSOLEROMS, ConsoleRoms.NAME, ConsoleRoms.DESC, "Aanvullend", 40),
             new Spec(RETROSTIC, Retrostic.NAME, Retrostic.DESC, "Aanvullend", 50),
             new Spec(PS2CHD, Ps2Chd.NAME, Ps2Chd.DESC, "Specialist", 60),
@@ -88,8 +84,6 @@ final class RomSources {
             return "Primair · " + RomsFun.supportedCount() + " consoles · ZIP";
         if (HEXROM.equals(type))
             return "3DS, Wii, GC, PS2, PSP, GBA, N64 · ZIP";
-        if (EDGE.equals(type))
-            return "Aanvullend · " + EdgeRoms.supportedCount() + " klassieke systemen · directe ZIP";
         if (CONSOLEROMS.equals(type))
             return ConsoleRoms.SCOPES.size() + " consoles · ZIP";
         if (RETROSTIC.equals(type))
@@ -117,8 +111,6 @@ final class RomSources {
             return RomsFun.supported(system);
         if (HEXROM.equals(type))
             return HexRom.supported(system);
-        if (EDGE.equals(type))
-            return EdgeRoms.supported(system);
         if (CONSOLEROMS.equals(type))
             return ConsoleRoms.supported(system);
         if (RETROSTIC.equals(type))
@@ -207,8 +199,6 @@ final class RomSources {
         List<Offer> offers;
         if (ROMSFUN.equals(type))
             offers = RomsFun.search(net, q, scope, page);
-        else if (EDGE.equals(type))
-            offers = EdgeRoms.search(net, q, scope, page);
         else if (IA.equals(type))
             offers = InternetArchive.search(net, q, scope, page);
         else
@@ -245,9 +235,9 @@ final class RomSources {
             return Retrostic.browseMany(net, q, allow, page, pool);
         if (PS2CHD.equals(type))
             return Ps2Chd.fetch(net, q, allow.get(0), page);
-        // On unfiltered Home ("Alles" with no search query), don't hammer heavy Fallback/search-only sources
-        // (Internet Archive multi-MB JSONs or Edge empty-query POSTs). They run on single-console, search & mirrors!
-        if (q.isEmpty() && allow.size() > 1 && (IA.equals(type) || EDGE.equals(type)))
+        // On unfiltered Home ("Alles" with no search query), don't hammer heavy Fallback sources
+        // (Internet Archive multi-MB JSONs). They run on single-console, search & mirrors!
+        if (q.isEmpty() && allow.size() > 1 && IA.equals(type))
             return Collections.emptyList();
         if (!q.isEmpty() && (allow.size() == 1 || !IA.equals(type))) {
             List<Catalog.Game> hits = fetch(net, type, q, allow.size() == 1 ? allow.get(0) : null, page);
@@ -350,13 +340,13 @@ final class RomSources {
             throw new Net.Problem("Geen broninformatie voor deze download.");
         if (ROMSFUN.equals(o.type))
             return RomsFun.resolveDownload(net, game, regionPref, cancelFlag, progress);
-        if (EDGE.equals(o.type) || IA.equals(o.type)) {
+        if (IA.equals(o.type)) {
             Net.require(o.downloadUrl != null && o.downloadUrl.startsWith("https://"),
                     "Geen directe downloadlink beschikbaar.");
             DirectDownloader.validateUrl(o.downloadUrl, false);
             return o.downloadUrl;
         }
-        throw new Net.Problem("Onbekende bron.");
+        throw new Net.Problem("Deze bron is niet meer beschikbaar. Probeer een andere bron.");
     }
 
     /** Hardened allowlist for ROMSFUN cover images (no traversal, query strings, or non-image paths). */

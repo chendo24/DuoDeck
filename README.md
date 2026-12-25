@@ -1,6 +1,6 @@
-# DuoShop 0.9.0.4 voor Android en de Retroid Pocket Duo
+# DuoShop 0.9.0.5 voor Android en de Retroid Pocket Duo
 
-[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v0.9.0.4/DuoShop.apk) · [Release en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.0.4) · [Duo Rij-weergave](screenshots/onder-rij.png) · [Duo spel boven](screenshots/duo-spel-boven.png) · [Duo Store Command Deck](screenshots/duo-spel-onder.png) · [Telefoon](screenshots/telefoon.png) · [Spelpagina telefoon](screenshots/telefoon-spel.png) · [Eén scherm](screenshots/enkel.png) · [OLED-donker](screenshots/enkel-donker.png) · [Duo donker](screenshots/duo-donker.png)
+[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v0.9.0.5/DuoShop.apk) · [Release en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.0.5) · [Duo Rij-weergave](screenshots/onder-rij.png) · [Duo spel boven](screenshots/duo-spel-boven.png) · [Duo Store Command Deck](screenshots/duo-spel-onder.png) · [Telefoon](screenshots/telefoon.png) · [Spelpagina telefoon](screenshots/telefoon-spel.png) · [Eén scherm](screenshots/enkel.png) · [OLED-donker](screenshots/enkel-donker.png) · [Duo donker](screenshots/duo-donker.png)
 
 ![DuoShop op twee Android-schermen](screenshots/duo.png)
 
@@ -8,7 +8,16 @@
 
 <sub>De schermafbeeldingen hierboven zijn getekend door de app zelf in een testomgeving, niet gefotografeerd op een toestel.</sub>
 
-## Wat is er nieuw in 0.9.0.4?
+## Wat is er nieuw in 0.9.0.5?
+
+- **ROMSFUN toont officiële spellen eerst en herstelt oudere klassiekers**: de catalogus zoekt op titel en sorteert officiële uitgaven vóór pure ROM-hacks (hacks blijven gewoon vindbaar als je erop zoekt). Daarnaast staat `statics.romsfun.com` nu naast `sto.romsfast.com` op de strikte download-allowlist, zodat ook klassiekers zoals *Pokémon FireRed / LeafGreen / Emerald* en *Super Mario 64* direct via ROMSFUN binnenkomen.
+- **HexRom vindt meer consoles en filtert ruis weg**: consolelabels met haakjes (`Nintendo DS (NDS)`, `Nintendo Wii (WII)`, `Nintendo (NES)`, `Gameboy (GB)`, `Atari 2600 (A2600)`, `Commodore 64 (C64)`) worden nu herkend, terwijl emulator- en BIOS-kaarten worden overgeslagen.
+- **Edge Emulation opgeruimd (7 gezonde ROM-bronnen)**: `edgeemu.net` is verwijderd omdat het beveiligingscertificaat is verlopen. Bij bijwerken vanaf een eerdere versie ruimt DuoShop oude Edge-instellingen stil op met behoud van je favorieten en mappen.
+- **Duidelijke certificaatmelding**: bij een verlopen of ongeldig TLS-certificaat geeft DuoShop voortaan een heldere melding in plaats van een algemene wifi-/opslagfout.
+
+> **Direct bijwerken:** open **Instellingen › Updates › Controleren op updates** om direct naar `0.9.0.5` bij te werken met behoud van al je mappen, favorieten en TorBox-koppeling.
+
+## Wat was er nieuw in 0.9.0.4?
 
 - **Dop is nu ook het logo in de app**: in de kop staat hij achter zijn spelcomputer, net als op het app-icoon, in plaats van het rode tasje. Je ziet die kop op een telefoon die je rechtop houdt. Op de Retroid Pocket Duo verandert er niets.
 
@@ -102,13 +111,13 @@ De hele app is opnieuw getekend als een schrift uit de DS-tijd, met alles van 0.
 
 ## Van spel naar ROM-map
 
-1. Installeer `dist/DuoShop.apk` (`versionCode 41`, dezelfde persoonlijke ondertekeningssleutel behoudt je mappen, koppelingen en favorieten).
-2. **BlueRoms**, **ROMSFUN**, **Edge Emulation**, **Internet Archive**, **HexRom**, **ConsoleROMs**, **Retrostic** en **PS2 CHD** staan direct klaar als ROM-bronnen; via **Instellingen › Bronnen** schakel je elke bron naar wens **Aan** of **Uit**, kies je je **Regio-voorkeur** en bepaal je of je bij het downloaden zelf een bron wilt kiezen.
+1. Installeer `dist/DuoShop.apk` (`versionCode 42`, dezelfde persoonlijke ondertekeningssleutel behoudt je mappen, koppelingen en favorieten).
+2. **BlueRoms**, **ROMSFUN**, **HexRom**, **ConsoleROMs**, **Retrostic**, **PS2 CHD** en **Internet Archive** staan direct klaar als ROM-bronnen; via **Instellingen › Bronnen** schakel je elke bron naar wens **Aan** of **Uit**, kies je je **Regio-voorkeur** en bepaal je of je bij het downloaden zelf een bron wilt kiezen.
 3. Kies je voorkeur onder **Instellingen › Downloadmethode** (standaard **Automatisch** — **Direct Turbo HTTPS** werkt meteen zonder account!, optioneel **Alleen via Wi-Fi**) of koppel optioneel **TorBox** in één scherm onder **Instellingen › TorBox**.
 4. Kies eenmalig je ROM-map. Is de map nog leeg, dan maakt DuoShop met één tik alle benodigde consolemappen automatisch aan en herkent direct welke ROM's je al hebt (beheer je spellen daarna in **Bibliotheek** met opslagoverzicht, multi-disc `.m3u` en veilig verwijderen).
 5. Blader met **`L1`/`R1`** (consoles), **`L2`/`R2`** (pagina's naast het raster), **`X`** (Zoeken met recente chips), **`L3`** (Filter & *Verras me!*), **`R3`** (snel naar onderste menubalk) of in **Raster** / oneindige **Rij**-weergave, open een spel en tik op **Download** (of zet meerdere spellen direct in de wachtrij — ook op de achtergrond, met pauzeren en hervatten!).
 
-**Downloadbeveiliging:** directe Turbo-downloads accepteren uitsluitend strikt toegestane HTTPS-443 hosts (`sto.romsfast.com`, `edgeemu.net`, `www.edgeemu.net`, `archive.org`, `*.archive.org`, `s*.hexrom.com`, `downloads.consoleroms.com`, `downloads.retrostic.com`, `download.ps2chd.com`) met SSRF/publieke-IP-controle. De optionele TorBox-route verstuurt je API-sleutel uitsluitend naar `api.torbox.app` / `webdav.torbox.app` en nooit naar CDN's of ROM-bronnen; wachtrij-, offline- en back-upbestanden bevatten nooit tokens, sleutels of map-URI's.
+**Downloadbeveiliging:** directe Turbo-downloads accepteren uitsluitend strikt toegestane HTTPS-443 hosts (`sto.romsfast.com`, `statics.romsfun.com`, `archive.org`, `*.archive.org`, `s*.hexrom.com`, `downloads.consoleroms.com`, `downloads.retrostic.com`, `download.ps2chd.com`) met SSRF/publieke-IP-controle. De optionele TorBox-route verstuurt je API-sleutel uitsluitend naar `api.torbox.app` / `webdav.torbox.app` en nooit naar CDN's of ROM-bronnen; wachtrij-, offline- en back-upbestanden bevatten nooit tokens, sleutels of map-URI's.
 
 Voor overdracht vanaf Windows pak je `dist/DuoShop-Windows.zip` uit en start je **Naar-Retroid.cmd** (vereist Python 3). Beide apparaten op dezelfde vertrouwde wifi zetten: alleen de APK is maximaal tien minuten bereikbaar via een willekeurig lokaal HTTP-adres.
 
@@ -123,7 +132,7 @@ Voor overdracht vanaf Windows pak je `dist/DuoShop-Windows.zip` uit en start je 
 | Sorteren, op regio of directe downloads filteren of een willekeurig spel kiezen | **Filter** rechtsboven (of druk op **`L3`**, inclusief **Verras me!**) |
 | Downloads pauzeren/hervatten, wachtrij prioriteren of voortgang volgen | **Downloads** op de onderste balk (of `Select`, of tik op de voortgangspil bovenin) |
 | Downloadmethode of **Alleen via Wi-Fi** instellen | **Instellingen › Downloadmethode** |
-| ROM-bronnen, **Regio-voorkeur** of bronkeuze instellen | **Instellingen › Bronnen** (*BlueRoms*, *ROMSFUN*, *Edge Emulation*, *Internet Archive*, *HexRom*, *ConsoleROMs*, *Retrostic*, *PS2 CHD*) |
+| ROM-bronnen, **Regio-voorkeur** of bronkeuze instellen | **Instellingen › Bronnen** (*BlueRoms*, *ROMSFUN*, *HexRom*, *ConsoleROMs*, *Retrostic*, *PS2 CHD*, *Internet Archive*) |
 | Uitgebreide spelinfo & fotogalerij bekijken | Open een spel › **Spelinfo** (`L1`/`R1` wisselt foto's, **`X`** opent volledig scherm) |
 | Screenshots op volledig scherm bekijken | Druk op **`X`** (Retro) / **`Y`** (Xbox) of tik op een foto (veeg of gebruik `L1`/`R1`) |
 | Favoriet schakelen vanaf het spel-detailscherm of Home | Druk op **`Y`** (Retro) / **`X`** (Xbox) of tik op het hartje |

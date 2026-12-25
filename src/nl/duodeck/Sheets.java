@@ -73,7 +73,6 @@ final class Sheets {
         if (k.startsWith("blueroms")) return "badge:BR";
         if (k.startsWith("romsfun")) return "badge:RF";
         if (k.startsWith("hexrom")) return "badge:HR";
-        if (k.startsWith("edge emulation")) return "badge:EE";
         if (k.startsWith("consoleroms")) return "badge:CR";
         if (k.startsWith("retrostic")) return "badge:RS";
         if (k.startsWith("ps2 chd")) return "badge:PC";
@@ -158,8 +157,6 @@ final class Sheets {
                 return Papier.INKTEN[1];
             case "badge:HR":
                 return Papier.INKTEN[7];
-            case "badge:EE":
-                return Papier.INKTEN[3];
             case "badge:CR":
                 return Papier.INKTEN[4];
             case "badge:RS":

@@ -45,8 +45,7 @@ final class DirectDownloader {
                 || h.equals("downloads.retrostic.com")
                 || h.equals("download.ps2chd.com")
                 || h.equals("sto.romsfast.com")
-                || h.equals("edgeemu.net")
-                || h.equals("www.edgeemu.net")
+                || h.equals("statics.romsfun.com")
                 || h.equals("archive.org")
                 || h.matches("(?:ia|dn)[a-z0-9-]{1,24}\\.(?:us|ca)\\.archive\\.org");
     }
@@ -57,8 +56,8 @@ final class DirectDownloader {
         String h = host.toLowerCase(Locale.ROOT);
         if (h.equals("archive.org") || h.endsWith(".archive.org"))
             return "archive.org";
-        if (h.equals("edgeemu.net") || h.equals("www.edgeemu.net"))
-            return "edgeemu.net";
+        if (h.equals("sto.romsfast.com") || h.equals("statics.romsfun.com"))
+            return "romsfun-cdn";
         if (h.endsWith(".hexrom.com"))
             return "hexrom.com";
         if (Net.isCdn(h))

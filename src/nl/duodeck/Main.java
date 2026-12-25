@@ -511,6 +511,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 }
             }
         }
+        if (prefs.contains("on.edgeemu:") || prefs.contains("on.edgeemu"))
+            prefs.edit().remove("on.edgeemu:").remove("on.edgeemu").apply();
         // Keep only the vetted built-in ROM sources and order them by role: primair, aanvullend, fallback.
         if (sources.removeIf(s -> !s.builtinRomSite()))
             changed = true;
@@ -2700,8 +2702,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     /** These give nothing for the page with all consoles when nothing is searched for. */
     static boolean nietOpStart(String type, String query, int platforms) {
-        return query.isEmpty() && platforms > 1
-                && (RomSources.IA.equals(type) || RomSources.EDGE.equals(type));
+        return query.isEmpty() && platforms > 1 && RomSources.IA.equals(type);
     }
     List<Game> starFallbacks() {
         List<Game> saved = new ArrayList<>();

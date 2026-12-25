@@ -25,20 +25,28 @@ final class RomSourcesChecks {
     }
 
     void unit(Context c) throws Exception {
-        // 1. Registry: one place owns names, IDs (all colon-suffixed), roles and order for all 8 built-in sources.
-        t.ok(RomSources.SPECS.size() == 8
+        // 1. Registry: one place owns names, IDs (all colon-suffixed), roles and order for all 7 built-in sources.
+        t.ok(RomSources.SPECS.size() == 7
                         && "blueroms".equals(RomSources.SPECS.get(0).type) && "blueroms:".equals(RomSources.id(RomSources.SPECS.get(0).type))
                         && "romsfun".equals(RomSources.SPECS.get(1).type) && "romsfun:".equals(RomSources.id(RomSources.SPECS.get(1).type))
                         && "Primair".equals(RomSources.SPECS.get(1).role)
                         && "hexrom".equals(RomSources.SPECS.get(2).type) && "hexrom:".equals(RomSources.id(RomSources.SPECS.get(2).type))
-                        && "edgeemu".equals(RomSources.SPECS.get(3).type) && "edgeemu:".equals(RomSources.id(RomSources.SPECS.get(3).type))
-                        && "consoleroms".equals(RomSources.SPECS.get(4).type) && "consoleroms:".equals(RomSources.id(RomSources.SPECS.get(4).type))
-                        && "retrostic".equals(RomSources.SPECS.get(5).type) && "retrostic:".equals(RomSources.id(RomSources.SPECS.get(5).type))
-                        && "ps2chd".equals(RomSources.SPECS.get(6).type) && "ps2chd:".equals(RomSources.id(RomSources.SPECS.get(6).type))
-                        && "internetarchive".equals(RomSources.SPECS.get(7).type) && "internetarchive:".equals(RomSources.id(RomSources.SPECS.get(7).type))
-                        && "Fallback".equals(RomSources.SPECS.get(7).role),
-                "source registry lists all eight built-in catalogues with colon IDs in priority order");
-        t.ok(RomSources.supported(RomSources.ROMSFUN, "GBA") && RomSources.supported(RomSources.EDGE, "NES")
+                        && "consoleroms".equals(RomSources.SPECS.get(3).type) && "consoleroms:".equals(RomSources.id(RomSources.SPECS.get(3).type))
+                        && "retrostic".equals(RomSources.SPECS.get(4).type) && "retrostic:".equals(RomSources.id(RomSources.SPECS.get(4).type))
+                        && "ps2chd".equals(RomSources.SPECS.get(5).type) && "ps2chd:".equals(RomSources.id(RomSources.SPECS.get(5).type))
+                        && "internetarchive".equals(RomSources.SPECS.get(6).type) && "internetarchive:".equals(RomSources.id(RomSources.SPECS.get(6).type))
+                        && "Fallback".equals(RomSources.SPECS.get(6).role)
+                        && !RomSources.is("edgeemu")
+                        && !DirectDownloader.isAllowedDirectHost("edgeemu.net")
+                        && Catalog.RETIRED_BUILTIN.contains("edgeemu"),
+                "source registry lists all seven built-in catalogues with colon IDs in priority order and retires edgeemu");
+        List<org.json.JSONObject> legacyDropped = new ArrayList<>();
+        List<Catalog.Source> migratedSources = Catalog.loadSources(
+                "[{\"type\":\"blueroms\",\"name\":\"BlueRoms\"},{\"type\":\"edgeemu\",\"name\":\"Edge Emulation\"}]",
+                legacyDropped);
+        t.ok(migratedSources.size() == 1 && "blueroms".equals(migratedSources.get(0).type) && legacyDropped.isEmpty(),
+                "Catalog.loadSources silently retires saved edgeemu entries without polluting legacySources");
+        t.ok(RomSources.supported(RomSources.ROMSFUN, "GBA") && RomSources.supported(RomSources.HEXROM, "N64")
                         && RomSources.supported(RomSources.IA, "SNES") && !RomSources.supported(RomSources.ROMSFUN, "UnknownSystem"),
                 "registry routes each source to its own supported-system table");
 
@@ -52,9 +60,11 @@ final class RomSourcesChecks {
                         && "pokemon-emerald-123".equals(rf.get(0).key)
                         && "https://romsfun.com/wp-content/uploads/2024/01/pokemon-emerald.jpg".equals(rf.get(0).cover)
                         && rfSearch.urls.get(0).contains("console=4") && rfSearch.urls.get(0).contains("search=pokemon")
+                        && rfSearch.urls.get(0).contains("search_columns=post_title")
+                        && rfSearch.urls.get(0).contains("orderby=id&order=asc")
                         && rfSearch.urls.get(0).contains("_embed=wp:featuredmedia")
                         && rfSearch.urls.get(1).contains("include=55") && rfSearch.urls.size() == 2,
-                "ROMSFUN search falls back to media lookup when _embedded is absent");
+                "ROMSFUN search queries post_title in id-asc order and falls back to media lookup when _embedded is absent");
 
         String rfEmbed = "[{\"id\":124,\"slug\":\"metroid-fusion\",\"link\":\"https://romsfun.com/roms/game-boy-advance/metroid-fusion\","
                 + "\"title\":{\"rendered\":\"Metroid Fusion\"},\"featured_media\":88,\"console\":[4],"
@@ -68,11 +78,39 @@ final class RomSourcesChecks {
                         && "Nintendo".equals(rfE.get(0).publisher),
                 "ROMSFUN _embedded resolves cover, genres and publisher in a single HTTP request");
 
+        // ROMSFUN falls back once without search_columns=post_title when page 1 title search has 0 matches
+        Checks.Fake rfFallbackFake = new Checks.Fake(json("[]"), json(rfEmbed));
+        List<RomSources.Offer> rfFb = RomsFun.search(new Net(rfFallbackFake), "samus", "GBA", 1);
+        t.ok(rfFb.size() == 1 && rfFallbackFake.urls.size() == 2
+                        && rfFallbackFake.urls.get(0).contains("search_columns=post_title")
+                        && !rfFallbackFake.urls.get(1).contains("search_columns=post_title"),
+                "ROMSFUN falls back once to full-text search when page-1 title search returns empty");
+
+        // ROMSFUN stably ranks official retail titles and region-tagged releases ahead of pure hacks/homebrew
+        String rfRankJson = "["
+                + "{\"id\":10,\"slug\":\"mario-kaizo\",\"link\":\"https://romsfun.com/roms/nintendo-64/mario-kaizo\","
+                + "\"title\":{\"rendered\":\"Super Mario 64 Kaizo\"},\"featured_media\":0,\"console\":[9],"
+                + "\"class_list\":[\"roms\",\"type-hack\"]},"
+                + "{\"id\":20,\"slug\":\"super-mario-64-mix\",\"link\":\"https://romsfun.com/roms/nintendo-64/super-mario-64-mix\","
+                + "\"title\":{\"rendered\":\"Super Mario 64 Mix\"},\"featured_media\":0,\"console\":[9],"
+                + "\"class_list\":[\"roms\",\"region-usa\",\"type-hack\"]},"
+                + "{\"id\":30,\"slug\":\"super-mario-64\",\"link\":\"https://romsfun.com/roms/nintendo-64/super-mario-64\","
+                + "\"title\":{\"rendered\":\"Super Mario 64\"},\"featured_media\":0,\"console\":[9],"
+                + "\"class_list\":[\"roms\",\"region-usa\"]}"
+                + "]";
+        List<RomSources.Offer> rfRanked = RomsFun.search(new Net(new Checks.Fake(json(rfRankJson))), "super mario 64", "N64");
+        t.ok(rfRanked.size() == 3
+                        && "Super Mario 64".equals(rfRanked.get(0).title)
+                        && "Super Mario 64 Mix".equals(rfRanked.get(1).title)
+                        && "Super Mario 64 Kaizo".equals(rfRanked.get(2).title),
+                "ROMSFUN ranks official retail games first, region-tagged variants second, and pure hacks last without hiding them");
+
         Checks.Fake rfPage = new Checks.Fake(json("[]"));
         RomsFun.search(new Net(rfPage), "", "GBA", 2);
         t.ok(rfPage.urls.get(0).contains("console=4") && rfPage.urls.get(0).contains("page=2")
-                        && rfPage.urls.get(0).contains("orderby=date"),
-                "ROMSFUN shelf paging keeps the console filter and requests newest first");
+                        && rfPage.urls.get(0).contains("orderby=id&order=asc")
+                        && !rfPage.urls.get(0).contains("search_columns="),
+                "ROMSFUN shelf paging keeps the console filter and requests original catalog entries first");
 
         // ROMSFUN download: main page -> public variant -> ticket -> signed link, AND SSRF rejection on evil data-ajax-url.
         String main = "<a href=\"https://romsfun.com/download/pokemon-emerald-123/456\">Pokemon Emerald (USA)</a>";
@@ -89,39 +127,26 @@ final class RomSourcesChecks {
                         && rfResolve.forms.get(3).contains("ticket=t1"),
                 "ROMSFUN resolves the public variant through ticket and signed-link requests");
 
+        t.ok(RomsFun.isDownloadHost("sto.romsfast.com") && RomsFun.isDownloadHost("statics.romsfun.com")
+                        && !RomsFun.isDownloadHost("evil.romsfun.com")
+                        && DirectDownloader.isAllowedDirectHost("statics.romsfun.com")
+                        && !DirectDownloader.isAllowedDirectHost("evil.romsfun.com"),
+                "ROMSFUN and DirectDownloader allowlist both sto.romsfast.com and statics.romsfun.com without wildcards");
+
         String evilVariant = "<button data-rf-key=\"abc\" data-ajax-url=\"https://evil.example/wp-admin/admin-ajax.php\" data-countdown=\"0\">Download</button>";
         t.rejected("ROMSFUN rejects off-host data-ajax-url (SSRF protection)",
                 () -> RomSources.resolveDownload(new Net(new Checks.Fake(html(main), html(evilVariant))), rf.get(0).game()));
 
-        // 3. Edge Emulation: clean No-Intro title + region + Libretro boxart + length-checked hash + direct URL.
-        String edge = "<details data-name=\"Super Mario Bros. (USA).zip\"><summary>Super Mario Bros. (USA)</summary>"
-                + "<a href=\"/download/nintendo-nes/Super-Mario-Bros-USA.zip\">Download</a> (<span>40 KB</span>) "
-                + "hash: <span>deadbeef</span></details>";
-        Checks.Fake edgeFake = new Checks.Fake(html(edge));
-        List<RomSources.Offer> ed = EdgeRoms.search(new Net(edgeFake), "mario", "NES");
-        t.ok(ed.size() == 1 && "Super Mario Bros.".equals(ed.get(0).title) && "NES".equals(ed.get(0).system)
-                        && "USA".equals(ed.get(0).region)
-                        && ed.get(0).bytes == 40 * 1024 && "deadbeef".equals(ed.get(0).crc32)
-                        && ed.get(0).cover.startsWith("https://raw.githubusercontent.com/libretro-thumbnails/")
-                        && "download/nintendo-nes/Super-Mario-Bros-USA.zip".equals(ed.get(0).key)
-                        && "https://edgeemu.net/download/nintendo-nes/Super-Mario-Bros-USA.zip".equals(ed.get(0).downloadUrl)
-                        && edgeFake.forms.get(0).contains("search=mario") && edgeFake.forms.get(0).contains("system=nintendo-nes"),
-                "Edge search parses clean title, region, Libretro cover, CRC32 and direct download URL");
-
-        SharedPreferences mirrorPrefs = c.getSharedPreferences("romsources-mirror", Context.MODE_PRIVATE);
-        mirrorPrefs.edit().clear()
-                .putBoolean("on." + ConsoleRoms.ID, false)
-                .putBoolean("on." + Ps2Chd.ID, false)
-                .putBoolean("on." + Retrostic.ID, false)
-                .putBoolean("on." + HexRom.ID, false)
-                .putBoolean("on." + RomsFun.ID, false)
-                .putBoolean("on." + InternetArchive.ID, false)
-                .putBoolean("on." + EdgeRoms.ID, true).commit();
-        BackgroundRunner.ResolvedDirect mirror = BackgroundRunner.findDirectMirror(c, new Net(new Checks.Fake(html(edge))),
-                mirrorPrefs, "Super Mario Bros.", "NES", null);
-        t.ok(mirror != null && "Edge Emulation".equals(mirror.sourceName)
-                        && "https://edgeemu.net/download/nintendo-nes/Super-Mario-Bros-USA.zip".equals(mirror.url),
-                "BlueRoms magnet fallback uses Edge with colon-suffixed preference key");
+        // 3. TLS certificate error detection & Dutch user-facing message (without misclassifying Wi-Fi drops).
+        javax.net.ssl.SSLHandshakeException expiredTls = new javax.net.ssl.SSLHandshakeException("Chain validation failed");
+        expiredTls.initCause(new java.security.cert.CertificateExpiredException("NotAfter expired"));
+        javax.net.ssl.SSLHandshakeException droppedTls = new javax.net.ssl.SSLHandshakeException("Connection reset");
+        droppedTls.initCause(new java.net.SocketException("Connection reset by peer"));
+        t.ok(Net.message(expiredTls).contains("certificaat")
+                        && Net.message(new javax.net.ssl.SSLPeerUnverifiedException("Hostname mismatch")).contains("certificaat")
+                        && Net.message(new javax.net.ssl.SSLHandshakeException("Handshake failed")).contains("certificaat")
+                        && !Net.message(droppedTls).contains("certificaat"),
+                "Net.message explains expired/invalid TLS certificates clearly without misclassifying socket resets");
 
         // 4. Internet Archive: streaming /metadata/<id>/files parser, [BIOS] filter, clean title + Libretro cover + cache.
         InternetArchive.trimCache();
@@ -146,6 +171,20 @@ final class RomSourcesChecks {
         List<RomSources.Offer> cached = InternetArchive.search(new Net(new Checks.Fake()), "mario", "NES");
         t.ok(cached.size() == 1, "Internet Archive metadata is reused from the bounded cache");
 
+        SharedPreferences mirrorPrefs = c.getSharedPreferences("romsources-mirror", Context.MODE_PRIVATE);
+        mirrorPrefs.edit().clear()
+                .putBoolean("on." + ConsoleRoms.ID, false)
+                .putBoolean("on." + Ps2Chd.ID, false)
+                .putBoolean("on." + Retrostic.ID, false)
+                .putBoolean("on." + HexRom.ID, false)
+                .putBoolean("on." + RomsFun.ID, false)
+                .putBoolean("on." + InternetArchive.ID, true).commit();
+        BackgroundRunner.ResolvedDirect mirror = BackgroundRunner.findDirectMirror(c, new Net(new Checks.Fake()),
+                mirrorPrefs, "Super Mario Bros.", "NES", null);
+        t.ok(mirror != null && "Internet Archive".equals(mirror.sourceName)
+                        && "https://archive.org/download/No-Intro_NES/Super%20Mario%20Bros.%20%28USA%29.zip".equals(mirror.url),
+                "BlueRoms magnet fallback uses Internet Archive with colon-suffixed preference key");
+
         // 5. Shared offer round-trip through the persistent download queue (including region/crc32/md5/sha1).
         Catalog.Game offerGame = iaOffers.get(0).game();
         DownloadQueue.Entry entry = DownloadQueue.Entry.fromGame(offerGame, offerGame.title, offerGame.system,
@@ -160,7 +199,7 @@ final class RomSourcesChecks {
                         && "deadbeef".equals(restored.crc32) && "0123456789abcdef0123456789abcdef01234567".equals(restored.sha1),
                 "ROM source offers preserve region, CRC32, MD5 and SHA-1 across DownloadQueue JSON round-trip");
         t.ok(RomSources.resolveDownload(new Net(new Checks.Fake()), offerGame).equals(iaOffers.get(0).downloadUrl),
-                "Edge and Internet Archive offers resolve without another network request");
+                "Internet Archive offers resolve without another network request");
 
         // 6. LaunchBox GamesDB free metadata engine (search matcher + __NUXT_DATA__ parser + URL validation + disk cache).
         String lbSearchHtml = "<a href=\"/games/details/999-super-mario-world-hack\"><div class=\"card-body\">"
@@ -246,12 +285,35 @@ final class RomSourcesChecks {
                         && "Rev 1".equals(Guide.parseVersion("Super Mario 64 (USA) (En,Fr) (Rev 1).z64")),
                 "Guide parses No-Intro region, language and revision cleanly");
 
-        // 9. Registry delegation for the other direct sources.
+        // 9. Registry delegation for the other direct sources (incl. HexRom parenthesized labels & emulator filtering).
         String hrCard = "<div class=\"custom-card\"><div class=\"tag\">Platform</div>"
                 + "<img src=\"https://hexrom.com/images/icon/n/Super Mario 64.jpg\" />"
                 + "<h2>Super Mario 64</h2><p>\n                                            Nintendo 64                                         </p>"
-                + "<a href=\"https://hexrom.com/super-mario-64/\"></a></div>";
-        Catalog.Game hrGame = HexRom.parse(hrCard, "N64").get(0).game();
+                + "<a href=\"https://hexrom.com/super-mario-64/\"></a></div>"
+                + "<div class=\"custom-card\"><div class=\"tag\">Platform</div>"
+                + "<img src=\"https://hexrom.com/images/icon/n/Super Mario 64 DS.jpg\" />"
+                + "<h2>Super Mario 64 DS</h2><p>Nintendo DS (NDS)</p>"
+                + "<a href=\"https://hexrom.com/super-mario-64-ds/\"></a></div>"
+                + "<div class=\"custom-card\"><div class=\"tag\">Emulator</div>"
+                + "<h2>Snes9x</h2><p>Emulators Super Nintendo (SNES) Emulators</p>"
+                + "<a href=\"https://hexrom.com/snes9x-emulator/\"></a></div>"
+                + "<div class=\"custom-card\"><div class=\"tag\">BIOS</div>"
+                + "<h2>PS2 BIOS</h2><p>PlayStation 2 (PS2)</p>"
+                + "<a href=\"https://hexrom.com/ps2-bios/\"></a></div>";
+        List<HexRom.Offer> hrParsed = HexRom.parse(hrCard, null, false);
+        t.ok(hrParsed.size() == 2 && "N64".equals(hrParsed.get(0).system) && "DS".equals(hrParsed.get(1).system)
+                        && "Wii".equals(HexRom.resolveSystem("Nintendo Wii (WII)", ""))
+                        && "NES".equals(HexRom.resolveSystem("Nintendo (NES)", ""))
+                        && "GB".equals(HexRom.resolveSystem("Gameboy (GB)", ""))
+                        && "A2600".equals(HexRom.resolveSystem("Atari 2600 (A2600)", ""))
+                        && "C64".equals(HexRom.resolveSystem("Commodore 64 (C64)", ""))
+                        && HexRom.resolveSystem("Emulators Super Nintendo (SNES) Emulators", "").isEmpty()
+                        && HexRom.resolveSystem("BIOS", "").isEmpty()
+                        && HexRom.resolveSystem("PlayStation 2 BIOS (PS2)", "").isEmpty()
+                        && HexRom.resolveSystem("PlayStation (BIOS)", "").isEmpty()
+                        && HexRom.resolveSystem("BIOS(PS2)", "").isEmpty(),
+                "HexRom resolves parenthesized console labels (NDS/WII/NES/GB/A2600/C64) and skips emulator/BIOS cards");
+        Catalog.Game hrGame = hrParsed.get(0).game();
         String hrUrl = RomSources.resolveDownload(new Net(new Checks.Fake(
                 html("<a href=\"https://s2.hexrom.com/rom/n64/Super%20Mario%2064%20(USA)_hexrom.com.zip\">DL</a>"))), hrGame);
         t.ok(RomSources.isDirect(hrGame) && hrUrl.startsWith("https://s2.hexrom.com/"),
@@ -360,11 +422,11 @@ final class RomSourcesChecks {
         t.ok(rfResolved.endsWith("/test.zip"), "ROMSFUN skips unsupported .rar variant and resolves next supported .zip");
 
         // Main.scoreOf / dateOf / ratingOf read LaunchBox metadata stored via Fotos.bewaar for non-BlueRoms games
-        Catalog.Game edgeGame = new Catalog.Game("Super Metroid", "SNES", RomSources.name(RomSources.EDGE));
+        Catalog.Game iaGame = new Catalog.Game("Super Metroid", "SNES", RomSources.name(RomSources.IA));
         BlueRoms.Details smMeta = new BlueRoms.Details("Action", "Nintendo R&D1", "Nintendo", "9.6", "1994-03-19", "");
-        Fotos.bewaar(edgeGame, smMeta);
-        t.ok("9.6".equals(Main.scoreOf(edgeGame)) && "1994-03-19".equals(Main.dateOf(edgeGame))
-                        && Math.abs(Main.ratingOf(edgeGame) - 9.6) < 0.01,
+        Fotos.bewaar(iaGame, smMeta);
+        t.ok("9.6".equals(Main.scoreOf(iaGame)) && "1994-03-19".equals(Main.dateOf(iaGame))
+                        && Math.abs(Main.ratingOf(iaGame) - 9.6) < 0.01,
                 "Main.scoreOf/dateOf/ratingOf surface LaunchBox metadata on non-BlueRoms games");
 
         // Archives.inspect enforces archiveBytes ceiling against compressedSize/expansion spoofing
@@ -396,10 +458,9 @@ final class RomSourcesChecks {
         Catalog.Game gIa = new RomSources.Offer(RomSources.IA, "Super Mario 64", "N64", "ia/sm64", "", 8_000_000,
                 "sm64.zip", "", "USA", "", "", "", "", "").game();
         Catalog.Game gCr = new ConsoleRoms.Offer("Super Mario 64", "N64", "n64", "sm64", "").game();
-        Catalog.Game gEdge = new RomSources.Offer(RomSources.EDGE, "Super Mario 64", "N64", "download/1",
-                "https://edgeemu.net/download/1", 8_000_000, "sm64.zip", "", "USA", "", "", "", "", "").game();
+        Catalog.Game gHr = new HexRom.Offer("Super Mario 64", "N64", "super-mario-64", "", "Platform").game();
         Catalog.Game gChd = new Ps2Chd.Offer("Mafia", "action", "mafia-usa", "", 1_400_000_000L).game();
-        t.ok(Store.directSpeedTier(gChd) == 0 && Store.directSpeedTier(gCr) == 1 && Store.directSpeedTier(gEdge) == 1
+        t.ok(Store.directSpeedTier(gChd) == 0 && Store.directSpeedTier(gCr) == 1 && Store.directSpeedTier(gHr) == 1
                         && Store.directSpeedTier(gRf) == 2 && Store.directSpeedTier(gIa) == 3
                         && Store.directSpeedTier(gBlue) == 4,
                 "Store.directSpeedTier puts ready-to-play .chd first, fast Direct Turbo next, countdown/IA after, and TorBox/BlueRoms dead last");
@@ -407,20 +468,20 @@ final class RomSourcesChecks {
         // raceMirrorsRanked prefers Range-capable Turbo mirror with lowest latency over non-Range or slower mirrors
         HostSpeed.clearForTests(c);
         DirectDownloader.Probe noRange = new DirectDownloader.Probe(
-                java.net.URI.create("https://edgeemu.net/download/1"), 10_000_000, false, "application/zip", "e1");
+                java.net.URI.create("https://archive.org/download/No-Intro_N64/a.zip"), 10_000_000, false, "application/zip", "ia1");
         DirectDownloader.Probe slowTurbo = new DirectDownloader.Probe(
                 java.net.URI.create("https://downloads.retrostic.com/roms/a.zip"), 10_000_000, true, "application/zip", "r1");
         DirectDownloader.Probe fastTurbo = new DirectDownloader.Probe(
                 java.net.URI.create("https://downloads.consoleroms.com/roms/a.zip"), 10_000_000, true, "application/zip", "c1");
         List<java.util.concurrent.Callable<BackgroundRunner.ResolvedDirect>> raceTasks = Arrays.asList(
-                () -> new BackgroundRunner.ResolvedDirect("https://edgeemu.net/download/1", "a.zip", "Edge Emulation", noRange, 40L),
+                () -> new BackgroundRunner.ResolvedDirect("https://archive.org/download/No-Intro_N64/a.zip", "a.zip", "Internet Archive", noRange, 40L),
                 () -> { Thread.sleep(60L); return new BackgroundRunner.ResolvedDirect("https://downloads.retrostic.com/roms/a.zip", "a.zip", "Retrostic", slowTurbo, 320L); },
                 () -> { Thread.sleep(80L); return new BackgroundRunner.ResolvedDirect("https://downloads.consoleroms.com/roms/a.zip", "a.zip", "ConsoleROMs", fastTurbo, 95L); });
         List<BackgroundRunner.ResolvedDirect> ranked = BackgroundRunner.raceMirrorsRanked(raceTasks, null, 5, true);
         t.ok(ranked.size() == 3
                         && "ConsoleROMs".equals(ranked.get(0).sourceName)
                         && "Retrostic".equals(ranked.get(1).sourceName)
-                        && "Edge Emulation".equals(ranked.get(2).sourceName),
+                        && "Internet Archive".equals(ranked.get(2).sourceName),
                 "raceMirrorsRanked picks fastest live Range-capable Turbo mirror first while keeping backups for failover");
 
         // 12. HostSpeed EMA throughput, failure/slow-mirror penalty, recovery & .chd priority
@@ -537,14 +598,21 @@ final class RomSourcesChecks {
                 "findDuplicates keeps retail .iso over Demo .chd and never flags [T+Eng1.2]/[h1]/[Undub]/(Tape 1 of 2 vs 2 of 2) as duplicates");
     }
 
-    /** Live smoke test against all 8 public ROM sources + LaunchBox GamesDB free metadata. */
+    /** Live smoke test against all 7 public ROM sources + LaunchBox GamesDB free metadata. */
     void live() throws Exception {
         Net net = new Net(Net.HTTPS);
 
-        // 1. ROMSFUN live (search + embedded cover + ticket download)
+        // 1. ROMSFUN live (official retail titles first + embedded cover + ticket download)
         List<RomSources.Offer> rf = RomsFun.search(net, "pokemon", "GBA");
         t.ok(!rf.isEmpty(), "live ROMSFUN search returns GBA titles (" + rf.size() + ")");
         t.ok(!rf.get(0).cover.isEmpty(), "live ROMSFUN returns cover URL (" + rf.get(0).cover + ")");
+        List<RomSources.Offer> rfSm64 = RomsFun.search(net, "super mario 64", "N64");
+        boolean hasOfficialSm64 = false;
+        for (int i = 0; i < Math.min(3, rfSm64.size()); i++)
+            if ("Super Mario 64".equalsIgnoreCase(rfSm64.get(i).title))
+                hasOfficialSm64 = true;
+        t.ok(hasOfficialSm64, "live ROMSFUN N64 search ranks official Super Mario 64 in top 3 (top="
+                + (rfSm64.isEmpty() ? "none" : rfSm64.get(0).title) + ")");
         String resolved = "";
         Exception last = null;
         for (int i = 0; i < Math.min(3, rf.size()) && resolved.isEmpty(); i++) {
@@ -554,23 +622,18 @@ final class RomSourcesChecks {
                 last = e;
             }
         }
-        t.ok(resolved.startsWith("https://sto.romsfast.com/"),
-                "live ROMSFUN ticket flow returns a signed download URL" + (last == null ? "" : " (" + last.getMessage() + ")"));
+        t.ok(!resolved.isEmpty() && RomsFun.isDownloadHost(java.net.URI.create(resolved).getHost()),
+                "live ROMSFUN ticket flow returns a signed download URL (" + resolved + ")"
+                        + (last == null ? "" : " (" + last.getMessage() + ")"));
 
-        // 2. Edge Emulation live
-        List<RomSources.Offer> edge = EdgeRoms.search(net, "mario", "NES");
-        t.ok(!edge.isEmpty() && edge.get(0).downloadUrl.startsWith("https://edgeemu.net/download/")
-                        && !edge.get(0).cover.isEmpty(),
-                "live Edge search returns NES downloads with instant Libretro cover (" + edge.size() + ")");
-
-        // 3. Internet Archive live
+        // 2. Internet Archive live
         InternetArchive.trimCache();
         List<RomSources.Offer> ia = InternetArchive.search(net, "mario", "NES");
         t.ok(!ia.isEmpty() && ia.get(0).downloadUrl.startsWith("https://archive.org/download/")
                         && !ia.get(0).cover.isEmpty(),
                 "live Internet Archive streaming search returns NES downloads with Libretro cover (" + ia.size() + ")");
 
-        // 4. LaunchBox GamesDB live metadata across 3 distinct console eras (NES, GBA, PS2)
+        // 3. LaunchBox GamesDB live metadata across 3 distinct console eras (NES, GBA, PS2)
         BlueRoms.Details lbNes = LaunchBoxMeta.lookup(net, "NES", "Super Mario Bros. 3");
         t.ok(lbNes != null && !lbNes.developer.isEmpty() && !lbNes.genre.isEmpty()
                         && !lbNes.date.isEmpty() && !lbNes.covers.isEmpty() && !lbNes.screenshots.isEmpty(),
@@ -590,9 +653,15 @@ final class RomSourcesChecks {
                 "live LaunchBox GamesDB returns full PS2 metadata (genre="
                         + (lbPs2 == null ? "null" : lbPs2.genre + ", score=" + lbPs2.score) + ")");
 
-        // 5. All other built-in ROM sources live through the unified registry
+        // 4. All other built-in ROM sources live through the unified registry
         List<Catalog.Game> hex = RomSources.fetch(net, "hexrom", "super mario 64", null);
-        t.ok(!hex.isEmpty(), "live HexRom search through the registry returns titles (" + hex.size() + ")");
+        boolean hexHasN64 = false, hexHasDs = false;
+        for (Catalog.Game g : hex) {
+            if ("N64".equals(g.system)) hexHasN64 = true;
+            if ("DS".equals(g.system)) hexHasDs = true;
+        }
+        t.ok(hexHasN64 && hexHasDs,
+                "live HexRom search parses both N64 and parenthesized Nintendo DS (NDS) cards (" + hex.size() + ")");
         if (!hex.isEmpty())
             t.ok(RomSources.resolveDownload(net, hex.get(0)).startsWith("https://"),
                     "live HexRom game resolves its download URL through the registry");

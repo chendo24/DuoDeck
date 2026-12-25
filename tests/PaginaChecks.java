@@ -19,7 +19,7 @@ final class PaginaChecks {
         return Store.matchLocalAddon(update(aanbod), Collections.singletonList(f)) != null;
     }
     private static Catalog.Game spel(String naam) {
-        Catalog.Game g = new Catalog.Game(Guide.title(naam), "PS1", "Edge Emulation");
+        Catalog.Game g = new Catalog.Game(Guide.title(naam), "PS1", "ConsoleROMs");
         g.edition = naam;
         return g;
     }
@@ -30,10 +30,10 @@ final class PaginaChecks {
                         && !staat("Spel" + tid + " [v1441792].nsp", "Spel" + tid + " [v1376256].nsp"),
                 "update versions are only compared when both are of the same sort");
 
-        t.ok(Main.nietOpStart(RomSources.EDGE, "", 2) && Main.nietOpStart(RomSources.IA, "", 30)
-                        && !Main.nietOpStart(RomSources.EDGE, "zelda", 30) && !Main.nietOpStart(RomSources.IA, "", 1)
+        t.ok(Main.nietOpStart(RomSources.IA, "", 2) && Main.nietOpStart(RomSources.IA, "", 30)
+                        && !Main.nietOpStart(RomSources.IA, "zelda", 30) && !Main.nietOpStart(RomSources.IA, "", 1)
                         && !Main.nietOpStart(RomSources.ROMSFUN, "", 30),
-                "only Edge and Internet Archive are left out of the unsearched page with all consoles");
+                "only Internet Archive is left out of the unsearched page with all consoles");
 
         List<String> namen = new ArrayList<>(Arrays.asList("b", "c", "a"));
         int[] gevraagd = {0};

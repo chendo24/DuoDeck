@@ -1,6 +1,6 @@
-DuoShop 0.9.0.4   •   Android en Retroid Pocket Duo
+DuoShop 0.9.0.5   •   Android en Retroid Pocket Duo
 
-Installeer dist/DuoShop.apk over je bestaande versie (versionCode 41 met
+Installeer dist/DuoShop.apk over je bestaande versie (versionCode 42 met
 dezelfde persoonlijke ondertekeningssleutel behoudt al je mappen,
 koppelingen en favorieten). Via Instellingen > Updates > Controleren op
 updates werk je ook direct vanuit de app bij naar de nieuwste versie.
@@ -10,6 +10,17 @@ Pak dist/DuoShop-Windows.zip volledig uit. Start Naar-Retroid.cmd op je pc
 met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
 de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
 Of kopieer dist/DuoShop.apk via USB naar Downloads en open hem.
+
+Nieuw in 0.9.0.5
+- ROMSFUN toont officiële spellen nu vóór ROM-hacks en ondersteunt naast
+  sto.romsfast.com ook statics.romsfun.com voor oudere klassiekers.
+- HexRom herkent nu ook consolelabels met haakjes (zoals Nintendo DS (NDS),
+  Nintendo (NES), Nintendo Wii (WII) en Gameboy (GB)) en slaat emulator- en
+  BIOS-kaarten over.
+- Edge Emulation is verwijderd omdat het certificaat van edgeemu.net is
+  verlopen; oude instellingen worden automatisch opgeschoond.
+- Bij een verlopen of ongeldig certificaat toont DuoShop een duidelijke
+  melding in plaats van een algemene verbindingsfout.
 
 Nieuw in 0.9.0.4
 - Dop is nu ook het logo in de kop van de app, op een telefoon die je

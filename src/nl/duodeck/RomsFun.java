@@ -130,6 +130,11 @@ final class RomsFun {
         return "romsfun.com".equals(host) || "www.romsfun.com".equals(host);
     }
 
+    static boolean isDownloadHost(String host) {
+        return "sto.romsfast.com".equalsIgnoreCase(host)
+                || "statics.romsfun.com".equalsIgnoreCase(host);
+    }
+
     private static String niceSlug(String raw) {
         if (raw == null || raw.isEmpty())
             return "";
@@ -193,13 +198,31 @@ final class RomsFun {
         return search(net, q, scope, 1);
     }
 
-    static List<RomSources.Offer> search(Net net, String q, String scope, int page) throws Exception {
-        String code = scope == null || scope.isEmpty() ? null : Systems.canonical(scope);
-        if (scope != null && !scope.isEmpty() && (code == null || !supported(code)))
-            return Collections.emptyList();
-        String slug = code == null ? null : SLUGS.get(code);
-        String term = q == null ? "" : q.trim();
-        Web web = new Web(net, Web.BROWSER_UA, RomsFun::isRomsFunHost);
+    /** Ranks official retail titles ahead of pure ROM hacks/homebrew while keeping hacks searchable. */
+    private static int catalogRank(JSONObject p) {
+        JSONArray cls = p.optJSONArray("class_list");
+        boolean hackTag = false, officialRegion = false;
+        if (cls != null) {
+            for (int i = 0; i < cls.length(); i++) {
+                String c = cls.optString(i, "");
+                if ("type-hack".equals(c) || "type-homebrew".equals(c))
+                    hackTag = true;
+                else if (c.startsWith("region-") && c.length() > 7
+                        && !"region-other".equals(c) && !"region-unknown".equals(c))
+                    officialRegion = true;
+            }
+        }
+        String rawTitle = RomSources.html(p.optJSONObject("title") == null ? ""
+                : p.optJSONObject("title").optString("rendered"));
+        boolean inferiorTitle = INFERIOR.matcher(rawTitle).find();
+        if (inferiorTitle && !officialRegion)
+            return 2;
+        if (!hackTag)
+            return inferiorTitle ? 1 : 0;
+        return officialRegion ? 1 : 2;
+    }
+
+    private static String buildSearchUrl(String slug, String term, int page, boolean titleOnly) {
         StringBuilder url = new StringBuilder(BASE)
                 .append("/wp-json/wp/v2/rom?per_page=40&_embed=wp:featuredmedia")
                 .append("&_fields=id,slug,link,title,featured_media,console,class_list,_links,_embedded");
@@ -207,12 +230,23 @@ final class RomsFun {
             url.append("&console=").append(RomSources.enc(BY_SLUG_ID.get(slug)));
         if (page > 1)
             url.append("&page=").append(page);
-        if (term.isEmpty())
-            url.append("&orderby=date&order=desc");
-        else
+        url.append("&orderby=id&order=asc");
+        if (!term.isEmpty()) {
             url.append("&search=").append(RomSources.enc(term));
+            if (titleOnly)
+                url.append("&search_columns=post_title");
+        }
+        return url.toString();
+    }
 
-        Web.Response r = web.get(url.toString());
+    static List<RomSources.Offer> search(Net net, String q, String scope, int page) throws Exception {
+        String code = scope == null || scope.isEmpty() ? null : Systems.canonical(scope);
+        if (scope != null && !scope.isEmpty() && (code == null || !supported(code)))
+            return Collections.emptyList();
+        String slug = code == null ? null : SLUGS.get(code);
+        String term = q == null ? "" : q.trim();
+        Web web = new Web(net, Web.BROWSER_UA, RomsFun::isRomsFunHost);
+        Web.Response r = web.get(buildSearchUrl(slug, term, page, !term.isEmpty()));
         if (page > 1 && r.status == 400 && r.body.contains("rest_post_invalid_page_number"))
             return Collections.emptyList();
         Net.require(r.status == 200, "ROMSFUN is niet bereikbaar (HTTP " + r.status + ").");
@@ -221,6 +255,14 @@ final class RomsFun {
             posts = new JSONArray(r.body);
         } catch (JSONException e) {
             throw new Net.Problem("ROMSFUN gaf onverwachte catalogusdata terug.");
+        }
+        if (posts.length() == 0 && page == 1 && !term.isEmpty()) {
+            try {
+                Web.Response fb = web.get(buildSearchUrl(slug, term, 1, false));
+                if (fb.status == 200)
+                    posts = new JSONArray(fb.body);
+            } catch (Exception ignored) {
+            }
         }
         List<JSONObject> kept = new ArrayList<>();
         List<String> missingMediaIds = new ArrayList<>();
@@ -240,6 +282,7 @@ final class RomsFun {
                     missingMediaIds.add(String.valueOf(media));
             }
         }
+        kept.sort(Comparator.comparingInt(RomsFun::catalogRank));
         Map<String, String> covers = new LinkedHashMap<>();
         if (!missingMediaIds.isEmpty()) {
             try {
@@ -476,7 +519,7 @@ final class RomsFun {
                 if (!url.isEmpty()) {
                     url = HexRom.encodePathSpaces(url);
                     URI uri = Net.https(url);
-                    Net.require("sto.romsfast.com".equalsIgnoreCase(uri.getHost()),
+                    Net.require(isDownloadHost(uri.getHost()),
                             "ROMSFUN gaf een onbekende downloadserver terug.");
                     String fn = HexRom.safeFileFromUrl(url);
                     if (!Files.supported(fn.isEmpty() ? uri.getPath() : fn))

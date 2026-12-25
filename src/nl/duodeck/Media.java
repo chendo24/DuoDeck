@@ -158,7 +158,7 @@ final class Media {
         if (g.system != null && Guide.all.containsKey(g.system)) {
             if (g.guide && g.edition != null && !g.edition.isEmpty())
                 libretro = Guide.all.get(g.system).thumbnail(g.edition);
-            else if (g.offer != null && (RomSources.EDGE.equals(g.offer.type) || RomSources.IA.equals(g.offer.type))) {
+            else if (g.offer != null && RomSources.IA.equals(g.offer.type)) {
                 String ed = g.edition != null && !g.edition.isEmpty() ? g.edition
                         : (g.file != null && !g.file.isEmpty() ? OwnedRoms.stripExt(g.file) : "");
                 if (!ed.isEmpty())

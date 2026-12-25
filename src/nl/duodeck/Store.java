@@ -59,8 +59,6 @@ final class Store {
         if (g.consoleroms != null || g.hexrom != null || g.retrostic != null)
             return 1;
         if (g.offer != null) {
-            if (RomSources.EDGE.equals(g.offer.type))
-                return 1;
             if (RomSources.ROMSFUN.equals(g.offer.type))
                 return 2;
             if (RomSources.IA.equals(g.offer.type))
@@ -320,7 +318,7 @@ final class Store {
 
     private String enabledDirectSig() {
         StringBuilder sb = new StringBuilder();
-        for (String id : new String[]{Ps2Chd.ID, ConsoleRoms.ID, HexRom.ID, EdgeRoms.ID, Retrostic.ID, RomsFun.ID, InternetArchive.ID})
+        for (String id : new String[]{Ps2Chd.ID, ConsoleRoms.ID, HexRom.ID, Retrostic.ID, RomsFun.ID, InternetArchive.ID})
             sb.append(m.prefs.getBoolean("on." + id, true) ? '1' : '0');
         return sb.toString();
     }

@@ -9,7 +9,7 @@ final class UitgaveChecks {
         this.t = t;
     }
     private static Catalog.Game spel(String naam, String systeem) {
-        Catalog.Game g = new Catalog.Game(Guide.title(naam), systeem, "Edge Emulation");
+        Catalog.Game g = new Catalog.Game(Guide.title(naam), systeem, "ConsoleROMs");
         g.edition = naam;
         return g;
     }

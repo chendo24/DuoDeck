@@ -1935,26 +1935,6 @@ final class BackgroundRunner {
                 return null;
             });
         }
-        if (asks(RomSources.name(RomSources.EDGE), skip, onlySource) && sp.getBoolean("on." + EdgeRoms.ID, true) && EdgeRoms.supported(system)) {
-            tier1Tasks.add(() -> {
-                List<Catalog.Game> hits = new ArrayList<>();
-                for (Catalog.Game g : RomSources.fetch(net, RomSources.EDGE, q, system, 1))
-                    if (Store.sameTitleMatch(base, g))
-                        hits.add(g);
-                if (!hits.isEmpty()) {
-                    Catalog.Game g = Uitgave.beste(hits, wens, regionPref);
-                    if (g == null)
-                        return null;
-                    String u = RomSources.resolveDownload(net, g, regionPref, tier1Cancel, null);
-                    String fn = g.file.isEmpty() ? HexRom.safeFileFromUrl(u) : g.file;
-                    // some sources only name the file itself once its page has been opened
-                    if (!Uitgave.past(wens, Uitgave.naam(g) + " " + fn))
-                        return null;
-                    return marked(verifyDirectCandidate(net, u, fn, RomSources.name(RomSources.EDGE), tier1Cancel), Uitgave.vreemd(Uitgave.naam(g), regionPref));
-                }
-                return null;
-            });
-        }
         if (asks(Retrostic.NAME, skip, onlySource) && sp.getBoolean("on." + Retrostic.ID, true) && Retrostic.supported(system)) {
             tier1Tasks.add(() -> {
                 List<Catalog.Game> hits = new ArrayList<>();
