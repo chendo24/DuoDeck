@@ -14,9 +14,13 @@ final class Uitgave {
     /** Outside brackets only a disc with a number counts, so "Dark Side 2" stays a title. */
     private static final Pattern KALE_DISC = Pattern.compile("(?i)\\bdis[ck][ ._#-]*([0-9]{1,2})\\b");
     private static final Pattern REV = Pattern.compile("(?i)\\brev(?:ision)?[ ._-]*([0-9a-z]{1,2})\\b");
-    private static final Pattern SOORT = Pattern.compile("(?i)\\b(?:hack|kaizo|homebrew|aftermarket|proto(?:type)?|demo|beta|alpha|sample|kiosk"
+    static final Pattern HACK_OR_EXTRA = Pattern.compile("(?i)(?:\\[h\\d+[a-z]?\\]"
+            + "|[(\\[][^()\\[\\]]*(?:\\bt\\+[a-z]{2,}|\\bt-(?:eng|fre|fra|ger|deu|spa|esp|ita|por|bra|dut|nld|rus|chi|chs|cht|kor|jpn|pol|swe|ukr|tur|vie|ara|cze|hun|gre|heb|fin|nor|dan)\\b)[^()\\[\\]]*[)\\]]"
+            + "|\\b(?:hack|kaizo|homebrew|aftermarket|proto(?:type)?|demo|beta|alpha|sample|kiosk"
             + "|preview|trial|taikenban|jampack|soundtrack|randomi[sz](?:er|ed)|msu-?1|bootleg|pirate|unl(?:icensed)?|(?:re)?translat(?:ion|ed)|patch(?:ed)?|mod"
-            + "|fan[- ]?game|(?:bonus|install(?:ation)?|data|extra) (?:dis[ck]|cd|dvd))\\b");
+            + "|undub|redux|fastrom|60fps|widescreen|fan[- ]?(?:game|made)"
+            + "|(?:bonus|install(?:ation)?|data|extra) (?:dis[ck]|cd|dvd))\\b)");
+    private static final Pattern SOORT = HACK_OR_EXTRA;
     /** Languages, a disc, a revision, a version, a dump mark or the number on the box. */
     private static final Pattern GEWOON = Pattern.compile("(?i)[a-z]{2}(?:-[a-z]{2,4})?(?:[,+ ]+[a-z]{2}(?:-[a-z]{2,4})?)*|(?:dis[ck]|cd|gd|side|tape|cart|part|rev|v|ver|version)[ ._#-]*[0-9a-z][0-9a-z. ]*"
             + "|[!a-z]?[0-9]*|[a-z]{4}[- _]?[0-9]{3}[.]?[0-9]{2}|ntsc(?:-[ujk])?|pal|chd|rvz|iso");
@@ -41,7 +45,7 @@ final class Uitgave {
     private static String tags(String naam) {
         StringBuilder b = new StringBuilder();
         for (Matcher t = TAGS.matcher(naam); t.find(); )
-            b.append('(').append(t.group(1)).append(") ");
+            b.append(t.group()).append(' ');
         return b.toString();
     }
     /** The number of the disc, side or part; 0 when the name does not tell. */
@@ -63,8 +67,23 @@ final class Uitgave {
     private static Set<String> soort(String tekst) {
         Set<String> uit = new TreeSet<>();
         for (Matcher t = SOORT.matcher(tekst); t.find(); ) {
-            String s = t.group().toLowerCase(Locale.ROOT).replace('k', 'c');
-            uit.add(s.startsWith("proto") ? "proto" : s.startsWith("unl") ? "unl" : s.startsWith("random") ? "random" : s.contains("translat") ? "vertaald" : s);
+            String raw = t.group().toLowerCase(Locale.ROOT);
+            if (raw.startsWith("[h")) {
+                uit.add("hack");
+                continue;
+            }
+            if ((raw.startsWith("[") || raw.startsWith("(")) && (raw.contains("t+") || raw.contains("t-"))) {
+                uit.add("vertaald");
+                continue;
+            }
+            String s = raw.replace('k', 'c');
+            uit.add(s.startsWith("proto") ? "proto"
+                    : s.startsWith("unl") ? "unl"
+                    : s.startsWith("random") ? "random"
+                    : s.contains("translat") ? "vertaald"
+                    : s.startsWith("patch") ? "patch"
+                    : s.startsWith("fan") ? "fangame"
+                    : s);
         }
         return uit;
     }
@@ -76,9 +95,10 @@ final class Uitgave {
     private static int bijzonder(String naam) {
         int n = 0;
         for (Matcher t = TAGS.matcher(naam); t.find(); ) {
+            String full = t.group();
             String s = t.group(1).trim();
-            if (!GEWOON.matcher(s).matches() && !RegionPref.isUsa("(" + s + ")") && !RegionPref.isEurope("(" + s + ")") && !RegionPref.isJapan("(" + s + ")")
-                    && !RegionPref.isWorld("(" + s + ")"))
+            if (!GEWOON.matcher(s).matches() && !RegionPref.isUsa(full) && !RegionPref.isEurope(full)
+                    && !RegionPref.isJapan(full) && !RegionPref.isAsia(full) && !RegionPref.isWorld(full))
                 n++;
         }
         return Math.min(n, 3);
@@ -96,16 +116,21 @@ final class Uitgave {
     /** Does its name tell of another region than the preferred one? */
     static boolean vreemd(String gevonden, int voorkeur) {
         String k = tags(gevonden);
-        boolean us = RegionPref.isUsa(k), eu = RegionPref.isEurope(k), jp = RegionPref.isJapan(k);
-        if (RegionPref.isWorld(k) || !us && !eu && !jp)
+        boolean us = RegionPref.isUsa(k), eu = RegionPref.isEurope(k),
+                jp = RegionPref.isJapan(k), as = RegionPref.isAsia(k);
+        if (RegionPref.isWorld(k) || !us && !eu && !jp && !as)
             return false;
-        return voorkeur == RegionPref.JAPAN ? !jp : voorkeur == RegionPref.USA ? !us : voorkeur == RegionPref.EUROPE ? !eu : !us && !eu;
+        return voorkeur == RegionPref.JAPAN ? !jp
+                : voorkeur == RegionPref.USA ? !us
+                : voorkeur == RegionPref.EUROPE ? !eu
+                : !us && !eu;
     }
     /** The region of a release that was picked by hand, as a preference; AUTO when it does not have just one. */
     static int regio(Catalog.Game g) {
         String k = tags(naam(g));
-        boolean us = RegionPref.isUsa(k), eu = RegionPref.isEurope(k), jp = RegionPref.isJapan(k);
-        if (RegionPref.isWorld(k) || (us ? 1 : 0) + (eu ? 1 : 0) + (jp ? 1 : 0) != 1)
+        boolean us = RegionPref.isUsa(k), eu = RegionPref.isEurope(k),
+                jp = RegionPref.isJapan(k), as = RegionPref.isAsia(k);
+        if (RegionPref.isWorld(k) || as || (us ? 1 : 0) + (eu ? 1 : 0) + (jp ? 1 : 0) != 1)
             return RegionPref.AUTO;
         return us ? RegionPref.USA : eu ? RegionPref.EUROPE : RegionPref.JAPAN;
     }

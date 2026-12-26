@@ -16,7 +16,7 @@ import org.json.*;
 
 /** One TorBox object in, one game out. Members never become paths on the host. */
 final class Archives {
-    static final long LIMIT = 4L * 1024 * MB - 1, TOTAL = 8L * 1024 * MB;
+    static final long LIMIT = 8L * 1024 * MB, TOTAL = 8L * 1024 * MB;
     static final int FILES = 512;
     static final String BAD = "ZIP beschadigd of onveilig. Niets uitgepakt.";
     static final class Saved {
@@ -44,8 +44,24 @@ final class Archives {
     static long number(RandomAccessFile r) throws Exception {
         return Integer.reverseBytes(r.readInt()) & 0xffffffffL;
     }
+    static long quad(RandomAccessFile r) throws Exception {
+        return Long.reverseBytes(r.readLong());
+    }
+    private static int u16(byte[] b, int off) {
+        return (b[off] & 0xff) | ((b[off + 1] & 0xff) << 8);
+    }
+    private static long u32(byte[] b, int off) {
+        return (b[off] & 0xffL) | ((b[off + 1] & 0xffL) << 8)
+                | ((b[off + 2] & 0xffL) << 16) | ((b[off + 3] & 0xffL) << 24);
+    }
+    private static long u64(byte[] b, int off) {
+        return (b[off] & 0xffL) | ((b[off + 1] & 0xffL) << 8)
+                | ((b[off + 2] & 0xffL) << 16) | ((b[off + 3] & 0xffL) << 24)
+                | ((b[off + 4] & 0xffL) << 32) | ((b[off + 5] & 0xffL) << 40)
+                | ((b[off + 6] & 0xffL) << 48) | ((b[off + 7] & 0xffL) << 56);
+    }
     // ZipFile does not expose Unix type bits. Refuse non-regular entries, encryption,
-    // ambiguous central directories, multi-volume and ZIP64 archives before opening.
+    // ambiguous central directories and multi-volume archives before opening, while supporting bounded ZIP64.
     static int directory(File f) throws Exception {
         try (RandomAccessFile in = new RandomAccessFile(f, "r")) {
             long len = in.length(), eocd = -1;
@@ -61,12 +77,56 @@ final class Archives {
             }
             require(eocd >= 0, BAD);
             in.seek(eocd + 4);
-            require(number(in) == 0, BAD);
-            int count = word(in);
-            require(count == word(in) && count > 0 && count <= 256,
-                    "Te veel bestanden of ongeldig ZIP-archief.");
+            int diskNo = word(in), cdDisk = word(in);
+            long countDisk = word(in), countTotal = word(in);
             long size = number(in), start = number(in);
-            require(start + size == eocd && size <= 2 * MB, BAD);
+            boolean needsZip64 = diskNo == 0xffff || cdDisk == 0xffff
+                    || countDisk == 0xffff || countTotal == 0xffff
+                    || size == 0xffffffffL || start == 0xffffffffL;
+            long cdEnd = eocd;
+            boolean hasLocator = false;
+            if ((needsZip64 || start + size != eocd) && eocd >= 20) {
+                in.seek(eocd - 20);
+                hasLocator = number(in) == 0x07064b50L;
+            }
+            if (needsZip64)
+                require(hasLocator, BAD);
+            int count;
+            if (hasLocator) {
+                in.seek(eocd - 16);
+                long locDisk = number(in);
+                long z64EocdOff = quad(in);
+                long totalDisks = number(in);
+                require(locDisk == 0 && totalDisks == 1
+                        && eocd >= 76 && z64EocdOff >= 0 && z64EocdOff <= eocd - 76, BAD);
+                in.seek(z64EocdOff);
+                require(number(in) == 0x06064b50L, BAD);
+                long z64RecSize = quad(in);
+                require(z64RecSize >= 44 && z64RecSize <= 4096
+                        && z64RecSize == (eocd - 20) - z64EocdOff - 12, BAD);
+                in.seek(z64EocdOff + 16);
+                long z64Disk = number(in), z64CdDisk = number(in);
+                long z64CountDisk = quad(in), z64CountTotal = quad(in);
+                long z64Size = quad(in), z64Start = quad(in);
+                require(z64Disk == 0 && z64CdDisk == 0
+                        && (diskNo == 0 || diskNo == 0xffff) && (cdDisk == 0 || cdDisk == 0xffff), BAD);
+                require(z64CountDisk == z64CountTotal && z64CountTotal > 0 && z64CountTotal <= 256,
+                        "Te veel bestanden of ongeldig ZIP-archief.");
+                require((countDisk == 0xffff || countDisk == z64CountDisk)
+                        && (countTotal == 0xffff || countTotal == z64CountTotal)
+                        && (size == 0xffffffffL || size == z64Size)
+                        && (start == 0xffffffffL || start == z64Start), BAD);
+                count = (int) z64CountTotal;
+                size = z64Size;
+                start = z64Start;
+                cdEnd = z64EocdOff;
+            } else {
+                require(diskNo == 0 && cdDisk == 0, BAD);
+                require(countDisk == countTotal && countTotal > 0 && countTotal <= 256,
+                        "Te veel bestanden of ongeldig ZIP-archief.");
+                count = (int) countTotal;
+            }
+            require(start >= 0 && size > 0 && size <= 2 * MB && size <= cdEnd && start == cdEnd - size, BAD);
             in.seek(start);
             Set<Long> offsets = new HashSet<>();
             for (int i = 0; i < count; i++) {
@@ -75,17 +135,64 @@ final class Archives {
                 in.seek(at + 8);
                 int flags = word(in), method = word(in);
                 require((flags & 0x2041) == 0 && (method == 0 || method == 8), BAD);
-                in.seek(at + 28);
-                int name = word(in), extra = word(in), comment = word(in);
-                require(name >= 1 && name <= 480 && word(in) == 0, BAD);
+                in.seek(at + 20);
+                long comp32 = number(in), uncomp32 = number(in);
+                int name = word(in), extra = word(in), comment = word(in), entryDisk = word(in);
+                require(name >= 1 && name <= 480 && (entryDisk == 0 || entryDisk == 0xffff), BAD);
                 in.seek(at + 38);
-                long attrs = number(in), offset = number(in);
-                long type = (attrs >> 16) & 0170000;
-                require((type == 0 || type == 0100000 || type == 0040000) && (attrs & 0x400) == 0
-                                && offset < start && offsets.add(offset),
-                        BAD);
+                long attrs = number(in), offset32 = number(in);
                 byte[] central = new byte[name], local = new byte[name];
                 in.readFully(central);
+                long offset = offset32;
+                boolean needZ64Extra = uncomp32 == 0xffffffffL || comp32 == 0xffffffffL
+                        || offset32 == 0xffffffffL || entryDisk == 0xffff;
+                if (needZ64Extra) {
+                    require(extra >= 4 && cdEnd - at >= 46L + name + extra, BAD);
+                    byte[] ex = new byte[extra];
+                    in.readFully(ex);
+                    boolean foundZ64 = false;
+                    int pos = 0;
+                    while (pos + 4 <= ex.length) {
+                        int hdrId = u16(ex, pos);
+                        int hdrLen = u16(ex, pos + 2);
+                        pos += 4;
+                        require(pos + hdrLen <= ex.length, BAD);
+                        if (hdrId == 0x0001) {
+                            require(!foundZ64, BAD);
+                            foundZ64 = true;
+                            int p = pos, lim = pos + hdrLen;
+                            if (uncomp32 == 0xffffffffL) {
+                                require(p + 8 <= lim, BAD);
+                                long uncomp64 = u64(ex, p);
+                                require(uncomp64 >= 0 && uncomp64 <= LIMIT, BAD);
+                                p += 8;
+                            }
+                            if (comp32 == 0xffffffffL) {
+                                require(p + 8 <= lim, BAD);
+                                long comp64 = u64(ex, p);
+                                require(comp64 >= 0 && comp64 <= len, BAD);
+                                p += 8;
+                            }
+                            if (offset32 == 0xffffffffL) {
+                                require(p + 8 <= lim, BAD);
+                                offset = u64(ex, p);
+                                p += 8;
+                            }
+                            if (entryDisk == 0xffff) {
+                                require(p + 4 <= lim, BAD);
+                                require(u32(ex, p) == 0L, BAD);
+                                p += 4;
+                            }
+                        }
+                        pos += hdrLen;
+                    }
+                    require(foundZ64, BAD);
+                }
+                long type = (attrs >> 16) & 0170000;
+                require((type == 0 || type == 0100000 || type == 0040000) && (attrs & 0x400) == 0
+                                && offset >= 0 && offset <= start && start - offset >= 30L + name
+                                && offsets.add(offset),
+                        BAD);
                 in.seek(offset);
                 require(number(in) == 0x04034b50L, BAD);
                 in.seek(offset + 6);
@@ -97,7 +204,7 @@ final class Archives {
                 require(Arrays.equals(central, local), BAD);
                 in.seek(at + 46 + name + extra + comment);
             }
-            require(in.getFilePointer() == eocd, BAD);
+            require(in.getFilePointer() == cdEnd, BAD);
             return count;
         }
     }
@@ -291,7 +398,7 @@ final class Archives {
             boolean keep, boolean extractAll) throws Exception {
         boolean unknownLen = r.size < 0;
         if (!unknownLen)
-            require(f.size <= LIMIT, "ZIP groter dan 4 GiB. Kies een los bestand.");
+            require(f.size <= LIMIT, "ZIP groter dan 8 GiB. Kies een los bestand.");
         ContentResolver cr = app.getContentResolver();
         boolean ownTmp = r.localFile == null || !r.localFile.exists() || r.localFile.length() <= 0;
         File tmp;
@@ -310,7 +417,7 @@ final class Archives {
                 try (OutputStream out = new BufferedOutputStream(new FileOutputStream(tmp), 512 * 1024)) {
                     Files.copy(r, unknownLen ? -1L : f.size, LIMIT, out, p, f.name);
                 }
-                require(tmp.length() > 0 && tmp.length() <= LIMIT, "ZIP groter dan 4 GiB. Kies een los bestand.");
+                require(tmp.length() > 0 && tmp.length() <= LIMIT, "ZIP groter dan 8 GiB. Kies een los bestand.");
             } else {
                 byte[] head = new byte[256];
                 int got;

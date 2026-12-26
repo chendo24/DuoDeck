@@ -31,8 +31,26 @@ final class Library {
             "\\b(?:\\d+|i|ii|iii|iv|v|vi|vii|viii|ix|x|xi|xii|y|z|zero|dx|ds|3d|64|2d|advance|ultra|ex|sp|hd|turbo|deluxe|plus|remix)\\b");
     private static volatile JSONObject memMetaCache;
     /** Games of which a question failed: not asked again for a while, so the next games get their turn. */
+    private static final int MAX_LATER = 512;
     private static final Map<String, Long> later = new java.util.concurrent.ConcurrentHashMap<>();
     private static final long LATER_MS = 5L * 60L * 1000L;
+
+    private static void putLater(String key, long untilMs) {
+        if (key == null || key.isEmpty())
+            return;
+        if (later.size() >= MAX_LATER && !later.containsKey(key)) {
+            long now = System.currentTimeMillis();
+            later.entrySet().removeIf(e -> e.getValue() <= now);
+            if (later.size() >= MAX_LATER) {
+                List<Map.Entry<String, Long>> entries = new ArrayList<>(later.entrySet());
+                entries.sort(Comparator.comparingLong(Map.Entry::getValue));
+                int drop = entries.size() - (MAX_LATER * 3 / 4);
+                for (int i = 0; i < drop && i < entries.size(); i++)
+                    later.remove(entries.get(i).getKey());
+            }
+        }
+        later.put(key, untilMs);
+    }
 
     static final class Item {
         final String id;
@@ -748,7 +766,7 @@ final class Library {
                             }
                         });
                     } else if (res.failed) {
-                        later.put(k, System.currentTimeMillis() + LATER_MS);
+                        putLater(k, System.currentTimeMillis() + LATER_MS);
                     } else if (res.confirmedMiss) {
                         JSONObject miss = new JSONObject();
                         try {
@@ -818,36 +836,55 @@ final class Library {
         }
         // 2. LaunchBox GamesDB (100% free, zero API key, 75+ consoles: HD boxart, screenshots, rating, genre, dev, pub, overview!)
         if (m.net.transport == Net.HTTPS && LaunchBoxMeta.supported(rom.system)) {
-            try {
-                BlueRoms.Details lb = LaunchBoxMeta.lookup(m.net, rom.system, rom.displayTitle(), RegionPref.current(m.prefs));
+            Context app = m.getApplicationContext();
+            int regPref = RegionPref.current(m.prefs);
+            String tk = OwnedRoms.titleKey(rom.displayTitle());
+            String lbKey = tk.isEmpty() ? "" : rom.system + " " + tk;
+            BlueRoms.Details lb = lbKey.isEmpty() ? null : LaunchBoxMeta.getCached(app, lbKey, regPref);
+            if (lb != null) {
                 anyReachable = true;
-                if (lb != null && (!lb.covers.isEmpty() || !lb.screenshots.isEmpty() || !lb.genre.isEmpty())) {
-                    Game g = new Game(rom.displayTitle(), rom.system, LaunchBoxMeta.NAME);
-                    g.file = rom.name;
-                    g.bytes = rom.size;
-                    Fotos.applyMetaToGame(g, lb);
-                    if ((g.picture == null || g.picture.isEmpty()) && Guide.all.containsKey(rom.system)) {
-                        String stem = OwnedRoms.stripExt(rom.name);
-                        if (!stem.isEmpty()) {
-                            try {
-                                String thumbUrl = Guide.all.get(rom.system).thumbnail(stem);
-                                Bitmap b = Media.fetchImage(Media.validate(thumbUrl));
-                                if (b != null) {
-                                    b.prepareToDraw();
-                                    String uk = Media.urlKey(thumbUrl);
-                                    Media.recordLoaded(uk, b);
-                                    g.picture = thumbUrl;
-                                    Kleuren.meetVast(g, b);
-                                    try { Media.store(m, uk, b); } catch (Exception ignored) {}
-                                }
-                            } catch (Exception ignored) {}
-                        }
+            } else if (lbKey.isEmpty() || !LaunchBoxMeta.isCachedMiss(app, lbKey)) {
+                try {
+                    lb = LaunchBoxMeta.lookup(m.net, rom.system, rom.displayTitle(), regPref);
+                    anyReachable = true;
+                    if (!lbKey.isEmpty()) {
+                        if (lb != null)
+                            LaunchBoxMeta.putCached(app, lbKey, lb, regPref);
+                        else
+                            LaunchBoxMeta.putMiss(app, lbKey);
                     }
-                    Fotos.bewaar(g, lb);
-                    return new LookupResult(g, false);
+                } catch (Exception ignored) {
+                    failed = true;
+                    if (!lbKey.isEmpty())
+                        lb = LaunchBoxMeta.getOud(app, lbKey);
                 }
-            } catch (Exception ignored) {
-                failed = true;
+            } else {
+                anyReachable = true;
+            }
+            if (lb != null && (!lb.covers.isEmpty() || !lb.screenshots.isEmpty() || !lb.genre.isEmpty())) {
+                Game g = new Game(rom.displayTitle(), rom.system, LaunchBoxMeta.NAME);
+                g.file = rom.name;
+                g.bytes = rom.size;
+                Fotos.applyMetaToGame(g, lb);
+                if ((g.picture == null || g.picture.isEmpty()) && Guide.all.containsKey(rom.system)) {
+                    String stem = OwnedRoms.stripExt(rom.name);
+                    if (!stem.isEmpty()) {
+                        try {
+                            String thumbUrl = Guide.all.get(rom.system).thumbnail(stem);
+                            Bitmap b = Media.fetchImage(Media.validate(thumbUrl));
+                            if (b != null) {
+                                b.prepareToDraw();
+                                String uk = Media.urlKey(thumbUrl);
+                                Media.recordLoaded(uk, b);
+                                g.picture = thumbUrl;
+                                Kleuren.meetVast(g, b);
+                                try { Media.store(m, uk, b); } catch (Exception ignored) {}
+                            }
+                        } catch (Exception ignored) {}
+                    }
+                }
+                Fotos.bewaar(g, lb);
+                return new LookupResult(g, false);
             }
         }
         // 3. Direct No-Intro / Redump exact boxart via Libretro Thumbnails (instant, zero API call)
@@ -1801,6 +1838,8 @@ final class Library {
         }, ok -> {
             if (!ok) {
                 m.toast(VERANDERD);
+                // a round that is under way may have been past that folder already
+                m.voorraad.veranderd();
                 m.refreshLocal();
                 Library.open(m, systemFilter);
                 return;

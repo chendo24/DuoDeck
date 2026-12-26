@@ -36,7 +36,7 @@ final class Sheets {
         if (k.startsWith("inktkleur")) return "potlood";
         if (k.startsWith("achtergrondmuziek") || k.startsWith("eigen achtergrond") || k.startsWith("eigen muziek")
                 || k.startsWith("standaardmuziek") || k.startsWith("standaard muziek")) return "e_noot";
-        if (k.equals("bronnen")) return "boeken";
+        if (k.equals("bronnen") || k.startsWith("downloads & bronnen")) return "boeken";
         if (k.startsWith("updates & dlc-map") || k.startsWith("update- & dlc-map")
                 || k.startsWith("aparte map naast") || k.startsWith("binnen ")) return "folder";
         if (k.startsWith("updates & dlc verwijderen") || k.startsWith("alle updates & dlc verwijderen")
@@ -67,16 +67,13 @@ final class Sheets {
         if (k.startsWith("back-up") || k.startsWith("backup")) return "folder";
         if (k.startsWith("verras me")) return "star";
         if (k.startsWith("regio") || k.startsWith("alle regio")) return "vlag";
-        if (k.startsWith("alleen via wi-fi") || k.startsWith("alleen directe")) return "download";
-        if (k.startsWith("spel verwijderen") || k.contains("verwijderen uit map")) return "trash";
+        if (k.startsWith("alleen via wi-fi")) return "wifi";
+        if (k.startsWith("alleen directe")) return "download";
+        if (k.startsWith("spel verwijderen") || k.contains("verwijderen uit map") || k.startsWith("bron verwijderen")) return "trash";
+        if (k.startsWith("+ bron toevoegen") || k.startsWith("＋ bron toevoegen") || k.startsWith("bron toevoegen")) return "add";
         if (k.startsWith("foto")) return "photo";
-        if (k.startsWith("blueroms")) return "badge:BR";
-        if (k.startsWith("romsfun")) return "badge:RF";
-        if (k.startsWith("hexrom")) return "badge:HR";
-        if (k.startsWith("consoleroms")) return "badge:CR";
-        if (k.startsWith("retrostic")) return "badge:RS";
-        if (k.startsWith("ps2 chd")) return "badge:PC";
-        if (k.startsWith("internet archive")) return "badge:IA";
+        String srcBadge = RomSources.badge(key);
+        if (!srcBadge.isEmpty()) return "badge:" + srcBadge;
         if (k.startsWith("direct (turbo")) return "download";
         if (k.startsWith("automatisch")) return "star";
         if (k.startsWith("methode kiezen")) return "gear";
@@ -103,7 +100,7 @@ final class Sheets {
         if (k.startsWith("catalog") || k.startsWith("blader"))
             return "grid";
         if (k.startsWith("spelinfo") || k.startsWith("spelgegevens"))
-            return "screen";
+            return "info";
         if (k.startsWith("verder via torbox") || k.startsWith("kies uit mijn torbox"))
             return "download";
         if (k.startsWith("ververs voor beschikbaarheid"))
@@ -130,7 +127,7 @@ final class Sheets {
             return "box";
         if (k.contains("link") || k.contains("magnet") || k.contains("torznab"))
             return "link";
-        if (k.startsWith("bron kiezen") || k.startsWith("andere bron"))
+        if (k.startsWith("andere bestanden") || k.startsWith("bron kiezen") || k.startsWith("andere bron"))
             return "search";
         if (k.contains("bron") || k.contains("map") || k.contains("lokaal"))
             return "folder";
@@ -150,21 +147,12 @@ final class Sheets {
     static int tone(String s) {
         if (s.startsWith("sys:"))
             return systemColor(s.substring(4));
+        if (s.startsWith("badge:")) {
+            int idx = RomSources.badgeColorIndex(s);
+            if (idx >= 0)
+                return Papier.INKTEN[Math.floorMod(idx, Papier.INKTEN.length)];
+        }
         switch (s) {
-            case "badge:BR":
-                return Papier.INKTEN[6];
-            case "badge:RF":
-                return Papier.INKTEN[1];
-            case "badge:HR":
-                return Papier.INKTEN[7];
-            case "badge:CR":
-                return Papier.INKTEN[4];
-            case "badge:RS":
-                return Papier.INKTEN[9];
-            case "badge:PC":
-                return Papier.INKTEN[13];
-            case "badge:IA":
-                return Papier.INKTEN[11];
             case "trash":
                 return Papier.MIS;
             case "check":

@@ -177,42 +177,32 @@ final class ContextCard extends Delen.Vak {
                 }
             }
         } else if (title.equals("Instellingen")) {
-            String[] tips = {
-                    DownloadMethod.summary(DownloadMethod.current(m.prefs)),
-                    DownloadMethod.linkedSummary(m.vault),
-                    m.activeRomSummary(),
-                    m.prefs.contains("map." + Systems.ROOT)
-                            ? m.visibleActiveSystems().size() + " consoles"
-                            : "Kies eerst je ROM-map",
-                    (m.dual() ? "Duo" : "Eén scherm") + "   ·   " + Main.THEMES[m.themeIndex()],
-                    "DuoShop   ·   " + Updates.version(m)};
-            if (n < tips.length)
-                hint = tips[n];
-        } else if (title.equals("Downloadmethode")) {
-            hint = action.startsWith("Automatisch")
-                    ? "Kiest vanzelf de snelste optie: Direct Turbo HTTPS of gecachete TorBox."
-                    : action.startsWith("Direct")
-                            ? "4 parallelle HTTPS-stromen met automatisch hervatten — geen account nodig."
-                    : action.startsWith("TorBox")
-                            ? "Downloads via TorBox cloud-CDN met cache, seeders en slot-telling."
+            hint = action.startsWith("Downloads & bronnen") ? m.activeRomSummary()
+                    : action.startsWith("TorBox") ? DownloadMethod.linkedSummary(m.vault)
+                    : action.startsWith("Opslag")
+                            ? (m.prefs.contains("map." + Systems.ROOT)
+                                    ? m.visibleActiveSystems().size() + " consoles"
+                                    : "Kies eerst je ROM-map")
+                    : action.startsWith("Beeld")
+                            ? (m.dual() ? "Duo" : "Eén scherm") + "   ·   " + Main.THEMES[m.themeIndex()]
+                    : action.startsWith("Updates") ? "DuoShop   ·   " + Updates.version(m)
+                    : "";
+        } else if (title.equals("Downloads & bronnen") || title.equals("Bronnen")) {
+            String srcHint = RomSources.uiHint(heading);
+            hint = action.startsWith("TorBox als reserve")
+                            ? "Direct Turbo HTTPS altijd eerst · TorBox alleen als reserve bij grote of missende spellen."
                     : action.startsWith("Alleen via Wi-Fi")
                             ? "Pauzeert downloads automatisch op mobiel internet en hervat op Wi-Fi."
-                    : "Zet aan om bij elke game zelf tussen Direct Turbo of TorBox te kiezen.";
-        } else if (title.equals("Bronnen")) {
-            hint = action.startsWith("BlueRoms") ? BlueRoms.PLATFORMS.size() + " consoles · Covers, screenshots & hoge snelheid"
-                    : action.startsWith("ROMSFUN") ? "Breed aanbod voor nieuwere en retroconsoles · directe ZIP"
-                    : action.startsWith("HexRom") ? "3DS, Wii, GameCube, PS2, PSP, GBA, N64 en meer · directe ZIP"
-                    : action.startsWith("ConsoleROMs") ? "37 retro consoles · directe ZIP-archieven"
-                    : action.startsWith("Retrostic") ? Retrostic.PLATFORMS.size() + " retro consoles · directe ZIP-archieven"
-                    : action.startsWith("PS2 CHD") ? "PlayStation 2 in compact CHD-formaat · direct speelbaar"
-                    : action.startsWith("Internet Archive") ? "No-Intro-collecties voor 20 retroconsoles · directe ZIP of 7Z"
-                    : action.startsWith("Bron kiezen")
-                            ? "Standaard kiest DuoShop automatisch. Zet aan om zelf te kiezen bij Download."
                     : action.startsWith("Regio-voorkeur")
                             ? "Geeft voorrang aan USA (60Hz NTSC), Europa (PAL) of Japan bij meerdere uitgaven."
+                    : action.startsWith("+ Bron toevoegen") || action.startsWith("Bron toevoegen")
+                            ? "Plak één https://-link van een ROM-mirror, Archive.org of JSON."
                     : action.startsWith("Bronnen verversen")
                             ? "Vernieuwt alle ingeschakelde ROM-bronnen direct."
-                    : "Kies uit welke bronnen DuoShop spellen ophaalt.";
+                    : !srcHint.isEmpty() ? srcHint
+                    : "Kies hoe DuoShop downloadt en uit welke bronnen spellen komen.";
+        } else if (title.equals("Bron toevoegen")) {
+            detail = "Plak één https://-adres van een directe ROM-map, Archive.org-collectie of JSON-catalogus.";
         } else if (title.equals("Sorteren & filteren")) {
             hint = action.startsWith("Verras me") ? "Opent direct een top-beoordeeld spel dat je nog niet hebt."
                     : action.startsWith("Genre") ? "Toon alleen spellen in één gekozen genre."
@@ -309,13 +299,22 @@ final class ContextCard extends Delen.Vak {
                     : action.startsWith("Meer ")
                             ? "Laad de volgende 100 TorBox-bestanden per type."
                             : "Toon of verberg je eigen TorBox-bestanden in de winkel.";
+        } else {
+            UserSources.UserSource us = exactUserSource(title);
+            if (us != null) {
+                hint = action.startsWith("Bron verwijderen")
+                                ? "Verwijdert deze eigen bron en trekt de toegang direct in."
+                        : action.startsWith("Bron actief")
+                                ? "Zet deze eigen bron tijdelijk aan of uit zonder de link te verliezen."
+                        : us.uiHint();
+            }
         }
         if (heading.isEmpty())
             heading = Nav.label(title);
         String uitleg = uitleg(title, heading, parts.length > 1 ? parts[1] : "");
         if (!uitleg.isEmpty()) {
             // what is chosen now stands in the row itself, on the other screen; only a few pages add to that
-            if (!title.equals("Opslag en uitpakken") && !(title.equals("Instellingen") && n == 0))
+            if (!title.equals("Opslag en uitpakken") && !(title.equals("Instellingen") && heading.startsWith("Downloads & bronnen")))
                 hint = "";
             detail = uitleg;
         } else if (!hint.isEmpty() && (detail.isEmpty() || parts.length > 1 && detail.equals(parts[1]) && !systems && code == null)) {
@@ -358,6 +357,15 @@ final class ContextCard extends Delen.Vak {
         plakkers = labels;
         teken(c, w, h, title, heading, woorden[2], woorden[3], glyph, labels);
     }
+    private static UserSources.UserSource exactUserSource(String title) {
+        if (title == null || title.isEmpty())
+            return null;
+        for (UserSources.UserSource us : UserSources.all())
+            if (us.name.equalsIgnoreCase(title))
+                return us;
+        return null;
+    }
+
     /** What a screen reader says about this card. */
     private void lees(String s) {
         if (!s.contentEquals(getContentDescription() == null ? "" : getContentDescription()))
@@ -395,22 +403,21 @@ final class ContextCard extends Delen.Vak {
             case "Zichtbare platformen":
                 return k.startsWith("Zoek ") ? "Typ een paar letters en je ziet alleen de consoles die passen."
                         : k.startsWith("Hoofdmap kiezen") ? "Daarna laat de winkel precies de consoles zien waar je al een map voor hebt." : "";
-            case "Downloadmethode":
-                return k.startsWith("Automatisch") ? "DuoShop kiest per spel. Je hoeft er niets voor in te stellen."
-                        : k.startsWith("Direct") ? "Haalt een spel rechtstreeks bij de bron op. Valt de verbinding weg, dan gaat hij verder waar hij was."
-                        : k.startsWith("TorBox") ? "TorBox haalt het spel op en jij downloadt het daar. Hiervoor heb je een account nodig."
-                        : k.startsWith("Alleen via Wi-Fi") ? "Spaart je databundel: grote spellen wachten tot er Wi-Fi is."
-                                                          : "Handig als je de ene keer Direct en de andere keer TorBox wilt.";
-            case "Bronnen":
-                return k.startsWith("BlueRoms") ? "Met covers, schermafbeeldingen en hoge snelheid."
-                        : k.startsWith("ROMSFUN") ? "Grote verzameling voor handhelds en consoles, zonder account."
-                        : k.startsWith("HexRom") ? "Nieuwere consoles en handhelds, zonder account."
-                        : k.startsWith("ConsoleROMs") || k.startsWith("Retrostic") ? "Vooral oudere consoles, zonder account."
-                        : k.startsWith("PS2 CHD") ? "Kleinere bestanden die je emulator meteen kan openen."
-                        : k.startsWith("Internet Archive") ? "Twintig No-Intro-sets rechtstreeks uit het archief."
-                        : k.startsWith("Bron kiezen") ? "Vraagt bij elke download van welke bron je het spel wilt."
-                        : k.startsWith("Regio-voorkeur") ? "Zijn er meer uitgaven van een spel, dan staat deze regio vooraan."
-                        : k.startsWith("Bronnen verversen") ? "Haalt alles op wat er sinds de vorige keer bij is gekomen." : "";
+            case "Downloads & bronnen":
+            case "Bronnen": {
+                if (k.startsWith("TorBox als reserve"))
+                    return "Direct Turbo eerst. Zet uit om nooit via je TorBox-account te downloaden.";
+                if (k.startsWith("Alleen via Wi-Fi"))
+                    return "Spaart je databundel: grote spellen wachten tot er Wi-Fi is.";
+                if (k.startsWith("Regio-voorkeur"))
+                    return "Zijn er meer uitgaven van een spel, dan staat deze regio vooraan.";
+                if (k.startsWith("+ Bron toevoegen") || k.startsWith("Bron toevoegen"))
+                    return "Plak één https://-link van een ROM-mirror, Archive.org of JSON.";
+                if (k.startsWith("Bronnen verversen"))
+                    return "Haalt alles op wat er sinds de vorige keer bij is gekomen.";
+                String srcHint = RomSources.uiHint(k);
+                return !srcHint.isEmpty() ? srcHint : "";
+            }
             case "Sorteren & filteren":
                 return k.startsWith("Verras me") ? "Geen idee wat je wilt spelen? Laat DuoShop kiezen."
                         : k.startsWith("Regio") ? "Zo zie je alleen uitgaven die bij jouw taal of tv passen."
@@ -431,14 +438,9 @@ final class ContextCard extends Delen.Vak {
             case "ROM-map & opties":
                 return k.startsWith("ROM-map") ? "Kies een andere map voor deze console, of bepaal wat er met een ZIP gebeurt."
                         : k.startsWith("Versies") ? "Een spel komt vaak in meer landen uit. Kies welke uitgave je wilt." : "";
-            case "Kies downloadmethode":
-                return k.startsWith("Automatisch") ? "DuoShop zoekt uit welke weg voor dit spel het snelst is."
-                        : k.startsWith("Direct") ? "Haalt dit spel rechtstreeks bij de bron op. Valt de verbinding weg, dan gaat hij later verder."
-                        : k.startsWith("TorBox") ? "TorBox haalt dit spel op en jij downloadt het daar." : "";
             case "Instellingen":
-                return k.startsWith("Downloadmethode") ? "Bepaalt hoe spellen binnenkomen: rechtstreeks van de bron of via TorBox."
+                return k.startsWith("Downloads & bronnen") ? "Direct Turbo, TorBox als reserve, Wi-Fi, regio-voorkeur en alle ROM-bronnen."
                         : k.startsWith("TorBox") ? "Koppel je eigen TorBox-account. Zonder account kun je gewoon rechtstreeks downloaden."
-                        : k.startsWith("Bronnen") ? "Kies uit welke lijsten de winkel zijn spellen haalt."
                         : k.startsWith("Opslag") ? "Kies je ROM-map, welke consoles je ziet en of ZIP-bestanden worden uitgepakt."
                         : k.startsWith("Beeld") ? "Eén scherm of Duo, thema, inktkleur, geluid en je controller."
                         : "Kijkt of er een nieuwere DuoShop is en zet hem voor je klaar.";

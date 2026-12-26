@@ -1,6 +1,6 @@
-DuoShop 0.9.0.7   •   Android en Retroid Pocket Duo
+DuoShop 0.9.0.8   •   Android en Retroid Pocket Duo
 
-Installeer dist/DuoShop.apk over je bestaande versie (versionCode 44 met
+Installeer dist/DuoShop.apk over je bestaande versie (versionCode 45 met
 dezelfde persoonlijke ondertekeningssleutel behoudt al je mappen,
 koppelingen en favorieten). Via Instellingen > Updates > Controleren op
 updates werk je ook direct vanuit de app bij naar de nieuwste versie.
@@ -10,6 +10,25 @@ Pak dist/DuoShop-Windows.zip volledig uit. Start Naar-Retroid.cmd op je pc
 met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
 de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
 Of kopieer dist/DuoShop.apk via USB naar Downloads en open hem.
+
+Nieuw in 0.9.0.8
+- Eén helder principe op elk spelscherm: Download pakt altijd met één klik
+  de beste en snelste bron; Andere bestanden toont alle bronnen, regio's en
+  versies en start direct zodra je kiest (naast Spelinfo, ROM-map & opties
+  en Updates & DLC).
+- Alles rondom downloaden staat op één plek onder Instellingen > Downloads
+  & bronnen: TorBox als reserve (Aan/Uit), Alleen via Wi-Fi, Regio-voorkeur,
+  de 7 ingebouwde bronnen en + Bron toevoegen.
+- Eigen bron toevoegen met één plakactie: plak één https://-link van een
+  openbare HTTPS-mirror, Archive.org-collectie of JSON-catalogus en DuoShop
+  herkent hem zelf (met 1-tik aan/uit of verwijderen).
+- Opgeloste ROMSFUN-naar-TorBox-fout: directe ROM-links worden nooit meer
+  naar TorBox WebDL gestuurd en echte foutmeldingen blijven zichtbaar.
+- Sterkere en toekomstbestendige motor: modulaire RomSources- en
+  Addons.Provider-architectuur, beleefde 429/Cloudflare-403 cooldown,
+  snellere 4→1 stroom-terugval & ticket-verversing, ZIP64 tot 8 GiB (en
+  losse ROM's tot 16 GiB), doorbladeren zonder BlueRoms, WebP-hoescache,
+  LaunchBox miss-beveiliging en fixes in Voorraad, Mappen, Motion en Library.
 
 Nieuw in 0.9.0.7
 - Je Bibliotheek staat er meteen, ook als je de app helemaal hebt afgesloten.

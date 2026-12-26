@@ -64,13 +64,15 @@ final class BlueRoms {
     static Source source() throws Exception {
         return new Source(new JSONObject().put("type", TYPE).put("name", NAME));
     }
-    private static final Pattern HAAKJES = Pattern.compile("\\([^()]*\\)|\\[[^\\[\\]]*\\]");
+    static boolean isApiHost(String host) {
+        if (host == null)
+            return false;
+        String h = host.toLowerCase(Locale.ROOT);
+        return "www.blueroms.ws".equals(h) || "blueroms.ws".equals(h);
+    }
     /** Search terms are accent-folded words. Punctuation and region tags only dilute BlueRoms' search. */
     static String query(String raw) {
-        if (raw == null)
-            return "";
-        String terms = searchText(HAAKJES.matcher(raw).replaceAll(" "));
-        return terms.length() <= 80 ? terms : terms.substring(0, 80).trim();
+        return RomText.query(raw);
     }
     static boolean supported(String system) {
         return SCOPES.containsKey(system);
@@ -249,61 +251,13 @@ final class BlueRoms {
         return link.startsWith(BASE + "/static/game/") && SCREENSHOT.matcher(link.substring(BASE.length())).matches();
     }
     static String unescape(String raw) {
-        Matcher m = ENTITY.matcher(raw);
-        StringBuffer out = new StringBuffer();
-        while (m.find()) {
-            String name = m.group(1), value;
-            switch (name.toLowerCase(Locale.ROOT)) {
-                case "amp": value = "&"; break;
-                case "lt": value = "<"; break;
-                case "gt": value = ">"; break;
-                case "quot": value = "\""; break;
-                case "apos": value = "'"; break;
-                case "nbsp": value = " "; break;
-                case "ndash": value = "–"; break;
-                case "mdash": value = "—"; break;
-                case "rsquo": case "lsquo": value = "'"; break;
-                case "rdquo": case "ldquo": value = "\""; break;
-                case "hellip": value = "…"; break;
-                case "eacute": value = "é"; break;
-                case "egrave": value = "è"; break;
-                case "ecirc": value = "ê"; break;
-                case "uuml": value = "ü"; break;
-                case "ouml": value = "ö"; break;
-                case "auml": value = "ä"; break;
-                case "ntilde": value = "ñ"; break;
-                case "ccedil": value = "ç"; break;
-                case "aacute": value = "á"; break;
-                case "iacute": value = "í"; break;
-                case "oacute": value = "ó"; break;
-                case "uacute": value = "ú"; break;
-                case "trade": value = "™"; break;
-                case "reg": value = "®"; break;
-                case "copy": value = "©"; break;
-                case "times": value = "×"; break;
-                case "middot": value = "·"; break;
-                default:
-                    value = m.group();
-                    try {
-                        int code = name.matches("(?i)#x[0-9a-f]+")
-                                ? Integer.parseInt(name.substring(2), 16)
-                                : name.startsWith("#") ? Integer.parseInt(name.substring(1)) : -1;
-                        if (code >= 32 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff))
-                            value = new String(Character.toChars(code));
-                    } catch (NumberFormatException ignored) {
-                    }
-            }
-            m.appendReplacement(out, Matcher.quoteReplacement(value));
-        }
-        m.appendTail(out);
-        return out.toString();
+        return RomText.unescape(raw);
     }
     static String title(String raw) {
-        String plain = unescape(raw.replaceAll("(?s)<[^>]*>", "")).replaceAll("\\s+", " ").trim();
-        return clean(plain, 100);
+        return RomText.title(raw);
     }
     static String plain(String raw) {
-        return unescape(raw.replaceAll("(?s)<[^>]*>", " ")).replaceAll("\\s+", " ").trim();
+        return RomText.plain(raw);
     }
     static long size(String raw) {
         Matcher m = SIZE.matcher(plain(raw));
@@ -663,11 +617,11 @@ final class BlueRoms {
         boolean game = path.startsWith("/game/") && GAME_PATH.matcher(path).matches();
         boolean download = path.startsWith("/download/") && TOKEN.matcher(path).matches();
         require(search || game || download, "Onverwacht bronadres.");
-        try (Reply r = net.transport.send(https(url), null, null, null)) {
-            require(r.status == 200 && r.location == null && "text/html".equals(r.type) && r.size <= MAX_READ,
-                    "BlueRoms is niet bereikbaar. Probeer het later opnieuw.");
-            return new String(read(r.in, MAX_READ), StandardCharsets.UTF_8);
-        }
+        Web web = new Web(net, Net.USER_AGENT, h -> "www.blueroms.ws".equals(h));
+        Web.Response r = web.get(url, null, MAX_READ);
+        require(r.status == 200 && (r.type.equals("text/html") || r.type.startsWith("text/html;")),
+                "BlueRoms is niet bereikbaar. Probeer het later opnieuw.");
+        return r.body;
     }
     /** A single player action opens its selected public link, never a catalogue crawl.
      * On an expired token, refresh once via the public /game/ page. Never contact a tracker or save magnets. */

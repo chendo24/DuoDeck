@@ -2,14 +2,13 @@ package nl.duodeck;
 import static nl.duodeck.Catalog.*;
 import static nl.duodeck.Net.*;
 
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.regex.*;
 import org.json.*;
 
 /**
- * Live browse/search on ConsoleROMs (51 retro consoles with direct HTTPS ZIP archives).
+ * Live browse/search on ConsoleROMs (37 retro consoles with direct HTTPS ZIP archives).
  * Uses strict host validation, zero anti-bot bypasses, and lazy direct ZIP resolution
  * exclusively when the user explicitly confirms a download.
  */
@@ -78,6 +77,15 @@ final class ConsoleRoms {
     static boolean supported(String system) {
         return SCOPES.containsKey(system) && Systems.hasFolder(system);
     }
+    static boolean isApiHost(String host) {
+        if (host == null)
+            return false;
+        String h = host.toLowerCase(Locale.ROOT);
+        return "www.consoleroms.com".equals(h) || "consoleroms.com".equals(h);
+    }
+    static boolean isDownloadHost(String host) {
+        return host != null && DL_HOST.equalsIgnoreCase(host);
+    }
     static boolean picture(String link) {
         if (link == null || !link.startsWith(BASE + "/img/"))
             return false;
@@ -112,6 +120,8 @@ final class ConsoleRoms {
             g.consoleroms = this;
             g.picture = cover;
             g.description = "ConsoleROMs · " + Systems.label(system);
+            g.offer = new RomSources.Offer(TYPE, title, system, identity(), "", 0, "", cover,
+                    "—", "", g.description, "", "", "");
             return g;
         }
     }
@@ -126,12 +136,12 @@ final class ConsoleRoms {
 
     static String getHtml(Net net, String url) throws Exception {
         java.net.URI u = https(url);
-        require("www.consoleroms.com".equalsIgnoreCase(u.getHost()), "Onbekend ConsoleROMs-adres.");
-        try (Reply r = net.transport.send(u, null, null, null)) {
-            require(r.status == 200, "ConsoleROMs tijdelijk niet beschikbaar (HTTP " + r.status + ").");
-            require(r.type.contains("html"), "Onverwacht antwoord van ConsoleROMs.");
-            return new String(read(r.in, MAX_READ), StandardCharsets.UTF_8);
-        }
+        require(isApiHost(u.getHost()), "Onbekend ConsoleROMs-adres.");
+        Web web = new Web(net, Net.USER_AGENT, ConsoleRoms::isApiHost);
+        Web.Response r = web.get(url, null, MAX_READ);
+        require(r.status == 200, "ConsoleROMs tijdelijk niet beschikbaar (HTTP " + r.status + ").");
+        require(r.type.contains("html"), "Onverwacht antwoord van ConsoleROMs.");
+        return r.body;
     }
 
     static String titleFromSlug(String slug) {
@@ -237,67 +247,7 @@ final class ConsoleRoms {
         for (String t : targets)
             if (supported(t) && !pick.contains(t) && pick.size() < 3)
                 pick.add(t);
-        if (pick.isEmpty())
-            return Collections.emptyList();
-        List<List<Game>> buckets = new ArrayList<>();
-        int ok = 0;
-        Exception firstErr = null;
-        if (pool != null && !pool.isShutdown() && pick.size() > 1) {
-            List<Future<List<Game>>> futs = new ArrayList<>();
-            for (String sys : pick)
-                futs.add(pool.submit(() -> fetch(net, "", sys, page)));
-            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(16);
-            for (Future<List<Game>> f : futs) {
-                try {
-                    long rem = Math.max(1L, deadline - System.nanoTime());
-                    buckets.add(f.get(rem, TimeUnit.NANOSECONDS));
-                    ok++;
-                } catch (ExecutionException ee) {
-                    if (firstErr == null)
-                        firstErr = ee.getCause() instanceof Exception ? (Exception) ee.getCause() : ee;
-                    buckets.add(Collections.emptyList());
-                } catch (InterruptedException ie) {
-                    f.cancel(true);
-                    Thread.currentThread().interrupt();
-                    if (firstErr == null)
-                        firstErr = ie;
-                    buckets.add(Collections.emptyList());
-                } catch (Exception e) {
-                    f.cancel(true);
-                    if (firstErr == null)
-                        firstErr = e;
-                    buckets.add(Collections.emptyList());
-                }
-            }
-        } else {
-            for (String sys : pick) {
-                try {
-                    buckets.add(fetch(net, "", sys, page));
-                    ok++;
-                } catch (Exception e) {
-                    if (firstErr == null)
-                        firstErr = e;
-                    buckets.add(Collections.emptyList());
-                }
-            }
-        }
-        if (ok == 0 && firstErr != null)
-            throw firstErr;
-        List<Game> merged = new ArrayList<>();
-        for (int idx = 0; merged.size() < MAX_RESULTS; idx++) {
-            boolean any = false;
-            for (List<Game> b : buckets) {
-                if (idx < b.size()) {
-                    merged.add(b.get(idx));
-                    any = true;
-                    if (merged.size() >= MAX_RESULTS)
-                        break;
-                }
-            }
-            if (!any)
-                break;
-        }
-        return merged;
+        return RomSources.browseBuckets(pick, MAX_RESULTS, pool, sys -> fetch(net, "", sys, page));
     }
 
     /** Resolves one verified direct HTTPS ROM ZIP URL from ConsoleROMs on explicit download. */

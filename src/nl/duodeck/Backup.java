@@ -99,6 +99,8 @@ final class Backup {
         Set<String> allowedSources = new HashSet<>();
         for (RomSources.Spec spec : RomSources.SPECS)
             allowedSources.add(RomSources.id(spec.type));
+        for (UserSources.UserSource us : UserSources.all())
+            allowedSources.add(RomSources.id(us.id));
         for (Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
             String k = e.getKey();
             Object v = e.getValue();
@@ -118,14 +120,15 @@ final class Backup {
         root.put("keep", keepMap);
         root.put("hide", hideMap);
         root.put("sourcesOn", sourceOn);
+        JSONArray userSrcArr = UserSources.exportJson();
+        if (userSrcArr.length() > 0)
+            root.put("userSources", userSrcArr);
 
         JSONObject pref = new JSONObject();
         pref.put("unzip", prefs.getBoolean("unzip", true));
         pref.put("followRoot", prefs.getBoolean("followRoot", true));
         pref.put("regionPref", prefs.getInt("regionPref", RegionPref.AUTO));
         pref.put("dlMethod", DownloadMethod.current(prefs));
-        pref.put("askMethod", DownloadMethod.askOnDownload(prefs));
-        pref.put("askSource", prefs.getBoolean("askSource", false));
         pref.put("wifiOnly", prefs.getBoolean("wifiOnly", false));
         pref.put("theme", prefs.getInt("theme", 2));
         pref.put("inktkleur", prefs.getInt("inktkleur", 0));
@@ -172,6 +175,7 @@ final class Backup {
     /** Applies a validated backup safely (merging favorites and restoring non-secret preferences). */
     static int apply(SharedPreferences prefs, Set<String> liveStars, Summary summary) {
         JSONObject root = summary.root;
+        UserSources.importJson(prefs, root.optJSONArray("userSources"));
         SharedPreferences.Editor ed = prefs.edit();
         Set<String> mergedStars = new HashSet<>(liveStars != null ? liveStars : Collections.emptySet());
         JSONArray stars = root.optJSONArray("stars");
@@ -250,6 +254,8 @@ final class Backup {
         Set<String> allowedSources = new HashSet<>();
         for (RomSources.Spec spec : RomSources.SPECS)
             allowedSources.add(RomSources.id(spec.type));
+        for (UserSources.UserSource us : UserSources.all())
+            allowedSources.add(RomSources.id(us.id));
         JSONObject srcOn = root.optJSONObject("sourcesOn");
         if (srcOn != null) {
             Iterator<String> it = srcOn.keys();
@@ -267,10 +273,10 @@ final class Backup {
             if (pref.opt("regionPref") instanceof Number)
                 ed.putInt("regionPref", RegionPref.clamp(pref.optInt("regionPref", RegionPref.AUTO)));
             Object dmObj = pref.opt("dlMethod");
-            if (dmObj instanceof String && DownloadMethod.ALL.contains((String) dmObj))
-                ed.putString("downloadMethod", (String) dmObj);
-            if (pref.opt("askMethod") instanceof Boolean) ed.putBoolean("askMethod", pref.optBoolean("askMethod", false));
-            if (pref.opt("askSource") instanceof Boolean) ed.putBoolean("askSource", pref.optBoolean("askSource", false));
+            if (DownloadMethod.DIRECT.equals(dmObj))
+                ed.putString("downloadMethod", DownloadMethod.DIRECT);
+            else if (DownloadMethod.AUTO.equals(dmObj) || DownloadMethod.TORBOX.equals(dmObj))
+                ed.putString("downloadMethod", DownloadMethod.AUTO);
             if (pref.opt("wifiOnly") instanceof Boolean) ed.putBoolean("wifiOnly", pref.optBoolean("wifiOnly", false));
             if (pref.opt("theme") instanceof Number) ed.putInt("theme", Math.max(0, Math.min(2, pref.optInt("theme", 2))));
             if (pref.opt("inktkleur") instanceof Number)

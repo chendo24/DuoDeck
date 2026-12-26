@@ -118,7 +118,7 @@ final class Nav {
                 }
             }
         }
-        String name = game && !title.equals("Kies bestand") && !title.equals("Kies bron")
+        String name = game && !title.equals("Andere bestanden") && !title.equals("Kies bestand") && !title.equals("Kies bron")
                 ? "Spel" : label(title);
         String gKey = gameKey != null ? gameKey : "";
         Page parent = parent();

@@ -1,59 +1,176 @@
 package nl.duodeck;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import org.json.JSONObject;
 
-/** One registry for every built-in ROM catalogue: role, priority, search, shelf and download resolution. */
+/**
+ * Single source of truth for every built-in ROM catalogue and custom user source:
+ * metadata, UI badges/hints, speed tiers, host security allowlists, shelf browse,
+ * addon delegation, and direct/magnet download resolution.
+ */
 final class RomSources {
     static final String BLUEROMS = BlueRoms.TYPE, HEXROM = HexRom.TYPE, CONSOLEROMS = ConsoleRoms.TYPE,
             RETROSTIC = Retrostic.TYPE, PS2CHD = Ps2Chd.TYPE;
     static final String ROMSFUN = "romsfun", IA = "internetarchive";
 
-    static final class Spec {
-        final String type, name, description, role;
-        final int priority;
+    static final int TIER_CHD = 0, TIER_FAST = 1, TIER_SLOW = 2, TIER_ARCHIVE = 3, TIER_MAGNET = 4;
 
-        Spec(String type, String name, String description, String role, int priority) {
+    interface BucketFetcher {
+        List<Catalog.Game> fetch(String system) throws Exception;
+    }
+
+    static final class Spec {
+        final String type, name, badge, description, uiHint, role;
+        final int badgeColorIndex, priority, speedTier;
+        final boolean direct, skipAllBrowse;
+        private final Supplier<String> shortInfoFn;
+        private final Predicate<String> apiHostFn, downloadHostFn, coverUrlFn;
+        private final java.util.function.Function<String, String> hostFamilyFn;
+
+        Spec(String type, String name, String badge, int badgeColorIndex, String description, String uiHint,
+                String role, int priority, int speedTier, boolean direct, boolean skipAllBrowse,
+                Supplier<String> shortInfoFn, Predicate<String> apiHostFn, Predicate<String> downloadHostFn,
+                java.util.function.Function<String, String> hostFamilyFn, Predicate<String> coverUrlFn) {
             this.type = type;
             this.name = name;
+            this.badge = badge;
+            this.badgeColorIndex = badgeColorIndex;
             this.description = description;
+            this.uiHint = uiHint;
             this.role = role;
             this.priority = priority;
+            this.speedTier = speedTier;
+            this.direct = direct;
+            this.skipAllBrowse = skipAllBrowse;
+            this.shortInfoFn = shortInfoFn;
+            this.apiHostFn = apiHostFn;
+            this.downloadHostFn = downloadHostFn;
+            this.hostFamilyFn = hostFamilyFn;
+            this.coverUrlFn = coverUrlFn;
+        }
+
+        int badgeColor() {
+            return Papier.INKTEN[Math.floorMod(badgeColorIndex, Papier.INKTEN.length)];
+        }
+
+        String shortInfo() {
+            return shortInfoFn == null ? "" : shortInfoFn.get();
+        }
+
+        boolean isApiHost(String host) {
+            return host != null && !host.isEmpty() && apiHostFn != null && apiHostFn.test(host.toLowerCase(Locale.ROOT));
+        }
+
+        boolean isDownloadHost(String host) {
+            return host != null && !host.isEmpty() && downloadHostFn != null
+                    && downloadHostFn.test(host.toLowerCase(Locale.ROOT));
+        }
+
+        String hostFamily(String host) {
+            if (host == null || host.isEmpty() || hostFamilyFn == null)
+                return "";
+            String f = hostFamilyFn.apply(host.toLowerCase(Locale.ROOT));
+            return f == null ? "" : f;
+        }
+
+        boolean isValidCoverUrl(String url) {
+            return url != null && !url.isEmpty() && coverUrlFn != null && coverUrlFn.test(url);
         }
     }
 
     static final List<Spec> SPECS = Collections.unmodifiableList(Arrays.asList(
-            new Spec(BLUEROMS, BlueRoms.NAME, BlueRoms.DESC, "Primair", 0),
-            new Spec(ROMSFUN, "ROMSFUN",
+            new Spec(BLUEROMS, BlueRoms.NAME, "BR", 6, BlueRoms.DESC,
+                    "Grote publieke catalogus voor moderne en retroconsoles (via directe spiegels of TorBox).",
+                    "Primair", 0, TIER_MAGNET, false, false,
+                    () -> BlueRoms.PLATFORMS.size() + " consoles · Magnets",
+                    BlueRoms::isApiHost,
+                    h -> false,
+                    h -> BlueRoms.isApiHost(h) ? "blueroms.ws" : "",
+                    u -> BlueRoms.picture(u) || BlueRoms.screenshot(u)),
+            new Spec(ROMSFUN, "ROMSFUN", "RF", 1,
                     "Grote publieke ROM-catalogus voor Nintendo, Sega, Sony, Atari en retro-computers. "
                             + "Downloadlinks worden pas opgehaald na de korte aftelling.",
-                    "Primair", 10),
-            new Spec(HEXROM, HexRom.NAME, HexRom.DESC, "Aanvullend", 20),
-            new Spec(CONSOLEROMS, ConsoleRoms.NAME, ConsoleRoms.DESC, "Aanvullend", 40),
-            new Spec(RETROSTIC, Retrostic.NAME, Retrostic.DESC, "Aanvullend", 50),
-            new Spec(PS2CHD, Ps2Chd.NAME, Ps2Chd.DESC, "Specialist", 60),
-            new Spec(IA, "Internet Archive",
+                    "Breed aanbod voor nieuwere en retroconsoles · directe ZIP",
+                    "Primair", 10, TIER_SLOW, true, false,
+                    () -> "Primair · " + RomsFun.supportedCount() + " consoles · ZIP",
+                    RomsFun::isApiHost,
+                    RomsFun::isDownloadHost,
+                    h -> RomsFun.isDownloadHost(h) ? "romsfun-cdn" : "",
+                    RomSources::picture),
+            new Spec(HEXROM, HexRom.NAME, "HR", 7, HexRom.DESC,
+                    "3DS, Wii, GameCube, PS2, PSP, GBA, N64 en meer · directe ZIP",
+                    "Aanvullend", 20, TIER_FAST, true, false,
+                    () -> "3DS, Wii, GC, PS2, PSP, GBA, N64 · ZIP",
+                    HexRom::isApiHost,
+                    HexRom::isDownloadHost,
+                    h -> h.endsWith(".hexrom.com") || h.equals("hexrom.com") ? "hexrom.com" : "",
+                    HexRom::picture),
+            new Spec(CONSOLEROMS, ConsoleRoms.NAME, "CR", 4, ConsoleRoms.DESC,
+                    ConsoleRoms.SCOPES.size() + " retro consoles · directe ZIP-archieven",
+                    "Aanvullend", 40, TIER_FAST, true, false,
+                    () -> ConsoleRoms.SCOPES.size() + " consoles · ZIP",
+                    ConsoleRoms::isApiHost,
+                    ConsoleRoms::isDownloadHost,
+                    h -> ConsoleRoms.isDownloadHost(h) ? ConsoleRoms.DL_HOST : "",
+                    ConsoleRoms::picture),
+            new Spec(RETROSTIC, Retrostic.NAME, "RS", 9, Retrostic.DESC,
+                    Retrostic.SCOPES.size() + " retro consoles · directe ZIP-archieven",
+                    "Aanvullend", 50, TIER_FAST, true, false,
+                    () -> Retrostic.SCOPES.size() + " consoles · ZIP",
+                    Retrostic::isApiHost,
+                    Retrostic::isDownloadHost,
+                    h -> Retrostic.isDownloadHost(h) ? Retrostic.DL_HOST : "",
+                    Retrostic::picture),
+            new Spec(PS2CHD, Ps2Chd.NAME, "PC", 13, Ps2Chd.DESC,
+                    "PlayStation 2 in compact, direct speelbaar CHD-formaat.",
+                    "Specialist", 60, TIER_CHD, true, false,
+                    () -> "PlayStation 2 · compact CHD",
+                    Ps2Chd::isApiHost,
+                    Ps2Chd::isDownloadHost,
+                    h -> Ps2Chd.isDownloadHost(h) ? Ps2Chd.DL_HOST : "",
+                    Ps2Chd::picture),
+            new Spec(IA, "Internet Archive", "IA", 11,
                     "Open No-Intro-collecties als reserve voor cartridge-systemen. "
                             + "Eén download per titel, zonder account.",
-                    "Fallback", 70)));
+                    "No-Intro-collecties voor " + InternetArchive.SETS.size() + " retroconsoles · directe ZIP of 7Z",
+                    "Fallback", 70, TIER_ARCHIVE, true, true,
+                    () -> "Reserve · " + InternetArchive.SETS.size() + " No-Intro-sets · ZIP of 7Z",
+                    InternetArchive::isApiHost,
+                    InternetArchive::isDownloadHost,
+                    h -> (h.equals("archive.org") || h.endsWith(".archive.org")) ? "archive.org" : "",
+                    u -> false)));
 
     static Spec spec(String type) {
+        if (type == null)
+            return null;
         for (Spec s : SPECS)
             if (s.type.equals(type))
                 return s;
         return null;
     }
 
+    static List<Spec> directSpecsByTier(int minTier, int maxTier) {
+        List<Spec> out = new ArrayList<>();
+        for (Spec s : SPECS)
+            if (s.direct && s.speedTier >= minTier && s.speedTier <= maxTier)
+                out.add(s);
+        return out;
+    }
+
     static String id(String type) {
         return type + ":";
     }
 
-    static boolean is(String type) {
+    static boolean isBuiltin(String type) {
         return spec(type) != null;
+    }
+
+    static boolean is(String type) {
+        return spec(type) != null || (UserSources.isUserType(type) && UserSources.byId(type) != null);
     }
 
     static boolean is(Catalog.Source source) {
@@ -62,41 +179,187 @@ final class RomSources {
 
     static Catalog.Source source(String type) throws Exception {
         Spec s = spec(type);
-        if (s == null)
-            throw new IllegalArgumentException("Onbekende bron: " + type);
-        return new Catalog.Source(new JSONObject().put("type", s.type).put("name", s.name));
+        if (s != null)
+            return new Catalog.Source(new JSONObject().put("type", s.type).put("name", s.name));
+        UserSources.UserSource us = UserSources.byId(type);
+        if (us != null)
+            return new Catalog.Source(new JSONObject().put("type", us.id).put("name", us.name));
+        throw new IllegalArgumentException("Onbekende bron: " + type);
     }
 
     static String name(String type) {
         Spec s = spec(type);
-        return s == null ? type : s.name;
+        if (s != null)
+            return s.name;
+        UserSources.UserSource us = UserSources.byId(type);
+        return us != null ? us.name : type;
     }
 
     static int priority(Catalog.Source source) {
-        Spec s = source == null ? null : spec(source.type);
-        return s == null ? 100 : s.priority;
+        if (source == null)
+            return 100;
+        Spec s = spec(source.type);
+        if (s != null)
+            return s.priority;
+        return UserSources.isUserType(source.type) ? 25 : 100;
     }
 
     static String shortInfo(String type) {
-        if (BLUEROMS.equals(type))
-            return BlueRoms.PLATFORMS.size() + " consoles · Magnets";
-        if (ROMSFUN.equals(type))
-            return "Primair · " + RomsFun.supportedCount() + " consoles · ZIP";
-        if (HEXROM.equals(type))
-            return "3DS, Wii, GC, PS2, PSP, GBA, N64 · ZIP";
-        if (CONSOLEROMS.equals(type))
-            return ConsoleRoms.SCOPES.size() + " consoles · ZIP";
-        if (RETROSTIC.equals(type))
-            return Retrostic.SCOPES.size() + " consoles · ZIP";
-        if (PS2CHD.equals(type))
-            return "PlayStation 2 · compact CHD";
-        if (IA.equals(type))
-            return "Reserve · " + InternetArchive.SETS.size() + " No-Intro-sets · ZIP of 7Z";
-        return "";
+        Spec s = spec(type);
+        if (s != null)
+            return s.shortInfo();
+        UserSources.UserSource us = UserSources.byId(type);
+        return us != null ? us.shortInfo() : "";
+    }
+
+    static String uiHint(String nameOrType) {
+        if (nameOrType == null || nameOrType.isEmpty())
+            return "";
+        Spec s = findByNameOrType(nameOrType);
+        if (s != null)
+            return s.uiHint;
+        UserSources.UserSource us = findUserByNameOrType(nameOrType);
+        return us != null ? us.uiHint() : "";
+    }
+
+    static String badge(String nameOrType) {
+        if (nameOrType == null || nameOrType.isEmpty())
+            return "";
+        Spec s = findByNameOrType(nameOrType);
+        if (s != null)
+            return s.badge;
+        UserSources.UserSource us = findUserByNameOrType(nameOrType);
+        return us != null ? us.badge() : "";
+    }
+
+    static int badgeColorIndex(String badge) {
+        if (badge == null || badge.isEmpty())
+            return -1;
+        String code = badge.startsWith("badge:") ? badge.substring(6) : badge;
+        for (Spec s : SPECS)
+            if (s.badge.equalsIgnoreCase(code))
+                return s.badgeColorIndex;
+        for (UserSources.UserSource us : UserSources.all())
+            if (us.badge().equalsIgnoreCase(code))
+                return us.inkIndex();
+        return -1;
+    }
+
+    private static boolean matchesLabelPrefix(String low, String nameLow) {
+        if (nameLow.isEmpty())
+            return false;
+        return low.equals(nameLow)
+                || low.startsWith(nameLow + "   ·")
+                || low.startsWith(nameLow + " ·")
+                || low.startsWith(nameLow + "\n");
+    }
+
+    private static Spec findByNameOrType(String nameOrType) {
+        String low = nameOrType.trim().toLowerCase(Locale.ROOT);
+        for (Spec s : SPECS)
+            if (s.type.equalsIgnoreCase(low) || matchesLabelPrefix(low, s.name.toLowerCase(Locale.ROOT)))
+                return s;
+        return null;
+    }
+
+    private static UserSources.UserSource findUserByNameOrType(String nameOrType) {
+        UserSources.UserSource direct = UserSources.byId(nameOrType);
+        if (direct != null)
+            return direct;
+        String low = nameOrType.trim().toLowerCase(Locale.ROOT);
+        for (UserSources.UserSource us : UserSources.all())
+            if (matchesLabelPrefix(low, us.name.toLowerCase(Locale.ROOT)))
+                return us;
+        return null;
+    }
+
+    static boolean skipAllBrowse(String type) {
+        Spec s = spec(type);
+        if (s != null)
+            return s.skipAllBrowse;
+        UserSources.UserSource us = UserSources.byId(type);
+        return us != null && UserSources.KIND_IA.equals(us.kind);
+    }
+
+    static boolean isAnyApiHost(String host) {
+        if (host == null || host.isEmpty())
+            return false;
+        String h = host.toLowerCase(Locale.ROOT);
+        for (Spec s : SPECS)
+            if (s.isApiHost(h))
+                return true;
+        return UserSources.isUserHost(h);
+    }
+
+    static boolean isAnyDirectDownloadHost(String host) {
+        if (host == null || host.isEmpty())
+            return false;
+        String h = host.toLowerCase(Locale.ROOT);
+        for (Spec s : SPECS)
+            if (s.isDownloadHost(h))
+                return true;
+        return UserSources.isAllowedDownloadHost(h);
+    }
+
+    static String hostFamily(String host) {
+        if (host == null || host.isEmpty())
+            return "";
+        String h = host.toLowerCase(Locale.ROOT);
+        for (Spec s : SPECS) {
+            String f = s.hostFamily(h);
+            if (!f.isEmpty())
+                return f;
+        }
+        String uf = UserSources.hostFamily(h);
+        if (!uf.isEmpty())
+            return uf;
+        if (Net.isCdn(h))
+            return "tb-cdn";
+        return h;
+    }
+
+    static boolean isValidCoverUrl(String url) {
+        if (url == null || url.isEmpty())
+            return false;
+        for (Spec s : SPECS)
+            if (s.isValidCoverUrl(url))
+                return true;
+        return UserSources.isValidCoverUrl(url);
+    }
+
+    static int speedTier(Catalog.Game g) {
+        if (g == null)
+            return TIER_MAGNET;
+        boolean direct = isDirect(g)
+                || (g.link != null && g.link.startsWith("https://") && isDirectLink(g.link));
+        if (g.ps2chd != null || (direct && g.file != null && "chd".equals(Systems.ext(g.file))))
+            return TIER_CHD;
+        if (g.consoleroms != null || g.hexrom != null || g.retrostic != null)
+            return TIER_FAST;
+        if (g.offer != null) {
+            if (UserSources.isUserType(g.offer.type))
+                return UserSources.speedTier(g.offer.type);
+            Spec s = spec(g.offer.type);
+            return s != null ? s.speedTier : TIER_SLOW;
+        }
+        if (direct)
+            return TIER_FAST;
+        return TIER_MAGNET;
+    }
+
+    private static boolean isDirectLink(String link) {
+        try {
+            return isAnyDirectDownloadHost(Net.https(link).getHost());
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     static boolean isDirect(String type) {
-        return is(type) && !BLUEROMS.equals(type);
+        Spec s = spec(type);
+        if (s != null)
+            return s.direct;
+        return UserSources.isUserType(type) && UserSources.byId(type) != null;
     }
 
     static boolean isDirect(Catalog.Game g) {
@@ -119,7 +382,52 @@ final class RomSources {
             return Ps2Chd.supported(system);
         if (IA.equals(type))
             return InternetArchive.supported(system);
+        if (UserSources.isUserType(type)) {
+            UserSources.UserSource us = UserSources.byId(type);
+            return us != null && us.supported(system);
+        }
         return false;
+    }
+
+    static boolean hasAnySupported(String type, Collection<String> systems) {
+        if (systems == null || systems.isEmpty())
+            return false;
+        for (String raw : systems) {
+            String code = Systems.canonical(raw);
+            if (code != null && supported(type, code))
+                return true;
+        }
+        return false;
+    }
+
+    static List<Addons.Offer> listAddons(Net net, Catalog.Game game) {
+        return listAddons(net, game, null);
+    }
+
+    static List<Addons.Offer> listAddons(Net net, Catalog.Game game, AtomicBoolean cancelFlag) {
+        if (game == null)
+            return Collections.emptyList();
+        if (game.offer != null && ROMSFUN.equals(game.offer.type))
+            return RomsFun.listAddons(net, game, cancelFlag);
+        if (game.blue != null && game.blue.details != null)
+            return Addons.fromBlueRoms(game, game.blue.details);
+        return Collections.emptyList();
+    }
+
+    static String resolveAddon(Net net, String type, String url, Catalog.Game game,
+            AtomicBoolean cancelFlag, Files.Progress progress) throws Exception {
+        if (ROMSFUN.equals(type))
+            return RomsFun.resolveVariantUrl(net, url, game, cancelFlag, progress);
+        if (UserSources.isUserType(type))
+            return UserSources.resolveDownload(type, game);
+        throw new Net.Problem("Deze bron ondersteunt geen losse updates of DLC.");
+    }
+
+    static void trimCaches() {
+        InternetArchive.trimCache();
+        Ps2Chd.trimCache();
+        RomsFun.trimCache();
+        UserSources.trimCache();
     }
 
     static final class Offer {
@@ -197,13 +505,17 @@ final class RomSources {
         if (PS2CHD.equals(type))
             return Ps2Chd.fetch(net, q, scope, page);
         List<Offer> offers;
-        if (ROMSFUN.equals(type))
+        if (ROMSFUN.equals(type)) {
             offers = RomsFun.search(net, q, scope, page);
-        else if (IA.equals(type))
+        } else if (IA.equals(type)) {
             offers = InternetArchive.search(net, q, scope, page);
-        else
+        } else if (UserSources.isUserType(type)) {
+            UserSources.UserSource us = UserSources.byId(type);
+            offers = us == null ? Collections.emptyList() : UserSources.fetch(net, us, q, scope, page);
+        } else {
             return Collections.emptyList();
-        List<Catalog.Game> games = new ArrayList<>();
+        }
+        List<Catalog.Game> games = new ArrayList<>(offers.size());
         for (Offer o : offers)
             games.add(o.game());
         return games;
@@ -212,55 +524,29 @@ final class RomSources {
     private static final List<String> PREFERRED = Arrays.asList(
             "PS2", "PS1", "GBA", "SNES", "NES", "N64", "DS", "GC", "MD", "GB", "GBC", "PSP", "Saturn", "DC", "3DS", "Wii");
 
-    /** Shelf browse: one console stays scoped; an all-systems shelf samples up to three supported systems. */
-    static List<Catalog.Game> browseMany(Net net, String type, String query, List<String> targets, int page,
-            ExecutorService pool) throws Exception {
-        String q = query == null ? "" : query.trim();
-        List<String> allow = new ArrayList<>();
-        if (targets != null)
-            for (String raw : targets) {
-                String code = Systems.canonical(raw);
-                if (code != null && supported(type, code) && !allow.contains(code))
-                    allow.add(code);
-            }
-        if (allow.isEmpty())
+    /** Shared multi-console concurrent bucket fetcher (properly cancels all remaining futures on interrupt). */
+    static List<Catalog.Game> browseBuckets(List<String> pick, int maxResults, ExecutorService pool,
+            BucketFetcher fetcher) throws Exception {
+        if (pick == null || pick.isEmpty())
             return Collections.emptyList();
-        if (BLUEROMS.equals(type))
-            return BlueRoms.browseMany(net, q, allow, page, pool).games;
-        if (HEXROM.equals(type))
-            return HexRom.browseMany(net, q, allow, page, pool);
-        if (CONSOLEROMS.equals(type))
-            return ConsoleRoms.browseMany(net, q, allow, page, pool);
-        if (RETROSTIC.equals(type))
-            return Retrostic.browseMany(net, q, allow, page, pool);
-        if (PS2CHD.equals(type))
-            return Ps2Chd.fetch(net, q, allow.get(0), page);
-        // On unfiltered Home ("Alles" with no search query), don't hammer heavy Fallback sources
-        // (Internet Archive multi-MB JSONs). They run on single-console, search & mirrors!
-        if (q.isEmpty() && allow.size() > 1 && IA.equals(type))
-            return Collections.emptyList();
-        if (!q.isEmpty() && (allow.size() == 1 || !IA.equals(type))) {
-            List<Catalog.Game> hits = fetch(net, type, q, allow.size() == 1 ? allow.get(0) : null, page);
-            if (allow.size() > 1)
-                hits.removeIf(g -> !allow.contains(g.system));
-            return hits;
-        }
-        List<String> pick = new ArrayList<>();
-        for (String p : PREFERRED)
-            if (allow.contains(p) && pick.size() < 3)
-                pick.add(p);
-        for (String p : allow)
-            if (!pick.contains(p) && pick.size() < 3)
-                pick.add(p);
         if (pick.size() == 1)
-            return fetch(net, type, q, pick.get(0), page);
-        List<List<Catalog.Game>> buckets = new ArrayList<>();
+            return fetcher.fetch(pick.get(0));
+        List<List<Catalog.Game>> buckets = new ArrayList<>(pick.size());
         int ok = 0;
         Exception firstErr = null;
         if (pool != null && !pool.isShutdown()) {
-            List<Future<List<Catalog.Game>>> futs = new ArrayList<>();
-            for (String sys : pick)
-                futs.add(pool.submit(() -> fetch(net, type, q, sys, page)));
+            AtomicBoolean parentCancel = Net.currentCancel();
+            List<Future<List<Catalog.Game>>> futs = new ArrayList<>(pick.size());
+            for (String sys : pick) {
+                futs.add(pool.submit(() -> {
+                    Net.CancelScope scopeRef = Net.openCancelScope(parentCancel);
+                    try {
+                        return fetcher.fetch(sys);
+                    } finally {
+                        scopeRef.close();
+                    }
+                }));
+            }
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(16);
             for (Future<List<Catalog.Game>> f : futs) {
                 try {
@@ -289,7 +575,7 @@ final class RomSources {
         } else {
             for (String sys : pick) {
                 try {
-                    buckets.add(fetch(net, type, q, sys, page));
+                    buckets.add(fetcher.fetch(sys));
                     ok++;
                 } catch (Exception e) {
                     if (firstErr == null)
@@ -301,13 +587,13 @@ final class RomSources {
         if (ok == 0 && firstErr != null)
             throw firstErr;
         List<Catalog.Game> merged = new ArrayList<>();
-        for (int idx = 0; merged.size() < 120; idx++) {
+        for (int idx = 0; merged.size() < maxResults; idx++) {
             boolean any = false;
             for (List<Catalog.Game> b : buckets) {
                 if (idx < b.size()) {
                     merged.add(b.get(idx));
                     any = true;
-                    if (merged.size() >= 120)
+                    if (merged.size() >= maxResults)
                         break;
                 }
             }
@@ -315,6 +601,56 @@ final class RomSources {
                 break;
         }
         return merged;
+    }
+
+    /** Shelf browse: one console stays scoped; an all-systems shelf samples up to three supported systems. */
+    static List<Catalog.Game> browseMany(Net net, String type, String query, List<String> targets, int page,
+            ExecutorService pool) throws Exception {
+        String q = query == null ? "" : query.trim();
+        List<String> allow = new ArrayList<>();
+        if (targets != null)
+            for (String raw : targets) {
+                String code = Systems.canonical(raw);
+                if (code != null && supported(type, code) && !allow.contains(code))
+                    allow.add(code);
+            }
+        if (allow.isEmpty())
+            return Collections.emptyList();
+        if (BLUEROMS.equals(type))
+            return BlueRoms.browseMany(net, q, allow, page, pool).games;
+        if (HEXROM.equals(type))
+            return HexRom.browseMany(net, q, allow, page, pool);
+        if (CONSOLEROMS.equals(type))
+            return ConsoleRoms.browseMany(net, q, allow, page, pool);
+        if (RETROSTIC.equals(type))
+            return Retrostic.browseMany(net, q, allow, page, pool);
+        if (PS2CHD.equals(type))
+            return Ps2Chd.fetch(net, q, allow.get(0), page);
+        // On unfiltered Home ("Alles" with no search query), don't hammer heavy Fallback/IA sources.
+        if (q.isEmpty() && allow.size() > 1 && skipAllBrowse(type))
+            return Collections.emptyList();
+        boolean singleScopedSearch = !q.isEmpty() && (allow.size() == 1 || (!IA.equals(type) && !isPerConsoleUserDir(type)));
+        if (singleScopedSearch) {
+            List<Catalog.Game> hits = fetch(net, type, q, allow.size() == 1 ? allow.get(0) : null, page);
+            if (allow.size() > 1)
+                hits.removeIf(g -> !allow.contains(g.system));
+            return hits;
+        }
+        List<String> pick = new ArrayList<>();
+        for (String p : PREFERRED)
+            if (allow.contains(p) && pick.size() < 3)
+                pick.add(p);
+        for (String p : allow)
+            if (!pick.contains(p) && pick.size() < 3)
+                pick.add(p);
+        return browseBuckets(pick, 120, pool, sys -> fetch(net, type, q, sys, page));
+    }
+
+    private static boolean isPerConsoleUserDir(String type) {
+        if (!UserSources.isUserType(type))
+            return false;
+        UserSources.UserSource us = UserSources.byId(type);
+        return us != null && UserSources.KIND_DIR.equals(us.kind) && us.singleSystem.isEmpty() && us.systems.size() > 1;
     }
 
     static String resolveDownload(Net net, Catalog.Game game) throws Exception {
@@ -325,28 +661,55 @@ final class RomSources {
             AtomicBoolean cancelFlag, Files.Progress progress) throws Exception {
         if (game == null)
             throw new Net.Problem("Geen broninformatie voor deze download.");
-        if (game.hexrom != null)
-            return HexRom.resolveDownload(net, game, regionPref);
-        if (game.consoleroms != null)
-            return ConsoleRoms.resolveDownload(net, game);
-        if (game.retrostic != null)
-            return Retrostic.resolveDownload(net, game);
-        if (game.ps2chd != null)
-            return Ps2Chd.resolveDownload(net, game);
-        if (game.blue != null)
-            return BlueRoms.selected(net, game);
-        Offer o = game.offer;
-        if (o == null)
-            throw new Net.Problem("Geen broninformatie voor deze download.");
-        if (ROMSFUN.equals(o.type))
-            return RomsFun.resolveDownload(net, game, regionPref, cancelFlag, progress);
-        if (IA.equals(o.type)) {
-            Net.require(o.downloadUrl != null && o.downloadUrl.startsWith("https://"),
-                    "Geen directe downloadlink beschikbaar.");
-            DirectDownloader.validateUrl(o.downloadUrl, false);
-            return o.downloadUrl;
+        Net.CancelScope scopeRef = Net.openCancelScope(cancelFlag);
+        try {
+            if (game.hexrom != null)
+                return HexRom.resolveDownload(net, game, regionPref);
+            if (game.consoleroms != null)
+                return ConsoleRoms.resolveDownload(net, game);
+            if (game.retrostic != null)
+                return Retrostic.resolveDownload(net, game);
+            if (game.ps2chd != null)
+                return Ps2Chd.resolveDownload(net, game);
+            if (game.blue != null)
+                return BlueRoms.selected(net, game);
+            Offer o = game.offer;
+            if (o == null)
+                throw new Net.Problem("Geen broninformatie voor deze download.");
+            if (ROMSFUN.equals(o.type))
+                return RomsFun.resolveDownload(net, game, regionPref, cancelFlag, progress);
+            if (IA.equals(o.type)) {
+                Net.require(o.downloadUrl != null && o.downloadUrl.startsWith("https://"),
+                        "Geen directe downloadlink beschikbaar.");
+                DirectDownloader.validateUrl(o.downloadUrl, false);
+                return o.downloadUrl;
+            }
+            if (HEXROM.equals(o.type) && o.key != null && !o.key.isEmpty()) {
+                game.hexrom = new HexRom.Offer(o.title, o.system, o.key, o.cover, o.genre);
+                return HexRom.resolveDownload(net, game, regionPref);
+            }
+            if (CONSOLEROMS.equals(o.type) && o.key != null && o.key.contains("/")) {
+                String[] p = o.key.split("/", 2);
+                game.consoleroms = new ConsoleRoms.Offer(o.title, o.system, p[0], p[1], o.cover);
+                return ConsoleRoms.resolveDownload(net, game);
+            }
+            if (RETROSTIC.equals(o.type) && o.key != null && o.key.contains("/")) {
+                String[] p = o.key.split("/", 2);
+                game.retrostic = new Retrostic.Offer(o.title, o.system, p[0], p[1], o.cover,
+                        "—".equals(o.region) ? "" : o.region);
+                return Retrostic.resolveDownload(net, game);
+            }
+            if (PS2CHD.equals(o.type) && o.key != null && o.key.contains("/")) {
+                String[] p = o.key.split("/", 2);
+                game.ps2chd = new Ps2Chd.Offer(o.title, p[0], p[1], o.cover, o.bytes);
+                return Ps2Chd.resolveDownload(net, game);
+            }
+            if (UserSources.isUserType(o.type))
+                return UserSources.resolveDownload(o.type, game);
+            throw new Net.Problem("Deze bron is niet meer beschikbaar. Probeer een andere bron.");
+        } finally {
+            scopeRef.close();
         }
-        throw new Net.Problem("Deze bron is niet meer beschikbaar. Probeer een andere bron.");
     }
 
     /** Hardened allowlist for ROMSFUN cover images (no traversal, query strings, or non-image paths). */
@@ -375,63 +738,27 @@ final class RomSources {
     }
 
     static String enc(String value) {
-        try {
-            return URLEncoder.encode(value == null ? "" : value, "UTF-8").replace("+", "%20");
-        } catch (Exception e) {
-            return "";
-        }
+        return RomText.enc(value);
     }
 
     static String form(String value) {
-        try {
-            return URLEncoder.encode(value == null ? "" : value, "UTF-8");
-        } catch (Exception e) {
-            return "";
-        }
+        return RomText.form(value);
     }
 
     static String encodePath(String path) {
-        StringBuilder out = new StringBuilder();
-        for (String part : path.split("/", -1)) {
-            if (out.length() > 0)
-                out.append('/');
-            out.append(enc(part));
-        }
-        return out.toString();
+        return RomText.encodePath(path);
     }
 
     static String stripTags(String html) {
-        if (html == null)
-            return "";
-        String s = html.replaceAll("(?is)<(script|style)[^>]*>.*?</\\1>", " ")
-                .replaceAll("(?s)<[^>]+>", " ");
-        return html(s).replaceAll("\\s+", " ").trim();
+        return RomText.stripTags(html);
     }
 
-    /** Single-pass HTML entity decoder (delegates to BlueRoms.unescape to prevent &amp;lt; double-decoding). */
+    /** Single-pass HTML entity decoder (delegates to RomText.unescape to prevent &amp;lt; double-decoding). */
     static String html(String value) {
-        if (value == null || value.indexOf('&') < 0)
-            return value == null ? "" : value;
-        return BlueRoms.unescape(value);
+        return RomText.unescape(value);
     }
 
     static long parseSize(String text) {
-        if (text == null)
-            return 0;
-        java.util.regex.Matcher m = java.util.regex.Pattern
-                .compile("(?i)([0-9]+(?:[.,][0-9]+)?)\\s*(bytes?|[kmgt]i?b|[kmgt])\\b").matcher(text);
-        if (!m.find())
-            return 0;
-        try {
-            double n = Double.parseDouble(m.group(1).replace(',', '.'));
-            String u = m.group(2).toLowerCase(Locale.ROOT);
-            double mult = u.startsWith("t") ? 1024d * 1024 * 1024 * 1024
-                    : u.startsWith("g") ? 1024d * 1024 * 1024
-                    : u.startsWith("m") ? 1024d * 1024
-                    : u.startsWith("k") ? 1024d : 1d;
-            return (long) (n * mult);
-        } catch (Exception e) {
-            return 0;
-        }
+        return RomText.parseSize(text);
     }
 }

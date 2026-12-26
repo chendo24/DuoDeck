@@ -2,7 +2,6 @@ package nl.duodeck;
 import static nl.duodeck.Catalog.*;
 import static nl.duodeck.Net.*;
 
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.regex.*;
@@ -143,87 +142,23 @@ final class HexRom {
     static boolean supported(String system) {
         return SCOPES.containsKey(system) && Systems.hasFolder(system);
     }
+    static boolean isApiHost(String host) {
+        if (host == null)
+            return false;
+        String h = host.toLowerCase(Locale.ROOT);
+        return "hexrom.com".equals(h) || "www.hexrom.com".equals(h);
+    }
+    static boolean isDownloadHost(String host) {
+        return host != null && host.toLowerCase(Locale.ROOT).matches("s[0-9]{1,3}\\.hexrom\\.com");
+    }
     static String encodePathSpaces(String url) {
-        if (url == null)
-            return "";
-        String s = BlueRoms.unescape(url).trim();
-        if (s.isEmpty())
-            return "";
-        int schemeEnd = s.indexOf("://");
-        int pathStart = schemeEnd >= 0 ? s.indexOf('/', schemeEnd + 3) : 0;
-        if (pathStart < 0)
-            return s;
-        int qIdx = s.indexOf('?', pathStart);
-        int end = qIdx >= 0 ? qIdx : s.length();
-        String prefix = s.substring(0, pathStart);
-        String path = s.substring(pathStart, end);
-        String suffix = end < s.length() ? s.substring(end) : "";
-        StringBuilder out = new StringBuilder(s.length() + 16);
-        out.append(prefix);
-        for (int i = 0; i < path.length(); i++) {
-            char ch = path.charAt(i);
-            if (ch == '%' && i + 2 < path.length()
-                    && Character.digit(path.charAt(i + 1), 16) >= 0
-                    && Character.digit(path.charAt(i + 2), 16) >= 0) {
-                out.append(ch).append(path.charAt(i + 1)).append(path.charAt(i + 2));
-                i += 2;
-                continue;
-            }
-            if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9')
-                    || ch == '/' || ch == '-' || ch == '_' || ch == '.' || ch == '~'
-                    || ch == '!' || ch == '$' || ch == '&' || ch == '(' || ch == ')'
-                    || ch == '*' || ch == '+' || ch == ',' || ch == ';' || ch == '='
-                    || ch == ':' || ch == '@') {
-                out.append(ch);
-            } else {
-                byte[] utf8 = String.valueOf(ch).getBytes(StandardCharsets.UTF_8);
-                for (byte b : utf8)
-                    out.append(String.format(Locale.ROOT, "%%%02X", b & 0xff));
-            }
-        }
-        if (!suffix.isEmpty())
-            out.append(suffix.replace(" ", "%20").replace("#", "%23"));
-        return out.toString();
+        return RomText.encodePathSpaces(url);
     }
     static String sanitizeFileName(String raw) {
-        try {
-            if (raw == null || raw.isEmpty())
-                return "";
-            String cleaned = raw
-                    .replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}\\p{Cf}]+", "_")
-                    .trim();
-            while (cleaned.startsWith(".") || cleaned.startsWith("_"))
-                cleaned = cleaned.substring(1).trim();
-            while (cleaned.endsWith("."))
-                cleaned = cleaned.substring(0, cleaned.length() - 1).trim();
-            if (cleaned.length() > 148) {
-                int dot = cleaned.lastIndexOf('.');
-                if (dot > 0 && cleaned.length() - dot <= 8)
-                    cleaned = cleaned.substring(0, 148 - (cleaned.length() - dot)) + cleaned.substring(dot);
-                else
-                    cleaned = cleaned.substring(0, 148);
-            }
-            return cleaned.isEmpty() ? "" : Files.safe(cleaned);
-        } catch (Exception ignored) {
-            return "";
-        }
+        return RomText.sanitizeFileName(raw);
     }
     static String safeFileFromUrl(String url) {
-        try {
-            if (url == null)
-                return "";
-            String cleanUrl = url;
-            int cut = cleanUrl.indexOf('#');
-            if (cut >= 0) cleanUrl = cleanUrl.substring(0, cut);
-            cut = cleanUrl.indexOf('?');
-            if (cut >= 0) cleanUrl = cleanUrl.substring(0, cut);
-            int slash = cleanUrl.lastIndexOf('/');
-            if (slash <= 0 || slash + 1 >= cleanUrl.length())
-                return "";
-            return sanitizeFileName(android.net.Uri.decode(cleanUrl.substring(slash + 1)));
-        } catch (Exception ignored) {
-            return "";
-        }
+        return RomText.safeFileFromUrl(url);
     }
     static boolean picture(String link) {
         if (link == null || !link.startsWith(BASE + "/"))
@@ -260,6 +195,8 @@ final class HexRom {
             g.picture = cover;
             g.genre = genre;
             g.description = (genre != null && !genre.isEmpty() ? genre + " · " : "") + Systems.label(system);
+            g.offer = new RomSources.Offer(TYPE, title, system, slug, "", 0, "", cover,
+                    "—", genre, g.description, "", "", "");
             return g;
         }
     }
@@ -318,12 +255,12 @@ final class HexRom {
 
     static String getHtml(Net net, String url) throws Exception {
         java.net.URI u = https(url);
-        require("hexrom.com".equalsIgnoreCase(u.getHost()), "Onbekend HexRom-adres.");
-        try (Reply r = net.transport.send(u, null, null, null)) {
-            require(r.status == 200, "HexRom tijdelijk niet beschikbaar (HTTP " + r.status + ").");
-            require(r.type.contains("html"), "Onverwacht antwoord van HexRom.");
-            return new String(read(r.in, MAX_READ), StandardCharsets.UTF_8);
-        }
+        require(isApiHost(u.getHost()), "Onbekend HexRom-adres.");
+        Web web = new Web(net, Net.USER_AGENT, HexRom::isApiHost);
+        Web.Response r = web.get(url, null, MAX_READ);
+        require(r.status == 200, "HexRom tijdelijk niet beschikbaar (HTTP " + r.status + ").");
+        require(r.type.contains("html"), "Onverwacht antwoord van HexRom.");
+        return r.body;
     }
 
     static List<Offer> parse(String html, String scope) {
@@ -474,67 +411,7 @@ final class HexRom {
         for (String t : targets)
             if (supported(t) && !pick.contains(t) && pick.size() < 3)
                 pick.add(t);
-        if (pick.isEmpty())
-            return Collections.emptyList();
-        List<List<Game>> buckets = new ArrayList<>();
-        int ok = 0;
-        Exception firstErr = null;
-        if (pool != null && !pool.isShutdown() && pick.size() > 1) {
-            List<Future<List<Game>>> futs = new ArrayList<>();
-            for (String sys : pick)
-                futs.add(pool.submit(() -> fetch(net, "", sys, page)));
-            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(16);
-            for (Future<List<Game>> f : futs) {
-                try {
-                    long rem = Math.max(1L, deadline - System.nanoTime());
-                    buckets.add(f.get(rem, TimeUnit.NANOSECONDS));
-                    ok++;
-                } catch (ExecutionException ee) {
-                    if (firstErr == null)
-                        firstErr = ee.getCause() instanceof Exception ? (Exception) ee.getCause() : ee;
-                    buckets.add(Collections.emptyList());
-                } catch (InterruptedException ie) {
-                    f.cancel(true);
-                    Thread.currentThread().interrupt();
-                    if (firstErr == null)
-                        firstErr = ie;
-                    buckets.add(Collections.emptyList());
-                } catch (Exception e) {
-                    f.cancel(true);
-                    if (firstErr == null)
-                        firstErr = e;
-                    buckets.add(Collections.emptyList());
-                }
-            }
-        } else {
-            for (String sys : pick) {
-                try {
-                    buckets.add(fetch(net, "", sys, page));
-                    ok++;
-                } catch (Exception e) {
-                    if (firstErr == null)
-                        firstErr = e;
-                    buckets.add(Collections.emptyList());
-                }
-            }
-        }
-        if (ok == 0 && firstErr != null)
-            throw firstErr;
-        List<Game> merged = new ArrayList<>();
-        for (int idx = 0; merged.size() < MAX_RESULTS; idx++) {
-            boolean any = false;
-            for (List<Game> b : buckets) {
-                if (idx < b.size()) {
-                    merged.add(b.get(idx));
-                    any = true;
-                    if (merged.size() >= MAX_RESULTS)
-                        break;
-                }
-            }
-            if (!any)
-                break;
-        }
-        return merged;
+        return RomSources.browseBuckets(pick, MAX_RESULTS, pool, sys -> fetch(net, "", sys, page));
     }
 
     /** Resolves one verified direct HTTPS ROM file URL from HexRom on explicit download. */

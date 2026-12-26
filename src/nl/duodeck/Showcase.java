@@ -144,7 +144,8 @@ final class Showcase {
     /** True while a file or a source of a game is being chosen from a list. */
     private static boolean kiest(Main m) {
         return m.current != null && m.current.isShowing()
-                && (m.versions != null || "Kies bestand".equals(m.currentTitle) || "Kies bron".equals(m.currentTitle));
+                && (m.versions != null || "Andere bestanden".equals(m.currentTitle)
+                        || "Kies bestand".equals(m.currentTitle) || "Kies bron".equals(m.currentTitle));
     }
     /** True while the work page of a game is open on the other screen. */
     static boolean werkblad(Main m) {
@@ -623,11 +624,16 @@ final class Showcase {
                             : favs ? "Je favorieten" : bestand ? "Spellen met bestand"
                             : m.pending > 0 ? "Nog " + m.pending + (m.pending == 1 ? " bron" : " bronnen") : m.activeRomSummary(), ""};
         if (geenBron)
-            return new String[] {"Je winkel begint hier", "Zet minstens één bron aan", "Bronnen openen"};
+            return new String[] {"Je winkel begint hier", "Zet minstens één bron aan", "Downloads & bronnen"};
         if (fout)
             return new String[] {"Geen systemen te zien", m.platformEmptyReason(), "Zichtbare platformen"};
         if (m.verbergt())
             return new String[] {"Niets over", "Je filters verbergen alles", "Filters wissen"};
+        if (!m.errors.isEmpty() && !favs && !hier)
+            return new String[] {"Bronnen niet bereikbaar",
+                    m.errors.size() == 1 ? "Eén bron gaf geen antwoord · probeer opnieuw"
+                            : m.errors.size() + " bronnen gaven geen antwoord · probeer opnieuw",
+                    "Opnieuw proberen"};
         if (systeem && m.query.isEmpty())
             return new String[] {"Geen spellen", "Kies een ander systeem of kijk de map na", "ROM-map & opties"};
         if (favs && m.query.isEmpty())

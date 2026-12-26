@@ -18,12 +18,15 @@ final class Store {
     final Set<String> seen = new HashSet<>();
     final List<String> missed = new ArrayList<>();
     final List<Addons.Offer> addons = new ArrayList<>();
-    final List<Addons.Offer> romsFunAddons = new ArrayList<>();
+    private final Map<String, List<Addons.Offer>> netAddons = new LinkedHashMap<>();
+    private final Set<String> addonsFetchedKeys = new HashSet<>();
+    private final Set<String> addonsFetchingKeys = new HashSet<>();
+    final Set<String> searchedTypes = new HashSet<>();
     final Game base;
     Game selected, edition, cacheHit;
     AlertDialog dialog;
-    int pending, request, blueDetailsGen, alternatives = -1, addonsIndex = -1, infoIndex = -1, lastDuoSlot = 0;
-    boolean tried, chosen, blueLoading, sourceSearched, romsFunAddonsFetched;
+    int pending, request, blueDetailsGen, alternatives = -1, addonsIndex = -1, infoIndex = -1, lastDuoSlot = 0, otherFailedCount;
+    boolean tried, chosen, blueLoading, sourceSearched;
     String issue = "", cache = "";
     BackgroundRunner.ResolvedDirect preResolvedMirror;
     long preResolvedAtMs;
@@ -31,6 +34,10 @@ final class Store {
     int mirrorGen;
     java.util.concurrent.atomic.AtomicBoolean mirrorCancel;
     Runnable pendingMirrorLookup;
+
+    /** Dedicated pool for interactive game-detail lookups (Andere bestanden, prefetch, addons) isolated from bulk shelf reloads. */
+    private static final java.util.concurrent.ExecutorService INTERACTIVE_POOL =
+            java.util.concurrent.Executors.newFixedThreadPool(4);
 
     private static final class CachedMirror {
         final BackgroundRunner.ResolvedDirect mirror;
@@ -51,23 +58,7 @@ final class Store {
 
     /** Speed-first tier ordering: ready-to-play .chd first, then zero-wait Direct Turbo, TorBox/magnets strictly last. */
     static int directSpeedTier(Game g) {
-        if (g == null)
-            return 5;
-        boolean direct = DownloadMethod.isDirectSource(g);
-        if (g.ps2chd != null || (direct && g.file != null && "chd".equals(Systems.ext(g.file))))
-            return 0; // Ready-to-play .chd: zero extraction + ~40% smaller!
-        if (g.consoleroms != null || g.hexrom != null || g.retrostic != null)
-            return 1;
-        if (g.offer != null) {
-            if (RomSources.ROMSFUN.equals(g.offer.type))
-                return 2;
-            if (RomSources.IA.equals(g.offer.type))
-                return 3;
-            return 1;
-        }
-        if (direct)
-            return 1;
-        return 4; // BlueRoms / TorBox / magnet / cloud — strictly last resort!
+        return g == null ? 5 : RomSources.speedTier(g);
     }
 
     /** Releases that may not stand in for the title (beta, demo, hack, another disc) go last; they stay to be chosen. */
@@ -76,25 +67,20 @@ final class Store {
                 .thenComparing(daarna);
     }
 
-    private boolean preferDirectOffers() {
-        String method = DownloadMethod.current(m.prefs);
-        return m.directOnly || !DownloadMethod.TORBOX.equals(method);
-    }
     Store(Main m, Group group) {
         this.m = m;
         this.group = group;
         base = edition = group.first();
-        for (Game g : group.choices)
+        for (Game g : group.choices) {
+            g.gekozen = false;
             if (g.available() && !g.unsupported())
                 add(g);
+        }
         if (offers.size() > 1) {
             int pref = RegionPref.current(m.prefs);
-            boolean directFirst = preferDirectOffers();
-            offers.sort(opUitgave(base.title, directFirst
-                    ? Comparator.comparingInt(Store::directSpeedTier)
-                            .thenComparingInt(g -> RegionPref.rank(g, pref))
-                    : Comparator.comparingInt((Game g) -> RegionPref.rank(g, pref))
-                            .thenComparingInt(Store::directSpeedTier)));
+            offers.sort(opUitgave(base.title,
+                    Comparator.comparingInt(Store::directSpeedTier)
+                            .thenComparingInt(g -> RegionPref.rank(g, pref))));
         }
         if (!offers.isEmpty()) {
             selected = offers.get(0);
@@ -119,20 +105,23 @@ final class Store {
     }
     /** A download in the background broke; true when this page is in sight and says why, with "Probeer opnieuw". */
     boolean mislukt(String key, String why) {
-        if (!base.key().equals(key))
+        if (!base.key().equals(key) || !visible())
             return false;
         issue = why;
         preResolvedMirror = null;
         preResolvedAtMs = 0L;
         mirrorChecked = false;
         refresh();
-        return visible() && selected != null && MediaLightbox.active == null;
+        return selected != null && MediaLightbox.active == null;
     }
     /** True from the moment a download came in while this page stood open, until he leaves the page. */
     boolean gelukt;
     void gelukt(String key) {
-        if (base.key().equals(key) && visible())
-            gelukt = true;
+        if (base.key().equals(key)) {
+            issue = "";
+            if (visible())
+                gelukt = true;
+        }
     }
     boolean assigned() {
         return (m.job != null && m.job.key.equals(base.key()))
@@ -243,6 +232,27 @@ final class Store {
         if (!id.isEmpty() && seen.add(id))
             offers.add(g);
     }
+    private boolean matchesExplicitEdition(Game offer) {
+        if (offer == null || edition == null)
+            return false;
+        Game known = identified(offer);
+        if (known != null)
+            return known == edition;
+        if (!Uitgave.past(Uitgave.naam(edition), Uitgave.naam(offer)))
+            return false;
+        int wantRegio = Uitgave.regio(edition);
+        return wantRegio == RegionPref.AUTO || Uitgave.regio(offer) == wantRegio;
+    }
+    private Game matchingExplicitOffer() {
+        Game fallback = null;
+        for (Game o : offers) {
+            if (identified(o) == edition)
+                return o;
+            if (fallback == null && matchesExplicitEdition(o))
+                fallback = o;
+        }
+        return fallback;
+    }
     void result(List<Game> hits, String failed, int gen) {
         if (m.store != this || gen != request || Main.live != m)
             return;
@@ -254,20 +264,29 @@ final class Store {
                     && sameTitleMatch(base, g))
                 add(g);
         if (--pending == 0) {
-            if (!chosen && offers.size() == 1 && automatic(offers.get(0)))
-                select(offers.get(0));
             if (!chosen && offers.size() > 1) {
-                int pref = RegionPref.current(m.prefs);
-                boolean directFirst = preferDirectOffers();
-                offers.sort(opUitgave(base.title, directFirst
-                        ? Comparator.comparingInt(Store::directSpeedTier)
-                                .thenComparingInt(g -> g.ref != null ? 0
-                                        : g.indexer != null && g.indexer.news ? 2 : 1)
-                                .thenComparingInt(g -> RegionPref.rank(g, pref))
-                        : Comparator.comparingInt((Game g) -> g.ref != null ? 0
-                                        : g.indexer != null && g.indexer.news ? 2 : 1)
-                                .thenComparingInt(g -> RegionPref.rank(g, pref))
-                                .thenComparingInt(Store::directSpeedTier)));
+                int pref = explicitEdition && edition != null && Uitgave.regio(edition) != RegionPref.AUTO
+                        ? Uitgave.regio(edition)
+                        : RegionPref.current(m.prefs);
+                String wens = explicitEdition && edition != null ? Uitgave.naam(edition) : base.title;
+                Comparator<Game> order = Comparator.comparingInt(Store::directSpeedTier)
+                        .thenComparingInt(g -> g.ref != null ? 0
+                                : g.indexer != null && g.indexer.news ? 2 : 1)
+                        .thenComparingInt(g -> RegionPref.rank(g, pref));
+                if (explicitEdition && edition != null)
+                    order = Comparator.comparingInt((Game g) -> identified(g) == edition ? 0
+                                    : matchesExplicitEdition(g) ? 1 : 2)
+                            .thenComparing(order);
+                offers.sort(opUitgave(wens, order));
+            }
+            if (!chosen && !offers.isEmpty()) {
+                if (explicitEdition && edition != null) {
+                    Game match = matchingExplicitOffer();
+                    if (match != null)
+                        select(match);
+                } else {
+                    select(offers.get(0));
+                }
             }
             refresh();
         }
@@ -276,12 +295,15 @@ final class Store {
         selected = offer;
         chosen = true;
         blueLoading = false;
+        blueDetailsGen++;
         cache = "";
         cacheHit = null;
         issue = "";
         Game known = identified(offer);
         if (known != null) {
             edition = known;
+            zelfdeHoes();
+        } else if (explicitEdition && edition != null && edition.guide && matchesExplicitEdition(offer)) {
             zelfdeHoes();
         } else if (offer.blue != null || offer.hexrom != null || offer.consoleroms != null
                 || offer.retrostic != null || offer.ps2chd != null || offer.offer != null) {
@@ -318,8 +340,11 @@ final class Store {
 
     private String enabledDirectSig() {
         StringBuilder sb = new StringBuilder();
-        for (String id : new String[]{Ps2Chd.ID, ConsoleRoms.ID, HexRom.ID, Retrostic.ID, RomsFun.ID, InternetArchive.ID})
-            sb.append(m.prefs.getBoolean("on." + id, true) ? '1' : '0');
+        for (RomSources.Spec s : RomSources.SPECS)
+            if (s.direct)
+                sb.append(m.prefs.getBoolean("on." + RomSources.id(s.type), true) ? '1' : '0');
+        for (UserSources.UserSource us : UserSources.all())
+            sb.append('|').append(us.id).append(':').append(UserSources.isEnabled(m.prefs, us) ? '1' : '0');
         return sb.toString();
     }
 
@@ -330,6 +355,25 @@ final class Store {
         return st == null || st.activeFails(System.currentTimeMillis()) == 0;
     }
 
+    static boolean isTier2Direct(Game g) {
+        int tier = RomSources.speedTier(g);
+        return tier == RomSources.TIER_SLOW || tier == RomSources.TIER_ARCHIVE;
+    }
+
+    private static boolean isTier01Mirror(BackgroundRunner.ResolvedDirect d) {
+        if (d == null)
+            return false;
+        if (d.isChd())
+            return true;
+        for (RomSources.Spec s : RomSources.directSpecsByTier(RomSources.TIER_CHD, RomSources.TIER_FAST))
+            if (s.name.equalsIgnoreCase(d.sourceName))
+                return true;
+        for (UserSources.UserSource us : UserSources.all())
+            if (us.speedTier() <= RomSources.TIER_FAST && us.name.equalsIgnoreCase(d.sourceName))
+                return true;
+        return false;
+    }
+
     /** Silently pre-resolves the fastest direct mirror after 350ms on the Store page so clicking Download starts in 0 ms! */
     void startMirrorPrefetch() {
         cancelMirrorPrefetch();
@@ -337,18 +381,21 @@ final class Store {
         preResolvedAtMs = 0L;
         mirrorChecked = false;
         Game target = selected;
-        if (!visible() || target == null || target.blue == null || m.net.transport != Net.HTTPS)
+        if (!visible() || target == null || m.net.transport != Net.HTTPS)
+            return;
+        boolean blueTarget = target.blue != null;
+        boolean upgradeTier2 = !target.gekozen && isTier2Direct(target);
+        if (!blueTarget && !upgradeTier2)
             return;
         if (saved() || assigned() || platformBlocked() || unsupportedBlue() || queuedEntry() != null)
             return;
-        if (DownloadMethod.TORBOX.equals(DownloadMethod.current(m.prefs)))
-            return;
-        final String cacheKey = target.key() + "|" + Uitgave.naam(target) + (target.gekozen ? "!" : "|") + RegionPref.current(m.prefs) + "|" + enabledDirectSig();
+        final String cacheKey = (upgradeTier2 ? "u|" : "b|") + target.key() + "|" + Uitgave.naam(target)
+                + (target.gekozen ? "!" : "|") + RegionPref.current(m.prefs) + "|" + enabledDirectSig();
         synchronized (MIRROR_CACHE) {
             CachedMirror cm = MIRROR_CACHE.get(cacheKey);
             if (cm != null && cm.mirror != null
                     && android.os.SystemClock.elapsedRealtime() - cm.atMs < MIRROR_CACHE_TTL_MS) {
-                if (isMirrorHealthy(cm.mirror)) {
+                if (isMirrorHealthy(cm.mirror) && (!upgradeTier2 || isTier01Mirror(cm.mirror))) {
                     preResolvedMirror = cm.mirror;
                     preResolvedAtMs = cm.atMs;
                     mirrorChecked = true;
@@ -358,9 +405,12 @@ final class Store {
                 MIRROR_CACHE.remove(cacheKey);
             }
         }
-        mirrorSearching = true;
-        refresh();
+        if (blueTarget) {
+            mirrorSearching = true;
+            refresh();
+        }
         final int gen = ++mirrorGen;
+        final String exclude = upgradeTier2 ? provider(target) : "";
         Runnable job = () -> {
             pendingMirrorLookup = null;
             if (Main.live != m || m.store != this || !visible() || gen != mirrorGen || selected != target) {
@@ -370,24 +420,32 @@ final class Store {
             }
             java.util.concurrent.atomic.AtomicBoolean cancel = new java.util.concurrent.atomic.AtomicBoolean(false);
             mirrorCancel = cancel;
-            m.subPool.execute(() -> {
-                List<BackgroundRunner.ResolvedDirect> mirrors = BackgroundRunner.findDirectMirrors(
-                        m.getApplicationContext(), m.net, m.prefs, target.title, target.system, Uitgave.naam(target),
-                        target.gekozen ? Uitgave.regio(target) : RegionPref.AUTO, cancel, "");
+            INTERACTIVE_POOL.execute(() -> {
+                List<BackgroundRunner.ResolvedDirect> mirrors = upgradeTier2
+                        ? BackgroundRunner.findFastDirectMirrors(
+                                m.getApplicationContext(), m.net, m.prefs, target.title, target.system,
+                                Uitgave.naam(target), RegionPref.AUTO, cancel, exclude)
+                        : BackgroundRunner.findDirectMirrors(
+                                m.getApplicationContext(), m.net, m.prefs, target.title, target.system,
+                                Uitgave.naam(target),
+                                target.gekozen ? Uitgave.regio(target) : RegionPref.AUTO, cancel, exclude);
                 BackgroundRunner.ResolvedDirect best = mirrors.isEmpty() ? null : mirrors.get(0);
+                if (upgradeTier2 && !isTier01Mirror(best))
+                    best = null;
                 long nowMs = android.os.SystemClock.elapsedRealtime();
                 if (!cancel.get() && best != null) {
                     synchronized (MIRROR_CACHE) {
                         MIRROR_CACHE.put(cacheKey, new CachedMirror(best, nowMs));
                     }
                 }
+                final BackgroundRunner.ResolvedDirect picked = best;
                 m.ui.post(() -> {
                     if (Main.live != m || m.store != this || gen != mirrorGen || selected != target)
                         return;
                     mirrorSearching = false;
                     mirrorChecked = true;
-                    preResolvedMirror = best;
-                    preResolvedAtMs = best != null ? nowMs : 0L;
+                    preResolvedMirror = picked;
+                    preResolvedAtMs = picked != null ? nowMs : 0L;
                     refresh();
                 });
             });
@@ -399,6 +457,30 @@ final class Store {
         Group grp = new Group();
         grp.choices.add(g);
         return grp;
+    }
+    private BlueRoms.Details cachedOrLookupLaunchBox(Game target) {
+        if (target == null || m.net.transport != Net.HTTPS || !LaunchBoxMeta.supported(target.system))
+            return null;
+        android.content.Context app = m.getApplicationContext();
+        int regPref = RegionPref.current(m.prefs);
+        String key = Fotos.sleutel(target);
+        BlueRoms.Details cached = key.isEmpty() ? null : LaunchBoxMeta.getCached(app, key, regPref);
+        if (cached != null)
+            return cached;
+        if (!key.isEmpty() && LaunchBoxMeta.isCachedMiss(app, key))
+            return null;
+        try {
+            BlueRoms.Details lb = LaunchBoxMeta.lookup(m.net, target.system, target.title, regPref);
+            if (!key.isEmpty()) {
+                if (lb != null)
+                    LaunchBoxMeta.putCached(app, key, lb, regPref);
+                else
+                    LaunchBoxMeta.putMiss(app, key);
+            }
+            return lb;
+        } catch (Exception ignored) {
+            return key.isEmpty() ? null : LaunchBoxMeta.getOud(app, key);
+        }
     }
     void loadBlueDetails() {
         Game target = edition;
@@ -428,12 +510,8 @@ final class Store {
                             d = BlueRoms.details(m.net, sib);
                         } catch (Exception ignored) {
                         }
-                        if (d == null && m.net.transport == Net.HTTPS && LaunchBoxMeta.supported(target.system)) {
-                            try {
-                                d = LaunchBoxMeta.lookup(m.net, target.system, target.title, RegionPref.current(m.prefs));
-                            } catch (Exception ignored) {
-                            }
-                        }
+                        if (d == null)
+                            d = cachedOrLookupLaunchBox(target);
                         BlueRoms.Details loaded = d;
                         m.ui.post(() -> {
                             if (gen == blueDetailsGen && edition == target)
@@ -477,12 +555,8 @@ final class Store {
             } catch (Exception ignored) {
                 // Public metadata enrichment is optional and never blocks browsing or downloading.
             }
-            if (details == null && m.net.transport == Net.HTTPS && LaunchBoxMeta.supported(target.system)) {
-                try {
-                    details = LaunchBoxMeta.lookup(m.net, target.system, target.title, RegionPref.current(m.prefs));
-                } catch (Exception ignored) {
-                }
-            }
+            if (details == null)
+                details = cachedOrLookupLaunchBox(target);
             BlueRoms.Details loaded = details;
             m.ui.post(() -> {
                 // also when another page lies on top or the user navigated away: never discard fetched details!
@@ -534,50 +608,62 @@ final class Store {
             ((Remote) m.second.getChildAt(0)).rebuildStoreDeck();
         Media.redraw(m);
     }
-    /** Discovers available Updates & DLCs from BlueRoms file lists, ROMSFUN variants, and sibling offers. */
+    /** Discovers available Updates & DLCs via registered {@link Addons.Provider}s across all candidate offers. */
     void refreshAddons() {
         if (!Addons.supported(base.system)) {
             addons.clear();
             return;
         }
-        List<Addons.Offer> blueList = new ArrayList<>();
-        Set<String> checkedBlue = new HashSet<>();
         List<Game> candidates = new ArrayList<>();
         if (edition != null) candidates.add(edition);
         if (selected != null) candidates.add(selected);
         candidates.addAll(offers);
         candidates.addAll(group.choices);
-        Game romsFunCandidate = null;
-        for (Game g : candidates) {
-            if (g == null)
-                continue;
-            if (g.blue != null && !g.blue.identity.isEmpty() && checkedBlue.add(g.blue.identity)) {
-                BlueRoms.Details d = g.blue.details != null ? g.blue.details : Fotos.van(g);
-                if (d != null && !d.files.isEmpty())
-                    blueList.addAll(Addons.fromBlueRoms(g, d));
-            }
-            if (romsFunCandidate == null && g.offer != null && RomSources.ROMSFUN.equals(g.offer.type))
-                romsFunCandidate = g;
-        }
+        List<Addons.Offer> localList = Addons.collectLocal(candidates);
+        List<Addons.Offer> networkList = new ArrayList<>();
+        for (List<Addons.Offer> batch : netAddons.values())
+            networkList.addAll(batch);
         @SuppressWarnings("unchecked")
-        List<Addons.Offer> merged = Addons.mergeOffers(romsFunAddons, blueList);
+        List<Addons.Offer> merged = Addons.mergeOffers(networkList, localList);
         addons.clear();
         addons.addAll(merged);
-        if (!romsFunAddonsFetched && romsFunCandidate != null && !base.offline && m.net.transport == Net.HTTPS) {
-            romsFunAddonsFetched = true;
-            final Game rf = romsFunCandidate;
-            m.subPool.execute(() -> {
-                List<Addons.Offer> found = RomsFun.listAddons(m.net, rf);
-                if (found.isEmpty())
-                    return;
-                m.ui.post(() -> {
-                    if (Main.live != m || m.store != this)
-                        return;
-                    romsFunAddons.clear();
-                    romsFunAddons.addAll(found);
-                    refreshAddons();
-                    refresh();
-                });
+        if (base.offline || m.net.transport != Net.HTTPS)
+            return;
+        for (Addons.Provider p : Addons.providers()) {
+            if (!p.needsNetwork())
+                continue;
+            Game cand = null;
+            for (Game g : candidates) {
+                if (g != null && p.supports(g)) {
+                    cand = g;
+                    break;
+                }
+            }
+            if (cand == null)
+                continue;
+            final String fetchKey = p.sourceType() + "|"
+                    + (cand.offer != null ? cand.offer.identity() : cand.key());
+            if (addonsFetchedKeys.contains(fetchKey) || addonsFetchingKeys.contains(fetchKey))
+                continue;
+            addonsFetchingKeys.add(fetchKey);
+            final Game targetCand = cand;
+            final Addons.Provider provider = p;
+            INTERACTIVE_POOL.execute(() -> {
+                try {
+                    List<Addons.Offer> found = provider.list(m.net, targetCand);
+                    m.ui.post(() -> {
+                        addonsFetchingKeys.remove(fetchKey);
+                        addonsFetchedKeys.add(fetchKey);
+                        if (Main.live != m || m.store != this || found == null || found.isEmpty())
+                            return;
+                        netAddons.put(fetchKey, found);
+                        refreshAddons();
+                        refresh();
+                    });
+                } catch (Exception ignored) {
+                    // Transient error: clear in-flight flag without locking out future retries.
+                    m.ui.post(() -> addonsFetchingKeys.remove(fetchKey));
+                }
             });
         }
     }
@@ -986,6 +1072,19 @@ final class Store {
             // A missing receipt never implies that the current folder contains a previous download.
         }
     }
+    private boolean noDirectNoReserve() {
+        return selected != null && selected.blue != null && mirrorChecked
+                && preResolvedMirror == null && !DownloadMethod.torboxReserve(m.prefs);
+    }
+    private boolean needsTorboxLogin() {
+        if (selected == null)
+            return false;
+        String method = DownloadMethod.current(m.prefs);
+        if (DownloadMethod.needsAccount(method, selected, m.vault))
+            return true;
+        return selected.blue != null && mirrorChecked && preResolvedMirror == null
+                && DownloadMethod.torboxReserve(m.prefs) && !m.vault.has(Vault.ACCOUNT);
+    }
     String destination() {
         if (saved()) {
             if (m.local.contains(base.key())) {
@@ -1003,7 +1102,7 @@ final class Store {
                         : bgAct != null ? bgAct.entry.system : base.system)
                 : base.system;
         String where;
-        if (selected != null && DownloadMethod.needsAccount(DownloadMethod.current(m.prefs), selected, m.vault))
+        if (needsTorboxLogin())
             where = "Eenmalig koppelen in DuoShop";
         else if (system.equals(Systems.UNKNOWN))
             where = "Kies bij Download het juiste systeem";
@@ -1060,45 +1159,44 @@ final class Store {
                     ? "Gevonden in " + oe.folder : destination();
         }
         if (selected != null) {
-            String method = DownloadMethod.current(m.prefs);
+            boolean tbReserve = DownloadMethod.torboxReserve(m.prefs);
+            boolean hasTb = DownloadMethod.hasAnyCloud(m.vault);
             String via;
             if (selected.ref != null) {
                 via = "Via Mijn TorBox";
-            } else if (DownloadMethod.isDirectSource(selected)
-                    && (DownloadMethod.AUTO.equals(method) || DownloadMethod.DIRECT.equals(method))) {
-                via = "Direct Turbo · Via " + provider(selected);
-            } else if (selected.blue != null && (DownloadMethod.AUTO.equals(method) || DownloadMethod.DIRECT.equals(method))) {
+            } else if (DownloadMethod.isDirectSource(selected)) {
+                if (!selected.gekozen && isTier2Direct(selected) && preResolvedMirror != null) {
+                    long pBytes = preResolvedMirror.probeBytes();
+                    String sz = pBytes > 0L ? " · " + Main.maat(pBytes) : "";
+                    via = "Direct Turbo · Via " + preResolvedMirror.sourceName + sz
+                            + (preResolvedMirror.vreemd ? " · andere regio" : "");
+                } else {
+                    via = "Direct Turbo · Via " + provider(selected);
+                }
+            } else if (selected.blue != null) {
                 if (preResolvedMirror != null) {
                     long pBytes = preResolvedMirror.probeBytes();
                     String sz = pBytes > 0L ? " · " + Main.maat(pBytes) : "";
                     via = "Direct Turbo · Via " + preResolvedMirror.sourceName + sz
                             + (preResolvedMirror.vreemd ? " · andere regio" : "");
                 } else if (mirrorSearching) {
-                    via = "Direct Turbo · snelste spiegel zoeken…";
+                    via = "Direct Turbo · snelste bron zoeken…";
                 } else if (mirrorChecked) {
-                    via = DownloadMethod.AUTO.equals(method) && DownloadMethod.hasAnyCloud(m.vault)
+                    via = tbReserve && hasTb
                             ? "Via BlueRoms · TorBox (reserve)"
-                            : DownloadMethod.DIRECT.equals(method)
-                                    ? "Geen directe spiegel gevonden"
+                            : !tbReserve
+                                    ? "Geen directe spiegel · zet bron of reserve aan"
                                     : "Geen directe spiegel · koppel TorBox";
-                } else if (DownloadMethod.AUTO.equals(method)) {
-                    via = DownloadMethod.hasAnyCloud(m.vault)
-                            ? "Direct Turbo · snelste spiegel (TorBox reserve)"
-                            : "Direct Turbo · snelste spiegel";
                 } else {
-                    via = "Direct Turbo · zoekt spiegel";
+                    via = tbReserve && hasTb
+                            ? "Direct Turbo · snelste bron (TorBox reserve)"
+                            : "Direct Turbo · snelste bron";
                 }
             } else {
-                String badge = DownloadMethod.AUTO.equals(method)
-                        ? (DownloadMethod.hasAnyCloud(m.vault) ? "Direct / TorBox" : "Direct Turbo")
-                        : DownloadMethod.shortBadge(method);
+                String badge = tbReserve && hasTb ? "Direct / TorBox" : "Direct Turbo";
                 via = "Via " + provider(selected) + " · " + badge;
             }
-            if (m.askSourceOnDownload())
-                via += "  ·  kies bron";
-            if (DownloadMethod.askOnDownload(m.prefs))
-                via += "  ·  kies methode";
-            if (DownloadMethod.needsAccount(method, selected, m.vault))
+            if (needsTorboxLogin() && !via.contains("koppel TorBox"))
                 return via + "  ·  1× koppelen";
             if (m.hasActiveDownload())
                 return via + "  ·  in wachtrij zetten";
@@ -1131,9 +1229,9 @@ final class Store {
         if (unsupportedBlue())
             return "Alleen info";
         if (selected != null) {
-            String method = DownloadMethod.current(m.prefs);
             return !issue.isEmpty() ? "Probeer opnieuw"
-                    : DownloadMethod.needsAccount(method, selected, m.vault) ? "Inloggen & Download"
+                    : noDirectNoReserve() ? "Downloads & bronnen"
+                    : needsTorboxLogin() ? "Inloggen & Download"
                     : m.hasActiveDownload() ? "In wachtrij zetten"
                     : "Download";
         }
@@ -1142,7 +1240,7 @@ final class Store {
         if (pending > 0)
             return "Bronnen zoeken…";
         if (!offers.isEmpty())
-            return "Kies bestand   ·   " + offers.size();
+            return explicitEdition ? "Andere bestanden" : "Download";
         if (base.offline)
             return "Bronnen verversen";
         if (hasSources() && !tried)
@@ -1177,7 +1275,9 @@ final class Store {
         if (pending > 0)
             return "Actieve bronnen worden doorzocht…";
         if (!offers.isEmpty())
-            return "Controleer de uitgave voordat je downloadt.";
+            return explicitEdition
+                    ? "Deze uitgave niet gevonden · kies een ander bestand."
+                    : "Controleer de uitgave voordat je downloadt.";
         if (base.offline)
             return "Alleen informatie uit je offline lijst.";
         if (!missed.isEmpty())
@@ -1203,12 +1303,16 @@ final class Store {
             return edition.guide ? "" : edition.file + Main.size(edition.bytes);
         return (selected.file.isEmpty() ? selected.title : selected.file) + Main.size(selected.bytes);
     }
+    boolean hasOtherFiles() {
+        return !platformBlocked() && !unsupportedBlue() && !base.offline
+                && (chosen || !offers.isEmpty() || base.guide);
+    }
     String otherLabel() {
         if (pending > 0)
             return "Bronnen zoeken…\nBeschikbare bronnen worden gecontroleerd.";
         if (offers.size() > 1)
-            return "Andere bron   ·   " + offers.size() + "\nKies uit de beschikbare bestanden.";
-        return "Spelinfo\nBekijk foto's, details en bestanden.";
+            return "Andere bestanden   ·   " + offers.size() + "\nKies een andere bron, regio of versie.";
+        return "Andere bestanden\nZoek andere bronnen, regio's of versies.";
     }
     /** Opens the page of a game that comes from a list of files instead of the shelf. */
     static void bekijk(Main m, Game g) {
@@ -1231,10 +1335,7 @@ final class Store {
         new Store(m, singleGroup(g)).open();
     }
     void alternatives() {
-        if (offers.size() > 1)
-            versions();
-        else
-            infoDetails();
+        openOtherFiles();
     }
     String lastEnvSig = "";
     void refresh() {
@@ -1244,7 +1345,7 @@ final class Store {
         }
         refreshAddons();
         boolean wantAddons = !addons.isEmpty() && !platformBlocked() && !unsupportedBlue();
-        boolean addAlt = alternatives == -1 && chosen && !platformBlocked() && offers.size() > 1;
+        boolean addAlt = alternatives == -1 && hasOtherFiles();
         boolean addAddons = addonsIndex == -1 && wantAddons;
         if (addAlt || addAddons) {
             // a new page would close the photos; MediaLightbox calls again when they are shut
@@ -1258,7 +1359,8 @@ final class Store {
         String addonsStr = addonsIndex >= 0 && wantAddons ? addonsLabel() : "";
         String envSig = m.storageWarning(edition) + "|" + edition.bytes + "|" + edition.file
                 + "|" + edition.region + "|" + edition.version + "|" + Main.genreOf(edition)
-                + "|" + (Fotos.van(edition) != null) + "|" + addonsStr;
+                + "|" + (Fotos.van(edition) != null) + "|" + addonsStr
+                + "|" + downloadSubtitle() + "|" + issue;
         boolean labelsSame = state.equals(labels.get(0))
                 && (alternatives == -1 || other.equals(labels.get(alternatives)))
                 && (addonsIndex == -1 || addonsStr.equals(labels.get(addonsIndex)));
@@ -1277,9 +1379,10 @@ final class Store {
                 base.notifyDataSetChanged();
         }
         SoloPage page = SoloPage.get(dialog);
-        if (page != null && page.detail != null) {
-            page.detail.bind();
-            // the ruler and the button at the foot stay in sight while the rows are scrolled away
+        if (page != null) {
+            if (page.detail != null)
+                page.detail.bind();
+            // the ruler, error notes and the button at the foot stay in sight while the rows are scrolled away
             page.bind();
         }
         if (m.second != null && m.second.getChildAt(0) instanceof Remote)
@@ -1329,7 +1432,7 @@ final class Store {
         alternatives = -1;
         addonsIndex = -1;
         infoIndex = -1;
-        if (chosen && !platformBlocked() && offers.size() > 1) {
+        if (hasOtherFiles()) {
             alternatives = labels.size();
             action(otherLabel(), this::alternatives);
         }
@@ -1398,53 +1501,9 @@ final class Store {
     boolean passend() {
         return infoIndex >= 0 == (!m.dual() || m.swapped);
     }
-    void versions() {
-        m.store = this;
-        List<Game> list = new ArrayList<>(offers);
-        List<String> labels = new ArrayList<>();
-        for (Game g : list) {
-            String name = g.file.isEmpty() ? g.title : g.file;
-            // most files carry their version in the name already
-            labels.add(name + (name.contains("v" + g.version + ")") || name.contains("(" + g.version + ")") ? "" : g.release()) + "\n" + provider(g) + Main.size(g.bytes)
-                    + (exact(g) ? ""
-                                : "\nSysteem niet bevestigd. Controleer of dit " + base.system + " is."));
-        }
-        m.choices("Kies bestand", edition, labels, Collections.emptySet(), n -> {
-            Game game = list.get(n);
-            game.gekozen = true;
-            select(game);
-            show();
-        }, this::versions);
-        m.versions = list;
-    }
     void info() {
         m.store = this;
-        if (!(edition.guide && group.choices.size() > 1)) {
-            m.platforms.details(base.system);
-            return;
-        }
-        List<String> opts = new ArrayList<>();
-        List<Runnable> acts = new ArrayList<>();
-        opts.add("ROM-map en ZIP\n" + Systems.path(m.prefs, base.system)
-                + " · " + (Systems.keep(m.prefs, base.system) ? "ZIP bewaren" : "ZIP uitpakken"));
-        acts.add(() -> m.platforms.details(base.system));
-        opts.add("Versies   ·   " + group.choices.size() + "\nRegio, taal en versies");
-        acts.add(() -> {
-            List<String> editions = new ArrayList<>();
-            for (Game v : group.choices) editions.add(v.edition + "\n" + v.file + Main.size(v.bytes));
-            m.menu("Versies", editions, i -> {
-                edition = group.choices.get(i);
-                explicitEdition = true;
-                if (chosen && identified(selected) != edition) {
-                    selected = null;
-                    chosen = false;
-                    cache = "";
-                    issue = "";
-                }
-                show();
-            });
-        });
-        m.page("ROM-map & opties", opts, Collections.emptySet(), i -> acts.get(i).run(), this::info);
+        m.platforms.details(base.system);
     }
     void infoDetails() {
         GameInfo.open(m, this);
@@ -1498,7 +1557,10 @@ final class Store {
                 Library.open(m, base);
             else
                 m.confirm("Andere versie ophalen", fileLine() + "\nstaat al in je ROM-map.\n\nErbij komt:\n" + uitgaveNaam(selected),
-                        "Toch downloaden", () -> startChosenDownload(false));
+                        "Toch downloaden", () -> {
+                            issue = "";
+                            beginForSelected();
+                        });
         } else if (platformBlocked()) {
             m.platforms.visibleMenu("");
         } else if (unsupportedBlue()) {
@@ -1507,68 +1569,36 @@ final class Store {
                             + "of opslagformaat ingesteld.",
                     "Sluiten", () -> {});
         } else if (selected != null) {
-            startChosenDownload(true);
+            if (noDirectNoReserve()) {
+                m.sourcesSettings();
+                return;
+            }
+            if (issue.isEmpty())
+                selected.gekozen = false;
+            issue = "";
+            beginForSelected();
         } else if (pending > 0)
             show();
-        else if (!offers.isEmpty())
-            versions();
-        else if (base.offline) {
+        else if (!offers.isEmpty()) {
+            if (explicitEdition) {
+                openOtherFiles();
+            } else {
+                select(offers.get(0));
+                selected.gekozen = false;
+                issue = "";
+                beginForSelected();
+            }
+        } else if (base.offline) {
             if (dialog != null && dialog.isShowing())
                 dialog.dismiss();
             // back at the same game when the list is in
             m.restore = m.game() == null ? "" : m.game().key();
             m.reload(true);
-        }
-        else if (!nothingFound() && hasSources()) {
+        } else if (!nothingFound() && hasSources()) {
             query();
             show();
         } else
             connect();
-    }
-    void startChosenDownload(boolean allowSourcePrompt) {
-        if (selected == null)
-            return;
-        if (assigned() || m.queueIndex(base.key()) >= 0) {
-            m.downloads();
-            return;
-        }
-        if (allowSourcePrompt && DownloadMethod.askOnDownload(m.prefs) && selected.ref == null) {
-            chooseMethodToDownload(allowSourcePrompt);
-            return;
-        }
-        continueWithMethod(DownloadMethod.current(m.prefs), allowSourcePrompt);
-    }
-    void chooseMethodToDownload(boolean allowSourcePrompt) {
-        m.store = this;
-        List<String> opts = new ArrayList<>();
-        for (String methode : DownloadMethod.ALL)
-            opts.add(DownloadMethod.label(methode)
-                    + (DownloadMethod.TORBOX.equals(methode) ? "   ·   " + (m.vault.has(Vault.ACCOUNT) ? "Gekoppeld" : "Koppelen") : "")
-                    + "\n" + DownloadMethod.summary(methode));
-        m.page("Kies downloadmethode", opts, Collections.emptySet(), i -> {
-            continueWithMethod(DownloadMethod.ALL.get(i), allowSourcePrompt);
-        }, () -> chooseMethodToDownload(allowSourcePrompt));
-    }
-    String chosenMethod = "";
-    void continueWithMethod(String method, boolean allowSourcePrompt) {
-        if (selected == null)
-            return;
-        chosenMethod = method;
-        if (DownloadMethod.needsAccount(method, selected, m.vault)) {
-            Runnable resume = () -> {
-                if (m.store == this) {
-                    show();
-                    continueWithMethod(method, allowSourcePrompt);
-                }
-            };
-            m.account(resume);
-            return;
-        }
-        if (allowSourcePrompt && m.askSourceOnDownload()) {
-            chooseSourceToDownload();
-            return;
-        }
-        beginForSelected();
     }
     void beginForSelected() {
         if (selected == null)
@@ -1637,17 +1667,19 @@ final class Store {
     }
 
     static String sourceTypeOf(Game g) {
+        if (g == null) return "";
+        if (g.offer != null) return g.offer.type;
         if (g.blue != null) return BlueRoms.TYPE;
         if (g.hexrom != null) return HexRom.TYPE;
         if (g.consoleroms != null) return ConsoleRoms.TYPE;
         if (g.retrostic != null) return Retrostic.TYPE;
         if (g.ps2chd != null) return Ps2Chd.TYPE;
-        if (g.offer != null) return g.offer.type;
         return "";
     }
 
-    /** Opt-in source chooser ("Bron kiezen bij downloaden"): queries ALL enabled ROM sources in parallel! */
-    void chooseSourceToDownload() {
+    /** Unified "Andere bestanden" chooser: queries remaining enabled ROM sources in parallel on the interactive pool, then lists every file/source/edition. */
+    void openOtherFiles() {
+        m.store = this;
         List<Source> extra = new ArrayList<>();
         if (!sourceSearched && !base.offline) {
             Set<String> haveTypes = new HashSet<>();
@@ -1657,7 +1689,8 @@ final class Store {
                     haveTypes.add(t);
             }
             for (Source s : new ArrayList<>(m.sources)) {
-                if (!s.builtinRomSite() || !m.enabled(s) || haveTypes.contains(s.type))
+                if (!s.builtinRomSite() || !m.enabled(s)
+                        || haveTypes.contains(s.type) || searchedTypes.contains(s.type))
                     continue;
                 if (RomSources.is(s) && !RomSources.supported(s.type, base.system))
                     continue;
@@ -1665,71 +1698,136 @@ final class Store {
             }
         }
         if (extra.isEmpty()) {
-            showSourcePicker();
+            otherFailedCount = 0;
+            showOtherFiles();
             return;
         }
         String term = searchQuery(base.title);
         String sys = base.system;
-        m.doWork("Alle bronnen doorzoeken…", Scene.displayTitle(base), () -> {
-            List<java.util.concurrent.Future<List<Game>>> futs = new ArrayList<>();
-            java.util.concurrent.atomic.AtomicInteger completedOk = new java.util.concurrent.atomic.AtomicInteger(0);
+        m.doWork("Andere bestanden zoeken…", Scene.displayTitle(base), () -> {
+            final java.util.concurrent.atomic.AtomicBoolean otherCancel =
+                    new java.util.concurrent.atomic.AtomicBoolean(false);
+            List<java.util.concurrent.Future<Object[]>> futs = new ArrayList<>();
             for (Source s : extra) {
-                futs.add(m.subPool.submit(() -> {
+                futs.add(INTERACTIVE_POOL.submit(() -> {
                     List<Game> matched = new ArrayList<>();
+                    Net.CancelScope scope = Net.openCancelScope(otherCancel);
                     try {
+                        if (otherCancel.get() || Thread.currentThread().isInterrupted())
+                            return new Object[] {s.type, matched, Boolean.FALSE};
                         List<Game> hits = m.fetch(s, term, sys);
-                        completedOk.incrementAndGet();
                         for (Game g : hits) {
                             if (g.available() && !g.unsupported()
                                     && (g.system.equals(sys) || g.system.equals(Systems.UNKNOWN))
                                     && sameTitleMatch(base, g)) {
                                 matched.add(g);
-                                if (matched.size() >= 2)
+                                if (matched.size() >= 3)
                                     break;
                             }
                         }
+                        return new Object[] {s.type, matched, Boolean.TRUE};
                     } catch (Exception ignored) {
+                        return new Object[] {s.type, matched, Boolean.FALSE};
+                    } finally {
+                        scope.close();
                     }
-                    return matched;
                 }));
             }
             List<Game> found = new ArrayList<>();
-            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(11);
-            for (java.util.concurrent.Future<List<Game>> f : futs) {
-                try {
-                    long rem = Math.max(1L, deadline - System.nanoTime());
-                    found.addAll(f.get(rem, java.util.concurrent.TimeUnit.NANOSECONDS));
-                } catch (Exception ignored) {
-                    f.cancel(true);
+            List<String> okTypes = new ArrayList<>();
+            int failedCount = 0;
+            try {
+                long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(6);
+                for (int fi = 0; fi < futs.size(); fi++) {
+                    java.util.concurrent.Future<Object[]> f = futs.get(fi);
+                    try {
+                        long rem = Math.max(1L, deadline - System.nanoTime());
+                        Object[] r = f.get(rem, java.util.concurrent.TimeUnit.NANOSECONDS);
+                        String type = (String) r[0];
+                        @SuppressWarnings("unchecked")
+                        List<Game> hits = (List<Game>) r[1];
+                        boolean ok = (Boolean) r[2];
+                        if (ok) {
+                            okTypes.add(type);
+                            found.addAll(hits);
+                        } else {
+                            failedCount++;
+                        }
+                    } catch (InterruptedException ie) {
+                        otherCancel.set(true);
+                        Net.cancelActive(otherCancel);
+                        for (int j = fi; j < futs.size(); j++)
+                            futs.get(j).cancel(true);
+                        failedCount += futs.size() - fi;
+                        Thread.currentThread().interrupt();
+                        break;
+                    } catch (Exception ignored) {
+                        f.cancel(true);
+                        failedCount++;
+                    }
                 }
+            } finally {
+                otherCancel.set(true);
+                Net.cancelActive(otherCancel);
+                for (java.util.concurrent.Future<Object[]> f : futs)
+                    if (!f.isDone())
+                        f.cancel(true);
             }
-            return new Object[] {found, completedOk.get() > 0};
+            return new Object[] {found, okTypes, failedCount};
         }, res -> {
             if (m.store != this)
                 return;
             @SuppressWarnings("unchecked")
             List<Game> found = (List<Game>) res[0];
-            if ((Boolean) res[1])
+            @SuppressWarnings("unchecked")
+            List<String> okTypes = (List<String>) res[1];
+            int failedCount = (Integer) res[2];
+            searchedTypes.addAll(okTypes);
+            otherFailedCount = failedCount;
+            if (failedCount == 0)
                 sourceSearched = true;
             for (Game g : found)
                 add(g);
-            showSourcePicker();
+            showOtherFiles();
         });
     }
-    void showSourcePicker() {
+    void showOtherFiles() {
         m.store = this;
         List<Game> list = new ArrayList<>(offers);
+        int pref = RegionPref.current(m.prefs);
+        list.sort(opUitgave(base.title,
+                Comparator.comparingInt(Store::directSpeedTier)
+                        .thenComparingInt(g -> RegionPref.rank(g, pref))));
+        if (base.guide && group.choices.size() > 1) {
+            Set<Game> covered = new HashSet<>();
+            for (Game o : list) {
+                Game id = identified(o);
+                if (id != null)
+                    covered.add(id);
+            }
+            for (Game v : group.choices)
+                if (!covered.contains(v) && !list.contains(v))
+                    list.add(v);
+        }
         if (list.isEmpty()) {
-            beginForSelected();
+            m.toast(otherFailedCount > 0
+                    ? "Bronnen reageerden niet · probeer opnieuw."
+                    : "Geen andere bestanden gevonden.");
+            show();
             return;
         }
-        int pref = RegionPref.current(m.prefs);
-        list.sort(opUitgave(base.title, preferDirectOffers()
-                ? Comparator.comparingInt(Store::directSpeedTier)
-                        .thenComparingInt(g -> RegionPref.rank(g, pref))
-                : (a, b) -> 0));
+        if (otherFailedCount > 0) {
+            m.toast(otherFailedCount == 1
+                    ? "1 bron reageerde niet · open opnieuw voor nieuwe poging"
+                    : otherFailedCount + " bronnen reageerden niet · open opnieuw voor nieuwe poging");
+        }
         List<String> rows = new ArrayList<>();
         for (Game g : list) {
+            if (!g.available()) {
+                String label = !g.edition.isEmpty() ? g.edition : g.title;
+                rows.add(label + "\nUitgave" + (g.file.isEmpty() ? "" : " · " + g.file) + Main.size(g.bytes));
+                continue;
+            }
             String src = provider(g);
             boolean direct = DownloadMethod.isDirectSource(g);
             String fmt = g.ps2chd != null ? "CHD"
@@ -1737,18 +1835,80 @@ final class Store {
                             ? g.file.substring(g.file.lastIndexOf('.') + 1).toUpperCase(Locale.ROOT)
                             : g.blue != null ? "TorBox" : "ZIP";
             String sz = Main.maat(g.bytes);
-            String route = direct ? "Direct Turbo" : "TorBox (laatste keuze)";
-            String head = src + "   ·   " + (sz.isEmpty() ? route : sz + " · " + fmt);
-            String detail = route + " · " + (!g.region.equals("—") && !g.region.isEmpty() ? g.region
-                    : !g.file.isEmpty() ? g.file : Systems.label(g.system));
+            String route = g.ref != null ? "Mijn TorBox" : direct ? "Direct Turbo" : "TorBox (reserve)";
+            boolean namedFile = !g.file.isEmpty() || (!g.edition.isEmpty() && !g.edition.equalsIgnoreCase(g.title));
+            String head;
+            String detail;
+            if (namedFile) {
+                String name = !g.file.isEmpty() ? g.file : g.edition;
+                String rel = !g.version.isEmpty() && (name.contains("v" + g.version + ")") || name.contains("(" + g.version + ")"))
+                        ? "" : g.release();
+                head = name + rel;
+                detail = src + " · " + route + (sz.isEmpty() ? "" : " · " + sz)
+                        + (!g.region.equals("—") && !g.region.isEmpty() && !name.contains(g.region) ? " · " + g.region : "");
+            } else {
+                head = src + "   ·   " + (sz.isEmpty() ? fmt : sz + " · " + fmt);
+                detail = route + (!g.region.equals("—") && !g.region.isEmpty() ? " · " + g.region : "");
+            }
+            if (!exact(g))
+                detail += "\nSysteem niet bevestigd. Controleer of dit " + base.system + " is.";
             rows.add(head + "\n" + detail);
         }
-        m.choices("Kies bron", edition, rows, Collections.emptySet(), n -> {
-            list.get(n).gekozen = true;
-            select(list.get(n));
-            beginForSelected();
-        }, this::showSourcePicker);
+        m.choices("Andere bestanden", edition, rows, Collections.emptySet(), n -> pickOtherFile(list.get(n)),
+                this::showOtherFiles);
         m.versions = list;
+    }
+    void pickOtherFile(Game picked) {
+        if (picked == null)
+            return;
+        if (!picked.available()) {
+            edition = picked;
+            explicitEdition = true;
+            zelfdeHoes();
+            Game match = matchingExplicitOffer();
+            if (match != null) {
+                picked = match;
+            } else {
+                selected = null;
+                chosen = false;
+                blueLoading = false;
+                blueDetailsGen++;
+                cache = "";
+                cacheHit = null;
+                issue = "";
+                cancelMirrorPrefetch();
+                if (hasSources())
+                    query();
+                show();
+                return;
+            }
+        } else {
+            explicitEdition = false;
+        }
+        for (Game o : offers)
+            o.gekozen = false;
+        picked.gekozen = true;
+        select(picked);
+        if (assigned() || m.queueIndex(base.key()) >= 0) {
+            m.downloads();
+            return;
+        }
+        if (saved()) {
+            if (haaltAndere()) {
+                m.confirm("Andere versie ophalen",
+                        fileLine() + "\nstaat al in je ROM-map.\n\nErbij komt:\n" + uitgaveNaam(selected),
+                        "Toch downloaden", () -> {
+                            issue = "";
+                            beginForSelected();
+                        });
+            } else {
+                m.toast("Staat al in je ROM-map");
+                Library.open(m, base);
+            }
+            return;
+        }
+        issue = "";
+        beginForSelected();
     }
     void begin(String system) {
         if (m.store != this)
@@ -1757,8 +1917,8 @@ final class Store {
             m.downloads();
             return;
         }
-        String method = chosenMethod.isEmpty() ? DownloadMethod.current(m.prefs) : chosenMethod;
-        if (DownloadMethod.needsAccount(method, selected, m.vault)) {
+        String method = DownloadMethod.current(m.prefs);
+        if (needsTorboxLogin()) {
             m.account(() -> {
                 if (m.store == this)
                     begin(system);
@@ -1784,6 +1944,7 @@ final class Store {
         if (selected == null || !selected.available() || selected.unsupported())
             return;
         issue = "";
+        lastDuoSlot = 0;
         besteld = selected;
         bonToen = m.prefs.getString("local:" + base.key(), "");
         String romSha1 = "";
@@ -1795,12 +1956,12 @@ final class Store {
         boolean approx = selected.blue != null || selected.hexrom != null
                 || selected.consoleroms != null || selected.retrostic != null || selected.ps2chd != null
                 || selected.offer != null;
-        // only the mirror found for this choice may go along; an older one is dropped
+        // only the mirror found for this choice may go along; a manually pinned direct source never gets replaced
         BackgroundRunner.takePrefetchedMirror(base.key());
         if (preResolvedMirror != null
+                && (!selected.gekozen || selected.blue != null)
                 && android.os.SystemClock.elapsedRealtime() - preResolvedAtMs < MIRROR_CACHE_TTL_MS
-                && isMirrorHealthy(preResolvedMirror)
-                && !DownloadMethod.TORBOX.equals(method))
+                && isMirrorHealthy(preResolvedMirror))
             BackgroundRunner.putPrefetchedMirror(base.key(), preResolvedMirror, preResolvedAtMs);
         // If another download is active -> ALWAYS enqueue cleanly into persistent DownloadQueue!
         if (m.hasActiveDownload()) {

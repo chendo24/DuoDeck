@@ -253,6 +253,9 @@ final class Box {
         boolean web = torrent == null && !magnet(link);
         JSONObject d;
         if (web) {
+            String host = https(link).getHost();
+            require(!DirectDownloader.isAllowedDirectHost(host),
+                    "Directe ROM-links worden rechtstreeks gedownload, niet via TorBox.");
             // TorBox's GitHub hoster accepts individual public release assets.
             // Never contact the file URL here, including when TorBox refuses it.
             d = callObject(

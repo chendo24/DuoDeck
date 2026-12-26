@@ -3,13 +3,21 @@ package nl.duodeck;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.net.ssl.HttpsURLConnection;
 import org.json.*;
 
 final class Net {
     static final String API = "https://api.torbox.app/v1/api/";
+    static final String USER_AGENT = "DuoShop/0.9.0.8 Android personal";
     static final int MB = 1024 * 1024;
+    static final long COOLDOWN_MIN_MS = 15_000L;
+    static final long COOLDOWN_DEFAULT_429_MS = 60_000L;
+    static final long COOLDOWN_CF_403_MS = 120_000L;
+    static final long COOLDOWN_MAX_MS = 180_000L;
     static final class PrivateSource extends IOException {}
     static final class Problem extends IOException {
         Problem(String text) {
@@ -225,8 +233,255 @@ final class Net {
             prefs.edit().putLong("boxUntil", waitUntil).apply();
         checkQuota();
     }
+    // ---- Polite per-host cooldown (HTTP 429 Retry-After / Cloudflare 403 Cf-Mitigated) ----
+    private static final class CooldownEntry {
+        final long untilMs;
+        final int status;
+        final String reason;
+        CooldownEntry(long untilMs, int status, String reason) {
+            this.untilMs = untilMs;
+            this.status = status;
+            this.reason = reason;
+        }
+    }
+    private static final int MAX_COOLDOWN_HOSTS = 64;
+    private static final Map<String, CooldownEntry> HOST_COOLDOWNS =
+            new LinkedHashMap<String, CooldownEntry>(32, .75f, true) {
+                private static final long serialVersionUID = 1;
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, CooldownEntry> eldest) {
+                    return size() > MAX_COOLDOWN_HOSTS;
+                }
+            };
+
+    static long parseRetryAfterMs(String retryAfter) {
+        if (retryAfter == null)
+            return -1L;
+        String s = retryAfter.trim();
+        if (s.isEmpty())
+            return -1L;
+        try {
+            long sec = Long.parseLong(s);
+            if (sec >= 0 && sec <= 86400L)
+                return sec * 1000L;
+        } catch (NumberFormatException ignored) {
+        }
+        try {
+            long target = ZonedDateTime.parse(s, DateTimeFormatter.RFC_1123_DATE_TIME.withLocale(Locale.US))
+                    .toInstant().toEpochMilli();
+            long delta = target - System.currentTimeMillis();
+            if (delta > 0L)
+                return delta;
+        } catch (Exception ignored) {
+        }
+        return -1L;
+    }
+
+    static long hostCooldownRemainingMs(String host) {
+        if (host == null || host.isEmpty())
+            return 0L;
+        String key = host.toLowerCase(Locale.ROOT);
+        synchronized (HOST_COOLDOWNS) {
+            CooldownEntry e = HOST_COOLDOWNS.get(key);
+            if (e == null)
+                return 0L;
+            long rem = e.untilMs - System.currentTimeMillis();
+            if (rem <= 0L) {
+                HOST_COOLDOWNS.remove(key);
+                return 0L;
+            }
+            return rem;
+        }
+    }
+
+    static void checkHostCooldown(String host) throws Problem {
+        if (host == null || host.isEmpty())
+            return;
+        String key = host.toLowerCase(Locale.ROOT);
+        CooldownEntry e;
+        long rem;
+        synchronized (HOST_COOLDOWNS) {
+            e = HOST_COOLDOWNS.get(key);
+            if (e == null)
+                return;
+            rem = e.untilMs - System.currentTimeMillis();
+            if (rem <= 0L) {
+                HOST_COOLDOWNS.remove(key);
+                return;
+            }
+        }
+        long sec = 1L + (rem - 1L) / 1000L;
+        throw new Problem(e.reason + " Wacht " + sec + " s.");
+    }
+
+    static void recordHostCooldown(String host, int status, String retryAfter, String cfMitigated) {
+        if (host == null || host.isEmpty())
+            return;
+        String key = host.toLowerCase(Locale.ROOT);
+        if (isHostOrSub(key, "torbox.app") || isCdn(key))
+            return;
+        boolean cfChallenge = status == 403 && cfMitigated != null && !cfMitigated.trim().isEmpty();
+        boolean rateLimited = status == 429;
+        boolean busyRetry = status == 503 && retryAfter != null && !retryAfter.trim().isEmpty();
+        if (!cfChallenge && !rateLimited && !busyRetry)
+            return;
+        long parsed = parseRetryAfterMs(retryAfter);
+        long waitMs;
+        if (parsed > 0L)
+            waitMs = Math.max(COOLDOWN_MIN_MS, Math.min(COOLDOWN_MAX_MS, parsed));
+        else if (cfChallenge)
+            waitMs = COOLDOWN_CF_403_MS;
+        else
+            waitMs = COOLDOWN_DEFAULT_429_MS;
+        String reason = cfChallenge
+                ? "Bron blokkeert tijdelijk automatische verzoeken (HTTP 403)."
+                : "Bron vraagt even te wachten (HTTP " + status + ").";
+        long until = System.currentTimeMillis() + waitMs;
+        synchronized (HOST_COOLDOWNS) {
+            CooldownEntry prev = HOST_COOLDOWNS.get(key);
+            if (prev == null || until > prev.untilMs)
+                HOST_COOLDOWNS.put(key, new CooldownEntry(until, status, reason));
+        }
+    }
+
+    static void clearHostCooldown(String host) {
+        if (host == null || host.isEmpty())
+            return;
+        synchronized (HOST_COOLDOWNS) {
+            HOST_COOLDOWNS.remove(host.toLowerCase(Locale.ROOT));
+        }
+    }
+
+    static void clearHostCooldowns() {
+        synchronized (HOST_COOLDOWNS) {
+            HOST_COOLDOWNS.clear();
+        }
+    }
+
+    // ---- Shared cooperative socket-cancellation registry (1 lazy daemon, zero per-request threads) ----
+    private static final ThreadLocal<AtomicBoolean> CURRENT_CANCEL = new ThreadLocal<>();
+
+    static final class CancelScope implements AutoCloseable {
+        private final AtomicBoolean prev;
+        CancelScope(AtomicBoolean next) {
+            this.prev = CURRENT_CANCEL.get();
+            if (next == null)
+                CURRENT_CANCEL.remove();
+            else
+                CURRENT_CANCEL.set(next);
+        }
+        @Override
+        public void close() {
+            if (prev == null)
+                CURRENT_CANCEL.remove();
+            else
+                CURRENT_CANCEL.set(prev);
+        }
+    }
+
+    static CancelScope openCancelScope(AtomicBoolean cancelFlag) {
+        return new CancelScope(cancelFlag);
+    }
+
+    static AtomicBoolean currentCancel() {
+        return CURRENT_CANCEL.get();
+    }
+
+    private static final class WatchTarget {
+        final AtomicBoolean flag;
+        final Thread owner;
+        WatchTarget(AtomicBoolean flag, Thread owner) {
+            this.flag = flag;
+            this.owner = owner;
+        }
+        boolean cancelled() {
+            return (flag != null && flag.get()) || (owner != null && owner.isInterrupted());
+        }
+    }
+    private static final Object WATCH_LOCK = new Object();
+    private static final IdentityHashMap<HttpsURLConnection, WatchTarget> WATCHED = new IdentityHashMap<>();
+    private static boolean watcherStarted;
+
+    static void registerConnection(HttpsURLConnection c, AtomicBoolean cancelFlag) throws InterruptedIOException {
+        if (c == null)
+            return;
+        AtomicBoolean eff = cancelFlag != null ? cancelFlag : CURRENT_CANCEL.get();
+        if ((eff != null && eff.get()) || Thread.currentThread().isInterrupted()) {
+            try { c.disconnect(); } catch (Exception ignored) {}
+            throw new InterruptedIOException();
+        }
+        synchronized (WATCH_LOCK) {
+            WATCHED.put(c, new WatchTarget(eff, Thread.currentThread()));
+            if (!watcherStarted) {
+                watcherStarted = true;
+                Thread t = new Thread(Net::runCancelWatcher, "NetCancelWatch");
+                t.setDaemon(true);
+                t.start();
+            }
+            WATCH_LOCK.notifyAll();
+        }
+    }
+
+    static void unregisterConnection(HttpsURLConnection c) {
+        if (c == null)
+            return;
+        synchronized (WATCH_LOCK) {
+            WATCHED.remove(c);
+        }
+    }
+
+    static void cancelActive(AtomicBoolean cancelFlag) {
+        if (cancelFlag != null)
+            cancelFlag.set(true);
+        synchronized (WATCH_LOCK) {
+            if (!WATCHED.isEmpty())
+                WATCH_LOCK.notifyAll();
+        }
+    }
+
+    static int activeWatchedConnections() {
+        synchronized (WATCH_LOCK) {
+            return WATCHED.size();
+        }
+    }
+
+    private static void runCancelWatcher() {
+        List<HttpsURLConnection> toClose = new ArrayList<>();
+        while (true) {
+            toClose.clear();
+            synchronized (WATCH_LOCK) {
+                while (WATCHED.isEmpty()) {
+                    try {
+                        WATCH_LOCK.wait();
+                    } catch (InterruptedException ignored) {
+                    }
+                }
+                for (Iterator<Map.Entry<HttpsURLConnection, WatchTarget>> it = WATCHED.entrySet().iterator();
+                        it.hasNext(); ) {
+                    Map.Entry<HttpsURLConnection, WatchTarget> e = it.next();
+                    if (e.getValue().cancelled()) {
+                        toClose.add(e.getKey());
+                        it.remove();
+                    }
+                }
+            }
+            for (HttpsURLConnection c : toClose) {
+                try { c.disconnect(); } catch (Exception ignored) {}
+            }
+            synchronized (WATCH_LOCK) {
+                if (!WATCHED.isEmpty()) {
+                    try {
+                        WATCH_LOCK.wait(80L);
+                    } catch (InterruptedException ignored) {
+                    }
+                }
+            }
+        }
+    }
+
     static class Reply implements AutoCloseable {
         String retryAfter;
+        String cfMitigated;
         String expectedSha1 = "", romSha1 = "";
         File localFile;
         long resumedBytes;
@@ -249,45 +504,42 @@ final class Net {
         Reply send(URI u, String bearer, String type, byte[] body) throws Exception;
     }
     static final Transport HTTPS = (u, bearer, type, body) -> {
+        String hostLow = u.getHost().toLowerCase(Locale.ROOT);
+        if (!isHostOrSub(hostLow, "torbox.app") && !isCdn(hostLow))
+            checkHostCooldown(hostLow);
         for (InetAddress addr : InetAddress.getAllByName(u.getHost())) {
             require(isPublicAddress(addr), "Lokale serveradressen worden niet ondersteund.");
         }
-        String hostLow = u.getHost().toLowerCase(Locale.ROOT);
         HttpsURLConnection c = (HttpsURLConnection) u.toURL().openConnection();
-        c.setInstanceFollowRedirects(false);
-        c.setUseCaches(false);
-        c.setConnectTimeout(12000);
-        c.setReadTimeout(30000);
-        c.setRequestProperty("User-Agent", "DuoShop/0.9.0.7 Android personal");
-        c.setRequestProperty("Accept-Encoding", "identity");
-        if ("api.github.com".equals(hostLow)
-                && u.getPath().matches("/repos/chendo24/DuoDeck/releases/assets/[0-9]+"))
-            c.setRequestProperty("Accept", "application/octet-stream");
-        if ("webdav.torbox.app".equals(hostLow)) {
-            require(WebDav.origin(u) && body == null && type == null && bearer != null,
-                    "Onveilig TorBox WebDAV-verzoek.");
-            c.setRequestProperty(
-                    "Authorization", "Basic " + Base64.getEncoder().encodeToString(utf("torbox:" + bearer)));
-        } else if (bearer != null) {
-            require(!isCdn(hostLow)
-                            && !"release-assets.githubusercontent.com".equals(hostLow)
-                            && !DirectDownloader.isAllowedDirectHost(hostLow)
-                            && !isHostOrSub(hostLow, "blueroms.ws")
-                            && !isHostOrSub(hostLow, "romsfun.com")
-                            && !isHostOrSub(hostLow, "romsfast.com")
-                            && !isHostOrSub(hostLow, "hexrom.com")
-                            && !isHostOrSub(hostLow, "consoleroms.com")
-                            && !isHostOrSub(hostLow, "retrostic.com")
-                            && !isHostOrSub(hostLow, "ps2chd.com")
-                            && !isHostOrSub(hostLow, "archive.org")
-                            && !isHostOrSub(hostLow, "launchbox-app.com"),
-                    "Onveilige bestemming voor aanmeldgegevens geblokkeerd.");
-            if (u.getPath().endsWith("/api/v1/indexer") && body == null && u.getRawQuery() == null)
-                c.setRequestProperty("X-Api-Key", bearer);
-            else
-                c.setRequestProperty("Authorization", "Bearer " + bearer);
-        }
+        registerConnection(c, currentCancel());
         try {
+            c.setInstanceFollowRedirects(false);
+            c.setUseCaches(false);
+            c.setConnectTimeout(12000);
+            c.setReadTimeout(30000);
+            c.setRequestProperty("User-Agent", USER_AGENT);
+            c.setRequestProperty("Accept-Encoding", "identity");
+            if ("api.github.com".equals(hostLow)
+                    && u.getPath().matches("/repos/chendo24/DuoDeck/releases/assets/[0-9]+"))
+                c.setRequestProperty("Accept", "application/octet-stream");
+            if ("webdav.torbox.app".equals(hostLow)) {
+                require(WebDav.origin(u) && body == null && type == null && bearer != null,
+                        "Onveilig TorBox WebDAV-verzoek.");
+                c.setRequestProperty(
+                        "Authorization", "Basic " + Base64.getEncoder().encodeToString(utf("torbox:" + bearer)));
+            } else if (bearer != null) {
+                require(!isCdn(hostLow)
+                                && !"release-assets.githubusercontent.com".equals(hostLow)
+                                && !DirectDownloader.isAllowedDirectHost(hostLow)
+                                && !RomSources.isAnyApiHost(hostLow)
+                                && !RomSources.isAnyDirectDownloadHost(hostLow)
+                                && !isHostOrSub(hostLow, "launchbox-app.com"),
+                        "Onveilige bestemming voor aanmeldgegevens geblokkeerd.");
+                if (u.getPath().endsWith("/api/v1/indexer") && body == null && u.getRawQuery() == null)
+                    c.setRequestProperty("X-Api-Key", bearer);
+                else
+                    c.setRequestProperty("Authorization", "Bearer " + bearer);
+            }
             if (body != null) {
                 c.setDoOutput(true);
                 c.setRequestMethod("POST");
@@ -298,21 +550,27 @@ final class Net {
                 }
             }
             int code = c.getResponseCode();
+            String ra = c.getHeaderField("Retry-After");
+            String cf = c.getHeaderField("Cf-Mitigated");
+            recordHostCooldown(hostLow, code, ra, cf);
             InputStream input = code >= 400 ? c.getErrorStream() : code >= 300 ? null : c.getInputStream();
             return new Reply(code, c.getHeaderField("Location"), c.getContentType(), c.getContentLengthLong(),
                     input == null ? new ByteArrayInputStream(new byte[0]) : input) {
                 {
-                    retryAfter = c.getHeaderField("Retry-After");
+                    retryAfter = ra;
+                    cfMitigated = cf;
                 }
                 public void close() throws IOException {
                     try {
                         super.close();
                     } finally {
+                        unregisterConnection(c);
                         c.disconnect();
                     }
                 }
             };
         } catch (Exception e) {
+            unregisterConnection(c);
             c.disconnect();
             throw e;
         }

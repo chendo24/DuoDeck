@@ -7,14 +7,16 @@ import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.GZIPInputStream;
 import javax.net.ssl.HttpsURLConnection;
 
 /**
- * Internet Archive open No-Intro per-title collections as a no-account fallback.
+ * Internet Archive open No-Intro per-title collections as a no-account fallback,
+ * plus reusable streaming collection reader for user-added Archive.org sources.
  * Streams /metadata/<id>/files via JsonReader (low memory, no 8 MiB DOM spike),
- * coalesces concurrent fetches, bounds cache to 4 sets, filters [BIOS] on all sets,
- * and populates clean No-Intro titles, regions, languages and instant Libretro boxart.
+ * supports ordered backup collection IDs, coalesces concurrent fetches, bounds cache to 4 sets,
+ * filters [BIOS] on all sets, and populates clean No-Intro titles, regions, languages and Libretro boxart.
  */
 final class InternetArchive {
     static final String TYPE = RomSources.IA;
@@ -24,11 +26,19 @@ final class InternetArchive {
 
     static final class IaSet {
         final String id;
+        final List<String> ids;
         final Set<String> extensions;
 
         IaSet(String id, String... extensions) {
-            this.id = id;
-            this.extensions = new HashSet<>(Arrays.asList(extensions));
+            this(Collections.singletonList(id), extensions);
+        }
+
+        IaSet(List<String> ids, String... extensions) {
+            this.ids = Collections.unmodifiableList(new ArrayList<>(ids));
+            this.id = this.ids.isEmpty() ? "" : this.ids.get(0);
+            this.extensions = extensions == null || extensions.length == 0
+                    ? Collections.emptySet()
+                    : Collections.unmodifiableSet(new HashSet<>(Arrays.asList(extensions)));
         }
     }
 
@@ -52,15 +62,19 @@ final class InternetArchive {
         SETS.put(system, new IaSet(id, extensions));
     }
 
+    private static void map(String system, List<String> ids, String... extensions) {
+        SETS.put(system, new IaSet(ids, extensions));
+    }
+
     static {
-        map("NES", "No-Intro_NES", "zip");
-        map("SNES", "nointro-snes", "zip");
-        map("N64", "No-Intro_N64_Collection", "zip");
-        map("DS", "No-Intro_DS_Collection", "zip");
-        map("GBA", "ef_gba_no-intro_2024-02-21", "zip");
+        map("NES", Arrays.asList("No-Intro_NES", "nointro.nes"), "zip", "7z");
+        map("SNES", Arrays.asList("nointro-snes", "nointro.snes"), "zip", "7z");
+        map("N64", Arrays.asList("No-Intro_N64_Collection", "nointro.n64"), "zip", "7z");
+        map("DS", Arrays.asList("No-Intro_DS_Collection", "nointro.nds"), "zip", "7z");
+        map("GBA", Arrays.asList("ef_gba_no-intro_2024-02-21", "nointro.gba"), "zip", "7z");
         map("VB", "NoIntroNintendo", "zip");
-        map("GB", "No-Intro_GB", "7z", "zip");
-        map("GBC", "No-Intro_GBC", "7z", "zip");
+        map("GB", Arrays.asList("No-Intro_GB", "nointro.gb"), "7z", "zip");
+        map("GBC", Arrays.asList("No-Intro_GBC", "nointro.gbc"), "7z", "zip");
         map("MD", "nointro.md", "7z");
         map("GG", "nointro.gg", "7z");
         map("SMS", "nointro.ms-mkiii", "7z");
@@ -75,6 +89,21 @@ final class InternetArchive {
         map("Amiga", "nointro.ca", "7z");
     }
 
+    static boolean isApiHost(String host) {
+        if (host == null)
+            return false;
+        String h = host.toLowerCase(Locale.ROOT);
+        return "archive.org".equals(h) || "www.archive.org".equals(h);
+    }
+
+    static boolean isDownloadHost(String host) {
+        if (host == null)
+            return false;
+        String h = host.toLowerCase(Locale.ROOT);
+        return "archive.org".equals(h)
+                || h.matches("(?:ia|dn)[a-z0-9-]{1,24}\\.(?:us|ca)\\.archive\\.org");
+    }
+
     static boolean supported(String system) {
         return system != null && SETS.containsKey(system) && Systems.hasFolder(system);
     }
@@ -87,10 +116,15 @@ final class InternetArchive {
     }
 
     static final class IaFile {
-        final String name, title, md5, crc32, sha1;
+        final String collectionId, name, title, md5, crc32, sha1;
         final long bytes;
 
         IaFile(String name, String title, long bytes, String md5, String crc32, String sha1) {
+            this("", name, title, bytes, md5, crc32, sha1);
+        }
+
+        IaFile(String collectionId, String name, String title, long bytes, String md5, String crc32, String sha1) {
+            this.collectionId = collectionId == null ? "" : collectionId;
             this.name = name;
             this.title = title;
             this.bytes = bytes;
@@ -110,7 +144,7 @@ final class InternetArchive {
         return slash < 0 ? name : name.substring(slash + 1);
     }
 
-    private static List<IaFile> parseStream(InputStream in, IaSet set) throws Exception {
+    private static List<IaFile> parseStream(InputStream in, String collectionId, Set<String> allowedExts) throws Exception {
         List<IaFile> out = new ArrayList<>();
         try (JsonReader jr = new JsonReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
             if (jr.peek() != JsonToken.BEGIN_OBJECT)
@@ -155,9 +189,14 @@ final class InternetArchive {
                             continue;
                         if (!source.isEmpty() && !"original".equalsIgnoreCase(source))
                             continue;
-                        if (!set.extensions.contains(extension(name)))
+                        String leafName = leaf(name);
+                        if (allowedExts != null && !allowedExts.isEmpty()) {
+                            if (!allowedExts.contains(extension(leafName)))
+                                continue;
+                        } else if (!Files.supported(leafName)) {
                             continue;
-                        String rawTitle = RomSources.html(leaf(name).replaceFirst("(?i)\\.[a-z0-9]+$", ""));
+                        }
+                        String rawTitle = RomText.unescape(leafName.replaceFirst("(?i)\\.[a-z0-9]+$", ""));
                         if (rawTitle.isEmpty())
                             continue;
                         String lowTitle = rawTitle.toLowerCase(Locale.ROOT);
@@ -168,7 +207,7 @@ final class InternetArchive {
                             bytes = Long.parseLong(sizeStr);
                         } catch (Exception ignored) {
                         }
-                        out.add(new IaFile(name, rawTitle, bytes, md5, crc32, sha1));
+                        out.add(new IaFile(collectionId, name, rawTitle, bytes, md5, crc32, sha1));
                         if (out.size() >= 30000) {
                             while (jr.hasNext())
                                 jr.skipValue();
@@ -186,102 +225,164 @@ final class InternetArchive {
         return out;
     }
 
-    private static List<IaFile> fetchFilesStream(Net net, IaSet set) throws Exception {
-        String url = BASE + "/metadata/" + RomSources.enc(set.id) + "/files";
+    private static List<IaFile> fetchFilesStream(Net net, String collectionId, Set<String> allowedExts,
+            AtomicBoolean cancelFlag) throws Exception {
+        AtomicBoolean effCancel = cancelFlag != null ? cancelFlag : Net.currentCancel();
+        if (Thread.currentThread().isInterrupted() || (effCancel != null && effCancel.get()))
+            throw new InterruptedIOException();
+        String url = BASE + "/metadata/" + RomText.enc(collectionId) + "/files";
         URI uri = Net.https(url);
         if (net != null && net.transport != Net.HTTPS) {
             try (Net.Reply r = net.transport.send(uri, null, null, null)) {
                 Net.require(r.status == 200, "Internet Archive is niet bereikbaar (HTTP " + r.status + ").");
-                return parseStream(r.in, set);
+                return parseStream(r.in, collectionId, allowedExts);
             }
         }
-        for (InetAddress addr : InetAddress.getAllByName(uri.getHost()))
-            Net.require(Net.isPublicAddress(addr), "Lokale serveradressen worden niet ondersteund.");
-        HttpsURLConnection c = (HttpsURLConnection) uri.toURL().openConnection();
-        c.setInstanceFollowRedirects(false);
-        c.setUseCaches(false);
-        c.setConnectTimeout(12000);
-        c.setReadTimeout(30000);
-        c.setRequestProperty("User-Agent", Web.BROWSER_UA);
-        c.setRequestProperty("Accept", "application/json");
-        c.setRequestProperty("Accept-Encoding", "gzip");
-        try {
-            int status = c.getResponseCode();
-            Net.require(status == 200, "Internet Archive is niet bereikbaar (HTTP " + status + ").");
-            InputStream raw = c.getInputStream();
-            if ("gzip".equalsIgnoreCase(c.getContentEncoding())) {
-                PushbackInputStream pb = new PushbackInputStream(raw, 2);
-                byte[] sig = new byte[2];
-                int n = 0, rd;
-                while (n < 2 && (rd = pb.read(sig, n, 2 - n)) > 0)
-                    n += rd;
-                if (n > 0)
-                    pb.unread(sig, 0, n);
-                raw = (n == 2 && (sig[0] & 0xff) == 0x1f && (sig[1] & 0xff) == 0x8b)
-                        ? new GZIPInputStream(pb) : pb;
-            }
-            final long maxStreamBytes = 48L * Net.MB;
-            try (InputStream in = new FilterInputStream(raw) {
-                private long readTotal;
-                @Override
-                public int read() throws IOException {
-                    int b = super.read();
-                    if (b >= 0 && ++readTotal > maxStreamBytes)
-                        throw new IOException("Internet Archive-catalogus te groot.");
-                    return b;
+        for (int hop = 0; hop <= 3; hop++) {
+            if (Thread.currentThread().isInterrupted() || (effCancel != null && effCancel.get()))
+                throw new InterruptedIOException();
+            String host = uri.getHost().toLowerCase(Locale.ROOT);
+            Net.require(isApiHost(host), "Onbekend Internet Archive-adres.");
+            Net.checkHostCooldown(host);
+            for (InetAddress addr : InetAddress.getAllByName(host))
+                Net.require(Net.isPublicAddress(addr), "Lokale serveradressen worden niet ondersteund.");
+            HttpsURLConnection c = (HttpsURLConnection) uri.toURL().openConnection();
+            Net.registerConnection(c, effCancel);
+            try {
+                c.setInstanceFollowRedirects(false);
+                c.setUseCaches(false);
+                c.setConnectTimeout(12000);
+                c.setReadTimeout(30000);
+                c.setRequestProperty("User-Agent", Net.USER_AGENT);
+                c.setRequestProperty("Accept", "application/json");
+                c.setRequestProperty("Accept-Encoding", "gzip");
+                int status = c.getResponseCode();
+                String ra = c.getHeaderField("Retry-After");
+                String cf = c.getHeaderField("Cf-Mitigated");
+                Net.recordHostCooldown(host, status, ra, cf);
+                String loc = c.getHeaderField("Location");
+                if ((status == 301 || status == 302 || status == 303 || status == 307 || status == 308) && loc != null) {
+                    URI next = Net.https(uri.resolve(new URI(DirectDownloader.encodeRedirectLocation(loc))).toString());
+                    Net.require(isApiHost(next.getHost()), "Omleiding buiten Internet Archive geblokkeerd.");
+                    uri = next;
+                    continue;
                 }
-                @Override
-                public int read(byte[] b, int off, int len) throws IOException {
-                    int n = super.read(b, off, len);
-                    if (n > 0 && (readTotal += n) > maxStreamBytes)
-                        throw new IOException("Internet Archive-catalogus te groot.");
-                    return n;
+                if (status != 200) {
+                    InputStream err = c.getErrorStream();
+                    if (err != null) {
+                        try { err.close(); } catch (Exception ignored) {}
+                    }
+                    throw new Net.Problem("Internet Archive is niet bereikbaar (HTTP " + status + ").");
                 }
-            }) {
-                return parseStream(in, set);
+                InputStream raw = c.getInputStream();
+                if ("gzip".equalsIgnoreCase(c.getContentEncoding())) {
+                    PushbackInputStream pb = new PushbackInputStream(raw, 2);
+                    byte[] sig = new byte[2];
+                    int n = 0, rd;
+                    while (n < 2 && (rd = pb.read(sig, n, 2 - n)) > 0)
+                        n += rd;
+                    if (n > 0)
+                        pb.unread(sig, 0, n);
+                    raw = (n == 2 && (sig[0] & 0xff) == 0x1f && (sig[1] & 0xff) == 0x8b)
+                            ? new GZIPInputStream(pb) : pb;
+                }
+                final long maxStreamBytes = 48L * Net.MB;
+                try (InputStream in = new FilterInputStream(raw) {
+                    private long readTotal;
+                    @Override
+                    public int read() throws IOException {
+                        int b = super.read();
+                        if (b >= 0 && ++readTotal > maxStreamBytes)
+                            throw new IOException("Internet Archive-catalogus te groot.");
+                        return b;
+                    }
+                    @Override
+                    public int read(byte[] b, int off, int len) throws IOException {
+                        int n = super.read(b, off, len);
+                        if (n > 0 && (readTotal += n) > maxStreamBytes)
+                            throw new IOException("Internet Archive-catalogus te groot.");
+                        return n;
+                    }
+                }) {
+                    return parseStream(in, collectionId, allowedExts);
+                }
+            } finally {
+                Net.unregisterConnection(c);
+                c.disconnect();
             }
-        } finally {
-            c.disconnect();
         }
+        throw new Net.Problem("Te veel omleidingen bij Internet Archive.");
     }
 
-    private static List<IaFile> files(Net net, IaSet set) throws Exception {
+    private static List<IaFile> filesForCollection(Net net, String collectionId, Set<String> allowedExts,
+            AtomicBoolean cancelFlag) throws Exception {
+        String cacheKey = collectionId + (allowedExts == null || allowedExts.isEmpty() ? "|*" : "");
         synchronized (CACHE) {
-            Long at = CACHED_AT.get(set.id);
-            if (at != null && System.currentTimeMillis() - at < CACHE_TTL && CACHE.containsKey(set.id))
-                return CACHE.get(set.id);
+            Long at = CACHED_AT.get(cacheKey);
+            if (at != null && System.currentTimeMillis() - at < CACHE_TTL && CACHE.containsKey(cacheKey))
+                return CACHE.get(cacheKey);
         }
-        Object lock = SET_LOCKS.computeIfAbsent(set.id, k -> new Object());
+        Object lock = SET_LOCKS.computeIfAbsent(cacheKey, k -> new Object());
         synchronized (lock) {
             synchronized (CACHE) {
-                Long at = CACHED_AT.get(set.id);
-                if (at != null && System.currentTimeMillis() - at < CACHE_TTL && CACHE.containsKey(set.id))
-                    return CACHE.get(set.id);
+                Long at = CACHED_AT.get(cacheKey);
+                if (at != null && System.currentTimeMillis() - at < CACHE_TTL && CACHE.containsKey(cacheKey))
+                    return CACHE.get(cacheKey);
             }
-            List<IaFile> out = fetchFilesStream(net, set);
+            List<IaFile> out = Collections.unmodifiableList(fetchFilesStream(net, collectionId, allowedExts, cancelFlag));
             synchronized (CACHE) {
-                CACHE.put(set.id, out);
-                CACHED_AT.put(set.id, System.currentTimeMillis());
+                CACHE.put(cacheKey, out);
+                CACHED_AT.put(cacheKey, System.currentTimeMillis());
             }
             return out;
         }
     }
 
-    static List<RomSources.Offer> search(Net net, String q, String scope) throws Exception {
-        return search(net, q, scope, 1);
+    private static List<IaFile> files(Net net, IaSet set, AtomicBoolean cancelFlag) throws Exception {
+        Exception firstErr = null;
+        for (String colId : set.ids) {
+            if (Thread.currentThread().isInterrupted() || (cancelFlag != null && cancelFlag.get()))
+                throw new InterruptedIOException();
+            try {
+                return filesForCollection(net, colId, set.extensions, cancelFlag);
+            } catch (InterruptedIOException ie) {
+                throw ie;
+            } catch (Exception e) {
+                if (firstErr == null)
+                    firstErr = e;
+            }
+        }
+        throw firstErr != null ? firstErr : new Net.Problem("Internet Archive is niet bereikbaar.");
     }
 
-    static List<RomSources.Offer> search(Net net, String q, String scope, int page) throws Exception {
-        if (page > 1)
+    /** Streaming collection fetch for user-added Archive.org collections (accepts any supported ROM/archive file). */
+    static List<IaFile> fetchCollectionFiles(Net net, String collectionId, AtomicBoolean cancelFlag) throws Exception {
+        Net.require(collectionId != null && collectionId.matches("[A-Za-z0-9._-]{2,120}") && !collectionId.contains(".."),
+                "Ongeldige Archive.org-collectie.");
+        return filesForCollection(net, collectionId, null, cancelFlag);
+    }
+
+    static List<RomSources.Offer> fetchCollection(Net net, String collectionId, String system, String query,
+            AtomicBoolean cancelFlag) throws Exception {
+        return fetchCollection(net, collectionId, system, query, 1, RomSources.IA, cancelFlag);
+    }
+
+    static List<RomSources.Offer> fetchCollection(Net net, String collectionId, String system, String query,
+            int page, String sourceType, AtomicBoolean cancelFlag) throws Exception {
+        if (page < 1)
+            page = 1;
+        String code = system == null || system.isEmpty() ? null : Systems.canonical(system);
+        if (code == null || !Systems.hasFolder(code))
             return Collections.emptyList();
-        String code = scope == null || scope.isEmpty() ? "NES" : Systems.canonical(scope);
-        if (code == null || !supported(code))
-            return Collections.emptyList();
-        IaSet set = SETS.get(code);
+        List<IaFile> all = fetchCollectionFiles(net, collectionId, cancelFlag);
+        return toOffers(all, collectionId, code, query, page, sourceType == null ? RomSources.IA : sourceType);
+    }
+
+    private static List<RomSources.Offer> toOffers(List<IaFile> all, String defaultColId, String code,
+            String q, int page, String sourceType) {
         String term = q == null ? "" : q.trim();
         String needle = Catalog.searchText(term);
         String[] words = needle.isEmpty() ? new String[0] : needle.split(" ");
-        List<IaFile> all = files(net, set);
         List<IaFile> matched = new ArrayList<>();
         for (IaFile f : all) {
             if (words.length == 0) {
@@ -304,24 +405,44 @@ final class InternetArchive {
                 return hay.equals(needle) ? 0 : hay.startsWith(needle) ? 1 : 2;
             }));
         }
-        List<RomSources.Offer> out = new ArrayList<>();
-        int limit = Math.min(60, matched.size());
-        for (int i = 0; i < limit; i++) {
+        int perPage = 60;
+        int start = (page - 1) * perPage;
+        if (start >= matched.size())
+            return Collections.emptyList();
+        int end = Math.min(matched.size(), start + perPage);
+        List<RomSources.Offer> out = new ArrayList<>(end - start);
+        for (int i = start; i < end; i++) {
             IaFile f = matched.get(i);
-            String url = BASE + "/download/" + RomSources.enc(set.id) + "/" + RomSources.encodePath(f.name);
-            String key = set.id + "/" + f.name;
+            String colId = f.collectionId.isEmpty() ? defaultColId : f.collectionId;
+            String url = BASE + "/download/" + RomText.enc(colId) + "/" + RomText.encodePath(f.name);
+            String key = colId + "/" + f.name;
             String cleanTitle = Guide.title(f.title);
             String region = Guide.parseRegion(f.title);
             String lang = Guide.parseLanguage(f.title);
             String version = Guide.parseVersion(f.title);
             String cover = Guide.all.containsKey(code) ? Guide.all.get(code).thumbnail(f.title) : "";
             String desc = Systems.label(code) + (region.equals("—") ? "" : " · " + region);
-            String safeFile = HexRom.sanitizeFileName(leaf(f.name));
+            String safeFile = RomText.sanitizeFileName(leaf(f.name));
             if (safeFile.isEmpty())
                 safeFile = leaf(f.name);
-            out.add(new RomSources.Offer(RomSources.IA, cleanTitle, code, key, url, f.bytes, safeFile,
+            out.add(new RomSources.Offer(sourceType, cleanTitle, code, key, url, f.bytes, safeFile,
                     cover, region, "", desc, f.crc32, f.md5, f.sha1, f.title, lang, version, ""));
         }
         return out;
+    }
+
+    static List<RomSources.Offer> search(Net net, String q, String scope) throws Exception {
+        return search(net, q, scope, 1);
+    }
+
+    static List<RomSources.Offer> search(Net net, String q, String scope, int page) throws Exception {
+        if (page > 1)
+            return Collections.emptyList();
+        String code = scope == null || scope.isEmpty() ? "NES" : Systems.canonical(scope);
+        if (code == null || !supported(code))
+            return Collections.emptyList();
+        IaSet set = SETS.get(code);
+        List<IaFile> all = files(net, set, Net.currentCancel());
+        return toOffers(all, set.id, code, q, 1, RomSources.IA);
     }
 }

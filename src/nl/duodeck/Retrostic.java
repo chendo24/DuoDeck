@@ -2,7 +2,6 @@ package nl.duodeck;
 import static nl.duodeck.Catalog.*;
 import static nl.duodeck.Net.*;
 
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.regex.*;
@@ -66,6 +65,15 @@ final class Retrostic {
     static boolean supported(String system) {
         return SCOPES.containsKey(system) && Systems.hasFolder(system);
     }
+    static boolean isApiHost(String host) {
+        if (host == null)
+            return false;
+        String h = host.toLowerCase(Locale.ROOT);
+        return "www.retrostic.com".equals(h) || "retrostic.com".equals(h);
+    }
+    static boolean isDownloadHost(String host) {
+        return host != null && DL_HOST.equalsIgnoreCase(host);
+    }
     static boolean picture(String link) {
         if (link == null || !link.startsWith(BASE + "/img/"))
             return false;
@@ -104,6 +112,8 @@ final class Retrostic {
                 g.region = region;
             g.description = "Retrostic · " + Systems.label(system)
                     + (region != null && !region.isEmpty() ? " · " + region : "");
+            g.offer = new RomSources.Offer(TYPE, title, system, identity(), "", 0, "", cover,
+                    g.region, "", g.description, "", "", "");
             return g;
         }
     }
@@ -121,12 +131,12 @@ final class Retrostic {
 
     static String getHtml(Net net, String url) throws Exception {
         java.net.URI u = https(url);
-        require("www.retrostic.com".equalsIgnoreCase(u.getHost()), "Onbekend Retrostic-adres.");
-        try (Reply r = net.transport.send(u, null, null, null)) {
-            require(r.status == 200, "Retrostic tijdelijk niet beschikbaar (HTTP " + r.status + ").");
-            require(r.type.contains("html"), "Onverwacht antwoord van Retrostic.");
-            return new String(read(r.in, MAX_READ), StandardCharsets.UTF_8);
-        }
+        require(isApiHost(u.getHost()), "Onbekend Retrostic-adres.");
+        Web web = new Web(net, Net.USER_AGENT, Retrostic::isApiHost);
+        Web.Response r = web.get(url, null, MAX_READ);
+        require(r.status == 200, "Retrostic tijdelijk niet beschikbaar (HTTP " + r.status + ").");
+        require(r.type.contains("html"), "Onverwacht antwoord van Retrostic.");
+        return r.body;
     }
 
     static List<Offer> parse(String html, String scope) {
@@ -140,7 +150,8 @@ final class Retrostic {
                 continue;
             String slug = hm.group(1), romSlug = hm.group(2);
             String sys = PLATFORMS.get(slug);
-            if (sys == null || (scope != null && !scope.isEmpty() && !scope.equals(sys)))
+            if (sys == null || !Systems.hasFolder(sys)
+                    || (scope != null && !scope.isEmpty() && !scope.equals(sys)))
                 continue;
             String id = slug + "/" + romSlug;
             if (!seen.add(id))
@@ -184,7 +195,8 @@ final class Retrostic {
                 continue;
             String slug = hm.group(1), romSlug = hm.group(2);
             String sys = PLATFORMS.get(slug);
-            if (sys == null || (scope != null && !scope.isEmpty() && !scope.equals(sys)))
+            if (sys == null || !Systems.hasFolder(sys)
+                    || (scope != null && !scope.isEmpty() && !scope.equals(sys)))
                 continue;
             String id = slug + "/" + romSlug;
             if (!seen.add(id))
@@ -261,95 +273,34 @@ final class Retrostic {
         for (String t : targets)
             if (supported(t) && !pick.contains(t) && pick.size() < 4)
                 pick.add(t);
-        if (pick.isEmpty())
-            return Collections.emptyList();
-        List<List<Game>> buckets = new ArrayList<>();
-        int ok = 0;
-        Exception firstErr = null;
-        if (pool != null && !pool.isShutdown() && pick.size() > 1) {
-            List<Future<List<Game>>> futs = new ArrayList<>();
-            for (String sys : pick)
-                futs.add(pool.submit(() -> fetch(net, "", sys, page)));
-            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(16);
-            for (Future<List<Game>> f : futs) {
-                try {
-                    long rem = Math.max(1L, deadline - System.nanoTime());
-                    buckets.add(f.get(rem, TimeUnit.NANOSECONDS));
-                    ok++;
-                } catch (ExecutionException ee) {
-                    if (firstErr == null)
-                        firstErr = ee.getCause() instanceof Exception ? (Exception) ee.getCause() : ee;
-                    buckets.add(Collections.emptyList());
-                } catch (InterruptedException ie) {
-                    f.cancel(true);
-                    Thread.currentThread().interrupt();
-                    if (firstErr == null)
-                        firstErr = ie;
-                    buckets.add(Collections.emptyList());
-                } catch (Exception e) {
-                    f.cancel(true);
-                    if (firstErr == null)
-                        firstErr = e;
-                    buckets.add(Collections.emptyList());
-                }
-            }
-        } else {
-            for (String sys : pick) {
-                try {
-                    buckets.add(fetch(net, "", sys, page));
-                    ok++;
-                } catch (Exception e) {
-                    if (firstErr == null)
-                        firstErr = e;
-                    buckets.add(Collections.emptyList());
-                }
-            }
-        }
-        if (ok == 0 && firstErr != null)
-            throw firstErr;
-        List<Game> merged = new ArrayList<>();
-        for (int idx = 0; merged.size() < MAX_RESULTS; idx++) {
-            boolean any = false;
-            for (List<Game> b : buckets) {
-                if (idx < b.size()) {
-                    merged.add(b.get(idx));
-                    any = true;
-                    if (merged.size() >= MAX_RESULTS)
-                        break;
-                }
-            }
-            if (!any)
-                break;
-        }
-        return merged;
+        return RomSources.browseBuckets(pick, MAX_RESULTS, pool, sys -> fetch(net, "", sys, page));
     }
 
-    /** Resolves one verified direct HTTPS ROM file URL from Retrostic on explicit download. */
+    /** Resolves one verified direct HTTPS ROM file URL from Retrostic on explicit download (cookie-aware). */
     static String resolveDownload(Net net, Game g) throws Exception {
         require(g != null && g.retrostic != null, "Geen geldige Retrostic-uitgave.");
         Offer o = g.retrostic;
         require(o.consoleSlug.matches("[a-z0-9-]+") && o.romSlug.matches("[a-z0-9-]+-[0-9]{1,10}"),
                 "Ongeldig Retrostic-speladres.");
         String gamePage = BASE + "/roms/" + o.consoleSlug + "/" + o.romSlug;
-        String html = getHtml(net, gamePage);
-        Matcher sm = SESSION.matcher(html);
+        Web web = new Web(net, Net.USER_AGENT, Retrostic::isApiHost);
+        Web.Response pageReply = web.get(gamePage, null, MAX_READ);
+        require(pageReply.status == 200, "Retrostic tijdelijk niet beschikbaar (HTTP " + pageReply.status + ").");
+        require(pageReply.type.contains("html"), "Onverwacht antwoord van Retrostic.");
+        Matcher sm = SESSION.matcher(pageReply.body);
         require(sm.find(), "Downloadsessie bij Retrostic ontbreekt.");
         String session = sm.group(1);
-        byte[] form = utf("rom_url=" + enc(o.romSlug) + "&console_url=" + enc(o.consoleSlug)
-                + "&session=" + enc(session));
-        java.net.URI dlUri = https(gamePage + "/download");
-        String replyHtml;
-        try (Reply r = net.transport.send(dlUri, null, "application/x-www-form-urlencoded", form)) {
-            require(r.status == 200, "Retrostic kon de downloadlink niet aanmaken (HTTP " + r.status + ").");
-            replyHtml = new String(read(r.in, MAX_READ), StandardCharsets.UTF_8);
-        }
-        Matcher dm = DIRECT_DL.matcher(replyHtml);
+        String form = "rom_url=" + enc(o.romSlug) + "&console_url=" + enc(o.consoleSlug)
+                + "&session=" + enc(session);
+        Web.Response dlReply = web.postForm(gamePage + "/download", form, gamePage, MAX_READ);
+        require(dlReply.status == 200, "Retrostic kon de downloadlink niet aanmaken (HTTP " + dlReply.status + ").");
+        Matcher dm = DIRECT_DL.matcher(dlReply.body);
         require(dm.find(), "Geen directe downloadlink gevonden bij Retrostic.");
-        String direct = HexRom.encodePathSpaces(dm.group(1));
+        String direct = RomText.encodePathSpaces(dm.group(1));
         java.net.URI checked = https(direct);
         require(DL_HOST.equalsIgnoreCase(checked.getHost()), "Onbekende downloadserver van Retrostic.");
         Box.magnet(direct); // Validates direct HTTPS + supported ROM/ZIP extension!
-        String fn = HexRom.safeFileFromUrl(direct);
+        String fn = RomText.safeFileFromUrl(direct);
         if (!fn.isEmpty())
             g.file = fn;
         return direct;

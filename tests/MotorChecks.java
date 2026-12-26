@@ -53,6 +53,7 @@ final class MotorChecks {
             hosts(c);
             picks();
             speed();
+            routing(c);
         } catch (Exception x) {
             throw new AssertionError("MotorChecks: " + x);
         }
@@ -158,6 +159,22 @@ final class MotorChecks {
                         && !DirectDownloader.isNetworkError(new InterruptedIOException()) && !DirectDownloader.isNetworkError(new Net.Problem("x"))
                         && !DirectDownloader.isNetworkError(new DirectDownloader.SlowMirrorException(1L)),
                 "a broken connection is told apart from a refusal, a pause and a slow mirror");
+        javax.net.ssl.SSLHandshakeException certFail = new javax.net.ssl.SSLHandshakeException("expired");
+        certFail.initCause(new java.security.cert.CertificateExpiredException("expired"));
+        t.ok(DirectDownloader.isPermanentError(certFail)
+                        && DirectDownloader.isPermanentError(new javax.net.ssl.SSLPeerUnverifiedException("bad host"))
+                        && DirectDownloader.isPermanentError(new java.net.UnknownHostException("no dns"))
+                        && DirectDownloader.isPermanentError(new DirectDownloader.ConcurrencyLimitException(429, 1000L))
+                        && !DirectDownloader.isPermanentError(new java.net.SocketTimeoutException("timeout"))
+                        && !DirectDownloader.isPermanentError(new IOException("reset")),
+                "DirectDownloader treats TLS cert, DNS and concurrency-limit errors as permanent (0s wasted retries)");
+        t.ok(DirectDownloader.sourceIdentity(URI.create("https://sto.romsfast.com/PS2/gta.zip?e=1"), "\"v1\"", null)
+                        .equals(DirectDownloader.sourceIdentity(URI.create("https://statics.romsfun.com/PS2/gta.zip?e=2"), "\"v1\"", null))
+                        && DirectDownloader.sourceIdentity(URI.create("https://s1.hexrom.com/rom/n64/sm64.zip"), "\"h1\"", null)
+                                .equals(DirectDownloader.sourceIdentity(URI.create("https://s2.hexrom.com/rom/n64/sm64.zip"), "\"h1\"", null))
+                        && !DirectDownloader.sourceIdentity(URI.create("https://sto.romsfast.com/PS2/gta.zip"), null, "Mon, 01 Jan 2026 00:00:00 GMT")
+                                .equals(DirectDownloader.sourceIdentity(URI.create("https://statics.romsfun.com/PS2/gta.zip"), null, "Mon, 01 Jan 2026 00:00:00 GMT")),
+                "DirectDownloader.sourceIdentity resumes across CDN hostFamily flips when ETag matches");
         t.ok(DirectDownloader.slowLimit(4_000_000_000L) == 64L * 1024 * 1024 && DirectDownloader.slowLimit(100_000_000L) == 40_000_000L,
                 "a slow mirror is only given up while little is in");
         t.ok(BackgroundRunner.oversized("a.zip", Archives.LIMIT + 1) && !BackgroundRunner.oversized("a.zip", Archives.LIMIT)
@@ -177,6 +194,19 @@ final class MotorChecks {
             boolean penalised = HostSpeed.score(c, url, false, true, 100L) < healthy;
             HostSpeed.stat(c, url).failAt -= 16L * 60L * 1000L;
             t.ok(penalised && HostSpeed.score(c, url, false, true, 100L) == healthy, "the penalty for a slow host ends after a while");
+
+            HostSpeed.recordSingleStreamHint(c, url);
+            boolean hinted = HostSpeed.preferSingleStream(c, url);
+            HostSpeed.stat(c, url).singleStreamUntil -= (HostSpeed.SINGLE_STREAM_TTL_MS + 1000L);
+            t.ok(hinted && !HostSpeed.preferSingleStream(c, url),
+                    "HostSpeed remembers single-stream concurrency hint for 15 min and expires cleanly");
+            javax.net.ssl.SSLHandshakeException probeCert = new javax.net.ssl.SSLHandshakeException("expired");
+            probeCert.initCause(new java.security.cert.CertificateExpiredException("expired"));
+            t.ok(BackgroundRunner.isNotFound404(new Net.Problem("Downloadserver niet beschikbaar (HTTP 404)."))
+                            && !BackgroundRunner.isProbeHostFault(new Net.Problem("Downloadserver niet beschikbaar (HTTP 404)."))
+                            && BackgroundRunner.isProbeHostFault(new Net.Problem("Downloadserver niet beschikbaar (HTTP 503)."))
+                            && BackgroundRunner.isProbeHostFault(probeCert),
+                    "HTTP 404 is not treated as a CDN host outage while HTTP 503 and TLS cert failures are");
         } finally {
             HostSpeed.clearForTests(c);
             restore(p, "hostSpeedsV1", before);
@@ -209,5 +239,256 @@ final class MotorChecks {
         boolean moving = a.currentSpeed() == 5_000_000L;
         a.lastByteMs -= 4000L;
         t.ok(moving && a.currentSpeed() == 0L, "a download that stands still shows no speed");
+    }
+
+    private static Net.Reply reply(int status, String type, String body) {
+        byte[] bytes = body.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        return new Net.Reply(status, null, type, bytes.length, new ByteArrayInputStream(bytes));
+    }
+
+    private void routing(Context c) throws Exception {
+        SharedPreferences deck = Transfer.prefs(c);
+        String origQueue = deck.getString("downloadQueueV2", null);
+        SharedPreferences sp = c.getSharedPreferences("motor-routing", Context.MODE_PRIVATE);
+        android.net.Uri fakeTree = android.net.Uri.parse("content://com.android.externalstorage.documents/tree/primary%3AROMs");
+        BackgroundRunner.AccountAccess linked = new BackgroundRunner.AccountAccess() {
+            @Override public boolean has() { return true; }
+            @Override public String key() { return Checks.FAKE; }
+        };
+        BackgroundRunner.AccountAccess unlinked = new BackgroundRunner.AccountAccess() {
+            @Override public boolean has() { return false; }
+            @Override public String key() { return null; }
+        };
+        try {
+            // 1. Tier-2 upgrade eligibility respects pinned (Andere bestanden), addons, and partial savedSource
+            Catalog.Game rfGame = new RomSources.Offer(RomSources.ROMSFUN, "Grand Theft Auto: San Andreas", "PS2",
+                    "gta-sa-1", "", 0L, "gta-sa.zip", "", "USA", "", "", "", "", "").game();
+            DownloadQueue.Entry autoRf = DownloadQueue.Entry.fromGame(rfGame, rfGame.title, rfGame.system,
+                    rfGame.key(), DownloadMethod.AUTO, true, "");
+            rfGame.gekozen = true;
+            DownloadQueue.Entry pinnedRf = DownloadQueue.Entry.fromGame(rfGame, rfGame.title, rfGame.system,
+                    rfGame.key(), DownloadMethod.AUTO, true, "");
+            rfGame.gekozen = false;
+            DownloadQueue.Entry hexEntry = order("m-hex", "motor:hex", "hexrom", "gta-sa", "", "", "");
+            DownloadQueue.Entry rfAddon = order("m-rfa", "motor:rfa", "romsource", RomSources.ROMSFUN, "gta-sa-1",
+                    Addons.UPDATE, "upd.zip");
+            t.ok(BackgroundRunner.isTier2DirectEntry(autoRf)
+                            && BackgroundRunner.shouldUpgradeTier2(autoRf, "")
+                            && !BackgroundRunner.shouldUpgradeTier2(autoRf, "ROMSFUN")
+                            && !BackgroundRunner.shouldUpgradeTier2(pinnedRf, "")
+                            && !BackgroundRunner.shouldUpgradeTier2(rfAddon, "")
+                            && !BackgroundRunner.isTier2DirectEntry(hexEntry)
+                            && !BackgroundRunner.shouldUpgradeTier2(hexEntry, ""),
+                    "unpinned base Tier-2 entries upgrade to Tier-0/1 unless pinned, addon, or already resuming");
+
+            // 2. ROMSFUN failure with TorBox linked (AUTO + legacy TORBOX): NEVER sends CDN URL to TorBox webdl; preserves real error
+            sp.edit().clear().putBoolean("unzip", true).putBoolean("on." + BlueRoms.ID, false).commit();
+            String rfPage = "<a href=\"https://romsfun.com/download/gta-sa-1/2\">GTA SA (USA)</a>";
+            String rfVar = "<div data-rf-key=\"k1\" data-countdown=\"0\"></div>";
+            String rfTkt = "{\"success\":true,\"data\":{\"ticket\":\"t1\",\"wait\":0}}";
+            String rfUrl = "{\"success\":true,\"data\":{\"download_url\":\"https://sto.romsfast.com/PS2/gta-sa.zip\"}}";
+            for (String mth : new String[] {DownloadMethod.AUTO, DownloadMethod.TORBOX}) {
+                DownloadQueue.Entry rfOrder = DownloadQueue.Entry.fromGame(rfGame, rfGame.title, rfGame.system,
+                        rfGame.key(), mth, true, "");
+                Checks.Fake api = new Checks.Fake(
+                        reply(200, "text/html", rfPage),
+                        reply(200, "text/html", rfVar),
+                        reply(200, "application/json", rfTkt),
+                        reply(200, "application/json", rfUrl),
+                        reply(503, "text/plain", "overloaded"));
+                BackgroundRunner.Active cur = new BackgroundRunner.Active(rfOrder);
+                Exception caught = null;
+                try {
+                    BackgroundRunner.executeEntryWith(c, new Net(api), sp, null, linked, fakeTree, cur);
+                } catch (Exception ex) {
+                    caught = ex;
+                } finally {
+                    DownloadQueue.deletePartialFile(c, rfOrder.id);
+                }
+                String msg = caught == null ? "" : Net.message(caught);
+                t.ok(caught instanceof Net.Problem && msg.contains("503") && !msg.contains("TorBox")
+                                && api.urls.stream().noneMatch(u -> u.contains("torbox.app") || u.contains("webdl")),
+                        "ROMSFUN failure (" + mth + ") preserves direct HTTP 503 error and never calls TorBox webdl (got=" + msg + ")");
+            }
+
+            // 3. ROMSFUN failure with AUTO + TorBox linked + BlueRoms ON: tries BlueRoms magnet (torrents/createtorrent, NEVER webdl),
+            //    and if TorBox fails on the magnet, STILL rethrows the real direct error and marks taakOnbruikbaar!
+            sp.edit().clear().putBoolean("unzip", true).putBoolean("on." + BlueRoms.ID, true).commit();
+            String blueSearch = BlueRomsChecks.search(BlueRomsChecks.card("ps2", "gta-san-andreas",
+                    "Grand Theft Auto: San Andreas", "3.2 GB", BlueRomsChecks.GBA_TOKEN));
+            String blueMag = "<div class=\"magnet-box\" data-link=\"" + BlueRomsChecks.b64(BlueRomsChecks.RAW_A) + "\"></div>";
+            DownloadQueue.Entry rfWithBlue = DownloadQueue.Entry.fromGame(rfGame, rfGame.title, rfGame.system,
+                    rfGame.key(), DownloadMethod.AUTO, true, "");
+            Checks.Fake blueApi = new Checks.Fake(
+                    reply(200, "text/html", rfPage),
+                    reply(200, "text/html", rfVar),
+                    reply(200, "application/json", rfTkt),
+                    reply(200, "application/json", rfUrl),
+                    reply(503, "text/plain", "overloaded"),
+                    BlueRomsChecks.html(blueSearch),
+                    BlueRomsChecks.html(blueMag),
+                    reply(500, "application/json", "{\"success\":false,\"error\":\"INTERNAL\"}"));
+            BackgroundRunner.Active blueCur = new BackgroundRunner.Active(rfWithBlue);
+            Exception blueCaught = null;
+            try {
+                BackgroundRunner.executeEntryWith(c, new Net(blueApi), sp, null, linked, fakeTree, blueCur);
+            } catch (Exception ex) {
+                blueCaught = ex;
+            } finally {
+                DownloadQueue.deletePartialFile(c, rfWithBlue.id);
+            }
+            String blueMsg = blueCaught == null ? "" : Net.message(blueCaught);
+            t.ok(blueCaught instanceof Net.Problem && blueMsg.contains("503") && !blueMsg.contains("TorBox")
+                            && blueCur.taakOnbruikbaar
+                            && "Direct Turbo".equals(blueCur.methodBadge)
+                            && "ROMSFUN".equals(blueCur.sourceUsed)
+                            && blueApi.urls.stream().anyMatch(u -> u.contains("torrents/createtorrent"))
+                            && blueApi.urls.stream().noneMatch(u -> u.contains("webdl/createwebdownload")),
+                    "ROMSFUN AUTO fallback uses BlueRoms torrent magnet only and preserves primaryErr when TorBox fails (got=" + blueMsg + ")");
+
+            // 4. BlueRoms DIRECT entry: real mirror error is surfaced instead of misleading "Geen directe spiegel gevonden"
+            sp.edit().clear().putBoolean("unzip", true)
+                    .putBoolean("on." + Ps2Chd.ID, false)
+                    .putBoolean("on." + ConsoleRoms.ID, false)
+                    .putBoolean("on." + HexRom.ID, false)
+                    .putBoolean("on." + Retrostic.ID, false)
+                    .putBoolean("on." + RomsFun.ID, false)
+                    .putBoolean("on." + InternetArchive.ID, false).commit();
+            DownloadQueue.Entry blueDirect = new DownloadQueue.Entry("m-bd1", "Super Mario 64", "N64", "N64 sm64",
+                    BlueRoms.NAME, DownloadMethod.DIRECT, "blueroms", "", "n64/sm64", "/download/tok1234567890123456",
+                    "", 0L, true, "", "", false, false, -1L, "", "", "", "", "", 1L);
+            BackgroundRunner.putPrefetchedMirror(blueDirect.key, new BackgroundRunner.ResolvedDirect(
+                    "https://downloads.consoleroms.com/roms/sm64.zip", "sm64.zip", ConsoleRoms.NAME));
+            Checks.Fake mirrorFailApi = new Checks.Fake(reply(503, "text/plain", "busy"));
+            Exception mirrorCaught = null;
+            try {
+                BackgroundRunner.executeEntryWith(c, new Net(mirrorFailApi), sp, null, unlinked, fakeTree,
+                        new BackgroundRunner.Active(blueDirect));
+            } catch (Exception ex) {
+                mirrorCaught = ex;
+            } finally {
+                DownloadQueue.deletePartialFile(c, blueDirect.id);
+                BackgroundRunner.takePrefetchedMirror(blueDirect.key);
+            }
+            String mirrorMsg = mirrorCaught == null ? "" : Net.message(mirrorCaught);
+            t.ok(mirrorCaught instanceof Net.Problem && mirrorMsg.contains("503")
+                            && !mirrorMsg.contains("Geen directe spiegel"),
+                    "BlueRoms DIRECT surfaces real mirror HTTP 503 error instead of saying no mirror found (got=" + mirrorMsg + ")");
+
+            // 5. BlueRoms DIRECT entry with zero mirrors available still reports "Geen directe spiegel gevonden"
+            Exception noMirrorCaught = null;
+            try {
+                BackgroundRunner.executeEntryWith(c, new Net(new Checks.Fake()), sp, null, unlinked, fakeTree,
+                        new BackgroundRunner.Active(blueDirect));
+            } catch (Exception ex) {
+                noMirrorCaught = ex;
+            } finally {
+                DownloadQueue.deletePartialFile(c, blueDirect.id);
+            }
+            String noMirrorMsg = noMirrorCaught == null ? "" : Net.message(noMirrorCaught);
+            t.ok(noMirrorCaught instanceof Net.Problem && noMirrorMsg.contains("Geen directe spiegel gevonden"),
+                    "BlueRoms DIRECT reports no direct mirror found when zero mirrors exist (got=" + noMirrorMsg + ")");
+
+            // 6. runPrefetch candidate resolution: saved ROMSFUN partial file is NOT clobbered by a cached PS2 CHD mirror,
+            //    while fresh unpinned ROMSFUN takes the cached PS2 CHD mirror and pinned ROMSFUN stays on ROMSFUN.
+            BackgroundRunner.ResolvedDirect cachedPs2 = new BackgroundRunner.ResolvedDirect(
+                    "https://download.ps2chd.com/gta-sa.chd", "gta-sa.chd", Ps2Chd.NAME);
+            try {
+                File rfPart = partial(c, autoRf.id, 500, "ROMSFUN");
+                BackgroundRunner.putPrefetchedMirror(autoRf.key, cachedPs2);
+                Checks.Fake rfResumeApi = new Checks.Fake(
+                        reply(200, "text/html", rfPage),
+                        reply(200, "text/html", rfVar),
+                        reply(200, "application/json", rfTkt),
+                        reply(200, "application/json", rfUrl));
+                BackgroundRunner.ResolvedDirect resumePicked = BackgroundRunner.resolvePrefetchCandidate(
+                        c, new Net(rfResumeApi), sp, autoRf, rfPart, new AtomicBoolean());
+                BackgroundRunner.ResolvedDirect untouchedCache = BackgroundRunner.takePrefetchedMirror(autoRf.key);
+                t.ok(resumePicked != null && "ROMSFUN".equals(resumePicked.sourceName)
+                                && resumePicked.url.contains("sto.romsfast.com")
+                                && untouchedCache != null && Ps2Chd.NAME.equals(untouchedCache.sourceName),
+                        "runPrefetch keeps resuming a saved ROMSFUN partial file instead of clobbering it with cached Tier-0/1 mirror");
+
+                DownloadQueue.deletePartialFile(c, autoRf.id);
+                BackgroundRunner.putPrefetchedMirror(autoRf.key, cachedPs2);
+                BackgroundRunner.ResolvedDirect freshPicked = BackgroundRunner.resolvePrefetchCandidate(
+                        c, new Net(new Checks.Fake()), sp, autoRf, DownloadQueue.partialFile(c, autoRf.id), new AtomicBoolean());
+                t.ok(freshPicked != null && Ps2Chd.NAME.equals(freshPicked.sourceName),
+                        "runPrefetch upgrades a fresh unpinned Tier-2 entry to a cached Tier-0/1 mirror");
+
+                BackgroundRunner.putPrefetchedMirror(pinnedRf.key, cachedPs2);
+                Checks.Fake pinnedApi = new Checks.Fake(
+                        reply(200, "text/html", rfPage),
+                        reply(200, "text/html", rfVar),
+                        reply(200, "application/json", rfTkt),
+                        reply(200, "application/json", rfUrl));
+                BackgroundRunner.ResolvedDirect pinnedPicked = BackgroundRunner.resolvePrefetchCandidate(
+                        c, new Net(pinnedApi), sp, pinnedRf, DownloadQueue.partialFile(c, pinnedRf.id), new AtomicBoolean());
+                BackgroundRunner.ResolvedDirect pinnedUntouched = BackgroundRunner.takePrefetchedMirror(pinnedRf.key);
+                t.ok(pinnedPicked != null && "ROMSFUN".equals(pinnedPicked.sourceName)
+                                && pinnedUntouched != null && Ps2Chd.NAME.equals(pinnedUntouched.sourceName),
+                        "runPrefetch keeps a pinned Andere bestanden entry on its chosen source");
+            } finally {
+                DownloadQueue.deletePartialFile(c, autoRf.id);
+                DownloadQueue.deletePartialFile(c, pinnedRf.id);
+                BackgroundRunner.takePrefetchedMirror(autoRf.key);
+            }
+
+            // 7. resolveEntryDirectUrl honors pinned e.regio over global RegionPref + unified DownloadQueue romsource compat
+            sp.edit().clear().putInt("regionPref", RegionPref.USA).commit();
+            Catalog.Game hrEuGame = new HexRom.Offer("Super Mario 64 (Europe)", "N64", "super-mario-64", "", "Platform").game();
+            hrEuGame.region = "Europe";
+            hrEuGame.gekozen = true;
+            DownloadQueue.Entry hrUnified = DownloadQueue.Entry.fromGame(hrEuGame, hrEuGame.title, hrEuGame.system,
+                    hrEuGame.key(), DownloadMethod.AUTO, true, "");
+            DownloadQueue.Entry hrLegacy = order("m-hr-leg", hrEuGame.key(), "hexrom", "super-mario-64", "", "", "");
+            String hrDlHtml = "<a href=\"https://s2.hexrom.com/rom/n64/Super%20Mario%2064%20(USA).zip\">US</a>"
+                    + "<a href=\"https://s2.hexrom.com/rom/n64/Super%20Mario%2064%20(Europe).zip\">EU</a>";
+            BackgroundRunner.ResolvedDirect hrRes = BackgroundRunner.resolveEntryDirectUrl(
+                    new Net(new Checks.Fake(reply(200, "text/html", hrDlHtml))), sp, hrUnified, new AtomicBoolean(), null);
+            Catalog.Game hrRestored = hrUnified.toDisplayGame();
+            t.ok("romsource".equals(hrUnified.kind) && RomSources.HEXROM.equals(hrUnified.arg1)
+                            && hrUnified.sameSource(hrLegacy)
+                            && hrRestored.offer != null && hrRestored.hexrom != null
+                            && hrRes.url.contains("(Europe).zip"),
+                    "resolveEntryDirectUrl honors pinned e.regio=EUROPE over global USA pref and unifies romsource queue entries");
+
+            // 8. Mid-transfer expired signed URL (HTTP 403) with saved partial bytes refreshes link ONCE before failing over
+            sp.edit().clear().putBoolean("unzip", true).putBoolean("on." + BlueRoms.ID, false).commit();
+            DownloadQueue.Entry rfExpire = DownloadQueue.Entry.fromGame(rfGame, rfGame.title, rfGame.system,
+                    rfGame.key(), DownloadMethod.AUTO, true, "");
+            String rfUrlOld = "{\"success\":true,\"data\":{\"download_url\":\"https://sto.romsfast.com/PS2/gta-sa.zip?e=old\"}}";
+            String rfUrlFresh = "{\"success\":true,\"data\":{\"download_url\":\"https://sto.romsfast.com/PS2/gta-sa.zip?e=fresh\"}}";
+            try {
+                partial(c, rfExpire.id, 500, "ROMSFUN");
+                Checks.Fake expApi = new Checks.Fake(
+                        reply(200, "text/html", rfPage),
+                        reply(200, "text/html", rfVar),
+                        reply(200, "application/json", rfTkt),
+                        reply(200, "application/json", rfUrlOld),
+                        reply(403, "text/plain", "expired token"),
+                        reply(200, "text/html", rfPage),
+                        reply(200, "text/html", rfVar),
+                        reply(200, "application/json", rfTkt),
+                        reply(200, "application/json", rfUrlFresh),
+                        reply(503, "text/plain", "still busy"));
+                Exception expCaught = null;
+                try {
+                    BackgroundRunner.executeEntryWith(c, new Net(expApi), sp, null, unlinked, fakeTree,
+                            new BackgroundRunner.Active(rfExpire));
+                } catch (Exception ex) {
+                    expCaught = ex;
+                }
+                t.ok(expCaught instanceof Net.Problem && Net.message(expCaught).contains("503")
+                                && expApi.urls.stream().anyMatch(u -> u.contains("?e=old"))
+                                && expApi.urls.stream().anyMatch(u -> u.contains("?e=fresh")),
+                        "mid-transfer HTTP 403 with saved partial bytes refreshes signed URL once before failing over");
+            } finally {
+                DownloadQueue.deletePartialFile(c, rfExpire.id);
+            }
+        } finally {
+            sp.edit().clear().commit();
+            restore(deck, "downloadQueueV2", origQueue);
+        }
     }
 }

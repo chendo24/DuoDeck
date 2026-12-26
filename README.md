@@ -1,6 +1,6 @@
-# DuoShop 0.9.0.7 voor Android en de Retroid Pocket Duo
+# DuoShop 0.9.0.8 voor Android en de Retroid Pocket Duo
 
-[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v0.9.0.7/DuoShop.apk) · [Release en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.0.7) · [Duo Rij-weergave](screenshots/onder-rij.png) · [Duo spel boven](screenshots/duo-spel-boven.png) · [Duo Store Command Deck](screenshots/duo-spel-onder.png) · [Telefoon](screenshots/telefoon.png) · [Spelpagina telefoon](screenshots/telefoon-spel.png) · [Eén scherm](screenshots/enkel.png) · [OLED-donker](screenshots/enkel-donker.png) · [Duo donker](screenshots/duo-donker.png)
+[Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v0.9.0.8/DuoShop.apk) · [Release en SHA-256](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.0.8) · [Duo Rij-weergave](screenshots/onder-rij.png) · [Duo spel boven](screenshots/duo-spel-boven.png) · [Duo Store Command Deck](screenshots/duo-spel-onder.png) · [Telefoon](screenshots/telefoon.png) · [Spelpagina telefoon](screenshots/telefoon-spel.png) · [Eén scherm](screenshots/enkel.png) · [OLED-donker](screenshots/enkel-donker.png) · [Duo donker](screenshots/duo-donker.png)
 
 ![DuoShop op twee Android-schermen](screenshots/duo.png)
 
@@ -8,7 +8,20 @@
 
 <sub>De schermafbeeldingen hierboven zijn getekend door de app zelf in een testomgeving, niet gefotografeerd op een toestel.</sub>
 
-## Wat is er nieuw in 0.9.0.7?
+## Wat is er nieuw in 0.9.0.8?
+
+- **Eén helder 2-knops principe op het spelscherm (Duo, Eén scherm & Telefoon)**: **`Download`** start altijd met één klik automatisch via de beste en snelste bron; **`Andere bestanden`** laat alle bronnen, regio's en versies zien en start direct zodra je er één kiest (naast **Spelinfo**, **ROM-map & opties** en **Updates & DLC**).
+- **Alles rondom downloaden op één plek (`Instellingen › Downloads & bronnen`)**: de losse menu's *Downloadmethode* en *Bronnen* zijn samengevoegd tot één overzichtelijke lijst met **TorBox als reserve (Aan/Uit)**, **Alleen via Wi-Fi**, **Regio-voorkeur**, alle 7 ingebouwde bronnen en **`+ Bron toevoegen`**.
+- **Eigen bron toevoegen met één `https://`-link (`+ Bron toevoegen`)**: plak één link van een openbare HTTPS-ROM-mirror, Archive.org-collectie of JSON-catalogus (met 1-tik **Plakken** op telefoon/enkel scherm en controller-klembord op Duo). DuoShop herkent de indeling zelf, zet de bron direct in je winkel (met eigen badge en 1-tik aan/uit of verwijderen), en neemt eigen bronnen geheimvrij mee in **Back-up & herstel**.
+- **Opgeloste ROMSFUN → TorBox-fout**: directe ROM-links (zoals ROMSFUN of Internet Archive) worden nooit meer naar TorBox WebDL gestuurd; bij een mislukte directe download blijft de echte foutmelding zichtbaar, en TorBox wordt uitsluitend nog als reserve gebruikt via een BlueRoms-magnet.
+- **Toekomstbestendige motor & betrouwbaarheid**:
+  - **Modulaire `RomSources`- en `Addons.Provider`-architectuur**: badges, kleuren, snelheidslagen, host-allowlists, hoezen en Updates/DLC komen uit één centraal register.
+  - **Beleefder & sneller netwerk**: per-host cooldown bij HTTP `429 Retry-After` en Cloudflare `403`, gedeelde socket-annulering zonder extra threads, directe 4→1 stroom-terugval bij hostlimieten, automatische eenmalige ticket-verversing tijdens hervatten, en direct overschakelen bij TLS-/DNS-fouten.
+  - **Grote spellen & soepel bladeren**: veilige **ZIP64**-ondersteuning tot **8 GiB** en losse ROM's tot **16 GiB**, generieke vervolgpagina's op de plank ook zonder BlueRoms of met *Alleen directe downloads*, 3–5× meer ruimte in de lokale **WebP**-hoescache, LaunchBox-beveiliging tegen 12-uurs fout-caching, en herstel van vijf regressies uit `0.9.0.6`–`0.9.0.7` (`Voorraad`, `VoorraadBoek`, `Mappen`, `Motion`, `Library`).
+
+> **Direct bijwerken:** open **Instellingen › Updates › Controleren op updates** om direct naar `0.9.0.8` bij te werken met behoud van al je mappen, favorieten en TorBox-koppeling.
+
+## Wat was er nieuw in 0.9.0.7?
 
 - **Je Bibliotheek staat er meteen**: DuoShop onthoudt wat er in je ROM-mappen staat. Sluit je de app helemaal af en start je hem opnieuw, dan zie je je hele Bibliotheek direct. Daarna kijkt DuoShop op de achtergrond je mappen na en werkt de lijst bij als er iets veranderd is.
 - **Mappen lezen gaat sneller**: elke map wordt nog maar één keer gelezen, een paar tegelijk. In onze proef met bijna 1.700 spellen duurt dat ongeveer 2 in plaats van bijna 8 seconden. Dat merk je de eerste keer, na een download en als je zelf vernieuwt.
@@ -131,13 +144,13 @@ De hele app is opnieuw getekend als een schrift uit de DS-tijd, met alles van 0.
 
 ## Van spel naar ROM-map
 
-1. Installeer `dist/DuoShop.apk` (`versionCode 44`, dezelfde persoonlijke ondertekeningssleutel behoudt je mappen, koppelingen en favorieten).
-2. **BlueRoms**, **ROMSFUN**, **HexRom**, **ConsoleROMs**, **Retrostic**, **PS2 CHD** en **Internet Archive** staan direct klaar als ROM-bronnen; via **Instellingen › Bronnen** schakel je elke bron naar wens **Aan** of **Uit**, kies je je **Regio-voorkeur** en bepaal je of je bij het downloaden zelf een bron wilt kiezen.
-3. Kies je voorkeur onder **Instellingen › Downloadmethode** (standaard **Automatisch** — **Direct Turbo HTTPS** werkt meteen zonder account!, optioneel **Alleen via Wi-Fi**) of koppel optioneel **TorBox** in één scherm onder **Instellingen › TorBox**.
+1. Installeer `dist/DuoShop.apk` (`versionCode 45`, dezelfde persoonlijke ondertekeningssleutel behoudt je mappen, koppelingen en favorieten).
+2. **BlueRoms**, **ROMSFUN**, **HexRom**, **ConsoleROMs**, **Retrostic**, **PS2 CHD** en **Internet Archive** staan direct klaar als ROM-bronnen; via **Instellingen › Downloads & bronnen** schakel je elke bron naar wens **Aan** of **Uit**, voeg je met **`+ Bron toevoegen`** eigen HTTPS-bronnen toe, stel je **TorBox als reserve**, **Alleen via Wi-Fi** en **Regio-voorkeur** in.
+3. **Direct Turbo HTTPS** werkt meteen zonder account; koppel optioneel **TorBox** in één scherm onder **Instellingen › TorBox** als reserve voor zeldzame of grote spellen.
 4. Kies eenmalig je ROM-map. Is de map nog leeg, dan maakt DuoShop met één tik alle benodigde consolemappen automatisch aan en herkent direct welke ROM's je al hebt (beheer je spellen daarna in **Bibliotheek** met opslagoverzicht, multi-disc `.m3u` en veilig verwijderen).
-5. Blader met **`L1`/`R1`** (consoles), **`L2`/`R2`** (pagina's naast het raster), **`X`** (Zoeken met recente chips), **`L3`** (Filter & *Verras me!*), **`R3`** (snel naar onderste menubalk) of in **Raster** / oneindige **Rij**-weergave, open een spel en tik op **Download** (of zet meerdere spellen direct in de wachtrij — ook op de achtergrond, met pauzeren en hervatten!).
+5. Blader met **`L1`/`R1`** (consoles), **`L2`/`R2`** (pagina's naast het raster), **`X`** (Zoeken met recente chips), **`L3`** (Filter & *Verras me!*), **`R3`** (snel naar onderste menubalk) of in **Raster** / oneindige **Rij**-weergave, open een spel en tik op **Download** (of kies een specifieke bron/regio via **Andere bestanden**).
 
-**Downloadbeveiliging:** directe Turbo-downloads accepteren uitsluitend strikt toegestane HTTPS-443 hosts (`sto.romsfast.com`, `statics.romsfun.com`, `archive.org`, `*.archive.org`, `s*.hexrom.com`, `downloads.consoleroms.com`, `downloads.retrostic.com`, `download.ps2chd.com`) met SSRF/publieke-IP-controle. De optionele TorBox-route verstuurt je API-sleutel uitsluitend naar `api.torbox.app` / `webdav.torbox.app` en nooit naar CDN's of ROM-bronnen; wachtrij-, offline- en back-upbestanden bevatten nooit tokens, sleutels of map-URI's.
+**Downloadbeveiliging:** directe Turbo-downloads accepteren uitsluitend strikt toegestane HTTPS-443 hosts (ingebouwde bronnen én door jou toegevoegde eigen HTTPS-bronnen met pad-prefixbeveiliging en directe intrekking bij verwijderen) met SSRF/publieke-IP-controle. Directe ROM-links worden nooit naar TorBox WebDL gestuurd. De optionele TorBox-route verstuurt je API-sleutel uitsluitend naar `api.torbox.app` / `webdav.torbox.app` en nooit naar CDN's of ROM-bronnen; wachtrij-, offline- en back-upbestanden bevatten nooit tokens, sleutels of map-URI's.
 
 Voor overdracht vanaf Windows pak je `dist/DuoShop-Windows.zip` uit en start je **Naar-Retroid.cmd** (vereist Python 3). Beide apparaten op dezelfde vertrouwde wifi zetten: alleen de APK is maximaal tien minuten bereikbaar via een willekeurig lokaal HTTP-adres.
 
@@ -146,13 +159,13 @@ Voor overdracht vanaf Windows pak je `dist/DuoShop-Windows.zip` uit en start je 
 | Je wilt | Ga naar |
 | --- | --- |
 | Geïnstalleerde spellen bekijken, sorteren (`L3`), multi-disc `.m3u` maken of verwijderen | **Bibliotheek** op de onderste balk, of tik bij een spel op **Staat in Bibliotheek** (`L1`/`R1` per console, `L3` sorteert op console/grootte/A–Z/nieuwste) |
-| Favorieten & instellingen lokaal back-uppen of herstellen (zonder geheimen) | **Instellingen › Opslag en uitpakken › Back-up & herstel** |
+| Favorieten, eigen bronnen & instellingen lokaal back-uppen of herstellen (zonder geheimen) | **Instellingen › Opslag en uitpakken › Back-up & herstel** |
 | Vanuit een lange spellenlijst direct naar de onderste balk springen | Druk op **`R3`** (`[R3] Menu` / `[R3] Lijst`) |
 | Snel zoeken met de controller (incl. recente zoekchips) | Druk op **`X`** (Retro) / **`Y`** (Xbox) op Home of tik op **`[X] 🔍`** |
 | Sorteren, op regio of directe downloads filteren of een willekeurig spel kiezen | **Filter** rechtsboven (of druk op **`L3`**, inclusief **Verras me!**) |
 | Downloads pauzeren/hervatten, wachtrij prioriteren of voortgang volgen | **Downloads** op de onderste balk (of `Select`, of tik op de voortgangspil bovenin) |
-| Downloadmethode of **Alleen via Wi-Fi** instellen | **Instellingen › Downloadmethode** |
-| ROM-bronnen, **Regio-voorkeur** of bronkeuze instellen | **Instellingen › Bronnen** (*BlueRoms*, *ROMSFUN*, *HexRom*, *ConsoleROMs*, *Retrostic*, *PS2 CHD*, *Internet Archive*) |
+| **TorBox als reserve**, **Alleen via Wi-Fi**, **Regio-voorkeur**, bronnen of **`+ Bron toevoegen`** instellen | **Instellingen › Downloads & bronnen** (*BlueRoms*, *ROMSFUN*, *HexRom*, *ConsoleROMs*, *Retrostic*, *PS2 CHD*, *Internet Archive* + eigen HTTPS-bronnen) |
+| Andere bron, regio of versie voor één spel kiezen | Open een spel › **Andere bestanden** (start direct na keuze) |
 | Uitgebreide spelinfo & fotogalerij bekijken | Open een spel › **Spelinfo** (`L1`/`R1` wisselt foto's, **`X`** opent volledig scherm) |
 | Screenshots op volledig scherm bekijken | Druk op **`X`** (Retro) / **`Y`** (Xbox) of tik op een foto (veeg of gebruik `L1`/`R1`) |
 | Favoriet schakelen vanaf het spel-detailscherm of Home | Druk op **`Y`** (Retro) / **`X`** (Xbox) of tik op het hartje |

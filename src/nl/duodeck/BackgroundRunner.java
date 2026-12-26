@@ -29,7 +29,8 @@ final class BackgroundRunner {
     static final int DONE_BASE_ID = 66300;
 
     static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
-    static final ExecutorService MIRROR_POOL = newMirrorPool();
+    static final ExecutorService MIRROR_POOL = newMirrorPool(12, "DownloadMirror");
+    static final ExecutorService PREFETCH_MIRROR_POOL = newMirrorPool(4, "PrefetchMirror");
     static final ExecutorService PREFETCH_POOL = Executors.newSingleThreadExecutor();
     static final Handler MAIN = new Handler(Looper.getMainLooper());
 
@@ -102,9 +103,13 @@ final class BackgroundRunner {
     static volatile Prefetch activePrefetch;
     private static volatile Prefetch runningPrefetch;
 
-    private static ExecutorService newMirrorPool() {
+    private static ExecutorService newMirrorPool(int threads, String name) {
         ThreadPoolExecutor exec = new ThreadPoolExecutor(
-                12, 12, 30L, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
+                threads, threads, 30L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), r -> {
+                    Thread t = new Thread(r, name);
+                    t.setDaemon(true);
+                    return t;
+                });
         exec.allowCoreThreadTimeOut(true);
         return exec;
     }
@@ -660,8 +665,9 @@ final class BackgroundRunner {
             boolean deferForNet = false;
             DownloadQueue.Entry wifiDeferredEntry = null;
             try {
-                // Ensure platform definitions are loaded even when Android cold-starts in the background!
+                // Ensure platform definitions and saved custom user sources are loaded even on OS cold-start!
                 Systems.init(app);
+                UserSources.ensureLoaded(Transfer.prefs(app));
                 try {
                     if (overrideNet == null) {
                         cm = app.getSystemService(ConnectivityManager.class);
@@ -961,7 +967,8 @@ final class BackgroundRunner {
         if (next == null)
             return;
         String method = next.method == null || next.method.isEmpty() ? DownloadMethod.current(sp) : next.method;
-        if (next.isAddon() || DownloadMethod.TORBOX.equals(method) || "torbox_ref".equals(next.kind) || "indexer".equals(next.kind))
+        if (next.isAddon() || (!isDirectKindEntry(next) && DownloadMethod.TORBOX.equals(method))
+                || "torbox_ref".equals(next.kind) || "indexer".equals(next.kind))
             return;
         if ("direct".equals(next.kind) && !isDirectKindEntry(next))
             return;
@@ -1005,6 +1012,45 @@ final class BackgroundRunner {
         }
     }
 
+    static ResolvedDirect resolvePrefetchCandidate(Context app, Net net, SharedPreferences sp,
+            DownloadQueue.Entry target, File partFile, AtomicBoolean cancelFlag) throws Exception {
+        boolean direct = isDirectKindEntry(target);
+        String savedSource = DirectDownloader.savedSource(partFile);
+        boolean upgradeTier2 = shouldUpgradeTier2(target, savedSource);
+        // a prefetched mirror is kept per game, not per source: never for a source that was chosen itself
+        ResolvedDirect resolved = (direct && !upgradeTier2) ? null : takePrefetchedMirror(target.key);
+        if (resolved != null && upgradeTier2 && isTier2SourceName(resolved.sourceName))
+            resolved = null;
+        if (!savedSource.isEmpty() && !(direct && savedSource.equalsIgnoreCase(target.source))
+                && !fitsPartial(resolved, partFile, savedSource)) {
+            ResolvedDirect previous = previousMirror(app, net, sp, target, partFile, savedSource, cancelFlag);
+            if (previous != null)
+                resolved = previous;
+        }
+        if (resolved == null) {
+            if (direct && upgradeTier2) {
+                List<ResolvedDirect> fast = findDirectMirrors(app, net, sp, target.title, target.system,
+                        Uitgave.naam(target), target.regio, cancelFlag, "", "", TIER_FAST_ONLY, PREFETCH_MIRROR_POOL);
+                if (!fast.isEmpty())
+                    resolved = fast.get(0);
+            }
+            if (resolved == null) {
+                if (direct) {
+                    ResolvedDirect baseRes = resolveEntryDirectUrl(net, sp, target, cancelFlag, null);
+                    if (cancelFlag.get())
+                        return null;
+                    resolved = verifyDirectCandidate(app, net, baseRes.url, baseRes.fileName, baseRes.sourceName, cancelFlag);
+                } else {
+                    List<ResolvedDirect> mirrors = findDirectMirrors(app, net, sp, target.title, target.system,
+                            Uitgave.naam(target), target.regio, cancelFlag, "", "", TIER_ALL, PREFETCH_MIRROR_POOL);
+                    if (!mirrors.isEmpty())
+                        resolved = mirrors.get(0);
+                }
+            }
+        }
+        return resolved;
+    }
+
     private static void runPrefetch(Context app, Net net, SharedPreferences sp, Prefetch pf,
             DownloadQueue.Entry target) {
         boolean finishedClean = false;
@@ -1014,35 +1060,14 @@ final class BackgroundRunner {
         try {
             if (pf.cancelFlag.get() || (wifiOnlyEnabled(app) && !isWifiOrUnmetered(app)))
                 return;
-            boolean direct = isDirectKindEntry(target);
-            // a prefetched mirror is kept per game, not per source: never for a source that was chosen itself
-            ResolvedDirect resolved = direct ? null : takePrefetchedMirror(target.key);
             File partFile = DownloadQueue.partialFile(app, target.id);
-            String savedSource = DirectDownloader.savedSource(partFile);
-            if (!savedSource.isEmpty() && !(direct && savedSource.equalsIgnoreCase(target.source))
-                    && !fitsPartial(resolved, partFile, savedSource)) {
-                ResolvedDirect previous = previousMirror(app, net, sp, target, partFile, savedSource, pf.cancelFlag);
-                if (previous != null)
-                    resolved = previous;
-            }
-            if (resolved == null) {
-                if (direct) {
-                    ResolvedDirect baseRes = resolveEntryDirectUrl(net, sp, target, pf.cancelFlag, null);
-                    if (pf.cancelFlag.get())
-                        return;
-                    resolved = verifyDirectCandidate(net, baseRes.url, baseRes.fileName, baseRes.sourceName, pf.cancelFlag);
-                } else {
-                    List<ResolvedDirect> mirrors = findDirectMirrors(app, net, sp, target.title, target.system, Uitgave.naam(target), target.regio,
-                            pf.cancelFlag, "");
-                    if (!mirrors.isEmpty())
-                        resolved = mirrors.get(0);
-                }
-            }
+            ResolvedDirect resolved = resolvePrefetchCandidate(app, net, sp, target, partFile, pf.cancelFlag);
             if (resolved == null || pf.cancelFlag.get())
                 return;
             DirectDownloader.Probe probe = resolved.probe;
             if (probe == null || !probe.rangeSupported || probe.totalBytes <= 0L
-                    || probe.totalBytes > Archives.TOTAL) {
+                    || probe.totalBytes > DirectDownloader.MAX_DIRECT_BYTES
+                    || oversized(resolved.fileName, probe.totalBytes)) {
                 putPrefetchedMirror(target.key, resolved);
                 return;
             }
@@ -1318,12 +1343,66 @@ final class BackgroundRunner {
         notifyUi();
     }
 
+    interface AccountAccess {
+        boolean has();
+        String key() throws Exception;
+    }
+
+    static boolean isTier2DirectEntry(DownloadQueue.Entry e) {
+        if (e == null || !"romsource".equals(e.kind))
+            return false;
+        if (RomSources.ROMSFUN.equals(e.arg1) || RomSources.IA.equals(e.arg1))
+            return true;
+        return UserSources.isUserType(e.arg1) && UserSources.speedTier(e.arg1) >= RomSources.TIER_SLOW;
+    }
+
+    private static boolean isTier2SourceName(String sourceName) {
+        if (sourceName == null || sourceName.isEmpty())
+            return false;
+        if (RomSources.name(RomSources.ROMSFUN).equalsIgnoreCase(sourceName)
+                || RomSources.name(RomSources.IA).equalsIgnoreCase(sourceName))
+            return true;
+        for (UserSources.UserSource us : UserSources.all())
+            if (us.name.equalsIgnoreCase(sourceName) && us.speedTier() >= RomSources.TIER_SLOW)
+                return true;
+        return false;
+    }
+
+    static boolean shouldUpgradeTier2(DownloadQueue.Entry e, String savedSource) {
+        return e != null && !e.pinned && !e.isAddon() && isTier2DirectEntry(e)
+                && (savedSource == null || savedSource.isEmpty());
+    }
+
+    private static String findBlueRomsMagnet(Net net, SharedPreferences sp, DownloadQueue.Entry e,
+            AtomicBoolean cancelFlag) throws Exception {
+        if (e == null || e.isAddon() || !sp.getBoolean("on." + BlueRoms.ID, true)
+                || !BlueRoms.playable(e.system))
+            return null;
+        if (cancelFlag != null && cancelFlag.get())
+            throw new InterruptedIOException();
+        String q = Store.searchQuery(e.title);
+        if (q.isEmpty())
+            return null;
+        List<Catalog.Game> hits = new ArrayList<>();
+        Catalog.Game base = new Catalog.Game(e.title, e.system, "");
+        for (Catalog.Game g : BlueRoms.fetch(net, q, e.system))
+            if (g.blue != null && g.blue.canRequest() && Store.sameTitleMatch(base, g))
+                hits.add(g);
+        if (hits.isEmpty())
+            return null;
+        int regionPref = e.regio == RegionPref.AUTO ? RegionPref.current(sp) : e.regio;
+        Catalog.Game best = Uitgave.beste(hits, Uitgave.naam(e), regionPref);
+        if (best == null)
+            return null;
+        if (cancelFlag != null && cancelFlag.get())
+            throw new InterruptedIOException();
+        return BlueRoms.selected(net, best);
+    }
+
     private static Archives.Saved executeEntry(Context app, Net net, Active cur) throws Exception {
         DownloadQueue.Entry e = cur.entry;
-        PrefetchHandoff handoff = finishPrefetchFor(e.id);
-        Prefetch handedOff = handoff.pf;
-        boolean allowResumeFile = !handoff.partialBusy;
         SharedPreferences sp = Transfer.prefs(app);
+        UserSources.ensureLoaded(sp);
         Vault vault = new Vault(app);
         checkCancel(cur);
         require(Systems.hasFolder(e.system), "Geen bekende systeemmap voor dit platform.");
@@ -1331,6 +1410,20 @@ final class BackgroundRunner {
         Uri tree = e.isAddon()
                 ? Addons.destination(app, sp, e.system, e.addonKind)
                 : Systems.destination(app, sp, e.system);
+        AccountAccess account = new AccountAccess() {
+            @Override public boolean has() { return vault.has(Vault.ACCOUNT); }
+            @Override public String key() throws Exception { return vault.get(Vault.ACCOUNT); }
+        };
+        return executeEntryWith(app, net, sp, vault, account, tree, cur);
+    }
+
+    static Archives.Saved executeEntryWith(Context app, Net net, SharedPreferences sp, Vault vault,
+            AccountAccess account, Uri tree, Active cur) throws Exception {
+        DownloadQueue.Entry e = cur.entry;
+        PrefetchHandoff handoff = finishPrefetchFor(e.id);
+        Prefetch handedOff = handoff.pf;
+        boolean allowResumeFile = !handoff.partialBusy;
+        checkCancel(cur);
         cur.destTree = tree;
 
         Files.Progress prog = makeProgress(app, net, cur);
@@ -1343,8 +1436,10 @@ final class BackgroundRunner {
         Exception broken = null;
         String brokenSource = "", brokenUrl = "";
 
+        boolean isDirectKind = isDirectKindEntry(e);
+
         // 0. Instant zero-waste handoff from pipelined background pre-download! (base games only)
-        if (!e.isAddon() && handedOff != null && !DownloadMethod.TORBOX.equals(method)
+        if (!e.isAddon() && handedOff != null && (isDirectKind || !DownloadMethod.TORBOX.equals(method))
                 && !"torbox_ref".equals(e.kind) && !"indexer".equals(e.kind)) {
             try {
                 cur.methodBadge = "Direct Turbo";
@@ -1366,41 +1461,35 @@ final class BackgroundRunner {
         // 1. Personal TorBox library reference -> always TorBox
         if ("torbox_ref".equals(e.kind) && e.refId > 0) {
             cur.methodBadge = "TorBox";
-            return runViaTorBoxRef(app, net, vault, sp, tree, cur,
+            return runViaTorBoxRef(app, net, account, sp, tree, cur,
                     new Box.Ref(e.refWeb, e.refNews, e.refId), prog);
         }
 
         // 1b. Torznab/Newznab Indexer entries -> fetch descriptor & submit to TorBox
         if ("indexer".equals(e.kind)) {
             cur.methodBadge = "TorBox";
-            return runViaIndexer(app, net, vault, sp, tree, cur, prog);
+            return runViaIndexer(app, net, vault, account, sp, tree, cur, prog);
         }
 
-        // 2. Direct ROM site entries (HexRom, ConsoleROMs, Retrostic, PS2 CHD, allowlisted direct HTTPS URL)
-        boolean isDirectKind = isDirectKindEntry(e);
-
+        // 2. Direct ROM site entries (HexRom, ConsoleROMs, Retrostic, PS2 CHD, ROMSFUN, IA, allowlisted HTTPS)
         if (isDirectKind) {
-            if (DownloadMethod.TORBOX.equals(method)) {
-                updatePhase(app, cur, "Downloadlink ophalen…");
-                ResolvedDirect resolved = resolveEntryDirectUrl(net, sp, e, cur.cancelFlag, prog);
-                checkCancel(cur);
-                cur.fileName = resolved.fileName;
-                cur.methodBadge = "TorBox";
-                return runViaTorBoxSubmit(app, net, vault, sp, tree, cur, resolved.url, prog);
-            }
-            // AUTO & DIRECT: ALWAYS try Direct Turbo HTTPS first; on remote mirror error or slow crawl, failover to fastest backup mirror before TorBox!
+            // NEVER submit direct ROM-site CDN URLs to TorBox webdl/createwebdownload!
+            // Always download via Direct Turbo HTTPS; on unpinned Tier-2 (ROMSFUN/IA), race faster Tier-0/1 mirrors first.
             ResolvedDirect primaryResolved = null;
             ResolvedDirect slowFallback = null;
             Exception primaryErr = null;
+            Set<String> triedSources = new HashSet<>();
+            String savedSource = "";
             // The saved bytes came from a backup: carry on there, the chosen source would start the file anew
             if (net.transport == Net.HTTPS && !e.isAddon() && allowResumeFile) {
                 File part = DownloadQueue.partialFile(app, e.id);
-                String savedSource = DirectDownloader.savedSource(part);
+                savedSource = DirectDownloader.savedSource(part);
                 if (!savedSource.isEmpty() && !savedSource.equalsIgnoreCase(e.source)) {
                     updatePhase(app, cur, "Downloadlink ophalen…");
                     ResolvedDirect previous = previousMirror(app, net, sp, e, part, savedSource, cur.cancelFlag);
                     checkCancel(cur);
                     if (previous != null) {
+                        triedSources.add(previous.sourceName.toLowerCase(Locale.ROOT));
                         try {
                             cur.methodBadge = "Direct Turbo";
                             cur.sourceUsed = previous.sourceName;
@@ -1414,33 +1503,103 @@ final class BackgroundRunner {
                     }
                 }
             }
-            try {
-                cur.sourceUsed = e.source;
-                updatePhase(app, cur, "Downloadlink ophalen…");
-                primaryResolved = resolveEntryDirectUrl(net, sp, e, cur.cancelFlag, prog);
+            // Unpinned auto "Download" on slower Tier-2 (ROMSFUN/IA): race faster Tier-0/1 mirrors first!
+            boolean tier1Tried = false;
+            if (net.transport == Net.HTTPS && shouldUpgradeTier2(e, savedSource)) {
+                tier1Tried = true;
+                ResolvedDirect prefetched = takePrefetchedMirror(e.key);
+                if (prefetched != null && (prefetched.sourceName.equalsIgnoreCase(brokenSource)
+                        || prefetched.sourceName.equalsIgnoreCase(e.source)
+                        || isTier2SourceName(prefetched.sourceName)))
+                    prefetched = null;
+                String skipFast = brokenSource;
+                if (prefetched != null) {
+                    try {
+                        cur.methodBadge = "Direct Turbo";
+                        cur.sourceUsed = prefetched.sourceName;
+                        cur.fileName = prefetched.fileName;
+                        cur.oldLink = true;
+                        return transferDirectUrl(app, net, sp, tree, cur, prefetched.url, prefetched.fileName,
+                                false, prog, prefetched.probe, true, allowResumeFile);
+                    } catch (Exception px) {
+                        if (!shouldFailoverDirect(cur, px))
+                            throw px;
+                        if (px instanceof DirectDownloader.SlowMirrorException)
+                            slowFallback = prefetched;
+                        if (!isExpiredLink(px)) {
+                            skipFast = prefetched.sourceName;
+                            triedSources.add(prefetched.sourceName.toLowerCase(Locale.ROOT));
+                        }
+                    } finally {
+                        cur.oldLink = false;
+                    }
+                }
+                updatePhase(app, cur, "Snelste directe download zoeken…");
+                List<ResolvedDirect> fastMirrors = findDirectMirrors(app, net, sp, e.title, e.system,
+                        Uitgave.naam(e), e.regio, cur.cancelFlag, skipFast, "", TIER_FAST_ONLY, MIRROR_POOL);
                 checkCancel(cur);
-                cur.fileName = primaryResolved.fileName;
-                cur.methodBadge = "Direct Turbo";
-                if (broken != null && brokenUrl.equals(primaryResolved.url))
-                    throw broken;
-                return transferDirectUrl(app, net, sp, tree, cur, primaryResolved.url, primaryResolved.fileName,
-                        false, prog, primaryResolved.probe, net.transport == Net.HTTPS && !e.isAddon(), allowResumeFile);
-            } catch (Exception ex) {
-                if (!shouldFailoverDirect(cur, ex))
-                    throw ex;
-                primaryErr = ex;
-                if (ex instanceof DirectDownloader.SlowMirrorException && primaryResolved != null)
-                    slowFallback = primaryResolved;
+                for (int fi = 0; fi < fastMirrors.size(); fi++) {
+                    ResolvedDirect fast = fastMirrors.get(fi);
+                    if (!triedSources.add(fast.sourceName.toLowerCase(Locale.ROOT)))
+                        continue;
+                    try {
+                        cur.methodBadge = "Direct Turbo";
+                        cur.sourceUsed = fast.sourceName;
+                        cur.fileName = fast.fileName;
+                        return transferDirectUrl(app, net, sp, tree, cur, fast.url, fast.fileName,
+                                false, prog, fast.probe, true, allowResumeFile);
+                    } catch (Exception fx) {
+                        if (!shouldFailoverDirect(cur, fx))
+                            throw fx;
+                        if (fx instanceof DirectDownloader.SlowMirrorException && slowFallback == null)
+                            slowFallback = fast;
+                    }
+                }
+            }
+            triedSources.add(e.source.toLowerCase(Locale.ROOT));
+            for (int linkTry = 0; linkTry < 2; linkTry++) {
+                try {
+                    cur.sourceUsed = e.source;
+                    updatePhase(app, cur, linkTry == 0 ? "Downloadlink ophalen…" : "Downloadlink vernieuwen…");
+                    primaryResolved = resolveEntryDirectUrl(net, sp, e, cur.cancelFlag, prog);
+                    checkCancel(cur);
+                    cur.fileName = primaryResolved.fileName;
+                    cur.methodBadge = "Direct Turbo";
+                    if (linkTry == 0 && broken != null && brokenUrl.equals(primaryResolved.url))
+                        throw broken;
+                    return transferDirectUrl(app, net, sp, tree, cur, primaryResolved.url, primaryResolved.fileName,
+                            false, prog, primaryResolved.probe, net.transport == Net.HTTPS && !e.isAddon(), allowResumeFile);
+                } catch (Exception ex) {
+                    if (!shouldFailoverDirect(cur, ex))
+                        throw ex;
+                    boolean canRefreshExpired = linkTry == 0 && allowResumeFile
+                            && isExpiredLink(ex) && !isNotFound404(ex)
+                            && DirectDownloader.savedPartialBytes(DownloadQueue.partialFile(app, e.id)) > 0L;
+                    if (canRefreshExpired)
+                        continue;
+                    primaryErr = ex;
+                    if (ex instanceof DirectDownloader.SlowMirrorException && primaryResolved != null)
+                        slowFallback = primaryResolved;
+                    break;
+                }
+            }
+            if (e.isAddon() && !isTooLarge(primaryErr)) {
+                Archives.Saved addonBackup = tryAddonFailover(app, net, sp, account, tree, cur, method, prog,
+                        allowResumeFile);
+                if (addonBackup != null)
+                    return addonBackup;
             }
             if (net.transport == Net.HTTPS && !e.isAddon()) {
                 updatePhase(app, cur, primaryErr instanceof DirectDownloader.SlowMirrorException
                         ? "Traag · snellere directe spiegel zoeken…"
                         : "Andere directe spiegel zoeken…");
                 List<ResolvedDirect> backups = findDirectMirrors(app, net, sp, e.title, e.system, Uitgave.naam(e), e.regio,
-                        cur.cancelFlag, e.source);
+                        cur.cancelFlag, e.source, "", tier1Tried ? TIER_SLOW_ONLY : TIER_ALL, MIRROR_POOL);
                 checkCancel(cur);
                 for (int bi = 0; bi < backups.size(); bi++) {
                     ResolvedDirect backup = backups.get(bi);
+                    if (!triedSources.add(backup.sourceName.toLowerCase(Locale.ROOT)))
+                        continue;
                     boolean hasAnother = bi + 1 < backups.size();
                     try {
                         cur.methodBadge = "Direct Turbo";
@@ -1470,14 +1629,28 @@ final class BackgroundRunner {
                     primaryErr = sx;
                 }
             }
-            // TorBox strictly as LAST resort (only in AUTO mode when all direct mirrors failed!)
-            // TorBox would fetch the same too large archive
-            if (DownloadMethod.AUTO.equals(method) && primaryResolved != null && vault.has(Vault.ACCOUNT)
-                    && !isTooLarge(primaryErr)) {
-                updatePhase(app, cur, "Direct mislukt · TorBox als laatste keuze…");
-                cur.methodBadge = "TorBox (reserve)";
+            // TorBox strictly as LAST resort (only when TorBox reserve is active & linked, via BlueRoms magnet —
+            // NEVER submit direct ROM-site URLs to TorBox webdl/createwebdownload! Always preserve primaryErr on fallback failure.)
+            boolean allowTorBoxReserve = !DownloadMethod.DIRECT.equals(method);
+            if (allowTorBoxReserve && !e.isAddon() && account.has() && !isTooLarge(primaryErr)) {
+                try {
+                    checkCancel(cur);
+                    updatePhase(app, cur, "Direct mislukt · TorBox als laatste keuze…");
+                    String magnet = findBlueRomsMagnet(net, sp, e, cur.cancelFlag);
+                    if (magnet != null && !magnet.isEmpty()) {
+                        checkCancel(cur);
+                        cur.methodBadge = "TorBox (reserve)";
+                        cur.sourceUsed = BlueRoms.NAME;
+                        return runViaTorBoxSubmit(app, net, account, sp, tree, cur, magnet, prog);
+                    }
+                } catch (Exception tbErr) {
+                    if (cur.stoppedByUser.get() || cur.pausedByUser.get() || cur.pausedByWifi.get()
+                            || cur.pausedBySystem || cur.cancelFlag.get() || Thread.currentThread().isInterrupted())
+                        throw tbErr;
+                    cur.taakOnbruikbaar = true;
+                }
+                cur.methodBadge = "Direct Turbo";
                 cur.sourceUsed = e.source;
-                return runViaTorBoxSubmit(app, net, vault, sp, tree, cur, primaryResolved.url, prog);
             }
             throw primaryErr;
         }
@@ -1485,7 +1658,7 @@ final class BackgroundRunner {
         // 2b. Non-allowlisted HTTPS / GitHub Release / WebDL catalog links -> submit via TorBox WebDL
         if ("direct".equals(e.kind) && e.link.startsWith("https://")) {
             cur.methodBadge = "TorBox";
-            return runViaTorBoxSubmit(app, net, vault, sp, tree, cur, e.link, prog);
+            return runViaTorBoxSubmit(app, net, account, sp, tree, cur, e.link, prog);
         }
 
         // 3. Magnet / BlueRoms entries -> Addon entries go straight to their exact torrent file via TorBox;
@@ -1495,10 +1668,11 @@ final class BackgroundRunner {
             String magnet = resolveEntryMagnet(net, e);
             checkCancel(cur);
             cur.methodBadge = "TorBox";
-            return runViaTorBoxSubmit(app, net, vault, sp, tree, cur, magnet, prog);
+            return runViaTorBoxSubmit(app, net, account, sp, tree, cur, magnet, prog);
         }
 
         // Step 1 (AUTO & DIRECT): Check instant Store-prefetched mirror first (0 ms!), then race ALL direct HTTPS mirrors!
+        Exception lastDirectErr = null;
         if (DownloadMethod.DIRECT.equals(method) || net.transport == Net.HTTPS) {
             cur.methodBadge = "Direct Turbo";
             ResolvedDirect prefetched = takePrefetchedMirror(e.key);
@@ -1528,6 +1702,7 @@ final class BackgroundRunner {
                 } catch (Exception px) {
                     if (!shouldFailoverDirect(cur, px))
                         throw px;
+                    lastDirectErr = px;
                     if (px instanceof DirectDownloader.SlowMirrorException)
                         slowFallback = prefetched;
                     // an expired link says nothing about the source: it may hand out a fresh one
@@ -1541,7 +1716,7 @@ final class BackgroundRunner {
                     ? "Traag · snellere directe spiegel zoeken…"
                     : "Snelste directe download zoeken…");
             List<ResolvedDirect> mirrors = findDirectMirrors(app, net, sp, e.title, e.system, Uitgave.naam(e), e.regio,
-                    cur.cancelFlag, skipSource);
+                    cur.cancelFlag, skipSource, "", TIER_ALL, MIRROR_POOL);
             checkCancel(cur);
             for (int mi = 0; mi < mirrors.size(); mi++) {
                 ResolvedDirect mirror = mirrors.get(mi);
@@ -1555,6 +1730,7 @@ final class BackgroundRunner {
                 } catch (Exception mx) {
                     if (!shouldFailoverDirect(cur, mx))
                         throw mx;
+                    lastDirectErr = mx;
                     if (mx instanceof DirectDownloader.SlowMirrorException && slowFallback == null)
                         slowFallback = mirror;
                 }
@@ -1570,25 +1746,30 @@ final class BackgroundRunner {
                 } catch (Exception sx) {
                     if (!shouldFailoverDirect(cur, sx))
                         throw sx;
+                    lastDirectErr = sx;
                 }
             }
             if (DownloadMethod.DIRECT.equals(method)) {
+                if (lastDirectErr != null)
+                    throw lastDirectErr;
                 throw new Problem("Geen directe spiegel gevonden voor " + e.title
-                        + ". Schakel naar Automatisch of koppel TorBox als laatste keuze.");
+                        + ". Zet TorBox als reserve aan bij Instellingen › Downloads & bronnen.");
             }
         }
 
         // Step 2 (AUTO LAST RESORT): Only when ZERO direct mirrors worked, fall back to TorBox if linked!
-        boolean hasTb = vault.has(Vault.ACCOUNT);
+        boolean hasTb = account.has();
         if (!hasTb) {
-            throw new Problem("Geen directe spiegel gevonden. Koppel optioneel TorBox bij Instellingen › TorBox als laatste keuze.");
+            if (lastDirectErr != null)
+                throw lastDirectErr;
+            throw new Problem("Geen directe spiegel gevonden. Koppel optioneel TorBox bij Instellingen › TorBox als reserve.");
         }
         updatePhase(app, cur, "Geen directe spiegel · TorBox starten…");
         String magnet = resolveEntryMagnet(net, e);
         checkCancel(cur);
         cur.methodBadge = "TorBox (reserve)";
         cur.sourceUsed = e.source;
-        return runViaTorBoxSubmit(app, net, vault, sp, tree, cur, magnet, prog);
+        return runViaTorBoxSubmit(app, net, account, sp, tree, cur, magnet, prog);
     }
 
     private static boolean isRemotePayloadProblem(Exception ex) {
@@ -1606,12 +1787,113 @@ final class BackgroundRunner {
     /** An archive above what can be unpacked: another mirror may offer a smaller form. */
     private static boolean isTooLarge(Exception ex) {
         String msg = ex instanceof Problem && ex.getMessage() != null ? ex.getMessage() : "";
-        return msg.contains("groter dan 4 GiB") || msg.contains("groter dan 8 GiB");
+        return msg.contains("groter dan 4 GiB") || msg.contains("groter dan 8 GiB")
+                || msg.contains("groter dan 16 GiB");
+    }
+
+    static boolean isNotFound404(Throwable ex) {
+        String msg = ex instanceof Problem && ex.getMessage() != null ? ex.getMessage() : "";
+        return msg.contains("HTTP 404");
+    }
+
+    static boolean isProbeHostFault(Throwable ex) {
+        if (ex == null || isNotFound404(ex))
+            return false;
+        if (Net.isCertError(ex) || ex instanceof java.net.SocketTimeoutException)
+            return true;
+        if (ex instanceof Problem) {
+            String msg = ex.getMessage() == null ? "" : ex.getMessage();
+            return msg.matches("(?s).*HTTP (?:429|5[0-9]{2}).*") || msg.contains("ongeldig bestandstype");
+        }
+        return false;
     }
 
     private static boolean isExpiredLink(Exception ex) {
         String msg = ex instanceof Problem && ex.getMessage() != null ? ex.getMessage() : "";
         return msg.contains("niet meer beschikbaar") || msg.matches("(?s).*HTTP (403|404|410).*");
+    }
+
+    /** Attempts failover to another registered Addons.Provider when a direct Update/DLC download fails. */
+    private static Archives.Saved tryAddonFailover(Context app, Net net, SharedPreferences sp,
+            AccountAccess account, Uri tree, Active cur, String method, Files.Progress prog,
+            boolean allowResumeFile) throws Exception {
+        DownloadQueue.Entry e = cur.entry;
+        Addons.Offer wanted = Addons.Offer.fromQueueEntry(e);
+        if (wanted == null)
+            return null;
+        String failedType = "romsource".equals(e.kind) ? e.arg1 : e.kind;
+        int sep = e.title.lastIndexOf(" · ");
+        String baseTitle = sep > 0 ? e.title.substring(0, sep) : e.title;
+        String q = Store.searchQuery(baseTitle);
+        if (q.isEmpty())
+            return null;
+        Catalog.Game base = new Catalog.Game(baseTitle, e.system, "");
+        boolean allowTorBoxReserve = !DownloadMethod.DIRECT.equals(method) && account != null && account.has();
+        for (Addons.Provider p : Addons.providers()) {
+            String pType = p.sourceType();
+            if (pType == null || pType.isEmpty() || pType.equalsIgnoreCase(failedType))
+                continue;
+            if (!sp.getBoolean("on." + RomSources.id(pType), true))
+                continue;
+            boolean isBlue = BlueRoms.TYPE.equals(pType);
+            if (isBlue && !allowTorBoxReserve)
+                continue;
+            if (!RomSources.supported(pType, e.system))
+                continue;
+            try {
+                checkCancel(cur);
+                List<Catalog.Game> hits = RomSources.fetch(net, pType, q, e.system, 1);
+                for (Catalog.Game cand : hits) {
+                    if (!Store.sameTitleMatch(base, cand))
+                        continue;
+                    if (isBlue && cand.blue != null && cand.blue.details == null) {
+                        try {
+                            BlueRoms.details(net, cand.blue);
+                        } catch (Exception ignored) {
+                            continue;
+                        }
+                    }
+                    if (!p.supports(cand))
+                        continue;
+                    List<Addons.Offer> alts = p.list(net, cand);
+                    for (Addons.Offer alt : alts) {
+                        if (!Addons.matchesOffer(wanted, alt))
+                            continue;
+                        checkCancel(cur);
+                        if (isBlue) {
+                            DownloadQueue.Entry prevEntry = cur.entry;
+                            try {
+                                String magnet = BlueRoms.selected(net, cand);
+                                cur.entry = prevEntry.withAddonFile(alt.fileName);
+                                cur.methodBadge = "TorBox (reserve)";
+                                cur.sourceUsed = BlueRoms.NAME;
+                                return runViaTorBoxSubmit(app, net, account, sp, tree, cur, magnet, prog);
+                            } catch (Exception bx) {
+                                cur.entry = prevEntry;
+                                throw bx;
+                            }
+                        }
+                        Catalog.Game dlGame = new Catalog.Game(e.title, e.system, alt.sourceName);
+                        dlGame.file = "";
+                        String u = Addons.resolveOffer(net, alt, dlGame, cur.cancelFlag, prog);
+                        String fn = dlGame.file.isEmpty() ? RomText.safeFileFromUrl(u) : dlGame.file;
+                        cur.methodBadge = "Direct Turbo";
+                        cur.sourceUsed = alt.sourceName;
+                        cur.fileName = fn;
+                        return transferDirectUrl(app, net, sp, tree, cur, u, fn, false, prog, null, false, allowResumeFile);
+                    }
+                }
+            } catch (Exception fx) {
+                if (cur.stoppedByUser.get() || cur.pausedByUser.get() || cur.pausedByWifi.get()
+                        || cur.pausedBySystem || cur.cancelFlag.get() || Thread.currentThread().isInterrupted())
+                    throw fx;
+                if (isBlue)
+                    cur.taakOnbruikbaar = true;
+            }
+        }
+        cur.methodBadge = "Direct Turbo";
+        cur.sourceUsed = e.source;
+        return null;
     }
 
     /** False when the failure is our own connection rather than the server. */
@@ -1666,10 +1948,10 @@ final class BackgroundRunner {
         return true;
     }
 
-    private static Archives.Saved runViaIndexer(Context app, Net net, Vault vault,
+    private static Archives.Saved runViaIndexer(Context app, Net net, Vault vault, AccountAccess account,
             SharedPreferences sp, Uri tree, Active cur, Files.Progress prog) throws Exception {
         DownloadQueue.Entry e = cur.entry;
-        String tbKey = vault.get(Vault.ACCOUNT);
+        String tbKey = account.key();
         require(tbKey != null, "Koppel eerst je TorBox-account bij Instellingen.");
         Catalog.Source src = null;
         try {
@@ -1699,7 +1981,7 @@ final class BackgroundRunner {
         Box.Ref ref = news ? box.news(desc, Systems.keep(sp, e.system)) : box.submit(null, desc);
         cur.entry = cur.entry.withTorBoxRef(ref);
         DownloadQueue.updateEntry(app, cur.entry);
-        return runViaTorBoxRef(app, net, vault, sp, tree, cur, ref, prog);
+        return runViaTorBoxRef(app, net, account, sp, tree, cur, ref, prog);
     }
 
     static final class ResolvedDirect {
@@ -1735,54 +2017,56 @@ final class BackgroundRunner {
         }
     }
 
-    private static ResolvedDirect resolveEntryDirectUrl(Net net, SharedPreferences sp, DownloadQueue.Entry e,
+    static ResolvedDirect resolveEntryDirectUrl(Net net, SharedPreferences sp, DownloadQueue.Entry e,
             AtomicBoolean cancelFlag, Files.Progress prog)
             throws Exception {
         String url = e.link;
         String file = e.expectedFile;
-        int regionPref = RegionPref.current(sp);
-        if ("hexrom".equals(e.kind) && !e.arg1.isEmpty()) {
-            Catalog.Game g = new Catalog.Game(e.title, e.system, HexRom.NAME);
-            g.hexrom = new HexRom.Offer(e.title, e.system, e.arg1, e.picture, e.genre);
-            url = HexRom.resolveDownload(net, g, regionPref);
-            if (!g.file.isEmpty()) file = g.file;
-        } else if ("consoleroms".equals(e.kind) && !e.arg1.isEmpty() && !e.arg2.isEmpty()) {
-            Catalog.Game g = new Catalog.Game(e.title, e.system, ConsoleRoms.NAME);
-            g.consoleroms = new ConsoleRoms.Offer(e.title, e.system, e.arg1, e.arg2, e.picture);
-            url = ConsoleRoms.resolveDownload(net, g);
-            if (!g.file.isEmpty()) file = g.file;
-        } else if ("retrostic".equals(e.kind) && !e.arg1.isEmpty() && !e.arg2.isEmpty()) {
-            Catalog.Game g = new Catalog.Game(e.title, e.system, Retrostic.NAME);
-            g.retrostic = new Retrostic.Offer(e.title, e.system, e.arg1, e.arg2, e.picture, "");
-            url = Retrostic.resolveDownload(net, g);
-            if (!g.file.isEmpty()) file = g.file;
-        } else if ("ps2chd".equals(e.kind) && !e.arg1.isEmpty() && !e.arg2.isEmpty()) {
-            Catalog.Game g = new Catalog.Game(e.title, e.system, Ps2Chd.NAME);
-            g.ps2chd = new Ps2Chd.Offer(e.title, e.arg1, e.arg2, e.picture, e.expectedBytes);
-            url = Ps2Chd.resolveDownload(net, g);
-            if (!g.file.isEmpty()) file = g.file;
-        } else if ("romsource".equals(e.kind) && !e.arg1.isEmpty() && !e.arg2.isEmpty()) {
-            Catalog.Game g = new Catalog.Game(e.title, e.system, RomSources.name(e.arg1));
-            g.file = e.expectedFile;
-            g.region = e.region;
-            g.crc32 = e.crc32;
-            g.md5 = e.md5;
-            g.sha1 = e.expectedSha1;
-            g.offer = new RomSources.Offer(e.arg1, e.title, e.system, e.arg2, e.link, e.expectedBytes,
-                    e.expectedFile, e.picture, e.region, e.genre, e.description, e.crc32, e.md5, e.expectedSha1);
-            if (e.isAddon() && RomSources.ROMSFUN.equals(e.arg1) && e.link.startsWith("https://romsfun.com/download/")) {
-                // Clear label-derived expectedFile so resolveVariantUrl sets the true CDN filename (.zip/.7z/.nsp)
+        int regionPref = e.regio == RegionPref.AUTO ? RegionPref.current(sp) : e.regio;
+        if (e.isAddon()) {
+            Addons.Offer addonOffer = Addons.Offer.fromQueueEntry(e);
+            if (addonOffer != null && Addons.providerForOffer(addonOffer) != null) {
+                Catalog.Game g = new Catalog.Game(e.title, e.system, e.source);
+                // Clear label-derived expectedFile so the provider sets the true CDN filename (.zip/.7z/.nsp)
                 g.file = "";
-                url = RomsFun.resolveVariantUrl(net, e.link, g, cancelFlag, prog);
-                file = g.file.isEmpty() ? HexRom.safeFileFromUrl(url) : g.file;
-            } else {
+                url = Addons.resolveOffer(net, addonOffer, g, cancelFlag, prog);
+                file = g.file.isEmpty() ? RomText.safeFileFromUrl(url) : g.file;
+            }
+        } else {
+            String srcType = null, srcKey = null;
+            if ("romsource".equals(e.kind) && !e.arg1.isEmpty() && !e.arg2.isEmpty()) {
+                srcType = e.arg1;
+                srcKey = e.arg2;
+            } else if ("hexrom".equals(e.kind) && !e.arg1.isEmpty()) {
+                srcType = RomSources.HEXROM;
+                srcKey = e.arg1;
+            } else if ("consoleroms".equals(e.kind) && !e.arg1.isEmpty() && !e.arg2.isEmpty()) {
+                srcType = RomSources.CONSOLEROMS;
+                srcKey = e.arg1 + "/" + e.arg2;
+            } else if ("retrostic".equals(e.kind) && !e.arg1.isEmpty() && !e.arg2.isEmpty()) {
+                srcType = RomSources.RETROSTIC;
+                srcKey = e.arg1 + "/" + e.arg2;
+            } else if ("ps2chd".equals(e.kind) && !e.arg1.isEmpty() && !e.arg2.isEmpty()) {
+                srcType = RomSources.PS2CHD;
+                srcKey = e.arg1 + "/" + e.arg2;
+            }
+            if (srcType != null) {
+                Catalog.Game g = new Catalog.Game(e.title, e.system, RomSources.name(srcType));
+                g.file = e.expectedFile;
+                g.region = e.region;
+                g.crc32 = e.crc32;
+                g.md5 = e.md5;
+                g.sha1 = e.expectedSha1;
+                g.offer = new RomSources.Offer(srcType, e.title, e.system, srcKey, e.link, e.expectedBytes,
+                        e.expectedFile, e.picture, e.region, e.genre, e.description, e.crc32, e.md5, e.expectedSha1);
                 url = RomSources.resolveDownload(net, g, regionPref, cancelFlag, prog);
-                if (!g.file.isEmpty()) file = g.file;
+                if (!g.file.isEmpty())
+                    file = g.file;
             }
         }
         require(url != null && url.startsWith("https://"), "Geen directe downloadlink gevonden.");
         if (file == null || file.isEmpty()) {
-            file = HexRom.safeFileFromUrl(url);
+            file = RomText.safeFileFromUrl(url);
             if (file.isEmpty()) {
                 String cleanTitle = e.title.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}\\p{Cf}]+", " ")
                         .replaceAll("\\s+", " ").trim();
@@ -1819,12 +2103,20 @@ final class BackgroundRunner {
         return ranked.isEmpty() ? null : ranked.get(0);
     }
 
-    private static ResolvedDirect verifyDirectCandidate(Net net, String url, String fileName,
+    private static ResolvedDirect verifyDirectCandidate(Context app, Net net, String url, String fileName,
             String sourceName, AtomicBoolean cancelFlag) throws Exception {
         if (net != null && net.transport != Net.HTTPS)
             return new ResolvedDirect(url, fileName, sourceName);
         long t0 = SystemClock.elapsedRealtime();
-        DirectDownloader.Probe probe = DirectDownloader.probe(url, false, cancelFlag);
+        DirectDownloader.Probe probe;
+        try {
+            probe = DirectDownloader.probe(url, false, cancelFlag);
+        } catch (Exception ex) {
+            if (app != null && (cancelFlag == null || !cancelFlag.get())
+                    && isProbeHostFault(ex) && isHostsFault(app, ex))
+                HostSpeed.recordFailure(app, url, false);
+            throw ex;
+        }
         long dt = Math.max(1L, SystemClock.elapsedRealtime() - t0);
         if (oversized(fileName, probe.totalBytes))
             return null;
@@ -1850,19 +2142,60 @@ final class BackgroundRunner {
         return findDirectMirrors(app, net, sp, title, system, title, RegionPref.AUTO, cancelFlag, excludeSource);
     }
 
+    private static final int TIER_ALL = 0, TIER_FAST_ONLY = 1, TIER_SLOW_ONLY = 2;
+
     /**
      * gevraagd = everything known about the release that was chosen (see Uitgave.naam): only the same disc and kind may
      * stand in for it. regio = the region of a release that was picked by hand; AUTO = follow the preference.
      */
     static List<ResolvedDirect> findDirectMirrors(Context app, Net net, SharedPreferences sp,
             String title, String system, String gevraagd, int regio, AtomicBoolean cancelFlag, String excludeSource) {
-        return findDirectMirrors(app, net, sp, title, system, gevraagd, regio, cancelFlag, excludeSource, "");
+        return findDirectMirrors(app, net, sp, title, system, gevraagd, regio, cancelFlag, excludeSource, "",
+                TIER_ALL, PREFETCH_MIRROR_POOL);
+    }
+
+    /** Races ONLY Tier-0/1 fast direct mirrors (PS2 CHD, ConsoleROMs, HexRom, Retrostic + fast UserSources). */
+    static List<ResolvedDirect> findFastDirectMirrors(Context app, Net net, SharedPreferences sp,
+            String title, String system, String gevraagd, int regio, AtomicBoolean cancelFlag, String excludeSource) {
+        return findDirectMirrors(app, net, sp, title, system, gevraagd, regio, cancelFlag, excludeSource, "",
+                TIER_FAST_ONLY, PREFETCH_MIRROR_POOL);
     }
 
     /** onlySource = ask just this one source; empty = all of them. */
     private static List<ResolvedDirect> findDirectMirrors(Context app, Net net, SharedPreferences sp,
             String title, String system, String gevraagd, int regio, AtomicBoolean cancelFlag, String excludeSource,
             String onlySource) {
+        return findDirectMirrors(app, net, sp, title, system, gevraagd, regio, cancelFlag, excludeSource, onlySource,
+                TIER_ALL, MIRROR_POOL);
+    }
+
+    private static Callable<ResolvedDirect> mirrorTask(Context app, Net net, Catalog.Game base,
+            String type, String srcName, String q, String system, String wens, int regionPref,
+            AtomicBoolean tierCancel) {
+        return () -> {
+            List<Catalog.Game> hits = new ArrayList<>();
+            for (Catalog.Game g : RomSources.fetch(net, type, q, system, 1))
+                if (Store.sameTitleMatch(base, g))
+                    hits.add(g);
+            if (hits.isEmpty())
+                return null;
+            Catalog.Game g = Uitgave.beste(hits, wens, regionPref);
+            if (g == null)
+                return null;
+            String u = RomSources.resolveDownload(net, g, regionPref, tierCancel, null);
+            String fn = g.file.isEmpty() ? RomText.safeFileFromUrl(u) : g.file;
+            // some sources only name the file itself once its page has been opened
+            String fullName = Uitgave.naam(g) + " " + fn;
+            if (!Uitgave.past(wens, fullName))
+                return null;
+            return marked(verifyDirectCandidate(app, net, u, fn, srcName, tierCancel),
+                    Uitgave.vreemd(fullName, regionPref));
+        };
+    }
+
+    private static List<ResolvedDirect> findDirectMirrors(Context app, Net net, SharedPreferences sp,
+            String title, String system, String gevraagd, int regio, AtomicBoolean cancelFlag, String excludeSource,
+            String onlySource, int tierMode, ExecutorService mirrorPool) {
         String q = Store.searchQuery(title);
         if (q.isEmpty() || system == null || system.isEmpty())
             return Collections.emptyList();
@@ -1871,135 +2204,71 @@ final class BackgroundRunner {
         final int regionPref = regio == RegionPref.AUTO ? RegionPref.current(sp) : regio;
         final String wens = gevraagd == null || gevraagd.isEmpty() ? title : gevraagd;
         final String skip = excludeSource == null ? "" : excludeSource;
-        Catalog.Game base = new Catalog.Game(title, system, "");
+        final Catalog.Game base = new Catalog.Game(title, system, "");
         boolean liveProbe = net == null || net.transport == Net.HTTPS;
-        AtomicBoolean tier1Cancel = new AtomicBoolean(false);
-        List<Callable<ResolvedDirect>> tier1Tasks = new ArrayList<>();
-        if (asks(Ps2Chd.NAME, skip, onlySource) && sp.getBoolean("on." + Ps2Chd.ID, true) && Ps2Chd.supported(system)) {
-            tier1Tasks.add(() -> {
-                List<Catalog.Game> hits = new ArrayList<>();
-                for (Catalog.Game g : Ps2Chd.fetch(net, q, system, 1))
-                    if (Store.sameTitleMatch(base, g))
-                        hits.add(g);
-                if (!hits.isEmpty()) {
-                    Catalog.Game g = Uitgave.beste(hits, wens, regionPref);
-                    if (g == null)
-                        return null;
-                    String u = Ps2Chd.resolveDownload(net, g);
-                    String fn = g.file.isEmpty() ? HexRom.safeFileFromUrl(u) : g.file;
-                    // some sources only name the file itself once its page has been opened
-                    if (!Uitgave.past(wens, Uitgave.naam(g) + " " + fn))
-                        return null;
-                    return marked(verifyDirectCandidate(net, u, fn, Ps2Chd.NAME, tier1Cancel), Uitgave.vreemd(Uitgave.naam(g), regionPref));
+        if (tierMode != TIER_SLOW_ONLY) {
+            AtomicBoolean tier1Cancel = new AtomicBoolean(false);
+            List<Callable<ResolvedDirect>> tier1Tasks = new ArrayList<>();
+            for (RomSources.Spec spec : RomSources.directSpecsByTier(RomSources.TIER_CHD, RomSources.TIER_FAST)) {
+                if (asks(spec.name, skip, onlySource)
+                        && sp.getBoolean("on." + RomSources.id(spec.type), true)
+                        && RomSources.supported(spec.type, system)) {
+                    tier1Tasks.add(mirrorTask(app, net, base, spec.type, spec.name, q, system, wens,
+                            regionPref, tier1Cancel));
                 }
-                return null;
-            });
-        }
-        if (asks(ConsoleRoms.NAME, skip, onlySource) && sp.getBoolean("on." + ConsoleRoms.ID, true) && ConsoleRoms.supported(system)) {
-            tier1Tasks.add(() -> {
-                List<Catalog.Game> hits = new ArrayList<>();
-                for (Catalog.Game g : ConsoleRoms.fetch(net, q, system, 1))
-                    if (Store.sameTitleMatch(base, g))
-                        hits.add(g);
-                if (!hits.isEmpty()) {
-                    Catalog.Game g = Uitgave.beste(hits, wens, regionPref);
-                    if (g == null)
-                        return null;
-                    String u = ConsoleRoms.resolveDownload(net, g);
-                    String fn = g.file.isEmpty() ? HexRom.safeFileFromUrl(u) : g.file;
-                    // some sources only name the file itself once its page has been opened
-                    if (!Uitgave.past(wens, Uitgave.naam(g) + " " + fn))
-                        return null;
-                    return marked(verifyDirectCandidate(net, u, fn, ConsoleRoms.NAME, tier1Cancel), Uitgave.vreemd(Uitgave.naam(g), regionPref));
+            }
+            for (UserSources.UserSource us : UserSources.all()) {
+                if (us.speedTier() <= RomSources.TIER_FAST && asks(us.name, skip, onlySource)
+                        && UserSources.isEnabled(sp, us) && us.supported(system)) {
+                    tier1Tasks.add(mirrorTask(app, net, base, us.id, us.name, q, system, wens,
+                            regionPref, tier1Cancel));
                 }
-                return null;
-            });
+            }
+            boolean waitForChd = liveProbe && asks(Ps2Chd.NAME, skip, onlySource)
+                    && sp.getBoolean("on." + Ps2Chd.ID, true) && Ps2Chd.supported(system);
+            List<ResolvedDirect> fast = raceMirrorsRanked(app, tier1Tasks, cancelFlag, tier1Cancel,
+                    14, liveProbe, waitForChd, mirrorPool);
+            if (tierMode == TIER_FAST_ONLY || !fast.isEmpty() || (cancelFlag != null && cancelFlag.get()))
+                return fast;
         }
-        if (asks(HexRom.NAME, skip, onlySource) && sp.getBoolean("on." + HexRom.ID, true) && HexRom.supported(system)) {
-            tier1Tasks.add(() -> {
-                List<Catalog.Game> hits = new ArrayList<>();
-                for (Catalog.Game g : HexRom.fetch(net, q, system, 1))
-                    if (Store.sameTitleMatch(base, g))
-                        hits.add(g);
-                if (!hits.isEmpty()) {
-                    Catalog.Game g = Uitgave.beste(hits, wens, regionPref);
-                    if (g == null)
-                        return null;
-                    String u = HexRom.resolveDownload(net, g, regionPref);
-                    String fn = g.file.isEmpty() ? HexRom.safeFileFromUrl(u) : g.file;
-                    // some sources only name the file itself once its page has been opened
-                    if (!Uitgave.past(wens, Uitgave.naam(g) + " " + fn))
-                        return null;
-                    return marked(verifyDirectCandidate(net, u, fn, HexRom.NAME, tier1Cancel), Uitgave.vreemd(Uitgave.naam(g), regionPref));
-                }
-                return null;
-            });
-        }
-        if (asks(Retrostic.NAME, skip, onlySource) && sp.getBoolean("on." + Retrostic.ID, true) && Retrostic.supported(system)) {
-            tier1Tasks.add(() -> {
-                List<Catalog.Game> hits = new ArrayList<>();
-                for (Catalog.Game g : Retrostic.fetch(net, q, system, 1))
-                    if (Store.sameTitleMatch(base, g))
-                        hits.add(g);
-                if (!hits.isEmpty()) {
-                    Catalog.Game g = Uitgave.beste(hits, wens, regionPref);
-                    if (g == null)
-                        return null;
-                    String u = Retrostic.resolveDownload(net, g);
-                    String fn = g.file.isEmpty() ? HexRom.safeFileFromUrl(u) : g.file;
-                    // some sources only name the file itself once its page has been opened
-                    if (!Uitgave.past(wens, Uitgave.naam(g) + " " + fn))
-                        return null;
-                    return marked(verifyDirectCandidate(net, u, fn, Retrostic.NAME, tier1Cancel), Uitgave.vreemd(Uitgave.naam(g), regionPref));
-                }
-                return null;
-            });
-        }
-        boolean waitForChd = liveProbe && asks(Ps2Chd.NAME, skip, onlySource)
-                && sp.getBoolean("on." + Ps2Chd.ID, true) && Ps2Chd.supported(system);
-        List<ResolvedDirect> fast = raceMirrorsRanked(app, tier1Tasks, cancelFlag, tier1Cancel,
-                14, liveProbe, waitForChd);
-        if (!fast.isEmpty() || (cancelFlag != null && cancelFlag.get()))
-            return fast;
-        // Tier 2: countdown / archive direct HTTPS mirrors (ROMSFUN, Internet Archive) — STILL before TorBox!
+        // Tier 2/3: countdown / archive direct HTTPS mirrors (ROMSFUN, Internet Archive, user IA) — STILL before TorBox!
         AtomicBoolean tier2Cancel = new AtomicBoolean(false);
         List<Callable<ResolvedDirect>> tier2 = new ArrayList<>();
-        for (String type : new String[]{RomSources.ROMSFUN, RomSources.IA}) {
-            String srcName = RomSources.name(type);
-            if (!asks(srcName, skip, onlySource) || !sp.getBoolean("on." + RomSources.id(type), true)
-                    || !RomSources.supported(type, system))
-                continue;
-            tier2.add(() -> {
-                List<Catalog.Game> hits = new ArrayList<>();
-                for (Catalog.Game g : RomSources.fetch(net, type, q, system, 1))
-                    if (Store.sameTitleMatch(base, g))
-                        hits.add(g);
-                if (!hits.isEmpty()) {
-                    Catalog.Game g = Uitgave.beste(hits, wens, regionPref);
-                    if (g == null)
-                        return null;
-                    String u = RomSources.resolveDownload(net, g, regionPref, tier2Cancel, null);
-                    String fn = g.file.isEmpty() ? HexRom.safeFileFromUrl(u) : g.file;
-                    // some sources only name the file itself once its page has been opened
-                    if (!Uitgave.past(wens, Uitgave.naam(g) + " " + fn))
-                        return null;
-                    return marked(verifyDirectCandidate(net, u, fn, srcName, tier2Cancel), Uitgave.vreemd(Uitgave.naam(g), regionPref));
-                }
-                return null;
-            });
+        for (RomSources.Spec spec : RomSources.directSpecsByTier(RomSources.TIER_SLOW, RomSources.TIER_ARCHIVE)) {
+            if (asks(spec.name, skip, onlySource)
+                    && sp.getBoolean("on." + RomSources.id(spec.type), true)
+                    && RomSources.supported(spec.type, system)) {
+                tier2.add(mirrorTask(app, net, base, spec.type, spec.name, q, system, wens,
+                        regionPref, tier2Cancel));
+            }
         }
-        return raceMirrorsRanked(app, tier2, cancelFlag, tier2Cancel, 20, liveProbe, false);
+        for (UserSources.UserSource us : UserSources.all()) {
+            if (us.speedTier() >= RomSources.TIER_SLOW && asks(us.name, skip, onlySource)
+                    && UserSources.isEnabled(sp, us) && us.supported(system)) {
+                tier2.add(mirrorTask(app, net, base, us.id, us.name, q, system, wens,
+                        regionPref, tier2Cancel));
+            }
+        }
+        return raceMirrorsRanked(app, tier2, cancelFlag, tier2Cancel, 20, liveProbe, false, mirrorPool);
     }
 
     static List<ResolvedDirect> raceMirrorsRanked(List<Callable<ResolvedDirect>> tasks,
             AtomicBoolean cancelFlag, int timeoutSeconds, boolean preferTurboWait) {
         return raceMirrorsRanked(null, tasks, cancelFlag, new AtomicBoolean(false), timeoutSeconds,
-                preferTurboWait, false);
+                preferTurboWait, false, MIRROR_POOL);
     }
 
     static List<ResolvedDirect> raceMirrorsRanked(List<Callable<ResolvedDirect>> tasks,
             AtomicBoolean cancelFlag, AtomicBoolean raceCancel, int timeoutSeconds, boolean preferTurboWait) {
-        return raceMirrorsRanked(null, tasks, cancelFlag, raceCancel, timeoutSeconds, preferTurboWait, false);
+        return raceMirrorsRanked(null, tasks, cancelFlag, raceCancel, timeoutSeconds,
+                preferTurboWait, false, MIRROR_POOL);
+    }
+
+    static List<ResolvedDirect> raceMirrorsRanked(Context app, List<Callable<ResolvedDirect>> tasks,
+            AtomicBoolean cancelFlag, AtomicBoolean raceCancel, int timeoutSeconds,
+            boolean preferTurboWait, boolean waitForChd) {
+        return raceMirrorsRanked(app, tasks, cancelFlag, raceCancel, timeoutSeconds,
+                preferTurboWait, waitForChd, MIRROR_POOL);
     }
 
     /**
@@ -2011,19 +2280,23 @@ final class BackgroundRunner {
      */
     static List<ResolvedDirect> raceMirrorsRanked(Context app, List<Callable<ResolvedDirect>> tasks,
             AtomicBoolean cancelFlag, AtomicBoolean raceCancel, int timeoutSeconds,
-            boolean preferTurboWait, boolean waitForChd) {
+            boolean preferTurboWait, boolean waitForChd, ExecutorService pool) {
         if (tasks.isEmpty())
             return Collections.emptyList();
-        ExecutorCompletionService<ResolvedDirect> ecs = new ExecutorCompletionService<>(MIRROR_POOL);
+        ExecutorCompletionService<ResolvedDirect> ecs = new ExecutorCompletionService<>(
+                pool != null ? pool : MIRROR_POOL);
         List<Future<ResolvedDirect>> futs = new ArrayList<>(tasks.size());
         for (Callable<ResolvedDirect> t : tasks) {
             futs.add(ecs.submit(() -> {
                 if ((cancelFlag != null && cancelFlag.get()) || raceCancel.get())
                     return null;
+                Net.CancelScope scopeRef = Net.openCancelScope(raceCancel);
                 try {
                     return t.call();
                 } catch (Exception ignored) {
                     return null;
+                } finally {
+                    scopeRef.close();
                 }
             }));
         }
@@ -2036,7 +2309,7 @@ final class BackgroundRunner {
         try {
             while (remaining > 0) {
                 if (cancelFlag != null && cancelFlag.get()) {
-                    raceCancel.set(true);
+                    Net.cancelActive(raceCancel);
                     return Collections.emptyList();
                 }
                 long leftNs = Math.min(hardDeadline, softDeadline) - System.nanoTime();
@@ -2077,7 +2350,7 @@ final class BackgroundRunner {
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
         } finally {
-            raceCancel.set(true);
+            Net.cancelActive(raceCancel);
             for (Future<ResolvedDirect> f : futs)
                 f.cancel(true);
         }
@@ -2140,7 +2413,7 @@ final class BackgroundRunner {
                     if (total > 0) {
                         cur.totalBytes = total;
                         if (zip)
-                            require(total <= Archives.LIMIT, "ZIP groter dan 4 GiB.");
+                            require(total <= Archives.LIMIT, "ZIP groter dan 8 GiB.");
                         if (sevenZ)
                             require(total <= Archives.TOTAL, "7Z groter dan 8 GiB.");
                         // Preflight destination space for BOTH raw files and archives!
@@ -2192,7 +2465,7 @@ final class BackgroundRunner {
             String msg = ex instanceof Problem && ex.getMessage() != null ? ex.getMessage() : "";
             unusable = isRemotePayloadProblem(ex) || msg.contains("komt niet overeen") || msg.contains("wijkt af");
             if (net.transport == Net.HTTPS && shouldFailoverDirect(cur, ex) && !isTooLarge(ex)
-                    && !(cur.oldLink && isExpiredLink(ex)) && isHostsFault(app, ex))
+                    && !isNotFound404(ex) && !(cur.oldLink && isExpiredLink(ex)) && isHostsFault(app, ex))
                 HostSpeed.recordFailure(app, url, slowAborted);
             throw ex;
         } finally {
@@ -2213,10 +2486,10 @@ final class BackgroundRunner {
         }
     }
 
-    private static Archives.Saved runViaTorBoxSubmit(Context app, Net net, Vault vault,
+    private static Archives.Saved runViaTorBoxSubmit(Context app, Net net, AccountAccess account,
             SharedPreferences sp, Uri tree, Active cur, String linkOrMagnet, Files.Progress prog)
             throws Exception {
-        String key = vault.get(Vault.ACCOUNT);
+        String key = account.key();
         require(key != null, "Koppel eerst je TorBox-account bij Instellingen.");
         Box box = new Box(net, key);
         prog.phase("TorBox voorbereiden");
@@ -2232,13 +2505,13 @@ final class BackgroundRunner {
         // Immediately persist Box.Ref so pausing/Wi-Fi drop resumes this existing job instead of hitting DUPLICATE!
         cur.entry = cur.entry.withTorBoxRef(ref);
         DownloadQueue.updateEntry(app, cur.entry);
-        return runViaTorBoxRef(app, net, vault, sp, tree, cur, ref, prog);
+        return runViaTorBoxRef(app, net, account, sp, tree, cur, ref, prog);
     }
 
-    private static Archives.Saved runViaTorBoxRef(Context app, Net net, Vault vault,
+    private static Archives.Saved runViaTorBoxRef(Context app, Net net, AccountAccess account,
             SharedPreferences sp, Uri tree, Active cur, Box.Ref ref, Files.Progress prog)
             throws Exception {
-        String key = vault.get(Vault.ACCOUNT);
+        String key = account.key();
         require(key != null, "Koppel eerst je TorBox-account bij Instellingen.");
         Box box = new Box(net, key);
         Box.State ready = null;
@@ -2373,7 +2646,7 @@ final class BackgroundRunner {
                 Files.checkDestination(app.getContentResolver(), tree, item);
         }
         if (r.size >= 0 && zip)
-            require(item.size <= Archives.LIMIT, "ZIP groter dan 4 GiB.");
+            require(item.size <= Archives.LIMIT, "ZIP groter dan 8 GiB.");
         if (r.size >= 0 && sevenZ)
             require(item.size <= Archives.TOTAL, "7Z groter dan 8 GiB.");
         r.expectedSha1 = Transfer.downloadDigest(item.name, expectedSha1(cur), cur.entry.romSha1);

@@ -183,29 +183,27 @@ final class Zijblad extends View {
                 t = kop.equals("Systemen") ? "Kies een systeem en zie alleen de spellen daarvan."
                         : kop.equals("Kies systeem") ? "Voor welk systeem is dit bestand?" : "Geef een systeem een eigen map, of volg de hoofdmap.";
         } else if (kop.equals("Instellingen")) {
-            String[] tips = {DownloadMethod.summary(DownloadMethod.current(m.prefs)), DownloadMethod.linkedSummary(m.vault), m.activeRomSummary(),
-                    m.prefs.contains("map." + Systems.ROOT) ? m.visibleActiveSystems().size() + " consoles" : "Kies eerst je ROM-map",
-                    (m.dual() ? "Duo" : "Eén scherm") + " · " + Main.THEMES[m.themeIndex()], "DuoShop " + Updates.version(m)};
-            t = n >= 0 && n < tips.length ? tips[n] : "Downloaden, bronnen, je ROM-map en hoe alles eruitziet.";
-        } else if (kop.equals("Downloadmethode"))
-            t = actie.startsWith("Automatisch") ? "Kiest vanzelf de snelste weg: rechtstreeks of via TorBox als het bestand daar al klaarstaat."
-                    : actie.startsWith("Direct") ? "Vier stromen tegelijk die vanzelf hervatten. Je hebt geen account nodig."
-                    : actie.startsWith("TorBox") ? "Haalt het bestand via de TorBox-cloud, met cache en seeders."
+            t = actie.startsWith("Downloads & bronnen") ? m.activeRomSummary()
+                    : actie.startsWith("TorBox") ? DownloadMethod.linkedSummary(m.vault)
+                    : actie.startsWith("Opslag")
+                            ? (m.prefs.contains("map." + Systems.ROOT)
+                                    ? m.visibleActiveSystems().size() + " consoles"
+                                    : "Kies eerst je ROM-map")
+                    : actie.startsWith("Beeld")
+                            ? (m.dual() ? "Duo" : "Eén scherm") + " · " + Main.THEMES[m.themeIndex()]
+                    : actie.startsWith("Updates") ? "DuoShop " + Updates.version(m)
+                    : "Downloaden, bronnen, je ROM-map en hoe alles eruitziet.";
+        } else if (kop.equals("Downloads & bronnen") || kop.equals("Bronnen")) {
+            String srcHint = RomSources.uiHint(hoofd);
+            t = actie.startsWith("TorBox als reserve") ? "Direct Turbo eerst. Zet uit om nooit via TorBox te downloaden."
                     : actie.startsWith("Alleen via Wi-Fi") ? "Pauzeert downloads op mobiel internet en gaat verder op Wi-Fi."
-                    : actie.isEmpty() ? "Kies hoe DuoShop spellen ophaalt." : "Zet aan om bij elk spel zelf te kiezen: Direct of TorBox.";
-        else if (kop.equals("Bronnen"))
-            t = actie.startsWith("BlueRoms") ? BlueRoms.PLATFORMS.size() + " consoles, met hoezen en schermafbeeldingen."
-                    : actie.startsWith("ROMSFUN") ? "Breed aanbod voor nieuwere én retroconsoles, rechtstreeks als ZIP."
-                    : actie.startsWith("HexRom") ? "3DS, Wii, GameCube, PS2, PSP, GBA, N64 en meer."
-                    : actie.startsWith("ConsoleROMs") ? "37 retroconsoles, rechtstreeks als ZIP."
-                    : actie.startsWith("Retrostic") ? Retrostic.PLATFORMS.size() + " retroconsoles, rechtstreeks als ZIP."
-                    : actie.startsWith("PS2 CHD") ? "PlayStation 2 in klein CHD-formaat, meteen speelbaar."
-                    : actie.startsWith("Internet Archive") ? "No-Intro-archieven voor 20 retroconsoles, zonder account."
-                    : actie.startsWith("Bron kiezen") ? "DuoShop kiest zelf de beste bron. Zet aan om bij Download zelf te kiezen."
                     : actie.startsWith("Regio-voorkeur") ? "Welke uitgave voorgaat als er meer zijn: USA, Europa of Japan."
+                    : actie.startsWith("+ Bron toevoegen") || actie.startsWith("Bron toevoegen")
+                            ? "Plak één https://-link van een ROM-mirror, Archive.org of JSON."
                     : actie.startsWith("Bronnen verversen") ? "Vernieuwt alle bronnen die aanstaan."
-                    : "Hier komen de spellen vandaan. Zet aan wat je wilt gebruiken.";
-        else if (kop.equals("Sorteren & filteren"))
+                    : !srcHint.isEmpty() ? srcHint
+                    : "Kies hoe DuoShop downloadt en uit welke bronnen spellen komen.";
+        } else if (kop.equals("Sorteren & filteren"))
             t = actie.startsWith("Verras me") ? "Opent een goed beoordeeld spel dat je nog niet hebt."
                     : actie.startsWith("Genre") ? "Toon alleen spellen in één genre."
                     : actie.startsWith("Regio") ? "Toon alleen uitgaven voor USA, Europa of Japan."
@@ -280,6 +278,15 @@ final class Zijblad extends View {
             t = actie.startsWith("Eigen ROM-map") ? "Een eigen map gaat voor op de hoofdmap."
                     : actie.startsWith("Eigen map los") ? "Opgeslagen spellen blijven op hun plek."
                     : actie.startsWith("ZIP") ? "Uitpakken laat alleen de spelbestanden over." : "Regel hier de map en de ZIP van dit systeem.";
+        } else {
+            for (UserSources.UserSource us : UserSources.all()) {
+                if (us.name.equalsIgnoreCase(kop)) {
+                    t = actie.startsWith("Bron verwijderen") ? "Verwijdert deze eigen bron en trekt de toegang direct in."
+                            : actie.startsWith("Bron actief") ? "Zet deze eigen bron tijdelijk aan of uit zonder de link te verliezen."
+                            : us.uiHint();
+                    break;
+                }
+            }
         }
         // a chosen row gets the words that also stand on the upper screen of a pair, never the row once more
         String eigen = n < 0 || m.modeDialog != null && m.modeDialog == m.current && n < 1 ? "" : ContextCard.uitleg(titel, hoofd, "");
@@ -294,7 +301,11 @@ final class Zijblad extends View {
                 : actie.startsWith("Updates & DLC-map") || actie.startsWith("Update- & DLC-map") ? "folder"
                 : actie.startsWith("Updates & DLC verwijderen") || actie.startsWith("Alle updates & DLC verwijderen") ? "trash"
                 : actie.startsWith("Updates & DLC") ? "download"
-                : actie.equals("Bronnen") ? "link" : actie.startsWith("Bronnen verversen") || actie.startsWith("Updates") ? "refresh"
+                : actie.startsWith("Andere bestanden") ? "search"
+                : actie.startsWith("+ Bron toevoegen") || actie.startsWith("Bron toevoegen") ? "add"
+                : actie.startsWith("Bron verwijderen") ? "trash"
+                : actie.equals("Downloads & bronnen") || actie.equals("Bronnen") ? "boeken"
+                : actie.startsWith("Bronnen verversen") || actie.startsWith("Updates") ? "refresh"
                 : actie.startsWith("Versies") ? "list" : Sheets.symbol(actie);
     }
     /** The picture that belongs to a page as a whole. */
@@ -307,7 +318,6 @@ final class Zijblad extends View {
             case "Instellingen":
                 return "gear";
             case "Downloads":
-            case "Downloadmethode":
             case "Updates & DLC":
                 return "download";
             case "Update- & DLC-map":
@@ -326,6 +336,8 @@ final class Zijblad extends View {
                 return "filter";
             case "Ga naar letter":
                 return "list";
+            case "Andere bestanden":
+                return "search";
             case "Kies bestand":
             case "Kies bron":
             case "Versies":
@@ -336,8 +348,11 @@ final class Zijblad extends View {
             case "ZIP":
             case "Back-up & herstel":
                 return "folder";
+            case "Downloads & bronnen":
             case "Bronnen":
-                return "link";
+                return "boeken";
+            case "Bron toevoegen":
+                return "add";
             case "Updates":
                 return "refresh";
             case "Geluid en muziek":

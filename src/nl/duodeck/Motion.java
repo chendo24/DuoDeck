@@ -132,6 +132,10 @@ final class Motion {
                         start();
                         if (onStep != null)
                             onStep.run();
+                    } else if (nu == beurt) {
+                        landt = -1;
+                        if (begonnen != null)
+                            begonnen.run();
                     }
                     return true;
                 }

@@ -128,7 +128,7 @@ final class Browser {
     void deliver(Guide src, List<Game> data, int gen, boolean local) {
         for (Game g : data) {
             g.searchLabel = searchText(g.edition + " " + g.file);
-            g.zonderTekens();
+            g.groep();
         }
         List<Group> groups =
                 Catalog.filter(Collections.singleton(data), "", src.code, Collections.emptySet());
@@ -185,11 +185,11 @@ final class Browser {
         Set<String> present = new HashSet<>();
         for (Group row : live)
             if (row.available() || !row.first().offline)
-                present.add(row.first().zonderTekens());
+                present.add(row.first().groep());
         List<Group> out = new ArrayList<>(live);
         for (Group row : filtered) {
             Game g = row.first();
-            if (!present.contains(g.zonderTekens()) && m.platformVisible(g.system))
+            if (!present.contains(g.groep()) && m.platformVisible(g.system))
                 out.add(row);
         }
         return out;

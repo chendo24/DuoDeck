@@ -83,6 +83,7 @@ final class Media {
     static final Map<String, Long> loadedAt = new ConcurrentHashMap<>();
     /** Bounded alias map from game key -> url key, so one picture occupies RAM only once. */
     private static final LruCache<String, String> ook = new LruCache<>(1200);
+    private static final int MAX_REQUESTS = 1024;
     static final Map<String, Long> requests = new ConcurrentHashMap<>();
     static final Map<String, List<Runnable>> pendingCallbacks = new ConcurrentHashMap<>();
     static final int FADE_MS = 220;
@@ -110,6 +111,22 @@ final class Media {
     private static void pruneRequests() {
         long now = System.currentTimeMillis();
         requests.entrySet().removeIf(e -> e.getValue() != Long.MAX_VALUE && e.getValue() <= now);
+    }
+    private static void putRequestState(String task, long state) {
+        if (requests.size() >= MAX_REQUESTS && !requests.containsKey(task)) {
+            pruneRequests();
+            if (requests.size() >= MAX_REQUESTS) {
+                List<Map.Entry<String, Long>> cooled = new ArrayList<>();
+                for (Map.Entry<String, Long> e : requests.entrySet())
+                    if (e.getValue() != Long.MAX_VALUE)
+                        cooled.add(e);
+                cooled.sort(Comparator.comparingLong(Map.Entry::getValue));
+                int drop = Math.min(cooled.size(), requests.size() - (MAX_REQUESTS * 3 / 4));
+                for (int i = 0; i < drop; i++)
+                    requests.remove(cooled.get(i).getKey());
+            }
+        }
+        requests.put(task, state);
     }
 
     private static boolean failedLibretro(String url) {
@@ -235,10 +252,7 @@ final class Media {
 
     static URI validate(String link) throws Exception {
         URI u = https(link);
-        if (BlueRoms.picture(link) || BlueRoms.screenshot(link)
-                || RomSources.picture(link) || LaunchBoxMeta.picture(link)
-                || HexRom.picture(link) || ConsoleRoms.picture(link)
-                || Retrostic.picture(link) || Ps2Chd.picture(link))
+        if (RomSources.isValidCoverUrl(link) || LaunchBoxMeta.picture(link))
             return u;
         require(u.getHost().equals("raw.githubusercontent.com")
                         && u.getRawPath().startsWith("/libretro-thumbnails/")
@@ -309,35 +323,75 @@ final class Media {
         return image;
     }
 
-    static File file(Context c, String key) {
+    private static File webpFile(Context c, String key) {
+        return new File(new File(c.getCacheDir(), "beelden"), key + ".webp");
+    }
+    private static File pngFile(Context c, String key) {
         return new File(new File(c.getCacheDir(), "beelden"), key + ".png");
+    }
+    static File file(Context c, String key) {
+        File w = webpFile(c, key);
+        return w.isFile() ? w : pngFile(c, key);
+    }
+    private static File existingFile(Context c, String key) {
+        File w = webpFile(c, key);
+        if (w.isFile())
+            return w;
+        File p = pngFile(c, key);
+        return p.isFile() ? p : null;
     }
     /** Holds the key of the picture that belongs to this second name: a picture is kept only once. */
     private static File verwijzing(Context c, String key) {
         return new File(new File(c.getCacheDir(), "beelden"), key + ".zie");
     }
+    /** Fast check for meaningful transparency so opaque covers/snaps use compact WebP lossy and cutouts keep PNG. */
+    static boolean hasMeaningfulAlpha(Bitmap b) {
+        if (b == null || !b.hasAlpha())
+            return false;
+        int w = b.getWidth(), h = b.getHeight();
+        if (w <= 0 || h <= 0)
+            return false;
+        int stepX = Math.max(1, w / 12), stepY = Math.max(1, h / 12);
+        for (int y = 0; y < h; y += stepY) {
+            for (int x = 0; x < w; x += stepX) {
+                if ((b.getPixel(x, y) >>> 24) < 250)
+                    return true;
+            }
+        }
+        return (b.getPixel(w - 1, 0) >>> 24) < 250
+                || (b.getPixel(0, h - 1) >>> 24) < 250
+                || (b.getPixel(w - 1, h - 1) >>> 24) < 250;
+    }
     /** A picture from the disk, by its own or by its second name. */
+    static Bitmap readStored(Context c, String key) {
+        return lees(c, key);
+    }
     private static Bitmap lees(Context c, String key) {
-        File f = file(c, key), zie = verwijzing(c, key);
+        File f = existingFile(c, key), zie = verwijzing(c, key);
         long nu = System.currentTimeMillis();
-        if (!f.isFile() && zie.isFile()) {
+        if (f == null && zie.isFile()) {
             String echt = "";
             try (InputStream in = new FileInputStream(zie)) {
                 echt = new String(read(in, 200), java.nio.charset.StandardCharsets.UTF_8);
             } catch (Exception ignored) {
             }
-            f = file(c, echt.matches("url_[0-9a-f]{64}") ? echt : key);
-            if (f.isFile())
+            f = existingFile(c, echt.matches("url_[0-9a-f]{64}") ? echt : key);
+            if (f != null)
                 zie.setLastModified(nu);
             else
                 zie.delete();
         }
-        if (!f.isFile())
+        if (f == null)
             return null;
         Bitmap b = BitmapFactory.decodeFile(f.getPath());
         if (b != null)
             f.setLastModified(nu);
         return b;
+    }
+    /** Asynchronously stores an already-decoded bitmap under its cache key (used by Fotos Libretro pre-fetch). */
+    static void cacheBitmapAsync(Context c, String key, Bitmap b) {
+        if (c != null && key != null && !key.isEmpty() && b != null)
+            bewaar(c, key, b, null);
     }
     /** Keeps a picture that is already on the screen, and under its second name when it has one. */
     private static void bewaar(Context c, String key, Bitmap b, String ookKey) {
@@ -353,15 +407,25 @@ final class Media {
     }
     private static long opSchijf = -1;
     static synchronized void store(Context c, String key, Bitmap b) throws Exception {
-        File f = file(c, key), dir = f.getParentFile();
+        boolean alpha = hasMeaningfulAlpha(b);
+        File target = alpha ? pngFile(c, key) : webpFile(c, key);
+        File alt = alpha ? webpFile(c, key) : pngFile(c, key);
+        File dir = target.getParentFile();
         dir.mkdirs();
         File tmp = File.createTempFile("pic", ".tmp", dir);
         try {
             try (FileOutputStream out = new FileOutputStream(tmp)) {
-                require(b.compress(Bitmap.CompressFormat.PNG, 95, out), "Beeld niet bewaard.");
+                Bitmap.CompressFormat fmt = alpha ? Bitmap.CompressFormat.PNG : Bitmap.CompressFormat.WEBP_LOSSY;
+                int quality = alpha ? 95 : 85;
+                require(b.compress(fmt, quality, out), "Beeld niet bewaard.");
             }
-            require(tmp.renameTo(f), "Beeld niet bewaard.");
-            opSchijf = opSchijf < 0 ? KAST + 1 : opSchijf + f.length();
+            require(tmp.renameTo(target), "Beeld niet bewaard.");
+            if (alt.isFile()) {
+                long oldLen = alt.length();
+                if (alt.delete() && opSchijf >= oldLen)
+                    opSchijf -= oldLen;
+            }
+            opSchijf = opSchijf < 0 ? KAST + 1 : opSchijf + target.length();
             if (opSchijf > KAST)
                 ruimOp(dir);
         } finally {
@@ -511,7 +575,7 @@ final class Media {
         boolean dicht = m == null || m.current == null || !m.current.isShowing();
         vergeet();
         pruneRequests();
-        InternetArchive.trimCache();
+        RomSources.trimCaches();
         ConsoleIcons.ruimOp();
         if (dicht)
             Schrift.ruimOp();
@@ -532,16 +596,41 @@ final class Media {
             require(br.status == 200, "Afbeelding niet beschikbaar (HTTP " + br.status + ").");
             return decodeBytes(br.data);
         }
-        try (Reply r = Net.HTTPS.send(initial, null, null, null)) {
-            if (r.status == 200)
-                return decode(r);
-            throw new Problem("Afbeelding niet beschikbaar (HTTP " + r.status + ").");
+        return fetchImage(Net.HTTPS, initial);
+    }
+
+    /** Fetches an allowlisted image, following at most 2 validated same-host redirects. */
+    static Bitmap fetchImage(Net.Transport transport, URI initial) throws Exception {
+        String baseHost = initial.getHost() == null ? "" : initial.getHost().toLowerCase(Locale.ROOT);
+        URI cur = initial;
+        for (int hop = 0; hop <= 2; hop++) {
+            try (Reply r = transport.send(cur, null, null, null)) {
+                if (r.status == 200)
+                    return decode(r);
+                if ((r.status == 301 || r.status == 302 || r.status == 303 || r.status == 307 || r.status == 308)
+                        && r.location != null && !r.location.trim().isEmpty() && hop < 2) {
+                    URI resolved;
+                    try {
+                        resolved = cur.resolve(new URI(DirectDownloader.encodeRedirectLocation(r.location.trim())));
+                    } catch (java.net.URISyntaxException bad) {
+                        throw new Problem("Ongeldige afbeeldingsomleiding.");
+                    }
+                    URI next = validate(resolved.toString());
+                    String nextHost = next.getHost() == null ? "" : next.getHost().toLowerCase(Locale.ROOT);
+                    require(baseHost.equals(nextHost), "Afbeelding verwijst naar een andere server.");
+                    cur = next;
+                    continue;
+                }
+                throw new Problem("Afbeelding niet beschikbaar (HTTP " + r.status + ").");
+            }
         }
+        throw new Problem("Te veel omleidingen bij afbeelding.");
     }
 
     static synchronized void storeAlias(Context c, String srcKey, String dstKey) throws IOException {
         File zie = verwijzing(c, dstKey);
-        if (srcKey.equals(dstKey) || zie.isFile() || file(c, dstKey).isFile() || !file(c, srcKey).isFile())
+        if (srcKey.equals(dstKey) || zie.isFile() || existingFile(c, dstKey) != null
+                || existingFile(c, srcKey) == null)
             return;
         try (FileOutputStream out = new FileOutputStream(zie)) {
             out.write(utf(srcKey));
@@ -595,7 +684,7 @@ final class Media {
         }
         if (state > System.currentTimeMillis())
             return;
-        requests.put(task, Long.MAX_VALUE);
+        putRequestState(task, Long.MAX_VALUE);
         final String finalUrl = url;
         final URI finalChecked = checked;
         final boolean isRemote = remote;
@@ -627,7 +716,7 @@ final class Media {
                     }
                 } catch (Throwable ignored) {
                 }
-                requests.put(task, System.currentTimeMillis() + 90000);
+                putRequestState(task, System.currentTimeMillis() + 90000);
                 firePending(target, task);
                 target.ui.post(() -> {
                     if (Main.live != target)
@@ -759,7 +848,7 @@ final class Media {
                 return list;
             });
         }
-        requests.put(task, Long.MAX_VALUE);
+        putRequestState(task, Long.MAX_VALUE);
         try {
             pool.execute(new Taak(task, () -> {
                 try {
@@ -778,15 +867,15 @@ final class Media {
                     }
                 } catch (Throwable ignored) {
                 }
-                requests.put(task, System.currentTimeMillis() + 90000);
+                putRequestState(task, System.currentTimeMillis() + 90000);
                 firePending(m, task);
             }, () -> {
-                requests.put(task, System.currentTimeMillis() + 1000);
+                putRequestState(task, System.currentTimeMillis() + 1000);
                 firePending(m, task);
             }));
             return true;
         } catch (RejectedExecutionException closed) {
-            requests.put(task, System.currentTimeMillis() + 1000);
+            putRequestState(task, System.currentTimeMillis() + 1000);
             firePending(m, task);
             return false;
         }

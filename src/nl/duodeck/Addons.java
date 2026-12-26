@@ -9,6 +9,8 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.*;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.*;
 
 /**
@@ -453,6 +455,207 @@ final class Addons {
             String sig = shortHash16(kind + "|" + fileName + "|" + label + "|" + variantUrl);
             return baseGameKey + "|addon:" + kind + ":" + sig;
         }
+
+        /** Reconstructs an Offer from a queued addon Entry so resolveOffer() works cleanly without source switches. */
+        static Offer fromQueueEntry(DownloadQueue.Entry e) {
+            if (e == null || !e.isAddon())
+                return null;
+            String fn = e.addonFile != null && !e.addonFile.isEmpty() ? e.addonFile : e.expectedFile;
+            return new Offer(e.addonKind, e.addonLabel, fn, e.source, e.kind,
+                    e.arg1, e.arg2, e.link, e.expectedBytes, DownloadMethod.DIRECT.equals(e.method));
+        }
+    }
+
+    /**
+     * Source-neutral SPI for ROM sources that can supply downloadable Updates & DLCs.
+     * Built-in sources (BlueRoms, ROMSFUN) register automatically; any future or custom source
+     * plugs in via {@link #registerProvider(Provider)} without touching Store or BackgroundRunner.
+     */
+    interface Provider {
+        /** Canonical source type key (e.g. RomSources.BLUEROMS, RomSources.ROMSFUN, or custom). */
+        String sourceType();
+
+        /** True when {@link #list(Net, Catalog.Game)} performs network I/O rather than reading loaded details. */
+        default boolean needsNetwork() {
+            return true;
+        }
+
+        /** True when this provider can inspect {@code game} for Update/DLC offers. */
+        boolean supports(Catalog.Game game);
+
+        /** Lists Update & DLC offers for {@code game}. Throw on transient failure so callers may retry. */
+        List<Offer> list(Net net, Catalog.Game game) throws Exception;
+
+        /**
+         * Resolves a direct HTTPS download URL for {@code offer} (for direct providers).
+         * Returns empty string when handled via TorBox/magnet rather than direct HTTPS.
+         */
+        default String resolve(Net net, Offer offer, Catalog.Game game,
+                AtomicBoolean cancelFlag, Files.Progress progress) throws Exception {
+            return "";
+        }
+    }
+
+    private static final List<Provider> PROVIDERS = new CopyOnWriteArrayList<>();
+
+    static {
+        // Default built-in providers (extensible in Phase 2 / future sources via registerProvider).
+        registerProvider(new Provider() {
+            @Override
+            public String sourceType() {
+                return BlueRoms.TYPE;
+            }
+            @Override
+            public boolean needsNetwork() {
+                return false;
+            }
+            @Override
+            public boolean supports(Catalog.Game game) {
+                return game != null && supported(game.system)
+                        && game.blue != null && !game.blue.identity.isEmpty();
+            }
+            @Override
+            public List<Offer> list(Net net, Catalog.Game game) {
+                if (!supports(game))
+                    return Collections.emptyList();
+                BlueRoms.Details d = game.blue.details != null ? game.blue.details : Fotos.van(game);
+                return d == null || d.files.isEmpty() ? Collections.emptyList() : fromBlueRoms(game, d);
+            }
+        });
+        registerProvider(new Provider() {
+            @Override
+            public String sourceType() {
+                return RomSources.ROMSFUN;
+            }
+            @Override
+            public boolean needsNetwork() {
+                return true;
+            }
+            @Override
+            public boolean supports(Catalog.Game game) {
+                return game != null && supported(game.system)
+                        && game.offer != null && RomSources.ROMSFUN.equals(game.offer.type);
+            }
+            @Override
+            public List<Offer> list(Net net, Catalog.Game game) {
+                return supports(game) ? RomsFun.listAddons(net, game) : Collections.emptyList();
+            }
+            @Override
+            public String resolve(Net net, Offer offer, Catalog.Game game,
+                    AtomicBoolean cancelFlag, Files.Progress progress) throws Exception {
+                Net.require(offer != null && offer.variantUrl != null
+                        && offer.variantUrl.startsWith("https://romsfun.com/download/"),
+                        "Ongeldige ROMSFUN-variantlink.");
+                return RomsFun.resolveVariantUrl(net, offer.variantUrl, game, cancelFlag, progress);
+            }
+        });
+    }
+
+    /** Registers or replaces an addon provider keyed by {@link Provider#sourceType()}. */
+    static synchronized void registerProvider(Provider provider) {
+        if (provider == null || provider.sourceType() == null || provider.sourceType().isEmpty())
+            return;
+        String type = provider.sourceType();
+        for (int i = 0; i < PROVIDERS.size(); i++) {
+            if (type.equals(PROVIDERS.get(i).sourceType())) {
+                PROVIDERS.set(i, provider);
+                return;
+            }
+        }
+        PROVIDERS.add(provider);
+    }
+
+    /** Removes a registered addon provider by source type (used on source retirement or in tests). */
+    static synchronized void unregisterProvider(String sourceType) {
+        if (sourceType == null || sourceType.isEmpty())
+            return;
+        PROVIDERS.removeIf(p -> sourceType.equals(p.sourceType()));
+    }
+
+    /** Snapshot of all registered addon providers in registration order. */
+    static List<Provider> providers() {
+        return Collections.unmodifiableList(new ArrayList<>(PROVIDERS));
+    }
+
+    /** Looks up a registered provider by canonical source type. */
+    static Provider providerFor(String sourceType) {
+        if (sourceType == null || sourceType.isEmpty())
+            return null;
+        for (Provider p : PROVIDERS)
+            if (sourceType.equals(p.sourceType()))
+                return p;
+        return null;
+    }
+
+    /** Looks up the registered provider responsible for {@code offer}. */
+    static Provider providerForOffer(Offer offer) {
+        if (offer == null)
+            return null;
+        if ("romsource".equals(offer.sourceKind) && !offer.arg1.isEmpty()) {
+            Provider p = providerFor(offer.arg1);
+            if (p != null)
+                return p;
+        }
+        Provider byKind = providerFor(offer.sourceKind);
+        return byKind != null ? byKind : providerFor(offer.arg1);
+    }
+
+    /** Collects & merges offers from all synchronous (non-network) providers across candidate games. */
+    static List<Offer> collectLocal(Collection<Catalog.Game> candidates) {
+        if (candidates == null || candidates.isEmpty())
+            return Collections.emptyList();
+        List<Offer> raw = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (Catalog.Game g : candidates) {
+            if (g == null || !supported(g.system))
+                continue;
+            for (Provider p : PROVIDERS) {
+                if (p.needsNetwork() || !p.supports(g))
+                    continue;
+                String dedupe = p.sourceType() + "|"
+                        + (g.blue != null ? g.blue.identity : (g.offer != null ? g.offer.identity() : g.key()));
+                if (!seen.add(dedupe))
+                    continue;
+                try {
+                    raw.addAll(p.list(null, g));
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        return mergeOffers(raw);
+    }
+
+    /** Resolves a direct download URL for {@code offer} via its registered {@link Provider}. */
+    static String resolveOffer(Net net, Offer offer, Catalog.Game game,
+            AtomicBoolean cancelFlag, Files.Progress progress) throws Exception {
+        Provider p = providerForOffer(offer);
+        Net.require(p != null, "Deze bron ondersteunt geen directe update- of DLC-downloads meer.");
+        String url = p.resolve(net, offer, game, cancelFlag, progress);
+        Net.require(url != null && !url.isEmpty(), "Geen downloadlink gevonden voor deze update of DLC.");
+        return url;
+    }
+
+    /** True when two offers from different providers represent the same Update or DLC (enables failover). */
+    static boolean matchesOffer(Offer a, Offer b) {
+        if (a == null || b == null || !isAddonKind(a.kind) || !a.kind.equals(b.kind))
+            return false;
+        String ta = switchTitleId(a.fileName), tb = switchTitleId(b.fileName);
+        if (UPDATE.equals(a.kind)) {
+            String va = versionToken(a.fileName.isEmpty() ? a.label : a.fileName);
+            String vb = versionToken(b.fileName.isEmpty() ? b.label : b.fileName);
+            if (versionClash(va, vb))
+                return false;
+            if (!ta.isEmpty() && !tb.isEmpty())
+                return ta.equals(tb);
+            return !va.isEmpty() && va.equals(vb);
+        }
+        if (!ta.isEmpty() && !tb.isEmpty())
+            return ta.equals(tb);
+        String pa = dlcPackToken(a.fileName.isEmpty() ? a.label : a.fileName);
+        String pb = dlcPackToken(b.fileName.isEmpty() ? b.label : b.fileName);
+        if (!pa.isEmpty() && !pb.isEmpty())
+            return pa.equals(pb);
+        return a.dedupeKey().equals(b.dedupeKey());
     }
 
     /** Extracts downloadable Update & DLC offers from a BlueRoms game's Details.files list. */

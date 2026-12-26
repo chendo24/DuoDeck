@@ -132,7 +132,7 @@ final class PhoneChecks {
                     beforeScroll[1] = sp.list.getChildAt(0).getTop();
                 }
             });
-            ui(() -> m.store.alternatives());
+            ui(() -> m.store.infoDetails());
             t.awaitUi(() -> m.current != null && GameInfo.TITLE.equals(m.currentTitle),
                     "game page Spelgegevens button opens game details sheet");
             ui(() -> {

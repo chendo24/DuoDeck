@@ -70,7 +70,7 @@ final class ScreenChecks {
     void menu() {
         t.runOnMainSync(m::settings);
         t.awaitUi(() -> focused(0), "open settings for display switch");
-        t.tapChoice(m, 4);
+        t.tapChoice(m, 3);
         t.awaitUi(() -> m.current == m.modeDialog && focused(0), "appearance page");
         press(KeyEvent.KEYCODE_DPAD_LEFT);
         t.awaitUi(() -> !m.duoMode() && !m.dual() && focused(0), "one screen via D-pad");
@@ -110,7 +110,7 @@ final class ScreenChecks {
         }
         t.ok(SoloPage.get(m.current) != null && !m.dual(), "one A switches exactly once");
         press(KeyEvent.KEYCODE_BUTTON_B);
-        t.awaitUi(() -> focused(4) && m.currentTitle.equals("Instellingen"), "restore appearance row");
+        t.awaitUi(() -> focused(3) && m.currentTitle.equals("Instellingen"), "restore appearance row");
         t.runOnMainSync(() -> SoloPage.get(m.current).back.performClick());
         t.awaitUi(() -> m.current == null, "touch back");
         t.runOnMainSync(this::checkLayout);
@@ -171,19 +171,20 @@ final class ScreenChecks {
         t.awaitUi(() -> m.current == null, "exit long list");
     }
     void handoff() {
-        Game east = new Game("Test", "DS", "Voorbeeld");
-        Game west = new Game("Test", "DS", "Voorbeeld");
-        east.file = "east.nds";
-        west.file = "west.nds";
-        east.link = "https://example.test/east.nds";
-        west.link = "https://example.test/west.nds";
+        Game east = new Game("Test", "GB", "ConsoleROMs");
+        Game west = new Game("Test", "GB", "ConsoleROMs");
+        east.file = "east.zip";
+        west.file = "west.zip";
+        east.link = "https://downloads.consoleroms.com/roms/east.zip";
+        west.link = "https://downloads.consoleroms.com/roms/west.zip";
         Group group = StoreChecks.group(east);
         group.choices.add(west);
         Store store = new Store(m, group);
+        store.sourceSearched = true;
         t.runOnMainSync(store::open);
         t.awaitUi(() -> store.visible() && focused(0), "open two versions");
         t.tapChoice(m, 1);
-        t.awaitUi(() -> m.versions != null && focused(0), "version list");
+        t.awaitUi(() -> m.versions != null && focused(0), "Andere bestanden list");
         press(KeyEvent.KEYCODE_DPAD_DOWN);
         t.awaitUi(() -> focused(1), "select second file");
         AlertDialog before = m.current;
@@ -218,10 +219,23 @@ final class ScreenChecks {
         }
         t.ok(m.current == before && original.getParent() instanceof SoloPage && m.job == null,
                 "same dialog and focus after return to single, no implicit action");
-        t.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_A);
-        t.awaitUi(() -> store.visible() && store.selected == west, "one A after handoff");
-        t.ok(m.job == null && store.fileLine().startsWith(west.file),
-                "A selects the highlighted file once without pressing Download");
+        Main.Job hold = m.new Job();
+        hold.title = "Hold";
+        hold.system = "GB";
+        hold.key = "GB hold";
+        hold.status = "Downloaden 50 %";
+        try {
+            t.runOnMainSync(() -> m.job = hold);
+            t.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_A);
+            t.awaitUi(() -> store.visible() && store.selected == west, "one A after handoff");
+            t.ok(west.gekozen && m.queueIndex(east.key()) >= 0 && store.fileLine().startsWith(west.file),
+                    "A selects and immediately queues the highlighted file once after handoff");
+        } finally {
+            t.runOnMainSync(() -> {
+                DownloadQueue.clear(m);
+                m.job = null;
+            });
+        }
         press(KeyEvent.KEYCODE_BUTTON_B);
         t.awaitUi(() -> m.current == null, "exit game");
         t.runOnMainSync(m::search);
@@ -297,67 +311,76 @@ final class ScreenChecks {
             t.awaitUi(() -> m.current == null, "back from Systemen");
         }
     }
-    /** Regression #80: Settings -> Bronnen UP from Regio-voorkeur to Bron kiezen must NEVER jump up to PS2 CHD. */
+    /** Regression #80: Settings -> Downloads & bronnen UP from bottom switch rows must NEVER jump up. */
     void bronnenScroll() {
         if (!m.dual())
             return;
-        final int bronCount = RomSources.SPECS.size();
-        final int lastSrc = bronCount - 1;
-        final int bronKiezen = bronCount;
-        final int regioRow = bronCount + 1;
+        final int regioRow = 2;
+        final int lastSrc = 3 + RomSources.SPECS.size() + UserSources.all().size() - 1;
+        final int addRow = lastSrc + 1;
+        final int verversRow = addRow + 1;
         boolean wasPad = m.controls.pad;
         t.runOnMainSync(() -> {
             m.controls.pad = true;
             m.sourcesSettings();
         });
         try {
-            t.awaitUi(() -> "Bronnen".equals(m.currentTitle) && m.current != null
+            t.awaitUi(() -> "Downloads & bronnen".equals(m.currentTitle) && m.current != null
                             && m.current.getWindow() != null
                             && m.current.getWindow().getDecorView().hasWindowFocus()
                             && m.second.getChildAt(0) instanceof Remote
                             && ((Remote) m.second.getChildAt(0)).choices != null
                             && ((Remote) m.second.getChildAt(0)).choices.getChildCount() > 0,
-                    "Bronnen opened on Duo for controller scroll check");
+                    "Downloads & bronnen opened on Duo for controller scroll check");
             t.waitForIdleSync();
             Remote rem = (Remote) m.second.getChildAt(0);
-            // Step down via real InputDispatcher (switches Window to real !isInTouchMode() controller mode) to Regio-voorkeur
-            for (int step = 0; step < regioRow; step++)
+            // Step down via real InputDispatcher (switches Window to real !isInTouchMode() controller mode) to Bronnen verversen
+            for (int step = 0; step < verversRow; step++)
                 t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
-            int[] stateReg = new int[5];
+            int[] stateBot = new int[5];
             t.awaitUi(() -> {
-                stateReg[0] = rem.position;
-                stateReg[1] = rem.choices.getFirstVisiblePosition();
-                stateReg[2] = rem.choices.getLastVisiblePosition();
-                View c = rem.choices.getChildAt(rem.position - stateReg[1]);
-                stateReg[3] = c != null ? c.getTop() : -999;
-                stateReg[4] = c != null && c.getBottom() <= rem.choices.getHeight() + 2 ? 1 : 0;
-                return stateReg[0] == regioRow && stateReg[3] >= 0 && stateReg[4] == 1 && !rem.choicesGlide.running;
-            }, "Bronnen smoothly reaches row " + regioRow + " (Regio-voorkeur) fully in view");
+                stateBot[0] = rem.position;
+                stateBot[1] = rem.choices.getFirstVisiblePosition();
+                stateBot[2] = rem.choices.getLastVisiblePosition();
+                View c = rem.choices.getChildAt(rem.position - stateBot[1]);
+                stateBot[3] = c != null ? c.getTop() : -999;
+                stateBot[4] = c != null && c.getBottom() <= rem.choices.getHeight() + 2 ? 1 : 0;
+                return stateBot[0] == verversRow && stateBot[3] >= 0 && stateBot[4] == 1 && !rem.choicesGlide.running;
+            }, "Downloads & bronnen smoothly reaches row " + verversRow + " (Bronnen verversen) fully in view");
 
-            // Exact user repro: press UP once from Regio-voorkeur to Bron kiezen bij downloaden
+            // Press UP once from Bronnen verversen to + Bron toevoegen
+            t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);
+            t.awaitUi(() -> {
+                int fv = rem.choices.getFirstVisiblePosition();
+                View c = rem.choices.getChildAt(rem.position - fv);
+                return rem.position == addRow && c != null && c.getTop() >= 0
+                        && c.getBottom() <= rem.choices.getHeight() + 2 && !rem.choicesGlide.running;
+            }, "Downloads & bronnen UP from bottom reaches + Bron toevoegen cleanly");
+
+            // Press UP once from + Bron toevoegen to last source toggle (Internet Archive)
             t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);
             android.os.SystemClock.sleep(380);
-            int[] stateBk = new int[6];
+            int[] stateUp = new int[6];
             t.runOnMainSync(() -> {
-                stateBk[0] = rem.position;
-                stateBk[1] = rem.choices.getFirstVisiblePosition();
-                stateBk[2] = rem.choices.getLastVisiblePosition();
-                View c = rem.choices.getChildAt(rem.position - stateBk[1]);
-                stateBk[3] = c != null ? c.getTop() : -999;
-                stateBk[4] = c != null && c.getBottom() <= rem.choices.getHeight() + 2 ? 1 : 0;
-                View prevSw = rem.choices.getChildAt(lastSrc - stateBk[1]);
-                stateBk[5] = prevSw != null && prevSw.getTag() instanceof Remote.ChoiceHolder
+                stateUp[0] = rem.position;
+                stateUp[1] = rem.choices.getFirstVisiblePosition();
+                stateUp[2] = rem.choices.getLastVisiblePosition();
+                View c = rem.choices.getChildAt(rem.position - stateUp[1]);
+                stateUp[3] = c != null ? c.getTop() : -999;
+                stateUp[4] = c != null && c.getBottom() <= rem.choices.getHeight() + 2 ? 1 : 0;
+                View prevSw = rem.choices.getChildAt((lastSrc - 1) - stateUp[1]);
+                stateUp[5] = prevSw != null && prevSw.getTag() instanceof Remote.ChoiceHolder
                         && ((Remote.ChoiceHolder) prevSw.getTag()).chev.getVisibility() == View.INVISIBLE ? 1 : 0;
             });
-            t.ok(stateBk[0] == bronKiezen && stateBk[3] >= 0 && stateBk[4] == 1
-                            && stateBk[1] >= Math.max(0, stateReg[1] - 2) && stateBk[5] == 1,
-                    "Bronnen UP from Regio-voorkeur stays smoothly on Bron kiezen (" + bronKiezen + ") with zero jump-up or GONE relayout"
-                            + " (pos=" + stateBk[0] + ", fvReg=" + stateReg[1] + ", fvBk=" + stateBk[1]
-                            + ", lvBk=" + stateBk[2] + ", top=" + stateBk[3] + ", inView=" + stateBk[4]
-                            + ", chevInvis=" + stateBk[5] + ")");
+            t.ok(stateUp[0] == lastSrc && stateUp[3] >= 0 && stateUp[4] == 1
+                            && stateUp[1] >= Math.max(0, stateBot[1] - 3) && stateUp[5] == 1,
+                    "Downloads & bronnen UP from bottom stays smoothly on row " + lastSrc + " with zero jump-up or GONE relayout"
+                            + " (pos=" + stateUp[0] + ", fvBot=" + stateBot[1] + ", fvUp=" + stateUp[1]
+                            + ", lvUp=" + stateUp[2] + ", top=" + stateUp[3] + ", inView=" + stateUp[4]
+                            + ", chevInvis=" + stateUp[5] + ")");
 
-            // Walk all the way UP from lastSrc -> 0 and assert EVERY row stays smoothly visible with zero teleport
-            for (int expect = lastSrc; expect >= 0; expect--) {
+            // Walk all the way UP from lastSrc - 1 -> 0 and assert EVERY row stays smoothly visible with zero teleport
+            for (int expect = lastSrc - 1; expect >= 0; expect--) {
                 t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);
                 final int exp = expect;
                 int[] st = new int[4];
@@ -369,10 +392,10 @@ final class ScreenChecks {
                     st[2] = c != null && c.getBottom() <= rem.choices.getHeight() + 2 ? 1 : 0;
                     st[3] = fv;
                     return st[0] == exp && st[1] >= 0 && st[2] == 1;
-                }, "Bronnen UP step to row " + exp + " stays cleanly visible");
+                }, "Downloads & bronnen UP step to row " + exp + " stays cleanly visible");
             }
 
-            // Rapidly step down to Regio-voorkeur, open it, then press B and verify exact scroll restore
+            // Step down to Regio-voorkeur, open it, then press B and verify exact scroll/row restore
             for (int step = 0; step < regioRow; step++)
                 t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
             t.awaitUi(() -> rem.position == regioRow && !rem.choicesGlide.running,
@@ -380,20 +403,20 @@ final class ScreenChecks {
             t.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_A);
             t.awaitUi(() -> "Regio-voorkeur".equals(m.currentTitle), "A opens Regio-voorkeur from row " + regioRow);
             t.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_B);
-            t.awaitUi(() -> "Bronnen".equals(m.currentTitle) && m.second.getChildAt(0) instanceof Remote
+            t.awaitUi(() -> "Downloads & bronnen".equals(m.currentTitle) && m.second.getChildAt(0) instanceof Remote
                             && ((Remote) m.second.getChildAt(0)).choices != null
                             && ((Remote) m.second.getChildAt(0)).position == regioRow,
-                    "Back from Regio-voorkeur restores Bronnen row " + regioRow);
+                    "Back from Regio-voorkeur restores Downloads & bronnen row " + regioRow);
             android.os.SystemClock.sleep(250);
             t.runOnMainSync(() -> {
                 Remote r2 = (Remote) m.second.getChildAt(0);
                 int fv = r2.choices.getFirstVisiblePosition();
                 View c = r2.choices.getChildAt(regioRow - fv);
                 t.ok(c != null && c.getTop() >= 0 && c.getBottom() <= r2.choices.getHeight() + 2,
-                        "Returning from Regio-voorkeur restores Bronnen scroll directly on row " + regioRow);
+                        "Returning from Regio-voorkeur restores Downloads & bronnen scroll directly on row " + regioRow);
             });
             press(KeyEvent.KEYCODE_BUTTON_B);
-            t.awaitUi(() -> m.current == null, "back from Bronnen to shop");
+            t.awaitUi(() -> m.current == null, "back from Downloads & bronnen to shop");
         } finally {
             t.runOnMainSync(() -> {
                 m.controls.pad = wasPad;

@@ -30,6 +30,7 @@ final class DownloadQueue {
         final boolean paused;
         final long pausedBytes;
         final String addonKind, addonFile, addonLabel;
+        final boolean pinned;
         /** The region of a release that was picked by hand, as in RegionPref; AUTO = follow the preference. */
         int regio;
         private Entry regio(int regio) {
@@ -86,6 +87,22 @@ final class DownloadQueue {
                 long addedAt, boolean paused, long pausedBytes,
                 String region, String crc32, String md5,
                 String addonKind, String addonFile, String addonLabel) {
+            this(id, title, system, key, source, method, kind, link, arg1, arg2,
+                    expectedFile, expectedBytes, approxSize, expectedSha1, romSha1,
+                    refWeb, refNews, refId, picture, score, genre, releaseDate, description,
+                    addedAt, paused, pausedBytes, region, crc32, md5,
+                    addonKind, addonFile, addonLabel, false);
+        }
+
+        Entry(String id, String title, String system, String key, String source, String method,
+                String kind, String link, String arg1, String arg2,
+                String expectedFile, long expectedBytes, boolean approxSize,
+                String expectedSha1, String romSha1,
+                boolean refWeb, boolean refNews, long refId,
+                String picture, String score, String genre, String releaseDate, String description,
+                long addedAt, boolean paused, long pausedBytes,
+                String region, String crc32, String md5,
+                String addonKind, String addonFile, String addonLabel, boolean pinned) {
             this.id = id != null && !id.isEmpty() ? id : UUID.randomUUID().toString();
             this.title = title == null ? "" : title;
             this.system = system == null ? "" : system;
@@ -118,6 +135,7 @@ final class DownloadQueue {
             this.addonKind = addonKind == null ? "" : addonKind;
             this.addonFile = addonFile == null ? "" : addonFile;
             this.addonLabel = addonLabel == null ? "" : addonLabel;
+            this.pinned = pinned;
         }
 
         boolean isAddon() {
@@ -129,7 +147,7 @@ final class DownloadQueue {
                     expectedFile, expectedBytes, approxSize, expectedSha1, romSha1,
                     refWeb, refNews, refId, picture, score, genre, releaseDate, description,
                     addedAt, isPaused, isPaused ? Math.max(0L, savedBytes) : 0L, region, crc32, md5,
-                    addonKind, addonFile, addonLabel).regio(regio);
+                    addonKind, addonFile, addonLabel, pinned).regio(regio);
         }
 
         /** The same order under another id: it takes over the partial file of an earlier try. */
@@ -138,14 +156,30 @@ final class DownloadQueue {
                     expectedFile, expectedBytes, approxSize, expectedSha1, romSha1,
                     refWeb, refNews, refId, picture, score, genre, releaseDate, description,
                     addedAt, paused, pausedBytes, region, crc32, md5,
-                    addonKind, addonFile, addonLabel).regio(regio);
+                    addonKind, addonFile, addonLabel, pinned).regio(regio);
+        }
+
+        private String canonicalSourceKey() {
+            if ("hexrom".equals(kind))
+                return "romsource|" + RomSources.HEXROM + "|" + arg1 + "|";
+            if ("consoleroms".equals(kind))
+                return "romsource|" + RomSources.CONSOLEROMS + "|" + arg1 + "/" + arg2 + "|";
+            if ("retrostic".equals(kind))
+                return "romsource|" + RomSources.RETROSTIC + "|" + arg1 + "/" + arg2 + "|";
+            if ("ps2chd".equals(kind))
+                return "romsource|" + RomSources.PS2CHD + "|" + arg1 + "/" + arg2 + "|";
+            if ("romsource".equals(kind))
+                return "romsource|" + arg1 + "|" + arg2 + "|" + (isAddon() ? link : "");
+            if ("blueroms".equals(kind))
+                return "blueroms|" + arg1;
+            return kind + "|" + link + "|" + arg1 + "|" + arg2;
         }
 
         /** Whether both orders fetch from the same place, so that what one saved fits the other. */
         boolean sameSource(Entry other) {
             // BlueRoms hands out a fresh download page every time (arg2); its identity (arg1) stays
-            return other != null && kind.equals(other.kind) && link.equals(other.link) && arg1.equals(other.arg1)
-                    && ("blueroms".equals(kind) || arg2.equals(other.arg2)) && addonFile.equals(other.addonFile);
+            return other != null && canonicalSourceKey().equals(other.canonicalSourceKey())
+                    && addonFile.equals(other.addonFile);
         }
 
         Entry withTorBoxRef(Box.Ref ref) {
@@ -155,7 +189,15 @@ final class DownloadQueue {
                     expectedFile, expectedBytes, approxSize, expectedSha1, romSha1,
                     ref.web, ref.usenet, ref.id, picture, score, genre, releaseDate, description,
                     addedAt, paused, pausedBytes, region, crc32, md5,
-                    addonKind, addonFile, addonLabel).regio(regio);
+                    addonKind, addonFile, addonLabel, pinned).regio(regio);
+        }
+
+        Entry withAddonFile(String newAddonFile) {
+            return new Entry(id, title, system, key, source, method, kind, link, arg1, arg2,
+                    expectedFile, expectedBytes, approxSize, expectedSha1, romSha1,
+                    refWeb, refNews, refId, picture, score, genre, releaseDate, description,
+                    addedAt, paused, pausedBytes, region, crc32, md5,
+                    addonKind, newAddonFile == null ? "" : newAddonFile, addonLabel, pinned).regio(regio);
         }
 
         static Entry forAddon(Catalog.Game base, Addons.Offer addon, String method) {
@@ -167,8 +209,9 @@ final class DownloadQueue {
                     : (meta != null && !meta.date.isEmpty() ? meta.date : "");
             String pic = Media.coverUrl(base);
             String displayTitle = Scene.displayTitle(base) + " · " + addon.label;
-            String useMethod = addon.direct ? DownloadMethod.DIRECT
-                    : (method == null || method.isEmpty() ? DownloadMethod.TORBOX : method);
+            String useMethod = (method == null || method.isEmpty())
+                    ? (addon.direct ? DownloadMethod.AUTO : DownloadMethod.TORBOX)
+                    : method;
             return new Entry(UUID.randomUUID().toString(),
                     displayTitle, base.system, addon.queueKey(base.key()),
                     addon.sourceName, useMethod, addon.sourceKind,
@@ -212,6 +255,11 @@ final class DownloadQueue {
                 arg2 = g.blue.freshDownload != null && !g.blue.freshDownload.isEmpty()
                         ? g.blue.freshDownload : (g.blue.download == null ? "" : g.blue.download);
                 link = "";
+            } else if (g.offer != null) {
+                kind = "romsource";
+                arg1 = g.offer.type == null ? "" : g.offer.type;
+                arg2 = g.offer.key == null ? "" : g.offer.key;
+                link = g.offer.downloadUrl == null ? "" : g.offer.downloadUrl;
             } else if (g.hexrom != null) {
                 kind = "hexrom";
                 arg1 = g.hexrom.slug == null ? "" : g.hexrom.slug;
@@ -231,11 +279,6 @@ final class DownloadQueue {
                 arg1 = g.ps2chd.genreSlug == null ? "" : g.ps2chd.genreSlug;
                 arg2 = g.ps2chd.slug == null ? "" : g.ps2chd.slug;
                 link = "";
-            } else if (g.offer != null) {
-                kind = "romsource";
-                arg1 = g.offer.type == null ? "" : g.offer.type;
-                arg2 = g.offer.key == null ? "" : g.offer.key;
-                link = g.offer.downloadUrl == null ? "" : g.offer.downloadUrl;
             } else if (link.startsWith("magnet:")) {
                 kind = "magnet";
                 link = sanitizeMagnet(link);
@@ -252,7 +295,8 @@ final class DownloadQueue {
                     g.file, g.bytes, approxSize, g.sha1, romSha1,
                     refWeb, refNews, refId,
                     pic, score, genre, relDate, g.description,
-                    System.currentTimeMillis(), false, 0L, g.region, g.crc32, g.md5).regio(g.gekozen ? Uitgave.regio(g) : RegionPref.AUTO);
+                    System.currentTimeMillis(), false, 0L, g.region, g.crc32, g.md5,
+                    "", "", "", g.gekozen).regio(g.gekozen ? Uitgave.regio(g) : RegionPref.AUTO);
         }
 
         /** Reconstructs a display Game for Downloads cover art & Store preview using the true source kind. */
@@ -267,20 +311,43 @@ final class DownloadQueue {
             g.crc32 = crc32;
             g.md5 = md5;
             g.sha1 = expectedSha1;
+            g.gekozen = pinned;
             if ("hexrom".equals(kind) && !arg1.isEmpty()) {
                 g.hexrom = new HexRom.Offer(title, system, arg1, picture, genre);
+                g.offer = new RomSources.Offer(RomSources.HEXROM, title, system, arg1, "", expectedBytes,
+                        expectedFile, picture, region, genre, description, crc32, md5, expectedSha1);
             } else if ("consoleroms".equals(kind) && !arg1.isEmpty() && !arg2.isEmpty()) {
                 g.consoleroms = new ConsoleRoms.Offer(title, system, arg1, arg2, picture);
+                g.offer = new RomSources.Offer(RomSources.CONSOLEROMS, title, system, arg1 + "/" + arg2, "",
+                        expectedBytes, expectedFile, picture, region, genre, description, crc32, md5, expectedSha1);
             } else if ("retrostic".equals(kind) && !arg1.isEmpty() && !arg2.isEmpty()) {
                 g.retrostic = new Retrostic.Offer(title, system, arg1, arg2, picture,
                         "—".equals(region) ? "" : region);
+                g.offer = new RomSources.Offer(RomSources.RETROSTIC, title, system, arg1 + "/" + arg2, "",
+                        expectedBytes, expectedFile, picture, region, genre, description, crc32, md5, expectedSha1);
             } else if ("ps2chd".equals(kind) && !arg1.isEmpty() && !arg2.isEmpty()) {
                 g.ps2chd = new Ps2Chd.Offer(title, arg1, arg2, picture, expectedBytes);
+                g.offer = new RomSources.Offer(RomSources.PS2CHD, title, system, arg1 + "/" + arg2, "",
+                        expectedBytes, expectedFile, picture, region, genre, description, crc32, md5, expectedSha1);
             } else if ("romsource".equals(kind) && !arg1.isEmpty() && !arg2.isEmpty()) {
                 // a source that was dropped has nothing to offer: the page of the game then asks the others itself
-                if (RomSources.is(arg1))
+                if (RomSources.is(arg1)) {
                     g.offer = new RomSources.Offer(arg1, title, system, arg2, link, expectedBytes, expectedFile,
                             picture, region, genre, description, crc32, md5, expectedSha1);
+                    if (RomSources.HEXROM.equals(arg1)) {
+                        g.hexrom = new HexRom.Offer(title, system, arg2, picture, genre);
+                    } else if (RomSources.CONSOLEROMS.equals(arg1) && arg2.contains("/")) {
+                        String[] p = arg2.split("/", 2);
+                        g.consoleroms = new ConsoleRoms.Offer(title, system, p[0], p[1], picture);
+                    } else if (RomSources.RETROSTIC.equals(arg1) && arg2.contains("/")) {
+                        String[] p = arg2.split("/", 2);
+                        g.retrostic = new Retrostic.Offer(title, system, p[0], p[1], picture,
+                                "—".equals(region) ? "" : region);
+                    } else if (RomSources.PS2CHD.equals(arg1) && arg2.contains("/")) {
+                        String[] p = arg2.split("/", 2);
+                        g.ps2chd = new Ps2Chd.Offer(title, p[0], p[1], picture, expectedBytes);
+                    }
+                }
             } else if ("blueroms".equals(kind) && !arg1.isEmpty()) {
                 g.blue = new BlueRoms.Offer(title, system, arg2, arg1, picture, releaseDate, score, expectedBytes);
             } else if ("torbox_ref".equals(kind) && refId > 0) {
@@ -325,6 +392,7 @@ final class DownloadQueue {
                     .put("addonKind", addonKind)
                     .put("addonFile", addonFile)
                     .put("addonLabel", addonLabel)
+                    .put("pinned", pinned)
                     .put("regio", regio);
         }
 
@@ -361,7 +429,8 @@ final class DownloadQueue {
                     j.optString("md5", ""),
                     j.optString("addonKind", ""),
                     j.optString("addonFile", ""),
-                    j.optString("addonLabel", "")).regio(RegionPref.clamp(j.optInt("regio", RegionPref.AUTO)));
+                    j.optString("addonLabel", ""),
+                    j.optBoolean("pinned", false)).regio(RegionPref.clamp(j.optInt("regio", RegionPref.AUTO)));
         }
     }
 

@@ -1,4 +1,4 @@
-﻿PASS 1  single touch display without gamepad
+PASS 1  single touch display without gamepad
 PASS 2  BlueRoms is active as default primary source
 PASS 3  touch shelf is a native virtualised 2-column grid
 PASS 4  window renders full edge-to-edge into display cutout

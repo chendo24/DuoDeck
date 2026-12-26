@@ -41,6 +41,7 @@ final class VoorraadChecks {
         try {
             t.runOnMainSync(() -> volgorde(m));
             boek(m);
+            landKrimp(m);
             naarSpel(m);
             opKomst(m, "");
             naElkaar(m, "");
@@ -157,6 +158,52 @@ final class VoorraadChecks {
                     && !op.contains("Hierspel"), "a round without the card keeps what stood on it in the list on disk, and only that");
             t.ok(VoorraadBoek.lees(c, sp, 1).spellen.isEmpty(), "but a start without the card does not show it");
 
+            // a granted folder on a missing card is remembered in afwezig so a primary mutation never wipes it
+            sp.edit().putString("map.NES", BOOM).commit();
+            OwnedRoms.Entry nes1 = rom("NES", "Hierspel1 (USA).nes"), nes2 = rom("NES", "Hierspel2 (USA).nes");
+            VoorraadBoek.schrijf(c, VoorraadBoek.mappen(sp), Arrays.asList(los, nes1, nes2), Collections.emptyList(),
+                    Collections.emptySet());
+            Voorraad.Ronde dicht = VoorraadBoek.lees(c, sp, 1);
+            Voorraad.Ronde open = VoorraadBoek.lees(c, sp, v.begin(), new VoorraadBoek.Toegang(c, u -> true));
+            t.ok(dicht != null && dicht.afwezig.isEmpty() && open != null && open.spellen.size() == 2
+                            && open.afwezig.equals(Collections.singleton("FFFF-FFFF")),
+                    "startup cache records absent cards only for granted folders");
+            t.runOnMainSync(() -> {
+                v.neemRonde(open);
+                v.weg(nes1);
+            });
+            Main.catalogIO.submit(() -> {}).get();
+            String naWeg = new String(f.readFully(), java.nio.charset.StandardCharsets.UTF_8);
+            t.ok(naWeg.contains("Kaartspel") && naWeg.contains("Hierspel2") && !naWeg.contains("Hierspel1"),
+                    "removing a primary game after startup keeps absent SD card entries in voorraad.v1");
+            sp.edit().remove("map.NES").commit();
+
+            // Mappen cache key normalizes bare tree URIs and tree-document URIs to the same folder
+            Uri boomUri = Uri.parse(BOOM);
+            Uri subDoc = DocumentsContract.buildDocumentUriUsingTree(boomUri, "primary:ROMs/switch");
+            Uri addonDir = DocumentsContract.buildDocumentUriUsingTree(boomUri, "primary:ROMs/_addons/switch/Updates");
+            t.ok(Mappen.sleutel(boomUri, "primary:ROMs/switch").equals(Mappen.sleutel(subDoc, "primary:ROMs/switch"))
+                            && Mappen.sleutel(boomUri, "primary:ROMs/_addons/switch/Updates")
+                                    .equals(Mappen.sleutel(addonDir, "primary:ROMs/_addons/switch/Updates"))
+                            && !Mappen.sleutel(boomUri, "primary:ROMs/switch").equals(Mappen.sleutel(boomUri, "primary:ROMs/gba"))
+                            && Mappen.sleutel(Uri.parse("invalid://uri"), "x").equals("invalid://uri\nx"),
+                    "Mappen shares its folder cache between bare tree URIs and tree-document URIs");
+
+            // an interrupted scan marks Mappen broken, preserves the interrupt flag, and stops reading
+            try (Mappen afgebroken = new Mappen(c)) {
+                Thread.currentThread().interrupt();
+                try {
+                    List<Mappen.Rij> leeg = afgebroken.lees(boomUri, "primary:ROMs/gba");
+                    boolean behouden = Thread.interrupted();
+                    t.ok(leeg == null && afgebroken.gebroken() && behouden,
+                            "Mappen.lees breaks cleanly on an interrupted thread without clearing the interrupt flag");
+                    t.ok(afgebroken.lees(boomUri, "primary:ROMs/nes") == null && afgebroken.gebroken(),
+                            "a broken Mappen short-circuits subsequent reads");
+                } finally {
+                    Thread.interrupted();
+                }
+            }
+
             // who comes along waits for the last round that began
             int[] keer = new int[1];
             Voorraad.Ronde een = v.lees(c, sp), twee = v.lees(c, sp);
@@ -238,6 +285,25 @@ final class VoorraadChecks {
             android.os.SystemClock.sleep(600);
             t.runOnMainSync(() -> t.ok(v.lijst().size() == 1, "what was really read is never replaced by the list on disk"));
 
+            // a live single-console update beating haalOp() must still be persisted to voorraad.v1
+            OwnedRoms.Entry nieuwGb = new OwnedRoms.Entry("GB", "Vers (USA).gb", "Roms › gb", 99, boom,
+                    doc.apply("gb/Vers (USA).gb"), root + "/gb/Vers (USA).gb", root + "/gb", false, 9L);
+            VoorraadBoek.schrijf(c, VoorraadBoek.mappen(m.prefs), spellen, erbij, Collections.emptySet());
+            t.runOnMainSync(() -> {
+                v.zet(Collections.emptyList(), null, v.begin());
+                v.haalOp();
+                v.zet(Collections.singletonList(nieuwGb), Collections.singleton("GB"), v.begin());
+            });
+            t.awaitUi(() -> v.lijst().size() == 4, "haalOp merges a newer single-console scan with cached consoles");
+            Main.catalogIO.submit(() -> {}).get();
+            Voorraad.Ronde samengevoegd = VoorraadBoek.lees(c, m.prefs, 1);
+            boolean heeftVers = false;
+            if (samengevoegd != null)
+                for (OwnedRoms.Entry e : samengevoegd.spellen)
+                    heeftVers |= "Vers (USA).gb".equals(e.name);
+            t.ok(samengevoegd != null && samengevoegd.spellen.size() == 4 && heeftVers,
+                    "haalOp writes the merged list to disk when live changes beat cache load");
+
             // and the round writes down what it finds
             Voorraad.Ronde echt = v.lees(c, m.prefs);
             t.runOnMainSync(() -> v.neemRonde(echt));
@@ -283,8 +349,10 @@ final class VoorraadChecks {
                 v.zet(Arrays.asList(rom, kopie), null, v.begin());
                 Library.open(m);
             });
+            int voorVeranderd = v.verandering;
             druk(m, rom, kopie);
             t.awaitUi(() -> m.notice.equals(Library.VERANDERD) && m.libraryMgr.visible(), "he is told that nothing was removed");
+            t.ok(v.verandering > voorVeranderd, "a rejected delete invalidates any in-flight scan round");
             t.ok(gb(m, naam) != null, "a duplicate stays when the copy that would be left is gone");
             t.awaitUi(() -> !v.lijst().contains(kopie), "and the list is read again");
             druk(m, rom, null);
@@ -315,6 +383,49 @@ final class VoorraadChecks {
         t.awaitUi(() -> m.current != null && m.current != was[0] && m.current.getButton(-1) != null
                 && "Verwijderen".contentEquals(m.current.getButton(-1).getText()), "question before removing");
         t.runOnMainSync(() -> m.current.getButton(-1).performClick());
+    }
+
+    /** A list that shrinks below landt before the first pre-draw never leaves landt stuck true. */
+    private void landKrimp(Main m) {
+        int[] count = {40};
+        boolean[] begonnen = {false};
+        Motion.ListGlide[] glide = new Motion.ListGlide[1];
+        AlertDialog[] dlg = new AlertDialog[1];
+        try {
+            t.runOnMainSync(() -> {
+                android.widget.ListView lv = new android.widget.ListView(m);
+                android.widget.BaseAdapter ad = new android.widget.BaseAdapter() {
+                    public int getCount() {
+                        return count[0];
+                    }
+                    public Object getItem(int i) {
+                        return i;
+                    }
+                    public long getItemId(int i) {
+                        return i;
+                    }
+                    public android.view.View getView(int i, android.view.View cv, android.view.ViewGroup p) {
+                        android.widget.TextView tv = cv instanceof android.widget.TextView
+                                ? (android.widget.TextView) cv : new android.widget.TextView(m);
+                        tv.setText("Rij " + i);
+                        return tv;
+                    }
+                };
+                lv.setAdapter(ad);
+                dlg[0] = new AlertDialog.Builder(m).setView(lv).show();
+                glide[0] = new Motion.ListGlide(lv, null);
+                glide[0].landen(30, () -> begonnen[0] = true);
+                count[0] = 5;
+                ad.notifyDataSetChanged();
+            });
+            t.awaitUi(() -> !glide[0].landt() && begonnen[0],
+                    "shrinking a list before pre-draw clears landt and calls begonnen");
+        } finally {
+            t.runOnMainSync(() -> {
+                if (dlg[0] != null && dlg[0].isShowing())
+                    dlg[0].dismiss();
+            });
+        }
     }
 
     private static Library.Row rij(Main m) {

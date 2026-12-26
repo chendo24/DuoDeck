@@ -149,11 +149,23 @@ final class Spelblad {
                     s.regel = "Open Zichtbare platformen";
                 }
                 break;
+            case "Andere bestanden":
+                s.soort = KIES;
+                s.prent = "search";
+                s.regel = netjes(st.message());
+                s.maat = "";
+                break;
+            case "Downloads & bronnen":
+                s.soort = KIES;
+                s.prent = "boeken";
+                s.regel = netjes(st.message());
+                s.maat = "";
+                break;
             default:
                 boolean bezig = knop.endsWith("…");
                 s.soort = bezig ? DICHT : KIES;
-                s.prent = bezig || knop.startsWith("Zoek") ? "search" : knop.startsWith("Lijst") ? "refresh" : "list";
-                s.regel = knop.startsWith("Zoek op") ? "Kijkt of je dit spel daar kunt downloaden." : netjes(st.message());
+                s.prent = bezig || knop.startsWith("Zoek") ? "search" : knop.startsWith("Bronnen") ? "refresh" : "list";
+                s.regel = netjes(st.message());
                 s.maat = "";
         }
         return s;
@@ -1083,7 +1095,7 @@ final class Spelblad {
         final Knop hoofd;
         final LinearLayout rij1, rij2;
         final LayoutParams hoofdLp, rij1Lp, rij2Lp;
-        /** [Bronnen] [Updates & DLC] Spelinfo, ROM-map & opties: 2–3 in one row, or crisp 2×2 grid when 4. */
+        /** [Andere bestanden] [Updates & DLC] Spelinfo, ROM-map & opties: 2–3 in one row, or crisp 2×2 grid when 4. */
         final Knop[] tegels = new Knop[4];
         private int layoutCount = -1;
 
@@ -1194,7 +1206,8 @@ final class Spelblad {
             map = map.substring(map.lastIndexOf('›') + 1).trim();
             int i = 0;
             if (st.alternatives >= 0) {
-                tegels[i].tegel("search", "Andere bron · " + st.offers.size(), "Kies bestand", "", aan && vak == i + 1);
+                String altTitle = st.offers.size() > 1 ? "Andere bestanden · " + st.offers.size() : "Andere bestanden";
+                tegels[i].tegel("search", altTitle, "Bron, regio of versie", "", aan && vak == i + 1);
                 i++;
             }
             if (st.addonsIndex >= 0) {

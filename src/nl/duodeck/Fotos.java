@@ -19,10 +19,28 @@ final class Fotos {
             + "|high ?scores?|game over|ending|press start|prologue|publisher|developer|name entry|configuration)\\b");
     /** Enriched metadata by title key (for any source) and by "@identity" (for BlueRoms offers). */
     private static final LruCache<String, BlueRoms.Details> gevonden = new LruCache<>(1200);
-    /** Until when a game is not asked for again. */
+    /** Until when a game is not asked for again (bounded to prevent unbounded growth in long sessions). */
+    private static final int MAX_WACHT = 1024;
     private static final Map<String, Long> wacht = new ConcurrentHashMap<>();
     private static final Set<String> onderweg = ConcurrentHashMap.newKeySet();
     private Fotos() {}
+
+    private static void zetWacht(String key, long untilMs) {
+        if (key == null || key.isEmpty())
+            return;
+        if (wacht.size() >= MAX_WACHT && !wacht.containsKey(key)) {
+            long now = System.currentTimeMillis();
+            wacht.entrySet().removeIf(e -> e.getValue() <= now);
+            if (wacht.size() >= MAX_WACHT) {
+                List<Map.Entry<String, Long>> entries = new ArrayList<>(wacht.entrySet());
+                entries.sort(Comparator.comparingLong(Map.Entry::getValue));
+                int drop = entries.size() - (MAX_WACHT * 3 / 4);
+                for (int i = 0; i < drop && i < entries.size(); i++)
+                    wacht.remove(entries.get(i).getKey());
+            }
+        }
+        wacht.put(key, untilMs);
+    }
 
     /** What a picture of the package shows, from the words the source writes with it; empty for what does not belong here. */
     static String soort(String bijschrift) {
@@ -217,7 +235,7 @@ final class Fotos {
         Context app = m.getApplicationContext();
         boolean allowBlue = blueEnabled(m);
         int regionPref = RegionPref.current(m.prefs);
-        wacht.put(k, System.currentTimeMillis() + 30 * 60000);
+        zetWacht(k, System.currentTimeMillis() + 30 * 60000);
         onderweg.add(k);
         m.async(() -> {
             BlueRoms.Details d = null;
@@ -225,7 +243,7 @@ final class Fotos {
                 d = haal(app, m.net, g, allowBlue, regionPref);
             } catch (Exception weg) {
                 // metadata is an extra; a moment without network retries after 60 s
-                wacht.put(k, System.currentTimeMillis() + 60000);
+                zetWacht(k, System.currentTimeMillis() + 60000);
             }
             BlueRoms.Details binnen = d;
             if (binnen != null) {
@@ -243,7 +261,9 @@ final class Fotos {
                     return;
                 if (binnen != null) {
                     if (eigen != null && g.blue == eigen) {
-                        eigen.details = binnen;
+                        if (!binnen.bewaard && (!binnen.download.isEmpty() || !binnen.files.isEmpty()
+                                || !binnen.related.isEmpty() || !binnen.torrentName.isEmpty()))
+                            eigen.details = binnen;
                         BlueRoms.applyDetails(g, binnen);
                     } else {
                         applyMetaToGame(g, binnen);
@@ -284,24 +304,36 @@ final class Fotos {
                 return cached;
         }
 
+        boolean anyNetworkOk = false;
+        boolean anyNetError = false;
+
         // Tier 1: Direct BlueRoms /game/ page when this game IS a BlueRoms offer
         if (bo != null) {
-            BlueRoms.Details d = BlueRoms.details(net, bo);
-            if (d != null) {
-                gevonden.put("@" + bo.identity, d);
-                if (!titleKey.isEmpty())
-                    gevonden.put(titleKey, d);
-                return d;
+            try {
+                BlueRoms.Details d = BlueRoms.details(net, bo);
+                anyNetworkOk = true;
+                if (d != null) {
+                    gevonden.put("@" + bo.identity, d);
+                    if (!titleKey.isEmpty())
+                        gevonden.put(titleKey, d);
+                    return d;
+                }
+            } catch (Exception ignored) {
+                anyNetError = true;
+                // BlueRoms failed/offline: fall back gracefully to fresh disk cache before trying LaunchBox/Libretro
+                if (app != null && !titleKey.isEmpty()) {
+                    BlueRoms.Details cached = LaunchBoxMeta.getCached(app, titleKey, regionPref);
+                    if (cached != null)
+                        return cached;
+                }
             }
         }
 
-        boolean anyNetworkOk = false;
-        boolean anyNetError = false;
         boolean lbKan = net.transport == Net.HTTPS && LaunchBoxMeta.supported(g.system);
         boolean lbOk = false, lbFout = false;
 
         // Tier 2: BlueRoms title match when enabled & supported (gives screenshots + related games + emulator tip)
-        if (allowBlue && BlueRoms.supported(g.system)) {
+        if (bo == null && allowBlue && BlueRoms.supported(g.system)) {
             String vraag = BlueRoms.query(Guide.title(g.title));
             if (vraag.length() > 1) {
                 try {
@@ -349,14 +381,14 @@ final class Fotos {
         }
 
         // a question failed: an old answer is better than none
-        if (anyNetError && bo == null && app != null && !titleKey.isEmpty()) {
+        if (anyNetError && app != null && !titleKey.isEmpty()) {
             BlueRoms.Details oud = LaunchBoxMeta.getOud(app, titleKey);
             if (oud != null)
                 return oud;
         }
 
         // Tier 4: Deterministic Libretro Thumbnails (Named_Boxarts + Named_Snaps + Named_Titles)
-        BlueRoms.Details libretro = net.transport == Net.HTTPS ? probeLibretroThumbs(net, g) : null;
+        BlueRoms.Details libretro = net.transport == Net.HTTPS ? probeLibretroThumbs(app, net, g) : null;
         if (libretro != null)
             return libretro;
 
@@ -397,7 +429,7 @@ final class Fotos {
         return merged;
     }
 
-    private static BlueRoms.Details probeLibretroThumbs(Net net, Game g) {
+    private static BlueRoms.Details probeLibretroThumbs(Context app, Net net, Game g) {
         Guide guide = g.system == null ? null : Guide.all.get(g.system);
         if (guide == null)
             return null;
@@ -410,11 +442,11 @@ final class Fotos {
         String boxUrl = guide.thumbnail(edition);
         String snapUrl = guide.snap(edition);
         String titleUrl = guide.titleScreen(edition);
-        if (urlExists(net, snapUrl))
+        if (fetchAndCacheThumb(app, net, snapUrl))
             shots.add(snapUrl);
-        if (urlExists(net, titleUrl))
+        if (fetchAndCacheThumb(app, net, titleUrl))
             shots.add(titleUrl);
-        if ((g.picture == null || g.picture.isEmpty()) && urlExists(net, boxUrl))
+        if ((g.picture == null || g.picture.isEmpty()) && fetchAndCacheThumb(app, net, boxUrl))
             covers.add(boxUrl);
         if (covers.isEmpty() && shots.isEmpty())
             return null;
@@ -427,11 +459,26 @@ final class Fotos {
         return d;
     }
 
-    private static boolean urlExists(Net net, String url) {
+    /** Fetches, validates, decodes and caches a Libretro thumbnail once so Media.loadUrl never downloads it twice. */
+    private static boolean fetchAndCacheThumb(Context app, Net net, String url) {
+        if (url == null || url.isEmpty())
+            return false;
+        if (Media.getUrl(url) != null)
+            return true;
         try {
             java.net.URI u = Media.validate(url);
             try (Net.Reply r = net.transport.send(u, null, null, null)) {
-                return r.status == 200 && r.type.startsWith("image/");
+                if (r.status != 200 || !r.type.startsWith("image/"))
+                    return false;
+                android.graphics.Bitmap b = Media.decode(r);
+                if (b == null)
+                    return false;
+                b.prepareToDraw();
+                String uk = Media.urlKey(url);
+                Media.recordLoaded(uk, b);
+                if (app != null)
+                    Media.cacheBitmapAsync(app, uk, b);
+                return true;
             }
         } catch (Exception ignored) {
             return false;

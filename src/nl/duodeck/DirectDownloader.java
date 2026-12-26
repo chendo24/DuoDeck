@@ -21,7 +21,7 @@ import javax.net.ssl.HttpsURLConnection;
 final class DirectDownloader {
     static final int TURBO_STREAMS = 4;
     static final long TURBO_MIN_BYTES = 2L * 1024L * 1024L;
-    static final long MAX_DIRECT_BYTES = 8L * 1024L * 1024L * 1024L;
+    static final long MAX_DIRECT_BYTES = 16L * 1024L * 1024L * 1024L;
     static final int MAX_RETRIES = 4;
     static final long SLOW_MIN_BYTES = 20L * 1024L * 1024L;
     static final long SLOW_GRACE_MS = 10_000L;
@@ -36,33 +36,33 @@ final class DirectDownloader {
         }
     }
 
-    static boolean isAllowedDirectHost(String host) {
-        if (host == null)
-            return false;
-        String h = host.toLowerCase(Locale.ROOT);
-        return h.matches("s[0-9]{1,3}\\.hexrom\\.com")
-                || h.equals("downloads.consoleroms.com")
-                || h.equals("downloads.retrostic.com")
-                || h.equals("download.ps2chd.com")
-                || h.equals("sto.romsfast.com")
-                || h.equals("statics.romsfun.com")
-                || h.equals("archive.org")
-                || h.matches("(?:ia|dn)[a-z0-9-]{1,24}\\.(?:us|ca)\\.archive\\.org");
+    /** Thrown when a multi-stream host rejects parallel chunk streams (HTTP 403/429) so we drop cleanly to 1 stream. */
+    static final class ConcurrencyLimitException extends IOException {
+        final int status;
+        final long retryAfterMs;
+        ConcurrencyLimitException(int status, long retryAfterMs) {
+            super("Server beperkt gelijktijdige verbindingen (HTTP " + status + ").");
+            this.status = status;
+            this.retryAfterMs = retryAfterMs;
+        }
     }
 
-    private static String hostFamily(String host) {
-        if (host == null)
-            return "";
+    static boolean isAllowedDirectHost(String host) {
+        return RomSources.isAnyDirectDownloadHost(host);
+    }
+
+    private static boolean isBuiltinDirectHost(String host) {
+        if (host == null || host.isEmpty())
+            return false;
         String h = host.toLowerCase(Locale.ROOT);
-        if (h.equals("archive.org") || h.endsWith(".archive.org"))
-            return "archive.org";
-        if (h.equals("sto.romsfast.com") || h.equals("statics.romsfun.com"))
-            return "romsfun-cdn";
-        if (h.endsWith(".hexrom.com"))
-            return "hexrom.com";
-        if (Net.isCdn(h))
-            return "tb-cdn";
-        return h;
+        for (RomSources.Spec s : RomSources.SPECS)
+            if (s.isDownloadHost(h))
+                return true;
+        return false;
+    }
+
+    static String hostFamily(String host) {
+        return RomSources.hostFamily(host);
     }
 
     static boolean isAllowedCloudCdnHost(String host) {
@@ -75,8 +75,14 @@ final class DirectDownloader {
 
     static URI validateUrl(String raw, boolean allowCloudCdn) throws Problem {
         URI u = https(raw);
-        require(isAllowedDownloadHost(u.getHost(), allowCloudCdn),
-                "Downloadhost niet toegestaan: " + u.getHost());
+        String h = u.getHost();
+        require(isAllowedDownloadHost(h, allowCloudCdn),
+                "Downloadhost niet toegestaan: " + h);
+        // Enforce exact path-prefix scoping for user-added HTTPS directory sources
+        if (!(allowCloudCdn && isAllowedCloudCdnHost(h)) && !isBuiltinDirectHost(h) && UserSources.isUserHost(h)) {
+            require(UserSources.isAllowedDownloadUrl(u.toString()),
+                    "Downloadadres valt buiten deze eigen bron en is geblokkeerd.");
+        }
         return u;
     }
 
@@ -121,10 +127,14 @@ final class DirectDownloader {
     static String sourceIdentity(URI uri, String etag, String lastModified) {
         String host = uri == null || uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
         String path = uri == null || uri.getRawPath() == null ? "" : uri.getRawPath();
-        String ver = etag != null && !etag.trim().isEmpty() ? etag.trim()
-                : (lastModified != null && !lastModified.trim().isEmpty() ? lastModified.trim() : "");
-        ver = ver.replaceAll("[\\r\\n]+", "");
-        return ver.isEmpty() ? (host + path) : (host + path + "|" + ver);
+        String cleanEtag = etag == null ? "" : etag.replaceAll("[\\r\\n]+", "").trim();
+        String cleanLm = lastModified == null ? "" : lastModified.replaceAll("[\\r\\n]+", "").trim();
+        if (!cleanEtag.isEmpty()) {
+            String fam = hostFamily(host);
+            String scope = fam == null || fam.isEmpty() ? host : fam;
+            return scope + path + "|" + cleanEtag;
+        }
+        return cleanLm.isEmpty() ? (host + path) : (host + path + "|" + cleanLm);
     }
 
     interface Preflight {
@@ -163,69 +173,46 @@ final class DirectDownloader {
     static Probe probe(String rawUrl, boolean allowCloudCdn, AtomicBoolean cancelFlag) throws Exception {
         URI initial = validateUrl(rawUrl, allowCloudCdn);
         URI u = initial;
-        final AtomicReference<HttpsURLConnection> liveConn = new AtomicReference<>();
-        final AtomicBoolean probeDone = new AtomicBoolean(false);
-        Thread watch = null;
-        if (cancelFlag != null) {
-            watch = new Thread(() -> {
-                while (!probeDone.get()) {
-                    if (cancelFlag.get()) {
-                        HttpsURLConnection lc = liveConn.get();
-                        if (lc != null) {
-                            try { lc.disconnect(); } catch (Exception ignored) {}
-                        }
-                        break;
-                    }
-                    try { Thread.sleep(100); } catch (InterruptedException ie) { break; }
-                }
-            }, "ProbeCancelWatch");
-            watch.start();
-        }
-        try {
-            for (int hops = 0; hops <= 4; hops++) {
-                if (cancelFlag != null && cancelFlag.get())
+        AtomicBoolean effCancel = cancelFlag != null ? cancelFlag : Net.currentCancel();
+        for (int hops = 0; hops <= 4; hops++) {
+            if ((effCancel != null && effCancel.get()) || Thread.currentThread().isInterrupted())
+                throw new InterruptedIOException();
+            HttpsURLConnection c = openConn(u, 0, 0);
+            Net.registerConnection(c, effCancel);
+            try {
+                if ((effCancel != null && effCancel.get()) || Thread.currentThread().isInterrupted())
                     throw new InterruptedIOException();
-                HttpsURLConnection c = openConn(u, 0, 0);
-                liveConn.set(c);
-                try {
-                    if (cancelFlag != null && cancelFlag.get())
-                        throw new InterruptedIOException();
-                    int code = c.getResponseCode();
-                    if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
-                        u = resolveRedirect(u, c.getHeaderField("Location"), allowCloudCdn);
-                        continue;
-                    }
-                    String ct = c.getContentType();
-                    String cleanCt = ct == null ? "" : ct.split(";")[0].trim().toLowerCase(Locale.ROOT);
-                    require(!isBlockedContentType(cleanCt),
-                            "Downloadserver gaf een ongeldig bestandstype terug (" + cleanCt + ").");
-                    String id = sourceIdentity(initial, c.getHeaderField("ETag"), c.getHeaderField("Last-Modified"));
-                    if (code == 206) {
-                        String cr = c.getHeaderField("Content-Range");
-                        long total = parseTotalFromRange(cr);
-                        if (total <= 0)
-                            return new Probe(u, -1L, false, cleanCt, id);
-                        require(total <= MAX_DIRECT_BYTES, "Bestand groter dan 8 GiB.");
-                        return new Probe(u, total, true, cleanCt, id);
-                    }
-                    if (code == 200) {
-                        long total = c.getContentLengthLong();
-                        require(total <= MAX_DIRECT_BYTES, "Bestand groter dan 8 GiB.");
-                        // Server ignored `Range: bytes=0-0` with HTTP 200 -> do NOT attempt parallel Range streams!
-                        return new Probe(u, total, false, cleanCt, id);
-                    }
-                    throw new Problem("Downloadserver niet beschikbaar (HTTP " + code + ").");
-                } finally {
-                    liveConn.compareAndSet(c, null);
-                    c.disconnect();
+                int code = c.getResponseCode();
+                if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                    u = resolveRedirect(u, c.getHeaderField("Location"), allowCloudCdn);
+                    continue;
                 }
+                String ct = c.getContentType();
+                String cleanCt = ct == null ? "" : ct.split(";")[0].trim().toLowerCase(Locale.ROOT);
+                require(!isBlockedContentType(cleanCt),
+                        "Downloadserver gaf een ongeldig bestandstype terug (" + cleanCt + ").");
+                String id = sourceIdentity(initial, c.getHeaderField("ETag"), c.getHeaderField("Last-Modified"));
+                if (code == 206) {
+                    String cr = c.getHeaderField("Content-Range");
+                    long total = parseTotalFromRange(cr);
+                    if (total <= 0)
+                        return new Probe(u, -1L, false, cleanCt, id);
+                    require(total <= MAX_DIRECT_BYTES, "Bestand groter dan 16 GiB.");
+                    return new Probe(u, total, true, cleanCt, id);
+                }
+                if (code == 200) {
+                    long total = c.getContentLengthLong();
+                    require(total <= MAX_DIRECT_BYTES, "Bestand groter dan 16 GiB.");
+                    // Server ignored `Range: bytes=0-0` with HTTP 200 -> do NOT attempt parallel Range streams!
+                    return new Probe(u, total, false, cleanCt, id);
+                }
+                throw new Problem("Downloadserver niet beschikbaar (HTTP " + code + ").");
+            } finally {
+                Net.unregisterConnection(c);
+                c.disconnect();
             }
-            throw new Problem("Te veel omleidingen bij directe download.");
-        } finally {
-            probeDone.set(true);
-            if (watch != null)
-                watch.interrupt();
         }
+        throw new Problem("Te veel omleidingen bij directe download.");
     }
 
     static long parseTotalFromRange(String cr) {
@@ -323,20 +310,40 @@ final class DirectDownloader {
                 turboDir.mkdirs();
                 dest = File.createTempFile("turbo-", ".bin", turboDir);
             }
+            boolean singleHint = HostSpeed.preferSingleStream(app, p.finalUri.toString())
+                    || HostSpeed.preferSingleStream(app, rawUrl);
             int streamCount = p.totalBytes >= TURBO_MIN_BYTES ? TURBO_STREAMS : 1;
+            int initialThreads = singleHint ? 1 : streamCount;
             try {
                 try {
-                    downloadParallel(p.finalUri, p.totalBytes, dest, streamCount, progress, cancelFlag,
-                            resumeFile != null, p.identity, allowSlowAbort);
+                    downloadParallel(p.finalUri, p.totalBytes, dest, streamCount, initialThreads, progress, cancelFlag,
+                            resumeFile != null, p.identity, allowSlowAbort, allowCloudCdn);
+                } catch (ConcurrencyLimitException cle) {
+                    if (cle.status == 429) {
+                        HostSpeed.recordSingleStreamHint(app, p.finalUri.toString());
+                        HostSpeed.recordSingleStreamHint(app, rawUrl);
+                    }
+                    if (cancelFlag != null && cancelFlag.get())
+                        throw cle;
+                    if (progress != null)
+                        progress.check();
+                    if (cle.retryAfterMs > 0L)
+                        sleepCancelable(Math.min(5000L, cle.retryAfterMs), cancelFlag);
+                    // Same chunk layout (preserving any partial cursors), immediately downgraded to 1 connection!
+                    downloadParallel(p.finalUri, p.totalBytes, dest, streamCount, 1, progress, cancelFlag,
+                            resumeFile != null, p.identity, false, allowCloudCdn);
+                    // Record 1-stream hint on 403 ONLY after 1-stream actually succeeded (avoid poisoning on expired token!)
+                    HostSpeed.recordSingleStreamHint(app, p.finalUri.toString());
+                    HostSpeed.recordSingleStreamHint(app, rawUrl);
                 } catch (IOException first) {
                     // same part layout (the saved cursors depend on it), but one connection at a time
-                    if (resumeFile == null || !isNetworkError(first) || (cancelFlag != null && cancelFlag.get())
-                            || savedPartialBytes(dest) <= 0L)
+                    if (resumeFile == null || isPermanentError(first) || !isNetworkError(first)
+                            || (cancelFlag != null && cancelFlag.get()) || savedPartialBytes(dest) <= 0L)
                         throw first;
                     if (progress != null)
                         progress.check();
                     downloadParallel(p.finalUri, p.totalBytes, dest, streamCount, 1, progress, cancelFlag,
-                            true, p.identity, false);
+                            true, p.identity, false, allowCloudCdn);
                 }
                 final boolean ownedByCaller = resumeFile != null;
                 FileInputStream fis = new FileInputStream(dest) {
@@ -382,26 +389,55 @@ final class DirectDownloader {
                     throw e;
                 if (e instanceof SlowMirrorException)
                     throw e;
-                // Graceful fallback to single-stream resumable HTTPS (never fallback on permanent Problem or SlowMirror errors!)
+                // Graceful fallback to single-stream resumable HTTPS (never fallback on permanent Problem, TLS/DNS, or SlowMirror errors!)
                 // never start again from zero while there is something to resume
-                if (!saved && !(e instanceof Problem)
-                        && (!(e instanceof InterruptedIOException) || e instanceof SocketTimeoutException)) {
+                if (!saved && !isPermanentError(e)) {
                     if (progress != null)
                         progress.phase("Downloaden");
                     return openResumableStream(p.finalUri, p.totalBytes, p.rangeSupported, p.contentType,
-                            cancelFlag, progress, allowSlowAbort);
+                            cancelFlag, progress, allowSlowAbort, allowCloudCdn);
                 }
                 throw e;
             }
         }
         return openResumableStream(p.finalUri, p.totalBytes, p.rangeSupported, p.contentType,
-                cancelFlag, progress, allowSlowAbort);
+                cancelFlag, progress, allowSlowAbort, allowCloudCdn);
     }
 
     /** A failure of the connection, not of the file, the user or the speed guard. */
     static boolean isNetworkError(Throwable t) {
         return t instanceof IOException && !(t instanceof Problem) && !(t instanceof SlowMirrorException)
                 && (!(t instanceof InterruptedIOException) || t instanceof SocketTimeoutException);
+    }
+
+    /** Non-transient error that should fail over immediately without wasting retry backoff sleeps. */
+    static boolean isPermanentError(Throwable t) {
+        if (t == null)
+            return false;
+        if (t instanceof Problem || t instanceof SlowMirrorException || t instanceof ConcurrencyLimitException
+                || (t instanceof InterruptedIOException && !(t instanceof SocketTimeoutException)))
+            return true;
+        if (Net.isCertError(t))
+            return true;
+        for (Throwable cur = t; cur != null; cur = cur.getCause())
+            if (cur instanceof UnknownHostException)
+                return true;
+        return false;
+    }
+
+    private static void sleepCancelable(long delayMs, AtomicBoolean cancelFlag) throws InterruptedIOException {
+        long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(Math.max(1L, delayMs));
+        while (System.nanoTime() < end) {
+            if ((cancelFlag != null && cancelFlag.get()) || Thread.currentThread().isInterrupted())
+                throw new InterruptedIOException();
+            long remMs = Math.min(150L, Math.max(1L, TimeUnit.NANOSECONDS.toMillis(end - System.nanoTime())));
+            try {
+                Thread.sleep(remMs);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                throw new InterruptedIOException();
+            }
+        }
     }
 
     /** The source that is about to write into a partial file, kept as an extra line in its .meta. */
@@ -588,13 +624,13 @@ final class DirectDownloader {
             Files.Progress progress, AtomicBoolean cancelFlag, boolean trackResumeMeta,
             String sourceId, boolean allowSlowAbort) throws Exception {
         downloadParallel(uri, totalBytes, dest, requestedStreams, TURBO_STREAMS, progress, cancelFlag,
-                trackResumeMeta, sourceId, allowSlowAbort);
+                trackResumeMeta, sourceId, allowSlowAbort, false);
     }
 
     /** requestedStreams = how the file is split up; threads = how many parts are fetched at the same time. */
     private static void downloadParallel(URI uri, long totalBytes, File dest, int requestedStreams, int threads,
             Files.Progress progress, AtomicBoolean cancelFlag, boolean trackResumeMeta,
-            String sourceId, boolean allowSlowAbort) throws Exception {
+            String sourceId, boolean allowSlowAbort, boolean allowCloudCdn) throws Exception {
         if (cancelFlag != null && cancelFlag.get())
             throw new InterruptedIOException();
         int streams = Math.max(1, Math.min(TURBO_STREAMS, requestedStreams));
@@ -719,13 +755,23 @@ final class DirectDownloader {
                                     activeConns.remove(conn);
                                     conn.disconnect();
                                     conn = null;
-                                    reqUri = resolveRedirect(reqUri, loc, true);
+                                    reqUri = resolveRedirect(reqUri, loc, allowCloudCdn);
                                     continue;
                                 }
                                 break;
                             }
+                            if ((code == 403 || code == 429) && workers > 1) {
+                                long raMs = Net.parseRetryAfterMs(conn.getHeaderField("Retry-After"));
+                                throw new ConcurrencyLimitException(code, raMs);
+                            }
                             if (code == 403 || code == 404 || code == 410)
                                 throw new Problem("Bestand niet meer beschikbaar op server (HTTP " + code + ").");
+                            if (code == 429 || code == 503) {
+                                long raMs = Net.parseRetryAfterMs(conn.getHeaderField("Retry-After"));
+                                if (raMs > 0L)
+                                    sleepCancelable(Math.min(15_000L, raMs), cancelFlag);
+                                throw new IOException("Server tijdelijk bezet (HTTP " + code + ")");
+                            }
                             if (code != 206 && !(code == 200 && cursor == 0 && end == totalBytes - 1))
                                 throw new IOException("Range geweigerd (HTTP " + code + ")");
                             String chunkCt = conn.getContentType();
@@ -768,18 +814,16 @@ final class DirectDownloader {
                                 throw new IOException("Chunk vroegtijdig afgebroken op " + cursor + "/" + end);
                         } catch (Throwable t) {
                             attempts++;
-                            boolean permanent = t instanceof Problem || t instanceof SlowMirrorException
-                                    || (t instanceof InterruptedIOException && !(t instanceof SocketTimeoutException));
+                            boolean permanent = isPermanentError(t);
                             if (permanent || attempts > MAX_RETRIES || (cancelFlag != null && cancelFlag.get())
                                     || error.get() != null) {
                                 error.compareAndSet(null, t);
                                 return;
                             }
                             try {
-                                Thread.sleep(attempts * 900L);
-                            } catch (InterruptedException ie) {
-                                Thread.currentThread().interrupt();
-                                error.compareAndSet(null, new InterruptedIOException());
+                                sleepCancelable(attempts * 900L, cancelFlag);
+                            } catch (InterruptedIOException ie) {
+                                error.compareAndSet(null, ie);
                                 return;
                             }
                         } finally {
@@ -840,7 +884,15 @@ final class DirectDownloader {
     static Reply openResumableStream(URI uri, long totalBytes, boolean rangeSupported,
             String contentType, AtomicBoolean cancelFlag, Files.Progress progress,
             boolean allowSlowAbort) throws Exception {
-        ResumingStream stream = new ResumingStream(uri, totalBytes, rangeSupported, cancelFlag, progress, allowSlowAbort);
+        return openResumableStream(uri, totalBytes, rangeSupported, contentType, cancelFlag, progress,
+                allowSlowAbort, false);
+    }
+
+    static Reply openResumableStream(URI uri, long totalBytes, boolean rangeSupported,
+            String contentType, AtomicBoolean cancelFlag, Files.Progress progress,
+            boolean allowSlowAbort, boolean allowCloudCdn) throws Exception {
+        ResumingStream stream = new ResumingStream(uri, totalBytes, rangeSupported, cancelFlag, progress,
+                allowSlowAbort, allowCloudCdn);
         stream.openAt(0);
         return new Reply(200, null, contentType, stream.knownTotal, stream);
     }
@@ -851,6 +903,7 @@ final class DirectDownloader {
         final AtomicBoolean cancelFlag;
         final Files.Progress progress;
         final boolean allowSlowAbort;
+        final boolean allowCloudCdn;
         long startMs;
         final Object connLock = new Object();
         long knownTotal;
@@ -860,13 +913,14 @@ final class DirectDownloader {
         volatile boolean closed;
 
         ResumingStream(URI uri, long totalBytes, boolean canResume, AtomicBoolean cancelFlag,
-                Files.Progress progress, boolean allowSlowAbort) {
+                Files.Progress progress, boolean allowSlowAbort, boolean allowCloudCdn) {
             this.uri = uri;
             this.knownTotal = totalBytes;
             this.canResume = canResume;
             this.cancelFlag = cancelFlag;
             this.progress = progress;
             this.allowSlowAbort = allowSlowAbort;
+            this.allowCloudCdn = allowCloudCdn;
         }
 
         void openAt(long offset) throws Exception {
@@ -890,7 +944,7 @@ final class DirectDownloader {
                     if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                         String loc = c.getHeaderField("Location");
                         closeConn();
-                        reqUri = resolveRedirect(reqUri, loc, true);
+                        reqUri = resolveRedirect(reqUri, loc, allowCloudCdn);
                         continue;
                     }
                     if (offset > 0) {
@@ -1000,7 +1054,7 @@ final class DirectDownloader {
                     IOException wrapped = io instanceof IOException ? (IOException) io : new IOException(io);
                     lastErr = wrapped;
                     if (closed || (cancelFlag != null && cancelFlag.get())
-                            || io instanceof Problem || io instanceof SlowMirrorException
+                            || isPermanentError(io)
                             || !canResume || pos <= 0 || attempt >= MAX_RETRIES)
                         throw wrapped;
                     closeConn();

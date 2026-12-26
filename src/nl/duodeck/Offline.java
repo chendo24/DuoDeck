@@ -14,7 +14,11 @@ import org.json.*;
 final class Offline {
     private static final Pattern REJECT = Pattern.compile("(?i)(://|^//"
             + "|www\\.|magnet:|https?%|[@=\\\\]|[?&][a-z0-9_]+="
-            + "|(?:token|bearer|apikey|password|signature)\\s*[:=]|[a-z0-9_-]{40})");
+            + "|(?:token|bearer|apikey|password|signature)\\s*[:=]"
+            + "|[0-9a-f]{40}|[a-z0-9]{40}"
+            + "|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+            + "|eyj[a-z0-9_-]{10,}\\.[a-z0-9_-]{10,}"
+            + "|(?:gh[pousr]|github_pat)_[a-z0-9_]{16,})");
     final List<Game> games;
     final long time;
     Offline(List<Game> games, long time) {
@@ -22,7 +26,7 @@ final class Offline {
         this.time = time;
     }
     static boolean allowed(String id) {
-        return id != null && id.endsWith(":") && RomSources.is(id.substring(0, id.length() - 1));
+        return id != null && id.endsWith(":") && RomSources.isBuiltin(id.substring(0, id.length() - 1));
     }
     static String safe(String value, int limit) {
         if (value == null)

@@ -319,7 +319,7 @@ final class StoreChecks {
         });
         t.runOnMainSync(m::settings);
         t.awaitUi(() -> t.visibleRow(m, 0), "settings focused");
-        t.tapChoice(m, 3);
+        t.tapChoice(m, 2);
         t.awaitUi(() -> m.currentTitle.startsWith("Opslag"), "storage preferences");
         t.ok(m.nav.trail(m.nav.page, true).equals("Winkel   ›   Instellingen   ›   Opslag en uitpakken"),
                 "stable three-level breadcrumbs");
@@ -337,35 +337,107 @@ final class StoreChecks {
                 m.prefs.edit().remove("unzip").commit();
         }
         back(m);
-        t.awaitUi(() -> m.currentTitle.equals("Instellingen") && t.visibleRow(m, 3), "return to storage row");
+        t.awaitUi(() -> m.currentTitle.equals("Instellingen") && t.visibleRow(m, 2), "return to storage row");
         back(m);
         t.awaitUi(() -> m.current == null, "close settings");
-        Game one = new Game("Example", "DS", "Demo");
-        Game two = new Game("Example", "DS", "Demo");
-        one.file = "Example-a.nds";
-        two.file = "Example-b.nds";
-        one.link = "https://example.test/Example-a.nds";
-        two.link = "https://example.test/Example-b.nds";
+        Game one = new Game("Example", "GB", "ConsoleROMs");
+        Game two = new Game("Example", "GB", "ConsoleROMs");
+        one.file = "Example-a.zip";
+        two.file = "Example-b.zip";
+        one.link = "https://downloads.consoleroms.com/roms/Example-a.zip";
+        two.link = "https://downloads.consoleroms.com/roms/Example-b.zip";
         Group versions = group(one);
         versions.choices.add(two);
         Store store = new Store(m, versions);
+        store.sourceSearched = true;
         t.runOnMainSync(store::open);
         t.awaitUi(() -> store.visible() && t.visibleRow(m, 0), "store page");
         t.tapChoice(m, 1);
-        t.awaitUi(() -> m.versions != null && t.visibleRow(m, 0), "versions");
-        t.ok(m.nav.page.label.equals("Kies bestand") && m.nav.page.parent.label.equals("Spel"),
-                "file chooser is a child page");
+        t.awaitUi(() -> m.versions != null && t.visibleRow(m, 0), "other files picker");
+        t.ok(m.nav.page.label.equals("Andere bestanden") && m.nav.page.parent.label.equals("Spel"),
+                "Andere bestanden chooser is a child page");
         back(m);
-        t.awaitUi(() -> store.visible() && t.visibleRow(m, 1), "restore version picker row");
-        t.ok(store.selected == one && m.job == null, "back does not confirm the first version");
+        t.awaitUi(() -> store.visible() && t.visibleRow(m, 1), "restore Andere bestanden row");
+        t.ok(store.selected == one && m.job == null, "back does not start download of first file");
         t.tapChoice(m, 1);
-        t.awaitUi(() -> m.versions != null && t.visibleRow(m, 0), "reopen versions");
-        t.tapChoice(m, 1);
-        t.awaitUi(() -> store.visible() && store.selected == two, "selected second version");
-        t.ok(m.job == null && store.fileLine().startsWith(two.file),
-                "file selection updates page, no download until Download");
+        t.awaitUi(() -> m.versions != null && t.visibleRow(m, 0), "reopen Andere bestanden");
+        Main.Job hold = m.new Job();
+        hold.title = "Hold";
+        hold.system = "GB";
+        hold.key = "GB hold";
+        hold.status = "Downloaden 50 %";
+        try {
+            t.runOnMainSync(() -> m.job = hold);
+            t.tapChoice(m, 1);
+            t.awaitUi(() -> store.visible() && store.selected == two, "picked second file starts download");
+            t.ok(two.gekozen && m.queueIndex(one.key()) >= 0 && store.fileLine().startsWith(two.file),
+                    "picking a file in Andere bestanden pins it and immediately queues/starts download");
+        } finally {
+            t.runOnMainSync(() -> {
+                DownloadQueue.clear(m);
+                m.job = null;
+            });
+        }
         back(m);
         t.awaitUi(() -> m.current == null, "close example game");
+        // Partial-failure retry in Store.openOtherFiles(): failed source does not lock sourceSearched and retries cleanly
+        Net prevNet = m.net;
+        List<Source> prevSources = new ArrayList<>(m.sources);
+        Source crSrc = ConsoleRoms.source();
+        Source rsSrc = Retrostic.source();
+        boolean hadCr = m.prefs.contains("on." + crSrc.id), oldCr = m.prefs.getBoolean("on." + crSrc.id, true);
+        boolean hadRs = m.prefs.contains("on." + rsSrc.id), oldRs = m.prefs.getBoolean("on." + rsSrc.id, true);
+        try {
+            final boolean[] failSecond = {true};
+            Game baseG = new BlueRoms.Offer("Partial Retry Game", "GBA", BlueRomsChecks.GBA_TOKEN,
+                    "gba/partial", "", "", "9.0", 4096).game();
+            Store retryStore = new Store(m, group(baseG));
+            t.runOnMainSync(() -> {
+                m.sources.clear();
+                m.sources.add(crSrc);
+                m.sources.add(rsSrc);
+                m.prefs.edit().putBoolean("on." + crSrc.id, true).putBoolean("on." + rsSrc.id, true).commit();
+                m.net = new Net((url, key, type, body) -> {
+                    if (failSecond[0] && url.toString().contains("retrostic"))
+                        throw new IOException("simulated timeout");
+                    return new Reply(200, null, "text/html; charset=utf-8", -1,
+                            new ByteArrayInputStream(utf("<html><body></body></html>")));
+                });
+                retryStore.open();
+            });
+            t.awaitUi(() -> retryStore.visible(), "open partial retry store");
+            t.runOnMainSync(retryStore::openOtherFiles);
+            t.awaitUi(() -> "Andere bestanden".equals(m.currentTitle) && retryStore.otherFailedCount == 1,
+                    "partial failure records failed count without locking out retry");
+            t.ok(!retryStore.sourceSearched && retryStore.searchedTypes.contains(ConsoleRoms.TYPE)
+                            && !retryStore.searchedTypes.contains(Retrostic.TYPE),
+                    "openOtherFiles caches succeeded source and keeps failed source eligible for retry");
+            failSecond[0] = false;
+            back(m);
+            t.awaitUi(() -> retryStore.visible(), "return from partial Andere bestanden");
+            t.runOnMainSync(retryStore::openOtherFiles);
+            t.awaitUi(() -> "Andere bestanden".equals(m.currentTitle)
+                            && retryStore.sourceSearched && retryStore.otherFailedCount == 0,
+                    "reopening Andere bestanden retries only the previously failed source and completes");
+            t.ok(retryStore.searchedTypes.contains(Retrostic.TYPE),
+                    "retried source recorded after clean completion");
+            back(m);
+            t.awaitUi(() -> retryStore.visible(), "back to retry store");
+            back(m);
+            t.awaitUi(() -> m.current == null, "close partial retry store");
+        } finally {
+            t.runOnMainSync(() -> {
+                while (m.current != null && m.current.isShowing())
+                    m.current.dismiss();
+                m.net = prevNet;
+                m.sources.clear();
+                m.sources.addAll(prevSources);
+                SharedPreferences.Editor ed = m.prefs.edit();
+                if (hadCr) ed.putBoolean("on." + crSrc.id, oldCr); else ed.remove("on." + crSrc.id);
+                if (hadRs) ed.putBoolean("on." + rsSrc.id, oldRs); else ed.remove("on." + rsSrc.id);
+                ed.commit();
+            });
+        }
     }
     void missing(Main m, Box.Plan pro) throws Exception {
         Source blue = BlueRoms.source();

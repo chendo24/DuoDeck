@@ -1,6 +1,7 @@
 package nl.duodeck;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import java.io.*;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -13,7 +14,10 @@ final class BiebChecks {
         this.t = t;
     }
     private static Net.Reply antwoord(int status) {
-        byte[] bytes = "<html></html>".getBytes(StandardCharsets.UTF_8);
+        return antwoord(status, "<html><body><div id=\"__nuxt\">LaunchBox GamesDB</div></body></html>");
+    }
+    private static Net.Reply antwoord(int status, String html) {
+        byte[] bytes = html.getBytes(StandardCharsets.UTF_8);
         return new Net.Reply(status, null, "text/html; charset=utf-8", bytes.length, new ByteArrayInputStream(bytes));
     }
     /** null when the lookup failed, else whether it gave "no data". */
@@ -38,6 +42,7 @@ final class BiebChecks {
         try {
             launchBox();
             oudeTreffers(c);
+            offlineAndMedia(c);
             hoezen();
             paneel();
             bibliotheek();
@@ -67,6 +72,134 @@ final class BiebChecks {
         t.ok(vraag(stil) == null && stil.urls.isEmpty(), "during the pause LaunchBox is not asked and nothing counts as a miss");
         LaunchBoxMeta.nietVoor = 1L;
         t.ok(Boolean.TRUE.equals(vraag(stil)) && LaunchBoxMeta.nietVoor == 0L, "an answer after the pause resets it");
+
+        // HTTP 200 Cloudflare challenge, unexpected maintenance HTML, and missing __NUXT_DATA__ must throw + pause (never poison 12h miss)
+        LaunchBoxMeta.nietVoor = 0L;
+        String cf200 = "<html><head><title>Just a moment...</title></head><body><script>window._cf_chl_opt={};</script></body></html>";
+        t.ok(vraag(new Checks.Fake(antwoord(200, cf200))) == null && LaunchBoxMeta.nietVoor > System.currentTimeMillis(),
+                "HTTP 200 Cloudflare challenge throws and starts backoff instead of returning null");
+
+        LaunchBoxMeta.nietVoor = 0L;
+        t.ok(vraag(new Checks.Fake(antwoord(200, "<html><body>Under maintenance</body></html>"))) == null
+                        && LaunchBoxMeta.nietVoor > System.currentTimeMillis(),
+                "HTTP 200 unrecognized HTML throws and starts backoff instead of poisoning miss cache");
+
+        LaunchBoxMeta.nietVoor = 0L;
+        String hitSearch = "<a href=\"/games/details/132-zeespel\"><h3>Zeespel</h3><p>Super Nintendo Entertainment System</p></a>";
+        t.ok(vraag(new Checks.Fake(antwoord(200, hitSearch), antwoord(200, "<html><body>No nuxt here</body></html>"))) == null
+                        && LaunchBoxMeta.nietVoor > System.currentTimeMillis(),
+                "LaunchBox detail page missing __NUXT_DATA__ throws and pauses instead of caching a miss");
+        LaunchBoxMeta.nietVoor = 0L;
+
+        // LaunchBox subpath artwork allowlist
+        t.ok(LaunchBoxMeta.picture("https://images.launchbox-app.com/abc.jpg")
+                        && LaunchBoxMeta.picture("https://images.launchbox-app.com/boxart/2026/abc_1.webp")
+                        && !LaunchBoxMeta.picture("https://images.launchbox-app.com/../secret.png")
+                        && !LaunchBoxMeta.picture("https://images.launchbox-app.com/box/%2e%2e/x.png")
+                        && !LaunchBoxMeta.picture("https://images.launchbox-app.com/box//x.png")
+                        && !LaunchBoxMeta.picture("https://images.launchbox-app.com/abc.jpg?token=1")
+                        && !LaunchBoxMeta.picture("https://evil.example/box/abc.jpg"),
+                "LaunchBoxMeta.picture allows safe CDN subpaths while blocking traversal, queries and off-host URLs");
+    }
+
+    private void offlineAndMedia(Context c) throws Exception {
+        // Offline.safe preserves long hyphenated PS2 CHD & underscored ROM filenames while rejecting real secrets
+        String longChd = "grand-theft-auto-san-andreas-special-edition.chd";
+        String longUnderscore = "Super_Mario_World_2_Yoshis_Island_USA_Rev_1.sfc";
+        String switchTid = "The_Legend_of_Zelda_TOTK_[0100F2C0115B6000].nsp";
+        t.ok(longChd.equals(Offline.safe(longChd, 150))
+                        && longUnderscore.equals(Offline.safe(longUnderscore, 150))
+                        && switchTid.equals(Offline.safe(switchTid, 150))
+                        && Offline.safe("deadbeef0123456789abcdef0123456789abcdef", 150).isEmpty()
+                        && Offline.safe("abcdefghijklmnopqrstuvwxyz0123456789abcd", 150).isEmpty()
+                        && Offline.safe("12345678-1234-4123-8123-1234567890ab", 150).isEmpty()
+                        && Offline.safe("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.sig", 150).isEmpty()
+                        && Offline.safe("ghp_1234567890abcdef1234567890abcdef1234", 150).isEmpty()
+                        && Offline.safe("https://example.org/file.zip", 150).isEmpty()
+                        && Offline.safe("magnet:?xt=urn:btih:abc", 150).isEmpty(),
+                "Offline.safe keeps 44-char hyphenated/underscored ROM filenames while rejecting hashes, UUIDs, JWTs and URLs");
+
+        // Fotos.haal BlueRoms Tier-1 failure falls back cleanly to cached disk metadata
+        LaunchBoxMeta.clearMemoryCache();
+        Catalog.Game br = new Catalog.Game("Biebproef BlueFallback", "GBA", BlueRoms.NAME);
+        br.blue = new BlueRoms.Offer("Biebproef BlueFallback", "GBA", "/download/tok", "gba/biebproef", "", "", "", 0L);
+        String brKey = Fotos.sleutel(br);
+        LaunchBoxMeta.putCached(c, brKey, details(new ArrayList<>(), new HashMap<>()), RegionPref.AUTO);
+        Net.Transport down = (URI uri, String key, String type, byte[] body) -> {
+            throw new IOException("blueroms down");
+        };
+        BlueRoms.Details brFallback = Fotos.haal(c, new Net(down), br, true, RegionPref.AUTO);
+        t.ok(brFallback != null && "Maker".equals(brFallback.developer),
+                "Fotos.haal falls back to meta_cache.json when BlueRoms.details fails");
+
+        // Media WebP lossy (opaque) vs PNG (alpha) disk cache round-trip
+        String kOpaque = "bieb_webp_" + System.nanoTime();
+        String kAlpha = "bieb_png_" + System.nanoTime();
+        File fOpaque = new File(new File(c.getCacheDir(), "beelden"), kOpaque + ".webp");
+        File fAlpha = new File(new File(c.getCacheDir(), "beelden"), kAlpha + ".png");
+        try {
+            Bitmap opaque = Bitmap.createBitmap(48, 64, Bitmap.Config.ARGB_8888);
+            opaque.eraseColor(0xff204080);
+            Media.store(c, kOpaque, opaque);
+            byte[] wHdr = java.nio.file.Files.readAllBytes(fOpaque.toPath());
+            Bitmap wBack = Media.readStored(c, kOpaque);
+            boolean isWebp = wHdr.length >= 12 && wHdr[0] == 'R' && wHdr[1] == 'I' && wHdr[2] == 'F' && wHdr[3] == 'F'
+                    && wHdr[8] == 'W' && wHdr[9] == 'E' && wHdr[10] == 'B' && wHdr[11] == 'P';
+
+            Bitmap trans = Bitmap.createBitmap(48, 64, Bitmap.Config.ARGB_8888);
+            trans.eraseColor(0x00000000);
+            trans.setPixel(24, 32, 0xffff0000);
+            Media.store(c, kAlpha, trans);
+            byte[] pHdr = java.nio.file.Files.readAllBytes(fAlpha.toPath());
+            Bitmap pBack = Media.readStored(c, kAlpha);
+            boolean isPng = pHdr.length >= 4 && (pHdr[0] & 0xff) == 0x89 && pHdr[1] == 'P' && pHdr[2] == 'N' && pHdr[3] == 'G';
+            t.ok(isWebp && wBack != null && wBack.getWidth() == 48 && wBack.getHeight() == 64
+                            && isPng && pBack != null && (pBack.getPixel(0, 0) >>> 24) == 0,
+                    "Media.store saves opaque covers as WebP lossy and preserves PNG for transparent cutouts");
+
+            // Media.fetchImage follows <= 2 validated same-host redirects and rejects cross-host / > 2 hops
+            ByteArrayOutputStream pngBuf = new ByteArrayOutputStream();
+            opaque.compress(Bitmap.CompressFormat.PNG, 90, pngBuf);
+            byte[] pngBytes = pngBuf.toByteArray();
+            URI start = Media.validate("https://images.launchbox-app.com/old.png");
+            Checks.Fake sameHostRedir = new Checks.Fake(
+                    new Net.Reply(302, "/v2/new.png", "text/plain", 0, new ByteArrayInputStream(new byte[0])),
+                    new Net.Reply(200, null, "image/png", pngBytes.length, new ByteArrayInputStream(pngBytes)));
+            Bitmap redirBmp = Media.fetchImage(sameHostRedir, start);
+            t.ok(redirBmp != null && redirBmp.getWidth() == 48 && sameHostRedir.urls.size() == 2,
+                    "Media.fetchImage follows validated same-host redirect cleanly");
+
+            URI libStart = Media.validate("https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_SNES/master/Named_Boxarts/Old.png");
+            Checks.Fake unencodedRedir = new Checks.Fake(
+                    new Net.Reply(302, "/libretro-thumbnails/Nintendo_-_SNES/master/Named_Boxarts/Super Mario World (USA) [!].png",
+                            "text/plain", 0, new ByteArrayInputStream(new byte[0])),
+                    new Net.Reply(200, null, "image/png", pngBytes.length, new ByteArrayInputStream(pngBytes)));
+            Bitmap unencBmp = Media.fetchImage(unencodedRedir, libStart);
+            t.ok(unencBmp != null && unencBmp.getWidth() == 48 && unencodedRedir.urls.size() == 2,
+                    "Media.fetchImage encodes spaces and brackets in same-host redirect Location cleanly");
+
+            Checks.Fake badSyntaxRedir = new Checks.Fake(
+                    new Net.Reply(302, "https://images.launchbox-app.com/bad^host\\x.png",
+                            "text/plain", 0, new ByteArrayInputStream(new byte[0])));
+            t.rejected("Media.fetchImage wraps malformed redirect Location as Problem",
+                    () -> Media.fetchImage(badSyntaxRedir, start));
+
+            Checks.Fake crossHost = new Checks.Fake(
+                    new Net.Reply(302, "https://hexrom.com/wp-content/uploads/evil.png", "text/plain", 0,
+                            new ByteArrayInputStream(new byte[0])));
+            t.rejected("Media.fetchImage rejects cross-host image redirect",
+                    () -> Media.fetchImage(crossHost, start));
+
+            Checks.Fake tooMany = new Checks.Fake(
+                    new Net.Reply(302, "/h1.png", "text/plain", 0, new ByteArrayInputStream(new byte[0])),
+                    new Net.Reply(302, "/h2.png", "text/plain", 0, new ByteArrayInputStream(new byte[0])),
+                    new Net.Reply(302, "/h3.png", "text/plain", 0, new ByteArrayInputStream(new byte[0])));
+            t.rejected("Media.fetchImage caps redirects at 2 hops",
+                    () -> Media.fetchImage(tooMany, start));
+        } finally {
+            fOpaque.delete();
+            fAlpha.delete();
+        }
     }
 
     private void oudeTreffers(Context c) throws Exception {

@@ -200,9 +200,6 @@ final class SoloGrid {
     }
     int setupChipKind() {
         Main m = v.m;
-        String method = DownloadMethod.current(m.prefs);
-        if (!m.vault.has(Vault.ACCOUNT) && DownloadMethod.TORBOX.equals(method))
-            return 1;
         if (!m.prefs.contains("map." + Systems.ROOT) && !Systems.entries.containsKey(m.filter))
             return 2;
         return 0;

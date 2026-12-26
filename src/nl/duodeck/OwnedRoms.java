@@ -249,9 +249,9 @@ final class OwnedRoms {
     }
 
     private static final Pattern PRE_RELEASE_TAG = Pattern.compile(
-            "(?i)[(\\[](?:beta|proto|demo|sample|kiosk|test|preview|alpha)(?:\\s*[^)\\]]*)?[)\\]]");
+            "(?i)[(\\[](?:beta|proto(?:type)?|demo|sample|kiosk|test|preview|alpha|trial|taikenban)(?:\\s*[^)\\]]*)?[)\\]]");
     private static final Pattern MOD_OR_TRANSLATION_TAG = Pattern.compile(
-            "(?i)(?:\\[h\\d+[a-z]?\\]|[(\\[][^)\\]]*(?:\\bt[+\\-][a-z]{2,}|\\b(?:translated|translation|hack|kaizo|undub|redux|randomizer|msu-?1|fastrom|mod|patch(?:ed)?|60fps|widescreen|fan(?:\\s+made)?)\\b)[^)\\]]*[)\\]])");
+            "(?i)(?:\\[h\\d+[a-z]?\\]|[(\\[][^)\\]]*(?:\\bt\\+[a-z]{2,}|\\bt-(?:eng|fre|fra|ger|deu|spa|esp|ita|por|bra|dut|nld|rus|chi|chs|cht|kor|jpn|pol|swe|ukr|tur|vie|ara|cze|hun|gre|heb|fin|nor|dan)\\b|\\b(?:(?:re)?translat(?:ion|ed)|hack|kaizo|homebrew|aftermarket|undub|redux|randomi[sz](?:er|ed)|msu-?1|fastrom|bootleg|pirate|unl(?:icensed)?|mod|patch(?:ed)?|60fps|widescreen|fan[- ]?(?:game|made))\\b)[^)\\]]*[)\\]])");
     private static final Pattern ANY_TAG = Pattern.compile("\\([^()]*\\)|\\[[^\\[\\]]*\\]");
     private static final String REGION = "(?:usa|us|europe|eur|japan|jpn|jp|world|asia|korea|china|taiwan|hong kong"
             + "|france|germany|spain|italy|uk|netherlands|australia|brazil|canada|sweden|norway|denmark|finland|russia"

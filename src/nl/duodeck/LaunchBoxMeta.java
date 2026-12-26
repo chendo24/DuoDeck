@@ -129,13 +129,23 @@ final class LaunchBoxMeta {
         return system != null && PLATFORMS.containsKey(system);
     }
 
-    /** Strict allowlist for LaunchBox GamesDB artwork URLs. */
+    /** Strict allowlist for LaunchBox GamesDB artwork URLs (flat UUIDs or safe relative subpaths). */
     static boolean picture(String link) {
         if (link == null || !link.startsWith(IMG_BASE))
             return false;
         String tail = link.substring(IMG_BASE.length());
-        return !tail.contains("..") && !tail.contains("?") && !tail.contains("/")
-                && tail.matches("(?i)[A-Za-z0-9_.-]{3,160}\\.(?:png|jpe?g|webp|gif)");
+        if (tail.isEmpty() || tail.startsWith("/") || tail.contains("..") || tail.contains("//")
+                || tail.contains("\\") || tail.contains("?") || tail.contains("#")
+                || tail.matches("(?i).*%(?:2e|2f|5c).*"))
+            return false;
+        try {
+            String dec = Net.decodePercent(tail);
+            if (dec.contains("..") || dec.contains("\\"))
+                return false;
+        } catch (Exception bad) {
+            return false;
+        }
+        return tail.matches("(?i)(?:[A-Za-z0-9_.-]{1,64}/){0,4}[A-Za-z0-9_.-]{3,160}\\.(?:png|jpe?g|webp|gif)");
     }
 
     private static final Pattern SEARCH_CARD = Pattern.compile(
@@ -143,8 +153,42 @@ final class LaunchBoxMeta {
             CARD_TITLE_PLAT = Pattern.compile("(?s)<h3[^>]*>(.*?)</h3>\\s*<p[^>]*>(.*?)</p>"),
             CARD_VOTES = Pattern.compile("id=\"totalVotes-[0-9]+\"[^>]*>\\s*([0-9]+)\\s*<"),
             NUXT_DATA = Pattern.compile("(?s)<script[^>]+id=\"__NUXT_DATA__\"[^>]*>(.*?)</script>"),
-            VERSION_TAIL = Pattern.compile("(?i)\\s+(?:version|edition)$");
-    static final Pattern HACK_OR_EXTRA = Pattern.compile("(?i)\\b(?:hack|kaizo|homebrew|proto(?:type)?|demo|beta|sample|kiosk|preview|trial|jampack|soundtrack|randomizer|msu-?1|bootleg|pirate|unlicensed|translation|patch|mod|fan[- ]?game)\\b");
+            VERSION_TAIL = Pattern.compile("(?i)\\s+(?:version|edition)$"),
+            CHALLENGE_HTML = Pattern.compile("(?is)cf-browser-verification|cf_chl_opt|/cdn-cgi/challenge-platform"
+                    + "|cf-turnstile|checking your browser before accessing|enable javascript and cookies to continue"
+                    + "|<title[^>]*>\\s*(?:just a moment|attention required|access denied|403 forbidden|502 bad gateway|503 service unavailable|ddos-guard)");
+    static final Pattern HACK_OR_EXTRA = Uitgave.HACK_OR_EXTRA;
+
+    static boolean isChallengeHtml(String html) {
+        return html != null && !html.isEmpty() && CHALLENGE_HTML.matcher(html).find();
+    }
+
+    private static boolean isSearchPageHtml(String html) {
+        if (html == null || html.isEmpty())
+            return false;
+        if (SEARCH_CARD.matcher(html).find() || NUXT_DATA.matcher(html).find())
+            return true;
+        String low = html.toLowerCase(Locale.ROOT);
+        return low.contains("id=\"__nuxt\"") || low.contains("gamesdb") || low.contains("launchbox");
+    }
+
+    private static boolean hasNuxtGameSchema(String html) {
+        if (html == null || html.isEmpty())
+            return false;
+        Matcher nm = NUXT_DATA.matcher(html);
+        if (!nm.find())
+            return false;
+        try {
+            JSONArray arr = new JSONArray(nm.group(1));
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o != null && o.has("communityRating") && o.has("gameImages"))
+                    return true;
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
 
     private static String stripEditionWord(String s) {
         return VERSION_TAIL.matcher(s == null ? "" : s.trim()).replaceFirst("").trim();
@@ -393,7 +437,7 @@ final class LaunchBoxMeta {
                 String file = derefStr(arr, img, "imageFileName");
                 if (file.isEmpty())
                     continue;
-                String url = IMG_BASE + file;
+                String url = IMG_BASE + (file.startsWith("/") ? file.substring(1) : file);
                 if (!picture(url) || !seenImgs.add(url))
                     continue;
                 String type = derefStr(arr, img, "imageTypeName");
@@ -486,12 +530,20 @@ final class LaunchBoxMeta {
         Web.Response searchResp = web.get(BASE + "/games/results/" + RomSources.enc(q), null, MAX_READ);
         if (!gevonden(searchResp.status))
             return null;
+        if (isChallengeHtml(searchResp.body) || !isSearchPageHtml(searchResp.body)) {
+            nietVoor = System.currentTimeMillis() + PAUZE_MS;
+            throw new IOException("LaunchBox zoekpagina-indeling niet herkend.");
+        }
         String detailPath = searchBestPath(searchResp.body, system, title);
         if (detailPath == null)
             return null;
         Web.Response detailResp = web.get(BASE + detailPath, BASE + "/games/results/" + RomSources.enc(q), MAX_READ);
         if (!gevonden(detailResp.status))
             return null;
+        if (isChallengeHtml(detailResp.body) || !hasNuxtGameSchema(detailResp.body)) {
+            nietVoor = System.currentTimeMillis() + PAUZE_MS;
+            throw new IOException("LaunchBox detailpagina-indeling niet herkend.");
+        }
         return parseDetails(detailResp.body, regionPref);
     }
 

@@ -85,8 +85,14 @@ final class Advanced {
                         && Sheets.symbol("Verwijder uit favorieten").equals("liked")
                         && Sheets.symbol("Verder via TorBox").equals("download")
                         && Sheets.symbol("Ververs voor beschikbaarheid").equals("search")
-                        && Sheets.symbol("Spelinfo").equals("screen"),
-                "distinct action icons for single and dual controls");
+                        && Sheets.symbol("Spelinfo").equals("info")
+                        && Sheets.symbol("Andere bestanden").equals("search")
+                        && Sheets.symbol("Downloads & bronnen").equals("boeken")
+                        && Sheets.symbol("+ Bron toevoegen").equals("add")
+                        && Sheets.symbol("Bron verwijderen").equals("trash")
+                        && Sheets.symbol("BlueRoms").equals("badge:BR")
+                        && Sheets.tone("badge:BR") == Papier.INKTEN[6],
+                "distinct action icons and registry-driven source badges for single and dual controls");
         t.ok(Systems.entries.size() >= 113,
                 "113+ console categories including Overig");
         t.ok("GC".equals(Systems.canonical("GameCube")) && "PS1".equals(Systems.canonical("PSX"))
@@ -152,22 +158,27 @@ final class Advanced {
                         && DirectDownloader.parseTotalFromRange("bytes 0-1023/*") == -1L
                         && DirectDownloader.parseTotalFromRange(null) == -1L,
                 "DirectDownloader parses HTTP 206 Content-Range totals accurately");
-        t.ok(DownloadMethod.ALL.size() == 3
+        t.ok(DownloadMethod.ALL.size() == 2
                         && DownloadMethod.AUTO.equals(DownloadMethod.ALL.get(0))
-                        && DownloadMethod.DIRECT.equals(DownloadMethod.ALL.get(1))
-                        && DownloadMethod.TORBOX.equals(DownloadMethod.ALL.get(2)),
-                "DownloadMethod exposes only Auto, Direct Turbo HTTPS and TorBox (no RealDebrid/AllDebrid)");
+                        && DownloadMethod.DIRECT.equals(DownloadMethod.ALL.get(1)),
+                "DownloadMethod exposes clean AUTO (Direct + TorBox reserve) and DIRECT-only modes");
         SharedPreferences dmPrefs = c.getSharedPreferences("dm-test-fixture", 0);
         dmPrefs.edit().clear().commit();
         try {
             t.ok(DownloadMethod.AUTO.equals(DownloadMethod.current(dmPrefs))
-                            && !DownloadMethod.askOnDownload(dmPrefs),
-                    "DownloadMethod defaults to AUTO with opt-in askOnDownload off");
-            DownloadMethod.set(dmPrefs, DownloadMethod.DIRECT);
-            DownloadMethod.setAskOnDownload(dmPrefs, true);
+                            && DownloadMethod.torboxReserve(dmPrefs),
+                    "DownloadMethod defaults to AUTO with TorBox reserve enabled");
+            DownloadMethod.setTorboxReserve(dmPrefs, false);
             t.ok(DownloadMethod.DIRECT.equals(DownloadMethod.current(dmPrefs))
-                            && DownloadMethod.askOnDownload(dmPrefs),
-                    "DownloadMethod persists selected delivery method and opt-in prompt toggle");
+                            && !DownloadMethod.torboxReserve(dmPrefs),
+                    "DownloadMethod.setTorboxReserve(false) persists DIRECT-only mode");
+            dmPrefs.edit().putString("downloadMethod", DownloadMethod.TORBOX).commit();
+            t.ok(DownloadMethod.AUTO.equals(DownloadMethod.current(dmPrefs))
+                            && DownloadMethod.torboxReserve(dmPrefs),
+                    "Legacy 'torbox' downloadMethod preference migrates cleanly to AUTO");
+            DownloadMethod.set(dmPrefs, DownloadMethod.TORBOX);
+            t.ok(DownloadMethod.AUTO.equals(dmPrefs.getString("downloadMethod", "")),
+                    "DownloadMethod.set normalizes legacy TORBOX to AUTO");
             Vault cleanVault = new Vault(c);
             Game directGame = new Game("Mario", "N64", "ConsoleROMs");
             directGame.link = "https://downloads.consoleroms.com/roms/Mario.zip";
@@ -278,15 +289,26 @@ final class Advanced {
                     .putString("map.GB", "content://secret-gb/tree/primary:GB")
                     .putString("torbox_key", "tb_super_secret_token_999")
                     .commit();
+            UserSources.clearForTests();
+            UserSources.UserSource customBackupSrc = new UserSources.UserSource(
+                    "user:ab12cd34", UserSources.KIND_DIR, "Retro Mirror",
+                    "https://mirror.example.org/roms/", "mirror.example.org", "GBA",
+                    Collections.emptyMap(), Collections.singleton("mirror.example.org"), 123456L);
+            UserSources.add(bp1, customBackupSrc);
+            bp1.edit().putBoolean(customBackupSrc.prefKey(), false).commit();
             Set<String> srcStars = new HashSet<>(Arrays.asList("GBA zelda", "PS1 mgs"));
             JSONObject exported = Backup.buildJson(c, bp1, srcStars);
             String jsonText = exported.toString();
             t.ok(!jsonText.contains("secret-root") && !jsonText.contains("secret-gb")
                             && !jsonText.contains("tb_super_secret_token_999")
-                            && !jsonText.contains("map.Hoofdmap") && !jsonText.contains("torbox_key"),
-                    "Backup.buildJson strictly excludes all SAF URIs, API keys, and unknown secret prefs");
+                            && !jsonText.contains("map.Hoofdmap") && !jsonText.contains("torbox_key")
+                            && !jsonText.contains("askMethod") && !jsonText.contains("askSource")
+                            && exported.optJSONArray("userSources") != null
+                            && exported.optJSONArray("userSources").length() == 1,
+                    "Backup.buildJson includes userSources and strictly excludes SAF URIs, API keys, and secret prefs");
             Backup.Summary parsed = Backup.parse(jsonText);
             t.ok(parsed.favorites == 2 && parsed.settings >= 10, "Backup.parse validates schema & counts");
+            UserSources.clearForTests();
             bp2.edit().clear().commit();
             Set<String> dstStars = new HashSet<>(Collections.singleton("SNES chrono"));
             int totalFavs = Backup.apply(bp2, dstStars, parsed);
@@ -303,8 +325,18 @@ final class Advanced {
                             && bp2.getBoolean("keep.PS1", false)
                             && bp2.getBoolean("hide.WiiU", false)
                             && !bp2.getBoolean("on." + HexRom.ID, true)
+                            && UserSources.byId("user:ab12cd34") != null
+                            && !bp2.getBoolean(customBackupSrc.prefKey(), true)
                             && !bp2.contains("map.Hoofdmap") && !bp2.contains("torbox_key"),
-                    "Backup.apply merges favorites and restores downloadMethod, controllerLayout, and non-secret prefs cleanly");
+                    "Backup.apply merges favorites and restores userSources, downloadMethod, controllerLayout, and non-secret prefs cleanly");
+            // Legacy backup with dlMethod="torbox" and removed askMethod/askSource migrates cleanly
+            JSONObject legacyJson = new JSONObject(jsonText);
+            legacyJson.getJSONObject("preferences")
+                    .put("dlMethod", "torbox").put("askMethod", true).put("askSource", true);
+            Backup.apply(bp2, dstStars, Backup.parse(legacyJson.toString()));
+            t.ok(DownloadMethod.AUTO.equals(DownloadMethod.current(bp2))
+                            && !bp2.contains("askMethod") && !bp2.contains("askSource"),
+                    "Backup.apply migrates legacy dlMethod='torbox' to AUTO and ignores removed askMethod/askSource");
             t.rejected("Backup.parse rejects non-DuoShop JSON", () -> Backup.parse("{\"format\":\"other\",\"version\":1}"));
             t.rejected("Backup.parse rejects future schema version", () -> Backup.parse("{\"format\":\"duoshop-backup\",\"version\":99}"));
             t.rejected("Backup.parse rejects invalid JSON", () -> Backup.parse("{not-json"));
@@ -313,6 +345,7 @@ final class Advanced {
             for (int di = 0; di < 40; di++) deepJson.append(']');
             t.rejected("Backup.parse rejects deeply nested JSON before StackOverflow", () -> Backup.parse(deepJson.toString()));
         } finally {
+            UserSources.clearForTests();
             bp1.edit().clear().commit();
             bp2.edit().clear().commit();
         }

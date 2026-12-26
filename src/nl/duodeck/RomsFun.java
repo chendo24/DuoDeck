@@ -3,6 +3,7 @@ package nl.duodeck;
 import java.io.InterruptedIOException;
 import java.net.URI;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.*;
 import org.json.*;
@@ -114,6 +115,17 @@ final class RomsFun {
             BY_SLUG_ID.put(e.getValue(), ID_BY_CODE.get(e.getKey()));
     }
 
+    private static final long TAXONOMY_TTL_MS = 24L * 60L * 60L * 1000L;
+    private static final Map<String, String> DYN_BY_ID = new ConcurrentHashMap<>();
+    private static final Map<String, String> DYN_ID_BY_SLUG = new ConcurrentHashMap<>();
+    private static volatile long taxonomyRefreshedAt;
+
+    static void trimCache() {
+        DYN_BY_ID.clear();
+        DYN_ID_BY_SLUG.clear();
+        taxonomyRefreshedAt = 0L;
+    }
+
     static boolean supported(String system) {
         return system != null && SLUGS.containsKey(system) && Systems.hasFolder(system);
     }
@@ -126,8 +138,15 @@ final class RomsFun {
         return n;
     }
 
+    static boolean isApiHost(String host) {
+        if (host == null)
+            return false;
+        String h = host.toLowerCase(Locale.ROOT);
+        return "romsfun.com".equals(h) || "www.romsfun.com".equals(h);
+    }
+
     private static boolean isRomsFunHost(String host) {
-        return "romsfun.com".equals(host) || "www.romsfun.com".equals(host);
+        return isApiHost(host);
     }
 
     static boolean isDownloadHost(String host) {
@@ -135,22 +154,50 @@ final class RomsFun {
                 || "statics.romsfun.com".equalsIgnoreCase(host);
     }
 
-    private static String niceSlug(String raw) {
-        if (raw == null || raw.isEmpty())
-            return "";
-        String[] parts = raw.split("[-_]+");
-        StringBuilder sb = new StringBuilder();
-        for (String p : parts) {
-            if (p.isEmpty())
-                continue;
-            if (sb.length() > 0)
-                sb.append(' ');
-            if (p.equalsIgnoreCase("rpg") || p.equalsIgnoreCase("fps") || p.equalsIgnoreCase("mmo"))
-                sb.append(p.toUpperCase(Locale.ROOT));
-            else
-                sb.append(Character.toUpperCase(p.charAt(0))).append(p.substring(1));
+    private static String consoleIdForSlug(String slug) {
+        if (slug == null)
+            return null;
+        String dyn = DYN_ID_BY_SLUG.get(slug);
+        return dyn != null ? dyn : BY_SLUG_ID.get(slug);
+    }
+
+    /** Refreshes WP console taxonomy IDs dynamically in case ROMSFUN renumbers console terms. */
+    static boolean refreshTaxonomy(Net net) {
+        return refreshTaxonomy(net, null);
+    }
+
+    static boolean refreshTaxonomy(Net net, AtomicBoolean cancelFlag) {
+        try {
+            Web web = new Web(net, Net.USER_AGENT, RomsFun::isApiHost, cancelFlag);
+            Web.Response r = web.get(BASE + "/wp-json/wp/v2/console?per_page=100&_fields=id,slug", null, 2 * Net.MB);
+            if (r.status != 200)
+                return false;
+            JSONArray arr = new JSONArray(r.body);
+            int mapped = 0;
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject item = arr.optJSONObject(i);
+                if (item == null)
+                    continue;
+                long id = item.optLong("id", 0);
+                String slug = item.optString("slug", "").trim().toLowerCase(Locale.ROOT);
+                String code = BY_SLUG.get(slug);
+                if (id > 0 && code != null) {
+                    String idStr = Long.toString(id);
+                    DYN_ID_BY_SLUG.put(slug, idStr);
+                    DYN_BY_ID.put(idStr, code);
+                    mapped++;
+                }
+            }
+            if (mapped > 0)
+                taxonomyRefreshedAt = System.currentTimeMillis();
+            return mapped > 0;
+        } catch (Exception ignored) {
+            return false;
         }
-        return sb.toString();
+    }
+
+    private static String niceSlug(String raw) {
+        return RomText.niceSlug(raw);
     }
 
     private static String extractGenres(JSONObject p) {
@@ -226,13 +273,16 @@ final class RomsFun {
         StringBuilder url = new StringBuilder(BASE)
                 .append("/wp-json/wp/v2/rom?per_page=40&_embed=wp:featuredmedia")
                 .append("&_fields=id,slug,link,title,featured_media,console,class_list,_links,_embedded");
-        if (slug != null)
-            url.append("&console=").append(RomSources.enc(BY_SLUG_ID.get(slug)));
+        if (slug != null) {
+            String cid = consoleIdForSlug(slug);
+            if (cid != null)
+                url.append("&console=").append(RomText.enc(cid));
+        }
         if (page > 1)
             url.append("&page=").append(page);
         url.append("&orderby=id&order=asc");
         if (!term.isEmpty()) {
-            url.append("&search=").append(RomSources.enc(term));
+            url.append("&search=").append(RomText.enc(term));
             if (titleOnly)
                 url.append("&search_columns=post_title");
         }
@@ -245,10 +295,17 @@ final class RomsFun {
             return Collections.emptyList();
         String slug = code == null ? null : SLUGS.get(code);
         String term = q == null ? "" : q.trim();
-        Web web = new Web(net, Web.BROWSER_UA, RomsFun::isRomsFunHost);
+        Web web = new Web(net, Net.USER_AGENT, RomsFun::isRomsFunHost);
         Web.Response r = web.get(buildSearchUrl(slug, term, page, !term.isEmpty()));
         if (page > 1 && r.status == 400 && r.body.contains("rest_post_invalid_page_number"))
             return Collections.emptyList();
+        if (r.status == 400 && slug != null && net != null && net.transport == Net.HTTPS
+                && System.currentTimeMillis() - taxonomyRefreshedAt > TAXONOMY_TTL_MS
+                && refreshTaxonomy(net)) {
+            r = web.get(buildSearchUrl(slug, term, page, !term.isEmpty()));
+            if (page > 1 && r.status == 400 && r.body.contains("rest_post_invalid_page_number"))
+                return Collections.emptyList();
+        }
         Net.require(r.status == 200, "ROMSFUN is niet bereikbaar (HTTP " + r.status + ").");
         JSONArray posts;
         try {
@@ -334,7 +391,10 @@ final class RomsFun {
         JSONArray consoles = p.optJSONArray("console");
         if (consoles != null)
             for (int i = 0; i < consoles.length(); i++) {
-                String code = BY_ID.get(String.valueOf(consoles.opt(i)));
+                String idStr = String.valueOf(consoles.opt(i));
+                String code = DYN_BY_ID.get(idStr);
+                if (code == null)
+                    code = BY_ID.get(idStr);
                 if (code != null && Systems.hasFolder(code))
                     return code;
             }
@@ -347,6 +407,10 @@ final class RomsFun {
         }
         return null;
     }
+
+    private static final Pattern VARIANT_HREF = Pattern.compile(
+            "href=\"(?:https://(?:www\\.)?romsfun\\.com)?/download/([^/\"]+)/([0-9]+)\"[^>]*>(.*?)</a>",
+            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
 
     private static final class Variant {
         final String url, label;
@@ -362,18 +426,17 @@ final class RomsFun {
 
     private static String attr(String html, String name) {
         Matcher m = Pattern.compile("(?i)\\b" + Pattern.quote(name) + "\\s*=\\s*\"([^\"]*)\"").matcher(html);
-        return m.find() ? RomSources.html(m.group(1)) : "";
+        return m.find() ? RomText.unescape(m.group(1)) : "";
     }
 
     private static List<Variant> variants(String html, String key, String system, int regionPref) {
         List<Variant> out = new ArrayList<>();
-        Matcher m = Pattern.compile("href=\"https://romsfun\\.com/download/([^/\"]+)/([0-9]+)\"[^>]*>(.*?)</a>",
-                Pattern.CASE_INSENSITIVE | Pattern.DOTALL).matcher(html);
+        Matcher m = VARIANT_HREF.matcher(html);
         Set<String> seen = new HashSet<>();
         while (m.find()) {
             if (!m.group(1).equals(key) || !seen.add(m.group(2)))
                 continue;
-            String label = RomSources.stripTags(m.group(3));
+            String label = RomText.stripTags(m.group(3));
             boolean inferior = INFERIOR.matcher(label).find();
             boolean isAddon = Addons.isAddonKind(Addons.classify(system, label));
             int regRank = RegionPref.rankFileName(label, regionPref);
@@ -386,6 +449,10 @@ final class RomsFun {
 
     /** Discovers public Update & DLC download variants on a ROMSFUN game download page. */
     static List<Addons.Offer> listAddons(Net net, Catalog.Game game) {
+        return listAddons(net, game, null);
+    }
+
+    static List<Addons.Offer> listAddons(Net net, Catalog.Game game, AtomicBoolean cancelFlag) {
         if (net == null || game == null || game.offer == null || !TYPE.equals(game.offer.type)
                 || !Addons.supported(game.system))
             return Collections.emptyList();
@@ -393,18 +460,17 @@ final class RomsFun {
         if (key == null || !KEY_PATTERN.matcher(key).matches())
             return Collections.emptyList();
         try {
-            Web web = new Web(net, Web.BROWSER_UA, RomsFun::isRomsFunHost);
+            Web web = new Web(net, Net.USER_AGENT, RomsFun::isRomsFunHost, cancelFlag);
             Web.Response page = web.get(BASE + "/download/" + key);
             if (page.status != 200)
                 return Collections.emptyList();
             List<Addons.Offer> out = new ArrayList<>();
             Set<String> seen = new HashSet<>();
-            Matcher m = Pattern.compile("href=\"https://romsfun\\.com/download/([^/\"]+)/([0-9]+)\"[^>]*>(.*?)</a>",
-                    Pattern.CASE_INSENSITIVE | Pattern.DOTALL).matcher(page.body);
+            Matcher m = VARIANT_HREF.matcher(page.body);
             while (m.find()) {
                 if (!m.group(1).equals(key) || !seen.add(m.group(2)))
                     continue;
-                String label = RomSources.stripTags(m.group(3));
+                String label = RomText.stripTags(m.group(3));
                 String kind = Addons.classify(game.system, label);
                 if (!Addons.isAddonKind(kind))
                     continue;

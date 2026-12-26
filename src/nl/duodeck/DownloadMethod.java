@@ -6,36 +6,40 @@ import android.content.SharedPreferences;
 import java.util.*;
 
 /**
- * Download delivery method selection and smart automatic routing.
- * Clean 3-option model: Automatic (default — fastest route), Direct Turbo HTTPS (no account needed),
- * or TorBox — globally in Settings or optionally per download.
+ * Download delivery settings and smart automatic routing.
+ * Direct Turbo HTTPS always runs first; TorBox acts as an optional automatic reserve
+ * (AUTO = reserve on, DIRECT = Direct Turbo only). Legacy "torbox" values migrate to AUTO.
  */
 final class DownloadMethod {
     static final String AUTO = "auto";
     static final String DIRECT = "direct";
+    /** Legacy constant kept for addon/queue entries and migration of old saved prefs. */
     static final String TORBOX = "torbox";
 
-    static final List<String> ALL = Arrays.asList(AUTO, DIRECT, TORBOX);
+    static final List<String> ALL = Arrays.asList(AUTO, DIRECT);
 
     static String current(SharedPreferences prefs) {
         if (prefs == null)
             return AUTO;
         String v = prefs.getString("downloadMethod", AUTO);
-        return ALL.contains(v) ? v : AUTO;
+        return DIRECT.equals(v) ? DIRECT : AUTO;
     }
 
     static void set(SharedPreferences prefs, String method) {
-        if (prefs != null && ALL.contains(method))
-            prefs.edit().putString("downloadMethod", method).apply();
+        if (prefs == null)
+            return;
+        if (DIRECT.equals(method))
+            prefs.edit().putString("downloadMethod", DIRECT).apply();
+        else if (AUTO.equals(method) || TORBOX.equals(method))
+            prefs.edit().putString("downloadMethod", AUTO).apply();
     }
 
-    static boolean askOnDownload(SharedPreferences prefs) {
-        return prefs != null && prefs.getBoolean("askMethod", false);
+    static boolean torboxReserve(SharedPreferences prefs) {
+        return !DIRECT.equals(current(prefs));
     }
 
-    static void setAskOnDownload(SharedPreferences prefs, boolean on) {
-        if (prefs != null)
-            prefs.edit().putBoolean("askMethod", on).apply();
+    static void setTorboxReserve(SharedPreferences prefs, boolean on) {
+        set(prefs, on ? AUTO : DIRECT);
     }
 
     static String label(String method) {
@@ -52,10 +56,10 @@ final class DownloadMethod {
 
     static String summary(String method) {
         if (DIRECT.equals(method))
-            return "Alleen Direct Turbo HTTPS · 4-stromen + hervatten (geen account)";
+            return "Alleen Direct Turbo HTTPS · 4-stromen + hervatten (geen TorBox)";
         if (TORBOX.equals(method))
-            return "Laatste keuze · alleen via TorBox cloud-CDN";
-        return "Direct Turbo HTTPS altijd eerst · TorBox pas als laatste keuze";
+            return "Via TorBox cloud-CDN (reserve)";
+        return "Direct Turbo HTTPS altijd eerst · TorBox als reserve";
     }
 
     /** True if the given Game represents a direct-HTTPS ROM source (not a magnet/torrent). */

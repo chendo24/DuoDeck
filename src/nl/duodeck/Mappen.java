@@ -54,6 +54,12 @@ final class Mappen implements AutoCloseable {
 
     /** Everything in this folder, in the order of the storage; null when it cannot be read. */
     List<Rij> lees(Uri tree, String id) {
+        if (gebroken)
+            return null;
+        if (Thread.currentThread().isInterrupted()) {
+            gebroken = true;
+            return null;
+        }
         FutureTask<List<Rij>> t = taak(tree, id);
         // does nothing when somebody else already began on it
         t.run();
@@ -61,6 +67,8 @@ final class Mappen implements AutoCloseable {
             return t.get();
         } catch (Exception e) {
             // the app stops, or there was no memory left
+            if (e instanceof InterruptedException)
+                Thread.currentThread().interrupt();
             gebroken = true;
             return null;
         }
@@ -97,8 +105,17 @@ final class Mappen implements AutoCloseable {
                     return maat == r.maat && naam.equals(r.naam);
         return false;
     }
+    static String sleutel(Uri tree, String id) {
+        String boom;
+        try {
+            boom = tree.getAuthority() + "\n" + getTreeDocumentId(tree);
+        } catch (Exception e) {
+            boom = String.valueOf(tree);
+        }
+        return boom + "\n" + id;
+    }
     private FutureTask<List<Rij>> taak(Uri tree, String id) {
-        return gelezen.computeIfAbsent(tree + "\n" + id, k -> new FutureTask<>(() -> vraag(tree, id)));
+        return gelezen.computeIfAbsent(sleutel(tree, id), k -> new FutureTask<>(() -> vraag(tree, id)));
     }
     private List<Rij> vraag(Uri tree, String id) {
         try (Cursor c = cr.query(buildChildDocumentsUriUsingTree(tree, id),

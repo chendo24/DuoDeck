@@ -22,7 +22,7 @@ final class Guide {
                          LANGUAGE = Pattern.compile(
                                  "\\(((?:(?:En|Fr|De|Es|It|Nl|Pt|Ja|Ko|Zh|Sv|No|Da|Fi|Pl|Ru|Ca|El|Hr|Hu|Cs|Sk|Ro|Tr|Uk|Ar|He)(?:-[A-Za-z]{2,4})?)(?:,(?:(?:En|Fr|De|Es|It|Nl|Pt|Ja|Ko|Zh|Sv|No|Da|Fi|Pl|Ru|Ca|El|Hr|Hu|Cs|Sk|Ro|Tr|Uk|Ar|He)(?:-[A-Za-z]{2,4})?))*)\\)"),
                          REGION_TAG = Pattern.compile(
-                                 "(?i)\\(((?:USA|Europe|Japan|World|Australia|Canada|Brazil|Korea|China|Taiwan|Asia|France|Germany|Spain|Italy|Netherlands|Sweden|UK|United Kingdom|Scandinavia)(?:,\\s*(?:USA|Europe|Japan|World|Australia|Canada|Brazil|Korea|China|Taiwan|Asia|France|Germany|Spain|Italy|Netherlands|Sweden|UK|United Kingdom|Scandinavia))*)\\)"),
+                                 "(?i)\\(((?:USA|Europe|Japan|World|Australia|New Zealand|Canada|Brazil|Korea|China|Taiwan|Hong Kong|Asia|France|Germany|Spain|Italy|Netherlands|Belgium|Austria|Switzerland|Sweden|Norway|Denmark|Finland|Poland|Portugal|Greece|Ireland|Russia|UK|United Kingdom|Scandinavia)(?:,\\s*(?:USA|Europe|Japan|World|Australia|New Zealand|Canada|Brazil|Korea|China|Taiwan|Hong Kong|Asia|France|Germany|Spain|Italy|Netherlands|Belgium|Austria|Switzerland|Sweden|Norway|Denmark|Finland|Poland|Portugal|Greece|Ireland|Russia|UK|United Kingdom|Scandinavia))*)\\)"),
                          RELEASE = Pattern.compile(
                                  "(?i)\\((Rev [^)]*|v[0-9.]+|Demo|Beta[^)]*|Proto[^)]*|Disc [^)]*)\\)"),
                          END = Pattern.compile(" (?:\\([^()]*\\)\\s*)+$"),

@@ -95,8 +95,11 @@ final class VoorraadBoek {
 
     /** What was found last time, or null when there is nothing that holds for the folders of now. */
     static synchronized Voorraad.Ronde lees(Context c, SharedPreferences sp, int nr) {
+        return lees(c, sp, nr, new Toegang(c));
+    }
+    static synchronized Voorraad.Ronde lees(Context c, SharedPreferences sp, int nr, Toegang mag) {
         String mappen = mappen(sp);
-        return mappen.isEmpty() ? null : ontleed(c, mappen, nr, new Toegang(c));
+        return mappen.isEmpty() ? null : ontleed(c, mappen, nr, mag);
     }
     /** mag = null reads everything, also what cannot be reached now. */
     private static Voorraad.Ronde ontleed(Context c, String mappen, int nr, Toegang mag) {
@@ -139,7 +142,7 @@ final class VoorraadBoek {
                 e.vooraf();
             OwnedRoms.sorteer(spellen);
             return new Voorraad.Ronde(nr, mappen, spellen, addons.isEmpty() ? Addons.ScanResult.EMPTY : new Addons.ScanResult(addons),
-                    null, new HashSet<>());
+                    null, mag == null ? new HashSet<>() : new HashSet<>(mag.afwezig));
         } catch (Exception | OutOfMemoryError stuk) {
             // there is none yet, or it is no good: the round that follows makes a new one
             return null;
@@ -147,11 +150,24 @@ final class VoorraadBoek {
     }
 
     /** Which folders may be opened; every file asks it, so each folder is only looked up once. */
-    private static final class Toegang {
+    static final class Toegang {
         private final Context c;
+        private final java.util.function.Predicate<Uri> toegestaan;
         private final Map<String, Uri> bomen = new HashMap<>();
+        final Set<String> afwezig = new HashSet<>();
         Toegang(Context c) {
+            this(c, u -> {
+                try {
+                    Systems.granted(c.getContentResolver(), u);
+                    return true;
+                } catch (Exception dicht) {
+                    return false;
+                }
+            });
+        }
+        Toegang(Context c, java.util.function.Predicate<Uri> toegestaan) {
             this.c = c;
+            this.toegestaan = toegestaan;
         }
         Uri boom(String tekst) {
             if (!bomen.containsKey(tekst)) {
@@ -159,9 +175,12 @@ final class VoorraadBoek {
                 try {
                     // updates and DLC are found through a folder inside the one that was allowed
                     String map = getTreeDocumentId(u);
-                    Systems.granted(c.getContentResolver(), buildTreeDocumentUri(u.getAuthority(), map));
-                    if (!Mappen.aanwezig(c, map))
+                    if (!toegestaan.test(buildTreeDocumentUri(u.getAuthority(), map)))
                         u = null;
+                    else if (!Mappen.aanwezig(c, map)) {
+                        afwezig.add(Mappen.schijf(map));
+                        u = null;
+                    }
                 } catch (Exception dicht) {
                     u = null;
                 }

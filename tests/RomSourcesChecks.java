@@ -185,7 +185,7 @@ final class RomSourcesChecks {
                         && "https://archive.org/download/No-Intro_NES/Super%20Mario%20Bros.%20%28USA%29.zip".equals(mirror.url),
                 "BlueRoms magnet fallback uses Internet Archive with colon-suffixed preference key");
 
-        // 5. Shared offer round-trip through the persistent download queue (including region/crc32/md5/sha1).
+        // 5. Shared offer round-trip through the persistent download queue (including region/crc32/md5/sha1/pinned).
         Catalog.Game offerGame = iaOffers.get(0).game();
         DownloadQueue.Entry entry = DownloadQueue.Entry.fromGame(offerGame, offerGame.title, offerGame.system,
                 offerGame.key(), DownloadMethod.AUTO, false, "");
@@ -195,9 +195,71 @@ final class RomSourcesChecks {
                         && roundTripped.arg2.equals(iaOffers.get(0).key)
                         && "USA".equals(roundTripped.region) && "deadbeef".equals(roundTripped.crc32)
                         && "0123456789abcdef0123456789abcdef".equals(roundTripped.md5)
+                        && !roundTripped.pinned && !restored.gekozen
                         && restored.offer != null && "USA".equals(restored.region)
                         && "deadbeef".equals(restored.crc32) && "0123456789abcdef0123456789abcdef01234567".equals(restored.sha1),
-                "ROM source offers preserve region, CRC32, MD5 and SHA-1 across DownloadQueue JSON round-trip");
+                "ROM source offers preserve region, CRC32, MD5, SHA-1 and unpinned flag across DownloadQueue JSON round-trip");
+        offerGame.gekozen = true;
+        DownloadQueue.Entry pinnedEntry = DownloadQueue.Entry.fromGame(offerGame, offerGame.title, offerGame.system,
+                offerGame.key(), DownloadMethod.AUTO, false, "");
+        org.json.JSONObject pinnedJson = pinnedEntry.toJson();
+        DownloadQueue.Entry pinnedBack = DownloadQueue.Entry.fromJson(pinnedJson);
+        org.json.JSONObject legacyJson = pinnedEntry.toJson();
+        legacyJson.remove("pinned");
+        t.ok(pinnedEntry.pinned && pinnedJson.optBoolean("pinned", false)
+                        && pinnedBack.pinned && pinnedBack.toDisplayGame().gekozen
+                        && pinnedEntry.withPaused(true, 128L).pinned
+                        && pinnedEntry.withId("other-id").pinned
+                        && pinnedEntry.withTorBoxRef(new Box.Ref(false, 99L)).pinned
+                        && !DownloadQueue.Entry.fromJson(legacyJson).pinned,
+                "DownloadQueue.Entry.pinned round-trips through JSON, helpers and toDisplayGame with safe false default");
+        offerGame.gekozen = false;
+
+        // Box.submit MUST reject direct ROM-site CDN URLs before touching TorBox API (prevents TorBox-on-ROMSFUN bug)
+        String[] directCdnUrls = {
+                "https://sto.romsfast.com/PS2/gta-sa.zip",
+                "https://statics.romsfun.com/PS2/gta-sa.7z",
+                "https://s1.hexrom.com/rom/ps2/gta-sa.zip",
+                "https://downloads.consoleroms.com/roms/gta-sa.zip",
+                "https://downloads.retrostic.com/roms/gta-sa.zip",
+                "https://download.ps2chd.com/chdps2emu/gta-sa.chd",
+                "https://archive.org/download/No-Intro_NES/game.zip",
+                "https://ia800100.us.archive.org/1/items/No-Intro_NES/game.zip"
+        };
+        for (String cdnUrl : directCdnUrls) {
+            Checks.Fake noCall = new Checks.Fake();
+            t.rejected("Box.submit blocks direct ROM CDN URL (" + cdnUrl + ")",
+                    () -> new Box(new Net(noCall), Checks.FAKE).submit(cdnUrl, null));
+            t.ok(noCall.urls.isEmpty(), "Box.submit never contacts TorBox API for direct ROM CDN URL (" + cdnUrl + ")");
+        }
+
+        // findFastDirectMirrors races Tier-0/1 ONLY and never falls into Tier-2 (ROMSFUN/IA)
+        List<BackgroundRunner.ResolvedDirect> fastOnlyEmpty = BackgroundRunner.findFastDirectMirrors(
+                c, new Net(new Checks.Fake()), mirrorPrefs, "Super Mario Bros.", "NES", "Super Mario Bros.",
+                RegionPref.AUTO, null, "");
+        t.ok(fastOnlyEmpty.isEmpty(),
+                "findFastDirectMirrors ignores Tier-2 Internet Archive when Tier-0/1 sources are disabled");
+        SharedPreferences ps2FastPrefs = c.getSharedPreferences("romsources-fast-ps2", Context.MODE_PRIVATE);
+        ps2FastPrefs.edit().clear()
+                .putBoolean("on." + Ps2Chd.ID, true)
+                .putBoolean("on." + ConsoleRoms.ID, false)
+                .putBoolean("on." + HexRom.ID, false)
+                .putBoolean("on." + Retrostic.ID, false)
+                .putBoolean("on." + RomsFun.ID, true)
+                .putBoolean("on." + InternetArchive.ID, false).commit();
+        Checks.Fake ps2FastFake = new Checks.Fake(
+                html("<article class=\"gcard\"><a href=\"https://ps2chd.com/action/gta-sa\">"
+                        + "<span class=\"size\">2.4GB</span><h3 class=\"gt\">Grand Theft Auto: San Andreas</h3></a></article>"),
+                html("<article class=\"gcard\"></article>"),
+                html("<a href=\"https://download.ps2chd.com/chdps2emu/gta-sa.chd\">Download</a>"));
+        List<BackgroundRunner.ResolvedDirect> fastPs2 = BackgroundRunner.findFastDirectMirrors(
+                c, new Net(ps2FastFake), ps2FastPrefs, "Grand Theft Auto: San Andreas", "PS2",
+                "Grand Theft Auto: San Andreas", RegionPref.AUTO, null, "");
+        t.ok(fastPs2.size() == 1 && Ps2Chd.NAME.equals(fastPs2.get(0).sourceName) && fastPs2.get(0).isChd()
+                        && ps2FastFake.urls.stream().noneMatch(u -> u.contains("romsfun.com")),
+                "findFastDirectMirrors finds PS2 CHD ready-to-play .chd without querying Tier-2 ROMSFUN");
+        ps2FastPrefs.edit().clear().commit();
+
         Catalog.Game oud = DownloadQueue.Entry.fromJson(entry.toJson().put("arg1", "edgeemu")).toDisplayGame();
         t.ok(oud.offer == null && !oud.available() && oud.title.equals(restored.title),
                 "an old download from a source that was dropped offers nothing, so its page asks the other sources");
@@ -599,6 +661,405 @@ final class RomSourcesChecks {
         List<OwnedRoms.DuplicateGroup> edgeDups = OwnedRoms.findDuplicates(edgeDupsSample, RegionPref.USA);
         t.ok(edgeDups.size() == 1 && edgeDups.get(0).keep.name.equals("Crash Bandicoot (USA).iso"),
                 "findDuplicates keeps retail .iso over Demo .chd and never flags [T+Eng1.2]/[h1]/[Undub]/(Tape 1 of 2 vs 2 of 2) as duplicates");
+
+        // 16. UserSources ("paste 1 https:// and done"), RomSources SPI, Net HostCooldown, Ps2Chd cache, RomsFun taxonomy & Archives ZIP64
+        phase2Checks(c);
+    }
+
+    private static void putLe16(java.io.ByteArrayOutputStream o, int v) {
+        o.write(v & 0xff);
+        o.write((v >>> 8) & 0xff);
+    }
+
+    private static void putLe32(java.io.ByteArrayOutputStream o, long v) {
+        o.write((int) (v & 0xff));
+        o.write((int) ((v >>> 8) & 0xff));
+        o.write((int) ((v >>> 16) & 0xff));
+        o.write((int) ((v >>> 24) & 0xff));
+    }
+
+    private static void putLe64(java.io.ByteArrayOutputStream o, long v) {
+        putLe32(o, v & 0xffffffffL);
+        putLe32(o, v >>> 32);
+    }
+
+    private static byte[] buildZip64(String name, byte[] data, int extAttrs, boolean multiVol, boolean truncateExtra) {
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        byte[] nb = name.getBytes(StandardCharsets.UTF_8);
+        java.util.zip.CRC32 crc32 = new java.util.zip.CRC32();
+        crc32.update(data);
+        long crc = crc32.getValue();
+        // Local File Header with ZIP64 extra field
+        putLe32(o, 0x04034b50L);
+        putLe16(o, 45);
+        putLe16(o, 0);
+        putLe16(o, 0);
+        putLe16(o, 0);
+        putLe16(o, 0);
+        putLe32(o, crc);
+        putLe32(o, 0xffffffffL);
+        putLe32(o, 0xffffffffL);
+        putLe16(o, nb.length);
+        putLe16(o, 20);
+        o.write(nb, 0, nb.length);
+        putLe16(o, 0x0001);
+        putLe16(o, 16);
+        putLe64(o, data.length);
+        putLe64(o, data.length);
+        o.write(data, 0, data.length);
+        long cdStart = o.size();
+        // Central Directory Header with 0xffffffff sentinels + ZIP64 extra field
+        putLe32(o, 0x02014b50L);
+        putLe16(o, (3 << 8) | 45);
+        putLe16(o, 45);
+        putLe16(o, 0);
+        putLe16(o, 0);
+        putLe16(o, 0);
+        putLe16(o, 0);
+        putLe32(o, crc);
+        putLe32(o, 0xffffffffL);
+        putLe32(o, 0xffffffffL);
+        putLe16(o, nb.length);
+        putLe16(o, truncateExtra ? 12 : 28);
+        putLe16(o, 0);
+        putLe16(o, 0);
+        putLe16(o, 0);
+        putLe32(o, extAttrs & 0xffffffffL);
+        putLe32(o, 0xffffffffL);
+        o.write(nb, 0, nb.length);
+        putLe16(o, 0x0001);
+        putLe16(o, truncateExtra ? 8 : 24);
+        putLe64(o, data.length);
+        if (!truncateExtra) {
+            putLe64(o, data.length);
+            putLe64(o, 0L);
+        }
+        long z64EocdOff = o.size();
+        long cdSize = z64EocdOff - cdStart;
+        // ZIP64 EOCD Record (56 bytes)
+        putLe32(o, 0x06064b50L);
+        putLe64(o, 44L);
+        putLe16(o, (3 << 8) | 45);
+        putLe16(o, 45);
+        putLe32(o, 0L);
+        putLe32(o, 0L);
+        putLe64(o, 1L);
+        putLe64(o, 1L);
+        putLe64(o, cdSize);
+        putLe64(o, cdStart);
+        // ZIP64 EOCD Locator (20 bytes)
+        putLe32(o, 0x07064b50L);
+        putLe32(o, 0L);
+        putLe64(o, z64EocdOff);
+        putLe32(o, multiVol ? 2L : 1L);
+        // Standard EOCD (22 bytes)
+        putLe32(o, 0x06054b50L);
+        putLe16(o, 0);
+        putLe16(o, 0);
+        putLe16(o, 0xffff);
+        putLe16(o, 0xffff);
+        putLe32(o, 0xffffffffL);
+        putLe32(o, 0xffffffffL);
+        putLe16(o, 0);
+        return o.toByteArray();
+    }
+
+    private void phase2Checks(Context c) throws Exception {
+        SharedPreferences up = c.getSharedPreferences("user-sources-test", Context.MODE_PRIVATE);
+        up.edit().clear().commit();
+        UserSources.clearForTests();
+        Net.clearHostCooldowns();
+        try {
+            // A. UserSources: Archive.org auto-detection (inferred GBA & ambiguous needsSystem)
+            InternetArchive.trimCache();
+            String iaGbaJson = "{\"result\":[{\"name\":\"Metroid Fusion (USA).zip\",\"source\":\"original\",\"size\":\"8388608\"}]}";
+            UserSources.ProbeResult iaProbe = UserSources.probe(
+                    new Net(new Checks.Fake(json(iaGbaJson))), "https://archive.org/details/No-Intro_GBA");
+            t.ok(iaProbe.source != null && UserSources.KIND_IA.equals(iaProbe.source.kind)
+                            && "GBA".equals(iaProbe.source.singleSystem) && !iaProbe.needsSystem
+                            && iaProbe.detectedItems == 1,
+                    "UserSources auto-detects Archive.org collection and infers GBA");
+
+            String iaAmbJson = "{\"result\":[{\"name\":\"Mystery Game (USA).zip\",\"source\":\"original\",\"size\":\"1048576\"}]}";
+            UserSources.ProbeResult iaAmb = UserSources.probe(
+                    new Net(new Checks.Fake(json(iaAmbJson))), "https://archive.org/download/custom_pack_2026/");
+            t.ok(iaAmb.source != null && iaAmb.needsSystem && iaAmb.source.singleSystem.isEmpty()
+                            && "N64".equals(iaAmb.source.withSingleSystem("N64").singleSystem),
+                    "UserSources flags ambiguous Archive.org collection as needsSystem for 1-tap console choice");
+
+            // B. UserSources: Multi-console HTTPS directory mirror (same-host scoped, blocks ../, evil host, bios/)
+            String multiDirHtml = "<html><head><title>Index of /roms/</title></head><body>"
+                    + "<a href=\"../\">Parent Directory</a>"
+                    + "<a href=\"Nintendo%20-%20Game%20Boy%20Advance/\">Nintendo - Game Boy Advance/</a>"
+                    + "<a href=\"Sony%20-%20PlayStation%202/\">Sony - PlayStation 2/</a>"
+                    + "<a href=\"bios/\">bios/</a>"
+                    + "<a href=\"https://evil.example/gba/\">Evil/</a>"
+                    + "</body></html>";
+            UserSources.ProbeResult multiProbe = UserSources.probe(
+                    new Net(new Checks.Fake(html(multiDirHtml))), "https://mirror.example/roms/");
+            t.ok(multiProbe.source != null && UserSources.KIND_DIR.equals(multiProbe.source.kind)
+                            && !multiProbe.needsSystem
+                            && multiProbe.source.systems.size() == 2
+                            && multiProbe.source.systems.containsKey("GBA")
+                            && multiProbe.source.systems.containsKey("PS2"),
+                    "UserSources classifies multi-console HTTPS directory mirror and ignores parent/bios/off-host links");
+
+            // Add user source -> dynamic allowlist + path-prefix scoping + fetch + LRU cache + instant revocation on remove
+            UserSources.UserSource addedDir = UserSources.add(up, multiProbe.source);
+            t.ok(RomSources.is(addedDir.id) && RomSources.isAnyDirectDownloadHost("mirror.example")
+                            && DirectDownloader.isAllowedDirectHost("mirror.example")
+                            && RomSources.isAnyApiHost("mirror.example")
+                            && !RomSources.badge(addedDir.id).isEmpty()
+                            && RomSources.badgeColorIndex(RomSources.badge(addedDir.id)) >= 0
+                            && RomSources.uiHint(addedDir.id).contains("mirror.example")
+                            && RomSources.hasAnySupported(addedDir.id, Arrays.asList("GBA", "SNES")),
+                    "RomSources SPI exposes active UserSource hosts, badge, color, uiHint and supported systems dynamically");
+            DirectDownloader.validateUrl("https://mirror.example/roms/Nintendo%20-%20Game%20Boy%20Advance/Emerald%20(USA).zip", false);
+            t.rejected("DirectDownloader blocks out-of-scope path on user directory host",
+                    () -> DirectDownloader.validateUrl("https://mirror.example/private/secret.zip", false));
+
+            String gbaSubHtml = "<html><body>"
+                    + "<a href=\"Pokemon%20-%20Emerald%20Version%20(USA).zip\">Pokemon - Emerald Version (USA).zip</a> 6.5M\n"
+                    + "<a href=\"[BIOS]%20GBA.zip\">[BIOS] GBA.zip</a> 16K\n"
+                    + "</body></html>";
+            Checks.Fake subFake = new Checks.Fake(html(gbaSubHtml));
+            List<Catalog.Game> dirHits = RomSources.fetch(new Net(subFake), addedDir.id, "emerald", "GBA", 1);
+            List<Catalog.Game> dirCached = RomSources.fetch(new Net(new Checks.Fake()), addedDir.id, "emerald", "GBA", 1);
+            t.ok(dirHits.size() == 1 && dirCached.size() == 1
+                            && "Pokemon - Emerald Version".equals(dirHits.get(0).title)
+                            && "USA".equals(dirHits.get(0).region)
+                            && RomSources.speedTier(dirHits.get(0)) == RomSources.TIER_FAST
+                            && RomSources.resolveDownload(new Net(new Checks.Fake()), dirHits.get(0))
+                                    .equals("https://mirror.example/roms/Nintendo%20-%20Game%20Boy%20Advance/Pokemon%20-%20Emerald%20Version%20(USA).zip"),
+                    "UserSources lazily fetches, filters [BIOS], caches directory listings, and resolves direct URLs in 0ms");
+
+            // C. Single-console HTTPS directory (inferred from path vs needsSystem on generic path)
+            String singleDirHtml = "<html><body><a href=\"Super%20Metroid%20(USA).zip\">Super Metroid (USA).zip</a></body></html>";
+            UserSources.ProbeResult inferredDir = UserSources.probe(
+                    new Net(new Checks.Fake(html(singleDirHtml))), "https://single.example/roms/snes/");
+            UserSources.ProbeResult genericDir = UserSources.probe(
+                    new Net(new Checks.Fake(html(singleDirHtml))), "https://single.example/files/");
+            t.ok(inferredDir.source != null && "SNES".equals(inferredDir.source.singleSystem) && !inferredDir.needsSystem
+                            && genericDir.source != null && genericDir.needsSystem && genericDir.source.singleSystem.isEmpty(),
+                    "UserSources infers console from path when present and requests 1-tap console choice on generic folders");
+
+            // D. JSON catalog (same-host enforcement) & source bundle
+            String jsonCat = "{\"name\":\"Retro Vault\",\"games\":["
+                    + "{\"title\":\"Chrono Trigger\",\"system\":\"SNES\",\"url\":\"https://json.example/roms/ct.zip\",\"bytes\":4194304},"
+                    + "{\"title\":\"Bad Cross Host\",\"system\":\"SNES\",\"url\":\"https://evil.example/roms/bad.zip\"}]}";
+            UserSources.ProbeResult jsonProbe = UserSources.probe(
+                    new Net(new Checks.Fake(json(jsonCat))), "https://json.example/catalog.json");
+            t.ok(jsonProbe.source != null && UserSources.KIND_JSON.equals(jsonProbe.source.kind)
+                            && "Retro Vault".equals(jsonProbe.source.name)
+                            && "SNES".equals(jsonProbe.source.singleSystem)
+                            && jsonProbe.detectedItems == 1,
+                    "UserSources parses JSON catalog and drops off-host download URLs");
+
+            String bundleJson = "{\"sources\":[{\"url\":\"https://a.example/roms/\"},{\"url\":\"http://bad.example/\"},\"https://b.example/list.json\"]}";
+            UserSources.ProbeResult bundleProbe = UserSources.probe(
+                    new Net(new Checks.Fake(json(bundleJson))), "https://bundle.example/sources.json");
+            t.ok(bundleProbe.isBundle() && bundleProbe.bundleUrls.size() == 2
+                            && "https://a.example/roms/".equals(bundleProbe.bundleUrls.get(0))
+                            && "https://b.example/list.json".equals(bundleProbe.bundleUrls.get(1)),
+                    "UserSources parses JSON source bundle and filters out non-HTTPS entries");
+
+            // E. Honest rejection of non-ROM HTML sites + SSRF/scheme rejection
+            t.rejected("UserSources honestly rejects regular HTML websites without direct ROM links", () -> {
+                try {
+                    UserSources.probe(new Net(new Checks.Fake(html("<html><body><h1>Welcome</h1><a href=\"/about\">About</a></body></html>"))),
+                            "https://blog.example/");
+                } catch (Net.Problem p) {
+                    if (!UserSources.REJECT_HTML_MSG.equals(p.getMessage()))
+                        throw new AssertionError("unexpected msg: " + p.getMessage());
+                    throw p;
+                }
+            });
+            t.rejected("UserSources rejects http:// URLs",
+                    () -> UserSources.probe(new Net(new Checks.Fake()), "http://mirror.example/roms/"));
+            t.rejected("UserSources rejects loopback IP URLs",
+                    () -> UserSources.probe(new Net(new Checks.Fake()), "https://127.0.0.1/roms/"));
+            t.rejected("UserSources rejects RFC1918 IP URLs",
+                    () -> UserSources.probe(new Net(new Checks.Fake()), "https://192.168.1.5/roms/"));
+            t.rejected("UserSources rejects credential-bearing URLs",
+                    () -> UserSources.probe(new Net(new Checks.Fake()), "https://user:pass@mirror.example/roms/"));
+
+            // F. Secret-free exportJson / importJson round-trip + instant revocation on remove()
+            UserSources.add(up, jsonProbe.source);
+            org.json.JSONArray exported = UserSources.exportJson();
+            t.ok(exported.length() == 2, "UserSources.exportJson exports all active custom sources");
+            t.ok(UserSources.remove(up, addedDir.id)
+                            && !DirectDownloader.isAllowedDirectHost("mirror.example")
+                            && !RomSources.is(addedDir.id),
+                    "UserSources.remove immediately revokes custom host from DirectDownloader allowlist");
+            t.rejected("resolveDownload blocks removed user source immediately",
+                    () -> RomSources.resolveDownload(new Net(new Checks.Fake()), dirHits.get(0)));
+            UserSources.clearForTests();
+            up.edit().clear().commit();
+            int imported = UserSources.importJson(up, exported);
+            t.ok(imported == 2 && UserSources.all().size() == 2
+                            && DirectDownloader.isAllowedDirectHost("mirror.example")
+                            && DirectDownloader.isAllowedDirectHost("json.example"),
+                    "UserSources.importJson cleanly restores exported sources and re-enables host allowlists");
+
+            // G. RomSources SPI checks on built-in specs
+            t.ok("BR".equals(RomSources.badge("BlueRoms")) && "RF".equals(RomSources.badge("ROMSFUN"))
+                            && "PC".equals(RomSources.badge("PS2 CHD")) && "IA".equals(RomSources.badge("Internet Archive"))
+                            && RomSources.badgeColorIndex("badge:BR") == 6
+                            && RomSources.badgeColorIndex("RF") == 1
+                            && RomSources.skipAllBrowse(RomSources.IA) && !RomSources.skipAllBrowse(RomSources.ROMSFUN)
+                            && "romsfun-cdn".equals(RomSources.hostFamily("sto.romsfast.com"))
+                            && "romsfun-cdn".equals(RomSources.hostFamily("statics.romsfun.com"))
+                            && "hexrom.com".equals(RomSources.hostFamily("s2.hexrom.com"))
+                            && RomSources.isValidCoverUrl("https://ps2chd.com/output/mafia/cover.webp")
+                            && !RomSources.isValidCoverUrl("https://evil.example/output/mafia/cover.webp"),
+                    "RomSources SPI returns authoritative badges, colors, host families, skipAllBrowse and cover validation");
+
+            // H. Net HostCooldown: 429 Retry-After, Cloudflare 403 Cf-Mitigated, and TorBox exclusion
+            Net.recordHostCooldown("romsfun.com", 429, "45", null);
+            long rem429 = Net.hostCooldownRemainingMs("romsfun.com");
+            t.ok(rem429 > 35_000L && rem429 <= 46_000L, "Net HostCooldown honors 429 Retry-After seconds");
+            t.rejected("Net.checkHostCooldown blocks requests while host is cooling down",
+                    () -> Net.checkHostCooldown("romsfun.com"));
+            Net.clearHostCooldown("romsfun.com");
+            Net.recordHostCooldown("romsfun.com", 403, null, null);
+            t.ok(Net.hostCooldownRemainingMs("romsfun.com") == 0L,
+                    "plain HTTP 403 without Cf-Mitigated does not trigger Cloudflare host cooldown");
+            Net.recordHostCooldown("romsfun.com", 403, null, "challenge");
+            t.ok(Net.hostCooldownRemainingMs("romsfun.com") > 100_000L,
+                    "Cloudflare HTTP 403 Cf-Mitigated triggers polite host cooldown");
+            Net.recordHostCooldown("api.torbox.app", 429, "60", null);
+            t.ok(Net.hostCooldownRemainingMs("api.torbox.app") == 0L,
+                    "TorBox API uses dedicated Net.quota rather than generic HostCooldown");
+            Net.clearHostCooldowns();
+
+            // I. Ps2Chd letter cache & RomsFun dynamic WP taxonomy refresh
+            Ps2Chd.trimCache();
+            String ps2Html = "<article class=\"gcard\"><a href=\"https://ps2chd.com/action/mafia\">"
+                    + "<span class=\"size\">2.1GB</span><h3 class=\"gt\">Mafia</h3></a></article>";
+            List<Ps2Chd.Offer> p1 = Ps2Chd.fetchLetterCached(new Net(new Checks.Fake(html(ps2Html))), "M");
+            List<Ps2Chd.Offer> p2 = Ps2Chd.fetchLetterCached(new Net(new Checks.Fake()), "M");
+            t.ok(p1.size() == 1 && p2.size() == 1 && "Mafia".equals(p2.get(0).title),
+                    "Ps2Chd caches letter directory pages in bounded LRU cache");
+            Ps2Chd.trimCache();
+
+            RomsFun.trimCache();
+            boolean refreshed = RomsFun.refreshTaxonomy(new Net(new Checks.Fake(
+                    json("[{\"id\":7777,\"slug\":\"game-boy-advance\"}]"))));
+            Checks.Fake dynRf = new Checks.Fake(json("[]"));
+            RomsFun.search(new Net(dynRf), "", "GBA", 1);
+            t.ok(refreshed && dynRf.urls.get(0).contains("console=7777"),
+                    "RomsFun.refreshTaxonomy dynamically updates WP console term IDs");
+            RomsFun.trimCache();
+
+            // J. Archives ZIP64 header parsing + security rejections (multi-volume, symlink, truncated extra)
+            java.io.File z64Good = new java.io.File(c.getCacheDir(), "test-zip64-good.zip");
+            java.io.File z64Multi = new java.io.File(c.getCacheDir(), "test-zip64-multi.zip");
+            java.io.File z64Sym = new java.io.File(c.getCacheDir(), "test-zip64-sym.zip");
+            java.io.File z64Trunc = new java.io.File(c.getCacheDir(), "test-zip64-trunc.zip");
+            try {
+                byte[] payload = "GAME".getBytes(StandardCharsets.UTF_8);
+                try (java.io.FileOutputStream fos = new java.io.FileOutputStream(z64Good)) {
+                    fos.write(buildZip64("test.gb", payload, 0100644 << 16, false, false));
+                }
+                try (java.io.FileOutputStream fos = new java.io.FileOutputStream(z64Multi)) {
+                    fos.write(buildZip64("test.gb", payload, 0100644 << 16, true, false));
+                }
+                try (java.io.FileOutputStream fos = new java.io.FileOutputStream(z64Sym)) {
+                    fos.write(buildZip64("test.gb", payload, 0120777 << 16, false, false));
+                }
+                try (java.io.FileOutputStream fos = new java.io.FileOutputStream(z64Trunc)) {
+                    fos.write(buildZip64("test.gb", payload, 0100644 << 16, false, true));
+                }
+                int z64Count = Archives.directory(z64Good);
+                int zfSize;
+                try (java.util.zip.ZipFile zf = new java.util.zip.ZipFile(z64Good)) {
+                    zfSize = zf.size();
+                }
+                t.ok(z64Count == 1 && zfSize == 1,
+                        "Archives.directory accepts valid bounded ZIP64 archive with 0x0001 extra field");
+                t.rejected("Archives.directory rejects multi-volume ZIP64", () -> Archives.directory(z64Multi));
+                t.rejected("Archives.directory rejects symlink inside ZIP64", () -> Archives.directory(z64Sym));
+                t.rejected("Archives.directory rejects truncated ZIP64 extra field", () -> Archives.directory(z64Trunc));
+                // Signed-long overflow on z64EocdOff must throw clean Net.Problem(BAD), never EOFException
+                java.io.File z64Overflow = new java.io.File(c.getCacheDir(), "test-zip64-overflow.zip");
+                try {
+                    byte[] ov = buildZip64("test.gb", payload, 0100644 << 16, false, false);
+                    int locOffPos = ov.length - 22 - 12; // z64EocdOff field inside 20-byte ZIP64 EOCD Locator
+                    long badOff = Long.MAX_VALUE - 10L;
+                    for (int b = 0; b < 8; b++)
+                        ov[locOffPos + b] = (byte) ((badOff >>> (b * 8)) & 0xff);
+                    try (java.io.FileOutputStream fos = new java.io.FileOutputStream(z64Overflow)) {
+                        fos.write(ov);
+                    }
+                    t.rejected("Archives.directory rejects overflowing z64EocdOff cleanly with Net.Problem", () -> {
+                        try {
+                            Archives.directory(z64Overflow);
+                        } catch (Net.Problem p) {
+                            throw p;
+                        } catch (Exception other) {
+                            throw new AssertionError("expected Net.Problem, got " + other);
+                        }
+                    });
+                } finally {
+                    z64Overflow.delete();
+                }
+            } finally {
+                z64Good.delete();
+                z64Multi.delete();
+                z64Sym.delete();
+                z64Trunc.delete();
+            }
+
+            // K. Security hardening regressions (#53): traversal in allowsDownloadUrl/JSON, JSON depth guard,
+            //    cold-start ensureLoaded, strict badge prefix boundary, and Addon AUTO method preservation.
+            t.rejected("UserSources blocks %2e%2e traversal on user directory download URL",
+                    () -> DirectDownloader.validateUrl(
+                            "https://mirror.example/roms/Nintendo%20-%20Game%20Boy%20Advance/%2e%2e/%2e%2e/private/file.zip", false));
+            t.rejected("UserSources blocks literal .. traversal on user directory download URL",
+                    () -> DirectDownloader.validateUrl(
+                            "https://mirror.example/roms/Nintendo%20-%20Game%20Boy%20Advance/../../private/file.zip", false));
+            t.rejected("UserSources blocks %2e%2e traversal on user JSON host",
+                    () -> DirectDownloader.validateUrl("https://json.example/roms/%2e%2e/secret.zip", false));
+            String deepJson = "[".repeat(40) + "1" + "]".repeat(40);
+            t.rejected("UserSources rejects deeply nested JSON before recursive parser StackOverflowError",
+                    () -> UserSources.probe(new Net(new Checks.Fake(json(deepJson))), "https://deep.example/bad.json"));
+            UserSources.checkJsonDepth("{\"name\":\"{{{{{{{{{{{{{{{{{{{{{{\"}", 16);
+
+            // Cold-start ensureLoaded restores saved UserSources when process restarts in background
+            UserSources.resetLoadedForTests();
+            t.ok(UserSources.all().isEmpty() && !DirectDownloader.isAllowedDirectHost("mirror.example"),
+                    "resetLoadedForTests clears in-memory state simulating OS process restart");
+            UserSources.ensureLoaded(up);
+            t.ok(UserSources.all().size() == 2 && DirectDownloader.isAllowedDirectHost("mirror.example"),
+                    "UserSources.ensureLoaded restores saved custom sources on background cold-start");
+
+            // Short custom source name ("A", "Rom") never hijacks built-in UI labels
+            UserSources.UserSource shortSrc = new UserSources.UserSource("user:00001111", UserSources.KIND_DIR, "Rom",
+                    "https://short.example/roms/", "short.example", "GBA", Collections.emptyMap(),
+                    Collections.singleton("short.example"), 1L);
+            UserSources.add(up, shortSrc);
+            t.ok(RomSources.badge("ROM-map & opties").isEmpty()
+                            && RomSources.uiHint("ROM-map & opties").isEmpty()
+                            && "RO".equals(RomSources.badge("Rom"))
+                            && "RO".equals(RomSources.badge("Rom   ·   Aan\n...")),
+                    "RomSources badge/uiHint require exact or separator boundary so short custom names never hijack built-in rows");
+
+            // Addon forAddon preserves AUTO method so TorBox reserve failover stays reachable
+            Catalog.Game swBase = new Catalog.Game("Switch Game", "Switch", "ROMSFUN");
+            Addons.Offer rfUpd = new Addons.Offer(Addons.UPDATE, "Update v1.1", "game_v1.1.nsp", "ROMSFUN",
+                    "romsource", RomSources.ROMSFUN, "sw-1", "https://romsfun.com/download/sw-1/2", 1024L, true);
+            DownloadQueue.Entry autoAddon = DownloadQueue.Entry.forAddon(swBase, rfUpd, DownloadMethod.AUTO);
+            DownloadQueue.Entry dirAddon = DownloadQueue.Entry.forAddon(swBase, rfUpd, DownloadMethod.DIRECT);
+            t.ok(DownloadMethod.AUTO.equals(autoAddon.method) && DownloadMethod.DIRECT.equals(dirAddon.method)
+                            && "alt.nsp".equals(autoAddon.withAddonFile("alt.nsp").addonFile),
+                    "DownloadQueue.Entry.forAddon preserves AUTO/DIRECT method and withAddonFile updates failover target");
+        } finally {
+            Net.clearHostCooldowns();
+            RomsFun.trimCache();
+            Ps2Chd.trimCache();
+            UserSources.clearForTests();
+            up.edit().clear().commit();
+        }
     }
 
     /** Live smoke test against all 7 public ROM sources + LaunchBox GamesDB free metadata. */

@@ -5,7 +5,6 @@ import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 import java.util.zip.GZIPInputStream;
 import javax.net.ssl.HttpsURLConnection;
@@ -14,35 +13,47 @@ import javax.net.ssl.HttpsURLConnection;
  * Hardened HTTPS session for public ROM catalogues and free metadata providers.
  * Enforces HTTPS-443, public-IP SSRF validation and optional host allowlisting on EVERY hop,
  * domain/path/expiry-scoped cookies (never leaked cross-host), safe redirect method downgrading,
- * magic-byte-checked GZIP decoding, and cooperative cancellation.
+ * magic-byte-checked GZIP decoding, polite per-host cooldown, and shared cooperative cancellation.
  */
 final class Web {
-    static final String BROWSER_UA = "DuoShop/0.9.0.7 Android personal";
+    static final String BROWSER_UA = Net.USER_AGENT;
     private static final int MAX_COOKIES = 64;
     private static final int MAX_HOPS = 6;
 
     static final class Response {
         final int status;
-        final String url, type, body;
+        final String url, type, body, retryAfter, cfMitigated;
 
         Response(int status, String url, String type, String body) {
+            this(status, url, type, body, null, null);
+        }
+
+        Response(int status, String url, String type, String body, String retryAfter, String cfMitigated) {
             this.status = status;
             this.url = url;
             this.type = type == null ? "" : type.toLowerCase(Locale.ROOT);
             this.body = body == null ? "" : body;
+            this.retryAfter = retryAfter == null ? "" : retryAfter;
+            this.cfMitigated = cfMitigated == null ? "" : cfMitigated;
         }
     }
 
     static final class BinaryResponse {
         final int status;
-        final String url, type;
+        final String url, type, retryAfter, cfMitigated;
         final byte[] data;
 
         BinaryResponse(int status, String url, String type, byte[] data) {
+            this(status, url, type, data, null, null);
+        }
+
+        BinaryResponse(int status, String url, String type, byte[] data, String retryAfter, String cfMitigated) {
             this.status = status;
             this.url = url;
             this.type = type == null ? "" : type.toLowerCase(Locale.ROOT);
             this.data = data == null ? new byte[0] : data;
+            this.retryAfter = retryAfter == null ? "" : retryAfter;
+            this.cfMitigated = cfMitigated == null ? "" : cfMitigated;
         }
     }
 
@@ -114,18 +125,31 @@ final class Web {
     }
 
     Response get(String url, String referer, int maxBytes) throws Exception {
-        BinaryResponse br = requestBytes(url, null, null, referer, maxBytes);
-        return new Response(br.status, br.url, br.type, new String(br.data, StandardCharsets.UTF_8));
+        BinaryResponse br = requestBytes(url, null, null, referer, maxBytes, false);
+        return new Response(br.status, br.url, br.type, new String(br.data, StandardCharsets.UTF_8),
+                br.retryAfter, br.cfMitigated);
     }
 
     Response post(String url, String form, String referer) throws Exception {
+        return post(url, form, referer, 8 * Net.MB);
+    }
+
+    Response post(String url, String form, String referer, int maxBytes) throws Exception {
         BinaryResponse br = requestBytes(url, form, "application/x-www-form-urlencoded; charset=UTF-8",
-                referer, 8 * Net.MB);
-        return new Response(br.status, br.url, br.type, new String(br.data, StandardCharsets.UTF_8));
+                referer, maxBytes, true);
+        return new Response(br.status, br.url, br.type, new String(br.data, StandardCharsets.UTF_8),
+                br.retryAfter, br.cfMitigated);
+    }
+
+    Response postForm(String url, String form, String referer, int maxBytes) throws Exception {
+        BinaryResponse br = requestBytes(url, form, "application/x-www-form-urlencoded",
+                referer, maxBytes, false);
+        return new Response(br.status, br.url, br.type, new String(br.data, StandardCharsets.UTF_8),
+                br.retryAfter, br.cfMitigated);
     }
 
     BinaryResponse getBytes(String url, int maxBytes) throws Exception {
-        return requestBytes(url, null, null, null, maxBytes);
+        return requestBytes(url, null, null, null, maxBytes, false);
     }
 
     private void checkAllowed(URI uri) throws Net.Problem {
@@ -145,12 +169,18 @@ final class Web {
         }
     }
 
+    private AtomicBoolean effectiveCancel() {
+        return cancelFlag != null ? cancelFlag : Net.currentCancel();
+    }
+
     private void checkCancelled() throws InterruptedIOException {
-        if (Thread.currentThread().isInterrupted() || (cancelFlag != null && cancelFlag.get()))
+        AtomicBoolean eff = effectiveCancel();
+        if (Thread.currentThread().isInterrupted() || (eff != null && eff.get()))
             throw new InterruptedIOException();
     }
 
-    private BinaryResponse requestBytes(String raw, String form, String contentType, String referer, int maxBytes)
+    private BinaryResponse requestBytes(String raw, String form, String contentType, String referer,
+            int maxBytes, boolean ajax)
             throws Exception {
         checkCancelled();
         URI uri = Net.https(raw);
@@ -162,40 +192,19 @@ final class Web {
         String activeContentType = body == null ? null : contentType;
         String activeReferer = referer;
         String initialHost = uri.getHost().toLowerCase(Locale.ROOT);
-        AtomicReference<HttpsURLConnection> activeConn = new AtomicReference<>();
-        AtomicBoolean reqDone = new AtomicBoolean(false);
-        Thread cancelWatcher = null;
-        if (cancelFlag != null) {
-            cancelWatcher = new Thread(() -> {
-                while (!reqDone.get()) {
-                    if (cancelFlag.get()) {
-                        HttpsURLConnection cur = activeConn.get();
-                        if (cur != null) {
-                            try { cur.disconnect(); } catch (Exception ignored) {}
-                            break;
-                        }
-                    }
-                    try {
-                        Thread.sleep(100L);
-                    } catch (InterruptedException ie) {
-                        break;
-                    }
-                }
-            }, "WebCancelWatch");
-            cancelWatcher.setDaemon(true);
-            cancelWatcher.start();
-        }
+        AtomicBoolean effCancel = effectiveCancel();
 
-        try {
-            for (int hop = 0; hop <= MAX_HOPS; hop++) {
-                checkCancelled();
-                checkAllowed(uri);
-                String host = uri.getHost().toLowerCase(Locale.ROOT);
-                for (InetAddress addr : InetAddress.getAllByName(host))
-                    Net.require(Net.isPublicAddress(addr), "Lokale serveradressen worden niet ondersteund.");
+        for (int hop = 0; hop <= MAX_HOPS; hop++) {
+            checkCancelled();
+            checkAllowed(uri);
+            String host = uri.getHost().toLowerCase(Locale.ROOT);
+            Net.checkHostCooldown(host);
+            for (InetAddress addr : InetAddress.getAllByName(host))
+                Net.require(Net.isPublicAddress(addr), "Lokale serveradressen worden niet ondersteund.");
 
-                HttpsURLConnection c = (HttpsURLConnection) uri.toURL().openConnection();
-                activeConn.set(c);
+            HttpsURLConnection c = (HttpsURLConnection) uri.toURL().openConnection();
+            Net.registerConnection(c, effCancel);
+            try {
                 checkCancelled();
                 c.setInstanceFollowRedirects(false);
                 c.setUseCaches(false);
@@ -212,77 +221,75 @@ final class Web {
                 if (!cookieHeader.isEmpty())
                     c.setRequestProperty("Cookie", cookieHeader);
 
-                try {
-                    if (body != null) {
-                        c.setDoOutput(true);
-                        c.setRequestMethod("POST");
-                        c.setRequestProperty("Content-Type", activeContentType);
+                if (body != null) {
+                    c.setDoOutput(true);
+                    c.setRequestMethod("POST");
+                    c.setRequestProperty("Content-Type", activeContentType);
+                    if (ajax)
                         c.setRequestProperty("X-Requested-With", "XMLHttpRequest");
-                        c.setRequestProperty("Origin", "https://" + host);
-                        c.setFixedLengthStreamingMode(body.length);
-                        try (OutputStream o = c.getOutputStream()) {
-                            o.write(body);
-                        }
-                    } else {
-                        c.setRequestMethod("GET");
+                    c.setRequestProperty("Origin", "https://" + host);
+                    c.setFixedLengthStreamingMode(body.length);
+                    try (OutputStream o = c.getOutputStream()) {
+                        o.write(body);
                     }
-                    checkCancelled();
-                    int status = c.getResponseCode();
-                    collectCookies(c, host);
-                    String location = c.getHeaderField("Location");
-                    if (isRedirect(status) && location != null) {
-                        URI next = resolveHop(uri, location);
-                        checkAllowed(next);
-                        String nextHost = next.getHost().toLowerCase(Locale.ROOT);
-                        boolean hostChanged = !nextHost.equals(host);
-                        if (status == 303 || ((status == 301 || status == 302) && body != null)) {
-                            body = null;
-                            activeContentType = null;
-                        } else if ((status == 307 || status == 308) && body != null && hostChanged) {
-                            throw new Net.Problem("Cross-origin POST-omleiding geblokkeerd.");
-                        }
-                        if (hostChanged || !nextHost.equals(initialHost))
-                            activeReferer = null;
-                        uri = next;
-                        continue;
-                    }
-                    InputStream rawIn = status >= 400 ? c.getErrorStream() : c.getInputStream();
-                    byte[] data;
-                    if (rawIn == null || status == 204 || status == 304) {
-                        data = new byte[0];
-                    } else {
-                        InputStream stream = rawIn;
-                        if ("gzip".equalsIgnoreCase(c.getContentEncoding())) {
-                            PushbackInputStream pb = new PushbackInputStream(rawIn, 2);
-                            byte[] sig = new byte[2];
-                            int n = 0, rd;
-                            while (n < 2 && (rd = pb.read(sig, n, 2 - n)) > 0)
-                                n += rd;
-                            if (n <= 0) {
-                                try { pb.close(); } catch (Exception ignored) {}
-                                stream = new ByteArrayInputStream(new byte[0]);
-                            } else {
-                                pb.unread(sig, 0, n);
-                                stream = (n == 2 && (sig[0] & 0xff) == 0x1f && (sig[1] & 0xff) == 0x8b)
-                                        ? new GZIPInputStream(pb) : pb;
-                            }
-                        }
-                        try (InputStream input = stream) {
-                            data = Net.read(input, maxBytes);
-                        }
-                    }
-                    return new BinaryResponse(status, uri.toString(), c.getContentType(), data);
-                } finally {
-                    activeConn.compareAndSet(c, null);
-                    c.disconnect();
+                } else {
+                    c.setRequestMethod("GET");
                 }
+                checkCancelled();
+                int status = c.getResponseCode();
+                String retryAfter = c.getHeaderField("Retry-After");
+                String cfMitigated = c.getHeaderField("Cf-Mitigated");
+                Net.recordHostCooldown(host, status, retryAfter, cfMitigated);
+                collectCookies(c, host);
+                String location = c.getHeaderField("Location");
+                if (isRedirect(status) && location != null) {
+                    URI next = resolveHop(uri, location);
+                    checkAllowed(next);
+                    String nextHost = next.getHost().toLowerCase(Locale.ROOT);
+                    boolean hostChanged = !nextHost.equals(host);
+                    if (status == 303 || ((status == 301 || status == 302) && body != null)) {
+                        body = null;
+                        activeContentType = null;
+                    } else if ((status == 307 || status == 308) && body != null && hostChanged) {
+                        throw new Net.Problem("Cross-origin POST-omleiding geblokkeerd.");
+                    }
+                    if (hostChanged || !nextHost.equals(initialHost))
+                        activeReferer = null;
+                    uri = next;
+                    continue;
+                }
+                InputStream rawIn = status >= 400 ? c.getErrorStream() : c.getInputStream();
+                byte[] data;
+                if (rawIn == null || status == 204 || status == 304) {
+                    data = new byte[0];
+                } else {
+                    InputStream stream = rawIn;
+                    if ("gzip".equalsIgnoreCase(c.getContentEncoding())) {
+                        PushbackInputStream pb = new PushbackInputStream(rawIn, 2);
+                        byte[] sig = new byte[2];
+                        int n = 0, rd;
+                        while (n < 2 && (rd = pb.read(sig, n, 2 - n)) > 0)
+                            n += rd;
+                        if (n <= 0) {
+                            try { pb.close(); } catch (Exception ignored) {}
+                            stream = new ByteArrayInputStream(new byte[0]);
+                        } else {
+                            pb.unread(sig, 0, n);
+                            stream = (n == 2 && (sig[0] & 0xff) == 0x1f && (sig[1] & 0xff) == 0x8b)
+                                    ? new GZIPInputStream(pb) : pb;
+                        }
+                    }
+                    try (InputStream input = stream) {
+                        data = Net.read(input, maxBytes);
+                    }
+                }
+                return new BinaryResponse(status, uri.toString(), c.getContentType(), data, retryAfter, cfMitigated);
+            } finally {
+                Net.unregisterConnection(c);
+                c.disconnect();
             }
-            throw new Net.Problem("Te veel omleidingen.");
-        } finally {
-            reqDone.set(true);
-            if (cancelWatcher != null)
-                cancelWatcher.interrupt();
         }
+        throw new Net.Problem("Te veel omleidingen.");
     }
 
     /** Uses the injected transport in tests, so source parsing never needs the network. */
@@ -307,7 +314,7 @@ final class Web {
                 try (InputStream in = r.in) {
                     data = Net.read(in, maxBytes);
                 }
-                return new BinaryResponse(r.status, uri.toString(), r.type, data);
+                return new BinaryResponse(r.status, uri.toString(), r.type, data, r.retryAfter, r.cfMitigated);
             }
         }
         throw new Net.Problem("Te veel omleidingen.");

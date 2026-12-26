@@ -32,7 +32,7 @@ final class Voorraad {
     private final AtomicInteger onderweg = new AtomicInteger();
     private final List<Runnable> wachters = new ArrayList<>();
     /** The last time that something in the folders, or the choice of folders, was changed here. */
-    private volatile int verandering;
+    volatile int verandering;
 
     /** What one round along all folders found; spellen is null when it broke off. */
     static final class Ronde {
@@ -88,8 +88,19 @@ final class Voorraad {
             m.ui.post(() -> {
                 if (Main.live != m || alles > nr)
                     return;
+                boolean zuiver = addons <= nr;
+                for (int g : gezien.values())
+                    if (g >= nr)
+                        zuiver = false;
+                Set<String> eerderWeg = afwezig;
                 over(bewaard);
-                staatEr();
+                if (zuiver) {
+                    staatEr();
+                } else {
+                    afwezig.addAll(eerderWeg);
+                    geschreven = null;
+                    bewaar();
+                }
                 m.bezitVeranderd();
             });
         });
@@ -188,10 +199,14 @@ final class Voorraad {
             int nr = begin();
             List<OwnedRoms.Entry> gevonden;
             Set<String> weg;
+            boolean gebroken;
             try (Mappen mappen = new Mappen(app)) {
                 gevonden = OwnedRoms.scanAll(mappen, Transfer.prefs(app), alleen);
                 weg = mappen.afwezig();
+                gebroken = mappen.gebroken();
             }
+            if (gebroken)
+                return;
             m.ui.post(() -> {
                 // a card that was taken out since the last round
                 if (afwezig.addAll(weg))

@@ -81,7 +81,7 @@ public final class Checks extends Instrumentation {
                         .putBoolean("on." + Ps2Chd.ID, true)
                         .putBoolean("on." + RomsFun.ID, false)
                         .putBoolean("on." + InternetArchive.ID, false)
-                        .putBoolean("askSource", false)
+                        .putString("downloadMethod", DownloadMethod.AUTO)
                         .putBoolean("hideOwned", false)
                         .putBoolean("wifiOnly", false)
                         .putBoolean("listView", false)
@@ -1426,37 +1426,131 @@ public final class Checks extends Instrumentation {
                         "Select opens accordion Downloads manager");
                 press(m, 97);
                 press(m, 108);
-                ok(m.current.isShowing() && m.current.getListView().getCount() == 6
+                ok(m.current.isShowing() && m.current.getListView().getCount() == 5
                                 && "Instellingen".equals(m.currentTitle)
-                                && m.current.getListView().getItemAtPosition(0).toString().startsWith("Downloadmethode")
+                                && m.current.getListView().getItemAtPosition(0).toString().startsWith("Downloads & bronnen")
                                 && m.current.getListView().getItemAtPosition(1).toString().startsWith("TorBox")
-                                && m.current.getListView().getItemAtPosition(2).toString().startsWith("Bronnen"),
-                        "Start opens streamlined 6-row settings with Downloadmethode, TorBox and Bronnen");
+                                && m.current.getListView().getItemAtPosition(2).toString().startsWith("Opslag en uitpakken"),
+                        "Start opens streamlined 5-row settings with centralized Downloads & bronnen");
                 press(m, 97);
-                // Regression #5: Dedicated Bronnen tab lists all 7 vetted ROM sources in role order + Bron kiezen + Regio-voorkeur
+                // Centralized Downloads & bronnen tab lists TorBox reserve, Wi-Fi-only, Regio-voorkeur, all 7 ROM sources, + Bron toevoegen, and refresh
                 m.sourcesSettings();
-                ok("Bronnen".equals(m.currentTitle) && m.current.getListView().getCount() == 10
-                                && m.current.getListView().getItemAtPosition(0).toString().contains("BlueRoms")
-                                && m.current.getListView().getItemAtPosition(1).toString().contains("ROMSFUN")
-                                && m.current.getListView().getItemAtPosition(2).toString().contains("HexRom")
-                                && m.current.getListView().getItemAtPosition(3).toString().contains("ConsoleROMs")
-                                && m.current.getListView().getItemAtPosition(4).toString().contains("Retrostic")
-                                && m.current.getListView().getItemAtPosition(5).toString().contains("PS2 CHD")
-                                && m.current.getListView().getItemAtPosition(6).toString().contains("Internet Archive")
-                                && m.current.getListView().getItemAtPosition(7).toString().contains("Bron kiezen bij downloaden")
-                                && m.current.getListView().getItemAtPosition(8).toString().contains("Regio-voorkeur")
-                                && !m.askSourceOnDownload(),
-                        "Bronnen tab lists all 7 ROM sources in role order, opt-in Bron kiezen and Regio-voorkeur");
+                ok("Downloads & bronnen".equals(m.currentTitle) && m.current.getListView().getCount() == 12
+                                && m.current.getListView().getItemAtPosition(0).toString().contains("TorBox als reserve")
+                                && m.current.getListView().getItemAtPosition(1).toString().contains("Alleen via Wi-Fi")
+                                && m.current.getListView().getItemAtPosition(2).toString().contains("Regio-voorkeur")
+                                && m.current.getListView().getItemAtPosition(3).toString().contains("BlueRoms")
+                                && m.current.getListView().getItemAtPosition(4).toString().contains("ROMSFUN")
+                                && m.current.getListView().getItemAtPosition(5).toString().contains("HexRom")
+                                && m.current.getListView().getItemAtPosition(6).toString().contains("ConsoleROMs")
+                                && m.current.getListView().getItemAtPosition(7).toString().contains("Retrostic")
+                                && m.current.getListView().getItemAtPosition(8).toString().contains("PS2 CHD")
+                                && m.current.getListView().getItemAtPosition(9).toString().contains("Internet Archive")
+                                && m.current.getListView().getItemAtPosition(10).toString().contains("+ Bron toevoegen")
+                                && m.current.getListView().getItemAtPosition(11).toString().contains("Bronnen verversen"),
+                        "Downloads & bronnen centralizes TorBox reserve, Wi-Fi-only, Regio-voorkeur, all 7 ROM sources, + Bron toevoegen and refresh");
+                boolean wasReserve = DownloadMethod.torboxReserve(m.prefs);
+                DownloadMethod.setTorboxReserve(m.prefs, !wasReserve);
+                ok(DownloadMethod.torboxReserve(m.prefs) != wasReserve,
+                        "TorBox als reserve toggles cleanly between AUTO and DIRECT");
+                DownloadMethod.setTorboxReserve(m.prefs, wasReserve);
+                // Custom UserSource lifecycle in Downloads & bronnen: add -> badge/hint -> manage toggle -> delete cleanly
+                {
+                    UserSources.UserSource customUs = new UserSources.UserSource(
+                            "user:1122aabb", UserSources.KIND_DIR, "Mijn Mirror",
+                            "https://roms.example.org/gba/", "roms.example.org", "GBA",
+                            Collections.emptyMap(), Collections.singleton("roms.example.org"), 1000L);
+                    try {
+                        UserSources.add(m.prefs, customUs);
+                        m.prefs.edit().putBoolean(customUs.prefKey(), true).commit();
+                        m.syncUserSources();
+                        m.sourcesSettings();
+                        ok(m.current.getListView().getCount() == 13
+                                        && m.current.getListView().getItemAtPosition(10).toString().startsWith("Mijn Mirror")
+                                        && Sheets.symbol("Mijn Mirror").startsWith("badge:")
+                                        && ContextCard.uitleg("Downloads & bronnen", "Mijn Mirror", "").equals(customUs.uiHint()),
+                                "Custom UserSource appears in Downloads & bronnen with dynamic badge and hint");
+                        Source addedSrc = null;
+                        for (Source s : m.sources)
+                            if (customUs.id.equals(s.type))
+                                addedSrc = s;
+                        ok(addedSrc != null && m.enabled(addedSrc), "Custom UserSource synced and enabled in Main.sources");
+                        m.manageUserSource(addedSrc);
+                        ok("Mijn Mirror".equals(m.currentTitle) && m.current.getListView().getCount() == 2
+                                        && m.current.getListView().getItemAtPosition(0).toString().startsWith("Bron actief")
+                                        && m.current.getListView().getItemAtPosition(1).toString().startsWith("Bron verwijderen"),
+                                "Managing a custom UserSource opens clean 2-row toggle + delete sheet");
+                        m.prefs.edit().putBoolean("on." + addedSrc.id, false).commit();
+                        ok(!m.enabled(addedSrc), "Custom UserSource toggles off cleanly");
+                        UserSources.remove(m.prefs, addedSrc.type);
+                        m.sources.removeIf(x -> customUs.id.equals(x.type));
+                        m.saveSources();
+                        m.sourcesSettings();
+                        ok(UserSources.byId(customUs.id) == null && m.current.getListView().getCount() == 12,
+                                "Removing custom UserSource restores Downloads & bronnen cleanly");
+                    } catch (Exception ex) {
+                        throw new AssertionError("Custom UserSource UI check failed", ex);
+                    } finally {
+                        UserSources.remove(m.prefs, customUs.id);
+                        m.sources.removeIf(x -> customUs.id.equals(x.type));
+                        m.saveSources();
+                    }
+                }
                 press(m, 97);
-                // 0.8.0.1 UI regressions: Wi-Fi-only toggle, Opslag Backup row (no BIOS-sectie), Storage warning, Recent search chips, Verras me!
-                m.downloadMethodMenu();
-                boolean hasWifiRow = false;
-                for (int wi = 0; wi < m.current.getListView().getCount(); wi++)
-                    if (m.current.getListView().getItemAtPosition(wi).toString().contains("Alleen via Wi-Fi"))
-                        hasWifiRow = true;
-                ok("Downloadmethode".equals(m.currentTitle) && hasWifiRow,
-                        "Downloadmethode includes Alleen via Wi-Fi toggle");
-                press(m, 97);
+                // Generic non-BlueRoms shelf pagination + Showcase.leeg single-console error retry checks
+                {
+                    boolean prevDirect = m.directOnly, prevMoreHas = m.moreSourceHasMore, prevBlueMore = m.blueHasMore,
+                            prevBlueLoad = m.blueLoadingMore, prevShift = m.shiftPending;
+                    String prevMoreId = m.moreSourceId, prevExtra = m.extraLoaded, prevFilter = m.filter, prevQuery = m.query;
+                    String rfPrefKey = "on." + RomSources.id(RomSources.ROMSFUN);
+                    boolean hadRfPref = m.prefs.contains(rfPrefKey), prevRfPref = m.prefs.getBoolean(rfPrefKey, true);
+                    int prevPending = m.pending;
+                    List<Group> prevRows = m.rows;
+                    Map<String, String> prevErrors = new LinkedHashMap<>(m.errors);
+                    try {
+                        m.prefs.edit().putBoolean(rfPrefKey, true).commit();
+                        m.pending = 0;
+                        m.shiftPending = false;
+                        m.blueLoadingMore = false;
+                        m.directOnly = true;
+                        m.blueHasMore = false;
+                        m.filter = "Alles";
+                        m.query = "";
+                        m.moreSourceId = RomSources.id(RomSources.ROMSFUN);
+                        m.moreSourceHasMore = true;
+                        m.extraLoaded = m.extraState();
+                        ok(m.canLoadMoreDirect() && m.canLoadMoreBlue(),
+                                "Generic shelf pagination activates for direct sources when directOnly is enabled");
+                        m.filter = "★";
+                        ok(!m.canLoadMoreBlue(), "Generic shelf pagination stays off on favourites");
+                        m.directOnly = false;
+                        m.filter = "PS2";
+                        m.rows = Collections.emptyList();
+                        m.errors.clear();
+                        m.errors.put(RomSources.id(RomSources.ROMSFUN), "Timeout");
+                        String[] errEmpty = Showcase.leeg(m);
+                        ok("Bronnen niet bereikbaar".equals(errEmpty[0]) && "Opnieuw proberen".equals(errEmpty[2]),
+                                "Showcase.leeg shows Bronnen niet bereikbaar + Opnieuw proberen when a console view has source errors");
+                    } finally {
+                        if (hadRfPref)
+                            m.prefs.edit().putBoolean(rfPrefKey, prevRfPref).commit();
+                        else
+                            m.prefs.edit().remove(rfPrefKey).commit();
+                        m.directOnly = prevDirect;
+                        m.moreSourceId = prevMoreId;
+                        m.moreSourceHasMore = prevMoreHas;
+                        m.blueHasMore = prevBlueMore;
+                        m.blueLoadingMore = prevBlueLoad;
+                        m.extraLoaded = prevExtra;
+                        m.filter = prevFilter;
+                        m.query = prevQuery;
+                        m.pending = prevPending;
+                        m.shiftPending = prevShift;
+                        m.rows = prevRows;
+                        m.errors.clear();
+                        m.errors.putAll(prevErrors);
+                    }
+                }
                 m.platforms.home();
                 boolean hasBiosOpt = false, hasBackupOpt = false;
                 for (int pi = 0; pi < m.current.getListView().getCount(); pi++) {
@@ -1563,7 +1657,7 @@ public final class Checks extends Instrumentation {
                     qStore.open();
                     ok("In wachtrij zetten".equals(qStore.button()),
                             "Store button shows In wachtrij zetten while another download is active");
-                    qStore.startChosenDownload(false);
+                    qStore.primary();
                     ok(!"Al een download bezig".equals(m.currentTitle)
                                     && m.queueIndex(qGame.key()) == 2
                                     && "In wachtrij (#3)".equals(qStore.button()),
@@ -1638,32 +1732,133 @@ public final class Checks extends Instrumentation {
                 } finally {
                     m.owned = prevOwned;
                 }
-                // Regression #5c: Opt-in askSource opens Kies bron picker when enabled!
-                boolean prevAsk = m.prefs.getBoolean("askSource", false);
-                try {
-                    Game g1 = new Game("Super Mario 64", "N64", "BlueRoms");
-                    g1.link = "https://example.test/sm64-br.z64";
-                    g1.bytes = 8388608;
-                    Game g2 = new Game("Super Mario 64", "N64", "Retrostic");
-                    g2.link = "https://example.test/sm64-rs.zip";
+                // Unified 2-button Store checks: clean 1-click Download + Andere bestanden picker + BlueRoms login button + mislukt/gelukt issue hygiene + pin/guide regression checks
+                {
+                    Game g1 = new BlueRoms.Offer("Super Mario 64", "N64", BlueRomsChecks.GBA_TOKEN,
+                            "n64/sm64", "", "", "9.8", 8388608).game();
+                    Game g2 = new ConsoleRoms.Offer("Super Mario 64", "N64", "nintendo-64", "super-mario-64", "").game();
                     g2.bytes = 8100000;
                     Group dualOffers = Store.singleGroup(g1);
                     dualOffers.choices.add(g2);
-                    m.prefs.edit().putBoolean("askSource", true).commit();
-                    Store askStore = new Store(m, dualOffers);
-                    askStore.sourceSearched = true;
-                    ok(askStore.downloadSubtitle().contains("Via BlueRoms")
-                                    && askStore.downloadSubtitle().contains("kies bron"),
-                            "opt-in askSource reflects source & choice cue on Download button");
-                    askStore.showSourcePicker();
-                    ok("Kies bron".equals(m.currentTitle) && m.current != null
+                    Store altStore = new Store(m, dualOffers);
+                    altStore.sourceSearched = true;
+                    ok(altStore.selected == g2
+                                    && !altStore.downloadSubtitle().contains("kies bron")
+                                    && !altStore.downloadSubtitle().contains("kies methode")
+                                    && altStore.hasOtherFiles()
+                                    && altStore.otherLabel().startsWith("Andere bestanden"),
+                            "2-button Store selects fastest Direct source automatically and exposes Andere bestanden");
+                    altStore.showOtherFiles();
+                    ok("Andere bestanden".equals(m.currentTitle) && m.current != null
                                     && m.current.getListView() != null && m.current.getListView().getCount() == 2
-                                    && m.current.getListView().getItemAtPosition(0).toString().startsWith("BlueRoms")
-                                    && m.current.getListView().getItemAtPosition(1).toString().startsWith("Retrostic"),
-                            "opt-in Kies bron chooser cleanly lists matching ROM sources with sizes");
+                                    && m.current.getListView().getItemAtPosition(0).toString().contains("ConsoleROMs")
+                                    && m.current.getListView().getItemAtPosition(1).toString().contains("BlueRoms"),
+                            "Andere bestanden lists matching sources sorted Direct-first");
                     press(m, 97);
-                } finally {
-                    m.prefs.edit().putBoolean("askSource", prevAsk).commit();
+                    // Reopening shared Group clears stale gekozen pin from an earlier Andere bestanden pick
+                    g2.gekozen = true;
+                    Store reopened = new Store(m, dualOffers);
+                    ok(!g2.gekozen && reopened.selected == g2 && !reopened.selected.gekozen,
+                            "Reopening a shared catalog Group resets stale gekozen pin state");
+                    // BlueRoms without mirror + TorBox reserve enabled aligns CTA & subtitle with TorBox login state
+                    boolean prevReserve = DownloadMethod.torboxReserve(m.prefs);
+                    Store prevStore = m.store;
+                    Main.Job prevJob = m.job;
+                    try {
+                        DownloadMethod.setTorboxReserve(m.prefs, true);
+                        Store blueOnly = new Store(m, Store.singleGroup(g1));
+                        blueOnly.mirrorChecked = true;
+                        blueOnly.preResolvedMirror = null;
+                        boolean hasTb = m.vault.has(Vault.ACCOUNT);
+                        ok(hasTb
+                                        ? "Download".equals(blueOnly.button()) && blueOnly.downloadSubtitle().contains("TorBox (reserve)")
+                                        : "Inloggen & Download".equals(blueOnly.button()) && blueOnly.downloadSubtitle().contains("koppel TorBox"),
+                                "BlueRoms with no direct mirror aligns CTA and subtitle with TorBox reserve login state");
+                        // When TorBox reserve is OFF and no direct mirror exists, CTA guides to Downloads & bronnen (no doomed Download)
+                        DownloadMethod.setTorboxReserve(m.prefs, false);
+                        Game prevCurGame = m.currentGame;
+                        m.store = blueOnly;
+                        m.currentGame = g1;
+                        ok("Downloads & bronnen".equals(blueOnly.button())
+                                        && blueOnly.downloadSubtitle().contains("zet bron of reserve aan")
+                                        && "boeken".equals(Spelblad.stand(m).prent),
+                                "BlueRoms with no mirror and TorBox reserve OFF offers Downloads & bronnen instead of a doomed Download");
+                        m.currentGame = prevCurGame;
+                        DownloadMethod.setTorboxReserve(m.prefs, true);
+                        // Background mislukt when Store not visible never plants stale issue; gelukt clears issue
+                        ok(!blueOnly.mislukt(g1.key(), "Stale error") && blueOnly.issue.isEmpty(),
+                                "Store.mislukt ignores non-visible Store without planting stale error banner");
+                        blueOnly.issue = "Eerdere fout";
+                        blueOnly.gelukt(g1.key());
+                        ok(blueOnly.issue.isEmpty(), "Store.gelukt clears previous error banner");
+                        // Probeer opnieuw preserves gekozen pin on retry; fresh Download clears pin
+                        Main.Job hold = m.new Job();
+                        hold.title = "Hold Pin Check";
+                        hold.system = "GB";
+                        hold.key = "GB hold-pin-check";
+                        hold.status = "Downloaden 50 %";
+                        m.job = hold;
+                        Game pinGame = new Game("Pin Retry Check", "GB", "ConsoleROMs");
+                        pinGame.link = "https://downloads.consoleroms.com/roms/PinRetry.zip";
+                        Store pinStore = new Store(m, Store.singleGroup(pinGame));
+                        pinStore.open();
+                        pinGame.gekozen = true;
+                        pinStore.issue = "Verbinding verbroken";
+                        pinStore.primary();
+                        List<DownloadQueue.Entry> retryQ = DownloadQueue.all(m);
+                        ok(pinGame.gekozen && !retryQ.isEmpty() && retryQ.get(retryQ.size() - 1).pinned,
+                                "Probeer opnieuw preserves pinned Andere bestanden selection into DownloadQueue");
+                        DownloadQueue.clear(m);
+                        pinGame.gekozen = true;
+                        pinStore.issue = "";
+                        pinStore.primary();
+                        List<DownloadQueue.Entry> freshQ = DownloadQueue.all(m);
+                        ok(!pinGame.gekozen && !freshQ.isEmpty() && !freshQ.get(freshQ.size() - 1).pinned,
+                                "Fresh primary Download clears pin for automatic fastest source");
+                        press(m, 97);
+                        // Guide multi-edition group retains all Guide editions in Andere bestanden even after non-guide offer,
+                        // and result() respects explicitEdition without snapping back to another region
+                        Guide dsGuide = Guide.all.get("DS");
+                        Game eu = dsGuide.entry("GuideCheck (Europe)", "Europe");
+                        Game us = dsGuide.entry("GuideCheck (USA)", "USA");
+                        Group guideGroup = Store.singleGroup(eu);
+                        guideGroup.choices.add(us);
+                        Store gs = new Store(m, guideGroup);
+                        gs.sourceSearched = true;
+                        Game genericOffer = new ConsoleRoms.Offer("GuideCheck", "DS", "nintendo-ds", "guidecheck", "").game();
+                        gs.add(genericOffer);
+                        gs.select(genericOffer);
+                        ok(!gs.edition.guide && gs.hasOtherFiles(),
+                                "Guide group keeps Andere bestanden enabled after non-guide offer selection");
+                        gs.showOtherFiles();
+                        ok("Andere bestanden".equals(m.currentTitle) && m.current != null
+                                        && m.current.getListView() != null && m.current.getListView().getCount() == 3,
+                                "Andere bestanden keeps Guide editions visible even when edition switched to non-guide offer");
+                        press(m, 97);
+                        gs.pending = 1;
+                        gs.pickOtherFile(eu);
+                        ok(!gs.blueLoading && gs.edition == eu && gs.explicitEdition && gs.selected == null,
+                                "pickOtherFile to unavailable Guide edition clears stale blueLoading and pins edition");
+                        Game usOffer = new Game("GuideCheck (USA)", "DS", "ConsoleROMs");
+                        usOffer.file = "GuideCheck (USA).nds";
+                        usOffer.link = "https://downloads.consoleroms.com/roms/GuideCheck-USA.nds";
+                        gs.result(Collections.singletonList(usOffer), null, gs.request);
+                        ok(gs.edition == eu && gs.selected == null && !gs.blueLoading && "Andere bestanden".equals(gs.button()),
+                                "result() never snaps explicit Guide edition back to an unrelated region");
+                        Game euOffer = new Game("GuideCheck (Europe)", "DS", "ConsoleROMs");
+                        euOffer.file = "GuideCheck (Europe).nds";
+                        euOffer.link = "https://downloads.consoleroms.com/roms/GuideCheck-EU.nds";
+                        gs.pending = 1;
+                        gs.result(Collections.singletonList(euOffer), null, gs.request);
+                        ok(gs.edition == eu && gs.selected == euOffer,
+                                "result() selects the matching offer for an explicit Guide edition");
+                        press(m, 97);
+                    } finally {
+                        DownloadQueue.clear(m);
+                        m.job = prevJob;
+                        m.store = prevStore;
+                        DownloadMethod.setTorboxReserve(m.prefs, prevReserve);
+                    }
                 }
                 // Regression #6: Zero-flash favorite toggle keeps the EXACT same AlertDialog instance open!
                 if (!m.rows.isEmpty()) {
@@ -2092,7 +2287,7 @@ public final class Checks extends Instrumentation {
                 awaitUi(() -> addonStoreBox[0] != null && addonStoreBox[0].visible()
                                 && addonStoreBox[0].alternatives >= 0
                                 && addonStoreBox[0].addonsIndex >= 0 && addonStoreBox[0].addons.size() == 2,
-                        "Store detects Switch Update + DLC alongside Bronnen and exposes 4-tile Bento");
+                        "Store detects Switch Update + DLC alongside Andere bestanden and exposes 4-tile Bento");
                 if (m.dual() && !m.swapped) {
                     runOnMainSync(() -> {
                         Remote rem = (Remote) m.second.getChildAt(0);
@@ -2143,7 +2338,9 @@ public final class Checks extends Instrumentation {
                     android.widget.ListView oud = s.dialog.getListView();
                     int rijen = oud.getCount();
                     Object eerste = oud.getItemAtPosition(1);
-                    Game weg = s.offers.remove(s.offers.size() - 1);
+                    List<Game> hadOffers = new ArrayList<>(s.offers);
+                    s.offers.clear();
+                    s.chosen = false;
                     s.show();
                     ok(s.dialog.getListView() != oud && s.dialog.getListView().getCount() == rijen - 1,
                             "the game page opens anew with one row less");
@@ -2154,7 +2351,8 @@ public final class Checks extends Instrumentation {
                     oud.performItemClick(null, 1, 1);
                     ok(m.current == s.dialog && m.nav.page.row == slot,
                             "a tap on the page that makes way opens nothing of the new one");
-                    s.offers.add(weg);
+                    s.offers.addAll(hadOffers);
+                    s.chosen = true;
                     s.show();
                 });
                 awaitUi(() -> addonStoreBox[0].visible() && addonStoreBox[0].alternatives >= 0,
@@ -2308,7 +2506,7 @@ public final class Checks extends Instrumentation {
             });
             waitForIdleSync();
         }
-        // Real async layout regression: Store Command Deck single-offer (2 Bento tiles) & multi-offer (3 Bento tiles) D-pad navigation!
+        // Real async layout regression: Store Command Deck downloadable single-offer & multi-offer 3-tile Bento (Andere bestanden, Spelinfo, ROM-map & opties)!
         if (m.dual()) {
             Game soloOffer = new Game("Metal Gear Solid 2", "PS2", "BlueRoms");
             soloOffer.link = "https://example.test/mgs2.iso";
@@ -2321,22 +2519,28 @@ public final class Checks extends Instrumentation {
                 Remote[] box = {null};
                 runOnMainSync(() -> {
                     box[0] = (Remote) m.second.getChildAt(0);
-                    press(m, 20); // Hero -> Spelinfo (1)
+                    press(m, 20); // Hero -> Andere bestanden (1)
                 });
                 waitForIdleSync();
-                ok(box[0].storeSlot == 1 && m.store.alternatives == -1,
-                        "async single-offer Store Command Deck lands on Spelinfo (slot 1)");
-                runOnMainSync(() -> press(m, 22)); // Spelinfo (1) -> ROM-map & opties (2)
+                ok(box[0].storeSlot == 1 && m.store.alternatives >= 0,
+                        "async downloadable single-offer Store Command Deck lands on Andere bestanden (slot 1)");
+                runOnMainSync(() -> press(m, 22)); // Andere bestanden (1) -> Spelinfo (2)
                 waitForIdleSync();
                 ok(box[0].storeSlot == 2,
-                        "async DPAD_RIGHT moves to ROM-map & opties (slot 2)");
-                runOnMainSync(() -> press(m, 21)); // ROM-map & opties (2) -> Spelinfo (1)
+                        "async DPAD_RIGHT moves to Spelinfo (slot 2)");
+                runOnMainSync(() -> press(m, 22)); // Spelinfo (2) -> ROM-map & opties (3)
                 waitForIdleSync();
-                ok(box[0].storeSlot == 1,
-                        "async DPAD_LEFT from ROM-map & opties returns to Spelinfo (slot 1)");
-                runOnMainSync(() -> press(m, 21)); // Spelinfo (1) -> ROM-map & opties (2) wrap
+                ok(box[0].storeSlot == 3,
+                        "async DPAD_RIGHT moves to ROM-map & opties (slot 3)");
+                runOnMainSync(() -> press(m, 21)); // ROM-map & opties (3) -> Spelinfo (2)
                 waitForIdleSync();
-                ok(box[0].storeSlot == 2, "async DPAD_LEFT from Spelinfo wraps cleanly to ROM-map & opties (slot 2)");
+                ok(box[0].storeSlot == 2,
+                        "async DPAD_LEFT from ROM-map & opties returns to Spelinfo (slot 2)");
+                runOnMainSync(() -> press(m, 21)); // Spelinfo (2) -> Andere bestanden (1)
+                waitForIdleSync();
+                runOnMainSync(() -> press(m, 21)); // Andere bestanden (1) -> ROM-map & opties (3) wrap
+                waitForIdleSync();
+                ok(box[0].storeSlot == 3, "async DPAD_LEFT from Andere bestanden wraps cleanly to ROM-map & opties (slot 3)");
             } finally {
                 runOnMainSync(() -> {
                     if (m.current != null)
@@ -2344,7 +2548,7 @@ public final class Checks extends Instrumentation {
                 });
                 waitForIdleSync();
             }
-            // Also verify multi-offer Store Command Deck exposes all 3 non-overlapping tiles: Bronnen (1), Spelinfo (2), ROM-map & opties (3)!
+            // Also verify multi-offer Store Command Deck exposes all 3 non-overlapping tiles: Andere bestanden (1), Spelinfo (2), ROM-map & opties (3)!
             Game m1 = new Game("Metal Gear Solid 2", "PS2", "BlueRoms");
             m1.link = "https://example.test/mgs2-a.iso";
             Game m2 = new Game("Metal Gear Solid 2", "PS2", "Retrostic");
@@ -2360,10 +2564,10 @@ public final class Checks extends Instrumentation {
                 Remote[] box = {null};
                 runOnMainSync(() -> {
                     box[0] = (Remote) m.second.getChildAt(0);
-                    press(m, 20); // Hero -> Bronnen (1)
+                    press(m, 20); // Hero -> Andere bestanden (1)
                 });
                 waitForIdleSync();
-                ok(box[0].storeSlot == 1, "multi-offer Store lands on Bronnen (slot 1)");
+                ok(box[0].storeSlot == 1, "multi-offer Store lands on Andere bestanden (slot 1)");
                 runOnMainSync(() -> press(m, 22)); // -> Spelinfo (2)
                 waitForIdleSync();
                 ok(box[0].storeSlot == 2, "multi-offer Store keeps Spelinfo directly accessible (slot 2)");
@@ -2917,10 +3121,20 @@ public final class Checks extends Instrumentation {
                         && "trash".equals(Sheets.symbol("Updates & DLC verwijderen · 2"))
                         && "download".equals(Sheets.symbol("Updates & DLC · 2"))
                         && "refresh".equals(Sheets.symbol("Updates"))
+                        && "search".equals(Sheets.symbol("Andere bestanden"))
+                        && "boeken".equals(Sheets.symbol("Downloads & bronnen"))
+                        && "add".equals(Sheets.symbol("+ Bron toevoegen"))
+                        && "trash".equals(Sheets.symbol("Bron verwijderen"))
+                        && "info".equals(Sheets.symbol("Spelinfo"))
                         && "folder".equals(Zijblad.symbool("Update- & DLC-map"))
                         && "download".equals(Zijblad.symbool("Updates & DLC · 2"))
-                        && "refresh".equals(Zijblad.symbool("Updates")),
-                "Sheets.symbol and Zijblad.symbool map Updates & DLC, folder, delete, and app Updates icons cleanly");
+                        && "refresh".equals(Zijblad.symbool("Updates"))
+                        && "search".equals(Zijblad.symbool("Andere bestanden"))
+                        && "boeken".equals(Zijblad.symbool("Downloads & bronnen"))
+                        && "add".equals(Zijblad.symbool("+ Bron toevoegen"))
+                        && "trash".equals(Zijblad.symbool("Bron verwijderen"))
+                        && "info".equals(Zijblad.symbool("Spelinfo")),
+                "Sheets.symbol and Zijblad.symbool map Updates & DLC, Andere bestanden, Downloads & bronnen, Spelinfo, and app Updates icons cleanly");
         // Pass-2 audit regressions: standalone DLC, leaf-first classify, bundle dirs, hyphenated titles, Switch Update TID+ver dedupe, custom folder safety
         ok(Addons.DLC.equals(Addons.classify("Switch", "Mario Kart 8 Deluxe - DLC.nsp"))
                         && Addons.DLC.equals(Addons.classify("Switch", "Super Smash Bros Ultimate - All DLC.nsp"))
@@ -2983,8 +3197,11 @@ public final class Checks extends Instrumentation {
         ok(rejectedVolRoot && rejectedOtherSys && acceptedGood,
                 "Addons.validateCustomFolder blocks volume root & other consoles' ROM folders while accepting _addons");
         ok("folder".equals(Zijblad.prent("Update- & DLC-map   ·   Nintendo Switch"))
-                        && "trash".equals(Zijblad.prent("Updates & DLC · Mario Kart 8 Deluxe")),
-                "Zijblad.prent maps Update- & DLC-map and per-game cleanup headers accurately");
+                        && "trash".equals(Zijblad.prent("Updates & DLC · Mario Kart 8 Deluxe"))
+                        && "search".equals(Zijblad.prent("Andere bestanden"))
+                        && "boeken".equals(Zijblad.prent("Downloads & bronnen"))
+                        && "add".equals(Zijblad.prent("Bron toevoegen")),
+                "Zijblad.prent maps Update- & DLC-map, per-game cleanup, Andere bestanden and Downloads & bronnen headers accurately");
     }
 
     void checkPrenten(Context c) {

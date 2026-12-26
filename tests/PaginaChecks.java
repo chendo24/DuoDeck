@@ -35,6 +35,12 @@ final class PaginaChecks {
                         && !Main.nietOpStart(RomSources.ROMSFUN, "", 30),
                 "only Internet Archive is left out of the unsearched page with all consoles");
 
+        Catalog.Game zLive = new Catalog.Game("The Legend of Zelda: The Minish Cap", "GBA", "BlueRoms");
+        Catalog.Game zGuide = new Catalog.Game("Legend of Zelda, The - The Minish Cap", "GBA", "No-Intro");
+        zGuide.guide = true;
+        t.ok(zLive.groep().equals(zGuide.groep()),
+                "Catalog.Game.groep deduplicates leading vs trailing article variants for Browser.combine");
+
         List<String> namen = new ArrayList<>(Arrays.asList("b", "c", "a"));
         int[] gevraagd = {0};
         Main.opWaarde(namen, s -> {

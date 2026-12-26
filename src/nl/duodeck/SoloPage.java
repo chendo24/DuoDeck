@@ -93,8 +93,8 @@ final class SoloPage extends ViewGroup {
         parent = (ViewGroup) list.getParent();
         spec = list.getLayoutParams();
         index = parent.indexOfChild(list);
-        game = m.currentGame != null && !"Kies bestand".equals(m.currentTitle)
-                && !"Kies bron".equals(m.currentTitle);
+        game = m.currentGame != null && !"Andere bestanden".equals(m.currentTitle)
+                && !"Kies bestand".equals(m.currentTitle) && !"Kies bron".equals(m.currentTitle);
         alleen = m.dual();
         int selected = list.getSelectedItemPosition() >= 0 ? list.getSelectedItemPosition()
                 : m.nav.page != null ? m.nav.page.row : m.option;
@@ -128,8 +128,10 @@ final class SoloPage extends ViewGroup {
         addView(list);
         if (game) {
             Runnable hoofd = () -> {
-                if (m.current == dialog && dialog.isShowing() && list.getCount() > 0)
-                    list.performItemClick(list.getChildAt(0), 0, list.getAdapter().getItemId(0));
+                if (m.current == dialog && dialog.isShowing() && list.getCount() > 0) {
+                    View row0 = list.getFirstVisiblePosition() == 0 ? list.getChildAt(0) : null;
+                    list.performItemClick(row0, 0, list.getAdapter().getItemId(0));
+                }
             };
             baan = new Spelblad.Baan(owner, m);
             baan.hint = true;
@@ -269,6 +271,9 @@ final class SoloPage extends ViewGroup {
                     requestLayout();
                     bovenaan();
                 });
+            if (phone && list.getFirstVisiblePosition() == 0 && list.getChildCount() > 0
+                    && list.getChildAt(0) instanceof Loopbaan)
+                ((Loopbaan) list.getChildAt(0)).bind(s);
             vast.hoofd(s, phone && m.controls.pad && list.hasFocus() && list.getSelectedItemPosition() == 0, m.controls.pad, false);
         }
         if (uitleg != null)
@@ -734,7 +739,8 @@ final class SoloPage extends ViewGroup {
             if (!"grid".equals(subKind))
                 glyphKind = subKind;
         }
-        if ("Kies bestand".equals(m.currentTitle) || "Kies bron".equals(m.currentTitle))
+        if (("Andere bestanden".equals(m.currentTitle) || "Kies bestand".equals(m.currentTitle)
+                || "Kies bron".equals(m.currentTitle)) && !glyphKind.startsWith("badge:"))
             glyphKind = "download";
         h.glyph.zet(glyphKind);
 
@@ -807,7 +813,8 @@ final class SoloPage extends ViewGroup {
         }
         void bind(Spelblad.Stand s) {
             loop.bind(s);
-            nog.bind(s);
+            if (nog.bind(s))
+                requestLayout();
         }
     }
 }

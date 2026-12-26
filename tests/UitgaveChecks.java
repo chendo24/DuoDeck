@@ -55,5 +55,88 @@ final class UitgaveChecks {
         } catch (org.json.JSONException x) {
             t.ok(false, "the queue remembers which region was picked by hand");
         }
+
+        // Unified hack/mod/translation tokens across Uitgave & LaunchBoxMeta
+        t.ok(!Uitgave.past("Spel (USA)", "Spel (USA) (Undub)")
+                        && !Uitgave.past("Spel (USA)", "Spel (USA) (Redux)")
+                        && !Uitgave.past("Spel (USA)", "Spel (USA) (FastROM)")
+                        && !Uitgave.past("Spel (USA)", "Spel (USA) (60fps)")
+                        && !Uitgave.past("Spel (USA)", "Spel (USA) (Widescreen)")
+                        && !Uitgave.past("Spel (USA)", "Spel (USA) [h1]")
+                        && !Uitgave.past("Spel (USA)", "Spel (USA) [T+Eng]")
+                        && Uitgave.past("Spel (USA) [T+Eng]", "Spel (USA) (Translated)")
+                        && Uitgave.past("Jurassic Park: T-Rex (USA)", "Jurassic Park: T-Rex (USA)")
+                        && LaunchBoxMeta.HACK_OR_EXTRA.matcher("Final Fantasy VI (Undub)").find()
+                        && LaunchBoxMeta.HACK_OR_EXTRA.matcher("Super Mario World [h1]").find(),
+                "unified mod/undub/redux/GoodTools tags never substitute for a retail release");
+
+        // Expanded RegionPref vocabulary & Asia vs PAL/Europe vs NTSC/USA separation
+        t.ok(RegionPref.isEurope("(United Kingdom)") && RegionPref.isEurope("(Sweden)")
+                        && RegionPref.isEurope("(Scandinavia)") && RegionPref.isEurope("(Australia)")
+                        && RegionPref.isEurope("(F)") && RegionPref.isEurope("(G)") && RegionPref.isEurope("(A)")
+                        && !RegionPref.isEurope("(USA) [f]") && !RegionPref.isEurope("(USA) [a]")
+                        && RegionPref.isUsa("(Canada)")
+                        && RegionPref.isAsia("(Korea)") && RegionPref.isAsia("(China)")
+                        && RegionPref.isAsia("(Taiwan)") && RegionPref.isAsia("(Asia)")
+                        && RegionPref.isAsia("(K)") && RegionPref.isAsia("(C)")
+                        && !RegionPref.isAsia("(USA) [c]") && !RegionPref.isAsia("(USA) (En,Zh-CN,Zh-TW)"),
+                "RegionPref recognizes extended PAL/Canada/Asia/single-letter tags without dump or language false hits");
+        t.ok(!Uitgave.vreemd("Spel (United Kingdom)", RegionPref.EUROPE)
+                        && !Uitgave.vreemd("Spel (Sweden)", RegionPref.AUTO)
+                        && !Uitgave.vreemd("Spel (Australia)", RegionPref.EUROPE)
+                        && Uitgave.vreemd("Spel (United Kingdom)", RegionPref.USA)
+                        && !Uitgave.vreemd("Spel (Canada)", RegionPref.USA)
+                        && Uitgave.vreemd("Spel (Canada)", RegionPref.EUROPE)
+                        && Uitgave.vreemd("Spel (Korea)", RegionPref.AUTO)
+                        && Uitgave.vreemd("Spel (China)", RegionPref.USA)
+                        && Uitgave.vreemd("Spel (Taiwan)", RegionPref.EUROPE)
+                        && Uitgave.vreemd("Spel (Asia)", RegionPref.JAPAN)
+                        && !Uitgave.vreemd("Spel (USA) (En,Zh-CN)", RegionPref.USA),
+                "Uitgave.vreemd cleanly flags Asian-only releases and honors extended PAL/Canada tags");
+
+        // Source-neutral Addons.Provider SPI & cross-provider offer matching
+        t.ok(Addons.providerFor(BlueRoms.TYPE) != null && Addons.providerFor(RomSources.ROMSFUN) != null,
+                "built-in BlueRoms and ROMSFUN addon providers register automatically");
+        final String testType = "testaddonsrc";
+        Addons.Provider custom = new Addons.Provider() {
+            @Override public String sourceType() { return testType; }
+            @Override public boolean needsNetwork() { return false; }
+            @Override public boolean supports(Catalog.Game game) {
+                return game != null && "Switch".equals(game.system) && game.offer != null && testType.equals(game.offer.type);
+            }
+            @Override public List<Addons.Offer> list(Net net, Catalog.Game game) {
+                return Collections.singletonList(new Addons.Offer(Addons.UPDATE, "Update v2.0",
+                        "Zelda [0100F2C0115B6800][v2.0].nsp", "TestMirror", "romsource",
+                        testType, "zelda", "https://mirror.example/zelda-upd.nsp", 1234L, true));
+            }
+            @Override public String resolve(Net net, Addons.Offer offer, Catalog.Game game,
+                    java.util.concurrent.atomic.AtomicBoolean cancelFlag, Files.Progress progress) {
+                return offer.variantUrl;
+            }
+        };
+        try {
+            Addons.registerProvider(custom);
+            Catalog.Game sw = new RomSources.Offer(testType, "Zelda", "Switch", "zelda",
+                    "https://mirror.example/zelda.nsp", 0L, "zelda.nsp", "", "USA", "", "", "", "", "").game();
+            List<Addons.Offer> collected = Addons.collectLocal(Collections.singletonList(sw));
+            String resolved = collected.isEmpty() ? "" : Addons.resolveOffer(null, collected.get(0), sw, null, null);
+            DownloadQueue.Entry qe = collected.isEmpty() ? null
+                    : DownloadQueue.Entry.forAddon(sw, collected.get(0), DownloadMethod.DIRECT);
+            Addons.Offer fromQ = Addons.Offer.fromQueueEntry(qe);
+            Addons.Offer peerSame = new Addons.Offer(Addons.UPDATE, "Update v2.0",
+                    "Zelda [0100F2C0115B6800][v2.0.0].nsp", BlueRoms.NAME, "blueroms", "switch/zelda", "/download/x", "", 0L, false);
+            Addons.Offer peerDiffVer = new Addons.Offer(Addons.UPDATE, "Update v1.1",
+                    "Zelda [0100F2C0115B6800][v1.1].nsp", BlueRoms.NAME, "blueroms", "switch/zelda", "/download/y", "", 0L, false);
+            t.ok(collected.size() == 1
+                            && "https://mirror.example/zelda-upd.nsp".equals(resolved)
+                            && fromQ != null && Addons.providerForOffer(fromQ) == custom
+                            && Addons.matchesOffer(collected.get(0), peerSame)
+                            && !Addons.matchesOffer(collected.get(0), peerDiffVer),
+                    "custom Addons.Provider plugs into collectLocal/resolveOffer/fromQueueEntry and matchesOffer guards versions");
+        } catch (Exception ex) {
+            t.ok(false, "custom Addons.Provider threw: " + ex);
+        } finally {
+            Addons.unregisterProvider(testType);
+        }
     }
 }

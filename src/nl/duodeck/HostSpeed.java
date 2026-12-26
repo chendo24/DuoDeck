@@ -16,6 +16,7 @@ final class HostSpeed {
     private static final String PREF_KEY = "hostSpeedsV1";
     private static final int MAX_HOSTS = 32;
     private static final long FAILURE_TTL_MS = 15L * 60L * 1000L;
+    static final long SINGLE_STREAM_TTL_MS = 15L * 60L * 1000L;
     private static final long MIN_MEASURE_BYTES = 256L * 1024L;
     private static final long MIN_MEASURE_MS = 300L;
 
@@ -24,16 +25,26 @@ final class HostSpeed {
         int fails;
         long failAt;
         long updatedAt;
+        long singleStreamUntil;
 
         Stat(long bps, int fails, long failAt, long updatedAt) {
+            this(bps, fails, failAt, updatedAt, 0L);
+        }
+
+        Stat(long bps, int fails, long failAt, long updatedAt, long singleStreamUntil) {
             this.bps = Math.max(0L, bps);
             this.fails = Math.max(0, fails);
             this.failAt = failAt;
             this.updatedAt = updatedAt;
+            this.singleStreamUntil = Math.max(0L, singleStreamUntil);
         }
 
         int activeFails(long now) {
             return fails > 0 && now - failAt < FAILURE_TTL_MS ? fails : 0;
+        }
+
+        boolean preferSingleStream(long now) {
+            return singleStreamUntil > now;
         }
     }
 
@@ -60,7 +71,8 @@ final class HostSpeed {
                         s.optLong("bps", 0L),
                         s.optInt("fails", 0),
                         s.optLong("failAt", 0L),
-                        s.optLong("ts", 0L)));
+                        s.optLong("ts", 0L),
+                        s.optLong("ssUntil", 0L)));
             }
         } catch (Exception ignored) {
         }
@@ -90,7 +102,8 @@ final class HostSpeed {
                         .put("bps", st.bps)
                         .put("fails", st.fails)
                         .put("failAt", st.failAt)
-                        .put("ts", st.updatedAt));
+                        .put("ts", st.updatedAt)
+                        .put("ssUntil", st.singleStreamUntil));
             }
             Transfer.prefs(app).edit().putString(PREF_KEY, o.toString()).apply();
         } catch (Exception ignored) {
@@ -123,8 +136,33 @@ final class HostSpeed {
                 : 0L;
         long nextBps = prev == null ? measured
                 : (measured > 0L ? (prev.bps > 0L ? (prev.bps * 3L + measured * 7L) / 10L : measured) : prev.bps);
-        cache.put(host, new Stat(nextBps, 0, 0L, now));
+        long nextSs = prev != null && prev.singleStreamUntil > now ? prev.singleStreamUntil : 0L;
+        cache.put(host, new Stat(nextBps, 0, 0L, now, nextSs));
         persistLocked(app);
+    }
+
+    /** Records that this host limits parallel chunk connections (HTTP 403/429), preferring 1 stream for 15 min. */
+    static synchronized void recordSingleStreamHint(Context app, String urlOrHost) {
+        String host = urlOrHost != null && urlOrHost.contains("://") ? hostOf(urlOrHost)
+                : (urlOrHost == null ? "" : urlOrHost.toLowerCase(Locale.ROOT).trim());
+        if (host.isEmpty())
+            return;
+        ensureLoaded(app);
+        long now = System.currentTimeMillis();
+        Stat prev = cache.get(host);
+        long until = now + SINGLE_STREAM_TTL_MS;
+        cache.put(host, new Stat(
+                prev == null ? 0L : prev.bps,
+                prev == null ? 0 : prev.activeFails(now),
+                prev == null ? 0L : prev.failAt,
+                now,
+                prev != null ? Math.max(prev.singleStreamUntil, until) : until));
+        persistLocked(app);
+    }
+
+    static synchronized boolean preferSingleStream(Context app, String urlOrHost) {
+        Stat st = stat(app, urlOrHost);
+        return st != null && st.preferSingleStream(System.currentTimeMillis());
     }
 
     /** Records a remote HTTP/slow-mirror failure so mirror races deprioritize this host temporarily. */
@@ -142,8 +180,9 @@ final class HostSpeed {
         Stat prev = cache.get(host);
         int nextFails = (prev == null ? 0 : prev.activeFails(now)) + 1;
         long nextBps = prev == null ? 0L : prev.bps;
+        long nextSs = prev != null && prev.singleStreamUntil > now ? prev.singleStreamUntil : 0L;
         // a slow attempt counts as a failure that expires; the measured speed is left as it was
-        cache.put(host, new Stat(nextBps, Math.min(5, nextFails), now, now));
+        cache.put(host, new Stat(nextBps, Math.min(5, nextFails), now, now, nextSs));
         persistLocked(app);
     }
 

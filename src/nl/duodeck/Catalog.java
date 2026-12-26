@@ -37,7 +37,8 @@ final class Catalog {
             require(!name.isEmpty(), "Bronnaam ontbreekt.");
             if (RomSources.is(type)) {
                 keys(j, "type name");
-                require(RomSources.name(type).equals(name), "Gebruik de officiële bronnaam.");
+                if (RomSources.isBuiltin(type))
+                    require(RomSources.name(type).equals(name), "Gebruik de officiële bronnaam.");
             } else {
                 require(indexer(), "Deze bron wordt niet meer gebruikt.");
                 keys(j, "name type url");
@@ -56,7 +57,11 @@ final class Catalog {
             return builtinRomSite() || indexer();
         }
         String info() {
-            return RomSources.is(this) ? RomSources.spec(type).description : url;
+            if (RomSources.isBuiltin(type))
+                return RomSources.spec(type).description;
+            if (UserSources.isUserType(type))
+                return RomSources.uiHint(type);
+            return url;
         }
         List<Game> fetch(Net net, String key, String q) throws Exception {
             if (RomSources.is(this)) {

@@ -48,7 +48,7 @@ final class Remote extends FrameLayout {
     // Bespoke Store Command Deck & Dual-Screen GameInfo state
     boolean storeDeck;
     boolean gameInfoDeck;
-    int storeSlot = 0; // 0 = Hero CTA, 1..storeBentoCount() = Bento tiles ([Bronnen], Spelinfo, ROM-map & opties)
+    int storeSlot = 0; // 0 = Hero CTA, 1..storeBentoCount() = Bento tiles ([Andere bestanden], [Updates & DLC], Spelinfo, ROM-map & opties)
     int storeBackingRow = -1;
     LinearLayout storeBody;
     /** Tells how to read on when the text above does not fit. */
@@ -206,6 +206,7 @@ final class Remote extends FrameLayout {
         boolean isStore = !isGameInfo && list != null && list.getCount() > 0 && m != null
                 && m.store != null && m.currentGame != null && m.versions == null
                 && m.store.edition == m.currentGame
+                && !"Andere bestanden".equals(m.currentTitle)
                 && !"Kies bestand".equals(m.currentTitle) && !"Kies bron".equals(m.currentTitle);
 
         if (isGameInfo) {
@@ -465,6 +466,10 @@ final class Remote extends FrameLayout {
                     boolean choice = schakelt(action), on = choice && action.endsWith("Aan"), actief = action.endsWith("·   Actief") || action.endsWith("·  Actief");
                     String headline = choice || actief ? action.substring(0, action.lastIndexOf('·')).trim() : action;
                     String kind = Sheets.symbol(action);
+                    if (Main.live != null && ("Andere bestanden".equals(Main.live.currentTitle)
+                            || "Kies bestand".equals(Main.live.currentTitle) || "Kies bron".equals(Main.live.currentTitle))
+                            && "grid".equals(kind))
+                        kind = "download";
 
                     h.root.setAlpha(isEnabled(i) ? 1f : .6f);
                     h.root.setMinimumHeight(cell);
@@ -852,7 +857,7 @@ final class Remote extends FrameLayout {
         int cur = 1;
         if (st.alternatives >= 0) {
             if (slot == cur) {
-                st.versions();
+                st.alternatives();
                 return;
             }
             cur++;
