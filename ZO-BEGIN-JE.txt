@@ -1,6 +1,6 @@
-DuoShop 0.9.0.8   •   Android en Retroid Pocket Duo
+DuoShop 0.9.0.9   •   Android en Retroid Pocket Duo
 
-Installeer dist/DuoShop.apk over je bestaande versie (versionCode 45 met
+Installeer dist/DuoShop.apk over je bestaande versie (versionCode 46 met
 dezelfde persoonlijke ondertekeningssleutel behoudt al je mappen,
 koppelingen en favorieten). Via Instellingen > Updates > Controleren op
 updates werk je ook direct vanuit de app bij naar de nieuwste versie.
@@ -10,6 +10,17 @@ Pak dist/DuoShop-Windows.zip volledig uit. Start Naar-Retroid.cmd op je pc
 met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
 de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
 Of kopieer dist/DuoShop.apk via USB naar Downloads en open hem.
+
+Nieuw in 0.9.0.9
+- Andere bestanden volgt nu 100% strikt jouw gekozen bron: kies je daar
+  BlueRoms, dan gaat DuoShop direct via BlueRoms -> TorBox (zonder
+  "Snelste directe download zoeken" of stiekem overstappen naar ROMSFUN);
+  kies je een andere directe bron, dan blijft hij strikt bij die bron. De
+  hoofdknop Download blijft automatisch de snelste bron racen.
+- + Bron toevoegen verifieert nu echt downloadbare ROM-bestanden:
+  WordPress-/blogsites met losse pagina's, reclame-links of .rar-hosters
+  (zoals romslab.com) worden niet meer onterecht goedgekeurd als lege
+  "1 console · direct"-bron, maar direct eerlijk geweigerd.
 
 Nieuw in 0.9.0.8
 - Eén helder principe op elk spelscherm: Download pakt altijd met één klik

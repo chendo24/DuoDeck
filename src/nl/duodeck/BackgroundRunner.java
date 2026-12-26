@@ -173,7 +173,10 @@ final class BackgroundRunner {
         Active(DownloadQueue.Entry e) {
             entry = opdracht = e;
             displayGame = e.toDisplayGame();
-            methodBadge = DownloadMethod.shortBadge(e.method);
+            boolean torboxDirect = "torbox_ref".equals(e.kind) || "indexer".equals(e.kind)
+                    || ("direct".equals(e.kind) && !isDirectKindEntry(e) && e.link.startsWith("https://"))
+                    || ((e.pinned || e.isAddon()) && ("blueroms".equals(e.kind) || "magnet".equals(e.kind)));
+            methodBadge = torboxDirect ? "TorBox" : DownloadMethod.shortBadge(e.method);
             sourceUsed = e.source;
             fileName = e.expectedFile;
             totalBytes = e.expectedBytes;
@@ -244,8 +247,12 @@ final class BackgroundRunner {
         // tried again from the page of the game: carry on with what the broken-off try saved
         Downloads.bewaar(app);
         DownloadQueue.Entry broken = Downloads.misluktVan(entry.key);
-        if (broken != null && broken.sameSource(entry))
-            entry = entry.withId(broken.id);
+        if (broken != null && broken.sameSource(entry)) {
+            String savedSrc = DirectDownloader.savedSource(DownloadQueue.partialFile(app, broken.id));
+            if (!entry.pinned || (isDirectKindEntry(entry)
+                    && (savedSrc.isEmpty() || savedSrc.equalsIgnoreCase(entry.source))))
+                entry = entry.withId(broken.id);
+        }
         DownloadQueue.add(app, entry);
         boolean busy = (isRunning() && workerScheduled.get()) || curActive != null || Transfer.current != null
                 || (Main.live != null && Main.live.job != null);
@@ -967,7 +974,7 @@ final class BackgroundRunner {
         if (next == null)
             return;
         String method = next.method == null || next.method.isEmpty() ? DownloadMethod.current(sp) : next.method;
-        if (next.isAddon() || (!isDirectKindEntry(next) && DownloadMethod.TORBOX.equals(method))
+        if (next.isAddon() || (!isDirectKindEntry(next) && (next.pinned || DownloadMethod.TORBOX.equals(method)))
                 || "torbox_ref".equals(next.kind) || "indexer".equals(next.kind))
             return;
         if ("direct".equals(next.kind) && !isDirectKindEntry(next))
@@ -1015,13 +1022,16 @@ final class BackgroundRunner {
     static ResolvedDirect resolvePrefetchCandidate(Context app, Net net, SharedPreferences sp,
             DownloadQueue.Entry target, File partFile, AtomicBoolean cancelFlag) throws Exception {
         boolean direct = isDirectKindEntry(target);
+        // Explicit "Andere bestanden" pick on a non-direct source (BlueRoms/magnet) must NEVER prefetch direct mirrors!
+        if (target.pinned && !direct)
+            return null;
         String savedSource = DirectDownloader.savedSource(partFile);
         boolean upgradeTier2 = shouldUpgradeTier2(target, savedSource);
         // a prefetched mirror is kept per game, not per source: never for a source that was chosen itself
-        ResolvedDirect resolved = (direct && !upgradeTier2) ? null : takePrefetchedMirror(target.key);
+        ResolvedDirect resolved = (target.pinned || (direct && !upgradeTier2)) ? null : takePrefetchedMirror(target.key);
         if (resolved != null && upgradeTier2 && isTier2SourceName(resolved.sourceName))
             resolved = null;
-        if (!savedSource.isEmpty() && !(direct && savedSource.equalsIgnoreCase(target.source))
+        if (!target.pinned && !savedSource.isEmpty() && !(direct && savedSource.equalsIgnoreCase(target.source))
                 && !fitsPartial(resolved, partFile, savedSource)) {
             ResolvedDirect previous = previousMirror(app, net, sp, target, partFile, savedSource, cancelFlag);
             if (previous != null)
@@ -1068,14 +1078,16 @@ final class BackgroundRunner {
             if (probe == null || !probe.rangeSupported || probe.totalBytes <= 0L
                     || probe.totalBytes > DirectDownloader.MAX_DIRECT_BYTES
                     || oversized(resolved.fileName, probe.totalBytes)) {
-                putPrefetchedMirror(target.key, resolved);
+                if (!target.pinned)
+                    putPrefetchedMirror(target.key, resolved);
                 return;
             }
             long existingBefore = DirectDownloader.savedPartialBytes(partFile, probe.totalBytes, probe.identity);
             long activeReserve = primaryReserveForActive(active);
             long needCache = Math.max(0L, probe.totalBytes - existingBefore) + activeReserve + 384L * 1024L * 1024L;
             if (app.getCacheDir().getUsableSpace() < needCache) {
-                putPrefetchedMirror(target.key, resolved);
+                if (!target.pinned)
+                    putPrefetchedMirror(target.key, resolved);
                 return;
             }
             if (pf.cancelFlag.get())
@@ -1439,7 +1451,11 @@ final class BackgroundRunner {
         boolean isDirectKind = isDirectKindEntry(e);
 
         // 0. Instant zero-waste handoff from pipelined background pre-download! (base games only)
-        if (!e.isAddon() && handedOff != null && (isDirectKind || !DownloadMethod.TORBOX.equals(method))
+        boolean prefetchMatchesPinned = !e.pinned
+                || (isDirectKind && handedOff != null && handedOff.sourceUsed != null
+                        && handedOff.sourceUsed.equalsIgnoreCase(e.source));
+        if (!e.isAddon() && handedOff != null && prefetchMatchesPinned
+                && (isDirectKind || !DownloadMethod.TORBOX.equals(method))
                 && !"torbox_ref".equals(e.kind) && !"indexer".equals(e.kind)) {
             try {
                 cur.methodBadge = "Direct Turbo";
@@ -1481,7 +1497,7 @@ final class BackgroundRunner {
             Set<String> triedSources = new HashSet<>();
             String savedSource = "";
             // The saved bytes came from a backup: carry on there, the chosen source would start the file anew
-            if (net.transport == Net.HTTPS && !e.isAddon() && allowResumeFile) {
+            if (net.transport == Net.HTTPS && !e.isAddon() && !e.pinned && allowResumeFile) {
                 File part = DownloadQueue.partialFile(app, e.id);
                 savedSource = DirectDownloader.savedSource(part);
                 if (!savedSource.isEmpty() && !savedSource.equalsIgnoreCase(e.source)) {
@@ -1559,6 +1575,7 @@ final class BackgroundRunner {
             triedSources.add(e.source.toLowerCase(Locale.ROOT));
             for (int linkTry = 0; linkTry < 2; linkTry++) {
                 try {
+                    cur.methodBadge = "Direct Turbo";
                     cur.sourceUsed = e.source;
                     updatePhase(app, cur, linkTry == 0 ? "Downloadlink ophalen…" : "Downloadlink vernieuwen…");
                     primaryResolved = resolveEntryDirectUrl(net, sp, e, cur.cancelFlag, prog);
@@ -1568,7 +1585,8 @@ final class BackgroundRunner {
                     if (linkTry == 0 && broken != null && brokenUrl.equals(primaryResolved.url))
                         throw broken;
                     return transferDirectUrl(app, net, sp, tree, cur, primaryResolved.url, primaryResolved.fileName,
-                            false, prog, primaryResolved.probe, net.transport == Net.HTTPS && !e.isAddon(), allowResumeFile);
+                            false, prog, primaryResolved.probe, net.transport == Net.HTTPS && !e.isAddon() && !e.pinned,
+                            allowResumeFile);
                 } catch (Exception ex) {
                     if (!shouldFailoverDirect(cur, ex))
                         throw ex;
@@ -1583,13 +1601,13 @@ final class BackgroundRunner {
                     break;
                 }
             }
-            if (e.isAddon() && !isTooLarge(primaryErr)) {
+            if (e.isAddon() && !e.pinned && !isTooLarge(primaryErr)) {
                 Archives.Saved addonBackup = tryAddonFailover(app, net, sp, account, tree, cur, method, prog,
                         allowResumeFile);
                 if (addonBackup != null)
                     return addonBackup;
             }
-            if (net.transport == Net.HTTPS && !e.isAddon()) {
+            if (net.transport == Net.HTTPS && !e.isAddon() && !e.pinned) {
                 updatePhase(app, cur, primaryErr instanceof DirectDownloader.SlowMirrorException
                         ? "Traag · snellere directe spiegel zoeken…"
                         : "Andere directe spiegel zoeken…");
@@ -1616,7 +1634,7 @@ final class BackgroundRunner {
                 }
             }
             // If all faster backups failed/missing and we had a working slow mirror, finish cleanly on it!
-            if (slowFallback != null) {
+            if (!e.pinned && slowFallback != null) {
                 try {
                     cur.methodBadge = "Direct Turbo";
                     cur.sourceUsed = slowFallback.sourceName;
@@ -1632,7 +1650,7 @@ final class BackgroundRunner {
             // TorBox strictly as LAST resort (only when TorBox reserve is active & linked, via BlueRoms magnet —
             // NEVER submit direct ROM-site URLs to TorBox webdl/createwebdownload! Always preserve primaryErr on fallback failure.)
             boolean allowTorBoxReserve = !DownloadMethod.DIRECT.equals(method);
-            if (allowTorBoxReserve && !e.isAddon() && account.has() && !isTooLarge(primaryErr)) {
+            if (allowTorBoxReserve && !e.isAddon() && !e.pinned && account.has() && !isTooLarge(primaryErr)) {
                 try {
                     checkCancel(cur);
                     updatePhase(app, cur, "Direct mislukt · TorBox als laatste keuze…");
@@ -1661,13 +1679,19 @@ final class BackgroundRunner {
             return runViaTorBoxSubmit(app, net, account, sp, tree, cur, e.link, prog);
         }
 
-        // 3. Magnet / BlueRoms entries -> Addon entries go straight to their exact torrent file via TorBox;
-        //    base games race DIRECT TURBO mirrors first with TorBox strictly last resort!
-        if (e.isAddon() || DownloadMethod.TORBOX.equals(method)) {
+        // 3. Magnet / BlueRoms entries -> Addon entries and explicit "Andere bestanden" picks (e.pinned)
+        //    go strictly to their exact torrent via TorBox (NEVER hijacked to direct mirrors!);
+        //    unpinned base games ("Download") race DIRECT TURBO mirrors first with TorBox strictly last resort.
+        if (e.isAddon() || e.pinned || DownloadMethod.TORBOX.equals(method)) {
+            String srcName = !e.source.isEmpty() ? e.source
+                    : ("blueroms".equals(e.kind) ? BlueRoms.NAME : "deze bron");
+            cur.methodBadge = "TorBox";
+            cur.sourceUsed = srcName;
+            if (!account.has())
+                throw new Problem("Koppel eerst TorBox om via " + srcName + " te downloaden.");
             updatePhase(app, cur, "Magnet ophalen…");
             String magnet = resolveEntryMagnet(net, e);
             checkCancel(cur);
-            cur.methodBadge = "TorBox";
             return runViaTorBoxSubmit(app, net, account, sp, tree, cur, magnet, prog);
         }
 

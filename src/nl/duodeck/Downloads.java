@@ -213,6 +213,15 @@ final class Downloads {
         return van + (naar - van) * (1f - (float) Math.exp(-Math.max(1, Math.min(250, ms)) / 1000f * 6f));
     }
 
+    static String entryBadge(DownloadQueue.Entry e) {
+        if (e == null)
+            return "";
+        if ((e.pinned && ("blueroms".equals(e.kind) || "magnet".equals(e.kind)))
+                || "torbox_ref".equals(e.kind) || "indexer".equals(e.kind))
+            return "TorBox";
+        return DownloadMethod.shortBadge(e.method);
+    }
+
     /** The background download behind this row; null for a task at TorBox, which can run beside it. */
     private static BackgroundRunner.Active bgOf(Entry e) {
         return e != null && e.id.startsWith("active_bg:") ? BackgroundRunner.active : null;
@@ -445,7 +454,7 @@ final class Downloads {
             }
             String errPath = q.isAddon() ? Addons.displayPath(m.prefs, q.system) : Systems.path(m.prefs, q.system);
             Entry e = new Entry("fout:" + q.key, q.title, q.system, q.expectedFile, errPath, q.key,
-                    q.expectedBytes, x.tijd, false, false, false, 0L, 0, -1, DownloadMethod.shortBadge(q.method));
+                    q.expectedBytes, x.tijd, false, false, false, 0L, 0, -1, entryBadge(q));
             e.fout = x.reden;
             Game live = resolveGame(q.key, q.title, q.system);
             e.resolved = addonSafeResolved(q, live);
@@ -465,7 +474,7 @@ final class Downloads {
             String qPath = qj.isAddon() ? Addons.displayPath(m.prefs, qj.system) : Systems.path(m.prefs, qj.system);
             Entry e = new Entry("queue:" + qj.key, qj.title, qj.system, qj.expectedFile,
                     qPath, qj.key, qj.expectedBytes,
-                    qj.addedAt, false, true, qj.paused, pBytes, qPos, -1, DownloadMethod.shortBadge(qj.method));
+                    qj.addedAt, false, true, qj.paused, pBytes, qPos, -1, entryBadge(qj));
             Game live = resolveGame(qj.key, qj.title, qj.system);
             e.resolved = addonSafeResolved(qj, live);
             if (e.resolved != null)
@@ -1019,6 +1028,8 @@ final class Downloads {
                 for (Mislukt x : misluktNu())
                     if (x.opdracht.key.equals(e.key)) {
                         streep(e.key);
+                        if (x.opdracht.pinned)
+                            BackgroundRunner.takePrefetchedMirror(x.opdracht.key);
                         BackgroundRunner.enqueue(m, x.opdracht, m.net);
                         m.status();
                         break;

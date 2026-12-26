@@ -12,7 +12,7 @@ import org.json.*;
 
 final class Net {
     static final String API = "https://api.torbox.app/v1/api/";
-    static final String USER_AGENT = "DuoShop/0.9.0.8 Android personal";
+    static final String USER_AGENT = "DuoShop/0.9.0.9 Android personal";
     static final int MB = 1024 * 1024;
     static final long COOLDOWN_MIN_MS = 15_000L;
     static final long COOLDOWN_DEFAULT_429_MS = 60_000L;

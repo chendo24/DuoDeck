@@ -29,11 +29,12 @@ final class UserSources {
     static final int MAX_READ = 2 * Net.MB;
     private static final int MAX_CACHED_DIRS = 8;
     private static final int MAX_CACHED_JSON = 8;
+    private static final int MAX_PROBE_SUBDIRS = 3;
     private static final long CACHE_TTL_MS = 15L * 60L * 1000L;
 
     static final String REJECT_HTML_MSG =
             "Op dit adres staan geen directe ROM-bestanden, Archive.org-collectie of JSON-catalogus. "
-                    + "Websites met eigen downloadpagina's of aftelknoppen kunnen niet automatisch worden toegevoegd.";
+                    + "Websites met losse downloadpagina's, reclame-links of .rar-hosters kunnen niet automatisch worden toegevoegd.";
 
     private static volatile List<UserSource> active = Collections.emptyList();
     private static volatile boolean loaded;
@@ -74,11 +75,24 @@ final class UserSources {
     private static final Pattern NON_GAME_DIR = Pattern.compile(
             "(?i)(?:^|[\\s._\\-/])(?:bios|emulator|emulators|manual|manuals|soundtrack|ost|video|videos|"
                     + "media|images|img|covers|screenshots|docs|documentation|tools|firmware|saves|patches|hacks?|"
-                    + "homebrew|magazine|magazines|artwork|boxart|themes?)(?:$|[\\s._\\-/])");
+                    + "homebrew|magazine|magazines|artwork|boxart|themes?|"
+                    + "free|download|downloads|review|reviews|guide|guides|cheats|wiki|news|blog|posts?|"
+                    + "tag|tags|category|categories|author|authors|page|pages|wp-content|wp-admin|wp-json|"
+                    + "wp-includes|about|contact|privacy|terms|dmca|faq|login|register|signup|account|"
+                    + "nsp|xci|nsz|pkg|apk|torrent|magnet)(?:$|[\\s._\\-/])");
     private static final Pattern DIR_PREFIX = Pattern.compile(
-            "(?i)^(?:no-intro|redump|tosec|goodsets?|myrient|trurip|hearto|nintendo|sony|sega|atari|snk|nec|"
-                    + "microsoft|bandai|commodore|philips|panasonic|coleco|mattel|sinclair|amstrad|apple|sharp|"
-                    + "fujitsu|casio|gce|tiger|vtech|watara|epoch|entex|fairchild|magnavox)\\s*[-–—:]\\s*");
+            "(?i)^(?:no[-_\\s.]?intro|redump|tosec|goodsets?|myrient|trurip|hearto|roms?|games?|isos?|chds?|"
+                    + "nintendo|sony|sega|atari|snk|nec|microsoft|bandai|commodore|philips|panasonic|coleco|"
+                    + "mattel|sinclair|amstrad|apple|sharp|fujitsu|casio|gce|tiger|vtech|watara|epoch|entex|"
+                    + "fairchild|magnavox)(?:\\s*[-–—:._]\\s*|\\s+)");
+    private static final Pattern DIR_SUFFIX = Pattern.compile(
+            "(?i)(?:\\s*[-–—:._]\\s*|\\s+)(?:no[-_\\s.]?intro|redump|tosec|goodsets?|roms?|games?|isos?|chds?|"
+                    + "collection|set|pack|files|archive|usa|eur|europe|jpn|japan|world|pal|ntsc|(?:19|20)\\d{2})$");
+    private static final Pattern KNOWN_DIR_META = Pattern.compile(
+            "(?i)^(?:no[-_\\s.]?intro|redump|tosec|goodsets?|myrient|trurip|hearto|roms?|games?|isos?|chds?|"
+                    + "nintendo|sony|sega|atari|snk|nec|microsoft|bandai|commodore|philips|panasonic|coleco|"
+                    + "mattel|sinclair|amstrad|apple|sharp|fujitsu|casio|gce|tiger|vtech|watara|epoch|entex|"
+                    + "fairchild|magnavox)$");
     private static final Pattern TRAILING_PARENS = Pattern.compile("\\s*(?:\\([^()]*\\)|\\[[^\\[\\]]*\\])\\s*$");
 
     static final class UserSource {
@@ -183,7 +197,9 @@ final class UserSources {
                 return "Eigen JSON · " + (!singleSystem.isEmpty() ? Systems.label(singleSystem)
                         : !systems.isEmpty() ? systems.size() + " consoles" : host);
             if (!systems.isEmpty())
-                return "Eigen ROM-map · " + systems.size() + " consoles · Direct";
+                return "Eigen ROM-map · " + (systems.size() == 1
+                        ? Systems.label(systems.keySet().iterator().next())
+                        : systems.size() + " consoles") + " · Direct";
             return "Eigen ROM-map · " + (!singleSystem.isEmpty() ? Systems.label(singleSystem) : host) + " · Direct";
         }
 
@@ -755,7 +771,7 @@ final class UserSources {
         }
     }
 
-    /** Infers a canonical supported system code from a directory/collection name (ES-DE, No-Intro, Redump). */
+    /** Infers a canonical supported system code from a clean console folder/collection name (ES-DE, No-Intro, Redump). */
     static String inferSystemFromDirName(String raw) {
         if (raw == null || raw.trim().isEmpty())
             return "";
@@ -768,43 +784,79 @@ final class UserSources {
         cleaned = cleaned.replaceAll("/+$", "").trim();
         if (cleaned.isEmpty() || NON_GAME_DIR.matcher(cleaned).find())
             return "";
-        String noParens = TRAILING_PARENS.matcher(cleaned).replaceAll("").trim();
-        if (noParens.isEmpty())
-            noParens = cleaned;
+        String noParens = cleaned;
+        for (int i = 0; i < 4; i++) {
+            String next = TRAILING_PARENS.matcher(noParens).replaceAll("").trim();
+            if (next.equals(noParens) || next.isEmpty())
+                break;
+            noParens = next;
+        }
+        // Reject long multi-word article/blog slugs (e.g. "animal-crossing-new-horizons-free-download-switch-nsp"),
+        // while keeping structured No-Intro/Redump folder names with spaced dashes.
+        boolean structuredDash = noParens.contains(" - ") || noParens.contains(" – ") || noParens.contains(" — ");
+        String[] rawWords = noParens.split("[\\s._\\-/–—:|]+");
+        if (!structuredDash && rawWords.length > 6)
+            return "";
 
-        String hit = matchSystemToken(noParens);
+        String hit = matchCleanSystem(noParens);
         if (!hit.isEmpty())
             return hit;
 
-        String stripped = DIR_PREFIX.matcher(noParens).replaceFirst("").trim();
-        if (!stripped.isEmpty() && !stripped.equals(noParens)) {
-            hit = matchSystemToken(stripped);
-            if (!hit.isEmpty())
-                return hit;
+        // Iteratively peel known trailing tags (ROMs, Games, CHD, ISO, region, year) and vendor/collection prefixes
+        String cur = noParens;
+        for (int pass = 0; pass < 4; pass++) {
+            String peeled = DIR_SUFFIX.matcher(cur).replaceFirst("").trim();
+            if (!peeled.equals(cur) && !peeled.isEmpty()) {
+                cur = peeled;
+                hit = matchCleanSystem(cur);
+                if (!hit.isEmpty())
+                    return hit;
+                continue;
+            }
+            peeled = DIR_PREFIX.matcher(cur).replaceFirst("").trim();
+            if (!peeled.equals(cur) && !peeled.isEmpty()) {
+                cur = peeled;
+                hit = matchCleanSystem(cur);
+                if (!hit.isEmpty())
+                    return hit;
+                continue;
+            }
+            break;
         }
 
-        // Handle compound No-Intro/Redump folder names like "Sega - Mega Drive - Genesis" or "No-Intro - Nintendo - GBA"
-        String[] parts = noParens.split("\\s*[-–—:/|]\\s*");
-        for (int i = parts.length - 1; i >= 0; i--) {
-            hit = matchSystemToken(parts[i].trim());
-            if (!hit.isEmpty())
-                return hit;
-        }
-        // Handle underscore/dot collection slugs like "No-Intro_NES", "ef_gba_no-intro_2024", "nointro.snes"
-        String[] words = noParens.split("[_./\\s-]+");
-        for (String w : words) {
-            if (w.length() < 2)
-                continue;
-            String low = w.toLowerCase(Locale.ROOT);
-            if (low.equals("no") || low.equals("intro") || low.equals("nointro") || low.equals("redump")
-                    || low.equals("roms") || low.equals("rom") || low.equals("games") || low.equals("collection")
-                    || low.equals("set") || low.equals("pack") || low.equals("files") || low.equals("archive"))
-                continue;
-            hit = matchSystemToken(w);
-            if (!hit.isEmpty())
-                return hit;
+        // Structured multi-part No-Intro/Redump folder names with spaced dashes ONLY (e.g. "Sega - Mega Drive - Genesis"):
+        // every leading segment must be a known vendor/collection or system name so blog titles never match.
+        if (structuredDash) {
+            String[] parts = cur.split("\\s+[-–—]\\s+");
+            if (parts.length >= 2 && parts.length <= 4) {
+                for (int i = parts.length - 1; i >= 0; i--) {
+                    String cand = matchCleanSystem(parts[i].trim());
+                    if (cand.isEmpty())
+                        continue;
+                    boolean prefixClean = true;
+                    for (int j = 0; j < i; j++) {
+                        String p = parts[j].trim();
+                        if (!KNOWN_DIR_META.matcher(p).matches() && matchCleanSystem(p).isEmpty()) {
+                            prefixClean = false;
+                            break;
+                        }
+                    }
+                    if (prefixClean)
+                        return cand;
+                }
+            }
         }
         return "";
+    }
+
+    private static String matchCleanSystem(String raw) {
+        if (raw == null || raw.trim().isEmpty())
+            return "";
+        String hit = matchSystemToken(raw);
+        if (!hit.isEmpty())
+            return hit;
+        String spaced = raw.replaceAll("[_.-]+", " ").replaceAll("\\s+", " ").trim();
+        return spaced.equals(raw) ? "" : matchSystemToken(spaced);
     }
 
     private static String matchSystemToken(String token) {
@@ -974,10 +1026,48 @@ final class UserSources {
 
         String name = cleanTitleFromHtml(r.body, finalUri);
         if (consoleDirs.size() >= 2 || (consoleDirs.size() == 1 && directFiles.isEmpty())) {
-            UserSource us = new UserSource(idForUrl(finalUri.toString()), KIND_DIR, name, finalUri.toString(),
-                    finalHost, "", consoleDirs, Collections.singleton(finalHost), System.currentTimeMillis());
-            String sum = consoleDirs.size() + (consoleDirs.size() == 1 ? " console gevonden" : " consoles gevonden");
-            return new ProbeResult(us, Collections.emptyList(), false, consoleDirs.size(), sum);
+            // Mandatory live verification: never accept an HTML page as a ROM mirror unless at least one
+            // candidate console folder actually lists downloadable direct ROM files (warms DIR_CACHE too).
+            UserSource probeSrc = new UserSource(idForUrl(finalUri.toString()), KIND_DIR, name,
+                    finalUri.toString(), finalHost, "", consoleDirs,
+                    Collections.singleton(finalHost), System.currentTimeMillis());
+            Map<String, String> verifiedDirs = new LinkedHashMap<>();
+            boolean verifyAll = consoleDirs.size() <= MAX_PROBE_SUBDIRS;
+            int probed = 0, confirmed = 0;
+            for (Map.Entry<String, String> entry : consoleDirs.entrySet()) {
+                if (Thread.currentThread().isInterrupted() || (cancelFlag != null && cancelFlag.get()))
+                    throw new InterruptedIOException();
+                boolean shouldProbe = verifyAll || (confirmed == 0 && probed < MAX_PROBE_SUBDIRS);
+                if (!shouldProbe) {
+                    verifiedDirs.put(entry.getKey(), entry.getValue());
+                    continue;
+                }
+                probed++;
+                String dirUrl = entry.getValue();
+                List<DirItem> subItems = Collections.emptyList();
+                try {
+                    subItems = fetchDirItems(net, probeSrc, dirUrl, cancelFlag);
+                } catch (InterruptedIOException cancelled) {
+                    if (Thread.currentThread().isInterrupted() || (cancelFlag != null && cancelFlag.get()))
+                        throw cancelled;
+                } catch (Exception ignored) {
+                }
+                if (!subItems.isEmpty()) {
+                    confirmed++;
+                    verifiedDirs.put(entry.getKey(), dirUrl);
+                } else {
+                    synchronized (DIR_CACHE) {
+                        DIR_CACHE.remove(dirUrl);
+                        DIR_AT.remove(dirUrl);
+                    }
+                }
+            }
+            if (confirmed > 0 && !verifiedDirs.isEmpty()) {
+                UserSource us = new UserSource(idForUrl(finalUri.toString()), KIND_DIR, name, finalUri.toString(),
+                        finalHost, "", verifiedDirs, Collections.singleton(finalHost), System.currentTimeMillis());
+                String sum = verifiedDirs.size() + (verifiedDirs.size() == 1 ? " console gevonden" : " consoles gevonden");
+                return new ProbeResult(us, Collections.emptyList(), false, verifiedDirs.size(), sum);
+            }
         }
 
         if (!directFiles.isEmpty()) {
@@ -1014,7 +1104,11 @@ final class UserSources {
         if (html != null) {
             Matcher tm = HTML_TITLE.matcher(html);
             if (tm.find()) {
-                String hit = inferSystemFromDirName(RomText.title(tm.group(1)));
+                String titleText = RomText.title(tm.group(1))
+                        .replaceFirst("(?i)^(?:index\\s+of|directory\\s+listing\\s+for)\\s*:?\\s*", "")
+                        .replaceAll("^/+|/+$", "").trim();
+                int slash = titleText.lastIndexOf('/');
+                String hit = inferSystemFromDirName(slash >= 0 ? titleText.substring(slash + 1) : titleText);
                 if (!hit.isEmpty())
                     return hit;
             }

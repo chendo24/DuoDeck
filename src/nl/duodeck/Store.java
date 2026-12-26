@@ -381,10 +381,10 @@ final class Store {
         preResolvedAtMs = 0L;
         mirrorChecked = false;
         Game target = selected;
-        if (!visible() || target == null || m.net.transport != Net.HTTPS)
+        if (!visible() || target == null || target.gekozen || m.net.transport != Net.HTTPS)
             return;
         boolean blueTarget = target.blue != null;
-        boolean upgradeTier2 = !target.gekozen && isTier2Direct(target);
+        boolean upgradeTier2 = isTier2Direct(target);
         if (!blueTarget && !upgradeTier2)
             return;
         if (saved() || assigned() || platformBlocked() || unsupportedBlue() || queuedEntry() != null)
@@ -858,7 +858,7 @@ final class Store {
             }
         // the game itself goes along with the current method, which may need the account on its own
         if (includeBase && selected != null
-                && DownloadMethod.needsAccount(DownloadMethod.current(m.prefs), selected, m.vault))
+                && (needsTorboxLogin() || DownloadMethod.needsAccount(DownloadMethod.current(m.prefs), selected, m.vault)))
             needsTb = true;
         if (needsTb && !m.vault.has(Vault.ACCOUNT)) {
             m.account(() -> {
@@ -902,7 +902,8 @@ final class Store {
             boolean bezig = m.hasActiveDownload();
             String naam = "";
             if (includeBase && selected != null && !saved() && !assigned() && m.queueIndex(base.key()) < 0) {
-                String method = DownloadMethod.current(m.prefs);
+                String method = selected.gekozen && !DownloadMethod.isDirectSource(selected)
+                        ? DownloadMethod.TORBOX : DownloadMethod.current(m.prefs);
                 boolean approx = selected.blue != null || selected.hexrom != null
                         || selected.consoleroms != null || selected.retrostic != null || selected.ps2chd != null
                         || selected.offer != null;
@@ -1073,12 +1074,14 @@ final class Store {
         }
     }
     private boolean noDirectNoReserve() {
-        return selected != null && selected.blue != null && mirrorChecked
+        return selected != null && !selected.gekozen && selected.blue != null && mirrorChecked
                 && preResolvedMirror == null && !DownloadMethod.torboxReserve(m.prefs);
     }
-    private boolean needsTorboxLogin() {
+    boolean needsTorboxLogin() {
         if (selected == null)
             return false;
+        if (selected.gekozen && !DownloadMethod.isDirectSource(selected))
+            return !m.vault.has(Vault.ACCOUNT);
         String method = DownloadMethod.current(m.prefs);
         if (DownloadMethod.needsAccount(method, selected, m.vault))
             return true;
@@ -1174,7 +1177,9 @@ final class Store {
                     via = "Direct Turbo · Via " + provider(selected);
                 }
             } else if (selected.blue != null) {
-                if (preResolvedMirror != null) {
+                if (selected.gekozen) {
+                    via = hasTb ? "Via BlueRoms · TorBox" : "Via BlueRoms · TorBox koppelen";
+                } else if (preResolvedMirror != null) {
                     long pBytes = preResolvedMirror.probeBytes();
                     String sz = pBytes > 0L ? " · " + Main.maat(pBytes) : "";
                     via = "Direct Turbo · Via " + preResolvedMirror.sourceName + sz
@@ -1192,11 +1197,14 @@ final class Store {
                             ? "Direct Turbo · snelste bron (TorBox reserve)"
                             : "Direct Turbo · snelste bron";
                 }
+            } else if (selected.gekozen) {
+                via = hasTb ? "Via " + provider(selected) + " · TorBox"
+                        : "Via " + provider(selected) + " · TorBox koppelen";
             } else {
                 String badge = tbReserve && hasTb ? "Direct / TorBox" : "Direct Turbo";
                 via = "Via " + provider(selected) + " · " + badge;
             }
-            if (needsTorboxLogin() && !via.contains("koppel TorBox"))
+            if (needsTorboxLogin() && !via.contains("koppel TorBox") && !via.contains("TorBox koppelen"))
                 return via + "  ·  1× koppelen";
             if (m.hasActiveDownload())
                 return via + "  ·  in wachtrij zetten";
@@ -1573,7 +1581,8 @@ final class Store {
                 m.sourcesSettings();
                 return;
             }
-            if (issue.isEmpty())
+            if (issue.isEmpty() && !(selected.gekozen && !DownloadMethod.isDirectSource(selected)
+                    && !m.vault.has(Vault.ACCOUNT)))
                 selected.gekozen = false;
             issue = "";
             beginForSelected();
@@ -1835,7 +1844,11 @@ final class Store {
                             ? g.file.substring(g.file.lastIndexOf('.') + 1).toUpperCase(Locale.ROOT)
                             : g.blue != null ? "TorBox" : "ZIP";
             String sz = Main.maat(g.bytes);
-            String route = g.ref != null ? "Mijn TorBox" : direct ? "Direct Turbo" : "TorBox (reserve)";
+            boolean hasTb = DownloadMethod.hasAnyCloud(m.vault);
+            String route = g.ref != null ? "Mijn TorBox"
+                    : direct ? "Direct Turbo"
+                    : g.blue != null ? (hasTb ? "via TorBox" : "TorBox koppelen")
+                    : "via TorBox";
             boolean namedFile = !g.file.isEmpty() || (!g.edition.isEmpty() && !g.edition.equalsIgnoreCase(g.title));
             String head;
             String detail;
@@ -1888,6 +1901,11 @@ final class Store {
         for (Game o : offers)
             o.gekozen = false;
         picked.gekozen = true;
+        cancelMirrorPrefetch();
+        preResolvedMirror = null;
+        preResolvedAtMs = 0L;
+        mirrorChecked = false;
+        BackgroundRunner.takePrefetchedMirror(base.key());
         select(picked);
         if (assigned() || m.queueIndex(base.key()) >= 0) {
             m.downloads();
@@ -1917,10 +1935,11 @@ final class Store {
             m.downloads();
             return;
         }
-        String method = DownloadMethod.current(m.prefs);
+        String method = selected != null && selected.gekozen && !DownloadMethod.isDirectSource(selected)
+                ? DownloadMethod.TORBOX : DownloadMethod.current(m.prefs);
         if (needsTorboxLogin()) {
             m.account(() -> {
-                if (m.store == this)
+                if (m.store == this && m.vault.has(Vault.ACCOUNT))
                     begin(system);
             });
             return;
@@ -1956,10 +1975,10 @@ final class Store {
         boolean approx = selected.blue != null || selected.hexrom != null
                 || selected.consoleroms != null || selected.retrostic != null || selected.ps2chd != null
                 || selected.offer != null;
-        // only the mirror found for this choice may go along; a manually pinned direct source never gets replaced
+        // only the mirror found for this choice may go along; a manually pinned choice from Andere bestanden NEVER gets replaced
         BackgroundRunner.takePrefetchedMirror(base.key());
         if (preResolvedMirror != null
-                && (!selected.gekozen || selected.blue != null)
+                && !selected.gekozen
                 && android.os.SystemClock.elapsedRealtime() - preResolvedAtMs < MIRROR_CACHE_TTL_MS
                 && isMirrorHealthy(preResolvedMirror))
             BackgroundRunner.putPrefetchedMirror(base.key(), preResolvedMirror, preResolvedAtMs);

@@ -787,7 +787,8 @@ final class RomSourcesChecks {
                             && "N64".equals(iaAmb.source.withSingleSystem("N64").singleSystem),
                     "UserSources flags ambiguous Archive.org collection as needsSystem for 1-tap console choice");
 
-            // B. UserSources: Multi-console HTTPS directory mirror (same-host scoped, blocks ../, evil host, bios/)
+            // B. UserSources: Multi-console HTTPS directory mirror (same-host scoped, blocks ../, evil host, bios/,
+            //    and verifies live ROM files in candidate console folders during probe while warming DIR_CACHE)
             String multiDirHtml = "<html><head><title>Index of /roms/</title></head><body>"
                     + "<a href=\"../\">Parent Directory</a>"
                     + "<a href=\"Nintendo%20-%20Game%20Boy%20Advance/\">Nintendo - Game Boy Advance/</a>"
@@ -795,16 +796,24 @@ final class RomSourcesChecks {
                     + "<a href=\"bios/\">bios/</a>"
                     + "<a href=\"https://evil.example/gba/\">Evil/</a>"
                     + "</body></html>";
+            String gbaSubHtml = "<html><body>"
+                    + "<a href=\"Pokemon%20-%20Emerald%20Version%20(USA).zip\">Pokemon - Emerald Version (USA).zip</a> 6.5M\n"
+                    + "<a href=\"[BIOS]%20GBA.zip\">[BIOS] GBA.zip</a> 16K\n"
+                    + "</body></html>";
+            String ps2SubHtml = "<html><body>"
+                    + "<a href=\"Mafia%20(USA).chd\">Mafia (USA).chd</a> 2.1G\n"
+                    + "</body></html>";
             UserSources.ProbeResult multiProbe = UserSources.probe(
-                    new Net(new Checks.Fake(html(multiDirHtml))), "https://mirror.example/roms/");
+                    new Net(new Checks.Fake(html(multiDirHtml), html(gbaSubHtml), html(ps2SubHtml))),
+                    "https://mirror.example/roms/");
             t.ok(multiProbe.source != null && UserSources.KIND_DIR.equals(multiProbe.source.kind)
                             && !multiProbe.needsSystem
                             && multiProbe.source.systems.size() == 2
                             && multiProbe.source.systems.containsKey("GBA")
                             && multiProbe.source.systems.containsKey("PS2"),
-                    "UserSources classifies multi-console HTTPS directory mirror and ignores parent/bios/off-host links");
+                    "UserSources classifies and live-verifies multi-console HTTPS directory mirror, ignoring parent/bios/off-host links");
 
-            // Add user source -> dynamic allowlist + path-prefix scoping + fetch + LRU cache + instant revocation on remove
+            // Add user source -> dynamic allowlist + path-prefix scoping + warm probe cache + lazy re-fetch + instant revocation
             UserSources.UserSource addedDir = UserSources.add(up, multiProbe.source);
             t.ok(RomSources.is(addedDir.id) && RomSources.isAnyDirectDownloadHost("mirror.example")
                             && DirectDownloader.isAllowedDirectHost("mirror.example")
@@ -818,20 +827,18 @@ final class RomSourcesChecks {
             t.rejected("DirectDownloader blocks out-of-scope path on user directory host",
                     () -> DirectDownloader.validateUrl("https://mirror.example/private/secret.zip", false));
 
-            String gbaSubHtml = "<html><body>"
-                    + "<a href=\"Pokemon%20-%20Emerald%20Version%20(USA).zip\">Pokemon - Emerald Version (USA).zip</a> 6.5M\n"
-                    + "<a href=\"[BIOS]%20GBA.zip\">[BIOS] GBA.zip</a> 16K\n"
-                    + "</body></html>";
+            List<Catalog.Game> dirWarm = RomSources.fetch(new Net(new Checks.Fake()), addedDir.id, "emerald", "GBA", 1);
+            UserSources.trimCache();
             Checks.Fake subFake = new Checks.Fake(html(gbaSubHtml));
             List<Catalog.Game> dirHits = RomSources.fetch(new Net(subFake), addedDir.id, "emerald", "GBA", 1);
             List<Catalog.Game> dirCached = RomSources.fetch(new Net(new Checks.Fake()), addedDir.id, "emerald", "GBA", 1);
-            t.ok(dirHits.size() == 1 && dirCached.size() == 1
+            t.ok(dirWarm.size() == 1 && dirHits.size() == 1 && dirCached.size() == 1
                             && "Pokemon - Emerald Version".equals(dirHits.get(0).title)
                             && "USA".equals(dirHits.get(0).region)
                             && RomSources.speedTier(dirHits.get(0)) == RomSources.TIER_FAST
                             && RomSources.resolveDownload(new Net(new Checks.Fake()), dirHits.get(0))
                                     .equals("https://mirror.example/roms/Nintendo%20-%20Game%20Boy%20Advance/Pokemon%20-%20Emerald%20Version%20(USA).zip"),
-                    "UserSources lazily fetches, filters [BIOS], caches directory listings, and resolves direct URLs in 0ms");
+                    "UserSources warms DIR_CACHE during probe, filters [BIOS], lazily re-fetches after trim, and resolves direct URLs in 0ms");
 
             // C. Single-console HTTPS directory (inferred from path vs needsSystem on generic path)
             String singleDirHtml = "<html><body><a href=\"Super%20Metroid%20(USA).zip\">Super Metroid (USA).zip</a></body></html>";
@@ -863,7 +870,21 @@ final class RomSourcesChecks {
                             && "https://b.example/list.json".equals(bundleProbe.bundleUrls.get(1)),
                     "UserSources parses JSON source bundle and filters out non-HTTPS entries");
 
-            // E. Honest rejection of non-ROM HTML sites + SSRF/scheme rejection
+            // E. Honest rejection of non-ROM HTML sites (including WordPress ROM blogs like romslab.com) + SSRF/scheme rejection
+            t.ok("GBA".equals(UserSources.inferSystemFromDirName("Nintendo - Game Boy Advance"))
+                            && "PS2".equals(UserSources.inferSystemFromDirName("Sony - PlayStation 2"))
+                            && "MD".equals(UserSources.inferSystemFromDirName("Sega - Mega Drive - Genesis"))
+                            && "GBA".equals(UserSources.inferSystemFromDirName("No-Intro_GBA"))
+                            && "SNES".equals(UserSources.inferSystemFromDirName("nointro.snes"))
+                            && "PS2".equals(UserSources.inferSystemFromDirName("ps2-chd"))
+                            && "N64".equals(UserSources.inferSystemFromDirName("Nintendo 64 ROMs"))
+                            && "Switch".equals(UserSources.inferSystemFromDirName("switch"))
+                            && UserSources.inferSystemFromDirName("animal-crossing-new-horizons-free-download-switch-nsp").isEmpty()
+                            && UserSources.inferSystemFromDirName("super-mario-bros-wonder-switch").isEmpty()
+                            && UserSources.inferSystemFromDirName("Animal Crossing - Switch").isEmpty()
+                            && UserSources.inferSystemFromDirName("top-10-best-switch-games").isEmpty()
+                            && UserSources.inferSystemFromDirName("free-download-gba").isEmpty(),
+                    "UserSources.inferSystemFromDirName matches clean console folders and rejects WordPress blog slugs");
             t.rejected("UserSources honestly rejects regular HTML websites without direct ROM links", () -> {
                 try {
                     UserSources.probe(new Net(new Checks.Fake(html("<html><body><h1>Welcome</h1><a href=\"/about\">About</a></body></html>"))),
@@ -874,6 +895,46 @@ final class RomSourcesChecks {
                     throw p;
                 }
             });
+            // Exact romslab.com regression: WordPress blog with both game-post slugs AND /switch/ category page (0 direct ROMs)
+            String romsLabHome = "<html><head><title>ROMSLAB</title></head><body>"
+                    + "<a href=\"/animal-crossing-new-horizons-free-download-switch-nsp/\">Animal Crossing New Horizons Free Download Switch NSP</a>"
+                    + "<a href=\"/super-mario-bros-wonder-switch/\">Super Mario Bros. Wonder - Switch</a>"
+                    + "<a href=\"/switch/\">Switch</a>"
+                    + "</body></html>";
+            String romsLabSwitchCat = "<html><body>"
+                    + "<a href=\"/super-mario-bros-wonder-switch/\">Super Mario Bros. Wonder</a>"
+                    + "<a href=\"https://datanodes.to/abc/Super_Mario_Wonder.rar\">Download Here</a>"
+                    + "</body></html>";
+            Checks.Fake romsLabApi = new Checks.Fake(html(romsLabHome), html(romsLabSwitchCat));
+            t.rejected("UserSources rejects WordPress ROM blog (romslab.com) whose /switch/ category has zero direct ROM files", () -> {
+                try {
+                    UserSources.probe(new Net(romsLabApi), "https://romslab.example/");
+                } catch (Net.Problem p) {
+                    if (!UserSources.REJECT_HTML_MSG.equals(p.getMessage()))
+                        throw new AssertionError("unexpected msg: " + p.getMessage());
+                    throw p;
+                }
+            });
+            t.ok(romsLabApi.urls.size() == 2 && "https://romslab.example/switch/".equals(romsLabApi.urls.get(1)),
+                    "UserSources ignores romslab.com blog-post slugs and probes only the /switch/ candidate before rejecting");
+            // Multi-category WordPress blog with 5 console links: probes at most 3 subdirs and rejects cleanly
+            String multiFakeBlog = "<html><body>"
+                    + "<a href=\"/switch/\">Switch</a><a href=\"/ps2/\">PS2</a><a href=\"/gba/\">GBA</a>"
+                    + "<a href=\"/3ds/\">3DS</a><a href=\"/n64/\">N64</a></body></html>";
+            Checks.Fake boundedProbeApi = new Checks.Fake(
+                    html(multiFakeBlog), html(romsLabSwitchCat), html(romsLabSwitchCat), html(romsLabSwitchCat));
+            t.rejected("UserSources caps subdir verification probes at 3 and rejects empty multi-category blog", () -> {
+                try {
+                    UserSources.probe(new Net(boundedProbeApi), "https://fakeblog.example/");
+                } catch (Net.Problem p) {
+                    if (!UserSources.REJECT_HTML_MSG.equals(p.getMessage()))
+                        throw new AssertionError("unexpected msg: " + p.getMessage());
+                    throw p;
+                }
+            });
+            t.ok(boundedProbeApi.urls.size() == 4,
+                    "UserSources subdir verification made exactly 1 homepage + 3 bounded subdir probes (got="
+                            + boundedProbeApi.urls.size() + ")");
             t.rejected("UserSources rejects http:// URLs",
                     () -> UserSources.probe(new Net(new Checks.Fake()), "http://mirror.example/roms/"));
             t.rejected("UserSources rejects loopback IP URLs",

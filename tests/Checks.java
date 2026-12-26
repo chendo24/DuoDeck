@@ -1749,11 +1749,16 @@ public final class Checks extends Instrumentation {
                                     && altStore.otherLabel().startsWith("Andere bestanden"),
                             "2-button Store selects fastest Direct source automatically and exposes Andere bestanden");
                     altStore.showOtherFiles();
+                    String otherBlueRow = m.current != null && m.current.getListView() != null
+                            && m.current.getListView().getCount() > 1
+                            ? m.current.getListView().getItemAtPosition(1).toString() : "";
                     ok("Andere bestanden".equals(m.currentTitle) && m.current != null
                                     && m.current.getListView() != null && m.current.getListView().getCount() == 2
                                     && m.current.getListView().getItemAtPosition(0).toString().contains("ConsoleROMs")
-                                    && m.current.getListView().getItemAtPosition(1).toString().contains("BlueRoms"),
-                            "Andere bestanden lists matching sources sorted Direct-first");
+                                    && otherBlueRow.contains("BlueRoms")
+                                    && (otherBlueRow.contains("via TorBox") || otherBlueRow.contains("TorBox koppelen"))
+                                    && !otherBlueRow.contains("TorBox (reserve)"),
+                            "Andere bestanden lists matching sources sorted Direct-first and labels BlueRoms honestly as TorBox");
                     press(m, 97);
                     // Reopening shared Group clears stale gekozen pin from an earlier Andere bestanden pick
                     g2.gekozen = true;
@@ -1816,6 +1821,169 @@ public final class Checks extends Instrumentation {
                         ok(!pinGame.gekozen && !freshQ.isEmpty() && !freshQ.get(freshQ.size() - 1).pinned,
                                 "Fresh primary Download clears pin for automatic fastest source");
                         press(m, 97);
+                        // Pinned Andere bestanden hotfix regressions: zero mirror hijack, TorBox login gate & retry hygiene
+                        String prevAccount;
+                        try {
+                            prevAccount = m.vault.get(Vault.ACCOUNT);
+                        } catch (Exception e) {
+                            throw new RuntimeException(e);
+                        }
+                        String prevMapGba = m.prefs.getString("map.GBA", null);
+                        Game gBlueGba = new BlueRoms.Offer("Pin Blue GBA", "GBA", BlueRomsChecks.GBA_TOKEN,
+                                "gba/pinblue", "", "", "9.2", 4096).game();
+                        Game gRomsFunGb = new RomSources.Offer(RomSources.ROMSFUN, "Pin RomsFun GB", "GB",
+                                "gameboy/pin-rf", "https://romsfun.com/download/pin-rf-1", 4096,
+                                "PinRomsFun.zip", "", "USA", "", "", "", "", "").game();
+                        BackgroundRunner.ResolvedDirect fakeMirror = new BackgroundRunner.ResolvedDirect(
+                                "https://downloads.consoleroms.com/roms/fake-hijack.zip",
+                                "fake-hijack.zip", "ConsoleROMs");
+                        try {
+                            if (prevMapGba == null)
+                                m.prefs.edit().putString("map.GBA", m.prefs.getString("map.GB",
+                                        "content://com.android.externalstorage.documents/tree/primary%3AROMs%2Fgba")).commit();
+                            // 1) Pinned BlueRoms WITHOUT TorBox account and TorBox reserve OFF -> prompts login, never hijacks
+                            m.vault.remove(Vault.ACCOUNT);
+                            DownloadMethod.setTorboxReserve(m.prefs, false);
+                            Store pinBlueUnlinked = new Store(m, Store.singleGroup(g1));
+                            pinBlueUnlinked.open();
+                            pinBlueUnlinked.preResolvedMirror = fakeMirror;
+                            pinBlueUnlinked.preResolvedAtMs = SystemClock.elapsedRealtime();
+                            BackgroundRunner.putPrefetchedMirror(g1.key(), fakeMirror);
+                            pinBlueUnlinked.pickOtherFile(g1);
+                            ok(g1.gekozen && pinBlueUnlinked.preResolvedMirror == null && !pinBlueUnlinked.mirrorSearching
+                                            && pinBlueUnlinked.needsTorboxLogin()
+                                            && "Inloggen bij TorBox".equals(m.currentTitle)
+                                            && BackgroundRunner.takePrefetchedMirror(g1.key()) == null,
+                                    "Pinned BlueRoms without TorBox clears mirror and opens TorBox login even with reserve OFF");
+                            press(m, 97); // cancel TorBox login -> back on Store; pin stays intact
+                            ok(g1.gekozen && "Inloggen & Download".equals(pinBlueUnlinked.button())
+                                            && pinBlueUnlinked.downloadSubtitle().contains("Via BlueRoms · TorBox koppelen")
+                                            && !pinBlueUnlinked.downloadSubtitle().contains("1× koppelen")
+                                            && !pinBlueUnlinked.downloadSubtitle().contains("snelste bron"),
+                                    "Canceling TorBox login keeps pinned BlueRoms CTA & honest TorBox subtitle");
+                            pinBlueUnlinked.primary();
+                            ok(g1.gekozen && "Inloggen bij TorBox".equals(m.currentTitle),
+                                    "Tapping Inloggen & Download preserves pinned BlueRoms choice and reopens login");
+                            if (m.current != null && m.current.isShowing())
+                                press(m, 97); // close TorBoxSetup (do not press B again when no dialog is showing)
+                            // 2) Pinned BlueRoms WITH TorBox account and TorBox reserve OFF -> queues TORBOX + pinned, zero mirror handoff
+                            try {
+                                m.vault.put(Vault.ACCOUNT, FAKE);
+                            } catch (Exception e) {
+                                throw new RuntimeException(e);
+                            }
+                            DownloadMethod.setTorboxReserve(m.prefs, false);
+                            DownloadQueue.clear(m);
+                            Store pinBlueLinked = new Store(m, Store.singleGroup(gBlueGba));
+                            pinBlueLinked.open();
+                            pinBlueLinked.preResolvedMirror = fakeMirror;
+                            pinBlueLinked.preResolvedAtMs = SystemClock.elapsedRealtime();
+                            BackgroundRunner.putPrefetchedMirror(gBlueGba.key(), fakeMirror);
+                            pinBlueLinked.pickOtherFile(gBlueGba);
+                            List<DownloadQueue.Entry> blueQ = DownloadQueue.all(m);
+                            DownloadQueue.Entry blueE = blueQ.isEmpty() ? null : blueQ.get(blueQ.size() - 1);
+                            ok(gBlueGba.gekozen && pinBlueLinked.preResolvedMirror == null && !pinBlueLinked.mirrorSearching
+                                            && !pinBlueLinked.needsTorboxLogin()
+                                            && BackgroundRunner.takePrefetchedMirror(gBlueGba.key()) == null
+                                            && blueE != null && blueE.pinned
+                                            && "blueroms".equals(blueE.kind)
+                                            && DownloadMethod.TORBOX.equals(blueE.method)
+                                            && "TorBox".equals(Downloads.entryBadge(blueE)),
+                                    "Pinned BlueRoms with TorBox queues pinned TORBOX entry with zero prefetched mirror handoff");
+                            DownloadQueue.clear(m);
+                            ok(pinBlueLinked.downloadSubtitle().startsWith("Via BlueRoms · TorBox")
+                                            && !pinBlueLinked.downloadSubtitle().contains("Direct Turbo")
+                                            && !pinBlueLinked.downloadSubtitle().contains("snelste bron"),
+                                    "Pinned BlueRoms subtitle honestly shows Via BlueRoms · TorBox");
+                            if (m.current != null && m.current.isShowing())
+                                press(m, 97);
+                            // 3) Pinned Tier-2 Direct source (ROMSFUN) -> never replaced by prefetched Tier-1 mirror
+                            Store pinRfStore = new Store(m, Store.singleGroup(gRomsFunGb));
+                            pinRfStore.open();
+                            pinRfStore.preResolvedMirror = fakeMirror;
+                            pinRfStore.preResolvedAtMs = SystemClock.elapsedRealtime();
+                            BackgroundRunner.putPrefetchedMirror(gRomsFunGb.key(), fakeMirror);
+                            ok(Store.isTier2Direct(gRomsFunGb)
+                                            && pinRfStore.downloadSubtitle().contains("ConsoleROMs"),
+                                    "Unpinned Tier-2 Direct source can auto-upgrade to faster prefetched mirror");
+                            pinRfStore.pickOtherFile(gRomsFunGb);
+                            List<DownloadQueue.Entry> rfQ = DownloadQueue.all(m);
+                            DownloadQueue.Entry rfE = rfQ.isEmpty() ? null : rfQ.get(rfQ.size() - 1);
+                            ok(gRomsFunGb.gekozen && pinRfStore.preResolvedMirror == null && !pinRfStore.mirrorSearching
+                                            && BackgroundRunner.takePrefetchedMirror(gRomsFunGb.key()) == null
+                                            && rfE != null && rfE.pinned
+                                            && "romsource".equals(rfE.kind) && RomSources.ROMSFUN.equals(rfE.arg1),
+                                    "Pinned Tier-2 Direct source clears mirror and queues pinned exact source");
+                            DownloadQueue.clear(m);
+                            ok(pinRfStore.downloadSubtitle().startsWith("Direct Turbo · Via ROMSFUN")
+                                            && !pinRfStore.downloadSubtitle().contains("ConsoleROMs"),
+                                    "Pinned Tier-2 Direct source subtitle shows chosen source, never prefetched mirror");
+                            if (m.current != null && m.current.isShowing())
+                                press(m, 97);
+                            // 4) Retrying a failed pinned BlueRoms download from Downloads keeps pinned + TORBOX and drops stale mirror
+                            DownloadQueue.Entry failedPinned = DownloadQueue.Entry.fromGame(
+                                    gBlueGba, gBlueGba.title, "GBA", gBlueGba.key(), DownloadMethod.TORBOX, true, "");
+                            Downloads.mislukt(failedPinned, "TorBox tijdelijk niet bereikbaar");
+                            BackgroundRunner.putPrefetchedMirror(gBlueGba.key(), fakeMirror);
+                            m.downloads();
+                            Downloads dmgr = m.downloadsMgr;
+                            int failRow = -1;
+                            String failBadge = "";
+                            if (dmgr != null) {
+                                for (int ri = 0; ri < dmgr.rows.size(); ri++) {
+                                    Downloads.Row rr = dmgr.rows.get(ri);
+                                    if (!rr.child && rr.entry != null && gBlueGba.key().equals(rr.entry.key)) {
+                                        failRow = ri;
+                                        failBadge = rr.entry.methodBadge;
+                                        break;
+                                    }
+                                }
+                            }
+                            ok(failRow >= 0 && "TorBox".equals(failBadge),
+                                    "Downloads lists failed pinned BlueRoms entry with TorBox badge");
+                            dmgr.handleClick(failRow);
+                            int retryRow = -1;
+                            for (int ri = 0; ri < dmgr.rows.size(); ri++) {
+                                Downloads.Row rr = dmgr.rows.get(ri);
+                                if (rr.child && "retry_failed".equals(rr.actionId)
+                                        && rr.entry != null && gBlueGba.key().equals(rr.entry.key)) {
+                                    retryRow = ri;
+                                    break;
+                                }
+                            }
+                            ok(retryRow >= 0, "Expanding failed pinned row reveals retry_failed action");
+                            dmgr.handleClick(retryRow);
+                            List<DownloadQueue.Entry> retryBlueQ = DownloadQueue.all(m);
+                            DownloadQueue.Entry retryBlueE = retryBlueQ.isEmpty() ? null : retryBlueQ.get(retryBlueQ.size() - 1);
+                            ok(Downloads.misluktVan(gBlueGba.key()) == null
+                                            && BackgroundRunner.takePrefetchedMirror(gBlueGba.key()) == null
+                                            && retryBlueE != null && retryBlueE.pinned
+                                            && "blueroms".equals(retryBlueE.kind)
+                                            && DownloadMethod.TORBOX.equals(retryBlueE.method)
+                                            && "TorBox".equals(Downloads.entryBadge(retryBlueE)),
+                                    "Retrying failed pinned BlueRoms from Downloads strips stale mirror and preserves pinned TORBOX order");
+                            if (m.current != null && m.current.isShowing())
+                                press(m, 97);
+                        } finally {
+                            Downloads.vergeet(gBlueGba.key());
+                            BackgroundRunner.takePrefetchedMirror(gBlueGba.key());
+                            BackgroundRunner.takePrefetchedMirror(gRomsFunGb.key());
+                            BackgroundRunner.takePrefetchedMirror(g1.key());
+                            DownloadQueue.clear(m);
+                            if (prevMapGba == null)
+                                m.prefs.edit().remove("map.GBA").commit();
+                            else
+                                m.prefs.edit().putString("map.GBA", prevMapGba).commit();
+                            if (prevAccount == null)
+                                m.vault.remove(Vault.ACCOUNT);
+                            else {
+                                try {
+                                    m.vault.put(Vault.ACCOUNT, prevAccount);
+                                } catch (Exception e) {
+                                    throw new RuntimeException(e);
+                                }
+                            }
+                        }
                         // Guide multi-edition group retains all Guide editions in Andere bestanden even after non-guide offer,
                         // and result() respects explicitEdition without snapping back to another region
                         Guide dsGuide = Guide.all.get("DS");

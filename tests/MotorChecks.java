@@ -486,6 +486,152 @@ final class MotorChecks {
             } finally {
                 DownloadQueue.deletePartialFile(c, rfExpire.id);
             }
+
+            // 9. Pinned BlueRoms ("Andere bestanden" -> BlueRoms): NEVER hijacked to direct mirrors (AUTO or DIRECT),
+            //    shows TorBox badge immediately, leaves cached direct mirror untouched, goes straight to BlueRoms -> TorBox!
+            sp.edit().clear().putBoolean("unzip", true)
+                    .putBoolean("on." + BlueRoms.ID, true)
+                    .putBoolean("on." + RomsFun.ID, true)
+                    .putBoolean("on." + ConsoleRoms.ID, true)
+                    .putBoolean("on." + Ps2Chd.ID, true).commit();
+            Catalog.Game bluePicked = new BlueRoms.Offer("Grand Theft Auto: San Andreas", "PS2",
+                    BlueRomsChecks.GBA_TOKEN, "ps2/gta-sa", "", "", "", 0L).game();
+            bluePicked.gekozen = true;
+            BackgroundRunner.ResolvedDirect cachedCr = new BackgroundRunner.ResolvedDirect(
+                    "https://downloads.consoleroms.com/roms/gta-sa.zip", "gta-sa.zip", ConsoleRoms.NAME);
+            for (String mth : new String[] {DownloadMethod.AUTO, DownloadMethod.DIRECT}) {
+                DownloadQueue.Entry pinnedBlue = DownloadQueue.Entry.fromGame(bluePicked, bluePicked.title,
+                        bluePicked.system, bluePicked.key(), mth, true, "");
+                BackgroundRunner.Active pbCur = new BackgroundRunner.Active(pinnedBlue);
+                boolean initBadgeOk = "TorBox".equals(pbCur.methodBadge);
+                BackgroundRunner.putPrefetchedMirror(pinnedBlue.key, cachedCr);
+                Checks.Fake pbApi = new Checks.Fake(
+                        BlueRomsChecks.html(blueMag),
+                        reply(500, "application/json", "{\"success\":false,\"error\":\"TORBOX_REACHED\"}"));
+                Exception pbCaught = null;
+                try {
+                    BackgroundRunner.executeEntryWith(c, new Net(pbApi), sp, null, linked, fakeTree, pbCur);
+                } catch (Exception ex) {
+                    pbCaught = ex;
+                } finally {
+                    DownloadQueue.deletePartialFile(c, pinnedBlue.id);
+                }
+                BackgroundRunner.ResolvedDirect keptMirror = BackgroundRunner.takePrefetchedMirror(pinnedBlue.key);
+                t.ok(pinnedBlue.pinned && initBadgeOk
+                                && pbCaught instanceof Net.Problem
+                                && "TorBox".equals(pbCur.methodBadge) && BlueRoms.NAME.equals(pbCur.sourceUsed)
+                                && pbApi.urls.size() == 2
+                                && pbApi.urls.get(0).contains(BlueRomsChecks.GBA_TOKEN)
+                                && pbApi.urls.get(1).contains("torrents/createtorrent")
+                                && pbApi.urls.stream().noneMatch(u -> u.contains("consoleroms")
+                                        || u.contains("romsfun") || u.contains("ps2chd") || u.contains("webdl"))
+                                && keptMirror != null && ConsoleRoms.NAME.equals(keptMirror.sourceName),
+                        "pinned BlueRoms (" + mth + ") goes straight to BlueRoms magnet + TorBox without direct mirror hijack");
+            }
+
+            // 10. Pinned BlueRoms without linked TorBox fails cleanly with Dutch TorBox prompt and ZERO HTTP calls
+            for (String mth : new String[] {DownloadMethod.AUTO, DownloadMethod.DIRECT}) {
+                DownloadQueue.Entry pinnedBlueNoTb = DownloadQueue.Entry.fromGame(bluePicked, bluePicked.title,
+                        bluePicked.system, bluePicked.key(), mth, true, "");
+                BackgroundRunner.Active noTbCur = new BackgroundRunner.Active(pinnedBlueNoTb);
+                BackgroundRunner.putPrefetchedMirror(pinnedBlueNoTb.key, cachedCr);
+                Checks.Fake zeroApi = new Checks.Fake();
+                Exception noTbCaught = null;
+                try {
+                    BackgroundRunner.executeEntryWith(c, new Net(zeroApi), sp, null, unlinked, fakeTree, noTbCur);
+                } catch (Exception ex) {
+                    noTbCaught = ex;
+                } finally {
+                    DownloadQueue.deletePartialFile(c, pinnedBlueNoTb.id);
+                }
+                BackgroundRunner.ResolvedDirect untouched = BackgroundRunner.takePrefetchedMirror(pinnedBlueNoTb.key);
+                String noTbMsg = noTbCaught == null ? "" : Net.message(noTbCaught);
+                t.ok(noTbCaught instanceof Net.Problem
+                                && noTbMsg.contains("Koppel eerst TorBox") && noTbMsg.contains(BlueRoms.NAME)
+                                && zeroApi.urls.isEmpty()
+                                && "TorBox".equals(noTbCur.methodBadge) && BlueRoms.NAME.equals(noTbCur.sourceUsed)
+                                && untouched != null && ConsoleRoms.NAME.equals(untouched.sourceName),
+                        "pinned BlueRoms (" + mth + ") without TorBox fails cleanly with zero HTTP calls (got=" + noTbMsg + ")");
+            }
+
+            // 11. Pinned direct source (ROMSFUN) NEVER fails over to backup mirrors, TorBox reserve, or cached mirrors
+            try {
+                BackgroundRunner.putPrefetchedMirror(pinnedRf.key, cachedPs2);
+                Checks.Fake pinnedRfApi = new Checks.Fake(
+                        reply(200, "text/html", rfPage),
+                        reply(200, "text/html", rfVar),
+                        reply(200, "application/json", rfTkt),
+                        reply(200, "application/json", rfUrl),
+                        reply(503, "text/plain", "overloaded"));
+                BackgroundRunner.Active prfCur = new BackgroundRunner.Active(pinnedRf);
+                Exception prfCaught = null;
+                try {
+                    BackgroundRunner.executeEntryWith(c, new Net(pinnedRfApi), sp, null, linked, fakeTree, prfCur);
+                } catch (Exception ex) {
+                    prfCaught = ex;
+                }
+                BackgroundRunner.ResolvedDirect prfKept = BackgroundRunner.takePrefetchedMirror(pinnedRf.key);
+                String prfMsg = prfCaught == null ? "" : Net.message(prfCaught);
+                t.ok(prfCaught instanceof Net.Problem && prfMsg.contains("503")
+                                && "Direct Turbo".equals(prfCur.methodBadge) && "ROMSFUN".equals(prfCur.sourceUsed)
+                                && pinnedRfApi.urls.stream().noneMatch(u -> u.contains("torbox.app")
+                                        || u.contains("blueroms") || u.contains("ps2chd") || u.contains("consoleroms"))
+                                && prfKept != null && Ps2Chd.NAME.equals(prfKept.sourceName),
+                        "pinned ROMSFUN never fails over to BlueRoms/TorBox or backup mirrors on HTTP 503 (got=" + prfMsg + ")");
+            } finally {
+                DownloadQueue.deletePartialFile(c, pinnedRf.id);
+                BackgroundRunner.takePrefetchedMirror(pinnedRf.key);
+            }
+
+            // 12. resolvePrefetchCandidate returns null for pinned BlueRoms without consuming cache or hitting network,
+            //     and pinned ROMSFUN ignores foreign saved partial source (bron=PS2 CHD) instead of switching back to PS2 CHD
+            DownloadQueue.Entry pinnedBluePf = DownloadQueue.Entry.fromGame(bluePicked, bluePicked.title,
+                    bluePicked.system, bluePicked.key(), DownloadMethod.AUTO, true, "");
+            try {
+                BackgroundRunner.putPrefetchedMirror(pinnedBluePf.key, cachedPs2);
+                Checks.Fake pfZeroApi = new Checks.Fake();
+                BackgroundRunner.ResolvedDirect bluePfRes = BackgroundRunner.resolvePrefetchCandidate(
+                        c, new Net(pfZeroApi), sp, pinnedBluePf, DownloadQueue.partialFile(c, pinnedBluePf.id),
+                        new AtomicBoolean());
+                BackgroundRunner.ResolvedDirect bluePfKept = BackgroundRunner.takePrefetchedMirror(pinnedBluePf.key);
+                t.ok(bluePfRes == null && pfZeroApi.urls.isEmpty()
+                                && bluePfKept != null && Ps2Chd.NAME.equals(bluePfKept.sourceName),
+                        "resolvePrefetchCandidate returns null for pinned BlueRoms without consuming cached mirror");
+
+                File foreignPart = partial(c, pinnedRf.id, 500, Ps2Chd.NAME);
+                Checks.Fake rfOnlyApi = new Checks.Fake(
+                        reply(200, "text/html", rfPage),
+                        reply(200, "text/html", rfVar),
+                        reply(200, "application/json", rfTkt),
+                        reply(200, "application/json", rfUrl));
+                BackgroundRunner.ResolvedDirect rfPfRes = BackgroundRunner.resolvePrefetchCandidate(
+                        c, new Net(rfOnlyApi), sp, pinnedRf, foreignPart, new AtomicBoolean());
+                t.ok(rfPfRes != null && "ROMSFUN".equals(rfPfRes.sourceName)
+                                && rfOnlyApi.urls.stream().noneMatch(u -> u.contains("ps2chd")),
+                        "resolvePrefetchCandidate on pinned ROMSFUN ignores foreign PS2 CHD partial instead of hijacking");
+            } finally {
+                DownloadQueue.deletePartialFile(c, pinnedBluePf.id);
+                DownloadQueue.deletePartialFile(c, pinnedRf.id);
+                BackgroundRunner.takePrefetchedMirror(pinnedBluePf.key);
+            }
+
+            // 13. DownloadQueue.Entry preserves pinned across JSON, pause, id swap, TorBox ref, and display round-trip;
+            //     unpinned BlueRoms still follows DownloadMethod.shortBadge (AUTO -> Automatisch, DIRECT -> Direct Turbo)
+            DownloadQueue.Entry jsonRound = DownloadQueue.Entry.fromJson(pinnedBluePf.toJson());
+            DownloadQueue.Entry pausedPin = jsonRound.withPaused(true, 123L);
+            DownloadQueue.Entry idPin = pausedPin.withId("pin-new-id");
+            DownloadQueue.Entry refPin = idPin.withTorBoxRef(new Box.Ref(false, false, 77L));
+            bluePicked.gekozen = false;
+            DownloadQueue.Entry unpinnedBlueAuto = DownloadQueue.Entry.fromGame(bluePicked, bluePicked.title,
+                    bluePicked.system, bluePicked.key(), DownloadMethod.AUTO, true, "");
+            DownloadQueue.Entry unpinnedBlueDirect = DownloadQueue.Entry.fromGame(bluePicked, bluePicked.title,
+                    bluePicked.system, bluePicked.key(), DownloadMethod.DIRECT, true, "");
+            t.ok(jsonRound.pinned && pausedPin.pinned && idPin.pinned && refPin.pinned
+                            && jsonRound.toDisplayGame().gekozen
+                            && !unpinnedBlueAuto.pinned && !unpinnedBlueDirect.pinned
+                            && "Automatisch".equals(new BackgroundRunner.Active(unpinnedBlueAuto).methodBadge)
+                            && "Direct Turbo".equals(new BackgroundRunner.Active(unpinnedBlueDirect).methodBadge),
+                    "DownloadQueue.Entry preserves pinned across all transforms and keeps unpinned BlueRoms method badge");
         } finally {
             sp.edit().clear().commit();
             restore(deck, "downloadQueueV2", origQueue);
