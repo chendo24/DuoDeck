@@ -25,30 +25,30 @@ final class RomSourcesChecks {
     }
 
     void unit(Context c) throws Exception {
-        // 1. Registry: one place owns names, IDs (all colon-suffixed), roles and order for all 7 built-in sources.
-        t.ok(RomSources.SPECS.size() == 7
+        // 1. Registry: one place owns names, IDs (all colon-suffixed), roles and order for all 10 built-in sources.
+        t.ok(RomSources.SPECS.size() == 10
                         && "blueroms".equals(RomSources.SPECS.get(0).type) && "blueroms:".equals(RomSources.id(RomSources.SPECS.get(0).type))
                         && "romsfun".equals(RomSources.SPECS.get(1).type) && "romsfun:".equals(RomSources.id(RomSources.SPECS.get(1).type))
                         && "Primair".equals(RomSources.SPECS.get(1).role)
                         && "hexrom".equals(RomSources.SPECS.get(2).type) && "hexrom:".equals(RomSources.id(RomSources.SPECS.get(2).type))
-                        && "consoleroms".equals(RomSources.SPECS.get(3).type) && "consoleroms:".equals(RomSources.id(RomSources.SPECS.get(3).type))
-                        && "retrostic".equals(RomSources.SPECS.get(4).type) && "retrostic:".equals(RomSources.id(RomSources.SPECS.get(4).type))
-                        && "ps2chd".equals(RomSources.SPECS.get(5).type) && "ps2chd:".equals(RomSources.id(RomSources.SPECS.get(5).type))
-                        && "internetarchive".equals(RomSources.SPECS.get(6).type) && "internetarchive:".equals(RomSources.id(RomSources.SPECS.get(6).type))
-                        && "Fallback".equals(RomSources.SPECS.get(6).role)
-                        && !RomSources.is("edgeemu")
-                        && !DirectDownloader.isAllowedDirectHost("edgeemu.net")
-                        && Catalog.RETIRED_BUILTIN.contains("edgeemu"),
-                "source registry lists all seven built-in catalogues with colon IDs in priority order and retires edgeemu");
-        List<org.json.JSONObject> legacyDropped = new ArrayList<>();
-        List<Catalog.Source> migratedSources = Catalog.loadSources(
-                "[{\"type\":\"blueroms\",\"name\":\"BlueRoms\"},{\"type\":\"edgeemu\",\"name\":\"Edge Emulation\"}]",
-                legacyDropped);
-        t.ok(migratedSources.size() == 1 && "blueroms".equals(migratedSources.get(0).type) && legacyDropped.isEmpty(),
-                "Catalog.loadSources silently retires saved edgeemu entries without polluting legacySources");
+                        && "edgeemu".equals(RomSources.SPECS.get(3).type) && "edgeemu:".equals(RomSources.id(RomSources.SPECS.get(3).type))
+                        && "consoleroms".equals(RomSources.SPECS.get(4).type) && "consoleroms:".equals(RomSources.id(RomSources.SPECS.get(4).type))
+                        && "retrostic".equals(RomSources.SPECS.get(5).type) && "retrostic:".equals(RomSources.id(RomSources.SPECS.get(5).type))
+                        && "ps2chd".equals(RomSources.SPECS.get(6).type) && "ps2chd:".equals(RomSources.id(RomSources.SPECS.get(6).type))
+                        && "mdk".equals(RomSources.SPECS.get(7).type) && "mdk:".equals(RomSources.id(RomSources.SPECS.get(7).type))
+                        && "romspure".equals(RomSources.SPECS.get(8).type) && "romspure:".equals(RomSources.id(RomSources.SPECS.get(8).type))
+                        && "internetarchive".equals(RomSources.SPECS.get(9).type) && "internetarchive:".equals(RomSources.id(RomSources.SPECS.get(9).type))
+                        && "Fallback".equals(RomSources.SPECS.get(9).role)
+                        && RomSources.is(EdgeEmu.TYPE) && RomSources.is(RomsPure.TYPE) && RomSources.is(MdkArcade.TYPE)
+                        && DirectDownloader.isAllowedDirectHost("edgeemu.net")
+                        && DirectDownloader.isAllowedDirectHost("romspure.cc")
+                        && DirectDownloader.isAllowedDirectHost("mdk.cab"),
+                "source registry lists all ten built-in catalogues with colon IDs in priority order");
         t.ok(RomSources.supported(RomSources.ROMSFUN, "GBA") && RomSources.supported(RomSources.HEXROM, "N64")
+                        && RomSources.supported(EdgeEmu.TYPE, "GBA") && RomSources.supported(RomsPure.TYPE, "PS2")
+                        && RomSources.supported(MdkArcade.TYPE, "MAME") && !RomSources.supported(MdkArcade.TYPE, "GBA")
                         && RomSources.supported(RomSources.IA, "SNES") && !RomSources.supported(RomSources.ROMSFUN, "UnknownSystem"),
-                "registry routes each source to its own supported-system table");
+                "registry routes each built-in source to its own supported-system table");
 
         // 2. ROMSFUN catalogue: single-call _embedded media + class_list genres/publisher, AND fallback media lookup.
         String rfList = "[{\"id\":123,\"slug\":\"pokemon-emerald\",\"link\":\"https://romsfun.com/roms/game-boy-advance/pokemon-emerald\","
@@ -177,6 +177,9 @@ final class RomSourcesChecks {
                 .putBoolean("on." + Ps2Chd.ID, false)
                 .putBoolean("on." + Retrostic.ID, false)
                 .putBoolean("on." + HexRom.ID, false)
+                .putBoolean("on." + EdgeEmu.ID, false)
+                .putBoolean("on." + MdkArcade.ID, false)
+                .putBoolean("on." + RomsPure.ID, false)
                 .putBoolean("on." + RomsFun.ID, false)
                 .putBoolean("on." + InternetArchive.ID, true).commit();
         BackgroundRunner.ResolvedDirect mirror = BackgroundRunner.findDirectMirror(c, new Net(new Checks.Fake()),
@@ -223,6 +226,8 @@ final class RomSourcesChecks {
                 "https://downloads.consoleroms.com/roms/gta-sa.zip",
                 "https://downloads.retrostic.com/roms/gta-sa.zip",
                 "https://download.ps2chd.com/chdps2emu/gta-sa.chd",
+                "https://edgeemu.net/download/nintendo-nes/game.zip",
+                "https://mdk.cab/download/split/mslug.zip",
                 "https://archive.org/download/No-Intro_NES/game.zip",
                 "https://ia800100.us.archive.org/1/items/No-Intro_NES/game.zip"
         };
@@ -245,6 +250,9 @@ final class RomSourcesChecks {
                 .putBoolean("on." + ConsoleRoms.ID, false)
                 .putBoolean("on." + HexRom.ID, false)
                 .putBoolean("on." + Retrostic.ID, false)
+                .putBoolean("on." + EdgeEmu.ID, false)
+                .putBoolean("on." + MdkArcade.ID, false)
+                .putBoolean("on." + RomsPure.ID, false)
                 .putBoolean("on." + RomsFun.ID, true)
                 .putBoolean("on." + InternetArchive.ID, false).commit();
         Checks.Fake ps2FastFake = new Checks.Fake(
@@ -260,7 +268,7 @@ final class RomSourcesChecks {
                 "findFastDirectMirrors finds PS2 CHD ready-to-play .chd without querying Tier-2 ROMSFUN");
         ps2FastPrefs.edit().clear().commit();
 
-        Catalog.Game oud = DownloadQueue.Entry.fromJson(entry.toJson().put("arg1", "edgeemu")).toDisplayGame();
+        Catalog.Game oud = DownloadQueue.Entry.fromJson(entry.toJson().put("arg1", "retiredsource")).toDisplayGame();
         t.ok(oud.offer == null && !oud.available() && oud.title.equals(restored.title),
                 "an old download from a source that was dropped offers nothing, so its page asks the other sources");
         t.ok(RomSources.resolveDownload(new Net(new Checks.Fake()), offerGame).equals(iaOffers.get(0).downloadUrl),
@@ -662,7 +670,7 @@ final class RomSourcesChecks {
         t.ok(edgeDups.size() == 1 && edgeDups.get(0).keep.name.equals("Crash Bandicoot (USA).iso"),
                 "findDuplicates keeps retail .iso over Demo .chd and never flags [T+Eng1.2]/[h1]/[Undub]/(Tape 1 of 2 vs 2 of 2) as duplicates");
 
-        // 16. UserSources ("paste 1 https:// and done"), RomSources SPI, Net HostCooldown, Ps2Chd cache, RomsFun taxonomy & Archives ZIP64
+        // 16. Built-in EdgeEmu/RomsPure/MdkArcade, RomSources SPI, DirectDownloader Referer/maxStreams, Net HostCooldown, Ps2Chd cache, RomsFun taxonomy & Archives ZIP64
         phase2Checks(c);
     }
 
@@ -765,205 +773,16 @@ final class RomSourcesChecks {
     }
 
     private void phase2Checks(Context c) throws Exception {
-        SharedPreferences up = c.getSharedPreferences("user-sources-test", Context.MODE_PRIVATE);
-        up.edit().clear().commit();
-        UserSources.clearForTests();
         Net.clearHostCooldowns();
+        EdgeEmu.trimCache();
+        RomsPure.trimCache();
+        MdkArcade.trimCache();
         try {
-            // A. UserSources: Archive.org auto-detection (inferred GBA & ambiguous needsSystem)
-            InternetArchive.trimCache();
-            String iaGbaJson = "{\"result\":[{\"name\":\"Metroid Fusion (USA).zip\",\"source\":\"original\",\"size\":\"8388608\"}]}";
-            UserSources.ProbeResult iaProbe = UserSources.probe(
-                    new Net(new Checks.Fake(json(iaGbaJson))), "https://archive.org/details/No-Intro_GBA");
-            t.ok(iaProbe.source != null && UserSources.KIND_IA.equals(iaProbe.source.kind)
-                            && "GBA".equals(iaProbe.source.singleSystem) && !iaProbe.needsSystem
-                            && iaProbe.detectedItems == 1,
-                    "UserSources auto-detects Archive.org collection and infers GBA");
-
-            String iaAmbJson = "{\"result\":[{\"name\":\"Mystery Game (USA).zip\",\"source\":\"original\",\"size\":\"1048576\"}]}";
-            UserSources.ProbeResult iaAmb = UserSources.probe(
-                    new Net(new Checks.Fake(json(iaAmbJson))), "https://archive.org/download/custom_pack_2026/");
-            t.ok(iaAmb.source != null && iaAmb.needsSystem && iaAmb.source.singleSystem.isEmpty()
-                            && "N64".equals(iaAmb.source.withSingleSystem("N64").singleSystem),
-                    "UserSources flags ambiguous Archive.org collection as needsSystem for 1-tap console choice");
-
-            // B. UserSources: Multi-console HTTPS directory mirror (same-host scoped, blocks ../, evil host, bios/,
-            //    and verifies live ROM files in candidate console folders during probe while warming DIR_CACHE)
-            String multiDirHtml = "<html><head><title>Index of /roms/</title></head><body>"
-                    + "<a href=\"../\">Parent Directory</a>"
-                    + "<a href=\"Nintendo%20-%20Game%20Boy%20Advance/\">Nintendo - Game Boy Advance/</a>"
-                    + "<a href=\"Sony%20-%20PlayStation%202/\">Sony - PlayStation 2/</a>"
-                    + "<a href=\"bios/\">bios/</a>"
-                    + "<a href=\"https://evil.example/gba/\">Evil/</a>"
-                    + "</body></html>";
-            String gbaSubHtml = "<html><body>"
-                    + "<a href=\"Pokemon%20-%20Emerald%20Version%20(USA).zip\">Pokemon - Emerald Version (USA).zip</a> 6.5M\n"
-                    + "<a href=\"[BIOS]%20GBA.zip\">[BIOS] GBA.zip</a> 16K\n"
-                    + "</body></html>";
-            String ps2SubHtml = "<html><body>"
-                    + "<a href=\"Mafia%20(USA).chd\">Mafia (USA).chd</a> 2.1G\n"
-                    + "</body></html>";
-            UserSources.ProbeResult multiProbe = UserSources.probe(
-                    new Net(new Checks.Fake(html(multiDirHtml), html(gbaSubHtml), html(ps2SubHtml))),
-                    "https://mirror.example/roms/");
-            t.ok(multiProbe.source != null && UserSources.KIND_DIR.equals(multiProbe.source.kind)
-                            && !multiProbe.needsSystem
-                            && multiProbe.source.systems.size() == 2
-                            && multiProbe.source.systems.containsKey("GBA")
-                            && multiProbe.source.systems.containsKey("PS2"),
-                    "UserSources classifies and live-verifies multi-console HTTPS directory mirror, ignoring parent/bios/off-host links");
-
-            // Add user source -> dynamic allowlist + path-prefix scoping + warm probe cache + lazy re-fetch + instant revocation
-            UserSources.UserSource addedDir = UserSources.add(up, multiProbe.source);
-            t.ok(RomSources.is(addedDir.id) && RomSources.isAnyDirectDownloadHost("mirror.example")
-                            && DirectDownloader.isAllowedDirectHost("mirror.example")
-                            && RomSources.isAnyApiHost("mirror.example")
-                            && !RomSources.badge(addedDir.id).isEmpty()
-                            && RomSources.badgeColorIndex(RomSources.badge(addedDir.id)) >= 0
-                            && RomSources.uiHint(addedDir.id).contains("mirror.example")
-                            && RomSources.hasAnySupported(addedDir.id, Arrays.asList("GBA", "SNES")),
-                    "RomSources SPI exposes active UserSource hosts, badge, color, uiHint and supported systems dynamically");
-            DirectDownloader.validateUrl("https://mirror.example/roms/Nintendo%20-%20Game%20Boy%20Advance/Emerald%20(USA).zip", false);
-            t.rejected("DirectDownloader blocks out-of-scope path on user directory host",
-                    () -> DirectDownloader.validateUrl("https://mirror.example/private/secret.zip", false));
-
-            List<Catalog.Game> dirWarm = RomSources.fetch(new Net(new Checks.Fake()), addedDir.id, "emerald", "GBA", 1);
-            UserSources.trimCache();
-            Checks.Fake subFake = new Checks.Fake(html(gbaSubHtml));
-            List<Catalog.Game> dirHits = RomSources.fetch(new Net(subFake), addedDir.id, "emerald", "GBA", 1);
-            List<Catalog.Game> dirCached = RomSources.fetch(new Net(new Checks.Fake()), addedDir.id, "emerald", "GBA", 1);
-            t.ok(dirWarm.size() == 1 && dirHits.size() == 1 && dirCached.size() == 1
-                            && "Pokemon - Emerald Version".equals(dirHits.get(0).title)
-                            && "USA".equals(dirHits.get(0).region)
-                            && RomSources.speedTier(dirHits.get(0)) == RomSources.TIER_FAST
-                            && RomSources.resolveDownload(new Net(new Checks.Fake()), dirHits.get(0))
-                                    .equals("https://mirror.example/roms/Nintendo%20-%20Game%20Boy%20Advance/Pokemon%20-%20Emerald%20Version%20(USA).zip"),
-                    "UserSources warms DIR_CACHE during probe, filters [BIOS], lazily re-fetches after trim, and resolves direct URLs in 0ms");
-
-            // C. Single-console HTTPS directory (inferred from path vs needsSystem on generic path)
-            String singleDirHtml = "<html><body><a href=\"Super%20Metroid%20(USA).zip\">Super Metroid (USA).zip</a></body></html>";
-            UserSources.ProbeResult inferredDir = UserSources.probe(
-                    new Net(new Checks.Fake(html(singleDirHtml))), "https://single.example/roms/snes/");
-            UserSources.ProbeResult genericDir = UserSources.probe(
-                    new Net(new Checks.Fake(html(singleDirHtml))), "https://single.example/files/");
-            t.ok(inferredDir.source != null && "SNES".equals(inferredDir.source.singleSystem) && !inferredDir.needsSystem
-                            && genericDir.source != null && genericDir.needsSystem && genericDir.source.singleSystem.isEmpty(),
-                    "UserSources infers console from path when present and requests 1-tap console choice on generic folders");
-
-            // D. JSON catalog (same-host enforcement) & source bundle
-            String jsonCat = "{\"name\":\"Retro Vault\",\"games\":["
-                    + "{\"title\":\"Chrono Trigger\",\"system\":\"SNES\",\"url\":\"https://json.example/roms/ct.zip\",\"bytes\":4194304},"
-                    + "{\"title\":\"Bad Cross Host\",\"system\":\"SNES\",\"url\":\"https://evil.example/roms/bad.zip\"}]}";
-            UserSources.ProbeResult jsonProbe = UserSources.probe(
-                    new Net(new Checks.Fake(json(jsonCat))), "https://json.example/catalog.json");
-            t.ok(jsonProbe.source != null && UserSources.KIND_JSON.equals(jsonProbe.source.kind)
-                            && "Retro Vault".equals(jsonProbe.source.name)
-                            && "SNES".equals(jsonProbe.source.singleSystem)
-                            && jsonProbe.detectedItems == 1,
-                    "UserSources parses JSON catalog and drops off-host download URLs");
-
-            String bundleJson = "{\"sources\":[{\"url\":\"https://a.example/roms/\"},{\"url\":\"http://bad.example/\"},\"https://b.example/list.json\"]}";
-            UserSources.ProbeResult bundleProbe = UserSources.probe(
-                    new Net(new Checks.Fake(json(bundleJson))), "https://bundle.example/sources.json");
-            t.ok(bundleProbe.isBundle() && bundleProbe.bundleUrls.size() == 2
-                            && "https://a.example/roms/".equals(bundleProbe.bundleUrls.get(0))
-                            && "https://b.example/list.json".equals(bundleProbe.bundleUrls.get(1)),
-                    "UserSources parses JSON source bundle and filters out non-HTTPS entries");
-
-            // E. Honest rejection of non-ROM HTML sites (including WordPress ROM blogs like romslab.com) + SSRF/scheme rejection
-            t.ok("GBA".equals(UserSources.inferSystemFromDirName("Nintendo - Game Boy Advance"))
-                            && "PS2".equals(UserSources.inferSystemFromDirName("Sony - PlayStation 2"))
-                            && "MD".equals(UserSources.inferSystemFromDirName("Sega - Mega Drive - Genesis"))
-                            && "GBA".equals(UserSources.inferSystemFromDirName("No-Intro_GBA"))
-                            && "SNES".equals(UserSources.inferSystemFromDirName("nointro.snes"))
-                            && "PS2".equals(UserSources.inferSystemFromDirName("ps2-chd"))
-                            && "N64".equals(UserSources.inferSystemFromDirName("Nintendo 64 ROMs"))
-                            && "Switch".equals(UserSources.inferSystemFromDirName("switch"))
-                            && UserSources.inferSystemFromDirName("animal-crossing-new-horizons-free-download-switch-nsp").isEmpty()
-                            && UserSources.inferSystemFromDirName("super-mario-bros-wonder-switch").isEmpty()
-                            && UserSources.inferSystemFromDirName("Animal Crossing - Switch").isEmpty()
-                            && UserSources.inferSystemFromDirName("top-10-best-switch-games").isEmpty()
-                            && UserSources.inferSystemFromDirName("free-download-gba").isEmpty(),
-                    "UserSources.inferSystemFromDirName matches clean console folders and rejects WordPress blog slugs");
-            t.rejected("UserSources honestly rejects regular HTML websites without direct ROM links", () -> {
-                try {
-                    UserSources.probe(new Net(new Checks.Fake(html("<html><body><h1>Welcome</h1><a href=\"/about\">About</a></body></html>"))),
-                            "https://blog.example/");
-                } catch (Net.Problem p) {
-                    if (!UserSources.REJECT_HTML_MSG.equals(p.getMessage()))
-                        throw new AssertionError("unexpected msg: " + p.getMessage());
-                    throw p;
-                }
-            });
-            // Exact romslab.com regression: WordPress blog with both game-post slugs AND /switch/ category page (0 direct ROMs)
-            String romsLabHome = "<html><head><title>ROMSLAB</title></head><body>"
-                    + "<a href=\"/animal-crossing-new-horizons-free-download-switch-nsp/\">Animal Crossing New Horizons Free Download Switch NSP</a>"
-                    + "<a href=\"/super-mario-bros-wonder-switch/\">Super Mario Bros. Wonder - Switch</a>"
-                    + "<a href=\"/switch/\">Switch</a>"
-                    + "</body></html>";
-            String romsLabSwitchCat = "<html><body>"
-                    + "<a href=\"/super-mario-bros-wonder-switch/\">Super Mario Bros. Wonder</a>"
-                    + "<a href=\"https://datanodes.to/abc/Super_Mario_Wonder.rar\">Download Here</a>"
-                    + "</body></html>";
-            Checks.Fake romsLabApi = new Checks.Fake(html(romsLabHome), html(romsLabSwitchCat));
-            t.rejected("UserSources rejects WordPress ROM blog (romslab.com) whose /switch/ category has zero direct ROM files", () -> {
-                try {
-                    UserSources.probe(new Net(romsLabApi), "https://romslab.example/");
-                } catch (Net.Problem p) {
-                    if (!UserSources.REJECT_HTML_MSG.equals(p.getMessage()))
-                        throw new AssertionError("unexpected msg: " + p.getMessage());
-                    throw p;
-                }
-            });
-            t.ok(romsLabApi.urls.size() == 2 && "https://romslab.example/switch/".equals(romsLabApi.urls.get(1)),
-                    "UserSources ignores romslab.com blog-post slugs and probes only the /switch/ candidate before rejecting");
-            // Multi-category WordPress blog with 5 console links: probes at most 3 subdirs and rejects cleanly
-            String multiFakeBlog = "<html><body>"
-                    + "<a href=\"/switch/\">Switch</a><a href=\"/ps2/\">PS2</a><a href=\"/gba/\">GBA</a>"
-                    + "<a href=\"/3ds/\">3DS</a><a href=\"/n64/\">N64</a></body></html>";
-            Checks.Fake boundedProbeApi = new Checks.Fake(
-                    html(multiFakeBlog), html(romsLabSwitchCat), html(romsLabSwitchCat), html(romsLabSwitchCat));
-            t.rejected("UserSources caps subdir verification probes at 3 and rejects empty multi-category blog", () -> {
-                try {
-                    UserSources.probe(new Net(boundedProbeApi), "https://fakeblog.example/");
-                } catch (Net.Problem p) {
-                    if (!UserSources.REJECT_HTML_MSG.equals(p.getMessage()))
-                        throw new AssertionError("unexpected msg: " + p.getMessage());
-                    throw p;
-                }
-            });
-            t.ok(boundedProbeApi.urls.size() == 4,
-                    "UserSources subdir verification made exactly 1 homepage + 3 bounded subdir probes (got="
-                            + boundedProbeApi.urls.size() + ")");
-            t.rejected("UserSources rejects http:// URLs",
-                    () -> UserSources.probe(new Net(new Checks.Fake()), "http://mirror.example/roms/"));
-            t.rejected("UserSources rejects loopback IP URLs",
-                    () -> UserSources.probe(new Net(new Checks.Fake()), "https://127.0.0.1/roms/"));
-            t.rejected("UserSources rejects RFC1918 IP URLs",
-                    () -> UserSources.probe(new Net(new Checks.Fake()), "https://192.168.1.5/roms/"));
-            t.rejected("UserSources rejects credential-bearing URLs",
-                    () -> UserSources.probe(new Net(new Checks.Fake()), "https://user:pass@mirror.example/roms/"));
-
-            // F. Secret-free exportJson / importJson round-trip + instant revocation on remove()
-            UserSources.add(up, jsonProbe.source);
-            org.json.JSONArray exported = UserSources.exportJson();
-            t.ok(exported.length() == 2, "UserSources.exportJson exports all active custom sources");
-            t.ok(UserSources.remove(up, addedDir.id)
-                            && !DirectDownloader.isAllowedDirectHost("mirror.example")
-                            && !RomSources.is(addedDir.id),
-                    "UserSources.remove immediately revokes custom host from DirectDownloader allowlist");
-            t.rejected("resolveDownload blocks removed user source immediately",
-                    () -> RomSources.resolveDownload(new Net(new Checks.Fake()), dirHits.get(0)));
-            UserSources.clearForTests();
-            up.edit().clear().commit();
-            int imported = UserSources.importJson(up, exported);
-            t.ok(imported == 2 && UserSources.all().size() == 2
-                            && DirectDownloader.isAllowedDirectHost("mirror.example")
-                            && DirectDownloader.isAllowedDirectHost("json.example"),
-                    "UserSources.importJson cleanly restores exported sources and re-enables host allowlists");
-
-            // G. RomSources SPI checks on built-in specs
+            // A. RomSources SPI checks on all 10 built-in specs
             t.ok("BR".equals(RomSources.badge("BlueRoms")) && "RF".equals(RomSources.badge("ROMSFUN"))
+                            && "EE".equals(RomSources.badge("Edge Emulation"))
+                            && "RP".equals(RomSources.badge("RomsPure"))
+                            && "MK".equals(RomSources.badge("MDK Arcade"))
                             && "PC".equals(RomSources.badge("PS2 CHD")) && "IA".equals(RomSources.badge("Internet Archive"))
                             && RomSources.badgeColorIndex("badge:BR") == 6
                             && RomSources.badgeColorIndex("RF") == 1
@@ -971,11 +790,113 @@ final class RomSourcesChecks {
                             && "romsfun-cdn".equals(RomSources.hostFamily("sto.romsfast.com"))
                             && "romsfun-cdn".equals(RomSources.hostFamily("statics.romsfun.com"))
                             && "hexrom.com".equals(RomSources.hostFamily("s2.hexrom.com"))
+                            && "edgeemu.net".equals(RomSources.hostFamily("edgeemu.net"))
+                            && "mdk.cab".equals(RomSources.hostFamily("mdk.cab"))
                             && RomSources.isValidCoverUrl("https://ps2chd.com/output/mafia/cover.webp")
+                            && RomSources.isValidCoverUrl("https://romspure.cc/wp-content/uploads/2020/05/a.jpg")
+                            && !RomSources.isValidCoverUrl("https://romspure.cc/wp-content/uploads/2020/05/a.jpg?q=1")
+                            && RomSources.isValidCoverUrl("https://mdk.cab/img/snap/mslug.png")
+                            && !RomSources.isValidCoverUrl("https://mdk.cab/img/snap/mslug.png?q=1")
                             && !RomSources.isValidCoverUrl("https://evil.example/output/mafia/cover.webp"),
-                    "RomSources SPI returns authoritative badges, colors, host families, skipAllBrowse and cover validation");
+                    "RomSources SPI returns authoritative badges, colors, host families, skipAllBrowse and cover validation for all 10 built-ins");
 
-            // H. Net HostCooldown: 429 Retry-After, Cloudflare 403 Cf-Mitigated, and TorBox exclusion
+            // B. Built-in EdgeEmu, RomsPure, MdkArcade parsers, BIOS/artwork filtering, security & resolveDownloadDetailed
+            String edgeHtml = "<div class=\"grid\">"
+                    + "<div class=\"item\"><details data-name=\"Pokemon - Sapphire Version (USA).zip\">"
+                    + "<summary>Pokemon - Sapphire Version (USA)</summary>"
+                    + "<p><a href=\"/download/nintendo-gameboy-advance/Pokemon%20-%20Sapphire%20Version%20%28USA%29.zip\">download</a> (<span>4.71m, 830 DLs</span>)</p>"
+                    + "<p>hash:&nbsp;<span>554DEDC4</span></p></details></div>"
+                    + "<div class=\"item\"><details data-name=\"[BIOS] Game Boy Advance (World).zip\">"
+                    + "<summary>[BIOS] Game Boy Advance (World)</summary>"
+                    + "<p><a href=\"/download/nintendo-gameboy-advance/%5BBIOS%5D%20GBA.zip\">download</a> (<span>16k, 10 DLs</span>)</p></details></div>"
+                    + "<div class=\"item\"><details data-name=\"Evil.zip\"><summary>Evil</summary>"
+                    + "<p><a href=\"/download/nintendo-gameboy-advance/../secret.zip\">download</a></p></details></div>"
+                    + "</div>";
+            List<RomSources.Offer> edgeParsed = EdgeEmu.parseItems(edgeHtml, "");
+            RomSources.ResolvedDownload edgeRes = RomSources.resolveDownloadDetailed(
+                    new Net(new Checks.Fake()), edgeParsed.get(0).game(), RegionPref.AUTO, null, null);
+            t.ok(edgeParsed.size() == 1
+                            && "GBA".equals(edgeParsed.get(0).system)
+                            && "Pokemon - Sapphire Version".equals(edgeParsed.get(0).title)
+                            && "USA".equals(edgeParsed.get(0).region)
+                            && "554DEDC4".equals(edgeParsed.get(0).crc32)
+                            && edgeParsed.get(0).bytes > 4_000_000L
+                            && edgeRes.url.startsWith("https://edgeemu.net/download/nintendo-gameboy-advance/")
+                            && (edgeRes.referer == null || edgeRes.referer.isEmpty()) && edgeRes.maxStreams == 4,
+                    "EdgeEmu parses ROMs with CRC32/size, drops [BIOS] & traversal, and resolves direct URL");
+
+            String rpSearchJson = "{\"success\":true,\"data\":{\"results\":["
+                    + "{\"id\":35490,\"title\":\"Mario Party\",\"permalink\":\"https://romspure.cc/roms/nintendo-64/mario-party/\","
+                    + "\"thumb\":\"https://romspure.cc/wp-content/uploads/2020/05/mp.png\",\"console\":\"Nintendo 64\",\"type_label\":\"ROM\"},"
+                    + "{\"id\":99991,\"title\":\"[BIOS] N64\",\"permalink\":\"https://romspure.cc/roms/nintendo-64/bios/\",\"console\":\"Nintendo 64\",\"type_label\":\"ROM\"},"
+                    + "{\"id\":99992,\"title\":\"Project64\",\"permalink\":\"https://romspure.cc/roms/nintendo-64/p64/\",\"console\":\"Nintendo 64\",\"type_label\":\"Emulator\"}"
+                    + "]}}";
+            List<RomSources.Offer> rpParsed = RomsPure.parseSearchJson(rpSearchJson, null);
+            String rpBrowseHtml = "<div data-console=\"6822\">"
+                    + "<a href=\"https://romspure.cc/roms/nintendo-game-boy-advance/feed/\">Feed</a>"
+                    + "<a href=\"https://romspure.cc/roms/nintendo-game-boy-advance/doom-ii/\">"
+                    + "<img src=\"https://romspure.cc/wp-content/uploads/2020/05/doom.jpg\" alt=\"Doom II\"></a></div>";
+            List<RomSources.Offer> rpBrowse = RomsPure.parseBrowseHtml(rpBrowseHtml, "GBA", "nintendo-game-boy-advance");
+            String rpGamePage = "<a href=\"https://romspure.cc/download/mario-party-35490\">Download</a>";
+            String rpVarPage = "<a href=\"https://romspure.cc/download/mario-party-35490/1\">Mario Party (Europe)</a>"
+                    + "<a href=\"https://romspure.cc/download/mario-party-35490/2\">Mario Party (USA)</a>";
+            String rpNonceJson = "{\"success\":true,\"data\":{\"nonce\":\"abc123\"}}";
+            String rpDlJson = "{\"success\":true,\"data\":{\"url\":\"https://statics.romsfun.com/Nintendo-64/Mario%20Party%20(USA).zip?e=1&s=x\"}}";
+            Checks.Fake rpResolveFake = new Checks.Fake(html(rpGamePage), html(rpVarPage), json(rpNonceJson), json(rpDlJson));
+            RomSources.ResolvedDownload rpRes = RomSources.resolveDownloadDetailed(
+                    new Net(rpResolveFake), rpParsed.get(0).game(), RegionPref.USA, null, null);
+            t.ok(rpParsed.size() == 1 && "N64".equals(rpParsed.get(0).system) && "Mario Party".equals(rpParsed.get(0).title)
+                            && rpBrowse.size() == 1 && "Doom II".equals(rpBrowse.get(0).title)
+                            && rpRes.url.contains("statics.romsfun.com")
+                            && RomsPure.REFERER.equals(rpRes.referer) && rpRes.maxStreams == 4
+                            && rpResolveFake.forms.get(3).contains("index=2"),
+                    "RomsPure parses JSON/browse HTML, filters BIOS/emulators, picks USA variant, and resolves allowlisted CDN");
+            Checks.Fake rpBadHostFake = new Checks.Fake(json(rpNonceJson),
+                    json("{\"success\":true,\"data\":{\"url\":\"https://evil.example/malware.zip\"}}"));
+            t.rejected("RomsPure blocks off-allowlist CDN URL",
+                    () -> RomsPure.resolveDownload(new Net(rpBadHostFake), rpParsed.get(0).game(), RegionPref.AUTO, null, null));
+            String deepJson = "[".repeat(40) + "1" + "]".repeat(40);
+            t.rejected("RomsPure.checkJsonDepth rejects deeply nested JSON before recursive StackOverflowError",
+                    () -> RomsPure.checkJsonDepth(deepJson, 16));
+            RomsPure.checkJsonDepth("{\"name\":\"{{{{{{{{{{{{{{{{{{{{{{\"}", 16);
+            t.ok(RomsPure.isSafePath("/Nintendo-64/game.zip")
+                            && !RomsPure.isSafePath("/Nintendo-64/%2e%2e/secret.zip")
+                            && !RomsPure.isSafePath("/Nintendo-64/../../secret.zip"),
+                    "RomsPure.isSafePath blocks literal and percent-encoded path traversal");
+
+            String mdkListHtml = "<details open data-name=\"mslug\"><summary>Metal Slug - Super Vehicle-001</summary>"
+                    + "<td>Genre</td><td>Shooter</td><img class=\"screenshot\" src=\"/img/snap/mslug.png\"></details>"
+                    + "<details open data-name=\"neogeo\"><summary>Neo-Geo BIOS</summary></details>";
+            List<RomSources.Offer> mdkParsed = MdkArcade.parseList(mdkListHtml);
+            String mdkGameHtml = "<a href=\"/download/split/neogeo.zip\">neogeo.zip</a>"
+                    + "<a href=\"/download/artwork/mslug.zip\">mslug.zip</a>"
+                    + "<a href=\"/download/split/mslug.zip\">mslug.zip</a>"
+                    + "<a href=\"/download/standalone/mslug.7z\">mslug.7z</a>";
+            RomSources.ResolvedDownload mdkRes = RomSources.resolveDownloadDetailed(
+                    new Net(new Checks.Fake(html(mdkGameHtml))), mdkParsed.get(0).game(), RegionPref.AUTO, null, null);
+            t.ok(mdkParsed.size() == 1 && "MAME".equals(mdkParsed.get(0).system)
+                            && "https://mdk.cab/img/snap/mslug.png".equals(mdkParsed.get(0).cover)
+                            && "https://mdk.cab/download/split/mslug.zip".equals(mdkRes.url)
+                            && (mdkRes.referer == null || mdkRes.referer.isEmpty()) && mdkRes.maxStreams == 2,
+                    "MdkArcade parses MAME games, drops BIOS/artwork links, and resolves split .zip with maxStreams=2");
+
+            // C. DirectDownloader cross-host Referer clearing, CRLF/HTTP rejection, and maxStreams clamping
+            java.net.URI uA = java.net.URI.create("https://romspure.cc/dl/1");
+            java.net.URI uA2 = java.net.URI.create("https://romspure.cc/dl/2");
+            java.net.URI uB = java.net.URI.create("https://statics.romsfun.com/a.zip");
+            t.ok("https://romspure.cc/".equals(DirectDownloader.cleanReferer("https://romspure.cc/"))
+                            && DirectDownloader.cleanReferer("http://romspure.cc/") == null
+                            && DirectDownloader.cleanReferer("https://romspure.cc/\r\nX-Inject: 1") == null
+                            && "https://romspure.cc/".equals(DirectDownloader.refererAfterRedirect(uA, uA2, "https://romspure.cc/"))
+                            && DirectDownloader.refererAfterRedirect(uA, uB, "https://romspure.cc/") == null
+                            && DirectDownloader.effectiveStreamCount(100_000_000L, 1) == 1
+                            && DirectDownloader.effectiveStreamCount(100_000_000L, 2) == 2
+                            && DirectDownloader.effectiveStreamCount(100_000_000L, 4) == 4
+                            && DirectDownloader.effectiveStreamCount(100_000_000L, 0) == 4
+                            && DirectDownloader.effectiveStreamCount(500_000L, 4) == 1,
+                    "DirectDownloader clears Referer on cross-host redirects, blocks HTTP/CRLF Referer, and honors maxStreams=1..4");
+
+            // D. Net HostCooldown: 429 Retry-After, Cloudflare 403 Cf-Mitigated, and TorBox exclusion
             Net.recordHostCooldown("romsfun.com", 429, "45", null);
             long rem429 = Net.hostCooldownRemainingMs("romsfun.com");
             t.ok(rem429 > 35_000L && rem429 <= 46_000L, "Net HostCooldown honors 429 Retry-After seconds");
@@ -993,7 +914,7 @@ final class RomSourcesChecks {
                     "TorBox API uses dedicated Net.quota rather than generic HostCooldown");
             Net.clearHostCooldowns();
 
-            // I. Ps2Chd letter cache & RomsFun dynamic WP taxonomy refresh
+            // E. Ps2Chd letter cache & RomsFun dynamic WP taxonomy refresh
             Ps2Chd.trimCache();
             String ps2Html = "<article class=\"gcard\"><a href=\"https://ps2chd.com/action/mafia\">"
                     + "<span class=\"size\">2.1GB</span><h3 class=\"gt\">Mafia</h3></a></article>";
@@ -1012,7 +933,7 @@ final class RomSourcesChecks {
                     "RomsFun.refreshTaxonomy dynamically updates WP console term IDs");
             RomsFun.trimCache();
 
-            // J. Archives ZIP64 header parsing + security rejections (multi-volume, symlink, truncated extra)
+            // F. Archives ZIP64 header parsing + security rejections (multi-volume, symlink, truncated extra, overflow)
             java.io.File z64Good = new java.io.File(c.getCacheDir(), "test-zip64-good.zip");
             java.io.File z64Multi = new java.io.File(c.getCacheDir(), "test-zip64-multi.zip");
             java.io.File z64Sym = new java.io.File(c.getCacheDir(), "test-zip64-sym.zip");
@@ -1041,11 +962,10 @@ final class RomSourcesChecks {
                 t.rejected("Archives.directory rejects multi-volume ZIP64", () -> Archives.directory(z64Multi));
                 t.rejected("Archives.directory rejects symlink inside ZIP64", () -> Archives.directory(z64Sym));
                 t.rejected("Archives.directory rejects truncated ZIP64 extra field", () -> Archives.directory(z64Trunc));
-                // Signed-long overflow on z64EocdOff must throw clean Net.Problem(BAD), never EOFException
                 java.io.File z64Overflow = new java.io.File(c.getCacheDir(), "test-zip64-overflow.zip");
                 try {
                     byte[] ov = buildZip64("test.gb", payload, 0100644 << 16, false, false);
-                    int locOffPos = ov.length - 22 - 12; // z64EocdOff field inside 20-byte ZIP64 EOCD Locator
+                    int locOffPos = ov.length - 22 - 12;
                     long badOff = Long.MAX_VALUE - 10L;
                     for (int b = 0; b < 8; b++)
                         ov[locOffPos + b] = (byte) ((badOff >>> (b * 8)) & 0xff);
@@ -1071,41 +991,7 @@ final class RomSourcesChecks {
                 z64Trunc.delete();
             }
 
-            // K. Security hardening regressions (#53): traversal in allowsDownloadUrl/JSON, JSON depth guard,
-            //    cold-start ensureLoaded, strict badge prefix boundary, and Addon AUTO method preservation.
-            t.rejected("UserSources blocks %2e%2e traversal on user directory download URL",
-                    () -> DirectDownloader.validateUrl(
-                            "https://mirror.example/roms/Nintendo%20-%20Game%20Boy%20Advance/%2e%2e/%2e%2e/private/file.zip", false));
-            t.rejected("UserSources blocks literal .. traversal on user directory download URL",
-                    () -> DirectDownloader.validateUrl(
-                            "https://mirror.example/roms/Nintendo%20-%20Game%20Boy%20Advance/../../private/file.zip", false));
-            t.rejected("UserSources blocks %2e%2e traversal on user JSON host",
-                    () -> DirectDownloader.validateUrl("https://json.example/roms/%2e%2e/secret.zip", false));
-            String deepJson = "[".repeat(40) + "1" + "]".repeat(40);
-            t.rejected("UserSources rejects deeply nested JSON before recursive parser StackOverflowError",
-                    () -> UserSources.probe(new Net(new Checks.Fake(json(deepJson))), "https://deep.example/bad.json"));
-            UserSources.checkJsonDepth("{\"name\":\"{{{{{{{{{{{{{{{{{{{{{{\"}", 16);
-
-            // Cold-start ensureLoaded restores saved UserSources when process restarts in background
-            UserSources.resetLoadedForTests();
-            t.ok(UserSources.all().isEmpty() && !DirectDownloader.isAllowedDirectHost("mirror.example"),
-                    "resetLoadedForTests clears in-memory state simulating OS process restart");
-            UserSources.ensureLoaded(up);
-            t.ok(UserSources.all().size() == 2 && DirectDownloader.isAllowedDirectHost("mirror.example"),
-                    "UserSources.ensureLoaded restores saved custom sources on background cold-start");
-
-            // Short custom source name ("A", "Rom") never hijacks built-in UI labels
-            UserSources.UserSource shortSrc = new UserSources.UserSource("user:00001111", UserSources.KIND_DIR, "Rom",
-                    "https://short.example/roms/", "short.example", "GBA", Collections.emptyMap(),
-                    Collections.singleton("short.example"), 1L);
-            UserSources.add(up, shortSrc);
-            t.ok(RomSources.badge("ROM-map & opties").isEmpty()
-                            && RomSources.uiHint("ROM-map & opties").isEmpty()
-                            && "RO".equals(RomSources.badge("Rom"))
-                            && "RO".equals(RomSources.badge("Rom   ·   Aan\n...")),
-                    "RomSources badge/uiHint require exact or separator boundary so short custom names never hijack built-in rows");
-
-            // Addon forAddon preserves AUTO method so TorBox reserve failover stays reachable
+            // G. Addon forAddon preserves AUTO method so TorBox reserve failover stays reachable
             Catalog.Game swBase = new Catalog.Game("Switch Game", "Switch", "ROMSFUN");
             Addons.Offer rfUpd = new Addons.Offer(Addons.UPDATE, "Update v1.1", "game_v1.1.nsp", "ROMSFUN",
                     "romsource", RomSources.ROMSFUN, "sw-1", "https://romsfun.com/download/sw-1/2", 1024L, true);
@@ -1118,12 +1004,13 @@ final class RomSourcesChecks {
             Net.clearHostCooldowns();
             RomsFun.trimCache();
             Ps2Chd.trimCache();
-            UserSources.clearForTests();
-            up.edit().clear().commit();
+            EdgeEmu.trimCache();
+            RomsPure.trimCache();
+            MdkArcade.trimCache();
         }
     }
 
-    /** Live smoke test against all 7 public ROM sources + LaunchBox GamesDB free metadata. */
+    /** Live smoke test against all 10 built-in ROM sources + LaunchBox GamesDB free metadata. */
     void live() throws Exception {
         Net net = new Net(Net.HTTPS);
 
@@ -1231,5 +1118,45 @@ final class RomSourcesChecks {
                                 : livePs2.get(0).sourceName + " " + livePs2.get(0).fileName + " "
                                         + livePs2.get(0).probeMs + "ms")
                         + ")");
+
+        // 8. Live checks for the 3 built-in direct sources: Edge Emulation, RomsPure, MDK Arcade (Range 0-0 ONLY)
+        EdgeEmu.trimCache();
+        RomsPure.trimCache();
+        MdkArcade.trimCache();
+        try {
+            List<Catalog.Game> edgeHits = RomSources.fetch(net, EdgeEmu.TYPE, "mario", "GBA", 1);
+            t.ok(!edgeHits.isEmpty(), "live Edge Emulation GBA search returns games (" + edgeHits.size() + ")");
+            if (!edgeHits.isEmpty()) {
+                RomSources.ResolvedDownload edgeDl = RomSources.resolveDownloadDetailed(
+                        net, edgeHits.get(0), RegionPref.AUTO, null, null);
+                DirectDownloader.Probe edgeProbe = DirectDownloader.probe(edgeDl.url, false, null, edgeDl.referer);
+                t.ok(edgeProbe.rangeSupported && edgeProbe.totalBytes > 0L,
+                        "live Edge Emulation download supports HTTP 206 Range (" + edgeProbe.totalBytes + " B)");
+            }
+
+            List<Catalog.Game> rpHits = RomSources.fetch(net, RomsPure.TYPE, "mario", "GBA", 1);
+            t.ok(!rpHits.isEmpty(), "live RomsPure GBA search returns games (" + rpHits.size() + ")");
+            if (!rpHits.isEmpty()) {
+                RomSources.ResolvedDownload rpDl = RomSources.resolveDownloadDetailed(
+                        net, rpHits.get(0), RegionPref.AUTO, null, null);
+                DirectDownloader.Probe rpProbe = DirectDownloader.probe(rpDl.url, false, null, rpDl.referer);
+                t.ok(RomsPure.REFERER.equals(rpDl.referer) && rpProbe.rangeSupported && rpProbe.totalBytes > 0L,
+                        "live RomsPure download supports HTTP 206 Range (" + rpProbe.totalBytes + " B)");
+            }
+
+            List<Catalog.Game> mdkHits = RomSources.fetch(net, MdkArcade.TYPE, "metal slug", "MAME", 1);
+            t.ok(!mdkHits.isEmpty(), "live MDK Arcade MAME search returns games (" + mdkHits.size() + ")");
+            if (!mdkHits.isEmpty()) {
+                RomSources.ResolvedDownload mdkDl = RomSources.resolveDownloadDetailed(
+                        net, mdkHits.get(0), RegionPref.AUTO, null, null);
+                DirectDownloader.Probe mdkProbe = DirectDownloader.probe(mdkDl.url, false, null, mdkDl.referer);
+                t.ok(mdkDl.maxStreams == 2 && mdkProbe.rangeSupported && mdkProbe.totalBytes > 0L,
+                        "live MDK Arcade download supports HTTP 206 Range (" + mdkProbe.totalBytes + " B)");
+            }
+        } finally {
+            EdgeEmu.trimCache();
+            RomsPure.trimCache();
+            MdkArcade.trimCache();
+        }
     }
 }

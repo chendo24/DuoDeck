@@ -316,9 +316,8 @@ final class ScreenChecks {
         if (!m.dual())
             return;
         final int regioRow = 2;
-        final int lastSrc = 3 + RomSources.SPECS.size() + UserSources.all().size() - 1;
-        final int addRow = lastSrc + 1;
-        final int verversRow = addRow + 1;
+        final int lastSrc = 3 + RomSources.SPECS.size() - 1;
+        final int verversRow = lastSrc + 1;
         boolean wasPad = m.controls.pad;
         t.runOnMainSync(() -> {
             m.controls.pad = true;
@@ -348,16 +347,7 @@ final class ScreenChecks {
                 return stateBot[0] == verversRow && stateBot[3] >= 0 && stateBot[4] == 1 && !rem.choicesGlide.running;
             }, "Downloads & bronnen smoothly reaches row " + verversRow + " (Bronnen verversen) fully in view");
 
-            // Press UP once from Bronnen verversen to + Bron toevoegen
-            t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);
-            t.awaitUi(() -> {
-                int fv = rem.choices.getFirstVisiblePosition();
-                View c = rem.choices.getChildAt(rem.position - fv);
-                return rem.position == addRow && c != null && c.getTop() >= 0
-                        && c.getBottom() <= rem.choices.getHeight() + 2 && !rem.choicesGlide.running;
-            }, "Downloads & bronnen UP from bottom reaches + Bron toevoegen cleanly");
-
-            // Press UP once from + Bron toevoegen to last source toggle (Internet Archive)
+            // Press UP once from Bronnen verversen to last source toggle (Internet Archive)
             t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);
             android.os.SystemClock.sleep(380);
             int[] stateUp = new int[6];

@@ -195,14 +195,10 @@ final class ContextCard extends Delen.Vak {
                             ? "Pauzeert downloads automatisch op mobiel internet en hervat op Wi-Fi."
                     : action.startsWith("Regio-voorkeur")
                             ? "Geeft voorrang aan USA (60Hz NTSC), Europa (PAL) of Japan bij meerdere uitgaven."
-                    : action.startsWith("+ Bron toevoegen") || action.startsWith("Bron toevoegen")
-                            ? "Plak één https://-link van een ROM-mirror, Archive.org of JSON."
                     : action.startsWith("Bronnen verversen")
                             ? "Vernieuwt alle ingeschakelde ROM-bronnen direct."
                     : !srcHint.isEmpty() ? srcHint
                     : "Kies hoe DuoShop downloadt en uit welke bronnen spellen komen.";
-        } else if (title.equals("Bron toevoegen")) {
-            detail = "Plak één https://-adres van een directe ROM-map, Archive.org-collectie of JSON-catalogus.";
         } else if (title.equals("Sorteren & filteren")) {
             hint = action.startsWith("Verras me") ? "Opent direct een top-beoordeeld spel dat je nog niet hebt."
                     : action.startsWith("Genre") ? "Toon alleen spellen in één gekozen genre."
@@ -299,15 +295,6 @@ final class ContextCard extends Delen.Vak {
                     : action.startsWith("Meer ")
                             ? "Laad de volgende 100 TorBox-bestanden per type."
                             : "Toon of verberg je eigen TorBox-bestanden in de winkel.";
-        } else {
-            UserSources.UserSource us = exactUserSource(title);
-            if (us != null) {
-                hint = action.startsWith("Bron verwijderen")
-                                ? "Verwijdert deze eigen bron en trekt de toegang direct in."
-                        : action.startsWith("Bron actief")
-                                ? "Zet deze eigen bron tijdelijk aan of uit zonder de link te verliezen."
-                        : us.uiHint();
-            }
         }
         if (heading.isEmpty())
             heading = Nav.label(title);
@@ -357,14 +344,6 @@ final class ContextCard extends Delen.Vak {
         plakkers = labels;
         teken(c, w, h, title, heading, woorden[2], woorden[3], glyph, labels);
     }
-    private static UserSources.UserSource exactUserSource(String title) {
-        if (title == null || title.isEmpty())
-            return null;
-        for (UserSources.UserSource us : UserSources.all())
-            if (us.name.equalsIgnoreCase(title))
-                return us;
-        return null;
-    }
 
     /** What a screen reader says about this card. */
     private void lees(String s) {
@@ -411,8 +390,6 @@ final class ContextCard extends Delen.Vak {
                     return "Spaart je databundel: grote spellen wachten tot er Wi-Fi is.";
                 if (k.startsWith("Regio-voorkeur"))
                     return "Zijn er meer uitgaven van een spel, dan staat deze regio vooraan.";
-                if (k.startsWith("+ Bron toevoegen") || k.startsWith("Bron toevoegen"))
-                    return "Plak één https://-link van een ROM-mirror, Archive.org of JSON.";
                 if (k.startsWith("Bronnen verversen"))
                     return "Haalt alles op wat er sinds de vorige keer bij is gekomen.";
                 String srcHint = RomSources.uiHint(k);

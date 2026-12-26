@@ -1,6 +1,6 @@
-DuoShop 0.9.0.9   •   Android en Retroid Pocket Duo
+DuoShop 0.9.1.0   •   Android en Retroid Pocket Duo
 
-Installeer dist/DuoShop.apk over je bestaande versie (versionCode 46 met
+Installeer dist/DuoShop.apk over je bestaande versie (versionCode 47 met
 dezelfde persoonlijke ondertekeningssleutel behoudt al je mappen,
 koppelingen en favorieten). Via Instellingen > Updates > Controleren op
 updates werk je ook direct vanuit de app bij naar de nieuwste versie.
@@ -10,6 +10,20 @@ Pak dist/DuoShop-Windows.zip volledig uit. Start Naar-Retroid.cmd op je pc
 met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
 de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
 Of kopieer dist/DuoShop.apk via USB naar Downloads en open hem.
+
+Nieuw in 0.9.1.0
+- Drie nieuwe ingebouwde Direct Turbo ROM-bronnen (10 bronnen in totaal):
+  Edge Emulation (45+ retroconsoles), RomsPure (27 retro- en moderne
+  consoles) en MDK Arcade (MAME arcade-archief) staan standaard klaar onder
+  Instellingen > Downloads & bronnen met losse Aan/Uit-schakelaars.
+- Directe downloads via statics.romsfun.com (zowel ROMSFUN als RomsPure)
+  gebruiken nu onze eigen app-identificatie (Net.USER_AGENT) in plaats van
+  een browser-UA, waardoor Cloudflare-403-fouten verdwijnen en downloads
+  met HTTP 206 Range binnenkomen (met automatische Referer-opschoning bij
+  hostwissel en per-bron stroomlimiet).
+- Opgeruimd menu: + Bron toevoegen en aangepaste broncode zijn verwijderd
+  ten gunste van 10 geteste ingebouwde bronnen; oude instellingen uit
+  0.9.0.8/0.9.0.9 worden bij het starten automatisch opgeschoond.
 
 Nieuw in 0.9.0.9
 - Andere bestanden volgt nu 100% strikt jouw gekozen bron: kies je daar
@@ -85,8 +99,10 @@ Nieuw in 0.9.0.3
 Aan de slag
 1. Kies je ROM-map: DuoShop maakt ontbrekende consolemappen automatisch
    aan en toont al je echte spellen met metadata in Bibliotheek.
-2. Direct Turbo HTTPS werkt meteen zonder account! Wil je ook TorBox
-   gebruiken, koppel dat dan in 1 scherm onder Instellingen > TorBox.
+2. Direct Turbo HTTPS werkt meteen zonder account met 10 ingebouwde
+   ROM-bronnen (incl. Edge Emulation, RomsPure en MDK Arcade; elke bron
+   schakel je los aan of uit onder Instellingen > Downloads & bronnen).
+   Wil je ook TorBox gebruiken, koppel dat dan onder Instellingen > TorBox.
 3. Blader met L1/R1 (consoles), L2/R2 (pagina's), X (zoeken), L3 (Filter)
    of R3 (menu onderaan), open een spel en tik op Download.
 

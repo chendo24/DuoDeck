@@ -155,7 +155,7 @@ final class Platforms {
                     String real = state.folders.known.get(code);
                     String extra = BlueRoms.playable(code) ? "BlueRoms"
                             : hasAnyDirectSource(code) ? "ROM-bronnen"
-                            : Guide.all.containsKey(code) ? "Titellijst" : "Eigen bron";
+                            : Guide.all.containsKey(code) ? "Titellijst" : "Eigen bestanden";
                     labels.add(label(code) + "   ·   " + (on ? "Aan" : "Uit") + "\nMap: " + real
                             + "   ·   " + extra);
                     actions.add(() -> {
@@ -181,7 +181,7 @@ final class Platforms {
                 boolean on = enabled(m.prefs, code);
                 String extra = BlueRoms.playable(code) ? "BlueRoms"
                         : hasAnyDirectSource(code) ? "ROM-bronnen"
-                        : Guide.all.containsKey(code) ? "Titellijst" : "Eigen bron";
+                        : Guide.all.containsKey(code) ? "Titellijst" : "Eigen bestanden";
                 labels.add(label(code) + "   ·   " + (on ? "Aan" : "Uit") + "\nMap: " + folder(code)
                         + "   ·   " + extra);
                 actions.add(() -> {

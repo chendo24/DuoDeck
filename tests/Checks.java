@@ -81,6 +81,9 @@ public final class Checks extends Instrumentation {
                         .putBoolean("on." + Ps2Chd.ID, true)
                         .putBoolean("on." + RomsFun.ID, false)
                         .putBoolean("on." + InternetArchive.ID, false)
+                        .putBoolean("on." + EdgeEmu.ID, false)
+                        .putBoolean("on." + RomsPure.ID, false)
+                        .putBoolean("on." + MdkArcade.ID, false)
                         .putString("downloadMethod", DownloadMethod.AUTO)
                         .putBoolean("hideOwned", false)
                         .putBoolean("wifiOnly", false)
@@ -1433,70 +1436,75 @@ public final class Checks extends Instrumentation {
                                 && m.current.getListView().getItemAtPosition(2).toString().startsWith("Opslag en uitpakken"),
                         "Start opens streamlined 5-row settings with centralized Downloads & bronnen");
                 press(m, 97);
-                // Centralized Downloads & bronnen tab lists TorBox reserve, Wi-Fi-only, Regio-voorkeur, all 7 ROM sources, + Bron toevoegen, and refresh
+                // Centralized Downloads & bronnen tab lists TorBox reserve, Wi-Fi-only, Regio-voorkeur, all 10 built-in ROM sources (no + Bron toevoegen), and refresh
                 m.sourcesSettings();
-                ok("Downloads & bronnen".equals(m.currentTitle) && m.current.getListView().getCount() == 12
-                                && m.current.getListView().getItemAtPosition(0).toString().contains("TorBox als reserve")
-                                && m.current.getListView().getItemAtPosition(1).toString().contains("Alleen via Wi-Fi")
-                                && m.current.getListView().getItemAtPosition(2).toString().contains("Regio-voorkeur")
-                                && m.current.getListView().getItemAtPosition(3).toString().contains("BlueRoms")
-                                && m.current.getListView().getItemAtPosition(4).toString().contains("ROMSFUN")
-                                && m.current.getListView().getItemAtPosition(5).toString().contains("HexRom")
-                                && m.current.getListView().getItemAtPosition(6).toString().contains("ConsoleROMs")
-                                && m.current.getListView().getItemAtPosition(7).toString().contains("Retrostic")
-                                && m.current.getListView().getItemAtPosition(8).toString().contains("PS2 CHD")
-                                && m.current.getListView().getItemAtPosition(9).toString().contains("Internet Archive")
-                                && m.current.getListView().getItemAtPosition(10).toString().contains("+ Bron toevoegen")
-                                && m.current.getListView().getItemAtPosition(11).toString().contains("Bronnen verversen"),
-                        "Downloads & bronnen centralizes TorBox reserve, Wi-Fi-only, Regio-voorkeur, all 7 ROM sources, + Bron toevoegen and refresh");
+                int srcRowCount = m.current != null && m.current.getListView() != null ? m.current.getListView().getCount() : 0;
+                List<String> srcRows = new ArrayList<>();
+                for (int si = 0; si < srcRowCount; si++)
+                    srcRows.add(m.current.getListView().getItemAtPosition(si).toString());
+                String joinedBuiltIns = String.join("\n", srcRows);
+                boolean hasAddRow = false;
+                for (String sr : srcRows)
+                    if (sr.contains("Bron toevoegen"))
+                        hasAddRow = true;
+                ok("Downloads & bronnen".equals(m.currentTitle) && srcRowCount == 14
+                                && srcRows.get(0).contains("TorBox als reserve")
+                                && srcRows.get(1).contains("Alleen via Wi-Fi")
+                                && srcRows.get(2).contains("Regio-voorkeur")
+                                && joinedBuiltIns.contains("BlueRoms")
+                                && joinedBuiltIns.contains("ROMSFUN")
+                                && joinedBuiltIns.contains("HexRom")
+                                && joinedBuiltIns.contains("ConsoleROMs")
+                                && joinedBuiltIns.contains("Retrostic")
+                                && joinedBuiltIns.contains("PS2 CHD")
+                                && joinedBuiltIns.contains("Internet Archive")
+                                && joinedBuiltIns.contains("Edge Emulation")
+                                && joinedBuiltIns.contains("RomsPure")
+                                && joinedBuiltIns.contains("MDK Arcade")
+                                && !hasAddRow
+                                && srcRows.get(srcRowCount - 1).contains("Bronnen verversen"),
+                        "Downloads & bronnen centralizes TorBox reserve, Wi-Fi-only, Regio-voorkeur, all 10 built-in ROM sources and refresh with no + Bron toevoegen");
                 boolean wasReserve = DownloadMethod.torboxReserve(m.prefs);
                 DownloadMethod.setTorboxReserve(m.prefs, !wasReserve);
                 ok(DownloadMethod.torboxReserve(m.prefs) != wasReserve,
                         "TorBox als reserve toggles cleanly between AUTO and DIRECT");
                 DownloadMethod.setTorboxReserve(m.prefs, wasReserve);
-                // Custom UserSource lifecycle in Downloads & bronnen: add -> badge/hint -> manage toggle -> delete cleanly
+                // Verify Edge Emulation, RomsPure, and MDK Arcade are first-class built-in sources with badges & clean toggles
                 {
-                    UserSources.UserSource customUs = new UserSources.UserSource(
-                            "user:1122aabb", UserSources.KIND_DIR, "Mijn Mirror",
-                            "https://roms.example.org/gba/", "roms.example.org", "GBA",
-                            Collections.emptyMap(), Collections.singleton("roms.example.org"), 1000L);
+                    String[] newTypes = {EdgeEmu.TYPE, RomsPure.TYPE, MdkArcade.TYPE};
+                    String[] newNames = {EdgeEmu.NAME, RomsPure.NAME, MdkArcade.NAME};
+                    boolean[] prevOn = new boolean[newTypes.length];
+                    boolean[] hadKey = new boolean[newTypes.length];
                     try {
-                        UserSources.add(m.prefs, customUs);
-                        m.prefs.edit().putBoolean(customUs.prefKey(), true).commit();
-                        m.syncUserSources();
-                        m.sourcesSettings();
-                        ok(m.current.getListView().getCount() == 13
-                                        && m.current.getListView().getItemAtPosition(10).toString().startsWith("Mijn Mirror")
-                                        && Sheets.symbol("Mijn Mirror").startsWith("badge:")
-                                        && ContextCard.uitleg("Downloads & bronnen", "Mijn Mirror", "").equals(customUs.uiHint()),
-                                "Custom UserSource appears in Downloads & bronnen with dynamic badge and hint");
-                        Source addedSrc = null;
-                        for (Source s : m.sources)
-                            if (customUs.id.equals(s.type))
-                                addedSrc = s;
-                        ok(addedSrc != null && m.enabled(addedSrc), "Custom UserSource synced and enabled in Main.sources");
-                        m.manageUserSource(addedSrc);
-                        ok("Mijn Mirror".equals(m.currentTitle) && m.current.getListView().getCount() == 2
-                                        && m.current.getListView().getItemAtPosition(0).toString().startsWith("Bron actief")
-                                        && m.current.getListView().getItemAtPosition(1).toString().startsWith("Bron verwijderen"),
-                                "Managing a custom UserSource opens clean 2-row toggle + delete sheet");
-                        m.prefs.edit().putBoolean("on." + addedSrc.id, false).commit();
-                        ok(!m.enabled(addedSrc), "Custom UserSource toggles off cleanly");
-                        UserSources.remove(m.prefs, addedSrc.type);
-                        m.sources.removeIf(x -> customUs.id.equals(x.type));
-                        m.saveSources();
-                        m.sourcesSettings();
-                        ok(UserSources.byId(customUs.id) == null && m.current.getListView().getCount() == 12,
-                                "Removing custom UserSource restores Downloads & bronnen cleanly");
-                    } catch (Exception ex) {
-                        throw new AssertionError("Custom UserSource UI check failed", ex);
+                        for (int ni = 0; ni < newTypes.length; ni++) {
+                            Source found = null;
+                            for (Source s : m.sources)
+                                if (newTypes[ni].equals(s.type))
+                                    found = s;
+                            ok(found != null && newNames[ni].equals(found.name)
+                                            && Sheets.symbol(newNames[ni]).startsWith("badge:"),
+                                    newNames[ni] + " is registered as a first-class built-in source with dynamic badge");
+                            String key = "on." + found.id;
+                            hadKey[ni] = m.prefs.contains(key);
+                            prevOn[ni] = m.prefs.getBoolean(key, true);
+                            boolean next = !m.enabled(found);
+                            m.prefs.edit().putBoolean(key, next).commit();
+                            ok(m.enabled(found) == next, newNames[ni] + " toggles cleanly on/off");
+                        }
                     } finally {
-                        UserSources.remove(m.prefs, customUs.id);
-                        m.sources.removeIf(x -> customUs.id.equals(x.type));
-                        m.saveSources();
+                        SharedPreferences.Editor ed = m.prefs.edit();
+                        for (int ni = 0; ni < newTypes.length; ni++) {
+                            String key = "on." + RomSources.id(newTypes[ni]);
+                            if (hadKey[ni])
+                                ed.putBoolean(key, prevOn[ni]);
+                            else
+                                ed.remove(key);
+                        }
+                        ed.commit();
                     }
                 }
-                press(m, 97);
+                if (m.current != null && m.current.isShowing())
+                    press(m, 97);
                 // Generic non-BlueRoms shelf pagination + Showcase.leeg single-console error retry checks
                 {
                     boolean prevDirect = m.directOnly, prevMoreHas = m.moreSourceHasMore, prevBlueMore = m.blueHasMore,
@@ -3291,18 +3299,17 @@ public final class Checks extends Instrumentation {
                         && "refresh".equals(Sheets.symbol("Updates"))
                         && "search".equals(Sheets.symbol("Andere bestanden"))
                         && "boeken".equals(Sheets.symbol("Downloads & bronnen"))
-                        && "add".equals(Sheets.symbol("+ Bron toevoegen"))
-                        && "trash".equals(Sheets.symbol("Bron verwijderen"))
+                        && Sheets.symbol("Edge Emulation").startsWith("badge:")
+                        && Sheets.symbol("RomsPure").startsWith("badge:")
+                        && Sheets.symbol("MDK Arcade").startsWith("badge:")
                         && "info".equals(Sheets.symbol("Spelinfo"))
                         && "folder".equals(Zijblad.symbool("Update- & DLC-map"))
                         && "download".equals(Zijblad.symbool("Updates & DLC · 2"))
                         && "refresh".equals(Zijblad.symbool("Updates"))
                         && "search".equals(Zijblad.symbool("Andere bestanden"))
                         && "boeken".equals(Zijblad.symbool("Downloads & bronnen"))
-                        && "add".equals(Zijblad.symbool("+ Bron toevoegen"))
-                        && "trash".equals(Zijblad.symbool("Bron verwijderen"))
                         && "info".equals(Zijblad.symbool("Spelinfo")),
-                "Sheets.symbol and Zijblad.symbool map Updates & DLC, Andere bestanden, Downloads & bronnen, Spelinfo, and app Updates icons cleanly");
+                "Sheets.symbol and Zijblad.symbool map Updates & DLC, Andere bestanden, Downloads & bronnen, Spelinfo, built-in badges, and app Updates icons cleanly");
         // Pass-2 audit regressions: standalone DLC, leaf-first classify, bundle dirs, hyphenated titles, Switch Update TID+ver dedupe, custom folder safety
         ok(Addons.DLC.equals(Addons.classify("Switch", "Mario Kart 8 Deluxe - DLC.nsp"))
                         && Addons.DLC.equals(Addons.classify("Switch", "Super Smash Bros Ultimate - All DLC.nsp"))
@@ -3367,8 +3374,7 @@ public final class Checks extends Instrumentation {
         ok("folder".equals(Zijblad.prent("Update- & DLC-map   ·   Nintendo Switch"))
                         && "trash".equals(Zijblad.prent("Updates & DLC · Mario Kart 8 Deluxe"))
                         && "search".equals(Zijblad.prent("Andere bestanden"))
-                        && "boeken".equals(Zijblad.prent("Downloads & bronnen"))
-                        && "add".equals(Zijblad.prent("Bron toevoegen")),
+                        && "boeken".equals(Zijblad.prent("Downloads & bronnen")),
                 "Zijblad.prent maps Update- & DLC-map, per-game cleanup, Andere bestanden and Downloads & bronnen headers accurately");
     }
 

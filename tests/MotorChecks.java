@@ -54,6 +54,7 @@ final class MotorChecks {
             picks();
             speed();
             routing(c);
+            builtInSources(c);
         } catch (Exception x) {
             throw new AssertionError("MotorChecks: " + x);
         }
@@ -347,13 +348,11 @@ final class MotorChecks {
                     "ROMSFUN AUTO fallback uses BlueRoms torrent magnet only and preserves primaryErr when TorBox fails (got=" + blueMsg + ")");
 
             // 4. BlueRoms DIRECT entry: real mirror error is surfaced instead of misleading "Geen directe spiegel gevonden"
-            sp.edit().clear().putBoolean("unzip", true)
-                    .putBoolean("on." + Ps2Chd.ID, false)
-                    .putBoolean("on." + ConsoleRoms.ID, false)
-                    .putBoolean("on." + HexRom.ID, false)
-                    .putBoolean("on." + Retrostic.ID, false)
-                    .putBoolean("on." + RomsFun.ID, false)
-                    .putBoolean("on." + InternetArchive.ID, false).commit();
+            SharedPreferences.Editor ed4 = sp.edit().clear().putBoolean("unzip", true);
+            for (RomSources.Spec s : RomSources.SPECS)
+                if (s.direct)
+                    ed4.putBoolean("on." + RomSources.id(s.type), false);
+            ed4.commit();
             DownloadQueue.Entry blueDirect = new DownloadQueue.Entry("m-bd1", "Super Mario 64", "N64", "N64 sm64",
                     BlueRoms.NAME, DownloadMethod.DIRECT, "blueroms", "", "n64/sm64", "/download/tok1234567890123456",
                     "", 0L, true, "", "", false, false, -1L, "", "", "", "", "", 1L);
@@ -635,6 +634,135 @@ final class MotorChecks {
         } finally {
             sp.edit().clear().commit();
             restore(deck, "downloadQueueV2", origQueue);
+        }
+    }
+
+    private void builtInSources(Context c) throws Exception {
+        SharedPreferences sp = c.getSharedPreferences("motor-builtins", Context.MODE_PRIVATE);
+        try {
+            // 1. All 10 built-in RomSources specs registered with unique types/badges and exact speed tiers
+            Set<String> seenTypes = new HashSet<>(), seenBadges = new HashSet<>();
+            int prevPrio = -1;
+            boolean monotonicPrio = true, noneRetired = true;
+            for (RomSources.Spec s : RomSources.SPECS) {
+                seenTypes.add(s.type);
+                seenBadges.add(s.badge);
+                if (s.priority <= prevPrio)
+                    monotonicPrio = false;
+                if (Catalog.RETIRED_BUILTIN.contains(s.type))
+                    noneRetired = false;
+                prevPrio = s.priority;
+            }
+            RomSources.Spec edgeSpec = RomSources.SPEC_BY_TYPE.get(EdgeEmu.TYPE);
+            RomSources.Spec rpSpec = RomSources.SPEC_BY_TYPE.get(RomsPure.TYPE);
+            RomSources.Spec mdkSpec = RomSources.SPEC_BY_TYPE.get(MdkArcade.TYPE);
+            t.ok(RomSources.SPECS.size() == 10 && seenTypes.size() == 10 && seenBadges.size() == 10
+                            && monotonicPrio && noneRetired
+                            && edgeSpec != null && edgeSpec.direct && edgeSpec.speedTier == RomSources.TIER_FAST
+                            && edgeSpec.referer.isEmpty() && edgeSpec.maxStreams == 4
+                            && rpSpec != null && rpSpec.direct && rpSpec.speedTier == RomSources.TIER_SLOW
+                            && RomsPure.REFERER.equals(rpSpec.referer) && rpSpec.maxStreams == 4
+                            && mdkSpec != null && mdkSpec.direct && mdkSpec.speedTier == RomSources.TIER_FAST
+                            && mdkSpec.referer.isEmpty() && mdkSpec.maxStreams == 2
+                            && !RomSources.is("user:11223344"),
+                    "RomSources registers all 10 built-in specs with unique badges, priorities, referer & maxStreams");
+
+            // 2. resolveDownloadDetailed plumbs exact referer & maxStreams for EdgeEmu, RomsPure, and MdkArcade
+            Catalog.Game edgeGame = new RomSources.Offer(EdgeEmu.TYPE, "Metroid Fusion", "GBA",
+                    "nintendo-gameboy-advance/Metroid Fusion (USA).zip",
+                    "https://edgeemu.net/download/nintendo-gameboy-advance/Metroid%20Fusion%20(USA).zip",
+                    6_000_000L, "Metroid Fusion (USA).zip", "", "USA", "", "", "", "", "").game();
+            RomSources.ResolvedDownload edgeRd = RomSources.resolveDownloadDetailed(
+                    new Net(new Checks.Fake()), edgeGame, RegionPref.AUTO, null, null);
+
+            Catalog.Game rpGame = new RomSources.Offer(RomsPure.TYPE, "Metroid Fusion", "GBA",
+                    "id:42|/roms/nintendo-game-boy-advance/metroid-fusion/", "",
+                    6_000_000L, "", "", "USA", "", "", "", "", "").game();
+            Checks.Fake rpResolveFake = new Checks.Fake(
+                    reply(200, "application/json", "{\"success\":true,\"data\":{\"nonce\":\"abc123\"}}"),
+                    reply(200, "application/json",
+                            "{\"success\":true,\"data\":{\"url\":\"https://statics.romsfun.com/roms/gba/Metroid Fusion (USA).zip\"}}"));
+            RomSources.ResolvedDownload rpRd = RomSources.resolveDownloadDetailed(
+                    new Net(rpResolveFake), rpGame, RegionPref.AUTO, null, null);
+
+            Catalog.Game mdkGame = new RomSources.Offer(MdkArcade.TYPE, "Metal Slug", "MAME",
+                    "mslug", "", 13_000_000L, "mslug.zip", "", "World", "", "", "", "", "").game();
+            Checks.Fake mdkResolveFake = new Checks.Fake(
+                    reply(200, "text/html",
+                            "<html><a href=\"/download/split/mslug.zip\">Download mslug.zip</a></html>"));
+            RomSources.ResolvedDownload mdkRd = RomSources.resolveDownloadDetailed(
+                    new Net(mdkResolveFake), mdkGame, RegionPref.AUTO, null, null);
+
+            t.ok(edgeRd.url.equals("https://edgeemu.net/download/nintendo-gameboy-advance/Metroid%20Fusion%20(USA).zip")
+                            && edgeRd.referer.isEmpty() && edgeRd.maxStreams == 4
+                            && rpRd.url.equals("https://statics.romsfun.com/roms/gba/Metroid%20Fusion%20(USA).zip")
+                            && RomsPure.REFERER.equals(rpRd.referer) && rpRd.maxStreams == 4
+                            && "Metroid Fusion (USA).zip".equals(rpRd.fileName)
+                            && mdkRd.url.equals("https://mdk.cab/download/split/mslug.zip")
+                            && mdkRd.referer.isEmpty() && mdkRd.maxStreams == 2
+                            && "mslug.zip".equals(mdkRd.fileName),
+                    "resolveDownloadDetailed preserves exact URL, fileName, referer & maxStreams for all 3 new built-in sources");
+
+            // 3. browseMany stays polite on unfiltered Home ("Alles"): samples 1 console (no multi-bucket hammering)
+            EdgeEmu.trimCache();
+            Checks.Fake politeEdge = new Checks.Fake(
+                    reply(200, "text/html",
+                            "<details><summary>Metroid Fusion (USA)</summary>"
+                                    + "<a href=\"/download/nintendo-gameboy-advance/Metroid%20Fusion%20(USA).zip\">Download</a>"
+                                    + " (<span>6.0 MB</span>)</details>"));
+            List<Catalog.Game> homeEdge = RomSources.browseMany(new Net(politeEdge), EdgeEmu.TYPE, "",
+                    Arrays.asList("GBA", "SNES", "NES", "N64"), 1, null);
+            t.ok(politeEdge.urls.size() == 1 && homeEdge.size() == 1,
+                    "RomSources.browseMany keeps unfiltered Home polite for EdgeEmu (1 request, got="
+                            + politeEdge.urls.size() + ")");
+
+            // 4. cleanupLegacyUserSources removes stale 0.9.0.8/0.9.0.9 custom-source prefs and keeps built-in toggles
+            sp.edit().clear()
+                    .putString("userSourcesV1", "[{\"id\":\"user:1234\"}]")
+                    .putString("user_sources_v1", "[]")
+                    .putBoolean("on.user:1234:", true)
+                    .putBoolean("on.usr_legacy", false)
+                    .putBoolean("on.edge:old", true)
+                    .putBoolean("on." + EdgeEmu.ID, false)
+                    .putBoolean("on." + RomsPure.ID, true)
+                    .putBoolean("on." + MdkArcade.ID, false)
+                    .putBoolean("on." + RomSources.id(RomSources.ROMSFUN), true)
+                    .putBoolean("unzip", false)
+                    .commit();
+            RomSources.cleanupLegacyUserSources(sp);
+            t.ok(!sp.contains("userSourcesV1") && !sp.contains("user_sources_v1")
+                            && !sp.contains("on.user:1234:") && !sp.contains("on.usr_legacy")
+                            && !sp.contains("on.edge:old")
+                            && sp.contains("on." + EdgeEmu.ID) && !sp.getBoolean("on." + EdgeEmu.ID, true)
+                            && sp.getBoolean("on." + RomsPure.ID, false)
+                            && sp.contains("on." + MdkArcade.ID) && !sp.getBoolean("on." + MdkArcade.ID, true)
+                            && sp.getBoolean("on." + RomSources.id(RomSources.ROMSFUN), false)
+                            && !sp.getBoolean("unzip", true),
+                    "RomSources.cleanupLegacyUserSources strips stale custom-source prefs while preserving all 10 built-in toggles");
+
+            // 5. Tier classification & pinned Andere bestanden invariants across new built-in sources
+            DownloadQueue.Entry edgeEntry = DownloadQueue.Entry.fromGame(edgeGame, edgeGame.title, "GBA",
+                    edgeGame.key(), DownloadMethod.AUTO, true, "");
+            DownloadQueue.Entry mdkEntry = DownloadQueue.Entry.fromGame(mdkGame, mdkGame.title, "MAME",
+                    mdkGame.key(), DownloadMethod.AUTO, true, "");
+            rpGame.gekozen = false;
+            DownloadQueue.Entry rpUnpinned = DownloadQueue.Entry.fromGame(rpGame, rpGame.title, "GBA",
+                    rpGame.key(), DownloadMethod.AUTO, true, "");
+            rpGame.gekozen = true;
+            DownloadQueue.Entry rpPinned = DownloadQueue.Entry.fromGame(rpGame, rpGame.title, "GBA",
+                    rpGame.key(), DownloadMethod.AUTO, true, "");
+            t.ok(!BackgroundRunner.isTier2DirectEntry(edgeEntry)
+                            && !BackgroundRunner.isTier2DirectEntry(mdkEntry)
+                            && BackgroundRunner.isTier2DirectEntry(rpUnpinned)
+                            && BackgroundRunner.shouldUpgradeTier2(rpUnpinned, "")
+                            && rpPinned.pinned
+                            && !BackgroundRunner.shouldUpgradeTier2(rpPinned, ""),
+                    "EdgeEmu/MdkArcade are Tier-1 fast, RomsPure is Tier-2 and strictly respects pinned Andere bestanden");
+        } finally {
+            sp.edit().clear().commit();
+            EdgeEmu.trimCache();
+            RomsPure.trimCache();
+            MdkArcade.trimCache();
         }
     }
 }

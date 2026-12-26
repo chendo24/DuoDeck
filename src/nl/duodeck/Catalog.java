@@ -59,8 +59,6 @@ final class Catalog {
         String info() {
             if (RomSources.isBuiltin(type))
                 return RomSources.spec(type).description;
-            if (UserSources.isUserType(type))
-                return RomSources.uiHint(type);
             return url;
         }
         List<Game> fetch(Net net, String key, String q) throws Exception {
@@ -200,7 +198,7 @@ final class Catalog {
     }
     static final Set<String> RETIRED_BUILTIN = new HashSet<>(Arrays.asList(
             "universal", "homebrew", "inline", "openemu", "chip8", "mojon", "ia-handheld", "ia-nes",
-            "ia-atari", "retroromrunner", "johntapes", "retroworks", "4mhz", "edgeemu"));
+            "ia-atari", "retroromrunner", "johntapes", "retroworks", "4mhz"));
     static List<Source> pack(String raw) throws Exception {
         JSONObject j = new JSONObject(raw);
         keys(j, "version sources");

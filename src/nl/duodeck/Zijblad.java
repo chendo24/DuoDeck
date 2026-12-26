@@ -198,8 +198,6 @@ final class Zijblad extends View {
             t = actie.startsWith("TorBox als reserve") ? "Direct Turbo eerst. Zet uit om nooit via TorBox te downloaden."
                     : actie.startsWith("Alleen via Wi-Fi") ? "Pauzeert downloads op mobiel internet en gaat verder op Wi-Fi."
                     : actie.startsWith("Regio-voorkeur") ? "Welke uitgave voorgaat als er meer zijn: USA, Europa of Japan."
-                    : actie.startsWith("+ Bron toevoegen") || actie.startsWith("Bron toevoegen")
-                            ? "Plak één https://-link van een ROM-mirror, Archive.org of JSON."
                     : actie.startsWith("Bronnen verversen") ? "Vernieuwt alle bronnen die aanstaan."
                     : !srcHint.isEmpty() ? srcHint
                     : "Kies hoe DuoShop downloadt en uit welke bronnen spellen komen.";
@@ -278,15 +276,6 @@ final class Zijblad extends View {
             t = actie.startsWith("Eigen ROM-map") ? "Een eigen map gaat voor op de hoofdmap."
                     : actie.startsWith("Eigen map los") ? "Opgeslagen spellen blijven op hun plek."
                     : actie.startsWith("ZIP") ? "Uitpakken laat alleen de spelbestanden over." : "Regel hier de map en de ZIP van dit systeem.";
-        } else {
-            for (UserSources.UserSource us : UserSources.all()) {
-                if (us.name.equalsIgnoreCase(kop)) {
-                    t = actie.startsWith("Bron verwijderen") ? "Verwijdert deze eigen bron en trekt de toegang direct in."
-                            : actie.startsWith("Bron actief") ? "Zet deze eigen bron tijdelijk aan of uit zonder de link te verliezen."
-                            : us.uiHint();
-                    break;
-                }
-            }
         }
         // a chosen row gets the words that also stand on the upper screen of a pair, never the row once more
         String eigen = n < 0 || m.modeDialog != null && m.modeDialog == m.current && n < 1 ? "" : ContextCard.uitleg(titel, hoofd, "");
@@ -302,8 +291,6 @@ final class Zijblad extends View {
                 : actie.startsWith("Updates & DLC verwijderen") || actie.startsWith("Alle updates & DLC verwijderen") ? "trash"
                 : actie.startsWith("Updates & DLC") ? "download"
                 : actie.startsWith("Andere bestanden") ? "search"
-                : actie.startsWith("+ Bron toevoegen") || actie.startsWith("Bron toevoegen") ? "add"
-                : actie.startsWith("Bron verwijderen") ? "trash"
                 : actie.equals("Downloads & bronnen") || actie.equals("Bronnen") ? "boeken"
                 : actie.startsWith("Bronnen verversen") || actie.startsWith("Updates") ? "refresh"
                 : actie.startsWith("Versies") ? "list" : Sheets.symbol(actie);
@@ -351,8 +338,6 @@ final class Zijblad extends View {
             case "Downloads & bronnen":
             case "Bronnen":
                 return "boeken";
-            case "Bron toevoegen":
-                return "add";
             case "Updates":
                 return "refresh";
             case "Geluid en muziek":

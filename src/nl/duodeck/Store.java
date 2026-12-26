@@ -343,8 +343,6 @@ final class Store {
         for (RomSources.Spec s : RomSources.SPECS)
             if (s.direct)
                 sb.append(m.prefs.getBoolean("on." + RomSources.id(s.type), true) ? '1' : '0');
-        for (UserSources.UserSource us : UserSources.all())
-            sb.append('|').append(us.id).append(':').append(UserSources.isEnabled(m.prefs, us) ? '1' : '0');
         return sb.toString();
     }
 
@@ -367,9 +365,6 @@ final class Store {
             return true;
         for (RomSources.Spec s : RomSources.directSpecsByTier(RomSources.TIER_CHD, RomSources.TIER_FAST))
             if (s.name.equalsIgnoreCase(d.sourceName))
-                return true;
-        for (UserSources.UserSource us : UserSources.all())
-            if (us.speedTier() <= RomSources.TIER_FAST && us.name.equalsIgnoreCase(d.sourceName))
                 return true;
         return false;
     }

@@ -88,9 +88,10 @@ final class Advanced {
                         && Sheets.symbol("Spelinfo").equals("info")
                         && Sheets.symbol("Andere bestanden").equals("search")
                         && Sheets.symbol("Downloads & bronnen").equals("boeken")
-                        && Sheets.symbol("+ Bron toevoegen").equals("add")
-                        && Sheets.symbol("Bron verwijderen").equals("trash")
                         && Sheets.symbol("BlueRoms").equals("badge:BR")
+                        && Sheets.symbol("Edge Emulation").equals("badge:EE")
+                        && Sheets.symbol("RomsPure").equals("badge:RP")
+                        && Sheets.symbol("MDK Arcade").equals("badge:MK")
                         && Sheets.tone("badge:BR") == Papier.INKTEN[6],
                 "distinct action icons and registry-driven source badges for single and dual controls");
         t.ok(Systems.entries.size() >= 113,
@@ -283,19 +284,13 @@ final class Advanced {
                     .putBoolean("keep.PS1", true)
                     .putBoolean("hide.WiiU", true)
                     .putBoolean("on." + HexRom.ID, false)
+                    .putBoolean("on." + EdgeEmu.ID, false)
                     .putString("star.GBA zelda", "{\"title\":\"Zelda\",\"system\":\"GBA\"}")
                     .putString("recentSearches", "[\"zelda\",\"mario\"]")
                     .putString("map.Hoofdmap", "content://secret-root/tree/primary:ROMs")
                     .putString("map.GB", "content://secret-gb/tree/primary:GB")
                     .putString("torbox_key", "tb_super_secret_token_999")
                     .commit();
-            UserSources.clearForTests();
-            UserSources.UserSource customBackupSrc = new UserSources.UserSource(
-                    "user:ab12cd34", UserSources.KIND_DIR, "Retro Mirror",
-                    "https://mirror.example.org/roms/", "mirror.example.org", "GBA",
-                    Collections.emptyMap(), Collections.singleton("mirror.example.org"), 123456L);
-            UserSources.add(bp1, customBackupSrc);
-            bp1.edit().putBoolean(customBackupSrc.prefKey(), false).commit();
             Set<String> srcStars = new HashSet<>(Arrays.asList("GBA zelda", "PS1 mgs"));
             JSONObject exported = Backup.buildJson(c, bp1, srcStars);
             String jsonText = exported.toString();
@@ -303,12 +298,10 @@ final class Advanced {
                             && !jsonText.contains("tb_super_secret_token_999")
                             && !jsonText.contains("map.Hoofdmap") && !jsonText.contains("torbox_key")
                             && !jsonText.contains("askMethod") && !jsonText.contains("askSource")
-                            && exported.optJSONArray("userSources") != null
-                            && exported.optJSONArray("userSources").length() == 1,
-                    "Backup.buildJson includes userSources and strictly excludes SAF URIs, API keys, and secret prefs");
+                            && exported.optJSONArray("userSources") == null,
+                    "Backup.buildJson strictly excludes SAF URIs, API keys, secret prefs, and removed userSources");
             Backup.Summary parsed = Backup.parse(jsonText);
             t.ok(parsed.favorites == 2 && parsed.settings >= 10, "Backup.parse validates schema & counts");
-            UserSources.clearForTests();
             bp2.edit().clear().commit();
             Set<String> dstStars = new HashSet<>(Collections.singleton("SNES chrono"));
             int totalFavs = Backup.apply(bp2, dstStars, parsed);
@@ -325,18 +318,19 @@ final class Advanced {
                             && bp2.getBoolean("keep.PS1", false)
                             && bp2.getBoolean("hide.WiiU", false)
                             && !bp2.getBoolean("on." + HexRom.ID, true)
-                            && UserSources.byId("user:ab12cd34") != null
-                            && !bp2.getBoolean(customBackupSrc.prefKey(), true)
+                            && !bp2.getBoolean("on." + EdgeEmu.ID, true)
                             && !bp2.contains("map.Hoofdmap") && !bp2.contains("torbox_key"),
-                    "Backup.apply merges favorites and restores userSources, downloadMethod, controllerLayout, and non-secret prefs cleanly");
-            // Legacy backup with dlMethod="torbox" and removed askMethod/askSource migrates cleanly
+                    "Backup.apply merges favorites and restores built-in source toggles, downloadMethod, controllerLayout, and non-secret prefs cleanly");
+            // Legacy backup with dlMethod="torbox", userSources, and removed askMethod/askSource migrates cleanly
             JSONObject legacyJson = new JSONObject(jsonText);
+            legacyJson.put("userSources", new org.json.JSONArray()
+                    .put(new JSONObject().put("id", "user:ab12cd34").put("name", "Legacy Mirror")));
             legacyJson.getJSONObject("preferences")
                     .put("dlMethod", "torbox").put("askMethod", true).put("askSource", true);
             Backup.apply(bp2, dstStars, Backup.parse(legacyJson.toString()));
             t.ok(DownloadMethod.AUTO.equals(DownloadMethod.current(bp2))
                             && !bp2.contains("askMethod") && !bp2.contains("askSource"),
-                    "Backup.apply migrates legacy dlMethod='torbox' to AUTO and ignores removed askMethod/askSource");
+                    "Backup.apply migrates legacy dlMethod='torbox' to AUTO and safely ignores legacy userSources/askMethod/askSource");
             t.rejected("Backup.parse rejects non-DuoShop JSON", () -> Backup.parse("{\"format\":\"other\",\"version\":1}"));
             t.rejected("Backup.parse rejects future schema version", () -> Backup.parse("{\"format\":\"duoshop-backup\",\"version\":99}"));
             t.rejected("Backup.parse rejects invalid JSON", () -> Backup.parse("{not-json"));
@@ -345,7 +339,6 @@ final class Advanced {
             for (int di = 0; di < 40; di++) deepJson.append(']');
             t.rejected("Backup.parse rejects deeply nested JSON before StackOverflow", () -> Backup.parse(deepJson.toString()));
         } finally {
-            UserSources.clearForTests();
             bp1.edit().clear().commit();
             bp2.edit().clear().commit();
         }

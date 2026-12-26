@@ -99,8 +99,6 @@ final class Backup {
         Set<String> allowedSources = new HashSet<>();
         for (RomSources.Spec spec : RomSources.SPECS)
             allowedSources.add(RomSources.id(spec.type));
-        for (UserSources.UserSource us : UserSources.all())
-            allowedSources.add(RomSources.id(us.id));
         for (Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
             String k = e.getKey();
             Object v = e.getValue();
@@ -120,9 +118,6 @@ final class Backup {
         root.put("keep", keepMap);
         root.put("hide", hideMap);
         root.put("sourcesOn", sourceOn);
-        JSONArray userSrcArr = UserSources.exportJson();
-        if (userSrcArr.length() > 0)
-            root.put("userSources", userSrcArr);
 
         JSONObject pref = new JSONObject();
         pref.put("unzip", prefs.getBoolean("unzip", true));
@@ -175,7 +170,6 @@ final class Backup {
     /** Applies a validated backup safely (merging favorites and restoring non-secret preferences). */
     static int apply(SharedPreferences prefs, Set<String> liveStars, Summary summary) {
         JSONObject root = summary.root;
-        UserSources.importJson(prefs, root.optJSONArray("userSources"));
         SharedPreferences.Editor ed = prefs.edit();
         Set<String> mergedStars = new HashSet<>(liveStars != null ? liveStars : Collections.emptySet());
         JSONArray stars = root.optJSONArray("stars");
@@ -254,8 +248,6 @@ final class Backup {
         Set<String> allowedSources = new HashSet<>();
         for (RomSources.Spec spec : RomSources.SPECS)
             allowedSources.add(RomSources.id(spec.type));
-        for (UserSources.UserSource us : UserSources.all())
-            allowedSources.add(RomSources.id(us.id));
         JSONObject srcOn = root.optJSONObject("sourcesOn");
         if (srcOn != null) {
             Iterator<String> it = srcOn.keys();

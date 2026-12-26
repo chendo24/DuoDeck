@@ -69,8 +69,7 @@ final class Sheets {
         if (k.startsWith("regio") || k.startsWith("alle regio")) return "vlag";
         if (k.startsWith("alleen via wi-fi")) return "wifi";
         if (k.startsWith("alleen directe")) return "download";
-        if (k.startsWith("spel verwijderen") || k.contains("verwijderen uit map") || k.startsWith("bron verwijderen")) return "trash";
-        if (k.startsWith("+ bron toevoegen") || k.startsWith("＋ bron toevoegen") || k.startsWith("bron toevoegen")) return "add";
+        if (k.startsWith("spel verwijderen") || k.contains("verwijderen uit map")) return "trash";
         if (k.startsWith("foto")) return "photo";
         String srcBadge = RomSources.badge(key);
         if (!srcBadge.isEmpty()) return "badge:" + srcBadge;

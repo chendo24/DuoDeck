@@ -81,7 +81,8 @@ final class BackgroundRunner {
         final AtomicBoolean cancelFlag = new AtomicBoolean(false);
         final AtomicBoolean preservePartial = new AtomicBoolean(true);
         final CountDownLatch done = new CountDownLatch(1);
-        volatile String url = "", fileName = "", sourceUsed = "";
+        volatile String url = "", fileName = "", sourceUsed = "", referer = "";
+        volatile int maxStreams = DirectDownloader.TURBO_STREAMS;
         volatile DirectDownloader.Probe probe;
         volatile int progress;
         volatile long doneBytes, totalBytes, speedBps;
@@ -672,9 +673,8 @@ final class BackgroundRunner {
             boolean deferForNet = false;
             DownloadQueue.Entry wifiDeferredEntry = null;
             try {
-                // Ensure platform definitions and saved custom user sources are loaded even on OS cold-start!
+                // Ensure platform definitions are loaded even on OS cold-start!
                 Systems.init(app);
-                UserSources.ensureLoaded(Transfer.prefs(app));
                 try {
                     if (overrideNet == null) {
                         cm = app.getSystemService(ConnectivityManager.class);
@@ -1049,7 +1049,8 @@ final class BackgroundRunner {
                     ResolvedDirect baseRes = resolveEntryDirectUrl(net, sp, target, cancelFlag, null);
                     if (cancelFlag.get())
                         return null;
-                    resolved = verifyDirectCandidate(app, net, baseRes.url, baseRes.fileName, baseRes.sourceName, cancelFlag);
+                    resolved = verifyDirectCandidate(app, net, baseRes.url, baseRes.fileName, baseRes.sourceName,
+                            cancelFlag, baseRes.referer, baseRes.maxStreams);
                 } else {
                     List<ResolvedDirect> mirrors = findDirectMirrors(app, net, sp, target.title, target.system,
                             Uitgave.naam(target), target.regio, cancelFlag, "", "", TIER_ALL, PREFETCH_MIRROR_POOL);
@@ -1098,11 +1099,14 @@ final class BackgroundRunner {
             pf.url = resolved.url;
             pf.fileName = resolved.fileName;
             pf.sourceUsed = resolved.sourceName;
+            pf.referer = resolved.referer;
+            pf.maxStreams = resolved.maxStreams;
             pf.probe = probe;
             pf.totalBytes = probe.totalBytes;
             notifyUi();
 
-            int streams = probe.totalBytes >= DirectDownloader.TURBO_MIN_BYTES ? DirectDownloader.TURBO_STREAMS : 1;
+            int streams = (probe.totalBytes >= DirectDownloader.TURBO_MIN_BYTES && resolved.maxStreams > 1)
+                    ? Math.min(DirectDownloader.TURBO_STREAMS, resolved.maxStreams) : 1;
             long t0 = SystemClock.elapsedRealtime();
             Files.Progress pfProg = new Files.Progress() {
                 volatile long lastWifiCheck;
@@ -1167,7 +1171,7 @@ final class BackgroundRunner {
                 return;
             DirectDownloader.noteSource(partFile, pf.sourceUsed);
             DirectDownloader.downloadParallel(probe.finalUri, probe.totalBytes, partFile, streams,
-                    pfProg, pf.cancelFlag, true, probe.identity, false);
+                    pfProg, pf.cancelFlag, true, probe.identity, false, resolved.referer);
             long elapsed = SystemClock.elapsedRealtime() - t0;
             long deltaBytes = Math.max(0L, probe.totalBytes - existingBefore);
             if (deltaBytes > 0L)
@@ -1363,19 +1367,15 @@ final class BackgroundRunner {
     static boolean isTier2DirectEntry(DownloadQueue.Entry e) {
         if (e == null || !"romsource".equals(e.kind))
             return false;
-        if (RomSources.ROMSFUN.equals(e.arg1) || RomSources.IA.equals(e.arg1))
-            return true;
-        return UserSources.isUserType(e.arg1) && UserSources.speedTier(e.arg1) >= RomSources.TIER_SLOW;
+        RomSources.Spec s = RomSources.spec(e.arg1);
+        return s != null && s.direct && s.speedTier >= RomSources.TIER_SLOW;
     }
 
     private static boolean isTier2SourceName(String sourceName) {
         if (sourceName == null || sourceName.isEmpty())
             return false;
-        if (RomSources.name(RomSources.ROMSFUN).equalsIgnoreCase(sourceName)
-                || RomSources.name(RomSources.IA).equalsIgnoreCase(sourceName))
-            return true;
-        for (UserSources.UserSource us : UserSources.all())
-            if (us.name.equalsIgnoreCase(sourceName) && us.speedTier() >= RomSources.TIER_SLOW)
+        for (RomSources.Spec s : RomSources.directSpecsByTier(RomSources.TIER_SLOW, RomSources.TIER_ARCHIVE))
+            if (s.name.equalsIgnoreCase(sourceName))
                 return true;
         return false;
     }
@@ -1414,7 +1414,6 @@ final class BackgroundRunner {
     private static Archives.Saved executeEntry(Context app, Net net, Active cur) throws Exception {
         DownloadQueue.Entry e = cur.entry;
         SharedPreferences sp = Transfer.prefs(app);
-        UserSources.ensureLoaded(sp);
         Vault vault = new Vault(app);
         checkCancel(cur);
         require(Systems.hasFolder(e.system), "Geen bekende systeemmap voor dit platform.");
@@ -1462,7 +1461,8 @@ final class BackgroundRunner {
                 cur.sourceUsed = handedOff.sourceUsed;
                 cur.fileName = handedOff.fileName;
                 return transferDirectUrl(app, net, sp, tree, cur, handedOff.url, handedOff.fileName,
-                        false, prog, handedOff.probe, false, allowResumeFile);
+                        false, prog, handedOff.probe, false, allowResumeFile,
+                        handedOff.referer, handedOff.maxStreams);
             } catch (Exception hx) {
                 if (!shouldFailoverDirect(cur, hx))
                     throw hx;
@@ -1511,7 +1511,8 @@ final class BackgroundRunner {
                             cur.sourceUsed = previous.sourceName;
                             cur.fileName = previous.fileName;
                             return transferDirectUrl(app, net, sp, tree, cur, previous.url, previous.fileName,
-                                    false, prog, previous.probe, false, allowResumeFile);
+                                    false, prog, previous.probe, false, allowResumeFile,
+                                    previous.referer, previous.maxStreams);
                         } catch (Exception vx) {
                             if (!shouldFailoverDirect(cur, vx))
                                 throw vx;
@@ -1536,7 +1537,8 @@ final class BackgroundRunner {
                         cur.fileName = prefetched.fileName;
                         cur.oldLink = true;
                         return transferDirectUrl(app, net, sp, tree, cur, prefetched.url, prefetched.fileName,
-                                false, prog, prefetched.probe, true, allowResumeFile);
+                                false, prog, prefetched.probe, true, allowResumeFile,
+                                prefetched.referer, prefetched.maxStreams);
                     } catch (Exception px) {
                         if (!shouldFailoverDirect(cur, px))
                             throw px;
@@ -1563,7 +1565,8 @@ final class BackgroundRunner {
                         cur.sourceUsed = fast.sourceName;
                         cur.fileName = fast.fileName;
                         return transferDirectUrl(app, net, sp, tree, cur, fast.url, fast.fileName,
-                                false, prog, fast.probe, true, allowResumeFile);
+                                false, prog, fast.probe, true, allowResumeFile,
+                                fast.referer, fast.maxStreams);
                     } catch (Exception fx) {
                         if (!shouldFailoverDirect(cur, fx))
                             throw fx;
@@ -1586,7 +1589,7 @@ final class BackgroundRunner {
                         throw broken;
                     return transferDirectUrl(app, net, sp, tree, cur, primaryResolved.url, primaryResolved.fileName,
                             false, prog, primaryResolved.probe, net.transport == Net.HTTPS && !e.isAddon() && !e.pinned,
-                            allowResumeFile);
+                            allowResumeFile, primaryResolved.referer, primaryResolved.maxStreams);
                 } catch (Exception ex) {
                     if (!shouldFailoverDirect(cur, ex))
                         throw ex;
@@ -1624,7 +1627,8 @@ final class BackgroundRunner {
                         cur.sourceUsed = backup.sourceName;
                         cur.fileName = backup.fileName;
                         return transferDirectUrl(app, net, sp, tree, cur, backup.url, backup.fileName,
-                                false, prog, backup.probe, hasAnother, allowResumeFile);
+                                false, prog, backup.probe, hasAnother, allowResumeFile,
+                                backup.referer, backup.maxStreams);
                     } catch (Exception bx) {
                         if (!shouldFailoverDirect(cur, bx))
                             throw bx;
@@ -1640,7 +1644,8 @@ final class BackgroundRunner {
                     cur.sourceUsed = slowFallback.sourceName;
                     cur.fileName = slowFallback.fileName;
                     return transferDirectUrl(app, net, sp, tree, cur, slowFallback.url, slowFallback.fileName,
-                            false, prog, slowFallback.probe, false, allowResumeFile);
+                            false, prog, slowFallback.probe, false, allowResumeFile,
+                            slowFallback.referer, slowFallback.maxStreams);
                 } catch (Exception sx) {
                     if (!shouldFailoverDirect(cur, sx))
                         throw sx;
@@ -1722,7 +1727,8 @@ final class BackgroundRunner {
                     cur.fileName = prefetched.fileName;
                     cur.oldLink = true;
                     return transferDirectUrl(app, net, sp, tree, cur, prefetched.url, prefetched.fileName,
-                            false, prog, prefetched.probe, net.transport == Net.HTTPS, allowResumeFile);
+                            false, prog, prefetched.probe, net.transport == Net.HTTPS, allowResumeFile,
+                            prefetched.referer, prefetched.maxStreams);
                 } catch (Exception px) {
                     if (!shouldFailoverDirect(cur, px))
                         throw px;
@@ -1750,7 +1756,8 @@ final class BackgroundRunner {
                     cur.sourceUsed = mirror.sourceName;
                     cur.fileName = mirror.fileName;
                     return transferDirectUrl(app, net, sp, tree, cur, mirror.url, mirror.fileName,
-                            false, prog, mirror.probe, hasBackup, allowResumeFile);
+                            false, prog, mirror.probe, hasBackup, allowResumeFile,
+                            mirror.referer, mirror.maxStreams);
                 } catch (Exception mx) {
                     if (!shouldFailoverDirect(cur, mx))
                         throw mx;
@@ -1766,7 +1773,8 @@ final class BackgroundRunner {
                     cur.sourceUsed = slowFallback.sourceName;
                     cur.fileName = slowFallback.fileName;
                     return transferDirectUrl(app, net, sp, tree, cur, slowFallback.url, slowFallback.fileName,
-                            false, prog, slowFallback.probe, false, allowResumeFile);
+                            false, prog, slowFallback.probe, false, allowResumeFile,
+                            slowFallback.referer, slowFallback.maxStreams);
                 } catch (Exception sx) {
                     if (!shouldFailoverDirect(cur, sx))
                         throw sx;
@@ -2009,19 +2017,26 @@ final class BackgroundRunner {
     }
 
     static final class ResolvedDirect {
-        final String url, fileName, sourceName;
+        final String url, fileName, sourceName, referer;
         final DirectDownloader.Probe probe;
         final long probeMs;
+        final int maxStreams;
         ResolvedDirect(String url, String fileName, String sourceName) {
-            this(url, fileName, sourceName, null, Long.MAX_VALUE);
+            this(url, fileName, sourceName, null, Long.MAX_VALUE, "", DirectDownloader.TURBO_STREAMS);
         }
         ResolvedDirect(String url, String fileName, String sourceName,
                 DirectDownloader.Probe probe, long probeMs) {
+            this(url, fileName, sourceName, probe, probeMs, "", DirectDownloader.TURBO_STREAMS);
+        }
+        ResolvedDirect(String url, String fileName, String sourceName,
+                DirectDownloader.Probe probe, long probeMs, String referer, int maxStreams) {
             this.url = url;
             this.fileName = fileName;
             this.sourceName = sourceName;
             this.probe = probe;
             this.probeMs = probeMs;
+            this.referer = referer == null ? "" : referer;
+            this.maxStreams = Math.max(1, Math.min(DirectDownloader.TURBO_STREAMS, maxStreams));
         }
         /** From another region than was asked for: only when there is nothing better, and the page tells it. */
         boolean vreemd;
@@ -2046,6 +2061,8 @@ final class BackgroundRunner {
             throws Exception {
         String url = e.link;
         String file = e.expectedFile;
+        String referer = "";
+        int maxStreams = DirectDownloader.TURBO_STREAMS;
         int regionPref = e.regio == RegionPref.AUTO ? RegionPref.current(sp) : e.regio;
         if (e.isAddon()) {
             Addons.Offer addonOffer = Addons.Offer.fromQueueEntry(e);
@@ -2083,8 +2100,13 @@ final class BackgroundRunner {
                 g.sha1 = e.expectedSha1;
                 g.offer = new RomSources.Offer(srcType, e.title, e.system, srcKey, e.link, e.expectedBytes,
                         e.expectedFile, e.picture, e.region, e.genre, e.description, e.crc32, e.md5, e.expectedSha1);
-                url = RomSources.resolveDownload(net, g, regionPref, cancelFlag, prog);
-                if (!g.file.isEmpty())
+                RomSources.ResolvedDownload rd = RomSources.resolveDownloadDetailed(net, g, regionPref, cancelFlag, prog);
+                url = rd.url;
+                referer = rd.referer;
+                maxStreams = rd.maxStreams;
+                if (!rd.fileName.isEmpty())
+                    file = rd.fileName;
+                else if (!g.file.isEmpty())
                     file = g.file;
             }
         }
@@ -2099,7 +2121,7 @@ final class BackgroundRunner {
                 file = Files.safe(cleanTitle + ".zip");
             }
         }
-        return new ResolvedDirect(url, file, e.source);
+        return new ResolvedDirect(url, file, e.source, null, Long.MAX_VALUE, referer, maxStreams);
     }
 
     private static String resolveEntryMagnet(Net net, DownloadQueue.Entry e) throws Exception {
@@ -2129,12 +2151,17 @@ final class BackgroundRunner {
 
     private static ResolvedDirect verifyDirectCandidate(Context app, Net net, String url, String fileName,
             String sourceName, AtomicBoolean cancelFlag) throws Exception {
+        return verifyDirectCandidate(app, net, url, fileName, sourceName, cancelFlag, "", DirectDownloader.TURBO_STREAMS);
+    }
+
+    private static ResolvedDirect verifyDirectCandidate(Context app, Net net, String url, String fileName,
+            String sourceName, AtomicBoolean cancelFlag, String referer, int maxStreams) throws Exception {
         if (net != null && net.transport != Net.HTTPS)
-            return new ResolvedDirect(url, fileName, sourceName);
+            return new ResolvedDirect(url, fileName, sourceName, null, Long.MAX_VALUE, referer, maxStreams);
         long t0 = SystemClock.elapsedRealtime();
         DirectDownloader.Probe probe;
         try {
-            probe = DirectDownloader.probe(url, false, cancelFlag);
+            probe = DirectDownloader.probe(url, false, cancelFlag, referer);
         } catch (Exception ex) {
             if (app != null && (cancelFlag == null || !cancelFlag.get())
                     && isProbeHostFault(ex) && isHostsFault(app, ex))
@@ -2144,7 +2171,7 @@ final class BackgroundRunner {
         long dt = Math.max(1L, SystemClock.elapsedRealtime() - t0);
         if (oversized(fileName, probe.totalBytes))
             return null;
-        return new ResolvedDirect(url, fileName, sourceName, probe, dt);
+        return new ResolvedDirect(url, fileName, sourceName, probe, dt, referer, maxStreams);
     }
 
     static boolean oversized(String fileName, long bytes) {
@@ -2178,7 +2205,7 @@ final class BackgroundRunner {
                 TIER_ALL, PREFETCH_MIRROR_POOL);
     }
 
-    /** Races ONLY Tier-0/1 fast direct mirrors (PS2 CHD, ConsoleROMs, HexRom, Retrostic + fast UserSources). */
+    /** Races ONLY Tier-0/1 fast direct mirrors (PS2 CHD, HexRom, Edge Emulation, ConsoleROMs, Retrostic, MDK Arcade). */
     static List<ResolvedDirect> findFastDirectMirrors(Context app, Net net, SharedPreferences sp,
             String title, String system, String gevraagd, int regio, AtomicBoolean cancelFlag, String excludeSource) {
         return findDirectMirrors(app, net, sp, title, system, gevraagd, regio, cancelFlag, excludeSource, "",
@@ -2206,13 +2233,15 @@ final class BackgroundRunner {
             Catalog.Game g = Uitgave.beste(hits, wens, regionPref);
             if (g == null)
                 return null;
-            String u = RomSources.resolveDownload(net, g, regionPref, tierCancel, null);
-            String fn = g.file.isEmpty() ? RomText.safeFileFromUrl(u) : g.file;
+            RomSources.ResolvedDownload rd = RomSources.resolveDownloadDetailed(net, g, regionPref, tierCancel, null);
+            String u = rd.url;
+            String fn = !rd.fileName.isEmpty() ? rd.fileName
+                    : (g.file.isEmpty() ? RomText.safeFileFromUrl(u) : g.file);
             // some sources only name the file itself once its page has been opened
             String fullName = Uitgave.naam(g) + " " + fn;
             if (!Uitgave.past(wens, fullName))
                 return null;
-            return marked(verifyDirectCandidate(app, net, u, fn, srcName, tierCancel),
+            return marked(verifyDirectCandidate(app, net, u, fn, srcName, tierCancel, rd.referer, rd.maxStreams),
                     Uitgave.vreemd(fullName, regionPref));
         };
     }
@@ -2241,13 +2270,6 @@ final class BackgroundRunner {
                             regionPref, tier1Cancel));
                 }
             }
-            for (UserSources.UserSource us : UserSources.all()) {
-                if (us.speedTier() <= RomSources.TIER_FAST && asks(us.name, skip, onlySource)
-                        && UserSources.isEnabled(sp, us) && us.supported(system)) {
-                    tier1Tasks.add(mirrorTask(app, net, base, us.id, us.name, q, system, wens,
-                            regionPref, tier1Cancel));
-                }
-            }
             boolean waitForChd = liveProbe && asks(Ps2Chd.NAME, skip, onlySource)
                     && sp.getBoolean("on." + Ps2Chd.ID, true) && Ps2Chd.supported(system);
             List<ResolvedDirect> fast = raceMirrorsRanked(app, tier1Tasks, cancelFlag, tier1Cancel,
@@ -2255,7 +2277,7 @@ final class BackgroundRunner {
             if (tierMode == TIER_FAST_ONLY || !fast.isEmpty() || (cancelFlag != null && cancelFlag.get()))
                 return fast;
         }
-        // Tier 2/3: countdown / archive direct HTTPS mirrors (ROMSFUN, Internet Archive, user IA) — STILL before TorBox!
+        // Tier 2/3: countdown / archive direct HTTPS mirrors (ROMSFUN, RomsPure, Internet Archive) — STILL before TorBox!
         AtomicBoolean tier2Cancel = new AtomicBoolean(false);
         List<Callable<ResolvedDirect>> tier2 = new ArrayList<>();
         for (RomSources.Spec spec : RomSources.directSpecsByTier(RomSources.TIER_SLOW, RomSources.TIER_ARCHIVE)) {
@@ -2263,13 +2285,6 @@ final class BackgroundRunner {
                     && sp.getBoolean("on." + RomSources.id(spec.type), true)
                     && RomSources.supported(spec.type, system)) {
                 tier2.add(mirrorTask(app, net, base, spec.type, spec.name, q, system, wens,
-                        regionPref, tier2Cancel));
-            }
-        }
-        for (UserSources.UserSource us : UserSources.all()) {
-            if (us.speedTier() >= RomSources.TIER_SLOW && asks(us.name, skip, onlySource)
-                    && UserSources.isEnabled(sp, us) && us.supported(system)) {
-                tier2.add(mirrorTask(app, net, base, us.id, us.name, q, system, wens,
                         regionPref, tier2Cancel));
             }
         }
@@ -2404,6 +2419,15 @@ final class BackgroundRunner {
             Active cur, String url, String rawFileName, boolean allowCloudCdn, Files.Progress prog,
             DirectDownloader.Probe preProbed, boolean allowSlowAbort, boolean allowResumeFile)
             throws Exception {
+        return transferDirectUrl(app, net, sp, tree, cur, url, rawFileName, allowCloudCdn, prog,
+                preProbed, allowSlowAbort, allowResumeFile, "", DirectDownloader.TURBO_STREAMS);
+    }
+
+    private static Archives.Saved transferDirectUrl(Context app, Net net, SharedPreferences sp, Uri tree,
+            Active cur, String url, String rawFileName, boolean allowCloudCdn, Files.Progress prog,
+            DirectDownloader.Probe preProbed, boolean allowSlowAbort, boolean allowResumeFile,
+            String referer, int maxStreams)
+            throws Exception {
         checkCancel(cur);
         String name = (rawFileName == null || rawFileName.isEmpty()) ? "" : HexRom.sanitizeFileName(rawFileName);
         if (name.isEmpty())
@@ -2443,7 +2467,8 @@ final class BackgroundRunner {
                         // Preflight destination space for BOTH raw files and archives!
                         Files.checkSpace(app.getContentResolver(), tree, total);
                     }
-                }, sameVolAsCache, resumeFile, cur.preservePartial, preProbed, allowSlowAbort)) {
+                }, sameVolAsCache, resumeFile, cur.preservePartial, preProbed, allowSlowAbort,
+                referer, maxStreams)) {
             cur.stagedLocally = r.localFile != null;
             cur.openStream = r;
             long stagedElapsedMs = cur.stagedLocally ? (SystemClock.elapsedRealtime() - dlStartMs) : 0L;

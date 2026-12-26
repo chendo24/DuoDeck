@@ -416,7 +416,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         }
     }
     void migrateSources() {
-        UserSources.load(prefs);
+        RomSources.cleanupLegacyUserSources(prefs);
         String raw = prefs.getString("sources", "[]");
         List<JSONObject> legacy = new ArrayList<>();
         sources.addAll(Catalog.loadSources(raw, legacy));
@@ -470,8 +470,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 }
             }
         }
-        if (syncUserSourcesInternal())
-            changed = true;
         SharedPreferences.Editor cleanEd = null;
         for (String retired : Catalog.RETIRED_BUILTIN) {
             String k1 = "on." + retired + ":", k2 = "on." + retired;
@@ -483,7 +481,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         }
         if (cleanEd != null)
             cleanEd.apply();
-        // Keep only vetted built-in + active custom user ROM sources ordered by priority.
+        // Keep only vetted built-in ROM sources ordered by priority.
         if (sources.removeIf(s -> !s.builtinRomSite()))
             changed = true;
         List<Source> ordered = new ArrayList<>(sources);
@@ -503,41 +501,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 saveSources();
             }
         }
-    }
-    private boolean syncUserSourcesInternal() {
-        boolean changed = false;
-        Set<String> validUserTypes = new HashSet<>();
-        for (UserSources.UserSource us : UserSources.all()) {
-            validUserTypes.add(us.id);
-            int idx = -1;
-            for (int i = 0; i < sources.size(); i++) {
-                if (us.id.equals(sources.get(i).type)) {
-                    idx = i;
-                    break;
-                }
-            }
-            try {
-                Source ns = RomSources.source(us.id);
-                if (idx < 0) {
-                    sources.add(ns);
-                    if (!prefs.contains("on." + ns.id))
-                        prefs.edit().putBoolean("on." + ns.id, true).apply();
-                    changed = true;
-                } else if (!ns.name.equals(sources.get(idx).name) || !ns.id.equals(sources.get(idx).id)) {
-                    sources.set(idx, ns);
-                    changed = true;
-                }
-            } catch (Exception ignored) {
-            }
-        }
-        if (sources.removeIf(s -> UserSources.isUserType(s.type) && !validUserTypes.contains(s.type)))
-            changed = true;
-        return changed;
-    }
-    void syncUserSources() {
-        syncUserSourcesInternal();
-        sources.sort(Comparator.comparingInt(Main::sourcePriority));
-        saveSources();
     }
     static int sourcePriority(Source s) {
         return RomSources.is(s) ? RomSources.priority(s) : 100;
@@ -1634,7 +1597,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     void input(String title, String initial, String hint, boolean secret, Receive<String> done) {
         boolean search = title.startsWith("Zoek") && !secret;
-        boolean urlInput = title.startsWith("Bron toevoegen") && !secret;
         EditText edit = new EditText(this) {
             boolean first = true;
             @Override
@@ -1665,7 +1627,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         FrameLayout wrap = new FrameLayout(this);
         int margin = (int) (getResources().getDisplayMetrics().density * 20);
         wrap.setPadding(margin, 0, margin, 0);
-        if ((secret || urlInput) && (!dual() || swapped)) {
+        if (secret && (!dual() || swapped)) {
             LinearLayout fieldRow = sheets.line(false);
             fieldRow.addView(edit, new LinearLayout.LayoutParams(0, -2, 1));
             TextView paste = sheets.label("Plakken", Scene.black, 15, Papier.opAccent);
@@ -1745,7 +1707,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             wrap.addView(edit, -1, -2);
         }
         String button = title.startsWith("Zoek") ? "Zoeken"
-                : urlInput                        ? "Toevoegen"
                 : title.startsWith("Plak")        ? "Controleren"
                 : secret && title.startsWith("Koppel ") ? "Koppelen"
                                                  : "Verder";
@@ -1908,16 +1869,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 sourcesSettings();
             });
         }
-        for (Source s : sources) {
-            if (!UserSources.isUserType(s.type))
-                continue;
-            boolean on = enabled(s);
-            String shortInfo = RomSources.shortInfo(s.type);
-            opts.add(s.name + "   ·   " + (on ? "Aan" : "Uit") + "\n" + shortInfo);
-            acts.add(() -> manageUserSource(s));
-        }
-        opts.add("+ Bron toevoegen\nPlak één https://-link van een ROM-mirror, Archive.org of JSON");
-        acts.add(() -> addUserSourceDialog(""));
         opts.add("Bronnen verversen\nLijsten nu bijwerken");
         acts.add(() -> {
             if (activeRomSourceCount() == 0) {
@@ -1929,104 +1880,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             toast("Bronnen worden ververst…");
         });
         page("Downloads & bronnen", opts, Collections.emptySet(), i -> acts.get(i).run(), this::sourcesSettings);
-    }
-    void addUserSourceDialog(String initial) {
-        input("Bron toevoegen", initial == null ? "" : initial, "https://...", false, this::probeAndAddUserSource);
-    }
-    void probeAndAddUserSource(String rawUrl) {
-        String u = rawUrl == null ? "" : rawUrl.trim();
-        if (u.isEmpty()) {
-            toast("Plak eerst een https://-link.");
-            return;
-        }
-        doWork("Bron controleren…", u, () -> UserSources.probe(net, u), result -> {
-            if (result.isBundle()) {
-                List<String> urls = result.bundleUrls;
-                doWork("Bronpakket laden…", urls.size() + " links controleren", () -> {
-                    List<UserSources.UserSource> added = new ArrayList<>();
-                    int limit = Math.min(8, urls.size());
-                    for (int bi = 0; bi < limit; bi++) {
-                        try {
-                            UserSources.ProbeResult sub = UserSources.probe(net, urls.get(bi));
-                            if (sub.source != null && !sub.needsSystem)
-                                added.add(UserSources.add(prefs, sub.source));
-                        } catch (Exception ignored) {
-                        }
-                    }
-                    return added;
-                }, added -> {
-                    if (added.isEmpty()) {
-                        toast("Geen geschikte bronnen in dit pakket gevonden.");
-                        sourcesSettings();
-                        return;
-                    }
-                    for (UserSources.UserSource us : added)
-                        prefs.edit().putBoolean(us.prefKey(), true).apply();
-                    syncUserSources();
-                    playSfx(SoundEngine.FAV_ON);
-                    reload(true);
-                    sourcesSettings();
-                    toast(added.size() == 1 ? added.get(0).name + " toegevoegd ✓"
-                            : added.size() + " bronnen toegevoegd ✓");
-                });
-                return;
-            }
-            if (result.needsSystem) {
-                systems(chosenSys -> {
-                    require(!Systems.UNKNOWN.equals(chosenSys) && Systems.hasFolder(chosenSys),
-                            "Kies een ondersteunde console voor deze bron.");
-                    finishAddUserSource(result.source.withSingleSystem(chosenSys));
-                });
-                return;
-            }
-            finishAddUserSource(result.source);
-        });
-    }
-    void finishAddUserSource(UserSources.UserSource us) throws Net.Problem {
-        UserSources.UserSource saved = UserSources.add(prefs, us);
-        prefs.edit().putBoolean(saved.prefKey(), true).apply();
-        syncUserSources();
-        playSfx(SoundEngine.FAV_ON);
-        reload(true);
-        sourcesSettings();
-        toast(saved.name + " toegevoegd ✓");
-    }
-    void manageUserSource(Source s) {
-        if (s == null || UserSources.byId(s.type) == null) {
-            sourcesSettings();
-            return;
-        }
-        boolean on = enabled(s);
-        List<String> opts = new ArrayList<>();
-        opts.add("Bron actief   ·   " + (on ? "Aan" : "Uit") + "\n" + RomSources.shortInfo(s.type));
-        opts.add("Bron verwijderen\nVerwijdert deze eigen bron en trekt de toegang direct in");
-        page(s.name, opts, Collections.emptySet(), i -> {
-            if (i == 0) {
-                boolean next = !enabled(s);
-                prefs.edit().putBoolean("on." + s.id, next).apply();
-                playSfx(next ? SoundEngine.FAV_ON : SoundEngine.FAV_OFF);
-                reload(true);
-                manageUserSource(s);
-            } else {
-                confirm("Bron verwijderen?",
-                        s.name + "\n\nDeze eigen bron wordt verwijderd uit DuoShop.",
-                        "Verwijderen", () -> removeUserSource(s));
-            }
-        }, () -> manageUserSource(s));
-    }
-    void removeUserSource(Source s) {
-        if (s == null)
-            return;
-        UserSources.remove(prefs, s.type);
-        sources.removeIf(x -> x.id.equals(s.id) || x.type.equals(s.type));
-        feeds.remove(s.id);
-        errors.remove(s.id);
-        prefs.edit().remove("on." + s.id).remove("on." + s.type).apply();
-        saveSources();
-        playSfx(SoundEngine.BACK);
-        reload(true);
-        sourcesSettings();
-        toast("Bron verwijderd ✓");
     }
     void regionPrefMenu() {
         int cur = RegionPref.current(prefs);
@@ -4680,7 +4533,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                             + "API-sleutels en ROM-mappen blijven ongewijzigd.",
                                     "Terugzetten", () -> {
                                         int total = Backup.apply(prefs, stars, summary);
-                                        syncUserSources();
                                         if (!Systems.follows(prefs)) {
                                             rootState = null;
                                             rootScanning = false;
