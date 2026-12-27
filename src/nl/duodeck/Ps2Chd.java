@@ -3,8 +3,6 @@ import static nl.duodeck.Catalog.*;
 import static nl.duodeck.Net.*;
 
 import java.util.*;
-import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.*;
 import org.json.*;
 
@@ -18,31 +16,28 @@ final class Ps2Chd {
             BASE = "https://ps2chd.com", DL_HOST = "download.ps2chd.com";
     static final String DESC = "PlayStation 2 in compact CHD-formaat (direct speelbaar).";
     static final int MAX_RESULTS = 48, MAX_READ = 2 * MB;
-    private static final int MAX_CACHED_LETTERS = 6;
+    private static final int MAX_CACHED_PAGES = 6;
     private static final long CACHE_TTL_MS = 15L * 60L * 1000L;
     private static final Map<String, Long> CACHED_AT = new HashMap<>();
-    private static final Map<String, List<Offer>> LETTER_CACHE =
+    private static final Map<String, List<Offer>> PAGE_CACHE =
             new LinkedHashMap<String, List<Offer>>(8, .75f, true) {
                 private static final long serialVersionUID = 1;
                 @Override
                 protected boolean removeEldestEntry(Map.Entry<String, List<Offer>> eldest) {
-                    if (size() > MAX_CACHED_LETTERS) {
+                    if (size() > MAX_CACHED_PAGES) {
                         CACHED_AT.remove(eldest.getKey());
                         return true;
                     }
                     return false;
                 }
             };
-    private static final ConcurrentHashMap<String, Object> LETTER_LOCKS = new ConcurrentHashMap<>();
-    private static final ExecutorService LETTER_POOL = Executors.newFixedThreadPool(2, r -> {
-        Thread t = new Thread(r, "Ps2ChdLetter");
-        t.setDaemon(true);
-        return t;
-    });
+    private static final Object[] PAGE_LOCKS = {new Object(), new Object(), new Object(), new Object()};
+    private static final Pattern RESULT_LINK = Pattern.compile(
+            "https://ps2chd\\.com/([a-z0-9-]{1,60})/([a-z0-9-]{1,160})");
 
     static void trimCache() {
-        synchronized (LETTER_CACHE) {
-            LETTER_CACHE.clear();
+        synchronized (PAGE_CACHE) {
+            PAGE_CACHE.clear();
             CACHED_AT.clear();
         }
     }
@@ -151,35 +146,63 @@ final class Ps2Chd {
         return r.body;
     }
 
-    static List<Offer> fetchLetterCached(Net net, String letter) throws Exception {
-        String key = letter == null || letter.isEmpty() ? "_HOME" : letter.toUpperCase(Locale.ROOT);
-        synchronized (LETTER_CACHE) {
-            Long at = CACHED_AT.get(key);
-            if (at != null && System.currentTimeMillis() - at < CACHE_TTL_MS && LETTER_CACHE.containsKey(key))
-                return LETTER_CACHE.get(key);
-        }
-        Object lock = LETTER_LOCKS.computeIfAbsent(key, k -> new Object());
-        synchronized (lock) {
-            synchronized (LETTER_CACHE) {
+    /** /games/2 continues the whole list. A letter page is itself paginated. */
+    static List<Offer> fetchPageCached(Net net, int number) throws Exception {
+        if (number < 1 || number > 10000)
+            return Collections.emptyList();
+        String key = Integer.toString(number);
+        synchronized (PAGE_LOCKS[number % PAGE_LOCKS.length]) {
+            synchronized (PAGE_CACHE) {
                 Long at = CACHED_AT.get(key);
-                if (at != null && System.currentTimeMillis() - at < CACHE_TTL_MS && LETTER_CACHE.containsKey(key))
-                    return LETTER_CACHE.get(key);
+                if (!net.fresh && at != null && System.currentTimeMillis() - at < CACHE_TTL_MS && PAGE_CACHE.containsKey(key))
+                    return PAGE_CACHE.get(key);
             }
-            String url = "_HOME".equals(key) ? BASE + "/games" : BASE + "/games?letter=" + enc(key);
-            List<Offer> parsed = Collections.unmodifiableList(parse(getHtml(net, url)));
-            synchronized (LETTER_CACHE) {
-                LETTER_CACHE.put(key, parsed);
-                CACHED_AT.put(key, System.currentTimeMillis());
+            String url = BASE + "/games" + (number > 1 ? "/" + key : "");
+            Web.Response r = new Web(net, Net.USER_AGENT, Ps2Chd::isApiHost).get(url, null, MAX_READ);
+            if (number > 1 && r.status == 404)
+                return Collections.emptyList();
+            require(r.status == 200 && r.type.contains("html"),
+                    "PS2 CHD tijdelijk niet beschikbaar (HTTP " + r.status + ").");
+            List<Offer> parsed = Collections.unmodifiableList(parse(r.body));
+            require(!parsed.isEmpty() || number > 1 && r.body.contains("id=\"tsInput\""),
+                    "Onleesbare spellenlijst van PS2 CHD.");
+            if (!parsed.isEmpty()) {
+                synchronized (PAGE_CACHE) {
+                    PAGE_CACHE.put(key, parsed);
+                    CACHED_AT.put(key, System.currentTimeMillis());
+                }
             }
             return parsed;
         }
     }
 
-    private static List<Offer> fetchLetter(Net net, String letter, boolean useCache) throws Exception {
-        if (useCache)
-            return fetchLetterCached(net, letter);
-        String url = letter == null || letter.isEmpty() ? BASE + "/games" : BASE + "/games?letter=" + enc(letter);
-        return parse(getHtml(net, url));
+    /** The site's own read-only search. A result is a title and a strictly checked game path. */
+    static List<Offer> searchResults(String text, String query) throws Exception {
+        RomsPure.checkJsonDepth(text, 12);
+        JSONArray rows = new JSONObject(text).getJSONArray("results");
+        Set<String> seen = new HashSet<>();
+        List<Offer> out = new ArrayList<>();
+        String[] parts = searchText(query).split(" ");
+        for (int i = 0; i < Math.min(rows.length(), 100) && out.size() < MAX_RESULTS; i++) {
+            JSONObject row = rows.optJSONObject(i);
+            if (row == null)
+                continue;
+            Matcher href = RESULT_LINK.matcher(row.optString("href", ""));
+            String title = BlueRoms.title(row.optString("title", ""));
+            if (!href.matches() || title.isEmpty() || title.matches("(?i).*(?:https?://|magnet:|apikey=|token=).*")
+                    || Arrays.asList("download", "games", "output", "api").contains(href.group(1)))
+                continue;
+            String normalized = searchText(title);
+            boolean match = true;
+            for (String part : parts)
+                if (!normalized.contains(part))
+                    match = false;
+            if (!match || !seen.add(href.group()))
+                continue;
+            String cover = row.optString("cover", "");
+            out.add(new Offer(title, href.group(1), href.group(2), picture(cover) ? cover : "", 0));
+        }
+        return out;
     }
 
     static List<Offer> parse(String html) {
@@ -213,117 +236,27 @@ final class Ps2Chd {
         return out;
     }
 
-    private static List<String> lettersFor(String q) {
-        List<String> out = new ArrayList<>(3);
-        String s = searchText(q);
-        if (s.isEmpty())
-            return out;
-        char c0 = Character.toUpperCase(s.charAt(0));
-        out.add(c0 >= 'A' && c0 <= 'Z' ? String.valueOf(c0) : "0");
-        // If query begins with "the " / "a " / "an ", also inspect the main word's letter bucket
-        String rest = s.startsWith("the ") ? s.substring(4)
-                : s.startsWith("an ") ? s.substring(3)
-                : s.startsWith("a ") ? s.substring(2) : "";
-        if (!rest.isEmpty()) {
-            char c1 = Character.toUpperCase(rest.charAt(0));
-            String alt = c1 >= 'A' && c1 <= 'Z' ? String.valueOf(c1) : "0";
-            if (!out.contains(alt))
-                out.add(alt);
-        } else if (!out.contains("T")) {
-            // Also check bucket "T" for "The ..." titles when user omits "The" (e.g. "Simpsons", "Godfather", "Warriors")
-            out.add("T");
-        }
-        return out;
-    }
-
     static List<Game> fetch(Net net, String query, String scope) throws Exception {
         return fetch(net, query, scope, 1);
     }
 
     static List<Game> fetch(Net net, String query, String scope, int page) throws Exception {
-        if (scope != null && !scope.isEmpty() && !"PS2".equals(scope))
-            return Collections.emptyList();
-        if (!supported("PS2"))
+        if ((scope != null && !scope.isEmpty() && !"PS2".equals(scope)) || !supported("PS2"))
             return Collections.emptyList();
         String q = BlueRoms.query(query);
         if (q.isEmpty() && query != null && !query.trim().isEmpty())
             return Collections.emptyList();
+        List<Offer> offers;
         if (!q.isEmpty()) {
-            String[] words = searchText(q).split("\\s+");
-            List<String> letters = lettersFor(q);
-            boolean live = net != null && net.transport == Net.HTTPS;
-            List<List<Offer>> pages = new ArrayList<>(letters.size());
-            Exception lastErr = null;
-            boolean anyOk = false;
-            if (live && letters.size() > 1) {
-                AtomicBoolean parentCancel = Net.currentCancel();
-                List<Future<List<Offer>>> futs = new ArrayList<>(letters.size());
-                for (String letter : letters) {
-                    futs.add(LETTER_POOL.submit(() -> {
-                        Net.CancelScope scopeRef = Net.openCancelScope(parentCancel);
-                        try {
-                            return fetchLetter(net, letter, true);
-                        } finally {
-                            scopeRef.close();
-                        }
-                    }));
-                }
-                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(16);
-                for (Future<List<Offer>> f : futs) {
-                    try {
-                        long rem = Math.max(1L, deadline - System.nanoTime());
-                        pages.add(f.get(rem, TimeUnit.NANOSECONDS));
-                        anyOk = true;
-                    } catch (ExecutionException ee) {
-                        lastErr = ee.getCause() instanceof Exception ? (Exception) ee.getCause() : ee;
-                    } catch (InterruptedException ie) {
-                        for (Future<List<Offer>> x : futs)
-                            x.cancel(true);
-                        Thread.currentThread().interrupt();
-                        throw ie;
-                    } catch (Exception e) {
-                        f.cancel(true);
-                        lastErr = e;
-                    }
-                }
-            } else {
-                for (String letter : letters) {
-                    try {
-                        pages.add(fetchLetter(net, letter, live));
-                        anyOk = true;
-                    } catch (Exception e) {
-                        lastErr = e;
-                    }
-                }
-            }
-            if (!anyOk && lastErr != null)
-                throw lastErr;
-            List<Game> out = new ArrayList<>();
-            Set<String> seen = new HashSet<>();
-            for (List<Offer> offers : pages) {
-                for (Offer o : offers) {
-                    String hay = searchText(o.title);
-                    boolean match = true;
-                    for (String w : words) {
-                        if (w.length() > 0 && !hay.contains(w)) {
-                            match = false;
-                            break;
-                        }
-                    }
-                    if (match && seen.add(o.identity())) {
-                        out.add(o.game());
-                        if (out.size() >= MAX_RESULTS)
-                            return out;
-                    }
-                }
-            }
-            return out;
+            if (page > 1)
+                return Collections.emptyList();
+            Web.Response r = new Web(net, Net.USER_AGENT, Ps2Chd::isApiHost)
+                    .get(BASE + "/api.php?action=search&q=" + enc(q), BASE + "/games", 256 * 1024);
+            require(r.status == 200, "PS2 CHD tijdelijk niet beschikbaar (HTTP " + r.status + ").");
+            offers = searchResults(r.body, q);
+        } else {
+            offers = fetchPageCached(net, page);
         }
-        // Browse PS2 CHD A-Z catalog (page 1 = /games, pages 2..27 = A..Z)
-        if (page > 27)
-            return Collections.emptyList();
-        String letter = page <= 1 ? "" : String.valueOf((char) ('A' + (page - 2)));
-        List<Offer> offers = fetchLetter(net, letter, net != null && net.transport == Net.HTTPS);
         List<Game> out = new ArrayList<>(Math.min(MAX_RESULTS, offers.size()));
         for (int i = 0; i < offers.size() && out.size() < MAX_RESULTS; i++)
             out.add(offers.get(i).game());

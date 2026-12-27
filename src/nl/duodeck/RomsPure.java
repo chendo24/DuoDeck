@@ -53,6 +53,8 @@ final class RomsPure {
         reg("GC", "nintendo-gamecube");
         reg("Wii", "nintendo-wii");
         reg("WiiU", "wii-u");
+        // The category is /roms/wii-u/, while its cards and search hits use /roms/nintendo-wii-u/.
+        SYS_BY_SLUG.put("nintendo-wii-u", "WiiU");
         reg("GB", "nintendo-game-boy");
         reg("GBC", "nintendo-game-boy-color");
         reg("PS1", "sony-playstation");
@@ -209,7 +211,11 @@ final class RomsPure {
             try {
                 URI u = Net.https(permalink);
                 String path = u.getRawPath();
-                if (path != null && path.startsWith("/roms/")) {
+                if (!isApiHost(u.getHost()) || u.getRawQuery() != null || u.getRawFragment() != null
+                        || !isSafePath(path) || !path.matches("/roms/[a-z0-9-]+/[A-Za-z0-9_%-]{1,250}/?")
+                        || path.matches("(?i).*%(?:2f|25|0[0-9a-f]|1[0-9a-f]|7f).*"))
+                    return "";
+                if (path.startsWith("/roms/")) {
                     String rest = path.substring("/roms/".length());
                     int slash = rest.indexOf('/');
                     String slug = (slash > 0 ? rest.substring(0, slash) : rest).toLowerCase(Locale.ROOT);
@@ -218,15 +224,16 @@ final class RomsPure {
                         return hit;
                 }
             } catch (Exception ignored) {
+                return "";
             }
         }
         if (consoleLabel != null && !consoleLabel.isEmpty()) {
             String low = consoleLabel.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
             String hex = HexRom.LABEL_MAP.get(low);
-            if (hex != null && Systems.hasFolder(hex))
+            if (hex != null && supported(hex))
                 return hex;
             String canon = Systems.canonical(consoleLabel);
-            if (canon != null && !Systems.UNKNOWN.equals(canon) && Systems.hasFolder(canon))
+            if (canon != null && supported(canon))
                 return canon;
         }
         return "";
@@ -290,7 +297,7 @@ final class RomsPure {
     }
 
     static List<RomSources.Offer> parseBrowseHtml(String html, String sys, String slug) {
-        if (html == null || html.isEmpty())
+        if (html == null || html.isEmpty() || sys == null || !sys.equals(SYS_BY_SLUG.get(slug)))
             return Collections.emptyList();
         Matcher cm = DATA_CONSOLE.matcher(html);
         if (cm.find() && slug != null && !slug.isEmpty())
@@ -302,7 +309,7 @@ final class RomsPure {
             String relPath = m.group(1);
             String cardSlug = m.group(2).toLowerCase(Locale.ROOT);
             String gameSlug = m.group(3).toLowerCase(Locale.ROOT);
-            if (!slug.equals(cardSlug) || "feed".equals(gameSlug) || "page".equals(gameSlug))
+            if (!sys.equals(SYS_BY_SLUG.get(cardSlug)) || "feed".equals(gameSlug) || "page".equals(gameSlug))
                 continue;
             if (!isSafePath(relPath) || !seen.add(relPath))
                 continue;
@@ -428,7 +435,7 @@ final class RomsPure {
         String cacheKey = slug + "|" + page;
         synchronized (BROWSE_CACHE) {
             Long at = BROWSE_AT.get(cacheKey);
-            if (at != null && System.currentTimeMillis() - at < CACHE_TTL_MS && BROWSE_CACHE.containsKey(cacheKey))
+            if (!net.fresh && at != null && System.currentTimeMillis() - at < CACHE_TTL_MS && BROWSE_CACHE.containsKey(cacheKey))
                 return new ArrayList<>(BROWSE_CACHE.get(cacheKey));
         }
         String url = page <= 1 ? (BASE + "/roms/" + slug + "/") : (BASE + "/roms/" + slug + "/page/" + page + "/");
@@ -437,7 +444,7 @@ final class RomsPure {
             return Collections.emptyList();
         Net.require(r.status == 200, NAME + " niet bereikbaar (HTTP " + r.status + ").");
         List<RomSources.Offer> parsed = Collections.unmodifiableList(parseBrowseHtml(r.body, targetSys, slug));
-        synchronized (BROWSE_CACHE) {
+        if (!parsed.isEmpty()) synchronized (BROWSE_CACHE) {
             BROWSE_CACHE.put(cacheKey, parsed);
             BROWSE_AT.put(cacheKey, System.currentTimeMillis());
         }

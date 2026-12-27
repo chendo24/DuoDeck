@@ -1,5 +1,5 @@
-﻿Systems 115 ES-DE mapped 101
-ES-DE folders checked 183
+Systems 118 ES-DE mapped 104
+ES-DE folders with systeminfo.txt checked 183
 GB 2144
 3DS 2064
 DS 7547

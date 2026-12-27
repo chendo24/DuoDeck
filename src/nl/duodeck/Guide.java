@@ -151,6 +151,7 @@ final class Guide {
                             "Geen geldige DAT-titellijst.");
                     header = true;
                 } else if (line.equals("game (") || line.equals("game(")) {
+                    require(!game, "Onvolledige titel in de lijst.");
                     game = true;
                     label = region = rom = "";
                     parts = 0;
@@ -210,15 +211,20 @@ final class Guide {
             return parse(read(in, 8 * MB));
         }
     }
-    List<Game> refresh(Context c, Net net) throws Exception {
-        byte[] raw;
+    /** Read a reference list without writing anything until the complete reply has been parsed. */
+    byte[] fetch(Net net) throws Exception {
         try (Reply r = net.transport.send(https(url()), null, null, null)) {
             require(r.status == 200 && r.location == null
                             && (r.type.equals("text/plain") || r.type.equals("application/octet-stream"))
                             && r.size <= 8 * MB,
                     "Titellijst nu niet beschikbaar.");
-            raw = read(r.in, 8 * MB);
+            byte[] raw = read(r.in, 8 * MB);
+            require(r.size < 0 || raw.length == r.size, "Onvolledige titellijst. Probeer het opnieuw.");
+            return raw;
         }
+    }
+    List<Game> refresh(Context c, Net net) throws Exception {
+        byte[] raw = fetch(net);
         List<Game> data = parse(raw);
         AtomicFile target = new AtomicFile(file(c));
         FileOutputStream out = null;

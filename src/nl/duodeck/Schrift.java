@@ -463,6 +463,20 @@ final class Schrift {
     }
     /** Says which of a few choices is in use. */
     static final class Merk extends View {
+        private String label = "Actief", glyph = "check";
+        private int color = Papier.GOED;
+        void stand(int state) {
+            String text = state == SourceCheck.OK ? "OK" : state == SourceCheck.ISSUE ? "Let op"
+                    : state == SourceCheck.SKIP ? "Overgeslagen" : "Actief";
+            if (!label.equals(text)) {
+                label = text;
+                color = state == SourceCheck.ISSUE ? Papier.GOUD : state == SourceCheck.SKIP ? 0xffb7c8dc : Papier.GOED;
+                glyph = state == SourceCheck.ISSUE || state == SourceCheck.SKIP ? "info" : "check";
+                setContentDescription(label);
+                requestLayout();
+                invalidate();
+            }
+        }
         Merk(Context c) {
             super(c);
             setContentDescription("Actief");
@@ -470,11 +484,11 @@ final class Schrift {
         @Override
         protected void onMeasure(int bs, int hs) {
             int h = MeasureSpec.getSize(hs);
-            setMeasuredDimension((int) Math.ceil(Papier.etiketBreed("check", "Actief", h * .94f)) + 2, h);
+            setMeasuredDimension((int) Math.ceil(Papier.etiketBreed(glyph, label, h * .94f)) + 2, h);
         }
         @Override
         protected void onDraw(Canvas c) {
-            Papier.etiket(c, "check", "Actief", 0, getHeight() / 2f, getHeight() * .94f, Papier.GOED, 0xff10142a, getWidth());
+            Papier.etiket(c, glyph, label, 0, getHeight() / 2f, getHeight() * .94f, color, 0xff10142a, getWidth());
         }
     }
     /** A note in the middle of the page; Dop stands on it while you make up your mind. */

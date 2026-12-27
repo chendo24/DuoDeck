@@ -689,8 +689,18 @@ final class BlueRoms {
             Exception firstError = null;
             if (net.transport == Net.HTTPS && pool != null && !pool.isShutdown()) {
                 List<Future<Page>> futures = new ArrayList<>();
+                java.util.concurrent.atomic.AtomicBoolean owner = Net.currentCancel();
                 for (String code : targets)
-                    futures.add(pool.submit(() -> browse(net, rawQuery, code, page)));
+                    futures.add(pool.submit(() -> {
+                        Net.CancelScope scope = Net.openCancelScope(owner);
+                        try {
+                            if (owner != null && owner.get())
+                                throw new java.io.InterruptedIOException();
+                            return browse(net, rawQuery, code, page);
+                        } finally {
+                            scope.close();
+                        }
+                    }));
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(16);
                 for (Future<Page> future : futures) {
                     try {

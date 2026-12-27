@@ -13,7 +13,11 @@ import nl.duodeck.Catalog.Game;
  * + Libretro Thumbnails fallback (boxarts, gameplay snaps & title screens).
  */
 final class Fotos {
-    static final String VOOR = "Voorkant", ACHTER = "Achterkant", SPEL = "Schijf of cartridge";
+    static final String VOOR = "Voorkant", ACHTER = "Achterkant", SPEL = "Schijf of cartridge", FLYER = "Arcadeflyer";
+    static boolean front(BlueRoms.Details d, String url) {
+        String kind = d.soort.getOrDefault(url, VOOR);
+        return VOOR.equals(kind) || FLYER.equals(kind);
+    }
     private static final Pattern STIL = Pattern.compile("(?i)\\b(?:titles?|menus?|select(?:ion)?|loading|logos?|intro(?:duction)?"
             + "|language|options?|settings?|credits|copyright|splash|start screen|legal|cut-?scene|briefing|password"
             + "|high ?scores?|game over|ending|press start|prologue|publisher|developer|name entry|configuration)\\b");
@@ -91,7 +95,7 @@ final class Fotos {
             uit.add(primaryCover);
         else if (d != null) {
             for (String c : d.covers) {
-                if (uit.isEmpty() && VOOR.equals(d.soort.getOrDefault(c, VOOR)))
+                if (uit.isEmpty() && front(d, c))
                     uit.add(c);
             }
         }
@@ -114,6 +118,8 @@ final class Fotos {
         if (g == null || url == null)
             return "Afbeelding";
         BlueRoms.Details d = van(g);
+        if (d != null && FLYER.equals(d.soort.get(url)))
+            return FLYER;
         String cover = Media.coverUrl(g);
         if (!cover.isEmpty() && url.equals(cover))
             return "Spelhoes";
@@ -171,7 +177,7 @@ final class Fotos {
         }
         if ((g.picture == null || g.picture.isEmpty()) && !d.covers.isEmpty()) {
             String first = d.covers.get(0);
-            if (VOOR.equals(d.soort.getOrDefault(first, VOOR))) {
+            if (front(d, first)) {
                 g.picture = first;
                 changed = true;
             }

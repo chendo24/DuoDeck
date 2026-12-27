@@ -117,7 +117,8 @@ final class SoloPage extends ViewGroup {
         original.setVisibility(GONE);
         list.setSelector(android.R.color.transparent);
         list.setDivider(null);
-        list.setClipToPadding(false);
+        // Keep the ruler and its scroll arrow in the margin, never on a partly visible label.
+        list.setClipToPadding(!game);
         list.setVerticalFadingEdgeEnabled(false);
         list.setVerticalScrollBarEnabled(false);
         list.setSoundEffectsEnabled(false);
@@ -783,7 +784,18 @@ final class SoloPage extends ViewGroup {
             h.detail.setVisibility(GONE);
         }
 
-        if (choice) {
+        int check = m.check != null && m.check.dialog == dialog ? m.check.state(i) : SourceCheck.IDLE;
+        if (check != SourceCheck.IDLE) {
+            h.state.setText(check == SourceCheck.OK ? "OK" : check == SourceCheck.SKIP ? "—" : "!");
+            h.state.setContentDescription(check == SourceCheck.OK ? "Leesbaar" : check == SourceCheck.SKIP
+                    ? "Overgeslagen" : "Aandacht nodig");
+            h.state.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+            h.state.setTextColor(0xff10142a);
+            h.state.setBackground(new Papier.Blad(check == SourceCheck.OK ? Papier.GOED :
+                    check == SourceCheck.SKIP ? 0xffb7c8dc : Papier.GOUD, Papier.rand, ui.dp(5), 0));
+            h.state.setVisibility(VISIBLE);
+        } else if (choice) {
+            h.state.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             h.state.setText(on ? "Aan" : "Uit");
             h.state.setTextColor(on ? 0xff10142a : Papier.inkt2);
             h.state.setBackground(new Papier.Blad(on ? Papier.GOED : Papier.kaart, Papier.rand, ui.dp(5), 0));
@@ -792,7 +804,7 @@ final class SoloPage extends ViewGroup {
             h.state.setVisibility(GONE);
         }
         h.cue.setVisibility(m.controls.pad && enabled ? VISIBLE : GONE);
-        h.chev.setVisibility(!m.controls.pad && !choice && enabled ? VISIBLE : GONE);
+        h.chev.setVisibility(!m.controls.pad && !choice && check == SourceCheck.IDLE && enabled ? VISIBLE : GONE);
         h.cue.invalidate();
         return h.root;
     }

@@ -187,10 +187,15 @@ final class ContextCard extends Delen.Vak {
                             ? (m.dual() ? "Duo" : "Eén scherm") + "   ·   " + Main.THEMES[m.themeIndex()]
                     : action.startsWith("Updates") ? "DuoShop   ·   " + Updates.version(m)
                     : "";
+        } else if (title.equals(SourceCheck.TITLE) && m.check != null) {
+            if (n <= 0)
+                heading = m.check.heading();
+            hint = m.check.hint(n);
         } else if (title.equals("Downloads & bronnen") || title.equals("Bronnen")) {
             String srcHint = RomSources.uiHint(heading);
             hint = action.startsWith("TorBox als reserve")
-                            ? "Direct Turbo HTTPS altijd eerst · TorBox alleen als reserve bij grote of missende spellen."
+                            ? SourceCheck.RESERVE
+                    : action.startsWith("Bronnen testen") ? SourceCheck.HINT
                     : action.startsWith("Alleen via Wi-Fi")
                             ? "Pauzeert downloads automatisch op mobiel internet en hervat op Wi-Fi."
                     : action.startsWith("Regio-voorkeur")
@@ -198,7 +203,7 @@ final class ContextCard extends Delen.Vak {
                     : action.startsWith("Bronnen verversen")
                             ? "Vernieuwt alle ingeschakelde ROM-bronnen direct."
                     : !srcHint.isEmpty() ? srcHint
-                    : "Kies hoe DuoShop downloadt en uit welke bronnen spellen komen.";
+                    : "Kies je bronnen en stel downloads in.";
         } else if (title.equals("Sorteren & filteren")) {
             hint = action.startsWith("Verras me") ? "Opent direct een top-beoordeeld spel dat je nog niet hebt."
                     : action.startsWith("Genre") ? "Toon alleen spellen in één gekozen genre."
@@ -334,6 +339,10 @@ final class ContextCard extends Delen.Vak {
             int eigen = m.ownedCount(console);
             detail = Systems.policy(m.prefs, console);
             hint = map && !rij.contains(waar) ? waar : "";
+            if (title.startsWith("Systemen   ·") || title.equals("Zichtbare platformen")) {
+                String providers = m.coverage().description(console);
+                hint = hint.isEmpty() ? providers : hint + "\n" + providers;
+            }
             if (!map && !rij.contains("Map: "))
                 labels.add("folder|Map: " + Systems.subfolder(m.prefs, console));
             if (eigen > 0 && !rij.contains(" in je map"))
@@ -385,7 +394,9 @@ final class ContextCard extends Delen.Vak {
             case "Downloads & bronnen":
             case "Bronnen": {
                 if (k.startsWith("TorBox als reserve"))
-                    return "Direct Turbo eerst. Zet uit om nooit via je TorBox-account te downloaden.";
+                    return SourceCheck.RESERVE;
+                if (k.startsWith("Bronnen testen"))
+                    return SourceCheck.HINT;
                 if (k.startsWith("Alleen via Wi-Fi"))
                     return "Spaart je databundel: grote spellen wachten tot er Wi-Fi is.";
                 if (k.startsWith("Regio-voorkeur"))
@@ -465,7 +476,9 @@ final class ContextCard extends Delen.Vak {
             Papier.accent = proef == null ? oud : proef;
             Schrift.dop(c, this, begin, false, cx, voet, stip);
             Papier.accent = oud;
-        } else if (glyph.equals("dop"))
+        } else if (SourceCheck.TITLE.equals(title) && m.check != null && m.check.size() > 0)
+            delen.deel(c, k -> board(k, m.check, activeRow(), cx, voet, w * .368f, Math.min(205, h * .58f), 1.24f));
+        else if (glyph.equals("dop"))
             Schrift.dop(c, this, begin, true, cx, voet, stip);
         else
             staander.teken(c, this, glyph, cx, voet, stip, 80);
@@ -478,6 +491,52 @@ final class ContextCard extends Delen.Vak {
         });
         delen.deel(c, k -> papier(k, w, h, heading, detail, hint, labels));
     }
+    /** Keep every tested source in view while the lower list scrolls. A stable layout
+     * avoids re-playing the stand animation on every status update. */
+    static void board(Canvas c, SourceCheck check, int selected, float cx, float foot,
+            float maxWidth, float maxHeight, float maxScale) {
+        int count = check.size(), columns = count <= 2 ? count : count <= 6 ? 3 : count <= 8 ? 4 : 5;
+        int lines = (count + columns - 1) / columns;
+        float unit = Math.min(maxScale, Math.min(maxWidth / (columns * 41 + 24), maxHeight / (lines * 57 + 58)));
+        c.save();
+        c.translate(cx, foot);
+        c.scale(unit, unit);
+        float wide = columns * 41 + 24, high = lines * 57 + 51;
+        RectF frame = new RectF(-wide / 2, -high, wide / 2, -4);
+        int navy = 0xff141d35, paper = 0xfff7f6e8;
+        Papier.kaart(c, frame, 9, paper, navy, 5);
+        RectF panel = new RectF(frame.left + 5, frame.top + 6, frame.right - 5, frame.bottom - 5);
+        Papier.vlak(c, panel, 6, navy);
+        // Two mounting screws and a narrow label in the top of the case.
+        float y = panel.top + 14;
+        for (int side : new int[]{-1, 1})
+            c.drawRect(side * (wide / 2 - 16) - 2, y - 2, side * (wide / 2 - 16) + 2, y + 2, fill(0xff9fa9c1));
+        text(c, columns == 1 ? "TEST" : "BRONNEN", 0, y, columns == 1 ? 10 : 14, wide - 42, paper, pixel, true);
+        for (int i = 0; i < count; i++) {
+            int line = i / columns, across = Math.min(columns, count - line * columns);
+            float x = (i % columns - (across - 1) * .5f) * 41, top = frame.top + 35 + line * 57;
+            int state = check.state(i + 1);
+            boolean hot = selected == i + 1;
+            if (hot) {
+                Papier.vlak(c, new RectF(x - 20, top - 4, x + 20, top + 50), 5, paper);
+                Papier.vlak(c, new RectF(x - 18, top - 2, x + 18, top + 48), 4, navy);
+            }
+            c.save();
+            c.translate(x - 16, top);
+            Schrift.vakje(c, check.badge(i + 1), 32);
+            c.restore();
+            int color = state == SourceCheck.OK ? Papier.GOED : state == SourceCheck.ISSUE ? Papier.GOUD
+                    : state == SourceCheck.SKIP ? 0xffbbc5d8 : 0xff465675;
+            Papier.vlak(c, new RectF(x - 15, top + 32, x + 15, top + 46), 3, color);
+            if (state == SourceCheck.OK)
+                icon(c, "check", x, top + 39, 12, navy);
+            else
+                text(c, state == SourceCheck.ISSUE ? "!" : state == SourceCheck.SKIP ? "–" : "...",
+                        x, top + 39, 14, 25, state == SourceCheck.IDLE ? paper : navy, black, true);
+        }
+        c.restore();
+    }
+
     /** The heading and the card with the explanation. */
     private void papier(Canvas c, float w, float h, String heading, String detail, String hint, List<String> labels) {
         float px = Papier.px(c);

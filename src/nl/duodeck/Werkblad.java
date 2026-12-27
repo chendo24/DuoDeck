@@ -18,6 +18,9 @@ final class Werkblad {
     float kop, rail, top, onder, kolom, rij, cardW, cardH, dockT, dockH, dockL, dockStap, dockR3;
     /** Room under the ruler for the price tags. */
     static final float LABEL = 14;
+    private final ShelfTitle.Cache titles = new ShelfTitle.Cache();
+    private float labelHeight = LABEL;
+    boolean showTitles;
     static final float STROOK = 22;
     /** So long after he arrived Dop begins with his balloon. */
     private static final int KUNST_NA = 5000;
@@ -99,6 +102,8 @@ final class Werkblad {
         onder = dockT - STROOK;
         float veldH = onder - top;
         rail = lijst ? 6 : b < 400 ? 24 : 28;
+        showTitles = false;
+        labelHeight = LABEL;
         if (lijst) {
             v.cols = 1;
             v.lines = Math.max(3, Math.min(7, Math.round(veldH / 60)));
@@ -109,7 +114,9 @@ final class Werkblad {
         } else {
             v.lines = Math.max(2, Math.min(4, Math.round(veldH / 125)));
             rij = veldH / v.lines;
-            cardH = rij - Plank.LAT - LABEL - 9;
+            showTitles = rij >= 99;
+            labelHeight = showTitles ? 27 : LABEL;
+            cardH = rij - Plank.LAT - labelHeight - 9;
             float veldB = b - rail * 2;
             v.cols = Math.max(3, Math.min(6, (int) (veldB / 92)));
             kolom = veldB / v.cols;
@@ -136,7 +143,7 @@ final class Werkblad {
     }
     /** Top of the ruler under this row. */
     float lat(int r) {
-        return top + (r + 1) * rij - Plank.LAT - LABEL;
+        return top + (r + 1) * rij - Plank.LAT - labelHeight;
     }
 
     // ---- Head: folder tabs, search, view and filter ----
@@ -581,6 +588,12 @@ final class Werkblad {
         for (int i = v.first; i < eind; i++) {
             int p = i - v.first;
             Catalog.Group rijtje = m.rows.get(i);
+            if (showTitles) {
+                float width = kolom - 11;
+                titles.get(displayTitle(rijtje.first()), width).draw(c, plekX(p),
+                        lat(p / v.cols) + Plank.LAT + labelHeight * .5f, width, i == toon);
+                continue;
+            }
             // the pop-up page already tells this about the chosen game
             if (i == toon && (toneel || m.dual()))
                 continue;
@@ -621,7 +634,7 @@ final class Werkblad {
         Catalog.Game g = m.rows.get(i).first();
         float x = plekX(p), voet = lat(p / v.cols), om = !toneel && !m.dual() ? 0 : i == hot ? v.activeLift : i == v.prevHotIdx ? v.prevLift : 0;
         Plank.hoes(c, v, g, x, voet, cardW, cardH, om, uitgeklapt(p), i == v.drukTegel);
-        if (i != hot)
+        if (i != hot && m.dual())
             Plank.strookje(c, m, g, x, voet, cardW, cardH, om, toetsen, kolom / 2 - 2);
     }
     /** What lies over the covers: the cutting line, the slip of the chosen one, and Dop. */
@@ -633,7 +646,7 @@ final class Werkblad {
             float[] q = Plank.maat(m.rows.get(toon).first(), cardW, cardH);
             v.kniplijn(c, new RectF(x - q[0] / 2 - 5, voet - q[1] - 5, x + q[0] / 2 + 5 + px * 2, voet + px), Papier.inkt);
             // over the cutting line, because it may stick out
-            if (hot >= 0 && staat > .9f && (toneel || m.dual()))
+            if (hot >= 0 && staat > .9f && m.dual())
                 Plank.strookje(c, m, m.rows.get(hot).first(), x, voet, cardW, cardH, v.activeLift, toetsen, kolom / 2 - 2);
             dop(c, x - opzij - q[0] / 2 - 8, p / v.cols, nu);
         }
@@ -719,7 +732,7 @@ final class Werkblad {
             for (int i = 0; t + (i * 2 + 1) * stip < e - stip; i++)
                 c.drawRect(x, t + (i * 2 + 1) * stip, x + stip, Math.min(e - stip, t + (i * 2 + 3) * stip), fill(i % 2 == 0 ? Papier.GOUD : 0xffd79f63));
         }
-        float voet = kRij == Math.round(kRij) ? lat(Math.round(kRij)) : Papier.stipY(top + (kRij + 1) * rij - Plank.LAT - LABEL);
+        float voet = kRij == Math.round(kRij) ? lat(Math.round(kRij)) : Papier.stipY(top + (kRij + 1) * rij - Plank.LAT - labelHeight);
         if (pose.equals(Dop.REN) && weg > 150) {
             // dust, only when he really has to hurry
             float achter = kLinks ? 1 : -1;
@@ -733,7 +746,7 @@ final class Werkblad {
     }
     /** Beside the covers: leaf through the pages. */
     private void zijkant(Canvas c) {
-        float y = lat(0) + (Plank.LAT + LABEL) / 2 + 10;
+        float y = lat(0) + (Plank.LAT + labelHeight) / 2 + 10;
         for (int i = 0; i < 2; i++) {
             if (i == 0 ? !terug() : !verder())
                 continue;

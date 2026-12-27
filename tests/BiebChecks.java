@@ -237,6 +237,23 @@ final class BiebChecks {
                 "a back cover never becomes the cover but stays among the pictures");
         Fotos.bewaar(g, details(new ArrayList<>(Arrays.asList(achter, voor)), soort));
         t.ok(voor.equals(Media.coverUrl(g)), "the front cover is the cover, wherever it stands in the list");
+        g.picture = "https://hexrom.com/images/icon/n/biebproef.jpg";
+        String primary = Media.urlKey(g.picture), alt = Media.urlKey(voor);
+        try {
+            t.ok(g.picture.equals(Media.coverUrl(g)), "a working primary picture wins");
+            Media.requests.put(primary, Long.MAX_VALUE);
+            t.ok(g.picture.equals(Media.coverUrl(g)), "an in-flight image is not a failure");
+            Media.requests.put(primary, System.currentTimeMillis() + 90000L);
+            t.ok(voor.equals(Media.coverUrl(g)), "a failed catalogue picture can use the matched front cover");
+            Catalog.Game other = new Catalog.Game(g.title, "PS3", "HexRom");
+            other.picture = g.picture;
+            t.ok(g.picture.equals(Media.coverUrl(other)), "a cover never leaks into another console");
+            Media.requests.put(alt, System.currentTimeMillis() + 90000L);
+            t.ok(g.picture.equals(Media.coverUrl(g)), "two failed images cannot start a cycle or choose the back");
+        } finally {
+            Media.requests.remove(primary);
+            Media.requests.remove(alt);
+        }
     }
 
     private static int bestanden(int n) {
@@ -279,10 +296,13 @@ final class BiebChecks {
                         && "3 updates/DLC verwijderd ✓".equals(Library.addonMelding("Spel", 3, 3))
                         && "1 van 2 updates/DLC verwijderd".equals(Library.addonMelding("Spel", 1, 2)),
                 "a partly failed removal of updates and DLC is not reported as done");
-        t.ok(RomSources.shortInfo(RomSources.ROMSFUN).startsWith("Primair")
-                        && RomSources.shortInfo(RomSources.ROMSFUN).endsWith("ZIP")
-                        && RomSources.shortInfo(RomSources.IA).startsWith("Reserve")
-                        && RomSources.shortInfo(RomSources.IA).endsWith("ZIP of 7Z"),
+        // A disabled provider must not look like the user's selected primary. Keep its real role in
+        // routing. The compact line in the list shows coverage and the archive format instead.
+        t.ok(RomSources.shortInfo(RomSources.ROMSFUN).equals("62 consoles · ZIP")
+                        && RomSources.shortInfo(RomSources.IA).equals("20 consoles · ZIP of 7Z")
+                        && !RomSources.skipAllBrowse(RomSources.ROMSFUN) && RomSources.skipAllBrowse(RomSources.IA)
+                        && RomSources.uiHint(RomSources.IA).contains("Reserve")
+                        && RomSources.uiHint(RomSources.BLUEROMS).contains("TorBox"),
                 "source texts are Dutch and name the right archive");
     }
 }

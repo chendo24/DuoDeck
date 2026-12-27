@@ -84,6 +84,13 @@ final class Plank {
             Papier.rand(c, rand, 0, px * 2, Papier.accent);
         }
         float t = Math.max(12, Math.min(18, r.width() * .22f));
+        if ((v.mode == 2 || v.mode == 0 && !v.solo.scroll) && v.blad.showTitles && !Systems.entries.containsKey(v.m.filter)
+                && b != null && !v.m.stars.contains(g.key())) {
+            String label = shortCode(g.system);
+            float h = 14, width = Math.min(r.width() + 4, Papier.etiketBreed(null, label, h));
+            Papier.etiket(c, null, label, r.right - width + 3, r.top + h * .37f,
+                    h, Papier.kaart, Papier.inkt, width);
+        }
         if (v.m.isOwned(g))
             hoekje(c, "check", r.left, r.bottom - strookHoog(r.height()) * om, t, true, 0xff10142a, Papier.GOED);
         if (om < .5f && v.m.stars.contains(g.key()) && !"★".equals(v.m.filter))

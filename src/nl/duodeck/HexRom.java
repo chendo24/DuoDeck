@@ -370,7 +370,8 @@ final class HexRom {
         String url;
         String effectiveScope = scope;
         if (!q.isEmpty()) {
-            url = BASE + "/?s=" + enc(q);
+            return SourcePage.search(net, TYPE, q,
+                    scope == null || scope.isEmpty() ? null : Collections.singletonList(scope), page).games;
         } else {
             effectiveScope = (scope != null && !scope.isEmpty()) ? scope : "3DS";
             String slug = SCOPES.get(effectiveScope);
@@ -391,13 +392,8 @@ final class HexRom {
         if (q.isEmpty() && query != null && !query.trim().isEmpty())
             return Collections.emptyList();
         if (!q.isEmpty()) {
-            String singleScope = (targets != null && targets.size() == 1) ? targets.get(0) : null;
-            List<Game> hits = fetch(net, q, singleScope, 1);
-            if (targets != null && targets.size() > 1) {
-                Set<String> allow = new HashSet<>(targets);
-                hits.removeIf(g -> !allow.contains(g.system));
-            }
-            return hits;
+            return SourcePage.search(net, TYPE, q,
+                    targets == null || targets.isEmpty() ? null : targets, page).games;
         }
         if (targets == null || targets.isEmpty())
             return Collections.emptyList();

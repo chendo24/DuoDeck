@@ -34,6 +34,8 @@ Pico|Sega Pico|250|bin|sega-pico||
 MegaCD|Mega-CD|20|bin,cue,chd,iso,m3u|sega-cd||megacd,segacd,megacdjp
 Saturn|Sega Saturn|22|bin,cue,chd,iso,m3u|sega-saturn|ss|saturn,saturnjp
 DC|Dreamcast|23|gdi,cdi,chd,bin,cue,m3u|dreamcast|sega dreamcast|dreamcast
+Model2|Sega Model 2|0||sega-model-2|!arcade|model2
+Model3|Sega Model 3|0||sega-model-3|!arcade|model3
 Naomi|Sega Naomi|56|dat,bin,chd|sega-naomi|!arcade|naomi
 Naomi2|Sega Naomi 2|230|dat,bin,chd||!arcade|naomi2
 Lindbergh|Sega Lindbergh|0|iso|lindbergh|!arcade|
@@ -78,6 +80,7 @@ NGage|Nokia N-Gage|30|n-gage|nokia-n-gage||ngage
 J2ME|Java ME|302||j2me|!arcade|j2me
 OUYA|Ouya|0||ouya|!arcade|
 Win|Windows|138|iso,bin,cue|windows|windows pc|windows
+BBCMicro|Acorn BBC Micro|0|dsd,img,ssd|bbc-micro|acorn computers bbc micro,bbc micro model b,acorn bbc micro model b|bbcmicro
 Archimedes|Acorn Archimedes|84|adf,adl|||archimedes
 RPGXP|RPG Maker XP|0|||!arcade|
 Win3|Windows 3.x|136|img,iso|windows-3x||windows3x

@@ -207,12 +207,14 @@ final class ConsoleRoms {
             return Collections.emptyList();
         String url;
         if (!q.isEmpty()) {
+            if (page > 1)
+                return Collections.emptyList();
             url = BASE + "/search?search_term_string=" + enc(q);
         } else {
             String slug = scope != null && !scope.isEmpty() ? SCOPES.get(scope) : "gba";
             if (slug == null)
                 return Collections.emptyList();
-            url = BASE + "/roms/" + slug + (page > 1 ? "?page=" + page : "");
+            url = BASE + "/roms/" + slug + (page > 1 ? "/page/" + page : "");
         }
         List<Offer> offers = parse(getHtml(net, url), scope);
         List<Game> out = new ArrayList<>(offers.size());
@@ -228,7 +230,7 @@ final class ConsoleRoms {
             return Collections.emptyList();
         if (!q.isEmpty()) {
             String singleScope = (targets != null && targets.size() == 1) ? targets.get(0) : null;
-            List<Game> hits = fetch(net, q, singleScope, 1);
+            List<Game> hits = fetch(net, q, singleScope, page);
             if (targets != null && targets.size() > 1) {
                 Set<String> allow = new HashSet<>(targets);
                 hits.removeIf(g -> !allow.contains(g.system));

@@ -1,10 +1,86 @@
-# DuoShop 0.9.1.0 · bouw en verificatie
+# DuoShop 0.9.1.1 · bouw en verificatie
 
-De APK heet `dist/DuoShop.apk` met pakketnaam `nl.duodeck`, app-naam **DuoShop**, `versionName 0.9.1.0`, `versionCode 47`, en gebruikt dezelfde persoonlijke ondertekeningssleutel als alle versies tot en met 0.9.0.9. `build.ps1` bouwt en ondertekent hem en schrijft `dist/DuoShop.apk.sha256`; omvang en SHA-256 staan bij de [release](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.1.0). Compileren met `javac -Xlint:all,-serial,-deprecation,-options -Werror` geeft **0 waarschuwingen**.
+De lokale ondertekende APK is `dist/DuoShop.apk`. Pakket `nl.duodeck`, naam DuoShop, versiecode 48. De twee Android 16-emulators zijn bijgewerkt met behoud van appdata. De teruggelezen installatiebestanden van de laatste build kwamen exact overeen met `dist/DuoShop.apk`. Zowel de oude als de nieuwe APK gebruikt hetzelfde v3-certificaat. De lijst van negen machtigingen is ongewijzigd.
 
-[Manifest](tests/manifest.txt) · [Ondertekening](tests/ondertekening.txt) · [Installatievergelijking](tests/update.txt) · [Bronnen-checks](tests/RomSourcesChecks.java) · [BlueRoms-checks](tests/BlueRomsChecks.java) · [PlatformChecks](tests/PlatformChecks.java) · [Hoofdtest](tests/Checks.java) · [Schermmodus](tests/ScreenChecks.java) · [Telefoon](tests/PhoneChecks.java) · [Weg en levels](tests/WegChecks.java) · [Downloadmotor](tests/MotorChecks.java) · [Bibliotheek](tests/BiebChecks.java) · [Voorraad](tests/VoorraadChecks.java) · [Lijst en bijladen](tests/LijstChecks.java) · [Dubbele ROM's](tests/DubbelChecks.java) · [Bladeren](tests/PaginaChecks.java) · [Uitgave en regio](tests/UitgaveChecks.java) · [Winkel en bronnen](tests/StoreChecks.java) · [Opslag](tests/Advanced.java) · [WebDAV](tests/DavChecks.java)
+[Manifest](tests/manifest.txt) · [Ondertekening](tests/ondertekening.txt) · [Installatievergelijking](tests/update.txt) · [Meetwaarden](tests/audit-0.9.1.1.txt) · [Bronmetingen](tests/meting-0.9.1.1.txt) · [Auditverslag](AUDIT-0.9.1.1.md)
 
-## Verificatiematrix op Android 16 (`0.9.1.0`)
+## Resultaten van de laatste APK
+
+Elke regel is een afzonderlijke Android-instrumentatieproef. De suites delen basiscontroles. De 4.940 geslaagde controles in de veertien regels zijn daarom geen 4.940 verschillende scenario’s. De zoekmeting en uitgebreide broninventarisatie staan er los van.
+
+| Situatie | Argumenten voor Checks | Geslaagd |
+| --- | --- | ---: |
+| Android 16 met 1920 × 1080 boven, 1280 × 960 onder, controller en echte testmap | `-e flow yes -e dual yes -e saf yes -e live yes` | 1.681 |
+| Dezelfde emulator met één liggend scherm | `-e flow yes -e bluelive yes` | 1.493 |
+| Contracten, testdubbels, publieke metadata en normale updatecontrole | `-e live yes -e github yes` | 1.145 |
+| Bronadapters en ongeldige invoer | `-e romsources yes` | 243 |
+| Lijst, opslagindex, kaartverlies en terugkeer in Duo-modus | `-e lijst yes` | 112 |
+| Dezelfde lijstproef op de telefoon | `-e lijst yes` | 80 |
+| Aanraking, rotatie en controller, 1080 × 2400 | `-e phone yes` | 32 |
+| Deelstoring, teruggaan, paginakeuze en annuleren op Duo | `-e sourceUI isolated` | 23 |
+| Zelfde proef op telefoon | `-e sourceUI isolated` | 23 |
+| Tien openbare bronnen, verversen en offline herlezen | `-e sourceUI live` | 43 |
+| Eerste pagina, vervolg en zoekopdracht per bron | `-e catalogues full` | 31 |
+| Gerichte hercontrole van de 26 systemen met precies één bron | `-e catalogues reach -e systems '…'` | 27 |
+| Voorbeeldafbeelding uit iedere bron door Android geopend | `-e catalogues covers` | 1 verzamelcontrole over 10 bronnen |
+| Titel, systeem, beschrijving, datum, genre en afbeelding bij LaunchBox | `-e catalogues metadata` | 6 over 5 titels |
+
+Met `-e searchperf yes` zijn per proces na twee opwarmrondes 56 zoekacties met 3.000 synthetische rijen gemeten. In drie processen op dezelfde telefoonemulator zijn de uitkomsten gecontroleerd. De laatste variant voert vijf resultaatcontroles per proces uit. De test faalt alleen bij onjuiste zoekresultaten. De snelheid van een emulator verschilt per machine.
+
+De brede scan van 292 combinaties vond in stappen plaats tijdens de ontwikkeling. De eindbuild heeft daarvan bovenstaande steekproeven opnieuw uitgevoerd. Alle 85 titellijsten zijn met de Android-parser gelezen. Publieke metadatalijsten kunnen later afwijken. De meetgegevens zijn alleen aantallen en systeemcodes. `python tests/bronscan.py` maakt hieruit lokaal het HTML-overzicht en beide CSV’s. Het HTML-overzicht is met 30 controles op zowel een smalle als een brede browserweergave nagekeken.
+
+## Zelf bouwen en controleren op Windows
+
+Gebruik de lokale Android SDK met platform 36, Build Tools 36.0.0 en JDK 17. Dit project gebruikt `build.ps1`. Voor een update over een bestaande installatie moet de oorspronkelijke ondertekeningssleutel aanwezig zijn. Het script kan anders nieuw lokaal sleutelmateriaal maken. De broncodebundel bevat geen ondertekeningssleutel. Een eigen herbouw kan een andere ondertekenaar hebben.
+
+```powershell
+$sdk = "$HOME\Android"
+$env:ANDROID_HOME = $sdk
+$env:JAVA_HOME = "$sdk\jdk17"
+$env:Path = "$env:JAVA_HOME\bin;$sdk\build-tools\36.0.0;$sdk\platform-tools;$env:Path"
+.\build.ps1 -Tests
+python -I -B tests\pakket.py
+python -I -B tests\catalogi.py
+python -I -B tests\bronscan.py
+python -I -B install\overdracht.py --selftest
+apksigner verify --verbose --print-certs dist\DuoShop.apk
+zipalign -c -P 16 4 dist\DuoShop.apk
+```
+
+App en instrumentatie zijn ook rechtstreeks gecompileerd met `javac --release 11 -Xlint:all,-serial,-deprecation,-options -Werror`. Alle 113 appbestanden en 23 testbestanden slaagden zonder waarschuwingen. Met `python -I -B tests\catalogi.py --online` zijn de mapnamen vergeleken met de vastgelegde ES-DE-bron en vijf openbare DAT-bestanden nagekeken. De verpakkingscontrole verifieert onder meer de native bibliotheken, de SHA-256 en de afwezigheid van spelbestanden. De overdrachtshulp is getest op de lokale loopbackinterface.
+
+### Instrumentatie alleen op een eigen testemulator
+
+De tests kunnen voorkeuren en bestanden in de aangewezen testmap veranderen. Gebruik een geïsoleerd profiel zonder gekoppelde accounts. Selecteer de doelemulator expliciet. De opslagproef gebruikt een met de Android-mapkiezer toegekende lege map `Documents/DuoDeckTest` als Game Boy-map. Zorg dat het aantal beeldschermen overeenkomt met de gekozen test.
+
+```powershell
+adb devices
+$test = "emulator-5676"  # Vervang dit door het nummer van je eigen testemulator.
+adb -s $test install -r dist\DuoShop.apk
+adb -s $test install -r dist\Tests.apk
+adb -s $test shell am instrument -w -e romsources yes nl.duodeck.tests/nl.duodeck.Checks
+adb -s $test shell am instrument -w -e sourceUI isolated nl.duodeck.tests/nl.duodeck.Checks
+adb -s $test shell am instrument -w -e searchperf yes nl.duodeck.tests/nl.duodeck.Checks
+```
+
+Controleer altijd de laatste uitvoerregel `OK … tests`. Een geslaagd adb-proces kan alsnog een fout uit de instrumentatie melden. Gebruik voor de overige proeven de argumenten in de tabel. De online proeven vragen openbare lijsten of beelden op. De controles voor het doorbladeren gebruiken geen bestandsresolvers. De normale updatercontrole vraagt wél een publieke APK op en controleert die. De meetreeks hierboven is vóór publicatie uitgevoerd.
+
+Bij de hercontrole met één aanbieder was de waarde van `-e systems` als volgt.
+
+```text
+Switch,J2ME,JaguarCD,BBCMicro,MSX2,Coleco,PC98,CD32,CPS1,NGage,Plus4,OpenBOR,VIC20,PCFX,CPS2,ChannelF,PokeMini,Vectrex,Model2,Satellaview,Model3,Supervision,X1,CPS3,Win,Win3
+```
+
+### Afbakening en oudere resultaten
+
+De account-, netwerkfout- en speldownloadproeven gebruiken nagebootste antwoorden en synthetische testbestanden. De mapkiezer, opslag, UI en het lezen van de aangemaakte bestanden draaien echt op Android. Er is geen commercieel spel opgehaald, geen persoonlijk account gebruikt en geen fysieke Retroid of SD-kaart getest. Zie [de beperkingen](AUDIT-0.9.1.1.md) voor de resterende risico’s.
+
+<details>
+<summary>Historische meetreeksen tot en met 0.9.1.0</summary>
+
+Deze metingen en eerdere bestanden met de naam `resultaten*.txt` horen bij oudere versies. De actuele gegevens staan in [audit-0.9.1.1.txt](tests/audit-0.9.1.1.txt).
+
+## Eerdere metingen op Android 16 (`0.9.1.0`)
 
 | Proef | Resultaat |
 | --- | --- |
@@ -171,35 +247,22 @@ Op een echte Retroid Pocket Duo is de app geïnstalleerd en met de hand gebruikt
 | Telefoon (`DuoSolo26`, `emulator-5680`) | **OK 30 tests** (`-e phone yes`, 1080 × 2400 portret) + 150-event `monkey`-stresstest (**0 crashes**) + live visuele QA-inspectie van Home, Spelpagina (boven & gescrold) en Instellingen (`0.8.0.4`). |
 | Lint- & pakketchecks | `javac -Xlint:all,-serial,-deprecation,-options -Werror`: **0 waarschuwingen**. `tests/pakket.py`: **OK** (`0.8.0.4` / `versionCode 36`). `install/overdracht.py --selftest`: **OK**. `zipalign -c -P 16 4`: **OK**. |
 
+</details>
+
 ## Foto's vergelijken
 
 Zo controleer je dat een wijziging niets aan het uiterlijk verandert. De proef maakt 48 bladzijden op elk scherm, licht en donker, met de animaties uit.
 
 ```powershell
-adb push tests/foto.sh /data/local/tmp/foto.sh
-adb shell settings put global animator_duration_scale 0
-adb shell am instrument -w -e beeld voor nl.duodeck.tests/nl.duodeck.Checks
+adb -s $test push tests/foto.sh /data/local/tmp/foto.sh
+adb -s $test shell settings put global animator_duration_scale 0
+adb -s $test shell am instrument -w -e beeld voor nl.duodeck.tests/nl.duodeck.Checks
 # de nieuwe versie installeren; "vers" tekent elke bladzijde ook nog eens helemaal opnieuw
-adb shell am instrument -w -e beeld na -e vers yes nl.duodeck.tests/nl.duodeck.Checks
-adb shell settings put global animator_duration_scale 1
-adb pull /data/local/tmp/beeld
+adb -s $test shell am instrument -w -e beeld na -e vers yes nl.duodeck.tests/nl.duodeck.Checks
+adb -s $test shell settings put global animator_duration_scale 1
+adb -s $test pull /data/local/tmp/beeld
 python tests/beeldverschil.py beeld/voor beeld/na
 python tests/beeldverschil.py beeld/na/vers beeld/na
 ```
 
 Een punt dat de kleur van zijn buurpunt kreeg, is een afronding van de grafische chip. Een bladzijde met een uitroepteken moet je zelf bekijken: meestal waren de foto's van het spel nog onderweg.
-
-## Grenzen van de proef
-
-De geautomatiseerde tests draaien op emulators, niet op een Retroid Pocket Duo of een fysieke SD-kaart. Op de emulators is geen echte TorBox-sleutel opgeslagen.
-
-## Zelf bouwen op Windows
-
-```powershell
-$sdk = "$HOME\Android"
-$env:ANDROID_HOME = $sdk
-$env:JAVA_HOME = "$sdk\jdk17"
-$env:Path = "$env:JAVA_HOME\bin;$sdk\build-tools\36.0.0;$sdk\platform-tools;$env:Path"
-.\build.ps1 -Tests
-python tests\pakket.py
-```

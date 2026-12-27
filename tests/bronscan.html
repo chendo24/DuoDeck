@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'">
+<title>DuoShop · Bronscan __VERSION__</title>
+<style>
+@font-face{font-family:Schrift;src:url(data:font/ttf;base64,__FONT__) format("truetype");font-display:swap}
+:root{color-scheme:light;--ink:#172038;--muted:#465570;--line:#cbd5e3;--grid:#1927520e;--paper:#f0f3f9;--sheet:#fff;--green:#107253;--mint:#b4f7dc;--orange:#ffd19c;--peach:#ff876c;--dark:#172038;--panel:#ebeff8}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:16px/1.48 "Segoe UI",system-ui,sans-serif;background:
+ linear-gradient(90deg,var(--grid) 1px,transparent 1px) 50% 0/24px 24px,
+ linear-gradient(var(--grid) 1px,transparent 1px) 50% 0/24px 24px,var(--paper)}
+:focus-visible{outline:3px solid #e46915;outline-offset:3px}
+main{width:min(1140px,94%);margin:2rem auto 3rem}
+.hero,.box{border:2px solid var(--ink);border-radius:8px;box-shadow:0 4px var(--ink);background:var(--sheet);margin:0 0 1.4rem}
+.hero{background:#172038;color:white;display:grid;grid-template-columns:1.55fr 1fr;align-items:center;padding:clamp(18px,3vw,34px);gap:24px;position:relative}
+.hero:after{content:"";position:absolute;background:var(--peach);width:80px;height:20px;right:5%;top:-12px;transform:rotate(5deg)}
+.hero p{margin:0;color:#dfe8ff;max-width:57ch}
+header strong{display:flex;align-items:center;gap:12px;color:var(--mint);letter-spacing:.065em;font-size:.81rem;text-transform:uppercase}
+h1,h2,.big{font-family:Schrift,"Segoe UI",sans-serif;font-weight:400;line-height:1.07}
+h1{font-size:clamp(2.4rem,5vw,4.2rem);margin:.66rem 0 .45rem}
+h2{font-size:2rem;margin:0}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stats div{border:1px solid #515e7b;padding:12px 16px;border-radius:4px;background:#23304d;line-height:1.35;font-size:.9rem;color:#dce7ff}
+.big{font-size:2.35rem;display:block;color:var(--mint);margin-bottom:4px}
+.stats div:nth-child(n+3) .big{color:var(--orange)}
+.box{padding:clamp(16px,2.4vw,25px)}
+.heading,.summaryline,.tabs,.tags{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.heading,.summaryline{justify-content:space-between}
+.small,small,footer, .source span{font-size:.89rem;color:var(--muted)}
+small{display:block}
+p{margin:.45rem 0}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:15px 0}
+button,select,input{font:inherit;color:inherit;padding:9px 13px;border:1.5px solid var(--line);border-radius:5px;background:var(--sheet);min-height:44px;max-width:100%}
+button,select,summary{cursor:pointer}
+button:hover,select:hover,summary:hover,input:hover{border-color:var(--green);background:var(--panel)}
+.source{background:var(--panel);text-align:left;padding:10px 12px 12px;position:relative;border:2px solid var(--line)}
+.source strong{display:flex;align-items:center;gap:8px;font-size:.92rem;line-height:1.23}
+.source[aria-pressed=true]{border-color:var(--ink);background:var(--sheet);box-shadow:0 2px var(--ink)}
+.source[aria-pressed=false]{color:var(--muted)}
+.source i{font-style:normal;display:inline-grid;flex-shrink:0;place-items:center;width:20px;height:20px;border:1px solid var(--muted);background:var(--sheet);font-size:.9rem;border-radius:3px}
+.source[aria-pressed=true] i{background:var(--mint);color:var(--dark);border-color:var(--dark)}
+.source span{display:block;margin:7px 0 8px;font-size:.84rem}
+.track,.bar{height:6px;border-radius:2px;display:block}
+.track{background:var(--line)}
+.bar{background:var(--green)}
+[aria-pressed=false] .bar{background:var(--muted)}
+.summaryline{color:var(--muted);margin:0;padding:13px 15px;border-radius:4px;background:var(--panel)}
+.summaryline strong{color:var(--ink)}
+meter{width:128px;height:14px}
+.tabs button, .clear{font-weight:600;font-size:.9rem;min-height:42px}
+.tabs .clear{background:var(--panel)}
+.quick{margin-top:16px}
+.quick button{background:var(--mint);color:var(--dark);border-color:transparent;min-height:44px}
+.quick button:last-child{background:var(--orange)}
+.quick button:hover{background:white}
+#matches{scroll-margin:20px}
+@media (max-width:560px){.quick button{font-size:.84rem;padding:6px 9px}}
+.cols{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:12px;margin:14px 0}
+label{font-weight:600;font-size:.9rem}
+label input,label select{display:block;width:100%;margin-top:5px;font-weight:400;font-size:1rem;border:1px solid var(--muted)}
+label input::placeholder{color:var(--muted)}
+#matches{font-size:.93rem;display:block;font-weight:600}
+.details{border-bottom:1px solid var(--line)}
+.details:first-child{border-top:1px solid var(--line)}
+summary{list-style:none;display:grid;grid-template-columns:1fr 1.12fr .7fr;align-items:center;column-gap:18px;padding:12px 4px;position:relative}
+summary::-webkit-details-marker{display:none}
+summary>strong{display:flex;align-items:center;gap:9px}
+summary>strong:before{content:"+";display:inline-block;text-align:center;min-width:24px;height:24px;line-height:20px;font-size:1.1rem;border:2px solid var(--ink);border-radius:3px;background:var(--sheet)}
+[open] summary>strong:before{content:"−";background:var(--mint);border-color:var(--dark);color:var(--dark)}
+[open] summary{background:var(--panel)}
+code{color:var(--muted);font: .85rem/1.6 "Consolas",monospace;overflow-wrap:anywhere;white-space:normal}
+.tag{background:var(--panel);color:var(--ink);border:1px solid var(--line);font-size:.85rem;font-weight:600;justify-self:start;padding:4px 10px;border-radius:4px}
+.yes,.one{background:var(--mint);border-color:#57b593;color:var(--dark)}
+.one{background:var(--orange);border-color:#e4a048}
+.off{background:#ffd9d6;border-color:#ef977d;color:var(--dark)}
+.detail{padding:14px 12px 16px}
+.detail p{margin-top:0;font-size:.92rem}
+.cardtitle{font-weight:600}
+.tags{align-items:stretch}
+.card{display:block;min-width:132px;padding:8px 12px;border:1px solid var(--line);background:var(--sheet);border-radius:4px;font-size:.9rem}
+.card small{font-size:.82rem}
+.card.offline{border-style:dashed;background:var(--panel)}
+footer{margin:1rem .25rem;padding-bottom:2rem}
+footer strong{color:var(--ink)}
+.footer-head{font-weight:700;font-size:1rem;margin-bottom:.3rem}
+ul{padding-left:1.3rem}
+.empty{padding:25px 0}
+.lek{margin:.8rem 0 .5rem}
+@media (max-width:970px){.hero{grid-template-columns:1fr}.stats{grid-template-columns:repeat(4,1fr)}.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:700px){.cols{grid-template-columns:1fr 1fr}.cols label:first-child{grid-column:span 2}.stats,.grid{grid-template-columns:repeat(2,minmax(0,1fr))}summary{grid-template-columns:1fr;gap:6px}summary code,summary .tag{margin-left:34px}.source{padding:9px}.source strong{font-size:.86rem}.source span{font-size:.8rem}.stats div{padding:10px}.big{font-size:2rem}.tags{display:grid;grid-template-columns:1fr 1fr}.card{min-width:0}.tabs{gap:7px}main{margin-top:1.4rem}}
+@media (max-width:380px){.cols,.tags{display:flex;flex-direction:column}.source strong{gap:5px}.source{padding:6px}.box{padding:12px}}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--ink:#e0e9fb;--paper:#0e1929;--sheet:#17243a;--panel:#24334c;--line:#42577a;--muted:#b9cae6;--grid:#93acde13;--green:#75dcba}.box,.hero{box-shadow:0 3px #8da3c6;border-color:#8da3c6}.source[aria-pressed=true]{border-color:#75dcba;box-shadow:0 2px #75dcba}}
+@media print{body{background:white}.box,.hero{box-shadow:none}.source,.details{break-inside:avoid}.tabs,.cols{display:none}.hero{background:white;color:black}.hero p,.hero strong,.big,.stats div:nth-child(n+3) .big,.stats div{color:black;background:white}}
+</style>
+</head>
+<body>
+<main>
+<header class="hero">
+<div>
+<strong><svg width="32" height="24" viewBox="0 0 32 24" aria-hidden="true"><path fill="#adffdf" d="M4 0h24v4h4v16h-4v4H4v-4H0V4h4z"/><path fill="#172038" d="M4 4h24v9H4zm2 12h6v3H6zm14 0h6v3h-6z"/><path fill="#ff876c" d="M20 6h4v4h-4z"/></svg> DuoShop __VERSION__ &nbsp;·&nbsp; 27 dec 2026</strong>
+<h1>Bronnen per systeem</h1>
+<p>Bekijk per systeem welke lijsten DuoShop op Android 16 kon lezen. De meting omvat alleen catalogi en metadata. De beschikbaarheid van een spelbestand kan verschillen.</p>
+<div class="tabs quick"><button id="gap">35 zonder bron →</button><button id="single">26 met één bron →</button></div>
+</div>
+<div class="stats" aria-label="Gemeten met alle bronnen">
+<div><span class="big">83 / 118</span>systemen met bron</div><div><span class="big">292</span>lijsten gelezen</div>
+<div><span class="big">26</span>met één bron</div><div><span class="big">85</span>DAT-titellijsten</div>
+</div>
+</header>
+<noscript><p class="box">Open het meegeleverde bestand Systemen-__VERSION__.csv om alle resultaten zonder JavaScript te bekijken.</p></noscript>
+<section class="box">
+<div class="heading"><h2>Kies je bronnen</h2><div class="tabs"><button id="all">Alles aan</button><button id="none">Alles uit</button></div></div>
+<p class="small">Tik op een bron om te zien welke systemen overblijven. De keuze geldt alleen voor dit overzicht. Met de twee snelknoppen bovenaan zie je de oorspronkelijke meting.</p>
+<div id="sources" class="grid"></div>
+<div class="summaryline" id="score" role="status"></div>
+</section>
+<section class="box">
+<div class="heading"><h2>Vind je systeem</h2><button class="clear" id="reset">Begin opnieuw</button></div>
+<div class="cols">
+<label>Zoek op naam of map<input type="search" id="q" placeholder="Bijvoorbeeld Nintendo DS of nds" autocomplete="off"></label>
+<label>Dekking<select id="coverage">
+<option value="all">Alle systemen</option><option value="many">Minstens twee bronnen</option>
+<option value="one">Precies één bron</option><option value="off">Alle bronnen uitgezet</option>
+<option value="missing">Geen ingebouwde bron</option><option value="only">Alleen titellijst met map</option>
+<option value="unmapped">Geen ES-DE-map</option></select></label>
+<label>Bevat bron<select id="provider"><option value="">Elke bron</option></select></label>
+</div>
+<div class="heading lek"><output aria-live="polite" id="matches"></output><span class="small">Tik op een systeem voor meetgegevens.</span></div>
+<div id="table"></div>
+</section>
+<footer>
+<p class="footer-head">Hoe lees je de meting?</p>
+<p>Voor elke combinatie van bron en systeem telden we de vermeldingen op de eerste pagina. Een spel kan op meerdere lijsten en in meerdere regio’s voorkomen. De 7.577 vermeldingen zijn dus geen aantal unieke spellen. 7.529 vermeldingen hadden een geaccepteerde beeldlink. Daarnaast is op Android per bron een afbeelding geopend.</p>
+<p>104 systemen hebben een gekoppelde ES-DE-map. Bij 17 is alleen een titellijst beschikbaar. Bij 4 gebruik je uitsluitend eigen bestanden. DAT-lijsten helpen een uitgave herkennen. De LaunchBox-kolom in het CSV-bestand toont of er een platformcode is ingesteld. De zoekopdracht en je keuzes blijven lokaal. De pagina maakt geen netwerkverbinding.</p>
+</footer>
+</main>
+<template id="licence">__LICENCE__</template>
+<script>
+"use strict";
+const {systems,labels} = /*RESULTS*/;
+const ids=Object.keys(labels), active=new Set(ids), expanded=new Set();
+const byId=id=>document.getElementById(id);
+const fmt=new Intl.NumberFormat("nl-NL");
+const search=byId("q"), filter=byId("coverage"), source=byId("provider"), list=byId("table");
+function node(tag,text,cls) {
+  const child=document.createElement(tag);
+  if(text!==undefined) child.textContent=text;
+  if(cls) child.className=cls;
+  return child;
+}
+function normalized(s) {
+  return s.toLocaleLowerCase("nl").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9+]+/g,"");
+}
+for(const item of systems) {
+  item.keys=Object.keys(item.providers);
+  item.find=normalized(item.name+" "+item.code+" "+item.folder);
+}
+const totalCovered=systems.filter(s=>s.keys.length).length;
+const controls=ids.map(key=>{
+  const count=systems.filter(s=>s.keys.includes(key)).length;
+  const sample=systems.reduce((a,s)=>a+(s.providers[key]?.[0]||0),0);
+  const el=node("button",undefined,"source");
+  const mark=node("i","✓");
+  mark.setAttribute("aria-hidden","true");
+  const name=node("strong");
+  name.append(mark,labels[key]);
+  const track=node("b",undefined,"track"), bar=node("b",undefined,"bar");
+  bar.style.width=100*count/totalCovered+"%";
+  track.append(bar);
+  el.append(name,node("span",count+(count===1?" systeem":" systemen")),track);
+  el.title=fmt.format(sample)+" vermeldingen op de gemeten eerste pagina’s";
+  el.addEventListener("click",()=>{
+    if(!active.delete(key)) active.add(key);
+    update();
+  });
+  const opt=node("option",labels[key]);
+  opt.value=key;
+  source.append(opt);
+  byId("sources").append(el);
+  return {el,key,mark};
+});
+function status(item) {
+  const n=item.count;
+  if(n>1) return [n+" bronnen","yes"];
+  if(n===1) return ["1 bron","one"];
+  if(item.keys.length) return ["Bronnen uit","off"];
+  return [item.status,""];
+}
+function draw() {
+  const term=normalized(search.value), target=filter.value;
+  const shown=systems.filter(s=>{
+    if(term&&!s.find.includes(term)) return false;
+    if(source.value&&!s.keys.includes(source.value)) return false;
+    switch(target) {
+      case "many":return s.count>=2;
+      case "one":return s.count===1;
+      case "missing":return !s.keys.length;
+      case "off":return !s.count&&s.keys.length>0;
+      case "only":return !s.keys.length&&s.folder&&s.dat;
+      case "unmapped":return !s.folder;
+      default:return true;
+    }
+  });
+  byId("matches").textContent=shown.length+" van "+systems.length+" systemen";
+  const frag=document.createDocumentFragment();
+  for(const s of shown) {
+    const d=node("details",undefined,"details"), [title,cls]=status(s);
+    const summary=node("summary");
+    summary.append(node("strong",s.name),node("code",s.folder||"Geen gekoppelde map"),node("span",title,"tag "+cls));
+    if(!s.folder) summary.querySelector("code").textContent=s.code;
+    const desc=node("div",undefined,"detail");
+    const line=s.dat?s.dat+" · "+fmt.format(s.total)+" uitgaven":"Geen DAT-lijst";
+    desc.append(node("p",line+" · "+(s.metadata?"LaunchBox-platformcode ingesteld":"Geen LaunchBox-platformcode")));
+    const cards=node("div",undefined,"tags");
+    for(const k of s.keys) {
+      const [total,images]=s.providers[k], live=active.has(k);
+      const card=node("div",undefined,"card"+(live?"":" offline"));
+      card.append(node("strong",labels[k]+(live?"":" · uit")),node("small","Vermeldingen · "+fmt.format(total)),
+          node("small","Beeldlinks · "+fmt.format(images)));
+      cards.append(card);
+    }
+    if(!s.keys.length) desc.append(node("p",s.folder?"Deze map heeft geen ingebouwde spelbron.":"Dit systeem heeft geen gekoppelde ES-DE-map."));
+    else desc.append(cards);
+    d.append(summary,desc);
+    d.open=expanded.has(s.code);
+    d.addEventListener("toggle",()=>{
+      if(!d.isConnected)return;
+      if(d.open) expanded.add(s.code);
+      else expanded.delete(s.code);
+    });
+    frag.append(d);
+  }
+  if(!shown.length) frag.append(node("p","Geen systemen met deze combinatie. Wis de zoekterm of kies een ander filter.","empty"));
+  list.replaceChildren(frag);
+}
+function update() {
+  for(const {el,key,mark} of controls) {
+    const enabled=active.has(key);
+    el.setAttribute("aria-pressed",enabled?"true":"false");
+    mark.textContent=enabled?"✓":"";
+  }
+  for(const s of systems) s.count=s.keys.filter(k=>active.has(k)).length;
+  const supported=systems.filter(s=>s.count).length;
+  const one=systems.filter(s=>s.count===1).length;
+  const multiple=supported-one;
+  byId("score").replaceChildren(node("strong",supported+(supported===1?" systeem met een bron":" systemen met een bron")),
+     node("span",one+" met één bron · "+multiple+" met meerdere · "+(totalCovered-supported)+" uitgeschakeld"));
+  draw();
+}
+function chooseAll() { ids.forEach(id=>active.add(id)); update(); }
+function jump(type){
+  byId("reset").click();
+  filter.value=type;
+  draw();
+  filter.focus({preventScroll:true});
+  filter.closest("section").scrollIntoView();
+}
+byId("gap").onclick=()=>jump("missing");
+byId("single").onclick=()=>jump("one");
+byId("all").onclick=chooseAll;
+byId("none").onclick=()=>{ active.clear(); update(); };
+byId("reset").onclick=()=>{ expanded.clear(); search.value=""; filter.value="all"; source.value=""; chooseAll(); };
+search.addEventListener("input",draw);
+filter.addEventListener("change",draw);
+source.addEventListener("change",draw);
+update();
+</script>
+</body>
+</html>

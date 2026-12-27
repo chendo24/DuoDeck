@@ -7,6 +7,7 @@ import android.text.*;
 import android.view.*;
 import android.widget.FrameLayout;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * One screen. On a handheld the window is an open notebook: the pop-up page of the chosen game beside
@@ -20,7 +21,8 @@ final class SoloGrid {
     /** Place of the pop-up page; empty when there is no room for it. */
     final RectF podiumVak = new RectF();
     boolean narrow, scroll, gamepad, spacious, setupVisible, list;
-    float target;
+    float target, chipArrow;
+    private float toggleHalf() { return Math.min(56, Math.max(48, target - 3)); }
     TouchShelf phone;
     final TextPaint systemText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     ChipBar chipBar;
@@ -71,7 +73,7 @@ final class SoloGrid {
             navStep = v.blad.dockStap;
             return;
         }
-        top = setupVisible ? Math.max(220, target + 166) : Math.max(156, target + 102);
+        top = setupVisible ? Math.max(226, target + 172) : Math.max(162, target + 108);
         bottom = h - DOCK;
         edge = Math.min(w * .032f, 14);
         if (list) {
@@ -115,7 +117,7 @@ final class SoloGrid {
     }
     /** Room for the line with news on a phone, left of the two buttons. */
     float meldRuimte() {
-        return w - edge * 2 - 84 - 8 - 64 - 8;
+        return w - edge * 2 - 84 - 8 - toggleHalf() * 2 - 8;
     }
     private float meta() {
         return setupVisible ? target + 122 : target + 58;
@@ -139,11 +141,14 @@ final class SoloGrid {
             v.gridHit(sx, 0, sw + edge, target, "Zoeken", m::search);
         if (chipBar == null)
             chipBar = new ChipBar(v.getContext(), m);
-        int chipTop = Math.round((target + 6) * v.scale), chipH = Math.round(46 * v.scale);
+        int chipTop = Math.round((target + 2) * v.scale), chipH = Math.round(54 * v.scale);
+        chipArrow = m.visibleActiveSystems().size() + 1 > Math.max(2, (v.oldW - Math.round(2 * edge * v.scale))
+                / chipBar.dp(71)) ? Math.max(54, target) : 0;
+        int stripWidth = v.oldW - Math.round(chipArrow * v.scale);
         ViewGroup.LayoutParams cur = chipBar.getParent() == v ? chipBar.getLayoutParams() : null;
-        if (!(cur instanceof FrameLayout.LayoutParams) || cur.width != v.oldW || cur.height != chipH
+        if (!(cur instanceof FrameLayout.LayoutParams) || cur.width != stripWidth || cur.height != chipH
                 || ((FrameLayout.LayoutParams) cur).topMargin != chipTop) {
-            FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(v.oldW, chipH);
+            FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(stripWidth, chipH);
             cp.topMargin = chipTop;
             if (cur != null)
                 chipBar.setLayoutParams(cp);
@@ -153,8 +158,10 @@ final class SoloGrid {
                 v.addView(chipBar, cp);
             }
         }
-        chipBar.setEdgePx(Math.round(edge * v.scale));
+        chipBar.sizeFor(Math.round(edge * v.scale), stripWidth, chipArrow > 0);
         chipBar.sync();
+        if (chipArrow > 0)
+            v.gridHit(w - chipArrow, target + 2, chipArrow, 54, "Meer systemen", chipBar::next);
         setupVisible = showSetupBar();
         if (setupVisible)
             v.gridHit(edge, target + 58, w - edge * 2, 56, setupChipKind() == 1 ? "TorBox inloggen" : "ROM-map kiezen", () -> {
@@ -163,26 +170,26 @@ final class SoloGrid {
                 else
                     m.kiesRomMap(null);
             });
-        float y = meta(), hoog = 38, fl = w - edge - 84, tl = fl - 8 - 64;
+        float y = meta(), hoog = 44, half = toggleHalf(), fl = w - edge - 84, tl = fl - 8 - half * 2;
         if (tl - edge >= 92)
             v.gridHit(edge, y - 2, tl - edge - 6, hoog + 6, "Status", () -> {
                 if (!m.banner().isEmpty())
                     m.statusMenu();
             });
         // two halves side by side: each selects its own view mode explicitly
-        v.gridHit(tl - 2, y - 2, 34, hoog + 6, "Weergave: Raster", () -> {
+        v.gridHit(tl, y - 4, half, hoog + 8, "Weergave: Raster", () -> {
             if (m.listView()) {
                 m.playSfx(SoundEngine.TAB);
                 m.setListView(false);
             }
         });
-        v.gridHit(tl + 32, y - 2, 34, hoog + 6, "Weergave: Rij", () -> {
+        v.gridHit(tl + half, y - 4, half, hoog + 8, "Weergave: Rij", () -> {
             if (!m.listView()) {
                 m.playSfx(SoundEngine.TAB);
                 m.setListView(true);
             }
         });
-        v.gridHit(fl, y - 2, 84 + edge, hoog + 6, "Sorteren & filteren", m::sortFilterMenu);
+        v.gridHit(fl, y - 4, 84 + edge, hoog + 8, "Sorteren & filteren", m::sortFilterMenu);
         if (m.rows.isEmpty())
             v.gridHit(0, top, w, bottom - top, Showcase.leeg(m)[2], m::emptyAction);
         else {
@@ -224,9 +231,14 @@ final class SoloGrid {
             icon(c, "add", k.centerX(), k.centerY(), 17, Papier.strookTekst);
             c.restore();
         }
+        if (chipArrow > 0) {
+            RectF more = Papier.knop(c, new RectF(w - chipArrow + 4, target + 11, w - edge, target + 47),
+                    7, Papier.kaart, 1, "Meer systemen".equals(v.druk) ? 1 : 0);
+            icon(c, "next", more.centerX(), more.centerY(), 15, Papier.inkt);
+        }
         if (setupVisible)
             begin(c, setupChipKind() == 1);
-        float my = meta() + 19, fl = w - edge - 84, tl = fl - 8 - 64;
+        float my = meta() + 21, fl = w - edge - 84, tl = fl - 8 - toggleHalf() * 2;
         String nieuws = m.hasActiveDownload() && m.bericht().isEmpty() ? "↓ " + Showcase.haalt(m) : m.banner();
         if (!nieuws.isEmpty() && tl - edge >= 92) {
             boolean laadt = m.pending > 0 || m.blueLoadingMore || m.browser.here() && m.browser.loading;
@@ -248,7 +260,7 @@ final class SoloGrid {
             }
             text(c, tel, x, my, 14, Math.max(40, tl - x - 8), Papier.inkt2, bold, false);
         }
-        viewToggle(c, new RectF(tl, my - 16, tl + 64, my + 16), v.togglePos(), false);
+        viewToggle(c, new RectF(tl, my - 17, tl + toggleHalf() * 2, my + 17), v.togglePos(), false);
         boolean aan = m.hasActiveSortOrFilter();
         RectF f = Papier.knop(c, new RectF(fl, my - 16, w - edge, my + 17), 7, aan ? Papier.accent : Papier.kaart, 1,
                 "Sorteren & filteren".equals(v.druk) ? 1 : 0);
@@ -305,14 +317,15 @@ final class SoloGrid {
         return system;
     }
     final android.util.LruCache<String, StaticLayout> titles = new android.util.LruCache<>(64);
+    private static final Pattern WORD_BREAK = Pattern.compile("(?<=[a-z])(?=[A-Z][a-z])");
     private StaticLayout title(Game g, int color, float height, float available) {
         String name = displayTitle(g);
-        if (name.length() > 13)
-            name = name.replaceAll("(?<=[a-z])(?=[A-Z][a-z])", "\u200b");
         String key = color + "/" + (int) height + "/" + (int) available + "/" + name;
         StaticLayout layout = titles.get(key);
         if (layout != null)
             return layout;
+        if (name.length() > 13)
+            name = WORD_BREAK.matcher(name).replaceAll("\u200b");
         TextPaint t = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         t.setColor(color);
         t.setTypeface(black);
@@ -330,6 +343,13 @@ final class SoloGrid {
                 break;
             size -= .5f;
         } while (size >= 13f);
+        if (layout.getLineCount() > 0 && layout.getEllipsisCount(layout.getLineCount() - 1) > 0) {
+            ShelfTitle shorter = ShelfTitle.fit(displayTitle(g), available - 1, 14.6f);
+            String compact = shorter.first + (shorter.last.isEmpty() ? "" : "\n" + shorter.last);
+            t.setTextSize(shorter.size);
+            layout = StaticLayout.Builder.obtain(compact, 0, compact.length(), t, Math.max(1, (int) available))
+                    .setIncludePad(false).setMaxLines(2).setEllipsize(TextUtils.TruncateAt.END).build();
+        }
         titles.put(key, layout);
         return layout;
     }

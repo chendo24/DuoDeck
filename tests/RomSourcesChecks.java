@@ -256,9 +256,8 @@ final class RomSourcesChecks {
                 .putBoolean("on." + RomsFun.ID, true)
                 .putBoolean("on." + InternetArchive.ID, false).commit();
         Checks.Fake ps2FastFake = new Checks.Fake(
-                html("<article class=\"gcard\"><a href=\"https://ps2chd.com/action/gta-sa\">"
-                        + "<span class=\"size\">2.4GB</span><h3 class=\"gt\">Grand Theft Auto: San Andreas</h3></a></article>"),
-                html("<article class=\"gcard\"></article>"),
+                json("{\"results\":[{\"href\":\"https://ps2chd.com/action/gta-sa\","
+                        + "\"title\":\"Grand Theft Auto: San Andreas\"}]}"),
                 html("<a href=\"https://download.ps2chd.com/chdps2emu/gta-sa.chd\">Download</a>"));
         List<BackgroundRunner.ResolvedDirect> fastPs2 = BackgroundRunner.findFastDirectMirrors(
                 c, new Net(ps2FastFake), ps2FastPrefs, "Grand Theft Auto: San Andreas", "PS2",
@@ -282,7 +281,8 @@ final class RomSourcesChecks {
                 + "<a href=\"/games/details/555-super-mario-world-2\"><div class=\"card-body\">"
                 + "<h3>Super Mario World 2: Yoshi's Island</h3><p>Super Nintendo Entertainment System</p></div></a>";
         String lbNuxt = "<html><head><script type=\"application/json\" id=\"__NUXT_DATA__\">"
-                + "[{\"data\":1},{\"game\":2},{\"overview\":3,\"releaseDate\":4,\"communityRating\":5,\"totalVotes\":6,"
+                + "[{\"data\":1,\"gameImages\":1,\"communityRating\":1,\"gameKey\":35},{\"game\":2},"
+                + "{\"gameKey\":31,\"name\":32,\"platform\":33,\"overview\":3,\"releaseDate\":4,\"communityRating\":5,\"totalVotes\":6,"
                 + "\"gameDevelopers\":7,\"gamePublishers\":10,\"gameGenres\":13,\"gameImages\":18},"
                 + "\"Mario and Luigi travel to Dinosaur Land to rescue Princess Toadstool.\","
                 + "\"1990-11-21T00:00:00Z\",4.6,42,"
@@ -292,7 +292,8 @@ final class RomSourcesChecks {
                 + "[19,23,27],"
                 + "{\"imageTypeName\":20,\"imageFileName\":21,\"regionName\":22},\"Box - Front\",\"box-front.jpg\",\"North America\","
                 + "{\"imageTypeName\":24,\"imageFileName\":25,\"regionName\":26},\"Box - Back\",\"box-back.jpg\",\"North America\","
-                + "{\"imageTypeName\":28,\"imageFileName\":29,\"regionName\":30},\"Screenshot - Gameplay\",\"shot1.png\",\"North America\"]"
+                + "{\"imageTypeName\":28,\"imageFileName\":29,\"regionName\":30},\"Screenshot - Gameplay\",\"shot1.png\",\"North America\","
+                + "132,\"Super Mario World\",{\"name\":34},\"Super Nintendo Entertainment System\",777]"
                 + "</script></head></html>";
         Checks.Fake lbFake = new Checks.Fake(html(lbSearchHtml), html(lbNuxt));
         BlueRoms.Details lb = LaunchBoxMeta.lookup(new Net(lbFake), "SNES", "Super Mario World");
@@ -312,6 +313,39 @@ final class RomSourcesChecks {
                                 : " [genre=" + lb.genre + " dev=" + lb.developer + " pub=" + lb.publisher
                                         + " date=" + lb.date + " score=" + lb.score
                                         + " covers=" + lb.covers + " shots=" + lb.screenshots + "]"));
+
+        String[] wrong = {
+                lbNuxt.replace("132,", "1321,"), lbNuxt.replace("Super Nintendo Entertainment System", "Nintendo 64"),
+                lbNuxt.replace("Super Mario World", "Super Mario World 2"), lbNuxt.replace("\"platform\":33", "\"platform\":4294967329"),
+                lbNuxt.replace("\"gameKey\":31,", "")
+        };
+        int nCase = 0;
+        for (String page : wrong)
+            t.rejected("LaunchBox rejects mismatched/missing identifiers on the actual detail page " + (++nCase),
+                    () -> LaunchBoxMeta.lookup(new Net(new Checks.Fake(html(lbSearchHtml), html(page))), "SNES", "Super Mario World"));
+        t.ok(LaunchBoxMeta.nietVoor == 0L && LaunchBoxMeta.parseDetails(
+                        lbNuxt.replace("{\"data\":1", "[".repeat(60) + "0" + "]".repeat(60) + ",{\"data\":1"), RegionPref.AUTO) == null,
+                "mismatched detail page cannot pause unrelated games and deep payloads are ignored");
+        String lbModel = "<a href=\"/games/details/19-circuit\"><h3>Circuit</h3><p>Sega Model 3</p></a>";
+        t.ok(LaunchBoxMeta.searchBestPath(lbModel, "Model2", "Circuit") == null
+                        && "/games/details/19-circuit".equals(LaunchBoxMeta.searchBestPath(lbModel, "Model3", "Circuit"))
+                        && LaunchBoxMeta.searchBestPath(lbModel, "MAME", "Circuit") == null,
+                "distinct model and arcade editions cannot trade artwork");
+        String flyer = lbNuxt.replace("Super Nintendo Entertainment System", "Sega Model 2")
+                .replace("Super Mario World", "Circuit")
+                .replace("Box - Front", "Advertisement Flyer - Front")
+                .replace("Box - Back", "Fanart - Box - Front");
+        BlueRoms.Details arcade = LaunchBoxMeta.lookup(new Net(new Checks.Fake(
+                html(lbSearchHtml.replace("Super Nintendo Entertainment System", "Sega Model 2").replace("Super Mario World", "Circuit")),
+                html(flyer))), "Model2", "Circuit");
+        t.ok(arcade.covers.size() == 1 && Fotos.front(arcade, arcade.covers.get(0))
+                        && Fotos.FLYER.equals(arcade.soort.get(arcade.covers.get(0))),
+                "matching arcade flyers are labelled separately and fan art is never a substitute");
+        BlueRoms.Details home = LaunchBoxMeta.lookup(new Net(new Checks.Fake(
+                html(lbSearchHtml.replace("Super Mario World", "Circuit")),
+                html(flyer.replace("Sega Model 2", "Super Nintendo Entertainment System")))), "SNES", "Circuit");
+        t.ok(home != null && home.covers.isEmpty() && !home.screenshots.isEmpty(),
+                "flyer fallback is restricted to matched arcade platforms");
 
         t.ok(LaunchBoxMeta.picture("https://images.launchbox-app.com/abc.jpg")
                         && !LaunchBoxMeta.picture("https://evil.example/abc.jpg")
@@ -914,14 +948,14 @@ final class RomSourcesChecks {
                     "TorBox API uses dedicated Net.quota rather than generic HostCooldown");
             Net.clearHostCooldowns();
 
-            // E. Ps2Chd letter cache & RomsFun dynamic WP taxonomy refresh
+            // E. Ps2Chd page cache & RomsFun dynamic WP taxonomy refresh
             Ps2Chd.trimCache();
             String ps2Html = "<article class=\"gcard\"><a href=\"https://ps2chd.com/action/mafia\">"
                     + "<span class=\"size\">2.1GB</span><h3 class=\"gt\">Mafia</h3></a></article>";
-            List<Ps2Chd.Offer> p1 = Ps2Chd.fetchLetterCached(new Net(new Checks.Fake(html(ps2Html))), "M");
-            List<Ps2Chd.Offer> p2 = Ps2Chd.fetchLetterCached(new Net(new Checks.Fake()), "M");
+            List<Ps2Chd.Offer> p1 = Ps2Chd.fetchPageCached(new Net(new Checks.Fake(html(ps2Html))), 5);
+            List<Ps2Chd.Offer> p2 = Ps2Chd.fetchPageCached(new Net(new Checks.Fake()), 5);
             t.ok(p1.size() == 1 && p2.size() == 1 && "Mafia".equals(p2.get(0).title),
-                    "Ps2Chd caches letter directory pages in bounded LRU cache");
+                    "Ps2Chd caches numbered catalogue pages in bounded LRU cache");
             Ps2Chd.trimCache();
 
             RomsFun.trimCache();

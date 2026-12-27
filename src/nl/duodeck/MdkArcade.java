@@ -37,11 +37,20 @@ final class MdkArcade {
             "(?is)href\\s*=\\s*\"(/download/(split|full|standalone)/([A-Za-z0-9_.%-]+\\.(?:zip|7z)))\"");
 
     private static final Map<String, Long> LETTER_AT = new HashMap<>();
-    private static final Map<String, List<RomSources.Offer>> LETTER_CACHE =
-            new LinkedHashMap<String, List<RomSources.Offer>>(12, 0.75f, true) {
+    static final class Listing {
+        final List<RomSources.Offer> offers;
+        final boolean next;
+        Listing(List<RomSources.Offer> offers, boolean next) {
+            this.offers = Collections.unmodifiableList(offers);
+            this.next = next;
+        }
+    }
+
+    private static final Map<String, Listing> LETTER_CACHE =
+            new LinkedHashMap<String, Listing>(12, 0.75f, true) {
                 private static final long serialVersionUID = 1;
                 @Override
-                protected boolean removeEldestEntry(Map.Entry<String, List<RomSources.Offer>> eldest) {
+                protected boolean removeEldestEntry(Map.Entry<String, Listing> eldest) {
                     if (size() > MAX_CACHE_ENTRIES) {
                         LETTER_AT.remove(eldest.getKey());
                         return true;
@@ -49,7 +58,6 @@ final class MdkArcade {
                     return false;
                 }
             };
-
     private MdkArcade() {
     }
 
@@ -227,22 +235,40 @@ final class MdkArcade {
             }
             return hits.size() > 80 ? hits.subList(0, 80) : hits;
         }
-        if (page > LETTERS.length)
-            return Collections.emptyList();
-        String letter = LETTERS[page - 1];
+        return new ArrayList<>(browse(net, page, 0, cancelFlag).offers);
+    }
+
+    static int sections() {
+        return LETTERS.length;
+    }
+
+    static Listing browse(Net net, int section, int offset, AtomicBoolean cancel) throws Exception {
+        checkCancelled(cancel);
+        if (section < 1 || section > LETTERS.length || offset < 0 || offset > 999)
+            return new Listing(Collections.emptyList(), false);
+        String letter = LETTERS[section - 1];
+        String key = letter + (offset == 0 ? "" : "/" + (offset + 1));
         synchronized (LETTER_CACHE) {
-            Long at = LETTER_AT.get(letter);
-            if (at != null && System.currentTimeMillis() - at < CACHE_TTL_MS && LETTER_CACHE.containsKey(letter))
-                return new ArrayList<>(LETTER_CACHE.get(letter));
+            Long at = LETTER_AT.get(key);
+            if (!net.fresh && at != null && System.currentTimeMillis() - at < CACHE_TTL_MS && LETTER_CACHE.containsKey(key))
+                return LETTER_CACHE.get(key);
         }
-        Web.Response r = web.get(BASE + "/browse/" + letter, BASE + "/", MAX_HTML_READ);
+        Web web = new Web(net, Net.USER_AGENT, MdkArcade::isApiHost, cancel);
+        Web.Response r = web.get(BASE + "/browse/" + key, BASE + "/", MAX_HTML_READ);
         Net.require(r.status == 200, NAME + " niet bereikbaar (HTTP " + r.status + ").");
-        List<RomSources.Offer> parsed = Collections.unmodifiableList(parseList(r.body));
-        synchronized (LETTER_CACHE) {
-            LETTER_CACHE.put(letter, parsed);
-            LETTER_AT.put(letter, System.currentTimeMillis());
+        String next = "/browse/" + letter + "/" + (offset + 2);
+        Listing result = new Listing(parseList(r.body), r.body.contains("href=\"" + next + "\"")
+                        || r.body.contains("href='" + next + "'"));
+        Net.require(!result.offers.isEmpty() || r.body.contains("games starting with"),
+                "Onleesbare spellenlijst van " + NAME + ".");
+        checkCancelled(cancel);
+        if (!result.offers.isEmpty()) {
+            synchronized (LETTER_CACHE) {
+                LETTER_CACHE.put(key, result);
+                LETTER_AT.put(key, System.currentTimeMillis());
+            }
         }
-        return new ArrayList<>(parsed);
+        return result;
     }
 
     static String resolveDownload(Net net, Catalog.Game game) throws Exception {

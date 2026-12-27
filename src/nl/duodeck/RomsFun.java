@@ -67,8 +67,9 @@ final class RomsFun {
         map("N64", "nintendo-64", "9");
         map("DS", "nintendo-ds", "3");
         map("PokeMini", "nintendo-pokemon-mini", "19197");
-        map("Satellaview", "nintendo-satellaview", "21585");
-        map("Switch", "switch", "106");
+        // Switch and Satellaview have empty categories here. Other catalogues serve these consoles.
+        map("Model2", "sega-model-2", "35074");
+        map("Model3", "sega-model-3", "35076");
         map("VB", "nintendo-virtual-boy", "16610");
         map("Wii", "nintendo-wii", "10");
         map("NGage", "nokia-n-gage", "16035");

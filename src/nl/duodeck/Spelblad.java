@@ -1338,7 +1338,15 @@ final class Spelblad {
                     Papier.toets(c, "A", w / 2, h / 2, s * .92f, !om);
                 return;
             }
-            float maat = naam.startsWith("sys:") ? s * .74f : naam.startsWith("badge:") ? s * .62f : s >= vak ? vak : s >= vak * .75f ? vak * .75f : s;
+            if (naam.startsWith("badge:")) {
+                // Use the same source-coloured paper squares on a phone as on the touch display.
+                c.save();
+                c.translate((w - s) * .5f, (h - s) * .5f);
+                Schrift.vakje(c, naam, s);
+                c.restore();
+                return;
+            }
+            float maat = naam.startsWith("sys:") ? s * .74f : s >= vak ? vak : s >= vak * .75f ? vak * .75f : s;
             beeld(c, naam, w / 2, h / 2, maat, om ? Papier.strookTekst : Papier.inkt, om ? Papier.strook : Papier.kaart);
         }
     }

@@ -1597,7 +1597,7 @@ final class Store {
                 dialog.dismiss();
             // back at the same game when the list is in
             m.restore = m.game() == null ? "" : m.game().key();
-            m.reload(true);
+            m.refreshCatalogues();
         } else if (!nothingFound() && hasSources()) {
             query();
             show();

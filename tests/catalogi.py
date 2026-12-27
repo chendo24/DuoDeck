@@ -1,21 +1,25 @@
 """Verify the pinned ES-DE folder names and optionally inspect public catalogue metadata only."""
 from pathlib import Path
 import argparse
-import io
+import json
 import re
 import time
 import urllib.parse
 import urllib.request
-import zipfile
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
 ESDE = "956e8d9eadbf787a16942fcc7edff0c30d075918"
 HEAD = "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/"
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
 def request(url, limit):
-    req = urllib.request.Request(url, headers={"User-Agent": "DuoDeck/2.6.1 catalog validation"})
-    with urllib.request.urlopen(req, timeout=20) as resp:
+    req = urllib.request.Request(url, headers={"User-Agent": "DuoShop/0.9.1.1 catalog validation"})
+    with urllib.request.build_opener(NoRedirect).open(req, timeout=20) as resp:
         assert resp.url == url and resp.status == 200
         data = resp.read(limit + 1)
         assert len(data) <= limit
@@ -42,18 +46,24 @@ def main():
         "A2600": "atari2600",
         "MD": "megadrive",
         "Vita": "psvita",
+        "Model2": "model2",
+        "Model3": "model3",
+        "BBCMicro": "bbcmicro",
     }.items():
         assert platforms[system][0] == expected
     assert platforms["Switch2"] == [] and platforms["PS5"] == []
     mapped = sum(bool(v) for v in platforms.values())
+    assert len(platforms) == 118 and mapped == 104
     print("Systems", len(platforms), "ES-DE mapped", mapped)
     if args.online:
-        data = request("https://codeload.github.com/retrogamecorps/ES-DE-Directories/zip/" + ESDE, 2_000_000)
-        with zipfile.ZipFile(io.BytesIO(data)) as archive:
-            folders = {x.split("/")[-2] for x in archive.namelist() if x.endswith("/systeminfo.txt")}
-            assert all(set(v) <= folders for v in platforms.values())
-            assert len(folders) == 183
-            print("ES-DE folders checked", len(folders))
+        url = "https://api.github.com/repos/retrogamecorps/ES-DE-Directories/git/trees/" + ESDE + "?recursive=1"
+        manifest = json.loads(request(url, 2_000_000))
+        assert not manifest["truncated"] and manifest["sha"] == ESDE
+        folders = {r["path"].split("/")[1] for r in manifest["tree"]
+                   if r["type"] == "blob" and re.fullmatch(r"ROMs/[^/]+/systeminfo\.txt", r["path"])}
+        assert all(set(v) <= folders for v in platforms.values())
+        assert len(folders) == 183
+        print("ES-DE folders with systeminfo.txt checked", len(folders))
     loaded = set()
     rows = 0
     failed = []
@@ -78,7 +88,7 @@ def main():
                 print("Unavailable", code, type(e).__name__)
             time.sleep(0.65)
     print("Indexes", len(loaded), "entries inspected", rows, "errors", failed)
-    assert not failed
+    assert len(loaded) == 85 and not failed
 
 
 if __name__ == "__main__":

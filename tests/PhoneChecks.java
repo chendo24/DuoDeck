@@ -85,6 +85,17 @@ final class PhoneChecks {
                             && "Alle spellen".contentEquals(
                                     m.primary.solo.chipBar.strip.getChildAt(0).getContentDescription()),
                     "portrait chip bar is visible with Alle spellen chip");
+            ChipBar chips = m.primary.solo.chipBar;
+            t.ok(chips.pageSize >= 3 && chips.paged && chips.strip.getChildAt(0).getHeight() >= chips.dp(48)
+                            && chips.strip.getChildAt(chips.pageSize - 1).getRight() <= chips.getWidth()
+                            && chips.strip.getChildAt(0).getWidth() >= chips.dp(48),
+                    "portrait console tabs fit a whole page with touch-friendly targets");
+            int tabCount = chips.strip.getChildCount();
+            ui(chips::next);
+            t.awaitUi(() -> chips.getScrollX() > chips.stride * 2, "next set of phone tabs");
+            t.ok("Alles".equals(m.filter) && chips.strip.getChildCount() == tabCount,
+                    "paging the system tabs never selects a hidden console");
+            ui(() -> chips.smoothScrollTo(0, 0));
             int first = grid.columns * 4, at = first + grid.columns + 1;
             // a controller came by: from here on Android keeps a chosen place of its own
             t.setInTouchMode(false);

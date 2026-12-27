@@ -46,6 +46,35 @@ public final class Checks extends Instrumentation {
                 return;
             }
             Guide.init(c);
+            if ("yes".equals(opts.getString("searchperf"))) {
+                new SearchCost(this).run();
+                finishPassed();
+                return;
+            }
+            if (opts.containsKey("catalogues")) {
+                CatalogueProbe probe = new CatalogueProbe(this);
+                if ("indexes".equals(opts.getString("catalogues")))
+                    probe.indexes(opts.getString("systems"));
+                else if ("covers".equals(opts.getString("catalogues")))
+                    probe.covers(opts.getString("oneSource"));
+                else if ("reach".equals(opts.getString("catalogues")))
+                    probe.reach(opts.getString("oneSource"), opts.getString("systems"));
+                else if ("metadata".equals(opts.getString("catalogues")))
+                    probe.metadata();
+                else if ("extra".equals(opts.getString("catalogues")))
+                    probe.extra();
+                else if ("span".equals(opts.getString("catalogues")))
+                    probe.span(opts.getString("oneSource"));
+                else
+                    probe.run(opts.getString("oneSource"), "full".equals(opts.getString("catalogues")));
+                finishPassed();
+                return;
+            }
+            if (opts.containsKey("sourceUI")) {
+                new SourceFlow(this).run(c, "live".equals(opts.getString("sourceUI")));
+                finishPassed();
+                return;
+            }
             if ("yes".equals(opts.getString("blueroms"))) {
                 new BlueRomsChecks(this).unit(c);
                 if ("yes".equals(opts.getString("bluelive")))
@@ -66,6 +95,7 @@ public final class Checks extends Instrumentation {
             if ("yes".equals(opts.getString("romsources"))) {
                 RomSourcesChecks rs = new RomSourcesChecks(this);
                 rs.unit(c);
+                new RobustChecks(this).unit(c);
                 if ("yes".equals(opts.getString("romsourceslive")))
                     rs.live();
                 finishPassed();
@@ -154,6 +184,7 @@ public final class Checks extends Instrumentation {
             new MagnetChecks(this).contracts();
             new BlueRomsChecks(this).unit(c);
             new RomSourcesChecks(this).unit(c);
+            new RobustChecks(this).unit(c);
             checkCatalog(c);
             checkAddonsUnit(c);
             checkPrenten(c);
@@ -1447,7 +1478,8 @@ public final class Checks extends Instrumentation {
                 for (String sr : srcRows)
                     if (sr.contains("Bron toevoegen"))
                         hasAddRow = true;
-                ok("Downloads & bronnen".equals(m.currentTitle) && srcRowCount == 14
+                ok("Downloads & bronnen".equals(m.currentTitle) && srcRowCount == 15
+                                && srcRows.get(3).startsWith("Bronnen testen")
                                 && srcRows.get(0).contains("TorBox als reserve")
                                 && srcRows.get(1).contains("Alleen via Wi-Fi")
                                 && srcRows.get(2).contains("Regio-voorkeur")
@@ -1507,9 +1539,12 @@ public final class Checks extends Instrumentation {
                     press(m, 97);
                 // Generic non-BlueRoms shelf pagination + Showcase.leeg single-console error retry checks
                 {
-                    boolean prevDirect = m.directOnly, prevMoreHas = m.moreSourceHasMore, prevBlueMore = m.blueHasMore,
+                    boolean prevDirect = m.directOnly, prevBlueMore = m.blueHasMore,
                             prevBlueLoad = m.blueLoadingMore, prevShift = m.shiftPending;
-                    String prevMoreId = m.moreSourceId, prevExtra = m.extraLoaded, prevFilter = m.filter, prevQuery = m.query;
+                    SourcePages prevPages = m.directPages;
+                    String prevExtra = m.extraLoaded, prevFilter = m.filter, prevQuery = m.query;
+                    String rfId = RomSources.id(RomSources.ROMSFUN);
+                    List<Game> prevRf = m.feeds.get(rfId);
                     String rfPrefKey = "on." + RomSources.id(RomSources.ROMSFUN);
                     boolean hadRfPref = m.prefs.contains(rfPrefKey), prevRfPref = m.prefs.getBoolean(rfPrefKey, true);
                     int prevPending = m.pending;
@@ -1524,8 +1559,9 @@ public final class Checks extends Instrumentation {
                         m.blueHasMore = false;
                         m.filter = "Alles";
                         m.query = "";
-                        m.moreSourceId = RomSources.id(RomSources.ROMSFUN);
-                        m.moreSourceHasMore = true;
+                        m.feeds.putIfAbsent(rfId, Collections.emptyList());
+                        m.directPages = new SourcePages();
+                        m.directPages.register(rfId, new SourcePage.Cursor(2, 0));
                         m.extraLoaded = m.extraState();
                         ok(m.canLoadMoreDirect() && m.canLoadMoreBlue(),
                                 "Generic shelf pagination activates for direct sources when directOnly is enabled");
@@ -1545,8 +1581,9 @@ public final class Checks extends Instrumentation {
                         else
                             m.prefs.edit().remove(rfPrefKey).commit();
                         m.directOnly = prevDirect;
-                        m.moreSourceId = prevMoreId;
-                        m.moreSourceHasMore = prevMoreHas;
+                        m.directPages = prevPages;
+                        if (prevRf == null)
+                            m.feeds.remove(rfId);
                         m.blueHasMore = prevBlueMore;
                         m.blueLoadingMore = prevBlueLoad;
                         m.extraLoaded = prevExtra;
@@ -2861,9 +2898,42 @@ public final class Checks extends Instrumentation {
                     () -> Offline.put(isolated, publicFeed.id, Collections.emptyList(), stamp));
             ok(Offline.get(isolated, publicFeed).games.size() == 1,
                     "prior snapshot readable after bad refresh");
+            Game second = new Game("Test Delta", "DS", BlueRoms.NAME);
+            second.link = "https://test.example/fixture.nds?abc=def";
+            Game other = new Game("Another platform", "GBA", BlueRoms.NAME);
+            Offline.put(isolated, publicFeed.id, "DS", Arrays.asList(g, second, other), stamp + 1);
+            Offline systemCopy = Offline.get(isolated, publicFeed, "DS");
+            ok(systemCopy != null && systemCopy.games.size() == 2 && systemCopy.time == stamp + 1
+                            && systemCopy.games.get(1).offline && !systemCopy.games.get(1).available()
+                            && systemCopy.games.get(1).link.isEmpty()
+                            && Offline.get(isolated, publicFeed).games.size() == 1
+                            && Offline.get(isolated, publicFeed, "GBA") == null,
+                    "per-system fallback is scoped, metadata-only and separate from the home list");
+            rejected("empty result cannot wipe a good system cache", () ->
+                    Offline.put(isolated, publicFeed.id, "DS", Collections.singletonList(other), stamp + 2));
+            ok(Offline.get(isolated, publicFeed, "DS").games.size() == 2, "scoped copy survives an empty replacement");
+            rejected("a search string cannot be a disk key", () ->
+                    Offline.put(isolated, publicFeed.id, "../DS", Collections.singletonList(g), stamp + 3));
             Offline.forget(isolated, publicFeed.id);
-            ok(Offline.get(isolated, publicFeed) == null && folder.listFiles().length == 0,
+            ok(Offline.get(isolated, publicFeed) == null && Offline.get(isolated, publicFeed, "DS") == null
+                            && folder.listFiles().length == 0,
                     "removed source leaves no cache behind");
+            Offline.Recent recent = new Offline.Recent();
+            for (int i = 0; i < 50; i++)
+                recent.put("r" + i, copy);
+            ok(recent.size() == 48 && !recent.containsKey("r1") && recent.containsKey("r2"),
+                    "memory preview bound evicts oldest lists");
+            recent.clear();
+            Offline deep = new Offline(Collections.nCopies(4800, g), stamp);
+            recent.put("older", deep);
+            recent.put("view", deep);
+            recent.get("older");
+            recent.put("deep", new Offline(Collections.nCopies(5000, g), stamp));
+            ok(recent.size() == 2 && recent.containsKey("older") && !recent.containsKey("view"),
+                    "deep preview bound keeps the most recently viewed systems");
+            recent.put("older", copy);
+            recent.put("added", deep);
+            ok(recent.size() == 3, "replacing a deep list releases the memory budget");
             Offline.put(isolated, "torznab:", Collections.singletonList(g), stamp);
             ok(folder.listFiles().length == 0, "private feed ignored by disk cache");
         } finally {
@@ -2895,6 +2965,11 @@ public final class Checks extends Instrumentation {
         ok(Scene.displayTitle(roll).equals("RollTheDice") && roll.title.endsWith("_3DS")
                         && roll.key().endsWith("3ds"),
                 "presentation-only title cleanup");
+        ok("Mario Kart DS".equals(Scene.displayTitle(new Game("Mario Kart DS", "DS", "Test")))
+                        && "Super Mario 64 DS".equals(Scene.displayTitle(new Game("Super Mario 64 DS", "DS", "Test")))
+                        && "Example 3DS".equals(Scene.displayTitle(new Game("Example 3DS", "3DS", "Test")))
+                        && "Demo".equals(Scene.displayTitle(new Game("Demo_NDS", "DS", "Test"))),
+                "official names keep their platform suffix while file-style tags stay hidden");
         android.content.res.Configuration config = new android.content.res.Configuration();
         config.uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES;
         ok(Scene.dark(2, config) && !Scene.dark(0, config),

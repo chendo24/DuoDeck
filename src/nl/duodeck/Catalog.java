@@ -75,6 +75,31 @@ final class Catalog {
                                          GAPS = java.util.regex.Pattern.compile("[^\\p{L}\\p{M}\\p{N}]+");
     // Only the shop search folds accents, apostrophes and punctuation. File identification and saved keys remain exact.
     static String searchText(String value) {
+        // Most catalogue filenames are plain ASCII. Match the Unicode path's punctuation and
+        // apostrophe rules without running a normalizer and three regex passes on every row.
+        int n = value.length();
+        for (int i = 0; i < n; i++)
+            if (value.charAt(i) > 127)
+                return unicodeSearchText(value);
+        char[] chars = new char[n];
+        int length = 0;
+        boolean gap = false;
+        for (int i = 0; i < n; i++) {
+            char c = value.charAt(i);
+            if (c >= 'A' && c <= 'Z')
+                c += 'a' - 'A';
+            if (c >= 'a' && c <= 'z' || c >= '0' && c <= '9') {
+                if (gap && length > 0)
+                    chars[length++] = ' ';
+                chars[length++] = c;
+                gap = false;
+            } else if (c != '\'' && c != '`')
+                gap = true;
+        }
+        return new String(chars, 0, length);
+    }
+
+    static String unicodeSearchText(String value) {
         String normal =
                 java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD).toLowerCase(Locale.ROOT);
         String stripped = APOST.matcher(MARKS.matcher(normal).replaceAll("")).replaceAll("");
@@ -130,6 +155,35 @@ final class Catalog {
                 link = url;
             } catch (Exception ignored) {
             }
+        }
+        // Only built for entries actually searched. Never retained outside this row or written
+        // to disk. Edition metadata can be enriched after the first result is drawn.
+        private static final class SearchFields {
+            final String author, file, label, folder, words;
+            SearchFields(String author, String file, String label, String folder, String words) {
+                this.author = author;
+                this.file = file;
+                this.label = label;
+                this.folder = folder;
+                this.words = words;
+            }
+        }
+        private SearchFields fields;
+        private String normalizedTitle;
+        String searchTitle() {
+            if (normalizedTitle == null)
+                normalizedTitle = searchText(title);
+            return normalizedTitle;
+        }
+        String searchFields() {
+            String a = author, f = file, label = Systems.label(system), folder = Systems.folder(system);
+            SearchFields last = fields;
+            if (last != null && a == last.author && f == last.file && label == last.label && folder == last.folder)
+                return last.words;
+            String words = searchText(title + " " + a + " " + f + " " + system + " " + label + " " + folder);
+            fields = words.length() <= 1024 && (a == null || a.length() <= 512) && (f == null || f.length() <= 512)
+                    ? new SearchFields(a, f, label, folder, words) : null;
+            return words;
         }
         private String groep;
         /** Console and title as the shelf groups them; worked out once, every new list asks it of every game. */
@@ -300,12 +354,8 @@ final class Catalog {
                 if (system.equals("★") ? !stars.contains(g.key())
                                        : !system.equals("Alles") && !system.equals(g.system))
                     continue;
-                if (words.length > 0) {
-                    String hay = searchText(g.title + " " + g.author + " " + g.file + " " + g.system + " "
-                            + Systems.label(g.system) + " " + Systems.folder(g.system));
-                    if (!matchesWords(hay, words))
-                        continue;
-                }
+                if (words.length > 0 && !matchesWords(g.searchFields(), words))
+                    continue;
                 String groupKey = g.guide ? g.groep() + " [catalogus]" : g.groep();
                 Group row = rows.computeIfAbsent(groupKey, k -> new Group());
                 if (g.offline && !row.choices.isEmpty() && row.first().available())

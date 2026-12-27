@@ -1,0 +1,140 @@
+DuoShop 0.9.1.1 | Android 16 | 27-12-2026 | Alleen lokale controle
+nl.duodeck versionCode=48 minSdk=30 targetSdk=36
+DuoShop.apk bytes=35915895 SHA256=e7c7d6cec587e785d2375643eab500b75d4c48aca78b6a7fef5f71f1a208721c
+Handtekening v3 | dezelfde als 0.9.1.0 | 16 KiB uitlijning gecontroleerd
+De twee teruggelezen installatiebestanden hebben dezelfde SHA256 als deze APK.
+
+Afzonderlijke controles per testsuite. Er is overlap tussen de suites.
+dual           OK 1681
+single         OK 1493
+phone          OK   32
+list-dual      OK  112
+list-phone     OK   80
+unit           OK 1145
+source         OK  243
+off-dual       OK   23
+off-phone      OK   23
+all            OK   43
+live           OK   31
+covers         OK    1
+metadata       OK    6
+unique         OK   27
+
+Openbare metadataproeven op de laatste APK. Geen spelbestanden of accountaanvragen.
+
+LIVE
+SAMPLE blueroms GBA page1 rows=60 new=60 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0 ms=768
+SAMPLE blueroms GBA page2 rows=60 new=60 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0 ms=173
+SAMPLE blueroms GBA search rows=14 new=14 covers=14 rejectedCovers=0 offers=14 matches=14 wrong=0 ms=112
+SAMPLE romsfun GBA page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0 ms=1849
+SAMPLE romsfun GBA page2 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0 ms=335
+SAMPLE romsfun GBA search rows=25 new=25 covers=25 rejectedCovers=0 offers=25 matches=25 wrong=0 ms=270
+SAMPLE hexrom GBA page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0 ms=1038
+SAMPLE hexrom GBA page2 rows=12 new=12 covers=10 rejectedCovers=0 offers=12 matches=12 wrong=0 ms=51
+SAMPLE hexrom GBA search rows=1 new=1 covers=1 rejectedCovers=0 offers=1 matches=1 wrong=0 ms=1487
+SAMPLE edgeemu GBA page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0 ms=1241
+SAMPLE edgeemu GBA page2 rows=60 new=49 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0 ms=104
+SAMPLE edgeemu GBA search rows=80 new=32 covers=80 rejectedCovers=0 offers=80 matches=80 wrong=0 ms=144
+SAMPLE consoleroms GBA page1 rows=16 new=16 covers=14 rejectedCovers=0 offers=16 matches=16 wrong=0 ms=169
+SAMPLE consoleroms GBA page2 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0 ms=58
+SAMPLE consoleroms GBA search rows=4 new=4 covers=4 rejectedCovers=0 offers=4 matches=4 wrong=0 ms=84
+SAMPLE retrostic GBA page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0 ms=1398
+SAMPLE retrostic GBA page2 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0 ms=371
+SAMPLE retrostic GBA search rows=1 new=1 covers=1 rejectedCovers=0 offers=1 matches=1 wrong=0 ms=889
+SAMPLE ps2chd PS2 page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0 ms=1147
+SAMPLE ps2chd PS2 page2 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0 ms=79
+SAMPLE ps2chd PS2 search rows=1 new=1 covers=1 rejectedCovers=0 offers=1 matches=1 wrong=0 ms=69
+SAMPLE mdk MAME page1 rows=100 new=100 covers=84 rejectedCovers=0 offers=100 matches=100 wrong=0 ms=1189
+SAMPLE mdk MAME page2 rows=99 new=99 covers=93 rejectedCovers=0 offers=99 matches=99 wrong=0 ms=188
+SAMPLE mdk MAME search rows=33 new=33 covers=24 rejectedCovers=0 offers=33 matches=33 wrong=0 ms=165
+SAMPLE romspure GBA page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0 ms=1590
+SAMPLE romspure GBA page2 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0 ms=86
+SAMPLE romspure GBA search rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0 ms=277
+SAMPLE internetarchive NES page1 rows=60 new=40 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0 ms=2590
+SAMPLE internetarchive NES page2 rows=60 new=23 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0 ms=33
+SAMPLE internetarchive NES search rows=21 new=7 covers=21 rejectedCovers=0 offers=21 matches=21 wrong=0 ms=18
+
+COVERS
+IMAGE blueroms try=1 size=800x808
+IMAGE romsfun try=1 size=640x636
+IMAGE hexrom try=1 size=300x300
+IMAGE edgeemu try=1 size=500x315
+IMAGE consoleroms try=1 size=525x295
+IMAGE retrostic try=1 size=208x207
+IMAGE ps2chd try=1 size=640x425
+IMAGE mdk try=3 size=720x400
+IMAGE romspure try=1 size=300x269
+IMAGE internetarchive try=1 size=512x775
+
+METADATA
+METADATA SNES match=true covers=4 screenshots=8 date=true genre=true
+METADATA DS match=true covers=6 screenshots=8 date=true genre=true
+METADATA Model2 match=true covers=1 screenshots=2 date=true genre=true
+METADATA Model3 match=true covers=1 screenshots=4 date=true genre=true
+METADATA BBCMicro match=true covers=5 screenshots=3 date=true genre=true
+
+UNIQUE
+SAMPLE blueroms Switch page1 rows=60 new=60 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0 ms=2174
+SAMPLE romsfun J2ME page1 rows=2 new=2 covers=2 rejectedCovers=0 offers=2 matches=2 wrong=0 ms=1655
+SAMPLE edgeemu JaguarCD page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0 ms=1490
+SAMPLE retrostic BBCMicro page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0 ms=1820
+SAMPLE romsfun MSX2 page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0 ms=356
+SAMPLE edgeemu Coleco page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0 ms=43
+SAMPLE romsfun PC98 page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0 ms=346
+SAMPLE edgeemu CD32 page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0 ms=46
+SAMPLE retrostic CPS1 page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0 ms=399
+SAMPLE romsfun NGage page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0 ms=347
+SAMPLE edgeemu Plus4 page1 rows=2 new=2 covers=2 rejectedCovers=0 offers=2 matches=2 wrong=0 ms=42
+SAMPLE romsfun OpenBOR page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0 ms=331
+SAMPLE edgeemu VIC20 page1 rows=8 new=8 covers=8 rejectedCovers=0 offers=8 matches=8 wrong=0 ms=76
+SAMPLE romsfun PCFX page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0 ms=356
+SAMPLE retrostic CPS2 page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0 ms=431
+SAMPLE edgeemu ChannelF page1 rows=10 new=9 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0 ms=40
+SAMPLE romsfun PokeMini page1 rows=5 new=5 covers=5 rejectedCovers=0 offers=5 matches=5 wrong=0 ms=204
+SAMPLE edgeemu Vectrex page1 rows=9 new=9 covers=9 rejectedCovers=0 offers=9 matches=9 wrong=0 ms=48
+SAMPLE romsfun Model2 page1 rows=33 new=33 covers=21 rejectedCovers=0 offers=33 matches=33 wrong=0 ms=280
+SAMPLE edgeemu Satellaview page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0 ms=81
+SAMPLE romsfun Model3 page1 rows=27 new=27 covers=27 rejectedCovers=0 offers=27 matches=27 wrong=0 ms=278
+SAMPLE edgeemu Supervision page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0 ms=65
+SAMPLE romsfun X1 page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0 ms=332
+SAMPLE retrostic CPS3 page1 rows=8 new=8 covers=8 rejectedCovers=0 offers=8 matches=8 wrong=0 ms=387
+SAMPLE romsfun Win page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0 ms=354
+SAMPLE romsfun Win3 page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0 ms=344
+
+ALL
+SNAPSHOT Alles online=366 groups=366 offline=366
+SNAPSHOT DS online=191 groups=191 offline=191
+SNAPSHOT DS online=193 groups=193 offline=193
+CHANGE edgeemu before=10 after=10 moved=10
+SNAPSHOT DS online=328 groups=328 offline=328
+
+Lokale zoekproef | 3000 synthetische rijen, 2 opwarmrondes, 7 x 8 beurten per proces
+voor SPEED rows=3000 searches=56 p50_us=63577 p95_us=68846 hits=[600, 750, 500, 500, 2, 500, 600, 0]
+voor SPEED rows=3000 searches=56 p50_us=65241 p95_us=71347 hits=[600, 750, 500, 500, 2, 500, 600, 0]
+voor SPEED rows=3000 searches=56 p50_us=63425 p95_us=68815 hits=[600, 750, 500, 500, 2, 500, 600, 0]
+na   SPEED rows=3000 searches=56 p50_us=693 p95_us=1141 hits=[600, 750, 500, 500, 2, 500, 600, 0]
+na   SPEED rows=3000 searches=56 p50_us=671 p95_us=1098 hits=[600, 750, 500, 500, 2, 500, 600, 0]
+na   SPEED rows=3000 searches=56 p50_us=662 p95_us=1095 hits=[600, 750, 500, 500, 2, 500, 600, 0]
+
+Duo | 24 D-pad-stappen in dezelfde winkelweergave op Android 16
+before
+Total frames rendered: 1264
+Janky frames: 4 (0.32%)
+50th percentile: 22ms
+90th percentile: 24ms
+95th percentile: 26ms
+99th percentile: 32ms
+release30-A
+Total frames rendered: 1150
+Janky frames: 3 (0.26%)
+50th percentile: 16ms
+90th percentile: 18ms
+95th percentile: 18ms
+99th percentile: 19ms
+release30-B
+Total frames rendered: 1211
+Janky frames: 5 (0.41%)
+50th percentile: 19ms
+90th percentile: 24ms
+95th percentile: 26ms
+99th percentile: 31ms

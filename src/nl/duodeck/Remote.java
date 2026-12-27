@@ -401,10 +401,12 @@ final class Remote extends FrameLayout {
                         int fitCell = (free - Math.max(0, count - 1) * gap) / Math.max(1, count);
                         visibleRows = fitCell >= dp(36) ? count : Math.max(1, (free + gap) / (dp(44) + gap));
                     } else {
-                        visibleRows = Math.max(4, Math.min(6, (free + gap) / (dp(48) + gap)));
+                        // Fill the viewport with whole rows. A hard 52dp cap used to expose
+                        // half a label under the bottom button on the Duo at this density.
+                        visibleRows = Math.max(1, Math.min(count, (free + gap) / (dp(54) + gap)));
                     }
                     int rawCell = (free - Math.max(0, visibleRows - 1) * gap) / Math.max(1, visibleRows);
-                    int maxCap = dp(count <= 3 ? 96 : count == 4 ? 76 : count <= 6 ? 62 : 52);
+                    int maxCap = count > 8 ? rawCell : dp(count <= 3 ? 96 : count == 4 ? 76 : count <= 6 ? 62 : 56);
                     int cell = Math.max(dp(36), Math.min(maxCap, rawCell));
                     if (type == 2)
                         cell = Math.max(blok, cell);
@@ -502,7 +504,10 @@ final class Remote extends FrameLayout {
                         h.sub.setVisibility(GONE);
                     }
 
-                    h.merk.setVisibility(actief ? VISIBLE : GONE);
+                    int check = m != null && m.check != null && m.check.dialog == dialog
+                            ? m.check.state(i) : SourceCheck.IDLE;
+                    h.merk.stand(check);
+                    h.merk.setVisibility(actief || check != SourceCheck.IDLE ? VISIBLE : GONE);
                     h.pill.setVisibility(choice ? VISIBLE : GONE);
                     if (choice)
                         h.pill.toon(headline, on);

@@ -11,7 +11,7 @@ import java.util.regex.*;
 import org.json.*;
 
 /**
- * 100% free, zero-API-key, community-curated retro game metadata provider backed by
+ * Community-curated game metadata from the public pages of
  * LaunchBox GamesDB (gamesdb.launchbox-app.com + images.launchbox-app.com), plus a
  * secret-free persistent disk cache shared across all ROM sources and the Library.
  */
@@ -72,6 +72,10 @@ final class LaunchBoxMeta {
         map("DC", "sega dreamcast");
         map("SG1000", "sega sg-1000");
         map("Pico", "sega pico");
+        // Dedicated systems have their own entries. Do not mix the versions of arcade ports.
+        map("Model2", "sega model 2");
+        map("Model3", "sega model 3");
+        map("Atomiswave", "sammy atomiswave");
         map("Naomi", "sega naomi", "arcade");
         map("Naomi2", "sega naomi 2", "sega naomi", "arcade");
         map("PCE", "nec turbografx-16", "pc engine");
@@ -123,6 +127,16 @@ final class LaunchBoxMeta {
         map("Arcadia", "emerson arcadia 2001");
         map("SCV", "epoch super cassette vision");
         map("GameCom", "tiger game.com");
+        map("BBCMicro", "bbc microcomputer system");
+        map("CPC", "amstrad cpc");
+        map("Archimedes", "acorn archimedes");
+        map("Arduboy", "arduboy");
+        map("PV1000", "casio pv-1000");
+        map("GameMaster", "hartung game master");
+        map("SuperACan", "funtech super acan");
+        map("Win", "windows");
+        map("Win3", "windows 3.x");
+        map("OpenBOR", "openbor");
     }
 
     static boolean supported(String system) {
@@ -172,22 +186,39 @@ final class LaunchBoxMeta {
         return low.contains("id=\"__nuxt\"") || low.contains("gamesdb") || low.contains("launchbox");
     }
 
-    private static boolean hasNuxtGameSchema(String html) {
+    /** Parse once. Reject excessive nesting before Android's recursive JSON parser sees the data. */
+    private static JSONArray payload(String html) {
         if (html == null || html.isEmpty())
-            return false;
+            return null;
         Matcher nm = NUXT_DATA.matcher(html);
         if (!nm.find())
-            return false;
+            return null;
         try {
-            JSONArray arr = new JSONArray(nm.group(1));
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject o = arr.optJSONObject(i);
-                if (o != null && o.has("communityRating") && o.has("gameImages"))
-                    return true;
-            }
-        } catch (Exception ignored) {
+            String body = nm.group(1);
+            RomsPure.checkJsonDepth(body, 32);
+            return new JSONArray(body);
+        } catch (Exception malformed) {
+            return null;
         }
-        return false;
+    }
+
+    /** The detail page can also contain recommendations. The lookup must return the game
+     * that was selected on the results page, even after a redirect on the same origin. */
+    private static JSONObject game(JSONArray arr, String path) {
+        if (arr == null)
+            return null;
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject o = arr.optJSONObject(i);
+            if (o == null || !o.has("communityRating") || !o.has("gameImages"))
+                continue;
+            if (path == null)
+                return o; // isolated parser tests without a search response
+            Object id = deref(arr, o.opt("gameKey"), 0);
+            if ((id instanceof Integer || id instanceof Long || id instanceof String)
+                    && id.toString().matches("[1-9][0-9]{0,8}") && path.startsWith("/games/details/" + id + "-"))
+                return o;
+        }
+        return null;
     }
 
     private static String stripEditionWord(String s) {
@@ -277,6 +308,8 @@ final class LaunchBoxMeta {
                 continue;
             if (HACK_OR_EXTRA.matcher(cardTitle).find() && !HACK_OR_EXTRA.matcher(title).find())
                 continue;
+            // Votes and age only break ties within the same quality of title match.
+            sc *= 16;
             if (!cardTitle.contains("(") && !cardTitle.contains("["))
                 sc += 80;
             if (body.contains(">Unlicensed<"))
@@ -304,12 +337,14 @@ final class LaunchBoxMeta {
 
     /** Resolves a single Nuxt devalue index reference (never chasing numeric leaf values). */
     private static Object deref(JSONArray arr, Object ref, int depth) {
-        if (depth > 3 || !(ref instanceof Integer || ref instanceof Long))
+        if (depth > 3)
+            return null;
+        if (!(ref instanceof Integer || ref instanceof Long))
             return ref;
-        int idx = ((Number) ref).intValue();
+        long idx = ((Number) ref).longValue();
         if (idx < 0 || idx >= arr.length())
             return null;
-        Object val = arr.opt(idx);
+        Object val = arr.opt((int) idx);
         if (val instanceof JSONArray) {
             JSONArray a = (JSONArray) val;
             if (a.length() == 2 && a.opt(0) instanceof String
@@ -373,28 +408,13 @@ final class LaunchBoxMeta {
 
     /** Parses a LaunchBox GamesDB detail page's embedded __NUXT_DATA__ JSON into unified BlueRoms.Details. */
     static BlueRoms.Details parseDetails(String html, int regionPref) {
-        if (html == null || html.isEmpty())
-            return null;
-        Matcher nm = NUXT_DATA.matcher(html);
-        if (!nm.find())
-            return null;
-        JSONArray arr;
-        try {
-            arr = new JSONArray(nm.group(1));
-        } catch (Exception bad) {
-            return null;
-        }
-        JSONObject gameObj = null;
-        for (int i = 0; i < arr.length(); i++) {
-            JSONObject o = arr.optJSONObject(i);
-            if (o != null && o.has("communityRating") && o.has("gameImages")) {
-                gameObj = o;
-                break;
-            }
-        }
+        JSONArray arr = payload(html);
+        return parseDetails(arr, game(arr, null), regionPref, false);
+    }
+
+    private static BlueRoms.Details parseDetails(JSONArray arr, JSONObject gameObj, int regionPref, boolean arcade) {
         if (gameObj == null)
             return null;
-
         String genre = joinNames(arr, gameObj, "gameGenres", 3);
         String developer = joinNames(arr, gameObj, "gameDevelopers", 2);
         String publisher = joinNames(arr, gameObj, "gamePublishers", 2);
@@ -420,6 +440,7 @@ final class LaunchBoxMeta {
         String overview = Catalog.clean(derefStr(arr, gameObj, "overview"), 600);
 
         List<String[]> frontBoxes = new ArrayList<>();
+        List<String[]> flyers = new ArrayList<>();
         List<String[]> backBoxes = new ArrayList<>();
         List<String[]> mediaArt = new ArrayList<>();
         List<String> gameplayShots = new ArrayList<>();
@@ -445,6 +466,8 @@ final class LaunchBoxMeta {
                 String lowType = type.toLowerCase(Locale.ROOT);
                 if (lowType.equals("box - front") || lowType.equals("box - front - reconstructed")) {
                     frontBoxes.add(new String[] {url, reg, lowType.contains("reconstructed") ? "1" : "0"});
+                } else if (arcade && lowType.equals("advertisement flyer - front")) {
+                    flyers.add(new String[] {url, reg, "0"});
                 } else if (lowType.equals("box - back") || lowType.equals("box - back - reconstructed")) {
                     backBoxes.add(new String[] {url, reg, lowType.contains("reconstructed") ? "1" : "0"});
                 } else if (lowType.startsWith("cart -") || lowType.equals("disc")) {
@@ -472,6 +495,12 @@ final class LaunchBoxMeta {
             String u = frontBoxes.get(0)[0];
             covers.add(u);
             soort.put(u, Fotos.VOOR);
+        } else if (!flyers.isEmpty()) {
+            // Cabinets often have no retail box. Use a matching front flyer, never fan art.
+            flyers.sort(byPref);
+            String u = flyers.get(0)[0];
+            covers.add(u);
+            soort.put(u, Fotos.FLYER);
         }
         if (!backBoxes.isEmpty()) {
             String u = backBoxes.get(0)[0];
@@ -527,7 +556,7 @@ final class LaunchBoxMeta {
         if (System.currentTimeMillis() < nietVoor)
             throw new IOException("LaunchBox is even niet bereikbaar.");
         Web web = new Web(net, Web.BROWSER_UA, h -> "gamesdb.launchbox-app.com".equals(h));
-        Web.Response searchResp = web.get(BASE + "/games/results/" + RomSources.enc(q), null, MAX_READ);
+        Web.Response searchResp = requestPage(web, BASE + "/games/results/" + RomSources.enc(q), null);
         if (!gevonden(searchResp.status))
             return null;
         if (isChallengeHtml(searchResp.body) || !isSearchPageHtml(searchResp.body)) {
@@ -537,14 +566,34 @@ final class LaunchBoxMeta {
         String detailPath = searchBestPath(searchResp.body, system, title);
         if (detailPath == null)
             return null;
-        Web.Response detailResp = web.get(BASE + detailPath, BASE + "/games/results/" + RomSources.enc(q), MAX_READ);
+        Web.Response detailResp = requestPage(web, BASE + detailPath, BASE + "/games/results/" + RomSources.enc(q));
         if (!gevonden(detailResp.status))
             return null;
-        if (isChallengeHtml(detailResp.body) || !hasNuxtGameSchema(detailResp.body)) {
+        JSONArray data = isChallengeHtml(detailResp.body) ? null : payload(detailResp.body);
+        JSONObject selected = game(data, detailPath);
+        if (selected == null && game(data, null) == null) {
             nietVoor = System.currentTimeMillis() + PAUZE_MS;
             throw new IOException("LaunchBox detailpagina-indeling niet herkend.");
         }
-        return parseDetails(detailResp.body, regionPref);
+        Object platform = selected == null ? null : deref(data, selected.opt("platform"), 0);
+        String actual = derefStr(data, selected, "name");
+        if (!(platform instanceof JSONObject) || !platformMatches(system, derefStr(data, (JSONObject) platform, "name"))
+                || titleMatchScore(title, actual) <= 0
+                || (HACK_OR_EXTRA.matcher(actual).find() && !HACK_OR_EXTRA.matcher(title).find()))
+            throw new IOException("Deze LaunchBox-pagina hoort niet bij het gekozen spel of systeem.");
+        boolean arcade = "Model2".equals(system) || "Model3".equals(system) || "MAME".equals(system)
+                || "Naomi".equals(system) || "Naomi2".equals(system) || "Atomiswave".equals(system);
+        return parseDetails(data, selected, regionPref, arcade);
+    }
+
+    private static Web.Response requestPage(Web web, String url, String referer) throws Exception {
+        try {
+            return web.get(url, referer, MAX_READ);
+        } catch (Net.Problem rejected) {
+            // A rejected verification page is a provider pause, never cache it as an absent game.
+            nietVoor = System.currentTimeMillis() + PAUZE_MS;
+            throw rejected;
+        }
     }
 
     /** True for an answer, false for "not found"; anything else failed and says nothing about the game. */

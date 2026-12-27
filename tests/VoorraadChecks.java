@@ -136,6 +136,9 @@ final class VoorraadChecks {
         Voorraad v = m.voorraad;
         byte[] was = null;
         try {
+            // volgorde() removes two simulated entries on the UI thread. Finish its queued writes
+            // before directly replacing voorraad.v1, otherwise the two test cases race each other.
+            waitForBook();
             was = f.getBaseFile().exists() ? f.readFully() : null;
             t.ok(Mappen.aanwezig(c, "primary:ROMs") && !Mappen.aanwezig(c, "FFFF-FFFF:ROMs"), "a card that is not there is known as such");
 
@@ -177,6 +180,37 @@ final class VoorraadChecks {
             t.ok(naWeg.contains("Kaartspel") && naWeg.contains("Hierspel2") && !naWeg.contains("Hierspel1"),
                     "removing a primary game after startup keeps absent SD card entries in voorraad.v1");
             sp.edit().remove("map.NES").commit();
+
+            // Delay the disk queue on purpose. The UI can finish a new scan and then lose the
+            // removable volume while catalogue pages are still being saved on the same executor.
+            String roots = VoorraadBoek.mappen(sp);
+            java.util.concurrent.CountDownLatch gate = new java.util.concurrent.CountDownLatch(1);
+            Main.catalogIO.execute(() -> {
+                try {
+                    gate.await(12, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (InterruptedException stopped) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+            try {
+                t.runOnMainSync(() -> {
+                    v.neemRonde(new Voorraad.Ronde(v.begin(), roots, Collections.singletonList(los),
+                            Addons.ScanResult.EMPTY, null, new HashSet<>()));
+                    v.neemRonde(new Voorraad.Ronde(v.begin(), roots, Collections.emptyList(),
+                            Addons.ScanResult.EMPTY, null, new HashSet<>(Collections.singleton("FFFF-FFFF"))));
+                });
+            } finally {
+                gate.countDown();
+            }
+            waitForBook();
+            t.ok(v.lijst().isEmpty() && new String(f.readFully(), java.nio.charset.StandardCharsets.UTF_8).contains("Kaartspel"),
+                    "last complete SD scan survives a queued write followed by loss of the card");
+            // If that same card is present but empty a later start must not bring a stale row back.
+            t.runOnMainSync(() -> v.neemRonde(new Voorraad.Ronde(v.begin(), roots, Collections.emptyList(),
+                    Addons.ScanResult.EMPTY, null, new HashSet<>())));
+            waitForBook();
+            t.ok(!new String(f.readFully(), java.nio.charset.StandardCharsets.UTF_8).contains("Kaartspel"),
+                    "an empty remounted card clears the dormant entry even when the visible list is unchanged");
 
             // Mappen cache key normalizes bare tree URIs and tree-document URIs to the same folder
             Uri boomUri = Uri.parse(BOOM);
@@ -322,6 +356,7 @@ final class VoorraadChecks {
             throw new AssertionError(e);
         } finally {
             m.prefs.edit().remove("map.GB").commit();
+            waitForBook();
             c.deleteSharedPreferences("voorraad-proef");
             f.delete();
             if (was != null)
@@ -331,6 +366,14 @@ final class VoorraadChecks {
                     f.finishWrite(uit);
                 } catch (IOException ignored) {
                 }
+        }
+    }
+
+    private static void waitForBook() {
+        try {
+            Main.catalogIO.submit(() -> {}).get(12, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (Exception e) {
+            throw new AssertionError("library writer did not finish", e);
         }
     }
 

@@ -125,9 +125,8 @@ final class Web {
     }
 
     Response get(String url, String referer, int maxBytes) throws Exception {
-        BinaryResponse br = requestBytes(url, null, null, referer, maxBytes, false);
-        return new Response(br.status, br.url, br.type, new String(br.data, StandardCharsets.UTF_8),
-                br.retryAfter, br.cfMitigated);
+        BinaryResponse br = requestBytes(url, null, null, referer, maxBytes, false, false);
+        return asText(br);
     }
 
     Response post(String url, String form, String referer) throws Exception {
@@ -136,20 +135,56 @@ final class Web {
 
     Response post(String url, String form, String referer, int maxBytes) throws Exception {
         BinaryResponse br = requestBytes(url, form, "application/x-www-form-urlencoded; charset=UTF-8",
-                referer, maxBytes, true);
-        return new Response(br.status, br.url, br.type, new String(br.data, StandardCharsets.UTF_8),
-                br.retryAfter, br.cfMitigated);
+                referer, maxBytes, true, false);
+        return asText(br);
     }
 
     Response postForm(String url, String form, String referer, int maxBytes) throws Exception {
         BinaryResponse br = requestBytes(url, form, "application/x-www-form-urlencoded",
-                referer, maxBytes, false);
-        return new Response(br.status, br.url, br.type, new String(br.data, StandardCharsets.UTF_8),
-                br.retryAfter, br.cfMitigated);
+                referer, maxBytes, false, false);
+        return asText(br);
     }
 
     BinaryResponse getBytes(String url, int maxBytes) throws Exception {
-        return requestBytes(url, null, null, null, maxBytes, false);
+        Media.validate(url);
+        return requestBytes(url, null, null, null, maxBytes, false, true);
+    }
+
+    private static final java.util.regex.Pattern INTERSTITIAL = java.util.regex.Pattern.compile(
+            "(?is)<title[^>]{0,160}>\\s*(?:just a moment|attention required|access denied|403 forbidden"
+            + "|502 bad gateway|503 service unavailable|checking your browser|ddos-guard)"
+            + "|(?:window\\.)?_cf_chl_opt\\s*=|enable javascript and cookies to continue");
+
+    private Response asText(BinaryResponse r) throws Exception {
+        checkCancelled();
+        String text = new String(r.data, StandardCharsets.UTF_8);
+        if (r.status == 200 && r.type.contains("html")
+                && INTERSTITIAL.matcher(text).region(0, Math.min(16384, text.length())).find()) {
+            if (net == null || net.transport == Net.HTTPS)
+                Net.recordHostCooldown(Net.https(r.url).getHost(), 200, r.retryAfter, "challenge");
+            throw new Net.Problem("De bron toont een controlepagina. Probeer het later opnieuw.");
+        }
+        return new Response(r.status, r.url, r.type, text, r.retryAfter, r.cfMitigated);
+    }
+
+    /** Reject a binary redirect before reading its body. Only getBytes reads image responses. */
+    static void validateBody(int status, String mime, boolean image, String mitigation) throws Net.Problem {
+        Net.require(!Net.challenge(status, mitigation), "De bron vraagt om een browsercontrole. Probeer later opnieuw.");
+        if (status != 200)
+            return;
+        String t = mime == null ? "" : mime.split(";", 2)[0].trim().toLowerCase(Locale.ROOT);
+        Net.require(image ? t.matches("image/(png|jpe?g|gif|webp)") : t.startsWith("text/") || t.equals("application/json")
+                        || t.endsWith("+json") || t.equals("application/xhtml+xml") || t.equals("application/javascript"),
+                "Onverwacht antwoord van de bron.");
+    }
+
+    // WordPress uses a structured HTTP 400 to mark the end of a catalogue. Keep this one
+    // diagnostic response bounded. Never read arbitrary attachments, 206 or generic error pages.
+    private static boolean pageError(int status, String mime, boolean image) {
+        if (image || status != 400 || mime == null)
+            return false;
+        String t = mime.split(";", 2)[0].trim().toLowerCase(Locale.ROOT);
+        return "application/json".equals(t) || t.endsWith("+json");
     }
 
     private void checkAllowed(URI uri) throws Net.Problem {
@@ -180,13 +215,13 @@ final class Web {
     }
 
     private BinaryResponse requestBytes(String raw, String form, String contentType, String referer,
-            int maxBytes, boolean ajax)
+            int maxBytes, boolean ajax, boolean image)
             throws Exception {
         checkCancelled();
         URI uri = Net.https(raw);
         checkAllowed(uri);
         if (net != null && net.transport != Net.HTTPS)
-            return transportRequest(uri, form, contentType, maxBytes);
+            return transportRequest(uri, form, contentType, maxBytes, image);
 
         byte[] body = form == null ? null : form.getBytes(StandardCharsets.UTF_8);
         String activeContentType = body == null ? null : contentType;
@@ -212,7 +247,8 @@ final class Web {
                 c.setReadTimeout(30000);
                 c.setRequestProperty("User-Agent", userAgent);
                 c.setRequestProperty("Accept",
-                        "text/html,application/xhtml+xml,application/json,image/avif,image/webp,image/*;q=0.9,*/*;q=0.8");
+                        image ? "image/webp,image/png,image/jpeg,image/gif"
+                              : "text/html,application/xhtml+xml,application/json,text/plain;q=0.9,*/*;q=0.5");
                 c.setRequestProperty("Accept-Language", "en-US,en;q=0.9");
                 c.setRequestProperty("Accept-Encoding", "gzip");
                 if (activeReferer != null && !activeReferer.isEmpty())
@@ -245,6 +281,8 @@ final class Web {
                 if (isRedirect(status) && location != null) {
                     URI next = resolveHop(uri, location);
                     checkAllowed(next);
+                    if (image)
+                        Media.validate(next.toString());
                     String nextHost = next.getHost().toLowerCase(Locale.ROOT);
                     boolean hostChanged = !nextHost.equals(host);
                     if (status == 303 || ((status == 301 || status == 302) && body != null)) {
@@ -258,9 +296,11 @@ final class Web {
                     uri = next;
                     continue;
                 }
-                InputStream rawIn = status >= 400 ? c.getErrorStream() : c.getInputStream();
+                validateBody(status, c.getContentType(), image, cfMitigated);
+                boolean jsonError = pageError(status, c.getContentType(), image);
+                InputStream rawIn = status == 200 ? c.getInputStream() : jsonError ? c.getErrorStream() : null;
                 byte[] data;
-                if (rawIn == null || status == 204 || status == 304) {
+                if (rawIn == null) {
                     data = new byte[0];
                 } else {
                     InputStream stream = rawIn;
@@ -280,7 +320,7 @@ final class Web {
                         }
                     }
                     try (InputStream input = stream) {
-                        data = Net.read(input, maxBytes);
+                        data = Net.read(input, jsonError ? Math.min(maxBytes, 32768) : maxBytes);
                     }
                 }
                 return new BinaryResponse(status, uri.toString(), c.getContentType(), data, retryAfter, cfMitigated);
@@ -293,7 +333,7 @@ final class Web {
     }
 
     /** Uses the injected transport in tests, so source parsing never needs the network. */
-    private BinaryResponse transportRequest(URI uri, String form, String contentType, int maxBytes) throws Exception {
+    private BinaryResponse transportRequest(URI uri, String form, String contentType, int maxBytes, boolean image) throws Exception {
         byte[] body = form == null ? null : form.getBytes(StandardCharsets.UTF_8);
         for (int hop = 0; hop <= MAX_HOPS; hop++) {
             checkCancelled();
@@ -302,6 +342,8 @@ final class Web {
                 if (isRedirect(r.status) && r.location != null) {
                     URI next = resolveHop(uri, r.location);
                     checkAllowed(next);
+                    if (image)
+                        Media.validate(next.toString());
                     boolean hostChanged = !next.getHost().equalsIgnoreCase(uri.getHost());
                     if (r.status == 303 || ((r.status == 301 || r.status == 302) && body != null))
                         body = null;
@@ -310,10 +352,10 @@ final class Web {
                     uri = next;
                     continue;
                 }
-                byte[] data;
-                try (InputStream in = r.in) {
-                    data = Net.read(in, maxBytes);
-                }
+                validateBody(r.status, r.type, image, r.cfMitigated);
+                byte[] data = r.status == 200 ? Net.read(r.in, maxBytes)
+                        : pageError(r.status, r.type, image) ? Net.read(r.in, Math.min(maxBytes, 32768))
+                        : new byte[0];
                 return new BinaryResponse(r.status, uri.toString(), r.type, data, r.retryAfter, r.cfMitigated);
             }
         }

@@ -129,7 +129,11 @@ final class EdgeEmu {
     }
 
     static int supportedCount() {
-        return SLUG_BY_SYS.size();
+        int count = 0;
+        for (String code : SLUG_BY_SYS.keySet())
+            if (supported(code))
+                count++;
+        return count;
     }
 
     static void trimCache() {
@@ -184,8 +188,9 @@ final class EdgeEmu {
             String slug = hm.group(2).toLowerCase(Locale.ROOT);
             if (!isSafeRelativePath(relPath))
                 continue;
-            String sys = (forcedSys != null && !forcedSys.isEmpty()) ? forcedSys : SYS_BY_SLUG.get(slug);
-            if (sys == null || !Systems.hasFolder(sys))
+            String sys = SYS_BY_SLUG.get(slug);
+            if (sys == null || !Systems.hasFolder(sys)
+                    || (forcedSys != null && !forcedSys.isEmpty() && !forcedSys.equals(sys)))
                 continue;
             String fullUrl = BASE + RomText.encodePathSpaces(relPath);
             if (!seen.add(fullUrl))
@@ -254,29 +259,49 @@ final class EdgeEmu {
             }));
             return hits.size() > 80 ? hits.subList(0, 80) : hits;
         }
-        String targetSys = canonScope != null ? canonScope : "GBA";
-        String slug = SLUG_BY_SYS.get(targetSys);
-        if (slug == null)
-            return Collections.emptyList();
+        return browse(net, canonScope == null ? "GBA" : canonScope, page, 0, cancelFlag).offers;
+    }
+
+    /** The landing page is a small selection. 1, a ... z are separate public indexes. */
+    static final class Slice {
+        final List<RomSources.Offer> offers;
+        final boolean remaining;
+        Slice(List<RomSources.Offer> offers, boolean remaining) {
+            this.offers = offers;
+            this.remaining = remaining;
+        }
+    }
+
+    static Slice browse(Net net, String code, int page, int offset, AtomicBoolean cancel) throws Exception {
+        checkCancelled(cancel);
+        String slug = SLUG_BY_SYS.get(code);
+        if (slug == null || page < 1 || page > 28 || offset < 0)
+            return new Slice(Collections.emptyList(), false);
+        String key = slug + (page == 1 ? "" : page == 2 ? "/1" : "/" + (char) ('a' + page - 3));
         List<RomSources.Offer> all;
         synchronized (BROWSE_CACHE) {
-            Long at = BROWSE_AT.get(slug);
-            all = (at != null && System.currentTimeMillis() - at < CACHE_TTL_MS) ? BROWSE_CACHE.get(slug) : null;
+            Long at = BROWSE_AT.get(key);
+            all = (!net.fresh && at != null && System.currentTimeMillis() - at < CACHE_TTL_MS) ? BROWSE_CACHE.get(key) : null;
         }
         if (all == null) {
-            Web.Response r = web.get(BASE + "/browse/" + slug, BASE + "/", MAX_HTML_READ);
+            Web web = new Web(net, Net.USER_AGENT, EdgeEmu::isApiHost, cancel);
+            Web.Response r = web.get(BASE + "/browse/" + key, BASE + "/", MAX_HTML_READ);
             Net.require(r.status == 200, NAME + " niet bereikbaar (HTTP " + r.status + ").");
-            all = Collections.unmodifiableList(parseItems(r.body, targetSys));
-            synchronized (BROWSE_CACHE) {
-                BROWSE_CACHE.put(slug, all);
-                BROWSE_AT.put(slug, System.currentTimeMillis());
+            all = Collections.unmodifiableList(parseItems(r.body, code));
+            Net.require(!all.isEmpty() || r.body.contains("name=\"letter\""),
+                    "Onleesbare spellenlijst van " + NAME + ".");
+            checkCancelled(cancel);
+            if (!all.isEmpty()) {
+                synchronized (BROWSE_CACHE) {
+                    BROWSE_CACHE.put(key, all);
+                    BROWSE_AT.put(key, System.currentTimeMillis());
+                }
             }
         }
-        int perPage = 60;
-        int start = (page - 1) * perPage;
-        if (start >= all.size())
-            return Collections.emptyList();
-        return new ArrayList<>(all.subList(start, Math.min(all.size(), start + perPage)));
+        if (offset >= all.size())
+            return new Slice(Collections.emptyList(), false);
+        int end = Math.min(all.size(), offset + 60);
+        return new Slice(new ArrayList<>(all.subList(offset, end)), end < all.size());
     }
 
     static String resolveDownload(Net net, Catalog.Game game) throws Exception {

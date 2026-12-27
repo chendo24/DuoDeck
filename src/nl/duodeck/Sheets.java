@@ -43,6 +43,9 @@ final class Sheets {
                 || k.startsWith("losse updates & dlc")) return "trash";
         if (k.startsWith("updates & dlc") || k.startsWith("alles in wachtrij")) return "download";
         if (k.startsWith("update ") || k.startsWith("update ·") || k.startsWith("dlc")) return "box";
+        if (k.equals("broncontrole") || k.equals("geen netwerk") || k.startsWith("bronnen testen") || k.startsWith("testen   ·")
+                || k.endsWith(" bereikbaar") && k.matches("[0-9]+ van [0-9]+ bereikbaar"))
+            return "refresh";
         if (k.startsWith("updates") || k.startsWith("bronnen verversen")) return "refresh";
         if (k.equals("bediening")) return "vraag";
         if (k.startsWith("bronmeldingen") || k.startsWith("melding")) return "info";

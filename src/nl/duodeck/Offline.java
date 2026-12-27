@@ -37,7 +37,7 @@ final class Offline {
     static List<Game> snapshot(List<Game> source) {
         List<Game> result = new ArrayList<>();
         for (Game g : source) {
-            if (g.ref != null || !Files.SYSTEMS.contains(g.system))
+            if (g.ref != null || g.indexer != null || !Files.SYSTEMS.contains(g.system))
                 continue;
             // A slash alone is meaningful in a display name such as "Raptor DS/3DS".
             // A spaced ampersand in a title is typography, not a query delimiter.
@@ -66,15 +66,67 @@ final class Offline {
         }
         return result;
     }
-    private static AtomicFile file(Context c, String id) {
+    /** Separate, bounded last-good lists. Scope is a built-in platform code, never a search or a path. */
+    private static final String SCOPED = ".catalogue-system-";
+    private static final int MAX_SCOPED_FILES = 96;
+    private static final long MAX_SCOPED_BYTES = 16L * MB;
+    // A few deep catalogues can contain more games than dozens of shallow lists. Bound both.
+    static final class Recent extends LinkedHashMap<String, Offline> {
+        private static final long serialVersionUID = 1L;
+        private static final int MAX_LISTS = 48, MAX_ROWS = 10000;
+        Recent() {
+            super(MAX_LISTS, .75f, true);
+        }
+        @Override public Offline put(String key, Offline copy) {
+            Offline previous = super.put(key, copy);
+            int total = 0;
+            for (Offline value : values())
+                total += value.games.size();
+            Iterator<Offline> oldest = values().iterator();
+            while ((size() > MAX_LISTS || total > MAX_ROWS) && oldest.hasNext()) {
+                total -= oldest.next().games.size();
+                oldest.remove();
+            }
+            return previous;
+        }
+    }
+
+    private static String base(String id) {
         if (!allowed(id))
             throw new IllegalArgumentException();
-        return new AtomicFile(
-                new File(c.getNoBackupFilesDir(), id.substring(0, id.length() - 1) + ".catalogue-v1"));
+        return id.substring(0, id.length() - 1);
+    }
+    private static AtomicFile file(Context c, String id, String scope) {
+        String name = base(id);
+        if (!scope.isEmpty() && (!scope.matches("[A-Za-z0-9_-]{1,40}") || !Systems.hasFolder(scope)
+                || !RomSources.supported(name, scope)))
+            throw new IllegalArgumentException();
+        return new AtomicFile(new File(c.getNoBackupFilesDir(),
+                name + (scope.isEmpty() ? ".catalogue-v1" : SCOPED + scope)));
+    }
+    private static void trim(Context c) {
+        File[] files = c.getNoBackupFilesDir().listFiles((dir, n) -> n.contains(SCOPED)
+                && n.matches("[a-z0-9]+\\.catalogue-system-[A-Za-z0-9_-]{1,40}"));
+        if (files == null)
+            return;
+        Arrays.sort(files, Comparator.comparingLong(File::lastModified).reversed());
+        long size = 0L;
+        for (int i = 0; i < files.length; i++) {
+            size += files[i].length();
+            if (i >= MAX_SCOPED_FILES || size > MAX_SCOPED_BYTES)
+                new AtomicFile(files[i]).delete();
+        }
     }
     static synchronized void forget(Context c, String id) {
-        if (allowed(id))
-            file(c, id).delete();
+        if (!allowed(id))
+            return;
+        file(c, id, "").delete();
+        String prefix = base(id) + SCOPED;
+        File[] files = c.getNoBackupFilesDir().listFiles((d, n) -> n.startsWith(prefix));
+        if (files != null)
+            for (File f : files)
+                if (f.isFile())
+                    f.delete();
     }
     /** Preserve title+system for starred items from retired sources, then delete obsolete disk caches. */
     static synchronized void cleanupLegacy(Context c, SharedPreferences prefs, Set<String> stars) {
@@ -119,11 +171,17 @@ final class Offline {
             ed.apply();
     }
     /** Returns the safe list that was written, so nobody has to make it a second time. */
-    static synchronized List<Game> put(Context c, String id, List<Game> rows, long time) throws Exception {
+    static List<Game> put(Context c, String id, List<Game> rows, long time) throws Exception {
+        return put(c, id, "", rows, time);
+    }
+    static synchronized List<Game> put(Context c, String id, String scope, List<Game> rows, long time) throws Exception {
         if (!allowed(id))
             return Collections.emptyList();
+        AtomicFile f = file(c, id, scope);
         JSONArray a = new JSONArray();
         List<Game> veilig = snapshot(rows);
+        if (!scope.isEmpty())
+            veilig.removeIf(g -> !scope.equals(g.system));
         for (Game g : veilig) {
             a.put(new JSONArray()
                             .put(g.title)
@@ -142,7 +200,6 @@ final class Offline {
         require(a.length() > 0, "Lege catalogus. Vorige versie behouden.");
         byte[] bytes = utf(new JSONObject().put("v", 1).put("time", time).put("games", a).toString());
         require(bytes.length < 4 * MB, "Catalogus te groot voor offline gebruik.");
-        AtomicFile f = file(c, id);
         FileOutputStream out = f.startWrite();
         try {
             out.write(bytes);
@@ -151,12 +208,17 @@ final class Offline {
             f.failWrite(out);
             throw e;
         }
+        if (!scope.isEmpty())
+            trim(c);
         return veilig;
     }
-    static synchronized Offline get(Context c, Source s) {
+    static Offline get(Context c, Source s) {
+        return get(c, s, "");
+    }
+    static synchronized Offline get(Context c, Source s, String scope) {
         if (!allowed(s.id))
             return null;
-        try (InputStream in = file(c, s.id).openRead()) {
+        try (InputStream in = file(c, s.id, scope).openRead()) {
             JSONObject j = new JSONObject(new String(read(in, 4 * MB), "UTF-8"));
             long time = j.getLong("time");
             JSONArray a = j.getJSONArray("games");
@@ -167,6 +229,8 @@ final class Offline {
             for (int i = 0; i < a.length(); i++) {
                 JSONArray x = a.getJSONArray(i);
                 Game g = new Game(x.getString(0), x.getString(1), s.name);
+                if (!scope.isEmpty() && !scope.equals(g.system))
+                    continue;
                 g.author = x.getString(2);
                 g.version = x.getString(3);
                 g.licence = x.getString(4);
@@ -188,7 +252,8 @@ final class Offline {
                     g.genre = gen;
                 rows.add(g);
             }
-            return new Offline(snapshot(rows), time);
+            List<Game> games = snapshot(rows);
+            return games.isEmpty() ? null : new Offline(games, time);
         } catch (Exception invalid) {
             return null;
         }

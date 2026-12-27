@@ -44,9 +44,16 @@ final class Zijblad extends View {
         Object o = a == null || n < 0 || n >= a.getCount() ? null : a.getItem(n);
         String regel = o instanceof String ? (String) o : "";
         // without a controller no row is chosen yet, so the page itself is explained
-        boolean kies = m.controls.pad;
+        boolean board = SourceCheck.TITLE.equals(kop) && m.check != null;
+        boolean kies = m.controls.pad || board && m.controls.keys;
         uitleg = uitleg(m, m.currentTitle, kies ? n : -1, kies ? regel : "");
         String nu = kop + tel + pad + uitleg[0] + uitleg[1] + m.freeSpaceLabel() + night;
+        if (board) {
+            int state = 0;
+            for (int i = 1; i <= m.check.size(); i++)
+                state = 4 * state + m.check.state(i);
+            nu += "|" + n + "|" + state;
+        }
         if (nu.equals(sleutel))
             return;
         sleutel = nu;
@@ -79,9 +86,18 @@ final class Zijblad extends View {
         RectF kaart = new RectF(px0 - groot * .62f, ly - groot * 1.16f, px0 + groot * .62f, ly);
         if (kaart.right > r)
             kaart.offset(r - kaart.right, 0);
-        Papier.kaart(c, kaart, 6 * d, Papier.kaart, Papier.rand, 0);
-        c.drawRect(kaart.left + px * 2, kaart.bottom - px * 2, kaart.right - px * 2, kaart.bottom - px, fill(Papier.map));
-        icon(c, prent, kaart.centerX(), kaart.centerY(), prent.startsWith("sys:") ? groot * .66f : prent.startsWith("badge:") ? groot * .5f : groot * .78f, Papier.inkt);
+        if (SourceCheck.TITLE.equals(kop) && m.check != null && m.check.size() > 0) {
+            float available = Math.min(245 * d, b - 8 * d);
+            if (available - k > 178 * d)
+                available -= k;
+            kaart.set(r - available, ly - Math.min(182 * d, h * .295f), r, ly);
+            ContextCard.board(c, m.check, m.option, kaart.centerX(), ly, available, kaart.height(), d * 1.1f);
+        } else {
+            Papier.kaart(c, kaart, 6 * d, Papier.kaart, Papier.rand, 0);
+            c.drawRect(kaart.left + px * 2, kaart.bottom - px * 2, kaart.right - px * 2, kaart.bottom - px, fill(Papier.map));
+            icon(c, prent, kaart.centerX(), kaart.centerY(), prent.startsWith("sys:") ? groot * .66f
+                    : prent.startsWith("badge:") ? groot * .5f : groot * .78f, Papier.inkt);
+        }
         float kx = l + k * .55f;
         boolean bezig = m.hasActiveDownload() && "Downloads".equals(kop);
         String pose = !leef ? Dop.RUST : bezig ? Dop.REN : nu % 3700 < 150 ? Dop.DICHT : Dop.RUST;
@@ -178,7 +194,7 @@ final class Zijblad extends View {
                 sys = Systems.canonical(stuk[0]);
             if (sys != null) {
                 prent = "sys:" + sys;
-                t = kop.equals("Systemen") ? "Laat alleen de spellen van deze console zien." : Systems.policy(m.prefs, sys);
+                t = kop.equals("Systemen") ? m.coverage().description(sys) : Systems.policy(m.prefs, sys);
             } else
                 t = kop.equals("Systemen") ? "Kies een systeem en zie alleen de spellen daarvan."
                         : kop.equals("Kies systeem") ? "Voor welk systeem is dit bestand?" : "Geef een systeem een eigen map, of volg de hoofdmap.";
@@ -193,14 +209,17 @@ final class Zijblad extends View {
                             ? (m.dual() ? "Duo" : "Eén scherm") + " · " + Main.THEMES[m.themeIndex()]
                     : actie.startsWith("Updates") ? "DuoShop " + Updates.version(m)
                     : "Downloaden, bronnen, je ROM-map en hoe alles eruitziet.";
+        } else if (kop.equals(SourceCheck.TITLE) && m.check != null) {
+            t = m.check.hint(n);
         } else if (kop.equals("Downloads & bronnen") || kop.equals("Bronnen")) {
             String srcHint = RomSources.uiHint(hoofd);
-            t = actie.startsWith("TorBox als reserve") ? "Direct Turbo eerst. Zet uit om nooit via TorBox te downloaden."
+            t = actie.startsWith("TorBox als reserve") ? SourceCheck.RESERVE
+                    : actie.startsWith("Bronnen testen") ? SourceCheck.HINT
                     : actie.startsWith("Alleen via Wi-Fi") ? "Pauzeert downloads op mobiel internet en gaat verder op Wi-Fi."
                     : actie.startsWith("Regio-voorkeur") ? "Welke uitgave voorgaat als er meer zijn: USA, Europa of Japan."
                     : actie.startsWith("Bronnen verversen") ? "Vernieuwt alle bronnen die aanstaan."
                     : !srcHint.isEmpty() ? srcHint
-                    : "Kies hoe DuoShop downloadt en uit welke bronnen spellen komen.";
+                    : "Kies je bronnen en stel downloads in.";
         } else if (kop.equals("Sorteren & filteren"))
             t = actie.startsWith("Verras me") ? "Opent een goed beoordeeld spel dat je nog niet hebt."
                     : actie.startsWith("Genre") ? "Toon alleen spellen in één genre."
@@ -292,7 +311,7 @@ final class Zijblad extends View {
                 : actie.startsWith("Updates & DLC") ? "download"
                 : actie.startsWith("Andere bestanden") ? "search"
                 : actie.equals("Downloads & bronnen") || actie.equals("Bronnen") ? "boeken"
-                : actie.startsWith("Bronnen verversen") || actie.startsWith("Updates") ? "refresh"
+                : actie.startsWith("Bronnen testen") || actie.startsWith("Bronnen verversen") || actie.startsWith("Updates") ? "refresh"
                 : actie.startsWith("Versies") ? "list" : Sheets.symbol(actie);
     }
     /** The picture that belongs to a page as a whole. */
@@ -335,6 +354,8 @@ final class Zijblad extends View {
             case "ZIP":
             case "Back-up & herstel":
                 return "folder";
+            case SourceCheck.TITLE:
+                return "refresh";
             case "Downloads & bronnen":
             case "Bronnen":
                 return "boeken";

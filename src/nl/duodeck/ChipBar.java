@@ -12,22 +12,30 @@ final class ChipBar extends Motion.FadingHScroll {
     final Main m;
     final LinearLayout strip;
     String signature = "";
-    int edgePx = -1;
-    void setEdgePx(int px) {
-        if (edgePx != px) {
+    int edgePx = -1, stride, pageSize;
+    boolean paged;
+    void sizeFor(int px, int viewport, boolean nextButton) {
+        int pad = Math.max(0, px - dp(4));
+        int available = viewport - pad - (nextButton ? 0 : pad);
+        int slots = Math.max(2, Math.min(9, available / dp(71)));
+        int next = available / slots;
+        if (edgePx != px || next != stride || nextButton != paged || pageSize != slots) {
             edgePx = px;
+            stride = next;
+            pageSize = slots;
+            paged = nextButton;
             signature = "";
         }
     }
 
     ChipBar(Context c, Main owner) {
-        super(c, 0, 24f);
+        super(c, 0, 0f);
         m = owner;
         setHorizontalScrollBarEnabled(false);
         setHorizontalFadingEdgeEnabled(false);
         setSoundEffectsEnabled(false);
         setSmoothScrollingEnabled(true);
-        setClipToPadding(false);
+        setClipToPadding(true);
         setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
         strip = new LinearLayout(c);
         strip.setOrientation(LinearLayout.HORIZONTAL);
@@ -64,7 +72,7 @@ final class ChipBar extends Motion.FadingHScroll {
         signature = nextSig;
         strip.removeAllViews();
         int pad = edgePx >= 0 ? Math.max(0, edgePx - dp(4)) : dp(10);
-        strip.setPadding(pad, 0, pad, 0);
+        setPadding(pad, 0, paged ? 0 : pad, 0);
         View activeView = null;
 
         boolean homeActive = "Alles".equals(m.filter) && m.query.isEmpty();
@@ -93,15 +101,34 @@ final class ChipBar extends Motion.FadingHScroll {
         if (target != null)
             post(() -> {
                 if (target.getParent() == strip) {
-                    int x = Math.max(0, target.getLeft() - getWidth() / 2 + target.getWidth() / 2);
-                    smoothScrollTo(x, 0);
+                    int current = strip.indexOfChild(target);
+                    int x = Math.max(0, current - pageSize / 2) * stride;
+                    if (Motion.enabled())
+                        smoothScrollTo(x, 0);
+                    else
+                        scrollTo(x, 0);
                 }
             });
     }
 
+    /** Page by a whole number of destinations. The row can also be swiped as usual. */
+    void next() {
+        int end = Math.max(0, strip.getWidth() - getWidth() + getPaddingLeft() + getPaddingRight());
+        if (end <= 1 || stride <= 0)
+            return;
+        int offset = getScrollX();
+        int dest = offset >= end - dp(2) ? 0
+                : Math.min(end, (Math.round(offset / (float) stride) + pageSize) * stride);
+        m.playSfx(SoundEngine.TAB);
+        if (Motion.enabled())
+            smoothScrollTo(dest, 0);
+        else
+            scrollTo(dest, 0);
+    }
+
     LinearLayout.LayoutParams chipLp() {
         // the whole height of the bar answers to a finger; the paper itself keeps its size
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -1);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Math.max(dp(48), stride - dp(8)), -1);
         lp.setMargins(dp(4), 0, dp(4), 0);
         return lp;
     }
@@ -116,14 +143,16 @@ final class ChipBar extends Motion.FadingHScroll {
         tv.setIncludeFontPadding(false);
         tv.setGravity(Gravity.CENTER);
         tv.setSingleLine(true);
-        int kant = dp(14), eind = kant;
-        if (sysCode != null) {
+        int kant = dp(4), eind = kant;
+        if (sysCode != null && tv.getPaint().measureText(label) + dp(40) <= stride) {
             tv.setCompoundDrawablesRelative(new Plank.Icoon("sys:" + sysCode, dp(20), active ? Papier.strookTekst : Papier.inkt), null, null, null);
-            tv.setCompoundDrawablePadding(dp(6));
-            kant = dp(10);
-            eind = dp(13);
+            tv.setCompoundDrawablePadding(dp(4));
+            kant = dp(4);
+            eind = dp(4);
         }
-        tv.setMinWidth(dp(56));
+        tv.setMinWidth(dp(48));
+        tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        tv.setAutoSizeTextTypeUniformWithConfiguration(11, 14, 1, TypedValue.COMPLEX_UNIT_SP);
         tv.setTextColor(active ? Papier.strookTekst : Papier.inkt);
         tv.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {pill(active ? Papier.strook : Papier.kaart, Papier.rand)}) {
             @Override

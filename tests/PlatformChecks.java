@@ -16,7 +16,7 @@ final class PlatformChecks {
         t = tests;
     }
     void unit(Context c) throws Exception {
-        t.ok(Systems.entries.size() >= 115 && Systems.entries.containsKey("Switch2")
+        t.ok(Systems.entries.size() >= 118 && Systems.entries.containsKey("Switch2")
                         && Systems.entries.containsKey("PS5"),
                 "Switch 2 and PS5 are separate metadata platforms");
         t.ok(!Systems.hasFolder("Switch2") && !Systems.hasFolder("PS5") && !Systems.hasFolder("Overig")

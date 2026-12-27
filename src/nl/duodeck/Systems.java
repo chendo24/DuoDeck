@@ -17,10 +17,12 @@ final class Systems {
     final int scraper;
     final Set<String> ext;
     final boolean zipped, custom;
+    private static final java.util.regex.Pattern NON_CODE = java.util.regex.Pattern.compile("[^a-z0-9]");
     static String norm(String name) {
-        return java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD)
-                .toLowerCase(Locale.ROOT)
-                .replaceAll("[^a-z0-9]", "");
+        if (name == null || name.isEmpty())
+            return "";
+        return NON_CODE.matcher(java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD)
+                .toLowerCase(Locale.ROOT)).replaceAll("");
     }
     Systems(String[] f, boolean user) {
         code = f[0];
@@ -109,6 +111,9 @@ final class Systems {
     }
     static boolean keep(SharedPreferences p, String code) {
         Systems s = entries.get(code);
+        // Old overrides must not trigger extraction on platforms that only accept archives.
+        if (s != null && s.ext.isEmpty() && !s.dirs.isEmpty())
+            return true;
         return p.getBoolean("keep." + code, (s != null && s.zipped) || !p.getBoolean("unzip", true));
     }
     static String folder(String code) {

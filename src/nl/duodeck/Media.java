@@ -129,13 +129,8 @@ final class Media {
         requests.put(task, state);
     }
 
-    private static boolean failedLibretro(String url) {
-        if (url == null || !url.startsWith("https://raw.githubusercontent.com/libretro-thumbnails/"))
-            return false;
-        String uk = urlKey(url);
-        if (images.get(uk) != null)
-            return false;
-        Long state = requests.get(uk);
+    private static boolean failedCover(String url) {
+        Long state = requests.get(urlKey(url));
         return state != null && state != Long.MAX_VALUE && state > System.currentTimeMillis();
     }
 
@@ -143,22 +138,22 @@ final class Media {
         BlueRoms.Details d = Fotos.van(g);
         if (d != null && !d.covers.isEmpty()) {
             for (String c : d.covers)
-                if (Fotos.VOOR.equals(d.soort.getOrDefault(c, Fotos.VOOR)))
+                if (Fotos.front(d, c))
                     return c;
             // a back or a cartridge never stands in for the front: then the drawn box
         }
         return "";
     }
 
-    private static boolean preferDetailsOverLibretro(String url, String alt) {
-        if (url == null || !url.startsWith("https://raw.githubusercontent.com/libretro-thumbnails/")
-                || alt == null || alt.isEmpty() || alt.equals(url))
+    /** A working primary image wins. Don't borrow another system's box, a back cover or a failed URL. */
+    private static boolean preferFront(String url, String alt) {
+        if (url == null || alt == null || alt.isEmpty() || alt.equals(url)
+                || images.get(urlKey(url)) != null || failedCover(alt))
             return false;
-        if (images.get(urlKey(url)) != null)
-            return false;
-        if (images.get(urlKey(alt)) != null)
+        if (url.startsWith("https://raw.githubusercontent.com/libretro-thumbnails/")
+                && images.get(urlKey(alt)) != null)
             return true;
-        return failedLibretro(url);
+        return failedCover(url);
     }
 
     /** Returns the best validated cover URL for a game (direct picture, Libretro No-Intro thumbnail, or enriched front cover). */
@@ -167,7 +162,7 @@ final class Media {
             return "";
         if (g.picture != null && !g.picture.isEmpty()) {
             String alt = bestDetailsCover(g);
-            if (preferDetailsOverLibretro(g.picture, alt))
+            if (preferFront(g.picture, alt))
                 return alt;
             return g.picture;
         }
@@ -184,7 +179,7 @@ final class Media {
         }
         if (!libretro.isEmpty()) {
             String alt = bestDetailsCover(g);
-            if (preferDetailsOverLibretro(libretro, alt))
+            if (preferFront(libretro, alt))
                 return alt;
             return libretro;
         }
@@ -312,7 +307,7 @@ final class Media {
         o.inJustDecodeBounds = true;
         BitmapFactory.decodeByteArray(b, 0, b.length, o);
         require(o.outMimeType != null && o.outMimeType.matches("image/(png|jpeg|gif|webp)")
-                        && o.outWidth > 0 && o.outHeight > 0 && o.outWidth <= 4096
+                        && o.outWidth >= 24 && o.outHeight >= 24 && o.outWidth <= 4096
                         && o.outHeight <= 4096 && (long) o.outWidth * o.outHeight <= 6000000,
                 "Geen ondersteund spelbeeld.");
         o.inJustDecodeBounds = false;
@@ -589,6 +584,7 @@ final class Media {
     }
 
     static Bitmap fetchImage(URI initial) throws Exception {
+        initial = validate(initial.toString());
         String host = initial.getHost() == null ? "" : initial.getHost().toLowerCase(Locale.ROOT);
         if (host.equals("romsfun.com") || host.equals("www.romsfun.com")) {
             Web web = new Web(null, Web.BROWSER_UA, h -> h.equals("romsfun.com") || h.equals("www.romsfun.com"));
@@ -601,6 +597,7 @@ final class Media {
 
     /** Fetches an allowlisted image, following at most 2 validated same-host redirects. */
     static Bitmap fetchImage(Net.Transport transport, URI initial) throws Exception {
+        initial = validate(initial.toString());
         String baseHost = initial.getHost() == null ? "" : initial.getHost().toLowerCase(Locale.ROOT);
         URI cur = initial;
         for (int hop = 0; hop <= 2; hop++) {
@@ -721,6 +718,9 @@ final class Media {
                 target.ui.post(() -> {
                     if (Main.live != target)
                         return;
+                    // A matching front from the same game's loaded metadata can replace a missing picture.
+                    if (isRemote && !finalUrl.equals(coverUrl(g)) && !target.bedekt())
+                        load(target, g);
                     target.redrawShelves();
                     if (target.primary.mobile() && target.primary.solo.phone != null)
                         target.primary.solo.phone.redraw();

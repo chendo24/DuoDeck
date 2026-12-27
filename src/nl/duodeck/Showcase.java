@@ -629,6 +629,10 @@ final class Showcase {
             return new String[] {"Geen systemen te zien", m.platformEmptyReason(), "Zichtbare platformen"};
         if (m.verbergt())
             return new String[] {"Niets over", "Je filters verbergen alles", "Filters wissen"};
+        if (m.hasSearchContinuation())
+            return m.laadMis
+                    ? new String[] {"Pagina niet geladen", "Je zoekopdracht blijft bewaard", "Opnieuw proberen"}
+                    : new String[] {"Nog geen treffers", "De bron heeft meer pagina’s", "Verder zoeken"};
         if (!m.errors.isEmpty() && !favs && !hier)
             return new String[] {"Bronnen niet bereikbaar",
                     m.errors.size() == 1 ? "Eén bron gaf geen antwoord · probeer opnieuw"
@@ -643,7 +647,8 @@ final class Showcase {
         return new String[] {"Niets gevonden", "Probeer een andere titel of een ander systeem", favs || bestand ? "Alle spellen" : "Opnieuw zoeken"};
     }
     static boolean laadt(Main m) {
-        return m.pending > 0 || m.shiftPending || m.browser.here() && m.browser.loading;
+        return m.pending > 0 || m.shiftPending || m.rows.isEmpty() && m.blueLoadingMore
+                || m.browser.here() && m.browser.loading;
     }
     private static long leegSinds, leegGezien;
     /** Dop stands where the box would be. */

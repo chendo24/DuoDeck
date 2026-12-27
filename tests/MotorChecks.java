@@ -147,10 +147,20 @@ final class MotorChecks {
             } catch (InterruptedIOException expected) {
             }
             boolean written = false;
+            List<String> stored = new ArrayList<>();
             try (BufferedReader r = new BufferedReader(new FileReader(DirectDownloader.metaFile(f)))) {
-                for (String line; (line = r.readLine()) != null;)
+                for (String line; (line = r.readLine()) != null;) {
                     written |= line.equals("bron=ConsoleROMs");
+                    stored.add(line);
+                }
             }
+            t.ok("v3".equals(stored.get(0)) && stored.get(3).matches("[a-f0-9]{64}")
+                            && !String.join("\n", stored).contains("example/motor")
+                            && DirectDownloader.loadResumeCursors(f, 1000L, "example/motor|v1",
+                                    new long[] {0L}, new long[] {999L}) != null
+                            && DirectDownloader.loadResumeCursors(f, 1000L, "example/motor|v2",
+                                    new long[] {0L}, new long[] {999L}) == null,
+                    "private resume fingerprint preserves exact matching without a cleartext URL or ETag");
             t.ok(written && DirectDownloader.savedSource(f).isEmpty(),
                     "the downloader writes the source into its notes; with nothing saved there is nothing to prefer");
         } finally {

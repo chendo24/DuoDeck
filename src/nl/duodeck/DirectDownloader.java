@@ -111,6 +111,7 @@ final class DirectDownloader {
 
     private static HttpsURLConnection openConn(URI u, long rangeStart, long rangeEnd, String referer)
             throws Exception {
+        Net.checkHostCooldown(u.getHost());
         verifyPublicHost(u.getHost());
         HttpsURLConnection c = (HttpsURLConnection) u.toURL().openConnection();
         c.setInstanceFollowRedirects(false);
@@ -180,9 +181,81 @@ final class DirectDownloader {
     }
 
     static boolean isBlockedContentType(String cleanCt) {
-        return cleanCt.contains("html") || cleanCt.contains("json") || cleanCt.contains("xml")
+        if (cleanCt == null)
+            return true;
+        cleanCt = cleanCt.trim().toLowerCase(Locale.ROOT);
+        return cleanCt.startsWith("image/") || cleanCt.startsWith("video/") || cleanCt.startsWith("audio/")
+                || cleanCt.contains("javascript") || cleanCt.contains("pdf") || cleanCt.contains("html") || cleanCt.contains("json") || cleanCt.contains("xml")
                 || cleanCt.startsWith("text/") || cleanCt.contains("msdownload")
                 || cleanCt.contains("executable") || cleanCt.contains("package-archive");
+    }
+
+    /** File responses use the same provider cooldown as metadata. Do not retry a busy server early. */
+    private static int status(HttpsURLConnection c, URI uri) throws IOException {
+        int code = c.getResponseCode();
+        String after = c.getHeaderField("Retry-After");
+        String challenge = c.getHeaderField("Cf-Mitigated");
+        Net.recordHostCooldown(uri.getHost(), code, after, challenge);
+        if (code == 429 || (code == 503 && after != null) || Net.challenge(code, challenge))
+            Net.checkHostCooldown(uri.getHost());
+        if (code == 200 || code == 206)
+            checkEncoding(c.getContentEncoding());
+        return code;
+    }
+
+    /** Offsets always count bytes of the actual file. A proxy must not recompress a range. */
+    static void checkEncoding(String encoding) throws Problem {
+        require(encoding == null || encoding.trim().isEmpty() || "identity".equalsIgnoreCase(encoding.trim()),
+                "Onverwachte compressie van de downloadserver.");
+    }
+
+    private static final java.util.regex.Pattern RANGE = java.util.regex.Pattern.compile(
+            "(?i)bytes ([0-9]{1,14})-([0-9]{1,14})/([0-9]{1,14})");
+
+    /** The requested start, end, object size and optional response length must all agree. */
+    static long checkedRange(String raw, long start, long end, long total, long length) throws Problem {
+        java.util.regex.Matcher m = RANGE.matcher(raw == null ? "" : raw.trim());
+        require(m.matches(), "Ongeldige Content-Range van de server.");
+        long first = Long.parseLong(m.group(1)), last = Long.parseLong(m.group(2));
+        long size = Long.parseLong(m.group(3));
+        require(first == start && first <= last && last < size && size <= MAX_DIRECT_BYTES
+                        && last == (end < 0 ? size - 1 : end) && (total <= 0 || total == size)
+                        && (length < 0 || length == last - first + 1),
+                "Het ontvangen bestandsgedeelte klopt niet. Ververs de bron.");
+        return size;
+    }
+
+    /** RFC 9110 §13.1.5. Only strong, bounded entity tags can be reflected in If-Range. */
+    static String strongTag(String identity) {
+        if (identity == null)
+            return "";
+        int split = identity.indexOf('|');
+        if (split < 0 || identity.length() - split > 1025)
+            return "";
+        String tag = identity.substring(split + 1);
+        if (tag.length() < 2 || tag.charAt(0) != '"' || tag.charAt(tag.length() - 1) != '"')
+            return "";
+        for (int i = 1; i < tag.length() - 1; i++)
+            if (tag.charAt(i) < 33 || tag.charAt(i) == '"' || tag.charAt(i) > 126)
+                return "";
+        return tag;
+    }
+
+    static void sameVersion(String identity, String etag, String modified, boolean conditionalPartial)
+            throws Problem {
+        String tag = strongTag(identity);
+        boolean valid = true;
+        if (!tag.isEmpty()) {
+            // A 206 for an If-Range request can legitimately omit the representation headers.
+            valid = etag == null ? conditionalPartial : tag.equals(etag.trim());
+        } else if (identity != null && identity.contains("|")) {
+            String previous = identity.substring(identity.indexOf('|') + 1);
+            if (previous.startsWith("W/") && etag != null)
+                valid = previous.equals(etag.trim());
+            else if (previous.endsWith(" GMT") && modified != null)
+                valid = previous.equals(modified.trim());
+        }
+        require(valid, "Het bestand is intussen gewijzigd. Begin de download opnieuw.");
     }
 
     /** Resolves safe redirects (max 4) and probes Content-Length + HTTP 206 Range support. */
@@ -208,29 +281,26 @@ final class DirectDownloader {
             try {
                 if ((effCancel != null && effCancel.get()) || Thread.currentThread().isInterrupted())
                     throw new InterruptedIOException();
-                int code = c.getResponseCode();
+                int code = status(c, u);
                 if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                     URI next = resolveRedirect(u, c.getHeaderField("Location"), allowCloudCdn);
                     curRef = refererAfterRedirect(u, next, curRef);
                     u = next;
                     continue;
                 }
+                require(code == 200 || code == 206, "Downloadserver niet beschikbaar (HTTP " + code + ").");
                 String ct = c.getContentType();
                 String cleanCt = ct == null ? "" : ct.split(";")[0].trim().toLowerCase(Locale.ROOT);
                 require(!isBlockedContentType(cleanCt),
                         "Downloadserver gaf een ongeldig bestandstype terug (" + cleanCt + ").");
                 String id = sourceIdentity(initial, c.getHeaderField("ETag"), c.getHeaderField("Last-Modified"));
                 if (code == 206) {
-                    String cr = c.getHeaderField("Content-Range");
-                    long total = parseTotalFromRange(cr);
-                    if (total <= 0)
-                        return new Probe(u, -1L, false, cleanCt, id);
-                    require(total <= MAX_DIRECT_BYTES, "Bestand groter dan 16 GiB.");
+                    long total = checkedRange(c.getHeaderField("Content-Range"), 0, 0, -1, c.getContentLengthLong());
                     return new Probe(u, total, true, cleanCt, id);
                 }
                 if (code == 200) {
                     long total = c.getContentLengthLong();
-                    require(total <= MAX_DIRECT_BYTES, "Bestand groter dan 16 GiB.");
+                    require(total != 0 && total <= MAX_DIRECT_BYTES, "Leeg bestand of groter dan 16 GiB.");
                     // Server ignored `Range: bytes=0-0` with HTTP 200 -> do NOT attempt parallel Range streams!
                     return new Probe(u, total, false, cleanCt, id);
                 }
@@ -313,9 +383,15 @@ final class DirectDownloader {
             for (int hops = 0; hops <= 4; hops++) {
                 Reply r = net.transport.send(u, null, null, null);
                 if (binary(r)) {
-                    if (preflight != null && r.size > 0)
-                        preflight.check(r.size);
-                    return r;
+                    try {
+                        require(r.size != 0 && r.size <= MAX_DIRECT_BYTES, "Ongeldige bestandsgrootte.");
+                        if (preflight != null && r.size > 0)
+                            preflight.check(r.size);
+                        return r;
+                    } catch (Exception e) {
+                        r.close();
+                        throw e;
+                    }
                 }
                 r.close();
                 require(Arrays.asList(301, 302, 303, 307, 308).contains(r.status) && r.location != null,
@@ -328,6 +404,10 @@ final class DirectDownloader {
         String effReferer = cleanReferer(referer);
         int effMaxStreams = clampMaxStreams(maxStreams);
         Probe p = preProbed != null ? preProbed : probe(rawUrl, allowCloudCdn, cancelFlag, effReferer);
+        validateUrl(p.finalUri.toString(), allowCloudCdn);
+        require(hostFamily(initial.getHost()).equals(hostFamily(p.finalUri.getHost()))
+                        && p.totalBytes != 0 && p.totalBytes <= MAX_DIRECT_BYTES && !isBlockedContentType(p.contentType),
+                "De eerder gecontroleerde bron is gewijzigd.");
         String finalReferer = refererAfterRedirect(initial, p.finalUri, effReferer);
         if (preflight != null && p.totalBytes > 0)
             preflight.check(p.totalBytes);
@@ -434,13 +514,13 @@ final class DirectDownloader {
                     if (progress != null)
                         progress.phase("Downloaden");
                     return openResumableStream(p.finalUri, p.totalBytes, p.rangeSupported, p.contentType,
-                            cancelFlag, progress, allowSlowAbort, allowCloudCdn, finalReferer);
+                            cancelFlag, progress, allowSlowAbort, allowCloudCdn, finalReferer, p.identity);
                 }
                 throw e;
             }
         }
         return openResumableStream(p.finalUri, p.totalBytes, p.rangeSupported, p.contentType,
-                cancelFlag, progress, allowSlowAbort, allowCloudCdn, finalReferer);
+                cancelFlag, progress, allowSlowAbort, allowCloudCdn, finalReferer, p.identity);
     }
 
     /** A failure of the connection, not of the file, the user or the speed guard. */
@@ -483,13 +563,23 @@ final class DirectDownloader {
     private static final Map<String, String> SOURCES = new ConcurrentHashMap<>();
     private static final String SOURCE_LINE = "bron=";
 
+    private static String sourceLabel(String source) {
+        if (source == null)
+            return "";
+        for (RomSources.Spec spec : RomSources.SPECS)
+            if (spec.name.equalsIgnoreCase(source) || spec.type.equalsIgnoreCase(source))
+                return spec.name;
+        return "TorBox".equalsIgnoreCase(source) ? "TorBox" : "";
+    }
+
     static void noteSource(File dest, String source) {
         if (dest == null)
             return;
-        if (source == null || source.isEmpty())
+        String label = sourceLabel(source);
+        if (label.isEmpty())
             SOURCES.remove(dest.getPath());
         else
-            SOURCES.put(dest.getPath(), source.replaceAll("[\\r\\n]+", " ").trim());
+            SOURCES.put(dest.getPath(), label);
     }
 
     /** The source the saved bytes came from; empty when there is nothing to resume or it is unknown. */
@@ -499,7 +589,7 @@ final class DirectDownloader {
         try {
             for (String line : readMetaLines(metaFile(dest)))
                 if (line.startsWith(SOURCE_LINE))
-                    return line.substring(SOURCE_LINE.length());
+                    return sourceLabel(line.substring(SOURCE_LINE.length()));
         } catch (Exception ignored) {
         }
         return "";
@@ -523,6 +613,18 @@ final class DirectDownloader {
         }
     }
 
+    // The request path and ETag can contain temporary credentials. Only a fingerprint goes to disk.
+    // Accept old v2 notes for an interrupted upgrade. The next checkpoint writes v3.
+    private static boolean validMeta(List<String> lines, String expected) {
+        if (lines.size() < 5 || lines.get(3).isEmpty())
+            return false;
+        String id = lines.get(3);
+        if ("v2".equals(lines.get(0)))
+            return expected == null || id.equals(expected);
+        return "v3".equals(lines.get(0)) && id.matches("[a-f0-9]{64}")
+                && (expected == null || !expected.isEmpty() && id.equals(Media.digest(utf(expected))));
+    }
+
     /** Returns how many verified bytes are already saved in a paused partial file (0 if none). */
     static long savedPartialBytes(File dest) {
         return savedPartialBytes(dest, -1L, null);
@@ -537,20 +639,16 @@ final class DirectDownloader {
             return 0L;
         try {
             List<String> lines = readMetaLines(meta);
-            if (lines.size() < 5 || !"v2".equals(lines.get(0)))
+            if (!validMeta(lines, expectedSourceId))
                 return 0L;
             long total = Long.parseLong(lines.get(1));
             int streams = Integer.parseInt(lines.get(2));
-            if (total <= 0 || streams < 1 || streams > 8 || dest.length() != total || lines.size() < 4 + streams)
+            if (total <= 0 || total > MAX_DIRECT_BYTES || streams < 1 || streams > 8
+                    || dest.length() != total || lines.size() < 4 + streams)
                 return 0L;
             if (expectedTotal > 0L && total != expectedTotal)
                 return 0L;
-            if (expectedSourceId != null) {
-                String savedId = lines.get(3);
-                if (expectedSourceId.isEmpty() || !expectedSourceId.equals(savedId))
-                    return 0L;
-            }
-            long sum = 0L;
+            long sum = 0L, offset = 0L;
             for (int i = 0; i < streams; i++) {
                 String[] parts = lines.get(4 + i).split(":");
                 if (parts.length != 3)
@@ -558,17 +656,20 @@ final class DirectDownloader {
                 long s = Long.parseLong(parts[0]);
                 long c = Long.parseLong(parts[1]);
                 long e = Long.parseLong(parts[2]);
-                if (s < 0 || c < s || c > e + 1 || e >= total)
+                if (s != offset || c < s || e < s || e >= total || c > e + 1)
                     return 0L;
-                sum += (c - s);
+                sum += c - s;
+                offset = e + 1;
             }
-            return sum;
+            return offset == total ? sum : 0L;
         } catch (Exception ignored) {
             return 0L;
         }
     }
 
     private static List<String> readMetaLines(File meta) throws IOException {
+        if (meta.length() > 32768L)
+            return Collections.emptyList();
         List<String> out = new ArrayList<>();
         try (BufferedReader br = new BufferedReader(new FileReader(meta))) {
             String line;
@@ -584,12 +685,12 @@ final class DirectDownloader {
             File meta = metaFile(dest);
             File tmp = new File(meta.getPath() + ".tmp");
             try (FileWriter fw = new FileWriter(tmp)) {
-                fw.write("v2\n");
+                fw.write("v3\n");
                 fw.write(Long.toString(totalBytes));
                 fw.write('\n');
                 fw.write(Integer.toString(starts.length));
                 fw.write('\n');
-                fw.write(sourceId == null ? "" : sourceId);
+                fw.write(sourceId == null || sourceId.isEmpty() ? "" : Media.digest(utf(sourceId)));
                 fw.write('\n');
                 for (int i = 0; i < starts.length; i++) {
                     fw.write(Long.toString(starts[i]));
@@ -618,14 +719,12 @@ final class DirectDownloader {
             return null;
         try {
             List<String> lines = readMetaLines(meta);
-            if (lines.size() < 4 + starts.length || !"v2".equals(lines.get(0)))
+            if (expectedSourceId == null || !validMeta(lines, expectedSourceId)
+                    || lines.size() < 4 + starts.length || starts.length == 0 || starts.length != ends.length)
                 return null;
             if (Long.parseLong(lines.get(1)) != totalBytes)
                 return null;
             if (Integer.parseInt(lines.get(2)) != starts.length)
-                return null;
-            String savedId = lines.get(3);
-            if (expectedSourceId == null || expectedSourceId.isEmpty() || !expectedSourceId.equals(savedId))
                 return null;
             long[] out = new long[starts.length];
             for (int i = 0; i < starts.length; i++) {
@@ -793,10 +892,13 @@ final class DirectDownloader {
                             int code = -1;
                             for (int hop = 0; hop <= 4; hop++) {
                                 conn = openConn(reqUri, cursor, end, curRef);
+                                String tag = strongTag(sourceId);
+                                if (!tag.isEmpty())
+                                    conn.setRequestProperty("If-Range", tag);
                                 activeConns.add(conn);
                                 if ((cancelFlag != null && cancelFlag.get()) || error.get() != null)
                                     return;
-                                code = conn.getResponseCode();
+                                code = status(conn, reqUri);
                                 if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                                     String loc = conn.getHeaderField("Location");
                                     activeConns.remove(conn);
@@ -809,6 +911,7 @@ final class DirectDownloader {
                                 }
                                 break;
                             }
+                            require(conn != null, "Te veel omleidingen bij directe download.");
                             if ((code == 403 || code == 429) && workers > 1) {
                                 long raMs = Net.parseRetryAfterMs(conn.getHeaderField("Retry-After"));
                                 throw new ConcurrencyLimitException(code, raMs);
@@ -828,12 +931,14 @@ final class DirectDownloader {
                             if (isBlockedContentType(cleanChunkCt))
                                 throw new Problem("Ongeldig chunk-type: " + cleanChunkCt);
                             if (code == 206) {
-                                String cr = conn.getHeaderField("Content-Range");
-                                long crTotal = parseTotalFromRange(cr);
-                                if (cr == null || !cr.trim().toLowerCase(Locale.ROOT).startsWith("bytes " + cursor + "-")
-                                        || (crTotal > 0 && crTotal != totalBytes))
-                                    throw new IOException("Ongeldige Content-Range: " + cr);
+                                checkedRange(conn.getHeaderField("Content-Range"), cursor, end, totalBytes,
+                                        conn.getContentLengthLong());
+                            } else {
+                                require(conn.getContentLengthLong() < 0 || conn.getContentLengthLong() == totalBytes,
+                                        "De bestandsgrootte is intussen gewijzigd.");
                             }
+                            sameVersion(sourceId, conn.getHeaderField("ETag"), conn.getHeaderField("Last-Modified"),
+                                    code == 206);
                             try (InputStream in = conn.getInputStream();
                                  RandomAccessFile out = new RandomAccessFile(dest, "rw")) {
                                 out.seek(cursor);
@@ -947,8 +1052,16 @@ final class DirectDownloader {
     static Reply openResumableStream(URI uri, long totalBytes, boolean rangeSupported,
             String contentType, AtomicBoolean cancelFlag, Files.Progress progress,
             boolean allowSlowAbort, boolean allowCloudCdn, String referer) throws Exception {
+        return openResumableStream(uri, totalBytes, rangeSupported, contentType, cancelFlag, progress,
+                allowSlowAbort, allowCloudCdn, referer, "");
+    }
+
+    private static Reply openResumableStream(URI uri, long totalBytes, boolean rangeSupported,
+            String contentType, AtomicBoolean cancelFlag, Files.Progress progress, boolean allowSlowAbort,
+            boolean allowCloudCdn, String referer, String expected) throws Exception {
         ResumingStream stream = new ResumingStream(uri, totalBytes, rangeSupported, cancelFlag, progress,
                 allowSlowAbort, allowCloudCdn, referer);
+        stream.version = expected;
         stream.openAt(0);
         return new Reply(200, null, contentType, stream.knownTotal, stream);
     }
@@ -964,6 +1077,7 @@ final class DirectDownloader {
         long startMs;
         final Object connLock = new Object();
         long knownTotal;
+        String version = "";
         long pos;
         volatile HttpsURLConnection conn;
         volatile InputStream inner;
@@ -991,6 +1105,9 @@ final class DirectDownloader {
             String curRef = referer;
             for (int hop = 0; hop <= 4; hop++) {
                 HttpsURLConnection c = openConn(reqUri, offset > 0 ? offset : -1, -1, curRef);
+                String validator = strongTag(version);
+                if (offset > 0 && !validator.isEmpty())
+                    c.setRequestProperty("If-Range", validator);
                 synchronized (connLock) {
                     if (closed || (cancelFlag != null && cancelFlag.get())) {
                         c.disconnect();
@@ -999,7 +1116,7 @@ final class DirectDownloader {
                     conn = c;
                 }
                 try {
-                    int code = c.getResponseCode();
+                    int code = status(c, reqUri);
                     if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                         String loc = c.getHeaderField("Location");
                         closeConn();
@@ -1008,18 +1125,23 @@ final class DirectDownloader {
                         reqUri = next;
                         continue;
                     }
-                    if (offset > 0) {
-                        require(code == 206, "Hervatten geweigerd (HTTP " + code + ").");
-                        String cr = c.getHeaderField("Content-Range");
-                        long crTotal = parseTotalFromRange(cr);
-                        require(cr != null && cr.trim().toLowerCase(Locale.ROOT).startsWith("bytes " + offset + "-")
-                                        && (knownTotal <= 0 || crTotal <= 0 || crTotal == knownTotal),
-                                "Ongeldige Content-Range bij hervatten.");
-                    } else {
-                        require(code == 200 || code == 206, "Download mislukt (HTTP " + code + ").");
+                    require(code == 206 || (code == 200 && offset == 0),
+                            "Download geweigerd (HTTP " + code + ").");
+                    long length = c.getContentLengthLong();
+                    if (code == 206)
+                        knownTotal = checkedRange(c.getHeaderField("Content-Range"), offset, -1, knownTotal, length);
+                    else {
+                        require(length != 0 && length <= MAX_DIRECT_BYTES
+                                        && (knownTotal <= 0 || length < 0 || knownTotal == length),
+                                "De bestandsgrootte is intussen gewijzigd.");
                         if (knownTotal <= 0)
-                            knownTotal = c.getContentLengthLong();
+                            knownTotal = length;
                     }
+                    String tag = c.getHeaderField("ETag");
+                    String modified = c.getHeaderField("Last-Modified");
+                    sameVersion(version, tag, modified, offset > 0 && code == 206);
+                    if (offset == 0)
+                        version = sourceIdentity(reqUri, tag, modified);
                     String ct = c.getContentType();
                     String cleanCt = ct == null ? "" : ct.split(";")[0].trim().toLowerCase(Locale.ROOT);
                     require(!isBlockedContentType(cleanCt),
@@ -1094,6 +1216,8 @@ final class DirectDownloader {
                         if (startMs == 0L)
                             startMs = android.os.SystemClock.elapsedRealtime();
                         pos += n;
+                        require(pos <= MAX_DIRECT_BYTES && (knownTotal <= 0 || pos <= knownTotal),
+                                "Het bestand is groter dan verwacht.");
                         if (allowSlowAbort && knownTotal >= SLOW_MIN_BYTES && pos < slowLimit(knownTotal)) {
                             long elapsed = android.os.SystemClock.elapsedRealtime() - startMs;
                             if (elapsed >= SLOW_GRACE_MS) {

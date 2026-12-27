@@ -62,13 +62,13 @@ final class StoreChecks {
     }
     void contracts(Context c) throws Exception {
         beelden();
-        t.ok(Guide.all.size() == 85 && Systems.entries.size() >= 115, "system and DAT catalogues loaded");
+        t.ok(Guide.all.size() == 85 && Systems.entries.size() >= 118, "system and DAT catalogues loaded");
         t.ok("nds".equals(Systems.folder("DS")) && "n3ds".equals(Systems.folder("3DS"))
                         && "psx".equals(Systems.folder("PS1")) && "megadrive".equals(Systems.folder("MD"))
                         && "gc".equals(Systems.folder("GC")) && "DS".equals(Systems.canonical("NDS")),
                 "canonical ES-DE folders and aliases");
-        t.ok(Systems.entries.values().stream().filter(s -> !s.dirs.isEmpty()).count() == 101,
-                "101 platforms mapped to the supported directory template");
+        t.ok(Systems.entries.values().stream().filter(s -> !s.dirs.isEmpty()).count() == 104,
+                "104 platforms mapped to the supported directory template");
         boolean aliases = true;
         for (Systems platform : Systems.entries.values())
             for (String folder : platform.dirs) {
@@ -82,6 +82,21 @@ final class StoreChecks {
                 "ambiguous .d64 asks for a system");
         SharedPreferences p = c.getSharedPreferences("zip-policy-fixture", 0);
         p.edit().clear().commit();
+        t.ok("BBCMicro".equals(Systems.canonical("bbcmicro")) && "BBCMicro".equals(Files.system("demo.ssd"))
+                        && Systems.fits("BBCMicro", "demo.dsd") && Systems.fits("BBCMicro", "demo.img")
+                        && !Systems.fits("BBCMicro", "demo.nds") && !Systems.keep(p, "BBCMicro")
+                        && Retrostic.supported("BBCMicro"), "BBC Micro uses the verified ES-DE disk formats");
+        for (String code : Arrays.asList("Model2", "Model3"))
+            t.ok(code.equals(Systems.canonical("Sega " + code)) && Systems.keep(p, code)
+                            && Systems.fits(code, "game.zip") && Systems.fits(code, "game.7z")
+                            && !Systems.fits(code, "game.bin") && RomsFun.supported(code),
+                    code + " arcade archives stay intact by default");
+        p.edit().putBoolean("keep.Model2", false).putBoolean("keep.Model3", false).putBoolean("keep.J2ME", false).apply();
+        t.ok(Systems.keep(p, "Model2") && Systems.keep(p, "Model3") && Systems.keep(p, "J2ME"),
+                "no unsupported automatic extraction for an archive-only platform, even with a legacy override");
+        t.ok(!RomsFun.supported("Switch") && BlueRoms.playable("Switch")
+                        && !RomsFun.supported("Satellaview") && EdgeEmu.supported("Satellaview"),
+                "empty categories are not advertised where another provider covers the console");
         t.ok(!Systems.keep(p, "DS") && Systems.keep(p, "MAME"),
                 "automatic extraction defaults except arcade");
         p.edit().putBoolean("unzip", false).putBoolean("keep.DS", false).apply();
@@ -101,6 +116,11 @@ final class StoreChecks {
         t.ok(!a.key().equals(new Game(a.title, a.system, "Other").key()),
                 "same name never inherits a reference hash");
         t.rejected("truncated DAT", () -> ds.parse(utf(raw.substring(0, raw.length() - 2))));
+        t.rejected("missing game terminator cannot merge two DAT entries", () ->
+                ds.parse(utf(raw.replace("game (", "game (\n name \"Interrupted\"\ngame ("))));
+        t.rejected("a complete first entry cannot replace the last known list after a partial network read", () ->
+                ds.fetch(new Net(new Checks.Fake(new Net.Reply(200, null, "text/plain", utf(raw).length + 45,
+                        new java.io.ByteArrayInputStream(utf(raw)))))));
         t.rejected("HTML is not a DAT file", () -> ds.parse(utf("<html>error</html>")));
         t.ok(ds.parse(utf(raw.replace("Title.nds", "../Title.nds"))).get(0).file.isEmpty(),
                 "unsafe reference file omitted");

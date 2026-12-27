@@ -77,6 +77,7 @@ final class Platforms {
                 }, this::home);
     }
     void visibleMenu(String query) {
+        SourceCoverage coverage = m.coverage();
         boolean hasRoot = m.prefs.contains("map." + ROOT);
         boolean follow = follows(m.prefs);
         RootState state = m.rootState;
@@ -141,8 +142,8 @@ final class Platforms {
                 List<String> conflicts = new ArrayList<>(state.folders.conflicts);
                 found.removeIf(code -> !matches(code, state.folders.known.get(code), q, query));
                 conflicts.removeIf(code -> !matches(code, folder(code), q, query));
-                sortCodes(found, query, null);
-                sortCodes(conflicts, query, null);
+                sortCodes(found, query);
+                sortCodes(conflicts, query);
                 if (found.isEmpty() && conflicts.isEmpty()) {
                     disabled.add(labels.size());
                     labels.add((query.isEmpty() ? "Geen bekende systeemmappen gevonden"
@@ -153,9 +154,7 @@ final class Platforms {
                 for (String code : found) {
                     boolean on = enabled(m.prefs, code);
                     String real = state.folders.known.get(code);
-                    String extra = BlueRoms.playable(code) ? "BlueRoms"
-                            : hasAnyDirectSource(code) ? "ROM-bronnen"
-                            : Guide.all.containsKey(code) ? "Titellijst" : "Eigen bestanden";
+                    String extra = coverage.count(code);
                     labels.add(label(code) + "   ·   " + (on ? "Aan" : "Uit") + "\nMap: " + real
                             + "   ·   " + extra);
                     actions.add(() -> {
@@ -176,12 +175,10 @@ final class Platforms {
             for (String code : all)
                 if (hasFolder(code) && matches(code, folder(code), q, query))
                     codes.add(code);
-            sortCodes(codes, query, null);
+            sortCodes(codes, query);
             for (String code : codes) {
                 boolean on = enabled(m.prefs, code);
-                String extra = BlueRoms.playable(code) ? "BlueRoms"
-                        : hasAnyDirectSource(code) ? "ROM-bronnen"
-                        : Guide.all.containsKey(code) ? "Titellijst" : "Eigen bestanden";
+                String extra = coverage.count(code);
                 labels.add(label(code) + "   ·   " + (on ? "Aan" : "Uit") + "\nMap: " + folder(code)
                         + "   ·   " + extra);
                 actions.add(() -> {
@@ -193,12 +190,6 @@ final class Platforms {
         }
         m.page("Zichtbare platformen", labels, disabled, i -> actions.get(i).run(), () -> visibleMenu(query));
     }
-    private static boolean hasAnyDirectSource(String code) {
-        for (RomSources.Spec spec : RomSources.SPECS)
-            if (RomSources.isDirect(spec.type) && RomSources.supported(spec.type, code))
-                return true;
-        return false;
-    }
 
     boolean matches(String code, String folderName, String q, String raw) {
         if (q.isEmpty())
@@ -207,9 +198,10 @@ final class Platforms {
         return norm(code + " " + s.label + " " + folderName).contains(q)
                 || code.equals(canonical(raw)) || s.ext.contains(q);
     }
-    void sortCodes(List<String> codes, String query, Map<String, Integer> counts) {
+    void sortCodes(List<String> codes, String query) {
+        String exact = query.isEmpty() ? null : canonical(query);
         codes.sort(Comparator
-                .comparingInt((String s) -> s.equals(canonical(query)) ? -1
+                .comparingInt((String s) -> s.equals(exact) ? -1
                         : Main.CONSOLE_ORDER.contains(s) ? Main.CONSOLE_ORDER.indexOf(s)
                         : BlueRoms.playable(s) ? 40 : 80)
                 .thenComparing(Systems::label, String.CASE_INSENSITIVE_ORDER));
@@ -217,6 +209,7 @@ final class Platforms {
     void browse(String query) {
         List<String> codes = new ArrayList<>(), labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
+        SourceCoverage coverage = m.coverage();
         List<String> visible = new ArrayList<>(m.visibleActiveSystems());
         // also what only comes with the user's own files, just like L1 and R1
         for (String code : m.cycleFilters())
@@ -238,21 +231,18 @@ final class Platforms {
             actions.add(() -> browse(""));
         }
         String q = norm(query);
-        Map<String, Integer> counts = new HashMap<>();
-        for (Group row : Catalog.filter(m.feeds.values(), "", "Alles", m.stars, m::platformVisible))
-            counts.merge(row.first().system, 1, Integer::sum);
         for (String code : visible) {
             String dir = subfolder(m.prefs, code);
             if (matches(code, dir, q, query))
                 codes.add(code);
         }
-        sortCodes(codes, query, counts);
+        sortCodes(codes, query);
         for (String code : codes) {
             int owned = m.ownedCount(code);
             String dir = subfolder(m.prefs, code);
             String note = owned > 0
                     ? owned + (owned == 1 ? " spel in je map" : " spellen in je map") + "  ·  " + dir
-                    : "Map: " + dir;
+                    : "Map: " + dir + "   ·   " + coverage.count(code);
             labels.add(label(code) + "\n" + note);
             actions.add(() -> m.changeFilter(code));
         }
@@ -275,7 +265,7 @@ final class Platforms {
             if (!s.custom && hasFolder(code) && matches(code, folder(code), q, query))
                 codes.add(code);
         }
-        sortCodes(codes, query, null);
+        sortCodes(codes, query);
         int offset = labels.size();
         for (String code : codes)
             labels.add(label(code) + (label(code).equals(code) ? "" : "   ·   " + code)
@@ -319,10 +309,7 @@ final class Platforms {
         for (String code : sourceCodes)
             if (matches(code, subfolder(m.prefs, code), q, query))
                 codes.add(code);
-        HashMap<String, Integer> counts = new HashMap<>();
-        for (Group row : Catalog.filter(m.feeds.values(), "", "Alles", m.stars, m::platformVisible))
-            counts.merge(row.first().system, 1, Integer::sum);
-        sortCodes(codes, query, counts);
+        sortCodes(codes, query);
         int offset = labels.size();
         for (String code : codes) {
             String state = m.platformVisible(code) ? "Actief" : m.platformStatus(code);
@@ -379,26 +366,28 @@ final class Platforms {
                 opts.add("Update- & DLC-map\n" + Addons.displayPath(m.prefs, code));
                 acts.add(() -> m.addonFolderSetup(code, () -> details(code)));
             }
-            // the folder stands in the row above
-            opts.add("ZIP   ·   " + (keep(m.prefs, code) ? "Bewaren\nHet hele archief blijft intact."
-                                                          : "Automatisch uitpakken\nDe spelbestanden komen los in de map."));
-            acts.add(() -> m.menu("ZIP   ·   " + code,
-                    Arrays.asList("Automatisch uitpakken\nEén spel of samenhangende discbestanden"
-                                    + (path(m.prefs, code).equals("Nog een map kiezen") ? "." : " in " + path(m.prefs, code)),
-                            "ZIP bewaren\nHet hele archief blijft intact. Handig voor arcade.",
-                            "Standaard gebruiken\nVolg de algemene instelling. Arcade blijft standaard "
-                                    + "een ZIP."),
-                    v -> {
-                        if (v == 2)
-                            m.prefs.edit().remove("keep." + code).apply();
-                        else
-                            m.prefs.edit().putBoolean("keep." + code, v == 1).apply();
-                        details(code);
-                    }));
+            if (!s.ext.isEmpty()) {
+                // the folder stands in the row above
+                opts.add("ZIP   ·   " + (keep(m.prefs, code) ? "Bewaren\nHet hele archief blijft intact."
+                                                              : "Automatisch uitpakken\nDe spelbestanden komen los in de map."));
+                acts.add(() -> m.menu("ZIP   ·   " + code,
+                        Arrays.asList("Automatisch uitpakken\nEén spel of samenhangende discbestanden"
+                                        + (path(m.prefs, code).equals("Nog een map kiezen") ? "." : " in " + path(m.prefs, code)),
+                                "ZIP bewaren\nHet hele archief blijft intact. Handig voor arcade.",
+                                "Standaard gebruiken\nVolg de algemene instelling. Arcade blijft standaard "
+                                        + "een ZIP."),
+                        v -> {
+                            if (v == 2)
+                                m.prefs.edit().remove("keep." + code).apply();
+                            else
+                                m.prefs.edit().putBoolean("keep." + code, v == 1).apply();
+                            details(code);
+                        }));
+            }
         }
         // what happens to a ZIP stands in the row above
         opts.add("Formaten en mapinfo\n" + (!folderKnown ? "Alleen metadata · nog geen bekende systeemmap."
-                : s.ext.isEmpty() ? "Alleen archiefopslag" : String.join(", ", new TreeSet<>(s.ext)) + " en archieven"));
+                : s.ext.isEmpty() ? "ZIP en 7Z blijven intact" : String.join(", ", new TreeSet<>(s.ext)) + " en archieven"));
         acts.add(() -> m.confirm("Formaten · " + s.label,
                 "Systeemcode   " + code + "\nES-DE-map   " + folder(code) + "\n\n"
                         + (!folderKnown ? "Alleen metadata · nog geen bekende systeemmap voor downloads."

@@ -15,6 +15,7 @@ import android.widget.*;
 import java.io.*;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.*;
 
 public final class Main extends Activity implements DisplayManager.DisplayListener {
@@ -23,6 +24,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     final ExecutorService pool = Executors.newFixedThreadPool(8);
     final ExecutorService subPool = Executors.newFixedThreadPool(8);
     Net net = new Net(Net.HTTPS);
+    SourceCheck check;
+    final Map<String, SourceCheck.Result> recentChecks = new HashMap<>();
     SharedPreferences prefs;
     Vault vault;
     DisplayManager dm;
@@ -67,7 +70,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     final Browser browser = new Browser(this);
     final Connections links = new Connections(this);
     static final ExecutorService catalogIO = Executors.newSingleThreadExecutor();
-    final Map<String, Offline> copies = new HashMap<>();
+    // Home uses id, recent per-system public catalogues use id+code. No search terms or filenames as keys.
+    final Map<String, Offline> copies = new Offline.Recent();
+    final CatalogueNetwork network = new CatalogueNetwork(this);
     final Map<String, Long> updated = new HashMap<>();
     final List<Source> sources = new ArrayList<>();
     final Map<String, List<Game>> feeds = new LinkedHashMap<>();
@@ -90,9 +95,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     String bluePlatformsLoaded = "";
     int bluePage = 1;
     boolean blueHasMore, blueLoadingMore;
-    String moreSourceId = "";
-    int moreSourcePage = 1;
-    boolean moreSourceHasMore;
+    SourcePages directPages = new SourcePages();
+    private AtomicBoolean shelfCancel = new AtomicBoolean();
     /** The place each game had when the next page of the shop came in: what he has passed stays there, the rest goes under it. */
     Map<String, Integer> lading = new HashMap<>();
     /** Down on the last game while more was on its way: the next one is chosen as soon as it is there. */
@@ -520,21 +524,25 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         }
         if (names.isEmpty())
             return "Geen bron actief";
+        if (names.size() > 3)
+            return String.join(", ", names.subList(0, 3)) + " en " + (names.size() - 3) + " andere.";
         return String.join(", ", names);
     }
-    boolean systemSupportedByActiveSources(String code) {
-        for (Source s : sources) {
-            if (!enabled(s))
-                continue;
-            if (RomSources.is(s) && RomSources.supported(s.type, code))
-                return true;
-        }
-        return false;
+    private SourceCoverage coverage;
+    SourceCoverage coverage() {
+        Set<String> types = new HashSet<>();
+        for (Source s : sources)
+            if (RomSources.is(s) && enabled(s))
+                types.add(s.type);
+        if (coverage == null || !coverage.matches(types))
+            coverage = new SourceCoverage(types);
+        return coverage;
     }
     List<String> visibleActiveSystems() {
+        SourceCoverage active = coverage();
         List<String> out = new ArrayList<>();
         for (String code : visiblePlatforms())
-            if (systemSupportedByActiveSources(code))
+            if (active.active(code))
                 out.add(code);
         return out;
     }
@@ -774,8 +782,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
-        if (Media.ruimOp(level))
+        if (Media.ruimOp(level)) {
             ingekort = true;
+            // Keep the live shelf. Historical views and previews are disposable when the system needs memory.
+            standen.clear();
+            voorlopig = Collections.emptyMap();
+            copies.clear();
+        }
     }
     /** The covers in sight that had to make room come back from the disk. */
     private void haalTerug() {
@@ -795,12 +808,14 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         started = true;
         dm.registerDisplayListener(this, ui);
         controls.start();
+        network.start();
         sync();
     }
     @Override
     public void onResume() {
         super.onResume();
         active = true;
+        network.schedule();
         if (sound != null)
             sound.onResume();
         controls.detect();
@@ -837,6 +852,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         started = false;
         dm.unregisterDisplayListener(this);
         controls.stop();
+        network.stop();
         disconnect();
         super.onStop();
     }
@@ -845,6 +861,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (live == this)
             live = null;
         generation++;
+        if (check != null)
+            check.close();
+        Net.cancelActive(shelfCancel);
         authGeneration++;
         authResume = null;
         if (MediaLightbox.active != null && MediaLightbox.active.m == this)
@@ -1252,6 +1271,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 nav.restore(screen.parent);
         });
         d.setOnDismissListener(x -> {
+            if (check != null && check.dialog == d)
+                check.close();
             if (modeDialog == d)
                 modeDialog = null;
             if (store != null && store.dialog == d)
@@ -1261,6 +1282,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 currentGame = null;
                 versions = null;
                 nav.page = null;
+                network.schedule();
                 melding.bij();
                 primary.refresh();
                 if (second != null)
@@ -1578,7 +1600,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 nav.selected(page[0], i, action);
                 if (sound != null && sound.lastPlayToken() == tok)
                     playSfx(SoundEngine.SELECT);
-                if (current == d)
+                if (current == d && (check == null || check.dialog != d))
                     d.dismiss();
             });
         if (nav.page != null)
@@ -1828,9 +1850,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         boolean tbReserve = DownloadMethod.torboxReserve(prefs);
         opts.add("TorBox als reserve   ·   " + (tbReserve ? "Aan" : "Uit") + "\n"
                 + (tbReserve
-                        ? (vault.has(Vault.ACCOUNT) ? "Direct Turbo eerst · TorBox als reserve"
-                                : "Direct Turbo eerst · koppel TorBox voor reserve")
-                        : "Alleen Direct Turbo HTTPS · nooit via TorBox"));
+                        ? (vault.has(Vault.ACCOUNT) ? "Bij ontbrekende directe bestanden"
+                                : "Pas na koppeling")
+                        : "Geen automatische reserve"));
         acts.add(() -> {
             boolean next = !DownloadMethod.torboxReserve(prefs);
             DownloadMethod.setTorboxReserve(prefs, next);
@@ -1839,8 +1861,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         });
         boolean wifiOnly = prefs.getBoolean("wifiOnly", false);
         opts.add("Alleen via Wi-Fi   ·   " + (wifiOnly ? "Aan" : "Uit") + "\n"
-                + (wifiOnly ? "Downloads pauzeren op mobiel internet en hervatten op Wi-Fi"
-                        : "Downloadt zowel via Wi-Fi als mobiel internet"));
+                + (wifiOnly ? "Pauzeer downloads op mobiel internet"
+                        : "Ook op mobiel internet"));
         acts.add(() -> {
             boolean next = !prefs.getBoolean("wifiOnly", false);
             prefs.edit().putBoolean("wifiOnly", next).apply();
@@ -1851,8 +1873,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         });
         int regPref = RegionPref.current(prefs);
         opts.add("Regio-voorkeur   ·   " + RegionPref.shortLabel(regPref)
-                + "\nGeeft voorrang aan jouw gewenste regio (USA 60Hz, Europa of Japan)");
+                + "\nWelke uitgave voorrang krijgt");
         acts.add(this::regionPrefMenu);
+        int count = activeRomSourceCount();
+        String summary = SourceCheck.summary(this);
+        opts.add("Bronnen testen\n" + (!summary.isEmpty() ? summary : count == 0 ? "Zet eerst een bron aan" : count == 1
+                ? "Test één spellenlijst" : count + " actieve bronnen controleren"));
+        acts.add(() -> SourceCheck.open(this));
         for (Source s : sources) {
             if (!RomSources.isBuiltin(s.type))
                 continue;
@@ -1876,7 +1903,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 return;
             }
             playSfx(SoundEngine.SELECT);
-            reload(true);
+            refreshCatalogues();
             toast("Bronnen worden ververst…");
         });
         page("Downloads & bronnen", opts, Collections.emptySet(), i -> acts.get(i).run(), this::sourcesSettings);
@@ -1912,46 +1939,99 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         return list;
     }
     void forget(Source s) {
-        copies.remove(s.id);
-        updated.remove(s.id);
+        recentChecks.keySet().removeIf(k -> k.startsWith(s.id));
+        copies.keySet().removeIf(k -> k.startsWith(s.id));
+        updated.keySet().removeIf(k -> k.startsWith(s.id));
         Context app = getApplicationContext();
         if (Offline.allowed(s.id))
             catalogIO.execute(() -> Offline.forget(app, s.id));
     }
-    void cache(Source s, List<Game> hits, long stamp) {
-        if (!Offline.allowed(s.id))
+    private void savePage(Source source, String scope, List<Game> hits) {
+        if (source == null || !Offline.allowed(source.id) || !enabled(source) || hits.isEmpty()
+                || !query.isEmpty() || !sourceQuery.isEmpty())
             return;
+        String key = source.id + scope;
+        long stamp = Math.max(System.currentTimeMillis(), 1L + updated.getOrDefault(key, 0L));
+        updated.put(key, stamp);
+        // Keep disk I/O, filtering and encoding away from navigation. Feed lists are replaced, not appended in place.
         Context app = getApplicationContext();
         catalogIO.execute(() -> {
             try {
-                Offline copy = new Offline(Offline.put(app, s.id, hits, stamp), stamp);
+                Offline copy = new Offline(Offline.put(app, source.id, scope, hits, stamp), stamp);
+                for (Game g : copy.games)
+                    g.groep();
                 ui.post(() -> {
-                    if (live == this && sources.contains(s) && enabled(s)
-                            && updated.getOrDefault(s.id, 0L) == stamp)
-                        copies.put(s.id, copy);
+                    if (live == this && sources.contains(source) && enabled(source)
+                            && updated.getOrDefault(key, 0L) == stamp)
+                        copies.put(key, copy);
                 });
             } catch (Exception e) {
                 ui.post(() -> {
-                    if (live == this && sources.contains(s) && enabled(s))
-                        toast("Offline bewaren van " + s.name + " is niet gelukt.");
+                    if (live == this && sources.contains(source) && enabled(source)
+                            && updated.getOrDefault(key, 0L) == stamp)
+                        toast("Offline bewaren van " + source.name + " is niet gelukt.");
                 });
             }
         });
     }
+
+    private Offline lastGood(String id) {
+        String scope = blueScope();
+        Offline saved = copies.get(id + scope);
+        if (saved != null || scope.isEmpty())
+            return saved;
+        Offline home = copies.get(id);
+        if (home != null)
+            for (Game g : home.games)
+                if (scope.equals(g.system))
+                    return home;
+        return null;
+    }
+    /** Cancelling a shelf may release catalogue connections, never a game transfer or account call. */
+    void shelfTask(AtomicBoolean cancel, Runnable task) {
+        if (cancel.get() || pool.isShutdown())
+            return;
+        try {
+            pool.submit(() -> {
+                if (cancel.get())
+                    return;
+                Net.CancelScope scope = Net.openCancelScope(cancel);
+                try {
+                    task.run();
+                } finally {
+                    scope.close();
+                }
+            });
+        } catch (RejectedExecutionException stopped) {
+            if (!pool.isShutdown())
+                throw stopped;
+        }
+    }
+
     void feed(String id, int gen, Callable<List<Game>> load) {
         Source source = sources.stream().filter(s -> s.id.equals(id)).findFirst().orElse(null);
         boolean shared = source != null && Offline.allowed(id);
-        boolean browse = shared && query.isEmpty() && blueScope().isEmpty();
-        Offline local = browse ? copies.get(id) : null;
-        feeds.put(id, local != null ? local.games : voorlopig(id));
+        String scope = shared ? blueScope() : "";
+        boolean browse = shared && query.isEmpty() && sourceQuery.isEmpty();
+        String key = id + scope;
+        Offline local = shared ? copies.get(key) : null;
+        List<Game> preview = local != null ? local.games : voorlopig(id);
+        if (shared && preview.isEmpty() && !scope.isEmpty() && copies.containsKey(id))
+            for (Game g : copies.get(id).games)
+                if (scope.equals(g.system))
+                    preview.add(g);
+        feeds.put(id, preview);
         pending++;
-        Runnable request = () -> async(() -> {
+        AtomicBoolean cancel = shelfCancel;
+        Runnable request = () -> shelfTask(cancel, () -> {
             List<Game> hits = new ArrayList<>();
             String failure = "";
             try {
+                if (shared && net.transport == Net.HTTPS && !network.online())
+                    throw new Problem("Geen netwerkverbinding. Je kunt je offline lijst gebruiken.");
                 hits = load.call();
                 if (browse)
-                    require(!hits.isEmpty(), "Bron gaf geen titels terug.");
+                    require(!hits.isEmpty(), "Bron gaf geen titels terug. Controleer de bron later opnieuw.");
                 // the grouping of the shelf is worked out here already, off the main thread
                 for (Game g : hits)
                     g.groep();
@@ -1965,14 +2045,21 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     return;
                 if (msg.isEmpty()) {
                     feeds.put(id, result);
-                    if (browse) {
-                        long stamp = System.currentTimeMillis();
-                        updated.put(id, stamp);
-                        cache(source, result, stamp);
-                    }
-                } else
+                    if (shared)
+                        savePage(source, scope, result);
+                } else {
                     errors.put(id, msg);
+                    if (shared) {
+                        // Never let a provisional result act like a freshly confirmed offer on failure.
+                        List<Game> stale = feeds.get(id);
+                        if (stale != null && !stale.isEmpty() && !stale.get(0).offline)
+                            feeds.put(id, Offline.snapshot(stale));
+                        network.failed();
+                    }
+                }
                 pending--;
+                if (pending == 0)
+                    network.schedule();
                 if (source != null && BlueRoms.is(source))
                     hoofd = 0;
                 // the other sources wait a moment for the main list, or the whole shelf changes places when it comes
@@ -1988,10 +2075,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 }
             });
         });
-        if (browse && local == null) {
+        if (shared && local == null) {
             Context app = getApplicationContext();
             catalogIO.execute(() -> {
-                Offline copy = Offline.get(app, source);
+                if (cancel.get())
+                    return;
+                Offline copy = Offline.get(app, source, scope);
                 if (copy != null)
                     for (Game g : copy.games)
                         g.groep();
@@ -2000,8 +2089,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         if (gen != generation || live != this || !enabled(source)
                                 || !sources.contains(source))
                             return;
-                        copies.put(id, copy);
-                        updated.put(id, copy.time);
+                        copies.put(key, copy);
+                        updated.put(key, copy.time);
                         feeds.put(id, copy.games);
                         vulAan();
                     });
@@ -2493,9 +2582,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     private static final class Stand {
         final Map<String, List<Game>> feeds;
         final Map<String, String> errors;
-        final int page, morePage;
-        final boolean more, moreHas;
-        final String moreId;
+        final int page;
+        final boolean more;
+        final SourcePages direct;
         final long tijd;
         final Map<String, Integer> lading;
         Stand(Main m) {
@@ -2503,9 +2592,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             errors = new LinkedHashMap<>(m.errors);
             page = m.bluePage;
             more = m.blueHasMore;
-            moreId = m.moreSourceId;
-            morePage = m.moreSourcePage;
-            moreHas = m.moreSourceHasMore;
+            direct = new SourcePages(m.directPages);
             tijd = m.standTijd;
             lading = new HashMap<>(m.lading);
         }
@@ -2563,7 +2650,18 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (vulGen == generation && live == this && this.hoofd == vulGen)
             vulAan();
     };
+    /** Explicit refreshes bypass only the catalogue caches. Host backoff still applies. */
+    void refreshCatalogues() {
+        if (restore.isEmpty() && game() != null)
+            restore = game().key();
+        followFirst = false;
+        reload(true, true);
+    }
     void reload(boolean all) {
+        reload(all, false);
+    }
+    private void reload(boolean all, boolean fresh) {
+        final Net reader = fresh ? new Net(net.transport, true) : net;
         // everything anew starts at the top again; otherwise he finds the game back that he stood at
         if (all && restore.isEmpty())
             followFirst = true;
@@ -2579,17 +2677,16 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         String prevExtraKey = extraLoaded;
         int prevBluePage = bluePage;
         boolean prevBlueMore = blueHasMore;
-        String prevMoreId = moreSourceId;
-        int prevMorePage = moreSourcePage;
-        boolean prevMoreHas = moreSourceHasMore;
+        SourcePages previousPages = directPages;
+        Net.cancelActive(shelfCancel);
+        shelfCancel = new AtomicBoolean();
+        ui.removeCallbacks(vulStraks);
         int gen = ++generation;
         pending = 0;
         bluePage = 1;
         blueHasMore = false;
         blueLoadingMore = false;
-        moreSourceId = "";
-        moreSourcePage = 1;
-        moreSourceHasMore = false;
+        directPages = new SourcePages();
         bladWens = 0;
         lading.clear();
         wilVerder = laadMis = false;
@@ -2627,9 +2724,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             errors.putAll(eerder.errors);
             bluePage = eerder.page;
             blueHasMore = eerder.more;
-            moreSourceId = eerder.moreId;
-            moreSourcePage = eerder.morePage;
-            moreSourceHasMore = eerder.moreHas;
+            directPages = new SourcePages(eerder.direct);
             lading.putAll(eerder.lading);
             standTijd = eerder.tijd;
             render();
@@ -2641,7 +2736,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         // the list with the best games on top goes first, wherever that source stands among the others
         List<Source> volgorde = new ArrayList<>(sources);
         volgorde.sort(Comparator.comparingInt(s -> BlueRoms.is(s) ? 0 : 1));
-        Source primaryDirect = primaryPaginatedDirectSource(extraTargets);
         for (Source s : volgorde)
             if (enabled(s)) {
                 if (s.indexer() && (q.isEmpty() || !vault.has(s.id)))
@@ -2658,7 +2752,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         hoofd = gen;
                         hoofdSinds = SystemClock.elapsedRealtime();
                         feed(s.id, gen, () -> {
-                            BlueRoms.Page page = BlueRoms.browseMany(net, blueQ, blueTargets, 1, subPool);
+                            BlueRoms.Page page = BlueRoms.browseMany(reader, blueQ, blueTargets, 1, subPool);
                             ui.post(() -> {
                                 if (gen == generation && live == this) {
                                     bluePage = 1;
@@ -2678,26 +2772,17 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     else if (!all && scopeState.equals(prevExtraKey) && old.containsKey(s.id)
                             && !old.get(s.id).isEmpty() && !old.get(s.id).get(0).offline) {
                         feeds.put(s.id, old.get(s.id));
-                        if (s.id.equals(prevMoreId)) {
-                            moreSourceId = prevMoreId;
-                            moreSourcePage = prevMorePage;
-                            moreSourceHasMore = prevMoreHas;
-                        }
+                        directPages.register(s.id, previousPages.cursor(s.id));
                     } else {
-                        final boolean trackMore = s == primaryDirect;
+                        // Reserve positions in priority order, independent of network timing.
+                        directPages.register(s.id, null);
                         feed(s.id, gen, () -> {
-                            List<Game> hits = RomSources.browseMany(net, s.type, q, extraTargets, 1, subPool);
-                            if (trackMore) {
-                                boolean hasNext = hits.size() >= 12;
-                                ui.post(() -> {
-                                    if (gen == generation && live == this) {
-                                        moreSourceId = s.id;
-                                        moreSourcePage = 1;
-                                        moreSourceHasMore = hasNext;
-                                    }
-                                });
-                            }
-                            return hits;
+                            SourcePage page = SourcePage.read(reader, s.type, q, extraTargets, SourcePage.FIRST, subPool);
+                            ui.post(() -> {
+                                if (gen == generation && live == this && enabled(s))
+                                    directPages.register(s.id, page.next);
+                            });
+                            return page.games;
                         });
                     }
                 } else if (!all && !s.indexer() && old.containsKey(s.id)
@@ -2766,8 +2851,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 if (!used.contains(g.system) && platformVisible(g.system))
                     used.add(g.system);
         List<String> systems = new ArrayList<>();
+        SourceCoverage coverage = coverage();
         for (String code : visiblePlatforms()) {
-            if (systemSupportedByActiveSources(code) || used.contains(code) || code.equals(filter))
+            if (coverage.active(code) || used.contains(code) || code.equals(filter))
                 systems.add(code);
         }
         systems.sort(Comparator
@@ -2937,7 +3023,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         List<List<Group>> tiers = new ArrayList<>();
         for (int i = 0; i < 5; i++) tiers.add(new ArrayList<>());
         for (Group group : games) {
-            String title = searchText(group.first().title);
+            String title = group.first().searchTitle();
             int i = title.indexOf(q), end = i + q.length();
             boolean word = i >= 0 && (i == 0 || !Character.isLetterOrDigit(title.charAt(i - 1)))
                     && (end == title.length() || !Character.isLetterOrDigit(title.charAt(end)));
@@ -3003,7 +3089,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         return "";
     }
     private boolean allFeedsOffline() {
-        if (!errors.keySet().stream().anyMatch(copies::containsKey))
+        if (errors.keySet().stream().noneMatch(id -> lastGood(id) != null)
+                && feeds.values().stream().noneMatch(list -> !list.isEmpty() && list.get(0).offline))
             return false;
         for (List<Game> list : feeds.values())
             if (list != null && !list.isEmpty() && !list.get(0).offline)
@@ -3032,13 +3119,14 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         errors.forEach((k, v) -> {
             String name = sources.stream().filter(s -> s.id.equals(k)).map(s -> s.name).findFirst().orElse(k);
             msg.append(name).append("\n");
-            if (copies.containsKey(k))
+            Offline copy = lastGood(k);
+            if (copy != null)
                 msg.append("Laatst bijgewerkt ")
-                        .append(Offline.age(copies.get(k).time))
+                        .append(Offline.age(copy.time))
                         .append(". Alleen informatie.\n");
             msg.append(v).append("\n\n");
         });
-        confirm("Bronmeldingen", msg.toString(), "Opnieuw", () -> reload(true));
+        confirm("Bronmeldingen", msg.toString(), "Opnieuw", this::refreshCatalogues);
     }
     void pick(int next, boolean scroll) {
         followFirst = false;
@@ -3261,6 +3349,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             pick(index, false);
     }
     final Platforms platforms = new Platforms(this);
+    boolean hasSearchContinuation() {
+        return rows.isEmpty() && !query.isEmpty() && !browser.here() && canLoadMoreBlue();
+    }
     void emptyAction() {
         if (activeRomSourceCount() == 0 && !libraryEnabled() && !browser.here()) {
             sourcesSettings();
@@ -3276,8 +3367,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             toonWeer();
             return;
         }
+        if (hasSearchContinuation()) {
+            loadMoreBlue();
+            return;
+        }
         if (!errors.isEmpty() && !"★".equals(filter) && !browser.here()) {
-            reload(true);
+            refreshCatalogues();
             return;
         }
         if (Systems.entries.containsKey(filter) && query.isEmpty()) {
@@ -3839,7 +3934,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
 
     int libraryPage = 0;
-    private Source sourceById(String id) {
+    Source sourceById(String id) {
         if (id == null || id.isEmpty())
             return null;
         for (Source s : sources)
@@ -3847,30 +3942,16 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 return s;
         return null;
     }
-    private Source primaryPaginatedDirectSource(List<String> targets) {
-        for (Source s : sources) {
-            if (!enabled(s) || !RomSources.isBuiltin(s.type) || !RomSources.isDirect(s.type))
-                continue;
-            if (RomSources.skipAllBrowse(s.type))
-                continue;
-            if (RomSources.hasAnySupported(s.type, targets))
-                return s;
-        }
-        return null;
+    private boolean canPage() {
+        return !"★".equals(filter) && !blueLoadingMore && !shiftPending && pending == 0 && followsReady();
     }
     private boolean canLoadMoreBlueDirect() {
-        return !directOnly && !"★".equals(filter) && BlueRoms.enabled(this) > 0 && blueHasMore && !blueLoadingMore
-                && !shiftPending && pending == 0 && !blueLoaded.isEmpty() && blueLoaded.equals(blueState());
+        return !directOnly && blueHasMore && canPage() && BlueRoms.enabled(this) > 0
+                && !blueLoaded.isEmpty() && blueLoaded.equals(blueState());
     }
     boolean canLoadMoreDirect() {
-        if ("★".equals(filter) || blueLoadingMore || shiftPending || pending != 0
-                || !moreSourceHasMore || moreSourceId.isEmpty()
-                || extraLoaded.isEmpty() || !extraLoaded.equals(extraState()))
-            return false;
-        if (canLoadMoreBlueDirect())
-            return false;
-        Source src = sourceById(moreSourceId);
-        return src != null && enabled(src);
+        return canPage() && !extraLoaded.isEmpty() && extraLoaded.equals(extraState())
+                && directPages.current(this) != null;
     }
     /** Favourites are always shown in full, so a next page of the shop has nothing to add there. */
     boolean canLoadMoreBlue() {
@@ -3885,7 +3966,20 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             lading.putIfAbsent(g.first().groep(), lading.size());
     }
     void loadMoreBlue() {
-        if (canLoadMoreBlueDirect()) {
+        loadMoreBlue(2);
+    }
+    /** A page may contain only games another source has already shown. Honour a pending
+     * navigation gesture across at most two such gaps. Passive prefetch never cascades. */
+    private boolean continueAfterGap(int before, int wanted, int retries) {
+        if (retries <= 0 || !active || !canLoadMoreBlue() || rows.size() > before || shiftPending
+                || (current != null && current.isShowing()) || (wanted <= 0 && !wilVerder))
+            return false;
+        bladWens = wanted;
+        loadMoreBlue(retries - 1);
+        return blueLoadingMore;
+    }
+    private void loadMoreBlue(int retries) {
+        if (canLoadMoreBlueDirect() && (!directPages.directTurn() || !canLoadMoreDirect())) {
             Source blue = blueSource();
             if (blue == null)
                 return;
@@ -3897,7 +3991,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             blueLoadingMore = true;
             laadMis = false;
             status();
-            async(() -> {
+            shelfTask(shelfCancel, () -> {
                 BlueRoms.Page page = null;
                 Exception err = null;
                 try {
@@ -3911,6 +4005,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     if (gen != generation || live != this)
                         return;
                     blueLoadingMore = false;
+                    directPages.afterBlue();
                     if (failure != null) {
                         bladWens = 0;
                         wilVerder = false;
@@ -3939,12 +4034,17 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                             curList.add(g);
                             added++;
                         }
+                    if (added == 0)
+                        blueHasMore = false;
                     int before = rows.size();
                     restore = "";
                     followFirst = false;
                     feeds.put(blue.id, curList);
+                    if (added > 0)
+                        savePage(blue, scope, curList);
+                    int wanted = bladWens;
                     vulAan();
-                    if (shelf().listScroll())
+                    if (continueAfterGap(before, wanted, retries) || shelf().listScroll())
                         return;
                     if (added > 0)
                         toast("Pagina " + next + " geladen  ·  " + Math.max(0, rows.size() - before) + " nieuwe titels");
@@ -3955,39 +4055,41 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             return;
         }
         if (canLoadMoreDirect())
-            loadMoreDirect();
+            loadMoreDirect(retries);
     }
-    private void loadMoreDirect() {
-        Source src = sourceById(moreSourceId);
+    private void loadMoreDirect(int retries) {
+        Source src = directPages.current(this);
         if (src == null || !enabled(src))
             return;
-        int gen = generation, next = moreSourcePage + 1;
+        int gen = generation;
+        SourcePage.Cursor position = directPages.cursor(src.id);
         String loadedExtra = extraLoaded, q = sourceQuery, scope = blueScope();
         List<String> targets = scope.isEmpty() ? visiblePlatforms() : Collections.singletonList(scope);
         if (!RomSources.hasAnySupported(src.type, targets)) {
-            moreSourceHasMore = false;
+            directPages.advance(src.id, null);
             return;
         }
         blueLoadingMore = true;
         laadMis = false;
         status();
-        async(() -> {
-            List<Game> fetched = null;
+        shelfTask(shelfCancel, () -> {
+            SourcePage fetched = null;
             Exception err = null;
             try {
-                fetched = RomSources.browseMany(net, src.type, q, targets, next, subPool);
-                for (Game g : fetched)
+                fetched = SourcePage.read(net, src.type, q, targets, position, subPool);
+                for (Game g : fetched.games)
                     g.groep();
             } catch (Exception e) {
                 err = e;
             }
-            List<Game> result = fetched;
+            SourcePage result = fetched;
             Exception failure = err;
             ui.post(() -> {
                 if (gen != generation || live != this)
                     return;
                 blueLoadingMore = false;
                 if (failure != null) {
+                    directPages.advance(src.id, position);
                     bladWens = 0;
                     wilVerder = false;
                     laadMis = true;
@@ -4002,32 +4104,37 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     return;
                 }
                 legVast(scope);
-                moreSourcePage = next;
                 List<Game> curList = new ArrayList<>(feeds.getOrDefault(src.id, Collections.emptyList()));
                 Set<String> seen = new HashSet<>();
                 for (Game g : curList)
                     seen.add(g.offer != null ? g.offer.identity() : g.key());
                 int added = 0;
                 if (result != null)
-                    for (Game g : result) {
+                    for (Game g : result.games) {
                         String id = g.offer != null ? g.offer.identity() : g.key();
                         if (seen.add(id)) {
                             curList.add(g);
                             added++;
                         }
                     }
-                moreSourceHasMore = added >= 8;
+                // A server may return page one again. Never keep requesting identical pages.
+                boolean segmented = RomSources.EDGEEMU.equals(src.type) || RomSources.MDK.equals(src.type);
+                directPages.advance(src.id, result != null && (added > 0 || segmented || result.games.isEmpty()) ? result.next : null);
                 int before = rows.size();
                 restore = "";
                 followFirst = false;
                 feeds.put(src.id, curList);
-                vulAan();
-                if (shelf().listScroll())
-                    return;
                 if (added > 0)
-                    toast("Pagina " + next + " geladen  ·  " + Math.max(0, rows.size() - before) + " nieuwe titels");
+                    savePage(src, scope, curList);
+                int wanted = bladWens;
+                vulAan();
+                if (continueAfterGap(before, wanted, retries) || shelf().listScroll())
+                    return;
+                int extra = Math.max(0, rows.size() - before);
+                if (extra > 0)
+                    toast(src.name + "   ·   " + extra + (extra == 1 ? " nieuw spel" : " nieuwe spellen"));
                 else
-                    toast("Geen nieuwe titels op pagina " + next + ".");
+                    toast("Geen extra titels bij " + src.name + ".");
             });
         });
     }
@@ -4159,9 +4266,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         int activeSources = activeRomSourceCount();
         String downloadsSub = activeSources == 0 ? "Geen bron actief"
                 : activeSources + (activeSources == 1 ? " bron" : " bronnen")
-                        + " · " + (DownloadMethod.torboxReserve(prefs) ? "Direct + TorBox" : "Alleen Direct")
-                        + (prefs.getBoolean("wifiOnly", false) ? " · Alleen Wi-Fi" : "");
-        String tbSub = vault.has(Vault.ACCOUNT) ? links.status() : "Optioneel · Direct Turbo werkt direct";
+                        + (prefs.getBoolean("wifiOnly", false) ? " · Alleen Wi-Fi"
+                                : " · Regio " + RegionPref.shortLabel(RegionPref.current(prefs)));
+        String tbSub = vault.has(Vault.ACCOUNT) ? links.status() : "Niet gekoppeld · Optioneel";
         String mapSub = prefs.contains("map." + Systems.ROOT)
                 ? visibleActiveSystems().size() + " consoles"
                         // on two screens it already stands at the top right
@@ -4174,7 +4281,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         "Beeld en bediening\n" + (dual() ? "Duo" : "Eén scherm")
                                 + " · " + THEMES[themeIndex()],
                         "Updates   ·   " + Updates.version(this)
-                                + "\nBijwerken, zelf downloaden of een GitHub-token"),
+                                + "\nNieuwe versie zoeken of zelf installeren"),
                 Collections.emptySet(), i -> {
                     if (i == 0)
                         sourcesSettings();
@@ -4743,7 +4850,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                             + ". Controleer de bron opnieuw voor actuele bestanden en licenties.",
                     "Verversen", () -> {
                         restore = g.key();
-                        reload(true);
+                        refreshCatalogues();
                     });
             return;
         }

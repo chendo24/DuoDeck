@@ -434,6 +434,14 @@ final class Advanced {
                             && DirectDownloader.loadResumeCursors(pFile, 2000L, srcId, new long[] {0L, 500L}, new long[] {499L, 999L}) == null
                             && DirectDownloader.loadResumeCursors(pFile, 1000L, "other.host/other.zip", new long[] {0L, 500L}, new long[] {499L, 999L}) == null,
                     "DirectDownloader v2 .meta binds resume cursors to source identity & rejects size/mirror mismatches");
+            for (String malformed : Arrays.asList("0:600:599\n500:700:999", "0:250:399\n500:700:999",
+                    "0:500:499\n500:700:750", "0:501:499\n500:700:999")) {
+                try (FileWriter fw = new FileWriter(DirectDownloader.metaFile(pFile))) {
+                    fw.write("v3\n1000\n2\n" + Media.digest(utf(srcId)) + "\n" + malformed + "\n");
+                }
+                t.ok(DirectDownloader.savedPartialBytes(pFile, 1000L, srcId) == 0L,
+                        "overlaps, gaps, >100% progress and broken resume cursor ranges are ignored");
+            }
         } finally {
             DownloadQueue.clear(c);
         }

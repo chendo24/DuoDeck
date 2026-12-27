@@ -739,7 +739,8 @@ final class GameInfo {
             float alpha = b == null ? 1 : Media.alphaUrl(p.url) / 255f;
             int kleur = TAPE[nr % TAPE.length];
             polaroid(c, b, r, active || hot ? 0 : nr % 2 == 0 ? -2.2f : 1.8f, active || hot ? 0 : kleur == 0 ? Papier.accent : kleur,
-                    !p.cover ? "#" + (nr + 1) : p.caption.equals(Fotos.ACHTER) ? "Achter" : p.caption.equals(Fotos.SPEL) ? "Spel" : "Hoes", 18, hot, p.cover, alpha, laadt);
+                    !p.cover ? "#" + (nr + 1) : p.caption.equals(Fotos.ACHTER) ? "Achter" : p.caption.equals(Fotos.SPEL) ? "Spel"
+                            : p.caption.equals(Fotos.FLYER) ? "Flyer" : "Hoes", 18, hot, p.cover, alpha, laadt);
             if (hot) {
                 Papier.kniplijn(c, new RectF(r.left - px, r.top - px, r.right + px, r.bottom + px), Papier.accent,
                         Motion.enabled() ? SystemClock.uptimeMillis() / 110 % 6 / 6f : 0);

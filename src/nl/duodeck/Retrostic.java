@@ -8,14 +8,14 @@ import java.util.regex.*;
 import org.json.*;
 
 /**
- * Live browse/search on Retrostic (26 retro consoles with direct HTTPS ZIP downloads).
+ * Live browse/search on Retrostic (existing systems with an ES-DE folder).
  * Uses strict host validation, zero anti-bot bypasses, and lazy direct ZIP HTTPS resolution
  * exclusively when the user explicitly confirms a download.
  */
 final class Retrostic {
     static final String TYPE = "retrostic", ID = TYPE + ":", NAME = "Retrostic",
             BASE = "https://www.retrostic.com", DL_HOST = "downloads.retrostic.com";
-    static final String DESC = "26 retro consoles met directe ZIP-archieven.";
+    static final String DESC = "Klassieke thuisconsoles, arcades en computers.";
     static final int MAX_RESULTS = 48, MAX_READ = 2 * MB;
     static final Map<String, String> PLATFORMS, SCOPES;
     static {
@@ -46,6 +46,21 @@ final class Retrostic {
         p.put("atari-5200", "A5200");
         p.put("atari-7800", "A7800");
         p.put("atari-lynx", "Lynx");
+        p.put("3do", "3DO");
+        p.put("bbc-micro", "BBCMicro");
+        p.put("atari-jaguar", "Jaguar");
+        p.put("atari-st", "AtariST");
+        p.put("cd-i", "CDi");
+        p.put("cps-1", "CPS1");
+        p.put("cps-2", "CPS2");
+        p.put("cps-3", "CPS3");
+        p.put("naomi", "Naomi");
+        p.put("neo-geo-pocket", "NGP");
+        p.put("sharp-x68000", "X68000");
+        p.put("virtual-boy", "VB");
+        p.put("wonderswan", "WS");
+        p.put("wonderswan-color", "WSC");
+        p.put("zx-spectrum", "ZX");
         PLATFORMS = Collections.unmodifiableMap(p);
         Map<String, String> s = new LinkedHashMap<>();
         for (Map.Entry<String, String> e : p.entrySet())
@@ -230,20 +245,38 @@ final class Retrostic {
         String q = BlueRoms.query(query);
         if (q.isEmpty() && query != null && !query.trim().isEmpty())
             return Collections.emptyList();
-        String url;
         if (!q.isEmpty()) {
-            url = BASE + "/search?search_term_string=" + enc(q);
-        } else {
-            String slug = scope != null && !scope.isEmpty() ? SCOPES.get(scope) : "n64";
-            if (slug == null)
-                return Collections.emptyList();
-            url = BASE + "/roms/" + slug + (page > 1 ? "/page/" + page : "");
+            return SourcePage.search(net, TYPE, q,
+                    scope == null || scope.isEmpty() ? null : Collections.singletonList(scope), page).games;
         }
-        List<Offer> offers = parse(getHtml(net, url), scope);
-        List<Game> out = new ArrayList<>(offers.size());
-        for (Offer o : offers)
+        return browse(net, scope, page).games;
+    }
+
+    private static final Pattern PAGE_LINK = Pattern.compile(
+            "(?i)<a\\b[^>]{0,800}?\\shref\\s*=\\s*([\"'])(?:https://www\\.retrostic\\.com)?"
+                    + "(/roms/[a-z0-9-]+/page/[1-9][0-9]{0,4})/?\\1");
+
+    static boolean hasNext(String html, String path, int page) {
+        String next = path + "/page/" + (page + 1);
+        Matcher links = PAGE_LINK.matcher(html);
+        while (links.find())
+            if (next.equals(links.group(2)))
+                return true;
+        return false;
+    }
+
+    /** The last list has no link to another page, even on smaller consoles with only a few games. */
+    static SourcePage browse(Net net, String scope, int page) throws Exception {
+        String slug = scope != null && !scope.isEmpty() ? SCOPES.get(scope) : "n64";
+        if (slug == null || page < 1 || page > 10000)
+            return new SourcePage(Collections.emptyList(), null);
+        String path = "/roms/" + slug;
+        String html = getHtml(net, BASE + path + (page > 1 ? "/page/" + page : ""));
+        List<Game> out = new ArrayList<>();
+        for (Offer o : parse(html, scope))
             out.add(o.game());
-        return out;
+        boolean more = page < 10000 && !out.isEmpty() && hasNext(html, path, page);
+        return new SourcePage(out, more ? new SourcePage.Cursor(page + 1, 0) : null);
     }
 
     static List<Game> browseMany(Net net, String query, List<String> targets, int page, ExecutorService pool)
@@ -252,13 +285,8 @@ final class Retrostic {
         if (q.isEmpty() && query != null && !query.trim().isEmpty())
             return Collections.emptyList();
         if (!q.isEmpty()) {
-            String singleScope = (targets != null && targets.size() == 1) ? targets.get(0) : null;
-            List<Game> hits = fetch(net, q, singleScope, 1);
-            if (targets != null && targets.size() > 1) {
-                Set<String> allow = new HashSet<>(targets);
-                hits.removeIf(g -> !allow.contains(g.system));
-            }
-            return hits;
+            return SourcePage.search(net, TYPE, q,
+                    targets == null || targets.isEmpty() ? null : targets, page).games;
         }
         if (targets == null || targets.isEmpty())
             return Collections.emptyList();

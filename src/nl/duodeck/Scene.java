@@ -161,6 +161,12 @@ final class Scene {
                 return "NEO";
             case "Arcade":
                 return "ARC";
+            case "Model2":
+                return "MDL2";
+            case "Model3":
+                return "MDL3";
+            case "BBCMicro":
+                return "BBC";
             case "Overig":
                 return "ROM";
             case "Atari2600":
@@ -385,8 +391,9 @@ final class Scene {
 
     private static final java.util.regex.Pattern SUFFIX =
             java.util.regex.Pattern.compile("(?i)([- ](3ds|nds|ds)( port)?| portable)$");
-    private static final java.util.regex.Pattern STAART_3DS = java.util.regex.Pattern.compile("(?i)[ _-]+3ds$"),
-                                                 STAART_DS = java.util.regex.Pattern.compile("(?i)[ _-]+(?:n?ds)$");
+    // A real release can end in “DS” or “3DS”. Only hide obvious file-style suffixes.
+    private static final java.util.regex.Pattern STAART_3DS = java.util.regex.Pattern.compile("(?i)[_-]+3ds$"),
+                                                 STAART_DS = java.util.regex.Pattern.compile("(?i)[_-]+(?:n?ds)$");
     static String displayTitle(Game g) {
         String title = g.title;
         java.util.regex.Pattern suffix = g.system.equals("3DS") ? STAART_3DS : g.system.equals("DS") ? STAART_DS : null;

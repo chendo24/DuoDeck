@@ -12,12 +12,12 @@ import org.json.*;
 
 final class Net {
     static final String API = "https://api.torbox.app/v1/api/";
-    static final String USER_AGENT = "DuoShop/0.9.1.0 Android personal";
+    static final String USER_AGENT = "DuoShop/0.9.1.1 Android personal";
     static final int MB = 1024 * 1024;
     static final long COOLDOWN_MIN_MS = 15_000L;
     static final long COOLDOWN_DEFAULT_429_MS = 60_000L;
     static final long COOLDOWN_CF_403_MS = 120_000L;
-    static final long COOLDOWN_MAX_MS = 180_000L;
+    static final long COOLDOWN_MAX_MS = 86_400_000L;
     static final class PrivateSource extends IOException {}
     static final class Problem extends IOException {
         Problem(String text) {
@@ -200,8 +200,14 @@ final class Net {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] buf = new byte[16384];
         int n;
-        while ((n = in.read(buf)) != -1) {
-            require(out.size() + n <= max, "Bestand of antwoord is te groot.");
+        AtomicBoolean cancel = currentCancel();
+        while (true) {
+            if (Thread.currentThread().isInterrupted() || (cancel != null && cancel.get()))
+                throw new InterruptedIOException();
+            n = in.read(buf);
+            if (n < 0)
+                break;
+            require(n <= max - out.size(), "Bestand of antwoord is te groot.");
             out.write(buf, 0, n);
         }
         return out.toByteArray();
@@ -221,14 +227,10 @@ final class Net {
     synchronized void quota(Reply r) throws Problem {
         if (r.status != 429 && !(r.status == 503 && r.retryAfter != null))
             return;
-        long seconds = 60;
-        try {
-            long n = Long.parseLong(r.retryAfter.trim());
-            if (n >= 0 && n <= Integer.MAX_VALUE)
-                seconds = Math.min(3600L, Math.max(1L, n));
-        } catch (Exception ignored) {
-        }
-        waitUntil = Math.max(waitUntil, System.currentTimeMillis() + seconds * 1000);
+        long ms = parseRetryAfterMs(r.retryAfter);
+        long delay = ms < 0 ? 60_000L : Math.min(COOLDOWN_MAX_MS, Math.max(1000L, ms));
+        long existing = prefs == null ? 0 : prefs.getLong("boxUntil", 0);
+        waitUntil = Math.max(Math.max(existing, waitUntil), System.currentTimeMillis() + delay);
         if (prefs != null)
             prefs.edit().putLong("boxUntil", waitUntil).apply();
         checkQuota();
@@ -262,8 +264,8 @@ final class Net {
             return -1L;
         try {
             long sec = Long.parseLong(s);
-            if (sec >= 0 && sec <= 86400L)
-                return sec * 1000L;
+            if (sec >= 0)
+                return Math.min(sec, COOLDOWN_MAX_MS / 1000L) * 1000L;
         } catch (NumberFormatException ignored) {
         }
         try {
@@ -311,16 +313,21 @@ final class Net {
             }
         }
         long sec = 1L + (rem - 1L) / 1000L;
-        throw new Problem(e.reason + " Wacht " + sec + " s.");
+        String wait = sec < 120 ? sec + " s" : ((sec + 59) / 60) + " min";
+        throw new Problem(e.reason + " Wacht " + wait + ".");
     }
 
+    static boolean challenge(int status, String mitigation) {
+        return mitigation != null && "challenge".equalsIgnoreCase(mitigation.trim())
+                && (status == 403 || status == 200 || status == 503);
+    }
     static void recordHostCooldown(String host, int status, String retryAfter, String cfMitigated) {
         if (host == null || host.isEmpty())
             return;
         String key = host.toLowerCase(Locale.ROOT);
         if (isHostOrSub(key, "torbox.app") || isCdn(key))
             return;
-        boolean cfChallenge = status == 403 && cfMitigated != null && !cfMitigated.trim().isEmpty();
+        boolean cfChallenge = challenge(status, cfMitigated);
         boolean rateLimited = status == 429;
         boolean busyRetry = status == 503 && retryAfter != null && !retryAfter.trim().isEmpty();
         if (!cfChallenge && !rateLimited && !busyRetry)
@@ -334,7 +341,7 @@ final class Net {
         else
             waitMs = COOLDOWN_DEFAULT_429_MS;
         String reason = cfChallenge
-                ? "Bron blokkeert tijdelijk automatische verzoeken (HTTP 403)."
+                ? "Bron vraagt om een browsercontrole (HTTP " + status + ")."
                 : "Bron vraagt even te wachten (HTTP " + status + ").";
         long until = System.currentTimeMillis() + waitMs;
         synchronized (HOST_COOLDOWNS) {
@@ -503,8 +510,33 @@ final class Net {
     interface Transport {
         Reply send(URI u, String bearer, String type, byte[] body) throws Exception;
     }
+    /** Explicit credential destinations. The public catalogues and all redirects are anonymous. */
+    static boolean credentialEndpoint(URI u, boolean hasBody) {
+        if (u == null)
+            return false;
+        try {
+            https(u.toString());
+        } catch (Problem invalid) {
+            return false;
+        }
+        if ("webdav.torbox.app".equalsIgnoreCase(u.getHost()))
+            return !hasBody && WebDav.origin(u) && !Arrays.asList(u.getPath().split("/", -1)).contains("..");
+        String path = u.getRawPath();
+        if (path == null || path.contains("..") || path.contains("%"))
+            return false;
+        if ("api.torbox.app".equalsIgnoreCase(u.getHost()))
+            return path.startsWith("/v1/api/");
+        if (hasBody || u.getRawQuery() != null)
+            return false;
+        return "api.github.com".equalsIgnoreCase(u.getHost())
+                && path.matches("/repos/chendo24/DuoDeck(?:/releases/(?:latest|assets/[0-9]+))?");
+    }
     static final Transport HTTPS = (u, bearer, type, body) -> {
         String hostLow = u.getHost().toLowerCase(Locale.ROOT);
+        if (bearer != null) {
+            require(credentialEndpoint(u, body != null) && bearer.indexOf('\r') < 0 && bearer.indexOf('\n') < 0,
+                    "Onveilige bestemming voor aanmeldgegevens geblokkeerd.");
+        }
         if (!isHostOrSub(hostLow, "torbox.app") && !isCdn(hostLow))
             checkHostCooldown(hostLow);
         for (InetAddress addr : InetAddress.getAllByName(u.getHost())) {
@@ -528,17 +560,7 @@ final class Net {
                 c.setRequestProperty(
                         "Authorization", "Basic " + Base64.getEncoder().encodeToString(utf("torbox:" + bearer)));
             } else if (bearer != null) {
-                require(!isCdn(hostLow)
-                                && !"release-assets.githubusercontent.com".equals(hostLow)
-                                && !DirectDownloader.isAllowedDirectHost(hostLow)
-                                && !RomSources.isAnyApiHost(hostLow)
-                                && !RomSources.isAnyDirectDownloadHost(hostLow)
-                                && !isHostOrSub(hostLow, "launchbox-app.com"),
-                        "Onveilige bestemming voor aanmeldgegevens geblokkeerd.");
-                if (u.getPath().endsWith("/api/v1/indexer") && body == null && u.getRawQuery() == null)
-                    c.setRequestProperty("X-Api-Key", bearer);
-                else
-                    c.setRequestProperty("Authorization", "Bearer " + bearer);
+                c.setRequestProperty("Authorization", "Bearer " + bearer);
             }
             if (body != null) {
                 c.setDoOutput(true);
@@ -586,8 +608,14 @@ final class Net {
                 && !u.getRawPath().contains("..") && Files.supported(u.getPath());
     }
     final Transport transport;
+    /** A user-requested diagnostic must call the actual catalogue, never count a cached page as reachable. */
+    final boolean fresh;
     Net(Transport t) {
+        this(t, false);
+    }
+    Net(Transport t, boolean fresh) {
         transport = t;
+        this.fresh = fresh;
     }
     String meta(String endpoint, String key, String query, boolean torznab) throws Exception {
         URI u = metadata(endpoint, torznab);
@@ -608,10 +636,7 @@ final class Net {
         }
     }
     static boolean binary(Reply r) {
-        return r.status == 200
-                && !(r.type.contains("html") || r.type.contains("json") || r.type.contains("xml")
-                        || r.type.startsWith("text/") || r.type.contains("package-archive")
-                        || r.type.contains("msdownload") || r.type.contains("executable"));
+        return r.status == 200 && !DirectDownloader.isBlockedContentType(r.type);
     }
     // Only the API can issue a ticket. Never attach credentials, cookies or referrers here.
     Reply download(Box.Ticket ticket, String key) throws Exception {

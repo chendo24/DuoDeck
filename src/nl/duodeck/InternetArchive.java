@@ -144,6 +144,30 @@ final class InternetArchive {
         return slash < 0 ? name : name.substring(slash + 1);
     }
 
+    /** Ignore restricted records rather than advertising a title the public adapter cannot obtain. */
+    private static boolean restricted(JsonReader jr) throws IOException {
+        if (jr.peek() == JsonToken.BOOLEAN)
+            return jr.nextBoolean();
+        if (jr.peek() == JsonToken.STRING || jr.peek() == JsonToken.NUMBER) {
+            String value = jr.nextString().trim();
+            return !value.isEmpty() && !"0".equals(value) && !"false".equalsIgnoreCase(value);
+        }
+        jr.skipValue();
+        return true;
+    }
+
+    private static final java.util.regex.Pattern UNSAFE_ENTRY = java.util.regex.Pattern.compile(
+            "[\\\\?#\\p{Cntrl}\\p{Cf}]|(?:^|/)\\.|//|%[0-9a-fA-F]{2}");
+
+    /** Metadata may be redirected between archive.org and www only, never to an item or download. */
+    static URI metadataHop(URI current, String target) throws Exception {
+        URI next = Net.https(current.resolve(new URI(DirectDownloader.encodeRedirectLocation(target))).toString());
+        Net.require(isApiHost(next.getHost()) && next.getRawQuery() == null
+                        && current.getRawPath().equals(next.getRawPath()),
+                "Onbekende omleiding bij de Internet Archive-catalogus.");
+        return next;
+    }
+
     private static List<IaFile> parseStream(InputStream in, String collectionId, Set<String> allowedExts) throws Exception {
         List<IaFile> out = new ArrayList<>();
         try (JsonReader jr = new JsonReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
@@ -156,17 +180,31 @@ final class InternetArchive {
                 if (("files".equals(key) || "result".equals(key)) && jr.peek() == JsonToken.BEGIN_ARRAY) {
                     sawArray = true;
                     jr.beginArray();
+                    AtomicBoolean cancel = Net.currentCancel();
                     while (jr.hasNext()) {
+                        if (Thread.currentThread().isInterrupted() || (cancel != null && cancel.get()))
+                            throw new InterruptedIOException();
                         if (jr.peek() != JsonToken.BEGIN_OBJECT) {
                             jr.skipValue();
                             continue;
                         }
                         String name = "", source = "", md5 = "", crc32 = "", sha1 = "", sizeStr = "";
+                        boolean hidden = false;
                         jr.beginObject();
                         while (jr.hasNext()) {
                             String fk = jr.nextName();
                             if (jr.peek() == JsonToken.NULL) {
                                 jr.nextNull();
+                                continue;
+                            }
+                            if ("private".equals(fk) || "access-restricted-item".equals(fk)) {
+                                hidden |= restricted(jr);
+                                continue;
+                            }
+                            if (jr.peek() != JsonToken.STRING && jr.peek() != JsonToken.NUMBER) {
+                                if ("name".equals(fk) || "source".equals(fk) || "size".equals(fk))
+                                    hidden = true;
+                                jr.skipValue();
                                 continue;
                             }
                             switch (fk) {
@@ -175,15 +213,13 @@ final class InternetArchive {
                                 case "md5": md5 = jr.nextString(); break;
                                 case "crc32": crc32 = jr.nextString(); break;
                                 case "sha1": sha1 = jr.nextString(); break;
-                                case "size":
-                                    sizeStr = jr.peek() == JsonToken.NUMBER
-                                            ? Long.toString(jr.nextLong()) : jr.nextString();
-                                    break;
+                                case "size": sizeStr = jr.nextString(); break;
                                 default: jr.skipValue(); break;
                             }
                         }
                         jr.endObject();
-                        if (name.isEmpty() || name.startsWith("_") || name.startsWith("/")
+                        if (hidden || name.isEmpty() || name.length() > 512 || UNSAFE_ENTRY.matcher(name).find()
+                                || name.startsWith("_") || name.startsWith("/")
                                 || name.contains("..") || name.contains("__ia_thumb")
                                 || name.startsWith("history/"))
                             continue;
@@ -207,7 +243,13 @@ final class InternetArchive {
                             bytes = Long.parseLong(sizeStr);
                         } catch (Exception ignored) {
                         }
-                        out.add(new IaFile(collectionId, name, rawTitle, bytes, md5, crc32, sha1));
+                        if (bytes < 0 || bytes > DirectDownloader.MAX_DIRECT_BYTES
+                                || bytes == 0 && !sizeStr.isEmpty())
+                            continue;
+                        out.add(new IaFile(collectionId, name, rawTitle, bytes,
+                                md5.matches("(?i)[a-f0-9]{32}") ? md5 : "",
+                                crc32.matches("(?i)[a-f0-9]{8}") ? crc32 : "",
+                                sha1.matches("(?i)[a-f0-9]{40}") ? sha1 : ""));
                         if (out.size() >= 30000) {
                             while (jr.hasNext())
                                 jr.skipValue();
@@ -235,6 +277,7 @@ final class InternetArchive {
         if (net != null && net.transport != Net.HTTPS) {
             try (Net.Reply r = net.transport.send(uri, null, null, null)) {
                 Net.require(r.status == 200, "Internet Archive is niet bereikbaar (HTTP " + r.status + ").");
+                Web.validateBody(r.status, r.type, false, r.cfMitigated);
                 return parseStream(r.in, collectionId, allowedExts);
             }
         }
@@ -262,9 +305,7 @@ final class InternetArchive {
                 Net.recordHostCooldown(host, status, ra, cf);
                 String loc = c.getHeaderField("Location");
                 if ((status == 301 || status == 302 || status == 303 || status == 307 || status == 308) && loc != null) {
-                    URI next = Net.https(uri.resolve(new URI(DirectDownloader.encodeRedirectLocation(loc))).toString());
-                    Net.require(isApiHost(next.getHost()), "Omleiding buiten Internet Archive geblokkeerd.");
-                    uri = next;
+                    uri = metadataHop(uri, loc);
                     continue;
                 }
                 if (status != 200) {
@@ -274,6 +315,7 @@ final class InternetArchive {
                     }
                     throw new Net.Problem("Internet Archive is niet bereikbaar (HTTP " + status + ").");
                 }
+                Web.validateBody(status, c.getContentType(), false, cf);
                 InputStream raw = c.getInputStream();
                 if ("gzip".equalsIgnoreCase(c.getContentEncoding())) {
                     PushbackInputStream pb = new PushbackInputStream(raw, 2);
@@ -319,14 +361,14 @@ final class InternetArchive {
         String cacheKey = collectionId + (allowedExts == null || allowedExts.isEmpty() ? "|*" : "");
         synchronized (CACHE) {
             Long at = CACHED_AT.get(cacheKey);
-            if (at != null && System.currentTimeMillis() - at < CACHE_TTL && CACHE.containsKey(cacheKey))
+            if (!net.fresh && at != null && System.currentTimeMillis() - at < CACHE_TTL && CACHE.containsKey(cacheKey))
                 return CACHE.get(cacheKey);
         }
         Object lock = SET_LOCKS.computeIfAbsent(cacheKey, k -> new Object());
         synchronized (lock) {
             synchronized (CACHE) {
                 Long at = CACHED_AT.get(cacheKey);
-                if (at != null && System.currentTimeMillis() - at < CACHE_TTL && CACHE.containsKey(cacheKey))
+                if (!net.fresh && at != null && System.currentTimeMillis() - at < CACHE_TTL && CACHE.containsKey(cacheKey))
                     return CACHE.get(cacheKey);
             }
             List<IaFile> out = Collections.unmodifiableList(fetchFilesStream(net, collectionId, allowedExts, cancelFlag));
@@ -369,8 +411,8 @@ final class InternetArchive {
 
     static List<RomSources.Offer> fetchCollection(Net net, String collectionId, String system, String query,
             int page, String sourceType, AtomicBoolean cancelFlag) throws Exception {
-        if (page < 1)
-            page = 1;
+        if (page < 1 || page > 10000)
+            return Collections.emptyList();
         String code = system == null || system.isEmpty() ? null : Systems.canonical(system);
         if (code == null || !Systems.hasFolder(code))
             return Collections.emptyList();
@@ -436,13 +478,13 @@ final class InternetArchive {
     }
 
     static List<RomSources.Offer> search(Net net, String q, String scope, int page) throws Exception {
-        if (page > 1)
+        if (page < 1 || page > 10000)
             return Collections.emptyList();
         String code = scope == null || scope.isEmpty() ? "NES" : Systems.canonical(scope);
         if (code == null || !supported(code))
             return Collections.emptyList();
         IaSet set = SETS.get(code);
         List<IaFile> all = files(net, set, Net.currentCancel());
-        return toOffers(all, set.id, code, q, 1, RomSources.IA);
+        return toOffers(all, set.id, code, q, page, RomSources.IA);
     }
 }

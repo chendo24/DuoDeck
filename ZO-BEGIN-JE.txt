@@ -1,109 +1,58 @@
-DuoShop 0.9.1.0   •   Android en Retroid Pocket Duo
+DuoShop 0.9.1.1 voor Android en Retroid Pocket Duo
+Stabiele update van 27 december 2026
 
-Installeer dist/DuoShop.apk over je bestaande versie (versionCode 47 met
-dezelfde persoonlijke ondertekeningssleutel behoudt al je mappen,
-koppelingen en favorieten). Via Instellingen > Updates > Controleren op
-updates werk je ook direct vanuit de app bij naar de nieuwste versie.
+Installeren
 
-Overzetten vanaf Windows (zonder GitHub op de Retroid)
-Pak dist/DuoShop-Windows.zip volledig uit. Start Naar-Retroid.cmd op je pc
-met Python 3. Verbind beide apparaten met dezelfde vertrouwde wifi en open
-de getoonde tijdelijke link op de Retroid (max. 10 minuten bereikbaar).
-Of kopieer dist/DuoShop.apk via USB naar Downloads en open hem.
+Open in DuoShop Instellingen > Updates > Controleren op updates.
+Voor een nieuwe installatie kun je de APK rechtstreeks downloaden via
+https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.1/DuoShop.apk
 
-Nieuw in 0.9.1.0
-- Drie nieuwe ingebouwde Direct Turbo ROM-bronnen (10 bronnen in totaal):
-  Edge Emulation (45+ retroconsoles), RomsPure (27 retro- en moderne
-  consoles) en MDK Arcade (MAME arcade-archief) staan standaard klaar onder
-  Instellingen > Downloads & bronnen met losse Aan/Uit-schakelaars.
-- Directe downloads via statics.romsfun.com (zowel ROMSFUN als RomsPure)
-  gebruiken nu onze eigen app-identificatie (Net.USER_AGENT) in plaats van
-  een browser-UA, waardoor Cloudflare-403-fouten verdwijnen en downloads
-  met HTTP 206 Range binnenkomen (met automatische Referer-opschoning bij
-  hostwissel en per-bron stroomlimiet).
-- Opgeruimd menu: + Bron toevoegen en aangepaste broncode zijn verwijderd
-  ten gunste van 10 geteste ingebouwde bronnen; oude instellingen uit
-  0.9.0.8/0.9.0.9 worden bij het starten automatisch opgeschoond.
+Of kopieer dist/DuoShop.apk via USB naar Downloads op je Android-apparaat.
+Open het bestand en kies Bijwerken. Geef zo nodig alleen de gebruikte
+bestandsbeheerder tijdelijk toestemming voor installatie.
 
-Nieuw in 0.9.0.9
-- Andere bestanden volgt nu 100% strikt jouw gekozen bron: kies je daar
-  BlueRoms, dan gaat DuoShop direct via BlueRoms -> TorBox (zonder
-  "Snelste directe download zoeken" of stiekem overstappen naar ROMSFUN);
-  kies je een andere directe bron, dan blijft hij strikt bij die bron. De
-  hoofdknop Download blijft automatisch de snelste bron racen.
-- + Bron toevoegen verifieert nu echt downloadbare ROM-bestanden:
-  WordPress-/blogsites met losse pagina's, reclame-links of .rar-hosters
-  (zoals romslab.com) worden niet meer onterecht goedgekeurd als lege
-  "1 console · direct"-bron, maar direct eerlijk geweigerd.
+Staat er al een versie op je apparaat? Laat die staan. Deze APK gebruikt
+dezelfde ondertekenaar als 0.9.1.0 en heeft versiecode 48. Stop bij een
+waarschuwing over de handtekening of een oudere versie. De ingebouwde
+updater vindt pas nieuwe versies nadat ze gepubliceerd zijn.
 
-Nieuw in 0.9.0.8
-- Eén helder principe op elk spelscherm: Download pakt altijd met één klik
-  de beste en snelste bron; Andere bestanden toont alle bronnen, regio's en
-  versies en start direct zodra je kiest (naast Spelinfo, ROM-map & opties
-  en Updates & DLC).
-- Alles rondom downloaden staat op één plek onder Instellingen > Downloads
-  & bronnen: TorBox als reserve (Aan/Uit), Alleen via Wi-Fi, Regio-voorkeur,
-  de 7 ingebouwde bronnen en + Bron toevoegen.
-- Eigen bron toevoegen met één plakactie: plak één https://-link van een
-  openbare HTTPS-mirror, Archive.org-collectie of JSON-catalogus en DuoShop
-  herkent hem zelf (met 1-tik aan/uit of verwijderen).
-- Opgeloste ROMSFUN-naar-TorBox-fout: directe ROM-links worden nooit meer
-  naar TorBox WebDL gestuurd en echte foutmeldingen blijven zichtbaar.
-- Sterkere en toekomstbestendige motor: modulaire RomSources- en
-  Addons.Provider-architectuur, beleefde 429/Cloudflare-403 cooldown,
-  snellere 4→1 stroom-terugval & ticket-verversing, ZIP64 tot 8 GiB (en
-  losse ROM's tot 16 GiB), doorbladeren zonder BlueRoms, WebP-hoescache,
-  LaunchBox miss-beveiliging en fixes in Voorraad, Mappen, Motion en Library.
+Overzetten via Windows
 
-Nieuw in 0.9.0.7
-- Je Bibliotheek staat er meteen, ook als je de app helemaal hebt afgesloten.
-  DuoShop onthoudt wat er in je ROM-mappen staat en kijkt daarna op de
-  achtergrond of er iets veranderd is.
-- Het lezen van je ROM-mappen zelf gaat ook een stuk sneller.
+Pak DuoShop-Windows.zip helemaal uit. Start Naar-Retroid.cmd op je pc
+met Python 3. Gebruik hetzelfde vertrouwde wifinetwerk op beide apparaten.
+Open de getoonde link op de Retroid. De tijdelijke link naar de APK
+blijft maximaal tien minuten bereikbaar. Sluit het venster na gebruik.
 
-Nieuw in 0.9.0.6
-- Snel naar beneden in de lijst brengt je niet meer bij Home. Je blijft bij
-  het laatste spel tot de nieuwe spellen er zijn, en gaat dan vanzelf door.
-  Een strookje onder de lijst laat zien dat ze worden opgehaald.
-- Nieuwe spellen komen onder de spellen die je al gezien hebt.
-- "Staat in Bibliotheek" brengt je rustig naar het spel, niet uitgeklapt.
-  Druk op A om het uit te klappen.
+Bronnen en mappen
 
-Nieuw in 0.9.0.5
-- ROMSFUN toont officiële spellen nu vóór ROM-hacks en ondersteunt naast
-  sto.romsfast.com ook statics.romsfun.com voor oudere klassiekers.
-- HexRom herkent nu ook consolelabels met haakjes (zoals Nintendo DS (NDS),
-  Nintendo (NES), Nintendo Wii (WII) en Gameboy (GB)) en slaat emulator- en
-  BIOS-kaarten over.
-- Edge Emulation is verwijderd omdat het certificaat van edgeemu.net is
-  verlopen; oude instellingen worden automatisch opgeschoond. Tien
-  consoles hadden alleen deze bron en staan niet meer in de winkel: Atari
-  ST, Jaguar CD, ColecoVision, Amiga CD32, Commodore Plus/4, VIC-20,
-  Channel F, Vectrex, ZX Spectrum en Watara Supervision.
-- Bij een verlopen of ongeldig certificaat toont DuoShop een duidelijke
-  melding in plaats van een algemene verbindingsfout.
+1. Open Instellingen > Downloads & bronnen > Bronnen testen.
+   Je ziet de console, het aantal titels op de eerste pagina en de
+   wachttijd. Tik op één regel om alleen die bron opnieuw te controleren.
+   Een groen vinkje betekent dat je de lijst kunt lezen. De controle
+   haalt geen spelbestand op.
+2. Open Instellingen > Opslag en uitpakken. Kies de ROM-hoofdmap via de
+   Android-mapkiezer. Stel zo nodig een uitzondering per systeem in.
+   Gebruik voor Nintendo DS de bestaande ES-DE-map nds.
+3. Kies bij Systemen een console. Het aantal bronnen geldt voor jouw
+   actieve keuze. Een titellijst geeft informatie over uitgaven.
+4. Via de zoekbalk of X zoek je een titel. L1 en R1 wisselen van console,
+   L2 en R2 wisselen van pagina. Met R3 ga je naar de onderste balk.
+   De knop naast de consolekeuze op je telefoon toont meer systemen.
+5. Heb je even geen internet? Eerder gelezen lijsten blijven te vinden.
+   Ververs de catalogus zodra de verbinding terug is. Downloaden kan
+   pas met een actuele vermelding van een werkende bron.
 
-Nieuw in 0.9.0.4
-- Dop is nu ook het logo in de kop van de app, op een telefoon die je
-  rechtop houdt. Op de Retroid Pocket Duo verandert er niets.
+Belangrijk bij Download
 
-Nieuw in 0.9.0.3
-- Heb je een spel al, dan opent "Staat in Bibliotheek" de Bibliotheek
-  precies bij dat spel, zodat je het meteen kunt verwijderen of aanpassen.
-- De Bibliotheek leest je ROM-map eerst opnieuw als een nieuwe download
-  er nog niet tussen staat.
-- Dop wacht tot je op Download tikt en doet bij elke stap iets anders.
-- Een vergrote hoes draai je als 3D-doosje met R3.
-- Nieuw app-icoon, en dubbele knoppen en instellingen zijn weg.
+Gebruik uitsluitend spellen die je mag ophalen. DuoShop bevat geen ROM's.
+De huidige standaardroute kan rechtstreeks via HTTPS downloaden. TorBox
+is optioneel als automatische reserve onder Instellingen > TorBox. Kies
+je handmatig BlueRoms bij Andere bestanden, dan is TorBox daarvoor nodig,
+ook als de automatische reserve uit staat. Een test via Bronnen testen
+zegt niets over je account of de beschikbaarheid van een specifiek spel.
 
-Aan de slag
-1. Kies je ROM-map: DuoShop maakt ontbrekende consolemappen automatisch
-   aan en toont al je echte spellen met metadata in Bibliotheek.
-2. Direct Turbo HTTPS werkt meteen zonder account met 10 ingebouwde
-   ROM-bronnen (incl. Edge Emulation, RomsPure en MDK Arcade; elke bron
-   schakel je los aan of uit onder Instellingen > Downloads & bronnen).
-   Wil je ook TorBox gebruiken, koppel dat dan onder Instellingen > TorBox.
-3. Blader met L1/R1 (consoles), L2/R2 (pagina's), X (zoeken), L3 (Filter)
-   of R3 (menu onderaan), open een spel en tik op Download.
+Het offline bronoverzicht
 
-DuoShop bevat geen ROM's en start of installeert geen spellen.
+Open dist/Bronscan-0.9.1.1.html in het uitgepakte Windows-pakket.
+De snelknoppen tonen ontbrekende systemen en systemen met maar één
+bron. Wijzigingen op die pagina blijven buiten je app.

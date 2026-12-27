@@ -27,7 +27,8 @@ final class Voorraad {
     private List<OwnedRoms.Entry> geschreven;
     private Addons.ScanResult geschrevenAddons;
     private String geschrevenMappen;
-    private final AtomicInteger opdracht = new AtomicInteger();
+    private Set<String> geschrevenAfwezig = Collections.emptySet();
+    private AtomicInteger opdracht = new AtomicInteger();
     /** The round along all folders that is under way, 0 for none, and who waits for its outcome. */
     private final AtomicInteger onderweg = new AtomicInteger();
     private final List<Runnable> wachters = new ArrayList<>();
@@ -156,26 +157,39 @@ final class Voorraad {
     }
     /** Puts the list on disk when it is another one than stands there. */
     private void bewaar() {
-        if (mappen == null || lijst() == geschreven && m.ownedAddons == geschrevenAddons && mappen.equals(geschrevenMappen))
+        // A newly remounted empty volume can change only the hidden part of the index.
+        if (mappen == null || lijst() == geschreven && m.ownedAddons == geschrevenAddons
+                && mappen.equals(geschrevenMappen) && afwezig.equals(geschrevenAfwezig))
             return;
         staatEr();
         List<OwnedRoms.Entry> spellen = geschreven;
         Addons.ScanResult erbij = geschrevenAddons;
         String zo = geschrevenMappen;
-        Set<String> weg = new HashSet<>(afwezig);
+        Set<String> weg = geschrevenAfwezig;
         Context app = m.getApplicationContext();
-        int nr = opdracht.incrementAndGet();
+        AtomicInteger reeks = opdracht;
+        int nr = reeks.incrementAndGet();
         Main.catalogIO.execute(() -> {
-            if (nr != opdracht.get())
+            if (nr != reeks.get())
                 return;
             try {
                 VoorraadBoek.schrijf(app, zo, spellen, erbij.all, weg);
             } catch (Exception vol) {
-                // the next start then reads the folders first
+                // Let the next complete scan retry the index even if the collection did not change.
+                m.ui.post(() -> {
+                    if (Main.live == m && reeks == opdracht && nr == reeks.get())
+                        geschreven = null;
+                });
             }
         });
     }
     private void staatEr() {
+        // Only coalesce consecutive saves with the same set of mounted volumes. The first
+        // save after a card disappears merges with the last *complete* one on this serial queue.
+        if (!afwezig.equals(geschrevenAfwezig)) {
+            opdracht = new AtomicInteger();
+            geschrevenAfwezig = new HashSet<>(afwezig);
+        }
         geschreven = lijst();
         geschrevenAddons = m.ownedAddons;
         geschrevenMappen = mappen;

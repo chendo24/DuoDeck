@@ -98,9 +98,9 @@ final class RomSources {
 
     static final List<Spec> SPECS = Collections.unmodifiableList(Arrays.asList(
             new Spec(BLUEROMS, BlueRoms.NAME, "BR", 6, BlueRoms.DESC,
-                    "Grote publieke catalogus voor moderne en retroconsoles (via directe spiegels of TorBox).",
+                    "Kies je zelf een bestand van BlueRoms, dan is een gekoppeld TorBox-account nodig.",
                     "Primair", 0, TIER_MAGNET, false, false,
-                    () -> BlueRoms.PLATFORMS.size() + " consoles · Magnets",
+                    () -> systemCount(BLUEROMS) + " consoles · TorBox",
                     BlueRoms::isApiHost,
                     h -> false,
                     h -> BlueRoms.isApiHost(h) ? "blueroms.ws" : "",
@@ -110,7 +110,7 @@ final class RomSources {
                             + "Downloadlinks worden pas opgehaald na de korte aftelling.",
                     "Breed aanbod voor nieuwere en retroconsoles · directe ZIP",
                     "Primair", 10, TIER_SLOW, true, false,
-                    () -> "Primair · " + RomsFun.supportedCount() + " consoles · ZIP",
+                    () -> RomsFun.supportedCount() + " consoles · ZIP",
                     RomsFun::isApiHost,
                     RomsFun::isDownloadHost,
                     h -> RomsFun.isDownloadHost(h) ? "romsfun-cdn" : "",
@@ -118,7 +118,7 @@ final class RomSources {
             new Spec(HEXROM, HexRom.NAME, "HR", 7, HexRom.DESC,
                     "3DS, Wii, GameCube, PS2, PSP, GBA, N64 en meer · directe ZIP",
                     "Aanvullend", 20, TIER_FAST, true, false,
-                    () -> "3DS, Wii, GC, PS2, PSP, GBA, N64 · ZIP",
+                    () -> systemCount(HEXROM) + " consoles · ZIP",
                     HexRom::isApiHost,
                     HexRom::isDownloadHost,
                     h -> h.endsWith(".hexrom.com") || h.equals("hexrom.com") ? "hexrom.com" : "",
@@ -133,7 +133,7 @@ final class RomSources {
                     EdgeEmu::hostFamily,
                     EdgeEmu::picture),
             new Spec(CONSOLEROMS, ConsoleRoms.NAME, "CR", 4, ConsoleRoms.DESC,
-                    ConsoleRoms.SCOPES.size() + " retro consoles · directe ZIP-archieven",
+                    ConsoleRoms.SCOPES.size() + " retroconsoles · directe ZIP-archieven",
                     "Aanvullend", 40, TIER_FAST, true, false,
                     () -> ConsoleRoms.SCOPES.size() + " consoles · ZIP",
                     ConsoleRoms::isApiHost,
@@ -141,7 +141,7 @@ final class RomSources {
                     h -> ConsoleRoms.isDownloadHost(h) ? ConsoleRoms.DL_HOST : "",
                     ConsoleRoms::picture),
             new Spec(RETROSTIC, Retrostic.NAME, "RS", 9, Retrostic.DESC,
-                    Retrostic.SCOPES.size() + " retro consoles · directe ZIP-archieven",
+                    Retrostic.SCOPES.size() + " retroconsoles · directe ZIP-archieven",
                     "Aanvullend", 50, TIER_FAST, true, false,
                     () -> Retrostic.SCOPES.size() + " consoles · ZIP",
                     Retrostic::isApiHost,
@@ -177,9 +177,9 @@ final class RomSources {
             new Spec(IA, "Internet Archive", "IA", 11,
                     "Open No-Intro-collecties als reserve voor cartridge-systemen. "
                             + "Eén download per titel, zonder account.",
-                    "No-Intro-collecties voor " + InternetArchive.SETS.size() + " retroconsoles · directe ZIP of 7Z",
+                    "Reserve bij een zoekopdracht of gekozen console. De algemene startpagina slaat deze bron over.",
                     "Fallback", 70, TIER_ARCHIVE, true, true,
-                    () -> "Reserve · " + InternetArchive.SETS.size() + " No-Intro-sets · ZIP of 7Z",
+                    () -> InternetArchive.SETS.size() + " consoles · ZIP of 7Z",
                     InternetArchive::isApiHost,
                     InternetArchive::isDownloadHost,
                     h -> (h.equals("archive.org") || h.endsWith(".archive.org")) ? "archive.org" : "",
@@ -256,6 +256,14 @@ final class RomSources {
             return 100;
         Spec s = spec(source.type);
         return s != null ? s.priority : 100;
+    }
+
+    static int systemCount(String type) {
+        int n = 0;
+        for (String code : Systems.all)
+            if (supported(type, code))
+                n++;
+        return n;
     }
 
     static String shortInfo(String type) {
@@ -665,6 +673,11 @@ final class RomSources {
             return hits;
         }
         // Keep EdgeEmu & RomsPure polite on unfiltered Home ("Alles"): sample 1 preferred console, no multi-bucket hammering.
+        List<String> pick = sample(type, allow);
+        return browseBuckets(pick, 120, pool, sys -> fetch(net, type, q, sys, page));
+    }
+
+    static List<String> sample(String type, List<String> allow) {
         int bucketCap = (EDGEEMU.equals(type) || ROMSPURE.equals(type)) ? 1 : 3;
         List<String> pick = new ArrayList<>();
         for (String p : PREFERRED)
@@ -673,7 +686,7 @@ final class RomSources {
         for (String p : allow)
             if (!pick.contains(p) && pick.size() < bucketCap)
                 pick.add(p);
-        return browseBuckets(pick, 120, pool, sys -> fetch(net, type, q, sys, page));
+        return pick;
     }
 
     static final class ResolvedDownload {
