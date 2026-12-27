@@ -1,0 +1,55 @@
+DuoShop 0.9.1.2 | nl.duodeck | versionCode 49 | 2026-12-27 | Android 16 (API 36)
+DuoShop.apk SHA-256 0885ac8bab9eb5dec437879148642dbf733de36bb1eb024257b0b4b1b547090e
+
+Aantal OK-controles per instrumentatiegroep, inclusief herhalingen
+
+duo           1777   Duo, controller, testaccount met testdubbel, SAF en annuleren
+wide          1573   Eén liggend scherm, controller en overdracht met testdubbel
+phone           35   Aanraking, rotaties en controller op 900 × 1600
+tall            35   Dezelfde telefoonproef op 1080 × 2400
+lng            300   22 talen op één scherm en de Engelse instellingen
+lng2           301   22 talen in Duo, bediening op onderste scherm
+lng3           301   22 talen in Duo met verwisselde schermrollen
+extra           59   Nieuwe en eerdere mapstructuren, beide keuzes met echte maptoegang
+extraUI         13   Van bibliotheek naar winkel, uitbreidingen, bronuitval en Dop
+basic         1218   Losse onderdelen, contracten en foutpaden
+rom            243   Bronadapters en ongeldige invoer
+unit            62   Archive-lijsten, limieten, sortering, navigatie, cache en onderbrekingen
+archiveUI       11   Zoeken, doorladen, deelstoring en herstel in de winkel
+stress           2   6.001 titels zonder dubbelen over 101 pagina’s
+search           5   Zoekopdrachten en behoud van zoekgedrag
+lijstphone      91   Spellijst en opslagindex op één scherm
+lijstduo       112   Spellijst en opslagindex met twee schermen
+sourcephone     23   Deelstoring en terugnavigatie op de telefoon
+sourceduo       23   Dezelfde bronproef in Duo
+cold            89   Internet Archive online, zonder vooraf gevulde cache, alle pagina’s
+live          1228   Publieke catalogi en controle van de vorige GitHub-APK
+source          44   Tien openbare bronnen, verversen en offline herlezen
+full            31   Eerste pagina, volgende pagina en zoekopdracht per bron
+photos           1   Een voorbeeldafbeelding per bron geopend, één verzamelcontrole
+meta             6   Spelinformatie en afbeelding bij LaunchBox
+singles         31   Eerste pagina van de 30 systemen met maar één gekoppelde bron
+
+Totaal 7614 in 26 groepen. De uitgebreide groepen herhalen de basisproeven.
+
+SPEED rows=3000 searches=56 p50_us=757 p95_us=1166 hits=[600, 750, 500, 500, 2, 500, 600, 0]
+STRESS titles=6001 requests=1 pages=101 elapsedMs=10030 maxWaitMs=126
+QUERY layton systems=85 tiles=31 pages=1 loads=132 failed=0 batches=91 previewMs=4446 elapsedMs=89635
+QUERY super systems=85 tiles=1526 pages=26 loads=132 failed=0 batches=2 previewMs=43 elapsedMs=838
+QUERY layton systems=85 tiles=31 pages=1 loads=132 failed=0 batches=2 previewMs=13 elapsedMs=93
+ARCHIVE systems=85 titles=42869 bindings=178 failed=0 elapsedMs=35843
+SNAPSHOT Alles online=426 groups=426 offline=426
+SNAPSHOT DS online=207 groups=207 offline=207
+SNAPSHOT DS online=209 groups=209 offline=209
+SNAPSHOT DS online=343 groups=343 offline=343
+
+Internet Archive | total files 78818 | pages 758 | systems 85 | bindings 178 | unique items 173
+Installed APK with saved public metadata | 173 items | 42869 groups | 78818 files | 758 pages
+All systems vs sum of separate searches | 31=31 | 241=241 | 1526=1526 | 212=212 | 0=0
+ES-DE | 104 systems + aliases validated against 183 folders | 5 DATs 27297 entries
+Archive order hints | 127 public lists | 531600 bytes
+Local scan HTML | 33 assertions at 384 px, 33 assertions at 1240 px
+Languages | 22 including nl | 21 dictionaries in APK | 1952 keys each | 40992 checks
+Storage on emulator | empty root, parallel, original case, alias, override, strict, conflict, removed permission, ZIP
+Simulated game downloads | real local Android SAF folder access, writes and reads
+No physical device, real user account or commercial game download used.

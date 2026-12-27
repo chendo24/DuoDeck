@@ -47,6 +47,7 @@ final class Zijblad extends View {
         boolean board = SourceCheck.TITLE.equals(kop) && m.check != null;
         boolean kies = m.controls.pad || board && m.controls.keys;
         uitleg = uitleg(m, m.currentTitle, kies ? n : -1, kies ? regel : "");
+        uitleg[1] = T.ui(uitleg[1]);
         String nu = kop + tel + pad + uitleg[0] + uitleg[1] + m.freeSpaceLabel() + night;
         if (board) {
             int state = 0;
@@ -57,7 +58,7 @@ final class Zijblad extends View {
         if (nu.equals(sleutel))
             return;
         sleutel = nu;
-        setContentDescription(kop + (uitleg[1].isEmpty() ? "" : ". " + uitleg[1]));
+        setContentDescription(T.ui(kop) + (uitleg[1].isEmpty() ? "" : ". " + uitleg[1]));
         invalidate();
     }
     /** "Systemen   ·   12" becomes a heading and a count. */
@@ -111,7 +112,7 @@ final class Zijblad extends View {
         float y = (laag ? 17 : 24) * d;
         if (!pad.isEmpty())
             text(c, kruim.van(pad, 15 * d, b), l, y, 15 * d, b, Papier.inkt2, bold, false);
-        y = Papier.titel(c, kop, l, y + 14 * d, b, h * .3f, (laag ? 25 : smal ? 27 : 33) * d, 18 * d, 3, 1) + 11 * d;
+        y = Papier.titel(c, T.ui(kop), l, y + 14 * d, b, h * .3f, (laag ? 25 : smal ? 27 : 33) * d, 18 * d, 3, 1) + 11 * d;
         if (!tel.isEmpty()) {
             Papier.etiket(c, null, tel, l, y + 11 * d, 23 * d, Papier.kaart, Papier.inkt, b);
             y += 32 * d;
@@ -198,6 +199,8 @@ final class Zijblad extends View {
             } else
                 t = kop.equals("Systemen") ? "Kies een systeem en zie alleen de spellen daarvan."
                         : kop.equals("Kies systeem") ? "Voor welk systeem is dit bestand?" : "Geef een systeem een eigen map, of volg de hoofdmap.";
+        } else if (kop.equals("Taal")) {
+            t = "De taal geldt voor beide schermen. Speltitels, bestandsnamen en mappen blijven hetzelfde.";
         } else if (kop.equals("Instellingen")) {
             t = actie.startsWith("Downloads & bronnen") ? m.activeRomSummary()
                     : actie.startsWith("TorBox") ? DownloadMethod.linkedSummary(m.vault)
@@ -239,7 +242,7 @@ final class Zijblad extends View {
         else if (kop.startsWith("Updates & DLC · "))
             t = "Verwijder losse updates of DLC nadat je emulator ze heeft geïnstalleerd. Je basisspel blijft staan.";
         else if (kop.startsWith("Update- & DLC-map") || kop.startsWith("Updates & DLC-map"))
-            t = "Kies waar DuoShop updates en DLC opslaat. Een aparte map naast je ROM's blijft onzichtbaar voor Cocoon en ES-DE.";
+            t = "Met de hoofdmap krijgt elk spel een map met Updates en DLC's. Je basisspellen blijven in hun eigen systeemmap.";
         else if (kop.equals("Updates"))
             t = n == 0 ? "Controleert versie, SHA-256 en handtekening voor je installeert."
                     : n == 1 ? "Opent de nieuwste uitgave in je browser."
@@ -253,7 +256,7 @@ final class Zijblad extends View {
             if (prent.startsWith("sys:"))
                 t = Systems.follows(m.prefs) ? "Volgt je ES-DE-hoofdmap." : "Jij kiest wat er in de winkel staat.";
             else if (actie.startsWith("Hoofdmap volgen"))
-                t = Systems.follows(m.prefs) ? "Alleen systemen met een eigen submap in de hoofdmap zijn zichtbaar." : "Je kiest zelf welke consoles zichtbaar zijn.";
+                t = Systems.follows(m.prefs) ? "Alleen systemen met een eigen submap in de hoofdmap zijn zichtbaar." : Systems.AUTO_FOLDERS;
             else if (actie.startsWith("Hoofdmap opnieuw"))
                 t = "Bekijkt opnieuw welke submappen er in je hoofdmap staan.";
             else if (actie.contains("Mapconflict"))
@@ -306,7 +309,8 @@ final class Zijblad extends View {
     static String symbool(String actie) {
         return actie.startsWith("Volledige spelgegevens") || actie.equals("Spelinfo") || actie.startsWith("Formaten en mapinfo") ? "info"
                 : actie.startsWith("Meer TorBox") ? "refresh"
-                : actie.startsWith("Updates & DLC-map") || actie.startsWith("Update- & DLC-map") ? "folder"
+                : actie.startsWith("Updates & DLC-map") || actie.startsWith("Update- & DLC-map")
+                        || actie.startsWith("Per spel in de hoofdmap") || actie.startsWith("Zelf een map kiezen") ? "folder"
                 : actie.startsWith("Updates & DLC verwijderen") || actie.startsWith("Alle updates & DLC verwijderen") ? "trash"
                 : actie.startsWith("Updates & DLC") ? "download"
                 : actie.startsWith("Andere bestanden") ? "search"
@@ -405,13 +409,15 @@ final class Zijblad extends View {
             d = m.getResources().getDisplayMetrics().density;
             setFocusable(false);
             setAccessibilityHeading(true);
-            setContentDescription(m.currentTitle);
+            setContentDescription(T.ui(m.currentTitle));
         }
         @Override
         protected void onDraw(Canvas c) {
             float px = Papier.px(c), w = getWidth(), h = getHeight(), kant = blad.marge, onder = h - px * 2;
             boolean laag = h < 70 * d;
             String[] t = titel(m.currentTitle);
+            String symbol = prent(t[0]);
+            t[0] = T.ui(t[0]);
             float ty = laag ? 7 * d : 32 * d, th = onder - ty, ic = 16 * px * (16 * px < 23 * d ? 1 : .75f);
             float maat = Math.min((laag ? 25 : 29) * d, th * .74f), max = w - kant * 2 - ic - 34 * d;
             while (maat > 17 * d && Spelblad.breed(t[0], maat, display) > max)
@@ -429,7 +435,7 @@ final class Zijblad extends View {
             Papier.vlak(c, tab, 9 * d, Papier.strook);
             c.drawRect(kant, ty + px * 4, kant + px * 2, onder, fill(Papier.accent));
             c.restore();
-            icon(c, prent(t[0]), kant + 13 * d + ic / 2, ty + th / 2, ic, Papier.strookTekst);
+            icon(c, symbol, kant + 13 * d + ic / 2, ty + th / 2, ic, Papier.strookTekst);
             text(c, t[0], kant + 21 * d + ic, ty + th / 2, maat, tw, Papier.strookTekst, display, false);
             if (!t[1].isEmpty() && r + 40 * d < w - kant && !laag)
                 Papier.etiket(c, null, t[1], r + 10 * d, ty + th / 2, 24 * d, Papier.kaart, Papier.inkt, w - kant - r - 10 * d);

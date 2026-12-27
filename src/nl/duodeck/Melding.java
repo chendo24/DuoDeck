@@ -52,7 +52,7 @@ final class Melding {
         versie = Papier.versie;
         float dp = m.getResources().getDisplayMetrics().density;
         TextView t = new TextView(d.getContext());
-        t.setText(m.notice.replace("   ·   ", " · "));
+        t.setText(T.ui(m.notice.replace("   ·   ", " · ")));
         t.setTypeface(Scene.bold);
         t.setTextSize(16);
         t.setTextColor(Papier.strookTekst);

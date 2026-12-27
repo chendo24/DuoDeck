@@ -18,7 +18,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def request(url, limit):
-    req = urllib.request.Request(url, headers={"User-Agent": "DuoShop/0.9.1.1 catalog validation"})
+    req = urllib.request.Request(url, headers={"User-Agent": "DuoShop/0.9.1.2 catalog validation"})
     with urllib.request.build_opener(NoRedirect).open(req, timeout=20) as resp:
         assert resp.url == url and resp.status == 200
         data = resp.read(limit + 1)
@@ -39,6 +39,11 @@ def main():
         assert all(re.fullmatch(r"[a-z0-9-]+", x) for x in platforms[code])
     for system, expected in {
         "DS": "nds",
+        "GBA": "gba",
+        "GB": "gb",
+        "PSP": "psp",
+        "Switch": "switch",
+        "PS2": "ps2",
         "PS1": "psx",
         "3DS": "n3ds",
         "WiiU": "wiiu",
@@ -52,6 +57,14 @@ def main():
     }.items():
         assert platforms[system][0] == expected
     assert platforms["Switch2"] == [] and platforms["PS5"] == []
+    # MVS and AES intentionally use one shared ES-DE Neo Geo directory.
+    by_folder = {}
+    for code, dirs in platforms.items():
+        assert len(dirs) == len(set(dirs))
+        for name in dirs:
+            by_folder.setdefault(name, []).append(code)
+    assert {k: v for k, v in by_folder.items() if len(v) > 1} == {"neogeo": ["NeoGeo", "AES"]}
+    assert "genesis" in platforms["MD"][1:]
     mapped = sum(bool(v) for v in platforms.values())
     assert len(platforms) == 118 and mapped == 104
     print("Systems", len(platforms), "ES-DE mapped", mapped)

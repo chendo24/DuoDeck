@@ -87,7 +87,7 @@ final class StoreDetail extends LinearLayout {
                 final int idx = i;
                 final String url = gallery.get(i);
                 Polaroid foto = new Polaroid(url, i);
-                foto.setContentDescription(galleryTitle + " " + (i + 1) + " van " + gallery.size());
+                foto.setContentDescription(T.ui(galleryTitle + " " + (i + 1) + " van " + gallery.size()));
                 foto.setOnClickListener(v -> {
                     // everywhere the same pile, opened at this photo
                     if (!MediaLightbox.openForGame(m, g, url))
@@ -216,7 +216,7 @@ final class StoreDetail extends LinearLayout {
         TextView k = ui.label(label, bold, 15, Papier.inkt2);
         k.setPadding(0, 0, dp(10), 0);
         row.addView(k, new LayoutParams(dp(108), -2));
-        TextView v = ui.label(value, bold, 16, Papier.inkt);
+        TextView v = ui.rawLabel("ROM-map".equals(label) ? T.ui(value) : value, bold, 16, Papier.inkt);
         v.setLineSpacing(dp(2), 1);
         v.setMaxLines(6);
         v.setEllipsize(TextUtils.TruncateAt.END);
@@ -255,7 +255,7 @@ final class StoreDetail extends LinearLayout {
     private final class Laadstrook extends View {
         Laadstrook() {
             super(m);
-            setContentDescription("Spelgegevens en schermafbeeldingen laden");
+            setContentDescription(T.ui("Spelgegevens en schermafbeeldingen laden"));
         }
         @Override
         protected void onDraw(Canvas c) {
@@ -267,7 +267,7 @@ final class StoreDetail extends LinearLayout {
             // he runs in the room after the words
             float van = Math.min(w * .8f, Spelblad.breed(t, dp(16), bold) + maat * .8f);
             float x = loop ? van + nu % 2600 / 2600f * (w + maat - van) : w * .85f;
-            text(c, t, 0, lat / 2, dp(16), w, Papier.inkt2, bold, false);
+            text(c, T.ui(t), 0, lat / 2, dp(16), w, Papier.inkt2, bold, false);
             Dop.klein(c, Dop.REN, Dop.tik(Dop.STAP), x, lat, maat, false);
             if (loop && isShown())
                 Motion.straks(this, 60);

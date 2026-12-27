@@ -103,11 +103,11 @@ ul{padding-left:1.3rem}
 <strong><svg width="32" height="24" viewBox="0 0 32 24" aria-hidden="true"><path fill="#adffdf" d="M4 0h24v4h4v16h-4v4H4v-4H0V4h4z"/><path fill="#172038" d="M4 4h24v9H4zm2 12h6v3H6zm14 0h6v3h-6z"/><path fill="#ff876c" d="M20 6h4v4h-4z"/></svg> DuoShop __VERSION__ &nbsp;·&nbsp; 27 dec 2026</strong>
 <h1>Bronnen per systeem</h1>
 <p>Bekijk per systeem welke lijsten DuoShop op Android 16 kon lezen. De meting omvat alleen catalogi en metadata. De beschikbaarheid van een spelbestand kan verschillen.</p>
-<div class="tabs quick"><button id="gap">35 zonder bron →</button><button id="single">26 met één bron →</button></div>
+<div class="tabs quick"><button id="gap">__NONE__ zonder bron →</button><button id="single">__ONE__ met één bron →</button></div>
 </div>
 <div class="stats" aria-label="Gemeten met alle bronnen">
-<div><span class="big">83 / 118</span>systemen met bron</div><div><span class="big">292</span>lijsten gelezen</div>
-<div><span class="big">26</span>met één bron</div><div><span class="big">85</span>DAT-titellijsten</div>
+<div><span class="big">__COVERED__ / 118</span>systemen met bron</div><div><span class="big">__PAIRS__</span>bron- en systeemcombinaties</div>
+<div><span class="big">__ONE__</span>met één bron</div><div><span class="big">85</span>DAT-titellijsten</div>
 </div>
 </header>
 <noscript><p class="box">Open het meegeleverde bestand Systemen-__VERSION__.csv om alle resultaten zonder JavaScript te bekijken.</p></noscript>
@@ -115,6 +115,7 @@ ul{padding-left:1.3rem}
 <div class="heading"><h2>Kies je bronnen</h2><div class="tabs"><button id="all">Alles aan</button><button id="none">Alles uit</button></div></div>
 <p class="small">Tik op een bron om te zien welke systemen overblijven. De keuze geldt alleen voor dit overzicht. Met de twee snelknoppen bovenaan zie je de oorspronkelijke meting.</p>
 <div id="sources" class="grid"></div>
+<p class="small"><strong>Internet Archive</strong> &nbsp; __GAMES__ speltitels over 85 systemen. Alle __PAGES__ pagina’s bevatten samen __FILES__ bestandsvermeldingen. Tik op een systeem om het aantal titels te bekijken.</p>
 <div class="summaryline" id="score" role="status"></div>
 </section>
 <section class="box">
@@ -124,7 +125,7 @@ ul{padding-left:1.3rem}
 <label>Dekking<select id="coverage">
 <option value="all">Alle systemen</option><option value="many">Minstens twee bronnen</option>
 <option value="one">Precies één bron</option><option value="off">Alle bronnen uitgezet</option>
-<option value="missing">Geen ingebouwde bron</option><option value="only">Alleen titellijst met map</option>
+<option value="missing">Geen ingebouwde bron</option>
 <option value="unmapped">Geen ES-DE-map</option></select></label>
 <label>Bevat bron<select id="provider"><option value="">Elke bron</option></select></label>
 </div>
@@ -133,8 +134,8 @@ ul{padding-left:1.3rem}
 </section>
 <footer>
 <p class="footer-head">Hoe lees je de meting?</p>
-<p>Voor elke combinatie van bron en systeem telden we de vermeldingen op de eerste pagina. Een spel kan op meerdere lijsten en in meerdere regio’s voorkomen. De 7.577 vermeldingen zijn dus geen aantal unieke spellen. 7.529 vermeldingen hadden een geaccepteerde beeldlink. Daarnaast is op Android per bron een afbeelding geopend.</p>
-<p>104 systemen hebben een gekoppelde ES-DE-map. Bij 17 is alleen een titellijst beschikbaar. Bij 4 gebruik je uitsluitend eigen bestanden. DAT-lijsten helpen een uitgave herkennen. De LaunchBox-kolom in het CSV-bestand toont of er een platformcode is ingesteld. De zoekopdracht en je keuzes blijven lokaal. De pagina maakt geen netwerkverbinding.</p>
+<p>Voor alle __PAIRS__ combinaties van bron en systeem tellen we op de eerste pagina __ROWS__ vermeldingen, waarvan __ART__ met een goedgekeurd beeldadres. Eenzelfde spel kan op meerdere lijsten voorkomen. De eerste negen bronnen komen uit de controle van 0.9.1.1 op dezelfde dag. Voor Internet Archive zijn alle pagina’s opnieuw gecontroleerd in 0.9.1.2.</p>
+<p>Alle __COVERED__ systemen met een gekoppelde ES-DE-map hebben minstens één bron. __NONE__ andere hebben geen standaardmap. Een DAT-lijst helpt bij de herkenning van een uitgave. De LaunchBox-kolom in de CSV toont welke systemen een platformcode hebben. Alle filters en zoekopdrachten op deze pagina werken offline.</p>
 </footer>
 </main>
 <template id="licence">__LICENCE__</template>
@@ -199,7 +200,6 @@ function draw() {
       case "one":return s.count===1;
       case "missing":return !s.keys.length;
       case "off":return !s.count&&s.keys.length>0;
-      case "only":return !s.keys.length&&s.folder&&s.dat;
       case "unmapped":return !s.folder;
       default:return true;
     }
@@ -218,7 +218,13 @@ function draw() {
     for(const k of s.keys) {
       const [total,images]=s.providers[k], live=active.has(k);
       const card=node("div",undefined,"card"+(live?"":" offline"));
-      card.append(node("strong",labels[k]+(live?"":" · uit")),node("small","Vermeldingen · "+fmt.format(total)),
+      card.append(node("strong",labels[k]+(live?"":" · uit")));
+      if (k==="internetarchive" && s.archive) {
+        const a=s.archive;
+        card.append(node("strong",fmt.format(a.titles)+(a.titles===1?" titel":" titels")),
+            node("small",fmt.format(a.pages)+(a.pages===1?" pagina":" pagina’s")+" · "+fmt.format(a.files)+" bestanden"));
+      }
+      card.append(node("small","Pagina 1 · "+fmt.format(total)+" vermeldingen"),
           node("small","Beeldlinks · "+fmt.format(images)));
       cards.append(card);
     }

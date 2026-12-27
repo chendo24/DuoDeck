@@ -27,17 +27,18 @@ public final class Transfer extends JobService {
     static volatile Task current;
 
     static void ensureChannels(Context app) {
+        T.start(app);
         try {
             NotificationManager nm = app.getSystemService(NotificationManager.class);
             if (nm == null)
                 return;
-            NotificationChannel prog = new NotificationChannel(CHANNEL, "Downloadvoortgang",
+            NotificationChannel prog = new NotificationChannel(CHANNEL, T.ui("Downloadvoortgang"),
                     NotificationManager.IMPORTANCE_LOW);
-            prog.setDescription("Toont voortgang, snelheid en status tijdens het downloaden van spellen.");
+            prog.setDescription(T.ui("Toont voortgang, snelheid en status tijdens het downloaden van spellen."));
             nm.createNotificationChannel(prog);
-            NotificationChannel done = new NotificationChannel(CHANNEL_DONE, "Voltooide downloads",
+            NotificationChannel done = new NotificationChannel(CHANNEL_DONE, T.ui("Voltooide downloads"),
                     NotificationManager.IMPORTANCE_DEFAULT);
-            done.setDescription("Melding zodra een spel volledig is gedownload en uitgepakt.");
+            done.setDescription(T.ui("Melding zodra een spel volledig is gedownload en uitgepakt."));
             nm.createNotificationChannel(done);
         } catch (Exception ignored) {
         }
@@ -319,7 +320,7 @@ public final class Transfer extends JobService {
             if (bps <= 0)
                 return "";
             if (bps >= 1000 * 1000L)
-                return String.format(Locale.forLanguageTag("nl-NL"), "%.1f MB/s", bps / 1_000_000.0);
+                return String.format(T.locale(), "%.1f MB/s", bps / 1_000_000.0);
             return Math.max(1, bps / 1000L) + " kB/s";
         }
         static String formatEta(long remainingBytes, long bps) {
@@ -336,7 +337,7 @@ public final class Transfer extends JobService {
                 return remS > 0L ? ("~" + min + "m " + remS + "s") : ("~" + min + "m");
             long hrs = min / 60L;
             long remM = min % 60L;
-            return remM > 0L ? ("~" + hrs + "u " + remM + "m") : ("~" + hrs + "u");
+            return "~" + hrs + (T.dutch() ? "u" : "h") + (remM > 0L ? " " + remM + "m" : "");
         }
         String summaryLine() {
             StringBuilder sb = new StringBuilder(phase).append("  ").append(progress).append(" %");
@@ -703,11 +704,11 @@ public final class Transfer extends JobService {
                 PendingIntent view = PendingIntent.getActivity(
                         app, DONE_ID, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                 String folder = Systems.path(prefs(app), system);
-                String shortText = "Opgeslagen in " + folder + Main.size(totalBytes);
-                String bigText = shortText + "\nBestand: " + (result != null ? result : file.name);
+                String shortText = T.ui("Opgeslagen in") + " " + T.ui(folder) + Main.size(totalBytes);
+                String bigText = shortText + "\n" + T.ui("Bestand") + ": " + (result != null ? result : file.name);
                 Notification n = new Notification.Builder(app, CHANNEL_DONE)
                         .setSmallIcon(Dop.icoon(app, "dop_klaar"))
-                        .setContentTitle("Download klaar ✓  ·  " + displayLabel())
+                        .setContentTitle(T.ui("Download klaar") + " ✓  ·  " + displayLabel())
                         .setContentText(shortText)
                         .setStyle(new Notification.BigTextStyle().bigText(bigText))
                         .setContentIntent(view)
@@ -732,9 +733,9 @@ public final class Transfer extends JobService {
                         app, FAIL_ID, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                 Notification n = new Notification.Builder(app, CHANNEL_DONE)
                         .setSmallIcon(Dop.icoon(app, "dop_fout"))
-                        .setContentTitle("Download onderbroken  ·  " + displayLabel())
-                        .setContentText(why)
-                        .setStyle(new Notification.BigTextStyle().bigText(why))
+                        .setContentTitle(T.ui("Download onderbroken") + "  ·  " + displayLabel())
+                        .setContentText(T.ui(why))
+                        .setStyle(new Notification.BigTextStyle().bigText(T.ui(why)))
                         .setContentIntent(view)
                         .setAutoCancel(true)
                         .build();
@@ -755,8 +756,8 @@ public final class Transfer extends JobService {
                 PendingIntent view = PendingIntent.getActivity(
                         app, ID, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                 String folder = Systems.path(prefs(app), system);
-                String summary = summaryLine();
-                String big = summary + "\n" + file.name + "  →  " + folder;
+                String summary = T.phase(summaryLine());
+                String big = summary + "\n" + file.name + "  →  " + T.ui(folder);
                 Notification n =
                         new Notification.Builder(app, CHANNEL)
                                 .setSmallIcon(Dop.icoon(app, "dop_haalt"))
@@ -768,7 +769,7 @@ public final class Transfer extends JobService {
                                 .setOngoing(true)
                                 .setProgress(100, progress, false)
                                 .addAction(new Notification.Action
-                                                .Builder((android.graphics.drawable.Icon) null, "Stoppen", cancel)
+                                                .Builder((android.graphics.drawable.Icon) null, T.ui("Stoppen"), cancel)
                                                 .build())
                                 .build();
                 if (Build.VERSION.SDK_INT >= 34 && service != null) {

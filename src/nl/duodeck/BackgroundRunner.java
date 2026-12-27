@@ -778,7 +778,7 @@ final class BackgroundRunner {
                         if (destTree == null) {
                             try {
                                 destTree = cur.entry.isAddon()
-                                        ? Addons.destination(app, Transfer.prefs(app), cur.entry.system, cur.entry.addonKind)
+                                        ? Addons.destination(app, Transfer.prefs(app), cur.entry)
                                         : Systems.destination(app, Transfer.prefs(app), cur.entry.system);
                             } catch (Exception ignored) {
                             }
@@ -1419,7 +1419,7 @@ final class BackgroundRunner {
         require(Systems.hasFolder(e.system), "Geen bekende systeemmap voor dit platform.");
         require(Systems.enabled(sp, e.system), "Dit platform staat uit. Kijk bij Zichtbare platformen.");
         Uri tree = e.isAddon()
-                ? Addons.destination(app, sp, e.system, e.addonKind)
+                ? Addons.destination(app, sp, e)
                 : Systems.destination(app, sp, e.system);
         AccountAccess account = new AccountAccess() {
             @Override public boolean has() { return vault.has(Vault.ACCOUNT); }
@@ -2749,7 +2749,7 @@ final class BackgroundRunner {
             ed.putString("local:" + cur.entry.key, saved.record());
         ed.commit();
         final String toastMsg = isAddon
-                ? Addons.kindLabel(cur.entry.addonKind) + " opgeslagen ✓  ·  " + saved.name
+                ? Addons.success(cur.entry)
                 : m3uName != null
                         ? "Opgeslagen ✓  ·  " + saved.name + "  (+ " + m3uName + ")"
                         : "Opgeslagen ✓  ·  " + saved.name;
@@ -3052,15 +3052,15 @@ final class BackgroundRunner {
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             String folder = cur.entry.isAddon()
                     ? (cur.destTree != null ? Systems.location(Files.parentId(cur.destTree))
-                            : Addons.displayPath(Transfer.prefs(app), cur.entry.system))
+                            : Addons.displayPath(Transfer.prefs(app), cur.entry))
                     : Systems.path(Transfer.prefs(app), cur.entry.system);
-            String shortText = "Opgeslagen in " + folder + Main.size(saved.size)
-                    + " · " + cur.methodBadge;
+            String shortText = T.ui("Opgeslagen in") + " " + T.ui(folder) + Main.size(saved.size)
+                    + " · " + T.ui(cur.methodBadge);
             Notification n = new Notification.Builder(app, Transfer.CHANNEL_DONE)
                     .setSmallIcon(Dop.icoon(app, "dop_klaar"))
-                    .setContentTitle("Download klaar ✓  ·  " + cur.entry.title)
+                    .setContentTitle(T.ui("Download klaar") + " ✓  ·  " + cur.entry.title)
                     .setContentText(shortText)
-                    .setStyle(new Notification.BigTextStyle().bigText(shortText + "\nBestand: " + saved.name))
+                    .setStyle(new Notification.BigTextStyle().bigText(shortText + "\n" + T.ui("Bestand") + ": " + saved.name))
                     .setContentIntent(view)
                     .setAutoCancel(true)
                     .build();
@@ -3084,8 +3084,8 @@ final class BackgroundRunner {
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             Notification n = new Notification.Builder(app, Transfer.CHANNEL_DONE)
                     .setSmallIcon(Dop.icoon(app, "dop_klaar"))
-                    .setContentTitle("Alle " + count + " downloads voltooid ✓")
-                    .setContentText("Laatste: " + lastTitle + " · klaar om te spelen!")
+                    .setContentTitle(T.ui("Alle " + count + " downloads voltooid ✓"))
+                    .setContentText(T.ui("Laatste") + ": " + lastTitle + " · " + T.ui("klaar om te spelen!"))
                     .setContentIntent(view)
                     .setAutoCancel(true)
                     .build();
@@ -3109,9 +3109,9 @@ final class BackgroundRunner {
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             Notification n = new Notification.Builder(app, Transfer.CHANNEL_DONE)
                     .setSmallIcon(Dop.icoon(app, icon))
-                    .setContentTitle(title + "  ·  " + cur.entry.title)
-                    .setContentText(why)
-                    .setStyle(new Notification.BigTextStyle().bigText(why))
+                    .setContentTitle(T.ui(title) + "  ·  " + cur.entry.title)
+                    .setContentText(T.ui(why))
+                    .setStyle(new Notification.BigTextStyle().bigText(T.ui(why)))
                     .setContentIntent(view)
                     .setAutoCancel(true)
                     .build();

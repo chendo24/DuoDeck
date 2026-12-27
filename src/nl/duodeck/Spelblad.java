@@ -325,9 +325,9 @@ final class Spelblad {
                 vorigeSoort = nieuw.soort;
             }
             s = nieuw;
-            setContentDescription(s.loopt() ? (s.deel < 0 ? "" : Math.round(s.deel * 100) + " procent, ") + s.fase
+            setContentDescription(T.ui(s.loopt() ? (s.deel < 0 ? "" : Math.round(s.deel * 100) + " procent, ") + s.fase
                             + (s.cijfers.isEmpty() ? "" : ", " + s.cijfers) + (s.rest.isEmpty() ? "" : ", " + s.rest)
-                    : s.soort == KLAAR ? s.kop : "Dop de viltstift");
+                    : s.soort == KLAAR ? s.kop : "Dop de viltstift"));
             invalidate();
         }
         /** What he does for this status; the phase of a running download says which part of the work it is. */
@@ -647,22 +647,23 @@ final class Spelblad {
                 text(c, p, x, y, groot, b + 4, Papier.inkt, display, false);
                 x += b + 9 * d;
             }
-            while (onbekend && fm > 15 * d && breed(s.fase, fm, black) > max) fm -= d;
-            boolean past = breed(s.fase, fm, black) <= max - (x - l) + 2;
-            String[] fase = past || !onbekend ? new String[] {s.fase} : breek(s.fase, fm, max);
+            String phase = T.ui(s.fase);
+            while (onbekend && fm > 15 * d && breed(phase, fm, black) > max) fm -= d;
+            boolean past = breed(phase, fm, black) <= max - (x - l) + 2;
+            String[] fase = past || !onbekend ? new String[] {phase} : breek(phase, fm, max);
             if (past || onbekend)
                 text(c, fase[0], x, y + (onbekend ? 0 : groot * .06f), fm, max - (x - l), Papier.accentTekst, black, false);
             y += groot / 2 + 9 * d;
             List<String> deel = new ArrayList<>();
             if (onbekend)
-                deel.add(fase.length < 2 ? "Even geduld…" : AF.matcher(fase[1]).matches() ? fase[1] : fase[1] + "…");
+                deel.add(fase.length < 2 ? T.ui("Even geduld…") : AF.matcher(fase[1]).matches() ? fase[1] : fase[1] + "…");
             else {
                 if (!past && !s.fase.startsWith("Downl"))
-                    deel.add(s.fase);
+                    deel.add(phase);
                 if (!kort && !s.cijfers.isEmpty())
                     deel.addAll(Arrays.asList(DELEN.split(s.cijfers)));
                 if (!s.rest.isEmpty())
-                    deel.add(s.rest);
+                    deel.add(T.ui(s.rest));
             }
             // before him lies only the plan, behind him stand trees
             float rij = 18 * d, letter = 15.5f * d, bodem = ly - (rechts ? 20 : 34) * u;
@@ -700,6 +701,7 @@ final class Spelblad {
                 hintMaat = maatT;
                 hintTekst = m.controls.pad ? "Veeg " + waar + "over het doosje of duw de rechterstick opzij"
                         : "Veeg " + waar + "over het doosje en het draait mee";
+                hintTekst = T.ui(hintTekst);
                 hintBreed = breed(hintTekst, maatT, bold);
             }
             String t = hintTekst;
@@ -808,8 +810,8 @@ final class Spelblad {
         /** The one big action of this page. */
         void hoofd(Stand s, boolean kies, boolean toetsen, boolean metMaat) {
             hoofd = true;
-            titel = s.kop.replace("   ·   ", " · ");
-            regel = s.regel;
+            titel = T.ui(s.kop.replace("   ·   ", " · "));
+            regel = T.ui(s.regel);
             prent = s.prent;
             maat = metMaat && !s.loopt() && s.soort != KLAAR ? s.maat : "";
             gekozen = kies;
@@ -822,13 +824,13 @@ final class Spelblad {
         }
         void tegel(String prent, String titel, String regel, String toets, boolean kies) {
             this.prent = prent;
-            this.titel = titel;
-            this.regel = regel;
+            this.titel = T.ui(titel);
+            this.regel = T.ui(regel);
             this.toets = toets;
             gekozen = kies;
             vul = Papier.kaart;
             kleur = Papier.inkt;
-            setContentDescription(titel + ". " + regel);
+            setContentDescription(this.titel + ". " + this.regel);
             invalidate();
         }
         @Override
@@ -951,12 +953,12 @@ final class Spelblad {
         Briefje(Context c, String prent, String tekst) {
             super(c);
             this.prent = prent;
-            this.tekst = tekst;
+            this.tekst = T.ui(tekst);
             d = c.getResources().getDisplayMetrics().density;
             setFocusable(false);
             setSoundEffectsEnabled(false);
             setDefaultFocusHighlightEnabled(false);
-            setContentDescription(tekst);
+            setContentDescription(this.tekst);
         }
         private float ic(float h) {
             float ic = 16 * Papier.korrel;
@@ -1211,7 +1213,7 @@ final class Spelblad {
                 i++;
             }
             if (st.addonsIndex >= 0) {
-                tegels[i].tegel("download", "Updates & DLC · " + st.addons.size(), st.addonsShortSub(), "", aan && vak == i + 1);
+                tegels[i].tegel("download", st.addonsHeading(), st.addonsShortSub(), "", aan && vak == i + 1);
                 i++;
             }
             tegels[i].tegel("info", "Spelinfo", "Foto's en details", "", aan && vak == i + 1);
@@ -1253,7 +1255,7 @@ final class Spelblad {
         void zet(String prent, String toets, String opschrift) {
             this.prent = prent;
             this.toets = toets;
-            this.opschrift = opschrift;
+            this.opschrift = T.ui(opschrift);
             requestLayout();
             invalidate();
         }

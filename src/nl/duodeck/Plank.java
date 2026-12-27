@@ -125,7 +125,7 @@ final class Plank {
         float s = 1, rand = 3, gat = 3, kop, open, hart, knop, w;
         while (true) {
             kop = h * .68f * s;
-            open = breed("Open", h * .62f * s);
+            open = breed(T.ui("Open"), h * .62f * s);
             hart = h * .66f * s;
             knop = toetsen ? Papier.toetsBreed(fav, h * .6f * s) + 1 : 0;
             w = rand * 2 + kop + gat + open + gat * 1.6f + hart + knop;
@@ -144,7 +144,7 @@ final class Plank {
             Papier.toets(c, "A", x + kop / 2, cy - px * .5f, kop, true);
         else
             icon(c, "stylus", x + kop / 2, cy, kop, Papier.inkt);
-        text(c, "Open", x + kop + gat, cy, h * .62f * s, open + 2, Papier.inkt, bold, false);
+        text(c, T.ui("Open"), x + kop + gat, cy, h * .62f * s, open + 2, Papier.inkt, bold, false);
         if (toetsen)
             Papier.toets(c, fav, rechts - (knop - 1) / 2, cy - px * .5f, h * .6f * s, true);
         icon(c, m.stars.contains(g.key()) ? "liked" : "heart", rechts - knop - hart / 2, cy, hart, Papier.inkt);
@@ -175,14 +175,18 @@ final class Plank {
             Papier.etiket(c, null, score, x + a - (a > 0 ? px : 0), cy, h, Papier.GOUD, 0xff10142a, b);
     }
 
+    static String dockLabel(String name, float width, float size) {
+        String full = T.ui(name);
+        if (Scene.breed(full, size, black) <= width)
+            return full;
+        String shorter = T.compact(name);
+        return Scene.breed(shorter, size, black) < Scene.breed(full, size, black) ? shorter : full;
+    }
     /** Six paper buttons along the bottom edge, and the shortcut between shelf and dock. */
     static void dock(Canvas c, DeckView v, float l, float t, float stap, float hoog, float r3) {
         Main m = v.m;
-        float px = Papier.px(c), groot = hoog > 60 ? 12f : 11.4f, ruim = stap - px * 5, maat = past(ruim, groot, "Instellingen");
-        // short names where the buttons are narrow, rather than letters too small to read
-        boolean krap = maat < 10.4f;
-        if (krap)
-            maat = past(ruim, groot, "Favorieten", "Bibliotheek", "Downloads");
+        float px = Papier.px(c), groot = hoog > 60 ? 12f : 11.4f, ruim = stap - px * 5;
+        float maat = Math.max(10.3f, past(ruim, groot, T.ui("Instellingen"), T.ui("Favorieten"), T.ui("Downloads")));
         for (int i = 0; i < v.tools.length; i++) {
             boolean hot = m.focus == i;
             boolean hier = i == 0 && m.filter.equals("Alles") && m.query.isEmpty() || i == 1 && Systems.entries.containsKey(m.filter)
@@ -194,7 +198,19 @@ final class Plank {
             RectF in = Papier.knop(c, r, 6, vul, 2, druk ? 1 : hier && !hot ? .5f : 0);
             float cy = in.top + in.height() * .37f, ic = Math.min(hoog * .46f, 26);
             icon(c, v.tools[i], in.centerX(), cy, ic, kleur);
-            text(c, krap && i == v.names.length - 1 ? "Instellen" : v.names[i], in.centerX(), in.bottom - maat * .82f, maat, stap - px * 3, kleur, hot || hier ? black : bold, true);
+            String label = dockLabel(v.names[i], ruim, 9.7f);
+            float width = Scene.breed(label, maat, black);
+            float size = Math.max(8.5f, Math.min(maat, maat * ruim / Math.max(1, width)));
+            float space = stap - px * 3;
+            float actual = Scene.breed(label, size, black);
+            if (actual > space) {
+                c.save();
+                c.scale(Math.max(.8f, space / actual), 1f, in.centerX(), 0);
+            }
+            text(c, label, in.centerX(), in.bottom - maat * .82f, size, Math.max(space, Math.min(actual + 1, space * 1.25f)),
+                    kleur, hot || hier ? black : bold, true);
+            if (actual > space)
+                c.restore();
             if (i == 4 && m.hasActiveDownload()) {
                 float q = px * 5, x = in.centerX() + ic * .55f, y = in.top + px * 2;
                 boolean aan = !Motion.enabled() || SystemClock.uptimeMillis() / 500 % 2 == 0;
@@ -212,7 +228,7 @@ final class Plank {
             RectF r = new RectF(x + px, t, x + r3 - px, t + hoog);
             RectF b = Papier.knop(c, r, 6, Papier.map, 2, 0);
             Papier.toets(c, "R3", b.centerX(), b.top + b.height() * .36f, 16, true);
-            text(c, in ? v.listScroll() ? "Lijst" : "Plank" : "Menu", b.centerX(), b.bottom - maat * .82f, maat, r3 - px * 3, Papier.inkt, bold, true);
+            text(c, T.ui(in ? v.listScroll() ? "Lijst" : "Plank" : "Menu"), b.centerX(), b.bottom - maat * .82f, maat, r3 - px * 3, Papier.inkt, bold, true);
         }
     }
     /** The place where the second line of a high label begins, or -1 when the text stands on one line. */
@@ -223,7 +239,7 @@ final class Plank {
     }
     /** Whether a label of this size can tell all of it. */
     static boolean past(String ruw, float breed, float hoog) {
-        String s = ruw.replace("   ·   ", " · ").replace("   ", " ");
+        String s = T.ui(ruw.replace("   ·   ", " · ").replace("   ", " "));
         float maat = Math.min(15, hoog * .68f), ruimte = breed - hoog * 1.14f - 5;
         int knip = knip(s, ruimte, hoog, maat);
         return knip > 0 ? breed(s.substring(knip + 1), 12.5f) <= ruimte + 2 : breed(s, maat) <= ruimte;
@@ -232,7 +248,7 @@ final class Plank {
     static void nieuws(Canvas c, DeckView v, String ruw, RectF vak, boolean laadt) {
         Main m = v.m;
         boolean haalt = ruw.startsWith("↓"), fout = !haalt && !laadt && !m.errors.isEmpty() && m.bericht().isEmpty();
-        String s = (haalt ? ruw.substring(1).trim() : ruw).replace("   ·   ", " · ").replace("   ", " ");
+        String s = T.ui((haalt ? ruw.substring(1).trim() : ruw).replace("   ·   ", " · ").replace("   ", " "));
         float px = Papier.px(c), maat = Math.min(15, vak.height() * .68f), kop = vak.height() * (ruw.isEmpty() ? 1.12f : 1.14f);
         // a little smaller rather than cut off, when that is enough
         while (maat > 13 && breed(s, 13) + kop + 10 <= vak.width() && breed(s, maat) + kop + 10 > vak.width()) maat -= .5f;

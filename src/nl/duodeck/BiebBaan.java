@@ -24,21 +24,20 @@ final class BiebBaan {
         long nu = SystemClock.uptimeMillis();
         boolean leeft = Motion.enabled();
         lat(c, lat, deel, kleur(stand), !donker);
-        float ruimte = lat.top - r.top;
-        int keer = Math.max(1, (int) Math.floor(ruimte / (16 * px) + .06f));
-        float maat = 16 * px * keer;
-        if (maat > ruimte * 1.07f)
-            // coarse paper on a large screen: finer dots, rather than a runner without a head
-            maat = 16 * Math.max(1, (int) (ruimte * Papier.schaal(c) / 16)) / Papier.schaal(c);
-        // the finish flag stands on the last centimetre
-        float vlag = lat.right - maat * .42f;
+        // The small running sprite rises one cell over the standing frame. Keep the same
+        // pixel-aligned scale for every pose, with clear space between Dop and the flag.
+        float schaal = Papier.schaal(c), voet = Papier.stipY(lat.top);
+        float cel = cel(voet - r.top, lat.width(), schaal);
+        if (cel <= 0)
+            return leeft && deel < 0 ? 90 - nu % 90 : 0;
+        float maat = Dop.KLEIN * cel;
+        float vlag = Papier.stipX(lat.right - maat);
         Bitmap b = Papier.prent("vlag", donker ? Papier.strookTekst : Papier.inkt, Papier.accent, donker ? Papier.strook : Papier.kaart);
         if (b != null)
-            Papier.punten(c, b, Papier.stipX(vlag - maat / 2), Papier.stipY(lat.top - maat), Papier.stipX(vlag - maat / 2) + maat,
-                    Papier.stipY(lat.top - maat) + maat, null);
+            Papier.punten(c, b, vlag, voet - maat, vlag + maat, voet, null);
         if (!loper)
             return deel < 0 && leeft ? 90 - nu % 90 : 0;
-        float van = lat.left + maat * .45f, tot = vlag - maat * .72f;
+        float van = lat.left + cel * 8, tot = vlag - cel * 11;
         float waar = stand == KLAAR ? 1 : stand == WACHT || stand == VALT && deel <= 0 ? 0
                 : deel < 0 ? leeft ? nu % 3400 / 3400f : .3f : Math.min(1, deel);
         float x = Math.max(van, Math.min(tot, deel < 0 && stand == RENT ? van + waar * (tot - van) : lat.left + waar * lat.width()));
@@ -71,12 +70,11 @@ final class BiebBaan {
         }
         int pen = donker ? Papier.strookTekst : Papier.inkt;
         int pen2 = donker ? Papier.rijTekst2(true) : Papier.inkt2;
-        Dop.teken(c, true, pose, nr, Papier.stipX(x - maat / 2) + maat / 2, Papier.stipY(lat.top - maat) + maat,
-                maat / 16f, false, pen, Papier.accent);
-        if (stand == SLAAPT) {
+        Dop.teken(c, false, pose, nr, Papier.stipX(x), voet, cel, false, pen, Papier.accent);
+        if (stand == SLAAPT && x + maat * 1.6f < vlag) {
             int n = leeft ? (int) (nu / 600 % 3) + 1 : 2;
             for (int i = 0; i < n; i++)
-                Scene.text(c, "z", x + maat * (.42f + i * .2f), lat.top - maat * (.62f + i * .16f), Math.max(11, maat * .24f), 20, pen2,
+                Scene.text(c, "z", x + maat * (.55f + i * .25f), voet - maat * (.48f + i * .13f), maat * .24f, maat * .28f, pen2,
                         Scene.pixel, true);
             straks = 600 - nu % 600;
         } else if (stand == RENT && deel != 0) {
@@ -89,6 +87,11 @@ final class BiebBaan {
             }
         }
         return leeft ? straks : 0;
+    }
+    /** Seventeen cells for the highest step, one for air. Reserve the entire flag on short tracks. */
+    static float cel(float ruimte, float breed, float schaal) {
+        float maat = Math.min(ruimte / (Dop.KLEIN + 2), breed / 40);
+        return (float) Math.floor(maat * schaal) / schaal;
     }
     /** The ruler itself, filled up to deel. Also reads well when it is only a few pixels high. */
     static void lat(Canvas c, RectF r, float deel, int kleur, boolean schaduw) {

@@ -33,12 +33,15 @@ final class Sheets {
         if (key.startsWith("Formaten · ") || key.startsWith("Test · "))
             return symbol(key.substring(key.indexOf('·') + 1).trim());
         String k = key.toLowerCase(Locale.ROOT);
+        if (k.equals("taal")) return "language";
+        String language = T.languageCode(key.split("   ·   ", 2)[0]);
+        if (!language.isEmpty()) return "badge:" + language;
         if (k.startsWith("inktkleur")) return "potlood";
         if (k.startsWith("achtergrondmuziek") || k.startsWith("eigen achtergrond") || k.startsWith("eigen muziek")
                 || k.startsWith("standaardmuziek") || k.startsWith("standaard muziek")) return "e_noot";
         if (k.equals("bronnen") || k.startsWith("downloads & bronnen")) return "boeken";
         if (k.startsWith("updates & dlc-map") || k.startsWith("update- & dlc-map")
-                || k.startsWith("aparte map naast") || k.startsWith("binnen ")) return "folder";
+                || k.startsWith("per spel in de hoofdmap") || k.startsWith("zelf een map kiezen")) return "folder";
         if (k.startsWith("updates & dlc verwijderen") || k.startsWith("alle updates & dlc verwijderen")
                 || k.startsWith("losse updates & dlc")) return "trash";
         if (k.startsWith("updates & dlc") || k.startsWith("alles in wachtrij")) return "download";
@@ -241,6 +244,9 @@ final class Sheets {
         return new ColorStateList(new int[][] {{android.R.attr.state_selected}, {}}, new int[] {gekozen, gewoon});
     }
     TextView label(String name, Typeface face, int size, int color) {
+        return rawLabel(T.ui(name), face, size, color);
+    }
+    TextView rawLabel(String name, Typeface face, int size, int color) {
         TextView t = new TextView(m);
         t.setText(name);
         t.setTypeface(face);
@@ -297,9 +303,10 @@ final class Sheets {
         }
         LinearLayout labels = line(true);
         labels.setPadding(dp(13), 0, 0, 0);
-        TextView headingText = label(title, display, g == null ? kopmaat(title, false) : 22, ink);
+        String headingLabel = g == null || !title.equals(g.title) && !title.equals(Scene.displayTitle(g)) ? T.ui(title) : title;
+        TextView headingText = rawLabel(headingLabel, display, g == null ? kopmaat(headingLabel, false) : 22, ink);
         headingText.setTag("head_title");
-        headingText.setMaxLines(title.length() > 40 ? 3 : 2);
+        headingText.setMaxLines(headingLabel.length() > 40 ? 3 : 2);
         headingText.setEllipsize(TextUtils.TruncateAt.END);
         labels.addView(headingText, -1, -2);
         if (g != null) {
@@ -310,7 +317,7 @@ final class Sheets {
                 meta += "   ·   " + g.language;
             if (!g.licence.equals("Niet opgegeven"))
                 meta += "   ·   " + g.licence;
-            TextView detail = label(meta, bold, 13, soft);
+            TextView detail = rawLabel(meta, bold, 13, soft);
             detail.setTag("head_meta");
             detail.setPadding(0, dp(5), 0, 0);
             detail.setMaxLines(2);
@@ -318,7 +325,7 @@ final class Sheets {
         }
         heading.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
         if (g != null) {
-            TextView desc = label(g.description, body, 16, soft);
+            TextView desc = rawLabel(g.description, body, 16, soft);
             desc.setTag("summary");
             if (desc.getText().length() == 0)
                 desc.setVisibility(View.GONE);
@@ -402,7 +409,7 @@ final class Sheets {
                 row.addView(new Glyph(name, null), dp(34), dp(34));
                 LinearLayout copy = line(true);
                 copy.setPadding(dp(11), 0, dp(6), 0);
-                TextView caption = label(schakel ? name.substring(0, name.length() - 10) : name, black, 16, ink);
+                TextView caption = rawLabel(T.title(m.currentTitle, schakel ? name.substring(0, name.length() - 10) : name), black, 16, ink);
                 caption.setTextColor(wissel(Papier.rijTekst(false), Papier.rijTekst(true)));
                 caption.setMaxLines(2);
                 caption.setEllipsize(TextUtils.TruncateAt.END);
@@ -489,7 +496,7 @@ final class Sheets {
         if (inp != null && inp.getParent() instanceof LinearLayout)
             for (int i = 0; i < ((ViewGroup) inp.getParent()).getChildCount(); i++) {
                 View v = ((ViewGroup) inp.getParent()).getChildAt(i);
-                if (v instanceof TextView && v != inp && !(v instanceof Schrift.Knop) && ((TextView) v).getText().toString().equals("Plakken")) {
+                if (v instanceof TextView && v != inp && !(v instanceof Schrift.Knop) && "plakken".equals(v.getTag())) {
                     ((TextView) v).setTextColor(new ColorStateList(new int[][] {{android.R.attr.state_focused}, {}}, new int[] {Papier.strookTekst, ink}));
                     v.setBackground(new KnopVlak((TextView) v, false, ""));
                     v.setPadding(dp(16), 0, dp(16), Math.round(Papier.korrel * 3));
@@ -516,6 +523,11 @@ final class Sheets {
         TextView message = d.findViewById(android.R.id.message);
         if (message != null) {
             message.setTypeface(body);
+            if (!T.dutch() && message.getTag() == null) {
+                String bodyText = message.getText().toString();
+                message.setText(title(d).equals("Bediening") ? Schrift.help(bodyText) : T.ui(bodyText));
+                message.setTag("translated");
+            }
             String tekst = message.getText().toString();
             if (!tekst.isEmpty() && Character.isWhitespace(tekst.charAt(tekst.length() - 1)))
                 message.setText(message.getText().subSequence(0, tekst.stripTrailing().length()));
@@ -537,7 +549,10 @@ final class Sheets {
                     msgScroll.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
                     msgScroll.requestLayout();
                 }
-                int maxTekst = ruim ? Math.min(maxBodyH, frame.height() - dp(196)) : maxBodyH;
+                // Leave room for the breadcrumb, heading, bottom bar and window insets on
+                // shorter phones as well. Only the message scrolls, never the action row.
+                int maxTekst = ruim ? Math.min(maxBodyH, frame.height() - dp(196))
+                        : Math.min(maxBodyH, Math.max(dp(82), frame.height() - dp(260)));
                 msgScroll.post(() -> {
                     if (d.isShowing() && msgScroll.getMeasuredHeight() > maxTekst
                             && msgScroll.getLayoutParams() != null) {
@@ -642,11 +657,14 @@ final class Sheets {
                 btn.setTextColor(isPrimary ? ColorStateList.valueOf(Papier.opAccent)
                         : new ColorStateList(new int[][] {{android.R.attr.state_focused}, {}}, new int[] {Papier.strookTekst, Papier.inkt}));
                 // B always goes back, so its key only stands on the button that does the same
-                boolean terug = btn == d.getButton(-2) && ("Terug".contentEquals(btn.getText()) || "Annuleren".contentEquals(btn.getText()));
+                T.button(btn);
+                boolean terug = btn == d.getButton(-2) && ("Terug".equals(T.action(btn)) || "Annuleren".equals(T.action(btn)));
                 btn.setBackground(new KnopVlak(btn, isPrimary, terug ? "B" : ""));
                 btn.setGravity(Gravity.CENTER);
-                btn.setSingleLine(shownButtons.size() < 3);
-                btn.setMaxLines(shownButtons.size() < 3 ? 1 : 2);
+                btn.setSingleLine(T.dutch() && shownButtons.size() < 3);
+                btn.setMaxLines(T.dutch() && shownButtons.size() < 3 ? 1 : 2);
+                if (!T.dutch())
+                    btn.setAutoSizeTextTypeUniformWithConfiguration(11, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
                 btn.setEllipsize(TextUtils.TruncateAt.END);
                 btn.setIncludeFontPadding(false);
                 btn.setPadding(dp(6), 0, dp(6), Math.round(Papier.korrel * 3));
@@ -805,6 +823,22 @@ final class Sheets {
         } else if (!lijst) {
             w.setBackgroundDrawable(new Schrift.Briefje(density));
             w.setLayout(breedte(d, frame, dp(32)), WindowManager.LayoutParams.WRAP_CONTENT);
+            if (message != null && message.length() > 0) {
+                // AlertDialogLayout can give the scroll panel all remaining height, regardless of
+                // its LayoutParams. Bound the window itself on phones that shift it below a cutout.
+                WindowInsets screen = m.primary.getRootWindowInsets();
+                Insets edges = screen == null ? Insets.NONE : screen.getInsetsIgnoringVisibility(
+                        WindowInsets.Type.displayCutout() | WindowInsets.Type.systemBars());
+                int edge = Math.max(dp(20), Math.max(edges.top, edges.bottom));
+                int available = Math.max(frame.height() * 2 / 3, frame.height() - 2 * edge);
+                decor.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+                    public void onLayoutChange(View view, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                        view.removeOnLayoutChangeListener(this);
+                        if (b - t > available && d.isShowing() && w.getAttributes().height == -2)
+                            w.setLayout(w.getAttributes().width, available);
+                    }
+                });
+            }
         }
         kaart.setLayoutParams(fp);
         if (!boven && title(d).equals(Inktdoos.TITEL) && frame.height() < dp(470) && kop != null) {

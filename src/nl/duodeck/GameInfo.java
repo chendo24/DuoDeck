@@ -618,9 +618,10 @@ final class GameInfo {
             LinearLayout cel = new LinearLayout(ctx);
             cel.setOrientation(naast ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
             cel.setPadding(0, 0, dp(ctx, 10), 0);
-            cel.addView(tekst(ctx, f[0], bold, naast ? 14 : 13, Papier.inkt2), naast ? dp(ctx, 92) : -1, -2);
+            cel.addView(tekst(ctx, T.ui(f[0]), bold, naast ? 14 : 13, Papier.inkt2), naast ? dp(ctx, 92) : -1, -2);
             boolean ok = f[1].startsWith("✓");
-            TextView v = tekst(ctx, ok ? f[1].substring(1).trim() : f[1], bold, maat, Papier.inkt);
+            String label = ok ? T.ui(f[1].substring(1).trim()) : f[0].equals("ROM-map") ? T.ui(f[1]) : f[1];
+            TextView v = tekst(ctx, label, bold, maat, Papier.inkt);
             if (f.length > 2) {
                 v.setSingleLine(true);
                 v.setEllipsize(TextUtils.TruncateAt.END);
@@ -694,7 +695,7 @@ final class GameInfo {
         } else
             Papier.prent(c, "photo", in.centerX(), in.centerY(), Math.min(in.width(), in.height()) * .5f, MediaLightbox.FOTO_LIJN, Papier.accent, MediaLightbox.FOTO_GRIJS);
         if (onder != null && strook > 0)
-            text(c, onder, r.centerX(), (in.bottom + r.bottom) / 2, strook * .74f, r.width() - m * 2, hot ? Papier.strookTekst : Papier.opAccent, bold, true);
+            text(c, T.ui(onder), r.centerX(), (in.bottom + r.bottom) / 2, strook * .74f, r.width() - m * 2, hot ? Papier.strookTekst : Papier.opAccent, bold, true);
         if (tape != 0)
             Papier.tape(c, r.centerX() + r.width() * .12f, r.top + px * .5f, Math.min(r.width() * .42f, px * 22), Math.max(px * 4, r.height() * .09f), -4, tape);
         c.restore();
@@ -711,7 +712,7 @@ final class GameInfo {
             super(ctx);
             this.p = p;
             nr = i;
-            setContentDescription(p.caption + ", foto " + (i + 1));
+            setContentDescription(T.ui(p.caption + ", foto " + (i + 1)));
             setSoundEffectsEnabled(false);
             setFocusable(false);
             Motion.pressable(this, .94f);
@@ -772,8 +773,8 @@ final class GameInfo {
                     TextPaint t = new TextPaint(1);
                     t.setTypeface(bold);
                     t.setTextSize(14);
-                    float b = t.measureText(VOL);
-                    text(c, VOL, r - b, cy, 14, b + 2, Papier.inkt2, bold, false);
+                    float b = t.measureText(T.ui(VOL));
+                    text(c, T.ui(VOL), r - b, cy, 14, b + 2, Papier.inkt2, bold, false);
                     r -= b + 16;
                     Papier.toets(c, m.controls.mediaLabel(), r, cy, 20, false);
                     r -= 22;
@@ -784,7 +785,7 @@ final class GameInfo {
                     r -= 66;
                 }
             }
-            text(c, photos.isEmpty() ? isMetadataLoading() ? "Foto's laden…" : "Geen foto's" : "Foto's", 0, cy, 17, r, Papier.inkt, display, false);
+            text(c, photos.isEmpty() ? T.ui(isMetadataLoading() ? "Foto's laden…" : "Geen foto's") : "Foto's", 0, cy, 17, r, Papier.inkt, display, false);
         }
     }
     private static final String VOL = "Volledig scherm";
@@ -935,7 +936,7 @@ final class GameInfo {
         lijst.setOrientation(LinearLayout.VERTICAL);
         lijst.setPadding(dp(ctx, 14), dp(ctx, 6), dp(ctx, 8), dp(ctx, 4));
         if (d == null && isMetadataLoading())
-            lijst.addView(tekst(ctx, "Uitgebreide spelgegevens, screenshots en archiefinhoud worden opgehaald…", body, 16, Papier.inkt), -1, -2);
+            lijst.addView(tekst(ctx, T.ui("Uitgebreide spelgegevens, screenshots en archiefinhoud worden opgehaald…"), body, 16, Papier.inkt), -1, -2);
         else {
             List<String[]> feiten = buildSpecRows(true);
             if (own != null && !own.files.isEmpty()) {
@@ -956,7 +957,7 @@ final class GameInfo {
 
         // 3. Three games to go on with
         if (!quickCards.isEmpty()) {
-            TextView kop = tekst(ctx, "Meer op " + Systems.label(store.base.system), display, 16, Papier.inkt);
+            TextView kop = tekst(ctx, T.ui("Meer op") + " " + Systems.label(store.base.system), display, 16, Papier.inkt);
             kop.setPadding(dp(ctx, 4), 0, 0, dp(ctx, 4));
             duoRoot.addView(kop, new LinearLayout.LayoutParams(-1, -2));
             LinearLayout rij = new LinearLayout(ctx);
@@ -1271,7 +1272,7 @@ final class GameInfo {
             for (String[] f : new String[][] {{"Maker", maker}, {"Uitgever", uitgever}})
                 if (!f[1].isEmpty()) {
                     int a = s.length() + (s.length() > 0 ? 1 : 0);
-                    s.append(s.length() > 0 ? "\n" : "").append(f[0]).append("  ");
+                    s.append(s.length() > 0 ? "\n" : "").append(T.ui(f[0])).append("  ");
                     int b = s.length();
                     s.append(f[1]);
                     s.setSpan(new android.text.style.ForegroundColorSpan(Papier.inkt2), a, b, 0);
@@ -1331,7 +1332,7 @@ final class GameInfo {
                 Papier.toets(c, "L2", rx - 35, cy, 16, false);
                 rx -= 52;
             }
-            text(c, "Verder lezen", rx - 76, cy, 13, 76, Papier.inkt2, bold, false);
+            text(c, T.ui("Verder lezen"), rx - 76, cy, 13, 76, Papier.inkt2, bold, false);
             tekstVak.set(r);
         }
     }
@@ -1420,7 +1421,7 @@ final class GameInfo {
             bij();
         }
         void bij() {
-            setContentDescription(m.stars.contains(store.base.key()) ? "Verwijder uit favorieten" : "Bewaar als favoriet");
+            setContentDescription(T.ui(m.stars.contains(store.base.key()) ? "Verwijder uit favorieten" : "Bewaar als favoriet"));
             invalidate();
         }
         @Override
@@ -1513,7 +1514,7 @@ final class GameInfo {
             c.save();
             c.scale(d, d);
             float x = liggend ? terug.getRight() / d + 12 : l / d + 14;
-            text(c, TITLE, x, t / d + 23, 21, r / d - x - 14, Papier.inkt, display, false);
+            text(c, T.ui(TITLE), x, t / d + 23, 21, r / d - x - 14, Papier.inkt, display, false);
             c.restore();
             Papier.lat(c, l + 14 * d, t + kopH - px * 1.5f, r - l - 28 * d, px);
             if (!liggend)
@@ -1595,7 +1596,7 @@ final class GameInfo {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = dp(m, 14);
         lp.bottomMargin = dp(m, 5);
-        soloBody.addView(tekst(m, naam, display, 17, Papier.inkt), lp);
+        soloBody.addView(tekst(m, T.ui(naam), display, 17, Papier.inkt), lp);
     }
 
     void rebuildSoloContent() {
@@ -1644,7 +1645,7 @@ final class GameInfo {
         lijst.setPadding(dp(m, 15), dp(m, 18), dp(m, 10), dp(m, 13));
         vulFeiten(lijst, buildSpecRows(soloDual), 16, false);
         if (d == null && isMetadataLoading()) {
-            TextView t = tekst(m, "Uitgebreide spelgegevens, screenshots en archiefinhoud worden opgehaald…", body, 15, Papier.inkt);
+            TextView t = tekst(m, T.ui("Uitgebreide spelgegevens, screenshots en archiefinhoud worden opgehaald…"), body, 15, Papier.inkt);
             t.setPadding(0, dp(m, 8), 0, 0);
             lijst.addView(t, -1, -2);
         }

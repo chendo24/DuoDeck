@@ -39,11 +39,11 @@ final class RobustChecks {
                 if (supported(type, code))
                     pairs++;
         }
-        t.ok(combined == 83 && pairs == 292 && full.matches(all), "83 catalogued systems and 292 combinations");
+        t.ok(combined == 104 && pairs == 357 && full.matches(all), "104 catalogued systems and 357 combinations");
         for (Spec s : SPECS) {
             int amount = systemCount(s.type);
             if (amount > 1)
-                t.ok(s.shortInfo().startsWith(amount + " consoles · ") && s.shortInfo().length() <= 30,
+                t.ok(s.shortInfo().startsWith(amount + (s.type.equals(IA) ? " systemen · " : " consoles · ")) && s.shortInfo().length() <= 30,
                         "compact and accurate source count for " + s.type + " equals " + amount);
         }
         all.remove(RETROSTIC);
@@ -298,15 +298,17 @@ final class RobustChecks {
             ia.append(i == 0 ? "" : ",").append("{\"name\":\"Demo ").append(i + 100)
                     .append(" (USA).zip\",\"source\":\"original\",\"size\":\"32\"}");
         InternetArchive.trimCache();
-        Checks.Fake iaFake = new Checks.Fake(Checks.json(ia.append("]}").toString()));
-        SourcePage first = page(iaFake, IA, "NES", "", SourcePage.FIRST);
-        SourcePage last = page(iaFake, IA, "NES", "", first.next);
-        t.ok(first.games.size() == 60 && last.games.size() == 5 && last.next == null && iaFake.urls.size() == 1,
+        String catalogue = ia.append("]}").toString();
+        Checks.Fake iaFake = new Checks.Fake(Checks.json(catalogue), Checks.json(catalogue));
+        SourcePage first = page(iaFake, IA, "N64", "", SourcePage.FIRST);
+        SourcePage last = page(iaFake, IA, "N64", "", first.next);
+        t.ok(first.games.size() == 60 && last.games.size() == 5 && last.next == null && iaFake.urls.size() == ArchiveSets.SYSTEMS.get("N64").size()
+                        && first.totalTitles == 65 && last.totalTitles == 65,
                 "Internet Archive exposes the rest of a cached collection on page two without refetching");
         t.rejected("fresh diagnostics must not present cached IA data as live", () ->
                 SourceCheck.read(new Net((u, key, type, body) -> new Reply(503, null, "application/json", 0,
-                        new ByteArrayInputStream(new byte[0]))), IA, "NES"));
-        t.ok(page(iaFake, IA, "NES", "", first.next).games.size() == 5,
+                        new ByteArrayInputStream(new byte[0]))), IA, "N64"));
+        t.ok(page(iaFake, IA, "N64", "", first.next).games.size() == 5,
                 "failed diagnostic leaves a good list untouched");
 
         String item = "<div class=\"item\"><details data-name=\"Example (USA).zip\"><summary>Example (USA)</summary>"
@@ -346,7 +348,7 @@ final class RobustChecks {
         Ps2Chd.fetchPageCached(new Net(pc), 1);
         Checks.Fake online = new Checks.Fake(html(card));
         SourceCheck.Result r = SourceCheck.read(new Net(online), PS2CHD, "PS2");
-        t.ok(r.state == SourceCheck.OK && r.text.startsWith("1 titel · ") && online.urls.size() == 1
+        t.ok(r.state == SourceCheck.OK && r.text.startsWith("1 titel op p. 1 · ") && online.urls.size() == 1
                         && online.urls.get(0).endsWith("/games") && online.bearers.get(0) == null,
                 "health check bypasses a warm cache and sends exactly one anonymous request to a game listing");
         Checks.Fake skip = new Checks.Fake();

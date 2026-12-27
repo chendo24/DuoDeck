@@ -382,6 +382,29 @@ final class Schrift {
     }
     private static final java.util.regex.Pattern TOETS =
             java.util.regex.Pattern.compile("(?m)(?:^| {5})((?:[ABXY]|[LR][123]|Start|Select)(?: / [LR][123])?)(?= {3}\\S)");
+    /** Localize the descriptions, preserving key labels and the spacing used by the keycap spans. */
+    static String help(String text) {
+        if (T.dutch())
+            return text;
+        String[] lines = text.split("\n", -1);
+        for (int i = 0; i < lines.length; i++) {
+            if (!TOETS.matcher(lines[i]).lookingAt()) {
+                lines[i] = T.ui(lines[i]);
+                continue;
+            }
+            String[] actions = lines[i].split("     ");
+            for (int j = 0; j < actions.length; j++) {
+                int pos = actions[j].indexOf("   ") + 3;
+                if (pos < 3)
+                    continue;
+                String caption = actions[j].substring(pos);
+                String label = caption.equals("Openen / kiezen") ? T.ui("Openen") + " / " + T.ui("Kiezen") : T.ui(caption);
+                actions[j] = actions[j].substring(0, pos) + label;
+            }
+            lines[i] = String.join("     ", actions);
+        }
+        return String.join("\n", lines);
+    }
     /** Text with the names of buttons drawn as key caps; the words themselves stay the same. */
     static CharSequence toetsen(String s) {
         android.text.SpannableString q = new android.text.SpannableString(s);
@@ -472,14 +495,14 @@ final class Schrift {
                 label = text;
                 color = state == SourceCheck.ISSUE ? Papier.GOUD : state == SourceCheck.SKIP ? 0xffb7c8dc : Papier.GOED;
                 glyph = state == SourceCheck.ISSUE || state == SourceCheck.SKIP ? "info" : "check";
-                setContentDescription(label);
+                setContentDescription(T.ui(label));
                 requestLayout();
                 invalidate();
             }
         }
         Merk(Context c) {
             super(c);
-            setContentDescription("Actief");
+            setContentDescription(T.ui("Actief"));
         }
         @Override
         protected void onMeasure(int bs, int hs) {
@@ -761,7 +784,7 @@ final class Schrift {
         }
         void toon(String naam, boolean stand) {
             aan = stand;
-            setText(stand ? "Aan" : "Uit");
+            setText(T.ui(stand ? "Aan" : "Uit"));
             long nu = SystemClock.uptimeMillis();
             sinds = Motion.enabled() && naam.equals(laatste) && was != stand && nu - toen < 1500 ? nu : 0;
             if (sinds != 0)
@@ -787,7 +810,14 @@ final class Schrift {
         Papier.vlak(c, in, px * 3, baan);
         c.drawRect(in.left + px * 2, in.top, in.right - px * 2, in.top + px, Scene.fill(Scene.mix(baan, 0xff10142a, .28f)));
         float x = r.left + (r.width() - knop) * stand;
-        Scene.text(c, aan ? "Aan" : "Uit", aan ? (r.left + x) / 2 + px / 2 : (x + knop + r.right) / 2 - px / 2, r.centerY() + px / 2, maat,
+        String state = T.ui(aan ? "Aan" : "Uit");
+        float needed = Scene.breed(state, maat, Scene.black);
+        if (needed > r.width() - knop) {
+            maat = Math.max(maat * .78f, maat * (r.width() - knop) / needed);
+            if (needed * .78f > r.width() - knop)
+                state = aan ? "✓" : "–";
+        }
+        Scene.text(c, state, aan ? (r.left + x) / 2 + px / 2 : (x + knop + r.right) / 2 - px / 2, r.centerY() + px / 2, maat,
                 r.width() - knop, aan ? 0xff10142a : Papier.inkt, Scene.black, true);
         RectF k = new RectF(x, r.top - px, x + knop, r.bottom + px);
         RectF v = Papier.knop(c, k, px * 3, Papier.kaart, 2, 0);

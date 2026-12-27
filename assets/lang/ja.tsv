@@ -1,0 +1,1952 @@
+#Bibliotheek	ゲーム
+#Downloads	取得
+#Favorieten	お気に入り
+#Home	ホーム
+#Instellingen	設定
+#Systemen	機種
+) is klaar. Kies nu je ROM-map; DuoShop zet elk spel daarna in de juiste consolemap.	) の準備ができました。ROM フォルダーを選ぶと、DuoShop が機種別にゲームを保存します。
+) · Details	詳細
+) · wachtrij	) · キュー
+), wisselt naar snellere bron	)、より速い配信元に切り替えます
+). Omleidingen zijn uitgeschakeld.	) リダイレクト · 無効
+, foto	, スクリーンショット
+, gekozen	選択した
+. Alleen informatie.	情報だけだ。
+. Andere bronnen worden onafhankelijk getest.	。ほかの配信元は個別に確認します。
+. Controleer de bron opnieuw voor actuele bestanden en licenties.	ソースを再確認して、現在のファイルとライセンスについて調べてください。
+. Kies een andere map.	別のフォルダを選択してください。
+. Uitgaven van hetzelfde spel tellen één keer.	同じゲームのリリースは一度だけ計算されます。
+. Verschillende uitgaven tellen één keer.	複数回の放出は一度だけ。
+. Zet TorBox als reserve aan bij Instellingen › Downloads & bronnen.	設定 › ダウンロードとソースで TorBox をバックアップとして有効にします。
+1 DLC	1 DLC
+1 bron	配信元 1 件
+1 bron offline · Details	配信元 1 件 · Offline · 詳細
+1 bron reageerde niet · open opnieuw voor nieuwe poging	1件の情報源は応答しなかった。再開してもう一度試みる
+1 bron toegevoegd	1つのソースを追加しました
+1 favoriet in wachtrij gezet	お気に入りを1件キューに追加しました
+1 lijst	1 リスト
+1 multi-disc .m3u aangemaakt	1枚のマルチディスク.m3uを作成
+1 ontbrekende favoriet downloaden?	お気に入りから未保存の 1 本をダウンロードしますか？
+1 platform gevonden	1 件の機種が見つかりました
+1 spel gevonden in je ROM-mappen	ROM フォルダに 1 ゲームが見つかりました
+1 update	更新 1 件
+1× koppelen	一度だけ接続
+37 retro consoles met directe ZIP-archieven.	37台のレトロコンソールに ZIPアーカイブを直接入力できる。
+3D-doosje	3Dボックス
+3DS, Wii, GameCube, PS2, PSP, GBA, N64 en meer · directe ZIP	3DS, Wii, GameCube, PS2, PSP, GBA, N64 など · ZIP 直リンク
+3DS, Wii, GameCube, PS2, PSP, GBA, N64 en meer.	3DS, Wii, GameCube, PS2, PSP, GBA, N64 など.
+7Z beschadigd of onveilig. Niets uitgepakt.	損傷または不安定な 7Z ファイルです。抽出できませんでした。
+7Z bewaren	7Z を保持
+7Z controleren	確認 · 7Z
+7Z groter dan 8 GiB.	7Zアーカイブは8GiBを超える。
+7Z groter dan 8 GiB. Kies een los bestand.	7Z アーカイブは 8 GiB を超えています。個々のファイルを選択してください。
+7Z te groot of verdachte compressie.	7Zアーカイブが大きすぎるか、圧縮が不正確です。
+7z beschadigd	7Zが損傷した
+A Openen / kiezen B Terug	開く/選択
+API-sleutel automatisch ingevuld — tik op Koppelen	API キーが自動的に入力されます。接続をタップしてください
+API-sleutel en abonnement worden geverifieerd	API キーとプランを検証
+API-sleutel geplakt — tik op Koppelen	API キーを貼り付けました。接続をタップしてください
+API-sleutels en ROM-mappen blijven ongewijzigd.	APIキーとROMフォルダは変更されません。
+APK wordt opgehaald en gecontroleerd op SHA-256	APKをダウンロードし、SHA-256 の有効性を確認
+Aan	オン
+Aan het opslaan	貯蔵
+Aandacht nodig	注意が必要
+Aanraakbediening · Controller automatisch herkend	タッチコントロール・自動検出
+Aanvullend	追加
+Abonnement	プラン
+Account	アカウント
+Account controleren	アカウントを確認
+Account loskoppelen	アカウントを切断
+Account loskoppelen?	口座を切断する？
+Achter	戻る
+Achtergrond	背景
+Achtergrondmuziek	背景音楽
+Achterkant	裏表紙
+Actief	有効
+Actief abonnement	アクティブプラン
+Actieve bronnen	活性源
+Actieve bronnen worden doorzocht	アクティブなソースを検索
+Afbeelding	画像
+Afbeelding niet beschikbaar (HTTP	画像 · 一時的に利用できません (HTTP
+Afbeelding verwijst naar een andere server.	画像は別のサーバに向かっています。
+Al toegevoegd	既に追加済み
+Al toegevoegd. Kijk in Mijn TorBox.	既に追加されています。My TorBoxをチェックしてください。
+Alle	すべて
+Alle bronnen staan in je lijst. Uitgeschakelde bronnen blijven uit.	すべてのソースは既にリストされています。無効になったソースはオフになります。
+Alle consoles	すべてのコンソール
+Alle doorzoekt de gekoppelde systemen die je hebt ingeschakeld. Kies één console om te bladeren.	「すべて」で有効な連携機種を検索します。機種を選ぶとその一覧を表示します。
+Alle filters	すべてのフィルタ
+Alle filters wissen	すべてのフィルタをクリア
+Alle gekoppelde lijsten voor	すべてのリンクされたリスト
+Alle genres	すべてのジャンル
+Alle gevonden platformen staan uit.	検出された全てのプラットフォームはオフです。
+Alle lijsten opnieuw testen	すべてのリストを再テスト
+Alle platformen	すべてのプラットフォーム
+Alle platformen tonen	すべてのプラットフォームを表示
+Alle regio's	すべての地域
+Alle spellen	すべてのゲーム
+Alle spellen van deze console bij elkaar.	このコンソールのすべてのゲームを一緒に表示します。
+Alle systemen	すべての機種
+Alle updates & DLC	すべてのアップデートと DLC
+Alle updates & DLC verwijderen	更新と DLC をすべて削除
+Alle updates en DLC van dit systeem in één map	この機種の更新と DLC をすべて同じフォルダーに保存
+Alle voltooide regels worden uit de downloadlijst gehaald. Je opgeslagen ROM-bestanden blijven gewoon op je opslag staan.	完了したダウンロードを一覧から削除します。端末の ROM ファイルは残ります。
+Alle wachtende spellen worden uit de wachtrij gehaald. Gepauzeerde en lopende downloads blijven veilig bewaard.	待機中の全ゲームをキューから削除します。一時停止中や実行中のダウンロードは残ります。
+Alle zichtbare favorieten zijn al gedownload of in de wachtrij.	すべての表示されているお気に入りは既にダウンロードまたはキューに追加されています。
+Alle zichtbare systemen	すべての可視天体
+Alleen Direct Turbo HTTPS · 4-stromen + hervatten (geen TorBox)	Direct Turbo HTTPS のみ · 4 並列、再開可能（TorBox 不使用）
+Alleen Wi-Fi	Wi-Fi のみ
+Alleen aanwezige bekende submappen worden aangeboden.	既存のサブフォルダのみを提供します。
+Alleen archiefopslag	アーカイブのみ
+Alleen bekende submappen in de hoofdmap zijn zichtbaar.	ルートフォルダの既知のサブフォルダだけが表示されます。
+Alleen de geselecteerde losse update-/DLC-bestanden worden verwijderd.	選択した更新または DLC ファイルだけを削除します。
+Alleen de geselecteerde losse update-/DLC-bestanden worden verwijderd. Je basisspel en geïnstalleerde emulator-data blijven intact.	選択した更新または DLC ファイルだけを削除します。 ゲーム本体とエミュレーターにインストール済みのデータは残ります。
+Alleen de spelbestanden blijven over. Arcade en eigen	ゲームファイルのみが残ります。アーケードとカスタム
+Alleen de spelbestanden blijven over. Arcade en eigen uitzonderingen blijven gelden.	抽出はゲームファイルのみを残します。アーケードとカスタム例外は適用されます。
+Alleen directe	ダイレクトのみ
+Alleen directe downloads	直接ダウンロードのみ
+Alleen een geldige HTTPS-link op poort 443 is toegestaan.	ポート 443 に有効な HTTPS リンクのみが許可されます。
+Alleen een titellijst en je eigen bestanden.	ゲームのインデックスと自分のファイルだけだ。
+Alleen info	情報のみ
+Alleen informatie	情報のみ
+Alleen informatie uit je offline lijst.	オフラインリストからの情報だけです。
+Alleen metadata · nog geen bekende systeemmap voor downloads.	メタデータのみ · ダウンロード用のシステムフォルダはまだありません。
+Alleen metadata · nog geen bekende systeemmap.	メタデータのみ · まだシステムフォルダが知られていません。
+Alleen na koppeling. BlueRoms gebruikt altijd TorBox.	接続後のみ BlueRomsは常に TorBoxを使用します。
+Alleen nodig als je de anonieme GitHub-limiet raakt.	GitHub の匿名制限に達した場合のみ必要です。
+Alleen nodig als je tegen de limiet van GitHub aanloopt.	GitHubの速度制限に達した場合のみ必要です。
+Alleen nodig bij een GitHub-limiet	GitHub が要求を制限する場合のみ必要
+Alleen nog niet	ただ、欠けているだけ
+Alleen nog niet in ROM-map	ROM フォルダに欠けているゲームのみ
+Alleen systemen met een eigen submap in de hoofdmap zijn zichtbaar.	ルートフォルダにサブフォルダがあるシステムのみが表示されます。
+Alleen via Wi-Fi	Wi-Fi のみ
+Alleen voor eigen of toegestane bestanden.	あなたのファイルや認可されたファイルのみ。
+Alles	すべて
+Alles bereikbaar	すべてのレアビリティ
+Alles in wachtrij	すべてキューに追加
+Alles staat samen op één scherm.	すべてが一つの画面に表示される。
+Alles wat al in je ROM-map staat.	すべてがROMフォルダにある。
+Als volgende aan de beurt	次
+Alvast downloaden	今すぐダウンロード
+Alvast gedownload	ダウンロード済み
+Alvast gedownload · wacht op uitpakken	ダウンロード済み。抽出を待っています
+Andere bestanden	その他のファイル
+Andere bestanden zoeken	他のファイルを検索
+Andere directe spiegel zoeken	別の直接ダウンロード先を探す
+Andere hoes	その他のカバー
+Andere map kiezen, ZIP bewaren of uitpakken	フォルダを変更、ZIP 保持または抽出
+Andere versie ophalen	他のバージョンを取得
+Android kan de download nu niet starten. Probeer opnieuw.	Android はダウンロードを開始できません。もう一度試してください。
+Android laat alleen één scherm toe.	Androidは一つのスクリーンしか許可していない。
+Android-bestandskiezer ontbreekt.	Android ファイルピックアップが利用できません。
+Android-instellingen	Androidの設定
+Annuleert deze wachtrij-opdracht	キュー中のジョブをキャンセル
+Annuleren	キャンセル
+Aparte map naast	次のフォルダを別々に表示
+Arcadeflyer	アーケードフライヤー
+Archief	アーカイブ
+Archief deels geladen · Details	一部読み込み済み · 詳細
+Auto	自動
+Automatisch	自動
+Automatisch met Android wisselen.	Android テーマに従う。
+Automatisch uitpakken	自動で展開
+Automatisch · Retro (Y)	自動 · Retro (Y)
+Automatisch · Xbox (X)	自動 · Xbox (X)
+BRONNEN	配信元
+Back-up	バックアップ
+Back-up & herstel	バックアップと復元
+Back-up lezen	バックアップを読み込む
+Back-up maken	バックアップを作成
+Back-up opgeslagen ✓ (	バックアップを保存しました (
+Back-up opslaan	バックアップを保存
+Back-up opslaan (JSON)	バックアップを保存 (JSON)
+Back-up teruggezet ✓ (	バックアップが復元されました (
+Back-up terugzetten	バックアップを復元
+Back-up terugzetten?	バックアップを復元しますか？
+Back-upbestand is te groot (max. 2 MB).	バックアップファイルが大きすぎます (最大 2 MB)。
+Basisspel	ベースゲーム
+Bediening	操作
+Bediening en beeld	コントロールとディスプレイ
+Beeld	ディスプレイ
+Beeld en bediening	表示と操作
+Beeld niet bewaard.	画像は保存されませんでした。
+Bekijk catalogus	カタログをブラウズ
+Bekijk deze download.	ダウンロード · 開く
+Bekijk download	ダウンロードを表示
+Bekijk foto's, details en bestanden.	スクリーンショット、詳細、ファイルを表示します。
+Bekijk je download of stop de overdracht.	ダウンロードを見るか転送を停止します。
+Bekijk of stop	表示または停止
+Bekijk of stop download	ダウンロードを見るか停止する
+Bekijk of verwijder het in Bibliotheek.	ライブラリで表示または削除します。
+Bekijk uitleg over ES-DE-mappen en zichtbare platformen.	ES-DE フォルダと可視化プラットフォームについて学びます。
+Bekijk voortgang	進捗を表示
+Bekijkt opnieuw welke submappen er in je hoofdmap staan.	ルートフォルダのサブフォルダをもう一度チェックしてください。
+Bepaal wat er op de plank staat en in welke volgorde.	棚に何が出てくるのか、どの順番で出てくるかを選択します。
+Bepaal welke consoles zichtbaar zijn.	どのコンソールを表示するか選択します。
+Beschikbaar	利用可能
+Beschikbaarheid	利用可能性
+Beschikbaarheid controleren	利用可能性を確認
+Beschikbaarheid nog niet bevestigd	利用可能性未確認
+Beschikbare bronnen worden gecontroleerd.	利用可能なソースをチェック中。
+Bestaande bronnen blijven staan.	既存の資源は保持される。
+Bestaande systeemmappen worden opnieuw gebruikt.	既存の機種別フォルダはそのまま使用します。
+Bestand	ファイル
+Bestand bestaat al	ファイルは既にあります
+Bestand bestaat al. Kies een andere map.	ファイルは既にあります · 選択 · フォルダー
+Bestand gereed	ファイル準備完了
+Bestand groter dan gemeld.	ファイルは報告されたより大きい。
+Bestand kiezen	ファイルを選択
+Bestand komt niet overeen met de gecontroleerde uitgave. Niets opgeslagen.	ファイルは確認されたリリースと異なります。何も保存されませんでした。
+Bestand niet meer beschikbaar op server (HTTP	ファイルはサーバ上で利用できません (HTTP
+Bestand of antwoord is te groot.	ファイルまたは応答が大きすぎます。
+Bestand past niet bij dit systeem.	ファイルはこのシステムに合わない。
+Bestand wordt gecontroleerd	ファイルをチェック中
+Bestanden	ファイル
+Bestanden blijven staan	ファイルは保存されます
+Bestanden in pakket (	パッケージのファイル (
+Bestanden opvragen	ファイルを取得
+Bestanden voorbereiden	ファイルを準備
+Bestanden zijn niet getest.	ファイルはテストされていません。
+Bestandsformaat past niet bij dit systeem.	このフォーマットはシステムに合わない。
+Bestandsgrootte wijkt af. Opslag gestopt.	ファイルサイズが一致しません。保存を中止しました。
+Beste kopie om te bewaren	保存する最良のコピー
+Beveiligde opslagsleutel ontbreekt. Koppel opnieuw.	安全なストレージの鍵がありません。再接続してください。
+Beveiligingscertificaat van deze bron is verlopen of ongeldig. Probeer een andere bron.	このソースには失効したか無効なセキュリティ証明書があります。他のソースを試してください。
+Bevestig of ga terug.	決定するか、前の画面に戻ります。
+Bevestigen	確認
+Bewaar	保存
+Bewaar als favoriet	お気に入りに追加
+Bewaar gedownloade data en hervat later waar je was gebleven	ダウンロードしたデータを保存し、中断したところから続ける
+Bewaar of herstel je favorieten en instellingen.	お気に入りと設定を保存または復元します。
+Bewaard	保存済み
+Bewaard als favoriet	お気に入りに追加
+Bewaart je favorieten en instellingen. Sleutels en wachtwoorden gaan nooit mee.	お気に入りと設定を保存します。鍵やパスワードは含まれません。
+Bewaren	保持
+Bewaren mislukt.	保存できませんでした。
+Bewaren van sleutel mislukt.	鍵を保存できませんでした。
+Bewerking mislukt.	操作に失敗しました。
+Bezig met	作業中
+Bezig met downloaden	ダウンロード中
+Bezig met uitpakken	抽出
+Bibliotheek	ライブラリ
+Bibliotheek opnieuw scannen	レスキャンライブラリ
+Bibliotheek scannen	スキャンライブラリ
+Bibliotheek wordt bijgewerkt	ライブラリを更新中
+Bij de eerste download maakt DuoShop de systeemmap aan.	初回ダウンロード時に DuoShop が機種別フォルダを作成します。
+Bij ontbrekende directe bestanden	ダイレクトファイルが欠けている場合
+Bijbehorend	関連
+Bijvoorbeeld NES of PS2	例えばNESやPS2
+Bijvoorbeeld PS2 of GameCube	例えばPS2やGameCube
+Bijvoorbeeld nds of PS2	例えば、ndsやPS2
+Bijvoorbeeld nds, gba of psx	例えば、nds、gbaまたはpsx
+Binnen	インサイド
+Blader eerst door een console voor genres	ジャンルを見るには、まずコンソールをブラウズします
+Blader en zoek op 24 systemen.	24システムを検索。
+BlueRoms gaf een ongeldige magnet.	BlueRoms は無効な磁気リンクを返しました。
+BlueRoms is niet bereikbaar. Probeer het later opnieuw.	BlueRoms · 一時的に利用できません · 再試行
+BlueRoms staat klaar	BlueRoms · 準備完了
+BlueRoms-downloadpagina bevat geen bruikbare magnet.	BlueRoms ダウンロードページに使用可能な磁石リンクがありません。
+BlueRoms-downloadpagina bevat geen magnet.	BlueRomsのダウンロードページには磁気リンクはありません。
+Boven en onder	トップとボトム
+Boven en onder wisselen	スワップディスプレイ
+Breed aanbod voor nieuwere en retroconsoles · directe ZIP	新旧のゲーム機に対応する豊富な品ぞろえ · ZIP 直リンク
+Breekt de huidige download af	現在のダウンロードをキャンセル
+Breekt de huidige download af (volgende in wachtrij start automatisch)	このダウンロードをキャンセル (キューの次は自動的に開始)
+Breekt de huidige overdracht veilig af	現在の転送を安全にキャンセル
+Bron	配信元
+Bron gaf geen titels terug. Controleer de bron later opnieuw.	配信元 · タイトルが見つかりません · しばらくしてから再試行してください
+Bron geeft geen catalogusdata terug.	ソースはカタログデータを返さなかった。
+Bron is druk	ソースが忙しい
+Bron niet bereikbaar	ソースに到達できません
+Bron niet beschikbaar (HTTP	配信元 · 一時的に利用できません (HTTP
+Bron vraagt even te wachten (HTTP	ソースは待つように要求します (HTTP
+Bron vraagt om een browsercontrole (HTTP	配信元でブラウザーの確認が必要です (HTTP
+Bron, regio of versie	ソース、地域またはバージョン
+Broncontrole	配信元の確認
+Bronmeldingen	ソースメッセージ
+Bronmeldingen (	ソースメッセージ (
+Bronnaam ontbreekt.	ソース名がありません。
+Bronnen	配信元
+Bronnen al bekend	既に追加されたソース
+Bronnen controleren	配信元を確認
+Bronnen laden	負荷源
+Bronnen niet bereikbaar	ソースにアクセスできません
+Bronnen reageerden niet · probeer opnieuw.	情報源は応答しなかった。もう一度試してみる。
+Bronnen testen	配信元を確認
+Bronnen uit	ソースオフ
+Bronnen verversen	配信元を更新
+Bronnen worden ververst	配信元を更新中
+Bronnen zoeken	出典を検索
+Browser	ブラウザ
+Bundelt losse Disc 1/2/3-bestanden automatisch voor Cocoon & ES-DE	自動 · Disc 1/2/3 · Cocoon & ES-DE
+Cache onbekend	キャッシュの状態不明
+Catalogi laden	カタログを読み込み中
+Catalogus te groot voor offline gebruik.	オフラインで使用するにはカタログが大きすぎます。
+Chinees	中国語
+Chunk vroegtijdig afgebroken op	接続 · 中断しました
+Console	コンソール
+Console, Grootste eerst, A–Z of Nieuwste	コンソール、最大値から順に、A-Zまたは最新
+ConsoleROMs tijdelijk niet beschikbaar (HTTP	ConsoleROMs · 一時的に利用できません (HTTP
+Consolemappen worden automatisch aangemaakt	コンソールフォルダは自動的に作成されます
+Controle klaar	確認完了
+Controle nodig	チェックが必要
+Controleer	確認
+Controleer de bestandsnaam. Deze uitgave is niet bevestigd.	ファイル名を確認してください。このリリースは検証されていません。
+Controleer de map en bestandsnaam boven.	上のフォルダとファイル名をチェックしてください。
+Controleer de rechten voordat je verdergaat.	続行する前に権利を確認してください。
+Controleer de uitgave voordat je downloadt.	ダウンロードする前にリリースを確認してください。
+Controleer direct je verbinding, abonnement en geldigheid.	接続、プラン、有効期限を確認してください。
+Controleer je GitHub-token en toegang tot DuoShop.	GitHubのトークンと DuoShop へのアクセスを確認してください。
+Controleer je GitHub-token of probeer later opnieuw.	GitHub のトークンを確認し、後でやり直してください。
+Controleer je TorBox Pro-abonnement bij Instellingen.	TorBox Pro プランを設定で確認してください。
+Controleer je TorBox-account.	TorBoxのアカウントを確認して。
+Controleer je bronnen	ソースをチェック
+Controleer je hoofdmap.	ルートフォルダを確認してください。
+Controleer je indexer en sleutel.	検索機と鍵を確認して。
+Controleer je indexer in Integraties.	「連携」でインデクサーを確認してください。
+Controleer je indexersleutel.	検索キーを確認してください。
+Controleer je internetverbinding of koppel je sleutel opnieuw.	インターネット接続を確認し、キーを再接続してください。
+Controleer je zichtbare systemen	見えるシステムをチェック
+Controleer voortgang bij TorBox	TorBox の進捗をチェック
+Controleert SHA-256, versie en handtekening · geen token nodig.	SHA-256、バージョンと署名を検証します。トークンは必要ありません。
+Controleert alleen de directe submappen van je gekozen boom.	選択したフォルダの直近のサブフォルダをチェックします。
+Controleert je verbinding, abonnement en geldigheid.	接続、プラン、有効期限をチェックします。
+Controleert versie, SHA-256 en handtekening voor je installeert.	インストール前にバージョン、SHA-256、署名をチェックします。
+Controleren	確認
+Controleren op updates	更新を確認
+Controller verbonden · Knoppen en aanrakingen	コントローラが接続されました。ボタンとタッチ
+Covers	表紙
+Cross-origin POST-omleiding geblokkeerd.	クロスオリジン POST リダイレクトをブロックしました。
+Cross-provider omleiding geblokkeerd	他のプロバイダへのリダイレクトをブロック
+DLC's	DLC
+DLC-pakket	DLC · ファイル
+Daar zet je een console aan of uit. Je spellen en mappen blijven gewoon staan.	コンソールをオン/オフします。ゲームとフォルダはそのままです。
+Daardoor verdwijnt het ook automatisch uit Cocoon en andere launchers.	Cocoon や他のランチャーからも消えます。
+Daarna laat de winkel precies de consoles zien waar je al een map voor hebt.	ストアは、既にフォルダがあるコンソールのみを表示します。
+De TorBox-server is tijdelijk niet beschikbaar.	TorBox · サーバー · 一時的に利用できません
+De ZIP blijft intact voor je emulator.	ZIP はエミュレータにとって無傷です。
+De aanvraag is mislukt. Je kunt deze bron later apart testen.	要求に失敗しました。このソースは後で別々にテストできます。
+De bestandsgrootte is intussen gewijzigd.	ファイルサイズが変更されました。
+De beveiligde verbinding kon niet worden gecontroleerd.	セキュリティのある接続を検証できませんでした。
+De bron heeft meer pagina’s	ソースには複数のページがあります
+De bron toont een controlepagina. Probeer het later opnieuw.	ブラウザー認証が必要です · しばらくしてから再試行してください
+De bron vraagt een browsercontrole of weigert de aanvraag. Andere bronnen blijven werken.	ソースはブラウザのチェックを必要としていますか、要求が拒否されました。他のソースはまだ動作します。
+De bron vraagt om een browsercontrole. Probeer later opnieuw.	ブラウザー認証が必要です · しばらくしてから再試行してください
+De console gebruikt daarna weer je hoofdmap.	コンソールは再びルートフォルダを使用します。
+De controle loopt al.	チェックは既に実行中です。
+De eerder gecontroleerde bron is gewijzigd.	前にチェックしたソースが変更されました。
+De eerste pagina voor	初めてのページ
+De grootste bestanden staan vooraan.	最大のファイルが最初に表示されます。
+De hoofdmap is nog niet beschikbaar.	ルートフォルダはまだ利用できません。
+De hoofdmap wordt gebruikt als die is ingesteld.	設定すると、ルートフォルダを使用します。
+De hoofdmap wordt gescand	ルートフォルダー · 読み込み中
+De hoofdmap wordt nog gescand.	まだルートフォルダをスキャン中です。
+De indexer geeft geen bruikbaar bestandsoverzicht. Omleiding geweigerd.	インデクサは使用可能なファイルリストを提供していません。リダイレクトを拒否します。
+De lokale sleutel en taak worden gewist. Opdrachten op TorBox zelf blijven bestaan.	端末のキーとタスクを削除します。TorBox 上のタスクは残ります。
+De map	フォルダー
+De map ondersteunt hernoemen niet.	このフォルダは名前変更をサポートしていません。
+De map waarin al je spellen terechtkomen, per console een eigen submap.	ゲームはここに移動します。各コンソールのサブフォルダもあります。
+De server is onbereikbaar. Controleer je netwerk of probeer het later.	サーバに接続できません。ネットワークを確認したり、後でやり直してください。
+De spelbestanden komen los in de map.	ゲームファイルはフォルダに抽出されます。
+De systeemkeuze of zoekopdracht is veranderd.	システムまたは検索が変更されました。
+De taal geldt voor beide schermen. Speltitels, bestandsnamen en mappen blijven hetzelfde.	両方の画面に適用されます。ゲーム名、ファイル名、フォルダー名は変わりません。
+De titellijst is ongeldig.	不正なゲームインデックスです。
+De uitgave is niet beschikbaar. Ververs de lijst.	このリリースは利用できません。リストを更新してください。
+De volgende in de wachtrij begint vanzelf	キューの次のダウンロードを自動的に開始します
+De wachttijd is verstreken. Probeer deze bron later nog eens.	配信元 · タイムアウト · しばらくしてから再試行してください
+De winkel en de bediening ruilen van scherm. Kies het nog eens om terug te ruilen.	ストアと操作画面を入れ替えます。もう一度選ぶと元に戻ります。
+Decor	風景
+Deels beschikbaar	一部利用可能
+Deens	デンマーク語
+Details, schermen en andere uitgaven	詳細、スクリーンショット、その他のリリース
+Deze actie kan niet ongedaan worden gemaakt.	このアクションは元に戻せません。
+Deze bron heeft geen lijst voor je zichtbare systemen. Controleer je ROM-map en systeemkeuze.	このソースには見えるシステムのリストがありません。ROMフォルダとシステム選択を確認してください。
+Deze bron heeft geen sleutel nodig.	このソースには鍵が必要ありません。
+Deze bron is niet meer beschikbaar. Probeer een andere bron.	配信元 · 利用不可 · 別の配信元を選択
+Deze bron ondersteunt geen directe update- of DLC-downloads meer.	このソースはもはや直接の更新またはDLCダウンロードをサポートしていません。
+Deze bron ondersteunt geen losse updates of DLC.	このソースは別々のアップデートやDLCをサポートしていません。
+Deze bron wordt niet meer gebruikt.	この資料はもはや使われていない。
+Deze bronnen zijn al bekend.	これらの資料はすでにリストされている。
+Deze disc past niet bij het gekozen systeem.	このディスクは選択したシステムに一致しません。
+Deze host wordt niet ondersteund. Kies een andere uitgave. Er is niets	サポートされていないホストです。他のリリースを選択してください。何も見つかりませんでした
+Deze host wordt niet ondersteund. Kies een andere uitgave. Er is niets aangevraagd.	サポートされていないホストです。他のリリースを選択してください。要求は行われていません。
+Deze kopie blijft staan	このコピーを残す
+Deze lijst is te groot.	このリストは長すぎます。
+Deze link wordt niet ondersteund.	サポートされていないリンクです。
+Deze map bevat nog geen losse consolemappen (zoals snes, gba of ps2).	このフォルダにはまだコンソールサブフォルダ (例えば snes, gba, ps2) がありません。
+Deze opdracht kan	このタスクは
+Deze opdracht kan meetellen voor de limieten van je account.	このタスクはあなたのアカウントの制限に加算されます。
+Deze opdracht stopt in DuoShop. Online bestanden in je TorBox-account blijven staan.	DuoShop でのタスクを停止します。TorBox アカウントにあるオンラインファイルは残ります。
+Deze server vraagt om een pauze. DuoShop respecteert de wachttijd.	サーバが一時停止を要求しました。DuoShopは待ちます。
+Deze spellen haal je binnen zonder TorBox-account.	これらのゲームは、TorBoxアカウントなしでダウンロードすることができる。
+Deze tekst is te lang om te plakken.	このテキストは貼り付けに長すぎます。
+Deze uitgave niet gevonden · kies een ander bestand.	バージョンが見つかりません。他のファイルを選択してください。
+Direct (Turbo HTTPS)	直接 (Turbo HTTPS)
+Direct / TorBox	直接 / TorBox
+Direct Turbo HTTPS altijd eerst · TorBox als reserve	Direct Turbo HTTPS · TorBox (予備)
+Direct Turbo HTTPS wordt altijd eerst gebruikt. Alles loopt automatisch door op de achtergrond.	Direct Turbo HTTPS は常に最初に試みます。転送はバックグラウンドで自動的に続行されます。
+Direct Turbo · Via	Direct Turbo · 経由
+Direct Turbo · snelste bron	Direct Turbo · 最速の配信元
+Direct Turbo · snelste bron (TorBox reserve)	Direct Turbo · 最速の配信元 · TorBox (予備)
+Direct Turbo · snelste bron zoeken	Direct Turbo · 検索 · 最速の配信元
+Direct Turbo, TorBox als reserve, Wi-Fi, regio-voorkeur en alle ROM-bronnen.	Direct Turbo · TorBox (予備) · Wi-Fi · 地域 · ROM · 配信元
+Direct beschikbaar	利用可能
+Direct controleren en bijwerken · geen token nodig	チェックして現在更新;トークンは必要ありません
+Direct mislukt · TorBox als laatste keuze	直接ダウンロードに失敗しました。最後に TorBox を試みました
+Directe ROM-bronnen worden niet via TorBox gedownload.	直接ROMソースはTorBoxを使わない。
+Directe ROM-links worden rechtstreeks gedownload, niet via TorBox.	直接ROMリンクはTorBoxなしで直接ダウンロードされる。
+Disc	ディスク
+Dit bestand kan niet worden verwijderd.	このファイルは削除できません。
+Dit bestand wijkt af van de gekozen speluitgave. Kies een andere versie.	このファイルは選択したゲームのリリースと異なります。他のバージョンを選んでください。
+Dit is geen geldig DuoShop back-upbestand.	無効な DuoShop バックアップファイル。
+Dit platform staat uit bij Zichtbare platformen.	表示する機種 · オフ
+Dit platform staat uit. Kijk bij Zichtbare platformen.	このプラットフォームはオフです。 見えるプラットフォーミングをチェックしてください。
+Dit spel kan niet veilig worden verwijderd.	このゲームは安全に削除できません。
+Dit spel staat niet meer in je ROM-mappen	このゲームはもうROMフォルダにありません
+Dit systeem ondersteunt geen losse updates of DLC.	このシステムは別々のアップデートやDLCをサポートしていません。
+Dit update- of DLC-bestand kan niet veilig worden verwijderd.	このアップデートまたは DLC ファイルは安全に削除できません。
+Dit verwijdert het spel definitief uit je ROM-map.	これは ROM フォルダからゲームを永久に削除します。
+Dit verwijdert het spel definitief uit je ROM-map. Daardoor verdwijnt het ook automatisch uit Cocoon en andere launchers.	ROM フォルダーからゲームを完全に削除します。Cocoon や他のランチャーからも消えます。
+Donker	ダーク
+Donkere panelen en lichte letters.	暗いパネルに明るいテキスト。
+Doorzocht	検索済み
+Dop de viltstift	マーカーの Dop
+Download	ダウンロード
+Download alleen spellen die je mag gebruiken.	利用する権利のあるゲームだけをダウンロードしてください。
+Download deze update of DLC naar je ingestelde map.	この更新または DLC を選択したフォルダーにダウンロードします。
+Download gelukt	ダウンロード成功
+Download gepauzeerd	ダウンロード中止
+Download gestopt.	ダウンロードを停止しました。
+Download geweigerd (HTTP	ダウンロード拒否 (HTTP
+Download klaar	ダウンロード完了
+Download mislukt	ダウンロードに失敗しました
+Download mislukt.	ダウンロード · 失敗
+Download onderbroken	ダウンロード · 中断しました
+Download onvolledig (	ダウンロードが不完全です (
+Download spellen in de winkel — ze verschijnen hier automatisch	ゲームをストアからダウンロードします。自動的にここに表示されます
+Download stoppen	ダウンロードを停止
+Download updates en DLC voor dit spel naar de ingestelde map.	このゲームの更新と DLC を選択したフォルダーにダウンロードします。
+Download wordt voorbereid op de achtergrond	バックグラウンドでダウンロードを準備中
+Downloadadres valt buiten Edge Emulation en is geblokkeerd.	Edge Emulation · ダウンロード · URL · ブロックされました
+Downloaden	ダウンロード中
+Downloaden, bronnen, je ROM-map en hoe alles eruitziet.	ダウンロード、ソース、ROMフォルダ、外観。
+Downloadhost niet toegestaan	ダウンロードホストは許可されていません
+Downloadhost niet toegestaan voor MDK Arcade	MDK Arcade でダウンロードホストを許可していません
+Downloadhost niet toegestaan voor RomsPure	RomsPure にダウンロードホストを許可しない
+Downloadlijst gewist	ダウンロードリストをクリア
+Downloadlink ophalen	ダウンロードリンクを取得中
+Downloadlink vernieuwen	ダウンロードリンクを更新
+Downloadlinks worden pas opgehaald na de korte aftelling.	ダウンロードリンクは短いカウントダウンの後に検索されます。
+Downloads	ダウンロード
+Downloads & bronnen	ダウンロードと配信元
+Downloadserver gaf een ongeldig bestandstype terug (	ダウンロードサーバーからのファイル形式が無効です (
+Downloadserver gaf een ongeldig bestandstype terug.	ダウンロードサーバが無効なファイルタイプを返しました。
+Downloadserver niet beschikbaar (HTTP	ダウンロードサーバー · 一時的に利用できません (HTTP
+Downloadsessie bij Retrostic ontbreekt.	Retrostic ダウンロードセッションはありません。
+Downloadslots	ダウンロード枠
+Downloadvoortgang	ダウンロードの進捗
+Draai met R3	R3 で回転
+Dubbele APK.	APKを複製。
+Dubbele ROM's opruimen	重複する ROM を整理
+Dubbele bestandslijst.	複製ファイルのリスト。
+Dubbele controlesom.	チェックサムが重複しています。
+Dubbele kopie verwijderd	重複したものを削除
+Dubbele kopie verwijderen?	重複を削除しますか？
+Duits	ドイツ語
+DuoShop Downloads	DuoShop · ダウンロード
+DuoShop kon je TorBox-account niet bereiken	DuoShop は TorBox アカウントに接続できませんでした
+DuoShop maakt alles klaar	DuoShop · 読み込み中
+DuoShop vult je sleutel automatisch in — tik op Koppelen	DuoShop が自動的にキーを入力します - Connect をタップ
+DuoShop zet elk spel daarna vanzelf in de juiste consolemap.	それからDuoShopは各ゲームを正しいコンソールフォルダに置きます。
+ES-DE-map	ES-DE フォルダ
+ES-DE-submappen die daarin staan, zoals nds, gba, n3ds en psx.	内部の ES-DE サブフォルダ、例えば nds, gba, n3ds, psx。
+Een .m3u-lijst maakt van losse schijven weer een spel.	.m3uプレイリストは、個々のディスクを一つのゲームとしてグループ化する。
+Een deel van het archief ontbreekt	アーカイブの一部が欠けています
+Een eigen map gaat voor op de hoofdmap.	カスタムフォルダはルートフォルダより優先されます。
+Een eigen map krijgt voorrang op de hoofdmap.	カスタムフォルダはルートフォルダより優先されます。
+Een eigen map per systeem bepaalt de opslaglocatie, maar maakt een	システムのカスタムフォルダは、その保存場所を設定しますが、ファイル名を指定しません
+Een eigen map per systeem bepaalt de opslaglocatie, maar maakt een verborgen of ontbrekend platform niet vanzelf zichtbaar. Een ZIP of 7Z wordt tijdelijk verwerkt en na uitpakken opgeruimd; arcade blijft standaard intact.	カスタムシステムフォルダで保存先を設定します。隠しまたは欠けているプラットフォームは隠されます。ZIP と 7Z アーカイブは展開後に削除されます。デフォルトでは Arcade アーカ伊ヴはそのまま残ります。
+Een eigen nummer kan ook.	あなた自身のトラックを選ぶこともできます。
+Een eigen systeemmap gaat altijd voor.	カスタムシステムフォルダは常に優先されます。
+Een eigen systeemmap heeft altijd voorrang.	カスタムシステムフォルダは常に優先されます。
+Een map mag niet als update-bestand worden verwijderd.	フォルダは更新ファイルとして削除できません。
+Een spel komt vaak in meer landen uit. Kies welke uitgave je wilt.	ゲームはしばしば複数の地域でリリースされます。必要なものを選択してください。
+Een spiekbriefje met alle knoppen en gebaren.	ボタンとジェスチャーの簡単なガイド。
+Eenmalig koppelen in DuoShop	DuoShop で一度接続
+Eerdere lijst	前のリスト
+Eerdere lijst in gebruik	前のリストを使う
+Eerst ophalen	先にフェッチ
+Eerste pagina van	初ページ
+Eigen	カスタム
+Eigen NZB	ユア・NZB
+Eigen ROM-map	ROM · カスタムフォルダー
+Eigen ROM-map kiezen	カスタム ROM フォルダを選択
+Eigen achtergrondmuziek ingesteld	カスタム背景音楽セット
+Eigen achtergrondmuziek kiezen	背景音楽を選択
+Eigen audiobestand actief · tik om een ander nummer te kiezen.	カスタムオーディオファイルがアクティブです。トラックを変更するにはタップしてください。
+Eigen bestanden	あなたのファイル
+Eigen map	カスタムフォルダー
+Eigen map los	指定フォルダーの連携を解除
+Eigen map loskoppelen	指定フォルダーの連携を解除
+Eigen systeem	カスタムシステム
+Eigen systeem toevoegen	カスタムシステムを追加
+Eigen torrent	あなたのtorrent
+Einde van de lijst	リストの終わり
+Elke console krijgt een eigen plank.	各コンソールは独自の棚を持つ。
+Elke druk zet de muziek een stapje harder. Na het hardste begint het weer zacht.	押すごとに音量が上がります。最大の設定をした後は低い音量で再開します。
+Elke update wordt eerst nagekeken op versie, SHA-256 en handtekening.	更新はバージョン、SHA-256、署名をチェックする。
+Emulator	エミュレータ
+Engels	英語
+Er is al een bestand of tweede map met de naam ‘	ファイルまたはフォルダの名前が既に存在します
+Er is een mapconflict in je hoofdmap voor	フォルダーの競合 · ルートフォルダー
+Er is een mapconflict. Controleer de hoofdmap.	フォルダーの競合 · 確認 · ルートフォルダー
+Er loopt al een download.	ダウンロードは既に実行中です。
+Erbij komt	加算
+Europa / NL	ヨーロッパ
+Europa / NL (PAL)	ヨーロッパ/NL (PAL)
+Europa / PAL	ヨーロッパ/PAL
+Europe	ヨーロッパ
+Even geduld	待ってください
+Even laden	読み込み中
+Exporteert je	バックアップ ·
+Eén bestand	単一ファイル
+Eén bestand kiezen	ファイルを選択
+Eén bron gaf geen antwoord · probeer opnieuw	一つの配信元から応答がありません · 再試行
+Eén keer koppelen	一度だけ接続
+Eén nieuwe bron	新しい配信元が一つあります
+Eén scherm	単画面
+Eén scherm of Duo, thema, inktkleur, geluid en je controller.	単一画面かデュオ、テーマ、インク色、音とコントローラ。
+Eén scherm toont alles naast elkaar. Duo gebruikt je tweede scherm erbij.	シングルではすべてを一画面に表示し、Duo ではもう一つの画面も使います。
+Eén spel of samenhangende discbestanden	ゲーム一本または関連するディスクファイル一式
+Eén systeem per bron. Kies Terug om te stoppen.	ソースごとに一つのシステム。止めるには 戻るを選択してください。
+Favoriet	お気に入り
+Favoriet uit een eerdere of uitgeschakelde bron.	前のソースまたは無効なソースからのお気に入り。
+Favorieten	お気に入り
+Favorieten en instellingen veilig exporteren of terugzetten.	お気に入りと設定を安全にエクスポートまたは復元します。
+Favorieten en instellingen worden veilig opgeslagen	ファブリックと設定を安全に保存
+Filter	絞り込み
+Filter spellen op USA, Europa of Japan	アメリカ、ヨーロッパ、日本のゲームをフィルタリング
+Filters wissen	フィルタをクリア
+Fins	フィンランド語
+Flyer	フライヤー
+Formaat	フォーマット
+Formaten	フォーマット
+Formaten en mapinfo	フォーマットとフォルダの詳細
+Foto	スクリーンショット
+Foto's	スクリーンショット
+Foto's en details	スクリーンショットと詳細
+Foto's en gegevens komen eraan	スクリーンショットと詳細を読み込み中
+Foto's laden	スクリーンショットを読み込み中
+Fout	エラー
+Fout · Tik om opnieuw te proberen	エラー; 再試行するにはタップ
+Frans	フランス語
+Ga naar	次へ
+Ga naar letter	文字に移動
+Ga verder met opslaan op dit apparaat	このデバイスで保存を続ける
+Gaat direct verder vanaf	すぐに再開します
+Gebruik ES-DE-mappen zoals nds, gba of psx, of zet hoofdmap volgen uit.	nds, gba, psxのような ES-DE フォルダを使うか、ルートフォルダに従うことを無効にします。
+Gebruik alleen een eigen, toegestane NZB. Je Pro-account verwerkt de	利用権限のある自分の NZB のみを使用してください。Pro アカウントで処理される
+Gebruik alleen een eigen, toegestane NZB. Je Pro-account verwerkt de opdracht.	あなたの認証済みの NZB を使うだけです。Pro アカウントがこのタスクを処理します。
+Gebruik de formaten van een bestaand systeem.	既存のシステムのフォーマットを使う。
+Gebruik de indexer-URL tot en met /api, zonder sleutel.	キーなしで /api に終わるインデクサ URL を使用します。
+Gebruik de officiële bronnaam.	公式のソース名を使う。
+Gebruik een HTTPS-link naar een .json-bestand zonder parameters.	.jsonファイルに対する HTTPS リンクをパラメータなしで使用します。
+Gebruik een aparte bronsleutel.	別のソースキーを使う。
+Gebruik een directe HTTPS-bestandslink. Geen webpagina, omleiding of .torrent-URL.	HTTPS ファイルリンクを直接使用します。ウェブページ、リダイレクト、.torrent URLはサポートされません。
+Gebruik een fijnmazig GitHub-token.	細かいGitHubトークンを使う。
+Gebruik een magnet met een geldige btih-hash.	有効な btih ハッシュを持つマグネットリンクを使う。
+Gebruik één scherm of activeer het tweede in Android.	Android で一つのスクリーンを使用するか、二番目のスクリーンの有効化を行います。
+Geef een systeem een eigen map, of volg de hoofdmap.	システムのカスタムフォルダを選択するか、ルートフォルダに従います。
+Geeft voorrang aan USA (60Hz NTSC), Europa (PAL) of Japan bij meerdere uitgaven.	複数のリリースに対して、アメリカ(60Hz NTSC)、ヨーロッパ(PAL)または日本を優先します。
+Geel	黄色
+Geen ROMSFUN-downloadinformatie.	ROMSFUN ダウンロード情報がありません。
+Geen RomsPure-item gevonden.	RomsPure · 該当なし
+Geen TorBox-bestanden meer.	TorBoxファイルはもう無い。
+Geen actieve bron voor extra's	アクティブなエクストラのソースがありません
+Geen actieve bronnen	有効な配信元がありません
+Geen afbeelding	画像なし
+Geen afbeeldingen beschikbaar voor dit spel.	このゲームの画像がありません。
+Geen andere bestanden gevonden.	他のファイルは見つかりません。
+Geen automatische reserve	自動バックアップなし
+Geen bekende map	フォルダが知られていません
+Geen bekende systeemmap	知られたシステムフォルダがありません
+Geen bekende systeemmap voor dit platform.	このプラットフォームのシステムフォルダが知られていません。
+Geen bekende systeemmappen gevonden	既知のシステムフォルダが見つかりません
+Geen bekende systeemmappen gevonden in je hoofdmap.	ルートフォルダに既知のシステムフォルダが見つかりませんでした。
+Geen berichten in de NZB.	NZB に記事がありません。
+Geen bron actief	有効な配信元がありません
+Geen broninformatie voor deze download.	このダウンロードのソース情報がありません。
+Geen browser beschikbaar.	ブラウザがありません。
+Geen bruikbare magnet.	磁石リンクが使えない。
+Geen bruikbare titels op de eerste pagina voor	次の最初のページに使用可能なタイトルがありません
+Geen complete lijst gevonden.	完璧なリストが見つかりません。
+Geen directe CHD-downloadlink gevonden bij PS2 CHD.	PS2 CHD で直接の CHD ダウンロードリンクが見つかりません。
+Geen directe downloadlink beschikbaar.	直接ダウンロードリンクはありません。
+Geen directe downloadlink gevonden bij ConsoleROMs.	ConsoleROMs · 直接リンクが見つかりません
+Geen directe downloadlink gevonden bij HexRom.	HexRom · 直接リンクが見つかりません
+Geen directe downloadlink gevonden bij Retrostic.	Retrostic · 直接リンクが見つかりません
+Geen directe downloadlink gevonden.	直接ダウンロードリンクが見つかりません。
+Geen directe downloadlink van RomsPure.	RomsPure · 直接リンクが見つかりません
+Geen directe spiegel gevonden voor	直接ダウンロード先が見つかりません
+Geen directe spiegel gevonden. Koppel optioneel TorBox bij Instellingen › TorBox als reserve.	直接ダウンロード先がありません。「設定 › TorBox」で予備の TorBox を接続できます。
+Geen directe spiegel · TorBox starten	直接ダウンロード先なし · TorBox を起動中
+Geen directe spiegel · koppel TorBox	直接ダウンロード先なし · TorBox を接続
+Geen directe spiegel · zet bron of reserve aan	直接ダウンロード先なし · 配信元か予備の手段を有効にしてください
+Geen download-ID gevonden op RomsPure.	RomsPure にダウンロード ID が見つかりません。
+Geen downloadbare favorieten beschikbaar.	ダウンロード可能なお気に入りはありません。
+Geen downloadbestand gevonden op MDK Arcade.	MDK Arcade でダウンロードファイルが見つかりません。
+Geen downloadlink gevonden voor deze update of DLC.	このアップデートまたは DLC のダウンロードリンクが見つかりません。
+Geen downloadvariant gevonden op ROMSFUN.	ROMSFUN でダウンロード可能なバージョンが見つかりません。
+Geen dubbele ROM's gevonden.	重複する ROM はありません。
+Geen extra titels bij	追加タイトルはありません
+Geen extra's gevonden	追加は見つかりません
+Geen foto's	スクリーンショットなし
+Geen geldig .torrent-bestand.	不正な .torrent ファイルです。
+Geen geldig MAME-spel voor MDK Arcade.	MDK Arcade 用の無効な MAME ゲーム。
+Geen geldig account.	無効なアカウントです。
+Geen geldig bestand van TorBox (HTTP	TorBox からの無効なファイル (HTTP
+Geen geldig bestand van directe bron (HTTP	直接ソースからの無効なファイル (HTTP
+Geen geldig torrentoverzicht.	不正な torrent リストです。
+Geen geldige Android-update.	無効な Android アップデートです。
+Geen geldige ConsoleROMs-uitgave.	ConsoleROMs · バージョン · 無効
+Geen geldige DAT-titellijst.	不正な DAT ゲームインデックスです。
+Geen geldige HexRom-uitgave.	HexRom · バージョン · 無効
+Geen geldige PS2 CHD-uitgave.	無効な PS2 CHD リリース。
+Geen geldige Retrostic-uitgave.	Retrostic · バージョン · 無効
+Geen geldige magnet voor dit spel.	このゲームの有効な磁石リンクがありません。
+Geen geldige multi-disc set.	無効なマルチディスクセット。
+Geen geldige spellenlijst van BlueRoms. Probeer het later opnieuw.	BlueRoms からのゲームリストが無効です。後でやり直してください。
+Geen idee wat je wilt spelen? Laat DuoShop kiezen.	何をプレイするか分からない場合は、DuoShopに選択させてください。
+Geen ingeschakelde systemen voor Internet Archive.	Internet Archive の有効な機種がありません。
+Geen keuze gemaakt. Kies het bestand opnieuw.	選択はありません。ファイルをもう一度選択してください。
+Geen losse formaten bekend. Kies ZIP bewaren.	独立したフォーマットは知られていません。 ZIP を保持するを選択してください。
+Geen losse spellen of te veel bestanden in 7Z.	7Z アーカイブに個々のゲームがありませんか、またはファイル数が多すぎます。
+Geen losse spellen of te veel bestanden.	個々のゲームがありませんか？ファイルが多すぎます。
+Geen losse updates of DLC gevonden om op te ruimen.	別のアップデートやDLCが見つかりませんでした。
+Geen netwerk	接続なし
+Geen netwerkverbinding. Je kunt je offline lijst gebruiken.	ネットワーク接続がありません。オフラインリストを使ってください。
+Geen nieuwe favorieten toegevoegd.	新しいお気に入りは追加されていません。
+Geen nieuwe titels op pagina	ページに新しいタイトルはありません
+Geen nieuwere versie	新しいバージョンがありません
+Geen ondersteund los bestand	個々のファイルはサポートされていません
+Geen ondersteund los bestand.	個々のファイルはサポートされていません。
+Geen ondersteund spelbeeld.	サポートされているゲームイメージがありません。
+Geen ondersteunde bestandslink.	サポートされていないファイルリンク。
+Geen openbare ROMSFUN-downloadlink gevonden voor deze update/DLC.	このアップデートまたは DLC の公開 ROMSFUN ダウンロードリンクが見つかりませんでした。
+Geen openbare ROMSFUN-downloadlink gevonden. Probeer een andere uitgave.	ROMSFUN の公開ダウンロードリンクが見つかりません。他のバージョンを試してください。
+Geen passend spelbestand voor	ゲームファイルが一致しません
+Geen passend systeem	整合性のないシステム
+Geen passend systeem zichtbaar.	適合するシステムが見えません。
+Geen passende bestanden in deze Internet Archive-collectie.	この Internet Archive コレクションに該当するファイルはありません。
+Geen passende bron	ソースが一致しません
+Geen passende lijst	適合するリストがありません
+Geen platform gevonden	プラットフォームが見つかりません
+Geen ruimte voor de lokale titellijst.	ローカルゲームインデックスのために十分なスペースがありません。
+Geen schrijftoegang tot ROM-map.	ROM フォルダに書き込み権限がありません。
+Geen schrijftoegang.	書き込み権限がありません。
+Geen spel gekozen.	ゲームが選択されていません。
+Geen spel voor	ゲームがありません
+Geen spellen	ゲームなし
+Geen spellen om uit te kiezen.	選べるゲームはない。
+Geen stabiele release.	安定版はありません。
+Geen systemen te zien	システムが見えません
+Geen taaknummer ontvangen. Controleer Mijn TorBox.	ジョブ番号が受信されませんでした。MyTorBoxをチェックしてください。
+Geen taaknummer ontvangen. Controleer je downloads.	ジョブ番号が受信されませんでした。ダウンロードを確認してください。
+Geen titels	タイトルが見つかりません
+Geen toegang meer. Kies opnieuw een lokale map of bestand.	アクセス権限を失いました。ローカルフォルダまたはファイルをもう一度選択してください。
+Geen toegang tot ROM-map.	ROMフォルダにアクセスできません。
+Geen toegang tot de juiste repository.	正しいリポジトリにアクセスできません。
+Geen unieke bestandsmatch in Mijn TorBox. Opslag gestopt.	MyTorBox に一意のファイルが見つかりません。保存を中止します。
+Geen updates of DLC gevonden voor dit spel.	このゲームの更新や DLC は見つかりませんでした。
+Geen veilig los bestand met bekende grootte.	既知のサイズの安全な個々のファイルがありません。
+Geen verbinding	接続なし
+Geen verbinding of toegang. Controleer wifi, bron en opslag.	接続またはアクセスに失敗しました。Wi-Fi、ソースおよびストレージを確認してください。
+Geen vrije slots (0/	空きスロットなし (0/
+Geen zichtbaar platform gevonden	見えるプラットフォームが見つかりません
+Geen zichtbare platformen	見えるプラットフォームがない
+Gegevens	詳細
+Gegevens en schermafbeeldingen worden opgehaald	詳細とスクリーンショットを取得
+Gekoppeld	接続済み
+Gekozen	選択
+Gekozen taal	選択した言語
+Geldig t/m	有効期限
+Geldigheid	妥当性
+Geluid	音
+Geluid en muziek	効果音と音楽
+Geluidjes bij de knoppen en muziek op de achtergrond.	ボタン音と背景音楽。
+Genre	ジャンル
+Gepauzeerd	一時停止中
+Gepauzeerd door Android — blijft bovenaan in de wachtrij.	Android によって一時停止 — キューの先頭に残る。
+Gepauzeerd · open Downloads om te hervatten	一時停止中です。ダウンロードを再開します
+Gepauzeerde download verwijderen	一時停止中のダウンロードを削除
+Geschatte grootte: ~	推定サイズ: ~
+Gestopt vóór de overdracht.	移送前に中止。
+Gestopt. Kies opnieuw een bestand om verder te gaan.	停止しました。ファイルを選択して再開します。
+Gevonden	見つかった
+Gevonden in	検出場所
+Geïnstalleerd	インストール済み
+GitHub-download geweigerd.	GitHub · ダウンロード · ブロックされました
+GitHub-limiet bereikt. Probeer later opnieuw of stel een optioneel token in.	GitHub の利用制限に達しました。後で再試行するか、任意のトークンを設定してください。
+GitHub-token v	GitHub · Token v
+Goud	ゴールド
+Gras	草色
+Gratis	自由
+Gratis account (geen vervaldatum)	無料アカウント (有効期限なし)
+Grootste eerst	最大素数
+Grote publieke ROM-catalogus voor Nintendo, Sega, Sony, Atari en retro-computers.	Nintendo、Sega、Sony、Atari、レトロパソコンの公開 ROM カタログ。
+Grote publieke ROM-catalogus voor Nintendo, Sega, Sony, Atari en retro-computers. Downloadlinks worden pas opgehaald na de korte aftelling.	Nintendo、Sega、Sony、Atari、レトロパソコンの公開 ROM カタログ。カウントダウン終了後にリンクを取得します。
+Groter	大きく
+Haalt alles op wat er sinds de vorige keer bij is gekomen.	前回からの追加を全て取得する。
+Halen lukte niet · Opnieuw	エラー · 再試行
+Handig bij een nieuw toestel of na opnieuw installeren.	新しいデバイスや再インストール後に有用です。
+Handig voor een nieuw toestel. Je koppelt TorBox daar zelf opnieuw.	新しいデバイスに役立ちます。TorBoxを自分で再接続してください。
+Handmatig	マニュアル
+Handmatig bijwerken	手動で更新
+Handmatige keuze is leidend. Ontbrekende mappen mogen worden gemaakt.	手動で選択したものが優先されます。欠けているフォルダを作成するかもしれません。
+Handmatige selectie	手動選択
+Hemelsblauw	スカイブルー
+Hervatten	再開
+Het antwoord komt niet overeen met de verwachte spellenlijst.	応答は予想されたゲームリストと一致しません。
+Het bestand is groter dan verwacht.	ファイルは予想以上に大きいです。
+Het bestand is intussen gewijzigd. Begin de download opnieuw.	ファイルが変更されました。ダウンロードを再開してください。
+Het gekozen bestand ontbreekt of wijkt af. Er is niets opgeslagen.	選択したファイルがありませんか？または違います。何も保存されませんでした。
+Het hele archief blijft intact.	アーカイブ全体は無傷です。
+Het hele archief blijft intact. Handig voor arcade.	アーカイブ全体が無傷です。アーケードゲームに便利です。
+Het ontvangen bestandsgedeelte klopt niet. Ververs de bron.	不正なファイルセグメントを受信しました。ソースを更新してください。
+Het spel staat op het ene scherm, de bediening op het andere.	ゲームの詳細は一方の画面に、コントロールはもう一方に表示される。
+Het zoeken gaat verder terwijl je door de resultaten bladert.	結果を閲覧している間も検索は続きます。
+HexRom tijdelijk niet beschikbaar (HTTP	HexRom · 一時的に利用できません (HTTP
+Hier zie je wat er loopt, wacht en klaar is.	アクティブ、待ち受け中、完了したダウンロードをここで見ることができます。
+Hier zitten meer spellen in. Kies het spel dat je wilt; de rest wordt niet uitgepakt.	このアーカイブには複数のゲームが含まれています。抽出するゲームを選択してください。残りはアーカイバに保存されます。
+Hoe werken	どうやって
+Hoe werken de mappen?	フォルダはどう動作しますか？
+Hoes	表紙
+Hoezen	表紙
+Home	ホーム
+Hongaars	ハンガリー語
+Hoofdletters	大文字
+Hoofdmap	ルートフォルダー
+Hoofdmap controleren	ルートフォルダー · 確認
+Hoofdmap fout	ルートフォルダー · エラー
+Hoofdmap ingesteld	ルートフォルダー · 保存済み
+Hoofdmap kiezen	ルートフォルダーを選択
+Hoofdmap opnieuw	ルートフォルダを再選択
+Hoofdmap opnieuw scannen	ルートフォルダー · スキャン
+Hoofdmap volgen	ルートフォルダーに合わせる
+Hoofdmap wordt gescand	ルートフォルダー · 読み込み中
+Hoogste rating (★)	最高評価(★)
+Houd DuoShop bij de tijd.	DuoShop を最新に保つ。
+Houd L1 of R1 vast om door te lopen	L1 または R1 を長押ししてスクロール
+Houd een tegel vast om favoriet aan/uit te zetten.	タイルを押しておくと、好きなものを追加または削除できます。
+Huidige map	現在のフォルダ
+IJsblauw	アイスブルー
+Importeert een eerder opgeslagen DuoShop-backup.json	既に保存されている DuoShop-backup.json ファイルをインポートします
+In Duo staan de spelgegevens boven en de knoppen beneden.	二人プレイモードでは、ゲームの詳細が上に表示され、コントロールは下に表示される。
+In Mijn TorBox	私の TorBox に
+In TorBox	TorBox 内で
+In de wachtrij	待機中
+In je ROM-map	ROMフォルダに
+In wachtrij	待機中
+In wachtrij (#	待機中 (#
+In wachtrij zetten	キューに追加
+Indexer niet meer geconfigureerd in Instellingen.	設定でインデクサを設定できません。
+Indexersleutel in resultaat geweigerd.	結果のインデクサキーを拒否しました。
+Indonesisch	インドネシア語
+Informatie	情報
+Ingestelde map	選択したフォルダ
+Inktkleur	インク色
+Inloggen	ログイン
+Inloggen & Download	ログインしてダウンロード
+Inloggen bij TorBox	TorBox にログイン
+Installatie gestopt. Probeer opnieuw in Updates.	インストールが中止されました。 更新でやり直してください。
+Installatierecht nodig	インストールの許可が必要
+Installeren	インストール
+Instellen	設定
+Instellingen	設定
+Interne opslag	内部ストレージ
+Internet Archive gaf onverwachte catalogusdata terug.	Internet Archive のカタログデータが想定外の形式です。
+Internet Archive is niet bereikbaar (HTTP	Internet Archive is · 接続できません (HTTP
+Internet Archive-catalogus te groot.	Internet Archive · サイズ超過
+Internet Archive-collectie bevat geen geldige spellen.	Internet Archive コレクションには有効なゲームがありません。
+Internet Archive-collectie is te groot.	Internet Archive · サイズ超過
+Italiaans	イタリア語
+Ja	はい
+Ja, maak mappen aan	フォルダを作成します
+Japan	日本
+Japans	日本語
+Je ROM-bestand blijft veilig staan	ROMファイルは安全に保管されます
+Je ROM-bestanden blijven veilig staan	ROMファイルは安全に保管してください
+Je ROM-map is veranderd. Er is niets verwijderd, kijk nog een keer.	ROM フォルダが変更されました。何も削除されていません。もう一度確認してください。
+Je ROM-mappen worden gecontroleerd op spellen.	ROM フォルダのゲームをチェックしています。
+Je TorBox-account is actief en klaar voor gebruik.	TorBox アカウントがアクティブになり、使用可能です。
+Je account (	あなたのアカウント (
+Je antwoord geef je op het andere scherm.	別の画面で答えろ。
+Je basisspel en geïnstalleerde emulator-data blijven intact.	ゲーム本体とエミュレーターにインストール済みのデータは残ります。
+Je bestaande favorieten worden samengevoegd.	既存のお気に入りはマージされます。
+Je bestaande favorieten worden samengevoegd. API-sleutels en ROM-mappen blijven ongewijzigd.	既存のお気に入りはマージされます。API キーと ROM フォルダは変更されません。
+Je bewaart de ZIP. Eigen instellingen per systeem blijven	ZIP を保持します。システムごとのカスタム設定は残ります
+Je bewaart de ZIP. Eigen instellingen per systeem blijven gelden.	ZIP を保持します。システムごとのカスタム設定は適用されます。
+Je eigen spelbestanden tussen de resultaten.	結果に自分のゲームファイルを含めます。
+Je emulator kan het spel meteen openen. De ZIP zelf wordt daarna opgeruimd.	エミュレータはすぐにゲームを開けます。ZIP ファイルは削除されます。
+Je favorieten	お気に入り
+Je filters verbergen alles	フィルターは全てを隠してる
+Je game-bibliotheek	ゲームライブラリ
+Je gekoppelde account.	あなたの接続されたアカウントです。
+Je keuze geldt voor beide schermen.	選択は両ディスプレイに適用されます。
+Je kiest daarna zelf één bestand.	次にファイルを一つ選択します。
+Je kiest zelf welke consoles zichtbaar zijn.	どのコンソールが見えるかを選択します。
+Je kiest zelf welke platformen in de winkel staan.	ストアに表示されるプラットフォームを選択します。
+Je mapkeuze is gewijzigd. Probeer opnieuw.	フォルダの選択が変更されました。もう一度試してください。
+Je mappen worden bekeken	フォルダをチェック中
+Je nieuwe download komt er zo bij.	新しいダウンロードはすぐに表示されます。
+Je nieuwe systeem krijgt dezelfde formaten.	新しいシステムは同じフォーマットを使います。
+Je online bestanden blijven gewoon staan.	あなたのオンラインファイルはその場所に留まります。
+Je online bestanden in TorBox blijven gewoon staan.	TorBoxのファイルは 保存されます。
+Je opgeslagen TorBox-sleutel kon niet meer worden gelezen. Koppel je account opnieuw.	保存された TorBox 鍵を読み込めませんでした。アカウントに再接続してください。
+Je schrift bij daglicht of in het donker. Systeem volgt vanzelf Android.	ノートの明暗を選択。「システム」は Android の設定に合わせます。
+Je winkel begint hier	ここから始まる
+Je ziet daarna weer alles, met het populairste vooraan.	もう一度、すべてを最も人気のあるものから表示します。
+Je ziet dit spel hier zo staan.	このゲームはすぐにここに表示されます。
+Je zoekopdracht blijft bewaard	検索は保存されました
+Jij kiest wat er in de winkel staat.	店の中に入れるものは あなたが選ぶ。
+Kan back-upbestand niet lezen.	バックアップファイルを読めません。
+Kan back-upbestand niet openen om te schrijven.	バックアップファイルを書き込みのために開けません。
+Kan de download niet veilig voorbereiden.	安全にダウンロードを準備できません。
+Kan map niet lezen.	フォルダを読めません。
+Kan nu niet pauzeren tijdens het opslaan.	保存中に一時停止できません。
+Kan tijdelijk bestand niet maken.	一時ファイルを作成できません。
+Kan updates op GitHub nu niet ophalen. Probeer later opnieuw.	GitHub から現在更新を取得できません。後でやり直してください。
+Kies	選択
+Kies basissysteem	ベースシステムを選択
+Kies bestand	ファイルを選択
+Kies bij Download het juiste systeem	ダウンロードの下で適切なシステムを選択
+Kies bij Systemen een console die past bij je bronnen.	ソースに合ったコンソールを選択します。
+Kies bron	ソースを選択
+Kies de map ROMs. Alleen aanwezige ES-DE-mappen	ROMs フォルダーを選択。既存の ES-DE フォルダーのみ
+Kies de map met systeemmappen.	システムフォルダを含むフォルダの名前を選択します。
+Kies de taal voor beide schermen.	両方の画面の言語を選んでください。
+Kies een ROM-map.	ROM フォルダを選択します。
+Kies een ander systeem of kijk de map na	他のシステムを選択またはフォルダをチェック
+Kies een andere ROM-map of stel een uitzondering voor ZIP in.	別の ROM フォルダを選択または ZIP 例外を設定します。
+Kies een andere bron, regio of versie.	別のソース、地域またはバージョンを選択してください。
+Kies een andere map voor deze console, of bepaal wat er met een ZIP gebeurt.	このコンソールのフォルダを変更するか、ZIP ファイルに対してどうするかを選択します。
+Kies een andere uitgave of bron	別のリリースまたはソースを選択
+Kies een aparte map voor Updates & DLC, geen bovenliggende map van een spelmap.	ゲームフォルダーの外に更新と DLC の専用フォルダーを選択。親フォルダー以外を選択
+Kies een aparte map voor Updates & DLC, geen bovenliggende map van je ROM-hoofdmap.	更新と DLC のフォルダー · 親フォルダー以外を選択 (ROM)
+Kies een aparte map voor Updates & DLC, niet de spelmap	ゲームフォルダーの外に更新と DLC の専用フォルダーを選択
+Kies een aparte map voor Updates & DLC, niet een spelmap.	ゲームフォルダーの外に更新と DLC の専用フォルダーを選択
+Kies een aparte map voor Updates & DLC, niet je ROM-hoofdmap.	更新と DLC のフォルダー · ROM ルート以外のフォルダーを選択
+Kies een aparte submap voor Updates & DLC, niet de hoofdmap van je opslag.	更新と DLC のフォルダー · ストレージ内のサブフォルダーを選択
+Kies een bron met een uitroepteken om die opnieuw te testen.	再テストするために感嘆符を付けたソースを選択してください。
+Kies een bron om de lijst opnieuw te testen. Er worden geen spelbestanden opgehaald.	リストを再テストするソースを選択します。ゲームファイルはダウンロードされません。
+Kies een bron om opnieuw te testen	再テストするソースを選択
+Kies een console	コンソールを選択
+Kies een eigen map op je toestel of SD-kaart.	デバイスまたは SD カードのカスタムフォルダを選択します。
+Kies een lokaal bestand.	ローカルファイルを選択します。
+Kies een lokale map op het toestel of de SD-kaart.	デバイスまたは SD カードのローカルフォルダを選択します。
+Kies een potlood. De knoppen, de rug van het schrift en Dop krijgen die kleur.	鉛筆を選ぶと、ボタン、ノートの背表紙、Dop が同じ色になります。
+Kies een regel om te pauzeren, te stoppen of iets voor te laten gaan.	一時停止、中断または上へ移動するアイテムを選択します。
+Kies een spel in de winkel om te downloaden.	ダウンロードするゲームをストアから選択します。
+Kies een systeem en zie alleen de spellen daarvan.	そのシステムのゲームだけを表示するには、そのシステムを選択してください。
+Kies een unieke naam met 2–30 letters of cijfers.	2-30文字または数字の独特な名前を選択してください。
+Kies eenmalig je ROM-map	ROMフォルダを一度選択
+Kies eerst je ROM-hoofdmap of een eigen map voor updates en DLC.	更新と DLC のフォルダー · ルートフォルダーを選択 / 任意のフォルダーを選択 (ROM)
+Kies eerst je ROM-map	まずROMフォルダを選択
+Kies het platform waarvan de formaten worden overgenomen.	フォーマットをコピーするプラットフォームを選択します。
+Kies het systeem van dit spel.	このゲームのシステムを選択します。
+Kies iets moois en het rent zo naar je ROM-map.	お気に入りを選んで ROMフォルダで実行する。
+Kies je ROM-hoofdmap of een eigen map	ROM のルートフォルダかカスタムフォルダを選択
+Kies je ROM-hoofdmap voor deze indeling	このレイアウトのROMルートフォルダを選択
+Kies je ROM-map	ROM フォルダーを選択
+Kies je ROM-map en al je spellen staan hier op de plank.	棚にあるゲームを見るには、ROMフォルダを選択してください。
+Kies je ROM-map, welke consoles je ziet en of ZIP-bestanden worden uitgepakt.	ROM フォルダ、表示コンソール、ZIP 解凍の設定を選択します。
+Kies je bronnen en stel downloads in.	ソースを選択し、ダウンロードを設定します。
+Kies je eigen map opnieuw	カスタムフォルダをもう一度選択
+Kies je favoriete retrospellen uit de winkel. Direct Turbo HTTPS werkt meteen	ストアでレトロゲームを選んでください。Direct Turbo HTTPS はすぐに利用できます
+Kies je favoriete retrospellen uit de winkel. Direct Turbo HTTPS werkt meteen — of koppel optioneel je TorBox-account.	ストアでレトロゲームを選んでください。Direct Turbo HTTPS はすぐに利用できます。必要に応じて TorBox アカウントも接続できます。
+Kies je zelf een bestand van BlueRoms, dan is een gekoppeld TorBox-account nodig.	BlueRomsファイルを選択するには、接続された TorBox アカウントが必要です。
+Kies licht, donker of de instelling van Android.	明るい、暗い、またはAndroidの設定を選択します。
+Kies of wijzig de opslagmap voor updates en DLC van deze console.	この機種の更新と DLC のフォルダーを選択または変更します。
+Kies optioneel een eigen MP3-, OGG- of WAV-bestand op dit apparaat.	このデバイスでは、MP3、OGGまたはWAVファイルを選択できます。
+Kies per bestand · basisspel blijft behouden	選択 · 個別ファイル · ゲーム本体は残ります。
+Kies schermen, thema, geluid en knoppen.	スクリーン、テーマ、音、ボタンを選択します。
+Kies systeem	システムを選択
+Kies welk aangesloten scherm de bediening krijgt.	どの接続されたスクリーンにコントロールを表示するかを選択します。
+Kies welke consoles je in de winkel ziet.	ストアに表示されるコンソールを選択します。
+Kies één bestand	ファイルを選択
+Kies één spel	ゲームを選択
+Kies één spel.	ゲームを選んで。
+Kiezen	選択
+Kijkt of er een nieuwere DuoShop is en zet hem voor je klaar.	最新の DuoShop バージョンをチェックし、あなたのために準備します。
+Klaar	準備完了
+Klaar met lezen? Sluit dit dan.	読み終わったら、このページを閉じてください。
+Klaar om opnieuw op te slaan	もう一度保存する準備ができました
+Klaar voor download	ダウンロード準備完了
+Klassieke thuisconsoles, arcades en computers.	古典的な家庭用ゲーム機、アーケードとコンピュータ。
+Kleine letters	小文字
+Kleinste eerst	最小素数
+Klembord bevat nog geen TorBox API-sleutel.	クリップボードに TorBox API キーがありません。
+Klembord is leeg.	クリップボードが空です。
+Klembord kon niet worden gelezen.	クリップボードを読み込めませんでした。
+Kleur van de knoppen, de rug van het schrift en Dop.	ボタン、ノートの背表紙、Dop の色。
+Kleurdoos.	色のパレット。
+Klikgeluiden, winkelmuziek en het volume. Eigen muziek kan ook.	ボタンクリックで音楽とボリュームを保存します。自分の音楽も使えます。
+Knoppen	ボタン
+Knoppenindeling	ボタンレイアウト
+Kom terug naar DuoShop	DuoShop に戻る
+Komt naast	次に移動
+Kon .m3u bestand niet aanmaken.	.m3u ファイルを作成できませんでした。
+Kon de map ‘	フォルダ
+Kopie verwijderen	コピーを削除
+Koppel	接続
+Koppel TorBox in twee seconden met je API-sleutel — zonder omslachtige koppelcodes of goedkeuringsschermen.	ペアリングコードや承認スクリーンなしに、APIキーを使って数秒で TorBox に接続します。
+Koppel TorBox of start direct met Direct Turbo HTTPS.	TorBoxに接続するか、Direct Turbo HTTPSで今すぐ開始してください。
+Koppel eerst TorBox om via	使用する前に TorBox を接続します
+Koppel eerst je TorBox-account bij Instellingen.	まず設定で TorBox アカウントを接続してください。
+Koppel je TorBox	TorBox を接続
+Koppel je TorBox-account opnieuw.	TorBox アカウントを再接続します。
+Koppel je eigen TorBox-account. Zonder account kun je gewoon rechtstreeks downloaden.	TorBox アカウントに接続します。アカウントなしでも直接ダウンロードできます。
+Koppelcode verlopen of gebruikt. Start opnieuw.	ペアリングコードが失効または使い切りました。やり直してください。
+Koppelen	接続
+Koraal	コーラル
+Koreaans	韓国語
+Korenblauw	矢車菊の青
+Kraft	クラフト紙
+L1 / R1 Systeem · Foto L2 / R2 Pagina	L1 / R1 システム · スクリーンショット    L2 / R2 ページ
+L1 / R1 om per console te filteren	コンソールでフィルタする L1 / R1
+L3 Filter / Sorteren R3 Menu	L3 絞り込み / 並べ替え    R3 Menu
+L3 · Console, Grootste eerst, A–Z of Nieuwste	L3 · コンソール、最大順、A-Zまたは最新
+Laad de volgende 100 TorBox-bestanden per type.	タイプごとに次の100個の TorBox ファイルを読み込む。
+Laadt de volgende honderd bestanden per soort.	種類ごとに次の百件を読み込みます。
+Laat DuoShop bestaande Update- en DLC-mappen weer zelf herkennen.	DuoShop で既存の更新と DLC のフォルダーを再検出します。
+Laat DuoShop je eigen nummer spelen, zolang het bestand op dit toestel staat.	このデバイスにファイルが残っている間は、DuoShop にトラックを再生させてください。
+Laat alleen spellen uit dit genre zien.	このジャンルのゲームのみを表示します。
+Laat elk genre zien.	すべてのジャンルを表示します。
+Laatst bijgewerkt	最終更新
+Laatste	最新
+Laatste stabiele release · met eigen GitHub-token	最新の安定版 · GitHub トークンを使って
+Laatste test	最後のチェック
+Laden	読み込み中
+Later verder waar je was gebleven	後で中断したところから続ける
+Leeg	空
+Leeg bestand of groter dan 16 GiB.	ファイルが空か、16 GiB 以上です。
+Lees het bericht op het andere scherm.	もう一方の画面でメッセージを読んでください。
+Lees terug	前のページを読む
+Lees verder	もっと読む
+Lees verder met de D-pad	D-pad で詳細を読む
+Leesbaar	読み取り可能
+Leest de aangesloten controller uit (	接続されたコントローラを検出します (
+Leestekens	句読点
+Lege catalogus. Vorige versie behouden.	カタログは空です。以前のバージョンを保持します。
+Lege playlist.	プレイリストが空です。
+Let op	警告
+Let op: dit verwijdert de hele spelmap inclusief bijbehorende bestanden.	警告！ゲームフォルダー全体とすべての関連ファイルを削除します。
+Licentie	ライセンス
+Licht	ライト
+Licht ruitjespapier met donkere inkt.	暗いインクの薄手のグラフ紙。
+Lichte panelen en donkere letters.	明るいパネルと暗いテキスト。
+Lijst	リスト
+Lijst laden	リストを読み込み中
+Lijst niet geladen	リストが読み込まれていません
+Lijst wissen	リストをクリア
+Lijsten nu bijwerken	リストを今更新
+Lila	ライラック
+Limiet bereikt. Probeer het later opnieuw.	上限に達しました · しばらくしてから再試行してください
+Limoen	ライム
+Log in (als dat nog nodig is) en tik op "Copy API Key".	必要ならログインし、「APIキーをコピー」をタップします。
+Lokaal	ローカル
+Lokaal .torrent-bestand	ローカルの.torrentファイル
+Lokaal bewaren?	ローカルに保存しますか？
+Lokale serveradressen worden niet ondersteund.	ローカルサーバアドレスはサポートされていません。
+Lokale taak stoppen	ローカルタスクを停止
+Lokale taak stoppen?	ローカルタスクを停止しますか？
+Losgekoppeld	接続切断
+Loskoppelen	接続を解除
+Losse updates & DLC	別々のアップデートとDLC
+Losse updates & DLC opruimen	更新と DLC · 削除
+MAME arcade · ZIP of 7Z	MAME · ZIP / 7Z
+MAME arcade-archief · directe ZIP of 7Z	MAME · ZIP 直リンク / 7Z
+Maak eerst ruimte voor	先に必要な空き容量を確保
+Maak je keuze op het bedieningsscherm.	コントロールスクリーンで選択してください。
+Maak verbinding en kies de bovenste rij om alle lijsten opnieuw te testen.	インターネットに接続して、最上部の行を選択してすべてのリストをテストします。
+Maak verbinding en probeer opnieuw. Je bewaarde lijst blijft beschikbaar.	接続してもう一度試してください。保存したリストは利用可能です。
+Maakt de downloadlijst leeg — je ROM-bestanden blijven veilig staan	ダウンロードリストをクリアします。ROMファイルは安全に保存されます
+Magnet	マグネットリンク
+Magnet ophalen	マグネットリンクを取得中
+Maker	開発者
+Map	フォルダー
+Map gewijzigd.	フォルダが変更されました。
+Map hernoemen mislukt.	フォルダの名前を変更できませんでした。
+Map kiezen	フォルダを選択
+Map loskoppelen?	フォルダのリンクを解除しますか？
+Map niet bereikbaar. Controleer je opslag of SD-kaart.	フォルダが利用できません。ストレージまたは SD カードを確認してください。
+Map niet beschikbaar.	フォルダが利用できません。
+Map valt buiten de gekozen ROM-map.	フォルダは選択した ROM フォルダーの外側にあります。
+Map voor	フォルダー ·
+Mapconflict	フォルダーの競合
+Mappen per console gaan vanzelf	コンソールによる自動フォルダ
+Markeer een spel met	ゲームをマーク
+Meer	もっと見る
+Meer TorBox	TorBox の詳細
+Meer TorBox-bestanden laden	TorBox ファイルをもっと読み込む
+Meer dan één disc. Kies een losse disc.	複数のディスクがあります。一つのディスクを選択してください。
+Meer op	もっと
+Meer spellen halen	もっとゲームを取得
+Meer spellen laden	ゲームをさらに読み込む
+Meer systemen	その他の機種
+Meerdere magnets. Kies een andere uitgave.	複数のマグネットリンク · 別のバージョンを選択
+Melding	通知
+Melding zodra een spel volledig is gedownload en uitgepakt.	ゲームが完全にダウンロードされ、抽出されたときの通知。
+Meldingen zijn optioneel. Hiermee kun je voortgang zien	通知はオプションです。進捗を見ることができます
+Meldingen zijn optioneel. Hiermee kun je voortgang zien en stoppen buiten de app.	通知はオプションです。アプリケーションの外で進捗を見たり、ダウンロードを停止することができます。
+Menu	メニュー
+Menu's en meldingen	メニューと通知
+Met bestand	ファイル付き
+Met de hoofdmap krijgt elk spel een map met Updates en DLC's. Je basisspellen blijven in hun eigen systeemmap.	ルートフォルダを使うと、各ゲームは更新やDLCのために別のフォルダが作成されます。ベースゲームはそのシステムフォルダに残ります。
+Met een eigen token mag DuoShop vaker bij GitHub kijken.	あなたのトークンは DuoShop に GitHub をより頻繁にチェックさせます。
+Met noload.txt en .nomedia voor ES-DE en Cocoon met Submappen uit.	noload.txt / .nomedia · ES-DE / Cocoon
+Metadata tijdelijk onbereikbaar.	メタデータ · 一時的に利用できません
+Mijn TorBox	私のTorBox
+Mijn nieuwsgroepen	私のニュースグループ
+Mijn torrents	私のトレント
+Mijn webdownloads	私のウェブダウンロード
+Mint	ミント
+Mislukt	失敗
+Misschien ook leuk	おすすめのゲーム
+Multi-disc .m3u maken	マルチディスク .m3u を作成
+Muziek	音楽
+Muziek uit	ミュージックオフ
+Muziekvolume	音量
+NTSC (USA) draait op 60Hz; Europa (PAL) heeft vaker Nederlandse of Europese talen.	NTSC(米国)は60Hzで動作する。欧州(PAL)のリリースではオランダ語や他のヨーロッパ言語が含まれることが多い。
+NZB ontbreekt of te groot.	NZB がないか、サイズが大きすぎます。
+NZB ophalen	NZBを取得
+Na het uitpakken ruimt DuoShop de tijdelijke ZIP op.	DuoShop は展開後に一時 ZIP を削除します。
+Na uitpakken ruimt DuoShop de tijdelijke ZIP op.	DuoShop は展開後に一時 ZIP を削除します。
+Naadloze winkelmuziek op de achtergrond.	バックグラウンドで音楽を連続的に保存します。
+Naam (A → Z)	名前 (A から Z)
+Naam van je systeem	システム名
+Naam, afkorting of bestandsformaat	名前、略称またはファイルフォーマット
+Naar de winkel	ストアへ行く
+Nederlands	オランダ語
+Nee	いいえ
+Niet actief / verlopen	非アクティブ/有効期限切れ
+Niet bereikbaar	接続できません
+Niet beschikbaar in je actieve bronnen.	アクティブなソースで利用できません。
+Niet beschikbaar op	利用できません
+Niet gekoppeld	未接続
+Niet gekoppeld · Direct Turbo werkt direct	接続されていません。Direct Turbo はすぐに動作します
+Niet gekoppeld · Optioneel	未接続 · 任意
+Niet gekozen	選択されていません
+Niet gelukt	失敗
+Niet in hoofdmap	ルートフォルダから欠けています
+Niet opgegeven	指定なし
+Niet-ondersteund bestandsformaat.	サポートされていないファイルフォーマット。
+Niet-ondersteunde back-upversie (	未対応のバックアップバージョン (
+Niet-toegestane server geblokkeerd	権限なしのサーバをブロック
+Niets gevonden	該当なし
+Niets over	何も残ってない
+Nieuwe ROM-map klaarzetten	新しい ROM フォルダを設定
+Nieuwe spellen halen	新しいゲームを取得
+Nieuwe versie zoeken of zelf installeren	更新を確認または手動でインストール
+Nieuwsgroep	ニュースグループ
+Nieuwsgroepen	ニュースグループ
+Nieuwsgroepen vereisen Pro.	ニュースグループは Pro が必要です。
+Nieuwsgroepen vereisen een actief Pro-abonnement.	ニュースグループはアクティブなプロプランが必要です。
+Nieuwste eerst	新しい順
+Nieuwste release ophalen van GitHub	GitHub から最新のリリースを取得
+Nog	残り
+Nog een map kiezen	フォルダを選択
+Nog geen TorBox-account? Gratis aanmaken	TorBox のアカウントがありませんか？無料で登録してください
+Nog geen account? Gratis aanmaken	まだアカウントがありませんか？
+Nog geen downloads	まだダウンロードはありません
+Nog geen favorieten	まだお気に入りはありません
+Nog geen ondersteund opslagformaat voor	まだサポートされていない保存フォーマット
+Nog geen spellen gevonden	まだゲームが見つかりません
+Nog geen treffers	結果がありません
+Nog niet gekoppeld	まだ接続されていません
+Nog niet in TorBox WebDAV. Probeer over 15 minuten opnieuw op te slaan.	TorBox WebDAV にはまだありません。15 分後に保存してください。
+Nu als volgende (prioriteit)	キューの先頭へ
+Nummer	数
+Oekraïens	ウクライナ語
+Of zet hoofdmap volgen uit.	または、ルートフォルダを追跡する機能を無効にします。
+Offline	オフライン
+Offline bewaren van	オフラインで保存中
+Offline info	オフライン情報
+Offline informatie van	オフライン情報
+Offline lijst · ververs je bronnen	Offline · 配信元を更新
+Onbekend ConsoleROMs-adres.	ConsoleROMs · アドレス · 不明
+Onbekend HexRom-adres.	HexRom · アドレス · 不明
+Onbekend Internet Archive-adres.	Internet Archive · アドレス · 不明
+Onbekend PS2 CHD-adres.	未知の PS2 CHD アドレス。
+Onbekend Retrostic-adres.	Retrostic · アドレス · 不明
+Onbekend bestand.	未知のファイル。
+Onbekend veld in bronbestand.	ソースファイルに不明なフィールドがあります。
+Onbekende GitHub-downloadserver. Update gestopt.	未知の GitHub ダウンロードサーバ。更新を中止しました。
+Onbekende NZB-indeling.	未知の NZB フォーマット。
+Onbekende beeldbron.	画像の出所が不明です。
+Onbekende bron	未知の出典
+Onbekende downloadserver of onveilige link. Download geblokkeerd.	不明なダウンロードサーバまたは不安全なリンクです。ダウンロードをブロックしました。
+Onbekende downloadserver van ConsoleROMs.	ConsoleROMs · ダウンロード · サーバー · 不明
+Onbekende downloadserver van HexRom.	未知の HexRom ダウンロードサーバ。
+Onbekende downloadserver van PS2 CHD.	未知の PS2 CHD ダウンロードサーバ。
+Onbekende downloadserver van Retrostic.	未知の Retrostic ダウンロードサーバ。
+Onbekende omleiding bij de Internet Archive-catalogus.	Internet Archive · リダイレクト · 不明
+Onbekende pakketversie.	パッケージのバージョンが不明です。
+Onbekende uitgave.	未公開。
+Onderbroken	切断
+Ondertekening wijkt af. Update gestopt.	署名が一致しません。更新を中止しました。
+Ongeldig ConsoleROMs-speladres.	ConsoleROMs · ゲーム · アドレス · 無効
+Ongeldig HexRom-speladres.	HexRom · ゲーム · アドレス · 無効
+Ongeldig JSON-bestand (te diep genest).	不正な JSON ファイル (深くネストされています)。
+Ongeldig JSON-bestand.	不正な JSON ファイルです。
+Ongeldig NZB-segment.	無効な NZB セグメントです。
+Ongeldig PS2 CHD-speladres.	無効な PS2 CHD ゲームアドレス。
+Ongeldig ROMSFUN-speladres.	ROMSFUN · ゲーム · アドレス · 無効
+Ongeldig Retrostic-speladres.	Retrostic · ゲーム · アドレス · 無効
+Ongeldig chunk-type	不正なチャンクタイプ
+Ongeldige Content-Range van de server.	サーバー · Content-Range · 無効
+Ongeldige NZB.	無効な NZB。
+Ongeldige ROMSFUN-variantlink.	ROMSFUN · バージョン · URL · 無効
+Ongeldige afbeelding.	無効な画像です。
+Ongeldige afbeeldingsomleiding.	画像 · リダイレクト · 無効
+Ongeldige bestandsgrootte.	不正なファイルサイズです。
+Ongeldige controlesom.	不正なチェックサム。
+Ongeldige kopie.	無効なコピーです。
+Ongeldige koppelcode.	無効なペアリングコードです。
+Ongeldige link.	無効なリンクです。
+Ongeldige mapkeuze.	無効なフォルダ選択。
+Ongeldige mapnaam voor updates of DLC.	更新または DLC のフォルダ名が無効です。
+Ongeldige omleiding van TorBox.	TorBox · リダイレクト · 無効
+Ongeldige omleiding.	リダイレクト · 無効
+Ongeldige omleidingslink.	リダイレクト · 無効
+Ongeldige playlistnaam.	不正なプレイリスト名。
+Ongeldige sleutel.	無効な鍵です。
+Ongeldige systeemmap	無効なシステムフォルダ
+Ongeldige update- of DLC-bestemming.	不正なアップデートまたは DLC の目的地。
+Ongeldige zoekbron.	無効な検索ソースです。
+Onjuist bestandstype.	不正なファイルタイプです。
+Onjuist taaknummer.	不正なジョブ番号です。
+Onjuiste Internet Archive-collectie.	Internet Archive のコレクションが正しくありません。
+Onleesbaar spelbeeld.	読み込めないゲームイメージ。
+Onleesbare lijst	読み取り不能リスト
+Onleesbare spellenlijst van	読み込めないゲームリスト
+Onleesbare spellenlijst van PS2 CHD.	読み込めない PS2 CHD ゲームリスト。
+Ontbrekende	失踪
+Ontbrekende favorieten downloaden	欠けているお気に入りをダウンロード
+Onveilig TorBox WebDAV-verzoek.	不安全な TorBox WebDAV 要求。
+Onveilig TorBox-adres.	不安全な TorBox アドレスです。
+Onveilig XML-document.	不安全な XML 文書です。
+Onveilig bestandspad geweigerd.	不安全なファイルパスを拒否しました。
+Onveilig of niet ondersteund bestandsformaat.	不安全かつサポートされていないファイルフォーマットです。
+Onveilige bestemming voor aanmeldgegevens geblokkeerd.	認証情報の安全でない目的地をブロックしました。
+Onveilige map.	不安全なフォルダです。
+Onveilige releaseverwijzing.	不安全なリリース参照。
+Onverwacht antwoord van ConsoleROMs.	ConsoleROMs · エラー
+Onverwacht antwoord van HexRom.	HexRom · エラー
+Onverwacht antwoord van PS2 CHD.	PS2 CHD · エラー
+Onverwacht antwoord van Retrostic.	Retrostic · エラー
+Onverwacht antwoord van RomsPure.	RomsPure · エラー
+Onverwacht antwoord van TorBox.	TorBox · エラー
+Onverwacht antwoord van de bron.	source · エラー
+Onverwacht archief of beschadigd bestand.	予期しないアーカイブまたは破損したファイルです。
+Onverwacht bestandsformaat. Niets bewaard.	予期しないファイルフォーマットです。何も保存されませんでした。
+Onverwacht bronadres.	予期しないソースアドレスです。
+Onverwacht collectietype.	予期しないコレクションタイプ。
+Onverwacht speladres.	予期しないゲームアドレス。
+Onverwachte JSON-gegevens (te diep genest).	予期しない JSON データ (深く埋め込まれている)。
+Onverwachte compressie van de downloadserver.	ダウンロードサーバから予期しない圧縮が発生しました。
+Onverwachte gegevens. Controleer het bronformaat.	予期しないデータです。ソースのフォーマットを確認してください。
+Onverwachte map voor updates of DLC.	予期しない更新または DLC のフォルダ。
+Onverwachte titellijst.	予期しないゲームインデックス。
+Onvolledig bestand. Probeer opnieuw.	ファイル · データが不完全です · 再試行
+Onvolledig of gewijzigd releasebestand.	不完全または修正されたリリースファイル。
+Onvolledig voor	データが不完全です ·
+Onvolledige Internet Archive-collectie.	Internet Archive · データが不完全です
+Onvolledige release.	リリース · データが不完全です
+Onvolledige titel in de lijst.	リストのタイトルが不完全です。
+Onvolledige titellijst. Probeer het opnieuw.	ゲーム索引 · データが不完全です · 再試行
+Ook op mobiel internet	携帯データも
+Op alfabet, alle consoles door elkaar.	すべてのコンソールでアルファベット順に表示します。
+Op apparaat	デバイス上
+Op dit scherm komt de uitklappagina van je spel.	ゲームの詳細がこのディスプレイに表示されます。
+Op dit scherm komt straks de bediening.	こちらのディスプレイにコントロールが表示されます。
+Op opslag	保管中
+Open	開く
+Open MAME arcade-archief met directe ZIP/7Z-downloads en screenshots.	直接ZIP/7Zダウンロードとスクリーンショットを持つMAMEアーケードアーカイブを開きます。
+Open TorBox Instellingen	TorBox の設定を開く
+Open TorBox Instellingen, kopieer je API-sleutel en keer terug.	TorBoxの設定を開き APIキーをコピーして戻って来い。
+Open Zichtbare platformen	開く · 表示する機種
+Open Zichtbare platformen om mappen te controleren.	フォルダをチェックするために Visible Platforms を開きます。
+Open de nieuwste release direct in je browser.	最新のバージョンをブラウザで開きます。
+Open de nieuwste release in je browser	最新のリリースをブラウザで開く
+Open de nieuwste release op GitHub, kies DuoShop.apk en open de APK. Android	最新の GitHub リリースを開き、 DuoShop.apk を選択し、APK を開きます。 Android
+Open de nieuwste release op GitHub, kies DuoShop.apk en open de APK. Android controleert de ondertekening.	最新の GitHub リリースを開き、 DuoShop.apk を選択して開きます。Android は署名を検証します。
+Open een spel en tik op het hartje	ゲームを開き、ハートをタップ
+Open een willekeurig top-beoordeeld spel dat je nog niet hebt	まだ所有していない最高評価のランダムなゲームを開きます
+Open installatie van onbekende apps in Android.	開く Androidに未知のアプリをインストールする。
+Open je TorBox-instellingen en kopieer je sleutel; DuoShop vult hem vanzelf in. Hij blijft op dit toestel.	TorBoxの設定を開き、キーをコピーします。 DuoShop は自動的にそれを入力します。このデバイスに残ります。
+Open retro-archief met 46 klassieke consoles en directe ZIP-downloads.	46の古典的なコンソールと直接ZIPダウンロードを含むオープンレトロアーカイブ。
+Openen	開く
+Opent de nieuwste uitgave in je browser.	最新のバージョンをブラウザで開きます。
+Opent direct een top-beoordeeld spel dat je nog niet hebt.	まだ持っていない最高評価のゲームを開きます。
+Opent een goed beoordeeld spel dat je nog niet hebt.	まだ持っていない高評価のゲームを開きます。
+Opgeslagen	保存済み
+Opgeslagen in	保存先
+Opgeslagen spellen blijven op hun plek.	保存したゲームはその場所に残ります。
+Opnieuw	再試行
+Opnieuw controleren	もう一度チェック
+Opnieuw koppelen	再接続
+Opnieuw opslaan	もう一度保存
+Opnieuw proberen	再試行
+Opnieuw testen kan over	再テストまで
+Opnieuw zoeken	もう一度検索
+Opslaan	保存
+Opslag	ストレージ
+Opslag en uitpakken	保存先と展開
+Opslag is geen garantie voor emulatie. DuoShop voert niets uit.	ファイルを保存するとエミュレーションは保証されません。 DuoShop ではゲームを実行できません。
+Opties	オプション
+Optioneel	オプション
+Optioneel GitHub-token	GitHub トークン（任意）
+Optioneel GitHub-token instellen	GitHub トークン（任意） · 設定
+Optioneel GitHub-token wijzigen	GitHub トークン（任意） · 変更
+Oranje	オレンジ
+Over dit spel	このゲームについて
+Overgeslagen	スキップ
+Overig	その他
+PS2 CHD tijdelijk niet beschikbaar (HTTP	PS2 CHD · 一時的に利用できません (HTTP
+Paars	パープル
+Pagina	ページ
+Pagina mislukt · Opnieuw	ページが失敗しました。再試行
+Pagina niet geladen	ページが読み込まれません
+Pakket (	パッケージ (
+Pakt een download meteen uit, zodat je emulator hem kan openen.	ダウンロードしたファイルを直ちに抽出し、エミュレータで開くことができます。
+Pas de mapnaam in je hoofdmap aan	ルートフォルダのフォルダ名を変更
+Pas de mapnaam in je hoofdmap aan.	ルートフォルダのフォルダ名を変更します。
+Pas na koppeling	接続後のみ
+Passend	マッチング
+Past knop-hints (Y/X) en sneltoetsen dynamisch aan je controller aan.	ボタンヒント (Y/X) とショートカットをコントローラに自動的にマッチさせます。
+Pauzeer downloads op mobiel internet	モバイルデータでのダウンロードを一時停止
+Pauzeert downloads automatisch op mobiel internet en hervat op Wi-Fi.	携帯データでのダウンロードを自動的に一時停止し、Wi-Fiで再開します。
+Pauzeert downloads op mobiel internet en gaat verder op Wi-Fi.	携帯データでダウンロードを一時停止し、Wi-Fiで再開します。
+Pauzeren	一時停止
+Pauzeren (voortgang bewaren)	一時停止 (進捗を継続)
+Per console	コンソール別
+Per spel in de hoofdmap	ルートフォルダー内でゲーム別に整理
+Plak	ペースト
+Plak eerst je TorBox API-sleutel of open TorBox Instellingen.	TorBox API キーを貼り付けるか、TorBox 設定を開きます。
+Plak hieronder je API-sleutel	下に API キーを貼り付け
+Plakken	ペースト
+Plakken uit klembord	クリップボードから貼り付け
+Plan onbekend	未知の計画
+Plank	棚
+Plat	平坦
+Platform verborgen	隠しプラットフォーム
+PlayStation 2 in compact CHD-formaat (direct speelbaar).	PlayStation 2 · CHD · 準備完了
+PlayStation 2 in compact, direct speelbaar CHD-formaat.	PlayStation 2 · CHD · 準備完了
+PlayStation 2 · compact CHD	PlayStation 2 · CHD
+Pools	ポーランド語
+Populair (standaard)	一般的な (デフォルト)
+Portugees (Brazilië)	ポルトガル語 (ブラジル)
+Poster ophalen	パッケージ画像 · 読み込み中
+Potloodgrijs	鉛筆グレー
+Primair	初等教育
+Pro niet actief	プロインアクティブ
+Probeer een andere titel of een ander systeem	別のタイトルまたはシステムを試してください
+Probeer opnieuw	もう一度
+Probeer opnieuw vanuit Updates.	更新からもう一度試してください。
+R3 opzij duwen Doosje draaien	R3を横に傾けてボックスを回転
+ROM-map	ROM フォルダー
+ROM-map & opties	ROM フォルダーと設定
+ROM-map kiezen	ROM フォルダを選択
+ROM-map niet bereikbaar. Controleer de SD-kaart of kies de map opnieuw.	ROM フォルダー · 利用不可 · 確認 SD / ROM フォルダーを選択
+ROM-map scannen	ROM フォルダをスキャン
+ROM-mappen	ROMフォルダ
+ROMSFUN aftellen (	ROMSFUN · ダウンロード (
+ROMSFUN gaf een onbekende downloadserver terug.	ROMSFUN は未知のダウンロードサーバを返しました。
+ROMSFUN gaf onverwachte catalogusdata terug.	ROMSFUN は予期しないカタログデータを返しました。
+ROMSFUN is niet bereikbaar (HTTP	ROMSFUN · 接続できません (HTTP
+ROMSFUN tijdelijk niet beschikbaar (HTTP	ROMSFUN · 一時的に利用できません (HTTP
+ROMSFUN-downloadadres geblokkeerd.	ROMSFUN · ダウンロード · URL · ブロックされました
+ROMSFUN-downloadpagina niet bereikbaar (HTTP	ROMSFUN download page · 接続できません (HTTP
+Range geweigerd (HTTP	範囲を拒否 (HTTP のみ) (HTTP
+Recente zoektermen wissen	最近の検索をクリア
+Regel hier de map en de ZIP van dit systeem.	このシステムのフォルダと ZIP の挙動を設定します。
+Regio	地域
+Regio-voorkeur	地域の優先順位
+Retro	Retro
+Retro (Y = favoriet)	レトロ (Y = お気に入り)
+Retrostic kon de downloadlink niet aanmaken (HTTP	Retrostic · 直接リンクが見つかりません (HTTP
+Retrostic tijdelijk niet beschikbaar (HTTP	Retrostic · 一時的に利用できません (HTTP
+Roze	ピンク
+Russisch	ロシア語
+SHA-256 wijkt af. Update gestopt.	SHA-256 不一致。更新を中止しました。
+SHA-256, versie en ondertekening kloppen. Open de Android-installatie?	SHA-256、バージョンと署名が検証されました。Android インストーラを開きますか？
+Scannen	スキャン
+Schakel terug naar de ingebouwde naadloze muziek.	内蔵のループ音楽に戻ります。
+Schermafbeelding	スクリーンショット
+Schermafbeeldingen	スクリーンショット
+Schermmodus	画面モード
+Schijf of cartridge	ディスクまたはカートリッジ
+Schijven bundelen	群円盤
+Schrift	ノートブック
+Schrijftaak onverwacht gestopt.	書き込み操作が予期せずに停止しました。
+Score	得点
+Screenshots	スクリーンショット
+Server beperkt gelijktijdige verbindingen (HTTP	サーバは同時接続数を制限しています (HTTP の場合) (HTTP
+Server tijdelijk bezet (HTTP	サーバが一時的にビジーです (HTTP
+Slaat alleen favorieten en instellingen op — nooit API-sleutels of wachtwoorden.	ファブリックと設定のみを保存します。API キーやパスワードは除外されます。
+Sleep om te draaien	ドラッグで回転
+Sleutel plakken	貼り付けキー
+Sleutels en wachtwoorden gaan nooit mee.	鍵とパスワードは決して含まれません。
+Sluit een controller aan voor knopaanwijzingen en een focusring.	ボタンヒントとフォーカスリングのコントローラを接続します。
+Sluiten	閉じる
+Snelste directe download zoeken	最も速い直接ダウンロードを検索
+Sorteert de huidige spellenlijst direct opnieuw.	現在のゲームリストをすぐに順序付けします。
+Sorteren	並べ替え
+Sorteren & filteren	並べ替えと絞り込み
+Spaans	スペイン語
+Spaart je databundel: grote spellen wachten tot er Wi-Fi is.	大型ゲームをダウンロードするためにWi-Fiが待つことで携帯電話のデータを節約します。
+Spatie	スペース
+Specialist	専門家
+Spel	ゲーム
+Spel bekijken in winkel	ストアでゲームを見る
+Spel verwijderen	ゲームを削除
+Spel verwijderen uit map	フォルダーからゲームを削除
+Spel verwijderen?	ゲームを削除しますか？
+Spelgegevens en schermafbeeldingen laden	ゲームの詳細とスクリーンショットを読み込んでいます
+Spelgegevens laden	ゲームの詳細を読み込んでいます
+Spelhoes	パッケージ画像
+Spelinfo	ゲーム情報
+Spellen met bestand	ファイルを使ったゲーム
+Spelnaam	ゲーム名
+Spelnaam ontbreekt. Kies het spel opnieuw.	ゲームタイトルがありません。もう一度選択してください。
+Speltitels en mappen blijven hetzelfde.	ゲームタイトルとフォルダは同じです。
+Spiegel te traag (	サーバーの速度が遅すぎます (
+Spring meteen naar de spellen met deze letter.	この文字で始まるゲームに移動します。
+Springt naar de eerste titel met deze letter.	この文字で始まる最初のゲームに移動します。
+Sta updates door DuoShop toe en kies daarna opnieuw Controleren op updates.	DuoShop からの更新を許可し、もう一度「アップデートをチェック」を選択します。
+Staat al in je ROM-map	すでにROMフォルダにあります
+Staat in Bibliotheek	ライブラリに追加済み
+Staat nu als volgende in de wachtrij	次のダウンロードに設定しました
+Stabiel	安定
+Standaard	デフォルト
+Standaard gebruiken	デフォルトを使う
+Standaard winkelmuziek hersteld	デフォルトの音楽を復元
+Standaard winkelmuziek herstellen	標準のストレージ音楽を復元
+Start Instellingen Select Downloads	開始設定 ダウンロードを選択
+Starten	スタート
+Status	ステータス
+Status controleren bij TorBox	TorBox で状態をチェック
+Status opvragen	状態を取得
+Status vernieuwen	状態を更新
+Status: Verbonden en gecontroleerd	状態: 接続されて確認済み
+Stel een los GitHub-token in.	別の GitHub トークンを設定します。
+Stel je ROM-map in om al je geïnstalleerde spellen hier te beheren.	ここでインストールしたすべてのゲームを管理する ROM フォルダを設定します。
+Stoppen	停止
+Stopt de taak in DuoShop (online TorBox blijft staan)	DuoShop でタスクを停止 (TorBox 上のファイルはオンラインに保持)
+Stopt nu en begint later opnieuw	停止し、後で再起動
+Stopt nu en hervat later automatisch via TorBox	今中止し、後で TorBox を通じて自動的に再開します
+Submap maken mislukt.	サブフォルダを作成できませんでした。
+Systeem	システム
+Systeem niet bevestigd. Controleer of dit	システム · 不明. 確認
+Systeemcode	システムコード
+Systeemmap mag nooit worden verwijderd.	システムフォルダを削除できません。
+Systeemmappen	機種別フォルダー
+Systemen	機種
+Systemen en ROM	機種 & ROM
+Systemen · 0	システム · 0
+Taal	言語
+Taal ingesteld	言語セット
+Taal kiezen	言語を選択
+Taal van DuoShop	DuoShop · 言語
+Taalbestand ontbreekt.	言語ファイルがありません。
+Taalkiezer	言語選択
+Talen	言語
+Te traag	遅すぎる
+Te veel bestanden in de NZB.	NZB にファイルが多すぎます。
+Te veel bestanden of ongeldig 7Z-archief.	ファイルが多すぎますか、または無効な 7Z アーカイブです。
+Te veel bestanden of ongeldig ZIP-archief.	ファイルが多すぎますか、あるいは不正な ZIP アーカイブです。
+Te veel bronnen in dit pakket.	このパッケージにはソースが多すぎます。
+Te veel eigen systemen.	カスタムシステムが多すぎる。
+Te veel omleidingen bij Internet Archive.	Internet Archive · リダイレクトが多すぎます
+Te veel omleidingen bij afbeelding.	画像 · リダイレクトが多すぎます
+Te veel omleidingen bij directe download.	直接 · ダウンロード · リダイレクトが多すぎます
+Te veel omleidingen.	リダイレクトが多すぎます
+Te weinig plek	空き容量が足りません
+Te weinig plek voor dit pakket.	このパッケージのために十分なスペースがありません。
+Te weinig vrije opslagruimte. Kies een andere map.	空き容量が足りません。他のフォルダを選択してください。
+Terug	戻る
+Terug naar de winkel	ストアに戻る
+Terug naar standaard weergave	デフォルトのビューを復元
+Terug om te stoppen	止まるまで戻る
+Terugzetten	復元
+Test	テスト
+Test opnieuw zodra je online bent	ネットワークに接続したらテストを再開
+Test één systeem	テスト・ワン・システム
+Test één systeem per bron, zonder spelbestanden.	ゲームファイルをダウンロードせずにソースごとに一つのシステムをテストします。
+Testen	テスト
+Thais	タイ語
+Thema	テーマ
+Tijdelijke map maken mislukt.	一時フォルダを作成できません。
+Tik bij TorBox op "Copy API Key" en keer terug naar DuoShop	TorBox で "API キーをコピー" をタップして DuoShop に戻ります
+Tik om Zichtbare platformen te openen.	見えるプラットフォームを開くにはタップします。
+Tik om deze dubbele kopie te verwijderen	この重複を削除するにはタップします
+Tik om opnieuw te testen.	再テストするにはタップしてください。
+Tik om per console te filteren	コンソールでフィルタをタップ
+Tik om te wisselen (20% · 38% · 55% · 75% · 95%).	タップして変更 (20% · 38% · 55% · 75% · 95%).
+Tik op Download om te starten.	ダウンロードをタップして開始します。
+Tik op een spel om de winkelpagina te openen.	ゲームをタップしてそのストアページを開きます。
+Tik op het hoofdscherm voor de controller.	コントローラのメインディスプレイをタップします。
+Titel	タイトル
+Titel, maker of bestandsnaam	タイトル、開発者またはファイル名
+Titellijst	ゲーム索引
+Titellijst niet geladen	ゲームインデックスが読み込まれていません
+Titellijst nu niet beschikbaar.	ゲーム索引 · 一時的に利用できません
+Titels voor	タイトル
+Toch downloaden	とにかくダウンロード
+Toegang beperkt	制限アクセス
+Toegang geweigerd. Controleer je bronsleutel.	アクセス拒否。ソースキーを確認してください。
+Toegang tot deze Internet Archive-collectie is beperkt.	この Internet Archive コレクションはアクセスが制限されています。
+Toegang vervallen. Kies je ROM-map opnieuw.	アクセス時間切れ。ROMフォルダをもう一度選択してください。
+Toetsen	ボタン
+Toevoegen	追加
+Token verwijderen	トークンを削除
+Token verwijderen?	トークンを削除しますか？
+Toon alleen USA-, Europa- of Japan-uitgaven.	アメリカ、ヨーロッパ、日本のリリースのみを表示します。
+Toon alleen spellen die rechtstreeks te downloaden zijn.	直接ダウンロードできるゲームのみを表示します。
+Toon alleen spellen in één gekozen genre.	選択したジャンルのゲームのみを表示します。
+Toon alleen spellen in één genre.	選択したジャンルのゲームだけを表示します。
+Toon alleen spellen met directe Turbo HTTPS-download.	Turbo HTTPS で直接ダウンロードできるゲームのみ表示します。
+Toon alleen spellen via directe Turbo HTTPS-bronnen	Turbo HTTPS ソースから直接ダウンロードしたゲームのみ表示
+Toon alleen uitgaven voor USA, Europa of Japan.	アメリカ合衆国、ヨーロッパまたは日本のみを表示します。
+Toon of verberg je eigen TorBox-bestanden in de winkel.	ストアにある TorBox ファイルを表示または隠します。
+Toont voortgang, snelheid en status tijdens het downloaden van spellen.	ゲームのダウンロード進行状況、速度およびステータスを表示します。
+TorBox (reserve)	TorBox (予備)
+TorBox Instellingen	TorBox の設定
+TorBox Instellingen openen	TorBox の設定を開く
+TorBox WebDAV gaf geen passend bestand. Opslag gestopt.	TorBox WebDAV にマッチするファイルがありません。保存を中止しました。
+TorBox WebDAV weigert toegang. Controleer je account en abonnement.	TorBox WebDAV はアクセスを拒否しました。アカウントとプランを確認してください。
+TorBox WebDAV-omleiding geblokkeerd.	TorBox WebDAV · リダイレクト · ブロックされました
+TorBox als reserve	TorBox をバックアップ
+TorBox gekoppeld	TorBox · 接続済み
+TorBox inloggen	TorBox にログイン
+TorBox is tijdelijk onbereikbaar.	TorBox · 一時的に利用できません
+TorBox kan deze opdracht niet verwerken. Controleer je account en de link.	TorBox はこのタスクを処理できません。アカウントとリンクを確認してください。
+TorBox kon dit bestand niet gereedmaken.	TorBox はこのファイルを準備できませんでした。
+TorBox koppelen	TorBox に接続
+TorBox ondersteunt deze link niet. Geen bestand opgehaald.	TorBox はこのリンクをサポートしていません。ファイルが検索されませんでした。
+TorBox opnieuw koppelen	TorBox に再接続
+TorBox voorbereiden	TorBox を準備中
+TorBox weigert deze aanvraag	TorBox はこの要求を拒否しました
+TorBox weigert deze aanvraag. Controleer link, bestand en account.	TorBox はこの要求を拒否しました。リンク、ファイル、アカウントを確認してください。
+TorBox weigert toegang. Controleer je sleutel en abonnement.	TorBox でアクセスが拒否されました。キーと契約プランをご確認ください。
+TorBox-account controleren	TorBox アカウントをチェック
+TorBox-account gecontroleerd	TorBox アカウントがチェックされました
+TorBox-bestanden aangevuld	TorBox ファイルをもっと読み込んだ
+TorBox-bestanden in de winkel	TorBox のファイルを保存
+TorBox-controle	TorBox · 確認
+TorBox-controle mislukt	TorBox のチェックに失敗しました
+TorBox-limiet. Wacht	TorBox の制限。待ってください
+TorBox-omleiding geweigerd.	TorBox · リダイレクト · ブロックされました
+Torrent ophalen	Torrentを取得
+Torrentzoeker	Torrent検索
+Traag · snellere directe spiegel zoeken	低速 · より速い配信サーバーを検索中
+Track maken mislukt.	トラックを作成できません。
+Tracknaam gewijzigd.	トラック名が変更されました。
+Tsjechisch	チェコ語
+Turks	トルコ語
+Turquoise	ターコイズ
+Tweede scherm	セカンドスクリーン
+Tweede scherm kiezen	サブ画面を選択
+Typ een paar letters en je ziet alleen de consoles die passen.	いくつかの文字を入力して一致するコンソールを表示します。
+Typen doe je op het andere scherm.	もう一方のスクリーンでタイプして。
+UI-geluiden	インターフェース音
+UI-geluiden aan	インターフェースの音がオン
+UI-geluiden en achtergrondmuziek voor DuoShop.	DuoShop のインターフェース音と背景音楽。
+UI-geluiden uit	インターフェースの音が消える
+USA draait op 60 Hz. Europa heeft vaker Nederlands of andere Europese talen.	米国版は 60 Hz で動作します。欧州版ではオランダ語などのヨーロッパ言語に対応していることが多いです。
+Uit	オフ
+Uit favorieten gehaald	お気に入りから削除
+Uit lijst verwijderen	リストから削除
+Uit wachtrij verwijderd	キューから削除しました
+Uit wachtrij verwijderen	キューから削除
+Uitgave	リリース
+Uitgebracht	発売
+Uitgebreide ROM-catalogus voor 27 retro- en moderne consoles met directe ZIP-downloads.	27のレトロと現代のコンソール用の大型ROMカタログで、直接ZIPダウンロードが可能。
+Uitgebreide spelgegevens, screenshots en archiefinhoud worden opgehaald	ゲームの詳細、スクリーンショット、アーカイブ内容を取得
+Uitgelicht	注目
+Uitgelicht spel	注目のゲーム
+Uitgeschakeld	障害
+Uitgever	出版社
+Uitpakken	展開
+Uitpakken laat alleen de spelbestanden over.	抽出はゲームファイルのみを残します。
+Uitpakken laat alleen de spelbestanden over. Bewaren houdt de ZIP heel, handig voor arcade.	抽出はゲームファイルのみを残します。ZIP 保持はアーカイブを保存します。アーケードゲームに有用です。
+Uitpakken voor	展開 ·
+Update	更新
+Update downloaden	アップデートをダウンロード
+Update v	更新 v
+Update voltooid	更新完了
+Update- & DLC-map	更新と DLC のフォルダー
+Update- & DLC-map controleren	更新と DLC のフォルダー · 確認
+Update- & DLC-map voor	更新する DLC フォルダ
+Update/DLC verwijderen?	更新または DLC を削除しますか？
+Updates	アップデート
+Updates & DLC	更新と DLC
+Updates & DLC verwijderen	更新と DLC を削除
+Updates & DLC verwijderen?	更新と DLC を削除しますか？
+Updates & DLC voor	更新とDLC
+Updates & DLC-map	更新と DLC のフォルダー
+Updates blijven daarna ook zonder token werken.	更新はトークンなしでも動作します。
+Updates en DLC per spel ingesteld	ゲーム別に更新と DLC を整理
+Updates en DLC's	更新と DLC
+Van	/
+Veeg	スワイプ
+Veeg boven over het doosje en het draait mee	上の画面でボックスをスワイプして回転させます
+Veeg boven over het doosje of duw de rechterstick opzij	上のボックスをスワイプするか、右スティックを横に傾ける
+Veeg omhoog om verder te bladeren.	上にスワイプしてもっと見る。
+Veeg onder over het doosje en het draait mee	下のスクリーンのボックスをスワイプして回転させます
+Veeg onder over het doosje of duw de rechterstick opzij	下のボックスをスワイプするか、右スティックを横に傾ける
+Veeg opzij of gebruik L2 / R2 voor pagina's.	ページを切り替えるには、横にスワイプしたり L2/R2 を使ってください。
+Veeg opzij voor de volgende pagina.	次のページへ移動するには横にスワイプしてください。
+Veeg over het doosje en het draait mee	回転するにはボックスをスワイプしてください
+Veeg over het doosje of duw de rechterstick opzij	箱をスワイプするか、右スティックを横に傾ける
+Veilig uitpakken	セーフ・エクストラクション
+Veld ontbreekt of is leeg	空白または欠けているフィールド
+Verander je later de keuze voor alle consoles, dan gaat deze console mee.	このコンソールは、将来のグローバル設定に従います。
+Verberg spellen die je al op je opslag hebt	デバイスに既にあるゲームを隠します
+Verbergt spellen die al in je ROM-map staan.	ROM フォルダに既にあるゲームを隠します。
+Verbinding geweigerd	接続拒否
+Verbinding maken, een ogenblik geduld.	接続中、お待ちください。
+Verbinding onderbroken. Probeer later opnieuw.	接続 · 中断しました · しばらくしてから再試行してください
+Verbinding vroegtijdig afgebroken op	接続 · 中断しました
+Verbinding, abonnement en geldigheid worden opgehaald	接続、プラン、有効期限の詳細を取得
+Verder	続ける
+Verder lezen	もっと読む
+Verder zoeken	探し続けて
+Verkeerd pakket of oudere versie.	パッケージが間違っているか、古いバージョンです。
+Verlopen op	期限切れ
+Vernieuwt alle bronnen die aanstaan.	すべてのアクティブなソースを更新します。
+Vernieuwt alle ingeschakelde ROM-bronnen direct.	すべての有効な ROM ソースを今更新します。
+Verplaats het raster en de bediening naar het andere scherm.	グリッドとコントロールを他のスクリーンに移動します。
+Verplaatst dit spel naar plek #1 in de wachtrij	キューの先頭へ
+Verras me	おまかせ
+Versie	バージョン
+Versies	バージョン
+Versleuteld 7Z-archief wordt niet ondersteund.	暗号化された 7Z アーカイブはサポートされていません。
+Verversen	再読み込み
+Ververst je ROM-mappen en spellen-metadata	ROM フォルダとゲームメタデータを更新します
+Verwijder losse updates of DLC nadat je emulator ze heeft geïnstalleerd. Je basisspel blijft staan.	エミュレーターでのインストール後に個別の更新や DLC を削除します。 ゲーム本体は残ります。
+Verwijder uit favorieten	お気に入りから削除
+Verwijderd uit lijst	リストから削除
+Verwijderen	削除
+Verwijderen mislukt. Controleer of je opslag of SD-kaart beschrijfbaar is.	削除できませんでした。メモリまたは SD カードが書き込み可能か確認してください。
+Verwijdert	削除
+Verwijdert alle	すべて削除
+Verwijdert alle losse updates en DLC van dit spel · basisspel blijft intact.	このゲームの更新と DLC のファイルをすべて削除 · ゲーム本体は残ります。
+Verwijdert alle wachtende spellen uit de wachtrij	キューから待ち受けているすべてのゲームを削除
+Verwijdert alleen dit losse update-/DLC-bestand · basisspel blijft staan.	この更新または DLC ファイルだけを削除 · ゲーム本体は残ります。
+Verwijdert deze melding	このメッセージを無視
+Verwijdert deze melding en het bewaarde deel	このメッセージを無視し、保存された部分を削除します
+Verwijdert deze regel — je ROM-bestand blijft veilig staan	このエントリを削除します。ROMファイルは安全に保存されます
+Verwijdert dit spel en eventuele tijdelijke data	このゲームと一時データをすべて削除
+Verwijdert je GitHub-token van dit toestel.	このデバイスから GitHub トークンを削除します。
+Verwijdert je optionele GitHub-token van dit toestel.	このデバイスからオプションの GitHub トークンを削除します。
+Verwijdert wachtende spellen — gepauzeerde downloads blijven bewaard	待機中のゲームを削除 · 一時停止中のダウンロードは保持
+Via	経由
+Via BlueRoms · TorBox	経由 BlueRoms · TorBox
+Via BlueRoms · TorBox (reserve)	経由 BlueRoms · TorBox (予備)
+Via BlueRoms · TorBox koppelen	経由 BlueRoms · 接続 · TorBox
+Via Mijn TorBox	私の TorBox を通して
+Via TorBox	経由 TorBox
+Via TorBox cloud-CDN (reserve)	経由 TorBox CDN (予備)
+Via hoofdmap	ルートフォルダを通して
+Vietnamees	ベトナム語
+Voer eerst de indexersleutel in.	まずインデクサキーを入力してください。
+Voer je zoekopdracht in.	検索を入力してください。
+Volg de algemene instelling. Arcade blijft standaard	全体の設定に従ってください。デフォルトは
+Volg de algemene instelling. Arcade blijft standaard een ZIP.	全体の設定を使う。アーケードゲームは ZIP ファイルをデフォルトで保持します。
+Volgend systeem	次のシステム
+Volgende	次へ
+Volgende pagina	次のページ
+Volgende pagina laden	次のページを読み込む
+Volgt de mappen in je hoofdmap.	ルートフォルダのサブフォルダを追跡します。
+Volgt je ES-DE-hoofdmap	ES-DE ルートフォルダーに合わせる
+Volgt je ES-DE-hoofdmap.	ES-DE ルートフォルダーに合わせる。
+Volledig scherm	フルスクリーン
+Volledige spelgegevens	ゲームの詳細
+Voltooide downloads	完了したダウンロード
+Voltooide downloads wissen	完了したダウンロードをクリア
+Voltooide downloads wissen?	完了したダウンロードをクリアしますか？
+Voor	前面
+Voor als de gewone weg niet lukt. Je haalt het bestand dan zelf binnen.	標準の方法で失敗した場合は、自分でファイルをダウンロードしてください。
+Voor dit platform is nog geen bekende systeemmap.	このプラットフォームにはまだシステムフォルダがありません。
+Voor een console die er nog niet bij staat.	リストにないコンソールのためです。
+Voor een console die het net iets anders moet dan de rest.	コンソールに独自の設定を与えます。
+Voor eigen bestanden in je ROM-map.	ROMフォルダの自分のファイルに。
+Voor emulators die zelf in een ZIP kijken. Er wordt niets uitgepakt.	ZIP ファイルを直接読み込むエミュレータのため。何も抽出されません。
+Voor losse Disc 1, 2 en 3 in Cocoon & ES-DE	ファイル · Disc 1, 2, 3 · Cocoon & ES-DE
+Voor welk systeem is dit bestand?	このファイルはどのシステム用ですか？
+Voorbereiden	準備中
+Voorgoed, ook uit Cocoon en andere launchers	完全に削除し、Cocoon や他のランチャーからも消えます
+Voorkant	表紙
+Vorig systeem	前のシステム
+Vorige pagina	前のページ
+Waar je spellen terechtkomen, op het toestel of een SD-kaart.	このデバイスまたは SD カードにゲームを保存する場所です。
+Wacht	待って
+Wacht op Wi-Fi	Wi-Fi を待つ
+Wacht op Wi-Fi (Alleen via Wi-Fi staat aan)	Wi-Fi を待つ (Wi-Fi のみが有効)
+Wacht op Wi-Fi (Alleen via Wi-Fi staat aan).	Wi-Fi を待っています(Wi-Fi のみがオンです)。
+Wacht op Wi-Fi · hervat automatisch	Wi-Fi を待っています。自動再開中
+Wacht op internet · gaat vanzelf verder	インターネットを待つ 自動再開
+Wacht op uitpakken	抽出を待つ
+Wacht tot de bronnen geladen zijn.	ソースの読み込みを待つ。
+Wachten op verbinding	接続を待っています
+Wachtrij	キュー
+Wachtrij #	キュー #
+Wachtrij geleegd	キューを空にしました
+Wachtrij legen	キューを空にする
+Wachtrij legen?	キューを空にしますか？
+Wat het laatst is bijgekomen staat vooraan.	最近追加されたものを先に表示します。
+Wat wil je doen?	何をしたい？
+Weergave: Raster	グリッド表示
+Weergave: Rij	リスト表示
+Weinig opslag: ~	低いストレージ: ~
+Weinig ruimte	低貯蔵量
+Welke bestanden DuoShop herkent en in welke map ze komen.	DuoShop がどのファイルを認識し、どこに行くか。
+Welke consoles je in de winkel ziet.	ストアに表示されるコンソール。
+Welke letter op je controller favoriet is en welke zoekt.	コントローラのボタンを選択して、お気に入りと検索を追加します。
+Welke mapnamen DuoShop herkent en wat je dan ziet.	DuoShop が認識するフォルダ名と表示されるもの。
+Welke uitgave voorgaat als er meer zijn: USA, Europa of Japan.	複数のリリースがある場合,どちらを優先するか,米国,欧州,日本。
+Welke uitgave voorrang krijgt	どのリリースが優先されますか
+Welkom	ウェルカム
+Welkom bij	ようこそ
+Welkom bij DuoShop	DuoShop へようこそ
+Wi-Fi verbroken	Wi-Fi 接続が切断されました
+Wijs ROMs aan als hoofdmap. Standaard volgt DuoShop precies de bekende	ルートフォルダとしてROMを選択します。デフォルトでは DuoShop が認識されます
+Wijzig de taal van de app.	アプリケーションの言語を変更します。
+Wijzigen	変更
+Wil je dat DuoShop alle benodigde consolemappen automatisch aanmaakt?	DuoShop は必要なすべてのコンソールフォルダを自動的に作成しますか？
+Winkel	ストア
+Wis	クリア
+Wis lijst	リストをクリア
+Wissel met links en rechts, of tik.	左右で切り替えたりタップしたりしてください。
+Wisselt mee met Android.	Androidに対応。
+Wissen	クリア
+Wordt gevraagd bij download	ダウンロード時に確認する
+World	世界
+X = Favoriet · Y = Zoeken / Foto's	X = お気に入り Y = 検索/スクリーンショット
+Xbox (X = favoriet)	Xbox (X = お気に入り)
+Y = Favoriet · X = Zoeken / Foto's	Y = お気に入り X = 検索/スクリーンショット
+ZIP beschadigd of onveilig. Niets uitgepakt.	損傷したか不安全な ZIP ファイルです。抽出できませんでした。
+ZIP bewaren	ZIP を保持
+ZIP controleren	確認 · ZIP
+ZIP en 7Z blijven intact	ZIP と 7Z は無傷です
+ZIP groter dan 4 GiB.	4 GiB 以上の ZIP。
+ZIP groter dan 8 GiB.	ZIP ファイルが 8 GiB を超えています。
+ZIP groter dan 8 GiB. Kies een los bestand.	ZIP アーカイブは 8 GiB を超えています。個々のファイルを選択してください。
+ZIP te groot of verdachte compressie.	ZIP ファイルが大きすぎるか、圧縮が不正です。
+ZIP uitpakken	ZIP を展開
+Zachte klik- en selectiegeluiden bij het navigeren.	ソフトナビゲーションと選択音。
+Zelf een map	カスタムフォルダー
+Zelf een map kiezen	任意のフォルダーを選択
+Zestien potloden liggen klaar. Je ziet elke kleur meteen op een voorbeeld.	十六色の鉛筆から各色をプレビューできます。
+Zet	追加
+Zet al je favorieten die je nog niet hebt in de wachtrij.	すべての失われたお気に入りをキューに。
+Zet alle	すべてを加算
+Zet alles wat nog ontbreekt in één keer in de wachtrij.	すべての欠けているアイテムを一度にキューに追加します。
+Zet de plank meteen in deze volgorde.	棚をこの順番に並べて。
+Zet deze download weer in de wachtrij	このダウンロードをキューに戻す
+Zet dit spel weer bovenaan en hervat de download	このゲームを前面に移動し、ダウンロードを再開します
+Zet een passende bron aan bij Downloads & bronnen.	ダウンロードとソースの中で一致するソースを有効にします。
+Zet eerst 'TorBox-bestanden in de winkel' aan.	まず TorBox ファイルをストアに保存する機能を有効にしてください。
+Zet eerst een bron aan	まずソースを有効にする
+Zet eerst een bron aan.	まずソースを有効にしてください。
+Zet eerst minstens één ROM-bron aan.	少なくとも一つの ROM ソースを最初に有効にしてください。
+Zet je eigen nummer opzij en speelt weer de winkelmuziek.	自分の曲からストア音楽に戻す。
+Zet je hartjes, je inktkleur en je andere keuzes weer zoals ze waren.	お気に入り、インク色などを復元します。
+Zet je hoofdmap volgen uit, dan kies je platformen zelf en kunnen	ルートフォルダを追従して手動でプラットフォームを選択し、許可するを無効にします
+Zet je tweede scherm aan voor Duo.	Duo 表示にはサブ画面を有効にしてください。
+Zet minstens één bron aan	少なくとも一つのソースを有効にする
+Zet sortering en filters terug naar standaard.	デフォルトのソート順とフィルタを復元します。
+Zet volgorde en filters terug.	順序とフィルタをリセットします。
+Zet ze uit als je liever in stilte bladert.	静かにブラウズするには、これらをオフにしてください。
+Zichtbare	視認性
+Zichtbare platformen	表示する機種
+Zichtbare platformen openen	開く · 表示する機種
+Zijn er meer uitgaven van een spel, dan staat deze regio vooraan.	ゲームが複数のリリースを持つ場合、この地域は最初に出てくる。
+Zo blijft over wat je nog kunt ontdekken.	あなたが発見するために残されているものを見てください。
+Zo kloppen de letters op het scherm met de knoppen op je controller.	スクリーンの文字とコントローラのボタンをマッチさせてください。
+Zo zie je alleen uitgaven die bij jouw taal of tv passen.	あなたの言語やテレビに合ったリリースのみを表示します。
+Zo zien de knoppen, de rug van het schrift en Dop eruit.	ボタン、ノートの背表紙、Dop のプレビュー。
+Zoek	検索
+Zoek andere bronnen, regio's of versies.	他のソース、地域またはバージョンを検索します。
+Zoek basissysteem	基底システムを見つける
+Zoek dit spel in je actieve bronnen.	このゲームのアクティブなソースを検索します。
+Zoek een spel	ゲームを探す
+Zoek eerst op titel.	まずタイトルで検索します。
+Zoek in	検索
+Zoek in bronnen	検索源
+Zoek in gekoppelde openbare collecties. De eerste zoekopdracht kan langer duren.	連携した公開コレクションを検索します。初回は時間がかかる場合があります。
+Zoek op naam of afkorting, bijv. N64 of PS2.	名前または略称で検索します。例えば N64 や PS2 などです。
+Zoek op naam, afkorting of mapnaam.	名前、略称またはフォルダ名で検索します。
+Zoek platform	プラットフォームを探す
+Zoek systeem	フィンドシステム
+Zoeken	検索
+Zoeken (winkel) · Foto's (spel)	検索 (ストア) · スクリーンショット (ゲーム)
+Zoeken in	検索
+Zoekopdracht wijzigen	検索を編集
+Zoekopdracht wissen	検索をクリア
+Zwart papier met lichte inkt.	黒紙に薄いインク。
+Zweeds	スウェーデン語
+[catalogus]	[カタログ]
+account controleren	アカウントを確認
+achter elkaar	連続で
+actief op de achtergrond	バックグラウンドで活動している
+actieve bronnen controleren	活発な源をチェック
+al in map	件は保存済み
+alle filters	すべてのフィルタ
+alle platformen	すべてのプラットフォームで
+alle spellen	すべてのゲーム
+alle systemen	すべての機種
+alle zichtbare	見えるものは全て
+alleen directe	直接だけ
+alleen informatie	情報だけだ
+alleen nog niet	ただ 失われたのは
+alleen via wi-fi	Wi-Fi のみ
+alles in wachtrij	すべてキューに追加
+andere bestanden	その他のファイル
+andere bron	他の情報源
+andere regio	別の地域
+archief bewaren	アーカイブを保持
+automatisch uitpakken	自動で展開
+automatisch uitpakken. Bij meerdere spellen kies je er één.	自動的に抽出します。複数のゲームがある場合は、一つを選択してください。
+bereikbaar	接続可能
+beschikbaar	利用可能
+bestaat al	既に存在する
+bestand	ファイル
+bestand wordt mee verwijderd.	ファイルも削除されます。
+bestanden	ファイル
+bestanden (	ファイル (
+bestanden in downloadwachtrij gezet	ダウンロードキューに追加されたファイル
+bestanden worden mee verwijderd.	ファイルも削除されます。
+bewaar	保存
+bewaard	保存済み
+bewaard)	救われた)
+bewaren voor dit systeem	こういったシステムを維持するために
+boven	上の方
+boven en onder	上と下
+bron	配信元
+bron kiezen	ソースを選択
+bronnen	件の配信元
+bronnen gaven geen antwoord · probeer opnieuw	情報源は応答しませんでした。 もう一度
+bronnen reageerden niet · open opnieuw voor nieuwe poging	情報源は応答しませんでした。 もう一度開いてみましょう
+bronnen testen	配信元を確認
+bronnen toegevoegd	ソースを追加
+bronnen verversen	配信元を更新
+bronnen. Je kunt maximaal 24 bronnen bewaren.	24のソースを保存できます。
+consoles	コンソール
+consoles · TorBox	コンソール · TorBox
+consoles · ZIP	機種 · ZIP
+controleert de ondertekening.	署名を確認する。
+de winkel	店に行って
+deel	部品
+deels	部分的に
+definitief (verdwijnt ook uit Cocoon)	完全に削除（Cocoon からも消えます）
+details en screenshots	詳細とスクリーンショットを
+deze bron	この情報源は
+deze kleur kiezen	この色を選択
+dlc's	DLC
+download gelukt	ダウンロード完了
+downloads & bronnen	ダウンロードと配信元
+downloads voltooid	件のダウンロードが完了
+een ZIP.	ZIPファイルです。
+eigen achtergrond	カスタム背景
+eigen muziek	音楽を作ってくれ
+en	それに
+en archieven	記録を保存するのです
+en nog	もう一つは
+en probeer opnieuw.	もう一度やってみて。
+en stoppen buiten de app.	アプリの外で止まります。
+favorieten	お気に入り
+favorieten en	件のお気に入りと
+favorieten en instellingen (zonder API-sleutels)	ファビコンと設定 (APIキーなし)
+favorieten in wachtrij gezet	件のお気に入りをキューに追加
+favorieten)	ファンレター)
+formaten en mapinfo	フォーマットとフォルダの詳細
+fout	エラー
+gaf geen geldige sessiesleutel terug.	有効なセッションキーを返しませんでした。
+gaf onverwachte sessiegegevens terug.	予期しないセッションデータを返しました。
+geen losse spellen	個人のゲームはありません
+geen netwerk	ネットワークがない
+geen spel voor	ゲームはない
+geen verbinding	接続なし
+geladen	件読み込み済み
+gelezen in	読み込んで
+genres beschikbaar	ジャンルは
+gepauzeerd	一時停止中
+gepauzeerd (	一時停止中 (
+gepauzeerd — blijft in de wachtrij.	停止 — キューに残ります。
+gestart	始まった
+gevonden	見つかった
+groter dan 16 GiB	16 GiB 超
+groter dan 4 GiB	4 GiB 超
+groter dan 8 GiB	8 GiB 超
+handmatig bijwerken	手動で更新
+hier weer aan.	またこっちだ。
+hoe werken	どうやって
+hoofdmap kiezen	ルートフォルダーを選択
+hoofdmap volgen	ルートフォルダーに合わせる
+hoogste rating	最高の評価
+in de wachtrij	待機中
+in deze 7Z.	7Zアーカイブにある。
+in deze ZIP.	こちらのZIPファイルに。
+in je hoofdmap (dubbele naam of geen map).	がルートフォルダー内で見つからないか、同じ名前が複数あります。
+in je map	フォルダにある
+in wachtrij	待機中
+in wachtrij (#	待機中 (#
+in wachtrij gezet	件をキューに追加
+in wachtrij zetten	キューに追加
+ingesteld	セット
+instellen	設定
+is leesbaar. De test controleert geen spelbestanden.	は読み込み可能です。このテストではゲームファイルを確認しません。
+is niet gelukt.	失敗した。
+is nog geen ondersteunde systeemmap	まだサポートされていないシステムフォルダです
+is nog geen ondersteunde systeemmap of opslagformaat ingesteld.	まだサポートされていないシステムフォルダやストレージフォーマットを持っています。
+kies uit mijn torbox	マイ TorBox から選択
+kies welke updates/DLC weg mogen (basisspel blijft staan)	選択 · 更新と DLC を削除 · ゲーム本体は残ります。
+klaar om te spelen	遊ぶ準備ができた
+klassieke consoles · directe ZIP	クラシックコンソール ・ダイレクトZIP
+komt niet overeen	合わない
+kopieën	複製
+koppel TorBox	TorBoxに接続
+koppelen	接続
+laden	読み込み中
+leesbaar	読み取れる
+lijsten	リスト
+losse bestanden · basisspel blijft behouden	個別ファイル · ゲーム本体は残ります。
+losse update-/DLC-bestanden	個々のアップデートやDLCファイルを
+losse updates & dlc	別々のアップデートとDLC
+meer	もっと見る
+meer laden	もっと読む
+meer resultaten	もっと結果が
+meer spellen	もっとゲームを
+meetellen voor de limieten van je account.	あなたの口座の限度額に加算されます。
+met bestandsoptie	ファイルオプションを使って
+methode kiezen	方法を選ぶ
+min	分
+min geleden	分前
+multi-disc .m3u playlists aangemaakt	複数のディスクからなる .m3uプレイリストが作成されました
+multi-disc spellen	多枚盤ゲーム
+na installatie in je emulator veilig te verwijderen	あなたのエミュレータにインストールした後は安全に削除できます
+naam (	ファイル名 (
+niet bereikbaar (HTTP	接続できません (HTTP
+niet bereikbaar of ongeschikt. Andere resultaten blijven beschikbaar.	到達できないか サポートされていません 他の結果は利用可能です。
+niet beschikbaar	利用不可
+niet gelukt	失敗
+niet meer beschikbaar	もう使えない
+nieuw spel	新しいゲーム
+nieuwe bronnen	新しい資源を
+nieuwe spellen	新しいゲーム
+nieuwe titels	件の新着
+nodig · nog	必要 · 残り
+nog	残りは
+nog niet gedownloade favorieten direct in de wachtrij	未保存のお気に入りを直接キューへ
+of koppel optioneel je TorBox-account.	選択肢として TorBoxアカウントを接続できます。
+of opslagformaat ingesteld.	または保存フォーマットを設定します。
+onder	下に
+ongeldig 7z	7Z · 無効
+ongeldig bestandstype	不正なファイルタイプ
+ongeldig zip	ZIP · 無効
+ontbreekt in je hoofdmap.	ルートフォルダにありません。
+ontbreekt. Controleer je hoofdmap bij Zichtbare platformen.	見えるプラットフォームのルートフォルダを確認してください。
+ontbrekende favorieten downloaden?	件の未保存のお気に入りをダウンロードしますか？
+ontbrekende mappen bij het opslaan worden gemaakt.	保存時に作成するフォルダがありません。
+ontbrekende updates & DLC's achter elkaar	連続でアップデートとDLCが欠けている
+onverwacht archief	予期せぬアーカイブ
+onverwacht bestandsformaat	予期しないファイル形式
+op p. 1	1ページ目に
+opgeslagen	保存済み
+opnieuw proberen	再試行
+opnieuw scannen	再スキャン
+over het doosje en het draait mee	パッケージをなぞって回転
+over het doosje of duw de rechterstick opzij	パッケージをなぞるか右スティックを左右に倒す
+overgeslagen (TorBox vereist)	飛ばされた (TorBoxが必要)
+overgeslagen · geen passend systeem	飛ばされた マッチングシステムがない
+past niet op	を保存する空き容量がありません
+per spel in de hoofdmap	ルートフォルダー内でゲーム別に整理
+platformen gevonden	件の機種を検出
+plekken vrij	件の空き
+procent,	パーセント、
+regio	地域
+resterend	残りは
+retro- en moderne consoles · directe ZIP	新旧のゲーム機 · ZIP 直リンク
+retroconsoles · directe ZIP-archieven	レトロゲーム機 · ZIP 直リンク
+sec	秒
+slots vrij	件の空き
+spel	ゲーム
+spel in je map	フォルダにあるゲーム
+spel verwijderen	ゲームを削除
+spelinfo, updates en DLC	ゲームの詳細、更新とDLC
+spellen	本のゲーム
+spellen gevonden in je ROM-mappen	ROMフォルダにあるゲームを
+spellen in je map	フォルダにあるゲーム
+spellen met bestand	ファイルを使ったゲーム
+staat al in je ROM-map.	すでにROMフォルダにあります。
+staat in bibliotheek	ライブラリに追加済み
+standaard intact.	は標準設定でそのまま残ります。
+standaard muziek	デフォルトの音楽
+start automatisch op de achtergrond	バックグラウンドで自動的に起動します
+systeem	システム
+systeemlijsten gelezen.	システムリストを読み込んだ。
+systemen	機種
+te besparen	救うために
+te downloaden.	ダウンロードするのに。
+te veel bestanden	ファイルが多すぎる
+testen	テスト
+titel	タイトル
+titels	タイトル
+torbox-account gecontroleerd	TorBox アカウントがチェックされました
+totaal)	総計)
+u	h
+uitpakken	展開
+uitzonderingen blijven gelden.	例外はある。
+update	更新
+update & dlc	更新 & DLC
+update- & dlc-map	更新と DLC のフォルダー
+updates & dlc	更新と DLC
+updates & dlc verwijderen	更新と DLC を削除
+updates & dlc-map	更新と DLC のフォルダー
+updates/DLC verwijderd	更新/DLC削除
+updates/DLC's direct achter elkaar	更新やDLCが順次
+uur geleden	時間前
+van	/
+van de	/
+veilig per spel kiezen welke kopie weg mag	ゲームごとに削除するコピーを選択
+verborgen of ontbrekend platform niet vanzelf zichtbaar. Een ZIP of 7Z	非表示または未登録の機種を表示。ZIP または 7Z
+verdachte compressie	疑わしい圧縮
+verder via torbox	TorBoxを通して続けます
+verras me	おまかせ
+versleuteld 7z	7Z暗号化
+vertaald	翻訳
+ververs voor beschikbaarheid	利用可能性を更新
+verwijderd	削除
+verwijderen uit map	フォルダから削除
+via TorBox	TorBoxを通じて
+volledige spelgegevens	ゲームの詳細
+vrij	空き
+vrij te maken	自由にするための
+vrijgemaakt)	金曜日)
+wacht op Wi-Fi	Wi-Fiを待つ
+wijkt af	違う
+wijzigen	変更
+worden getoond.	見せてあげる。
+wordt tijdelijk verwerkt en na uitpakken opgeruimd; arcade blijft	は展開後に削除されます。アーケード用ファイル
+zelf een map kiezen	任意のフォルダーを選択
+zichtbare platform	見えるプラットフォーム
+zichtbare platformen	表示する機種
+zip beschadigd	破損したZIP
+zojuist	たった今
+’ niet aanmaken. Controleer je opslag.	ファイルを作成できませんでした。ストレージを確認してください。
+’. Controleer je opslag.	保管場所を確認して。
+⏸ Gepauzeerd	⏸ 一時停止
+★ Aanbevolen	★推奨

@@ -96,6 +96,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     int bluePage = 1;
     boolean blueHasMore, blueLoadingMore;
     SourcePages directPages = new SourcePages();
+    ArchiveFlow archiveFlow;
     private AtomicBoolean shelfCancel = new AtomicBoolean();
     /** The place each game had when the next page of the shop came in: what he has passed stays there, the rest goes under it. */
     Map<String, Integer> lading = new HashMap<>();
@@ -341,7 +342,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         super.onCreate(b);
         // old updates are cleared away next to the start, not before the first frame
         File bewaarmap = getCacheDir();
+        ArchiveCache.init(bewaarmap);
+        ArchiveOrder.init(getAssets());
         Transfer.io.execute(() -> {
+            ArchiveCache.trim(false);
             File[] obsolete = bewaarmap.listFiles((dir, n) -> n.matches("update-[0-9-]+[.]apk"));
             if (obsolete != null)
                 for (File f : obsolete)
@@ -353,6 +357,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             setIntent(new Intent(this, Main.class));
         live = this;
         prefs = getSharedPreferences("deck", 0);
+        T.init(this, prefs);
         // only these keys change which consoles show; preferences hold their listeners weakly, so it is a field
         prefLuister = (p, sleutel) -> {
             if (sleutel == null || sleutel.startsWith("hide.") || sleutel.startsWith("map.") || sleutel.equals("followRoot"))
@@ -705,35 +710,6 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     rootState = new Systems.RootState(uri, false, true, "", result);
                     if (notify) {
                         int n = result.known.size();
-                        if (n == 0 && result.conflicts.isEmpty() && started && !isFinishing() && !isDestroyed()) {
-                            if (!unchanged)
-                                onPlatformsChanged(beforeBlue);
-                            meldingWeg();
-                            boolean[] finished = {false};
-                            Runnable runAfter = () -> {
-                                if (!finished[0]) {
-                                    finished[0] = true;
-                                    if (after != null)
-                                        after.run();
-                                }
-                            };
-                            AlertDialog prompt = show(dialog("Nieuwe ROM-map klaarzetten")
-                                    .setMessage("Deze map bevat nog geen losse consolemappen (zoals snes, gba of ps2).\n\n"
-                                            + "Wil je dat DuoShop alle benodigde consolemappen automatisch aanmaakt?")
-                                    .setPositiveButton("Ja, maak mappen aan", (d, i) -> {
-                                        prefs.edit().putBoolean("followRoot", false).apply();
-                                        onPlatformsChanged(beforeBlue);
-                                        toast("Consolemappen worden automatisch aangemaakt ✓");
-                                        runAfter.run();
-                                    }), false);
-                            Nav.Page prevParent = nav.page != null ? nav.page.parent : null;
-                            prompt.setOnCancelListener(d -> {
-                                if (current == prompt)
-                                    nav.restore(prevParent);
-                                runAfter.run();
-                            });
-                            return;
-                        }
                         toast(n == 0 ? "Geen bekende systeemmappen gevonden"
                                 : n == 1 ? "1 platform gevonden" : n + " platformen gevonden");
                     }
@@ -1633,7 +1609,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         edit.setTag("input");
         edit.setShowSoftInputOnFocus(!dual() || swapped);
         edit.setSingleLine();
-        edit.setHint(hint);
+        edit.setHint(T.ui(hint));
         edit.setText(initial);
         edit.setSelection(initial.length());
         edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -1691,7 +1667,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             for (int ri = 0; ri < rec.size(); ri++) {
                 final String term = rec.get(ri);
                 // Sheets.style draws it, with or without the cursor
-                TextView chip = sheets.label(term, Scene.bold, 15, Scene.ink);
+                TextView chip = sheets.rawLabel(term, Scene.bold, 15, Scene.ink);
                 chip.setSingleLine(true);
                 chip.setFocusable(controls.pad);
                 chip.setSoundEffectsEnabled(false);
@@ -1711,7 +1687,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             TextView clr = sheets.label("Wis lijst", Scene.bold, 15, Scene.soft);
             clr.setSingleLine(true);
             clr.setTag("recentWis");
-            clr.setContentDescription("Recente zoektermen wissen");
+            clr.setContentDescription(T.ui("Recente zoektermen wissen"));
             clr.setFocusable(controls.pad);
             clr.setSoundEffectsEnabled(false);
             clr.setOnClickListener(v -> {
@@ -1878,7 +1854,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         int count = activeRomSourceCount();
         String summary = SourceCheck.summary(this);
         opts.add("Bronnen testen\n" + (!summary.isEmpty() ? summary : count == 0 ? "Zet eerst een bron aan" : count == 1
-                ? "Test één spellenlijst" : count + " actieve bronnen controleren"));
+                ? "Test één systeem" : count + " actieve bronnen controleren"));
         acts.add(() -> SourceCheck.open(this));
         for (Source s : sources) {
             if (!RomSources.isBuiltin(s.type))
@@ -1939,6 +1915,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         return list;
     }
     void forget(Source s) {
+        if (InternetArchive.ID.equals(s.id)) {
+            InternetArchive.trimCache();
+            catalogIO.execute(() -> ArchiveCache.trim(true));
+        }
         recentChecks.keySet().removeIf(k -> k.startsWith(s.id));
         copies.keySet().removeIf(k -> k.startsWith(s.id));
         updated.keySet().removeIf(k -> k.startsWith(s.id));
@@ -2043,6 +2023,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             ui.post(() -> {
                 if (gen != generation || live != this)
                     return;
+                if (InternetArchive.ID.equals(id)) {
+                    if (archiveFlow != null && msg.isEmpty())
+                        archiveFlow.keepPosition();
+                    archiveFlow = null;
+                }
                 if (msg.isEmpty()) {
                     feeds.put(id, result);
                     if (shared)
@@ -2104,6 +2089,16 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     String sourceQuery = "";
     String searchScope() {
         return browser.enabled() && Guide.all.containsKey(filter) ? "" : query;
+    }
+    // A reference list only knows names. Archive still needs the actual search term to find
+    // playable matches beyond its first page, including when that optional list is enabled.
+    private String archiveLoaded = "";
+    private String archiveQuery() {
+        if (query.isEmpty() || !browser.enabled() || !Guide.all.containsKey(filter)
+                || !InternetArchive.supported(filter))
+            return "";
+        Source ia = sourceById(InternetArchive.ID);
+        return ia != null && enabled(ia) ? query : "";
     }
     String blueLoaded = "";
     /** The last query and what BlueRoms is asked for it; asked several times per frame. */
@@ -2573,7 +2568,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     void renderScope() {
         if (sourceQuery.equals(searchScope()) && blueLoaded.equals(blueState())
-                && extraLoaded.equals(extraState()))
+                && extraLoaded.equals(extraState()) && archiveLoaded.equals(archiveQuery()))
             render();
         else
             reload(false);
@@ -2585,6 +2580,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         final int page;
         final boolean more;
         final SourcePages direct;
+        final int weight;
         final long tijd;
         final Map<String, Integer> lading;
         Stand(Main m) {
@@ -2593,6 +2589,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             page = m.bluePage;
             more = m.blueHasMore;
             direct = new SourcePages(m.directPages);
+            int amount = direct.retainedTitles();
+            for (List<Game> feed : feeds.values())
+                amount += feed.size();
+            weight = amount;
             tijd = m.standTijd;
             lading = new HashMap<>(m.lading);
         }
@@ -2608,6 +2608,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     private long standTijd;
     private String standSleutel() {
         StringBuilder s = new StringBuilder(blueState()).append('\n').append(extraState()).append('\n').append(libraryEnabled());
+        s.append('\n').append(archiveQuery());
         for (Source bron : sources)
             if (enabled(bron))
                 s.append('\n').append(bron.id);
@@ -2616,7 +2617,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     /** The list for the page that is chosen now, when it was here a short while ago. */
     private Stand bewaard() {
         Stand s = standen.get(standSleutel());
-        return s != null && SystemClock.elapsedRealtime() - s.tijd < (s.errors.isEmpty() ? 600000 : 45000) ? s : null;
+        return s != null && SystemClock.elapsedRealtime() - s.tijd
+                < (s.errors.isEmpty() && s.direct.archiveFailed == 0 ? 600000 : 45000) ? s : null;
     }
     /** What the page before already had of this console stays until its own list is in. */
     private Map<String, List<Game>> voorlopig = Collections.emptyMap();
@@ -2669,8 +2671,19 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             restore = game().key();
         if (all)
             standen.clear();
-        else if (!standNu.isEmpty() && pending == 0 && !feeds.isEmpty())
+        else if (!standNu.isEmpty() && pending == 0 && !feeds.isEmpty()) {
             standen.put(standNu, new Stand(this));
+            int weight = 0;
+            for (Stand previous : standen.values())
+                weight += previous.weight;
+            // A broad query can refer to tens of thousands of editions. Keep the active window
+            // complete, but never pin a dozen large, inactive windows behind it.
+            Iterator<Stand> oldest = standen.values().iterator();
+            while (weight > 18000 && oldest.hasNext()) {
+                weight -= oldest.next().weight;
+                oldest.remove();
+            }
+        }
         standNu = "";
         String vorigeVraag = sourceQuery;
         String prevBlueKey = blueLoaded;
@@ -2678,10 +2691,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         int prevBluePage = bluePage;
         boolean prevBlueMore = blueHasMore;
         SourcePages previousPages = directPages;
+        boolean incompleteArchive = archiveFlow != null;
+        String oldArchive = archiveLoaded;
         Net.cancelActive(shelfCancel);
         shelfCancel = new AtomicBoolean();
         ui.removeCallbacks(vulStraks);
         int gen = ++generation;
+        archiveFlow = null;
         pending = 0;
         bluePage = 1;
         blueHasMore = false;
@@ -2703,6 +2719,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             return;
         }
         sourceQuery = searchScope();
+        archiveLoaded = archiveQuery();
         String q = sourceQuery;
         String blueKey = blueState(), blueQ = blueQuery(), blueSystem = blueScope();
         String scopeState = q + "\n" + blueSystem + "\n" + visibleKey();
@@ -2763,24 +2780,35 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         });
                     }
                 } else if (RomSources.is(s)) {
-                    if (nietOpStart(s.type, q, extraTargets.size())) {
+                    boolean archive = InternetArchive.ID.equals(s.id);
+                    String term = archive ? query : q;
+                    if (nietOpStart(s.type, term, extraTargets.size())) {
                         // nothing to ask and so nothing to warn about; a list saved offline still shows
                         Offline copy = copies.get(s.id);
                         feeds.put(s.id, copy != null ? copy.games : Collections.emptyList());
                     } else if (!RomSources.hasAnySupported(s.type, extraTargets))
                         feeds.put(s.id, Collections.emptyList());
-                    else if (!all && scopeState.equals(prevExtraKey) && old.containsKey(s.id)
+                    else if (!all && (!archive || !incompleteArchive && oldArchive.equals(archiveLoaded))
+                            && scopeState.equals(prevExtraKey) && old.containsKey(s.id)
                             && !old.get(s.id).isEmpty() && !old.get(s.id).get(0).offline) {
                         feeds.put(s.id, old.get(s.id));
                         directPages.register(s.id, previousPages.cursor(s.id));
+                        if (InternetArchive.ID.equals(s.id))
+                            directPages.archiveInfo(previousPages.archiveTotal, previousPages.archiveFailed,
+                                    previousPages.archiveLoaded, previousPages.partialSystems);
                     } else {
                         // Reserve positions in priority order, independent of network timing.
                         directPages.register(s.id, null);
+                        ArchiveFlow scan = archive ? ArchiveFlow.create(this, gen, extraTargets, term) : null;
+                        if (scan != null)
+                            archiveFlow = scan;
                         feed(s.id, gen, () -> {
-                            SourcePage page = SourcePage.read(reader, s.type, q, extraTargets, SourcePage.FIRST, subPool);
+                            SourcePage page = SourcePage.read(reader, s.type, term, extraTargets, SourcePage.FIRST, subPool, scan);
                             ui.post(() -> {
-                                if (gen == generation && live == this && enabled(s))
+                                if (gen == generation && live == this && enabled(s)) {
                                     directPages.register(s.id, page.next);
+                                    directPages.loaded(s, page);
+                                }
                             });
                             return page.games;
                         });
@@ -2944,8 +2972,14 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (vultAan && !followFirst && restore.isEmpty() && index / bladStap() != stond / bladStap()
                 && (current == null || !current.isShowing()))
             index = Math.max(0, Math.min(stond, rows.size() - 1));
+        finishRender();
+    }
+
+    private void finishRender() {
         boolean paged = false;
-        if (pending == 0 && !blueLoadingMore && followsReady()
+        boolean readyForPage = archiveFlow != null && pending == 1 && bladWens > 0
+                && bladWens * bladStap() < rows.size();
+        if ((pending == 0 || readyForPage) && !blueLoadingMore && followsReady()
                 && !(browser.here() && browser.loading && browser.items.isEmpty())) {
             restore = "";
             if (!shiftPending && bladWens > 0) {
@@ -3079,8 +3113,14 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         // the list says so itself, right under its last game
         if (blueLoadingMore && !shelf().listScroll())
             return "Volgende pagina laden…";
+        if (archiveFlow != null)
+            return archiveFlow.status();
         if (pending > 0)
             return "Catalogi laden…   " + pending + " resterend";
+        if (laadMis && canLoadMoreBlue())
+            return "Pagina mislukt · Opnieuw";
+        if (directPages.archiveFailed > 0 && errors.isEmpty())
+            return "Archief deels geladen · Details";
         if (!errors.isEmpty() && allFeedsOffline())
             return "Offline lijst · ververs je bronnen";
         if (!errors.isEmpty())
@@ -3113,9 +3153,30 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             downloads();
             return;
         }
+        if (laadMis && canLoadMoreBlue()) {
+            loadMoreBlue();
+            return;
+        }
+        if (archiveFlow != null) {
+            if (canLoadMoreBlue())
+                loadMoreBlue();
+            else
+                confirm("Internet Archive", archiveFlow.details(), "Sluiten", () -> {});
+            return;
+        }
+        String issue = directPages.archiveFailed == 0 ? ""
+                : "Onvolledig voor " + directPages.partialSystems + ".\n"
+                        + directPages.archiveLoaded + " systeemlijsten gelezen. " + directPages.archiveFailed
+                        + " niet bereikbaar of ongeschikt. Andere resultaten blijven beschikbaar.";
+        if (errors.isEmpty() && directPages.archiveFailed > 0) {
+            confirm("Internet Archive", issue, "Opnieuw", () -> reload(true));
+            return;
+        }
         if (errors.isEmpty())
             return;
         StringBuilder msg = new StringBuilder();
+        if (!issue.isEmpty())
+            msg.append("Internet Archive\n").append(issue).append("\n\n");
         errors.forEach((k, v) -> {
             String name = sources.stream().filter(s -> s.id.equals(k)).map(s -> s.name).findFirst().orElse(k);
             msg.append(name).append("\n");
@@ -3263,8 +3324,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             render();
             return;
         }
-        // In-place visual refresh with zero view teardown or screen flash!
+        // The labels of already bound cards include the favorite state.
         if (primary != null) {
+            primary.relabel();
             if (primary.listShelf != null)
                 primary.listShelf.redraw();
             if (primary.solo.phone != null)
@@ -3274,6 +3336,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             primary.invalidate();
         }
         if (dual() && second != null) {
+            second.relabel();
             if (second.listShelf != null)
                 second.listShelf.redraw();
             if (second.getChildAt(0) instanceof Remote)
@@ -3293,9 +3356,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     int bladWens;
     void pageBy(int delta) {
         int stap = bladStap(), hier = index / stap;
-        boolean vult = shiftPending || pending > 0;
+        boolean vult = shiftPending || pending > 0 && !(archiveFlow != null && pending == 1 && canLoadMoreBlue());
         boolean kan = delta < 0 ? hier > 0 : (hier + 1) * stap < rows.size();
         if (!kan && (vult || delta > 0 && blueLoadingMore)) {
+            if (delta > 0 && archiveFlow != null)
+                archiveFlow.request();
             focus = -1;
             topFocus = -1;
             int wens = vult ? Math.max(0, Math.max(bladWens, hier) + delta) : hier + 1;
@@ -3371,7 +3436,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             loadMoreBlue();
             return;
         }
-        if (!errors.isEmpty() && !"★".equals(filter) && !browser.here()) {
+        if ((!errors.isEmpty() || directPages.archiveFailed > 0) && !"★".equals(filter) && !browser.here()) {
             refreshCatalogues();
             return;
         }
@@ -3943,7 +4008,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         return null;
     }
     private boolean canPage() {
-        return !"★".equals(filter) && !blueLoadingMore && !shiftPending && pending == 0 && followsReady();
+        // Never block a completed provider on the long initial scan of all Archive systems.
+        return !"★".equals(filter) && !blueLoadingMore && !shiftPending
+                && (pending == 0 || pending == 1 && archiveFlow != null) && followsReady();
     }
     private boolean canLoadMoreBlueDirect() {
         return !directOnly && blueHasMore && canPage() && BlueRoms.enabled(this) > 0
@@ -3955,15 +4022,48 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     /** Favourites are always shown in full, so a next page of the shop has nothing to add there. */
     boolean canLoadMoreBlue() {
-        return canLoadMoreBlueDirect() || canLoadMoreDirect();
+        return archiveFlow != null && archiveFlow.more() || canLoadMoreBlueDirect() || canLoadMoreDirect();
     }
     /** Every game keeps the place it has now, also one that a filter hides: it is back there when he takes the filter off. */
     void legVast(String scope) {
+        if (unfilteredPage(scope)) {
+            for (Group g : rows)
+                lading.putIfAbsent(g.first().groep(), lading.size());
+            return;
+        }
         // the console the page was asked for: by now he may already be on his way to another one
         List<Group> alles = Catalog.filter(feeds.values(), query, scope.isEmpty() ? "Alles" : scope, stars, this::platformVisible);
         prioritize(alles, false);
         for (Group g : rank(alles, query))
             lading.putIfAbsent(g.first().groep(), lading.size());
+    }
+    private boolean unfilteredPage(String scope) {
+        return !shiftPending && !browser.here() && !directOnly && !hideOwned && regionFilter == 0
+                && genreFilter.isEmpty() && sortMode == 0 && (scope.isEmpty() ? "Alles" : scope).equals(filter);
+    }
+
+    private boolean archiveOnly(String scope) {
+        if (!unfilteredPage(scope) || pending != 0 || !feeds.containsKey(InternetArchive.ID) || rows.isEmpty())
+            return false;
+        for (Map.Entry<String, List<Game>> e : feeds.entrySet())
+            if (!InternetArchive.ID.equals(e.getKey()) && !e.getValue().isEmpty())
+                return false;
+        return true;
+    }
+
+    /** A pinned Archive cursor never splits or repeats a group. Append just the new page when
+     * no other feed or filter can change its order. Keep the visible item and touch offset intact. */
+    private void appendArchive(List<Group> extra) {
+        List<Group> list = new ArrayList<>(rows.size() + extra.size());
+        list.addAll(rows);
+        list.addAll(extra);
+        rows = list;
+        vultAan = true;
+        try {
+            finishRender();
+        } finally {
+            vultAan = false;
+        }
     }
     void loadMoreBlue() {
         loadMoreBlue(2);
@@ -3979,6 +4079,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         return blueLoadingMore;
     }
     private void loadMoreBlue(int retries) {
+        if (archiveFlow != null && archiveFlow.more()) {
+            archiveFlow.request();
+            return;
+        }
         if (canLoadMoreBlueDirect() && (!directPages.directTurn() || !canLoadMoreDirect())) {
             Source blue = blueSource();
             if (blue == null)
@@ -4063,7 +4167,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             return;
         int gen = generation;
         SourcePage.Cursor position = directPages.cursor(src.id);
-        String loadedExtra = extraLoaded, q = sourceQuery, scope = blueScope();
+        boolean archive = InternetArchive.ID.equals(src.id) && position.archive != null;
+        String loadedExtra = extraLoaded, q = archive ? query : sourceQuery, scope = blueScope();
         List<String> targets = scope.isEmpty() ? visiblePlatforms() : Collections.singletonList(scope);
         if (!RomSources.hasAnySupported(src.type, targets)) {
             directPages.advance(src.id, null);
@@ -4077,13 +4182,19 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             Exception err = null;
             try {
                 fetched = SourcePage.read(net, src.type, q, targets, position, subPool);
-                for (Game g : fetched.games)
+                for (Game g : fetched.games) {
                     g.groep();
+                    if (!q.isEmpty())
+                        g.searchFields();
+                }
             } catch (Exception e) {
                 err = e;
             }
             SourcePage result = fetched;
             Exception failure = err;
+            List<Group> extraGroups = archive && result != null
+                    ? rank(Catalog.filter(Collections.singletonList(result.games), q, "Alles", Collections.emptySet()), q)
+                    : null;
             ui.post(() -> {
                 if (gen != generation || live != this)
                     return;
@@ -4103,13 +4214,24 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     status();
                     return;
                 }
-                legVast(scope);
-                List<Game> curList = new ArrayList<>(feeds.getOrDefault(src.id, Collections.emptyList()));
+                boolean append = extraGroups != null && archiveOnly(scope) && q.equals(query);
+                if (append) {
+                    for (int i = lading.size(); i < rows.size(); i++)
+                        lading.putIfAbsent(rows.get(i).first().groep(), lading.size());
+                } else
+                    legVast(scope);
+                List<Game> currentFeed = feeds.getOrDefault(src.id, Collections.emptyList());
+                List<Game> curList = new ArrayList<>(currentFeed.size() + (result == null ? 0 : result.games.size()));
+                curList.addAll(currentFeed);
                 Set<String> seen = new HashSet<>();
-                for (Game g : curList)
-                    seen.add(g.offer != null ? g.offer.identity() : g.key());
+                if (!archive)
+                    for (Game g : curList)
+                        seen.add(g.offer != null ? g.offer.identity() : g.key());
                 int added = 0;
-                if (result != null)
+                if (archive && result != null) {
+                    curList.addAll(result.games);
+                    added = result.games.size();
+                } else if (result != null)
                     for (Game g : result.games) {
                         String id = g.offer != null ? g.offer.identity() : g.key();
                         if (seen.add(id)) {
@@ -4119,16 +4241,22 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     }
                 // A server may return page one again. Never keep requesting identical pages.
                 boolean segmented = RomSources.EDGEEMU.equals(src.type) || RomSources.MDK.equals(src.type);
+                if (result != null)
+                    directPages.loaded(src, result);
                 directPages.advance(src.id, result != null && (added > 0 || segmented || result.games.isEmpty()) ? result.next : null);
                 int before = rows.size();
                 restore = "";
                 followFirst = false;
                 feeds.put(src.id, curList);
-                if (added > 0)
+                if (added > 0 && (!archive || currentFeed.size() < Offline.MAX_GAMES))
                     savePage(src, scope, curList);
                 int wanted = bladWens;
-                vulAan();
-                if (continueAfterGap(before, wanted, retries) || shelf().listScroll())
+                if (append)
+                    appendArchive(extraGroups);
+                else
+                    vulAan();
+                if (continueAfterGap(before, wanted, retries) || shelf().listScroll()
+                        || archive && extraGroups != null && !extraGroups.isEmpty())
                     return;
                 int extra = Math.max(0, rows.size() - before);
                 if (extra > 0)
@@ -4281,7 +4409,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         "Beeld en bediening\n" + (dual() ? "Duo" : "Eén scherm")
                                 + " · " + THEMES[themeIndex()],
                         "Updates   ·   " + Updates.version(this)
-                                + "\nNieuwe versie zoeken of zelf installeren"),
+                                + "\nNieuwe versie zoeken of zelf installeren",
+                        "Taal\n" + T.name() + (T.dutch() ? " · Language" : "")),
                 Collections.emptySet(), i -> {
                     if (i == 0)
                         sourcesSettings();
@@ -4293,6 +4422,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         appearance();
                     if (i == 4)
                         Updates.menu(this);
+                    if (i == 5)
+                        T.choose(this);
                 }, this::settings);
     }
     boolean modeTwo;
@@ -4478,7 +4609,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     /** For someone who asked for something else and first needs a folder. */
     void folderGuide(Runnable after) {
         confirm("Kies je ROM-map",
-                "DuoShop zet elk spel daarna vanzelf in de juiste consolemap.",
+                prefs.getBoolean("followRoot", false) ? "Alleen aanwezige bekende submappen worden aangeboden."
+                        : Systems.AUTO_FOLDERS,
                 "ROM-map kiezen", () -> kiesRomMap(after));
     }
     void account(Runnable onLinked) {
@@ -4640,6 +4772,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                             + "API-sleutels en ROM-mappen blijven ongewijzigd.",
                                     "Terugzetten", () -> {
                                         int total = Backup.apply(prefs, stars, summary);
+                                        String oldLanguage = T.code();
+                                        T.init(this, prefs);
+                                        if (!oldLanguage.equals(T.code()))
+                                            T.changed(this);
                                         if (!Systems.follows(prefs)) {
                                             rootState = null;
                                             rootScanning = false;
@@ -4696,15 +4832,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     getContentResolver().takePersistableUriPermission(uri, rw);
                     prefs.edit().remove("picker").apply();
                     Addons.saveCustomFolder(this, prefs, addonSys, uri);
-                    // a download may still write into the old folder
-                    boolean loopt = BackgroundRunner.isRunning() || Transfer.current != null;
-                    for (String oldUri : new String[]{oldUpd, oldDlc}) {
-                        if (!loopt && oldUri != null && !oldUri.isEmpty() && !prefs.getAll().containsValue(oldUri))
-                            try {
-                                getContentResolver().releasePersistableUriPermission(Uri.parse(oldUri), rw);
-                            } catch (Exception ignored) {
-                            }
-                    }
+                    releaseAddonFolders(oldUpd, oldDlc);
                     toast("Update- & DLC-map voor " + Systems.label(addonSys) + " ingesteld ✓");
                     refreshLocal();
                     if (cont != null) {
@@ -4839,7 +4967,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             size /= 1000;
             i++;
         }
-        java.text.NumberFormat fmt = java.text.NumberFormat.getInstance(Locale.forLanguageTag("nl-NL"));
+        java.text.NumberFormat fmt = java.text.NumberFormat.getInstance(T.locale());
         fmt.setMaximumFractionDigits(2);
         return fmt.format(size) + " " + units[i];
     }
@@ -4941,57 +5069,63 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         status();
         return pos;
     }
-    /** One-time Ruitjespapier prompt to set up frontend-safe Updates & DLC folders for a console. */
+    /** Always offer exactly two destinations. Old inside-console locations are only read. */
     void addonFolderSetup(String system, Runnable onReady) {
-        addonFolderSetup(system, onReady, false);
-    }
-    void addonFolderSetup(String system, Runnable onReady, boolean forDownload) {
         if (!Addons.supported(system)) {
-            toast("Updates & DLC worden voor dit systeem niet ondersteund.");
+            toast("Dit systeem ondersteunt geen losse updates of DLC.");
             return;
         }
-        String sysDir = Systems.subfolder(prefs, system);
-        String sysLabel = Systems.label(system);
-        List<String> opts = new ArrayList<>();
-        List<Runnable> acts = new ArrayList<>();
-        if (Addons.hasRootFolder(prefs)) {
-            opts.add("Aparte map naast " + sysDir + "   ·   Aanbevolen\n"
-                    + "Maakt _addons/" + sysDir + "/Updates & DLC (onzichtbaar in Cocoon & ES-DE, ideaal voor Eden)");
-            acts.add(() -> createAddonFolders(system, Addons.LAYOUT_BESIDE, onReady));
-        }
-        opts.add("Binnen " + sysDir + " aanmaken\n"
-                + "Maakt " + sysDir + "/Updates & DLC met noload.txt (ES-DE & Cocoon met Submappen uit)");
-        acts.add(() -> createAddonFolders(system, Addons.LAYOUT_INSIDE, onReady));
-        opts.add("Zelf een map kiezen\nKies een bestaande map op je toestel of SD-kaart");
-        acts.add(() -> {
-            afterFolder = onReady;
-            folder("addon:" + system);
-        });
-        if (!forDownload && !Addons.savedLayout(prefs, system).isEmpty()) {
-            opts.add("Instelling wissen\nLaat DuoShop mappen weer automatisch detecteren");
-            acts.add(() -> {
-                Addons.clearFolderChoice(prefs, system);
-                toast("Update- & DLC-map gewist");
+        boolean own = Addons.custom(prefs, system), root = Addons.hasRootFolder(prefs);
+        String example = Addons.ROOT_ADDONS_DIR + " › " + Systems.folder(system) + " › " + T.ui("Spelnaam");
+        List<String> options = Arrays.asList(
+                "Per spel in de hoofdmap" + (root && !own ? "   ✓" : "") + "\n"
+                        + (root ? example : "Kies je ROM-hoofdmap voor deze indeling"),
+                "Zelf een map kiezen" + (own ? "   ✓" : "") + "\n"
+                        + (own ? Addons.displayPath(prefs, system) : "Alle updates en DLC van dit systeem in één map"));
+        page("Update- & DLC-map   ·   " + Systems.label(system), options, Collections.emptySet(), i -> {
+            if (i == 1) {
+                afterFolder = onReady;
+                folder("addon:" + system);
+                return;
+            }
+            Runnable useRoot = () -> {
+                String old = prefs.getString("addonMap." + system + "." + Addons.UPDATE, null);
+                String oldDlc = prefs.getString("addonMap." + system + "." + Addons.DLC, null);
+                Addons.useGameFolders(prefs, system);
+                releaseAddonFolders(old, oldDlc);
+                toast("Updates en DLC per spel ingesteld ✓");
                 refreshLocal();
                 if (onReady != null)
                     onReady.run();
-            });
+            };
+            if (!Addons.hasRootFolder(prefs)) {
+                kiesRomMap(useRoot);
+                return;
+            }
+            Context app = getApplicationContext();
+            doWork("Hoofdmap controleren…", Systems.label(system),
+                    () -> Addons.rootReady(app, prefs), ok -> {
+                        if (ok)
+                            useRoot.run();
+                        else
+                            kiesRomMap(useRoot);
+                    });
+        }, () -> addonFolderSetup(system, onReady));
+    }
+
+    private void releaseAddonFolders(String... oldFolders) {
+        if (BackgroundRunner.isRunning() || Transfer.current != null)
+            return;
+        for (String old : new HashSet<>(Arrays.asList(oldFolders))) {
+            if (old != null && !old.isEmpty() && !prefs.getAll().containsValue(old))
+                try {
+                    getContentResolver().releasePersistableUriPermission(Uri.parse(old),
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                } catch (Exception ignored) {
+                }
         }
-        page("Update- & DLC-map   ·   " + sysLabel, opts, Collections.emptySet(),
-                i -> acts.get(i).run(), () -> addonFolderSetup(system, onReady, forDownload));
     }
-    private void createAddonFolders(String system, String layout, Runnable onReady) {
-        Context app = getApplicationContext();
-        doWork("Update- & DLC-map maken…", Systems.label(system), () ->
-                Addons.createFolders(app, prefs, system, layout),
-                info -> {
-                    playSfx(SoundEngine.FAV_ON);
-                    toast("Update- & DLC-map aangemaakt ✓");
-                    refreshLocal();
-                    if (onReady != null)
-                        onReady.run();
-                });
-    }
+
     void removeQueued(String key) {
         if (DownloadQueue.remove(this, key))
             status();

@@ -211,7 +211,7 @@ final class Remote extends FrameLayout {
 
         if (isGameInfo) {
             gameInfoDeck = true;
-            header.setText("Winkel   ›   " + Systems.label(m.gameInfoMgr.store.base.system) + "   ›   " + GameInfo.TITLE);
+            header.setText(T.ui("Winkel") + "   ›   " + Systems.label(m.gameInfoMgr.store.base.system) + "   ›   " + T.ui(GameInfo.TITLE));
             box.addView(m.gameInfoMgr.buildDuoPanel(context), new LinearLayout.LayoutParams(-1, 0, 1));
         } else if (isStore) {
             storeDeck = true;
@@ -220,7 +220,7 @@ final class Remote extends FrameLayout {
             int maxSlot = storeBentoCount();
             storeSlot = Math.min(maxSlot, position == 0 && m.store.lastDuoSlot > 0 ? m.store.lastDuoSlot : listRowToStoreSlot(position));
             // the console stands on the pop-up page above, so this path only tells where you are
-            header.setText(m.nav.trail(m.nav.page, true));
+            header.setText(T.ui(m.nav.trail(m.nav.page, true)));
             storeBody = new LinearLayout(context);
             storeBody.setOrientation(LinearLayout.VERTICAL);
             storeBody.setGravity(Gravity.CENTER_VERTICAL);
@@ -490,11 +490,11 @@ final class Remote extends FrameLayout {
                     h.glyph.setKind(kind);
 
                     boolean showSub = parts.length > 1 && cell >= dp(41);
-                    h.title.setText(headline);
+                    h.title.setText(T.title(Main.live.currentTitle, headline));
                     h.title.setTextSize(compactRow ? 15.5f : ruim ? 21f : rustig ? 18.5f : 17f);
                     h.title.setMaxLines(showSub ? 1 : 2);
                     if (showSub) {
-                        h.sub.setText(parts[1].replace("\n", "  ·  "));
+                        h.sub.setText(T.ui(parts[1].replace("\n", "  ·  ")));
                         h.sub.setTextSize(compactRow ? 13f : ruim ? 17f : rustig ? 15.5f : 14f);
                         h.sub.setVisibility(VISIBLE);
                         LinearLayout.LayoutParams slp = (LinearLayout.LayoutParams) h.sub.getLayoutParams();
@@ -602,9 +602,9 @@ final class Remote extends FrameLayout {
             list.setOnItemSelectedListener(selection);
         } else {
             // the question itself stands on the page above, so this path only tells where it came from
-            header.setText(Main.live.nav.trail(Main.live.nav.page, false));
+            header.setText(T.ui(Main.live.nav.trail(Main.live.nav.page, false)));
             String title = Main.live.currentTitle;
-            TextView mid = label(title.startsWith("Zoek") ? "Voer je zoekopdracht in."
+            TextView mid = label(T.ui(title.startsWith("Zoek") ? "Voer je zoekopdracht in."
                             : "Inloggen bij TorBox".equals(title)
                             ? "Open TorBox Instellingen, kopieer je API-sleutel en keer terug."
                             : title.startsWith("TorBox-account gecontroleerd")
@@ -616,7 +616,7 @@ final class Remote extends FrameLayout {
                             : title.startsWith("Lokaal") ? "Controleer de map en bestandsnaam boven."
                             : title.contains("toegang")  ? "Controleer de rechten voordat je verdergaat."
                             : knoppen(d) < 2             ? "Klaar met lezen? Sluit dit dan."
-                                                         : "Bevestig of ga terug.",
+                                                         : "Bevestig of ga terug."),
                     soft, 16);
             mid.setTypeface(body);
             mid.setTextSize(23);
@@ -703,7 +703,7 @@ final class Remote extends FrameLayout {
             Button b = d.getButton(id);
             if (b != null && b.getVisibility() == VISIBLE) {
                 actionOrder.add(b);
-                TextView v = button(row, b.getText().toString(), id == -1, b::performClick);
+                TextView v = button(row, T.action(b), id == -1, b::performClick);
                 // the photos on the other screen block this page, but going back closes them
                 if (id == -2)
                     v.setOnClickListener(x -> {
@@ -748,7 +748,7 @@ final class Remote extends FrameLayout {
             } else {
                 // Confirm / info dialogs on Duo own deterministic button focus (never leak to Presentation!).
                 int def = actionOrder.size() - 1;
-                String lastTxt = actionOrder.get(def).getText().toString();
+                String lastTxt = T.action(actionOrder.get(def));
                 if (actionOrder.size() > 1 && ("Verwijderen".equals(lastTxt)
                         || "Loskoppelen".equals(lastTxt) || "Wissen".equals(lastTxt)))
                     def = 0;
@@ -1712,9 +1712,9 @@ final class Remote extends FrameLayout {
                     strip.addView(chip, clp);
                     recentRow.add(chip);
                 }
-                TextView clr = label("Wis lijst", soft, 15);
+                TextView clr = label(T.ui("Wis lijst"), soft, 15);
                 clr.setTag("recentWis");
-                clr.setContentDescription("Recente zoektermen wissen");
+                clr.setContentDescription(T.ui("Recente zoektermen wissen"));
                 clr.setIncludeFontPadding(false);
                 clr.setPadding(dp(11), 0, dp(13), dp(2));
                 clr.setSingleLine(true);
@@ -1801,7 +1801,7 @@ final class Remote extends FrameLayout {
                 holder[0] = key;
                 key.setTag(k);
                 if (k.equals("⚭") || k.equals("⇧"))
-                    key.setContentDescription(title.equals("abc") ? "Kleine letters" : title.equals("ABC") ? "Hoofdletters" : "Leestekens");
+                    key.setContentDescription(T.ui(title.equals("abc") ? "Kleine letters" : title.equals("ABC") ? "Hoofdletters" : "Leestekens"));
                 LinearLayout.LayoutParams spec = (LinearLayout.LayoutParams) key.getLayoutParams();
                 spec.height = -1;
                 spec.weight = k.equals("␣") ? 1.8f : isSpecial ? 1.22f : 1f;
@@ -1867,9 +1867,9 @@ final class Remote extends FrameLayout {
     private void voet(Button b, TextView v) {
         Main m = Main.live;
         boolean pad = m != null && m.controls.pad;
-        String tekst = b.getText().toString();
+        String tekst = T.action(b);
         boolean terug = b == dialog.getButton(-2) && ("Terug".equals(tekst) || "Annuleren".equals(tekst));
-        v.setText((terug ? pad ? "B   " : "‹   " : "") + tekst);
+        v.setText((terug ? pad ? "B   " : "‹   " : "") + T.ui(tekst));
         if (v instanceof Schrift.Knop) {
             Schrift.Knop k = (Schrift.Knop) v;
             k.metA = pad;
@@ -1883,7 +1883,7 @@ final class Remote extends FrameLayout {
             return;
         scrollCue.removeAllViews();
         if (Main.live != null && Main.live.controls.pad) {
-            TextView tip = label("↕   Lees verder met de D-pad", soft, 15);
+            TextView tip = label(T.ui("↕   Lees verder met de D-pad"), soft, 15);
             tip.setTypeface(bold);
             scrollCue.addView(tip, -2, -2);
         } else {
@@ -1997,7 +1997,7 @@ final class Remote extends FrameLayout {
 
     String counter(int i, int count) {
         Main m = Main.live;
-        String trail = m.nav.trail(m.nav.page, true);
+        String trail = T.ui(m.nav.trail(m.nav.page, true));
         if (count < 8)
             return trail;
         ListView list = dialog.getListView();
@@ -2008,7 +2008,7 @@ final class Remote extends FrameLayout {
             skip = secondItem != null && secondItem.toString().startsWith("Alle ") ? 2 : 1;
         }
         String suffix = i < skip ? (count - skip) + " systemen" : (i - skip + 1) + " / " + (count - skip);
-        return trail + "     ·     " + suffix;
+        return trail + "     ·     " + T.ui(suffix);
     }
 
     void setPosition(int i, TextView headerView) {
@@ -2042,7 +2042,7 @@ final class Remote extends FrameLayout {
     TextView button(LinearLayout row, String title, boolean yes, Runnable action) {
         Schrift.Knop v = new Schrift.Knop(getContext());
         v.setTypeface(black);
-        v.setText(title);
+        v.setText(T.ui(title));
         v.setTextSize(17);
         v.setTextColor(yes ? Papier.opAccent : ink);
         v.hoofd = yes;

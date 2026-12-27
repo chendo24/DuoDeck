@@ -262,13 +262,13 @@ final class Werkblad {
         if (open.width() < 60)
             icon(c, tabPrent(code), open.centerX(), my, 18, kleur);
         else {
-            float over = open.width() - 38, vol = Plank.breed(v.filterName(), 14.4f);
+            float over = open.width() - 38, vol = Plank.breed(T.ui(v.filterName()), 14.4f);
             // picture and name stand in the middle together and come along with the tabs
             float x = open.left + Math.max(0, (over - vol) / 2) + Math.round(schuif * open.width() * .5f / px) * px;
             c.save();
             c.clipRect(open.left + px, open.top, open.right - px, open.bottom);
             icon(c, tabPrent(code), x + 18, my, 18, kleur);
-            text(c, v.filterName(), x + 32, my, Math.max(11, Math.min(14, 14 * over / vol)), over, kleur, black, false);
+            text(c, T.ui(v.filterName()), x + 32, my, Math.max(11, Math.min(14, 14 * over / vol)), over, kleur, black, false);
             c.restore();
         }
         if (hot)
@@ -318,7 +318,7 @@ final class Werkblad {
             Papier.toets(c, "L3", in.left + 14, in.centerY() - px * .5f, 14, true);
         else
             icon(c, "filter", in.left + 13, in.centerY(), 14, k);
-        text(c, "Filter", in.left + (toetsen ? 26 : 23), in.centerY(), 13, in.right - in.left - (toetsen ? 28 : 25), k, black, false);
+        text(c, T.ui("Filter"), in.left + (toetsen ? 26 : 23), in.centerY(), 13, in.right - in.left - (toetsen ? 28 : 25), k, black, false);
         if (f)
             gekozen(c, filter);
     }
@@ -770,8 +770,7 @@ final class Werkblad {
         // a message lies over the counters for a few seconds, so that it can be read to the end
         boolean meldt = !m.dual() && !m.bericht().isEmpty();
         int alles = meldt ? 0 : m.rows.size(), pag = meldt ? 1 : paginas();
-        String tel = String.format(Locale.forLanguageTag("nl-NL"), "%,d", alles) + (alles == 1 ? " spel" : " spellen")
-                + (m.canLoadMoreBlue() || m.blueLoadingMore ? " +" : "");
+        String tel = T.ui(ArchiveFlow.count(m));
         // with two screens the news stands once, on the other one; here only the counters
         boolean duo = m.dual(), laadt = m.pending > 0 || m.blueLoadingMore || m.browser.here() && m.browser.loading;
         String nieuw = duo || alles == 0 && laadt && !meldt ? "" : m.hasActiveDownload() && m.bericht().isEmpty() ? "↓ " + Showcase.haalt(m) : m.banner();
@@ -850,8 +849,8 @@ final class Werkblad {
         float my = (top + onder) / 2;
         if (uitleg) {
             Dop.teken(c, Dop.RUST, 0, mx, my - 34, maat * 1.5f, false);
-            text(c, t[0], mx, my - 16, 26, b - 24, Papier.inkt, display, true);
-            lines(c, t[1], mx, my + 12, b - 40, 34, 14, 2, Papier.inkt2, bold);
+            text(c, T.ui(t[0]), mx, my - 16, 26, b - 24, Papier.inkt, display, true);
+            lines(c, T.ui(t[1]), mx, my + 12, b - 40, 34, 14, 2, Papier.inkt2, bold);
             my += 58;
         } else {
             float voet = my + 4;
@@ -862,7 +861,7 @@ final class Werkblad {
             Papier.prent(c, "slijper", ox + s * 4, voet - g / 2, g);
             my += 48;
         }
-        float w = Math.min(b - 30, Plank.breed(t[2], 16) + (toetsen ? 62 : 36));
+        float w = Math.min(b - 30, Plank.breed(T.ui(t[2]), 16) + (toetsen ? 62 : 36));
         knop(c, new RectF(mx - w / 2, my - 19, mx + w / 2, my + 19), t[2]);
     }
     private void vakje(Canvas c, int i, float opzij, long nu) {
@@ -880,7 +879,7 @@ final class Werkblad {
         boolean hot = m.focus < 0 && m.topFocus < 0 && (wijs || m.controls.keys);
         RectF in = Papier.knop(c, r, 8, Papier.accent, 2, naam.equals(v.druk) ? 1 : 0);
         float extra = toetsen ? 24 : 0;
-        text(c, naam, in.centerX() - extra / 2, in.centerY(), 16, in.width() - extra - 14, Papier.opAccent, black, true);
+        text(c, T.ui(naam), in.centerX() - extra / 2, in.centerY(), 16, in.width() - extra - 14, Papier.opAccent, black, true);
         if (toetsen)
             Papier.toets(c, "A", in.right - 19, in.centerY(), 18, true);
         if (hot) {
@@ -940,11 +939,15 @@ final class Werkblad {
             }
         });
         v.gridHit(filter.left - 2, t, filter.width() + 8, k, "Sorteren & filteren", m::sortFilterMenu);
-        if (!m.dual())
-            v.gridHit(ox, onder - 2, b, STROOK + 4, "Status", () -> {
-                if (!m.banner().isEmpty())
-                    m.statusMenu();
-            });
+        v.gridHit(ox, onder - 2, b, STROOK + 4,
+                m.canLoadMoreBlue() && (m.dual() || m.banner().isEmpty()) ? "Meer spellen laden" : "Status", () -> {
+            if (m.laadMis || !m.dual() && !m.banner().isEmpty())
+                m.statusMenu();
+            else if (m.canLoadMoreBlue())
+                m.loadMoreBlue();
+            else if (m.directPages.archiveFailed > 0)
+                m.statusMenu();
+        });
         if (m.rows.isEmpty())
             v.gridHit(ox, top, b, onder - top - 2, Showcase.leeg(m)[2], m::emptyAction);
         else if (v.listScroll()) {

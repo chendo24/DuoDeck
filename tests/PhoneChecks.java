@@ -48,7 +48,12 @@ final class PhoneChecks {
         String oldFilter = null, oldQuery = null;
         boolean hadFollow = false, oldFollow = true;
         try {
-            t.awaitUi(() -> m.started && m.current == null, "wait for app");
+            // The Android 16 launcher can restore the previous landscape orientation as
+            // this task comes to the front, even after wm user-rotation lock 0. Request
+            // the intended test geometry in the activity just like the later rotations.
+            ui(() -> m.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+            t.awaitUi(() -> m.started && m.current == null && m.primary != null
+                    && m.primary.getHeight() > m.primary.getWidth() && m.primary.mobile(), "initial phone orientation");
             t.ok(!m.dual() && !m.controls.pad, "single touch display without gamepad");
             t.ok(m.blueSource() != null, "BlueRoms is active as default primary source");
             originalFeeds = new LinkedHashMap<>(m.feeds);
@@ -71,7 +76,17 @@ final class PhoneChecks {
                 m.bluePlatformsLoaded = m.visibleBlueKey();
                 m.render();
             });
-            t.awaitUi(() -> m.primary.mobile() && shelf().getChildCount() >= 4, "portrait shelf");
+            try {
+                t.awaitUi(() -> m.primary.mobile() && shelf() != null && shelf().getChildCount() >= 4, "portrait shelf");
+            } catch (AssertionError e) {
+                t.runOnMainSync(() -> t.log.append("\nSHELF ").append(m.primary.getWidth()).append("x")
+                        .append(m.primary.getHeight()).append(" rows=").append(m.rows.size())
+                        .append(" children=").append(shelf() == null ? -1 : shelf().getChildCount())
+                        .append(" mobile=").append(m.primary.mobile()).append(" pad=").append(m.controls.pad)
+                        .append(" filterAll=").append("Alles".equals(m.filter)).append(" gba=").append(m.platformVisible("GBA"))
+                        .append(" requestedOrientation=").append(m.getRequestedOrientation()));
+                throw e;
+            }
             TouchShelf grid = shelf();
             t.ok(grid.isShown() && grid.getChildCount() < grid.getCount()
                             && grid.getCount() >= 50 && grid.getColumnWidth() > m.primary.getWidth() * 2 / 5
@@ -124,17 +139,29 @@ final class PhoneChecks {
             ui(() -> grid.performItemClick(grid.getChildAt(at - grid.getFirstVisiblePosition()), at, at));
             t.awaitUi(() -> m.store != null && m.store.visible() && page() != null
                             && page().back.isShown() && page().back.getWidth() > 0, "portrait game page");
-            t.ok(m.currentGame.key().equals(key) && m.job == null && page().phone
-                            && page().detail != null && page().detail.isShown()
-                            && !page().back.getText().toString().startsWith("B "),
-                    "tap opens matching game store page with detail showcase and clean touch back");
+            t.ok(m.currentGame.key().equals(key) && m.job == null,
+                    "tap opens the selected game, without starting a download");
+            t.ok(page().phone, "portrait store uses the single-column phone layout");
+            // Details are a ListView footer. A shorter 16:9 panel may still be showing the actions
+            // when the page first opens. A tall portrait panel must already expose the footer.
+            boolean tall = page().getHeight() >= page().getWidth() * 2;
+            t.ok(page().detail != null && (!tall || page().detail.isShown()),
+                    "the detail footer is present and immediately visible in tall portrait");
+            t.ok(!page().back.getText().toString().startsWith("B "), "touch back uses no controller prompt");
             // Verify scrolling down on game page -> opening Spelgegevens -> Back preserves scroll position (never shoots back to top!)
+            t.waitForIdleSync();
+            t.awaitUi(() -> page() != null && page().list.getHeight() > 0 && !page().list.isLayoutRequested(),
+                    "phone actions measured");
             ui(() -> {
                 SoloPage sp = page();
-                if (sp != null && sp.list != null && sp.list.getCount() > 1)
-                    sp.list.setSelectionFromTop(sp.list.getCount() - 1, -180);
+                // A ListView footer is not selectable. Exercise real touch scrolling rather than
+                // asking Android to select the disabled footer in controller mode.
+                sp.list.scrollListBy(sp.list.getHeight());
             });
             t.waitForIdleSync();
+            t.awaitUi(() -> page() != null && page().detail != null && page().detail.isShown()
+                            && page().detail.getHeight() > 0 && page().detail.getTop() < page().list.getHeight()
+                            && page().detail.getBottom() > 0, "details are reachable on short as well as tall phones");
             int[] beforeScroll = new int[2];
             ui(() -> {
                 SoloPage sp = page();
@@ -170,7 +197,7 @@ final class PhoneChecks {
             t.awaitUi(() -> m.current != null && "Geen nieuwere versie".equals(m.currentTitle)
                             && m.current.getButton(-1) != null && m.current.getButton(-1).getHeight() > 0,
                     "long modal confirm dialog visible");
-            ui(() -> {
+            t.awaitUi(() -> {
                 View decor = m.current.getWindow().getDecorView();
                 android.widget.Button closeBtn = m.current.getButton(-1);
                 int[] dLoc = new int[2], bLoc = new int[2];
@@ -178,12 +205,12 @@ final class PhoneChecks {
                 closeBtn.getLocationOnScreen(bLoc);
                 int btnBottom = bLoc[1] + closeBtn.getHeight();
                 int dlgBottom = dLoc[1] + decor.getHeight();
-                t.ok(closeBtn.getWidth() >= decor.getWidth() / 2
-                                && btnBottom <= dlgBottom - 4
-                                && closeBtn.getHeight() >= Math.round(44 * m.getResources().getDisplayMetrics().density),
-                        "Sluiten button is full-width, 48dp tall and cleanly inside dialog bottom bounds (btnB=" + btnBottom + " dlgB=" + dlgBottom + ")");
-                m.current.cancel();
-            });
+                return !decor.isLayoutRequested() && closeBtn.getWidth() >= decor.getWidth() / 2
+                        && btnBottom <= Math.min(dlgBottom, m.primary.getHeight()) - 4
+                        && closeBtn.getHeight() >= Math.round(44 * m.getResources().getDisplayMetrics().density);
+            }, "Sluiten stays fully inside both the dialog and the physical screen after layout");
+            t.ok(m.current.getButton(-1).isShown(), "long messages leave a visible full-width close button");
+            ui(() -> m.current.cancel());
             t.awaitUi(() -> m.store != null && m.store.visible() && page() != null && page().detail != null,
                     "back from long modal returns to game page");
             int[] xy = new int[2];

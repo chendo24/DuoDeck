@@ -15,7 +15,7 @@ final class Podium extends Delen.Vak {
         this.m = m;
         setFocusable(false);
         setDefaultFocusHighlightEnabled(false);
-        setContentDescription("Uitgelicht spel");
+        setContentDescription(T.ui("Uitgelicht spel"));
     }
     private float schaal() {
         return m.primary == null || m.primary.scale <= 0 ? 1 : m.primary.scale;

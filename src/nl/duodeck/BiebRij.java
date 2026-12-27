@@ -86,7 +86,7 @@ final class BiebRij extends View {
         this.vast = vast;
         this.hot = hot;
         eenheid = eenheid(ctx);
-        setContentDescription(tekst);
+        setContentDescription(T.ui(tekst));
         setFocusable(false);
         setDefaultFocusHighlightEnabled(false);
         setSoundEffectsEnabled(false);
@@ -241,8 +241,8 @@ final class BiebRij extends View {
         int i = 0;
         for (float tx = van; tx < tot; tx += px * 4, i++)
             c.drawRect(tx, lijn + px, tx + px, lijn + px * (i % 5 == 0 ? 3 : 2), Scene.fill(i % 5 == 0 ? Papier.rand : Papier.punt));
-        float tel = rechts(c, telling, w - 6, cy - 2, 14, Papier.inkt2, Scene.bold);
-        Scene.text(c, naam, x, cy - 2, 17, Math.max(40, w - 16 - tel - x), Papier.inkt, Scene.display, false);
+        float tel = rechts(c, T.ui(telling), w - 6, cy - 2, 14, Papier.inkt2, Scene.bold);
+        Scene.text(c, T.ui(naam), x, cy - 2, 17, Math.max(40, w - 16 - tel - x), Papier.inkt, Scene.display, false);
     }
     private static final int LETTERS = Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG | Paint.LINEAR_TEXT_FLAG;
     /** Only measures, and only on the thread that draws the pages. */
@@ -262,6 +262,7 @@ final class BiebRij extends View {
         Scene.icon(c, "sys:" + code, cx, cy, maat, Papier.inkt);
     }
     private static android.text.StaticLayout blok(String tekst, float ruim, float maat, int regels, int kleur, Typeface font) {
+        tekst = T.ui(tekst);
         android.text.TextPaint t = new android.text.TextPaint(1);
         t.setTypeface(font);
         t.setTextSize(maat);
@@ -337,7 +338,8 @@ final class BiebRij extends View {
     static final int GEWOON = 0, HOOFD = 1, WEG = 2;
     /** A button under an opened row, or one of the tools above and below a list. */
     static BiebRij actie(View oud, Context ctx, boolean vast, boolean hot, boolean toetsen, boolean kind,
-            String prent, String label, String uitleg, int soort) {
+            String prent, String name, String detail, int soort) {
+        String label = T.ui(name), uitleg = T.ui(detail);
         Object[] merk = {"actie", vast, toetsen, kind, prent, label, uitleg, soort};
         BiebRij zelfde = weer(oud, ctx, merk);
         if (zelfde != null) {

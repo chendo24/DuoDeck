@@ -96,8 +96,10 @@ final class BiebBlad {
         float y = v.top + (boven ? 46 : 10 + balk), fh = boven ? 22 : 20, gat = 5;
         float in = Motion.enabled() ? Math.min(1, toneel.leeftijd() / 260f) : 1;
         boolean plaat = !fotos.isEmpty() && boven;
-        float groot = boven ? plaat || midden != null ? 33 : 38 : breed ? 25 : 27, klein = boven ? 20 : 16;
-        float ruimte = v.height() * (boven ? plaat || midden != null ? .25f : .34f : breed ? .27f : .24f);
+        // A download keeps its title in the same place when the counter gives way to “saved”.
+        boolean compact = plaat || midden != null || staart > 0;
+        float groot = boven ? compact ? 33 : 38 : breed ? 25 : 27, klein = boven ? 20 : 16;
+        float ruimte = v.height() * (boven ? compact ? .25f : .34f : breed ? .27f : .24f);
         // rather one smaller line than a lonely number below it
         int spatie = titel.lastIndexOf(' ');
         boolean eenzaam = spatie > 0 && titel.length() - spatie <= 4 && BiebRij.breed(titel.substring(0, spatie), groot, Scene.display) < breedte - groot;
@@ -300,6 +302,7 @@ final class BiebBlad {
     }
     /** The title strips of a page without a game; rather one smaller line than a broken name. */
     static float kop(Canvas c, String tekst, float x, float y, float breed, float hoog, float groot) {
+        tekst = T.ui(tekst);
         float past = groot * (breed - 16) / Math.max(1, BiebRij.breed(tekst, groot, Scene.display));
         return Papier.titel(c, tekst, x, y, breed, hoog, past < groot && past > groot * .68f ? past * .92f : groot, 17, 3, 1);
     }

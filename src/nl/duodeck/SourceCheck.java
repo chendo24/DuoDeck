@@ -12,17 +12,16 @@ import static nl.duodeck.Catalog.*;
 import static nl.duodeck.RomSources.*;
 
 /**
- * An explicit, read-only catalogue check. One visible system and one listing per enabled provider.
+ * An explicit, read-only catalogue check. One visible system per enabled provider.
  * No accounts, previous search, resolver, ROM, image or personal library are involved.
  * UI state stays on the main thread. Each running request owns a separate cancellation scope.
  */
 final class SourceCheck {
     static final String TITLE = "Broncontrole";
-    static final String HINT = "Test één spellenlijst per bron, zonder spelbestanden.";
+    static final String HINT = "Test één systeem per bron, zonder spelbestanden.";
     static final String RESERVE = "Alleen na koppeling. BlueRoms gebruikt altijd TorBox.";
     static final int TIMEOUT = 20000, TOTAL = 48000, PARALLEL = 2;
     static final int OK = 1, IDLE = 0, SKIP = 2, ISSUE = -1;
-    private static final Locale NL = new Locale("nl", "NL");
     private static final List<String> PREFERRED = Arrays.asList("GBA", "NES", "MAME", "PS2", "SNES", "DS", "GB");
     private final Main m;
     private final List<Row> rows = new ArrayList<>();
@@ -106,11 +105,16 @@ final class SourceCheck {
     }
 
     static Result read(Net net, String type, String system) throws Exception {
+        return read(net, type, system, null);
+    }
+
+    private static Result read(Net net, String type, String system, java.util.concurrent.ExecutorService pool)
+            throws Exception {
         if (system.isEmpty() || !supported(type, system))
             return Result.unsupported();
         long start = SystemClock.elapsedRealtime();
         SourcePage page = SourcePage.read(new Net(net.transport, true), type, "",
-                Collections.singletonList(system), SourcePage.FIRST, null);
+                Collections.singletonList(system), SourcePage.FIRST, IA.equals(type) ? pool : null);
         Set<String> titles = new HashSet<>();
         for (Game g : page.games)
             if (system.equals(g.system) && !g.title.trim().isEmpty())
@@ -118,8 +122,18 @@ final class SourceCheck {
         if (titles.isEmpty())
             return Result.problem("Geen titels", "Geen bruikbare titels op de eerste pagina voor " + Systems.label(system) + ".");
         long delta = Math.max(0, SystemClock.elapsedRealtime() - start);
-        String time = delta < 100 ? "< 0,1 s" : String.format(NL, "%.1f s", delta / 1000.0);
-        return new Result(OK, titles.size() + (titles.size() == 1 ? " titel" : " titels") + " · " + time,
+        String time = delta < 100 ? String.format(T.locale(), "< %.1f s", .1) : String.format(T.locale(), "%.1f s", delta / 1000.0);
+        if (page.totalTitles >= 0) {
+            String n = String.format(T.locale(), "%,d", page.totalTitles);
+            String count = n + (page.totalTitles == 1 ? " titel" : " titels");
+            int total = page.loadedParts + page.failedParts;
+            String parts = total == 1 ? "1 lijst" : page.loadedParts + " van " + total + " lijsten";
+            return new Result(page.failedParts == 0 ? OK : ISSUE, count + " · "
+                    + (page.failedParts == 0 ? total == 1 ? "1 lijst" : total + " lijsten" : "deels"),
+                    Systems.label(system) + " · " + parts + " gelezen in " + time + ". Uitgaven van hetzelfde spel tellen één keer."
+                    + (page.failedParts == 0 ? " Bestanden zijn niet getest." : " Tik om opnieuw te testen."));
+        }
+        return new Result(OK, titles.size() + (titles.size() == 1 ? " titel" : " titels") + " op p. 1 · " + time,
                 "De eerste pagina voor " + Systems.label(system) + " is leesbaar. De test controleert geen spelbestanden.");
     }
 
@@ -261,7 +275,7 @@ final class SourceCheck {
             return "Maak verbinding en kies de bovenste rij om alle lijsten opnieuw te testen.";
         if (i < 1 || i > rows.size()) {
             if (running > 0)
-                return "Eén lijst per bron. Kies Terug om te stoppen.";
+                return "Eén systeem per bron. Kies Terug om te stoppen.";
             if (rows.stream().allMatch(row -> row.result != null && row.result.state == SKIP))
                 return "Kies bij Systemen een console die past bij je bronnen.";
             if (rows.stream().anyMatch(row -> row.result != null && row.result.state == ISSUE))
@@ -269,6 +283,8 @@ final class SourceCheck {
             return "Kies een bron om de lijst opnieuw te testen. Er worden geen spelbestanden opgehaald.";
         }
         Row row = rows.get(i - 1);
+        if (row.result == null && IA.equals(row.source.type))
+            return "Alle gekoppelde lijsten voor " + Systems.label(row.system) + ". Verschillende uitgaven tellen één keer.";
         if (row.result == null)
             return "Eerste pagina van " + Systems.label(row.system) + ". Andere bronnen worden onafhankelijk getest.";
         return row.result.hint;
@@ -328,6 +344,10 @@ final class SourceCheck {
                 row.result = Result.offline();
                 continue;
             }
+            // Archive may need two readers for one console. Keep the overall budget at two.
+            boolean archive = IA.equals(row.source.type);
+            if (archive && running > 0)
+                break;
             running++;
             AtomicBoolean flag = new AtomicBoolean();
             row.request = flag;
@@ -338,11 +358,11 @@ final class SourceCheck {
                     finish(row, flag, Result.slow());
                 }
             };
-            m.ui.postDelayed(row.timeout, TIMEOUT);
+            m.ui.postDelayed(row.timeout, archive ? 34000 : TIMEOUT);
             m.shelfTask(flag, () -> {
                 Result value;
                 try {
-                    value = read(net, row.source.type, row.system);
+                    value = read(net, row.source.type, row.system, m.subPool);
                 } catch (Exception e) {
                     value = Result.from(e);
                 }
@@ -350,6 +370,8 @@ final class SourceCheck {
                 if (!flag.get())
                     m.ui.post(() -> finish(row, flag, result));
             });
+            if (archive)
+                break;
         }
         if (running == 0) {
             m.ui.removeCallbacks(deadline);

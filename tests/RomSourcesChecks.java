@@ -38,7 +38,7 @@ final class RomSourcesChecks {
                         && "mdk".equals(RomSources.SPECS.get(7).type) && "mdk:".equals(RomSources.id(RomSources.SPECS.get(7).type))
                         && "romspure".equals(RomSources.SPECS.get(8).type) && "romspure:".equals(RomSources.id(RomSources.SPECS.get(8).type))
                         && "internetarchive".equals(RomSources.SPECS.get(9).type) && "internetarchive:".equals(RomSources.id(RomSources.SPECS.get(9).type))
-                        && "Fallback".equals(RomSources.SPECS.get(9).role)
+                        && "Aanvullend".equals(RomSources.SPECS.get(9).role)
                         && RomSources.is(EdgeEmu.TYPE) && RomSources.is(RomsPure.TYPE) && RomSources.is(MdkArcade.TYPE)
                         && DirectDownloader.isAllowedDirectHost("edgeemu.net")
                         && DirectDownloader.isAllowedDirectHost("romspure.cc")
@@ -148,7 +148,7 @@ final class RomSourcesChecks {
                         && !Net.message(droppedTls).contains("certificaat"),
                 "Net.message blames the certificate only when the certificate was turned down");
 
-        // 4. Internet Archive: streaming /metadata/<id>/files parser, [BIOS] filter, clean title + Libretro cover + cache.
+        // 4. Internet Archive: streaming /metadata/<id> parser, [BIOS] filter, clean title + Libretro cover + cache.
         InternetArchive.trimCache();
         String ia = "{\"result\":[{\"name\":\"Super Mario Bros. (USA).zip\",\"source\":\"original\",\"size\":\"40960\","
                 + "\"md5\":\"0123456789abcdef0123456789abcdef\",\"crc32\":\"deadbeef\","
@@ -156,7 +156,7 @@ final class RomSourcesChecks {
                 + "{\"name\":\"[BIOS] NES Test (USA).zip\",\"source\":\"original\",\"size\":\"1024\"},"
                 + "{\"name\":\"Super Mario Bros. (USA).zip\",\"source\":\"derivative\",\"size\":\"1\"},"
                 + "{\"name\":\"_meta.xml\",\"source\":\"original\",\"size\":\"1\"}]}";
-        Checks.Fake iaFake = new Checks.Fake(json(ia));
+        Checks.Fake iaFake = new Checks.Fake(json(ia), json(ia), json(ia));
         List<RomSources.Offer> iaOffers = InternetArchive.search(new Net(iaFake), "mario", "NES");
         t.ok(iaOffers.size() == 1 && "Super Mario Bros.".equals(iaOffers.get(0).title)
                         && "USA".equals(iaOffers.get(0).region)
@@ -166,8 +166,8 @@ final class RomSourcesChecks {
                         && "deadbeef".equals(iaOffers.get(0).crc32)
                         && "0123456789abcdef0123456789abcdef01234567".equals(iaOffers.get(0).sha1)
                         && "https://archive.org/download/No-Intro_NES/Super%20Mario%20Bros.%20%28USA%29.zip".equals(iaOffers.get(0).downloadUrl)
-                        && iaFake.urls.get(0).endsWith("/metadata/No-Intro_NES/files"),
-                "Internet Archive streams /metadata/<id>/files, filters [BIOS]/derivatives, parses clean metadata & Libretro cover");
+                        && iaFake.urls.get(0).endsWith("/metadata/No-Intro_NES"),
+                "Internet Archive streams /metadata/<id>, filters [BIOS]/derivatives, parses clean metadata & Libretro cover");
         List<RomSources.Offer> cached = InternetArchive.search(new Net(new Checks.Fake()), "mario", "NES");
         t.ok(cached.size() == 1, "Internet Archive metadata is reused from the bounded cache");
 
@@ -820,7 +820,7 @@ final class RomSourcesChecks {
                             && "PC".equals(RomSources.badge("PS2 CHD")) && "IA".equals(RomSources.badge("Internet Archive"))
                             && RomSources.badgeColorIndex("badge:BR") == 6
                             && RomSources.badgeColorIndex("RF") == 1
-                            && RomSources.skipAllBrowse(RomSources.IA) && !RomSources.skipAllBrowse(RomSources.ROMSFUN)
+                            && !RomSources.skipAllBrowse(RomSources.IA) && !RomSources.skipAllBrowse(RomSources.ROMSFUN)
                             && "romsfun-cdn".equals(RomSources.hostFamily("sto.romsfast.com"))
                             && "romsfun-cdn".equals(RomSources.hostFamily("statics.romsfun.com"))
                             && "hexrom.com".equals(RomSources.hostFamily("s2.hexrom.com"))

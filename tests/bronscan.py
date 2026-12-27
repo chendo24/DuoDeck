@@ -9,7 +9,7 @@ import re
 
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parent
-VERSION = "0.9.1.1"
+VERSION = "0.9.1.2"
 REPORTS = PROJECT / "dist"
 LABELS = {
     "blueroms": "BlueRoms", "romsfun": "ROMSFUN", "hexrom": "HexRom",
@@ -24,7 +24,29 @@ def require(ok, message):
         raise ValueError(message)
 
 
+def archive_counts():
+    """Only numeric coverage, never raw metadata or filenames."""
+    archive = {}
+    raw = (HERE / f"archief-{VERSION}.txt").read_text(encoding="utf-8-sig")
+    for line in raw.splitlines():
+        if line.startswith("#") or not line:
+            continue
+        row = re.fullmatch(r"LIST ([\w+-]+) titles=(\d+) first=(\d+) rows=(\d+) covers=(\d+) "
+                           r"wrong=0 loaded=(\d+) failed=0 files=(\d+) pages=(\d+)", line)
+        require(row, "Onvolledige archiefmeting")
+        code = row[1]
+        titles, first, rows, covers, items, files, pages = map(int, row.groups()[1:])
+        require(code not in archive and 0 < titles <= files and first == min(60, titles)
+                and first <= rows <= files and covers <= rows and items > 0
+                and pages == (titles + 59) // 60, f"Onvolledige paginering voor {code}")
+        archive[code] = dict(titles=titles, pages=pages, files=files, items=items, covers=covers, rows=rows)
+    require(len(archive) == 85 and sum(a["items"] for a in archive.values()) == 178,
+            "Niet alle Internet Archive-lijsten gemeten")
+    return archive
+
+
 def parse():
+    archive = archive_counts()
     measurements = (HERE / f"meting-{VERSION}.txt").read_text(encoding="utf-8-sig").splitlines()
     registry, samples, indexes = {}, {}, {}
     for i, line in enumerate(measurements, 1):
@@ -62,8 +84,10 @@ def parse():
     require(len(indexes) == 85 and set(indexes) <= set(names)
             and sum(x[1] for x in indexes.values()) == 139001, "DAT-totalen verschillen")
     expected = {(p, k) for k, (_, sources) in registry.items() for p in sources}
-    require(expected == set(samples) and len(samples) == 292
-            and tuple(map(sum, zip(*samples.values()))) == (7577, 7529), "Ontbrekende broncontrole")
+    require(expected == set(samples) and len(samples) == 357
+            and set(archive) == {code for key, code in samples if key == "internetarchive"}
+            and all(samples["internetarchive", code] == [a["rows"], a["covers"]] for code, a in archive.items()),
+            "Ontbrekende broncontrole")
     data = []
     for code, (has_folder, keys) in sorted(registry.items(), key=lambda pair: names[pair[0]][1].lower()):
         name = names[code][1]
@@ -73,7 +97,8 @@ def parse():
         status = ("Geen ES-DE-map" if not folder else "Meerdere bronnen" if len(keys) > 1
                   else "Eén bron" if keys else "Alleen titellijst" if titles else "Eigen bestanden")
         data.append(dict(code=code, name=name, folder=folder, status=status, metadata=code in gamesdb,
-                         dat=titles, total=total, providers={p: samples[p, code] for p in keys}))
+                         dat=titles, total=total, providers={p: samples[p, code] for p in keys},
+                         archive=archive.get(code)))
     return data
 
 
@@ -91,10 +116,13 @@ def write_csv(name, header, rows):
 def main():
     data = parse()
     REPORTS.mkdir(exist_ok=True)
-    systems, matrix = [], []
+    systems, matrix, counts = [], [], []
     for item in data:
         common = [item["code"], item["name"], item["folder"]]
         providers = item["providers"]
+        info = item["archive"]
+        if info:
+            counts.append([*common, info["items"], info["titles"], info["files"], info["pages"]])
         systems.append([*common, item["status"], len(providers), ", ".join(LABELS[p] for p in providers),
                         item["dat"], item["total"], "ja" if item["metadata"] else ""])
         for p in providers or [""]:
@@ -107,7 +135,23 @@ def main():
     write_csv("Bronnenmatrix", ["Systeemcode", "Systeem", "ES-DE-mappen", "Aantal bronnen", "Catalogus",
                                "Controle op Android 16 (27-12-2026)", "Vermeldingen op pagina 1",
                                "Geaccepteerde afbeeldingsadressen"], matrix)
+    write_csv("Internet-Archive", ["Systeemcode", "Systeem", "ES-DE-mappen", "Gelezen lijsten",
+                                   "Speltitels", "Bestandsvermeldingen", "Pagina's"], counts)
     page = (HERE / "bronscan.html").read_text(encoding="utf-8")
+    totals = {
+        "COVERED": sum(bool(item["providers"]) for item in data),
+        "PAIRS": sum(len(item["providers"]) for item in data),
+        "ONE": sum(len(item["providers"]) == 1 for item in data),
+        "NONE": sum(not item["providers"] for item in data),
+        "ROWS": sum(row[-2] or 0 for row in matrix),
+        "ART": sum(row[-1] or 0 for row in matrix),
+        "GAMES": sum(row[-3] for row in counts),
+        "FILES": sum(row[-2] for row in counts),
+        "PAGES": sum(row[-1] for row in counts),
+    }
+    require(totals["COVERED"] == 104 and totals["NONE"] == 14, "Afwijkende systeemdekking")
+    for key, n in totals.items():
+        page = page.replace("__" + key + "__", format(n, ",d").replace(",", "."))
     payload = json.dumps(dict(systems=data, labels=LABELS), ensure_ascii=True, separators=(",", ":"))
     require(page.count("/*RESULTS*/") == 1, "Onbruikbaar sjabloon")
     path = REPORTS / f"Bronscan-{VERSION}.html"

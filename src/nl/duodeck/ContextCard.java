@@ -242,13 +242,9 @@ final class ContextCard extends Delen.Vak {
                     : "Verwijdert alleen dit losse update-/DLC-bestand · basisspel blijft staan.";
         } else if (title.startsWith("Update- & DLC-map")) {
             glyph = "folder";
-            hint = action.startsWith("Aparte map naast")
-                    ? "Onzichtbaar voor Cocoon, ES-DE en Daijisho · ideaal voor Eden & Sudachi."
-                    : action.startsWith("Binnen ")
-                            ? "Met noload.txt en .nomedia voor ES-DE en Cocoon met Submappen uit."
-                            : action.startsWith("Zelf een map")
-                                    ? "Kies een eigen map op je toestel of SD-kaart."
-                                    : "Laat DuoShop bestaande Update- en DLC-mappen weer zelf herkennen.";
+            hint = action.startsWith("Zelf een map")
+                    ? "Kies een eigen map op je toestel of SD-kaart."
+                    : "Met de hoofdmap krijgt elk spel een map met Updates en DLC's. Je basisspellen blijven in hun eigen systeemmap.";
         } else if (title.equals("Updates")) {
             hint = n == 0    ? "Controleert SHA-256, versie en handtekening · geen token nodig."
                     : n == 1 ? "Open de nieuwste release direct in je browser."
@@ -283,7 +279,7 @@ final class ContextCard extends Delen.Vak {
             if (action.startsWith("Hoofdmap volgen"))
                 detail = Systems.follows(m.prefs)
                         ? "Alleen bekende submappen in de hoofdmap zijn zichtbaar."
-                        : "Je kiest zelf welke consoles zichtbaar zijn.";
+                        : Systems.AUTO_FOLDERS;
             else if (action.startsWith("Hoofdmap opnieuw"))
                 detail = "Controleert alleen de directe submappen van je gekozen boom.";
             else if (action.contains("Mapconflict"))
@@ -348,6 +344,9 @@ final class ContextCard extends Delen.Vak {
             if (eigen > 0 && !rij.contains(" in je map"))
                 labels.add("check|" + eigen + (eigen == 1 ? " spel" : " spellen") + " in je map");
         }
+        heading = T.title(title, heading);
+        detail = T.ui(detail);
+        hint = T.ui(hint);
         lees((heading.isEmpty() ? "" : heading + (heading.endsWith("?") ? " " : ". ")) + regel(detail));
         woorden = new String[] {title, heading, regel(detail), regel(hint), glyph};
         plakkers = labels;
@@ -431,7 +430,10 @@ final class ContextCard extends Delen.Vak {
                         : k.startsWith("TorBox") ? "Koppel je eigen TorBox-account. Zonder account kun je gewoon rechtstreeks downloaden."
                         : k.startsWith("Opslag") ? "Kies je ROM-map, welke consoles je ziet en of ZIP-bestanden worden uitgepakt."
                         : k.startsWith("Beeld") ? "Eén scherm of Duo, thema, inktkleur, geluid en je controller."
+                        : k.startsWith("Taal") ? "Kies de taal voor beide schermen."
                         : "Kijkt of er een nieuwere DuoShop is en zet hem voor je klaar.";
+            case "Taal":
+                return "De taal geldt voor beide schermen. Speltitels, bestandsnamen en mappen blijven hetzelfde.";
             case "Beeld en bediening":
                 return k.startsWith("Boven en onder") ? "De winkel en de bediening ruilen van scherm. Kies het nog eens om terug te ruilen."
                         : k.startsWith("Tweede scherm") ? "Kies welk aangesloten scherm de bediening krijgt."
@@ -511,7 +513,7 @@ final class ContextCard extends Delen.Vak {
         float y = panel.top + 14;
         for (int side : new int[]{-1, 1})
             c.drawRect(side * (wide / 2 - 16) - 2, y - 2, side * (wide / 2 - 16) + 2, y + 2, fill(0xff9fa9c1));
-        text(c, columns == 1 ? "TEST" : "BRONNEN", 0, y, columns == 1 ? 10 : 14, wide - 42, paper, pixel, true);
+        text(c, columns == 1 ? "TEST" : T.ui("BRONNEN"), 0, y, columns == 1 ? 10 : 14, wide - 42, paper, pixel, true);
         for (int i = 0; i < count; i++) {
             int line = i / columns, across = Math.min(columns, count - line * columns);
             float x = (i % columns - (across - 1) * .5f) * 41, top = frame.top + 35 + line * 57;

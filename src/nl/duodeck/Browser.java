@@ -42,7 +42,7 @@ final class Browser {
             previousQuery = m.query;
             previousFilter = m.filter;
         }
-        m.query = "";
+        // Choosing a console narrows an active search. The clear button and Home still reset it.
         m.filter = system;
         m.focus = -1;
         m.restore = "";

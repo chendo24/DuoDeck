@@ -12,6 +12,7 @@ import org.json.*;
 
 /** Only anonymous public browse metadata. Never persist a raw response, magnet, token or candidate. */
 final class Offline {
+    static final int MAX_GAMES = 5000;
     private static final Pattern REJECT = Pattern.compile("(?i)(://|^//"
             + "|www\\.|magnet:|https?%|[@=\\\\]|[?&][a-z0-9_]+="
             + "|(?:token|bearer|apikey|password|signature)\\s*[:=]"
@@ -61,7 +62,7 @@ final class Offline {
             x.offline = true;
             x.mediaId = Media.id(g);
             result.add(x);
-            if (result.size() >= 5000)
+            if (result.size() >= MAX_GAMES)
                 break;
         }
         return result;
@@ -223,7 +224,7 @@ final class Offline {
             long time = j.getLong("time");
             JSONArray a = j.getJSONArray("games");
             require(j.getInt("v") == 1 && time > 0 && time <= System.currentTimeMillis() + 60000
-                            && a.length() <= 5000,
+                            && a.length() <= MAX_GAMES,
                     "Ongeldige kopie.");
             List<Game> rows = new ArrayList<>();
             for (int i = 0; i < a.length(); i++) {
@@ -266,7 +267,7 @@ final class Offline {
             return minutes + " min geleden";
         if (minutes < 1440)
             return minutes / 60 + " uur geleden";
-        return new java.text.SimpleDateFormat("d MMM yyyy", Locale.forLanguageTag("nl-NL"))
+        return new java.text.SimpleDateFormat("d MMM yyyy", T.locale())
                 .format(new Date(stamp));
     }
 }

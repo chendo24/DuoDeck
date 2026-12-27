@@ -299,9 +299,10 @@ final class BiebChecks {
         // A disabled provider must not look like the user's selected primary. Keep its real role in
         // routing. The compact line in the list shows coverage and the archive format instead.
         t.ok(RomSources.shortInfo(RomSources.ROMSFUN).equals("62 consoles · ZIP")
-                        && RomSources.shortInfo(RomSources.IA).equals("20 consoles · ZIP of 7Z")
-                        && !RomSources.skipAllBrowse(RomSources.ROMSFUN) && RomSources.skipAllBrowse(RomSources.IA)
-                        && RomSources.uiHint(RomSources.IA).contains("Reserve")
+                        && RomSources.shortInfo(RomSources.IA).equals(ArchiveSets.SYSTEMS.size() + " systemen · "
+                                + ArchiveSets.ITEMS.size() + " lijsten")
+                        && !RomSources.skipAllBrowse(RomSources.ROMSFUN) && !RomSources.skipAllBrowse(RomSources.IA)
+                        && RomSources.uiHint(RomSources.IA).contains("ingeschakeld")
                         && RomSources.uiHint(RomSources.BLUEROMS).contains("TorBox"),
                 "source texts are Dutch and name the right archive");
     }

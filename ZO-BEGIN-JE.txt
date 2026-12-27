@@ -1,20 +1,32 @@
-DuoShop 0.9.1.1 voor Android en Retroid Pocket Duo
+DuoShop 0.9.1.2 voor Android en Retroid Pocket Duo
 Stabiele update van 27 december 2026
 
 Installeren
 
 Open in DuoShop Instellingen > Updates > Controleren op updates.
 Voor een nieuwe installatie kun je de APK rechtstreeks downloaden via
-https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.1/DuoShop.apk
+https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.2/DuoShop.apk
 
 Of kopieer dist/DuoShop.apk via USB naar Downloads op je Android-apparaat.
 Open het bestand en kies Bijwerken. Geef zo nodig alleen de gebruikte
 bestandsbeheerder tijdelijk toestemming voor installatie.
 
 Staat er al een versie op je apparaat? Laat die staan. Deze APK gebruikt
-dezelfde ondertekenaar als 0.9.1.0 en heeft versiecode 48. Stop bij een
+dezelfde ondertekenaar als 0.9.1.1 en heeft versiecode 49. Stop bij een
 waarschuwing over de handtekening of een oudere versie. De ingebouwde
 updater vindt pas nieuwe versies nadat ze gepubliceerd zijn.
+
+English
+
+Choose Instellingen > Taal > English. To change it later, open Settings >
+Language. Use Settings > Storage & extraction to select the ROMs folder.
+Use Settings > Downloads & sources > Test sources to check your catalogs.
+Open Library > View game in store to see available updates and DLC.
+
+Taal kiezen
+
+Open Instellingen > Taal en kies een van de 22 talen. De namen staan ook
+in hun eigen taal in de lijst. Bestandsnamen en mappen blijven gelijk.
 
 Overzetten via Windows
 
@@ -27,12 +39,17 @@ Bronnen en mappen
 
 1. Open Instellingen > Downloads & bronnen > Bronnen testen.
    Je ziet de console, het aantal titels op de eerste pagina en de
-   wachttijd. Tik op één regel om alleen die bron opnieuw te controleren.
+   wachttijd. Bij Internet Archive zie je het aantal titels van de
+   gekoppelde lijsten voor de gekozen console. Tik om opnieuw te testen.
    Een groen vinkje betekent dat je de lijst kunt lezen. De controle
    haalt geen spelbestand op.
 2. Open Instellingen > Opslag en uitpakken. Kies de ROM-hoofdmap via de
-   Android-mapkiezer. Stel zo nodig een uitzondering per systeem in.
-   Gebruik voor Nintendo DS de bestaande ES-DE-map nds.
+   Android-mapkiezer. Ook een lege map is goed. Bij de eerste download
+   voor een systeem maakt DuoShop de ES-DE-map aan, bijvoorbeeld nds voor
+   Nintendo DS, n3ds voor 3DS en psx voor PlayStation. Bestaande mappen
+   zoals NDS en zelf gekozen mappen blijven in gebruik. Wil je alleen
+   de bestaande systemen in de winkel zien? Zet bij Zichtbare platformen
+   de optie Hoofdmap volgen aan. Zet die uit om nieuwe mappen te maken.
 3. Kies bij Systemen een console. Het aantal bronnen geldt voor jouw
    actieve keuze. Een titellijst geeft informatie over uitgaven.
 4. Via de zoekbalk of X zoek je een titel. L1 en R1 wisselen van console,
@@ -41,6 +58,26 @@ Bronnen en mappen
 5. Heb je even geen internet? Eerder gelezen lijsten blijven te vinden.
    Ververs de catalogus zodra de verbinding terug is. Downloaden kan
    pas met een actuele vermelding van een werkende bron.
+
+Zoeken en doorbladeren
+
+Kies Alle en typ een zoekterm. Internet Archive zoekt dan op alle door jou
+ingeschakelde systemen waarvoor het een gekoppelde lijst heeft. De eerste
+zoekopdracht kan tijd kosten. Kies een systeem om gericht te bladeren.
+De lijst laadt steeds meer titels wanneer je op de telefoon verder scrolt.
+
+Updates en DLC bij spellen
+
+Open Bibliotheek > Spel bekijken in winkel. Kies Update- & DLC-map bij
+het spel of het systeem en selecteer Per spel in de hoofdmap of Zelf een
+map kiezen. In de eerste stand ontstaan bij de eerste uitbreiding twee
+mappen naast elkaar, bijvoorbeeld
+
+  ROMs/Updates en DLC's/switch/Spelnaam/Updates/
+  ROMs/Updates en DLC's/switch/Spelnaam/DLC's/
+
+Bestaande bestanden blijven staan. Gebruik de map met basisspellen voor
+de launcher en volg de aanwijzingen van de emulator voor uitbreidingen.
 
 Belangrijk bij Download
 
@@ -53,6 +90,7 @@ zegt niets over je account of de beschikbaarheid van een specifiek spel.
 
 Het offline bronoverzicht
 
-Open dist/Bronscan-0.9.1.1.html in het uitgepakte Windows-pakket.
+Open dist/Bronscan-0.9.1.2.html in het uitgepakte Windows-pakket.
+In dist/Internet-Archive-0.9.1.2.csv staan de metingen per systeem.
 De snelknoppen tonen ontbrekende systemen en systemen met maar één
 bron. Wijzigingen op die pagina blijven buiten je app.

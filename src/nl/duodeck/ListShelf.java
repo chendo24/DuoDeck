@@ -279,12 +279,22 @@ final class ListShelf extends ListView {
         vooruit(pos);
     }
 
+    void relabel() {
+        for (int i = 0; i < getChildCount(); i++) {
+            View v = getChildAt(i);
+            if (v instanceof RowView) {
+                int position = ((RowView) v).position;
+                if (position >= 0 && position < data.size())
+                    v.setContentDescription(host.label(data.get(position).first()));
+            }
+        }
+    }
     void redraw() {
         for (int i = 0; i < getChildCount(); i++) {
             View v = getChildAt(i);
             v.invalidate();
             if (v instanceof Voet)
-                v.setContentDescription(((Voet) v).tekst());
+                v.setContentDescription(T.ui(((Voet) v).tekst()));
         }
     }
     private int voetHoog() {
@@ -329,7 +339,7 @@ final class ListShelf extends ListView {
                 int hoog = voetHoog();
                 if (v.getLayoutParams() == null || v.getLayoutParams().height != hoog)
                     v.setLayoutParams(new AbsListView.LayoutParams(-1, hoog));
-                v.setContentDescription(v.tekst());
+                v.setContentDescription(T.ui(v.tekst()));
                 v.invalidate();
                 return v;
             }
@@ -371,7 +381,7 @@ final class ListShelf extends ListView {
             c.scale(host.scale, host.scale);
             float w = getWidth() / host.scale, h = getHeight() / host.scale, px = Papier.px(c), cy = h / 2;
             boolean haalt = m.laadtNog(), loopt = haalt && Motion.enabled();
-            String tekst = tekst();
+            String tekst = T.ui(tekst());
             if (!haalt && !m.canLoadMoreBlue()) {
                 float b = Math.min(w - 60, Plank.breed(tekst, 14) + 20), l = 6 + px * 4, r = w - l;
                 c.drawRect(l, cy - px / 2, w / 2 - b / 2, cy + px / 2, fill(Papier.punt));

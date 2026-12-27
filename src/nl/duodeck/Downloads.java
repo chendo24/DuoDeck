@@ -416,7 +416,7 @@ final class Downloads {
         if (bg != null) {
             String bgPath = bg.entry.isAddon()
                     ? (bg.destTree != null ? Systems.location(Files.parentId(bg.destTree))
-                            : Addons.displayPath(m.prefs, bg.entry.system))
+                            : Addons.displayPath(m.prefs, bg.entry))
                     : Systems.path(m.prefs, bg.entry.system);
             Entry e = new Entry("active_bg:" + bg.entry.id, bg.entry.title, bg.entry.system, bg.fileName,
                     bgPath, bg.entry.key, bg.totalBytes,
@@ -452,7 +452,7 @@ final class Downloads {
                 vergeet(m, q.key, null);
                 continue;
             }
-            String errPath = q.isAddon() ? Addons.displayPath(m.prefs, q.system) : Systems.path(m.prefs, q.system);
+            String errPath = q.isAddon() ? Addons.displayPath(m.prefs, q) : Systems.path(m.prefs, q.system);
             Entry e = new Entry("fout:" + q.key, q.title, q.system, q.expectedFile, errPath, q.key,
                     q.expectedBytes, x.tijd, false, false, false, 0L, 0, -1, entryBadge(q));
             e.fout = x.reden;
@@ -471,7 +471,7 @@ final class Downloads {
             long pBytes = qj.paused
                     ? DirectDownloader.savedPartialBytes(DownloadQueue.partialFile(m, qj.id))
                     : 0L;
-            String qPath = qj.isAddon() ? Addons.displayPath(m.prefs, qj.system) : Systems.path(m.prefs, qj.system);
+            String qPath = qj.isAddon() ? Addons.displayPath(m.prefs, qj) : Systems.path(m.prefs, qj.system);
             Entry e = new Entry("queue:" + qj.key, qj.title, qj.system, qj.expectedFile,
                     qPath, qj.key, qj.expectedBytes,
                     qj.addedAt, false, true, qj.paused, pBytes, qPos, -1, entryBadge(qj));
@@ -736,7 +736,7 @@ final class Downloads {
     private Row folderRow(Entry e) {
         if (e.key != null && e.key.contains("|addon:")) {
             return new Row(e, true, "change_folder", "Update- & DLC-map",
-                    Addons.displayPath(m.prefs, e.system), "folder", Papier.GOUD);
+                    e.path.isEmpty() ? Addons.displayPath(m.prefs, e.system) : e.path, "folder", Papier.GOUD);
         }
         return new Row(e, true, "change_folder", "ROM-map & opties",
                 Systems.path(m.prefs, e.system) + "  ·  "
@@ -1311,6 +1311,9 @@ final class Downloads {
             b.prent = "check";
             b.slip = BiebBlad.GOED;
         }
+        b.kop = T.phase(b.kop);
+        b.groot = T.ui(b.groot);
+        b.snel = T.ui(b.snel);
         return b;
     }
     private int stand(Entry e) {
@@ -1394,7 +1397,7 @@ final class Downloads {
             icon(c, "tas", k.left + 28, k.centerY(), 30, Papier.inkt);
             float x = k.left + 56, ruim = k.right - 12 - x;
             if (!samen)
-                text(c, r.label, x, k.centerY() - 13, 18, ruim, Papier.inkt, black, false);
+                text(c, T.ui(r.label), x, k.centerY() - 13, 18, ruim, Papier.inkt, black, false);
             BiebRij.regels(c, r.subtitle, x, k.centerY() + (samen ? 0 : 13), ruim, 16, 2, samen ? Papier.inkt : Papier.inkt2, body);
             return 0;
         };
@@ -1441,7 +1444,7 @@ final class Downloads {
                     Papier.etiket(c, null, e.methodBadge, x + tb + 8, k.top + 20, 18, aan ? Papier.strook : Papier.papier, tekst, eb);
             }
             text(c, r.label, x, k.top + 20, 18, tb + 2, tekst, black, false);
-            text(c, b.regel(), x, k.top + 41, 15, rand - x, bij, body, false);
+            text(c, T.ui(b.regel()), x, k.top + 41, 15, rand - x, bij, body, false);
             return BiebBaan.teken(c, new RectF(x, k.top + 52, rand, k.bottom - 9), 16, b.deel, b.stand, true, aan);
         };
         return v;
@@ -1527,11 +1530,11 @@ final class Downloads {
             BiebRij.titel(c, r.label, x, cy - 10, rand - x, tekst);
             BiebRij.console(c, e.system, x + 9, cy + 10, 15, Scene.night != aan);
             // whole parts give way: how it is fetched, then what the note with the bars already says
-            String regel = lSub;
+            String regel = T.ui(lSub);
             if (groep == 2)
                 for (String[] weg : new String[][] {{" · " + e.methodBadge, ""}, {"Gepauzeerd · ", ""}, {" bewaard", ""}})
                     if (BiebRij.breed(regel, 15, body) > rand - x - 24)
-                        regel = regel.replace(weg[0], weg[1]);
+                        regel = regel.replace(T.ui(weg[0]), weg[1]);
             text(c, regel, x + 24, cy + 10, 15, rand - x - 24, bij, body, false);
             return straks;
         };
@@ -1575,13 +1578,20 @@ final class Downloads {
                     : g.blue != null && g.blue.score != null ? g.blue.score : "";
             blad.score = formatBadgeScore(dScore);
         }
-        boolean heel = Systems.keep(m.prefs, e.system);
+        String archive = extractionHint(e, Systems.keep(m.prefs, e.system), b.stand == BiebBaan.KLAAR);
         if (!e.file.isEmpty())
             blad.onder.add(new BiebBlad.Slip("box", e.file, BiebBlad.KAART));
         blad.onder.add(new BiebBlad.Slip("folder", plak(e.path.isEmpty() ? Systems.path(m.prefs, e.system) : e.path,
-                heel ? "ZIP bewaren" : (!e.queued && b.stand == BiebBaan.KLAAR) ? "" : "uitpakken"), BiebBlad.KAART));
+                archive), BiebBlad.KAART));
         blad.voet = new BiebBlad.Slip(b.prent, b.kop, b.slip);
         return b;
+    }
+    static String extractionHint(Entry entry, boolean keep, boolean done) {
+        String ext = Systems.ext(entry.file);
+        if (done || !("zip".equals(ext) || "7z".equals(ext)))
+            return "";
+        return keep && (entry.key == null || !entry.key.contains("|addon:"))
+                ? (ext.equals("7z") ? "7Z bewaren" : "ZIP bewaren") : "uitpakken";
     }
     private static final int REGELS = 10;
     /** The big figures: how far, how much, how fast; or why it went wrong. */
@@ -1613,7 +1623,7 @@ final class Downloads {
             x = r.left + BiebRij.breed(p, groot * .72f, display) + 8;
             if (!kort)
                 text(c, b.groot, x, een, klein, r.right - x, Papier.inkt, bold, false);
-            text(c, kort ? b.groot.replace(" bewaard", "") : b.snel, r.left, twee, klein, r.width(), Papier.inkt2, kort ? bold : body, false);
+            text(c, kort ? b.groot.replace(" " + T.ui("bewaard"), "") : b.snel, r.left, twee, klein, r.width(), Papier.inkt2, kort ? bold : body, false);
             return;
         }
         if (!p.isEmpty())

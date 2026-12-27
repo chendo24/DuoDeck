@@ -60,3 +60,19 @@ bestanden kwamen byte voor byte overeen met de eindbuild. Geen aanvullende manif
 16 KiB uitlijning gecontroleerd. De online updatecontrole is apart getest met de al gepubliceerde
 release 0.9.1.0. Deze meetreeks betreft de installatie via adb.
 Zie tests/audit-0.9.1.1.txt en TESTS.md voor de afgebakende metingen.
+
+Controle vóór publicatie van 0.9.1.2 op 27 december 2026
+SHA-256 van dist/DuoShop.apk  0885ac8bab9eb5dec437879148642dbf733de36bb1eb024257b0b4b1b547090e
+37.019.141 bytes, pakket nl.duodeck, versiecode 49. De vorige versie 0.9.1.1 had versiecode 48.
+APK Signature Scheme v3 met hetzelfde SHA-256-certificaat als 0.9.1.1.
+a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+Android 16, twee geïsoleerde emulators. Op het tweede profiel is de gedownloade stabiele
+0.9.1.1 geïnstalleerd en teruggelezen. Daarna is de ondertekende kandidaat met adb install -r
+over die uitgave geïnstalleerd. De favoriet, ROM-hoofdmap, maptoegang en de keuze voor
+ZIP uitpakken bleven bewaard. Een map met NDS en n64 gaf met de nieuwe standaard 104
+zichtbare systemen en na het expliciet inschakelen van Hoofdmap volgen precies 2. Het
+bekijken van de instellingen maakte geen mappen aan. Engels bleef actief na een herstart.
+Op beide emulators kwam de teruggelezen base.apk exact overeen met dist/DuoShop.apk.
+Zelfde negen appmachtigingen, uitlijning 16 KiB en oorspronkelijk certificaat gecontroleerd.
+De online updaterproef voor publicatie controleerde de reeds gepubliceerde vorige APK.
+Zie tests/audit-0.9.1.2.txt en TESTS.md voor de afgebakende metingen.

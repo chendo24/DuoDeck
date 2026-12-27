@@ -627,9 +627,12 @@ final class BlueRomsChecks {
         if (!FAKE.equals(m.vault.get(Vault.ACCOUNT)) || !Files.parentId(tree).equals("primary:Documents/DuoDeckTest"))
             throw new AssertionError("isolated emulator profile required");
         String title = "BlueDemo" + UUID.randomUUID().toString().substring(0, 6);
-        String filename = title + ".gb";
-        // Use GBA (supported by BlueRoms) with an isolated override folder in DuoDeckTest
-        filename = title + ".gba";
+        // No per-console override or explicit root filter. The first store download must create gba.
+        String filename = title + ".gba";
+        ContentResolver cr = c.getContentResolver();
+        Systems.Folders before = Systems.scan(cr, tree);
+        if (before.direct.containsKey("gba") || before.conflicts.contains("GBA"))
+            throw new AssertionError("an empty isolated GBA destination is required");
         byte[] zip = Advanced.zip("game/" + filename, "PLAY");
         String ready = "{id:55,progress:1,download_present:true,download_finished:true,files:["
                 + "{id:8,name:'" + title + "/" + title + ".zip',size:" + zip.length + "}]}";
@@ -644,12 +647,15 @@ final class BlueRomsChecks {
         BlueRoms.Offer offer = new BlueRoms.Offer(title, "GBA", GBA_TOKEN, "gba/" + title.toLowerCase(Locale.ROOT),
                 "", "2004-01-01", "9.1", zip.length + 18);
         Game game = offer.game();
-        Uri saved = buildDocumentUriUsingTree(tree, Files.parentId(tree) + "/" + filename);
+        String target = Systems.childId(Files.parentId(tree), "gba");
+        Uri saved = buildDocumentUriUsingTree(tree, target + "/" + filename);
         SharedPreferences p = m.prefs;
         String oldGba = p.getString("map.GBA", null), history = p.getString("history", null);
-        boolean hadFollow = p.contains("followRoot"), oldFollow = p.getBoolean("followRoot", true);
+        String root = p.getString("map.Hoofdmap", null), child = p.getString("child.GBA", null);
+        boolean hadFollow = p.contains("followRoot"), oldFollow = p.getBoolean("followRoot", false);
         try {
-            p.edit().putString("map.GBA", tree.toString()).putBoolean("followRoot", false).commit();
+            p.edit().remove("map.GBA").remove("child.GBA").putString("map.Hoofdmap", tree.toString())
+                    .remove("followRoot").commit();
             t.runOnMainSync(() -> {
                 m.net = new Net(fake);
                 new Store(m, StoreChecks.group(game)).open();
@@ -671,9 +677,17 @@ final class BlueRomsChecks {
                             && fake.bearers.get(6) == null
                             && fake.urls.get(6).equals("https://b.tb-cdn.earth/final"),
                     "only TorBox delivers bytes; no secret goes to BlueRoms or CDN; trackers stripped");
-            try (InputStream in = c.getContentResolver().openInputStream(saved)) {
+            try (InputStream in = cr.openInputStream(saved)) {
                 t.ok(Arrays.equals(read(in, 10), utf("PLAY")) && game.link.isEmpty(),
                         "BlueRoms ZIP unpacked to SAF and magnet never persisted on Game");
+            }
+            t.ok("gba".equals(Systems.scan(cr, tree).known.get("GBA"))
+                            && Systems.path(p, "GBA").endsWith(" › gba") && !p.contains("map.GBA"),
+                    "store download created the ES-DE folder on demand");
+            try (android.database.Cursor contents = cr.query(buildChildDocumentsUriUsingTree(tree, target),
+                        new String[] {Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
+                t.ok(contents != null && contents.moveToFirst() && filename.equals(contents.getString(0))
+                                && !contents.moveToNext(), "auto-created gba contains only the extracted game, no ZIP");
             }
         } finally {
             t.runOnMainSync(() -> {
@@ -682,8 +696,16 @@ final class BlueRomsChecks {
                 if (m.job != null)
                     m.job.clear();
             });
-            deleteDocument(c.getContentResolver(), saved);
-            SharedPreferences.Editor ed = p.edit().putString("history", history).remove("local:" + game.key());
+            if ("gba".equals(Systems.scan(cr, tree).known.get("GBA"))) {
+                try { deleteDocument(cr, saved); } catch (FileNotFoundException ignored) {}
+                try (android.database.Cursor contents = cr.query(buildChildDocumentsUriUsingTree(tree, target),
+                            new String[] {Document.COLUMN_DOCUMENT_ID}, null, null, null)) {
+                    if (contents != null && !contents.moveToFirst())
+                        deleteDocument(cr, buildDocumentUriUsingTree(tree, target));
+                }
+            }
+            SharedPreferences.Editor ed = p.edit().putString("history", history).remove("local:" + game.key())
+                    .putString("map.Hoofdmap", root).putString("child.GBA", child);
             if (oldGba != null)
                 ed.putString("map.GBA", oldGba);
             else

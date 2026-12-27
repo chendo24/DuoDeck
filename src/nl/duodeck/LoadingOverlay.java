@@ -298,6 +298,7 @@ final class LoadingOverlay {
         android.text.TextPaint t = new android.text.TextPaint(1);
         t.setTypeface(letter);
         t.setTextSize(maat);
+        tekst = T.ui(tekst);
         float w = t.measureText(tekst);
         text(c, tekst, cx, cy, w <= breed ? maat : Math.max(klein, maat * breed / w), breed, kleur, letter, true);
     }
@@ -333,7 +334,7 @@ final class LoadingOverlay {
             subtitle = s == null ? "" : s;
             setFocusable(false);
             setDefaultFocusHighlightEnabled(false);
-            setContentDescription(title + " " + subtitle);
+            setContentDescription(T.ui(title) + " " + T.ui(subtitle));
         }
         @Override
         protected void onDraw(Canvas c) {
@@ -374,7 +375,7 @@ final class LoadingOverlay {
             subtitle = s == null ? "" : s;
             setFocusable(false);
             setDefaultFocusHighlightEnabled(false);
-            setContentDescription("DuoShop maakt alles klaar…");
+            setContentDescription(T.ui("DuoShop maakt alles klaar…"));
         }
         @Override
         protected void onDraw(Canvas c) {
@@ -412,7 +413,7 @@ final class LoadingOverlay {
             subtitle = s == null ? "" : s;
             setFocusable(false);
             setDefaultFocusHighlightEnabled(false);
-            setContentDescription(title + " " + subtitle);
+            setContentDescription(T.ui(title) + " " + T.ui(subtitle));
         }
         @Override
         protected void onDraw(Canvas c) {

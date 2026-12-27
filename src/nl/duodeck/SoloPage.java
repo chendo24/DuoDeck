@@ -244,12 +244,12 @@ final class SoloPage extends ViewGroup {
     }
     /** The path you came along. */
     String pad() {
-        return m.nav.trail(m.nav.page, false).replace("   ›   ", "  ›  ");
+        return T.ui(m.nav.trail(m.nav.page, false)).replace("   ›   ", "  ›  ");
     }
     private void knoppen() {
         Button neg = dialog.getButton(-2);
         CharSequence naam = neg == null ? null : neg.getText();
-        String action = naam == null || naam.length() == 0 ? "Terug" : naam.toString();
+        String action = naam == null || naam.length() == 0 ? T.ui("Terug") : T.ui(T.action(neg));
         back.setText((m.controls.pad ? "B   " : "‹   ") + action);
         back.setContentDescription(action);
         back.zet(m.controls.pad ? "" : "back", m.controls.pad ? "B" : "", action);
@@ -270,7 +270,9 @@ final class SoloPage extends ViewGroup {
                 // a row asks for this in the middle of a layout, which forgets a request made then
                 post(() -> {
                     requestLayout();
-                    bovenaan();
+                    // Rebinding a badge must not pull a touch reader back to the first button.
+                    if (!phone && m.controls.pad)
+                        bovenaan();
                 });
             if (phone && list.getFirstVisiblePosition() == 0 && list.getChildCount() > 0
                     && list.getChildAt(0) instanceof Loopbaan)
@@ -292,7 +294,7 @@ final class SoloPage extends ViewGroup {
             return;
         Catalog.Game keyGame = m.store != null ? m.store.base : m.currentGame;
         boolean starred = m.stars.contains(keyGame.key());
-        fav.setContentDescription(starred ? "Verwijder uit favorieten" : "Bewaar als favoriet");
+        fav.setContentDescription(T.ui(starred ? "Verwijder uit favorieten" : "Bewaar als favoriet"));
     }
     void profile() {
         desk = 0;
@@ -448,12 +450,12 @@ final class SoloPage extends ViewGroup {
                 boven = ui.dp(small ? 50 : 84);
                 vast(kop, ox, oy, w, boven);
                 int t = balk + (balkH - knopH) / 2;
-                String actie = dialog.getButton(-2).getText().toString();
+                String actie = T.action(dialog.getButton(-2));
                 int rest = w - marge * 2;
                 if (!m.controls.pad && "Terug".equals(actie) && m.nav.page != null && m.nav.page.parent == null)
                     // the longest name that fits in full
                     for (String naam : new String[] {"Terug naar de winkel", "Naar de winkel", "Terug"}) {
-                        back.zet("back", "", naam);
+                        back.zet("back", "", T.ui(naam));
                         if (back.wens() <= rest)
                             break;
                     }
@@ -704,6 +706,9 @@ final class SoloPage extends ViewGroup {
 
             TextView state = ui.label("", black, 15, ink);
             state.setGravity(Gravity.CENTER);
+            state.setMaxWidth(ui.dp(88));
+            state.setSingleLine();
+            state.setAutoSizeTextTypeUniformWithConfiguration(10, 15, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
             state.setPadding(ui.dp(12), 0, ui.dp(12), 0);
             state.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             row.addView(state, -2, ui.dp(30));
@@ -750,12 +755,12 @@ final class SoloPage extends ViewGroup {
         boolean on = choice && action.endsWith("   ·   Aan");
         String headline = choice ? action.split("   ·   ", 2)[0] : action.replace("   ·   ", " · ");
         // ".torrent" may start a new line; without this sign Android breaks it before its last letter
-        h.name.setText(headline.replace(" .", " \u200b."));
+        h.name.setText(T.title(m.currentTitle, headline).replace(" .", " \u200b."));
         h.name.setTextSize(game || small ? 17 : 19);
-        h.name.setContentDescription(choice ? action : null);
+        h.name.setContentDescription(choice ? T.ui(action) : null);
         // in a narrow window a row of the game takes a second line, rather than losing its last words
         boolean krap = game && desk - vouw - marge * 2 < ui.dp(300);
-        int regels = !game ? 4 : krap ? 2 : 1, prent = ui.dp(krap ? 24 : 34);
+        int regels = !game ? 4 : krap || !T.dutch() ? 2 : 1, prent = ui.dp(krap ? 24 : 34);
         h.name.setMaxLines(regels);
         if (krap)
             h.name.setTextSize(16);
@@ -764,7 +769,7 @@ final class SoloPage extends ViewGroup {
             h.glyph.setLayoutParams(new LinearLayout.LayoutParams(prent, prent));
 
         if (parts.length > 1) {
-            String uitleg = parts[1].replace("   ·   ", " · ").replace(" .", " \u200b.");
+            String uitleg = T.ui(parts[1].replace("   ·   ", " · ")).replace(" .", " \u200b.");
             h.detail.setText(uitleg);
             h.detail.setTextSize(krap ? 13 : small ? 14 : 15);
             h.detail.setPadding(0, ui.dp(2), 0, 0);
@@ -787,8 +792,8 @@ final class SoloPage extends ViewGroup {
         int check = m.check != null && m.check.dialog == dialog ? m.check.state(i) : SourceCheck.IDLE;
         if (check != SourceCheck.IDLE) {
             h.state.setText(check == SourceCheck.OK ? "OK" : check == SourceCheck.SKIP ? "—" : "!");
-            h.state.setContentDescription(check == SourceCheck.OK ? "Leesbaar" : check == SourceCheck.SKIP
-                    ? "Overgeslagen" : "Aandacht nodig");
+            h.state.setContentDescription(T.ui(check == SourceCheck.OK ? "Leesbaar" : check == SourceCheck.SKIP
+                    ? "Overgeslagen" : "Aandacht nodig"));
             h.state.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
             h.state.setTextColor(0xff10142a);
             h.state.setBackground(new Papier.Blad(check == SourceCheck.OK ? Papier.GOED :
@@ -796,7 +801,7 @@ final class SoloPage extends ViewGroup {
             h.state.setVisibility(VISIBLE);
         } else if (choice) {
             h.state.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            h.state.setText(on ? "Aan" : "Uit");
+            h.state.setText(T.ui(on ? "Aan" : "Uit"));
             h.state.setTextColor(on ? 0xff10142a : Papier.inkt2);
             h.state.setBackground(new Papier.Blad(on ? Papier.GOED : Papier.kaart, Papier.rand, ui.dp(5), 0));
             h.state.setVisibility(VISIBLE);
@@ -818,12 +823,25 @@ final class SoloPage extends ViewGroup {
             loop.hint = true;
             loop.mee = SoloPage.this::doosDraait;
             loop.open = () -> vast.performClick();
-            addView(loop, -1, ui.dp(128));
+            addView(loop, -1, rulerHeight());
             LayoutParams p = new LayoutParams(-1, -2);
             p.topMargin = ui.dp(8);
             addView(nog, p);
         }
+        private int rulerHeight() {
+            // Reserve room for all three standard actions on a short phone, even when a
+            // translated description wraps. Keep the whole running lane and its jump clearance.
+            int available = high - Summary.maat(m, desk, high, false) - ui.dp(80);
+            int actions = 3 * (rowHeight + gap + ui.dp(4)) + ui.dp(48);
+            int minimum = Math.max(ui.dp(88), Math.round((Weg.KRAP + 8) * Papier.korrel));
+            return Math.min(ui.dp(128), Math.max(minimum, available - actions));
+        }
         void bind(Spelblad.Stand s) {
+            int height = rulerHeight();
+            if (loop.getLayoutParams().height != height) {
+                loop.getLayoutParams().height = height;
+                loop.requestLayout();
+            }
             loop.bind(s);
             if (nog.bind(s))
                 requestLayout();

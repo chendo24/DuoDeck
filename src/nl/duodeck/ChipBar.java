@@ -65,7 +65,7 @@ final class ChipBar extends Motion.FadingHScroll {
         if (Systems.entries.containsKey(m.filter) && !shown.contains(m.filter))
             shown.add(0, m.filter);
         boolean letters = (m.browser.here() || m.sortMode == 2) && m.rows.size() > 80;
-        String nextSig = night + "|" + m.filter + "|" + m.query + "|" + letters + "|"
+        String nextSig = T.code() + "|" + night + "|" + m.filter + "|" + m.query + "|" + letters + "|"
                 + String.join(",", shown);
         if (nextSig.equals(signature))
             return;
@@ -75,8 +75,13 @@ final class ChipBar extends Motion.FadingHScroll {
         setPadding(pad, 0, paged ? 0 : pad, 0);
         View activeView = null;
 
-        boolean homeActive = "Alles".equals(m.filter) && m.query.isEmpty();
-        TextView all = chip("Alle", "Alle spellen", homeActive, SEA, 0, null, m::goHome);
+        boolean homeActive = "Alles".equals(m.filter);
+        TextView all = chip("Alle", "Alle spellen", homeActive, SEA, 0, null, () -> {
+            if (m.query.isEmpty())
+                m.goHome();
+            else
+                m.changeFilter("Alles");
+        });
         strip.addView(all, chipLp());
         if (homeActive)
             activeView = all;
@@ -136,8 +141,8 @@ final class ChipBar extends Motion.FadingHScroll {
     TextView chip(String label, String desc, boolean active, int color, int dotColor, String sysCode,
             Runnable action) {
         TextView tv = new TextView(getContext());
-        tv.setText(label);
-        tv.setContentDescription(desc);
+        tv.setText(sysCode == null || sysCode.isEmpty() ? T.ui(label) : label);
+        tv.setContentDescription(sysCode == null || sysCode.isEmpty() ? T.ui(desc) : desc);
         tv.setTypeface(active ? black : bold);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         tv.setIncludeFontPadding(false);

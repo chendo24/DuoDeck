@@ -121,10 +121,13 @@ final class Backup {
 
         JSONObject pref = new JSONObject();
         pref.put("unzip", prefs.getBoolean("unzip", true));
-        pref.put("followRoot", prefs.getBoolean("followRoot", true));
+        pref.put("followRoot", prefs.getBoolean("followRoot", false));
         pref.put("regionPref", prefs.getInt("regionPref", RegionPref.AUTO));
         pref.put("dlMethod", DownloadMethod.current(prefs));
         pref.put("wifiOnly", prefs.getBoolean("wifiOnly", false));
+        String language = prefs.getString(T.KEY, "nl");
+        if (T.index(language) >= 0)
+            pref.put(T.KEY, language);
         pref.put("theme", prefs.getInt("theme", 2));
         pref.put("inktkleur", prefs.getInt("inktkleur", 0));
         pref.put("listView", prefs.getBoolean("listView", false));
@@ -261,7 +264,7 @@ final class Backup {
         JSONObject pref = root.optJSONObject("preferences");
         if (pref != null) {
             if (pref.opt("unzip") instanceof Boolean) ed.putBoolean("unzip", pref.optBoolean("unzip", true));
-            if (pref.opt("followRoot") instanceof Boolean) ed.putBoolean("followRoot", pref.optBoolean("followRoot", true));
+            if (pref.opt("followRoot") instanceof Boolean) ed.putBoolean("followRoot", pref.optBoolean("followRoot", false));
             if (pref.opt("regionPref") instanceof Number)
                 ed.putInt("regionPref", RegionPref.clamp(pref.optInt("regionPref", RegionPref.AUTO)));
             Object dmObj = pref.opt("dlMethod");
@@ -270,6 +273,9 @@ final class Backup {
             else if (DownloadMethod.AUTO.equals(dmObj) || DownloadMethod.TORBOX.equals(dmObj))
                 ed.putString("downloadMethod", DownloadMethod.AUTO);
             if (pref.opt("wifiOnly") instanceof Boolean) ed.putBoolean("wifiOnly", pref.optBoolean("wifiOnly", false));
+            String language = pref.optString(T.KEY, "");
+            if (T.index(language) >= 0)
+                ed.putString(T.KEY, language);
             if (pref.opt("theme") instanceof Number) ed.putInt("theme", Math.max(0, Math.min(2, pref.optInt("theme", 2))));
             if (pref.opt("inktkleur") instanceof Number)
                 ed.putInt("inktkleur", Math.max(0, Math.min(Papier.INKTEN.length - 1, pref.optInt("inktkleur", 0))));

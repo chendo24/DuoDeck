@@ -194,7 +194,7 @@ final class Inktdoos extends View {
         info.setClassName("android.widget.SeekBar");
         info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
         info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
-        info.addAction(new AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, "deze kleur kiezen"));
+        info.addAction(new AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, T.ui("deze kleur kiezen")));
     }
     @Override
     public boolean performAccessibilityAction(int actie, Bundle b) {
@@ -210,7 +210,7 @@ final class Inktdoos extends View {
         return r * KOLOMMEN + k;
     }
     private void beschrijf() {
-        setContentDescription("Kleurdoos. " + naam() + (naam().equals(gekozen()) ? ", gekozen" : ""));
+        setContentDescription(T.ui("Kleurdoos. " + naam() + (naam().equals(gekozen()) ? ", gekozen" : "")));
     }
     private void ververs() {
         invalidate();
@@ -325,7 +325,7 @@ final class Inktdoos extends View {
             RectF v = Papier.knop(c, new RectF(0, cy - hoog / 2, knop, cy + hoog / 2), px * 4, Papier.accent, 3, 0);
             float maat = Math.min(17 * d, hoog * .4f);
             Scene.icon(c, "download", v.left + v.width() * .17f, v.centerY(), maat * 1.2f, Papier.opAccent);
-            Scene.text(c, "Download", v.left + v.width() * .31f, v.centerY(), maat, v.width() * .66f, Papier.opAccent, Scene.black, false);
+            Scene.text(c, T.ui("Download"), v.left + v.width() * .31f, v.centerY(), maat, v.width() * .66f, Papier.opAccent, Scene.black, false);
             x = knop + 14 * d;
             float straal = hoog * .5f;
             Papier.ster(c, x + straal, cy, straal, "9.4");

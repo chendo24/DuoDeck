@@ -7,6 +7,7 @@ import android.content.*;
 import android.net.Uri;
 import java.io.*;
 import java.util.*;
+import java.util.concurrent.*;
 import org.json.*;
 
 /** Unit, SAF and UI tests for platform visibility, ES-DE root scanning and source migration. */
@@ -76,6 +77,11 @@ final class PlatformChecks {
             t.ok(!Systems.visible(p, null, "GBA") && Systems.visible(p, null, "DS"),
                     "manual hide removes GBA without a root folder");
             p.edit().clear().putString("map.Hoofdmap", fakeRoot).commit();
+            t.ok(!Systems.follows(p) && Systems.visible(p, null, "DS") && Systems.visible(p, null, "3DS")
+                            && Systems.path(p, "DS").endsWith(" › nds") && Systems.path(p, "3DS").endsWith(" › n3ds")
+                            && Systems.path(p, "Switch").endsWith(" › switch"),
+                    "new root keeps download targets visible before the first download and previews ES-DE names");
+            p.edit().putBoolean("followRoot", true).commit();
             t.ok(Systems.follows(p) && !Systems.visible(p, null, "DS"),
                     "missing scan result fails closed when following root");
             Systems.RootState errorState = new Systems.RootState(fakeRoot, false, false, "SD-kaart mist", null);
@@ -197,20 +203,63 @@ final class PlatformChecks {
         prefs.edit().clear().commit();
         List<Uri> created = new ArrayList<>();
         try {
-            // Empty sub-root with no known folders
-            String subName = "RootTest-" + UUID.randomUUID().toString().substring(0, 8);
-            Uri sub = createDocument(cr, Files.directory(tree), Document.MIME_TYPE_DIR, subName);
-            created.add(sub);
+            Systems.Folders before = Systems.scan(cr, tree);
+            if (!before.known.isEmpty() || !before.conflicts.isEmpty())
+                throw new AssertionError("an empty isolated system root is required");
             prefs.edit().putString("map.Hoofdmap", tree.toString())
                     .putString("map.GB", tree.toString())
                     .commit();
 
-            // Create only nds, GBA, psx and a file named "snes"
-            Uri nds = createDocument(cr, Files.directory(tree), Document.MIME_TYPE_DIR, "nds");
+            OwnedRoms.scanAll(c, prefs);
+            t.ok(Systems.scan(cr, tree).known.isEmpty() && !Systems.follows(prefs),
+                    "choosing or scanning a root does not populate it");
+            Uri nds = Systems.destination(c, prefs, "DS");
+            created.add(nds);
+            t.ok(getDocumentId(nds).endsWith("/nds") && Systems.scan(cr, tree).known.size() == 1
+                            && nds.equals(Systems.destination(c, prefs, "DS")),
+                    "first DS download creates only nds and the next one reuses it");
+            prefs.edit().putBoolean("hide.Switch", true).commit();
+            t.rejected("hidden console cannot create a subfolder", () -> Systems.destination(c, prefs, "Switch"));
+            t.ok(!Systems.scan(cr, tree).known.containsKey("Switch"), "no directory for disabled system");
+            // Two queued downloads for a console missing from a partially populated root.
+            ExecutorService jobs = Executors.newFixedThreadPool(2);
+            try {
+                CountDownLatch start = new CountDownLatch(1);
+                Callable<Uri> next = () -> {
+                    start.await(5, TimeUnit.SECONDS);
+                    return Systems.destination(c, prefs, "3DS");
+                };
+                Future<Uri> a = jobs.submit(next), b = jobs.submit(next);
+                start.countDown();
+                Uri ctr = a.get(10, TimeUnit.SECONDS);
+                created.add(ctr);
+                Systems.Folders result;
+                t.ok(ctr.equals(b.get(10, TimeUnit.SECONDS)) && getDocumentId(ctr).endsWith("/n3ds")
+                                && (result = Systems.scan(cr, tree)).known.size() == 2
+                                && result.direct.keySet().stream().filter(n -> n.startsWith("n3ds")).count() == 1,
+                        "parallel downloads create a single n3ds, never n3ds (1)");
+            } finally {
+                jobs.shutdownNow();
+            }
+            Uri genesis = createDocument(cr, Files.directory(tree), Document.MIME_TYPE_DIR, "Genesis");
+            created.add(genesis);
+            OwnedRoms.scanAll(c, prefs);
+            t.ok(Systems.path(prefs, "MD").endsWith(" › Genesis") && genesis.equals(Systems.destination(c, prefs, "MD"))
+                            && !Systems.scan(cr, tree).direct.containsKey("megadrive"),
+                    "preview and download use existing mixed-case ES-DE alias without creating another folder");
+            t.ok(Systems.destination(c, prefs, "GB").equals(tree) && !Systems.scan(cr, tree).known.containsKey("GB"),
+                    "a custom destination has priority and does not create an unused gb directory");
+            // Create existing mixed-case GBA, psx and a file named snes.
             Uri gba = createDocument(cr, Files.directory(tree), Document.MIME_TYPE_DIR, "GBA");
             Uri psx = createDocument(cr, Files.directory(tree), Document.MIME_TYPE_DIR, "psx");
             Uri snesFile = createDocument(cr, Files.directory(tree), "application/octet-stream", "snes");
-            created.addAll(Arrays.asList(nds, gba, psx, snesFile));
+            created.addAll(Arrays.asList(gba, psx, snesFile));
+            t.rejected("auto mode never renames a directory around a blocking file",
+                    () -> Systems.destination(c, prefs, "SNES"));
+            t.ok(Systems.destination(c, prefs, "GBA").equals(gba)
+                            && Systems.scan(cr, tree).direct.keySet().stream().filter(n -> n.startsWith("gba")).count() == 1,
+                    "automatic mode preserves original casing and reuses GBA");
+            prefs.edit().putBoolean("followRoot", true).commit();
 
             Systems.Folders scan = Systems.scan(cr, tree);
             t.ok("nds".equals(scan.known.get("DS")) && "GBA".equals(scan.known.get("GBA"))
@@ -273,6 +322,8 @@ final class PlatformChecks {
             prefs.edit().putString("map.Hoofdmap",
                     "content://com.android.externalstorage.documents/tree/FFFF-FFFF%3AROMs").commit();
             t.rejected("missing SD card / revoked tree fails closed", () -> Systems.destination(c, prefs, "DS"));
+            prefs.edit().remove("followRoot").commit();
+            t.rejected("automatic creation does not bypass lost root permission", () -> Systems.destination(c, prefs, "DS"));
         } finally {
             for (int i = created.size() - 1; i >= 0; i--) {
                 try {

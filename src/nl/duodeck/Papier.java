@@ -618,7 +618,8 @@ final class Papier {
     }
     /** Label with a picture in front. key may be any Scene.icon key or null. */
     static float etiket(Canvas c, String key, String tekst, float x, float cy, float h, int vul, int kleur, float max) {
-        float w = Math.min(max, etiketBreed(key, tekst, h)), px = px(c), lx = x + h * .38f;
+        tekst = T.ui(tekst);
+        float w = Math.min(max, labelWidth(key, tekst, h)), px = px(c), lx = x + h * .38f;
         RectF r = new RectF(x, cy - h / 2, x + w, cy + h / 2);
         vlak(c, r, h * .28f, vul);
         RectF q = new RectF(r);
@@ -632,12 +633,15 @@ final class Papier {
         return w;
     }
     static float etiketBreed(String key, String tekst, float h) {
+        return labelWidth(key, T.ui(tekst), h);
+    }
+    private static float labelWidth(String key, String tekst, float h) {
         return Scene.breed(tekst, h * .62f, Scene.bold) + (key == null ? h * .76f : h * 1.54f);
     }
     private static final android.util.LruCache<String, android.text.StaticLayout> briefjes = new android.util.LruCache<>(16);
     /** An explanation of a few lines on its own card, x and y = top left. Returns the y below it. */
     static float briefje(Canvas c, String tekst, float x, float y, float breed, float maat, int regels) {
-        android.text.StaticLayout blok = blok(tekst, breed, maat, regels);
+        android.text.StaticLayout blok = blok(T.ui(tekst), breed, maat, regels);
         float rand = maat * .6f, vol = blokBreed(blok), onder = y + blok.getHeight() + rand;
         kaart(c, new RectF(x, y, x + vol + rand * 2, onder), 6, kaart, Papier.rand, 1);
         c.save();

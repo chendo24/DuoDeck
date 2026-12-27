@@ -53,6 +53,8 @@ final class TouchShelf extends GridView {
         setOnScrollListener(new OnScrollListener() {
             public void onScroll(AbsListView parent, int start, int count, int total) {
                 randen();
+                if (count > 0)
+                    nearEnd(start + count - 1);
             }
             public void onScrollStateChanged(AbsListView parent, int state) {
                 if (state == SCROLL_STATE_TOUCH_SCROLL)
@@ -61,14 +63,51 @@ final class TouchShelf extends GridView {
                 if (!scrolling) {
                     remember();
                     host.invalidate();
-                    if (last >= data.size() - columns * 2 && m.canLoadMoreBlue())
-                        post(() -> {
-                            if (bound && !m.shiftPending && m.canLoadMoreBlue())
-                                m.loadMoreBlue();
-                        });
+                    nearEnd(last);
                 }
             }
         });
+    }
+    // FLING does not always return to IDLE at the very last row. Watch the actual viewport
+    // as well and verify it once outside layout. Never page a detached or replaced shelf.
+    private boolean scheduled;
+    private int scheduledGeneration;
+    private List<Group> scheduledRows;
+    private void nearEnd(int bottom) {
+        if (scheduled || !bound || adjustingLayout || hasPending || columns <= 0 || data.isEmpty()
+                || bottom < data.size() - 3 * columns || m.laadMis || m.shiftPending
+                || sourceRef != m.rows || !m.canLoadMoreBlue())
+            return;
+        scheduled = true;
+        scheduledGeneration = m.generation;
+        scheduledRows = sourceRef;
+        postDelayed(checkEdge, scrolling ? 120 : 32);
+    }
+
+    private final Runnable checkEdge = this::pageAtEdge;
+    private void pageAtEdge() {
+        scheduled = false;
+        List<Group> expected = scheduledRows;
+        scheduledRows = null;
+        if (!bound || !isAttachedToWindow() || !isShown() || !m.active || m.shiftPending
+                || m.current != null && m.current.isShowing()
+                || m.laadMis || scheduledGeneration != m.generation || sourceRef != expected
+                || expected != m.rows || hasPending || !valid(getFirstVisiblePosition()) || !m.canLoadMoreBlue())
+            return;
+        int bottom = getLastVisiblePosition();
+        if (bottom < data.size() - 3 * columns)
+            return;
+        // Avoid a cascade on an initial, very short list. A tap on the count remains possible.
+        if (getFirstVisiblePosition() == 0 && scrollOffsetPx() == 0 && !canScrollDown())
+            return;
+        snapshot();
+        m.loadMoreBlue();
+    }
+
+    private void cancelEdge() {
+        removeCallbacks(checkEdge);
+        scheduled = false;
+        scheduledRows = null;
     }
     /** Which edges of the page had more beyond them; -1 before the first look. */
     private int randen = -1;
@@ -155,6 +194,7 @@ final class TouchShelf extends GridView {
         }
         if (wasDetached || !(identical || sameOrigin) || !sameGrid)
             glide.cancel();
+        cancelEdge();
         bound = false;
         scrolling = false;
         sourceRef = m.rows;
@@ -303,6 +343,7 @@ final class TouchShelf extends GridView {
                 adjustingLayout = false;
             }
         }
+        nearEnd(getLastVisiblePosition());
     }
     /** A choice made in a window: the shelf follows as soon as that window is gone. */
     private boolean tegoed;
@@ -319,6 +360,16 @@ final class TouchShelf extends GridView {
             return;
         glide.reveal(pos, Math.round(24 * host.getResources().getDisplayMetrics().density));
     }
+    void relabel() {
+        for (int i = 0; i < getChildCount(); i++) {
+            View v = getChildAt(i);
+            if (v instanceof Tile) {
+                int position = ((Tile) v).position;
+                if (position >= 0 && position < data.size())
+                    v.setContentDescription(host.label(data.get(position).first()));
+            }
+        }
+    }
     void redraw() {
         if (thumbVersie != Papier.versie) {
             thumbVersie = Papier.versie;
@@ -326,8 +377,12 @@ final class TouchShelf extends GridView {
         }
         for (int i = 0; i < getChildCount(); i++)
             getChildAt(i).invalidate();
+        // A running search may acquire enough matches for another page while the finger is still.
+        if (m.archiveFlow != null && m.archiveFlow.more())
+            nearEnd(getLastVisiblePosition());
     }
     protected void onDetachedFromWindow() {
+        cancelEdge();
         glide.cancel();
         snapshot();
         bound = false;

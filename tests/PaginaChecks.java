@@ -30,10 +30,10 @@ final class PaginaChecks {
                         && !staat("Spel" + tid + " [v1441792].nsp", "Spel" + tid + " [v1376256].nsp"),
                 "update versions are only compared when both are of the same sort");
 
-        t.ok(Main.nietOpStart(RomSources.IA, "", 2) && Main.nietOpStart(RomSources.IA, "", 30)
+        t.ok(!Main.nietOpStart(RomSources.IA, "", 2) && !Main.nietOpStart(RomSources.IA, "", 30)
                         && !Main.nietOpStart(RomSources.IA, "zelda", 30) && !Main.nietOpStart(RomSources.IA, "", 1)
                         && !Main.nietOpStart(RomSources.ROMSFUN, "", 30),
-                "only Internet Archive is left out of the unsearched page with all consoles");
+                "Internet Archive contributes a bounded page when browsing all systems");
 
         Catalog.Game zLive = new Catalog.Game("The Legend of Zelda: The Minish Cap", "GBA", "BlueRoms");
         Catalog.Game zGuide = new Catalog.Game("Legend of Zelda, The - The Minish Cap", "GBA", "No-Intro");

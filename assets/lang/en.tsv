@@ -1,0 +1,1952 @@
+#Bibliotheek	Library
+#Downloads	Downloads
+#Favorieten	Favorites
+#Home	Home
+#Instellingen	Settings
+#Systemen	Systems
+) is klaar. Kies nu je ROM-map; DuoShop zet elk spel daarna in de juiste consolemap.	) is ready. Choose your ROM folder. DuoShop will put each game in its system folder.
+) · Details	) · Details
+) · wachtrij	) · queue
+), wisselt naar snellere bron	), switching to a faster source
+). Omleidingen zijn uitgeschakeld.	). Redirects are disabled.
+, foto	, screenshot
+, gekozen	, selected
+. Alleen informatie.	. Information only.
+. Andere bronnen worden onafhankelijk getest.	. Other sources are tested independently.
+. Controleer de bron opnieuw voor actuele bestanden en licenties.	. Check the source again for current files and licenses.
+. Kies een andere map.	. Choose another folder.
+. Uitgaven van hetzelfde spel tellen één keer.	. Releases of the same game are counted once.
+. Verschillende uitgaven tellen één keer.	. Multiple releases count once.
+. Zet TorBox als reserve aan bij Instellingen › Downloads & bronnen.	. Enable TorBox as backup in Settings › Downloads & sources.
+1 DLC	1 DLC
+1 bron	1 source
+1 bron offline · Details	1 source offline · Details
+1 bron reageerde niet · open opnieuw voor nieuwe poging	1 source did not respond · reopen to try again
+1 bron toegevoegd	1 source added
+1 favoriet in wachtrij gezet	1 favorite added to queue
+1 lijst	1 list
+1 multi-disc .m3u aangemaakt	1 multi-disc .m3u created
+1 ontbrekende favoriet downloaden?	Download 1 missing favorite?
+1 platform gevonden	1 platform found
+1 spel gevonden in je ROM-mappen	1 game found in your ROM folders
+1 update	1 update
+1× koppelen	Connect once
+37 retro consoles met directe ZIP-archieven.	37 retro consoles with direct ZIP archives.
+3D-doosje	3D box
+3DS, Wii, GameCube, PS2, PSP, GBA, N64 en meer · directe ZIP	3DS, Wii, GameCube, PS2, PSP, GBA, N64 and more · direct ZIP
+3DS, Wii, GameCube, PS2, PSP, GBA, N64 en meer.	3DS, Wii, GameCube, PS2, PSP, GBA, N64 and more.
+7Z beschadigd of onveilig. Niets uitgepakt.	Damaged or unsafe 7Z file. Nothing extracted.
+7Z bewaren	Keep 7Z
+7Z controleren	Checking 7Z
+7Z groter dan 8 GiB.	The 7Z archive exceeds 8 GiB.
+7Z groter dan 8 GiB. Kies een los bestand.	The 7Z archive exceeds 8 GiB. Choose an individual file.
+7Z te groot of verdachte compressie.	The 7Z archive is too large or its compression is suspicious.
+7z beschadigd	damaged 7Z
+A Openen / kiezen B Terug	A Open / select    B Back
+API-sleutel automatisch ingevuld — tik op Koppelen	API key filled in automatically — tap Connect
+API-sleutel en abonnement worden geverifieerd	Verifying API key and plan
+API-sleutel geplakt — tik op Koppelen	API key pasted — tap Connect
+API-sleutels en ROM-mappen blijven ongewijzigd.	API keys and ROM folders remain unchanged.
+APK wordt opgehaald en gecontroleerd op SHA-256	Downloading APK and verifying SHA-256
+Aan	On
+Aan het opslaan	Saving
+Aandacht nodig	Needs attention
+Aanraakbediening · Controller automatisch herkend	Touch controls · Controller detected automatically
+Aanvullend	Additional
+Abonnement	Plan
+Account	Account
+Account controleren	Check account
+Account loskoppelen	Disconnect account
+Account loskoppelen?	Disconnect account?
+Achter	Back
+Achtergrond	Background
+Achtergrondmuziek	Background music
+Achterkant	Back cover
+Actief	Active
+Actief abonnement	Active plan
+Actieve bronnen	Active sources
+Actieve bronnen worden doorzocht	Searching active sources
+Afbeelding	Image
+Afbeelding niet beschikbaar (HTTP	Image unavailable (HTTP
+Afbeelding verwijst naar een andere server.	Image points to a different server.
+Al toegevoegd	Already added
+Al toegevoegd. Kijk in Mijn TorBox.	Already added. Check My TorBox.
+Alle	All
+Alle bronnen staan in je lijst. Uitgeschakelde bronnen blijven uit.	All sources are already listed. Disabled sources will stay off.
+Alle consoles	All consoles
+Alle doorzoekt de gekoppelde systemen die je hebt ingeschakeld. Kies één console om te bladeren.	All searches your enabled systems with linked sources. Pick a console to browse.
+Alle filters	All filters
+Alle filters wissen	Clear all filters
+Alle gekoppelde lijsten voor	All linked lists for
+Alle genres	All genres
+Alle gevonden platformen staan uit.	All detected platforms are off.
+Alle lijsten opnieuw testen	Retest all lists
+Alle platformen	All platforms
+Alle platformen tonen	Show all platforms
+Alle regio's	All regions
+Alle spellen	All games
+Alle spellen van deze console bij elkaar.	All games for this console together.
+Alle systemen	All systems
+Alle updates & DLC	All updates & DLC
+Alle updates & DLC verwijderen	Delete all updates & DLC
+Alle updates en DLC van dit systeem in één map	All updates & DLC for this system in one folder
+Alle voltooide regels worden uit de downloadlijst gehaald. Je opgeslagen ROM-bestanden blijven gewoon op je opslag staan.	All completed entries will be cleared from the download list. Your saved ROM files will stay on your device.
+Alle wachtende spellen worden uit de wachtrij gehaald. Gepauzeerde en lopende downloads blijven veilig bewaard.	All waiting games will be removed from the queue. Paused and active downloads are kept.
+Alle zichtbare favorieten zijn al gedownload of in de wachtrij.	All visible favorites are already downloaded or queued.
+Alle zichtbare systemen	All visible systems
+Alleen Direct Turbo HTTPS · 4-stromen + hervatten (geen TorBox)	Direct Turbo HTTPS only · 4 streams + resume (no TorBox)
+Alleen Wi-Fi	Wi-Fi only
+Alleen aanwezige bekende submappen worden aangeboden.	Only existing recognized subfolders are offered.
+Alleen archiefopslag	Archive storage only
+Alleen bekende submappen in de hoofdmap zijn zichtbaar.	Only known subfolders in the root folder are visible.
+Alleen de geselecteerde losse update-/DLC-bestanden worden verwijderd.	Only the selected update or DLC files will be deleted.
+Alleen de geselecteerde losse update-/DLC-bestanden worden verwijderd. Je basisspel en geïnstalleerde emulator-data blijven intact.	Only the selected update or DLC files will be deleted. Your base game and installed emulator data stay intact.
+Alleen de spelbestanden blijven over. Arcade en eigen	Only game files remain. Arcade and custom
+Alleen de spelbestanden blijven over. Arcade en eigen uitzonderingen blijven gelden.	Extraction leaves only game files. Arcade and custom exceptions still apply.
+Alleen directe	Direct only
+Alleen directe downloads	Direct downloads only
+Alleen een geldige HTTPS-link op poort 443 is toegestaan.	Only a valid HTTPS link on port 443 is allowed.
+Alleen een titellijst en je eigen bestanden.	Only a game index and your own files.
+Alleen info	Info only
+Alleen informatie	Information only
+Alleen informatie uit je offline lijst.	Information from your offline list only.
+Alleen metadata · nog geen bekende systeemmap voor downloads.	Metadata only · no known system folder for downloads yet.
+Alleen metadata · nog geen bekende systeemmap.	Metadata only · no known system folder yet.
+Alleen na koppeling. BlueRoms gebruikt altijd TorBox.	Only after connecting. BlueRoms always uses TorBox.
+Alleen nodig als je de anonieme GitHub-limiet raakt.	Only needed if you reach GitHub's anonymous limit.
+Alleen nodig als je tegen de limiet van GitHub aanloopt.	Only needed if you reach GitHub's rate limit.
+Alleen nodig bij een GitHub-limiet	Only needed if GitHub limits requests
+Alleen nog niet	Only missing
+Alleen nog niet in ROM-map	Only games missing from ROM folder
+Alleen systemen met een eigen submap in de hoofdmap zijn zichtbaar.	Only systems with a subfolder in the root folder are visible.
+Alleen via Wi-Fi	Wi-Fi only
+Alleen voor eigen of toegestane bestanden.	For your own files or authorized files only.
+Alles	All
+Alles bereikbaar	All reachable
+Alles in wachtrij	Queue all
+Alles staat samen op één scherm.	Everything appears on one screen.
+Alles wat al in je ROM-map staat.	Everything already in your ROM folder.
+Als volgende aan de beurt	Up next
+Alvast downloaden	Download now
+Alvast gedownload	Downloaded in advance
+Alvast gedownload · wacht op uitpakken	Downloaded · waiting to extract
+Andere bestanden	Other files
+Andere bestanden zoeken	Find other files
+Andere directe spiegel zoeken	Find another direct mirror
+Andere hoes	Other cover
+Andere map kiezen, ZIP bewaren of uitpakken	Change folder, keep ZIP or extract
+Andere versie ophalen	Get another version
+Android kan de download nu niet starten. Probeer opnieuw.	Android cannot start the download now. Try again.
+Android laat alleen één scherm toe.	Android allows only one screen.
+Android-bestandskiezer ontbreekt.	Android file picker unavailable.
+Android-instellingen	Android settings
+Annuleert deze wachtrij-opdracht	Cancel this queued task
+Annuleren	Cancel
+Aparte map naast	Separate folder next to
+Arcadeflyer	Arcade flyer
+Archief	Archive
+Archief deels geladen · Details	Archive partially loaded · Details
+Auto	Auto
+Automatisch	Automatic
+Automatisch met Android wisselen.	Follow the Android theme.
+Automatisch uitpakken	Extract automatically
+Automatisch · Retro (Y)	Automatic · Retro (Y)
+Automatisch · Xbox (X)	Automatic · Xbox (X)
+BRONNEN	SOURCES
+Back-up	Backup
+Back-up & herstel	Backup & restore
+Back-up lezen	Read backup
+Back-up maken	Create backup
+Back-up opgeslagen ✓ (	Backup saved ✓ (
+Back-up opslaan	Save backup
+Back-up opslaan (JSON)	Save backup (JSON)
+Back-up teruggezet ✓ (	Backup restored ✓ (
+Back-up terugzetten	Restore backup
+Back-up terugzetten?	Restore backup?
+Back-upbestand is te groot (max. 2 MB).	Backup file too large (max. 2 MB).
+Basisspel	Base game
+Bediening	Controls
+Bediening en beeld	Controls and display
+Beeld	Display
+Beeld en bediening	Display & controls
+Beeld niet bewaard.	Image not saved.
+Bekijk catalogus	Browse catalog
+Bekijk deze download.	View this download.
+Bekijk download	View download
+Bekijk foto's, details en bestanden.	View screenshots, details and files.
+Bekijk je download of stop de overdracht.	View your download or stop the transfer.
+Bekijk of stop	View or stop
+Bekijk of stop download	View or stop download
+Bekijk of verwijder het in Bibliotheek.	View or delete it in Library.
+Bekijk uitleg over ES-DE-mappen en zichtbare platformen.	Learn about ES-DE folders and visible platforms.
+Bekijk voortgang	View progress
+Bekijkt opnieuw welke submappen er in je hoofdmap staan.	Check the subfolders in your root folder again.
+Bepaal wat er op de plank staat en in welke volgorde.	Choose what appears on the shelf and in which order.
+Bepaal welke consoles zichtbaar zijn.	Choose which consoles are visible.
+Beschikbaar	Available
+Beschikbaarheid	Availability
+Beschikbaarheid controleren	Check availability
+Beschikbaarheid nog niet bevestigd	Availability unconfirmed
+Beschikbare bronnen worden gecontroleerd.	Checking available sources.
+Bestaande bronnen blijven staan.	Existing sources will be kept.
+Bestaande systeemmappen worden opnieuw gebruikt.	Existing system folders are reused.
+Bestand	File
+Bestand bestaat al	File already exists
+Bestand bestaat al. Kies een andere map.	File already exists. Choose another folder.
+Bestand gereed	File ready
+Bestand groter dan gemeld.	The file is larger than reported.
+Bestand kiezen	Choose file
+Bestand komt niet overeen met de gecontroleerde uitgave. Niets opgeslagen.	File differs from the verified release. Nothing was saved.
+Bestand niet meer beschikbaar op server (HTTP	File no longer available on server (HTTP
+Bestand of antwoord is te groot.	File or response is too large.
+Bestand past niet bij dit systeem.	File does not match this system.
+Bestand wordt gecontroleerd	Checking file
+Bestanden	Files
+Bestanden blijven staan	Files are kept
+Bestanden in pakket (	Files in package (
+Bestanden opvragen	Get files
+Bestanden voorbereiden	Prepare files
+Bestanden zijn niet getest.	Files have not been tested.
+Bestandsformaat past niet bij dit systeem.	This format does not match the system.
+Bestandsgrootte wijkt af. Opslag gestopt.	File size mismatch. Saving stopped.
+Beste kopie om te bewaren	Best copy to keep
+Beveiligde opslagsleutel ontbreekt. Koppel opnieuw.	Secure storage key missing. Reconnect.
+Beveiligingscertificaat van deze bron is verlopen of ongeldig. Probeer een andere bron.	This source has an expired or invalid security certificate. Try another source.
+Bevestig of ga terug.	Confirm or go back.
+Bevestigen	Confirm
+Bewaar	Save
+Bewaar als favoriet	Add to favorites
+Bewaar gedownloade data en hervat later waar je was gebleven	Keep downloaded data and resume where you left off
+Bewaar of herstel je favorieten en instellingen.	Save or restore your favorites and settings.
+Bewaard	Saved
+Bewaard als favoriet	Added to favorites
+Bewaart je favorieten en instellingen. Sleutels en wachtwoorden gaan nooit mee.	Saves your favorites and settings. Keys and passwords are never included.
+Bewaren	Keep
+Bewaren mislukt.	Could not save.
+Bewaren van sleutel mislukt.	Could not save key.
+Bewerking mislukt.	Operation failed.
+Bezig met	Working on
+Bezig met downloaden	Downloading
+Bezig met uitpakken	Extracting
+Bibliotheek	Library
+Bibliotheek opnieuw scannen	Rescan library
+Bibliotheek scannen	Scan library
+Bibliotheek wordt bijgewerkt	Updating library
+Bij de eerste download maakt DuoShop de systeemmap aan.	DuoShop creates the system folder on the first download.
+Bij ontbrekende directe bestanden	If direct files are missing
+Bijbehorend	Related
+Bijvoorbeeld NES of PS2	For example NES or PS2
+Bijvoorbeeld PS2 of GameCube	For example PS2 or GameCube
+Bijvoorbeeld nds of PS2	For example nds or PS2
+Bijvoorbeeld nds, gba of psx	For example nds, gba or psx
+Binnen	Inside
+Blader eerst door een console voor genres	Browse a console first to see genres
+Blader en zoek op 24 systemen.	Browse and search 24 systems.
+BlueRoms gaf een ongeldige magnet.	BlueRoms returned an invalid magnet link.
+BlueRoms is niet bereikbaar. Probeer het later opnieuw.	BlueRoms is unavailable. Try again later.
+BlueRoms staat klaar	BlueRoms is ready
+BlueRoms-downloadpagina bevat geen bruikbare magnet.	No usable magnet link on the BlueRoms download page.
+BlueRoms-downloadpagina bevat geen magnet.	The BlueRoms download page contains no magnet link.
+Boven en onder	Top and bottom
+Boven en onder wisselen	Swap displays
+Breed aanbod voor nieuwere en retroconsoles · directe ZIP	Wide selection for modern and retro consoles · direct ZIP
+Breekt de huidige download af	Cancel the current download
+Breekt de huidige download af (volgende in wachtrij start automatisch)	Cancel this download (next in queue starts automatically)
+Breekt de huidige overdracht veilig af	Safely cancel the current transfer
+Bron	Source
+Bron gaf geen titels terug. Controleer de bron later opnieuw.	Source returned no titles. Check again later.
+Bron geeft geen catalogusdata terug.	Source returned no catalog data.
+Bron is druk	Source is busy
+Bron niet bereikbaar	Source unreachable
+Bron niet beschikbaar (HTTP	Source unavailable (HTTP
+Bron vraagt even te wachten (HTTP	Source asks you to wait (HTTP
+Bron vraagt om een browsercontrole (HTTP	Source requires a browser check (HTTP
+Bron, regio of versie	Source, region or version
+Broncontrole	Source check
+Bronmeldingen	Source messages
+Bronmeldingen (	Source messages (
+Bronnaam ontbreekt.	Missing source name.
+Bronnen	Sources
+Bronnen al bekend	Sources already added
+Bronnen controleren	Check sources
+Bronnen laden	Loading sources
+Bronnen niet bereikbaar	Sources unreachable
+Bronnen reageerden niet · probeer opnieuw.	Sources did not respond · try again.
+Bronnen testen	Test sources
+Bronnen uit	Sources off
+Bronnen verversen	Refresh sources
+Bronnen worden ververst	Refreshing sources
+Bronnen zoeken	Find sources
+Browser	Browser
+Bundelt losse Disc 1/2/3-bestanden automatisch voor Cocoon & ES-DE	Automatically group separate Disc 1/2/3 files for Cocoon & ES-DE
+Cache onbekend	Cache status unknown
+Catalogi laden	Loading catalogs
+Catalogus te groot voor offline gebruik.	Catalog too large for offline use.
+Chinees	Chinese
+Chunk vroegtijdig afgebroken op	Chunk ended early at
+Console	Console
+Console, Grootste eerst, A–Z of Nieuwste	Console, largest first, A–Z or newest
+ConsoleROMs tijdelijk niet beschikbaar (HTTP	ConsoleROMs temporarily unavailable (HTTP
+Consolemappen worden automatisch aangemaakt	Console folders are created automatically
+Controle klaar	Check complete
+Controle nodig	Check required
+Controleer	Check
+Controleer de bestandsnaam. Deze uitgave is niet bevestigd.	Check the file name. This release has not been verified.
+Controleer de map en bestandsnaam boven.	Check the folder and file name above.
+Controleer de rechten voordat je verdergaat.	Check your rights before continuing.
+Controleer de uitgave voordat je downloadt.	Verify the release before downloading.
+Controleer direct je verbinding, abonnement en geldigheid.	Check your connection, plan and expiry date now.
+Controleer je GitHub-token en toegang tot DuoShop.	Check your GitHub token and access to DuoShop.
+Controleer je GitHub-token of probeer later opnieuw.	Check your GitHub token or try again later.
+Controleer je TorBox Pro-abonnement bij Instellingen.	Check your TorBox Pro plan in Settings.
+Controleer je TorBox-account.	Check your TorBox account.
+Controleer je bronnen	Check your sources
+Controleer je hoofdmap.	Check your root folder.
+Controleer je indexer en sleutel.	Check your indexer and key.
+Controleer je indexer in Integraties.	Check your indexer in Integrations.
+Controleer je indexersleutel.	Check your indexer key.
+Controleer je internetverbinding of koppel je sleutel opnieuw.	Check your internet connection or reconnect your key.
+Controleer je zichtbare systemen	Check your visible systems
+Controleer voortgang bij TorBox	Check progress on TorBox
+Controleert SHA-256, versie en handtekening · geen token nodig.	Verifies SHA-256, version and signature · no token needed.
+Controleert alleen de directe submappen van je gekozen boom.	Checks only the immediate subfolders of your chosen folder.
+Controleert je verbinding, abonnement en geldigheid.	Checks your connection, plan and expiry date.
+Controleert versie, SHA-256 en handtekening voor je installeert.	Checks version, SHA-256 and signature before installation.
+Controleren	Check
+Controleren op updates	Check for updates
+Controller verbonden · Knoppen en aanrakingen	Controller connected · Buttons and touch
+Covers	Covers
+Cross-origin POST-omleiding geblokkeerd.	Cross-origin POST redirect blocked.
+Cross-provider omleiding geblokkeerd	Redirect to another provider blocked
+DLC's	DLC
+DLC-pakket	DLC pack
+Daar zet je een console aan of uit. Je spellen en mappen blijven gewoon staan.	Turn a console on or off there. Your games and folders stay in place.
+Daardoor verdwijnt het ook automatisch uit Cocoon en andere launchers.	It will also disappear from Cocoon and other launchers.
+Daarna laat de winkel precies de consoles zien waar je al een map voor hebt.	The store will then show only consoles that already have a folder.
+De TorBox-server is tijdelijk niet beschikbaar.	The TorBox server is temporarily unavailable.
+De ZIP blijft intact voor je emulator.	The ZIP stays intact for your emulator.
+De aanvraag is mislukt. Je kunt deze bron later apart testen.	Request failed. You can test this source separately later.
+De bestandsgrootte is intussen gewijzigd.	The file size has changed.
+De beveiligde verbinding kon niet worden gecontroleerd.	Could not verify the secure connection.
+De bron heeft meer pagina’s	The source has more pages
+De bron toont een controlepagina. Probeer het later opnieuw.	This source is showing a verification page. Try again later.
+De bron vraagt een browsercontrole of weigert de aanvraag. Andere bronnen blijven werken.	The source requires a browser check or rejected the request. Other sources still work.
+De bron vraagt om een browsercontrole. Probeer later opnieuw.	This source requires a browser check. Try again later.
+De console gebruikt daarna weer je hoofdmap.	The console will use your root folder again.
+De controle loopt al.	A check is already running.
+De eerder gecontroleerde bron is gewijzigd.	The previously checked source has changed.
+De eerste pagina voor	The first page for
+De grootste bestanden staan vooraan.	The largest files appear first.
+De hoofdmap is nog niet beschikbaar.	The root folder is not available yet.
+De hoofdmap wordt gebruikt als die is ingesteld.	The root folder is used if set.
+De hoofdmap wordt gescand	Scanning the root folder
+De hoofdmap wordt nog gescand.	Still scanning the root folder.
+De indexer geeft geen bruikbaar bestandsoverzicht. Omleiding geweigerd.	The indexer did not provide a usable file list. Redirect refused.
+De lokale sleutel en taak worden gewist. Opdrachten op TorBox zelf blijven bestaan.	The local key and task will be cleared. Your tasks on TorBox will remain.
+De map	The folder
+De map ondersteunt hernoemen niet.	This folder does not support renaming.
+De map waarin al je spellen terechtkomen, per console een eigen submap.	Your games go here, with a subfolder for each console.
+De server is onbereikbaar. Controleer je netwerk of probeer het later.	Server unreachable. Check your network or try again later.
+De spelbestanden komen los in de map.	Game files are extracted into the folder.
+De systeemkeuze of zoekopdracht is veranderd.	The system or search has changed.
+De taal geldt voor beide schermen. Speltitels, bestandsnamen en mappen blijven hetzelfde.	The language applies to both screens. Game titles, file names and folders stay the same.
+De titellijst is ongeldig.	Invalid game index.
+De uitgave is niet beschikbaar. Ververs de lijst.	This release is unavailable. Refresh the list.
+De volgende in de wachtrij begint vanzelf	The next download in the queue starts automatically
+De wachttijd is verstreken. Probeer deze bron later nog eens.	Request timed out. Try this source again later.
+De winkel en de bediening ruilen van scherm. Kies het nog eens om terug te ruilen.	The store and controls swap screens. Select again to switch back.
+Decor	Scenery
+Deels beschikbaar	Partially available
+Deens	Danish
+Details, schermen en andere uitgaven	Details, screenshots and other releases
+Deze actie kan niet ongedaan worden gemaakt.	This action cannot be undone.
+Deze bron heeft geen lijst voor je zichtbare systemen. Controleer je ROM-map en systeemkeuze.	This source has no list for your visible systems. Check your ROM folder and system selection.
+Deze bron heeft geen sleutel nodig.	This source does not need a key.
+Deze bron is niet meer beschikbaar. Probeer een andere bron.	Source no longer available. Try another source.
+Deze bron ondersteunt geen directe update- of DLC-downloads meer.	This source no longer supports direct update or DLC downloads.
+Deze bron ondersteunt geen losse updates of DLC.	This source does not support separate updates or DLC.
+Deze bron wordt niet meer gebruikt.	This source is no longer used.
+Deze bronnen zijn al bekend.	These sources are already listed.
+Deze disc past niet bij het gekozen systeem.	This disc does not match the selected system.
+Deze host wordt niet ondersteund. Kies een andere uitgave. Er is niets	Unsupported host. Choose another release. Nothing was
+Deze host wordt niet ondersteund. Kies een andere uitgave. Er is niets aangevraagd.	Unsupported host. Choose another release. No request was made.
+Deze kopie blijft staan	Keep this copy
+Deze lijst is te groot.	This list is too large.
+Deze link wordt niet ondersteund.	Unsupported link.
+Deze map bevat nog geen losse consolemappen (zoals snes, gba of ps2).	This folder has no console subfolders yet (such as snes, gba or ps2).
+Deze opdracht kan	This task can
+Deze opdracht kan meetellen voor de limieten van je account.	This task may count toward your account limits.
+Deze opdracht stopt in DuoShop. Online bestanden in je TorBox-account blijven staan.	This stops the task in DuoShop. Online files in your TorBox account will remain.
+Deze server vraagt om een pauze. DuoShop respecteert de wachttijd.	The server requested a pause. DuoShop will wait.
+Deze spellen haal je binnen zonder TorBox-account.	These games can be downloaded without a TorBox account.
+Deze tekst is te lang om te plakken.	This text is too long to paste.
+Deze uitgave niet gevonden · kies een ander bestand.	Release not found · choose another file.
+Direct (Turbo HTTPS)	Direct (Turbo HTTPS)
+Direct / TorBox	Direct / TorBox
+Direct Turbo HTTPS altijd eerst · TorBox als reserve	Direct Turbo HTTPS first · TorBox as backup
+Direct Turbo HTTPS wordt altijd eerst gebruikt. Alles loopt automatisch door op de achtergrond.	Direct Turbo HTTPS is always tried first. Transfers continue automatically in the background.
+Direct Turbo · Via	Direct Turbo · Via
+Direct Turbo · snelste bron	Direct Turbo · fastest source
+Direct Turbo · snelste bron (TorBox reserve)	Direct Turbo · fastest source (TorBox backup)
+Direct Turbo · snelste bron zoeken	Direct Turbo · finding fastest source
+Direct Turbo, TorBox als reserve, Wi-Fi, regio-voorkeur en alle ROM-bronnen.	Direct Turbo, TorBox backup, Wi-Fi, region preference and all ROM sources.
+Direct beschikbaar	Available now
+Direct controleren en bijwerken · geen token nodig	Check and update now · no token needed
+Direct mislukt · TorBox als laatste keuze	Direct download failed · trying TorBox last
+Directe ROM-bronnen worden niet via TorBox gedownload.	Direct ROM sources do not use TorBox.
+Directe ROM-links worden rechtstreeks gedownload, niet via TorBox.	Direct ROM links are downloaded directly without TorBox.
+Disc	Disc
+Dit bestand kan niet worden verwijderd.	This file cannot be deleted.
+Dit bestand wijkt af van de gekozen speluitgave. Kies een andere versie.	This file differs from the selected game release. Choose another version.
+Dit is geen geldig DuoShop back-upbestand.	Invalid DuoShop backup file.
+Dit platform staat uit bij Zichtbare platformen.	This platform is off in Visible platforms.
+Dit platform staat uit. Kijk bij Zichtbare platformen.	This platform is off. Check Visible platforms.
+Dit spel kan niet veilig worden verwijderd.	This game cannot be deleted safely.
+Dit spel staat niet meer in je ROM-mappen	This game is no longer in your ROM folders
+Dit systeem ondersteunt geen losse updates of DLC.	This system does not support separate updates or DLC.
+Dit update- of DLC-bestand kan niet veilig worden verwijderd.	This update or DLC file cannot be deleted safely.
+Dit verwijdert het spel definitief uit je ROM-map.	This permanently deletes the game from your ROM folder.
+Dit verwijdert het spel definitief uit je ROM-map. Daardoor verdwijnt het ook automatisch uit Cocoon en andere launchers.	This permanently deletes the game from your ROM folder. It will also disappear from Cocoon and other launchers.
+Donker	Dark
+Donkere panelen en lichte letters.	Dark panels with light text.
+Doorzocht	Searched
+Dop de viltstift	Dop the marker
+Download	Download
+Download alleen spellen die je mag gebruiken.	Download only games you have the right to use.
+Download deze update of DLC naar je ingestelde map.	Download this update or DLC to your chosen folder.
+Download gelukt	Download successful
+Download gepauzeerd	Download paused
+Download gestopt.	Download stopped.
+Download geweigerd (HTTP	Download refused (HTTP
+Download klaar	Download complete
+Download mislukt	Download failed
+Download mislukt.	Download failed.
+Download onderbroken	Download interrupted
+Download onvolledig (	Incomplete download (
+Download spellen in de winkel — ze verschijnen hier automatisch	Download games in the store — they will appear here automatically
+Download stoppen	Stop download
+Download updates en DLC voor dit spel naar de ingestelde map.	Download updates and DLC for this game to the chosen folder.
+Download wordt voorbereid op de achtergrond	Preparing download in the background
+Downloadadres valt buiten Edge Emulation en is geblokkeerd.	Download address outside Edge Emulation blocked.
+Downloaden	Downloading
+Downloaden, bronnen, je ROM-map en hoe alles eruitziet.	Downloads, sources, ROM folder and appearance.
+Downloadhost niet toegestaan	Download host not allowed
+Downloadhost niet toegestaan voor MDK Arcade	Download host not allowed for MDK Arcade
+Downloadhost niet toegestaan voor RomsPure	Download host not allowed for RomsPure
+Downloadlijst gewist	Download list cleared
+Downloadlink ophalen	Getting download link
+Downloadlink vernieuwen	Refresh download link
+Downloadlinks worden pas opgehaald na de korte aftelling.	Download links are retrieved after the short countdown.
+Downloads	Downloads
+Downloads & bronnen	Downloads & sources
+Downloadserver gaf een ongeldig bestandstype terug (	The download server returned an invalid file type (
+Downloadserver gaf een ongeldig bestandstype terug.	The download server returned an invalid file type.
+Downloadserver niet beschikbaar (HTTP	Download server unavailable (HTTP
+Downloadsessie bij Retrostic ontbreekt.	No Retrostic download session.
+Downloadslots	Download slots
+Downloadvoortgang	Download progress
+Draai met R3	Rotate with R3
+Dubbele APK.	Duplicate APK.
+Dubbele ROM's opruimen	Clean up duplicate ROMs
+Dubbele bestandslijst.	Duplicate file list.
+Dubbele controlesom.	Duplicate checksum.
+Dubbele kopie verwijderd	Duplicate deleted
+Dubbele kopie verwijderen?	Delete duplicate?
+Duits	German
+DuoShop Downloads	DuoShop Downloads
+DuoShop kon je TorBox-account niet bereiken	DuoShop could not reach your TorBox account
+DuoShop maakt alles klaar	DuoShop is getting ready
+DuoShop vult je sleutel automatisch in — tik op Koppelen	DuoShop fills in your key automatically — tap Connect
+DuoShop zet elk spel daarna vanzelf in de juiste consolemap.	DuoShop will then put each game in the correct console folder.
+ES-DE-map	ES-DE folder
+ES-DE-submappen die daarin staan, zoals nds, gba, n3ds en psx.	ES-DE subfolders inside, such as nds, gba, n3ds and psx.
+Een .m3u-lijst maakt van losse schijven weer een spel.	An .m3u playlist groups separate discs as one game.
+Een deel van het archief ontbreekt	Part of the archive is missing
+Een eigen map gaat voor op de hoofdmap.	A custom folder takes priority over the root folder.
+Een eigen map krijgt voorrang op de hoofdmap.	A custom folder takes priority over the root folder.
+Een eigen map per systeem bepaalt de opslaglocatie, maar maakt een	A custom folder for a system sets its storage location but does not make a
+Een eigen map per systeem bepaalt de opslaglocatie, maar maakt een verborgen of ontbrekend platform niet vanzelf zichtbaar. Een ZIP of 7Z wordt tijdelijk verwerkt en na uitpakken opgeruimd; arcade blijft standaard intact.	A custom system folder sets the storage location. Hidden or missing platforms stay hidden. ZIP and 7Z archives are removed after extraction. Arcade archives stay intact by default.
+Een eigen nummer kan ook.	You can also choose your own track.
+Een eigen systeemmap gaat altijd voor.	A custom system folder always takes priority.
+Een eigen systeemmap heeft altijd voorrang.	A custom system folder always takes priority.
+Een map mag niet als update-bestand worden verwijderd.	A folder cannot be deleted as an update file.
+Een spel komt vaak in meer landen uit. Kies welke uitgave je wilt.	Games often have several regional releases. Choose the one you want.
+Een spiekbriefje met alle knoppen en gebaren.	A quick guide to buttons and gestures.
+Eenmalig koppelen in DuoShop	Connect once in DuoShop
+Eerdere lijst	Previous list
+Eerdere lijst in gebruik	Using previous list
+Eerst ophalen	Fetch first
+Eerste pagina van	First page of
+Eigen	Custom
+Eigen NZB	Your NZB
+Eigen ROM-map	Custom ROM folder
+Eigen ROM-map kiezen	Choose custom ROM folder
+Eigen achtergrondmuziek ingesteld	Custom background music set
+Eigen achtergrondmuziek kiezen	Choose background music
+Eigen audiobestand actief · tik om een ander nummer te kiezen.	Custom audio file active · tap to change the track.
+Eigen bestanden	Your files
+Eigen map	Custom folder
+Eigen map los	Unlink custom folder
+Eigen map loskoppelen	Unlink custom folder
+Eigen systeem	Custom system
+Eigen systeem toevoegen	Add custom system
+Eigen torrent	Your torrent
+Einde van de lijst	End of list
+Elke console krijgt een eigen plank.	Each console gets its own shelf.
+Elke druk zet de muziek een stapje harder. Na het hardste begint het weer zacht.	Each press raises the volume. After the loudest setting it starts over at low volume.
+Elke update wordt eerst nagekeken op versie, SHA-256 en handtekening.	Every update is checked for version, SHA-256 and signature first.
+Emulator	Emulator
+Engels	English
+Er is al een bestand of tweede map met de naam ‘	A file or second folder already exists with the name ‘
+Er is een mapconflict in je hoofdmap voor	Folder conflict in your root folder for
+Er is een mapconflict. Controleer de hoofdmap.	Folder conflict. Check the root folder.
+Er loopt al een download.	A download is already running.
+Erbij komt	Adding
+Europa / NL	Europe / NL
+Europa / NL (PAL)	Europe / NL (PAL)
+Europa / PAL	Europe / PAL
+Europe	Europe
+Even geduld	Please wait
+Even laden	Loading
+Exporteert je	Exports your
+Eén bestand	Single file
+Eén bestand kiezen	Choose one file
+Eén bron gaf geen antwoord · probeer opnieuw	One source did not respond · try again
+Eén keer koppelen	Connect once
+Eén nieuwe bron	One new source
+Eén scherm	Single screen
+Eén scherm of Duo, thema, inktkleur, geluid en je controller.	Single screen or Duo, theme, ink color, sound and controller.
+Eén scherm toont alles naast elkaar. Duo gebruikt je tweede scherm erbij.	Single screen shows everything on one display. Duo uses your second screen too.
+Eén spel of samenhangende discbestanden	One game or a related set of disc files
+Eén systeem per bron. Kies Terug om te stoppen.	One system per source. Choose Back to stop.
+Favoriet	Favorite
+Favoriet uit een eerdere of uitgeschakelde bron.	Favorite from a previous or disabled source.
+Favorieten	Favorites
+Favorieten en instellingen veilig exporteren of terugzetten.	Safely export or restore your favorites and settings.
+Favorieten en instellingen worden veilig opgeslagen	Saving favorites and settings securely
+Filter	Filter
+Filter spellen op USA, Europa of Japan	Filter games by USA, Europe or Japan
+Filters wissen	Clear filters
+Fins	Finnish
+Flyer	Flyer
+Formaat	Format
+Formaten	Formats
+Formaten en mapinfo	Formats and folder details
+Foto	Screenshot
+Foto's	Screenshots
+Foto's en details	Screenshots and details
+Foto's en gegevens komen eraan	Loading screenshots and details
+Foto's laden	Loading screenshots
+Fout	Error
+Fout · Tik om opnieuw te proberen	Error · tap to retry
+Frans	French
+Ga naar	Go to
+Ga naar letter	Jump to letter
+Ga verder met opslaan op dit apparaat	Resume saving on this device
+Gaat direct verder vanaf	Resumes immediately from
+Gebruik ES-DE-mappen zoals nds, gba of psx, of zet hoofdmap volgen uit.	Use ES-DE folders like nds, gba or psx, or turn off Follow root folder.
+Gebruik alleen een eigen, toegestane NZB. Je Pro-account verwerkt de	Only use your own authorized NZB. Your Pro account handles the
+Gebruik alleen een eigen, toegestane NZB. Je Pro-account verwerkt de opdracht.	Only use your own authorized NZB. Your Pro account handles the task.
+Gebruik de formaten van een bestaand systeem.	Use the formats of an existing system.
+Gebruik de indexer-URL tot en met /api, zonder sleutel.	Use the indexer URL ending in /api, without a key.
+Gebruik de officiële bronnaam.	Use the official source name.
+Gebruik een HTTPS-link naar een .json-bestand zonder parameters.	Use an HTTPS link to a .json file without parameters.
+Gebruik een aparte bronsleutel.	Use a separate source key.
+Gebruik een directe HTTPS-bestandslink. Geen webpagina, omleiding of .torrent-URL.	Use a direct HTTPS file link. Web pages, redirects and .torrent URLs are unsupported.
+Gebruik een fijnmazig GitHub-token.	Use a fine-grained GitHub token.
+Gebruik een magnet met een geldige btih-hash.	Use a magnet link with a valid btih hash.
+Gebruik één scherm of activeer het tweede in Android.	Use one screen or enable the second in Android.
+Geef een systeem een eigen map, of volg de hoofdmap.	Choose a custom folder for a system or follow the root folder.
+Geeft voorrang aan USA (60Hz NTSC), Europa (PAL) of Japan bij meerdere uitgaven.	Prioritize USA (60 Hz NTSC), Europe (PAL) or Japan for multiple releases.
+Geel	Yellow
+Geen ROMSFUN-downloadinformatie.	No ROMSFUN download information.
+Geen RomsPure-item gevonden.	No RomsPure item found.
+Geen TorBox-bestanden meer.	No more TorBox files.
+Geen actieve bron voor extra's	No active source for extras
+Geen actieve bronnen	No active sources
+Geen afbeelding	No image
+Geen afbeeldingen beschikbaar voor dit spel.	No images available for this game.
+Geen andere bestanden gevonden.	No other files found.
+Geen automatische reserve	No automatic backup
+Geen bekende map	No known folder
+Geen bekende systeemmap	No known system folder
+Geen bekende systeemmap voor dit platform.	No known system folder for this platform.
+Geen bekende systeemmappen gevonden	No known system folders found
+Geen bekende systeemmappen gevonden in je hoofdmap.	No known system folders found in your root folder.
+Geen berichten in de NZB.	No articles in the NZB.
+Geen bron actief	No active sources
+Geen broninformatie voor deze download.	No source information for this download.
+Geen browser beschikbaar.	No browser available.
+Geen bruikbare magnet.	No usable magnet link.
+Geen bruikbare titels op de eerste pagina voor	No usable titles on the first page for
+Geen complete lijst gevonden.	No complete list found.
+Geen directe CHD-downloadlink gevonden bij PS2 CHD.	No direct CHD download link found on PS2 CHD.
+Geen directe downloadlink beschikbaar.	No direct download link available.
+Geen directe downloadlink gevonden bij ConsoleROMs.	No direct download link found on ConsoleROMs.
+Geen directe downloadlink gevonden bij HexRom.	No direct download link found on HexRom.
+Geen directe downloadlink gevonden bij Retrostic.	No direct download link found on Retrostic.
+Geen directe downloadlink gevonden.	No direct download link found.
+Geen directe downloadlink van RomsPure.	No direct download link from RomsPure.
+Geen directe spiegel gevonden voor	No direct mirror found for
+Geen directe spiegel gevonden. Koppel optioneel TorBox bij Instellingen › TorBox als reserve.	No direct mirror found. You can connect TorBox in Settings › TorBox as backup.
+Geen directe spiegel · TorBox starten	No direct mirror · starting TorBox
+Geen directe spiegel · koppel TorBox	No direct mirror · connect TorBox
+Geen directe spiegel · zet bron of reserve aan	No direct mirror · enable source or backup
+Geen download-ID gevonden op RomsPure.	No download ID found on RomsPure.
+Geen downloadbare favorieten beschikbaar.	No downloadable favorites available.
+Geen downloadbestand gevonden op MDK Arcade.	No download file found on MDK Arcade.
+Geen downloadlink gevonden voor deze update of DLC.	No download link found for this update or DLC.
+Geen downloadvariant gevonden op ROMSFUN.	No download variant found on ROMSFUN.
+Geen dubbele ROM's gevonden.	No duplicate ROMs found.
+Geen extra titels bij	No additional titles from
+Geen extra's gevonden	No extras found
+Geen foto's	No screenshots
+Geen geldig .torrent-bestand.	Invalid .torrent file.
+Geen geldig MAME-spel voor MDK Arcade.	Invalid MAME game for MDK Arcade.
+Geen geldig account.	Invalid account.
+Geen geldig bestand van TorBox (HTTP	Invalid file from TorBox (HTTP
+Geen geldig bestand van directe bron (HTTP	Invalid file from direct source (HTTP
+Geen geldig torrentoverzicht.	Invalid torrent list.
+Geen geldige Android-update.	Invalid Android update.
+Geen geldige ConsoleROMs-uitgave.	Invalid ConsoleROMs release.
+Geen geldige DAT-titellijst.	Invalid DAT game index.
+Geen geldige HexRom-uitgave.	Invalid HexRom release.
+Geen geldige PS2 CHD-uitgave.	Invalid PS2 CHD release.
+Geen geldige Retrostic-uitgave.	Invalid Retrostic release.
+Geen geldige magnet voor dit spel.	No valid magnet link for this game.
+Geen geldige multi-disc set.	Invalid multi-disc set.
+Geen geldige spellenlijst van BlueRoms. Probeer het later opnieuw.	Invalid game list from BlueRoms. Try again later.
+Geen idee wat je wilt spelen? Laat DuoShop kiezen.	Unsure what to play? Let DuoShop choose.
+Geen ingeschakelde systemen voor Internet Archive.	No enabled systems for Internet Archive.
+Geen keuze gemaakt. Kies het bestand opnieuw.	No selection made. Select the file again.
+Geen losse formaten bekend. Kies ZIP bewaren.	No known standalone formats. Choose Keep ZIP.
+Geen losse spellen of te veel bestanden in 7Z.	No individual games or too many files in the 7Z archive.
+Geen losse spellen of te veel bestanden.	No individual games or too many files.
+Geen losse updates of DLC gevonden om op te ruimen.	No separate updates or DLC found to clean up.
+Geen netwerk	No connection
+Geen netwerkverbinding. Je kunt je offline lijst gebruiken.	No network connection. You can use your offline list.
+Geen nieuwe favorieten toegevoegd.	No new favorites added.
+Geen nieuwe titels op pagina	No new titles on page
+Geen nieuwere versie	No newer version
+Geen ondersteund los bestand	No supported individual file
+Geen ondersteund los bestand.	No supported individual file.
+Geen ondersteund spelbeeld.	No supported game image.
+Geen ondersteunde bestandslink.	Unsupported file link.
+Geen openbare ROMSFUN-downloadlink gevonden voor deze update/DLC.	No public ROMSFUN download link found for this update or DLC.
+Geen openbare ROMSFUN-downloadlink gevonden. Probeer een andere uitgave.	No public ROMSFUN download link found. Try another release.
+Geen passend spelbestand voor	No matching game file for
+Geen passend systeem	No matching system
+Geen passend systeem zichtbaar.	No matching system visible.
+Geen passende bestanden in deze Internet Archive-collectie.	No matching files in this Internet Archive collection.
+Geen passende bron	No matching source
+Geen passende lijst	No matching list
+Geen platform gevonden	No platform found
+Geen ruimte voor de lokale titellijst.	Not enough space for the local game index.
+Geen schrijftoegang tot ROM-map.	No write access to ROM folder.
+Geen schrijftoegang.	No write access.
+Geen spel gekozen.	No game selected.
+Geen spel voor	No games for
+Geen spellen	No games
+Geen spellen om uit te kiezen.	No games to choose from.
+Geen stabiele release.	No stable release.
+Geen systemen te zien	No systems visible
+Geen taaknummer ontvangen. Controleer Mijn TorBox.	No job number received. Check My TorBox.
+Geen taaknummer ontvangen. Controleer je downloads.	No job number received. Check your downloads.
+Geen titels	No titles
+Geen toegang meer. Kies opnieuw een lokale map of bestand.	Access lost. Choose a local folder or file again.
+Geen toegang tot ROM-map.	No access to ROM folder.
+Geen toegang tot de juiste repository.	Cannot access the correct repository.
+Geen unieke bestandsmatch in Mijn TorBox. Opslag gestopt.	No unique file match in My TorBox. Saving stopped.
+Geen updates of DLC gevonden voor dit spel.	No updates or DLC found for this game.
+Geen veilig los bestand met bekende grootte.	No safe individual file of known size.
+Geen verbinding	No connection
+Geen verbinding of toegang. Controleer wifi, bron en opslag.	Connection or access failed. Check Wi-Fi, source and storage.
+Geen vrije slots (0/	No free slots (0/
+Geen zichtbaar platform gevonden	No visible platform found
+Geen zichtbare platformen	No visible platforms
+Gegevens	Details
+Gegevens en schermafbeeldingen worden opgehaald	Getting details and screenshots
+Gekoppeld	Connected
+Gekozen	Selected
+Gekozen taal	Selected language
+Geldig t/m	Valid until
+Geldigheid	Validity
+Geluid	Sound
+Geluid en muziek	Sound & music
+Geluidjes bij de knoppen en muziek op de achtergrond.	Button sounds and background music.
+Genre	Genre
+Gepauzeerd	Paused
+Gepauzeerd door Android — blijft bovenaan in de wachtrij.	Paused by Android — stays at the front of the queue.
+Gepauzeerd · open Downloads om te hervatten	Paused · open Downloads to resume
+Gepauzeerde download verwijderen	Delete paused download
+Geschatte grootte: ~	Estimated size: ~
+Gestopt vóór de overdracht.	Stopped before transfer.
+Gestopt. Kies opnieuw een bestand om verder te gaan.	Stopped. Select a file again to continue.
+Gevonden	Found
+Gevonden in	Found in
+Geïnstalleerd	Installed
+GitHub-download geweigerd.	GitHub download blocked.
+GitHub-limiet bereikt. Probeer later opnieuw of stel een optioneel token in.	GitHub rate limit reached. Try later or set an optional token.
+GitHub-token v	GitHub token v
+Goud	Gold
+Gras	Grass
+Gratis	Free
+Gratis account (geen vervaldatum)	Free account (no expiry date)
+Grootste eerst	Largest first
+Grote publieke ROM-catalogus voor Nintendo, Sega, Sony, Atari en retro-computers.	Large public ROM catalog for Nintendo, Sega, Sony, Atari and retro computers.
+Grote publieke ROM-catalogus voor Nintendo, Sega, Sony, Atari en retro-computers. Downloadlinks worden pas opgehaald na de korte aftelling.	Large public ROM catalog for Nintendo, Sega, Sony, Atari and retro computers. Download links are retrieved after the countdown.
+Groter	Larger
+Haalt alles op wat er sinds de vorige keer bij is gekomen.	Get everything added since last time.
+Halen lukte niet · Opnieuw	Could not load · retry
+Handig bij een nieuw toestel of na opnieuw installeren.	Useful on a new device or after reinstalling.
+Handig voor een nieuw toestel. Je koppelt TorBox daar zelf opnieuw.	Useful for a new device. Reconnect TorBox there yourself.
+Handmatig	Manual
+Handmatig bijwerken	Update manually
+Handmatige keuze is leidend. Ontbrekende mappen mogen worden gemaakt.	Your manual choices take priority. Missing folders may be created.
+Handmatige selectie	Manual selection
+Hemelsblauw	Sky blue
+Hervatten	Resume
+Het antwoord komt niet overeen met de verwachte spellenlijst.	The response does not match the expected game list.
+Het bestand is groter dan verwacht.	The file is larger than expected.
+Het bestand is intussen gewijzigd. Begin de download opnieuw.	The file has changed. Restart the download.
+Het gekozen bestand ontbreekt of wijkt af. Er is niets opgeslagen.	The selected file is missing or different. Nothing was saved.
+Het hele archief blijft intact.	The entire archive stays intact.
+Het hele archief blijft intact. Handig voor arcade.	The entire archive stays intact. Useful for arcade games.
+Het ontvangen bestandsgedeelte klopt niet. Ververs de bron.	Incorrect file segment received. Refresh the source.
+Het spel staat op het ene scherm, de bediening op het andere.	Game details on one screen, controls on the other.
+Het zoeken gaat verder terwijl je door de resultaten bladert.	The search continues as you browse the results.
+HexRom tijdelijk niet beschikbaar (HTTP	HexRom temporarily unavailable (HTTP
+Hier zie je wat er loopt, wacht en klaar is.	See active, waiting and completed downloads here.
+Hier zitten meer spellen in. Kies het spel dat je wilt; de rest wordt niet uitgepakt.	This archive contains multiple games. Choose the game to extract. The rest will stay in the archive.
+Hoe werken	How do
+Hoe werken de mappen?	How do folders work?
+Hoes	Cover
+Hoezen	Covers
+Home	Home
+Hongaars	Hungarian
+Hoofdletters	Uppercase
+Hoofdmap	Root folder
+Hoofdmap controleren	Check root folder
+Hoofdmap fout	Root folder error
+Hoofdmap ingesteld	Root folder set
+Hoofdmap kiezen	Choose root folder
+Hoofdmap opnieuw	Reselect root folder
+Hoofdmap opnieuw scannen	Rescan root folder
+Hoofdmap volgen	Follow root folder
+Hoofdmap wordt gescand	Scanning root folder
+Hoogste rating (★)	Highest rating (★)
+Houd DuoShop bij de tijd.	Keep DuoShop up to date.
+Houd L1 of R1 vast om door te lopen	Hold L1 or R1 to keep scrolling
+Houd een tegel vast om favoriet aan/uit te zetten.	Hold a tile to add or remove a favorite.
+Huidige map	Current folder
+IJsblauw	Ice blue
+Importeert een eerder opgeslagen DuoShop-backup.json	Imports a previously saved DuoShop-backup.json file
+In Duo staan de spelgegevens boven en de knoppen beneden.	In Duo mode game details appear above and controls below.
+In Mijn TorBox	In My TorBox
+In TorBox	In TorBox
+In de wachtrij	Queued
+In je ROM-map	In your ROM folder
+In wachtrij	Queued
+In wachtrij (#	Queued (#
+In wachtrij zetten	Add to queue
+Indexer niet meer geconfigureerd in Instellingen.	Indexer no longer configured in Settings.
+Indexersleutel in resultaat geweigerd.	Indexer key in result rejected.
+Indonesisch	Indonesian
+Informatie	Information
+Ingestelde map	Selected folder
+Inktkleur	Ink color
+Inloggen	Sign in
+Inloggen & Download	Sign in & download
+Inloggen bij TorBox	Sign in to TorBox
+Installatie gestopt. Probeer opnieuw in Updates.	Installation stopped. Try again in Updates.
+Installatierecht nodig	Installation permission required
+Installeren	Install
+Instellen	Set up
+Instellingen	Settings
+Interne opslag	Internal storage
+Internet Archive gaf onverwachte catalogusdata terug.	Internet Archive returned unexpected catalog data.
+Internet Archive is niet bereikbaar (HTTP	Internet Archive is unreachable (HTTP
+Internet Archive-catalogus te groot.	Internet Archive catalog too large.
+Internet Archive-collectie bevat geen geldige spellen.	Internet Archive collection has no valid games.
+Internet Archive-collectie is te groot.	Internet Archive collection is too large.
+Italiaans	Italian
+Ja	Yes
+Ja, maak mappen aan	Yes, create folders
+Japan	Japan
+Japans	Japanese
+Je ROM-bestand blijft veilig staan	Your ROM file stays safe
+Je ROM-bestanden blijven veilig staan	Your ROM files stay safe
+Je ROM-map is veranderd. Er is niets verwijderd, kijk nog een keer.	Your ROM folder has changed. Nothing was deleted. Check again.
+Je ROM-mappen worden gecontroleerd op spellen.	Checking your ROM folders for games.
+Je TorBox-account is actief en klaar voor gebruik.	Your TorBox account is active and ready to use.
+Je account (	Your account (
+Je antwoord geef je op het andere scherm.	Answer on the other screen.
+Je basisspel en geïnstalleerde emulator-data blijven intact.	Your base game and installed emulator data stay intact.
+Je bestaande favorieten worden samengevoegd.	Your existing favorites will be merged.
+Je bestaande favorieten worden samengevoegd. API-sleutels en ROM-mappen blijven ongewijzigd.	Your existing favorites will be merged. API keys and ROM folders remain unchanged.
+Je bewaart de ZIP. Eigen instellingen per systeem blijven	The ZIP is kept. Custom settings per system remain
+Je bewaart de ZIP. Eigen instellingen per systeem blijven gelden.	Keep the ZIP. Custom settings per system still apply.
+Je eigen spelbestanden tussen de resultaten.	Include your own game files in the results.
+Je emulator kan het spel meteen openen. De ZIP zelf wordt daarna opgeruimd.	Your emulator can open the game immediately. The ZIP is then removed.
+Je favorieten	Your favorites
+Je filters verbergen alles	Your filters hide everything
+Je game-bibliotheek	Your game library
+Je gekoppelde account.	Your connected account.
+Je keuze geldt voor beide schermen.	Your choice applies to both displays.
+Je kiest daarna zelf één bestand.	You then choose one file.
+Je kiest zelf welke consoles zichtbaar zijn.	You choose which consoles are visible.
+Je kiest zelf welke platformen in de winkel staan.	Choose which platforms appear in the store.
+Je mapkeuze is gewijzigd. Probeer opnieuw.	Your folder selection changed. Try again.
+Je mappen worden bekeken	Checking your folders
+Je nieuwe download komt er zo bij.	Your new download will appear shortly.
+Je nieuwe systeem krijgt dezelfde formaten.	Your new system will use the same formats.
+Je online bestanden blijven gewoon staan.	Your online files stay in place.
+Je online bestanden in TorBox blijven gewoon staan.	Your online files on TorBox stay in place.
+Je opgeslagen TorBox-sleutel kon niet meer worden gelezen. Koppel je account opnieuw.	Could not read your saved TorBox key. Reconnect your account.
+Je schrift bij daglicht of in het donker. Systeem volgt vanzelf Android.	Your notebook in light or dark. System follows Android automatically.
+Je winkel begint hier	Your store starts here
+Je ziet daarna weer alles, met het populairste vooraan.	Show everything again, most popular first.
+Je ziet dit spel hier zo staan.	This game will appear here shortly.
+Je zoekopdracht blijft bewaard	Your search is saved
+Jij kiest wat er in de winkel staat.	You choose what goes in your store.
+Kan back-upbestand niet lezen.	Cannot read backup file.
+Kan back-upbestand niet openen om te schrijven.	Cannot open backup file for writing.
+Kan de download niet veilig voorbereiden.	Cannot prepare the download safely.
+Kan map niet lezen.	Cannot read folder.
+Kan nu niet pauzeren tijdens het opslaan.	Cannot pause while saving.
+Kan tijdelijk bestand niet maken.	Cannot create temporary file.
+Kan updates op GitHub nu niet ophalen. Probeer later opnieuw.	Cannot get updates from GitHub now. Try again later.
+Kies	Choose
+Kies basissysteem	Choose base system
+Kies bestand	Choose file
+Kies bij Download het juiste systeem	Choose the right system under Download
+Kies bij Systemen een console die past bij je bronnen.	In Systems, choose a console that matches your sources.
+Kies bron	Choose source
+Kies de map ROMs. Alleen aanwezige ES-DE-mappen	Choose the ROMs folder. Only existing ES-DE folders
+Kies de map met systeemmappen.	Choose the folder that contains system folders.
+Kies de taal voor beide schermen.	Choose the language for both screens.
+Kies een ROM-map.	Choose a ROM folder.
+Kies een ander systeem of kijk de map na	Choose another system or check the folder
+Kies een andere ROM-map of stel een uitzondering voor ZIP in.	Choose a different ROM folder or set a ZIP exception.
+Kies een andere bron, regio of versie.	Choose a different source, region or version.
+Kies een andere map voor deze console, of bepaal wat er met een ZIP gebeurt.	Change the folder for this console or choose what happens to ZIP files.
+Kies een andere uitgave of bron	Choose a different release or source
+Kies een aparte map voor Updates & DLC, geen bovenliggende map van een spelmap.	Choose a separate folder for updates & DLC outside the parent folders of your games.
+Kies een aparte map voor Updates & DLC, geen bovenliggende map van je ROM-hoofdmap.	Choose a separate folder for updates & DLC outside the parent folders of your ROM root.
+Kies een aparte map voor Updates & DLC, niet de spelmap	Choose a separate folder for updates & DLC, outside the game folder
+Kies een aparte map voor Updates & DLC, niet een spelmap.	Choose a separate folder for updates & DLC outside your game folders.
+Kies een aparte map voor Updates & DLC, niet je ROM-hoofdmap.	Choose a separate folder for updates & DLC. The ROM root folder cannot be used.
+Kies een aparte submap voor Updates & DLC, niet de hoofdmap van je opslag.	Choose a subfolder for updates & DLC. The storage root cannot be used.
+Kies een bron met een uitroepteken om die opnieuw te testen.	Select a source with an exclamation mark to retest it.
+Kies een bron om de lijst opnieuw te testen. Er worden geen spelbestanden opgehaald.	Select a source to retest the list. No game files will be downloaded.
+Kies een bron om opnieuw te testen	Choose a source to retest
+Kies een console	Choose a console
+Kies een eigen map op je toestel of SD-kaart.	Choose a custom folder on your device or SD card.
+Kies een lokaal bestand.	Choose a local file.
+Kies een lokale map op het toestel of de SD-kaart.	Choose a local folder on your device or SD card.
+Kies een potlood. De knoppen, de rug van het schrift en Dop krijgen die kleur.	Pick a pencil. The buttons, notebook spine and Dop will match it.
+Kies een regel om te pauzeren, te stoppen of iets voor te laten gaan.	Select an item to pause, stop or move it up.
+Kies een spel in de winkel om te downloaden.	Select a game in the store to download.
+Kies een systeem en zie alleen de spellen daarvan.	Choose a system to see just its games.
+Kies een unieke naam met 2–30 letters of cijfers.	Choose a unique name with 2–30 letters or numbers.
+Kies eenmalig je ROM-map	Choose your ROM folder once
+Kies eerst je ROM-hoofdmap of een eigen map voor updates en DLC.	First choose your ROM root folder or a custom folder for updates and DLC.
+Kies eerst je ROM-map	Choose your ROM folder first
+Kies het platform waarvan de formaten worden overgenomen.	Choose the platform to copy formats from.
+Kies het systeem van dit spel.	Choose the system for this game.
+Kies iets moois en het rent zo naar je ROM-map.	Pick a favorite and watch it run to your ROM folder.
+Kies je ROM-hoofdmap of een eigen map	Choose your ROM root folder or a custom folder
+Kies je ROM-hoofdmap voor deze indeling	Choose your ROM root folder for this layout
+Kies je ROM-map	Choose your ROM folder
+Kies je ROM-map en al je spellen staan hier op de plank.	Choose your ROM folder to see your games on the shelf.
+Kies je ROM-map, welke consoles je ziet en of ZIP-bestanden worden uitgepakt.	Choose your ROM folder, visible consoles and ZIP extraction settings.
+Kies je bronnen en stel downloads in.	Choose your sources and set up downloads.
+Kies je eigen map opnieuw	Select your custom folder again
+Kies je favoriete retrospellen uit de winkel. Direct Turbo HTTPS werkt meteen	Choose your favorite retro games in the store. Direct Turbo HTTPS works right away
+Kies je favoriete retrospellen uit de winkel. Direct Turbo HTTPS werkt meteen — of koppel optioneel je TorBox-account.	Choose your favorite retro games in the store. Direct Turbo HTTPS works right away. You can also connect your TorBox account.
+Kies je zelf een bestand van BlueRoms, dan is een gekoppeld TorBox-account nodig.	Choosing a BlueRoms file requires a connected TorBox account.
+Kies licht, donker of de instelling van Android.	Choose light, dark or the Android setting.
+Kies of wijzig de opslagmap voor updates en DLC van deze console.	Choose or change the updates and DLC folder for this console.
+Kies optioneel een eigen MP3-, OGG- of WAV-bestand op dit apparaat.	You can choose your own MP3, OGG or WAV file on this device.
+Kies per bestand · basisspel blijft behouden	Choose individual files · base game is kept
+Kies schermen, thema, geluid en knoppen.	Choose screens, theme, sound and buttons.
+Kies systeem	Choose system
+Kies welk aangesloten scherm de bediening krijgt.	Choose which connected screen shows the controls.
+Kies welke consoles je in de winkel ziet.	Choose which consoles appear in the store.
+Kies één bestand	Choose one file
+Kies één spel	Choose one game
+Kies één spel.	Choose one game.
+Kiezen	Select
+Kijkt of er een nieuwere DuoShop is en zet hem voor je klaar.	Checks for a newer DuoShop version and prepares it for you.
+Klaar	Ready
+Klaar met lezen? Sluit dit dan.	Finished reading? Close this page.
+Klaar om opnieuw op te slaan	Ready to save again
+Klaar voor download	Ready to download
+Klassieke thuisconsoles, arcades en computers.	Classic home consoles, arcades and computers.
+Kleine letters	Lowercase
+Kleinste eerst	Smallest first
+Klembord bevat nog geen TorBox API-sleutel.	No TorBox API key on the clipboard.
+Klembord is leeg.	Clipboard is empty.
+Klembord kon niet worden gelezen.	Could not read clipboard.
+Kleur van de knoppen, de rug van het schrift en Dop.	Color of the buttons, notebook spine and Dop.
+Kleurdoos.	Color palette.
+Klikgeluiden, winkelmuziek en het volume. Eigen muziek kan ook.	Button clicks, store music and volume. You can use your own music too.
+Knoppen	Buttons
+Knoppenindeling	Button layout
+Kom terug naar DuoShop	Return to DuoShop
+Komt naast	Goes next to
+Kon .m3u bestand niet aanmaken.	Could not create .m3u file.
+Kon de map ‘	Folder ‘
+Kopie verwijderen	Delete copy
+Koppel	Connect
+Koppel TorBox in twee seconden met je API-sleutel — zonder omslachtige koppelcodes of goedkeuringsschermen.	Connect TorBox using your API key in seconds, without pairing codes or approval screens.
+Koppel TorBox of start direct met Direct Turbo HTTPS.	Connect TorBox or start now with Direct Turbo HTTPS.
+Koppel eerst TorBox om via	Connect TorBox first to use
+Koppel eerst je TorBox-account bij Instellingen.	Connect your TorBox account in Settings first.
+Koppel je TorBox	Connect your TorBox
+Koppel je TorBox-account opnieuw.	Reconnect your TorBox account.
+Koppel je eigen TorBox-account. Zonder account kun je gewoon rechtstreeks downloaden.	Connect your TorBox account. You can still download directly without an account.
+Koppelcode verlopen of gebruikt. Start opnieuw.	Pairing code expired or used. Start again.
+Koppelen	Connect
+Koraal	Coral
+Koreaans	Korean
+Korenblauw	Cornflower blue
+Kraft	Kraft
+L1 / R1 Systeem · Foto L2 / R2 Pagina	L1 / R1 System · Screenshot    L2 / R2 Page
+L1 / R1 om per console te filteren	L1 / R1 to filter by console
+L3 Filter / Sorteren R3 Menu	L3 Filter / Sort    R3 Menu
+L3 · Console, Grootste eerst, A–Z of Nieuwste	L3 · Console, largest first, A–Z or newest
+Laad de volgende 100 TorBox-bestanden per type.	Load the next 100 TorBox files per type.
+Laadt de volgende honderd bestanden per soort.	Load the next hundred files per type.
+Laat DuoShop bestaande Update- en DLC-mappen weer zelf herkennen.	Let DuoShop detect existing update and DLC folders again.
+Laat DuoShop je eigen nummer spelen, zolang het bestand op dit toestel staat.	Let DuoShop play your track while the file remains on this device.
+Laat alleen spellen uit dit genre zien.	Only show games in this genre.
+Laat elk genre zien.	Show all genres.
+Laatst bijgewerkt	Last updated
+Laatste	Latest
+Laatste stabiele release · met eigen GitHub-token	Latest stable release · with your GitHub token
+Laatste test	Last check
+Laden	Loading
+Later verder waar je was gebleven	Resume later where you left off
+Leeg	Empty
+Leeg bestand of groter dan 16 GiB.	Empty file or larger than 16 GiB.
+Lees het bericht op het andere scherm.	Read the message on the other screen.
+Lees terug	Read previous
+Lees verder	Read more
+Lees verder met de D-pad	Read more with the D-pad
+Leesbaar	Readable
+Leest de aangesloten controller uit (	Detects the connected controller (
+Leestekens	Punctuation
+Lege catalogus. Vorige versie behouden.	Empty catalog. Previous version kept.
+Lege playlist.	Empty playlist.
+Let op	Warning
+Let op: dit verwijdert de hele spelmap inclusief bijbehorende bestanden.	Warning! This deletes the entire game folder and all related files.
+Licentie	License
+Licht	Light
+Licht ruitjespapier met donkere inkt.	Light graph paper with dark ink.
+Lichte panelen en donkere letters.	Light panels and dark text.
+Lijst	List
+Lijst laden	Loading list
+Lijst niet geladen	List not loaded
+Lijst wissen	Clear list
+Lijsten nu bijwerken	Update lists now
+Lila	Lilac
+Limiet bereikt. Probeer het later opnieuw.	Limit reached. Try again later.
+Limoen	Lime
+Log in (als dat nog nodig is) en tik op "Copy API Key".	Sign in if needed and tap "Copy API Key".
+Lokaal	Local
+Lokaal .torrent-bestand	Local .torrent file
+Lokaal bewaren?	Save locally?
+Lokale serveradressen worden niet ondersteund.	Local server addresses are unsupported.
+Lokale taak stoppen	Stop local task
+Lokale taak stoppen?	Stop local task?
+Losgekoppeld	Disconnected
+Loskoppelen	Disconnect
+Losse updates & DLC	Separate updates & DLC
+Losse updates & DLC opruimen	Clean up updates & DLC
+MAME arcade · ZIP of 7Z	MAME arcade · ZIP or 7Z
+MAME arcade-archief · directe ZIP of 7Z	MAME arcade archive · direct ZIP or 7Z
+Maak eerst ruimte voor	First make space for
+Maak je keuze op het bedieningsscherm.	Make your selection on the control screen.
+Maak verbinding en kies de bovenste rij om alle lijsten opnieuw te testen.	Connect to the internet and select the top row to retest all lists.
+Maak verbinding en probeer opnieuw. Je bewaarde lijst blijft beschikbaar.	Connect and try again. Your saved list remains available.
+Maakt de downloadlijst leeg — je ROM-bestanden blijven veilig staan	Clear the download list — your ROM files stay safe
+Magnet	Magnet link
+Magnet ophalen	Getting magnet link
+Maker	Developer
+Map	Folder
+Map gewijzigd.	Folder changed.
+Map hernoemen mislukt.	Could not rename folder.
+Map kiezen	Choose folder
+Map loskoppelen?	Unlink folder?
+Map niet bereikbaar. Controleer je opslag of SD-kaart.	Folder unavailable. Check your storage or SD card.
+Map niet beschikbaar.	Folder unavailable.
+Map valt buiten de gekozen ROM-map.	Folder is outside the chosen ROM folder.
+Map voor	Folder for
+Mapconflict	Folder conflict
+Mappen per console gaan vanzelf	Automatic folders by console
+Markeer een spel met	Mark a game with
+Meer	More
+Meer TorBox	More TorBox
+Meer TorBox-bestanden laden	Load more TorBox files
+Meer dan één disc. Kies een losse disc.	Multiple discs. Choose a single disc.
+Meer op	More on
+Meer spellen halen	Get more games
+Meer spellen laden	Load more games
+Meer systemen	More systems
+Meerdere magnets. Kies een andere uitgave.	Multiple magnet links. Choose another release.
+Melding	Notification
+Melding zodra een spel volledig is gedownload en uitgepakt.	Notification when a game is fully downloaded and extracted.
+Meldingen zijn optioneel. Hiermee kun je voortgang zien	Notifications are optional. They let you see progress
+Meldingen zijn optioneel. Hiermee kun je voortgang zien en stoppen buiten de app.	Notifications are optional. They let you see progress and stop downloads outside the app.
+Menu	Menu
+Menu's en meldingen	Menus and notifications
+Met bestand	With file
+Met de hoofdmap krijgt elk spel een map met Updates en DLC's. Je basisspellen blijven in hun eigen systeemmap.	With a root folder each game gets a folder for updates and DLC. Base games stay in their system folder.
+Met een eigen token mag DuoShop vaker bij GitHub kijken.	Your own token lets DuoShop check GitHub more often.
+Met noload.txt en .nomedia voor ES-DE en Cocoon met Submappen uit.	With noload.txt and .nomedia for ES-DE and Cocoon with subfolders off.
+Metadata tijdelijk onbereikbaar.	Metadata temporarily unavailable.
+Mijn TorBox	My TorBox
+Mijn nieuwsgroepen	My newsgroups
+Mijn torrents	My torrents
+Mijn webdownloads	My web downloads
+Mint	Mint
+Mislukt	Failed
+Misschien ook leuk	You may also like
+Multi-disc .m3u maken	Create multi-disc .m3u
+Muziek	Music
+Muziek uit	Music off
+Muziekvolume	Music volume
+NTSC (USA) draait op 60Hz; Europa (PAL) heeft vaker Nederlandse of Europese talen.	NTSC (USA) runs at 60 Hz. European (PAL) releases more often include Dutch or other European languages.
+NZB ontbreekt of te groot.	NZB missing or too large.
+NZB ophalen	Getting NZB
+Na het uitpakken ruimt DuoShop de tijdelijke ZIP op.	DuoShop removes the temporary ZIP after extraction.
+Na uitpakken ruimt DuoShop de tijdelijke ZIP op.	DuoShop removes the temporary ZIP after extraction.
+Naadloze winkelmuziek op de achtergrond.	Continuous store music in the background.
+Naam (A → Z)	Name (A → Z)
+Naam van je systeem	System name
+Naam, afkorting of bestandsformaat	Name, abbreviation or file format
+Naar de winkel	Go to store
+Nederlands	Dutch
+Nee	No
+Niet actief / verlopen	Inactive / expired
+Niet bereikbaar	Unreachable
+Niet beschikbaar in je actieve bronnen.	Unavailable in your active sources.
+Niet beschikbaar op	Unavailable on
+Niet gekoppeld	Not connected
+Niet gekoppeld · Direct Turbo werkt direct	Not connected · Direct Turbo works right away
+Niet gekoppeld · Optioneel	Not connected · Optional
+Niet gekozen	Not selected
+Niet gelukt	Failed
+Niet in hoofdmap	Missing from root folder
+Niet opgegeven	Unspecified
+Niet-ondersteund bestandsformaat.	Unsupported file format.
+Niet-ondersteunde back-upversie (	Unsupported backup version (
+Niet-toegestane server geblokkeerd	Unauthorized server blocked
+Niets gevonden	No results
+Niets over	Nothing left
+Nieuwe ROM-map klaarzetten	Set up new ROM folder
+Nieuwe spellen halen	Get new games
+Nieuwe versie zoeken of zelf installeren	Check for updates or install manually
+Nieuwsgroep	Newsgroup
+Nieuwsgroepen	Newsgroups
+Nieuwsgroepen vereisen Pro.	Newsgroups require Pro.
+Nieuwsgroepen vereisen een actief Pro-abonnement.	Newsgroups require an active Pro plan.
+Nieuwste eerst	Newest first
+Nieuwste release ophalen van GitHub	Get latest release from GitHub
+Nog	Remaining
+Nog een map kiezen	Choose a folder
+Nog geen TorBox-account? Gratis aanmaken	No TorBox account? Sign up for free
+Nog geen account? Gratis aanmaken	No account yet? Sign up for free
+Nog geen downloads	No downloads yet
+Nog geen favorieten	No favorites yet
+Nog geen ondersteund opslagformaat voor	No supported storage format yet for
+Nog geen spellen gevonden	No games found yet
+Nog geen treffers	No results yet
+Nog niet gekoppeld	Not connected yet
+Nog niet in TorBox WebDAV. Probeer over 15 minuten opnieuw op te slaan.	Not in TorBox WebDAV yet. Try saving again in 15 minutes.
+Nu als volgende (prioriteit)	Move to front of queue
+Nummer	Number
+Oekraïens	Ukrainian
+Of zet hoofdmap volgen uit.	Or turn off Follow root folder.
+Offline	Offline
+Offline bewaren van	Saving offline for
+Offline info	Offline info
+Offline informatie van	Offline information from
+Offline lijst · ververs je bronnen	Offline list · refresh your sources
+Onbekend ConsoleROMs-adres.	Unknown ConsoleROMs address.
+Onbekend HexRom-adres.	Unknown HexRom address.
+Onbekend Internet Archive-adres.	Unknown Internet Archive address.
+Onbekend PS2 CHD-adres.	Unknown PS2 CHD address.
+Onbekend Retrostic-adres.	Unknown Retrostic address.
+Onbekend bestand.	Unknown file.
+Onbekend veld in bronbestand.	Unknown field in source file.
+Onbekende GitHub-downloadserver. Update gestopt.	Unknown GitHub download server. Update stopped.
+Onbekende NZB-indeling.	Unknown NZB format.
+Onbekende beeldbron.	Unknown image source.
+Onbekende bron	Unknown source
+Onbekende downloadserver of onveilige link. Download geblokkeerd.	Unknown download server or unsafe link. Download blocked.
+Onbekende downloadserver van ConsoleROMs.	Unknown ConsoleROMs download server.
+Onbekende downloadserver van HexRom.	Unknown HexRom download server.
+Onbekende downloadserver van PS2 CHD.	Unknown PS2 CHD download server.
+Onbekende downloadserver van Retrostic.	Unknown Retrostic download server.
+Onbekende omleiding bij de Internet Archive-catalogus.	Unknown redirect in the Internet Archive catalog.
+Onbekende pakketversie.	Unknown package version.
+Onbekende uitgave.	Unknown release.
+Onderbroken	Interrupted
+Ondertekening wijkt af. Update gestopt.	Signature mismatch. Update stopped.
+Ongeldig ConsoleROMs-speladres.	Invalid ConsoleROMs game address.
+Ongeldig HexRom-speladres.	Invalid HexRom game address.
+Ongeldig JSON-bestand (te diep genest).	Invalid JSON file (nested too deeply).
+Ongeldig JSON-bestand.	Invalid JSON file.
+Ongeldig NZB-segment.	Invalid NZB segment.
+Ongeldig PS2 CHD-speladres.	Invalid PS2 CHD game address.
+Ongeldig ROMSFUN-speladres.	Invalid ROMSFUN game address.
+Ongeldig Retrostic-speladres.	Invalid Retrostic game address.
+Ongeldig chunk-type	Invalid chunk type
+Ongeldige Content-Range van de server.	Invalid Content-Range from server.
+Ongeldige NZB.	Invalid NZB.
+Ongeldige ROMSFUN-variantlink.	Invalid ROMSFUN variant link.
+Ongeldige afbeelding.	Invalid image.
+Ongeldige afbeeldingsomleiding.	Invalid image redirect.
+Ongeldige bestandsgrootte.	Invalid file size.
+Ongeldige controlesom.	Invalid checksum.
+Ongeldige kopie.	Invalid copy.
+Ongeldige koppelcode.	Invalid pairing code.
+Ongeldige link.	Invalid link.
+Ongeldige mapkeuze.	Invalid folder selection.
+Ongeldige mapnaam voor updates of DLC.	Invalid folder name for updates or DLC.
+Ongeldige omleiding van TorBox.	Invalid TorBox redirect.
+Ongeldige omleiding.	Invalid redirect.
+Ongeldige omleidingslink.	Invalid redirect link.
+Ongeldige playlistnaam.	Invalid playlist name.
+Ongeldige sleutel.	Invalid key.
+Ongeldige systeemmap	Invalid system folder
+Ongeldige update- of DLC-bestemming.	Invalid update or DLC destination.
+Ongeldige zoekbron.	Invalid search source.
+Onjuist bestandstype.	Incorrect file type.
+Onjuist taaknummer.	Invalid job number.
+Onjuiste Internet Archive-collectie.	Incorrect Internet Archive collection.
+Onleesbaar spelbeeld.	Unreadable game image.
+Onleesbare lijst	Unreadable list
+Onleesbare spellenlijst van	Unreadable game list from
+Onleesbare spellenlijst van PS2 CHD.	Unreadable PS2 CHD game list.
+Ontbrekende	Missing
+Ontbrekende favorieten downloaden	Download missing favorites
+Onveilig TorBox WebDAV-verzoek.	Unsafe TorBox WebDAV request.
+Onveilig TorBox-adres.	Unsafe TorBox address.
+Onveilig XML-document.	Unsafe XML document.
+Onveilig bestandspad geweigerd.	Unsafe file path rejected.
+Onveilig of niet ondersteund bestandsformaat.	Unsafe or unsupported file format.
+Onveilige bestemming voor aanmeldgegevens geblokkeerd.	Unsafe destination for credentials blocked.
+Onveilige map.	Unsafe folder.
+Onveilige releaseverwijzing.	Unsafe release reference.
+Onverwacht antwoord van ConsoleROMs.	Unexpected response from ConsoleROMs.
+Onverwacht antwoord van HexRom.	Unexpected response from HexRom.
+Onverwacht antwoord van PS2 CHD.	Unexpected response from PS2 CHD.
+Onverwacht antwoord van Retrostic.	Unexpected response from Retrostic.
+Onverwacht antwoord van RomsPure.	Unexpected response from RomsPure.
+Onverwacht antwoord van TorBox.	Unexpected response from TorBox.
+Onverwacht antwoord van de bron.	Unexpected response from source.
+Onverwacht archief of beschadigd bestand.	Unexpected archive or corrupt file.
+Onverwacht bestandsformaat. Niets bewaard.	Unexpected file format. Nothing saved.
+Onverwacht bronadres.	Unexpected source address.
+Onverwacht collectietype.	Unexpected collection type.
+Onverwacht speladres.	Unexpected game address.
+Onverwachte JSON-gegevens (te diep genest).	Unexpected JSON data (nested too deeply).
+Onverwachte compressie van de downloadserver.	Unexpected compression from download server.
+Onverwachte gegevens. Controleer het bronformaat.	Unexpected data. Check source format.
+Onverwachte map voor updates of DLC.	Unexpected folder for updates or DLC.
+Onverwachte titellijst.	Unexpected game index.
+Onvolledig bestand. Probeer opnieuw.	Incomplete file. Try again.
+Onvolledig of gewijzigd releasebestand.	Incomplete or modified release file.
+Onvolledig voor	Incomplete for
+Onvolledige Internet Archive-collectie.	Incomplete Internet Archive collection.
+Onvolledige release.	Incomplete release.
+Onvolledige titel in de lijst.	Incomplete title in list.
+Onvolledige titellijst. Probeer het opnieuw.	Incomplete game index. Try again.
+Ook op mobiel internet	Also on mobile data
+Op alfabet, alle consoles door elkaar.	Alphabetical order across all consoles.
+Op apparaat	On device
+Op dit scherm komt de uitklappagina van je spel.	Game details will appear on this display.
+Op dit scherm komt straks de bediening.	Controls will appear on this display.
+Op opslag	In storage
+Open	Open
+Open MAME arcade-archief met directe ZIP/7Z-downloads en screenshots.	Open MAME arcade archive with direct ZIP/7Z downloads and screenshots.
+Open TorBox Instellingen	Open TorBox settings
+Open TorBox Instellingen, kopieer je API-sleutel en keer terug.	Open TorBox settings, copy your API key and come back.
+Open Zichtbare platformen	Open Visible platforms
+Open Zichtbare platformen om mappen te controleren.	Open Visible platforms to check folders.
+Open de nieuwste release direct in je browser.	Open the latest release in your browser.
+Open de nieuwste release in je browser	Open latest release in browser
+Open de nieuwste release op GitHub, kies DuoShop.apk en open de APK. Android	Open the latest GitHub release, choose DuoShop.apk and open the APK. Android
+Open de nieuwste release op GitHub, kies DuoShop.apk en open de APK. Android controleert de ondertekening.	Open the latest GitHub release, choose DuoShop.apk and open it. Android verifies the signature.
+Open een spel en tik op het hartje	Open a game and tap the heart
+Open een willekeurig top-beoordeeld spel dat je nog niet hebt	Open a random top-rated game you don't own yet
+Open installatie van onbekende apps in Android.	Open Install unknown apps in Android.
+Open je TorBox-instellingen en kopieer je sleutel; DuoShop vult hem vanzelf in. Hij blijft op dit toestel.	Open TorBox settings and copy your key. DuoShop fills it in automatically. It stays on this device.
+Open retro-archief met 46 klassieke consoles en directe ZIP-downloads.	Open retro archive with 46 classic consoles and direct ZIP downloads.
+Openen	Open
+Opent de nieuwste uitgave in je browser.	Open the latest release in your browser.
+Opent direct een top-beoordeeld spel dat je nog niet hebt.	Open a top-rated game you don't own yet.
+Opent een goed beoordeeld spel dat je nog niet hebt.	Open a highly rated game you don't own yet.
+Opgeslagen	Saved
+Opgeslagen in	Saved in
+Opgeslagen spellen blijven op hun plek.	Saved games stay in place.
+Opnieuw	Retry
+Opnieuw controleren	Check again
+Opnieuw koppelen	Reconnect
+Opnieuw opslaan	Save again
+Opnieuw proberen	Retry
+Opnieuw testen kan over	Retest in
+Opnieuw zoeken	Search again
+Opslaan	Save
+Opslag	Storage
+Opslag en uitpakken	Storage & extraction
+Opslag is geen garantie voor emulatie. DuoShop voert niets uit.	Saving files does not guarantee emulation. DuoShop runs no games.
+Opties	Options
+Optioneel	Optional
+Optioneel GitHub-token	Optional GitHub token
+Optioneel GitHub-token instellen	Set up optional GitHub token
+Optioneel GitHub-token wijzigen	Change optional GitHub token
+Oranje	Orange
+Over dit spel	About this game
+Overgeslagen	Skipped
+Overig	Other
+PS2 CHD tijdelijk niet beschikbaar (HTTP	PS2 CHD temporarily unavailable (HTTP
+Paars	Purple
+Pagina	Page
+Pagina mislukt · Opnieuw	Page failed · retry
+Pagina niet geladen	Page not loaded
+Pakket (	Package (
+Pakt een download meteen uit, zodat je emulator hem kan openen.	Extract downloads immediately so your emulator can open them.
+Pas de mapnaam in je hoofdmap aan	Rename the folder in your root folder
+Pas de mapnaam in je hoofdmap aan.	Rename the folder in your root folder.
+Pas na koppeling	Only after connecting
+Passend	Matching
+Past knop-hints (Y/X) en sneltoetsen dynamisch aan je controller aan.	Match button hints (Y/X) and shortcuts to your controller automatically.
+Pauzeer downloads op mobiel internet	Pause downloads on mobile data
+Pauzeert downloads automatisch op mobiel internet en hervat op Wi-Fi.	Automatically pause downloads on mobile data and resume on Wi-Fi.
+Pauzeert downloads op mobiel internet en gaat verder op Wi-Fi.	Pause downloads on mobile data and resume on Wi-Fi.
+Pauzeren	Pause
+Pauzeren (voortgang bewaren)	Pause (keep progress)
+Per console	By console
+Per spel in de hoofdmap	By game in root folder
+Plak	Paste
+Plak eerst je TorBox API-sleutel of open TorBox Instellingen.	Paste your TorBox API key first or open TorBox settings.
+Plak hieronder je API-sleutel	Paste your API key below
+Plakken	Paste
+Plakken uit klembord	Paste from clipboard
+Plan onbekend	Unknown plan
+Plank	Shelf
+Plat	Flat
+Platform verborgen	Platform hidden
+PlayStation 2 in compact CHD-formaat (direct speelbaar).	PlayStation 2 in compact CHD format (ready to play).
+PlayStation 2 in compact, direct speelbaar CHD-formaat.	PlayStation 2 in compact, ready-to-play CHD format.
+PlayStation 2 · compact CHD	PlayStation 2 · compact CHD
+Pools	Polish
+Populair (standaard)	Popular (default)
+Portugees (Brazilië)	Portuguese (Brazil)
+Poster ophalen	Getting cover
+Potloodgrijs	Pencil gray
+Primair	Primary
+Pro niet actief	Pro inactive
+Probeer een andere titel of een ander systeem	Try another title or system
+Probeer opnieuw	Try again
+Probeer opnieuw vanuit Updates.	Try again from Updates.
+R3 opzij duwen Doosje draaien	Tilt R3 sideways to rotate box
+ROM-map	ROM folder
+ROM-map & opties	ROM folder & options
+ROM-map kiezen	Choose ROM folder
+ROM-map niet bereikbaar. Controleer de SD-kaart of kies de map opnieuw.	ROM folder unavailable. Check your SD card or select the folder again.
+ROM-map scannen	Scan ROM folder
+ROM-mappen	ROM folders
+ROMSFUN aftellen (	ROMSFUN countdown (
+ROMSFUN gaf een onbekende downloadserver terug.	ROMSFUN returned an unknown download server.
+ROMSFUN gaf onverwachte catalogusdata terug.	ROMSFUN returned unexpected catalog data.
+ROMSFUN is niet bereikbaar (HTTP	ROMSFUN unreachable (HTTP
+ROMSFUN tijdelijk niet beschikbaar (HTTP	ROMSFUN temporarily unavailable (HTTP
+ROMSFUN-downloadadres geblokkeerd.	ROMSFUN download address blocked.
+ROMSFUN-downloadpagina niet bereikbaar (HTTP	ROMSFUN download page unreachable (HTTP
+Range geweigerd (HTTP	Range rejected (HTTP
+Recente zoektermen wissen	Clear recent searches
+Regel hier de map en de ZIP van dit systeem.	Configure the folder and ZIP behavior for this system.
+Regio	Region
+Regio-voorkeur	Region preference
+Retro	Retro
+Retro (Y = favoriet)	Retro (Y = favorite)
+Retrostic kon de downloadlink niet aanmaken (HTTP	Retrostic could not create the download link (HTTP
+Retrostic tijdelijk niet beschikbaar (HTTP	Retrostic temporarily unavailable (HTTP
+Roze	Pink
+Russisch	Russian
+SHA-256 wijkt af. Update gestopt.	SHA-256 mismatch. Update stopped.
+SHA-256, versie en ondertekening kloppen. Open de Android-installatie?	SHA-256, version and signature verified. Open the Android installer?
+Scannen	Scan
+Schakel terug naar de ingebouwde naadloze muziek.	Switch back to the built-in looping music.
+Schermafbeelding	Screenshot
+Schermafbeeldingen	Screenshots
+Schermmodus	Display mode
+Schijf of cartridge	Disc or cartridge
+Schijven bundelen	Group discs
+Schrift	Notebook
+Schrijftaak onverwacht gestopt.	Write operation stopped unexpectedly.
+Score	Score
+Screenshots	Screenshots
+Server beperkt gelijktijdige verbindingen (HTTP	Server limits simultaneous connections (HTTP
+Server tijdelijk bezet (HTTP	Server temporarily busy (HTTP
+Slaat alleen favorieten en instellingen op — nooit API-sleutels of wachtwoorden.	Saves only favorites and settings. API keys and passwords are excluded.
+Sleep om te draaien	Drag to rotate
+Sleutel plakken	Paste key
+Sleutels en wachtwoorden gaan nooit mee.	Keys and passwords are never included.
+Sluit een controller aan voor knopaanwijzingen en een focusring.	Connect a controller for button hints and a focus ring.
+Sluiten	Close
+Snelste directe download zoeken	Find fastest direct download
+Sorteert de huidige spellenlijst direct opnieuw.	Reorder the current game list immediately.
+Sorteren	Sort
+Sorteren & filteren	Sort & filter
+Spaans	Spanish
+Spaart je databundel: grote spellen wachten tot er Wi-Fi is.	Save mobile data by waiting for Wi-Fi to download large games.
+Spatie	Space
+Specialist	Specialist
+Spel	Game
+Spel bekijken in winkel	View game in store
+Spel verwijderen	Delete game
+Spel verwijderen uit map	Delete game from folder
+Spel verwijderen?	Delete game?
+Spelgegevens en schermafbeeldingen laden	Loading game details and screenshots
+Spelgegevens laden	Loading game details
+Spelhoes	Box art
+Spelinfo	Game info
+Spellen met bestand	Games with files
+Spelnaam	Game title
+Spelnaam ontbreekt. Kies het spel opnieuw.	Missing game title. Choose the game again.
+Speltitels en mappen blijven hetzelfde.	Game titles and folders stay the same.
+Spiegel te traag (	Mirror too slow (
+Spring meteen naar de spellen met deze letter.	Jump to games starting with this letter.
+Springt naar de eerste titel met deze letter.	Jump to the first game starting with this letter.
+Sta updates door DuoShop toe en kies daarna opnieuw Controleren op updates.	Allow updates from DuoShop, then select Check for updates again.
+Staat al in je ROM-map	Already in your ROM folder
+Staat in Bibliotheek	In library
+Staat nu als volgende in de wachtrij	Now next in queue
+Stabiel	Stable
+Standaard	Default
+Standaard gebruiken	Use default
+Standaard winkelmuziek hersteld	Default store music restored
+Standaard winkelmuziek herstellen	Restore default store music
+Start Instellingen Select Downloads	Start Settings    Select Downloads
+Starten	Start
+Status	Status
+Status controleren bij TorBox	Check status with TorBox
+Status opvragen	Get status
+Status vernieuwen	Refresh status
+Status: Verbonden en gecontroleerd	Status: Connected and verified
+Stel een los GitHub-token in.	Set a separate GitHub token.
+Stel je ROM-map in om al je geïnstalleerde spellen hier te beheren.	Set your ROM folder to manage all installed games here.
+Stoppen	Stop
+Stopt de taak in DuoShop (online TorBox blijft staan)	Stop the task in DuoShop (files on TorBox stay online)
+Stopt nu en begint later opnieuw	Stop now and restart later
+Stopt nu en hervat later automatisch via TorBox	Stop now and resume automatically via TorBox later
+Submap maken mislukt.	Could not create subfolder.
+Systeem	System
+Systeem niet bevestigd. Controleer of dit	System unconfirmed. Check whether this
+Systeemcode	System code
+Systeemmap mag nooit worden verwijderd.	The system folder cannot be deleted.
+Systeemmappen	System folders
+Systemen	Systems
+Systemen en ROM	Systems & ROMs
+Systemen · 0	Systems · 0
+Taal	Language
+Taal ingesteld	Language set
+Taal kiezen	Choose language
+Taal van DuoShop	DuoShop language
+Taalbestand ontbreekt.	Language file missing.
+Taalkiezer	Language picker
+Talen	Languages
+Te traag	Too slow
+Te veel bestanden in de NZB.	Too many files in NZB.
+Te veel bestanden of ongeldig 7Z-archief.	Too many files or invalid 7Z archive.
+Te veel bestanden of ongeldig ZIP-archief.	Too many files or invalid ZIP archive.
+Te veel bronnen in dit pakket.	Too many sources in this package.
+Te veel eigen systemen.	Too many custom systems.
+Te veel omleidingen bij Internet Archive.	Too many redirects on Internet Archive.
+Te veel omleidingen bij afbeelding.	Too many image redirects.
+Te veel omleidingen bij directe download.	Too many redirects for direct download.
+Te veel omleidingen.	Too many redirects.
+Te weinig plek	Not enough space
+Te weinig plek voor dit pakket.	Not enough space for this package.
+Te weinig vrije opslagruimte. Kies een andere map.	Not enough free space. Choose another folder.
+Terug	Back
+Terug naar de winkel	Back to store
+Terug naar standaard weergave	Restore default view
+Terug om te stoppen	Go back to stop
+Terugzetten	Restore
+Test	Test
+Test opnieuw zodra je online bent	Test again when online
+Test één systeem	Test one system
+Test één systeem per bron, zonder spelbestanden.	Test one system per source without downloading game files.
+Testen	Test
+Thais	Thai
+Thema	Theme
+Tijdelijke map maken mislukt.	Cannot create temporary folder.
+Tik bij TorBox op "Copy API Key" en keer terug naar DuoShop	Tap "Copy API Key" in TorBox and return to DuoShop
+Tik om Zichtbare platformen te openen.	Tap to open Visible platforms.
+Tik om deze dubbele kopie te verwijderen	Tap to delete this duplicate
+Tik om opnieuw te testen.	Tap to retest.
+Tik om per console te filteren	Tap to filter by console
+Tik om te wisselen (20% · 38% · 55% · 75% · 95%).	Tap to switch (20% · 38% · 55% · 75% · 95%).
+Tik op Download om te starten.	Tap Download to start.
+Tik op een spel om de winkelpagina te openen.	Tap a game to open its store page.
+Tik op het hoofdscherm voor de controller.	Tap the main display for the controller.
+Titel	Title
+Titel, maker of bestandsnaam	Title, developer or file name
+Titellijst	Game index
+Titellijst niet geladen	Game index not loaded
+Titellijst nu niet beschikbaar.	Game index currently unavailable.
+Titels voor	Titles for
+Toch downloaden	Download anyway
+Toegang beperkt	Restricted access
+Toegang geweigerd. Controleer je bronsleutel.	Access denied. Check your source key.
+Toegang tot deze Internet Archive-collectie is beperkt.	Access to this Internet Archive collection is restricted.
+Toegang vervallen. Kies je ROM-map opnieuw.	Access expired. Select your ROM folder again.
+Toetsen	Buttons
+Toevoegen	Add
+Token verwijderen	Remove token
+Token verwijderen?	Remove token?
+Toon alleen USA-, Europa- of Japan-uitgaven.	Show only USA, European or Japanese releases.
+Toon alleen spellen die rechtstreeks te downloaden zijn.	Show only games with direct downloads.
+Toon alleen spellen in één gekozen genre.	Show only games in the selected genre.
+Toon alleen spellen in één genre.	Show games from one genre only.
+Toon alleen spellen met directe Turbo HTTPS-download.	Show only games with direct Turbo HTTPS downloads.
+Toon alleen spellen via directe Turbo HTTPS-bronnen	Show only games from direct Turbo HTTPS sources
+Toon alleen uitgaven voor USA, Europa of Japan.	Show only releases for the USA, Europe or Japan.
+Toon of verberg je eigen TorBox-bestanden in de winkel.	Show or hide your TorBox files in the store.
+Toont voortgang, snelheid en status tijdens het downloaden van spellen.	Shows game download progress, speed and status.
+TorBox (reserve)	TorBox (backup)
+TorBox Instellingen	TorBox settings
+TorBox Instellingen openen	Open TorBox settings
+TorBox WebDAV gaf geen passend bestand. Opslag gestopt.	No matching file on TorBox WebDAV. Saving stopped.
+TorBox WebDAV weigert toegang. Controleer je account en abonnement.	TorBox WebDAV denied access. Check your account and plan.
+TorBox WebDAV-omleiding geblokkeerd.	TorBox WebDAV redirect blocked.
+TorBox als reserve	TorBox as backup
+TorBox gekoppeld	TorBox connected
+TorBox inloggen	Sign in to TorBox
+TorBox is tijdelijk onbereikbaar.	TorBox is temporarily unreachable.
+TorBox kan deze opdracht niet verwerken. Controleer je account en de link.	TorBox cannot process this task. Check your account and the link.
+TorBox kon dit bestand niet gereedmaken.	TorBox could not prepare this file.
+TorBox koppelen	Connect TorBox
+TorBox ondersteunt deze link niet. Geen bestand opgehaald.	TorBox does not support this link. No file retrieved.
+TorBox opnieuw koppelen	Reconnect TorBox
+TorBox voorbereiden	Preparing TorBox
+TorBox weigert deze aanvraag	TorBox rejected this request
+TorBox weigert deze aanvraag. Controleer link, bestand en account.	TorBox declined this request. Check the link, file and account.
+TorBox weigert toegang. Controleer je sleutel en abonnement.	TorBox denied access. Check your key and plan.
+TorBox-account controleren	Check TorBox account
+TorBox-account gecontroleerd	TorBox account checked
+TorBox-bestanden aangevuld	More TorBox files loaded
+TorBox-bestanden in de winkel	TorBox files in store
+TorBox-controle	TorBox check
+TorBox-controle mislukt	TorBox check failed
+TorBox-limiet. Wacht	TorBox limit. Wait
+TorBox-omleiding geweigerd.	TorBox redirect refused.
+Torrent ophalen	Get torrent
+Torrentzoeker	Torrent search
+Traag · snellere directe spiegel zoeken	Slow · looking for a faster direct mirror
+Track maken mislukt.	Cannot create track.
+Tracknaam gewijzigd.	Track name changed.
+Tsjechisch	Czech
+Turks	Turkish
+Turquoise	Turquoise
+Tweede scherm	Second screen
+Tweede scherm kiezen	Choose second display
+Typ een paar letters en je ziet alleen de consoles die passen.	Type a few letters to show matching consoles.
+Typen doe je op het andere scherm.	Type on the other screen.
+UI-geluiden	Interface sounds
+UI-geluiden aan	Interface sounds on
+UI-geluiden en achtergrondmuziek voor DuoShop.	Interface sounds and background music for DuoShop.
+UI-geluiden uit	Interface sounds off
+USA draait op 60 Hz. Europa heeft vaker Nederlands of andere Europese talen.	USA releases run at 60 Hz. European releases more often include Dutch or other European languages.
+Uit	Off
+Uit favorieten gehaald	Removed from favorites
+Uit lijst verwijderen	Remove from list
+Uit wachtrij verwijderd	Removed from queue
+Uit wachtrij verwijderen	Remove from queue
+Uitgave	Release
+Uitgebracht	Released
+Uitgebreide ROM-catalogus voor 27 retro- en moderne consoles met directe ZIP-downloads.	Large ROM catalog for 27 retro and modern consoles with direct ZIP downloads.
+Uitgebreide spelgegevens, screenshots en archiefinhoud worden opgehaald	Getting game details, screenshots and archive contents
+Uitgelicht	Featured
+Uitgelicht spel	Featured game
+Uitgeschakeld	Disabled
+Uitgever	Publisher
+Uitpakken	Extract
+Uitpakken laat alleen de spelbestanden over.	Extraction leaves only game files.
+Uitpakken laat alleen de spelbestanden over. Bewaren houdt de ZIP heel, handig voor arcade.	Extraction leaves only game files. Keep ZIP preserves the archive, useful for arcade games.
+Uitpakken voor	Extract for
+Update	Update
+Update downloaden	Download update
+Update v	Update v
+Update voltooid	Update complete
+Update- & DLC-map	Update & DLC folder
+Update- & DLC-map controleren	Check update & DLC folder
+Update- & DLC-map voor	Update & DLC folder for
+Update/DLC verwijderen?	Delete update or DLC?
+Updates	Updates
+Updates & DLC	Updates & DLC
+Updates & DLC verwijderen	Delete updates & DLC
+Updates & DLC verwijderen?	Delete updates & DLC?
+Updates & DLC voor	Updates & DLC for
+Updates & DLC-map	Update & DLC folder
+Updates blijven daarna ook zonder token werken.	Updates will still work without a token.
+Updates en DLC per spel ingesteld	Updates and DLC organized by game
+Updates en DLC's	Updates and DLC
+Van	Of
+Veeg	Swipe
+Veeg boven over het doosje en het draait mee	Swipe the box on the top screen to rotate it
+Veeg boven over het doosje of duw de rechterstick opzij	Swipe the box above or tilt the right stick sideways
+Veeg omhoog om verder te bladeren.	Swipe up to browse more.
+Veeg onder over het doosje en het draait mee	Swipe the box on the bottom screen to rotate it
+Veeg onder over het doosje of duw de rechterstick opzij	Swipe the box below or tilt the right stick sideways
+Veeg opzij of gebruik L2 / R2 voor pagina's.	Swipe sideways or use L2 / R2 to change pages.
+Veeg opzij voor de volgende pagina.	Swipe sideways for the next page.
+Veeg over het doosje en het draait mee	Swipe across the box to rotate it
+Veeg over het doosje of duw de rechterstick opzij	Swipe the box or tilt the right stick sideways
+Veilig uitpakken	Safe extraction
+Veld ontbreekt of is leeg	Missing or empty field
+Verander je later de keuze voor alle consoles, dan gaat deze console mee.	This console will follow future changes to the global setting.
+Verberg spellen die je al op je opslag hebt	Hide games already on your device
+Verbergt spellen die al in je ROM-map staan.	Hide games already in your ROM folder.
+Verbinding geweigerd	Connection refused
+Verbinding maken, een ogenblik geduld.	Connecting, please wait.
+Verbinding onderbroken. Probeer later opnieuw.	Connection interrupted. Try again later.
+Verbinding vroegtijdig afgebroken op	Connection ended early at
+Verbinding, abonnement en geldigheid worden opgehaald	Getting connection, plan and expiry details
+Verder	Continue
+Verder lezen	Read more
+Verder zoeken	Keep searching
+Verkeerd pakket of oudere versie.	Wrong package or older version.
+Verlopen op	Expired on
+Vernieuwt alle bronnen die aanstaan.	Refresh all active sources.
+Vernieuwt alle ingeschakelde ROM-bronnen direct.	Refresh all enabled ROM sources now.
+Verplaats het raster en de bediening naar het andere scherm.	Move the grid and controls to the other screen.
+Verplaatst dit spel naar plek #1 in de wachtrij	Move this game to the front of the queue
+Verras me	Surprise me
+Versie	Version
+Versies	Versions
+Versleuteld 7Z-archief wordt niet ondersteund.	Encrypted 7Z archives are unsupported.
+Verversen	Refresh
+Ververst je ROM-mappen en spellen-metadata	Refresh your ROM folders and game metadata
+Verwijder losse updates of DLC nadat je emulator ze heeft geïnstalleerd. Je basisspel blijft staan.	Delete individual updates or DLC after your emulator installs them. Your base game is kept.
+Verwijder uit favorieten	Remove from favorites
+Verwijderd uit lijst	Removed from list
+Verwijderen	Delete
+Verwijderen mislukt. Controleer of je opslag of SD-kaart beschrijfbaar is.	Could not delete. Check if your storage or SD card is writable.
+Verwijdert	Deletes
+Verwijdert alle	Deletes all
+Verwijdert alle losse updates en DLC van dit spel · basisspel blijft intact.	Delete all update and DLC files for this game · base game is kept.
+Verwijdert alle wachtende spellen uit de wachtrij	Remove all waiting games from the queue
+Verwijdert alleen dit losse update-/DLC-bestand · basisspel blijft staan.	Delete only this update or DLC file · base game is kept.
+Verwijdert deze melding	Dismiss this message
+Verwijdert deze melding en het bewaarde deel	Dismiss this message and delete the saved part
+Verwijdert deze regel — je ROM-bestand blijft veilig staan	Remove this entry — your ROM file stays safe
+Verwijdert dit spel en eventuele tijdelijke data	Delete this game and any temporary data
+Verwijdert je GitHub-token van dit toestel.	Remove your GitHub token from this device.
+Verwijdert je optionele GitHub-token van dit toestel.	Remove your optional GitHub token from this device.
+Verwijdert wachtende spellen — gepauzeerde downloads blijven bewaard	Clear waiting games — paused downloads are kept
+Via	Via
+Via BlueRoms · TorBox	Via BlueRoms · TorBox
+Via BlueRoms · TorBox (reserve)	Via BlueRoms · TorBox (backup)
+Via BlueRoms · TorBox koppelen	Via BlueRoms · Connect TorBox
+Via Mijn TorBox	Via My TorBox
+Via TorBox	Via TorBox
+Via TorBox cloud-CDN (reserve)	Via TorBox cloud CDN (backup)
+Via hoofdmap	Via root folder
+Vietnamees	Vietnamese
+Voer eerst de indexersleutel in.	Enter your indexer key first.
+Voer je zoekopdracht in.	Enter your search.
+Volg de algemene instelling. Arcade blijft standaard	Follow the global setting. Arcade defaults to
+Volg de algemene instelling. Arcade blijft standaard een ZIP.	Use the global setting. Arcade games keep their ZIP by default.
+Volgend systeem	Next system
+Volgende	Next
+Volgende pagina	Next page
+Volgende pagina laden	Load next page
+Volgt de mappen in je hoofdmap.	Follows subfolders in your root folder.
+Volgt je ES-DE-hoofdmap	Follows your ES-DE root folder
+Volgt je ES-DE-hoofdmap.	Follows your ES-DE root folder.
+Volledig scherm	Full screen
+Volledige spelgegevens	Full game details
+Voltooide downloads	Completed downloads
+Voltooide downloads wissen	Clear completed downloads
+Voltooide downloads wissen?	Clear completed downloads?
+Voor	Front
+Voor als de gewone weg niet lukt. Je haalt het bestand dan zelf binnen.	If the standard method fails, download the file yourself.
+Voor dit platform is nog geen bekende systeemmap.	No known system folder yet for this platform.
+Voor een console die er nog niet bij staat.	For a console that is missing from the list.
+Voor een console die het net iets anders moet dan de rest.	Give a console its own settings.
+Voor eigen bestanden in je ROM-map.	For your own files in your ROM folder.
+Voor emulators die zelf in een ZIP kijken. Er wordt niets uitgepakt.	For emulators that read ZIP files directly. Nothing is extracted.
+Voor losse Disc 1, 2 en 3 in Cocoon & ES-DE	For separate Disc 1, 2 and 3 files in Cocoon & ES-DE
+Voor welk systeem is dit bestand?	Which system is this file for?
+Voorbereiden	Preparing
+Voorgoed, ook uit Cocoon en andere launchers	Permanently, including from Cocoon and other launchers
+Voorkant	Front cover
+Vorig systeem	Previous system
+Vorige pagina	Previous page
+Waar je spellen terechtkomen, op het toestel of een SD-kaart.	Where your games go on this device or an SD card.
+Wacht	Wait
+Wacht op Wi-Fi	Waiting for Wi-Fi
+Wacht op Wi-Fi (Alleen via Wi-Fi staat aan)	Waiting for Wi-Fi (Wi-Fi only is on)
+Wacht op Wi-Fi (Alleen via Wi-Fi staat aan).	Waiting for Wi-Fi (Wi-Fi only is on).
+Wacht op Wi-Fi · hervat automatisch	Waiting for Wi-Fi · automatic resume
+Wacht op internet · gaat vanzelf verder	Waiting for internet · automatic resume
+Wacht op uitpakken	Waiting for extraction
+Wacht tot de bronnen geladen zijn.	Wait for sources to load.
+Wachten op verbinding	Waiting for connection
+Wachtrij	Queue
+Wachtrij #	Queue #
+Wachtrij geleegd	Queue cleared
+Wachtrij legen	Clear queue
+Wachtrij legen?	Clear queue?
+Wat het laatst is bijgekomen staat vooraan.	Most recent additions first.
+Wat wil je doen?	What would you like to do?
+Weergave: Raster	View: Grid
+Weergave: Rij	View: Row
+Weinig opslag: ~	Low storage: ~
+Weinig ruimte	Low storage
+Welke bestanden DuoShop herkent en in welke map ze komen.	Which files DuoShop recognizes and where they go.
+Welke consoles je in de winkel ziet.	Which consoles appear in the store.
+Welke letter op je controller favoriet is en welke zoekt.	Choose which controller buttons add favorites and search.
+Welke mapnamen DuoShop herkent en wat je dan ziet.	Which folder names DuoShop recognizes and what appears.
+Welke uitgave voorgaat als er meer zijn: USA, Europa of Japan.	Which release to prioritize if there are several, USA, Europe or Japan.
+Welke uitgave voorrang krijgt	Which release takes priority
+Welkom	Welcome
+Welkom bij	Welcome to
+Welkom bij DuoShop	Welcome to DuoShop
+Wi-Fi verbroken	Wi-Fi disconnected
+Wijs ROMs aan als hoofdmap. Standaard volgt DuoShop precies de bekende	Choose ROMs as your root folder. By default DuoShop follows recognized
+Wijzig de taal van de app.	Change the app language.
+Wijzigen	Change
+Wil je dat DuoShop alle benodigde consolemappen automatisch aanmaakt?	Should DuoShop create all required console folders automatically?
+Winkel	Store
+Wis	Clear
+Wis lijst	Clear list
+Wissel met links en rechts, of tik.	Switch with left and right or tap.
+Wisselt mee met Android.	Follows Android.
+Wissen	Clear
+Wordt gevraagd bij download	Ask on download
+World	World
+X = Favoriet · Y = Zoeken / Foto's	X = Favorite · Y = Search / Screenshots
+Xbox (X = favoriet)	Xbox (X = favorite)
+Y = Favoriet · X = Zoeken / Foto's	Y = Favorite · X = Search / Screenshots
+ZIP beschadigd of onveilig. Niets uitgepakt.	Damaged or unsafe ZIP. Nothing extracted.
+ZIP bewaren	Keep ZIP
+ZIP controleren	Checking ZIP
+ZIP en 7Z blijven intact	ZIP and 7Z remain intact
+ZIP groter dan 4 GiB.	ZIP larger than 4 GiB.
+ZIP groter dan 8 GiB.	The ZIP archive exceeds 8 GiB.
+ZIP groter dan 8 GiB. Kies een los bestand.	The ZIP archive exceeds 8 GiB. Choose an individual file.
+ZIP te groot of verdachte compressie.	ZIP too large or suspicious compression.
+ZIP uitpakken	Extract ZIP
+Zachte klik- en selectiegeluiden bij het navigeren.	Soft navigation and selection sounds.
+Zelf een map	Custom folder
+Zelf een map kiezen	Choose a custom folder
+Zestien potloden liggen klaar. Je ziet elke kleur meteen op een voorbeeld.	Sixteen pencils are ready. See a preview of each color.
+Zet	Add
+Zet al je favorieten die je nog niet hebt in de wachtrij.	Queue all your missing favorites.
+Zet alle	Add all
+Zet alles wat nog ontbreekt in één keer in de wachtrij.	Queue all missing items at once.
+Zet de plank meteen in deze volgorde.	Sort the shelf in this order now.
+Zet deze download weer in de wachtrij	Return this download to the queue
+Zet dit spel weer bovenaan en hervat de download	Move this game to the front and resume downloading
+Zet een passende bron aan bij Downloads & bronnen.	Enable a matching source in Downloads & sources.
+Zet eerst 'TorBox-bestanden in de winkel' aan.	Enable 'TorBox files in store' first.
+Zet eerst een bron aan	Enable a source first
+Zet eerst een bron aan.	Enable a source first.
+Zet eerst minstens één ROM-bron aan.	Enable at least one ROM source first.
+Zet je eigen nummer opzij en speelt weer de winkelmuziek.	Switch back from your own track to the store music.
+Zet je hartjes, je inktkleur en je andere keuzes weer zoals ze waren.	Restore your favorites, ink color and other choices.
+Zet je hoofdmap volgen uit, dan kies je platformen zelf en kunnen	Turn off Follow root folder to choose platforms manually and allow
+Zet je tweede scherm aan voor Duo.	Enable your second screen for Duo.
+Zet minstens één bron aan	Enable at least one source
+Zet sortering en filters terug naar standaard.	Restore default sort order and filters.
+Zet volgorde en filters terug.	Reset order and filters.
+Zet ze uit als je liever in stilte bladert.	Turn them off to browse in silence.
+Zichtbare	Visible
+Zichtbare platformen	Visible platforms
+Zichtbare platformen openen	Open Visible platforms
+Zijn er meer uitgaven van een spel, dan staat deze regio vooraan.	If a game has multiple releases, this region comes first.
+Zo blijft over wat je nog kunt ontdekken.	See what you have left to discover.
+Zo kloppen de letters op het scherm met de knoppen op je controller.	Match the on-screen letters to your controller buttons.
+Zo zie je alleen uitgaven die bij jouw taal of tv passen.	See only releases that suit your language or TV.
+Zo zien de knoppen, de rug van het schrift en Dop eruit.	Preview the buttons, notebook spine and Dop.
+Zoek	Search
+Zoek andere bronnen, regio's of versies.	Find other sources, regions or versions.
+Zoek basissysteem	Find base system
+Zoek dit spel in je actieve bronnen.	Search active sources for this game.
+Zoek een spel	Find a game
+Zoek eerst op titel.	Search by title first.
+Zoek in	Search in
+Zoek in bronnen	Search sources
+Zoek in gekoppelde openbare collecties. De eerste zoekopdracht kan langer duren.	Search linked public collections. The first search may take longer.
+Zoek op naam of afkorting, bijv. N64 of PS2.	Search by name or abbreviation, such as N64 or PS2.
+Zoek op naam, afkorting of mapnaam.	Search by name, abbreviation or folder name.
+Zoek platform	Find platform
+Zoek systeem	Find system
+Zoeken	Search
+Zoeken (winkel) · Foto's (spel)	Search (store) · Screenshots (game)
+Zoeken in	Search in
+Zoekopdracht wijzigen	Edit search
+Zoekopdracht wissen	Clear search
+Zwart papier met lichte inkt.	Black paper with light ink.
+Zweeds	Swedish
+[catalogus]	[catalog]
+account controleren	check account
+achter elkaar	in a row
+actief op de achtergrond	active in the background
+actieve bronnen controleren	checking active sources
+al in map	already in folder
+alle filters	all filters
+alle platformen	all platforms
+alle spellen	all games
+alle systemen	all systems
+alle zichtbare	all visible
+alleen directe	direct only
+alleen informatie	information only
+alleen nog niet	only missing
+alleen via wi-fi	Wi-Fi only
+alles in wachtrij	queue all
+andere bestanden	other files
+andere bron	other source
+andere regio	other region
+archief bewaren	keep archive
+automatisch uitpakken	extract automatically
+automatisch uitpakken. Bij meerdere spellen kies je er één.	extract automatically. If there are multiple games, choose one.
+bereikbaar	reachable
+beschikbaar	available
+bestaat al	already exists
+bestand	file
+bestand wordt mee verwijderd.	file will also be deleted.
+bestanden	files
+bestanden (	files (
+bestanden in downloadwachtrij gezet	files added to download queue
+bestanden worden mee verwijderd.	files will also be deleted.
+bewaar	save
+bewaard	saved
+bewaard)	saved)
+bewaren voor dit systeem	keep for this system
+boven	above
+boven en onder	top and bottom
+bron	source
+bron kiezen	choose source
+bronnen	sources
+bronnen gaven geen antwoord · probeer opnieuw	sources did not respond · try again
+bronnen reageerden niet · open opnieuw voor nieuwe poging	sources did not respond · reopen to try again
+bronnen testen	test sources
+bronnen toegevoegd	sources added
+bronnen verversen	refresh sources
+bronnen. Je kunt maximaal 24 bronnen bewaren.	sources. You can save up to 24 sources.
+consoles	consoles
+consoles · TorBox	consoles · TorBox
+consoles · ZIP	systems · ZIP
+controleert de ondertekening.	verifies the signature.
+de winkel	the store
+deel	part
+deels	partial
+definitief (verdwijnt ook uit Cocoon)	permanently (also disappears from Cocoon)
+details en screenshots	details and screenshots
+deze bron	this source
+deze kleur kiezen	select this color
+dlc's	DLC
+download gelukt	download successful
+downloads & bronnen	downloads & sources
+downloads voltooid	downloads complete
+een ZIP.	a ZIP file.
+eigen achtergrond	custom background
+eigen muziek	custom music
+en	and
+en archieven	and archives
+en nog	and another
+en probeer opnieuw.	and try again.
+en stoppen buiten de app.	and stop outside the app.
+favorieten	favorites
+favorieten en	favorites and
+favorieten en instellingen (zonder API-sleutels)	favorites and settings (without API keys)
+favorieten in wachtrij gezet	favorites added to queue
+favorieten)	favorites)
+formaten en mapinfo	formats and folder details
+fout	error
+gaf geen geldige sessiesleutel terug.	did not return a valid session key.
+gaf onverwachte sessiegegevens terug.	returned unexpected session data.
+geen losse spellen	no individual games
+geen netwerk	no network
+geen spel voor	no game for
+geen verbinding	no connection
+geladen	loaded
+gelezen in	read in
+genres beschikbaar	genres available
+gepauzeerd	paused
+gepauzeerd (	paused (
+gepauzeerd — blijft in de wachtrij.	paused — stays in the queue.
+gestart	started
+gevonden	found
+groter dan 16 GiB	larger than 16 GiB
+groter dan 4 GiB	larger than 4 GiB
+groter dan 8 GiB	larger than 8 GiB
+handmatig bijwerken	update manually
+hier weer aan.	on here again.
+hoe werken	how do
+hoofdmap kiezen	choose root folder
+hoofdmap volgen	follow root folder
+hoogste rating	highest rating
+in de wachtrij	queued
+in deze 7Z.	in this 7Z archive.
+in deze ZIP.	in this ZIP.
+in je hoofdmap (dubbele naam of geen map).	in your root folder (duplicate name or missing folder).
+in je map	in your folder
+in wachtrij	queued
+in wachtrij (#	queued (#
+in wachtrij gezet	added to queue
+in wachtrij zetten	add to queue
+ingesteld	set
+instellen	set up
+is leesbaar. De test controleert geen spelbestanden.	is readable. This test does not check game files.
+is niet gelukt.	failed.
+is nog geen ondersteunde systeemmap	is not a supported system folder yet
+is nog geen ondersteunde systeemmap of opslagformaat ingesteld.	has no supported system folder or storage format yet.
+kies uit mijn torbox	choose from My TorBox
+kies welke updates/DLC weg mogen (basisspel blijft staan)	choose updates or DLC to delete (base game is kept)
+klaar om te spelen	ready to play
+klassieke consoles · directe ZIP	classic consoles · direct ZIP
+komt niet overeen	does not match
+kopieën	copies
+koppel TorBox	connect TorBox
+koppelen	connect
+laden	loading
+leesbaar	readable
+lijsten	lists
+losse bestanden · basisspel blijft behouden	individual files · base game is kept
+losse update-/DLC-bestanden	individual update or DLC files
+losse updates & dlc	separate updates & DLC
+meer	more
+meer laden	load more
+meer resultaten	more results
+meer spellen	more games
+meetellen voor de limieten van je account.	count toward your account limits.
+met bestandsoptie	with file option
+methode kiezen	choose method
+min	min
+min geleden	min ago
+multi-disc .m3u playlists aangemaakt	multi-disc .m3u playlists created
+multi-disc spellen	multi-disc games
+na installatie in je emulator veilig te verwijderen	safe to delete after installing in your emulator
+naam (	name (
+niet bereikbaar (HTTP	unreachable (HTTP
+niet bereikbaar of ongeschikt. Andere resultaten blijven beschikbaar.	unreachable or unsupported. Other results remain available.
+niet beschikbaar	unavailable
+niet gelukt	failed
+niet meer beschikbaar	no longer available
+nieuw spel	new game
+nieuwe bronnen	new sources
+nieuwe spellen	new games
+nieuwe titels	new titles
+nodig · nog	required · remaining
+nog	remaining
+nog niet gedownloade favorieten direct in de wachtrij	missing favorites straight to the queue
+of koppel optioneel je TorBox-account.	or connect your optional TorBox account.
+of opslagformaat ingesteld.	or storage format set.
+onder	below
+ongeldig 7z	invalid 7Z
+ongeldig bestandstype	invalid file type
+ongeldig zip	invalid ZIP
+ontbreekt in je hoofdmap.	is missing from your root folder.
+ontbreekt. Controleer je hoofdmap bij Zichtbare platformen.	is missing. Check your root folder in Visible platforms.
+ontbrekende favorieten downloaden?	missing favorites to download?
+ontbrekende mappen bij het opslaan worden gemaakt.	missing folders to be created when saving.
+ontbrekende updates & DLC's achter elkaar	missing updates & DLC in a row
+onverwacht archief	unexpected archive
+onverwacht bestandsformaat	unexpected file format
+op p. 1	on p. 1
+opgeslagen	saved
+opnieuw proberen	retry
+opnieuw scannen	rescan
+over het doosje en het draait mee	across the box to rotate it
+over het doosje of duw de rechterstick opzij	across the box or tilt the right stick sideways
+overgeslagen (TorBox vereist)	skipped (TorBox required)
+overgeslagen · geen passend systeem	skipped · no matching system
+past niet op	does not fit on
+per spel in de hoofdmap	by game in root folder
+platformen gevonden	platforms found
+plekken vrij	free slots
+procent,	percent,
+regio	region
+resterend	remaining
+retro- en moderne consoles · directe ZIP	retro and modern consoles · direct ZIP
+retroconsoles · directe ZIP-archieven	retro consoles · direct ZIP archives
+sec	sec
+slots vrij	slots available
+spel	game
+spel in je map	game in your folder
+spel verwijderen	delete game
+spelinfo, updates en DLC	game details, updates and DLC
+spellen	games
+spellen gevonden in je ROM-mappen	games found in your ROM folders
+spellen in je map	games in your folder
+spellen met bestand	games with files
+staat al in je ROM-map.	is already in your ROM folder.
+staat in bibliotheek	in library
+standaard intact.	intact by default.
+standaard muziek	default music
+start automatisch op de achtergrond	starts automatically in the background
+systeem	system
+systeemlijsten gelezen.	system lists read.
+systemen	systems
+te besparen	to save
+te downloaden.	to download.
+te veel bestanden	too many files
+testen	test
+titel	title
+titels	titles
+torbox-account gecontroleerd	TorBox account checked
+totaal)	total)
+u	h
+uitpakken	extract
+uitzonderingen blijven gelden.	exceptions still apply.
+update	update
+update & dlc	update & DLC
+update- & dlc-map	update & DLC folder
+updates & dlc	updates & DLC
+updates & dlc verwijderen	delete updates & DLC
+updates & dlc-map	updates & DLC folder
+updates/DLC verwijderd	updates/DLC deleted
+updates/DLC's direct achter elkaar	updates or DLC in sequence
+uur geleden	hours ago
+van	of
+van de	of the
+veilig per spel kiezen welke kopie weg mag	choose which copy to delete for each game
+verborgen of ontbrekend platform niet vanzelf zichtbaar. Een ZIP of 7Z	hidden or missing platform visible. A ZIP or 7Z
+verdachte compressie	suspicious compression
+verder via torbox	continue via TorBox
+verras me	surprise me
+versleuteld 7z	encrypted 7Z
+vertaald	translated
+ververs voor beschikbaarheid	refresh for availability
+verwijderd	deleted
+verwijderen uit map	delete from folder
+via TorBox	via TorBox
+volledige spelgegevens	full game details
+vrij	free
+vrij te maken	to free up
+vrijgemaakt)	freed)
+wacht op Wi-Fi	waiting for Wi-Fi
+wijkt af	differs
+wijzigen	change
+worden getoond.	will be shown.
+wordt tijdelijk verwerkt en na uitpakken opgeruimd; arcade blijft	is temporarily processed and removed after extraction. Arcade files stay
+zelf een map kiezen	choose a custom folder
+zichtbare platform	visible platform
+zichtbare platformen	visible platforms
+zip beschadigd	damaged ZIP
+zojuist	just now
+’ niet aanmaken. Controleer je opslag.	’ could not be created. Check your storage.
+’. Controleer je opslag.	’. Check your storage.
+⏸ Gepauzeerd	⏸ Paused
+★ Aanbevolen	★ Recommended

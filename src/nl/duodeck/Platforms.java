@@ -24,12 +24,12 @@ final class Platforms {
                 ? (m.rootState == null || m.rootState.loading ? "Hoofdmap wordt gescand…"
                         : !m.rootState.ready ? "Controle nodig · " + m.rootState.error
                         : "Volgt de mappen in je hoofdmap.")
-                : "Je kiest zelf welke platformen in de winkel staan.";
+                : root == null ? "Je kiest zelf welke platformen in de winkel staan." : AUTO_FOLDERS;
         m.page("Opslag en uitpakken",
                 Arrays.asList("Hoofdmap   ·   " + (root == null ? "Kiezen" : "Wijzigen") + "\n"
-                                + (root == null ? "Kies de map ROMs. Alleen aanwezige ES-DE-mappen "
-                                                        + "worden getoond."
-                                                : path(m.prefs, ROOT)),
+                                + (root == null ? (m.prefs.getBoolean("followRoot", false)
+                                        ? "Alleen aanwezige bekende submappen worden aangeboden." : AUTO_FOLDERS)
+                                        : path(m.prefs, ROOT)),
                         "Zichtbare platformen   ·   " + visible + "\n" + visibleLine,
                         "ZIP uitpakken   ·   " + (unzip ? "Aan" : "Uit") + "\n"
                                 + (unzip ? "Alleen de spelbestanden blijven over. Arcade en eigen "
@@ -65,10 +65,10 @@ final class Platforms {
                         }));
                     if (i == 6)
                         m.confirm("ROM-mappen",
-                                "Wijs ROMs aan als hoofdmap. Standaard volgt DuoShop precies de bekende "
-                                        + "ES-DE-submappen die daarin staan, zoals nds, gba, n3ds en psx. "
-                                        + "Zet je hoofdmap volgen uit, dan kies je platformen zelf en kunnen "
-                                        + "ontbrekende mappen bij het opslaan worden gemaakt.\n\n"
+                                "Kies je ROM-map\n" + AUTO_FOLDERS
+                                        + "\nBestaande systeemmappen worden opnieuw gebruikt."
+                                        + "\nES-DE   ·   nds, n3ds, gba, psx, switch"
+                                        + "\n\nHoofdmap volgen\nAlleen aanwezige bekende submappen worden aangeboden.\n\n"
                                         + "Een eigen map per systeem bepaalt de opslaglocatie, maar maakt een "
                                         + "verborgen of ontbrekend platform niet vanzelf zichtbaar. Een ZIP of 7Z "
                                         + "wordt tijdelijk verwerkt en na uitpakken opgeruimd; arcade blijft "
@@ -87,7 +87,7 @@ final class Platforms {
         if (hasRoot) {
             labels.add("Hoofdmap volgen   ·   " + (follow ? "Aan" : "Uit") + "\n"
                     + (follow ? "Alleen aanwezige bekende submappen worden aangeboden."
-                              : "Handmatige keuze is leidend. Ontbrekende mappen mogen worden gemaakt."));
+                              : AUTO_FOLDERS));
             actions.add(() -> {
                 m.prefs.edit().putBoolean("followRoot", !follow).apply();
                 if (!follow) {
@@ -173,13 +173,13 @@ final class Platforms {
         } else {
             List<String> codes = new ArrayList<>();
             for (String code : all)
-                if (hasFolder(code) && matches(code, folder(code), q, query))
+                if (hasFolder(code) && matches(code, subfolder(m.prefs, code), q, query))
                     codes.add(code);
             sortCodes(codes, query);
             for (String code : codes) {
                 boolean on = enabled(m.prefs, code);
                 String extra = coverage.count(code);
-                labels.add(label(code) + "   ·   " + (on ? "Aan" : "Uit") + "\nMap: " + folder(code)
+                labels.add(label(code) + "   ·   " + (on ? "Aan" : "Uit") + "\nMap: " + subfolder(m.prefs, code)
                         + "   ·   " + extra);
                 actions.add(() -> {
                     m.prefs.edit().putBoolean("hide." + code, on).apply();

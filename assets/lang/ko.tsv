@@ -1,0 +1,1952 @@
+#Bibliotheek	게임
+#Downloads	다운로드
+#Favorieten	즐겨찾기
+#Home	홈
+#Instellingen	설정
+#Systemen	기종
+) is klaar. Kies nu je ROM-map; DuoShop zet elk spel daarna in de juiste consolemap.	)가 준비되었습니다. ROM 폴더를 선택하십시오. DuoShop은 각 게임을 시스템 폴더에 두게됩니다.
+) · Details	) · 상세 정보
+) · wachtrij	) · 대기열
+), wisselt naar snellere bron	), 더 빠른 소스로 전환
+). Omleidingen zijn uitgeschakeld.	) 리디렉션 · 사용 안 함
+, foto	, 스크린샷
+, gekozen	, 선택됨
+. Alleen informatie.	정보만 제공합니다.
+. Andere bronnen worden onafhankelijk getest.	. 다른 소스는 독립적으로 테스트됩니다.
+. Controleer de bron opnieuw voor actuele bestanden en licenties.	. 현재 파일과 라이선스에 대해 소스를 다시 확인하십시오.
+. Kies een andere map.	. 다른 폴더를 선택하십시오.
+. Uitgaven van hetzelfde spel tellen één keer.	. 같은 게임의 출시는 한번만 계산됩니다.
+. Verschillende uitgaven tellen één keer.	. 여러 개의 출시는 한 번만 계산됩니다.
+. Zet TorBox als reserve aan bij Instellingen › Downloads & bronnen.	설정 › 다운로드 및 소스에서 TorBox를 백업으로 사용할 수 있습니다.
+1 DLC	1 DLC
+1 bron	출처 1개
+1 bron offline · Details	출처 1개 · Offline · 세부 정보
+1 bron reageerde niet · open opnieuw voor nieuwe poging	1 소스가 응답하지 않았습니다 · 다시 시도하려면 재개
+1 bron toegevoegd	1 소스 추가
+1 favoriet in wachtrij gezet	1개의 즐겨찾기가 대기열에 추가되었습니다
+1 lijst	목록 1개
+1 multi-disc .m3u aangemaakt	1개의 다중 디스크 .m3u가 생성됨
+1 ontbrekende favoriet downloaden?	즐겨찾기에서 누락된 게임 1개를 다운로드할까요?
+1 platform gevonden	플랫폼 1개 찾음
+1 spel gevonden in je ROM-mappen	ROM 폴더에서 1개의 게임이 발견되었습니다
+1 update	업데이트 1개
+1× koppelen	한 번 연결하기
+37 retro consoles met directe ZIP-archieven.	직접 ZIP 아카이브가 있는 37개의 레트로 콘솔.
+3D-doosje	3차원 상자
+3DS, Wii, GameCube, PS2, PSP, GBA, N64 en meer · directe ZIP	3DS, Wii, GameCube, PS2, PSP, GBA, N64 등 · ZIP 직접 링크
+3DS, Wii, GameCube, PS2, PSP, GBA, N64 en meer.	3DS, Wii, GameCube, PS2, PSP, GBA, N64 등.
+7Z beschadigd of onveilig. Niets uitgepakt.	손상되거나 안전하지 않은 7Z 파일. 아무것도 추출되지 않았습니다.
+7Z bewaren	7Z 유지
+7Z controleren	확인 · 7Z
+7Z groter dan 8 GiB.	7Z 아카이브는 8 GiB를 초과합니다.
+7Z groter dan 8 GiB. Kies een los bestand.	7Z 아카이브가 8 GiB를 초과합니다. 개별 파일을 선택하십시오.
+7Z te groot of verdachte compressie.	7Z 아카이브가 너무 크거나 압축이 의심스럽습니다.
+7z beschadigd	손상된 7Z
+A Openen / kiezen B Terug	A 열기/선택 B 뒤로
+API-sleutel automatisch ingevuld — tik op Koppelen	API 키가 자동으로 입력됨 — 연결을 탭
+API-sleutel en abonnement worden geverifieerd	API 키 및 계획 확인
+API-sleutel geplakt — tik op Koppelen	API 키가 붙여넣음 — 연결을 탭
+API-sleutels en ROM-mappen blijven ongewijzigd.	API 키와 ROM 폴더는 변경되지 않습니다.
+APK wordt opgehaald en gecontroleerd op SHA-256	APK 다운로드 및 SHA-256 확인
+Aan	켬
+Aan het opslaan	저장 중
+Aandacht nodig	주의가 필요합니다
+Aanraakbediening · Controller automatisch herkend	터치 컨트롤러 · 자동으로 감지되는 컨트ROLLER
+Aanvullend	추가
+Abonnement	계획
+Account	계정
+Account controleren	계정 확인
+Account loskoppelen	계정 연결 끊기
+Account loskoppelen?	계정 연결 해제?
+Achter	뒤로
+Achtergrond	배경
+Achtergrondmuziek	배경 음악
+Achterkant	뒷면
+Actief	활성
+Actief abonnement	활성화된 계획
+Actieve bronnen	활성 소스
+Actieve bronnen worden doorzocht	활성 소스 검색
+Afbeelding	이미지
+Afbeelding niet beschikbaar (HTTP	이미지 · 일시적으로 사용할 수 없음 (HTTP
+Afbeelding verwijst naar een andere server.	이미지가 다른 서버를 가리킵니다.
+Al toegevoegd	이미 추가됨
+Al toegevoegd. Kijk in Mijn TorBox.	이미 추가되었습니다. My TorBox를 확인하세요.
+Alle	모두
+Alle bronnen staan in je lijst. Uitgeschakelde bronnen blijven uit.	모든 소스가 이미 나열되어 있습니다. 비활성화된 소스는 꺼져 있게 됩니다.
+Alle consoles	모든 콘솔
+Alle doorzoekt de gekoppelde systemen die je hebt ingeschakeld. Kies één console om te bladeren.	전체를 선택하면 연결된 기종 중 활성화한 기종을 모두 검색합니다. 한 기종을 선택해 둘러볼 수도 있습니다.
+Alle filters	모든 필터
+Alle filters wissen	모든 필터 지우기
+Alle gekoppelde lijsten voor	링크된 모든 목록
+Alle genres	모든 장르
+Alle gevonden platformen staan uit.	감지된 모든 플랫폼이 꺼져있습니다.
+Alle lijsten opnieuw testen	모든 목록 다시 시험하기
+Alle platformen	모든 플랫폼
+Alle platformen tonen	모든 플랫폼 보기
+Alle regio's	모든 지역
+Alle spellen	모든 게임
+Alle spellen van deze console bij elkaar.	이 콘솔에 대한 모든 게임을 함께.
+Alle systemen	모든 기종
+Alle updates & DLC	모든 업데이트 및 DLC
+Alle updates & DLC verwijderen	모든 업데이트 및 DLC 삭제
+Alle updates en DLC van dit systeem in één map	이 기종의 모든 업데이트 및 DLC를 한 폴더에 저장
+Alle voltooide regels worden uit de downloadlijst gehaald. Je opgeslagen ROM-bestanden blijven gewoon op je opslag staan.	완료된 다운로드를 목록에서 모두 제거합니다. 기기의 ROM 파일은 유지됩니다.
+Alle wachtende spellen worden uit de wachtrij gehaald. Gepauzeerde en lopende downloads blijven veilig bewaard.	대기 중인 게임을 모두 대기열에서 제거합니다. 진행 중이거나 일시 중지된 다운로드는 유지됩니다.
+Alle zichtbare favorieten zijn al gedownload of in de wachtrij.	보이는 모든 즐겨찾기가 이미 다운로드되었거나 대기열에 있습니다.
+Alle zichtbare systemen	모든 표시되는 시스템
+Alleen Direct Turbo HTTPS · 4-stromen + hervatten (geen TorBox)	Direct Turbo HTTPS 전용 · 4개 동시 연결 및 이어받기 (TorBox 미사용)
+Alleen Wi-Fi	Wi-Fi 전용
+Alleen aanwezige bekende submappen worden aangeboden.	기존에 인식된 하위 폴더만 제공됩니다.
+Alleen archiefopslag	아카이브 저장소만
+Alleen bekende submappen in de hoofdmap zijn zichtbaar.	루트 폴더에 있는 알려진 하위 폴더만 보입니다.
+Alleen de geselecteerde losse update-/DLC-bestanden worden verwijderd.	선택한 업데이트 또는 DLC 파일만 삭제됩니다.
+Alleen de geselecteerde losse update-/DLC-bestanden worden verwijderd. Je basisspel en geïnstalleerde emulator-data blijven intact.	선택한 업데이트 또는 DLC 파일만 삭제됩니다. 기본 게임과 에뮬레이터에 설치된 데이터는 유지됩니다.
+Alleen de spelbestanden blijven over. Arcade en eigen	게임 파일만 남아 있습니다. 아케이드 및 사용자 정의
+Alleen de spelbestanden blijven over. Arcade en eigen uitzonderingen blijven gelden.	추출은 게임 파일만 남깁니다. 아케이드 및 사용자 지정 예외는 여전히 적용됩니다.
+Alleen directe	직접만
+Alleen directe downloads	직접 다운로드만 가능
+Alleen een geldige HTTPS-link op poort 443 is toegestaan.	포트 443에 유효한 HTTPS 링크만이 허용됩니다.
+Alleen een titellijst en je eigen bestanden.	게임 인덱스와 자신의 파일만.
+Alleen info	정보만
+Alleen informatie	정보만
+Alleen informatie uit je offline lijst.	오프라인 목록에서만 정보.
+Alleen metadata · nog geen bekende systeemmap voor downloads.	메타데이터만 · 아직 다운로드할 시스템 폴더가 없습니다.
+Alleen metadata · nog geen bekende systeemmap.	메타데이터만 · 아직 알려진 시스템 폴더가 없습니다.
+Alleen na koppeling. BlueRoms gebruikt altijd TorBox.	연결 후에만. BlueRoms는 항상 TorBox를 사용합니다.
+Alleen nodig als je de anonieme GitHub-limiet raakt.	GitHub의 익명 제한에 도달했을 때만 필요합니다.
+Alleen nodig als je tegen de limiet van GitHub aanloopt.	GitHub의 속도 제한에 도달하면 필요합니다.
+Alleen nodig bij een GitHub-limiet	GitHub가 요청을 제한하는 경우에만 필요합니다
+Alleen nog niet	누락된 것만
+Alleen nog niet in ROM-map	ROM 폴더에서만 게임이 없습니다
+Alleen systemen met een eigen submap in de hoofdmap zijn zichtbaar.	루트 폴더에 하위 폴더가 있는 시스템만 보입니다.
+Alleen via Wi-Fi	Wi-Fi 전용
+Alleen voor eigen of toegestane bestanden.	자신의 파일 또는 승인된 파일에만 해당됩니다.
+Alles	모두
+Alles bereikbaar	모든 접근 가능
+Alles in wachtrij	모두 대기열에 추가
+Alles staat samen op één scherm.	모든 것이 한 화면에 나타납니다.
+Alles wat al in je ROM-map staat.	이미 ROM 폴더에 있는 모든 것.
+Als volgende aan de beurt	다음으로
+Alvast downloaden	지금 다운로드
+Alvast gedownload	미리 다운로드됨
+Alvast gedownload · wacht op uitpakken	다운로드됨 · 추출을 기다리고 있습니다
+Andere bestanden	다른 파일
+Andere bestanden zoeken	다른 파일 찾기
+Andere directe spiegel zoeken	다른 직접 다운로드 서버 찾기
+Andere hoes	기타 커버
+Andere map kiezen, ZIP bewaren of uitpakken	폴더 변경, ZIP 유지 또는 추출
+Andere versie ophalen	다른 버전 가져오기
+Android kan de download nu niet starten. Probeer opnieuw.	Android에서 다운로드를 시작할 수 없습니다. 다시 시도해 보십시오.
+Android laat alleen één scherm toe.	Android는 하나의 화면만을 허용합니다.
+Android-bestandskiezer ontbreekt.	Android 파일 선택기를 사용할 수 없습니다.
+Android-instellingen	Android 설정
+Annuleert deze wachtrij-opdracht	대기 중인 작업 취소
+Annuleren	취소
+Aparte map naast	다음과 별도의 폴더 만들기
+Arcadeflyer	아케이드 전단지
+Archief	아카이브
+Archief deels geladen · Details	일부 불러옴 · 상세 정보
+Auto	자동
+Automatisch	자동
+Automatisch met Android wisselen.	Android 테마를 따르십시오.
+Automatisch uitpakken	자동 압축 해제
+Automatisch · Retro (Y)	자동 · Retro (Y)
+Automatisch · Xbox (X)	자동 · Xbox (X)
+BRONNEN	출처
+Back-up	백업
+Back-up & herstel	백업 및 복원
+Back-up lezen	백업 읽기
+Back-up maken	백업 만들기
+Back-up opgeslagen ✓ (	백업 저장됨 ✓ (
+Back-up opslaan	백업 저장
+Back-up opslaan (JSON)	백업 저장 (JSON)
+Back-up teruggezet ✓ (	백업이 복원되었습니다 (
+Back-up terugzetten	백업 복원
+Back-up terugzetten?	백업을 복원하시겠습니까?
+Back-upbestand is te groot (max. 2 MB).	백업 파일이 너무 크습니다(최대 2 MB).
+Basisspel	기본 게임
+Bediening	조작
+Bediening en beeld	컨트롤 및 디스플레이
+Beeld	디스플레이
+Beeld en bediening	화면 및 조작
+Beeld niet bewaard.	이미지가 저장되지 않았습니다.
+Bekijk catalogus	카탈로그 찾아보기
+Bekijk deze download.	다운로드 · 열기
+Bekijk download	다운로드 보기
+Bekijk foto's, details en bestanden.	스크린샷, 세부 정보 및 파일을 볼 수 있습니다.
+Bekijk je download of stop de overdracht.	다운로드를 보거나 전송을 중지합니다.
+Bekijk of stop	보기 또는 중지
+Bekijk of stop download	보기 또는 다운로드 중지
+Bekijk of verwijder het in Bibliotheek.	라이브러리에서 보거나 삭제합니다.
+Bekijk uitleg over ES-DE-mappen en zichtbare platformen.	ES-DE 폴더 및 가시적인 플랫폼에 대해 알아보십시오.
+Bekijk voortgang	진행 상황 보기
+Bekijkt opnieuw welke submappen er in je hoofdmap staan.	루트 폴더의 하위 폴더를 다시 확인하십시오.
+Bepaal wat er op de plank staat en in welke volgorde.	선반에 나타나는 것을 어떤 순서로 선택합니다.
+Bepaal welke consoles zichtbaar zijn.	볼 수 있는 콘솔을 선택합니다.
+Beschikbaar	사용 가능
+Beschikbaarheid	가용성
+Beschikbaarheid controleren	객실 현황 확인
+Beschikbaarheid nog niet bevestigd	가용성 확인되지 않음
+Beschikbare bronnen worden gecontroleerd.	사용 가능한 소스를 확인하는 중.
+Bestaande bronnen blijven staan.	기존의 소스는 유지됩니다.
+Bestaande systeemmappen worden opnieuw gebruikt.	기존 시스템 폴더가 있으면 그대로 사용합니다.
+Bestand	파일
+Bestand bestaat al	파일이 이미 있습니다
+Bestand bestaat al. Kies een andere map.	파일이 이미 있습니다 · 선택 · 폴더
+Bestand gereed	파일 준비됨
+Bestand groter dan gemeld.	파일이 보고된 것보다 크다.
+Bestand kiezen	파일 선택
+Bestand komt niet overeen met de gecontroleerde uitgave. Niets opgeslagen.	파일이 확인된 릴리스와 다릅니다. 아무것도 저장되지 않았습니다.
+Bestand niet meer beschikbaar op server (HTTP	서버에 더 이상 파일을 사용할 수 없습니다 (HTTP
+Bestand of antwoord is te groot.	파일 또는 응답이 너무 크습니다.
+Bestand past niet bij dit systeem.	파일이 이 시스템과 일치하지 않습니다.
+Bestand wordt gecontroleerd	파일 검사 중
+Bestanden	파일
+Bestanden blijven staan	파일이 보관됨
+Bestanden in pakket (	패키지에 있는 파일 (
+Bestanden opvragen	파일 가져오기
+Bestanden voorbereiden	파일 준비
+Bestanden zijn niet getest.	파일은 테스트되지 않았습니다.
+Bestandsformaat past niet bij dit systeem.	이 형식은 시스템과 일치하지 않습니다.
+Bestandsgrootte wijkt af. Opslag gestopt.	파일 크기가 일치하지 않습니다. 저장 중단됨.
+Beste kopie om te bewaren	보관할 최고의 사본
+Beveiligde opslagsleutel ontbreekt. Koppel opnieuw.	보안 저장소 키가 없습니다. 다시 연결하십시오.
+Beveiligingscertificaat van deze bron is verlopen of ongeldig. Probeer een andere bron.	이 소스의 보안 인증서가 만료되었거나 잘못되었습니다. 다른 소스를 시도해 보십시오.
+Bevestig of ga terug.	확인하거나 뒤로 가세요.
+Bevestigen	확인
+Bewaar	저장
+Bewaar als favoriet	즐겨찾기에 추가
+Bewaar gedownloade data en hervat later waar je was gebleven	다운로드한 데이터를 보관하고 중단된 곳에서 재개
+Bewaar of herstel je favorieten en instellingen.	즐겨찾기 및 설정을 저장하거나 복원합니다.
+Bewaard	저장됨
+Bewaard als favoriet	즐겨찾기에 추가됨
+Bewaart je favorieten en instellingen. Sleutels en wachtwoorden gaan nooit mee.	즐겨찾기 및 설정을 저장합니다. 키와 비밀번호는 포함되지 않습니다.
+Bewaren	유지
+Bewaren mislukt.	저장할 수 없습니다.
+Bewaren van sleutel mislukt.	키를 저장할 수 없습니다.
+Bewerking mislukt.	작업 실패.
+Bezig met	작업 중
+Bezig met downloaden	다운로드 중
+Bezig met uitpakken	추출 중
+Bibliotheek	라이브러리
+Bibliotheek opnieuw scannen	라이브러리 재검색
+Bibliotheek scannen	스캔 라이브러리
+Bibliotheek wordt bijgewerkt	라이브러리 업데이트 중
+Bij de eerste download maakt DuoShop de systeemmap aan.	DuoShop은 처음 다운로드할 때 시스템 폴더를 만듭니다.
+Bij ontbrekende directe bestanden	직접 파일이 없는 경우
+Bijbehorend	관련된
+Bijvoorbeeld NES of PS2	예를 들어 NES 또는 PS2
+Bijvoorbeeld PS2 of GameCube	예: PS2 또는 GameCube
+Bijvoorbeeld nds of PS2	예를 들어 nds 또는 PS2
+Bijvoorbeeld nds, gba of psx	예를 들어 nds, gba 또는 psx
+Binnen	안쪽
+Blader eerst door een console voor genres	장르를 보려면 먼저 콘솔을 찾아보세요
+Blader en zoek op 24 systemen.	24개 시스템을 탐색하고 검색합니다.
+BlueRoms gaf een ongeldige magnet.	BlueRoms가 잘못된 magnet 링크를 반환했습니다.
+BlueRoms is niet bereikbaar. Probeer het later opnieuw.	BlueRoms · 일시적으로 사용할 수 없음 · 다시 시도
+BlueRoms staat klaar	BlueRoms · 준비 완료
+BlueRoms-downloadpagina bevat geen bruikbare magnet.	BlueRoms 다운로드 페이지에 사용 가능한 자석 링크가 없습니다.
+BlueRoms-downloadpagina bevat geen magnet.	BlueRoms 다운로드 페이지에는 자석 링크가 없습니다.
+Boven en onder	상단과 하단
+Boven en onder wisselen	디스플레이 교환
+Breed aanbod voor nieuwere en retroconsoles · directe ZIP	현대 및 레트로 콘솔을 위한 다양한 선택 · direct ZIP
+Breekt de huidige download af	현재 다운로드를 취소합니다
+Breekt de huidige download af (volgende in wachtrij start automatisch)	이 다운로드를 취소합니다 (다음은 자동으로 시작됩니다)
+Breekt de huidige overdracht veilig af	현재 전송을 안전하게 취소합니다
+Bron	출처
+Bron gaf geen titels terug. Controleer de bron later opnieuw.	출처 · 게임을 찾을 수 없음 · 나중에 다시 시도하세요
+Bron geeft geen catalogusdata terug.	카탈로그 데이터가 없습니다.
+Bron is druk	소스가 바쁘습니다
+Bron niet bereikbaar	소스에 접근할 수 없음
+Bron niet beschikbaar (HTTP	출처 · 일시적으로 사용할 수 없음 (HTTP
+Bron vraagt even te wachten (HTTP	잠시 기다려 주세요 (HTTP
+Bron vraagt om een browsercontrole (HTTP	브라우저 확인 필요 (HTTP
+Bron, regio of versie	소스, 지역 또는 버전
+Broncontrole	출처 확인
+Bronmeldingen	원본 메시지
+Bronmeldingen (	소스 메시지 (
+Bronnaam ontbreekt.	소스 이름이 누락되었습니다.
+Bronnen	출처
+Bronnen al bekend	이미 추가된 소스
+Bronnen controleren	출처 확인
+Bronnen laden	소스 읽는 중
+Bronnen niet bereikbaar	소스에 접근할 수 없음
+Bronnen reageerden niet · probeer opnieuw.	소스가 응답하지 않았습니다. · 다시 시도하십시오.
+Bronnen testen	출처 확인
+Bronnen uit	소스 꺼짐
+Bronnen verversen	출처 새로고침
+Bronnen worden ververst	출처 새로고침 중
+Bronnen zoeken	소스 찾기
+Browser	브라우저
+Bundelt losse Disc 1/2/3-bestanden automatisch voor Cocoon & ES-DE	자동 · Disc 1/2/3 · Cocoon & ES-DE
+Cache onbekend	알 수 없는 캐시 상태
+Catalogi laden	카탈로그 불러오는 중
+Catalogus te groot voor offline gebruik.	카탈로그가 오프라인 사용에 너무 큽니다.
+Chinees	중국어
+Chunk vroegtijdig afgebroken op	연결 · 중단됨
+Console	콘솔
+Console, Grootste eerst, A–Z of Nieuwste	콘솔, 가장 큰 순서, A-Z 또는 최신
+ConsoleROMs tijdelijk niet beschikbaar (HTTP	ConsoleROMs · 일시적으로 사용할 수 없음 (HTTP
+Consolemappen worden automatisch aangemaakt	콘솔 폴더가 자동으로 생성됨
+Controle klaar	확인 완료
+Controle nodig	필요한 검사
+Controleer	확인
+Controleer de bestandsnaam. Deze uitgave is niet bevestigd.	파일 이름을 확인하십시오. 이 릴리스는 검증되지 않았습니다.
+Controleer de map en bestandsnaam boven.	위의 폴더와 파일 이름을 확인하십시오.
+Controleer de rechten voordat je verdergaat.	계속하기 전에 귀하의 권리를 확인하십시오.
+Controleer de uitgave voordat je downloadt.	다운로드하기 전에 릴리스를 확인하십시오.
+Controleer direct je verbinding, abonnement en geldigheid.	지금 연결, 요금제 및 만료일을 확인하십시오.
+Controleer je GitHub-token en toegang tot DuoShop.	GitHub 토큰과 DuoShop에 대한 액세스를 확인하십시오.
+Controleer je GitHub-token of probeer later opnieuw.	GitHub 토큰을 확인하거나 나중에 다시 시도하십시오.
+Controleer je TorBox Pro-abonnement bij Instellingen.	설정에서 TorBox Pro 요금제를 확인하세요.
+Controleer je TorBox-account.	TorBox 계정을 확인하세요.
+Controleer je bronnen	소스를 확인하세요
+Controleer je hoofdmap.	루트 폴더를 확인하십시오.
+Controleer je indexer en sleutel.	인덱서와 키를 확인하십시오.
+Controleer je indexer in Integraties.	통합에서 인덱서를 확인하십시오.
+Controleer je indexersleutel.	인덱서 키를 확인하십시오.
+Controleer je internetverbinding of koppel je sleutel opnieuw.	인터넷 연결을 확인하거나 키를 다시 연결합니다.
+Controleer je zichtbare systemen	표시되는 시스템 확인
+Controleer voortgang bij TorBox	TorBox에서 진행 상황 확인하기
+Controleert SHA-256, versie en handtekening · geen token nodig.	SHA-256, 버전 및 서명을 확인합니다. · 토큰이 필요하지 않습니다.
+Controleert alleen de directe submappen van je gekozen boom.	선택한 폴더의 바로 아래에 있는 하위 폴더만 확인합니다.
+Controleert je verbinding, abonnement en geldigheid.	연결, 계획 및 만료일을 확인합니다.
+Controleert versie, SHA-256 en handtekening voor je installeert.	설치 전에 버전, SHA-256 및 서명을 확인합니다.
+Controleren	확인
+Controleren op updates	업데이트 확인
+Controller verbonden · Knoppen en aanrakingen	컨트롤러 연결 · 버튼 및 터치
+Covers	커버
+Cross-origin POST-omleiding geblokkeerd.	크로스 오리진 POST 리디렉션 차단됨.
+Cross-provider omleiding geblokkeerd	다른 공급자로 리디렉션 차단됨
+DLC's	DLC
+DLC-pakket	DLC · 파일
+Daar zet je een console aan of uit. Je spellen en mappen blijven gewoon staan.	여기서 기종을 켜거나 끄세요. 게임과 폴더는 그대로 유지됩니다.
+Daardoor verdwijnt het ook automatisch uit Cocoon en andere launchers.	Cocoon과 다른 런처에서도 사라집니다.
+Daarna laat de winkel precies de consoles zien waar je al een map voor hebt.	이렇게 하면 저장소에 이미 폴더가 있는 콘솔만 표시됩니다.
+De TorBox-server is tijdelijk niet beschikbaar.	TorBox · 서버 · 일시적으로 사용할 수 없음
+De ZIP blijft intact voor je emulator.	ZIP은 에뮬레이터에서 그대로 유지됩니다.
+De aanvraag is mislukt. Je kunt deze bron later apart testen.	요청에 실패했습니다. 나중에 이 소스를 별도로 시험해 보십시오.
+De bestandsgrootte is intussen gewijzigd.	파일 크기가 변경되었습니다.
+De beveiligde verbinding kon niet worden gecontroleerd.	보안 연결을 확인할 수 없습니다.
+De bron heeft meer pagina’s	소스에 더 많은 페이지가 있습니다
+De bron toont een controlepagina. Probeer het later opnieuw.	브라우저 확인 필요 · 나중에 다시 시도하세요
+De bron vraagt een browsercontrole of weigert de aanvraag. Andere bronnen blijven werken.	소스에 브라우저 확인이 필요하거나 요청을 거부했습니다. 다른 소스는 여전히 작동합니다.
+De bron vraagt om een browsercontrole. Probeer later opnieuw.	브라우저 확인 필요 · 나중에 다시 시도하세요
+De console gebruikt daarna weer je hoofdmap.	콘솔이 다시 루트 폴더를 사용합니다.
+De controle loopt al.	검사가 이미 실행 중입니다.
+De eerder gecontroleerde bron is gewijzigd.	이전에 확인한 소스가 변경되었습니다.
+De eerste pagina voor	첫번째 페이지
+De grootste bestanden staan vooraan.	가장 큰 파일이 먼저 나타납니다.
+De hoofdmap is nog niet beschikbaar.	루트 폴더를 아직 사용할 수 없습니다.
+De hoofdmap wordt gebruikt als die is ingesteld.	설정되면 루트 폴더가 사용됩니다.
+De hoofdmap wordt gescand	루트 폴더 · 불러오는 중
+De hoofdmap wordt nog gescand.	루트 폴더를 아직도 스캔 중입니다.
+De indexer geeft geen bruikbaar bestandsoverzicht. Omleiding geweigerd.	인덱서가 사용 가능한 파일 목록을 제공하지 않았습니다. 리디렉션 거부됨.
+De lokale sleutel en taak worden gewist. Opdrachten op TorBox zelf blijven bestaan.	기기의 키와 작업을 지웁니다. TorBox의 작업은 유지됩니다.
+De map	폴더
+De map ondersteunt hernoemen niet.	이 폴더의 이름 바꾸기는 지원되지 않습니다.
+De map waarin al je spellen terechtkomen, per console een eigen submap.	게임은 여기에 있고 각 콘솔마다 하위 폴더가 있습니다.
+De server is onbereikbaar. Controleer je netwerk of probeer het later.	서버에 연결할 수 없습니다. 네트워크를 확인하거나 나중에 다시 시도해 주십시오.
+De spelbestanden komen los in de map.	게임 파일이 폴더에 추출됩니다.
+De systeemkeuze of zoekopdracht is veranderd.	시스템 또는 검색이 변경되었습니다.
+De taal geldt voor beide schermen. Speltitels, bestandsnamen en mappen blijven hetzelfde.	두 화면에 모두 적용됩니다. 게임 제목, 파일명, 폴더명은 바뀌지 않습니다.
+De titellijst is ongeldig.	잘못된 게임 인덱스.
+De uitgave is niet beschikbaar. Ververs de lijst.	이 릴리스를 사용할 수 없습니다. 목록을 새로 고치십시오.
+De volgende in de wachtrij begint vanzelf	대기열의 다음 다운로드가 자동으로 시작됨
+De wachttijd is verstreken. Probeer deze bron later nog eens.	출처 · 요청 시간 초과 · 나중에 다시 시도하세요
+De winkel en de bediening ruilen van scherm. Kies het nog eens om terug te ruilen.	스토어와 조작 화면을 서로 바꿉니다. 다시 선택하면 원래대로 돌아옵니다.
+Decor	풍경
+Deels beschikbaar	일부 사용 가능
+Deens	덴마크어
+Details, schermen en andere uitgaven	세부 정보, 스크린샷 및 기타 릴리스
+Deze actie kan niet ongedaan worden gemaakt.	이 동작은 실행 취소할 수 없습니다.
+Deze bron heeft geen lijst voor je zichtbare systemen. Controleer je ROM-map en systeemkeuze.	이 소스는 시스템 목록을 보여주지 않습니다. ROM 폴더와 시스템 선택을 확인하십시오.
+Deze bron heeft geen sleutel nodig.	이 소스는 키가 필요하지 않습니다.
+Deze bron is niet meer beschikbaar. Probeer een andere bron.	출처 · 사용 불가 · 다른 출처 선택
+Deze bron ondersteunt geen directe update- of DLC-downloads meer.	이 소스는 더 이상 직접 업데이트나 DLC 다운로드를 지원하지 않습니다.
+Deze bron ondersteunt geen losse updates of DLC.	이 소스는 별도의 업데이트 또는 DLC를 지원하지 않습니다.
+Deze bron wordt niet meer gebruikt.	이 용어는 더 이상 사용되지 않는다.
+Deze bronnen zijn al bekend.	이러한 소스는 이미 나열되어 있습니다.
+Deze disc past niet bij het gekozen systeem.	이 디스크는 선택한 시스템과 일치하지 않습니다.
+Deze host wordt niet ondersteund. Kies een andere uitgave. Er is niets	지원되지 않는 호스트입니다. 다른 릴리스를 선택하십시오
+Deze host wordt niet ondersteund. Kies een andere uitgave. Er is niets aangevraagd.	지원되지 않는 호스트. 다른 버전을 선택하십시오. 요청이 없습니다.
+Deze kopie blijft staan	이 사본 유지
+Deze lijst is te groot.	이 목록은 너무 큽니다.
+Deze link wordt niet ondersteund.	지원되지 않는 링크입니다.
+Deze map bevat nog geen losse consolemappen (zoals snes, gba of ps2).	이 폴더에는 아직 콘솔 하위 폴더가 없습니다(예: snes, gba 또는 ps2).
+Deze opdracht kan	이 작업은
+Deze opdracht kan meetellen voor de limieten van je account.	이 작업은 계정 한도에 포함될 수 있습니다.
+Deze opdracht stopt in DuoShop. Online bestanden in je TorBox-account blijven staan.	이렇게 하면 DuoShop에서 작업이 중단됩니다. TorBox 계정의 온라인 파일은 남아 있습니다.
+Deze server vraagt om een pauze. DuoShop respecteert de wachttijd.	서버가 일시 정지를 요청했습니다. DuoShop이 기다립니다.
+Deze spellen haal je binnen zonder TorBox-account.	이 게임들은 TorBox 계정 없이 다운로드할 수 있다.
+Deze tekst is te lang om te plakken.	이 텍스트는 붙여넣기에 너무 길습니다.
+Deze uitgave niet gevonden · kies een ander bestand.	릴리스를 찾을 수 없습니다 · 다른 파일을 선택하십시오.
+Direct (Turbo HTTPS)	직접 (Turbo HTTPS)
+Direct / TorBox	직접 / TorBox
+Direct Turbo HTTPS altijd eerst · TorBox als reserve	Direct Turbo HTTPS · TorBox (예비)
+Direct Turbo HTTPS wordt altijd eerst gebruikt. Alles loopt automatisch door op de achtergrond.	항상 Direct Turbo HTTPS가 먼저 시도됩니다. 전송은 자동으로 백그라운드에서 계속 진행됩니다.
+Direct Turbo · Via	Direct Turbo · 경유
+Direct Turbo · snelste bron	Direct Turbo · 가장 빠른 출처
+Direct Turbo · snelste bron (TorBox reserve)	Direct Turbo · 가장 빠른 출처 · TorBox (예비)
+Direct Turbo · snelste bron zoeken	Direct Turbo · 검색 · 가장 빠른 출처
+Direct Turbo, TorBox als reserve, Wi-Fi, regio-voorkeur en alle ROM-bronnen.	Direct Turbo · TorBox (예비) · Wi-Fi · 지역 · ROM · 출처
+Direct beschikbaar	지금 이용 가능
+Direct controleren en bijwerken · geen token nodig	지금 확인하고 업데이트하세요 · 토큰 필요 없음
+Direct mislukt · TorBox als laatste keuze	직접 다운로드 실패 · 마지막으로 TorBox 시도
+Directe ROM-bronnen worden niet via TorBox gedownload.	직접 ROM 소스는 TorBox를 사용하지 않습니다.
+Directe ROM-links worden rechtstreeks gedownload, niet via TorBox.	직접 ROM 링크는 TorBox 없이 직접 다운로드됩니다.
+Disc	디스크
+Dit bestand kan niet worden verwijderd.	이 파일은 삭제할 수 없습니다.
+Dit bestand wijkt af van de gekozen speluitgave. Kies een andere versie.	이 파일은 선택한 게임 릴리스와 다릅니다. 다른 버전을 선택하십시오.
+Dit is geen geldig DuoShop back-upbestand.	잘못된 DuoShop 백업 파일입니다.
+Dit platform staat uit bij Zichtbare platformen.	표시할 기종 · 끔
+Dit platform staat uit. Kijk bij Zichtbare platformen.	이 플랫폼은 비활성화되었습니다. 보이는 플랫포머를 확인하십시오.
+Dit spel kan niet veilig worden verwijderd.	이 게임은 안전하게 삭제할 수 없습니다.
+Dit spel staat niet meer in je ROM-mappen	이 게임은 더 이상 ROM 폴더에 없습니다
+Dit systeem ondersteunt geen losse updates of DLC.	이 시스템은 별도의 업데이트나 DLC를 지원하지 않습니다.
+Dit update- of DLC-bestand kan niet veilig worden verwijderd.	이 업데이트 또는 DLC 파일은 안전하게 삭제할 수 없습니다.
+Dit verwijdert het spel definitief uit je ROM-map.	이렇게 하면 ROM 폴더에서 게임이 영구적으로 삭제됩니다.
+Dit verwijdert het spel definitief uit je ROM-map. Daardoor verdwijnt het ook automatisch uit Cocoon en andere launchers.	ROM 폴더에서 게임이 영구 삭제됩니다. Cocoon과 다른 런처에서도 사라집니다.
+Donker	어둡게
+Donkere panelen en lichte letters.	밝은 텍스트와 어두운 패널입니다.
+Doorzocht	검색 완료
+Dop de viltstift	마커 Dop
+Download	다운로드
+Download alleen spellen die je mag gebruiken.	사용 권한이 있는 게임만 다운로드하세요.
+Download deze update of DLC naar je ingestelde map.	선택한 폴더에 이 업데이트 또는 DLC를 다운로드합니다.
+Download gelukt	다운로드 성공
+Download gepauzeerd	다운로드 중단됨
+Download gestopt.	다운로드 중단됨.
+Download geweigerd (HTTP	다운로드 거부됨 (HTTP
+Download klaar	다운로드 완료
+Download mislukt	다운로드 실패
+Download mislukt.	다운로드 · 실패
+Download onderbroken	다운로드 · 중단됨
+Download onvolledig (	불완전한 다운로드 (
+Download spellen in de winkel — ze verschijnen hier automatisch	스토어에서 게임을 다운로드하세요 — 그들은 여기에 자동으로 나타납니다
+Download stoppen	다운로드 중지
+Download updates en DLC voor dit spel naar de ingestelde map.	게임 업데이트 및 DLC를 선택한 폴더에 다운로드합니다.
+Download wordt voorbereid op de achtergrond	백그라운드에서 다운로드 준비 중
+Downloadadres valt buiten Edge Emulation en is geblokkeerd.	Edge Emulation · 다운로드 · URL · 차단됨
+Downloaden	다운로드 중
+Downloaden, bronnen, je ROM-map en hoe alles eruitziet.	다운로드, 소스, ROM 폴더 및 모양.
+Downloadhost niet toegestaan	다운로드 호스트가 허용되지 않음
+Downloadhost niet toegestaan voor MDK Arcade	MDK Arcade에서 허용되지 않는 다운로드 호스트
+Downloadhost niet toegestaan voor RomsPure	RomsPure에 대해 허용되지 않은 다운로드 호스트
+Downloadlijst gewist	다운로드 목록 지웠습니다
+Downloadlink ophalen	다운로드 링크 가져오기
+Downloadlink vernieuwen	다운로드 링크 새로 고침
+Downloadlinks worden pas opgehaald na de korte aftelling.	다운로드 링크는 짧은 카운트다운 후에 검색됩니다.
+Downloads	다운로드
+Downloads & bronnen	다운로드 및 출처
+Downloadserver gaf een ongeldig bestandstype terug (	다운로드 서버가 잘못된 파일 형식을 반환했습니다 (
+Downloadserver gaf een ongeldig bestandstype terug.	다운로드 서버가 잘못된 파일 형식을 반환했습니다.
+Downloadserver niet beschikbaar (HTTP	다운로드 서버 · 일시적으로 사용할 수 없음 (HTTP
+Downloadsessie bij Retrostic ontbreekt.	Retrostic 다운로드 세션이 없습니다.
+Downloadslots	다운로드 슬롯
+Downloadvoortgang	다운로드 진행 상태
+Draai met R3	R3로 회전
+Dubbele APK.	APK를 중복합니다.
+Dubbele ROM's opruimen	중복 ROM 정리
+Dubbele bestandslijst.	중복 파일 목록.
+Dubbele controlesom.	체크섬이 중복되었습니다.
+Dubbele kopie verwijderd	중복 삭제됨
+Dubbele kopie verwijderen?	중복 파일을 삭제할까요?
+Duits	독일어
+DuoShop Downloads	DuoShop · 다운로드
+DuoShop kon je TorBox-account niet bereiken	DuoShop 는 TorBox 계정에 연결할 수 없습니다
+DuoShop maakt alles klaar	DuoShop · 불러오는 중
+DuoShop vult je sleutel automatisch in — tik op Koppelen	DuoShop이 키를 자동으로 입력합니다 — 연결을 누르십시오
+DuoShop zet elk spel daarna vanzelf in de juiste consolemap.	DuoShop은 각 게임을 정확한 콘솔 폴더에 저장합니다.
+ES-DE-map	ES-DE 폴더
+ES-DE-submappen die daarin staan, zoals nds, gba, n3ds en psx.	nds, gba, n3ds 및 psx와 같은 ES-DE 하위 폴더 내부.
+Een .m3u-lijst maakt van losse schijven weer een spel.	.m3u 재생목록은 하나의 게임으로서 개별 디스크를 그룹화합니다.
+Een deel van het archief ontbreekt	압축 파일의 일부가 없습니다
+Een eigen map gaat voor op de hoofdmap.	사용자 지정 폴더는 루트 폴더보다 우선합니다.
+Een eigen map krijgt voorrang op de hoofdmap.	사용자 지정 폴더는 루트 폴더보다 우선합니다.
+Een eigen map per systeem bepaalt de opslaglocatie, maar maakt een	시스템에 대한 사용자 지정 폴더는 저장 위치를 설정하지만
+Een eigen map per systeem bepaalt de opslaglocatie, maar maakt een verborgen of ontbrekend platform niet vanzelf zichtbaar. Een ZIP of 7Z wordt tijdelijk verwerkt en na uitpakken opgeruimd; arcade blijft standaard intact.	사용자 정의 시스템 폴더가 저장 위치를 설정합니다. 숨겨진 또는 누락된 플랫폼은 숨겨져 있습니다. ZIP 및 7Z 아카이브는 추출 후 제거됩니다. Arcade 아카이버는 기본적으로 그대로 유지됩니다.
+Een eigen nummer kan ook.	자신만의 트랙을 선택할 수도 있습니다.
+Een eigen systeemmap gaat altijd voor.	사용자 지정 시스템 폴더가 항상 우선 순위를 가집니다.
+Een eigen systeemmap heeft altijd voorrang.	사용자 지정 시스템 폴더가 항상 우선 순위를 가집니다.
+Een map mag niet als update-bestand worden verwijderd.	폴더는 업데이트 파일로서 삭제할 수 없습니다.
+Een spel komt vaak in meer landen uit. Kies welke uitgave je wilt.	게임에는 여러 지역 릴리스가 있을 수 있습니다. 원하는 것을 선택하십시오.
+Een spiekbriefje met alle knoppen en gebaren.	버튼과 제스처에 대한 간단한 안내서.
+Eenmalig koppelen in DuoShop	DuoShop에서 한 번 연결
+Eerdere lijst	이전 목록
+Eerdere lijst in gebruik	이전 목록 사용
+Eerst ophalen	먼저 가져오기
+Eerste pagina van	첫번째 페이지
+Eigen	사용자 정의
+Eigen NZB	귀하의 NZB
+Eigen ROM-map	ROM · 사용자 지정 폴더
+Eigen ROM-map kiezen	사용자 정의 ROM 폴더 선택
+Eigen achtergrondmuziek ingesteld	사용자 정의 배경 음악 세트
+Eigen achtergrondmuziek kiezen	배경 음악 선택
+Eigen audiobestand actief · tik om een ander nummer te kiezen.	사용자 지정 오디오 파일 활성화 · 트랙을 변경하려면 탭합니다.
+Eigen bestanden	당신의 파일
+Eigen map	사용자 지정 폴더
+Eigen map los	사용자 폴더 연결 해제
+Eigen map loskoppelen	사용자 폴더 연결 해제
+Eigen systeem	사용자 정의 시스템
+Eigen systeem toevoegen	사용자 정의 시스템 추가
+Eigen torrent	귀하의 토렌트
+Einde van de lijst	목록의 끝
+Elke console krijgt een eigen plank.	각 콘솔은 자체 선반을 가지고 있습니다.
+Elke druk zet de muziek een stapje harder. Na het hardste begint het weer zacht.	각 누르기마다 볼륨이 증가합니다. 가장 큰 설정 후에는 낮은 볼륨으로 다시 시작됩니다.
+Elke update wordt eerst nagekeken op versie, SHA-256 en handtekening.	모든 업데이트는 버전, SHA-256 및 서명을 먼저 확인합니다.
+Emulator	에뮬레이터
+Engels	영어
+Er is al een bestand of tweede map met de naam ‘	이름이 ‘인 파일 또는 두 번째 폴더가 이미 존재합니다
+Er is een mapconflict in je hoofdmap voor	폴더 충돌 · 루트 폴더
+Er is een mapconflict. Controleer de hoofdmap.	폴더 충돌 · 확인 · 루트 폴더
+Er loopt al een download.	다운로드가 이미 실행 중입니다.
+Erbij komt	추가 중
+Europa / NL	유럽 / NL
+Europa / NL (PAL)	유럽 / NL (PAL)
+Europa / PAL	유럽 / PAL
+Europe	유럽
+Even geduld	기다려 주십시오
+Even laden	불러오는 중
+Exporteert je	백업 ·
+Eén bestand	단일 파일
+Eén bestand kiezen	하나의 파일을 선택하십시오
+Eén bron gaf geen antwoord · probeer opnieuw	한 소스가 응답하지 않았습니다. · 다시 시도하십시오
+Eén keer koppelen	한 번 연결하기
+Eén nieuwe bron	하나의 새로운 소스
+Eén scherm	단일 화면
+Eén scherm of Duo, thema, inktkleur, geluid en je controller.	단일 화면 또는 듀오, 테마, 잉크 색상, 사운드 및 컨트롤러.
+Eén scherm toont alles naast elkaar. Duo gebruikt je tweede scherm erbij.	단일 화면은 모든 항목을 한 화면에 표시합니다. Duo는 보조 화면도 사용합니다.
+Eén spel of samenhangende discbestanden	하나의 게임 또는 관련 디스크 파일 세트
+Eén systeem per bron. Kies Terug om te stoppen.	소스당 한 시스템. 뒤로를 선택하여 중지합니다.
+Favoriet	즐겨찾기
+Favoriet uit een eerdere of uitgeschakelde bron.	이전 또는 비활성화된 소스에서 즐겨찾기로 추가합니다.
+Favorieten	즐겨찾기
+Favorieten en instellingen veilig exporteren of terugzetten.	즐겨찾기 및 설정을 안전하게 내보내거나 복원하세요.
+Favorieten en instellingen worden veilig opgeslagen	즐겨찾기 및 설정 안전하게 저장
+Filter	필터
+Filter spellen op USA, Europa of Japan	미국, 유럽 또는 일본으로 게임 필터링
+Filters wissen	필터 지우기
+Fins	핀란드어
+Flyer	전단지
+Formaat	형식
+Formaten	형식
+Formaten en mapinfo	형식 및 폴더 세부 정보
+Foto	스크린샷
+Foto's	스크린샷
+Foto's en details	스크린샷 및 세부사항
+Foto's en gegevens komen eraan	스크린샷 및 세부 정보 로드 중
+Foto's laden	스크린샷 읽어오는 중
+Fout	오류
+Fout · Tik om opnieuw te proberen	오류 · 다시 시도하려면 누르십시오
+Frans	프랑스어
+Ga naar	다음으로 이동
+Ga naar letter	편지로 이동
+Ga verder met opslaan op dit apparaat	이 장치에서 저장 재개
+Gaat direct verder vanaf	다음에서 즉시 재개됨
+Gebruik ES-DE-mappen zoals nds, gba of psx, of zet hoofdmap volgen uit.	nds, gba 또는 psx와 같은 ES-DE 폴더를 사용하거나 Follow root folder(루트 폴더 따르기)를 비활성화합니다.
+Gebruik alleen een eigen, toegestane NZB. Je Pro-account verwerkt de	오직 자신의 승인 NZB를 사용합니다. 프로 계정은
+Gebruik alleen een eigen, toegestane NZB. Je Pro-account verwerkt de opdracht.	사용 권한이 있는 자신의 NZB만 사용하세요. Pro 계정에서 작업을 처리합니다.
+Gebruik de formaten van een bestaand systeem.	기존 시스템의 형식을 사용합니다.
+Gebruik de indexer-URL tot en met /api, zonder sleutel.	키 없이 /api로 끝나는 인덱서 URL을 사용합니다.
+Gebruik de officiële bronnaam.	공식 소스 이름을 사용합니다.
+Gebruik een HTTPS-link naar een .json-bestand zonder parameters.	매개변수 없는 .json 파일로 연결하는 HTTPS 링크를 사용합니다.
+Gebruik een aparte bronsleutel.	별도의 소스 키를 사용합니다.
+Gebruik een directe HTTPS-bestandslink. Geen webpagina, omleiding of .torrent-URL.	직접 HTTPS 파일 링크를 사용합니다. 웹페이지, 리디렉션 및 .torrent URL은 지원되지 않습니다.
+Gebruik een fijnmazig GitHub-token.	미세한 구조의 GitHub 토큰을 사용합니다.
+Gebruik een magnet met een geldige btih-hash.	유효한 btih 해시를 가진 마그넷 링크를 사용합니다.
+Gebruik één scherm of activeer het tweede in Android.	하나의 화면을 사용하거나 Android에서 두 번째를 사용하도록 설정합니다.
+Geef een systeem een eigen map, of volg de hoofdmap.	시스템에 대한 사용자 지정 폴더를 선택하거나 루트 폴더로 이동합니다.
+Geeft voorrang aan USA (60Hz NTSC), Europa (PAL) of Japan bij meerdere uitgaven.	미국(60Hz NTSC), 유럽(PAL) 또는 일본을 우선순위로 삼아 여러 개의 출시를 하십시오.
+Geel	노란색
+Geen ROMSFUN-downloadinformatie.	ROMSFUN 다운로드 정보가 없습니다.
+Geen RomsPure-item gevonden.	RomsPure · 검색 결과 없음
+Geen TorBox-bestanden meer.	더 이상 TorBox 파일이 없습니다.
+Geen actieve bron voor extra's	추가 콘텐츠의 활성 소스 없음
+Geen actieve bronnen	활성화된 출처 없음
+Geen afbeelding	이미지 없음
+Geen afbeeldingen beschikbaar voor dit spel.	이 게임에 대한 사용 가능한 이미지가 없습니다.
+Geen andere bestanden gevonden.	다른 파일이 없습니다.
+Geen automatische reserve	자동 백업 없음
+Geen bekende map	알려진 폴더 없음
+Geen bekende systeemmap	알려진 시스템 폴더가 없습니다
+Geen bekende systeemmap voor dit platform.	이 플랫폼에 알려진 시스템 폴더가 없습니다.
+Geen bekende systeemmappen gevonden	알려진 시스템 폴더가 없습니다
+Geen bekende systeemmappen gevonden in je hoofdmap.	루트 폴더에서 알려진 시스템 폴더를 찾을 수 없습니다.
+Geen berichten in de NZB.	NZB에 게시물이 없습니다.
+Geen bron actief	활성화된 출처 없음
+Geen broninformatie voor deze download.	이 다운로드에 대한 소스 정보가 없습니다.
+Geen browser beschikbaar.	사용 가능한 브라우저가 없습니다.
+Geen bruikbare magnet.	사용 가능한 자석 링크가 없습니다.
+Geen bruikbare titels op de eerste pagina voor	첫번째 페이지에 사용 가능한 제목이 없습니다
+Geen complete lijst gevonden.	완전한 목록을 찾을 수 없습니다.
+Geen directe CHD-downloadlink gevonden bij PS2 CHD.	PS2 CHD에서 직접적인 CHD 다운로드 링크를 찾을 수 없습니다.
+Geen directe downloadlink beschikbaar.	직접 다운로드 링크가 없습니다.
+Geen directe downloadlink gevonden bij ConsoleROMs.	ConsoleROMs · 직접 링크를 찾을 수 없음
+Geen directe downloadlink gevonden bij HexRom.	HexRom · 직접 링크를 찾을 수 없음
+Geen directe downloadlink gevonden bij Retrostic.	Retrostic · 직접 링크를 찾을 수 없음
+Geen directe downloadlink gevonden.	직접 다운로드 링크를 찾을 수 없습니다.
+Geen directe downloadlink van RomsPure.	RomsPure · 직접 링크를 찾을 수 없음
+Geen directe spiegel gevonden voor	직접 다운로드 서버를 찾을 수 없음
+Geen directe spiegel gevonden. Koppel optioneel TorBox bij Instellingen › TorBox als reserve.	직접 다운로드 서버가 없습니다. 설정 › TorBox에서 TorBox를 예비 수단으로 연결할 수 있습니다.
+Geen directe spiegel · TorBox starten	직접 다운로드 불가 · TorBox 시작 중
+Geen directe spiegel · koppel TorBox	직접 다운로드 불가 · TorBox 연결
+Geen directe spiegel · zet bron of reserve aan	직접 다운로드 불가 · 소스나 대체 수단을 켜세요
+Geen download-ID gevonden op RomsPure.	RomsPure에서 다운로드 ID를 찾을 수 없습니다.
+Geen downloadbare favorieten beschikbaar.	다운로드 가능한 즐겨찾기가 없습니다.
+Geen downloadbestand gevonden op MDK Arcade.	MDK Arcade에서 다운로드 파일을 찾을 수 없습니다.
+Geen downloadlink gevonden voor deze update of DLC.	이 업데이트 또는 DLC에 대한 다운로드 링크가 없습니다.
+Geen downloadvariant gevonden op ROMSFUN.	ROMSFUN에서 다운로드 변형을 찾을 수 없습니다.
+Geen dubbele ROM's gevonden.	중복 ROM이 없습니다.
+Geen extra titels bij	추가 타이틀 없음
+Geen extra's gevonden	추가 항목이 없습니다
+Geen foto's	스크린샷 없음
+Geen geldig .torrent-bestand.	잘못된 .torrent 파일입니다.
+Geen geldig MAME-spel voor MDK Arcade.	MDK 아케이드용 잘못된 MAME 게임입니다.
+Geen geldig account.	잘못된 계정입니다.
+Geen geldig bestand van TorBox (HTTP	TorBox에서 유효하지 않은 파일 (HTTP
+Geen geldig bestand van directe bron (HTTP	직접 소스에서 유효하지 않은 파일 (HTTP
+Geen geldig torrentoverzicht.	잘못된 토렌트 목록입니다.
+Geen geldige Android-update.	잘못된 Android 업데이트.
+Geen geldige ConsoleROMs-uitgave.	ConsoleROMs · 버전 · 잘못됨
+Geen geldige DAT-titellijst.	잘못된 DAT 게임 인덱스.
+Geen geldige HexRom-uitgave.	HexRom · 버전 · 잘못됨
+Geen geldige PS2 CHD-uitgave.	PS2 CHD 릴리스가 잘못되었습니다.
+Geen geldige Retrostic-uitgave.	Retrostic · 버전 · 잘못됨
+Geen geldige magnet voor dit spel.	이 게임에 대한 유효한 자석 링크가 없습니다.
+Geen geldige multi-disc set.	잘못된 다중 디스크 세트.
+Geen geldige spellenlijst van BlueRoms. Probeer het later opnieuw.	BlueRoms에서 잘못된 게임 목록이 있습니다. 나중에 다시 시도하십시오.
+Geen idee wat je wilt spelen? Laat DuoShop kiezen.	무엇을 플레이 할지 모르겠어요? DuoShop 선택하자.
+Geen ingeschakelde systemen voor Internet Archive.	Internet Archive에 활성화된 기종이 없습니다.
+Geen keuze gemaakt. Kies het bestand opnieuw.	선택 사항이 없습니다. 파일을 다시 선택하십시오.
+Geen losse formaten bekend. Kies ZIP bewaren.	알려진 독립형 포맷이 없습니다. ZIP 유지를 선택하십시오.
+Geen losse spellen of te veel bestanden in 7Z.	7Z 아카이브에 개별 게임 또는 너무 많은 파일이 없습니다.
+Geen losse spellen of te veel bestanden.	개별 게임이나 너무 많은 파일 없음.
+Geen losse updates of DLC gevonden om op te ruimen.	별도의 업데이트 또는 DLC가 없습니다.
+Geen netwerk	연결 없음
+Geen netwerkverbinding. Je kunt je offline lijst gebruiken.	네트워크 연결이 없습니다. 오프라인 목록을 사용할 수 있습니다.
+Geen nieuwe favorieten toegevoegd.	새 즐겨찾기가 추가되지 않았습니다.
+Geen nieuwe titels op pagina	페이지에 새로운 제목 없음
+Geen nieuwere versie	최신 버전 없음
+Geen ondersteund los bestand	지원되지 않는 개별 파일
+Geen ondersteund los bestand.	지원되지 않는 개별 파일.
+Geen ondersteund spelbeeld.	지원되는 게임 이미지가 없습니다.
+Geen ondersteunde bestandslink.	지원되지 않는 파일 링크입니다.
+Geen openbare ROMSFUN-downloadlink gevonden voor deze update/DLC.	이 업데이트 또는 DLC에 대한 공개 ROMSFUN 다운로드 링크가 없습니다.
+Geen openbare ROMSFUN-downloadlink gevonden. Probeer een andere uitgave.	공개 ROMSFUN 다운로드 링크를 찾을 수 없습니다. 다른 릴리스를 시도하십시오.
+Geen passend spelbestand voor	이것과 일치하는 게임 파일이 없습니다
+Geen passend systeem	일치 시스템 없음
+Geen passend systeem zichtbaar.	일치하는 시스템이 보이지 않습니다.
+Geen passende bestanden in deze Internet Archive-collectie.	이 Internet Archive 컬렉션에 일치하는 파일이 없습니다.
+Geen passende bron	일치하는 소스가 없음
+Geen passende lijst	일치하는 목록이 없음
+Geen platform gevonden	플랫폼을 찾을 수 없음
+Geen ruimte voor de lokale titellijst.	로컬 게임 인덱스를 위한 공간이 부족합니다.
+Geen schrijftoegang tot ROM-map.	ROM 폴더에 대한 쓰기 액세스가 없습니다.
+Geen schrijftoegang.	쓰기 권한이 없습니다.
+Geen spel gekozen.	게임이 선택되지 않았습니다.
+Geen spel voor	에 대한 게임이 없습니다
+Geen spellen	게임 없음
+Geen spellen om uit te kiezen.	선택할 게임이 없습니다.
+Geen stabiele release.	안정된 릴리스가 없습니다.
+Geen systemen te zien	시스템이 보이지 않음
+Geen taaknummer ontvangen. Controleer Mijn TorBox.	작업 번호가 없습니다. 내 TorBox를 확인하십시오.
+Geen taaknummer ontvangen. Controleer je downloads.	작업 번호가 없습니다. 다운로드를 확인하십시오.
+Geen titels	게임을 찾을 수 없음
+Geen toegang meer. Kies opnieuw een lokale map of bestand.	액세스가 중단되었습니다. 다시 로컬 폴더나 파일을 선택하십시오.
+Geen toegang tot ROM-map.	ROM 폴더에 대한 액세스가 없습니다.
+Geen toegang tot de juiste repository.	올바른 저장소에 접근할 수 없습니다.
+Geen unieke bestandsmatch in Mijn TorBox. Opslag gestopt.	내 TorBox에 고유한 파일이 없습니다. 저장 중단됨.
+Geen updates of DLC gevonden voor dit spel.	이 게임의 업데이트나 DLC를 찾을 수 없습니다.
+Geen veilig los bestand met bekende grootte.	알려진 크기의 안전한 개별 파일이 없습니다.
+Geen verbinding	연결 없음
+Geen verbinding of toegang. Controleer wifi, bron en opslag.	연결 또는 액세스에 실패했습니다. Wi-Fi, 소스 및 저장소를 확인하십시오.
+Geen vrije slots (0/	남은 슬롯 없음 (0/
+Geen zichtbaar platform gevonden	보이는 플랫폼을 찾을 수 없음
+Geen zichtbare platformen	보이는 플랫폼 없음
+Gegevens	세부 정보
+Gegevens en schermafbeeldingen worden opgehaald	세부 정보 및 스크린샷 가져오기
+Gekoppeld	연결됨
+Gekozen	선택됨
+Gekozen taal	선택한 언어
+Geldig t/m	유효 기한
+Geldigheid	유효성
+Geluid	소리
+Geluid en muziek	소리 및 음악
+Geluidjes bij de knoppen en muziek op de achtergrond.	버튼 소리와 배경 음악.
+Genre	장르
+Gepauzeerd	일시 정지됨
+Gepauzeerd door Android — blijft bovenaan in de wachtrij.	Android에 의해 일시 중지됨 — 대기열 앞쪽에 남아 있습니다.
+Gepauzeerd · open Downloads om te hervatten	다시 시작하려면 다운로드를 엽니다
+Gepauzeerde download verwijderen	일시 중지된 다운로드 삭제
+Geschatte grootte: ~	예상 크기: ~
+Gestopt vóór de overdracht.	송금 전에 중지되었습니다.
+Gestopt. Kies opnieuw een bestand om verder te gaan.	중단됨. 계속하려면 파일을 다시 선택하십시오.
+Gevonden	찾음
+Gevonden in	검색 위치
+Geïnstalleerd	설치됨
+GitHub-download geweigerd.	GitHub · 다운로드 · 차단됨
+GitHub-limiet bereikt. Probeer later opnieuw of stel een optioneel token in.	GitHub 요청 한도에 도달했습니다. 나중에 다시 시도하거나 선택 사항인 토큰을 설정하세요.
+GitHub-token v	GitHub · Token v
+Goud	금색
+Gras	풀색
+Gratis	자유
+Gratis account (geen vervaldatum)	무료 계정 (유효 기간 없음)
+Grootste eerst	가장 큰 순서로
+Grote publieke ROM-catalogus voor Nintendo, Sega, Sony, Atari en retro-computers.	Nintendo, Sega, Sony, Atari와 레트로 컴퓨터용 공개 ROM 목록.
+Grote publieke ROM-catalogus voor Nintendo, Sega, Sony, Atari en retro-computers. Downloadlinks worden pas opgehaald na de korte aftelling.	Nintendo, Sega, Sony, Atari와 레트로 컴퓨터용 공개 ROM 목록. 카운트다운이 끝나면 다운로드 링크를 가져옵니다.
+Groter	더 크게
+Haalt alles op wat er sinds de vorige keer bij is gekomen.	마지막 번 이후로 추가된 모든 것을 가져옵니다.
+Halen lukte niet · Opnieuw	오류 · 다시 시도
+Handig bij een nieuw toestel of na opnieuw installeren.	새 장치 또는 재설치 후에 유용합니다.
+Handig voor een nieuw toestel. Je koppelt TorBox daar zelf opnieuw.	새로운 장치에 유용합니다. TorBox를 다시 연결하십시오.
+Handmatig	수동
+Handmatig bijwerken	수동으로 업데이트
+Handmatige keuze is leidend. Ontbrekende mappen mogen worden gemaakt.	수동으로 선택한 폴더가 우선합니다. 누락된 폴더를 만들 수 있습니다.
+Handmatige selectie	수동 선택
+Hemelsblauw	하늘색
+Hervatten	재개
+Het antwoord komt niet overeen met de verwachte spellenlijst.	응답이 예상 게임 목록과 일치하지 않습니다.
+Het bestand is groter dan verwacht.	파일이 예상보다 크습니다.
+Het bestand is intussen gewijzigd. Begin de download opnieuw.	파일이 변경되었습니다. 다운로드를 재시작하십시오.
+Het gekozen bestand ontbreekt of wijkt af. Er is niets opgeslagen.	선택한 파일이 없거나 다른 파일입니다. 아무것도 저장되지 않았습니다.
+Het hele archief blijft intact.	전체 아카이브가 그대로 유지됩니다.
+Het hele archief blijft intact. Handig voor arcade.	전체 아카이브가 그대로 유지됩니다. 아케이드 게임에 유용합니다.
+Het ontvangen bestandsgedeelte klopt niet. Ververs de bron.	잘못된 파일 세그먼트를 받았습니다. 소스를 새로 고침하십시오.
+Het spel staat op het ene scherm, de bediening op het andere.	한 화면에 게임 세부 정보, 다른 하나는 제어.
+Het zoeken gaat verder terwijl je door de resultaten bladert.	결과를 보는 동안에도 검색이 계속됩니다.
+HexRom tijdelijk niet beschikbaar (HTTP	HexRom · 일시적으로 사용할 수 없음 (HTTP
+Hier zie je wat er loopt, wacht en klaar is.	여기에서 활성, 대기 중 및 완료된 다운로드를 확인하십시오.
+Hier zitten meer spellen in. Kies het spel dat je wilt; de rest wordt niet uitgepakt.	이 압축 파일에는 여러 개의 게임이 들어 있습니다. 추출할 게임을 선택하십시오. 나머지는 압축파일에 남아 있게 됩니다.
+Hoe werken	어떻게
+Hoe werken de mappen?	폴더는 어떻게 작동합니까?
+Hoes	커버
+Hoezen	커버
+Home	홈
+Hongaars	헝가리어
+Hoofdletters	대문자
+Hoofdmap	루트 폴더
+Hoofdmap controleren	루트 폴더 · 확인
+Hoofdmap fout	루트 폴더 · 오류
+Hoofdmap ingesteld	루트 폴더 · 저장됨
+Hoofdmap kiezen	루트 폴더 선택
+Hoofdmap opnieuw	루트 폴더 다시 선택
+Hoofdmap opnieuw scannen	루트 폴더 · 스캔
+Hoofdmap volgen	루트 폴더 따르기
+Hoofdmap wordt gescand	루트 폴더 · 불러오는 중
+Hoogste rating (★)	최고 등급 (★)
+Houd DuoShop bij de tijd.	DuoShop을 최신 상태로 유지하십시오.
+Houd L1 of R1 vast om door te lopen	L1 또는 R1을 누르면 스크롤을 계속합니다
+Houd een tegel vast om favoriet aan/uit te zetten.	타일을 길게 누르면 즐겨찾기를 추가하거나 제거할 수 있습니다.
+Huidige map	현재 폴더
+IJsblauw	아이스 블루
+Importeert een eerder opgeslagen DuoShop-backup.json	이전에 저장한 DuoShop-backup.json 파일을 가져옵니다
+In Duo staan de spelgegevens boven en de knoppen beneden.	듀오 모드에서 게임 세부 정보는 위에 나타나고 아래의 제어.
+In Mijn TorBox	내 TorBox에
+In TorBox	TorBox에서
+In de wachtrij	대기 중
+In je ROM-map	ROM 폴더에서
+In wachtrij	대기 중
+In wachtrij (#	대기 중 (#
+In wachtrij zetten	대기열에 추가
+Indexer niet meer geconfigureerd in Instellingen.	인덱서는 더 이상 설정에서 구성되지 않습니다.
+Indexersleutel in resultaat geweigerd.	결과에서 인덱서 키가 거부되었습니다.
+Indonesisch	인도네시아어
+Informatie	정보
+Ingestelde map	선택한 폴더
+Inktkleur	잉크 색상
+Inloggen	로그인
+Inloggen & Download	로그인하고 다운로드
+Inloggen bij TorBox	TorBox에 로그인
+Installatie gestopt. Probeer opnieuw in Updates.	설치가 중단되었습니다. 업데이트에서 다시 시도하십시오.
+Installatierecht nodig	설치 권한 필요
+Installeren	설치
+Instellen	설정
+Instellingen	설정
+Interne opslag	내부 저장 공간
+Internet Archive gaf onverwachte catalogusdata terug.	Internet Archive에서 예상하지 못한 목록 데이터를 받았습니다.
+Internet Archive is niet bereikbaar (HTTP	Internet Archive is · 연결 불가 (HTTP
+Internet Archive-catalogus te groot.	Internet Archive · 너무 큼
+Internet Archive-collectie bevat geen geldige spellen.	Internet Archive 컬렉션에는 유효한 게임이 없습니다.
+Internet Archive-collectie is te groot.	Internet Archive · 너무 큼
+Italiaans	이탈리아어
+Ja	예
+Ja, maak mappen aan	네, 폴더 만들기
+Japan	일본
+Japans	일본어
+Je ROM-bestand blijft veilig staan	ROM 파일이 안전하게 유지됩니다
+Je ROM-bestanden blijven veilig staan	ROM 파일 안전하게 유지
+Je ROM-map is veranderd. Er is niets verwijderd, kijk nog een keer.	ROM 폴더가 바뀌었습니다. 아무것도 지워지지 않았습니다. 다시 확인하십시오.
+Je ROM-mappen worden gecontroleerd op spellen.	ROM 폴더에서 게임을 확인합니다.
+Je TorBox-account is actief en klaar voor gebruik.	TorBox 계정이 활성화되어 사용할 수 있습니다.
+Je account (	귀하의 계정 (
+Je antwoord geef je op het andere scherm.	다른 화면에서 대답하세요.
+Je basisspel en geïnstalleerde emulator-data blijven intact.	기본 게임과 에뮬레이터에 설치된 데이터는 유지됩니다.
+Je bestaande favorieten worden samengevoegd.	기존 즐겨찾기가 병합됩니다.
+Je bestaande favorieten worden samengevoegd. API-sleutels en ROM-mappen blijven ongewijzigd.	기존 즐겨찾기가 병합됩니다. API 키와 ROM 폴더는 변경되지 않습니다.
+Je bewaart de ZIP. Eigen instellingen per systeem blijven	ZIP이 보존됩니다. 시스템별 사용자 지정 설정은 유지됩니다
+Je bewaart de ZIP. Eigen instellingen per systeem blijven gelden.	ZIP을 유지하십시오. 시스템별 사용자 지정 설정은 여전히 적용됩니다.
+Je eigen spelbestanden tussen de resultaten.	결과에 자신의 게임 파일을 포함합니다.
+Je emulator kan het spel meteen openen. De ZIP zelf wordt daarna opgeruimd.	에뮬레이터가 바로 게임을 열 수 있습니다. ZIP 파일은 제거됩니다.
+Je favorieten	당신의 즐겨찾기
+Je filters verbergen alles	필터는 모든 것을 숨깁니다
+Je game-bibliotheek	게임 라이브러리
+Je gekoppelde account.	연결된 계정.
+Je keuze geldt voor beide schermen.	선택 사항은 두 디스플레이에 모두 적용됩니다.
+Je kiest daarna zelf één bestand.	그런 다음 하나의 파일을 선택합니다.
+Je kiest zelf welke consoles zichtbaar zijn.	볼 수 있는 콘솔을 선택합니다.
+Je kiest zelf welke platformen in de winkel staan.	스토어에 표시할 플랫폼을 선택합니다.
+Je mapkeuze is gewijzigd. Probeer opnieuw.	폴더 선택이 변경되었습니다. 다시 시도하십시오.
+Je mappen worden bekeken	폴더 확인
+Je nieuwe download komt er zo bij.	새 다운로드가 곧 나타납니다.
+Je nieuwe systeem krijgt dezelfde formaten.	새 시스템은 동일한 포맷을 사용합니다.
+Je online bestanden blijven gewoon staan.	온라인 파일은 그대로 유지됩니다.
+Je online bestanden in TorBox blijven gewoon staan.	TorBox에 있는 온라인 파일은 그대로 유지됩니다.
+Je opgeslagen TorBox-sleutel kon niet meer worden gelezen. Koppel je account opnieuw.	저장된 TorBox 키를 읽을 수 없습니다. 계정을 다시 연결하십시오.
+Je schrift bij daglicht of in het donker. Systeem volgt vanzelf Android.	밝거나 어두운 노트를 선택하세요. 시스템은 Android 설정을 따릅니다.
+Je winkel begint hier	나만의 스토어가 여기서 시작됩니다
+Je ziet daarna weer alles, met het populairste vooraan.	모든 것을 다시 보여주세요, 가장 인기있는 먼저.
+Je ziet dit spel hier zo staan.	이 게임은 곧 여기에 나타납니다.
+Je zoekopdracht blijft bewaard	검색이 저장되었습니다
+Jij kiest wat er in de winkel staat.	당신은 당신의 매장에 무엇을 선택합니다.
+Kan back-upbestand niet lezen.	백업 파일을 읽을 수 없습니다.
+Kan back-upbestand niet openen om te schrijven.	백업 파일을 쓰기 위해 열 수 없습니다.
+Kan de download niet veilig voorbereiden.	다운로드를 안전하게 준비할 수 없습니다.
+Kan map niet lezen.	폴더를 읽을 수 없습니다.
+Kan nu niet pauzeren tijdens het opslaan.	저장하는 동안 일시 정지할 수 없습니다.
+Kan tijdelijk bestand niet maken.	임시 파일을 만들 수 없습니다.
+Kan updates op GitHub nu niet ophalen. Probeer later opnieuw.	GitHub에서 업데이트를 받을 수 없습니다. 나중에 다시 시도하십시오.
+Kies	선택
+Kies basissysteem	기본 시스템 선택
+Kies bestand	파일 선택
+Kies bij Download het juiste systeem	다운로드에서 올바른 시스템을 선택하십시오
+Kies bij Systemen een console die past bij je bronnen.	Systems 에서 소스와 일치하는 콘솔을 선택합니다.
+Kies bron	소스 선택
+Kies de map ROMs. Alleen aanwezige ES-DE-mappen	ROMs 폴더를 선택하세요. 기존 ES-DE 폴더만
+Kies de map met systeemmappen.	시스템 폴더가 포함된 폴더를 선택합니다.
+Kies de taal voor beide schermen.	두 화면에 사용할 언어를 선택하세요.
+Kies een ROM-map.	ROM 폴더를 선택합니다.
+Kies een ander systeem of kijk de map na	다른 시스템을 선택하거나 폴더를 확인하십시오
+Kies een andere ROM-map of stel een uitzondering voor ZIP in.	다른 ROM 폴더를 선택하거나 ZIP 예외를 설정합니다.
+Kies een andere bron, regio of versie.	다른 소스, 지역 또는 버전을 선택합니다.
+Kies een andere map voor deze console, of bepaal wat er met een ZIP gebeurt.	이 콘솔의 폴더를 변경하거나 ZIP 파일에 대해 어떻게 할지 선택합니다.
+Kies een andere uitgave of bron	다른 릴리스 또는 소스 선택
+Kies een aparte map voor Updates & DLC, geen bovenliggende map van een spelmap.	게임 폴더 외부에 업데이트 및 DLC 전용 폴더를 선택하세요. 상위 폴더는 선택할 수 없습니다
+Kies een aparte map voor Updates & DLC, geen bovenliggende map van je ROM-hoofdmap.	업데이트 및 DLC 폴더 · 상위 폴더는 선택할 수 없습니다 (ROM)
+Kies een aparte map voor Updates & DLC, niet de spelmap	게임 폴더 외부에 업데이트 및 DLC 전용 폴더를 선택하세요
+Kies een aparte map voor Updates & DLC, niet een spelmap.	게임 폴더 외부에 업데이트 및 DLC 전용 폴더를 선택하세요
+Kies een aparte map voor Updates & DLC, niet je ROM-hoofdmap.	업데이트 및 DLC 폴더 · ROM 루트 외의 폴더를 선택하세요
+Kies een aparte submap voor Updates & DLC, niet de hoofdmap van je opslag.	업데이트 및 DLC 폴더 · 저장소의 하위 폴더를 선택하세요
+Kies een bron met een uitroepteken om die opnieuw te testen.	느낌표가 있는 소스를 선택하여 다시 테스트합니다.
+Kies een bron om de lijst opnieuw te testen. Er worden geen spelbestanden opgehaald.	목록을 다시 시험할 소스를 선택하십시오. 게임 파일이 다운로드되지 않습니다.
+Kies een bron om opnieuw te testen	다시 테스트할 소스를 선택하십시오
+Kies een console	콘솔 선택
+Kies een eigen map op je toestel of SD-kaart.	기기 또는 SD 카드의 사용자 지정 폴더를 선택합니다.
+Kies een lokaal bestand.	로컬 파일을 선택합니다.
+Kies een lokale map op het toestel of de SD-kaart.	장치 또는 SD 카드의 로컬 폴더를 선택합니다.
+Kies een potlood. De knoppen, de rug van het schrift en Dop krijgen die kleur.	색연필을 고르면 버튼, 공책 등과 Dop 색상이 바뀝니다.
+Kies een regel om te pauzeren, te stoppen of iets voor te laten gaan.	일시 중지, 정지 또는 위로 이동하려면 항목을 선택합니다.
+Kies een spel in de winkel om te downloaden.	스토어에서 다운로드할 게임을 선택합니다.
+Kies een systeem en zie alleen de spellen daarvan.	시스템을 선택하여 해당 시스템의 게임만 보세요.
+Kies een unieke naam met 2–30 letters of cijfers.	2~30자의 문자 또는 숫자로 구성된 고유한 이름을 선택합니다.
+Kies eenmalig je ROM-map	ROM 폴더를 한 번 선택하십시오
+Kies eerst je ROM-hoofdmap of een eigen map voor updates en DLC.	업데이트 및 DLC 폴더 · 루트 폴더 선택 / 사용자 지정 폴더 선택 (ROM)
+Kies eerst je ROM-map	먼저 ROM 폴더를 선택하십시오
+Kies het platform waarvan de formaten worden overgenomen.	포맷을 복사할 플랫폼을 선택합니다.
+Kies het systeem van dit spel.	이 게임을위한 시스템을 선택합니다.
+Kies iets moois en het rent zo naar je ROM-map.	좋아하는 음악을 선택하고 ROM 폴더로 실행합니다.
+Kies je ROM-hoofdmap of een eigen map	ROM 루트 폴더 또는 사용자 지정 폴더를 선택하십시오
+Kies je ROM-hoofdmap voor deze indeling	이 레이아웃에 대한 ROM 루트 폴더를 선택하십시오
+Kies je ROM-map	ROM 폴더 선택
+Kies je ROM-map en al je spellen staan hier op de plank.	선반에 게임을 볼 ROM 폴더를 선택합니다.
+Kies je ROM-map, welke consoles je ziet en of ZIP-bestanden worden uitgepakt.	ROM 폴더, 보이는 콘솔 및 ZIP 추출 설정을 선택하십시오.
+Kies je bronnen en stel downloads in.	소스를 선택하고 다운로드 설정.
+Kies je eigen map opnieuw	사용자 지정 폴더를 다시 선택하십시오
+Kies je favoriete retrospellen uit de winkel. Direct Turbo HTTPS werkt meteen	스토어에서 레트로 게임을 선택하세요. Direct Turbo HTTPS는 바로 사용할 수 있습니다
+Kies je favoriete retrospellen uit de winkel. Direct Turbo HTTPS werkt meteen — of koppel optioneel je TorBox-account.	스토어에서 레트로 게임을 선택하세요. Direct Turbo HTTPS는 바로 사용할 수 있습니다. 원한다면 TorBox 계정도 연결할 수 있습니다.
+Kies je zelf een bestand van BlueRoms, dan is een gekoppeld TorBox-account nodig.	BlueRoms 파일을 선택하려면 TorBox 계정이 연결되어 있어야 합니다.
+Kies licht, donker of de instelling van Android.	밝은, 어두운 또는 Android 설정을 선택합니다.
+Kies of wijzig de opslagmap voor updates en DLC van deze console.	이 기종의 업데이트 및 DLC 폴더를 선택하거나 변경하세요.
+Kies optioneel een eigen MP3-, OGG- of WAV-bestand op dit apparaat.	이 장치에서 자신의 MP3, OGG 또는 WAV 파일을 선택할 수 있습니다.
+Kies per bestand · basisspel blijft behouden	선택 · 개별 파일 · 기본 게임은 유지됩니다.
+Kies schermen, thema, geluid en knoppen.	화면, 테마, 사운드 및 단추를 선택합니다.
+Kies systeem	시스템 선택
+Kies welk aangesloten scherm de bediening krijgt.	제어기를 표시할 연결된 화면을 선택합니다.
+Kies welke consoles je in de winkel ziet.	스토어에 나타날 콘솔을 선택합니다.
+Kies één bestand	하나의 파일을 선택하십시오
+Kies één spel	하나의 게임을 선택하십시오
+Kies één spel.	한 게임을 선택하세요.
+Kiezen	선택
+Kijkt of er een nieuwere DuoShop is en zet hem voor je klaar.	최신 DuoShop 버전을 확인하고 사용자를 위해 준비합니다.
+Klaar	준비 완료
+Klaar met lezen? Sluit dit dan.	다 읽었나요? 이 페이지를 닫으세요.
+Klaar om opnieuw op te slaan	다시 저장할 준비가 되었습니다
+Klaar voor download	다운로드할 준비가 되었습니다
+Klassieke thuisconsoles, arcades en computers.	클래식 가정용 콘솔, 아케이드 및 컴퓨터.
+Kleine letters	소문자
+Kleinste eerst	가장 작은 순서로
+Klembord bevat nog geen TorBox API-sleutel.	클립보드에 TorBox API 키가 없습니다.
+Klembord is leeg.	클립보드가 비어 있습니다.
+Klembord kon niet worden gelezen.	클립보드를 읽을 수 없습니다.
+Kleur van de knoppen, de rug van het schrift en Dop.	버튼의 색상, 노트북 등과 Dop.
+Kleurdoos.	색상 팔레트입니다.
+Klikgeluiden, winkelmuziek en het volume. Eigen muziek kan ook.	버튼을 클릭, 저장 음악과 볼륨. 당신은 또한 자신의 음악을 사용할 수 있습니다.
+Knoppen	단추
+Knoppenindeling	단추 레이아웃
+Kom terug naar DuoShop	DuoShop으로 돌아가기
+Komt naast	다음 옆으로 이동
+Kon .m3u bestand niet aanmaken.	.m3u 파일을 만들 수 없습니다.
+Kon de map ‘	폴더 ''
+Kopie verwijderen	사본 삭제
+Koppel	연결
+Koppel TorBox in twee seconden met je API-sleutel — zonder omslachtige koppelcodes of goedkeuringsschermen.	페어링 코드나 승인 화면 없이 API 키를 사용하여 TorBox에 몇 초 만에 연결하세요.
+Koppel TorBox of start direct met Direct Turbo HTTPS.	TorBox를 연결하거나 Direct Turbo HTTPS로 시작하십시오.
+Koppel eerst TorBox om via	TorBox를 먼저 연결하여 사용하기
+Koppel eerst je TorBox-account bij Instellingen.	먼저 설정에서 TorBox 계정을 연결하세요.
+Koppel je TorBox	TorBox를 연결하세요
+Koppel je TorBox-account opnieuw.	TorBox 계정을 다시 연결합니다.
+Koppel je eigen TorBox-account. Zonder account kun je gewoon rechtstreeks downloaden.	TorBox 계정을 연결하세요. 계정 없이도 직접 다운로드할 수 있습니다.
+Koppelcode verlopen of gebruikt. Start opnieuw.	페어링 코드가 만료되었거나 사용되었습니다. 다시 시작하십시오.
+Koppelen	연결
+Koraal	산호색
+Koreaans	한국어
+Korenblauw	수레국화색
+Kraft	크라프트지색
+L1 / R1 Systeem · Foto L2 / R2 Pagina	L1 / R1 시스템 · 스크린샷    L2 / R2 페이지
+L1 / R1 om per console te filteren	콘솔에 따라 필터링하기 위해 L1 / R1
+L3 Filter / Sorteren R3 Menu	L3 필터 / 정렬    R3 Menu
+L3 · Console, Grootste eerst, A–Z of Nieuwste	L3 · 콘솔, 가장 큰 순서로, A-Z 또는 최신
+Laad de volgende 100 TorBox-bestanden per type.	형식당 다음 100개의 TorBox 파일을 로드합니다.
+Laadt de volgende honderd bestanden per soort.	유형별로 다음 백 개의 파일을 불러옵니다.
+Laat DuoShop bestaande Update- en DLC-mappen weer zelf herkennen.	DuoShop이 기존 업데이트 및 DLC 폴더를 다시 감지하도록 하십시오.
+Laat DuoShop je eigen nummer spelen, zolang het bestand op dit toestel staat.	DuoShop이 트랙을 재생하도록 하십시오. 파일이 이 장치에 남아 있을 때까지 말입니다.
+Laat alleen spellen uit dit genre zien.	이 장르의 게임만 보여주세요.
+Laat elk genre zien.	모든 장르 보기.
+Laatst bijgewerkt	마지막 업데이트
+Laatste	최신
+Laatste stabiele release · met eigen GitHub-token	최신 안정 버전 · GitHub 토큰으로
+Laatste test	마지막 확인
+Laden	불러오는 중
+Later verder waar je was gebleven	나중에 중단한 곳에서 다시 시작하기
+Leeg	비어 있음
+Leeg bestand of groter dan 16 GiB.	비어 있거나 16 GiB 이상의 파일입니다.
+Lees het bericht op het andere scherm.	다른 화면에서 메시지를 읽습니다.
+Lees terug	이전 글 읽기
+Lees verder	더 읽기
+Lees verder met de D-pad	D-패드로 더 읽기
+Leesbaar	읽을 수 있는
+Leest de aangesloten controller uit (	연결된 컨트롤러를 감지합니다 (
+Leestekens	구두점
+Lege catalogus. Vorige versie behouden.	카탈로그가 비어 있습니다. 이전 버전을 유지합니다.
+Lege playlist.	재생 목록이 비어 있습니다.
+Let op	경고
+Let op: dit verwijdert de hele spelmap inclusief bijbehorende bestanden.	경고! 게임 폴더 전체와 모든 관련 파일이 삭제됩니다.
+Licentie	라이선스
+Licht	밝게
+Licht ruitjespapier met donkere inkt.	어두운 잉크가 있는 가벼운 그래프지입니다.
+Lichte panelen en donkere letters.	밝은 패널과 어두운 텍스트.
+Lijst	목록
+Lijst laden	목록 불러오는 중
+Lijst niet geladen	목록이 불러오지 않음
+Lijst wissen	목록 지우기
+Lijsten nu bijwerken	지금 목록 업데이트
+Lila	라일락색
+Limiet bereikt. Probeer het later opnieuw.	한도 도달 · 나중에 다시 시도하세요
+Limoen	라임색
+Log in (als dat nog nodig is) en tik op "Copy API Key".	필요한 경우 로그인하고 "API 키 복사"를 누릅니다.
+Lokaal	로컬
+Lokaal .torrent-bestand	로컬 .torrent 파일
+Lokaal bewaren?	로컬에 저장하시겠습니까?
+Lokale serveradressen worden niet ondersteund.	로컬 서버 주소는 지원되지 않습니다.
+Lokale taak stoppen	로컬 작업 중지
+Lokale taak stoppen?	로컬 작업을 중지하시겠습니까?
+Losgekoppeld	연결 끊김
+Loskoppelen	연결 해제
+Losse updates & DLC	별도의 업데이트 및 DLC
+Losse updates & DLC opruimen	업데이트 및 DLC · 삭제
+MAME arcade · ZIP of 7Z	MAME · ZIP / 7Z
+MAME arcade-archief · directe ZIP of 7Z	MAME · ZIP 직접 링크 / 7Z
+Maak eerst ruimte voor	먼저 공간을 만들어
+Maak je keuze op het bedieningsscherm.	제어 화면에서 선택하십시오.
+Maak verbinding en kies de bovenste rij om alle lijsten opnieuw te testen.	인터넷에 연결하고 모든 목록을 다시 테스트하려면 상단 행을 선택합니다.
+Maak verbinding en probeer opnieuw. Je bewaarde lijst blijft beschikbaar.	연결하고 다시 시도해 보세요. 저장된 목록은 계속 사용할 수 있습니다.
+Maakt de downloadlijst leeg — je ROM-bestanden blijven veilig staan	다운로드 목록 지우기 — ROM 파일 안전하게 유지
+Magnet	자석 링크
+Magnet ophalen	자석 링크 가져오는 중
+Maker	개발자
+Map	폴더
+Map gewijzigd.	폴더가 바뀌었습니다.
+Map hernoemen mislukt.	폴더 이름을 바꿀 수 없습니다.
+Map kiezen	폴더 선택
+Map loskoppelen?	폴더 연결 해제하시겠습니까?
+Map niet bereikbaar. Controleer je opslag of SD-kaart.	폴더를 사용할 수 없습니다. 저장소 또는 SD 카드를 확인하십시오.
+Map niet beschikbaar.	폴더를 사용할 수 없습니다.
+Map valt buiten de gekozen ROM-map.	폴더가 선택한 ROM 폴더 외부에 있습니다.
+Map voor	폴더 ·
+Mapconflict	폴더 충돌
+Mappen per console gaan vanzelf	콘솔별 자동 폴더
+Markeer een spel met	게임을 표시할 때
+Meer	더 보기
+Meer TorBox	TorBox 더 보기
+Meer TorBox-bestanden laden	TorBox 파일 더 로드하기
+Meer dan één disc. Kies een losse disc.	디스크가 여러 개입니다. 하나만 선택하세요.
+Meer op	더 많은
+Meer spellen halen	더 많은 게임 가져오기
+Meer spellen laden	게임 더 불러오기
+Meer systemen	다른 기종
+Meerdere magnets. Kies een andere uitgave.	여러 마그넷 링크 · 다른 버전을 선택하세요
+Melding	알림
+Melding zodra een spel volledig is gedownload en uitgepakt.	게임이 완전히 다운로드되고 추출될 때 알림.
+Meldingen zijn optioneel. Hiermee kun je voortgang zien	알림은 선택 사항입니다. 진행 상황을 볼 수 있습니다
+Meldingen zijn optioneel. Hiermee kun je voortgang zien en stoppen buiten de app.	알림은 선택 사항입니다. 앱 외부에서 진행 상황을 확인하고 다운로드를 중지할 수 있습니다.
+Menu	메뉴
+Menu's en meldingen	메뉴 및 알림
+Met bestand	파일 포함
+Met de hoofdmap krijgt elk spel een map met Updates en DLC's. Je basisspellen blijven in hun eigen systeemmap.	루트 폴더를 사용하면 각 게임은 업데이트 및 DLC용 폴더가 생깁니다. 기본 게임은 시스템 폴더에 남아 있습니다.
+Met een eigen token mag DuoShop vaker bij GitHub kijken.	자신만의 토큰을 사용하면 DuoShop이 GitHub를 더 자주 확인할 수 있습니다.
+Met noload.txt en .nomedia voor ES-DE en Cocoon met Submappen uit.	noload.txt / .nomedia · ES-DE / Cocoon
+Metadata tijdelijk onbereikbaar.	메타데이터 · 일시적으로 사용할 수 없음
+Mijn TorBox	내 TorBox
+Mijn nieuwsgroepen	내 뉴스그룹
+Mijn torrents	내 토렌트
+Mijn webdownloads	내 웹 다운로드
+Mint	민트색
+Mislukt	실패
+Misschien ook leuk	또한 좋아할 수 있습니다
+Multi-disc .m3u maken	다중 디스크 .m3u 만들기
+Muziek	음악
+Muziek uit	음악 끄기
+Muziekvolume	음악 볼륨
+NTSC (USA) draait op 60Hz; Europa (PAL) heeft vaker Nederlandse of Europese talen.	NTSC (미국)는 60Hz로 실행됩니다. 유럽 (PAL) 출시물은 더 자주 네덜란드어 또는 다른 유럽 언어를 포함합니다.
+NZB ontbreekt of te groot.	NZB가 없거나 너무 크다.
+NZB ophalen	NZB를 얻는
+Na het uitpakken ruimt DuoShop de tijdelijke ZIP op.	DuoShop은 추출 후 임시 ZIP을 제거합니다.
+Na uitpakken ruimt DuoShop de tijdelijke ZIP op.	DuoShop은 추출 후 임시 ZIP을 제거합니다.
+Naadloze winkelmuziek op de achtergrond.	배경에서 지속적으로 저장 음악.
+Naam (A → Z)	이름 (A → Z)
+Naam van je systeem	시스템 이름
+Naam, afkorting of bestandsformaat	이름, 약어 또는 파일 형식
+Naar de winkel	상점으로 이동
+Nederlands	네덜란드어
+Nee	아니요
+Niet actief / verlopen	비활성화/ 만료됨
+Niet bereikbaar	연결 불가
+Niet beschikbaar in je actieve bronnen.	활성 소스에서 사용할 수 없습니다.
+Niet beschikbaar op	사용할 수 없음
+Niet gekoppeld	연결 안 됨
+Niet gekoppeld · Direct Turbo werkt direct	연결되지 않음 · Direct Turbo가 바로 작동합니다
+Niet gekoppeld · Optioneel	연결 안 됨 · 선택 사항
+Niet gekozen	선택되지 않음
+Niet gelukt	실패
+Niet in hoofdmap	루트 폴더에서 없음
+Niet opgegeven	지정되지 않음
+Niet-ondersteund bestandsformaat.	지원되지 않는 파일 형식입니다.
+Niet-ondersteunde back-upversie (	지원되지 않는 백업 버전 (
+Niet-toegestane server geblokkeerd	인증되지 않은 서버가 차단됨
+Niets gevonden	검색 결과 없음
+Niets over	아무것도 남지 않았어
+Nieuwe ROM-map klaarzetten	새 ROM 폴더 설정
+Nieuwe spellen halen	새로운 게임 가져오기
+Nieuwe versie zoeken of zelf installeren	업데이트 확인 또는 수동 설치
+Nieuwsgroep	뉴스그룹
+Nieuwsgroepen	뉴스그룹
+Nieuwsgroepen vereisen Pro.	뉴스그룹은 Pro가 필요합니다.
+Nieuwsgroepen vereisen een actief Pro-abonnement.	뉴스그룹은 활성화된 Pro 계획이 필요합니다.
+Nieuwste eerst	최신 먼저
+Nieuwste release ophalen van GitHub	GitHub에서 최신 릴리스 가져오기
+Nog	남은 시간
+Nog een map kiezen	폴더 선택
+Nog geen TorBox-account? Gratis aanmaken	TorBox 계정이 없으신가요? 무료로 가입하세요
+Nog geen account? Gratis aanmaken	아직 계정이 없으신가요?
+Nog geen downloads	아직 다운로드가 없습니다
+Nog geen favorieten	아직 즐겨찾기가 없습니다
+Nog geen ondersteund opslagformaat voor	아직 지원되는 저장소 포맷이 없습니다
+Nog geen spellen gevonden	아직 게임이 없습니다
+Nog geen treffers	아직 결과가 없습니다
+Nog niet gekoppeld	아직 연결되지 않음
+Nog niet in TorBox WebDAV. Probeer over 15 minuten opnieuw op te slaan.	TorBox WebDAV에 아직 없습니다. 15분 후 다시 저장해 보십시오.
+Nu als volgende (prioriteit)	맨 앞으로 이동
+Nummer	숫자
+Oekraïens	우크라이나어
+Of zet hoofdmap volgen uit.	또는 루트 폴더 따르기를 끄십시오.
+Offline	오프라인
+Offline bewaren van	오프라인 저장 중
+Offline info	오프라인 정보
+Offline informatie van	오프라인 정보
+Offline lijst · ververs je bronnen	Offline · 출처 새로고침
+Onbekend ConsoleROMs-adres.	ConsoleROMs · 주소 · 알 수 없음
+Onbekend HexRom-adres.	HexRom · 주소 · 알 수 없음
+Onbekend Internet Archive-adres.	Internet Archive · 주소 · 알 수 없음
+Onbekend PS2 CHD-adres.	알 수 없는 PS2 CHD 주소입니다.
+Onbekend Retrostic-adres.	Retrostic · 주소 · 알 수 없음
+Onbekend bestand.	알 수 없는 파일.
+Onbekend veld in bronbestand.	원본 파일에서 알 수 없는 필드.
+Onbekende GitHub-downloadserver. Update gestopt.	알 수 없는 GitHub 다운로드 서버입니다. 업데이트 중단됨.
+Onbekende NZB-indeling.	알 수 없는 NZB 형식.
+Onbekende beeldbron.	알 수 없는 이미지 출처.
+Onbekende bron	알 수 없는 소스
+Onbekende downloadserver of onveilige link. Download geblokkeerd.	알 수 없는 다운로드 서버 또는 안전하지 않은 링크입니다. 다운로딩이 차단되었습니다.
+Onbekende downloadserver van ConsoleROMs.	ConsoleROMs · 다운로드 · 서버 · 알 수 없음
+Onbekende downloadserver van HexRom.	알 수 없는 HexRom 다운로드 서버입니다.
+Onbekende downloadserver van PS2 CHD.	알 수 없는 PS2 CHD 다운로드 서버.
+Onbekende downloadserver van Retrostic.	알 수 없는 Retrostic 다운로드 서버입니다.
+Onbekende omleiding bij de Internet Archive-catalogus.	Internet Archive · 리디렉션 · 알 수 없음
+Onbekende pakketversie.	알 수 없는 패키지 버전.
+Onbekende uitgave.	리스트는 알 수 없다.
+Onderbroken	중단됨
+Ondertekening wijkt af. Update gestopt.	서명이 일치하지 않습니다. 업데이트 중단됨.
+Ongeldig ConsoleROMs-speladres.	ConsoleROMs · 게임 · 주소 · 잘못됨
+Ongeldig HexRom-speladres.	HexRom · 게임 · 주소 · 잘못됨
+Ongeldig JSON-bestand (te diep genest).	잘못된 JSON 파일 (너무 깊이 중첩됨).
+Ongeldig JSON-bestand.	잘못된 JSON 파일입니다.
+Ongeldig NZB-segment.	잘못된 NZB 세그먼트입니다.
+Ongeldig PS2 CHD-speladres.	잘못된 PS2 CHD 게임 주소입니다.
+Ongeldig ROMSFUN-speladres.	ROMSFUN · 게임 · 주소 · 잘못됨
+Ongeldig Retrostic-speladres.	Retrostic · 게임 · 주소 · 잘못됨
+Ongeldig chunk-type	잘못된 덩어리 유형
+Ongeldige Content-Range van de server.	서버 · Content-Range · 잘못됨
+Ongeldige NZB.	잘못된 NZB.
+Ongeldige ROMSFUN-variantlink.	ROMSFUN · 버전 · URL · 잘못됨
+Ongeldige afbeelding.	잘못된 이미지입니다.
+Ongeldige afbeeldingsomleiding.	이미지 · 리디렉션 · 잘못됨
+Ongeldige bestandsgrootte.	잘못된 파일 크기입니다.
+Ongeldige controlesom.	잘못된 체크섬.
+Ongeldige kopie.	잘못된 복사본입니다.
+Ongeldige koppelcode.	잘못된 페어링 코드입니다.
+Ongeldige link.	잘못된 링크입니다.
+Ongeldige mapkeuze.	잘못된 폴더 선택.
+Ongeldige mapnaam voor updates of DLC.	업데이트 또는 DLC에 대한 잘못된 폴더 이름입니다.
+Ongeldige omleiding van TorBox.	TorBox · 리디렉션 · 잘못됨
+Ongeldige omleiding.	리디렉션 · 잘못됨
+Ongeldige omleidingslink.	리디렉션 · 잘못됨
+Ongeldige playlistnaam.	재생 목록 이름이 잘못되었습니다.
+Ongeldige sleutel.	잘못된 키입니다.
+Ongeldige systeemmap	잘못된 시스템 폴더
+Ongeldige update- of DLC-bestemming.	잘못된 업데이트 또는 DLC 대상.
+Ongeldige zoekbron.	잘못된 검색 소스입니다.
+Onjuist bestandstype.	잘못된 파일 형식입니다.
+Onjuist taaknummer.	잘못된 작업 번호입니다.
+Onjuiste Internet Archive-collectie.	Internet Archive 컬렉션이 잘못되었습니다.
+Onleesbaar spelbeeld.	읽을 수 없는 게임 이미지.
+Onleesbare lijst	읽을 수 없는 목록
+Onleesbare spellenlijst van	읽을 수 없는 게임 목록
+Onleesbare spellenlijst van PS2 CHD.	읽을 수 없는 PS2 CHD 게임 목록.
+Ontbrekende	누락됨
+Ontbrekende favorieten downloaden	누락된 즐겨찾기 다운로드
+Onveilig TorBox WebDAV-verzoek.	안전하지 않은 TorBox WebDAV 요청.
+Onveilig TorBox-adres.	안전하지 않은 TorBox 주소입니다.
+Onveilig XML-document.	안전하지 않은 XML 문서입니다.
+Onveilig bestandspad geweigerd.	안전하지 않은 파일 경로가 거부되었습니다.
+Onveilig of niet ondersteund bestandsformaat.	안전하지 않거나 지원되지 않는 파일 형식입니다.
+Onveilige bestemming voor aanmeldgegevens geblokkeerd.	자격 증명이 차단된 안전하지 않은 대상.
+Onveilige map.	안전하지 않은 폴더입니다.
+Onveilige releaseverwijzing.	안전하지 않은 릴리스 참조.
+Onverwacht antwoord van ConsoleROMs.	ConsoleROMs · 오류
+Onverwacht antwoord van HexRom.	HexRom · 오류
+Onverwacht antwoord van PS2 CHD.	PS2 CHD · 오류
+Onverwacht antwoord van Retrostic.	Retrostic · 오류
+Onverwacht antwoord van RomsPure.	RomsPure · 오류
+Onverwacht antwoord van TorBox.	TorBox · 오류
+Onverwacht antwoord van de bron.	source · 오류
+Onverwacht archief of beschadigd bestand.	예기치 않은 아카이브 또는 손상된 파일.
+Onverwacht bestandsformaat. Niets bewaard.	예상치 못한 파일 형식입니다. 아무것도 저장되지 않았습니다.
+Onverwacht bronadres.	예상치 못한 소스 주소입니다.
+Onverwacht collectietype.	예상치 못한 컬렉션 유형.
+Onverwacht speladres.	예상치 못한 게임 주소.
+Onverwachte JSON-gegevens (te diep genest).	예상치 못한 JSON 데이터(너무 깊게 중첩됨).
+Onverwachte compressie van de downloadserver.	다운로드 서버에서 예기치 않은 압축이 발생했습니다.
+Onverwachte gegevens. Controleer het bronformaat.	예상치 못한 데이터입니다. 원본 형식을 확인하십시오.
+Onverwachte map voor updates of DLC.	업데이트 또는 DLC에 대한 예기치 않은 폴더.
+Onverwachte titellijst.	예상치 못한 게임 색인.
+Onvolledig bestand. Probeer opnieuw.	파일 · 불완전한 데이터 · 다시 시도
+Onvolledig of gewijzigd releasebestand.	불완전하거나 수정된 릴리스 파일.
+Onvolledig voor	불완전한 데이터 ·
+Onvolledige Internet Archive-collectie.	Internet Archive · 불완전한 데이터
+Onvolledige release.	출시 버전 · 불완전한 데이터
+Onvolledige titel in de lijst.	목록에서 제목이 불완전합니다.
+Onvolledige titellijst. Probeer het opnieuw.	게임 색인 · 불완전한 데이터 · 다시 시도
+Ook op mobiel internet	모바일 데이터에도
+Op alfabet, alle consoles door elkaar.	모든 콘솔에 알파벳순으로 배열.
+Op apparaat	장치에
+Op dit scherm komt de uitklappagina van je spel.	게임 세부 정보가 이 디스플레이에 나타납니다.
+Op dit scherm komt straks de bediening.	컨트롤이 이 디스플레이에 나타납니다.
+Op opslag	저장 중
+Open	열기
+Open MAME arcade-archief met directe ZIP/7Z-downloads en screenshots.	직접 ZIP/7Z 다운로드 및 스크린샷으로 MAME 아케이드 아카이브를 여십시오.
+Open TorBox Instellingen	TorBox 설정 열기
+Open TorBox Instellingen, kopieer je API-sleutel en keer terug.	TorBox 설정을 열고 API 키를 복사한 다음 다시 오십시오.
+Open Zichtbare platformen	열기 · 표시할 기종
+Open Zichtbare platformen om mappen te controleren.	폴더를 확인하려면 가시성 플랫폼을 여십시오.
+Open de nieuwste release direct in je browser.	브라우저에서 최신 버전을 여십시오.
+Open de nieuwste release in je browser	브라우저에서 최신 버전을 엽니다
+Open de nieuwste release op GitHub, kies DuoShop.apk en open de APK. Android	최신 GitHub 릴리스를 열고 DuoShop.apk를 선택하고 APK를 엽니다. Android
+Open de nieuwste release op GitHub, kies DuoShop.apk en open de APK. Android controleert de ondertekening.	최신 GitHub 릴리스를 열고 DuoShop.apk를 선택하여 엽니다. Android가 서명을 확인합니다.
+Open een spel en tik op het hartje	게임을 열고 하트를 누르십시오
+Open een willekeurig top-beoordeeld spel dat je nog niet hebt	아직 소유하지 않은 무작위 최고 평가 게임을 엽니다
+Open installatie van onbekende apps in Android.	열기 Android에서 알 수 없는 앱 설치하기.
+Open je TorBox-instellingen en kopieer je sleutel; DuoShop vult hem vanzelf in. Hij blijft op dit toestel.	TorBox 설정을 열고 키를 복사하세요. DuoShop이 자동으로 입력합니다. 이 장치에 남아 있습니다.
+Open retro-archief met 46 klassieke consoles en directe ZIP-downloads.	46개의 고전적인 콘솔과 직접 ZIP 다운로드가 있는 오픈 레트로 아카이브.
+Openen	열기
+Opent de nieuwste uitgave in je browser.	브라우저에서 최신 버전을 여십시오.
+Opent direct een top-beoordeeld spel dat je nog niet hebt.	아직 소유하지 않은 최고 평가 게임을 엽니다.
+Opent een goed beoordeeld spel dat je nog niet hebt.	아직 소유하지 않은 높은 평가를 받는 게임을 여십시오.
+Opgeslagen	저장됨
+Opgeslagen in	저장 위치
+Opgeslagen spellen blijven op hun plek.	저장된 게임은 그대로 유지됩니다.
+Opnieuw	다시 시도
+Opnieuw controleren	다시 확인
+Opnieuw koppelen	다시 연결
+Opnieuw opslaan	다시 저장
+Opnieuw proberen	다시 시도
+Opnieuw testen kan over	재검사까지
+Opnieuw zoeken	다시 검색
+Opslaan	저장
+Opslag	저장 공간
+Opslag en uitpakken	저장 공간 및 압축 해제
+Opslag is geen garantie voor emulatie. DuoShop voert niets uit.	파일을 저장하는 것은 에뮬레이션을 보장하지 않습니다. DuoShop은 게임을 실행하지 않습니다.
+Opties	옵션
+Optioneel	선택사항
+Optioneel GitHub-token	GitHub 토큰(선택 사항)
+Optioneel GitHub-token instellen	GitHub 토큰(선택 사항) · 설정
+Optioneel GitHub-token wijzigen	GitHub 토큰(선택 사항) · 변경
+Oranje	주황색
+Over dit spel	이 게임에 대해
+Overgeslagen	건너뛰기
+Overig	기타
+PS2 CHD tijdelijk niet beschikbaar (HTTP	PS2 CHD · 일시적으로 사용할 수 없음 (HTTP
+Paars	보라색
+Pagina	페이지
+Pagina mislukt · Opnieuw	페이지 실패 · 다시 시도
+Pagina niet geladen	페이지가 없습니다
+Pakket (	패키지 (
+Pakt een download meteen uit, zodat je emulator hem kan openen.	에뮬레이터가 다운로드를 열 수 있도록 바로 추출합니다.
+Pas de mapnaam in je hoofdmap aan	루트 폴더의 폴더 이름을 바꾸기
+Pas de mapnaam in je hoofdmap aan.	루트 폴더의 폴더 이름을 바꿉니다.
+Pas na koppeling	연결 후에만
+Passend	일치
+Past knop-hints (Y/X) en sneltoetsen dynamisch aan je controller aan.	버튼 힌트(Y/X)와 단축키를 자동으로 컨트롤러에 일치시킵니다.
+Pauzeer downloads op mobiel internet	모바일 데이터에서 다운로드 일시 중지
+Pauzeert downloads automatisch op mobiel internet en hervat op Wi-Fi.	모바일 데이터에서 자동으로 다운로드를 일시 중지하고 Wi-Fi에서 재개합니다.
+Pauzeert downloads op mobiel internet en gaat verder op Wi-Fi.	휴대폰 데이터를 통해 다운로드를 일시 중지하고 Wi-Fi에서 재개합니다.
+Pauzeren	일시 정지
+Pauzeren (voortgang bewaren)	일시 정지 (진행 유지)
+Per console	콘솔별로
+Per spel in de hoofdmap	루트 폴더에서 게임별로 정리
+Plak	붙여넣기
+Plak eerst je TorBox API-sleutel of open TorBox Instellingen.	TorBox API 키를 먼저 붙여넣거나 TorBox 설정을 엽니다.
+Plak hieronder je API-sleutel	아래에 API 키를 붙여넣기
+Plakken	붙여넣기
+Plakken uit klembord	클립보드에서 붙여넣기
+Plan onbekend	알 수 없는 플랜
+Plank	선반
+Plat	평면
+Platform verborgen	플랫폼이 숨겨졌습니다
+PlayStation 2 in compact CHD-formaat (direct speelbaar).	PlayStation 2 · CHD · 준비 완료
+PlayStation 2 in compact, direct speelbaar CHD-formaat.	PlayStation 2 · CHD · 준비 완료
+PlayStation 2 · compact CHD	PlayStation 2 · CHD
+Pools	폴란드어
+Populair (standaard)	인기 (기본값)
+Portugees (Brazilië)	포르투갈어 (브라질)
+Poster ophalen	표지 · 불러오는 중
+Potloodgrijs	연필 회색
+Primair	기본
+Pro niet actief	비활성화된 프로
+Probeer een andere titel of een ander systeem	다른 타이틀 또는 시스템을 시도하십시오
+Probeer opnieuw	다시 시도
+Probeer opnieuw vanuit Updates.	업데이트에서 다시 시도하십시오.
+R3 opzij duwen Doosje draaien	상자를 회전하려면 R3을 옆으로 기울이세요
+ROM-map	ROM 폴더
+ROM-map & opties	ROM 폴더 및 옵션
+ROM-map kiezen	ROM 폴더 선택
+ROM-map niet bereikbaar. Controleer de SD-kaart of kies de map opnieuw.	ROM 폴더 · 사용 불가 · 확인 SD / ROM 폴더 선택
+ROM-map scannen	ROM 폴더 스캔
+ROM-mappen	ROM 폴더
+ROMSFUN aftellen (	ROMSFUN · 다운로드 (
+ROMSFUN gaf een onbekende downloadserver terug.	ROMSFUN이 알 수 없는 다운로드 서버를 반환했습니다.
+ROMSFUN gaf onverwachte catalogusdata terug.	ROMSFUN이 예상치 못한 카탈로그 데이터를 반환했습니다.
+ROMSFUN is niet bereikbaar (HTTP	ROMSFUN · 연결 불가 (HTTP
+ROMSFUN tijdelijk niet beschikbaar (HTTP	ROMSFUN · 일시적으로 사용할 수 없음 (HTTP
+ROMSFUN-downloadadres geblokkeerd.	ROMSFUN · 다운로드 · URL · 차단됨
+ROMSFUN-downloadpagina niet bereikbaar (HTTP	ROMSFUN download page · 연결 불가 (HTTP
+Range geweigerd (HTTP	범위 거부됨 (HTTP
+Recente zoektermen wissen	최근 검색 지우기
+Regel hier de map en de ZIP van dit systeem.	이 시스템의 폴더 및 ZIP 동작을 구성합니다.
+Regio	지역
+Regio-voorkeur	지역 설정
+Retro	Retro
+Retro (Y = favoriet)	레트로 (Y = 좋아하는)
+Retrostic kon de downloadlink niet aanmaken (HTTP	Retrostic · 직접 링크를 찾을 수 없음 (HTTP
+Retrostic tijdelijk niet beschikbaar (HTTP	Retrostic · 일시적으로 사용할 수 없음 (HTTP
+Roze	분홍색
+Russisch	러시아어
+SHA-256 wijkt af. Update gestopt.	SHA-256 일치하지 않음. 업데이트 중단됨.
+SHA-256, versie en ondertekening kloppen. Open de Android-installatie?	SHA-256, 버전 및 서명 확인. Android 설치 프로그램을 여십시오?
+Scannen	스캔
+Schakel terug naar de ingebouwde naadloze muziek.	내장된 루프 음악으로 다시 전환합니다.
+Schermafbeelding	스크린샷
+Schermafbeeldingen	스크린샷
+Schermmodus	화면 모드
+Schijf of cartridge	디스크 또는 카트리지
+Schijven bundelen	디스크 그룹화
+Schrift	노트북
+Schrijftaak onverwacht gestopt.	쓰기 작업이 예상치 못하게 중단되었습니다.
+Score	점수
+Screenshots	스크린샷
+Server beperkt gelijktijdige verbindingen (HTTP	서버가 동시 연결을 제한합니다(HTTP
+Server tijdelijk bezet (HTTP	서버가 일시적으로 바쁘다 (HTTP
+Slaat alleen favorieten en instellingen op — nooit API-sleutels of wachtwoorden.	즐겨찾기 및 설정만 저장합니다. API 키와 비밀번호는 제외됩니다.
+Sleep om te draaien	회전하려면 드래그
+Sleutel plakken	붙여넣기 키
+Sleutels en wachtwoorden gaan nooit mee.	키와 비밀번호는 결코 포함되지 않습니다.
+Sluit een controller aan voor knopaanwijzingen en een focusring.	버튼 힌트 및 포커스 링을 위한 컨트롤러를 연결합니다.
+Sluiten	닫기
+Snelste directe download zoeken	가장 빠른 직접 다운로드를 찾아보세요
+Sorteert de huidige spellenlijst direct opnieuw.	현재 게임 목록을 바로 재정렬합니다.
+Sorteren	정렬
+Sorteren & filteren	정렬 및 필터
+Spaans	스페인어
+Spaart je databundel: grote spellen wachten tot er Wi-Fi is.	Wi-Fi가 대용량 게임을 다운로드할 때까지 기다려 모바일 데이터를 절약하세요.
+Spatie	공간
+Specialist	전문가
+Spel	게임
+Spel bekijken in winkel	스토어에서 게임 보기
+Spel verwijderen	게임 삭제
+Spel verwijderen uit map	폴더에서 게임 삭제
+Spel verwijderen?	게임을 삭제할까요?
+Spelgegevens en schermafbeeldingen laden	게임 세부 정보 및 스크린샷 로드 중
+Spelgegevens laden	게임 세부 정보 로드 중
+Spelhoes	표지
+Spelinfo	게임 정보
+Spellen met bestand	파일과 게임
+Spelnaam	게임 제목
+Spelnaam ontbreekt. Kies het spel opnieuw.	게임 제목이 누락되었습니다. 게임을 다시 선택하십시오.
+Speltitels en mappen blijven hetzelfde.	게임 제목과 폴더는 동일하게 유지됩니다.
+Spiegel te traag (	서버가 너무 느림 (
+Spring meteen naar de spellen met deze letter.	이 문자로 시작하는 게임으로 이동합니다.
+Springt naar de eerste titel met deze letter.	이 문자로 시작하는 첫번째 게임으로 이동합니다.
+Sta updates door DuoShop toe en kies daarna opnieuw Controleren op updates.	DuoShop에서 업데이트를 허용한 다음 다시 업데가이드 확인을 선택합니다.
+Staat al in je ROM-map	이미 ROM 폴더에 있습니다
+Staat in Bibliotheek	라이브러리에 있음
+Staat nu als volgende in de wachtrij	줄에 다음
+Stabiel	안정적
+Standaard	기본값
+Standaard gebruiken	기본값 사용하기
+Standaard winkelmuziek hersteld	기본 저장소 음악이 복원됨
+Standaard winkelmuziek herstellen	기본 저장소 음악 복원
+Start Instellingen Select Downloads	시작 설정 다운로드 선택
+Starten	시작
+Status	상태
+Status controleren bij TorBox	TorBox로 상태 확인하기
+Status opvragen	상태 가져오기
+Status vernieuwen	상태 새로 고침
+Status: Verbonden en gecontroleerd	상태: 연결되어 있으며 확인되었습니다
+Stel een los GitHub-token in.	별도의 GitHub 토큰을 설정합니다.
+Stel je ROM-map in om al je geïnstalleerde spellen hier te beheren.	여기에 설치된 모든 게임을 관리하기 위해 ROM 폴더를 설정합니다.
+Stoppen	중지
+Stopt de taak in DuoShop (online TorBox blijft staan)	DuoShop에서 작업을 중지합니다 (TorBox의 파일은 온라인 상태로 유지)
+Stopt nu en begint later opnieuw	지금 중지하고 나중에 다시 시작하기
+Stopt nu en hervat later automatisch via TorBox	지금 중지하고 나중에 TorBox를 통해 자동으로 재개
+Submap maken mislukt.	하위 폴더를 만들 수 없습니다.
+Systeem	시스템
+Systeem niet bevestigd. Controleer of dit	시스템 · 알 수 없음. 확인
+Systeemcode	시스템 코드
+Systeemmap mag nooit worden verwijderd.	시스템 폴더를 삭제할 수 없습니다.
+Systeemmappen	기종별 폴더
+Systemen	기종
+Systemen en ROM	기종 & ROM
+Systemen · 0	시스템 · 0
+Taal	언어
+Taal ingesteld	언어 설정
+Taal kiezen	언어를 선택하세요
+Taal van DuoShop	DuoShop · 언어
+Taalbestand ontbreekt.	언어 파일이 없습니다.
+Taalkiezer	언어 선택기
+Talen	언어
+Te traag	너무 느리다
+Te veel bestanden in de NZB.	NZB에 파일이 너무 많습니다.
+Te veel bestanden of ongeldig 7Z-archief.	너무 많은 파일 또는 잘못된 7Z 아카이브.
+Te veel bestanden of ongeldig ZIP-archief.	너무 많은 파일 또는 잘못된 ZIP 아카이브.
+Te veel bronnen in dit pakket.	이 패키지에 소스가 너무 많습니다.
+Te veel eigen systemen.	너무 많은 사용자 정의 시스템.
+Te veel omleidingen bij Internet Archive.	Internet Archive · 리디렉션이 너무 많습니다
+Te veel omleidingen bij afbeelding.	이미지 · 리디렉션이 너무 많습니다
+Te veel omleidingen bij directe download.	직접 · 다운로드 · 리디렉션이 너무 많습니다
+Te veel omleidingen.	리디렉션이 너무 많습니다
+Te weinig plek	충분한 공간이 없습니다
+Te weinig plek voor dit pakket.	이 패키지를 위한 공간이 부족합니다.
+Te weinig vrije opslagruimte. Kies een andere map.	여유 공간이 부족합니다. 다른 폴더를 선택하십시오.
+Terug	뒤로
+Terug naar de winkel	스토어로 돌아가기
+Terug naar standaard weergave	기본 보기 복원
+Terug om te stoppen	중지하기 위해 돌아가기
+Terugzetten	복원
+Test	테스트
+Test opnieuw zodra je online bent	온라인 상태일 때 다시 시험하기
+Test één systeem	하나의 시스템을 테스트
+Test één systeem per bron, zonder spelbestanden.	게임 파일을 다운로드하지 않고 소스당 한 시스템을 테스트합니다.
+Testen	테스트
+Thais	태국어
+Thema	테마
+Tijdelijke map maken mislukt.	임시 폴더를 만들 수 없습니다.
+Tik bij TorBox op "Copy API Key" en keer terug naar DuoShop	TorBox에서 "Copy API Key"를 누르고 DuoShop로 돌아가기
+Tik om Zichtbare platformen te openen.	을 살짝 눌러 보이는 플랫폼을 엽니다.
+Tik om deze dubbele kopie te verwijderen	이 중복된 항목을 삭제하려면 누르십시오
+Tik om opnieuw te testen.	다시 테스트하려면 을 탭합니다.
+Tik om per console te filteren	콘솔별로 필터링하려면 탭
+Tik om te wisselen (20% · 38% · 55% · 75% · 95%).	탭하여 전환 (20% · 38% · 55% · 75% · 95%).
+Tik op Download om te starten.	시작하려면 다운로드를 누르십시오.
+Tik op een spel om de winkelpagina te openen.	게임을 탭하여 해당 스토어 페이지를 엽니다.
+Tik op het hoofdscherm voor de controller.	컨트롤러의 주 디스플레이를 살짝 누릅니다.
+Titel	제목
+Titel, maker of bestandsnaam	제목, 개발자 또는 파일 이름
+Titellijst	게임 색인
+Titellijst niet geladen	게임 색인이 불러오지 않았습니다
+Titellijst nu niet beschikbaar.	게임 색인 · 일시적으로 사용할 수 없음
+Titels voor	타이틀
+Toch downloaden	그래도 다운로드
+Toegang beperkt	제한된 액세스
+Toegang geweigerd. Controleer je bronsleutel.	접근 거부됨. 소스 키를 확인하십시오.
+Toegang tot deze Internet Archive-collectie is beperkt.	이 Internet Archive 컬렉션은 접근이 제한됩니다.
+Toegang vervallen. Kies je ROM-map opnieuw.	액세스 시간이 만료되었습니다. ROM 폴더를 다시 선택하십시오.
+Toetsen	단추
+Toevoegen	추가
+Token verwijderen	토큰 제거
+Token verwijderen?	토큰을 제거하시겠습니까?
+Toon alleen USA-, Europa- of Japan-uitgaven.	미국, 유럽 또는 일본 릴리스만 보여줍니다.
+Toon alleen spellen die rechtstreeks te downloaden zijn.	직접 다운로드 가능한 게임만 보여주기.
+Toon alleen spellen in één gekozen genre.	선택한 장르의 게임만 보여줍니다.
+Toon alleen spellen in één genre.	한 장르의 게임만 보여줍니다.
+Toon alleen spellen met directe Turbo HTTPS-download.	직접 Turbo HTTPS 다운로드를 사용하는 게임만 보여줍니다.
+Toon alleen spellen via directe Turbo HTTPS-bronnen	직접 Turbo HTTPS 소스에서만 게임을 보여주세요
+Toon alleen uitgaven voor USA, Europa of Japan.	미국, 유럽 또는 일본의 릴리스만 보여줍니다.
+Toon of verberg je eigen TorBox-bestanden in de winkel.	저장소에서 TorBox 파일을 표시하거나 숨깁니다.
+Toont voortgang, snelheid en status tijdens het downloaden van spellen.	게임 다운로드 진행 상태, 속도 및 상태를 보여줍니다.
+TorBox (reserve)	TorBox (예비)
+TorBox Instellingen	TorBox 설정
+TorBox Instellingen openen	TorBox 설정 열기
+TorBox WebDAV gaf geen passend bestand. Opslag gestopt.	TorBox WebDAV에 일치하는 파일이 없습니다. 저장 중단됨.
+TorBox WebDAV weigert toegang. Controleer je account en abonnement.	TorBox WebDAV 액세스 거부. 계정 및 요금제 확인.
+TorBox WebDAV-omleiding geblokkeerd.	TorBox WebDAV · 리디렉션 · 차단됨
+TorBox als reserve	TorBox를 백업으로
+TorBox gekoppeld	TorBox · 연결됨
+TorBox inloggen	TorBox에 로그인
+TorBox is tijdelijk onbereikbaar.	TorBox · 일시적으로 사용할 수 없음
+TorBox kan deze opdracht niet verwerken. Controleer je account en de link.	TorBox가 이 작업을 처리할 수 없습니다. 계정과 링크를 확인하십시오.
+TorBox kon dit bestand niet gereedmaken.	TorBox에서 이 파일을 준비할 수 없습니다.
+TorBox koppelen	TorBox 연결
+TorBox ondersteunt deze link niet. Geen bestand opgehaald.	TorBox가 이 링크를 지원하지 않습니다. 파일을 가져올 수 없습니다.
+TorBox opnieuw koppelen	TorBox 다시 연결하기
+TorBox voorbereiden	TorBox 준비 중
+TorBox weigert deze aanvraag	TorBox 님이 이 요청을 거부했습니다
+TorBox weigert deze aanvraag. Controleer link, bestand en account.	TorBox가 이 요청을 거부했습니다. 링크, 파일 및 계정을 확인하십시오.
+TorBox weigert toegang. Controleer je sleutel en abonnement.	TorBox에서 접근을 거부했습니다. 키와 요금제를 확인하세요.
+TorBox-account controleren	TorBox 계정 확인
+TorBox-account gecontroleerd	TorBox 계정 확인됨
+TorBox-bestanden aangevuld	TorBox 파일 더 불러왔습니다
+TorBox-bestanden in de winkel	저장소에 있는 TorBox 파일
+TorBox-controle	TorBox · 확인
+TorBox-controle mislukt	TorBox 검사 실패
+TorBox-limiet. Wacht	TorBox 제한. 기다리십시오
+TorBox-omleiding geweigerd.	TorBox · 리디렉션 · 차단됨
+Torrent ophalen	토렌트 가져오기
+Torrentzoeker	토렌트 검색
+Traag · snellere directe spiegel zoeken	속도 느림 · 더 빠른 서버 찾는 중
+Track maken mislukt.	트랙을 만들 수 없습니다.
+Tracknaam gewijzigd.	트랙 이름이 바뀌었습니다.
+Tsjechisch	체코어
+Turks	터키어
+Turquoise	청록색
+Tweede scherm	두 번째 화면
+Tweede scherm kiezen	두 번째 디스플레이 선택
+Typ een paar letters en je ziet alleen de consoles die passen.	일치하는 콘솔을 보려면 몇 개의 문자를 입력하십시오.
+Typen doe je op het andere scherm.	다른 화면에서 입력하십시오.
+UI-geluiden	인터페이스 소리
+UI-geluiden aan	인터페이스 소리 켜짐
+UI-geluiden en achtergrondmuziek voor DuoShop.	DuoShop용 인터페이스 사운드와 배경 음악.
+UI-geluiden uit	인터페이스 소리가 꺼짐
+USA draait op 60 Hz. Europa heeft vaker Nederlands of andere Europese talen.	미국 릴리스는 60 Hz로 실행됩니다. 유럽 릴리즈는 더 자주 네덜란드어 또는 다른 유럽 언어를 포함합니다.
+Uit	끔
+Uit favorieten gehaald	즐겨찾기에서 제거됨
+Uit lijst verwijderen	목록에서 제거
+Uit wachtrij verwijderd	대기열에서 제거됨
+Uit wachtrij verwijderen	대기열에서 제거
+Uitgave	출시 버전
+Uitgebracht	출시됨
+Uitgebreide ROM-catalogus voor 27 retro- en moderne consoles met directe ZIP-downloads.	직접 ZIP 다운로드와 함께 27 레트로 및 현대 콘솔에 대한 대형 ROM 카탈로그.
+Uitgebreide spelgegevens, screenshots en archiefinhoud worden opgehaald	게임 세부 정보, 스크린샷 및 아카이브 콘텐츠 가져오기
+Uitgelicht	추천
+Uitgelicht spel	추천 게임
+Uitgeschakeld	비활성화됨
+Uitgever	발행인
+Uitpakken	압축 해제
+Uitpakken laat alleen de spelbestanden over.	추출은 게임 파일만 남깁니다.
+Uitpakken laat alleen de spelbestanden over. Bewaren houdt de ZIP heel, handig voor arcade.	압축을 풀면 게임 파일만 남습니다. ZIP 보관은 아카이브를 보존하므로 아케이드 게임에 유용합니다.
+Uitpakken voor	압축 해제 ·
+Update	업데이트
+Update downloaden	업데이트 다운로드
+Update v	업데이트 v
+Update voltooid	업데이트 완료
+Update- & DLC-map	업데이트 및 DLC 폴더
+Update- & DLC-map controleren	업데이트 및 DLC 폴더 · 확인
+Update- & DLC-map voor	다음의 DLC 폴더를 업데이트합니다( D):
+Update/DLC verwijderen?	업데이트 또는 DLC를 삭제할까요?
+Updates	업데이트
+Updates & DLC	업데이트 및 DLC
+Updates & DLC verwijderen	업데이트 및 DLC 삭제
+Updates & DLC verwijderen?	업데이트 및 DLC를 삭제하시겠습니까?
+Updates & DLC voor	업데이트 및 DLC
+Updates & DLC-map	업데이트 및 DLC 폴더
+Updates blijven daarna ook zonder token werken.	토큰 없이도 업데이트가 계속 작동합니다.
+Updates en DLC per spel ingesteld	게임별 업데이트 및 DLC 정리
+Updates en DLC's	업데이트 및 DLC
+Van	/
+Veeg	쓸어넘기기
+Veeg boven over het doosje en het draait mee	상단 화면의 상자를 스와이프하여 회전하십시오
+Veeg boven over het doosje of duw de rechterstick opzij	상자 위를 쓸어넘기거나 오른쪽 스틱을 옆으로 기울이십시오
+Veeg omhoog om verder te bladeren.	위로 쓸어올려 더 많은 내용을 찾아보십시오.
+Veeg onder over het doosje en het draait mee	회전하려면 하단 화면의 상자를 스와이프
+Veeg onder over het doosje of duw de rechterstick opzij	아래 상자를 쓸어넘기거나 오른쪽 스틱을 옆으로 기울이십시오
+Veeg opzij of gebruik L2 / R2 voor pagina's.	옆으로 스와이프하거나 L2 / R2를 사용하여 페이지를 변경합니다.
+Veeg opzij voor de volgende pagina.	다음 페이지로 이동하려면 옆으로 쓸어넘기십시오.
+Veeg over het doosje en het draait mee	상자를 쓸어넘겨 회전
+Veeg over het doosje of duw de rechterstick opzij	상자를 쓸어넘기거나 오른쪽 스틱을 옆으로 기울이십시오
+Veilig uitpakken	안전한 추출
+Veld ontbreekt of is leeg	누락되거나 비어 있는 필드
+Verander je later de keuze voor alle consoles, dan gaat deze console mee.	이 콘솔은 전역 설정의 미래 변경 사항을 따릅니다.
+Verberg spellen die je al op je opslag hebt	장치에 이미 있는 게임 숨기기
+Verbergt spellen die al in je ROM-map staan.	ROM 폴더에 이미 게임을 숨기십시오.
+Verbinding geweigerd	연결 거부됨
+Verbinding maken, een ogenblik geduld.	연결 중, 기다려 주십시오.
+Verbinding onderbroken. Probeer later opnieuw.	연결 · 중단됨 · 나중에 다시 시도하세요
+Verbinding vroegtijdig afgebroken op	연결 · 중단됨
+Verbinding, abonnement en geldigheid worden opgehaald	연결, 플랜 및 만료 세부 정보 가져오기
+Verder	계속
+Verder lezen	더 읽기
+Verder zoeken	계속 검색
+Verkeerd pakket of oudere versie.	잘못된 패키지 또는 이전 버전입니다.
+Verlopen op	만료일
+Vernieuwt alle bronnen die aanstaan.	모든 활성 소스를 새로 고침합니다.
+Vernieuwt alle ingeschakelde ROM-bronnen direct.	지금 모든 활성화된 ROM 소스를 새로 고침합니다.
+Verplaats het raster en de bediening naar het andere scherm.	격자와 제어기를 다른 화면으로 이동합니다.
+Verplaatst dit spel naar plek #1 in de wachtrij	맨 앞으로 이동
+Verras me	놀라게 해줘
+Versie	버전
+Versies	버전
+Versleuteld 7Z-archief wordt niet ondersteund.	암호화된 7Z 아카이브는 지원되지 않습니다.
+Verversen	새로고침
+Ververst je ROM-mappen en spellen-metadata	ROM 폴더 및 게임 메타데이터 새로 고침
+Verwijder losse updates of DLC nadat je emulator ze heeft geïnstalleerd. Je basisspel blijft staan.	에뮬레이터에 설치한 후 업데이트나 DLC를 개별 삭제합니다. 기본 게임은 유지됩니다.
+Verwijder uit favorieten	즐겨찾기에서 삭제
+Verwijderd uit lijst	목록에서 제거됨
+Verwijderen	삭제
+Verwijderen mislukt. Controleer of je opslag of SD-kaart beschrijfbaar is.	삭제할 수 없습니다. 저장소 또는 SD 카드에 쓰기 가능한지 확인하십시오.
+Verwijdert	삭제
+Verwijdert alle	모두 삭제
+Verwijdert alle losse updates en DLC van dit spel · basisspel blijft intact.	이 게임의 모든 업데이트 및 DLC 파일 삭제 · 기본 게임은 유지됩니다.
+Verwijdert alle wachtende spellen uit de wachtrij	대기열에서 모든 게임을 삭제합니다
+Verwijdert alleen dit losse update-/DLC-bestand · basisspel blijft staan.	이 업데이트 또는 DLC 파일만 삭제 · 기본 게임은 유지됩니다.
+Verwijdert deze melding	이 메시지를 무시
+Verwijdert deze melding en het bewaarde deel	이 메시지를 무시하고 저장된 부분을 삭제합니다
+Verwijdert deze regel — je ROM-bestand blijft veilig staan	이 항목을 제거하십시오. ROM 파일은 안전하게 유지됩니다
+Verwijdert dit spel en eventuele tijdelijke data	이 게임과 모든 임시 데이터 삭제
+Verwijdert je GitHub-token van dit toestel.	이 장치에서 GitHub 토큰을 제거합니다.
+Verwijdert je optionele GitHub-token van dit toestel.	이 장치에서 선택적 GitHub 토큰을 제거합니다.
+Verwijdert wachtende spellen — gepauzeerde downloads blijven bewaard	대기 중인 게임 제거 · 일시 중지된 다운로드 유지
+Via	경유
+Via BlueRoms · TorBox	경유 BlueRoms · TorBox
+Via BlueRoms · TorBox (reserve)	경유 BlueRoms · TorBox (예비)
+Via BlueRoms · TorBox koppelen	경유 BlueRoms · 연결 · TorBox
+Via Mijn TorBox	내 TorBox를 통해
+Via TorBox	경유 TorBox
+Via TorBox cloud-CDN (reserve)	경유 TorBox CDN (예비)
+Via hoofdmap	루트 폴더를 통해
+Vietnamees	베트남어
+Voer eerst de indexersleutel in.	먼저 인덱서 키를 입력하십시오.
+Voer je zoekopdracht in.	검색어를 입력하세요.
+Volg de algemene instelling. Arcade blijft standaard	전역 설정을 따르십시오. Arcade 기본값은
+Volg de algemene instelling. Arcade blijft standaard een ZIP.	전역 설정을 사용하십시오. 아케이드 게임은 기본적으로 ZIP 파일을 유지합니다.
+Volgend systeem	다음 시스템
+Volgende	다음
+Volgende pagina	다음 페이지
+Volgende pagina laden	다음 페이지 불러오기
+Volgt de mappen in je hoofdmap.	루트 폴더의 하위 폴더를 따릅니다.
+Volgt je ES-DE-hoofdmap	ES-DE 루트 폴더에 맞춤
+Volgt je ES-DE-hoofdmap.	ES-DE 루트 폴더에 맞춤.
+Volledig scherm	전체 화면
+Volledige spelgegevens	전체 게임 세부사항
+Voltooide downloads	완료된 다운로드
+Voltooide downloads wissen	완료된 다운로드 지우기
+Voltooide downloads wissen?	완료된 다운로드 지우시겠습니까?
+Voor	전면
+Voor als de gewone weg niet lukt. Je haalt het bestand dan zelf binnen.	표준 방법이 실패하면 파일을 직접 다운로드하십시오.
+Voor dit platform is nog geen bekende systeemmap.	이 플랫폼에 대해 아직 알려진 시스템 폴더가 없습니다.
+Voor een console die er nog niet bij staat.	목록에서 누락된 콘솔에 대해서.
+Voor een console die het net iets anders moet dan de rest.	콘솔에 자체 설정을 부여합니다.
+Voor eigen bestanden in je ROM-map.	ROM 폴더에 있는 자신의 파일을 위해.
+Voor emulators die zelf in een ZIP kijken. Er wordt niets uitgepakt.	ZIP 파일을 직접 읽는 에뮬레이터를 위한 것입니다. 아무것도 추출되지 않습니다.
+Voor losse Disc 1, 2 en 3 in Cocoon & ES-DE	파일 · Disc 1, 2, 3 · Cocoon & ES-DE
+Voor welk systeem is dit bestand?	이 파일은 어떤 시스템을 위한 것인가요?
+Voorbereiden	준비 중
+Voorgoed, ook uit Cocoon en andere launchers	영구 삭제되며 Cocoon 및 다른 런처에서도 사라집니다
+Voorkant	앞면
+Vorig systeem	이전 시스템
+Vorige pagina	이전 페이지
+Waar je spellen terechtkomen, op het toestel of een SD-kaart.	이 장치 또는 SD 카드에 게임이 있는 위치.
+Wacht	기다려
+Wacht op Wi-Fi	Wi-Fi를 기다리는 중
+Wacht op Wi-Fi (Alleen via Wi-Fi staat aan)	Wi-Fi를 기다리는 중(Wi-Fi만 켜짐)
+Wacht op Wi-Fi (Alleen via Wi-Fi staat aan).	Wi-Fi를 기다리는 중(Wi-Fi만 켜짐).
+Wacht op Wi-Fi · hervat automatisch	Wi-Fi를 기다리는 중 · 자동 재개
+Wacht op internet · gaat vanzelf verder	인터넷을 기다리는 중 · 자동 이력서
+Wacht op uitpakken	추출을 기다리는 중
+Wacht tot de bronnen geladen zijn.	소스가 로드될 때까지 기다립니다.
+Wachten op verbinding	연결을 기다리는 중
+Wachtrij	대기열
+Wachtrij #	대기열 #
+Wachtrij geleegd	대기열을 비웠습니다
+Wachtrij legen	대기열 비우기
+Wachtrij legen?	대기열을 비울까요?
+Wat het laatst is bijgekomen staat vooraan.	최근 추가된 항목을 먼저 보세요.
+Wat wil je doen?	뭘 하시겠습니까?
+Weergave: Raster	격자 보기
+Weergave: Rij	목록 보기
+Weinig opslag: ~	저장 공간이 적음: ~
+Weinig ruimte	저장 공간이 적음
+Welke bestanden DuoShop herkent en in welke map ze komen.	DuoShop이 인식하는 파일과 그들이 어디로 가는지.
+Welke consoles je in de winkel ziet.	스토어에 나타나는 콘솔.
+Welke letter op je controller favoriet is en welke zoekt.	즐겨찾기 및 검색을 추가할 컨트롤러 버튼을 선택합니다.
+Welke mapnamen DuoShop herkent en wat je dan ziet.	DuoShop이 인식하는 폴더 이름과 나타나는 내용.
+Welke uitgave voorgaat als er meer zijn: USA, Europa of Japan.	여러 개가있는 경우 어떤 릴리스를 우선순위로 할 것인지, 미국, 유럽 또는 일본.
+Welke uitgave voorrang krijgt	어떤 릴리스가 우선순위를 가집니까?
+Welkom	환영합니다
+Welkom bij	에 오신 것을 환영합니다
+Welkom bij DuoShop	DuoShop에 오신 것을 환영합니다
+Wi-Fi verbroken	Wi-Fi 연결이 끊겼습니다
+Wijs ROMs aan als hoofdmap. Standaard volgt DuoShop precies de bekende	루트 폴더로 ROM을 선택합니다. 기본적으로 DuoShop은 다음과 같이 인식
+Wijzig de taal van de app.	앱 언어를 변경합니다.
+Wijzigen	변경
+Wil je dat DuoShop alle benodigde consolemappen automatisch aanmaakt?	DuoShop이 필요한 모든 콘솔 폴더를 자동으로 만들어야 하나요?
+Winkel	스토어
+Wis	지우기
+Wis lijst	목록 지우기
+Wissel met links en rechts, of tik.	왼쪽과 오른쪽으로 전환하거나 탭합니다.
+Wisselt mee met Android.	Android를 따르는.
+Wissen	지우기
+Wordt gevraagd bij download	다운로드할 때 물어보기
+World	세계
+X = Favoriet · Y = Zoeken / Foto's	X = 좋아요 · Y = 검색 / 스크린샷
+Xbox (X = favoriet)	Xbox (X = 좋아하는)
+Y = Favoriet · X = Zoeken / Foto's	Y = 좋아요 · X = 검색 / 스크린샷
+ZIP beschadigd of onveilig. Niets uitgepakt.	손상되거나 안전하지 않은 ZIP 파일입니다.
+ZIP bewaren	ZIP 유지
+ZIP controleren	확인 · ZIP
+ZIP en 7Z blijven intact	ZIP과 7Z는 그대로 유지됩니다
+ZIP groter dan 4 GiB.	4 GiB 이상의 ZIP 파일.
+ZIP groter dan 8 GiB.	ZIP 아카이브는 8 GiB를 초과합니다.
+ZIP groter dan 8 GiB. Kies een los bestand.	ZIP 아카이브가 8 GiB를 초과합니다. 개별 파일을 선택하십시오.
+ZIP te groot of verdachte compressie.	ZIP이 너무 크거나 의심스러운 압축입니다.
+ZIP uitpakken	ZIP 압축 해제
+Zachte klik- en selectiegeluiden bij het navigeren.	부드러운 탐색 및 선택 소리.
+Zelf een map	사용자 지정 폴더
+Zelf een map kiezen	사용자 지정 폴더 선택
+Zestien potloden liggen klaar. Je ziet elke kleur meteen op een voorbeeld.	열여섯 가지 색연필을 미리 볼 수 있어요.
+Zet	추가
+Zet al je favorieten die je nog niet hebt in de wachtrij.	누락된 모든 즐겨찾기를 대기열에 추가하세요.
+Zet alle	모두 추가
+Zet alles wat nog ontbreekt in één keer in de wachtrij.	한 번에 모든 누락된 항목을 대기열로.
+Zet de plank meteen in deze volgorde.	이제 선반을 이 순서로 정렬하세요.
+Zet deze download weer in de wachtrij	다운로드를 대기열에 복귀시키기
+Zet dit spel weer bovenaan en hervat de download	이 게임을 앞으로 이동하고 다운로드를 재개하십시오
+Zet een passende bron aan bij Downloads & bronnen.	다운로드 및 소스에서 일치하는 소스를 활성화합니다.
+Zet eerst 'TorBox-bestanden in de winkel' aan.	먼저 'TorBox 파일 저장소'를 사용합니다.
+Zet eerst een bron aan	먼저 소스를 사용
+Zet eerst een bron aan.	먼저 소스를 사용할 수 있습니다.
+Zet eerst minstens één ROM-bron aan.	최소한 하나의 ROM 소스를 먼저 사용할 수 있습니다.
+Zet je eigen nummer opzij en speelt weer de winkelmuziek.	자신의 트랙에서 스토어 음악으로 다시 전환합니다.
+Zet je hartjes, je inktkleur en je andere keuzes weer zoals ze waren.	즐겨찾기, 잉크 색상 및 기타 선택 사항을 복원합니다.
+Zet je hoofdmap volgen uit, dan kies je platformen zelf en kunnen	플랫폼을 수동으로 선택하고 허용하려면 Follow root folder를 비활성화합니다
+Zet je tweede scherm aan voor Duo.	Duo를 위해 두 번째 화면을 사용할 수 있습니다.
+Zet minstens één bron aan	적어도 하나의 소스를 사용
+Zet sortering en filters terug naar standaard.	기본 정렬 순서와 필터를 복원합니다.
+Zet volgorde en filters terug.	순서와 필터를 재설정합니다.
+Zet ze uit als je liever in stilte bladert.	조용히 탐색하려면 이 기능을 끄십시오.
+Zichtbare	보이는
+Zichtbare platformen	표시할 기종
+Zichtbare platformen openen	열기 · 표시할 기종
+Zijn er meer uitgaven van een spel, dan staat deze regio vooraan.	게임이 여러 릴리스가 있는 경우, 이 지역이 먼저 나옵니다.
+Zo blijft over wat je nog kunt ontdekken.	찾아야 할 것이 무엇인지 확인해 보세요.
+Zo kloppen de letters op het scherm met de knoppen op je controller.	화면에 나타나는 문자와 컨트롤러 버튼을 일치시킵니다.
+Zo zie je alleen uitgaven die bij jouw taal of tv passen.	언어 또는 TV에 적합한 출시물만 보기.
+Zo zien de knoppen, de rug van het schrift en Dop eruit.	버튼, 노트북 등과 Dop를 미리보기.
+Zoek	검색
+Zoek andere bronnen, regio's of versies.	다른 소스, 지역 또는 버전을 찾습니다.
+Zoek basissysteem	기본 시스템 찾기
+Zoek dit spel in je actieve bronnen.	이 게임에 대한 활성 소스를 검색하십시오.
+Zoek een spel	게임 찾기
+Zoek eerst op titel.	먼저 제목으로 검색하세요.
+Zoek in	검색
+Zoek in bronnen	소스 검색
+Zoek in gekoppelde openbare collecties. De eerste zoekopdracht kan langer duren.	연결된 공개 컬렉션을 검색합니다. 첫 검색은 시간이 걸릴 수 있습니다.
+Zoek op naam of afkorting, bijv. N64 of PS2.	이름 또는 약어(예: N64 또는 PS2)로 검색합니다.
+Zoek op naam, afkorting of mapnaam.	이름, 약어 또는 폴더 이름으로 검색.
+Zoek platform	플랫폼 찾기
+Zoek systeem	시스템 찾기
+Zoeken	검색
+Zoeken (winkel) · Foto's (spel)	검색 (스토어) · 스크린샷 (게임)
+Zoeken in	검색
+Zoekopdracht wijzigen	검색 편집
+Zoekopdracht wissen	검색 지우기
+Zwart papier met lichte inkt.	검은색 종이와 가벼운 잉크입니다.
+Zweeds	스웨덴어
+[catalogus]	[카탈로그]
+account controleren	계정 확인
+achter elkaar	연속으로
+actief op de achtergrond	백그라운드에서 활성화됨
+actieve bronnen controleren	활성 소스 확인 중
+al in map	개가 폴더에 있음
+alle filters	모든 필터
+alle platformen	모든 플랫폼
+alle spellen	모든 게임
+alle systemen	모든 기종
+alle zichtbare	보이는 모든 것
+alleen directe	직접만
+alleen informatie	정보만
+alleen nog niet	누락된 것만
+alleen via wi-fi	Wi-Fi 전용
+alles in wachtrij	모두 대기열에 추가
+andere bestanden	다른 파일
+andere bron	다른 소스
+andere regio	다른 지역
+archief bewaren	압축 파일 보관
+automatisch uitpakken	자동 압축 해제
+automatisch uitpakken. Bij meerdere spellen kies je er één.	자동으로 추출합니다. 여러 개의 게임이 있다면 하나를 선택하십시오.
+bereikbaar	연결 가능
+beschikbaar	사용 가능
+bestaat al	이미 존재함
+bestand	파일
+bestand wordt mee verwijderd.	파일도 삭제됩니다.
+bestanden	파일
+bestanden (	파일 (
+bestanden in downloadwachtrij gezet	다운로드 대기열에 추가된 파일
+bestanden worden mee verwijderd.	파일도 삭제됩니다.
+bewaar	저장
+bewaard	저장됨
+bewaard)	저장됨)
+bewaren voor dit systeem	이 시스템에 대해서 유지하기
+boven	위
+boven en onder	상단과 하단
+bron	출처
+bron kiezen	소스 선택
+bronnen	개 출처
+bronnen gaven geen antwoord · probeer opnieuw	소스가 응답하지 않았습니다. · 다시 시도하십시오
+bronnen reageerden niet · open opnieuw voor nieuwe poging	개 출처에서 응답 없음 · 다시 열어 재시도
+bronnen testen	출처 확인
+bronnen toegevoegd	소스 추가됨
+bronnen verversen	출처 새로고침
+bronnen. Je kunt maximaal 24 bronnen bewaren.	최대 24개의 소스를 저장할 수 있습니다.
+consoles	콘솔
+consoles · TorBox	콘솔 · TorBox
+consoles · ZIP	기종 · ZIP
+controleert de ondertekening.	서명을 확인합니다.
+de winkel	쇼핑몰
+deel	부분
+deels	부분적
+definitief (verdwijnt ook uit Cocoon)	영구 삭제 (Cocoon에서도 제거됨)
+details en screenshots	세부 사항 및 스크린샷
+deze bron	이 소스
+deze kleur kiezen	이 색상 선택
+dlc's	DLC
+download gelukt	다운로드 성공
+downloads & bronnen	다운로드 및 출처
+downloads voltooid	개 다운로드 완료
+een ZIP.	ZIP 파일입니다.
+eigen achtergrond	사용자 정의 배경
+eigen muziek	사용자 정의 음악
+en	그리고
+en archieven	뉴스 및 아카이브
+en nog	그리고 다른
+en probeer opnieuw.	다시 시도하십시오.
+en stoppen buiten de app.	앱 밖에서 중지합니다.
+favorieten	즐겨찾기
+favorieten en	즐겨찾기 및
+favorieten en instellingen (zonder API-sleutels)	즐겨찾기 및 설정 (API 키 없음)
+favorieten in wachtrij gezet	개의 즐겨찾기를 대기열에 추가
+favorieten)	즐겨찾기)
+formaten en mapinfo	형식 및 폴더 세부 정보
+fout	오류
+gaf geen geldige sessiesleutel terug.	유효한 세션 키를 반환하지 못했습니다.
+gaf onverwachte sessiegegevens terug.	예기치 않은 세션 데이터를 반환했습니다.
+geen losse spellen	개별 게임 없음
+geen netwerk	네트워크 없음
+geen spel voor	게임이 없습니다
+geen verbinding	연결 없음
+geladen	개 불러옴
+gelezen in	읽기
+genres beschikbaar	사용 가능한 장르
+gepauzeerd	일시 정지됨
+gepauzeerd (	일시 정지됨 (
+gepauzeerd — blijft in de wachtrij.	paused — 대기열에 남아있다.
+gestart	시작됨
+gevonden	찾음
+groter dan 16 GiB	16 GiB보다 크다
+groter dan 4 GiB	4 GiB보다 크다
+groter dan 8 GiB	8 GiB보다 크다
+handmatig bijwerken	수동으로 업데이트
+hier weer aan.	다시 왔네.
+hoe werken	어떻게 해야 하나요?
+hoofdmap kiezen	루트 폴더 선택
+hoofdmap volgen	루트 폴더 따르기
+hoogste rating	최고 등급
+in de wachtrij	대기 중
+in deze 7Z.	이 7Z 아카이브에서.
+in deze ZIP.	이 ZIP 파일에서.
+in je hoofdmap (dubbele naam of geen map).	루트 폴더(중복 이름 또는 누락된 폴더)에 있습니다.
+in je map	폴더에 있는
+in wachtrij	대기 중
+in wachtrij (#	대기 중 (#
+in wachtrij gezet	개를 대기열에 추가
+in wachtrij zetten	대기열에 추가
+ingesteld	셋
+instellen	설정
+is leesbaar. De test controleert geen spelbestanden.	읽기 가능. 이 테스트는 게임 파일을 검사하지 않습니다.
+is niet gelukt.	실패했습니다.
+is nog geen ondersteunde systeemmap	아직 지원되는 시스템 폴더가 아닙니다
+is nog geen ondersteunde systeemmap of opslagformaat ingesteld.	아직 지원되는 시스템 폴더 또는 저장소 포맷이 없습니다.
+kies uit mijn torbox	내 TorBox에서 선택
+kies welke updates/DLC weg mogen (basisspel blijft staan)	선택 · 업데이트 및 DLC 삭제 · 기본 게임은 유지됩니다.
+klaar om te spelen	재생할 준비가 되었습니다
+klassieke consoles · directe ZIP	클래식 콘솔 · 직접 ZIP
+komt niet overeen	일치하지 않음
+kopieën	사본
+koppel TorBox	TorBox 연결
+koppelen	연결
+laden	불러오는 중
+leesbaar	읽기 가능
+lijsten	개 목록
+losse bestanden · basisspel blijft behouden	개별 파일 · 기본 게임은 유지됩니다.
+losse update-/DLC-bestanden	개별 업데이트 또는 DLC 파일
+losse updates & dlc	별도의 업데이트 및 DLC
+meer	더 보기
+meer laden	더 많이 로드
+meer resultaten	더 많은 결과 보기
+meer spellen	더 많은 게임
+meetellen voor de limieten van je account.	계정 한도에 포함됩니다.
+met bestandsoptie	파일 옵션 포함
+methode kiezen	방법 선택
+min	분
+min geleden	분 전
+multi-disc .m3u playlists aangemaakt	다중 디스크 .m3u 재생목록 생성
+multi-disc spellen	다중 디스크 게임
+na installatie in je emulator veilig te verwijderen	에뮬레이터에 설치한 후 안전하게 삭제
+naam (	메시지 (
+niet bereikbaar (HTTP	연결 불가 (HTTP
+niet bereikbaar of ongeschikt. Andere resultaten blijven beschikbaar.	다른 결과는 여전히 사용 가능합니다.
+niet beschikbaar	사용 불가
+niet gelukt	실패
+niet meer beschikbaar	더 이상 사용할 수 없습니다
+nieuw spel	새 게임
+nieuwe bronnen	새로운 소스
+nieuwe spellen	새로운 게임
+nieuwe titels	개 새 타이틀
+nodig · nog	필요한 · 남은
+nog	남은 양
+nog niet gedownloade favorieten direct in de wachtrij	누락된 즐겨찾기를 대기열로 바로 전송
+of koppel optioneel je TorBox-account.	또는 선택적 TorBox 계정을 연결하십시오.
+of opslagformaat ingesteld.	또는 저장 형식 설정.
+onder	아래
+ongeldig 7z	7Z · 잘못됨
+ongeldig bestandstype	잘못된 파일 형식
+ongeldig zip	ZIP · 잘못됨
+ontbreekt in je hoofdmap.	루트 폴더에서 누락되었습니다.
+ontbreekt. Controleer je hoofdmap bij Zichtbare platformen.	누락되었습니다. 보이는 플랫폼에서 루트 폴더를 확인하십시오.
+ontbrekende favorieten downloaden?	다운로드할 즐겨찾기가 없습니까?
+ontbrekende mappen bij het opslaan worden gemaakt.	저장할 때 생성될 누락된 폴더.
+ontbrekende updates & DLC's achter elkaar	줄에 없는 업데이트 & DLC
+onverwacht archief	예상치 못한 압축 파일
+onverwacht bestandsformaat	예상치 못한 파일 형식
+op p. 1	페이지 1
+opgeslagen	저장됨
+opnieuw proberen	다시 시도
+opnieuw scannen	다시 검색
+over het doosje en het draait mee	상자를 회전시키려면 상자 위로 드래그하십시오
+over het doosje of duw de rechterstick opzij	상자를 가로질러 움직이거나 오른쪽 스틱을 옆으로 기울입니다
+overgeslagen (TorBox vereist)	건너뛰기 (TorBox 필요)
+overgeslagen · geen passend systeem	누락 · 일치 시스템 없음
+past niet op	맞지 않습니다
+per spel in de hoofdmap	루트 폴더에서 게임별로 정리
+platformen gevonden	개 플랫폼 찾음
+plekken vrij	개 슬롯 사용 가능
+procent,	퍼센트,
+regio	지역
+resterend	남은 양
+retro- en moderne consoles · directe ZIP	레트로와 현대적인 콘솔 · 직접 ZIP
+retroconsoles · directe ZIP-archieven	레트로 콘솔 · 직접 ZIP 아카이브
+sec	초
+slots vrij	개 슬롯 사용 가능
+spel	게임
+spel in je map	폴더에 있는 게임
+spel verwijderen	게임 삭제
+spelinfo, updates en DLC	게임 세부 정보, 업데이트 및 DLC
+spellen	개 게임
+spellen gevonden in je ROM-mappen	ROM 폴더에서 발견된 게임
+spellen in je map	폴더에 있는 게임
+spellen met bestand	파일과 게임
+staat al in je ROM-map.	ROM 폴더에 이미 있습니다.
+staat in bibliotheek	라이브러리에 있음
+standaard intact.	은 기본적으로 그대로 유지됩니다.
+standaard muziek	기본 음악
+start automatisch op de achtergrond	백그라운드에서 자동으로 시작됨
+systeem	시스템
+systeemlijsten gelezen.	시스템 목록을 읽습니다.
+systemen	개 기종
+te besparen	저장할 항목
+te downloaden.	다운로드하기.
+te veel bestanden	너무 많은 파일
+testen	테스트
+titel	제목
+titels	개 타이틀
+torbox-account gecontroleerd	TorBox 계정 확인됨
+totaal)	총
+u	h
+uitpakken	압축 해제
+uitzonderingen blijven gelden.	예외는 여전히 적용됩니다.
+update	업데이트
+update & dlc	업데이트 & DLC
+update- & dlc-map	업데이트 및 DLC 폴더
+updates & dlc	업데이트 및 DLC
+updates & dlc verwijderen	업데이트 & DLC 지우기
+updates & dlc-map	업데이트 및 DLC 폴더
+updates/DLC verwijderd	업데이트/DLC 삭제됨
+updates/DLC's direct achter elkaar	업데이트 또는 DLC가 연속적으로
+uur geleden	시간 전
+van	/
+van de	/
+veilig per spel kiezen welke kopie weg mag	각 게임에 대해 어떤 사본을 삭제할지 선택합니다
+verborgen of ontbrekend platform niet vanzelf zichtbaar. Een ZIP of 7Z	숨겨진 또는 누락된 플랫폼이 보입니다. ZIP 또는 7Z
+verdachte compressie	의심스러운 압축
+verder via torbox	TorBox를 통해 계속
+verras me	놀라게 해줘
+versleuteld 7z	암호화된 7Z
+vertaald	번역됨
+ververs voor beschikbaarheid	가용성을 위해 새로 고침
+verwijderd	삭제됨
+verwijderen uit map	폴더에서 지우기
+via TorBox	TorBox를 통해
+volledige spelgegevens	전체 게임 세부사항
+vrij	여유
+vrij te maken	자유롭게
+vrijgemaakt)	금요일)
+wacht op Wi-Fi	Wi-Fi를 기다리는 중
+wijkt af	다르다
+wijzigen	변경
+worden getoond.	표시됩니다.
+wordt tijdelijk verwerkt en na uitpakken opgeruimd; arcade blijft	추출 후 일시적으로 처리되고 제거됩니다. 아케이드 파일 유지
+zelf een map kiezen	사용자 지정 폴더 선택
+zichtbare platform	보이는 플랫폼
+zichtbare platformen	표시할 기종
+zip beschadigd	손상된 ZIP
+zojuist	방금
+’ niet aanmaken. Controleer je opslag.	’을 만들 수 없습니다. 저장소를 확인하십시오.
+’. Controleer je opslag.	’. 저장소를 확인하십시오.
+⏸ Gepauzeerd	⏸ 일시 정지됨
+★ Aanbevolen	★ 권장 사항

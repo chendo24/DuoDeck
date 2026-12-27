@@ -175,11 +175,10 @@ final class RomSources {
                     RomsPure::hostFamily,
                     RomsPure::picture),
             new Spec(IA, "Internet Archive", "IA", 11,
-                    "Open No-Intro-collecties als reserve voor cartridge-systemen. "
-                            + "Eén download per titel, zonder account.",
-                    "Reserve bij een zoekopdracht of gekozen console. De algemene startpagina slaat deze bron over.",
-                    "Fallback", 70, TIER_ARCHIVE, true, true,
-                    () -> InternetArchive.SETS.size() + " consoles · ZIP of 7Z",
+                    "Zoek in gekoppelde openbare collecties. De eerste zoekopdracht kan langer duren.",
+                    "Alle doorzoekt de gekoppelde systemen die je hebt ingeschakeld. Kies één console om te bladeren.",
+                    "Aanvullend", 70, TIER_ARCHIVE, true, false,
+                    () -> ArchiveSets.SYSTEMS.size() + " systemen · " + ArchiveSets.ITEMS.size() + " lijsten",
                     InternetArchive::isApiHost,
                     InternetArchive::isDownloadHost,
                     h -> (h.equals("archive.org") || h.endsWith(".archive.org")) ? "archive.org" : "",
@@ -637,7 +636,7 @@ final class RomSources {
         return merged;
     }
 
-    /** Shelf browse: one console stays scoped; an all-systems shelf samples up to three supported systems. */
+    /** Keep non-UI callers on the same per-source pagination rules as the shop. */
     static List<Catalog.Game> browseMany(Net net, String type, String query, List<String> targets, int page,
             ExecutorService pool) throws Exception {
         String q = query == null ? "" : query.trim();
@@ -662,11 +661,21 @@ final class RomSources {
             return Ps2Chd.fetch(net, q, allow.get(0), page);
         if (MDK.equals(type))
             return fetch(net, MDK, q, allow.get(0), page);
-        // On unfiltered Home ("Alles" with no search query), don't hammer heavy Fallback/IA sources.
+        if (IA.equals(type)) {
+            if (page < 1 || page > 10000)
+                return Collections.emptyList();
+            SourcePage.Cursor cursor = SourcePage.FIRST;
+            for (int n = 1; cursor != null; n++) {
+                SourcePage batch = ArchiveShelf.read(net, q, allow, cursor, pool, null);
+                if (n == page)
+                    return batch.games;
+                cursor = batch.next;
+            }
+            return Collections.emptyList();
+        }
         if (q.isEmpty() && allow.size() > 1 && skipAllBrowse(type))
             return Collections.emptyList();
-        boolean singleScopedSearch = !q.isEmpty() && (allow.size() == 1 || !IA.equals(type));
-        if (singleScopedSearch) {
+        if (!q.isEmpty()) {
             List<Catalog.Game> hits = fetch(net, type, q, allow.size() == 1 ? allow.get(0) : null, page);
             if (allow.size() > 1)
                 hits.removeIf(g -> !allow.contains(g.system));

@@ -178,7 +178,7 @@ final class Box {
             if (until <= 0)
                 return "Niet actief / verlopen";
             java.text.DateFormat df = java.text.DateFormat.getDateInstance(
-                    java.text.DateFormat.MEDIUM, java.util.Locale.forLanguageTag("nl-NL"));
+                    java.text.DateFormat.MEDIUM, T.locale());
             return (until > System.currentTimeMillis() ? "Geldig t/m " : "Verlopen op ")
                     + df.format(new java.util.Date(until));
         }

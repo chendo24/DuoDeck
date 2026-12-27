@@ -188,10 +188,8 @@ final class Catalog {
         private String groep;
         /** Console and title as the shelf groups them; worked out once, every new list asks it of every game. */
         String groep() {
-            if (groep == null) {
-                String keyTitle = OwnedRoms.titleKey(title);
-                groep = system + " " + naam(keyTitle.isEmpty() ? Store.normalize(title) : keyTitle, title);
-            }
+            if (groep == null)
+                groep = groupKey(system, title);
             return groep;
         }
         /** What was worked out about this game and is asked on every frame; each holds what it was made from. */
@@ -324,7 +322,7 @@ final class Catalog {
     }
     static class Group {
         final List<Game> choices = new ArrayList<>();
-        final Set<String> links = new HashSet<>();
+        private Set<String> links;
         Game first() {
             return choices.get(0);
         }
@@ -334,6 +332,11 @@ final class Catalog {
                     return true;
             return false;
         }
+    }
+    /** The counting pass and the store must use the exact same title equivalence. */
+    static String groupKey(String system, String title) {
+        String keyTitle = OwnedRoms.titleKey(title);
+        return system + " " + naam(keyTitle.isEmpty() ? Store.normalize(title) : keyTitle, title);
     }
     /** A title of nothing but signs ("???") stays itself, or all of those would be one and the same game. */
     private static String naam(String letters, String titel) {
@@ -371,8 +374,12 @@ final class Catalog {
                         : g.ref != null ? "ref:" + g.ref.path() + ":" + g.ref.id + ":" + g.file
                         : g.indexer != null ? "idx:" + g.indexer.sourceId + ":" + g.indexer.link + ":" + g.file
                         : g.link;
-                if (!dedupe.isEmpty() && !row.links.add(dedupe))
-                    continue;
+                if (!dedupe.isEmpty()) {
+                    if (row.links == null)
+                        row.links = new HashSet<>();
+                    if (!row.links.add(dedupe))
+                        continue;
+                }
                 if (!row.choices.isEmpty()
                         && (g.ref != null && row.first().ref == null || g.available() && !row.available()
                                 || g.available() && !g.unsupported() && row.first().unsupported()))
@@ -380,6 +387,9 @@ final class Catalog {
                 else
                     row.choices.add(g);
             }
+        // The shelf only needs the choices. Don't retain a second copy of every offer identity.
+        for (Group row : rows.values())
+            row.links = null;
         return new ArrayList<>(rows.values());
     }
 }

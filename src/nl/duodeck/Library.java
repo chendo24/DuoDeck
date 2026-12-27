@@ -1438,7 +1438,8 @@ final class Library {
 
     private static boolean inWinkel(Item it) {
         Game g = it.resolved;
-        return g != null && (g.available() || g.blue != null && !g.blue.identity.isEmpty());
+        return g != null && (g.available() || g.blue != null && !g.blue.identity.isEmpty()
+                || Addons.supported(it.rom.system));
     }
     private void addItemActions(Item it) {
         if (!it.addons.isEmpty()) {
@@ -1453,7 +1454,8 @@ final class Library {
         }
         if (inWinkel(it)) {
             rows.add(new Row(it, true, "open_store", "Spel bekijken in winkel",
-                    Systems.label(it.rom.system) + "  ·  details en screenshots"));
+                    Systems.label(it.rom.system) + (Addons.supported(it.rom.system)
+                            ? "  ·  spelinfo, updates en DLC" : "  ·  details en screenshots")));
         }
         rows.add(new Row(it, true, "folder_opts", "ROM-map & opties",
                 "Huidige map: " + Systems.path(m.prefs, it.rom.system)));
@@ -1588,7 +1590,7 @@ final class Library {
             case "open_store":
                 if (row.item != null && row.item.resolved != null) {
                     m.playSfx(SoundEngine.OPEN);
-                    Store.bekijk(m, row.item.resolved);
+                    LibraryStore.open(m, row.item.resolved);
                 }
                 break;
             case "folder_opts":
@@ -2123,7 +2125,7 @@ final class Library {
             if (samen)
                 BiebRij.regels(c, row.subtitle, x, cy, ruim, 16, 2, Papier.inkt, body);
             else {
-                text(c, row.label, x, cy - 16, 18, ruim, Papier.inkt, black, false);
+                text(c, T.ui(row.label), x, cy - 16, 18, ruim, Papier.inkt, black, false);
                 BiebRij.regels(c, row.subtitle, x, cy + 14, ruim, 15, 2, Papier.inkt2, body);
             }
             return zoekt && !samen ? 130 : 0;
@@ -2158,7 +2160,7 @@ final class Library {
         BiebRij v = new BiebRij(ctx, 76, duo, hot, row.toString());
         float[] begin = new float[ring.size() + 1];
         for (int i = 0; i < ring.size(); i++)
-            begin[i + 1] = begin[i] + 47 + BiebRij.breed(i == 0 ? "Alles" : shortCode(ring.get(i)), 15, bold)
+            begin[i + 1] = begin[i] + 47 + BiebRij.breed(i == 0 ? T.ui("Alles") : shortCode(ring.get(i)), 15, bold)
                     + BiebRij.breed("" + tel[i], 14, body);
         float kant = toetsen ? 38 : 4;
         boolean[] gezet = {false};
@@ -2196,7 +2198,7 @@ final class Library {
                     BiebRij.console(c, ring.get(i), l + 18, cy, 16, Scene.night != (dit && aan));
                 else
                     icon(c, "library", l + 18, cy, 18, dit ? tekst : Papier.inkt);
-                String naam = i == 0 ? "Alles" : shortCode(ring.get(i));
+                String naam = i == 0 ? T.ui("Alles") : shortCode(ring.get(i));
                 float nb = BiebRij.breed(naam, 15, bold);
                 text(c, naam, l + 33, cy, 15, nb + 2, k, bold, false);
                 text(c, "" + tel[i], l + 38 + nb, cy, 14, 40, k, body, false);
@@ -2214,9 +2216,9 @@ final class Library {
             if (aan) {
                 if (toetsen)
                     rand -= BiebRij.knop(c, "Volgende", rand, cy, true) + 8;
-                text(c, samen ? "Kies een console" : som, 13, cy, 15, rand - 13, tekst, bold, false);
+                text(c, T.ui(samen ? "Kies een console" : som), 13, cy, 15, rand - 13, tekst, bold, false);
             } else
-                text(c, som, 13, cy, 15, rand - 13, tekst, bold, false);
+                text(c, T.ui(som), 13, cy, 15, rand - 13, tekst, bold, false);
             return 0;
         };
         v.tik = (x, y) -> {
@@ -2255,6 +2257,8 @@ final class Library {
         boolean toetsen = toetsen();
         int nu = sortMode;
         String[] naam = SORT_LABELS.clone();
+        for (int i = 0; i < naam.length; i++)
+            naam[i] = T.ui(naam[i]);
         float[] begin = new float[naam.length + 1];
         for (int i = 0; i < naam.length; i++)
             begin[i + 1] = begin[i] + BiebRij.breed(naam[i], 15, bold) + 22;

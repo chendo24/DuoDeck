@@ -561,7 +561,7 @@ final class MediaLightbox {
             zoomt = false;
             panX = panY = 0;
             doosje = false;
-            setContentDescription(urls.size() > 1 ? title + ", foto " + (index + 1) + " van " + urls.size() : title);
+            setContentDescription(urls.size() > 1 ? title + T.ui(", foto " + (index + 1) + " van " + urls.size()) : title);
             invalidate();
         }
         /** The photo that lay on top slides off the pile. */
@@ -825,7 +825,7 @@ final class MediaLightbox {
                 float maat = Math.max(1, Math.round(in.height() * .26f / (16 * px))) * 16 * px;
                 if (kapot) {
                     Papier.prent(c, "photo", in.centerX(), in.centerY() - maat * .3f, maat, FOTO_LIJN, Papier.accent, FOTO_GRIJS);
-                    text(c, "Geen afbeelding", in.centerX(), in.centerY() + maat * .55f, dp(17), in.width() * .9f, FOTO_PEN, bold, true);
+                    text(c, T.ui("Geen afbeelding"), in.centerX(), in.centerY() + maat * .55f, dp(17), in.width() * .9f, FOTO_PEN, bold, true);
                 } else {
                     float voet = in.centerY() + maat * .5f;
                     shimmer(c, in);
@@ -1015,7 +1015,7 @@ final class MediaLightbox {
                     }
                 }
             };
-            cel.setContentDescription("Foto " + (i + 1) + " van " + urls.size());
+            cel.setContentDescription(T.ui("Foto " + (i + 1) + " van " + urls.size()));
             cel.setFocusable(false);
             cel.setSoundEffectsEnabled(false);
             Motion.pressable(cel, .93f);
@@ -1065,11 +1065,12 @@ final class MediaLightbox {
             zet(tekst, prent);
         }
         void zet(String t, String p) {
+            t = T.ui(t);
             if (t.equals(tekst) && p.equals(prent))
                 return;
             tekst = t;
             prent = p;
-            setContentDescription(t);
+            setContentDescription(tekst);
             requestLayout();
             invalidate();
         }

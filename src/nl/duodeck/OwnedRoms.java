@@ -54,6 +54,7 @@ final class OwnedRoms {
             "systemvolumeinformation",
             "update", "updates", "upd", "dlc", "dlcs", "addon", "addons",
             "updatesanddlc", "updatesdlc", "updatedlc", "dlcandupdates", "dlcupdates", "updateanddlc",
+            "updatesendlcs", "updatesendlc", "updatesdlcs",
             "extra", "extras", "tool",
             "tools", "util", "utils", "utilities", "app", "apps", "apk", "apks", "doc", "docs",
             "documentation", "readme", "emulator", "emulators", "core", "cores", "retroarch",
@@ -637,6 +638,9 @@ final class OwnedRoms {
             try {
                 Uri rootTree = Uri.parse(rootStr);
                 Systems.Folders folders = mappen.hoofdmap(rootTree);
+                // Remember existing aliases/case for previews even with the catalogue filter off.
+                if (!Systems.follows(prefs))
+                    Systems.syncChildren(prefs, rootStr, folders);
                 String rootId = getTreeDocumentId(rootTree);
                 Set<String> scannedDirs = new HashSet<>();
                 for (String code : Systems.all) {

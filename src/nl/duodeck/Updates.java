@@ -390,7 +390,7 @@ final class Updates {
                     m.confirm(upgrade ? "DuoShop " + r.tag + " beschikbaar" : "Geen nieuwere versie",
                             "Geïnstalleerd   " + version + "\nStabiel   " + r.tag
                                     + Main.size(r.apk.getLong("size")) + "\n\n" + r.notes,
-                            upgrade ? "Downloaden" : "Sluiten", () -> {
+                            upgrade ? "Download" : "Sluiten", () -> {
                                 if (upgrade)
                                     fetch(m, r);
                             });

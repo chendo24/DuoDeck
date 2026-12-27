@@ -220,12 +220,12 @@ public final class DownloadService extends Service {
         if (bg != null) {
             int queued = DownloadQueue.unpausedSize(app, bg.entry.id);
             String title = bg.entry.title + "  ·  " + Systems.label(bg.entry.system);
-            String summary = bg.summaryLine() + (queued > 0 ? "  ·  +" + queued + " in wachtrij" : "");
+            String summary = T.phase(bg.summaryLine() + (queued > 0 ? "  ·  +" + queued + " in wachtrij" : ""));
             String folder = bg.entry.isAddon()
                     ? (bg.destTree != null ? Systems.location(Files.parentId(bg.destTree))
-                            : Addons.displayPath(Transfer.prefs(app), bg.entry.system))
+                            : Addons.displayPath(Transfer.prefs(app), bg.entry))
                     : Systems.path(Transfer.prefs(app), bg.entry.system);
-            String big = summary + "\n" + bg.methodBadge + " (" + bg.sourceUsed + ")  →  " + folder;
+            String big = summary + "\n" + T.ui(bg.methodBadge) + " (" + bg.sourceUsed + ")  →  " + T.ui(folder);
             boolean indet = bg.progress <= 0 && !bg.phase.startsWith("Downloaden") && !bg.phase.startsWith("Uitpakken");
             PendingIntent cancel = PendingIntent.getBroadcast(app, FG_ID,
                     new Intent(app, Transfer.Stop.class).setAction("bg:" + bg.runId),
@@ -240,13 +240,13 @@ public final class DownloadService extends Service {
                     .setOngoing(true)
                     .setProgress(100, bg.progress, indet)
                     .addAction(new Notification.Action.Builder(
-                            (android.graphics.drawable.Icon) null, "Stoppen", cancel).build())
+                            (android.graphics.drawable.Icon) null, T.ui("Stoppen"), cancel).build())
                     .build();
         }
         if (tk != null) {
             int queued = DownloadQueue.unpausedSize(app);
             String title = tk.displayLabel() + "  ·  " + Systems.label(tk.system);
-            String summary = tk.summaryLine() + (queued > 0 ? "  ·  +" + queued + " in wachtrij" : "");
+            String summary = T.phase(tk.summaryLine() + (queued > 0 ? "  ·  +" + queued + " in wachtrij" : ""));
             String folder = Systems.path(Transfer.prefs(app), tk.system);
             PendingIntent cancel = PendingIntent.getBroadcast(app, FG_ID,
                     new Intent(app, Transfer.Stop.class).setAction(tk.run),
@@ -255,19 +255,19 @@ public final class DownloadService extends Service {
                     .setSmallIcon(Dop.icoon(app, "dop_haalt"))
                     .setContentTitle(title)
                     .setContentText(summary)
-                    .setStyle(new Notification.BigTextStyle().bigText(summary + "\n" + tk.file.name + "  →  " + folder))
+                    .setStyle(new Notification.BigTextStyle().bigText(summary + "\n" + tk.file.name + "  →  " + T.ui(folder)))
                     .setContentIntent(view)
                     .setOnlyAlertOnce(true)
                     .setOngoing(true)
                     .setProgress(100, tk.progress, false)
                     .addAction(new Notification.Action.Builder(
-                            (android.graphics.drawable.Icon) null, "Stoppen", cancel).build())
+                            (android.graphics.drawable.Icon) null, T.ui("Stoppen"), cancel).build())
                     .build();
         }
         return new Notification.Builder(app, Transfer.CHANNEL)
                 .setSmallIcon(Dop.icoon(app, "dop_haalt"))
-                .setContentTitle("DuoShop Downloads")
-                .setContentText("Download wordt voorbereid op de achtergrond…")
+                .setContentTitle(T.ui("DuoShop Downloads"))
+                .setContentText(T.ui("Download wordt voorbereid op de achtergrond…"))
                 .setContentIntent(view)
                 .setOnlyAlertOnce(true)
                 .setOngoing(true)

@@ -1,46 +1,57 @@
-# DuoShop 0.9.1.1 voor Android en de Retroid Pocket Duo
+# DuoShop 0.9.1.2 voor Android en de Retroid Pocket Duo
 
 DuoShop combineert spelcatalogi, titelinformatie en je eigen ROM-mappen. Op een telefoon blader je met je vinger. In Duo-modus toont het bovenste scherm de geselecteerde game of uitleg en gebruik je het onderste scherm om te kiezen.
 
-[**Download DuoShop.apk**](https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.1/DuoShop.apk) · [Windows-pakket en bronscan](https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.1/DuoShop-Windows.zip) · [SHA-256](https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.1/DuoShop.apk.sha256) · [Uitgave 0.9.1.1](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.1.1)
+[**Download DuoShop.apk**](https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.2/DuoShop.apk) · [Windows-pakket en bronscan](https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.2/DuoShop-Windows.zip) · [SHA-256](https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.2/DuoShop.apk.sha256) · [Uitgave 0.9.1.2](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.1.2)
 
-**27 december 2026** · Android 11 of hoger · pakket `nl.duodeck` · versiecode 48. Gebruik in de app **Instellingen › Updates › Controleren op updates** om bij te werken.
+**27 december 2026** · Android 11 of hoger · pakket `nl.duodeck` · versiecode 49. Gebruik in de app **Instellingen › Updates › Controleren op updates** om bij te werken.
 
-[Scan en resultaten](AUDIT-0.9.1.1.md) · [Snel beginnen](ZO-BEGIN-JE.txt) · [Bronnen en opslag](BRONNEN.md) · [Zelf bouwen en testen](TESTS.md)
+[Scan en resultaten](AUDIT-0.9.1.2.md) · [Snel beginnen](ZO-BEGIN-JE.txt) · [Bronnen en opslag](BRONNEN.md) · [Zelf bouwen en testen](TESTS.md)
 
-## Begin met de broncontrole
+## Wat is er veranderd?
 
-<img src="screenshots/broncontrole-0.9.1.1.png" width="510" alt="DuoShop op twee schermen. Boven zie je de status van de tien bronnen. Onder kun je een bron kiezen en opnieuw testen.">
+- **Internet Archive** telt in de meting [42.869 titels op 85 systemen](tests/archief-0.9.1.2.txt). Kies **Alle** en zoek op naam om alle ingeschakelde, gekoppelde systemen te doorzoeken. Kies een console om op volgorde te bladeren. Op een telefoon verschijnen extra titels als je de onderkant van de lijst nadert. De eerste 60 zijn een pagina van de lijst. Regio's en versies van een spel blijven bij elkaar.
+- **Bibliotheek › Spel bekijken in winkel** opent de winkelpagina met beschikbare bestanden, updates en DLC. De app zoekt de bijbehorende uitgaven opnieuw als je lokale bibliotheek alleen het basisspel en de hoes kent. De app meldt het als een bron tijdelijk onbereikbaar is.
+- **Systeemmappen** ontstaan wanneer je voor het eerst een spel voor die console downloadt. DuoShop gebruikt de [standaardnamen van ES-DE](https://github.com/retrogamecorps/ES-DE-Directories/tree/main/ROMs), bijvoorbeeld `ROMs/nds` en `ROMs/psx`. Herkende bestaande mapnamen en je eigen mapkeuzes blijven behouden.
+- **Updates en DLC** kunnen automatisch per spel in je ROM-hoofdmap of in een eigen map per systeem. Bij de eerste update of DLC maakt DuoShop in de automatische indeling beide submappen aan. Bestaande bestanden blijven staan. Lees [hoe de mapkeuze werkt](BRONNEN.md#updates-en-dlc).
+- **Downloads** geeft Dop meer ruimte boven de voortgangsbalk, ook bij het rennen en de finish. De korte melding na het opslaan houdt de hoes vrij.
+- **Instellingen › Taal** geeft je 22 talen. Kies bijvoorbeeld **English**. De menu's, dialoogvensters, knopaanwijzingen en downloadmeldingen schakelen om. De voorkeur blijft bewaard op het apparaat.
 
-1. Open **Instellingen › Downloads & bronnen › Bronnen testen**. De controle leest één openbare lijst per actieve bron voor een zichtbaar systeem. De rij laat systeem, titels en wachttijd zien. Selecteer een rij om die ene bron opnieuw te controleren.
-2. Bekijk bij **Systemen** hoeveel actieve bronnen de console ondersteunen. De lijst maakt onderscheid tussen uitgeschakelde bronnen, een losse titellijst en alleen eigen bestanden. Dat een bron reageert zegt nog niets over de beschikbaarheid van een specifiek spel.
-3. Kies onder **Instellingen › Opslag en uitpakken** de ROM-hoofdmap of een eigen map per systeem. Bij een gekoppelde ES-DE-map blijft de bestaande structuur leidend. Je kunt consoles ook zelf verbergen.
-4. De catalogus toont onder iedere hoes de titel. Versies die op elkaar lijken blijven herkenbaar aan het einde van de naam. In een gemengd raster komt er een systeemlabel bij. De telefoon heeft grotere aanraakvlakken en een bladerknop naast de consolekeuze.
+<img src="screenshots/taal-onder-0.9.1.2.png" width="430" alt="De taalkiezer op het aanraakscherm met de taalnamen in hun eigen schrift."> <img src="screenshots/instellingen-en-0.9.1.2.png" width="430" alt="Settings op het onderste scherm na de keuze voor Engels.">
 
-### Wat is er veranderd?
+### English quick start
 
-- Correcties aan de paginering, zoekopdrachten en systeemherkenning van de bronnen. Een volgende pagina kan ook uit een andere actieve bron komen.
-- Nieuwe platformen voor Acorn BBC Micro, Sega Model 2 en Sega Model 3. Van de 118 systemen hebben 104 een ES-DE-map en leverden 83 ten minste één leesbare catalogus. De steekproef omvatte alle 292 ondersteunde combinaties van bron en systeem.
-- De laatst gelezen lijsten per systeem blijven lokaal doorzoekbaar. Na uitval blijft de game geselecteerd waar mogelijk. Een offline vermelding heeft geen werkende downloadknop. De app kan de openbare lijst bij terugkeer van internet bijwerken.
-- Herhaalde zoekopdrachten hergebruiken de verwerkte titel, auteur, bestandsnaam en systeemgegevens. Een veranderde bestandsnaam of auteur wordt direct opnieuw verwerkt.
-- De bibliotheek bewaart de index van een tijdelijk afwezige SD-kaart, ook bij een volle schrijfwachtrij. Een opnieuw aangesloten lege kaart verwijdert oude vermeldingen bij de volgende volledige scan.
+Install the [signed Android update](https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.2/DuoShop.apk) over the existing app. Open **Instellingen › Taal › English**. To switch again, open **Settings › Language** and choose a language by its native name. The app includes all language files and does not send text to a translation service.
+
+Choose your ROMs folder under [**Settings › Storage & extraction**](screenshots/mappen-en-0.9.1.2.png). DuoShop reuses existing system folders and creates missing ones on the first download, such as `nds` for Nintendo DS. Turn on **Visible platforms › Follow root folder** to limit the store to systems already present. Open **Settings › Downloads & sources › Test sources** to check your active catalogs. Search under **All** or select one system. File and folder names stay exactly as stored. Only use games you have permission to download.
+
+### Zo gebruik je de catalogus
+
+1. Open **Instellingen › Downloads & bronnen › Bronnen testen**. De controle gebruikt een zichtbaar systeem. Bij Internet Archive zie je het aantal titels van de gekoppelde lijsten voor dat systeem. Selecteer de rij om opnieuw te controleren.
+2. Bekijk bij **Systemen** hoeveel actieve bronnen de console ondersteunen. In de meting hadden alle 104 systemen met een bekende ES-DE-map minstens één catalogus. De app kent ook 14 platformen zonder gekoppelde map. De aantallen bij een bron zeggen niets over de toestemming of beschikbaarheid van een specifiek bestand.
+3. Kies onder **Instellingen › Opslag en uitpakken › Hoofdmap** je map `ROMs`. Een lege map is ook goed. De winkel maakt ontbrekende mappen tijdens het downloaden. Wil je alleen consoles zien die al een eigen submap hebben, zet dan **Zichtbare platformen › Hoofdmap volgen** aan. Een eerder expliciet ingeschakelde keuze blijft aan.
+
+[Broncontrole op de telefoon](screenshots/broncontrole-0.9.1.2.png) · [Dop op het bovenscherm tijdens een testdownload](screenshots/dop-0.9.1.2.png) · [Bovenscherm bij taalkeuze](screenshots/taal-boven-0.9.1.2.png)
 
 ### Installeren en gebruiken
 
-Open [DuoShop.apk](https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.1/DuoShop.apk) op je Android-apparaat en kies **Bijwerken**. De ondertekenaar is dezelfde als bij 0.9.1.0. Laat de bestaande installatie staan. Stop bij een waarschuwing over de handtekening of een oudere versie.
+Open [DuoShop.apk](https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.2/DuoShop.apk) op je Android-apparaat en kies **Bijwerken**. De ondertekenaar is dezelfde als bij 0.9.1.1. Laat de bestaande installatie staan. Stop bij een waarschuwing over de handtekening of een oudere versie.
 
-Pak voor overdracht vanaf Windows [DuoShop-Windows.zip](https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.1/DuoShop-Windows.zip) uit en start **Naar-Retroid.cmd** met Python 3. Zet beide apparaten op dezelfde vertrouwde wifi. Alleen de APK is maximaal tien minuten bereikbaar op een willekeurig lokaal HTTP-adres. USB kan ook.
+Pak voor overdracht vanaf Windows [DuoShop-Windows.zip](https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.2/DuoShop-Windows.zip) uit en start **Naar-Retroid.cmd** met Python 3. Zet beide apparaten op dezelfde vertrouwde wifi. Alleen de APK is maximaal tien minuten bereikbaar op een willekeurig lokaal HTTP-adres. USB kan ook.
 
 **Downloadroute in deze projectversie**
 
 De standaardactie kan rechtstreeks via toegestane HTTPS-hosts werken. Een gekoppeld TorBox-account is optioneel als automatische reserve. Kies je zelf BlueRoms bij **Andere bestanden**, dan gebruikt juist die keuze TorBox. Het uitschakelen van de reserve verandert die handmatige keuze niet. Gebruik alleen materiaal dat je mag downloaden. DuoShop bevat geen spelbestanden. Zie [Bronnen](BRONNEN.md) voor de beperkingen.
 
-Open in het uitgepakte Windows-pakket `dist/Bronscan-0.9.1.1.html` om zonder internet de bronkeuze en ontbrekende systemen te bekijken. Met `python tests/bronscan.py` maak je het overzicht en de twee CSV-bestanden opnieuw uit de meetgegevens.
+Open in het uitgepakte Windows-pakket `dist/Bronscan-0.9.1.2.html` om zonder internet de bronkeuze en ontbrekende systemen te bekijken. Met `python tests/bronscan.py` maak je het overzicht en de drie CSV-bestanden opnieuw uit de meetgegevens.
 
 ## Snel naar de juiste plek
 
 | Je wilt | Ga naar |
 | --- | --- |
+| De menutaal wijzigen | **Instellingen › Taal** · **Settings › Language** |
+| Een lokaal spel met zijn uitbreidingen bekijken | **Bibliotheek › Spel bekijken in winkel** |
+| Opslag voor updates en DLC kiezen | **Update- & DLC-map** bij het systeem of bij het spel |
 | Geïnstalleerde spellen bekijken, sorteren (`L3`), multi-disc `.m3u` maken of verwijderen | **Bibliotheek** op de onderste balk, of tik bij een spel op **Staat in Bibliotheek** (`L1`/`R1` per console, `L3` sorteert op console/grootte/A–Z/nieuwste) |
 | Favorieten & instellingen lokaal back-uppen of herstellen (zonder geheimen) | **Instellingen › Opslag en uitpakken › Back-up & herstel** |
 | Vanuit een lange spellenlijst direct naar de onderste balk springen | Druk op **`R3`** (`[R3] Menu` / `[R3] Lijst`) |
@@ -57,7 +68,7 @@ Open in het uitgepakte Windows-pakket `dist/Bronscan-0.9.1.1.html` om zonder int
 | Door alle consoles bladeren | **`L1` / `R1`**, of vasthouden om door te lopen, in de bovenbalk of **Systemen** op de onderste balk |
 | Naar vorige/volgende pagina spellen | **`L2` / `R2`** (of `‹` / `›`) direct naast het spellenraster |
 | Thema aanpassen (standaard Systeem) of Retro/Xbox-indeling kiezen | **Instellingen › Beeld en bediening** |
-| Wisselen tussen Raster en oneindige Rij | De schakelaar **`[▦ | ☰]`** boven de plank. Op brede schermen kom je er ook met D-pad omhoog |
+| Wisselen tussen Raster en oneindige Rij | De schakelaar **`[▦ \| ☰]`** boven de plank. Op brede schermen kom je er ook met D-pad omhoog |
 | Het doosje draaien, ook bij vergrote foto's | Duw de rechterstick (`R3`) opzij, of veeg erover |
 | Geluid, crossfade-muziek of eigen muziek instellen | **Instellingen › Beeld en bediening › Geluid en muziek** |
 | Zichtbare consoles of ROM-hoofdmap beheren | **Instellingen › Opslag en uitpakken** |
@@ -79,6 +90,10 @@ Hieronder staan de toenmalige functies en metingen. Voor de huidige werking geld
 [Spelpagina landschap](screenshots/spel-enkel.png) · [Schermmodus](screenshots/schermmodus.png) · [Zichtbare platformen](screenshots/zichtbare-platformen.png) · [Instellingen boven](screenshots/instellingen-boven.png) · [Instellingen onder](screenshots/instellingen-onder.png)
 
 <sub>De schermafbeeldingen hierboven zijn getekend door de app zelf in een testomgeving, niet gefotografeerd op een toestel.</sub>
+
+## Wat was er nieuw in 0.9.1.1?
+
+Deze versie voegde de broncontrole, de laatst bekeken offline lijsten per systeem, sneller zoeken en drie platformen toe. Het [eerdere meetrapport](AUDIT-0.9.1.1.md) beschrijft de toenmalige dekking.
 
 ## Wat was er nieuw in 0.9.1.0?
 

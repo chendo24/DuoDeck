@@ -230,7 +230,7 @@ final class Showcase {
             icon(c, "download", left + h * .62f, cy, h * .62f, Papier.inkt);
             lx = left + h * 1.16f;
         }
-        text(c, tekst, lx, cy, h * .62f, r.right - h * .3f - lx, Papier.inkt, bold, false);
+        text(c, T.ui(tekst), lx, cy, h * .62f, r.right - h * .3f - lx, Papier.inkt, bold, false);
         View v = gastheer(m);
         if (loop && v != null)
             Motion.straks(v, deel < 0 ? 60 : 130);
@@ -381,7 +381,7 @@ final class Showcase {
         if (g == null) {
             Papier.spiraal(c, v.left, v.top, v.bottom, rug);
             String[] w = leeg(m);
-            float yy = Papier.titel(c, w[0], x, y + 4, v.right - px * 4 - x, v.height() * .4f, 28, 17, 3, 1) + 10;
+            float yy = Papier.titel(c, T.ui(w[0]), x, y + 4, v.right - px * 4 - x, v.height() * .4f, 28, 17, 3, 1) + 10;
             dop(c, m, v.left + v.width() * bx, v.top + v.height() * .885f, v.height() * (breed ? .46f : .34f), host);
             Papier.briefje(c, w[1], x, yy, breed ? breedte : v.right - px * 4 - x, 14, 4);
             c.restore();
@@ -618,6 +618,8 @@ final class Showcase {
         boolean geenBron = m.activeRomSourceCount() == 0 && !m.libraryEnabled() && !hier;
         boolean favs = "★".equals(m.filter), bestand = Main.WITH_FILE.equals(m.filter);
         boolean systeem = Systems.entries.containsKey(m.filter);
+        if (!wacht && m.archiveFlow != null)
+            return new String[] {"Internet Archive", m.archiveFlow.status(), ""};
         if (wacht || laadt(m))
             return new String[] {wacht ? "ROM-map scannen…" : "Laden…",
                     wacht ? "Je mappen worden bekeken" : systeem ? Systems.label(m.filter)
@@ -633,6 +635,8 @@ final class Showcase {
             return m.laadMis
                     ? new String[] {"Pagina niet geladen", "Je zoekopdracht blijft bewaard", "Opnieuw proberen"}
                     : new String[] {"Nog geen treffers", "De bron heeft meer pagina’s", "Verder zoeken"};
+        if (m.directPages.archiveFailed > 0 && !favs)
+            return new String[] {"Nog geen treffers", "Een deel van het archief ontbreekt", "Opnieuw proberen"};
         if (!m.errors.isEmpty() && !favs && !hier)
             return new String[] {"Bronnen niet bereikbaar",
                     m.errors.size() == 1 ? "Eén bron gaf geen antwoord · probeer opnieuw"
@@ -674,7 +678,7 @@ final class Showcase {
         String[] t = leeg(m);
         float x = KANT, breed = w * .46f;
         Papier.etiket(c, systeem ? "sys:" + m.filter : favs ? "liked" : "tas", waar, x, 25, 23, Papier.kaart, Papier.inkt, breed);
-        float y = Papier.titel(c, t[0], x, 52, breed, h * .4f, 44, 26, 2, 1) + 14;
+        float y = Papier.titel(c, T.ui(t[0]), x, 52, breed, h * .4f, 44, 26, 2, 1) + 14;
         Papier.briefje(c, t[1], x, y, breed + 10, 18, 3);
         dop(c, m, w * .755f, h * .885f, h * .46f, gastheer(m));
     }

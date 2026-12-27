@@ -31,7 +31,7 @@ final class DisplayChoice {
         LinearLayout names = new LinearLayout(c);
         names.setOrientation(LinearLayout.VERTICAL);
         TextView label = new TextView(c);
-        label.setText("Schermmodus");
+        label.setText(T.ui("Schermmodus"));
         label.setTextColor(ink);
         label.setTypeface(black);
         label.setTextSize(smal ? 16 : 18);
@@ -48,7 +48,7 @@ final class DisplayChoice {
             detail.setTextSize(naast ? 13 : 14);
             detail.setIncludeFontPadding(false);
             detail.setPadding(0, Math.round(2 * dp), 0, 0);
-            detail.setText(uitleg);
+            detail.setText(T.ui(uitleg));
             names.addView(detail, -1, -2);
         }
         if (slim) {
@@ -68,7 +68,7 @@ final class DisplayChoice {
                     super.setSelected(target == secondSelected);
                 }
             };
-            part.setText(target ? "Duo" : "Eén scherm");
+            part.setText(target ? "Duo" : T.ui("Eén scherm"));
             part.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
             part.setTypeface(black);
             part.setMinHeight(Math.round((companion ? 45 : 46) * dp));
@@ -76,7 +76,7 @@ final class DisplayChoice {
             part.setSelected(target == secondSelected);
             part.rust = target == secondSelected ? 1 : 0;
             part.stand(target == secondSelected, false, false);
-            part.setStateDescription(target == secondSelected ? "Gekozen" : "Niet gekozen");
+            part.setStateDescription(T.ui(target == secondSelected ? "Gekozen" : "Niet gekozen"));
             part.setOnClickListener(v -> {
                 if (d == m.current && d == m.modeDialog && d.isShowing()) {
                     if (target != m.duoMode()) {

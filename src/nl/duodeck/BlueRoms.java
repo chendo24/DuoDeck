@@ -201,7 +201,7 @@ final class BlueRoms {
             return date;
         try {
             return java.time.LocalDate.parse(date)
-                    .format(java.time.format.DateTimeFormatter.ofPattern("d MMM uuuu", Locale.forLanguageTag("nl")));
+                    .format(java.time.format.DateTimeFormatter.ofPattern("d MMM uuuu", T.locale()));
         } catch (RuntimeException ignored) {
             return "";
         }

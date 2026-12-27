@@ -6,22 +6,40 @@ import static nl.duodeck.Catalog.*;
 import static nl.duodeck.Net.require;
 import static nl.duodeck.RomSources.*;
 
-/** One read from a public catalogue. A cursor contains numbers only, never a URL supplied by HTML. */
+/** One read from a public catalogue. A cursor only carries local offsets and an optional validated item snapshot. */
 final class SourcePage {
     static final class Cursor {
         final int page, offset;
+        final ArchiveShelf.Window archive;
         Cursor(int page, int offset) {
+            this(page, offset, null);
+        }
+        Cursor(int page, int offset, ArchiveShelf.Window archive) {
             this.page = page;
             this.offset = offset;
+            this.archive = archive;
         }
     }
     static final Cursor FIRST = new Cursor(1, 0);
     final List<Game> games;
     final Cursor next;
 
+    final int totalTitles, failedParts, loadedParts;
+    final String partialSystems;
+
     SourcePage(List<Game> games, Cursor next) {
+        this(games, next, -1, 0, 0);
+    }
+    SourcePage(List<Game> games, Cursor next, int totalTitles, int failedParts, int loadedParts) {
+        this(games, next, totalTitles, failedParts, loadedParts, "");
+    }
+    SourcePage(List<Game> games, Cursor next, int totalTitles, int failedParts, int loadedParts, String partial) {
         this.games = games;
         this.next = next;
+        this.totalTitles = totalTitles;
+        this.failedParts = failedParts;
+        this.loadedParts = loadedParts;
+        this.partialSystems = partial;
     }
 
     private static SourcePage offers(List<RomSources.Offer> offers, Cursor next) {
@@ -37,6 +55,11 @@ final class SourcePage {
 
     static SourcePage read(Net net, String type, String query, List<String> targets, Cursor position,
             ExecutorService pool) throws Exception {
+        return read(net, type, query, targets, position, pool, null);
+    }
+
+    static SourcePage read(Net net, String type, String query, List<String> targets, Cursor position,
+            ExecutorService pool, ArchiveShelf.Progress progress) throws Exception {
         if (position == null || position.page < 1 || position.page > 10000 || position.offset < 0)
             return empty();
         String q = query == null ? "" : query.trim();
@@ -48,6 +71,8 @@ final class SourcePage {
                     allow.add(code);
         if (allow.isEmpty() || (q.isEmpty() && allow.size() > 1 && skipAllBrowse(type)))
             return empty();
+        if (type.equals(IA))
+            return ArchiveShelf.read(net, q, allow, position, pool, progress);
         if (type.equals(BLUEROMS)) {
             BlueRoms.Page result = BlueRoms.browseMany(net, q, allow, page, pool);
             return new SourcePage(result.games, result.next ? new Cursor(page + 1, 0) : null);
@@ -70,15 +95,13 @@ final class SourcePage {
         List<Game> hits = browseMany(net, type, q, allow, page, pool);
         boolean pageable = !hits.isEmpty() && page < 10000;
         if (q.isEmpty()) {
-            if (IA.equals(type))
-                pageable = hits.size() == 60;
-            else if (PS2CHD.equals(type))
+            if (PS2CHD.equals(type))
                 pageable = hits.size() >= 10;
             else if (ROMSPURE.equals(type))
                 pageable = hits.size() >= 18;
         } else {
             // Search endpoints without paging must not repeat the same HTTP request.
-            pageable &= (ROMSFUN.equals(type) && hits.size() >= 32) || (IA.equals(type) && hits.size() >= 60);
+            pageable &= ROMSFUN.equals(type) && hits.size() >= 32;
         }
         return new SourcePage(hits, pageable ? new Cursor(page + 1, 0) : null);
     }

@@ -215,6 +215,13 @@ final class DeckView extends FrameLayout implements Delen.Gast {
         else
             post(this::rebuild);
     }
+    /** Existing rows are recycled in place. Refresh their accessible text without moving focus. */
+    void relabel() {
+        if (solo.phone != null)
+            solo.phone.relabel();
+        if (listShelf != null)
+            listShelf.relabel();
+    }
     void rebuild() {
         int w = getWidth() - getPaddingLeft() - getPaddingRight(),
             h = getHeight() - getPaddingTop() - getPaddingBottom();
@@ -357,7 +364,8 @@ final class DeckView extends FrameLayout implements Delen.Gast {
                 super.setPressed(aan);
             }
         };
-        v.setContentDescription(label);
+        v.setContentDescription(label.startsWith("Zoeken · ")
+                ? T.ui("Zoeken") + label.substring("Zoeken".length()) : T.ui(label));
         v.setFocusable(false);
         v.setSoundEffectsEnabled(false);
         v.setDefaultFocusHighlightEnabled(false);
@@ -479,8 +487,8 @@ final class DeckView extends FrameLayout implements Delen.Gast {
         }
     }
     String label(Game g) {
-        return g.title + " · " + g.system + (m.stars.contains(g.key()) ? " · Favoriet" : "")
-                + (m.isOwned(g) ? " · Opgeslagen" : "");
+        return g.title + " · " + g.system + (m.stars.contains(g.key()) ? " · " + T.ui("Favoriet") : "")
+                + (m.isOwned(g) ? " · " + T.ui("Opgeslagen") : "");
     }
     void choose(int item) {
         m.focus = -1;
@@ -503,6 +511,8 @@ final class DeckView extends FrameLayout implements Delen.Gast {
     void tile(int item, float x, float y, float w, float h) {
         Game g = m.rows.get(item).first();
         View slot = gridHit(x, y, w, h, label(g), () -> choose(item));
+        // A game title can itself be a valid interface word, such as "Start".
+        slot.setContentDescription(label(g));
         slot.setTag(item);
         slot.setOnLongClickListener(v -> {
             hold(item);

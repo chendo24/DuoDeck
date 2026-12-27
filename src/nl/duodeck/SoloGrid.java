@@ -110,7 +110,7 @@ final class SoloGrid {
                     v.addView(v.podium, 0, new FrameLayout.LayoutParams(b, hoog));
                 } else if (nu.width != b || nu.height != hoog)
                     v.podium.setLayoutParams(new FrameLayout.LayoutParams(b, hoog));
-                v.podium.setContentDescription(v.m.game() == null ? "Uitgelicht spel" : "Uitgelicht: " + displayTitle(v.m.game()));
+                v.podium.setContentDescription(v.m.game() == null ? T.ui("Uitgelicht spel") : T.ui("Uitgelicht") + ": " + displayTitle(v.m.game()));
             }
             v.blad.raakvlakken();
         }
@@ -172,9 +172,12 @@ final class SoloGrid {
             });
         float y = meta(), hoog = 44, half = toggleHalf(), fl = w - edge - 84, tl = fl - 8 - half * 2;
         if (tl - edge >= 92)
-            v.gridHit(edge, y - 2, tl - edge - 6, hoog + 6, "Status", () -> {
+            v.gridHit(edge, y - 2, tl - edge - 6, hoog + 6,
+                    m.banner().isEmpty() && m.canLoadMoreBlue() ? "Meer spellen laden" : "Status", () -> {
                 if (!m.banner().isEmpty())
                     m.statusMenu();
+                else if (m.canLoadMoreBlue())
+                    m.loadMoreBlue();
             });
         // two halves side by side: each selects its own view mode explicitly
         v.gridHit(tl, y - 4, half, hoog + 8, "Weergave: Raster", () -> {
@@ -222,7 +225,7 @@ final class SoloGrid {
         RectF veld = new RectF(sx, y - 18, w - edge, y + 17);
         Papier.kaart(c, veld, 8, Papier.kaart, Papier.rand, 1);
         icon(c, "search", sx + 17, y, 18, Papier.inkt);
-        text(c, vraag ? m.query : "Zoek een spel…", sx + 32, y, 15, veld.width() - (vraag ? 70 : 38), vraag ? Papier.inkt : Papier.inkt2, bold, false);
+        text(c, vraag ? m.query : T.ui("Zoek een spel…"), sx + 32, y, 15, veld.width() - (vraag ? 70 : 38), vraag ? Papier.inkt : Papier.inkt2, bold, false);
         if (vraag) {
             RectF k = new RectF(veld.right - 31, veld.top + 4, veld.right - 4, veld.bottom - 4);
             Papier.vlak(c, k, 5, Papier.strook);
@@ -244,28 +247,37 @@ final class SoloGrid {
             boolean laadt = m.pending > 0 || m.blueLoadingMore || m.browser.here() && m.browser.loading;
             Plank.nieuws(c, v, nieuws, new RectF(edge, my - 16, tl - 8, my + 16), laadt);
         } else {
-            int n = m.rows.size();
-            String tel = String.format(Locale.forLanguageTag("nl-NL"), "%,d", n) + (n == 1 ? " spel" : " spellen") + (m.canLoadMoreBlue() || m.blueLoadingMore ? " +" : "");
+            String tel = T.ui(ArchiveFlow.count(m));
+            boolean more = m.canLoadMoreBlue();
             boolean systeem = Systems.entries.containsKey(m.filter);
             float x = edge + 2;
             if (!"Alles".equals(m.filter)) {
                 icon(c, Werkblad.tabPrent(m.filter), x + 9, my, 18, Papier.inkt);
                 x += 24;
-                String naam = systeem ? Systems.label(m.filter) : v.filterName();
+                String naam = systeem ? Systems.label(m.filter) : T.ui(v.filterName());
                 float over = tl - x - 10, nb = Plank.breed(naam, 14), tb = Plank.breed(tel, 14) + 14;
                 if (nb + tb <= over) {
                     text(c, naam, x, my, 14, over, Papier.inkt, bold, false);
                     x += nb + 12;
                 }
             }
-            text(c, tel, x, my, 14, Math.max(40, tl - x - 8), Papier.inkt2, bold, false);
+            float space = Math.max(40, tl - x - 8);
+            float type = Plank.breed(tel, 14) + 18 > space ? 12 : 14;
+            float width = Plank.breed(tel, type);
+            text(c, tel, x, my, type, space, more ? Papier.inkt : Papier.inkt2, bold, false);
+            if (more && width + 25 <= space) {
+                c.save();
+                c.rotate(90, x + width + 16, my);
+                icon(c, "next", x + width + 16, my, 12, Papier.inkt);
+                c.restore();
+            }
         }
         viewToggle(c, new RectF(tl, my - 17, tl + toggleHalf() * 2, my + 17), v.togglePos(), false);
         boolean aan = m.hasActiveSortOrFilter();
         RectF f = Papier.knop(c, new RectF(fl, my - 16, w - edge, my + 17), 7, aan ? Papier.accent : Papier.kaart, 1,
                 "Sorteren & filteren".equals(v.druk) ? 1 : 0);
         icon(c, "filter", f.left + 17, f.centerY(), 16, aan ? Papier.opAccent : Papier.inkt);
-        text(c, "Filter", f.left + 30, f.centerY(), 15, f.width() - 34, aan ? Papier.opAccent : Papier.inkt, black, false);
+        text(c, T.ui("Filter"), f.left + 30, f.centerY(), 15, f.width() - 34, aan ? Papier.opAccent : Papier.inkt, black, false);
         if (m.rows.isEmpty()) {
             Werkblad b = v.blad;
             b.ox = 0;
@@ -294,10 +306,10 @@ final class SoloGrid {
         icon(c, account ? "box" : "folder", vak.centerX(), vak.centerY(), 28, Papier.opAccent);
         RectF k = Papier.knop(c, new RectF(r.right - 90, r.centerY() - 18, r.right - 9, r.centerY() + 18), 7, Papier.accent, 2,
                 (account ? "TorBox inloggen" : "ROM-map kiezen").equals(v.druk) ? 1 : 0);
-        text(c, account ? "Inloggen" : "Kiezen", k.centerX(), k.centerY(), 15, k.width() - 8, Papier.opAccent, black, true);
+        text(c, T.ui(account ? "Inloggen" : "Kiezen"), k.centerX(), k.centerY(), 15, k.width() - 8, Papier.opAccent, black, true);
         float x = vak.right + 10, breed = r.right - 98 - x;
-        text(c, account ? "Koppel je TorBox" : "Kies je ROM-map", x, r.centerY() - 9, 16, breed, Papier.inkt, black, false);
-        text(c, account ? "Eén keer koppelen" : "Mappen per console gaan vanzelf", x, r.centerY() + 10, 12.5f, breed, Papier.inkt2, bold, false);
+        text(c, T.ui(account ? "Koppel je TorBox" : "Kies je ROM-map"), x, r.centerY() - 9, 16, breed, Papier.inkt, black, false);
+        text(c, T.ui(account ? "Eén keer koppelen" : "Mappen per console gaan vanzelf"), x, r.centerY() + 10, 12.5f, breed, Papier.inkt2, bold, false);
     }
     String systemLabel(Game g, boolean available, float sub, float space) {
         String system = !available && g.guide && v.m.browser.here()
@@ -384,7 +396,7 @@ final class SoloGrid {
         if (!Systems.entries.containsKey(m.filter) && Papier.console(c, g.system, x + 8, y, 17))
             x += 20;
         String maat = g.bytes > 0 ? Main.maat(g.bytes) : "";
-        String wat = !available && g.guide && m.browser.here() ? "Titellijst" : maat.isEmpty() ? Systems.label(g.system) : maat;
+        String wat = !available && g.guide && m.browser.here() ? T.ui("Titellijst") : maat.isEmpty() ? Systems.label(g.system) : maat;
         text(c, wat, x, y, 13, breed - x - 7, Papier.inkt2, bold, false);
     }
 }

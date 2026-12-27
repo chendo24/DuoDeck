@@ -75,7 +75,7 @@ final class TorBoxSetup {
             }
         };
         k.hoofd = hoofd;
-        k.setText(tekst);
+        k.setText(T.ui(tekst));
         k.setTypeface(black);
         k.setTextSize(16);
         k.setTextColor(ink);
@@ -121,7 +121,7 @@ final class TorBoxSetup {
         }
         void stand(String tekst, int fase, Sheets ui) {
             this.fase = fase;
-            stand.setText(tekst);
+            stand.setText(T.ui(tekst));
             kleur(ui);
         }
         @Override

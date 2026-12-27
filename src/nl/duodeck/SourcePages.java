@@ -8,12 +8,32 @@ import static nl.duodeck.Catalog.*;
 final class SourcePages {
     private final Map<String, SourcePage.Cursor> pending = new LinkedHashMap<>();
     private boolean directTurn;
+    int archiveTotal = -1, archiveFailed, archiveLoaded;
+    String partialSystems = "";
 
     SourcePages() {}
 
     SourcePages(SourcePages other) {
         pending.putAll(other.pending);
         directTurn = other.directTurn;
+        archiveInfo(other.archiveTotal, other.archiveFailed, other.archiveLoaded, other.partialSystems);
+    }
+
+    void archiveInfo(int total, int failed, int loaded, String partial) {
+        archiveTotal = total;
+        archiveFailed = failed;
+        archiveLoaded = loaded;
+        partialSystems = partial;
+    }
+
+    void loaded(Source source, SourcePage page) {
+        if (RomSources.IA.equals(source.type))
+            archiveInfo(page.totalTitles, page.failedParts, page.loadedParts, page.partialSystems);
+    }
+
+    int retainedTitles() {
+        SourcePage.Cursor c = cursor(InternetArchive.ID);
+        return c != null && c.archive != null ? c.archive.retainedTitles() : 0;
     }
 
     void register(String id, SourcePage.Cursor cursor) {
@@ -26,6 +46,8 @@ final class SourcePages {
 
     Source current(Main m) {
         for (Map.Entry<String, SourcePage.Cursor> item : pending.entrySet()) {
+            if (m.archiveFlow != null && InternetArchive.ID.equals(item.getKey()))
+                continue;
             if (item.getValue() == null || !m.feeds.containsKey(item.getKey()))
                 continue;
             Source source = m.sourceById(item.getKey());

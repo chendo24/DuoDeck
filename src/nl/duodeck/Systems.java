@@ -9,6 +9,9 @@ import java.util.*;
 
 final class Systems {
     static final String UNKNOWN = "Overig", ROOT = "Hoofdmap";
+    static final String AUTO_FOLDERS = "Bij de eerste download maakt DuoShop de systeemmap aan.";
+    // Keep storage I/O off the monitor used by label(), canonical() and the UI.
+    private static final Object DESTINATION_LOCK = new Object();
     static final Map<String, Systems> entries = new LinkedHashMap<>();
     static final Map<String, String> aliases = new HashMap<>(), formats = new HashMap<>();
     static volatile List<String> all = Collections.emptyList();
@@ -173,7 +176,8 @@ final class Systems {
         return "Uitpakken voor " + code + "   ·   ." + String.join("   .", new TreeSet<>(s.ext));
     }
     static boolean follows(SharedPreferences p) {
-        return p.contains("map." + ROOT) && p.getBoolean("followRoot", true);
+        // A root is the default storage destination. Filtering to existing folders is opt-in.
+        return p.contains("map." + ROOT) && p.getBoolean("followRoot", false);
     }
     static boolean enabled(SharedPreferences p, String code) {
         return entries.containsKey(code) && !p.getBoolean("hide." + code, false);
@@ -282,6 +286,20 @@ final class Systems {
         return result.finish();
     }
     static Uri destination(Context c, SharedPreferences p, String code) throws Exception {
+        // Serialize only selection/creation, not the transfers themselves. SAF otherwise
+        // silently creates e.g. "nds (1)" if two jobs start on an empty root together.
+        synchronized (DESTINATION_LOCK) {
+            return resolveDestination(c, p, code);
+        }
+    }
+    private static void sameChoice(SharedPreferences p, String code, String root, String map, boolean restrict)
+            throws Exception {
+        require(Objects.equals(root, p.getString("map." + ROOT, null))
+                        && Objects.equals(map, p.getString("map." + code, null))
+                        && restrict == follows(p) && enabled(p, code) && hasFolder(code),
+                "Je mapkeuze is gewijzigd. Probeer opnieuw.");
+    }
+    private static Uri resolveDestination(Context c, SharedPreferences p, String code) throws Exception {
         require(hasFolder(code), "Geen bekende systeemmap voor dit platform.");
         require(enabled(p, code), "Dit platform staat uit. Kijk bij Zichtbare platformen.");
         String map = p.getString("map." + code, null), root = p.getString("map." + ROOT, null);
@@ -302,30 +320,32 @@ final class Systems {
                         + " ontbreekt. Controleer je hoofdmap bij Zichtbare platformen.");
             }
         }
-        require(Objects.equals(root, p.getString("map." + ROOT, null))
-                        && Objects.equals(map, p.getString("map." + code, null))
-                        && restrict == follows(p) && enabled(p, code) && hasFolder(code),
-                "Je mapkeuze is gewijzigd. Probeer opnieuw.");
+        sameChoice(p, code, root, map, restrict);
         if (map != null) {
             Uri tree = Uri.parse(map);
             granted(cr, tree);
+            sameChoice(p, code, root, map, restrict);
             return tree;
         }
         Uri tree = Uri.parse(root);
         String id = getTreeDocumentId(tree), preferred = folder(code);
-        Uri child;
-        if (found != null) {
-            child = buildDocumentUriUsingTree(tree, childId(id, found));
-        } else {
-            // Only possible when following the root is explicitly off.
-            require(!follows(p), "Controleer je hoofdmap.");
-            child = createDocument(cr, Files.directory(tree), Document.MIME_TYPE_DIR, preferred);
-            require(child != null && getDocumentId(child).equalsIgnoreCase(childId(id, preferred)),
+        if (found == null) {
+            // Browsing, rescans and root selection never pre-create a tree of empty folders.
+            require(!restrict, "Controleer je hoofdmap.");
+            Uri child = createDocument(cr, Files.directory(tree), Document.MIME_TYPE_DIR, preferred);
+            require(child != null && tree.getAuthority().equals(child.getAuthority())
+                            && id.equals(getTreeDocumentId(child)) && child.equals(Files.directory(child))
+                            && childId(id, preferred).equalsIgnoreCase(getDocumentId(child)),
                     "Submap maken mislukt.");
-            found = preferred;
+            Folders confirmed = scan(cr, tree);
+            found = confirmed.known.get(code);
+            require(preferred.equalsIgnoreCase(found) && !confirmed.conflicts.contains(code)
+                            && childId(id, found).equals(getDocumentId(child)),
+                    "Submap maken mislukt.");
         }
-        if (root.equals(p.getString("map." + ROOT, null)))
+        sameChoice(p, code, root, map, restrict);
+        if (!found.equals(p.getString("child." + code, null)))
             p.edit().putString("child." + code, found).apply();
-        return child;
+        return buildDocumentUriUsingTree(tree, childId(id, found));
     }
 }

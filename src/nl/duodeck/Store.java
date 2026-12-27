@@ -18,6 +18,7 @@ final class Store {
     final Set<String> seen = new HashSet<>();
     final List<String> missed = new ArrayList<>();
     final List<Addons.Offer> addons = new ArrayList<>();
+    LibraryStore library;
     private final Map<String, List<Addons.Offer>> netAddons = new LinkedHashMap<>();
     private final Set<String> addonsFetchedKeys = new HashSet<>();
     private final Set<String> addonsFetchingKeys = new HashSet<>();
@@ -618,11 +619,13 @@ final class Store {
         List<Addons.Offer> networkList = new ArrayList<>();
         for (List<Addons.Offer> batch : netAddons.values())
             networkList.addAll(batch);
+        if (library != null)
+            library.collect(networkList);
         @SuppressWarnings("unchecked")
         List<Addons.Offer> merged = Addons.mergeOffers(networkList, localList);
         addons.clear();
         addons.addAll(merged);
-        if (base.offline || m.net.transport != Net.HTTPS)
+        if (library != null || base.offline || m.net.transport != Net.HTTPS)
             return;
         for (Addons.Provider p : Addons.providers()) {
             if (!p.needsNetwork())
@@ -662,7 +665,16 @@ final class Store {
             });
         }
     }
+    boolean hasAddonSection() {
+        return !platformBlocked() && !unsupportedBlue() && (!addons.isEmpty() || library != null
+                || Addons.supported(base.system) && !m.addonsFor(base).isEmpty());
+    }
+    String addonsHeading() {
+        return addons.isEmpty() ? "Updates & DLC" : "Updates & DLC   ·   " + addons.size();
+    }
     String addonsLabel() {
+        if (addons.isEmpty())
+            return addonsHeading() + "\n" + addonsShortSub();
         int upd = 0, dlc = 0;
         for (Addons.Offer o : addons) {
             if (Addons.UPDATE.equals(o.kind)) upd++;
@@ -674,9 +686,14 @@ final class Store {
         if (dlc > 0) parts.add(dlc == 1 ? "1 DLC" : dlc + " DLC's");
         if (!ownedLocal.isEmpty()) parts.add(ownedLocal.size() + " al in map");
         String sub = parts.isEmpty() ? "Updates & DLC voor " + Systems.label(base.system) : String.join(" · ", parts);
-        return "Updates & DLC   ·   " + addons.size() + "\n" + sub;
+        return addonsHeading() + "\n" + sub;
     }
     String addonsShortSub() {
+        if (addons.isEmpty()) {
+            int count = m.addonsFor(base).size();
+            if (count > 0) return count + " al in map";
+            if (library != null) return library.state();
+        }
         int upd = 0, dlc = 0;
         for (Addons.Offer o : addons) {
             if (Addons.UPDATE.equals(o.kind)) upd++;
@@ -747,7 +764,7 @@ final class Store {
     void openAddons() {
         m.store = this;
         refreshAddons();
-        if (addons.isEmpty()) {
+        if (!hasAddonSection()) {
             m.toast("Geen updates of DLC gevonden voor dit spel.");
             return;
         }
@@ -765,7 +782,7 @@ final class Store {
                 || !addonsDialog.isShowing() || m.nav.through != null)
             return;
         refreshAddons();
-        if (addons.isEmpty())
+        if (!hasAddonSection())
             return;
         List<String> opts = new ArrayList<>();
         addonRijen(opts, new ArrayList<>());
@@ -791,6 +808,7 @@ final class Store {
     }
     private void addonRijen(List<String> opts, List<Runnable> acts) {
         List<Addons.LocalFile> locals = m.addonsFor(base);
+        Set<String> shown = new HashSet<>();
         List<Addons.Offer> missing = new ArrayList<>();
         for (Addons.Offer o : addons) {
             String qk = o.queueKey(base.key());
@@ -807,6 +825,8 @@ final class Store {
         }
         for (Addons.Offer o : addons) {
             Addons.LocalFile have = matchLocalAddon(o, locals);
+            if (have != null)
+                shown.add(have.docId);
             String qk = o.queueKey(base.key());
             // a receipt of an earlier download counts, also when the file is not recognised by its name
             boolean stored = have != null || m.local.contains(qk);
@@ -834,7 +854,25 @@ final class Store {
                 }
             });
         }
-        opts.add("Update- & DLC-map\n" + Addons.displayPath(m.prefs, base.system));
+        for (Addons.LocalFile file : locals)
+            if (shown.add(file.docId)) {
+                opts.add(file.label + "   ·   Opgeslagen ✓\n" + file.folder);
+                acts.add(() -> Library.open(m, base));
+            }
+        if (library != null && (addons.isEmpty() || library.trouble() || library.busy())) {
+            String state = library.state();
+            if (library.busy()) {
+                opts.add("Beschikbaarheid\n" + state);
+                acts.add(() -> m.toast(state));
+            } else if (library.canRetry()) {
+                opts.add("Opnieuw controleren\n" + state);
+                acts.add(() -> { library.check(); verversAddons(); });
+            } else {
+                opts.add("Downloads & bronnen\n" + state);
+                acts.add(m::sourcesSettings);
+            }
+        }
+        opts.add("Update- & DLC-map\n" + Addons.displayPath(m.prefs, base.system, Scene.displayTitle(base), ""));
         acts.add(() -> m.addonFolderSetup(base.system, this::openAddons));
     }
     private void downloadAddons(List<Addons.Offer> list, boolean includeBase) {
@@ -862,7 +900,7 @@ final class Store {
             });
             return;
         }
-        if (!m.prefs.contains("map." + system) && !m.prefs.contains("map." + Systems.ROOT)) {
+        if (includeBase && !m.prefs.contains("map." + system) && !m.prefs.contains("map." + Systems.ROOT)) {
             m.folderGuide(() -> {
                 if (m.store == this)
                     downloadAddons(list, includeBase);
@@ -877,13 +915,12 @@ final class Store {
         final boolean reqUpd = needUpd, reqDlc = needDlc;
         android.content.Context app = m.getApplicationContext();
         m.doWork("Update- & DLC-map controleren…", Systems.label(system), () ->
-                Addons.detectFolders(app, m.prefs, system),
-                info -> {
-                    boolean ready = (!reqUpd || info.has(Addons.UPDATE)) && (!reqDlc || info.has(Addons.DLC));
+                Addons.ready(app, m.prefs, system, reqUpd, reqDlc),
+                ready -> {
                     if (ready) {
                         enqueueAddonsReady(list, includeBase);
                     } else {
-                        m.addonFolderSetup(system, () -> enqueueAddonsReady(list, includeBase), true);
+                        m.addonFolderSetup(system, () -> enqueueAddonsReady(list, includeBase));
                     }
                 });
     }
@@ -1308,7 +1345,7 @@ final class Store {
     }
     boolean hasOtherFiles() {
         return !platformBlocked() && !unsupportedBlue() && !base.offline
-                && (chosen || !offers.isEmpty() || base.guide);
+                && (chosen || !offers.isEmpty() || base.guide || library != null && hasSources());
     }
     String otherLabel() {
         if (pending > 0)
@@ -1347,7 +1384,7 @@ final class Store {
             return;
         }
         refreshAddons();
-        boolean wantAddons = !addons.isEmpty() && !platformBlocked() && !unsupportedBlue();
+        boolean wantAddons = hasAddonSection();
         boolean addAlt = alternatives == -1 && hasOtherFiles();
         boolean addAddons = addonsIndex == -1 && wantAddons;
         if (addAlt || addAddons) {
@@ -1400,8 +1437,11 @@ final class Store {
         if (m.store != null && m.store != this)
             m.store.cancelMirrorPrefetch();
         m.store = this;
-        loadBlueDetails();
-        if (selected == null && !saved() && !platformBlocked() && m.links.auto())
+        if (library != null)
+            library.check();
+        if (library == null || group.choices.stream().noneMatch(g -> g.blue != null))
+            loadBlueDetails();
+        if (library == null && selected == null && !saved() && !platformBlocked() && m.links.auto())
             query();
         availability();
         show();
@@ -1439,7 +1479,7 @@ final class Store {
             alternatives = labels.size();
             action(otherLabel(), this::alternatives);
         }
-        if (!addons.isEmpty() && !platformBlocked() && !unsupportedBlue()) {
+        if (hasAddonSection()) {
             addonsIndex = labels.size();
             action(addonsLabel(), this::openAddons);
         }

@@ -46,6 +46,36 @@ public final class Checks extends Instrumentation {
                 return;
             }
             Guide.init(c);
+            ArchiveOrder.init(c.getAssets());
+            if (opts.containsKey("language")) {
+                new LanguageChecks(this).run(c, opts.getString("language"));
+                finishPassed();
+                return;
+            }
+            if ("yes".equals(opts.getString("extraUI"))) {
+                new ExtraTrial(this).test(c);
+                finishPassed();
+                return;
+            }
+            if ("yes".equals(opts.getString("extra"))) {
+                ExtraChecks folders = new ExtraChecks(this);
+                folders.unit(c);
+                if ("yes".equals(opts.getString("saf"))) {
+                    Uri testRoot = Uri.parse(Transfer.prefs(c).getString("map.GB", ""));
+                    new PlatformChecks(this).saf(c, testRoot);
+                    folders.saf(c, testRoot);
+                }
+                finishPassed();
+                return;
+            }
+            if (opts.containsKey("archive")) {
+                if ("unit".equals(opts.getString("archive")))
+                    new ArchiveChecks(this).unit(c);
+                else
+                    new ArchiveTrial(this).run(c, opts.getString("archive"));
+                finishPassed();
+                return;
+            }
             if ("yes".equals(opts.getString("searchperf"))) {
                 new SearchCost(this).run();
                 finishPassed();
@@ -185,8 +215,10 @@ public final class Checks extends Instrumentation {
             new BlueRomsChecks(this).unit(c);
             new RomSourcesChecks(this).unit(c);
             new RobustChecks(this).unit(c);
+            new ArchiveChecks(this).unit(c);
             checkCatalog(c);
             checkAddonsUnit(c);
+            new ExtraChecks(this).unit(c);
             checkPrenten(c);
             checkBox();
             DavChecks.run(this);
@@ -526,6 +558,7 @@ public final class Checks extends Instrumentation {
             checkRecovery(c, tree);
             new Advanced(this).storage(c, tree);
             new PlatformChecks(this).saf(c, tree);
+            new ExtraChecks(this).saf(c, tree);
             String chip = "test-" + UUID.randomUUID() + ".ch8";
             Box.Item ch8 = new Box.Item(new JSONObject().put("name", chip).put("size", 4).put("id", 1));
             Uri chipUri = Files.save(cr, tree, ch8, bytes("TEST"), p -> {});
@@ -1261,8 +1294,13 @@ public final class Checks extends Instrumentation {
                     ok(grid.oldW == 1280 && grid.oldH == 960 && grid.cols == 4 && grid.lines == 2
                                     && count == 8,
                             "1280 x 960 Duo shelf holds 4 x 2 covers on two rulers");
-                    ok(m.primary.oldW == 1920 && m.primary.oldH == 1080 && m.primary.mode == 1,
-                            "1920 x 1080 detail screen");
+                    android.graphics.Insets cutout = m.primary.getRootWindowInsets()
+                            .getInsets(android.view.WindowInsets.Type.displayCutout());
+                    ok(m.primary.getWidth() == 1920 && m.primary.getHeight() == 1080 && m.primary.mode == 1
+                                    && m.primary.oldW == 1920 - cutout.left - cutout.right
+                                    && m.primary.oldH == 1080 - cutout.top - cutout.bottom,
+                            "1920 x 1080 detail screen, measured " + m.primary.oldW + " x " + m.primary.oldH
+                                    + ", mode " + m.primary.mode);
                 }
                 List<Game> games = new ArrayList<>();
                 games.add(new Game("Same DS", "DS", "Test"));
@@ -1460,12 +1498,13 @@ public final class Checks extends Instrumentation {
                         "Select opens accordion Downloads manager");
                 press(m, 97);
                 press(m, 108);
-                ok(m.current.isShowing() && m.current.getListView().getCount() == 5
+                ok(m.current.isShowing() && m.current.getListView().getCount() == 6
                                 && "Instellingen".equals(m.currentTitle)
                                 && m.current.getListView().getItemAtPosition(0).toString().startsWith("Downloads & bronnen")
                                 && m.current.getListView().getItemAtPosition(1).toString().startsWith("TorBox")
-                                && m.current.getListView().getItemAtPosition(2).toString().startsWith("Opslag en uitpakken"),
-                        "Start opens streamlined 5-row settings with centralized Downloads & bronnen");
+                                && m.current.getListView().getItemAtPosition(2).toString().startsWith("Opslag en uitpakken")
+                                && m.current.getListView().getItemAtPosition(5).toString().startsWith("Taal"),
+                        "Start opens six settings rows with Downloads & bronnen and Taal");
                 press(m, 97);
                 // Centralized Downloads & bronnen tab lists TorBox reserve, Wi-Fi-only, Regio-voorkeur, all 10 built-in ROM sources (no + Bron toevoegen), and refresh
                 m.sourcesSettings();
