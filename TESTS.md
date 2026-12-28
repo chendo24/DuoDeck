@@ -1,49 +1,65 @@
-# DuoShop 0.9.1.2 · bouw en verificatie
+# DuoShop 0.9.1.3 · bouw en verificatie
 
-De geteste APK staat in `dist/DuoShop.apk`. Pakket `nl.duodeck`, naam DuoShop, versiecode 49. Het ondertekeningscertificaat is gelijk aan dat van 0.9.1.1 en de negen manifestmachtigingen zijn ongewijzigd. De installatie is teruggelezen en vergeleken met de ondertekende APK.
+De geteste APK staat in `dist/DuoShop.apk`. Pakket `nl.duodeck`, naam DuoShop, versiecode 50. Het ondertekeningscertificaat is gelijk aan dat van 0.9.1.2 en de negen manifestmachtigingen zijn ongewijzigd. De installatie is teruggelezen en vergeleken met de ondertekende APK.
 
-[Manifest](tests/manifest.txt) · [Ondertekening](tests/ondertekening.txt) · [Installatievergelijking](tests/update.txt) · [Meetwaarden](tests/audit-0.9.1.2.txt) · [Catalogi](tests/meting-0.9.1.2.txt) · [Internet Archive](tests/archief-0.9.1.2.txt) · [Auditverslag](AUDIT-0.9.1.2.md)
+[Manifest](tests/manifest.txt) · [Ondertekening](tests/ondertekening.txt) · [Installatievergelijking](tests/update.txt) · [Meetwaarden](tests/audit-0.9.1.3.txt) · [Catalogi](tests/meting-0.9.1.3.txt) · [Internet Archive](tests/archief-0.9.1.3.txt) · [Auditverslag](AUDIT-0.9.1.3.md)
 
 ## Resultaten van de laatste APK
 
-De 7.614 geslaagde controles in deze 26 proeven overlappen. Zo bevat de navigatieproef ook de basiscontroles. De twee overdrachtsproeven gebruiken gesimuleerde netwerkantwoorden. De online catalogusproeven lezen publieke metadata. De online updatecontrole controleert het bestaande installatiebestand van GitHub.
+De **7.903 geslaagde controles in 38 proeven** overlappen. Zo bevat de navigatieproef ook de basiscontroles. De twee overdrachtsproeven gebruiken gesimuleerde netwerkantwoorden. De online catalogusproeven lezen publieke metadata. De online updatecontrole controleert het bestaande installatiebestand van GitHub.
 
 | Situatie | Argumenten voor Checks | Geslaagd |
 | --- | --- | ---: |
-| Duo, controller, testaccount met testdubbel, SAF en annuleren | `-e flow yes -e saf yes -e dual yes` | 1.777 |
-| Eén liggend scherm, controller en overdracht met testdubbel | `-e flow yes` | 1.573 |
+| Update in vliegtuigstand met behouden hoofdmap, voorkeuren en favoriet | `-e index migrated` | 19 |
+| Zoekdatabase, privacy, uitgaveherkenning en foutpaden | `-e index unit` | 95 |
+| Internet Archive met lege cache en alle pagina’s | `-e archive cold` | 73 |
+| Internet Archive na herstart met gevulde zoekdatabase | `-e archive live` | 73 |
+| Zelfde zoektermen, uitgaven en volgorde in beide routes | `-e index measure` | 49 |
+| Zeer brede zoekvragen en eerste kaartjes | `-e index broad` | 10 |
+| Android-taak, schakelaar en beëindigen bij uitschakelen | `-e index job` | 12 |
+| Winkel met actieve internetverbinding en systeemfilter | `-e index screen` | 7 |
+| Winkel en meer laden in vliegtuigstand | `-e index offline` | 8 |
+| Zoekopdrachten en instellingsmenu op twee schermen | `-e index screen -e capture yes -e menu yes` | 7 |
+| Tijdelijk geblokkeerde website en exacte hercontrole van de gekozen titel | `-e index store` | 4 |
+| Dertigduizend kunstmatige titelkaarten | `-e index capacity` | 15 |
+| Negen online pagina’s vergeleken met lokale titels | `-e index sites` | 2 |
+| Archive-filter, onderbreken, sorteren en cache | `-e archive unit` | 63 |
+| Archive zoeken, deelstoring en herstel in de winkel | `-e archive ui` | 11 |
+| 6.001 testtitels over 101 pagina’s | `-e archive stress` | 2 |
+| Cataloguscontracten en foutpaden | `-e romsources yes` | 244 |
+| Zoekgedrag met meerdere termen | `-e searchperf yes` | 5 |
+| Losse onderdelen, contracten en foutpaden | geen | 1.220 |
+| Duo, controller, testaccount met testdubbel, SAF en annuleren | `-e flow yes -e saf yes -e dual yes` | 1.771 |
+| Eén liggend scherm, controller en overdracht met testdubbel | `-e flow yes` | 1.576 |
 | Aanraking, rotaties en controller op 900 × 1600 | `-e phone yes` | 35 |
 | Dezelfde telefoonproef op 1080 × 2400 | `-e phone yes` | 35 |
 | 22 talen op één scherm en de Engelse instellingen | `-e language all` | 300 |
 | 22 talen in Duo, bediening op onderste scherm | `-e language all -e dual yes -e capture yes` | 301 |
 | 22 talen in Duo met verwisselde schermrollen | `-e language all -e dual yes -e swap yes` | 301 |
-| Nieuwe en eerdere mapstructuren, beide keuzes met echte maptoegang | `-e extra yes -e saf yes -e extraCustom yes` | 59 |
-| Van bibliotheek naar winkel, uitbreidingen, bronuitval en Dop | `-e extraUI yes -e capture yes` | 13 |
-| Losse onderdelen, contracten en foutpaden | geen | 1.218 |
-| Bronadapters en ongeldige invoer | `-e romsources yes` | 243 |
-| Archive-lijsten, limieten, sortering, navigatie, cache en onderbrekingen | `-e archive unit` | 62 |
-| Zoeken, doorladen, deelstoring en herstel in de winkel | `-e archive ui` | 11 |
-| 6.001 titels zonder dubbelen over 101 pagina’s | `-e archive stress` | 2 |
-| Zoekopdrachten en behoud van zoekgedrag | `-e searchperf yes` | 5 |
+| Mapstructuren en opslag met twee echte mapmachtigingen | `-e extra yes -e saf yes -e extraCustom yes` | 59 |
+| Bibliotheek naar winkel, uitbreidingen, bronuitval en Dop | `-e extraUI yes -e capture yes` | 13 |
 | Spellijst en opslagindex op één scherm | `-e lijst yes` | 91 |
 | Spellijst en opslagindex met twee schermen | `-e lijst yes` | 112 |
 | Deelstoring en terugnavigatie op de telefoon | `-e sourceUI isolated` | 23 |
 | Dezelfde bronproef in Duo | `-e sourceUI isolated` | 23 |
-| Internet Archive online, zonder vooraf gevulde cache, alle pagina’s | `-e archive cold` | 89 |
-| Publieke catalogi en controle van de vorige GitHub-APK | `-e live yes -e github yes` | 1.228 |
-| Tien openbare bronnen, verversen en offline herlezen | `-e sourceUI live` | 44 |
+| Tien openbare bronnen verversen en offline herlezen | `-e sourceUI live` | 44 |
 | Eerste pagina, volgende pagina en zoekopdracht per bron | `-e catalogues full` | 31 |
 | Een voorbeeldafbeelding per bron geopend, één verzamelcontrole | `-e catalogues covers` | 1 |
 | Spelinformatie en afbeelding bij LaunchBox | `-e catalogues metadata` | 6 |
-| Eerste pagina van de 30 systemen met maar één gekoppelde bron | `-e catalogues reach -e systems …` | 31 |
+| 31 systemen met precies één gekoppelde bron | `-e catalogues reach -e systems …` | 32 |
+| Publieke catalogi en controle van de vorige GitHub-APK | `-e live yes -e github yes` | 1.230 |
 
-De emulator draait op Android 16, API 36. Het primaire scherm is tijdens de Duo-proeven 1920 × 1080 met de door Android gereserveerde ruimte voor een camerarand. Het tweede Android-display is 1280 × 960. De proeven op de telefoon starten in portretstand en testen daarna ook de overgang naar landschap en terug.
+De [zoekmeting](tests/SearchTrial.java) vergelijkt SQLite met dezelfde gefilterde lijst zonder SQLite. De extra [lokale zoekproef](tests/SearchCost.java) gebruikt 3.000 testregels en 56 zoekopdrachten na opwarming. De Archive-stresstest doorloopt de volledige winkelweergave met één gesimuleerde metadatabron. De meting over alle 69 systemen staat apart van deze stresstest. Snelheden op een emulator zijn geen voorspelling voor de Retroid.
 
-De opslagproef maakt `nds` en bij twee gelijktijdige opdrachten één `n3ds`. De winkelproef haalt een test-ZIP op en leest het uitgepakte bestand in de automatisch gemaakte map `gba` terug. De mapindeling voor updates en DLC staat los van die voor het basisspel. De test leest opgeslagen testbytes terug en controleert onder meer verwisselde maprechten, speciale tekens, een bestandsconflict en hergebruik van beide submappen. De oude mapstructuur blijft herkenbaar. De downloadweergave is ook met extreem lange bestandsnamen en de animatie op verschillende hoogtes gecontroleerd.
+Bij de [brede bronmeting](tests/meting-0.9.1.3.txt) is voor deze versie de eerste pagina van alle 341 combinaties gecontroleerd. Voor de negen gewone bronnen gebeurde dit tijdens de bouw. Van Internet Archive zijn op de definitieve APK ook alle vervolgpagina’s doorlopen. Alle tien koppelingen hebben op de definitieve APK opnieuw de gerichte proeven uit de tabel doorstaan. De offline bronscan is op twee breedtes gecontroleerd met 33 browsercontroles per breedte. De [taalcontrole](tests/talen.py) vergelijkt 21 taalbestanden byte voor byte met de APK en controleert per bestand 1.959 invoerregels. Nederlands is de brontaal.
 
-De [zoekmeting](tests/SearchCost.java) gebruikt 3.000 testregels en 56 zoekopdrachten na opwarming. De Archive-stresstest doorloopt de volledige winkelweergave met één gesimuleerde metadatabron. De meting over alle 85 systemen staat apart van deze stresstest. Snelheden op een emulator zijn geen voorspelling voor de Retroid.
+### Proeven met een lokale zoekdatabase
 
-De actuele [bronmeting](tests/meting-0.9.1.2.txt) combineert de brede meting van negen bronnen op 0.9.1.1 met de nieuwe meting van Internet Archive op 0.9.1.2 van dezelfde dag. De tien bronnen kregen op de laatste APK opnieuw de gerichte proeven uit de tabel. De offline bronscan is op twee breedtes gecontroleerd met 33 browsercontroles per breedte. De [taalcontrole](tests/talen.py) vergelijkt 21 taalbestanden byte voor byte met de APK en controleert per bestand 1.952 invoerregels. Nederlands is de brontaal.
+Begin voor `-e index migrated` met de voorgaande uitgave in een schoon emulatorprofiel. Kies Engels, zet ZIP uit, schakel alleen Archive in, open de GBA- en DS-lijsten, bewaar de eerste 007-titel op GBA als favoriet en volg een eigen Android-testmap met de submappen `gba` en `nds`. Installeer de update met behoud van gegevens en voer de proef uit in vliegtuigstand. Deze controle verwacht de bekende testselectie.
+
+Gebruik daarna `-e archive cold`, `-e archive live`, `-e index measure` en `-e index broad` in deze volgorde op een testemulator met internet. Alleen de eerste van deze vier opdrachten wist expres de testcache. Laat de database gevuld voor `-e index job`, op een staand scherm met een verbinding zonder datalimiet. De proef laat Android de taak eerder starten, maakt één lijst verouderd en controleert de status vóór en na een echte metadatavernieuwing. Gebruik `-e index screen` eerst met verbinding en daarna `-e index offline` in vliegtuigstand. Herstel de verbinding na afloop.
+
+Voor de [generator van het uitgavefilter](tests/retail.py) zijn uitsluitend de openbare referentielijsten en de bijbehorende JSON-metadatalijsten nodig. Gebruik `python -I -B tests/retail.py DATMAP METADATAMAP` om met eigen kopieën te tellen. De optie `--fetch` haalt ontbrekende referentiebestanden bij de vastgelegde bronversies op. Namen in METADATAMAP volgen het patroon `collectie-id.json` per toegestane collectie uit [ArchiveSets](src/nl/duodeck/ArchiveSets.java). Alleen `--write` vervangt het ingepakte referentiebestand. De gewone appbuild gebruikt de ingepakte versie zonder deze stap.
 
 ## Zelf bouwen en controleren op Windows
 
@@ -64,7 +80,7 @@ apksigner verify --verbose --print-certs dist\DuoShop.apk
 zipalign -c -P 16 4 dist\DuoShop.apk
 ```
 
-App en instrumentatie zijn ook rechtstreeks gecompileerd met `javac --release 11 -Xlint:all,-serial,-deprecation,-options -Werror`. Alle 120 appbestanden en 28 testbestanden slaagden zonder waarschuwingen. Met `python -I -B tests\catalogi.py --online` zijn de mapnamen vergeleken met de vastgelegde ES-DE-bron en vijf openbare DAT-bestanden nagekeken. De verpakkingscontrole verifieert onder meer de native bibliotheken, de SHA-256 en de afwezigheid van spelbestanden. De overdrachtshulp is getest op de lokale loopbackinterface.
+App en instrumentatie zijn ook rechtstreeks gecompileerd met `javac --release 11 -Xlint:all,-serial,-deprecation,-options -Werror`. Alle 124 appbestanden en 29 testbestanden slaagden zonder waarschuwingen. Met `python -I -B tests\catalogi.py --online` zijn de mapnamen vergeleken met de vastgelegde ES-DE-bron en vijf openbare DAT-bestanden nagekeken. De verpakkingscontrole verifieert onder meer de native bibliotheken, de SHA-256 en de afwezigheid van spelbestanden. De overdrachtshulp is getest op de lokale loopbackinterface.
 
 ### Instrumentatie alleen op een eigen testemulator
 
@@ -86,12 +102,12 @@ Controleer altijd de laatste uitvoerregel `OK … tests`. Een geslaagd adb-proce
 Bij de hercontrole met één aanbieder was de waarde van `-e systems` als volgt.
 
 ```text
-Archimedes,CPC,Arduboy,A800,Atomiswave,Sufami,CPS1,CPS2,CPS3,PV1000,CDTV,Arcadia,SCV,FBNeo,SuperACan,GameMaster,J2ME,Odyssey2,Intellivision,N64DD,Switch,NGage,Videopac,Naomi2,X1,GameCom,CreatiVision,VSmile,Win,Win3
+Switch,Naomi2,FBNeo,CPS1,CPS2,CPS3,Atomiswave,CPC,X1,NGage,J2ME,Win,Archimedes,Win3,OpenBOR,A800,Arcadia,CDTV,CreatiVision,GameCom,GameMaster,Intellivision,Odyssey2,PV1000,SCV,Sufami,Supervision,SuperACan,Videopac,VSmile,JaguarCD
 ```
 
 ### Afbakening en oudere resultaten
 
-De account-, netwerkfout- en speldownloadproeven gebruiken nagebootste antwoorden en synthetische testbestanden. De mapkiezer, opslag, UI en het lezen van de aangemaakte bestanden draaien echt op Android. Er is geen commercieel spel opgehaald, geen persoonlijk account gebruikt en geen fysieke Retroid of SD-kaart getest. Zie [de beperkingen](AUDIT-0.9.1.2.md) voor de resterende risico’s.
+De account-, netwerkfout- en speldownloadproeven gebruiken nagebootste antwoorden en synthetische testbestanden. De mapkiezer, opslag, UI en het lezen van de aangemaakte bestanden draaien echt op Android. Er is geen commercieel spel opgehaald, geen persoonlijk account gebruikt en geen fysieke Retroid of SD-kaart getest. Zie [de beperkingen](AUDIT-0.9.1.3.md) voor de resterende risico’s.
 
 <details>
 <summary>Historische meetreeksen tot en met 0.9.1.0</summary>

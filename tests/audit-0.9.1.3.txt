@@ -1,0 +1,125 @@
+DuoShop 0.9.1.3 · 28-12-2026 · Android 16 API 36 · x86_64
+nl.duodeck · code 50 · SHA-256 6f56e5d62a6f90798ede169fb769d2149bfa152fabc9cf87ed747126897b0900
+38 instrumentatieproeven · 7903 controles geslaagd · herhaalde controles inbegrepen.
+
+OK   19  -e index migrated  ·  Update in vliegtuigstand met behouden hoofdmap, voorkeuren en favoriet
+OK   95  -e index unit  ·  Zoekdatabase, privacy, uitgaveherkenning en foutpaden
+OK   73  -e archive cold  ·  Internet Archive met lege cache en alle pagina’s
+OK   73  -e archive live  ·  Internet Archive na herstart met gevulde zoekdatabase
+OK   49  -e index measure  ·  Zelfde zoektermen, uitgaven en volgorde in beide routes
+OK   10  -e index broad  ·  Zeer brede zoekvragen en eerste kaartjes
+OK   12  -e index job  ·  Android-taak, schakelaar en beëindigen bij uitschakelen
+OK    7  -e index screen  ·  Winkel met actieve internetverbinding en systeemfilter
+OK    8  -e index offline  ·  Winkel en meer laden in vliegtuigstand
+OK    7  -e index screen -e capture yes -e menu yes  ·  Zoekopdrachten en instellingsmenu op twee schermen
+OK    4  -e index store  ·  Tijdelijk geblokkeerde website en exacte hercontrole van de gekozen titel
+OK   15  -e index capacity  ·  Dertigduizend kunstmatige titelkaarten
+OK    2  -e index sites  ·  Negen online pagina’s vergeleken met lokale titels
+OK   63  -e archive unit  ·  Archive-filter, onderbreken, sorteren en cache
+OK   11  -e archive ui  ·  Archive zoeken, deelstoring en herstel in de winkel
+OK    2  -e archive stress  ·  6.001 testtitels over 101 pagina’s
+OK  244  -e romsources yes  ·  Cataloguscontracten en foutpaden
+OK    5  -e searchperf yes  ·  Zoekgedrag met meerdere termen
+OK 1220  (standaard)  ·  Losse onderdelen, contracten en foutpaden
+OK 1771  -e flow yes -e saf yes -e dual yes  ·  Duo, controller, testaccount met testdubbel, SAF en annuleren
+OK 1576  -e flow yes  ·  Eén liggend scherm, controller en overdracht met testdubbel
+OK   35  -e phone yes  ·  Aanraking, rotaties en controller op 900 × 1600
+OK   35  -e phone yes  ·  Dezelfde telefoonproef op 1080 × 2400
+OK  300  -e language all  ·  22 talen op één scherm en de Engelse instellingen
+OK  301  -e language all -e dual yes -e capture yes  ·  22 talen in Duo, bediening op onderste scherm
+OK  301  -e language all -e dual yes -e swap yes  ·  22 talen in Duo met verwisselde schermrollen
+OK   59  -e extra yes -e saf yes -e extraCustom yes  ·  Mapstructuren en opslag met twee echte mapmachtigingen
+OK   13  -e extraUI yes -e capture yes  ·  Bibliotheek naar winkel, uitbreidingen, bronuitval en Dop
+OK   91  -e lijst yes  ·  Spellijst en opslagindex op één scherm
+OK  112  -e lijst yes  ·  Spellijst en opslagindex met twee schermen
+OK   23  -e sourceUI isolated  ·  Deelstoring en terugnavigatie op de telefoon
+OK   23  -e sourceUI isolated  ·  Dezelfde bronproef in Duo
+OK   44  -e sourceUI live  ·  Tien openbare bronnen verversen en offline herlezen
+OK   31  -e catalogues full  ·  Eerste pagina, volgende pagina en zoekopdracht per bron
+OK    1  -e catalogues covers  ·  Een voorbeeldafbeelding per bron geopend, één verzamelcontrole
+OK    6  -e catalogues metadata  ·  Spelinformatie en afbeelding bij LaunchBox
+OK   32  -e catalogues reach -e systems …  ·  31 systemen met precies één gekoppelde bron
+OK 1230  -e live yes -e github yes  ·  Publieke catalogi en controle van de vorige GitHub-APK
+
+Geselecteerde metingen uit dezelfde proeven. Geen spelbestanden.
+
+[upgrade]
+UPGRADE old=8 retained=5 obsolete=3
+
+[index]
+SEED rows=39360 loadMs=1119
+
+[cold]
+START databaseMs=1538 cachedItems=0
+QUERY layton systems=69 tiles=30 pages=1 loads=93 failed=0 batches=66 labelMs=25 previewMs=6939 elapsedMs=73171
+QUERY super systems=69 tiles=971 pages=17 loads=93 failed=0 batches=1 labelMs=13 previewMs=60 elapsedMs=187
+QUERY layton systems=69 tiles=30 pages=1 loads=93 failed=0 batches=2 labelMs=-1 previewMs=11 elapsedMs=14
+ARCHIVE systems=69 titles=27765 bindings=93 failed=0 elapsedMs=6327
+
+[disk]
+START databaseMs=7 cachedItems=91
+QUERY layton systems=69 tiles=30 pages=1 loads=93 failed=0 batches=2 labelMs=-1 previewMs=41 elapsedMs=48
+QUERY super systems=69 tiles=971 pages=17 loads=93 failed=0 batches=1 labelMs=20 previewMs=90 elapsedMs=229
+QUERY layton systems=69 tiles=30 pages=1 loads=93 failed=0 batches=2 labelMs=-1 previewMs=10 elapsedMs=14
+ARCHIVE systems=69 titles=27765 bindings=93 failed=0 elapsedMs=6655
+
+[measure]
+BENCH term=layton systems=69 editions=37 scanMs=84 sqliteMs=19
+BENCH term=super systems=69 editions=1948 scanMs=159 sqliteMs=111
+BENCH term=troid systems=69 editions=52 scanMs=86 sqliteMs=18
+BENCH term=pokemon systems=69 editions=341 scanMs=105 sqliteMs=40
+BENCH term=zelda legend systems=69 editions=85 scanMs=89 sqliteMs=20
+BENCH term=unmatchablezzzz systems=69 editions=0 scanMs=83 sqliteMs=11
+INDEX dataKiB=13912 rows=50985 snapshots=91
+
+[wide]
+WIDE term=super candidates=2054 titleGroups=971 labelMs=41 previewMs=110 endMs=172
+WIDE term=super candidates=2054 titleGroups=971 labelMs=13 previewMs=31 endMs=83
+WIDE term=ma candidates=9158 titleGroups=5018 labelMs=27 previewMs=307 endMs=504
+WIDE term=a candidates=46969 titleGroups=25452 labelMs=54 previewMs=1763 endMs=2709
+WIDE term=layton candidates=37 titleGroups=30 labelMs=-1 previewMs=20 endMs=23
+
+[job]
+JOB stampUpdated=true otherItemsUnchanged=true elapsedMs=1377 missed=0
+
+[screen]
+SHELF offline=false firstPollMs=133 endPollMs=172 results=30 matching=30 pending=0
+
+[off]
+SHELF offline=true firstPollMs=111 endPollMs=127 results=30 matching=30 pending=0
+
+[screen2]
+SHELF offline=false firstPollMs=178 endPollMs=3223 results=30 matching=30 pending=0
+
+[store]
+SHOP live=13 restored=13 infixPollMs=227
+
+[capacity]
+CAPACITY rows=30000 fillMs=4197 commonMs=17 singleMs=3
+
+[sites]
+SITE type=blueroms sourceMs=390 indexUs=1135 groups=14 local=14 matching=true
+SITE type=romsfun sourceMs=977 indexUs=1265 groups=24 local=24 matching=true
+SITE type=hexrom sourceMs=2695 indexUs=147 groups=1 local=1 matching=true
+SITE type=edgeemu sourceMs=1583 indexUs=859 groups=32 local=32 matching=true
+SITE type=consoleroms sourceMs=1614 indexUs=240 groups=4 local=4 matching=true
+SITE type=retrostic sourceMs=1024 indexUs=158 groups=1 local=1 matching=true
+SITE type=ps2chd sourceMs=1195 indexUs=177 groups=1 local=1 matching=true
+SITE type=mdk sourceMs=1178 indexUs=1103 groups=28 local=28 matching=true
+SITE type=romspure sourceMs=1341 indexUs=336 groups=12 local=12 matching=true
+
+[search]
+SPEED rows=3000 searches=56 p50_us=863 p95_us=1204 hits=[600, 750, 500, 500, 2, 500, 600, 0]
+
+[archstress]
+STRESS titles=6001 requests=1 pages=101 elapsedMs=9870 maxWaitMs=135
+
+Overige controles
+Overstap vanaf 0.9.1.2 zonder netwerk, 10 bronschakelaars en 2 toegestane systeemmappen.
+Voorgaande APK, alleen als referentie voor de vorige selectie, 85 systemen en 42.869 titels.
+0.9.1.2 layton, 31 groepen, lege cache 108.498 ms, na herstart 1.941 ms, herhaling 60 ms.
+ROMSFUN achtergrondverzoek vergeleken met publieke voorgrondgegevens op dezelfde twee pagina’s.
+De 40 gebruikte titelrecords per pagina zijn gelijk. Gecomprimeerde bytes 9913 -> 2800 en 11051 -> 2821.
+Alle 22 talen in de release, 21 woordenboeken van elk 1.959 vermeldingen. Nederlands is de brontaal.
+Offline bronscan getest op twee breedtes met elk 33 controles. Overdrachtshulp lokaal gecontroleerd.
+9 machtigingen als in 0.9.1.2, APK Signature Scheme v3 en 16 KiB uitlijning gecontroleerd.

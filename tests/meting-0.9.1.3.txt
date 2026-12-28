@@ -1,0 +1,546 @@
+# DuoShop 0.9.1.3 · Android 16 · 28-12-2026
+# Eerste pagina van alle 341 koppelingen en 85 herkenningslijsten. Alleen catalogusgegevens.
+SYSTEM GB folder=true providers=romsfun,hexrom,edgeemu,consoleroms,retrostic,romspure,internetarchive
+SYSTEM GBC folder=true providers=romsfun,hexrom,edgeemu,consoleroms,retrostic,romspure,internetarchive
+SYSTEM GBA folder=true providers=blueroms,romsfun,hexrom,edgeemu,consoleroms,retrostic,romspure,internetarchive
+SYSTEM NES folder=true providers=romsfun,hexrom,edgeemu,consoleroms,retrostic,romspure,internetarchive
+SYSTEM SNES folder=true providers=blueroms,romsfun,hexrom,edgeemu,consoleroms,retrostic,romspure,internetarchive
+SYSTEM N64 folder=true providers=blueroms,romsfun,hexrom,edgeemu,consoleroms,retrostic,romspure,internetarchive
+SYSTEM DS folder=true providers=blueroms,romsfun,hexrom,edgeemu,consoleroms,retrostic,romspure,internetarchive
+SYSTEM 3DS folder=true providers=blueroms,romsfun,hexrom,romspure
+SYSTEM GC folder=true providers=blueroms,romsfun,hexrom,edgeemu,consoleroms,retrostic,romspure
+SYSTEM Wii folder=true providers=blueroms,romsfun,hexrom,consoleroms,retrostic,romspure
+SYSTEM WiiU folder=true providers=blueroms,romsfun,romspure
+SYSTEM Switch folder=true providers=blueroms
+SYSTEM Switch2 folder=false providers=
+SYSTEM VB folder=true providers=romsfun,hexrom,edgeemu,consoleroms,retrostic,internetarchive
+SYSTEM PokeMini folder=true providers=romsfun,internetarchive
+SYSTEM Satellaview folder=true providers=edgeemu,internetarchive
+SYSTEM FDS folder=true providers=romsfun,hexrom,edgeemu,consoleroms,internetarchive
+SYSTEM PS1 folder=true providers=blueroms,romsfun,hexrom,consoleroms,retrostic,romspure
+SYSTEM PS2 folder=true providers=blueroms,romsfun,hexrom,consoleroms,retrostic,ps2chd,romspure
+SYSTEM PS3 folder=true providers=blueroms,romsfun,consoleroms,retrostic,romspure
+SYSTEM PS4 folder=true providers=blueroms,romsfun,romspure
+SYSTEM PS5 folder=false providers=
+SYSTEM PSP folder=true providers=blueroms,romsfun,hexrom,consoleroms,retrostic,romspure
+SYSTEM Vita folder=true providers=blueroms,romsfun,hexrom,romspure
+SYSTEM Xbox folder=true providers=blueroms,romsfun,hexrom,romspure
+SYSTEM Xbox360 folder=true providers=blueroms,romsfun,hexrom,romspure
+SYSTEM XboxOne folder=false providers=
+SYSTEM MD folder=true providers=blueroms,romsfun,hexrom,edgeemu,consoleroms,retrostic,romspure,internetarchive
+SYSTEM SMS folder=true providers=romsfun,hexrom,edgeemu,consoleroms,retrostic,internetarchive
+SYSTEM GG folder=true providers=romsfun,hexrom,edgeemu,consoleroms,retrostic,romspure,internetarchive
+SYSTEM SG1000 folder=true providers=romsfun,edgeemu,internetarchive
+SYSTEM Pico folder=false providers=
+SYSTEM 32X folder=true providers=romsfun,hexrom,edgeemu,consoleroms,retrostic,internetarchive
+SYSTEM MegaCD folder=true providers=romsfun,edgeemu,consoleroms
+SYSTEM Saturn folder=true providers=blueroms,romsfun,edgeemu,consoleroms,retrostic,romspure
+SYSTEM DC folder=true providers=blueroms,romsfun,hexrom,edgeemu,consoleroms,retrostic,romspure
+SYSTEM Model2 folder=true providers=romsfun,internetarchive
+SYSTEM Model3 folder=true providers=romsfun,internetarchive
+SYSTEM Naomi folder=true providers=romsfun,retrostic,internetarchive
+SYSTEM Naomi2 folder=true providers=internetarchive
+SYSTEM Lindbergh folder=false providers=
+SYSTEM RingEdge folder=false providers=
+SYSTEM RingEdge2 folder=false providers=
+SYSTEM A2600 folder=true providers=romsfun,hexrom,edgeemu,consoleroms,retrostic,internetarchive
+SYSTEM A5200 folder=true providers=hexrom,edgeemu,consoleroms,retrostic,internetarchive
+SYSTEM A7800 folder=true providers=romsfun,hexrom,edgeemu,consoleroms,retrostic,internetarchive
+SYSTEM Jaguar folder=true providers=romsfun,hexrom,edgeemu,consoleroms,retrostic,internetarchive
+SYSTEM Lynx folder=true providers=hexrom,edgeemu,consoleroms,retrostic,internetarchive
+SYSTEM AtariST folder=true providers=edgeemu,retrostic,internetarchive
+SYSTEM PCE folder=true providers=romsfun,hexrom,edgeemu,consoleroms,retrostic,internetarchive
+SYSTEM PCECD folder=true providers=romsfun,edgeemu,internetarchive
+SYSTEM PCFX folder=true providers=romsfun,internetarchive
+SYSTEM PC98 folder=true providers=romsfun,internetarchive
+SYSTEM NeoGeo folder=true providers=blueroms,romsfun,hexrom,consoleroms,retrostic
+SYSTEM AES folder=true providers=romsfun,romspure
+SYSTEM NeoCD folder=true providers=romsfun,edgeemu,internetarchive
+SYSTEM NGP folder=true providers=hexrom,consoleroms,retrostic,internetarchive
+SYSTEM NGPC folder=true providers=romsfun,hexrom,edgeemu,internetarchive
+SYSTEM MAME folder=true providers=blueroms,romsfun,hexrom,consoleroms,retrostic,mdk,romspure
+SYSTEM FBNeo folder=true providers=internetarchive
+SYSTEM CPS1 folder=true providers=retrostic
+SYSTEM CPS2 folder=true providers=retrostic
+SYSTEM CPS3 folder=true providers=retrostic
+SYSTEM Atomiswave folder=true providers=internetarchive
+SYSTEM TeknoParrot folder=false providers=
+SYSTEM 3DO folder=true providers=romsfun,edgeemu,consoleroms,retrostic,romspure
+SYSTEM CDi folder=true providers=romsfun,edgeemu,retrostic,internetarchive
+SYSTEM Amiga folder=true providers=romsfun,hexrom,edgeemu,consoleroms,internetarchive
+SYSTEM C64 folder=true providers=hexrom,edgeemu,internetarchive
+SYSTEM CPC folder=true providers=internetarchive
+SYSTEM MSX folder=true providers=romsfun,edgeemu,internetarchive
+SYSTEM MSX2 folder=true providers=romsfun,internetarchive
+SYSTEM FMTowns folder=true providers=romsfun,romspure,internetarchive
+SYSTEM X1 folder=true providers=romsfun
+SYSTEM X68000 folder=true providers=romsfun,retrostic,internetarchive
+SYSTEM WS folder=true providers=romsfun,hexrom,edgeemu,consoleroms,retrostic,internetarchive
+SYSTEM WSC folder=true providers=romsfun,consoleroms,retrostic,internetarchive
+SYSTEM GP32 folder=false providers=
+SYSTEM NGage folder=true providers=romsfun
+SYSTEM J2ME folder=true providers=romsfun
+SYSTEM OUYA folder=false providers=
+SYSTEM Win folder=true providers=romsfun
+SYSTEM BBCMicro folder=true providers=retrostic,internetarchive
+SYSTEM Archimedes folder=true providers=internetarchive
+SYSTEM RPGXP folder=false providers=
+SYSTEM Win3 folder=true providers=romsfun
+SYSTEM DOS folder=true providers=romsfun,consoleroms
+SYSTEM OpenBOR folder=true providers=romsfun
+SYSTEM MUGEN folder=false providers=
+SYSTEM ScummVM folder=true providers=romsfun,consoleroms
+SYSTEM ZX folder=true providers=edgeemu,retrostic,internetarchive
+SYSTEM CHIP-8 folder=false providers=
+SYSTEM N64DD folder=true providers=
+SYSTEM A800 folder=true providers=internetarchive
+SYSTEM Arduboy folder=true providers=
+SYSTEM Arcadia folder=true providers=internetarchive
+SYSTEM CD32 folder=true providers=edgeemu,internetarchive
+SYSTEM CDTV folder=true providers=internetarchive
+SYSTEM ChannelF folder=true providers=edgeemu,internetarchive
+SYSTEM Coleco folder=true providers=edgeemu,internetarchive
+SYSTEM CreatiVision folder=true providers=internetarchive
+SYSTEM GameCom folder=true providers=internetarchive
+SYSTEM GameMaster folder=true providers=internetarchive
+SYSTEM Intellivision folder=true providers=internetarchive
+SYSTEM Odyssey2 folder=true providers=internetarchive
+SYSTEM Plus4 folder=true providers=edgeemu,internetarchive
+SYSTEM PV1000 folder=true providers=internetarchive
+SYSTEM SCV folder=true providers=internetarchive
+SYSTEM Sufami folder=true providers=internetarchive
+SYSTEM SuperGrafx folder=true providers=edgeemu,internetarchive
+SYSTEM Supervision folder=true providers=edgeemu
+SYSTEM SuperACan folder=true providers=internetarchive
+SYSTEM Vectrex folder=true providers=edgeemu,internetarchive
+SYSTEM VIC20 folder=true providers=edgeemu,internetarchive
+SYSTEM Videopac folder=true providers=internetarchive
+SYSTEM VSmile folder=true providers=internetarchive
+SYSTEM JaguarCD folder=true providers=edgeemu
+SYSTEM Overig folder=false providers=
+SAMPLE blueroms GBA page1 rows=60 new=60 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0
+SAMPLE blueroms SNES page1 rows=60 new=59 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0
+SAMPLE blueroms N64 page1 rows=60 new=60 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0
+SAMPLE blueroms DS page1 rows=60 new=60 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0
+SAMPLE blueroms 3DS page1 rows=60 new=60 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0
+SAMPLE blueroms GC page1 rows=60 new=60 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0
+SAMPLE blueroms Wii page1 rows=60 new=60 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0
+SAMPLE blueroms WiiU page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE blueroms Switch page1 rows=60 new=60 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0
+SAMPLE blueroms PS1 page1 rows=60 new=60 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0
+SAMPLE blueroms PS2 page1 rows=60 new=60 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0
+SAMPLE blueroms PS3 page1 rows=60 new=60 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0
+SAMPLE blueroms PS4 page1 rows=22 new=22 covers=22 rejectedCovers=0 offers=22 matches=22 wrong=0
+SAMPLE blueroms PSP page1 rows=60 new=60 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0
+SAMPLE blueroms Vita page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE blueroms Xbox page1 rows=38 new=38 covers=38 rejectedCovers=0 offers=38 matches=38 wrong=0
+SAMPLE blueroms Xbox360 page1 rows=19 new=19 covers=19 rejectedCovers=0 offers=19 matches=19 wrong=0
+SAMPLE blueroms MD page1 rows=60 new=60 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0
+SAMPLE blueroms Saturn page1 rows=55 new=55 covers=55 rejectedCovers=0 offers=55 matches=55 wrong=0
+SAMPLE blueroms DC page1 rows=60 new=60 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0
+SAMPLE blueroms NeoGeo page1 rows=37 new=37 covers=37 rejectedCovers=0 offers=37 matches=37 wrong=0
+SAMPLE blueroms MAME page1 rows=56 new=56 covers=56 rejectedCovers=0 offers=56 matches=56 wrong=0
+SAMPLE consoleroms GB page1 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms GBC page1 rows=15 new=15 covers=15 rejectedCovers=0 offers=15 matches=15 wrong=0
+SAMPLE consoleroms GBA page1 rows=16 new=16 covers=14 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms NES page1 rows=15 new=15 covers=15 rejectedCovers=0 offers=15 matches=15 wrong=0
+SAMPLE consoleroms SNES page1 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms N64 page1 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms DS page1 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms GC page1 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms Wii page1 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms VB page1 rows=15 new=15 covers=15 rejectedCovers=0 offers=15 matches=15 wrong=0
+SAMPLE consoleroms FDS page1 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms PS1 page1 rows=16 new=16 covers=15 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms PS2 page1 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms PS3 page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE consoleroms PSP page1 rows=15 new=15 covers=15 rejectedCovers=0 offers=15 matches=15 wrong=0
+SAMPLE consoleroms MD page1 rows=15 new=15 covers=15 rejectedCovers=0 offers=15 matches=15 wrong=0
+SAMPLE consoleroms SMS page1 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms GG page1 rows=14 new=14 covers=14 rejectedCovers=0 offers=14 matches=14 wrong=0
+SAMPLE consoleroms 32X page1 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms MegaCD page1 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms Saturn page1 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms DC page1 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms A2600 page1 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms A5200 page1 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms A7800 page1 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms Jaguar page1 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms Lynx page1 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms PCE page1 rows=14 new=14 covers=14 rejectedCovers=0 offers=14 matches=14 wrong=0
+SAMPLE consoleroms NeoGeo page1 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms NGP page1 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms MAME page1 rows=14 new=14 covers=14 rejectedCovers=0 offers=14 matches=14 wrong=0
+SAMPLE consoleroms 3DO page1 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms Amiga page1 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms WS page1 rows=1 new=1 covers=1 rejectedCovers=0 offers=1 matches=1 wrong=0
+SAMPLE consoleroms WSC page1 rows=1 new=1 covers=1 rejectedCovers=0 offers=1 matches=1 wrong=0
+SAMPLE consoleroms DOS page1 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE consoleroms ScummVM page1 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0
+SAMPLE edgeemu GB page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu GBC page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu GBA page1 rows=8 new=8 covers=8 rejectedCovers=0 offers=8 matches=8 wrong=0
+SAMPLE edgeemu NES page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu SNES page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu N64 page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu DS page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu GC page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu VB page1 rows=10 new=9 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu Satellaview page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu FDS page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu MD page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu SMS page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu GG page1 rows=10 new=9 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu SG1000 page1 rows=9 new=9 covers=9 rejectedCovers=0 offers=9 matches=9 wrong=0
+SAMPLE edgeemu 32X page1 rows=10 new=8 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu MegaCD page1 rows=10 new=9 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu Saturn page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu DC page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu A2600 page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu A5200 page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu A7800 page1 rows=9 new=9 covers=9 rejectedCovers=0 offers=9 matches=9 wrong=0
+SAMPLE edgeemu Jaguar page1 rows=9 new=8 covers=9 rejectedCovers=0 offers=9 matches=9 wrong=0
+SAMPLE edgeemu Lynx page1 rows=9 new=9 covers=9 rejectedCovers=0 offers=9 matches=9 wrong=0
+SAMPLE edgeemu AtariST page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu PCE page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu PCECD page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu NeoCD page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu NGPC page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu 3DO page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu CDi page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu Amiga page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu C64 page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu MSX page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu WS page1 rows=10 new=9 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu ZX page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu CD32 page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu ChannelF page1 rows=8 new=8 covers=8 rejectedCovers=0 offers=8 matches=8 wrong=0
+SAMPLE edgeemu Coleco page1 rows=10 new=9 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu Plus4 page1 rows=3 new=3 covers=3 rejectedCovers=0 offers=3 matches=3 wrong=0
+SAMPLE edgeemu SuperGrafx page1 rows=5 new=5 covers=5 rejectedCovers=0 offers=5 matches=5 wrong=0
+SAMPLE edgeemu Supervision page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE edgeemu Vectrex page1 rows=9 new=9 covers=9 rejectedCovers=0 offers=9 matches=9 wrong=0
+SAMPLE edgeemu VIC20 page1 rows=9 new=9 covers=9 rejectedCovers=0 offers=9 matches=9 wrong=0
+SAMPLE edgeemu JaguarCD page1 rows=10 new=8 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE hexrom GB page1 rows=12 new=12 covers=10 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom GBC page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom GBA page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom NES page1 rows=10 new=10 covers=9 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE hexrom SNES page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom N64 page1 rows=12 new=12 covers=9 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom DS page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom 3DS page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom GC page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom Wii page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom VB page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom FDS page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom PS1 page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom PS2 page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom PSP page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom Vita page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom Xbox page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom Xbox360 page1 rows=12 new=12 covers=10 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom MD page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom SMS page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom GG page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom 32X page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom DC page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom A2600 page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom A5200 page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom A7800 page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom Jaguar page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom Lynx page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom PCE page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom NeoGeo page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom NGP page1 rows=11 new=11 covers=11 rejectedCovers=0 offers=11 matches=11 wrong=0
+SAMPLE hexrom NGPC page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom MAME page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom Amiga page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE hexrom C64 page1 rows=8 new=8 covers=8 rejectedCovers=0 offers=8 matches=8 wrong=0
+SAMPLE hexrom WS page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE mdk MAME page1 rows=100 new=100 covers=84 rejectedCovers=0 offers=100 matches=100 wrong=0
+SAMPLE ps2chd PS2 page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0
+SAMPLE retrostic GB page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic GBC page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic GBA page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic NES page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic SNES page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic N64 page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic DS page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic GC page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic Wii page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic VB page1 rows=25 new=25 covers=25 rejectedCovers=0 offers=25 matches=25 wrong=0
+SAMPLE retrostic PS1 page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic PS2 page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic PS3 page1 rows=17 new=17 covers=17 rejectedCovers=0 offers=17 matches=17 wrong=0
+SAMPLE retrostic PSP page1 rows=30 new=30 covers=29 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic MD page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic SMS page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic GG page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic 32X page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic Saturn page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic DC page1 rows=4 new=4 covers=4 rejectedCovers=0 offers=4 matches=4 wrong=0
+SAMPLE retrostic Naomi page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic A2600 page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic A5200 page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic A7800 page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic Jaguar page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic Lynx page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic AtariST page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic PCE page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic NeoGeo page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic NGP page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic MAME page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic CPS1 page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic CPS2 page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic CPS3 page1 rows=8 new=8 covers=8 rejectedCovers=0 offers=8 matches=8 wrong=0
+SAMPLE retrostic 3DO page1 rows=3 new=3 covers=3 rejectedCovers=0 offers=3 matches=3 wrong=0
+SAMPLE retrostic CDi page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic X68000 page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic WS page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic WSC page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic BBCMicro page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE retrostic ZX page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE romsfun GB page1 rows=40 new=39 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun GBC page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun GBA page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun NES page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun SNES page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun N64 page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun DS page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun 3DS page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun GC page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun Wii page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun WiiU page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun VB page1 rows=5 new=5 covers=5 rejectedCovers=0 offers=5 matches=5 wrong=0
+SAMPLE romsfun PokeMini page1 rows=5 new=5 covers=5 rejectedCovers=0 offers=5 matches=5 wrong=0
+SAMPLE romsfun FDS page1 rows=3 new=3 covers=3 rejectedCovers=0 offers=3 matches=3 wrong=0
+SAMPLE romsfun PS1 page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun PS2 page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun PS3 page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun PS4 page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun PSP page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun Vita page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun Xbox page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun Xbox360 page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun MD page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun SMS page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun GG page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun SG1000 page1 rows=4 new=4 covers=4 rejectedCovers=0 offers=4 matches=4 wrong=0
+SAMPLE romsfun 32X page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun MegaCD page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun Saturn page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun DC page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun Model2 page1 rows=33 new=33 covers=21 rejectedCovers=0 offers=33 matches=33 wrong=0
+SAMPLE romsfun Model3 page1 rows=27 new=27 covers=27 rejectedCovers=0 offers=27 matches=27 wrong=0
+SAMPLE romsfun Naomi page1 rows=40 new=40 covers=33 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun A2600 page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun A7800 page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun Jaguar page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun PCE page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun PCECD page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun PCFX page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun PC98 page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun NeoGeo page1 rows=5 new=5 covers=5 rejectedCovers=0 offers=5 matches=5 wrong=0
+SAMPLE romsfun AES page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun NeoCD page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun NGPC page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun MAME page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun 3DO page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun CDi page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun Amiga page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun MSX page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun MSX2 page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun FMTowns page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun X1 page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun X68000 page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun WS page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun WSC page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun NGage page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun J2ME page1 rows=2 new=2 covers=2 rejectedCovers=0 offers=2 matches=2 wrong=0
+SAMPLE romsfun Win page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun Win3 page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun DOS page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun OpenBOR page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romsfun ScummVM page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE romspure GB page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure GBC page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure GBA page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure NES page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure SNES page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure N64 page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure DS page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure 3DS page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure GC page1 rows=18 new=17 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure Wii page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure WiiU page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure PS1 page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure PS2 page1 rows=14 new=14 covers=14 rejectedCovers=0 offers=14 matches=14 wrong=0
+SAMPLE romspure PS3 page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure PS4 page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure PSP page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure Vita page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure Xbox page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure Xbox360 page1 rows=18 new=17 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure MD page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure GG page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure Saturn page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure DC page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure AES page1 rows=18 new=18 covers=17 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure MAME page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure 3DO page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE romspure FMTowns page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE internetarchive GBA page1 rows=148 new=60 covers=148 rejectedCovers=0 offers=148 matches=148 wrong=0
+SAMPLE internetarchive DS page1 rows=78 new=60 covers=78 rejectedCovers=0 offers=78 matches=78 wrong=0
+SAMPLE internetarchive NES page1 rows=87 new=60 covers=87 rejectedCovers=0 offers=87 matches=87 wrong=0
+SAMPLE internetarchive SNES page1 rows=160 new=60 covers=160 rejectedCovers=0 offers=160 matches=160 wrong=0
+SAMPLE internetarchive GB page1 rows=143 new=60 covers=143 rejectedCovers=0 offers=143 matches=143 wrong=0
+SAMPLE internetarchive GBC page1 rows=150 new=60 covers=150 rejectedCovers=0 offers=150 matches=150 wrong=0
+SAMPLE internetarchive N64 page1 rows=99 new=60 covers=99 rejectedCovers=0 offers=99 matches=99 wrong=0
+SAMPLE internetarchive MD page1 rows=188 new=60 covers=188 rejectedCovers=0 offers=188 matches=188 wrong=0
+SAMPLE internetarchive Amiga page1 rows=71 new=60 covers=71 rejectedCovers=0 offers=71 matches=71 wrong=0
+SAMPLE internetarchive SMS page1 rows=138 new=60 covers=138 rejectedCovers=0 offers=138 matches=138 wrong=0
+SAMPLE internetarchive GG page1 rows=148 new=60 covers=148 rejectedCovers=0 offers=148 matches=148 wrong=0
+SAMPLE internetarchive A2600 page1 rows=199 new=60 covers=199 rejectedCovers=0 offers=199 matches=199 wrong=0
+SAMPLE internetarchive VB page1 rows=46 new=24 covers=46 rejectedCovers=0 offers=46 matches=46 wrong=0
+SAMPLE internetarchive PokeMini page1 rows=32 new=19 covers=32 rejectedCovers=0 offers=32 matches=32 wrong=0
+SAMPLE internetarchive Satellaview page1 rows=66 new=60 covers=66 rejectedCovers=0 offers=66 matches=66 wrong=0
+SAMPLE internetarchive FDS page1 rows=84 new=60 covers=84 rejectedCovers=0 offers=84 matches=84 wrong=0
+SAMPLE internetarchive SG1000 page1 rows=75 new=60 covers=75 rejectedCovers=0 offers=75 matches=75 wrong=0
+SAMPLE internetarchive 32X page1 rows=48 new=35 covers=48 rejectedCovers=0 offers=48 matches=48 wrong=0
+SAMPLE internetarchive Model2 page1 rows=56 new=36 covers=0 rejectedCovers=0 offers=56 matches=56 wrong=0
+SAMPLE internetarchive Model3 page1 rows=43 new=30 covers=0 rejectedCovers=0 offers=43 matches=43 wrong=0
+SAMPLE internetarchive Naomi page1 rows=60 new=60 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0
+SAMPLE internetarchive Naomi2 page1 rows=18 new=15 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE internetarchive A5200 page1 rows=61 new=60 covers=61 rejectedCovers=0 offers=61 matches=61 wrong=0
+SAMPLE internetarchive A7800 page1 rows=212 new=59 covers=212 rejectedCovers=0 offers=212 matches=212 wrong=0
+SAMPLE internetarchive Jaguar page1 rows=49 new=46 covers=49 rejectedCovers=0 offers=49 matches=49 wrong=0
+SAMPLE internetarchive Lynx page1 rows=60 new=60 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0
+SAMPLE internetarchive AtariST page1 rows=61 new=60 covers=61 rejectedCovers=0 offers=61 matches=61 wrong=0
+SAMPLE internetarchive PCE page1 rows=149 new=60 covers=149 rejectedCovers=0 offers=149 matches=149 wrong=0
+SAMPLE internetarchive PCECD page1 rows=61 new=60 covers=61 rejectedCovers=0 offers=61 matches=61 wrong=0
+SAMPLE internetarchive PCFX page1 rows=67 new=60 covers=67 rejectedCovers=0 offers=67 matches=67 wrong=0
+SAMPLE internetarchive PC98 page1 rows=3 new=1 covers=3 rejectedCovers=0 offers=3 matches=3 wrong=0
+SAMPLE internetarchive NeoCD page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE internetarchive NGP page1 rows=9 new=9 covers=9 rejectedCovers=0 offers=9 matches=9 wrong=0
+SAMPLE internetarchive NGPC page1 rows=77 new=60 covers=77 rejectedCovers=0 offers=77 matches=77 wrong=0
+SAMPLE internetarchive FBNeo page1 rows=60 new=60 covers=0 rejectedCovers=0 offers=60 matches=60 wrong=0
+SAMPLE internetarchive Atomiswave page1 rows=40 new=25 covers=0 rejectedCovers=0 offers=40 matches=40 wrong=0
+SAMPLE internetarchive CDi page1 rows=109 new=60 covers=109 rejectedCovers=0 offers=109 matches=109 wrong=0
+SAMPLE internetarchive C64 page1 rows=74 new=60 covers=74 rejectedCovers=0 offers=74 matches=74 wrong=0
+SAMPLE internetarchive CPC page1 rows=100 new=60 covers=0 rejectedCovers=0 offers=100 matches=100 wrong=0
+SAMPLE internetarchive MSX page1 rows=62 new=60 covers=62 rejectedCovers=0 offers=62 matches=62 wrong=0
+SAMPLE internetarchive MSX2 page1 rows=61 new=60 covers=61 rejectedCovers=0 offers=61 matches=61 wrong=0
+SAMPLE internetarchive FMTowns page1 rows=60 new=60 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0
+SAMPLE internetarchive X68000 page1 rows=62 new=60 covers=62 rejectedCovers=0 offers=62 matches=62 wrong=0
+SAMPLE internetarchive WS page1 rows=134 new=60 covers=134 rejectedCovers=0 offers=134 matches=134 wrong=0
+SAMPLE internetarchive WSC page1 rows=69 new=60 covers=69 rejectedCovers=0 offers=69 matches=69 wrong=0
+SAMPLE internetarchive BBCMicro page1 rows=62 new=60 covers=0 rejectedCovers=0 offers=62 matches=62 wrong=0
+SAMPLE internetarchive Archimedes page1 rows=96 new=60 covers=0 rejectedCovers=0 offers=96 matches=96 wrong=0
+SAMPLE internetarchive ZX page1 rows=70 new=29 covers=70 rejectedCovers=0 offers=70 matches=70 wrong=0
+SAMPLE internetarchive A800 page1 rows=39 new=39 covers=39 rejectedCovers=0 offers=39 matches=39 wrong=0
+SAMPLE internetarchive Arcadia page1 rows=48 new=48 covers=48 rejectedCovers=0 offers=48 matches=48 wrong=0
+SAMPLE internetarchive CD32 page1 rows=60 new=60 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0
+SAMPLE internetarchive CDTV page1 rows=20 new=20 covers=20 rejectedCovers=0 offers=20 matches=20 wrong=0
+SAMPLE internetarchive ChannelF page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0
+SAMPLE internetarchive Coleco page1 rows=66 new=60 covers=66 rejectedCovers=0 offers=66 matches=66 wrong=0
+SAMPLE internetarchive CreatiVision page1 rows=9 new=9 covers=9 rejectedCovers=0 offers=9 matches=9 wrong=0
+SAMPLE internetarchive GameCom page1 rows=21 new=21 covers=21 rejectedCovers=0 offers=21 matches=21 wrong=0
+SAMPLE internetarchive GameMaster page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0
+SAMPLE internetarchive Intellivision page1 rows=68 new=60 covers=68 rejectedCovers=0 offers=68 matches=68 wrong=0
+SAMPLE internetarchive Odyssey2 page1 rows=62 new=60 covers=62 rejectedCovers=0 offers=62 matches=62 wrong=0
+SAMPLE internetarchive Plus4 page1 rows=5 new=5 covers=5 rejectedCovers=0 offers=5 matches=5 wrong=0
+SAMPLE internetarchive PV1000 page1 rows=13 new=13 covers=13 rejectedCovers=0 offers=13 matches=13 wrong=0
+SAMPLE internetarchive SCV page1 rows=31 new=29 covers=31 rejectedCovers=0 offers=31 matches=31 wrong=0
+SAMPLE internetarchive Sufami page1 rows=13 new=13 covers=13 rejectedCovers=0 offers=13 matches=13 wrong=0
+SAMPLE internetarchive SuperGrafx page1 rows=5 new=5 covers=5 rejectedCovers=0 offers=5 matches=5 wrong=0
+SAMPLE internetarchive SuperACan page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0
+SAMPLE internetarchive Vectrex page1 rows=32 new=30 covers=32 rejectedCovers=0 offers=32 matches=32 wrong=0
+SAMPLE internetarchive VIC20 page1 rows=68 new=60 covers=68 rejectedCovers=0 offers=68 matches=68 wrong=0
+SAMPLE internetarchive Videopac page1 rows=27 new=27 covers=27 rejectedCovers=0 offers=27 matches=27 wrong=0
+SAMPLE internetarchive VSmile page1 rows=79 new=60 covers=79 rejectedCovers=0 offers=79 matches=79 wrong=0
+INDEX Arduboy no-intro count=463 bytes=106669
+INDEX A2600 no-intro count=901 bytes=189028
+INDEX A5200 no-intro count=150 bytes=34705
+INDEX A7800 no-intro count=337 bytes=77646
+INDEX A800 no-intro count=44 bytes=9150
+INDEX Jaguar no-intro count=460 bytes=106678
+INDEX Lynx no-intro count=617 bytes=149680
+INDEX AtariST no-intro count=404 bytes=85464
+INDEX WSC no-intro count=229 bytes=59053
+INDEX WS no-intro count=219 bytes=54741
+INDEX PV1000 no-intro count=13 bytes=2729
+INDEX Coleco no-intro count=179 bytes=38214
+INDEX C64 no-intro count=3512 bytes=785678
+INDEX Amiga no-intro count=3142 bytes=764453
+INDEX Plus4 no-intro count=5 bytes=1284
+INDEX VIC20 no-intro count=236 bytes=53587
+INDEX Arcadia no-intro count=48 bytes=10141
+INDEX SCV no-intro count=33 bytes=7975
+INDEX ChannelF no-intro count=34 bytes=7450
+INDEX SuperACan no-intro count=12 bytes=2788
+INDEX Vectrex no-intro count=45 bytes=9589
+INDEX GP32 no-intro count=28 bytes=6668
+INDEX GameMaster no-intro count=18 bytes=3948
+INDEX Odyssey2 no-intro count=131 bytes=28724
+INDEX Intellivision no-intro count=247 bytes=55836
+INDEX MSX no-intro count=899 bytes=188145
+INDEX MSX2 no-intro count=195 bytes=43946
+INDEX J2ME no-intro count=207 bytes=65139
+INDEX PCE no-intro count=491 bytes=111986
+INDEX SuperGrafx no-intro count=5 bytes=1409
+INDEX FDS no-intro count=680 bytes=185999
+INDEX GBA no-intro count=3509 bytes=1021268
+INDEX GBC no-intro count=2446 bytes=676081
+INDEX GB no-intro count=2144 bytes=531037
+INDEX 3DS no-intro count=2064 bytes=671553
+INDEX N64 no-intro count=2263 bytes=598359
+INDEX N64DD no-intro count=10 bytes=2895
+INDEX DS no-intro count=7547 bytes=2325135
+INDEX NES no-intro count=13296 bytes=3231338
+INDEX PokeMini no-intro count=42 bytes=11662
+INDEX Satellaview no-intro count=569 bytes=169052
+INDEX Sufami no-intro count=13 bytes=3473
+INDEX SNES no-intro count=3746 bytes=880732
+INDEX VB no-intro count=64 bytes=16205
+INDEX WiiU no-intro count=3366 bytes=736050
+INDEX Videopac no-intro count=32 bytes=7021
+INDEX NGPC no-intro count=106 bytes=30363
+INDEX NGP no-intro count=9 bytes=3030
+INDEX 32X no-intro count=74 bytes=20799
+INDEX GG no-intro count=607 bytes=143826
+INDEX SMS no-intro count=1057 bytes=260247
+INDEX MD no-intro count=2800 bytes=785317
+INDEX Pico no-intro count=339 bytes=100771
+INDEX SG1000 no-intro count=211 bytes=49237
+INDEX X1 no-intro count=8 bytes=2220
+INDEX X68000 no-intro count=1 bytes=399
+INDEX ZX no-intro count=130 bytes=28875
+INDEX Vita no-intro count=17375 bytes=5749808
+INDEX GameCom no-intro count=23 bytes=4834
+INDEX CreatiVision no-intro count=31 bytes=8309
+INDEX VSmile no-intro count=456 bytes=143832
+INDEX Supervision no-intro count=73 bytes=16475
+INDEX JaguarCD redump count=31 bytes=8073
+INDEX CD32 redump count=205 bytes=52438
+INDEX CDTV redump count=68 bytes=17557
+INDEX FMTowns redump count=945 bytes=265182
+INDEX Xbox360 redump count=4021 bytes=1312341
+INDEX Xbox redump count=2568 bytes=761932
+INDEX PCECD redump count=502 bytes=141013
+INDEX PC98 redump count=149 bytes=39310
+INDEX PCFX redump count=93 bytes=27183
+INDEX GC redump count=2309 bytes=718099
+INDEX Wii redump count=3838 bytes=1269254
+INDEX CDi redump count=2944 bytes=846534
+INDEX NeoCD redump count=146 bytes=50952
+INDEX DC redump count=1932 bytes=577076
+INDEX MegaCD redump count=534 bytes=150357
+INDEX Naomi2 redump count=14 bytes=4456
+INDEX Naomi redump count=63 bytes=18786
+INDEX Saturn redump count=2632 bytes=767822
+INDEX PS2 redump count=13856 bytes=4247964
+INDEX PS3 redump count=5829 bytes=2001426
+INDEX PSP redump count=4213 bytes=1281182
+INDEX PS1 redump count=13547 bytes=3970980
+INDEX 3DO redump count=687 bytes=183976

@@ -357,9 +357,12 @@ final class SoloPage extends ViewGroup {
                 return;
             }
             if (restoreListY && at < list.getCount() && list.getAdapter().isEnabled(at)) {
-                if (list.requestFocusFromTouch())
+                if (list.requestFocusFromTouch()) {
                     list.setSelectionFromTop(at, savedListY);
-                else
+                    // The padding is assigned during measurement, after the first selection.
+                    // Anchor once before drawing so consecutive taps never drift up the list.
+                    Sheets.blijf(list, at, () -> savedListY + list.getPaddingTop(), () -> {});
+                } else
                     Sheets.selectRow(list, at);
                 return;
             }

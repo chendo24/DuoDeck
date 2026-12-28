@@ -101,6 +101,7 @@ final class WegChecks {
         t.ok(vast, "with animations the road moves and he stays in his column");
         boolean[] goed = {true, true, true, true, true, true};
         String[] waar = {""};
+        StringBuilder onvlak = new StringBuilder();
         t.runOnMainSync(() -> {
             float d = c.getResources().getDisplayMetrics().density;
             long ms = 1_000_000_000L;
@@ -125,8 +126,16 @@ final class WegChecks {
                     v.bind(s);
                     long begin = Spelblad.plek;
                     boolean rent = loopt(s);
-                    for (int n = 0; n < 48; n++, ms += Spelblad.Baan.STAP * 3) {
-                        boolean kijk = n % 24 == 5 || n == 47;
+                    // Returning from the finish to the left column can require more than
+                    // 144 steps at three cells per step on a very wide, low-density road.
+                    int frames = 48;
+                    if (i > 0 && soort[i - 1] == Spelblad.KLAAR && soort[i] == Spelblad.FOUT) {
+                        float px = Papier.px(k);
+                        float u = h >= Weg.KRAP * px ? px : LoadingOverlay.cel(k, w, h, 62, Weg.KRAP);
+                        frames += (int) Math.ceil(w / u / 9f);
+                    }
+                    for (int n = 0; n < frames; n++, ms += Spelblad.Baan.STAP * 3) {
+                        boolean kijk = n % 24 == 5 || n == 47 || n == frames - 1;
                         if (kijk)
                             b.eraseColor(0);
                         long voor = Spelblad.plek;
@@ -156,8 +165,11 @@ final class WegChecks {
                         continue;
                     if (rent)
                         goed[1] &= Spelblad.rent && Spelblad.level.zaad == 77 + maat[0] && Spelblad.plek > begin;
-                    else
-                        goed[2] &= !Spelblad.rent && Spelblad.level.vlak(Spelblad.plek, 0);
+                    else if (Spelblad.rent || !Spelblad.level.vlak(Spelblad.plek, 0)) {
+                        goed[2] = false;
+                        onvlak.append(' ').append(maat[0]).append('x').append(maat[1]).append(" state=").append(soort[i])
+                                .append(" road=").append(Spelblad.plek).append(" running=").append(Spelblad.rent);
+                    }
                     if (soort[i] == Spelblad.KLAAR)
                         goed[3] &= Spelblad.level.vlak(Spelblad.plek, Weg.FINISH) && Spelblad.plek + Weg.FINISH == Spelblad.vlag && Spelblad.waar > .5f;
                 }
@@ -166,7 +178,7 @@ final class WegChecks {
         });
         t.ok(goed[0], "the road stays inside its part of the page " + waar[0]);
         t.ok(goed[1], "he keeps running as long as the download runs");
-        t.ok(goed[2], "waiting, getting ready, paused, done or fallen he is on level road");
+        t.ok(goed[2], "waiting, getting ready, paused, done or fallen he is on level road" + onvlak);
         t.ok(goed[3], "a finished download ends at the flag");
         t.ok(goed[4], "he never stands still during a download, however slowly the megabytes come");
         t.ok(goed[5], "the flag stays out of the picture until everything is in");

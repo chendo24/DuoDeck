@@ -262,7 +262,7 @@ final class Store {
         for (Game g : hits)
             if (g.available() && !g.unsupported()
                     && (g.system.equals(base.system) || g.system.equals(Systems.UNKNOWN))
-                    && sameTitleMatch(base, g))
+                    && (base.indexSource.isEmpty() ? sameTitleMatch(base, g) : indexMatch(base, g)))
                 add(g);
         if (--pending == 0) {
             if (!chosen && offers.size() > 1) {
@@ -961,6 +961,58 @@ final class Store {
             openAddons();
         });
     }
+    /** A local label can only become actionable after an exact match on its platform.
+     * Never ask an account, probe a download host or silently pick a similarly named sequel. */
+    void checkIndex() {
+        if (pending != 0 || !base.offline || base.indexSource.isEmpty() || platformBlocked())
+            return;
+        if (!m.network.online()) {
+            issue = "Geen netwerkverbinding. Je kunt je offline lijst gebruiken.";
+            return;
+        }
+        Source source = m.sourceById(RomSources.id(base.indexSource));
+        if (source == null || !source.builtinRomSite() || !m.enabled(source)
+                || !RomSources.supported(source.type, base.system))
+            return;
+        tried = true;
+        issue = "";
+        missed.clear();
+        int gen = ++request;
+        pending++;
+        m.async(() -> {
+            List<Game> matched = new ArrayList<>();
+            boolean failed = false;
+            try {
+                String term = searchQuery(base.title);
+                if (term.isEmpty())
+                    term = base.title;
+                SourcePage page = SourcePage.read(m.net, source.type, term, Collections.singletonList(base.system),
+                        SourcePage.FIRST, m.subPool);
+                for (Game g : page.games)
+                    if (indexMatch(base, g))
+                        matched.add(g);
+            } catch (Exception unavailable) {
+                failed = true;
+            }
+            boolean error = failed;
+            m.ui.post(() -> {
+                if (m.store != this || gen != request || Main.live != m)
+                    return;
+                if (!m.sources.contains(source) || !m.enabled(source) || platformBlocked())
+                    matched.clear();
+                if (matched.isEmpty())
+                    issue = error ? "Niet bereikbaar   ·   " + source.name : "Niet beschikbaar in je actieve bronnen.";
+                result(matched, error ? source.name : null, gen);
+                if (selected != null && selected.blue != null)
+                    loadBlueDetails();
+            });
+        });
+    }
+    static boolean indexMatch(Game label, Game hit) {
+        return hit != null && !label.indexSource.isEmpty() && hit.available() && !hit.offline && !hit.unsupported()
+                && label.system.equals(hit.system) && label.groep().equals(hit.groep())
+                && label.indexSource.equals(sourceTypeOf(hit));
+    }
     void query() {
         if (pending > 0 || !hasSources() || platformBlocked())
             return;
@@ -1281,6 +1333,8 @@ final class Store {
             return "Bronnen zoeken…";
         if (!offers.isEmpty())
             return explicitEdition ? "Andere bestanden" : "Download";
+        if (!base.indexSource.isEmpty())
+            return "Beschikbaarheid controleren";
         if (base.offline)
             return "Bronnen verversen";
         if (hasSources() && !tried)
@@ -1318,6 +1372,8 @@ final class Store {
             return explicitEdition
                     ? "Deze uitgave niet gevonden · kies een ander bestand."
                     : "Controleer de uitgave voordat je downloadt.";
+        if (!base.indexSource.isEmpty())
+            return "Lokale zoekresultaten" + (base.indexStamp > 0 ? " · " + Offline.age(base.indexStamp) : "");
         if (base.offline)
             return "Alleen informatie uit je offline lijst.";
         if (!missed.isEmpty())
@@ -1344,7 +1400,7 @@ final class Store {
         return (selected.file.isEmpty() ? selected.title : selected.file) + Main.size(selected.bytes);
     }
     boolean hasOtherFiles() {
-        return !platformBlocked() && !unsupportedBlue() && !base.offline
+        return !platformBlocked() && !unsupportedBlue() && (!base.offline || !offers.isEmpty())
                 && (chosen || !offers.isEmpty() || base.guide || library != null && hasSources());
     }
     String otherLabel() {
@@ -1441,8 +1497,13 @@ final class Store {
             library.check();
         if (library == null || group.choices.stream().noneMatch(g -> g.blue != null))
             loadBlueDetails();
-        if (library == null && selected == null && !saved() && !platformBlocked() && m.links.auto())
-            query();
+        if (library == null && selected == null && !saved() && !platformBlocked()) {
+            if (!base.indexSource.isEmpty()) {
+                if (m.network.online())
+                    checkIndex();
+            } else if (m.links.auto())
+                query();
+        }
         availability();
         show();
     }
@@ -1632,6 +1693,9 @@ final class Store {
                 issue = "";
                 beginForSelected();
             }
+        } else if (!base.indexSource.isEmpty()) {
+            checkIndex();
+            refresh();
         } else if (base.offline) {
             if (dialog != null && dialog.isShowing())
                 dialog.dismiss();

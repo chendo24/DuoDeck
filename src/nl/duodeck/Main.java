@@ -76,6 +76,52 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     final Map<String, Long> updated = new HashMap<>();
     final List<Source> sources = new ArrayList<>();
     final Map<String, List<Game>> feeds = new LinkedHashMap<>();
+    // Provisional results are never part of a live feed, a saved snapshot, or its paging cursor.
+    List<Game> archiveLabels = Collections.emptyList(), localLabels = Collections.emptyList();
+    private final ExecutorService lookupIO = Executors.newSingleThreadExecutor();
+    private boolean indexReading;
+    Boolean indexScheduled;
+    private void readLocal(int gen, String term, List<String> targets) {
+        if (net.index == null || net.transport != Net.HTTPS || term.isEmpty() || targets.isEmpty())
+            return;
+        List<String> types = new ArrayList<>();
+        for (Source s : sources)
+            if (s.builtinRomSite() && enabled(s) && !s.type.equals(InternetArchive.TYPE))
+                types.add(s.type);
+        if (types.isEmpty())
+            return;
+        SearchIndex db = net.index;
+        AtomicBoolean cancel = shelfCancel;
+        indexReading = true;
+        lookupIO.execute(() -> {
+            List<Game> result = Collections.emptyList();
+            try {
+                result = db.cards(targets, types, term, 240, cancel);
+            } catch (java.io.InterruptedIOException ignored) {
+                // A newer scope owns the shelf now.
+            }
+            List<Game> labels = result;
+            ui.post(() -> {
+                if (gen != generation || live != this || cancel.get())
+                    return;
+                indexReading = false;
+                if (!labels.isEmpty()) {
+                    localLabels = labels;
+                    vulAan();
+                } else if (pending == 0)
+                    status();
+            });
+        });
+    }
+
+    private void indexCards(Source s, String scope, int depth, List<Game> rows) {
+        SearchIndex db = net.index;
+        if (db == null || net.transport != Net.HTTPS || rows.isEmpty() || !s.builtinRomSite()
+                || !enabled(s) || InternetArchive.ID.equals(s.id))
+            return;
+        long at = System.currentTimeMillis();
+        catalogIO.execute(() -> db.recordCards(s.type, scope, depth, rows, at));
+    }
     final Map<String, String> errors = new LinkedHashMap<>();
     List<Group> rows = new ArrayList<>();
     List<String> filters = new ArrayList<>();
@@ -370,6 +416,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         Systems.init(this);
         Guide.init(this);
         net.prefs = prefs;
+        net.index = SearchIndex.of(this);
+        lookupIO.execute(net.index::warm);
         vault = new Vault(this);
         applyTheme();
         voorraad.haalOp();
@@ -834,6 +882,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     @Override
     public void onDestroy() {
+        lookupIO.shutdownNow();
         if (live == this)
             live = null;
         generation++;
@@ -1856,6 +1905,20 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         opts.add("Bronnen testen\n" + (!summary.isEmpty() ? summary : count == 0 ? "Zet eerst een bron aan" : count == 1
                 ? "Test één systeem" : count + " actieve bronnen controleren"));
         acts.add(() -> SourceCheck.open(this));
+        boolean automatic = prefs.getBoolean(IndexRefresh.AUTO, true);
+        long stamp = prefs.getLong(IndexRefresh.LAST, 0);
+        String subtitle = automatic ? "Zoekindex alleen zonder datalimiet" : "Zoekindex handmatig bijwerken";
+        if (automatic && prefs.getInt(IndexRefresh.MISSED, 0) > 0)
+            subtitle = "Zoekindex · Deels beschikbaar";
+        else if (automatic && stamp > 0)
+            subtitle = "Zoekindex · " + Offline.age(stamp);
+        opts.add("Automatisch verversen   ·   " + (automatic ? "Aan" : "Uit") + "\n" + subtitle);
+        acts.add(() -> {
+            prefs.edit().putBoolean(IndexRefresh.AUTO, !automatic).apply();
+            IndexRefresh.schedule(this);
+            playSfx(!automatic ? SoundEngine.FAV_ON : SoundEngine.FAV_OFF);
+            sourcesSettings();
+        });
         for (Source s : sources) {
             if (!RomSources.isBuiltin(s.type))
                 continue;
@@ -1868,6 +1931,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 playSfx(next ? SoundEngine.FAV_ON : SoundEngine.FAV_OFF);
                 if (!next)
                     forget(s);
+                else if (InternetArchive.ID.equals(s.id) && net.index != null)
+                    catalogIO.execute(net.index::warm);
                 reload(true);
                 sourcesSettings();
             });
@@ -1924,10 +1989,14 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         updated.keySet().removeIf(k -> k.startsWith(s.id));
         Context app = getApplicationContext();
         if (Offline.allowed(s.id))
-            catalogIO.execute(() -> Offline.forget(app, s.id));
+            catalogIO.execute(() -> {
+                Offline.forget(app, s.id);
+                SearchIndex.of(app).forget(s.type);
+            });
     }
     private void savePage(Source source, String scope, List<Game> hits) {
         if (source == null || !Offline.allowed(source.id) || !enabled(source) || hits.isEmpty()
+                || InternetArchive.ID.equals(source.id) && net.index != null && net.transport == Net.HTTPS
                 || !query.isEmpty() || !sourceQuery.isEmpty())
             return;
         String key = source.id + scope;
@@ -1989,14 +2058,21 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
 
     void feed(String id, int gen, Callable<List<Game>> load) {
+        feed(id, gen, false, load);
+    }
+
+    private void feed(String id, int gen, boolean archiveLocal, Callable<List<Game>> load) {
         Source source = sources.stream().filter(s -> s.id.equals(id)).findFirst().orElse(null);
         boolean shared = source != null && Offline.allowed(id);
         String scope = shared ? blueScope() : "";
         boolean browse = shared && query.isEmpty() && sourceQuery.isEmpty();
+        // Archive has per-item snapshots. A second page cache cannot invalidate one
+        // withdrawn item, and would queue every search behind unrelated disk writes.
+        boolean indexed = InternetArchive.ID.equals(id) && net.index != null && net.transport == Net.HTTPS;
         String key = id + scope;
-        Offline local = shared ? copies.get(key) : null;
-        List<Game> preview = local != null ? local.games : voorlopig(id);
-        if (shared && preview.isEmpty() && !scope.isEmpty() && copies.containsKey(id))
+        Offline local = shared && !indexed ? copies.get(key) : null;
+        List<Game> preview = indexed ? Collections.emptyList() : local != null ? local.games : voorlopig(id);
+        if (shared && !indexed && preview.isEmpty() && !scope.isEmpty() && copies.containsKey(id))
             for (Game g : copies.get(id).games)
                 if (scope.equals(g.system))
                     preview.add(g);
@@ -2007,7 +2083,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             List<Game> hits = new ArrayList<>();
             String failure = "";
             try {
-                if (shared && net.transport == Net.HTTPS && !network.online())
+                if (shared && net.transport == Net.HTTPS && !archiveLocal && !network.online())
                     throw new Problem("Geen netwerkverbinding. Je kunt je offline lijst gebruiken.");
                 hits = load.call();
                 if (browse)
@@ -2027,11 +2103,17 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     if (archiveFlow != null && msg.isEmpty())
                         archiveFlow.keepPosition();
                     archiveFlow = null;
+                    archiveLabels = Collections.emptyList();
                 }
                 if (msg.isEmpty()) {
                     feeds.put(id, result);
-                    if (shared)
+                    if (archiveLocal || indexed && !result.isEmpty() && result.stream().allMatch(g -> g.offline)) {
+                        errors.put(id, "Geen netwerkverbinding. Je kunt je offline lijst gebruiken.");
+                        network.failed();
+                    } else if (shared) {
+                        indexCards(source, scope, browse ? 1 : 0, result);
                         savePage(source, scope, result);
+                    }
                 } else {
                     errors.put(id, msg);
                     if (shared) {
@@ -2060,7 +2142,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 }
             });
         });
-        if (shared && local == null) {
+        if (shared && !indexed && local == null) {
             Context app = getApplicationContext();
             catalogIO.execute(() -> {
                 if (cancel.get())
@@ -2663,7 +2745,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         reload(all, false);
     }
     private void reload(boolean all, boolean fresh) {
-        final Net reader = fresh ? new Net(net.transport, true) : net;
+        final Net reader = fresh ? net.catalogue(true, false) : net;
         // everything anew starts at the top again; otherwise he finds the game back that he stood at
         if (all && restore.isEmpty())
             followFirst = true;
@@ -2697,6 +2779,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         shelfCancel = new AtomicBoolean();
         ui.removeCallbacks(vulStraks);
         int gen = ++generation;
+        archiveLabels = localLabels = Collections.emptyList();
+        indexReading = false;
         archiveFlow = null;
         pending = 0;
         bluePage = 1;
@@ -2723,6 +2807,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         String q = sourceQuery;
         String blueKey = blueState(), blueQ = blueQuery(), blueSystem = blueScope();
         String scopeState = q + "\n" + blueSystem + "\n" + visibleKey();
+        IndexRefresh.schedule(this);
         List<String> blueTargets = blueSystem.isEmpty()
                 ? visibleBlueSystems() : Collections.singletonList(blueSystem);
         List<String> extraTargets = blueSystem.isEmpty()
@@ -2731,6 +2816,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         extraLoaded = scopeState;
         bluePlatformsLoaded = visibleBlueKey();
         standNu = standSleutel();
+        readLocal(gen, query, extraTargets);
         Stand eerder = all ? null : bewaard();
         if (eerder != null) {
             feeds.putAll(eerder.feeds);
@@ -2802,8 +2888,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         ArchiveFlow scan = archive ? ArchiveFlow.create(this, gen, extraTargets, term) : null;
                         if (scan != null)
                             archiveFlow = scan;
-                        feed(s.id, gen, () -> {
-                            SourcePage page = SourcePage.read(reader, s.type, term, extraTargets, SourcePage.FIRST, subPool, scan);
+                        boolean archiveLocal = archive && reader.index != null && reader.transport == Net.HTTPS
+                                && !network.online();
+                        feed(s.id, gen, archiveLocal, () -> {
+                            Net selected = archiveLocal ? reader.catalogue(false, true) : reader;
+                            SourcePage page = SourcePage.read(selected, s.type, term, extraTargets, SourcePage.FIRST, subPool, scan);
                             ui.post(() -> {
                                 if (gen == generation && live == this && enabled(s)) {
                                     directPages.register(s.id, page.next);
@@ -2901,6 +2990,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             Stand alles = overal();
             if (alles != null)
                 activeFeeds = alles.feeds.values();
+        }
+        if ((!archiveLabels.isEmpty() || !localLabels.isEmpty()) && !shiftPending && !query.isEmpty()) {
+            activeFeeds = new ArrayList<>(activeFeeds);
+            if (!archiveLabels.isEmpty())
+                activeFeeds.add(archiveLabels);
+            if (!localLabels.isEmpty())
+                activeFeeds.add(localLabels);
         }
         if (filter.equals("★")) {
             activeFeeds = new ArrayList<>(activeFeeds);
@@ -3113,8 +3209,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         // the list says so itself, right under its last game
         if (blueLoadingMore && !shelf().listScroll())
             return "Volgende pagina laden…";
+        if (pending > 0 && (!archiveLabels.isEmpty() || !localLabels.isEmpty()))
+            return "Lokale zoekresultaten · Bijwerken…";
         if (archiveFlow != null)
             return archiveFlow.status();
+        if (indexReading && pending == 0)
+            return "Lokale zoekresultaten";
         if (pending > 0)
             return "Catalogi laden…   " + pending + " resterend";
         if (laadMis && canLoadMoreBlue())
@@ -4144,8 +4244,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     restore = "";
                     followFirst = false;
                     feeds.put(blue.id, curList);
-                    if (added > 0)
+                    if (added > 0) {
+                        indexCards(blue, scope, q.isEmpty() ? next : 0, result.games);
                         savePage(blue, scope, curList);
+                    }
                     int wanted = bladWens;
                     vulAan();
                     if (continueAfterGap(before, wanted, retries) || shelf().listScroll())
@@ -4181,7 +4283,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             SourcePage fetched = null;
             Exception err = null;
             try {
-                fetched = SourcePage.read(net, src.type, q, targets, position, subPool);
+                Net readNet = archive && net.index != null && net.transport == Net.HTTPS && !network.online()
+                        ? net.catalogue(false, true) : net;
+                fetched = SourcePage.read(readNet, src.type, q, targets, position, subPool);
                 for (Game g : fetched.games) {
                     g.groep();
                     if (!q.isEmpty())
@@ -4248,7 +4352,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 restore = "";
                 followFirst = false;
                 feeds.put(src.id, curList);
-                if (added > 0 && (!archive || currentFeed.size() < Offline.MAX_GAMES))
+                if (added > 0 && !archive)
+                    indexCards(src, scope, q.isEmpty() ? position.page : 0, result.games);
+                if (added > 0 && (!archive || currentFeed.size() < Offline.MAX_GAMES)
+                        && !curList.get(0).offline)
                     savePage(src, scope, curList);
                 int wanted = bladWens;
                 if (append)
@@ -4784,6 +4891,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                         for (Source s : sources)
                                             if (!enabled(s))
                                                 forget(s);
+                                        if (net.index != null)
+                                            catalogIO.execute(net.index::warm);
                                         if (!"Alles".equals(filter) && !"★".equals(filter)
                                                 && !WITH_FILE.equals(filter) && !platformVisible(filter)) {
                                             browser.close();

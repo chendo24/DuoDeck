@@ -1686,7 +1686,6 @@ Zoek een spel	Tìm trò chơi
 Zoek eerst op titel.	Tìm theo tiêu đề trước.
 Zoek in	Tìm kiếm trong
 Zoek in bronnen	Tìm nguồn
-Zoek in gekoppelde openbare collecties. De eerste zoekopdracht kan langer duren.	Tìm trong các bộ sưu tập công khai đã liên kết. Lần tìm đầu có thể lâu hơn.
 Zoek op naam of afkorting, bijv. N64 of PS2.	Tìm kiếm theo tên hoặc viết tắt, chẳng hạn như N64 hay PS2.
 Zoek op naam, afkorting of mapnaam.	Tìm theo tên, viết tắt hoặc tên thư mục.
 Zoek platform	Tìm nền tảng
@@ -1950,3 +1949,11 @@ zojuist	vừa xong
 ’. Controleer je opslag.	Kiểm tra kho của anh.
 ⏸ Gepauzeerd	⏸ Ngừng lại
 ★ Aanbevolen	★ Khuyến nghị
+Automatisch verversen	Tự động làm mới
+Zoekindex alleen zonder datalimiet	Chỉ mục qua mạng không giới hạn
+Zoekindex handmatig bijwerken	Cập nhật chỉ mục thủ công
+Zoekindex	Chỉ mục tìm kiếm
+Lokale zoekresultaten	Kết quả cục bộ
+Bijwerken…	Đang làm mới…
+Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	Chỉ cập nhật tên trò chơi công khai qua mạng không giới hạn dữ liệu.
+Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	Chỉ hiện bản phát hành đã nhận dạng. Ẩn bản thử, bản chỉnh sửa và nguyên mẫu.

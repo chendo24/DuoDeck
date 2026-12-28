@@ -199,7 +199,7 @@ final class Offline {
                             .put(g.genre));
         }
         require(a.length() > 0, "Lege catalogus. Vorige versie behouden.");
-        byte[] bytes = utf(new JSONObject().put("v", 1).put("time", time).put("games", a).toString());
+        byte[] bytes = utf(new JSONObject().put("v", InternetArchive.ID.equals(id) ? 2 : 1).put("time", time).put("games", a).toString());
         require(bytes.length < 4 * MB, "Catalogus te groot voor offline gebruik.");
         FileOutputStream out = f.startWrite();
         try {
@@ -223,7 +223,7 @@ final class Offline {
             JSONObject j = new JSONObject(new String(read(in, 4 * MB), "UTF-8"));
             long time = j.getLong("time");
             JSONArray a = j.getJSONArray("games");
-            require(j.getInt("v") == 1 && time > 0 && time <= System.currentTimeMillis() + 60000
+            require(j.getInt("v") == (InternetArchive.ID.equals(s.id) ? 2 : 1) && time > 0 && time <= System.currentTimeMillis() + 60000
                             && a.length() <= MAX_GAMES,
                     "Ongeldige kopie.");
             List<Game> rows = new ArrayList<>();

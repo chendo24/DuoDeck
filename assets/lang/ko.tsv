@@ -1686,7 +1686,6 @@ Zoek een spel	게임 찾기
 Zoek eerst op titel.	먼저 제목으로 검색하세요.
 Zoek in	검색
 Zoek in bronnen	소스 검색
-Zoek in gekoppelde openbare collecties. De eerste zoekopdracht kan langer duren.	연결된 공개 컬렉션을 검색합니다. 첫 검색은 시간이 걸릴 수 있습니다.
 Zoek op naam of afkorting, bijv. N64 of PS2.	이름 또는 약어(예: N64 또는 PS2)로 검색합니다.
 Zoek op naam, afkorting of mapnaam.	이름, 약어 또는 폴더 이름으로 검색.
 Zoek platform	플랫폼 찾기
@@ -1950,3 +1949,11 @@ zojuist	방금
 ’. Controleer je opslag.	’. 저장소를 확인하십시오.
 ⏸ Gepauzeerd	⏸ 일시 정지됨
 ★ Aanbevolen	★ 권장 사항
+Automatisch verversen	자동 새로고침
+Zoekindex alleen zonder datalimiet	무제한 네트워크에서 색인 갱신
+Zoekindex handmatig bijwerken	검색 색인 수동 업데이트
+Zoekindex	검색 색인
+Lokale zoekresultaten	기기 검색 결과
+Bijwerken…	새로고침 중…
+Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	데이터 제한이 없는 네트워크에서 공개 게임 이름만 업데이트합니다.
+Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	확인된 발매판만 표시합니다. 데모, 개조판 및 시험판은 제외됩니다.

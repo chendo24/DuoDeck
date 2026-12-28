@@ -1686,7 +1686,6 @@ Zoek een spel	搜索游戏
 Zoek eerst op titel.	首先按标题搜索。
 Zoek in	搜索
 Zoek in bronnen	搜索来源
-Zoek in gekoppelde openbare collecties. De eerste zoekopdracht kan langer duren.	搜索已关联的公开合集。首次搜索可能需要更长时间。
 Zoek op naam of afkorting, bijv. N64 of PS2.	按名称或缩写搜索,如N64或PS2。
 Zoek op naam, afkorting of mapnaam.	按名称、缩写或文件夹名称搜索。
 Zoek platform	查找平台
@@ -1950,3 +1949,11 @@ zojuist	刚刚
 ’. Controleer je opslag.	检查您的存储空间。
 ⏸ Gepauzeerd	暂停
 ★ Aanbevolen	★ 推荐
+Automatisch verversen	自动刷新
+Zoekindex alleen zonder datalimiet	仅在不限流量的网络上更新索引
+Zoekindex handmatig bijwerken	手动更新搜索索引
+Zoekindex	搜索索引
+Lokale zoekresultaten	本地结果
+Bijwerken…	正在刷新…
+Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	仅在不限流量的网络上更新公开的游戏名称。
+Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	仅显示已识别的发行版。已过滤演示版、修改版和原型版。

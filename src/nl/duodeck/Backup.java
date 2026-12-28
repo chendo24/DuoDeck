@@ -125,6 +125,7 @@ final class Backup {
         pref.put("regionPref", prefs.getInt("regionPref", RegionPref.AUTO));
         pref.put("dlMethod", DownloadMethod.current(prefs));
         pref.put("wifiOnly", prefs.getBoolean("wifiOnly", false));
+        pref.put(IndexRefresh.AUTO, prefs.getBoolean(IndexRefresh.AUTO, true));
         String language = prefs.getString(T.KEY, "nl");
         if (T.index(language) >= 0)
             pref.put(T.KEY, language);
@@ -273,6 +274,7 @@ final class Backup {
             else if (DownloadMethod.AUTO.equals(dmObj) || DownloadMethod.TORBOX.equals(dmObj))
                 ed.putString("downloadMethod", DownloadMethod.AUTO);
             if (pref.opt("wifiOnly") instanceof Boolean) ed.putBoolean("wifiOnly", pref.optBoolean("wifiOnly", false));
+            if (pref.opt(IndexRefresh.AUTO) instanceof Boolean) ed.putBoolean(IndexRefresh.AUTO, pref.optBoolean(IndexRefresh.AUTO));
             String language = pref.optString(T.KEY, "");
             if (T.index(language) >= 0)
                 ed.putString(T.KEY, language);

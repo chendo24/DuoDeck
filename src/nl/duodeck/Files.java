@@ -14,13 +14,15 @@ final class Files {
     static String system(String name) {
         return Systems.formats.get(Systems.ext(name));
     }
+    private static final java.util.regex.Pattern UNSAFE_FILE = java.util.regex.Pattern.compile("[\\\\:*?\"<>|\\p{Cntrl}\\p{Cf}]");
     static boolean supported(String name) {
-        return name.contains(".") && system(name) != null && !Systems.ext(name).matches("cue|gdi");
+        String ext = Systems.ext(name);
+        return !ext.isEmpty() && Systems.formats.get(ext) != null && !ext.equals("cue") && !ext.equals("gdi");
     }
     static String safe(String path) throws Problem {
         String name = path.substring(path.lastIndexOf('/') + 1).trim();
         require(!name.startsWith(".") && name.length() <= 150
-                        && !name.matches("(?s).*[\\\\:*?\"<>|\\p{Cntrl}\\p{Cf}].*") && supported(name),
+                        && !UNSAFE_FILE.matcher(name).find() && supported(name),
                 "Onveilig of niet ondersteund bestandsformaat.");
         return name;
     }

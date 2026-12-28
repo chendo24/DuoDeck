@@ -39,7 +39,7 @@ final class RobustChecks {
                 if (supported(type, code))
                     pairs++;
         }
-        t.ok(combined == 104 && pairs == 357 && full.matches(all), "104 catalogued systems and 357 combinations");
+        t.ok(combined == 102 && pairs == 341 && full.matches(all), "102 catalogued systems and 341 combinations");
         for (Spec s : SPECS) {
             int amount = systemCount(s.type);
             if (amount > 1)

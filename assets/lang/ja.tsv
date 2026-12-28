@@ -1686,7 +1686,6 @@ Zoek een spel	ゲームを探す
 Zoek eerst op titel.	まずタイトルで検索します。
 Zoek in	検索
 Zoek in bronnen	検索源
-Zoek in gekoppelde openbare collecties. De eerste zoekopdracht kan langer duren.	連携した公開コレクションを検索します。初回は時間がかかる場合があります。
 Zoek op naam of afkorting, bijv. N64 of PS2.	名前または略称で検索します。例えば N64 や PS2 などです。
 Zoek op naam, afkorting of mapnaam.	名前、略称またはフォルダ名で検索します。
 Zoek platform	プラットフォームを探す
@@ -1950,3 +1949,11 @@ zojuist	たった今
 ’. Controleer je opslag.	保管場所を確認して。
 ⏸ Gepauzeerd	⏸ 一時停止
 ★ Aanbevolen	★推奨
+Automatisch verversen	自動更新
+Zoekindex alleen zonder datalimiet	従量制でない回線で索引を更新
+Zoekindex handmatig bijwerken	検索索引を手動で更新
+Zoekindex	検索索引
+Lokale zoekresultaten	端末内の検索結果
+Bijwerken…	更新中…
+Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	データ量に制限のない回線で公開タイトルだけを更新します。
+Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	確認できた製品版のみ表示します。体験版、改造版、試作版は除外されます。

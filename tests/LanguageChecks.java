@@ -48,7 +48,7 @@ final class LanguageChecks {
         return result.get();
     }
     /** Read actual application windows, so the emulator's floating display never hides the top one. */
-    private void capture(Main m, String label) throws Exception {
+    void capture(Main m, String label) throws Exception {
         if (!m.dual() || m.swapped || !"yes".equals(t.opts.getString("capture")))
             return;
         t.waitForIdleSync();

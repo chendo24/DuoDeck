@@ -270,10 +270,12 @@ final class RomsFun {
         return officialRegion ? 1 : 2;
     }
 
-    private static String buildSearchUrl(String slug, String term, int page, boolean titleOnly) {
-        StringBuilder url = new StringBuilder(BASE)
-                .append("/wp-json/wp/v2/rom?per_page=40&_embed=wp:featuredmedia")
-                .append("&_fields=id,slug,link,title,featured_media,console,class_list,_links,_embedded");
+    private static String buildSearchUrl(String slug, String term, int page, boolean titleOnly, boolean artwork) {
+        StringBuilder url = new StringBuilder(BASE).append("/wp-json/wp/v2/rom?per_page=40");
+        if (artwork)
+            url.append("&_embed=wp:featuredmedia&_fields=id,slug,link,title,featured_media,console,class_list,_links,_embedded");
+        else
+            url.append("&_fields=id,slug,link,title,console,class_list");
         if (slug != null) {
             String cid = consoleIdForSlug(slug);
             if (cid != null)
@@ -297,13 +299,14 @@ final class RomsFun {
         String slug = code == null ? null : SLUGS.get(code);
         String term = q == null ? "" : q.trim();
         Web web = new Web(net, Net.USER_AGENT, RomsFun::isRomsFunHost);
-        Web.Response r = web.get(buildSearchUrl(slug, term, page, !term.isEmpty()));
+        boolean artwork = net == null || !net.titlesOnly;
+        Web.Response r = web.get(buildSearchUrl(slug, term, page, !term.isEmpty(), artwork));
         if (page > 1 && r.status == 400 && r.body.contains("rest_post_invalid_page_number"))
             return Collections.emptyList();
         if (r.status == 400 && slug != null && net != null && net.transport == Net.HTTPS
                 && System.currentTimeMillis() - taxonomyRefreshedAt > TAXONOMY_TTL_MS
                 && refreshTaxonomy(net)) {
-            r = web.get(buildSearchUrl(slug, term, page, !term.isEmpty()));
+            r = web.get(buildSearchUrl(slug, term, page, !term.isEmpty(), artwork));
             if (page > 1 && r.status == 400 && r.body.contains("rest_post_invalid_page_number"))
                 return Collections.emptyList();
         }
@@ -316,7 +319,7 @@ final class RomsFun {
         }
         if (posts.length() == 0 && page == 1 && !term.isEmpty()) {
             try {
-                Web.Response fb = web.get(buildSearchUrl(slug, term, 1, false));
+                Web.Response fb = web.get(buildSearchUrl(slug, term, 1, false, artwork));
                 if (fb.status == 200)
                     posts = new JSONArray(fb.body);
             } catch (Exception ignored) {
@@ -334,7 +337,7 @@ final class RomsFun {
             if (code != null && !system.equals(code))
                 continue;
             kept.add(p);
-            if (embeddedCover(p).isEmpty()) {
+            if (artwork && embeddedCover(p).isEmpty()) {
                 long media = p.optLong("featured_media", 0);
                 if (media > 0)
                     missingMediaIds.add(String.valueOf(media));
@@ -370,7 +373,7 @@ final class RomsFun {
             if (rawTitle.isEmpty())
                 continue;
             String system = systemOf(p);
-            String cover = embeddedCover(p);
+            String cover = artwork ? embeddedCover(p) : "";
             if (cover.isEmpty())
                 cover = covers.getOrDefault(String.valueOf(p.optLong("featured_media", 0)), "");
             cover = HexRom.encodePathSpaces(cover);

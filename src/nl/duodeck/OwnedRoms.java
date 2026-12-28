@@ -535,6 +535,7 @@ final class OwnedRoms {
      * Strips extensions, region/rev/disc tags, accents, punctuation, and English articles ("The", "A", "An")
      * while preserving digits and Roman numerals so sequels (e.g. II vs III, 1 vs 2) never collide.
      */
+    private static final Pattern VERSION_SUFFIX = Pattern.compile("(?i)\\s+version$");
     static String titleKey(String raw) {
         if (raw == null || raw.isEmpty())
             return "";
@@ -544,7 +545,7 @@ final class OwnedRoms {
             base = stem;
         base = TRAILING_ARTICLE.matcher(base).replaceAll("");
         base = LEADING_ARTICLE.matcher(base).replaceFirst("");
-        String strippedVer = base.replaceFirst("(?i)\\s+version$", "").trim();
+        String strippedVer = VERSION_SUFFIX.matcher(base).replaceFirst("").trim();
         if (!strippedVer.isEmpty())
             base = strippedVer;
         String norm = Store.normalize(base);

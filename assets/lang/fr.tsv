@@ -1686,7 +1686,6 @@ Zoek een spel	Chercher un jeu
 Zoek eerst op titel.	Recherchez par titre d'abord.
 Zoek in	Recherche dans
 Zoek in bronnen	Recherche de sources
-Zoek in gekoppelde openbare collecties. De eerste zoekopdracht kan langer duren.	Recherche dans les collections publiques liées. La première recherche peut prendre du temps.
 Zoek op naam of afkorting, bijv. N64 of PS2.	Recherchez par nom ou abréviation, comme N64 ou PS2.
 Zoek op naam, afkorting of mapnaam.	Recherche par nom, abréviation ou nom de dossier.
 Zoek platform	Trouver une plateforme
@@ -1950,3 +1949,11 @@ zojuist	à l’instant
 ’. Controleer je opslag.	Vérifiez votre stockage.
 ⏸ Gepauzeerd	⏸ Suspendu
 ★ Aanbevolen	★ Recommandé par
+Automatisch verversen	Actualisation automatique
+Zoekindex alleen zonder datalimiet	Index sur réseau sans quota
+Zoekindex handmatig bijwerken	Mettre l’index à jour manuellement
+Zoekindex	Index de recherche
+Lokale zoekresultaten	Résultats locaux
+Bijwerken…	Actualisation…
+Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	Actualise uniquement les titres publics sur un réseau sans limite de données.
+Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	Éditions reconnues uniquement. Les démos, modifications et prototypes sont exclus.

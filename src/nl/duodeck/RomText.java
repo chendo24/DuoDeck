@@ -172,13 +172,12 @@ final class RomText {
         return out.toString();
     }
 
+    private static final Pattern UNSAFE_NAME = Pattern.compile("[\\\\/:*?\"<>|\\p{Cntrl}\\p{Cf}]+");
     static String sanitizeFileName(String raw) {
         try {
             if (raw == null || raw.isEmpty())
                 return "";
-            String cleaned = raw
-                    .replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}\\p{Cf}]+", "_")
-                    .trim();
+            String cleaned = UNSAFE_NAME.matcher(raw).replaceAll("_").trim();
             while (cleaned.startsWith(".") || cleaned.startsWith("_"))
                 cleaned = cleaned.substring(1).trim();
             while (cleaned.endsWith("."))

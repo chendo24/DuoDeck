@@ -1,0 +1,25 @@
+DuoShop · Archive title reference
+archive-retail.gz
+
+Derived from Libretro Database contributors' catalogue metadata, including
+No-Intro, Redump, TOSEC, FBNeo and MAME edition names.
+https://github.com/libretro/libretro-database/tree/a5a2ece03e18ee4eab3bf176f24e86797524c7b4/metadat
+https://github.com/libretro/libretro-database/blob/a5a2ece03e18ee4eab3bf176f24e86797524c7b4/LICENSE
+
+Acorn reference lists by MAME contributors (CC0-1.0): archimedes.xml,
+bbcb_flop.xml, bbcb_flop_orig.xml and bbcm_flop.xml in
+https://github.com/mamedev/mame/tree/0f01d0bd37176e5b88af28268755737c12d66188/hash
+https://creativecommons.org/publicdomain/zero/1.0/
+
+This adapted metadata file is licensed under Creative Commons Attribution
+ShareAlike 4.0 International (CC BY-SA 4.0).
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Changes for DuoShop by the DuoShop contributors in 2026 include selecting
+platforms, excluding non-retail editions and utilities, normalising and
+fingerprinting edition names, associating arcade identifiers with titles,
+and cross-referencing item metadata for a compact title-only starting list.
+The generator is tests/retail.py. Archive.org item listings were checked
+through the public Metadata Read API at https://archive.org/developers/md-read.html.
+No software, artwork or distribution rights for games are included.
+The original projects do not endorse DuoShop.

@@ -220,6 +220,7 @@ final class Zijblad extends View {
                     : actie.startsWith("Bronnen testen") ? SourceCheck.HINT
                     : actie.startsWith("Alleen via Wi-Fi") ? "Pauzeert downloads op mobiel internet en gaat verder op Wi-Fi."
                     : actie.startsWith("Regio-voorkeur") ? "Welke uitgave voorgaat als er meer zijn: USA, Europa of Japan."
+                    : actie.startsWith("Automatisch verversen") ? IndexRefresh.HINT
                     : actie.startsWith("Bronnen verversen") ? "Vernieuwt alle bronnen die aanstaan."
                     : !srcHint.isEmpty() ? srcHint
                     : "Kies je bronnen en stel downloads in.";

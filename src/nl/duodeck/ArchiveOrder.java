@@ -15,6 +15,7 @@ final class ArchiveOrder {
 
     static void init(AssetManager source) {
         assets = source;
+        Retail.init(source);
     }
 
     private static Map<String, byte[]> read() {
@@ -57,8 +58,6 @@ final class ArchiveOrder {
     static int score(String item, String[] words) {
         if (words.length == 0)
             return 0;
-        if (ArchiveSets.title(item, null) != null)
-            return 1 + 3 * words.length;
         byte[] bits = read().get(item);
         if (bits == null)
             return 0;

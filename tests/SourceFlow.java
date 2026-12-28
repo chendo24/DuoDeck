@@ -43,6 +43,13 @@ final class SourceFlow {
                 restore.remove(key);
             start.putBoolean(key, live || Arrays.asList(CONSOLEROMS, HEXROM, PS2CHD).contains(spec.type));
         }
+        // The PS2 diagnostic is not applicable when only DS and GBA folders are visible.
+        // Control this precondition for the fixture and restore the user's settings.
+        if (sp.contains("followRoot"))
+            restore.putBoolean("followRoot", sp.getBoolean("followRoot", false));
+        else
+            restore.remove("followRoot");
+        start.putBoolean("followRoot", false);
         for (String key : Arrays.asList("query", "filter"))
             restore.putString(key, sp.getString(key, null));
         start.putString("query", "").putString("filter", "Alles").commit();
@@ -303,11 +310,27 @@ final class SourceFlow {
             Set<String> before = new HashSet<>(), after = new HashSet<>();
             for (Catalog.Game g : hits)
                 before.add(g.groep());
-            Offline disk = Offline.get(m, source, scope);
-            boolean metadata = disk != null;
-            if (disk != null) {
-                restored.add(disk.games);
-                for (Catalog.Game g : disk.games) {
+            List<Catalog.Game> saved = null;
+            if (source.type.equals(IA)) {
+                // IA stores a complete committed collection, so reopen the same page window
+                // through the production offline reader, with every network request disabled.
+                saved = new ArrayList<>();
+                SourcePage.Cursor cursor = SourcePage.FIRST;
+                List<String> systems = scope.isEmpty() ? m.visiblePlatforms() : Collections.singletonList(scope);
+                while (cursor != null && saved.size() < before.size()) {
+                    SourcePage page = SourcePage.read(m.net.catalogue(false, true), IA, "", systems, cursor, null);
+                    saved.addAll(page.games);
+                    cursor = page.next;
+                }
+            } else {
+                Offline disk = Offline.get(m, source, scope);
+                if (disk != null)
+                    saved = disk.games;
+            }
+            boolean metadata = saved != null;
+            if (saved != null) {
+                restored.add(saved);
+                for (Catalog.Game g : saved) {
                     after.add(g.groep());
                     metadata &= g.offline && !g.available() && g.offer == null && g.link.isEmpty();
                 }

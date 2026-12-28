@@ -1686,7 +1686,6 @@ Zoek een spel	Find a game
 Zoek eerst op titel.	Search by title first.
 Zoek in	Search in
 Zoek in bronnen	Search sources
-Zoek in gekoppelde openbare collecties. De eerste zoekopdracht kan langer duren.	Search linked public collections. The first search may take longer.
 Zoek op naam of afkorting, bijv. N64 of PS2.	Search by name or abbreviation, such as N64 or PS2.
 Zoek op naam, afkorting of mapnaam.	Search by name, abbreviation or folder name.
 Zoek platform	Find platform
@@ -1950,3 +1949,11 @@ zojuist	just now
 ’. Controleer je opslag.	’. Check your storage.
 ⏸ Gepauzeerd	⏸ Paused
 ★ Aanbevolen	★ Recommended
+Automatisch verversen	Auto-refresh
+Zoekindex alleen zonder datalimiet	Search index on unmetered networks
+Zoekindex handmatig bijwerken	Update search index manually
+Zoekindex	Search index
+Lokale zoekresultaten	Local results
+Bijwerken…	Refreshing…
+Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	Updates public titles only, on unmetered networks.
+Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	Recognized releases only. Demos, hacks and prototypes are filtered out.

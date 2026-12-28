@@ -78,6 +78,15 @@ final class RomSourcesChecks {
                         && "Nintendo".equals(rfE.get(0).publisher),
                 "ROMSFUN _embedded resolves cover, genres and publisher in a single HTTP request");
 
+        Checks.Fake rfText = new Checks.Fake(json(rfList));
+        Net textOnly = new Net(rfText);
+        textOnly.titlesOnly = true;
+        List<RomSources.Offer> names = RomsFun.search(textOnly, "", "GBA");
+        t.ok(rfText.urls.size() == 1 && !rfText.urls.get(0).contains("_embed")
+                        && !rfText.urls.get(0).contains("featured_media") && names.size() == 1
+                        && names.get(0).cover.isEmpty() && rf.get(0).identity().equals(names.get(0).identity()),
+                "background catalogue omits embedded media and follow-up requests, retaining the exact edition");
+
         // ROMSFUN falls back once without search_columns=post_title when page 1 title search has 0 matches
         Checks.Fake rfFallbackFake = new Checks.Fake(json("[]"), json(rfEmbed));
         List<RomSources.Offer> rfFb = RomsFun.search(new Net(rfFallbackFake), "samus", "GBA", 1);

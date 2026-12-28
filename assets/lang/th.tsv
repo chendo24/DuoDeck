@@ -1686,7 +1686,6 @@ Zoek een spel	ค้นหาเกม
 Zoek eerst op titel.	ค้นหาโดยหัวเรื่องก่อน
 Zoek in	ค้นหาใน
 Zoek in bronnen	ค้นหาแหล่งข้อมูล
-Zoek in gekoppelde openbare collecties. De eerste zoekopdracht kan langer duren.	ค้นหาในคอลเลกชันสาธารณะที่เชื่อมโยงไว้ การค้นหาครั้งแรกอาจใช้เวลา
 Zoek op naam of afkorting, bijv. N64 of PS2.	ค้นหาด้วยชื่อหรือคำย่อ เช่น N64 หรือ PS2
 Zoek op naam, afkorting of mapnaam.	ค้นหาโดยใช้ชื่อ, คำย่อ หรือชื่อโฟลเดอร์
 Zoek platform	ค้นหาแพลตฟอร์ม
@@ -1950,3 +1949,11 @@ zojuist	เมื่อสักครู่
 ’. Controleer je opslag.	ตรวจสอบที่เก็บของ
 ⏸ Gepauzeerd	⏸ หยุดชั่วคราว
 ★ Aanbevolen	แนะนำ
+Automatisch verversen	รีเฟรชอัตโนมัติ
+Zoekindex alleen zonder datalimiet	ดัชนีผ่านเครือข่ายไม่จำกัดข้อมูล
+Zoekindex handmatig bijwerken	อัปเดตดัชนีด้วยตนเอง
+Zoekindex	ดัชนีการค้นหา
+Lokale zoekresultaten	ผลลัพธ์ในเครื่อง
+Bijwerken…	กำลังรีเฟรช…
+Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	อัปเดตเฉพาะชื่อเกมสาธารณะผ่านเครือข่ายที่ไม่จำกัดข้อมูล
+Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	แสดงเฉพาะรุ่นที่รู้จัก โดยกรองเดโม เกมดัดแปลง และต้นแบบออก

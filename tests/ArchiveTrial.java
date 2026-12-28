@@ -78,13 +78,30 @@ final class ArchiveTrial {
         trimCache();
         List<String> all = ArchiveShelf.systems(Systems.all);
         Net net = new Net(Net.HTTPS);
+        SearchIndex db = SearchIndex.of(c);
+        SharedPreferences sp = Transfer.prefs(c);
+        boolean previous = sp.getBoolean("on." + ID, true);
+        sp.edit().putBoolean("on." + ID, true).commit();
+        net.index = db;
+        if (cold)
+            db.forget(TYPE);
+        long opened = now();
+        db.warm();
+        line("START databaseMs=" + (now() - opened) + " cachedItems=" + db.archive.stamps().size());
         ExecutorService workers = Executors.newFixedThreadPool(2);
         try {
             for (String term : Arrays.asList("layton", "super", "layton")) {
                 long start = now();
                 long[] preview = {-1};
                 int[] batches = {0};
+                long[] label = {-1};
                 SourcePage first = SourcePage.read(net, TYPE, term, all, SourcePage.FIRST, workers, new ArchiveShelf.Progress() {
+                    public void local(List<Game> labels) {
+                        if (labels.stream().anyMatch(g -> g.available() || !g.offline))
+                            throw new AssertionError("a local label must be inert");
+                        if (!labels.isEmpty())
+                            label[0] = now() - start;
+                    }
                     public int wanted() {
                         return ArchiveShelf.PAGE;
                     }
@@ -107,7 +124,7 @@ final class ArchiveTrial {
                 }
                 line("QUERY " + term + " systems=" + all.size() + " tiles=" + tiles + " pages=" + pages
                         + " loads=" + first.loadedParts + " failed=" + first.failedParts + " batches=" + batches[0]
-                        + " previewMs=" + preview[0] + " elapsedMs=" + (now() - start));
+                        + " labelMs=" + label[0] + " previewMs=" + preview[0] + " elapsedMs=" + (now() - start));
                 t.ok(tiles == first.totalTitles && tiles > 0 && batches[0] > 0, "live search reaches exactly the announced result count");
             }
             int failures = 0, accepted = 0, tiles = 0, count = 0;
@@ -169,6 +186,7 @@ final class ArchiveTrial {
                     + " elapsedMs=" + (now() - start));
             t.ok(accepted > 0 && count == all.size() && failures == 0, "all live Archive metadata lists readable");
         } finally {
+            sp.edit().putBoolean("on." + ID, previous).commit();
             workers.shutdownNow();
             trimCache();
         }

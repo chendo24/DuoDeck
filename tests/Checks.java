@@ -41,6 +41,20 @@ public final class Checks extends Instrumentation {
         try {
             Context c = getTargetContext();
             Systems.init(c);
+            if ("restore".equals(opts.getString("safFixture"))) {
+                SharedPreferences p = Transfer.prefs(c);
+                if (!Build.MODEL.contains("SDK") || new Vault(c).has(Vault.ACCOUNT)
+                        || p.contains("jobId") || p.contains("map.GB"))
+                    throw new AssertionError("isolated empty test mapping required");
+                // A failed instrumentation process can die before the fixture's finally block.
+                // Restore only the existing grant for this exact emulator test folder.
+                Uri test = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FDuoDeckTest");
+                Systems.granted(c.getContentResolver(), test);
+                log.append("\nFIXTURE nonemptyQuery=").append(!p.getString("query", "").isEmpty());
+                ok(p.edit().putString("map.GB", test.toString()).commit(), "restored dedicated emulator test folder");
+                finishPassed();
+                return;
+            }
             if ("yes".equals(opts.getString("ota"))) {
                 new Advanced(this).ota(c);
                 return;
@@ -65,6 +79,11 @@ public final class Checks extends Instrumentation {
                     new PlatformChecks(this).saf(c, testRoot);
                     folders.saf(c, testRoot);
                 }
+                finishPassed();
+                return;
+            }
+            if (opts.containsKey("index")) {
+                new SearchTrial(this).run(c, opts.getString("index"));
                 finishPassed();
                 return;
             }
@@ -1517,7 +1536,8 @@ public final class Checks extends Instrumentation {
                 for (String sr : srcRows)
                     if (sr.contains("Bron toevoegen"))
                         hasAddRow = true;
-                ok("Downloads & bronnen".equals(m.currentTitle) && srcRowCount == 15
+                ok("Downloads & bronnen".equals(m.currentTitle) && srcRowCount == 16
+                                && srcRows.get(4).startsWith("Automatisch verversen")
                                 && srcRows.get(3).startsWith("Bronnen testen")
                                 && srcRows.get(0).contains("TorBox als reserve")
                                 && srcRows.get(1).contains("Alleen via Wi-Fi")
@@ -2618,6 +2638,7 @@ public final class Checks extends Instrumentation {
                     Map<String, List<Game>> savedFeeds = new LinkedHashMap<>(m.feeds);
                     int savedSort = m.sortMode;
                     String savedFilter = m.filter;
+                    String savedQuery = m.query;
                     int savedIndex = m.index;
                     boolean savedHasMore = m.blueHasMore;
                     boolean savedLoadingMore = m.blueLoadingMore;
@@ -2627,6 +2648,7 @@ public final class Checks extends Instrumentation {
                         int per = Math.max(1, sh.per());
                         if (!sh.listScroll()) {
                             m.filter = "Alles";
+                            m.query = "";
                             m.sortMode = 1; // Hoogste rating: new higher-rated batch sorts ABOVE old page-17 tail!
                             m.feeds.clear();
                             List<Game> batch1 = new ArrayList<>();
@@ -2644,6 +2666,7 @@ public final class Checks extends Instrumentation {
                             m.bladWens = 0;
                             m.render();
                             // Stand on page 17 (0-indexed 16), specifically on the lowest-rated tail game
+                            ok(m.rows.size() == p17Count, "all synthetic page-17 entries visible before selection");
                             m.index = p17Count - 1;
                             int pageBefore = sh.page() + 1;
                             // Simulate user pressing Next Page on 17/17+ -> triggers load-more with bladWens = 17 (page 18)
@@ -2673,6 +2696,7 @@ public final class Checks extends Instrumentation {
                         m.feeds.putAll(savedFeeds);
                         m.sortMode = savedSort;
                         m.filter = savedFilter;
+                        m.query = savedQuery;
                         m.blueHasMore = savedHasMore;
                         m.blueLoadingMore = savedLoadingMore;
                         m.bladWens = savedBladWens;

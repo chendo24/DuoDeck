@@ -1,18 +1,18 @@
-DuoShop 0.9.1.2 voor Android en Retroid Pocket Duo
-Stabiele update van 27 december 2026
+DuoShop 0.9.1.3 voor Android en Retroid Pocket Duo
+Stabiele update van 28 december 2026
 
 Installeren
 
 Open in DuoShop Instellingen > Updates > Controleren op updates.
 Voor een nieuwe installatie kun je de APK rechtstreeks downloaden via
-https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.2/DuoShop.apk
+https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.3/DuoShop.apk
 
 Of kopieer dist/DuoShop.apk via USB naar Downloads op je Android-apparaat.
 Open het bestand en kies Bijwerken. Geef zo nodig alleen de gebruikte
 bestandsbeheerder tijdelijk toestemming voor installatie.
 
 Staat er al een versie op je apparaat? Laat die staan. Deze APK gebruikt
-dezelfde ondertekenaar als 0.9.1.1 en heeft versiecode 49. Stop bij een
+dezelfde ondertekenaar als 0.9.1.2 en heeft versiecode 50. Stop bij een
 waarschuwing over de handtekening of een oudere versie. De ingebouwde
 updater vindt pas nieuwe versies nadat ze gepubliceerd zijn.
 
@@ -66,6 +66,15 @@ ingeschakelde systemen waarvoor het een gekoppelde lijst heeft. De eerste
 zoekopdracht kan tijd kosten. Kies een systeem om gericht te bladeren.
 De lijst laadt steeds meer titels wanneer je op de telefoon verder scrolt.
 
+Bekende titels verschijnen uit de lokale zoekindex. Een vermelding met
+alleen informatie wordt eerst bij de bron gecontroleerd. De winkel werkt
+de index automatisch bij op een verbinding zonder datalimiet. Je kunt dit
+wijzigen via Instellingen > Downloads & bronnen > Automatisch verversen.
+
+Bij Internet Archive vallen onder meer demo’s, hacks, prototypes en
+hulpprogramma’s weg. Een spel kan ontbreken als DuoShop geen betrouwbare
+vermelding vindt. Andere bronnen hebben hun eigen selectie.
+
 Updates en DLC bij spellen
 
 Open Bibliotheek > Spel bekijken in winkel. Kies Update- & DLC-map bij
@@ -90,7 +99,7 @@ zegt niets over je account of de beschikbaarheid van een specifiek spel.
 
 Het offline bronoverzicht
 
-Open dist/Bronscan-0.9.1.2.html in het uitgepakte Windows-pakket.
-In dist/Internet-Archive-0.9.1.2.csv staan de metingen per systeem.
+Open dist/Bronscan-0.9.1.3.html in het uitgepakte Windows-pakket.
+In dist/Internet-Archive-0.9.1.3.csv staan de metingen per systeem.
 De snelknoppen tonen ontbrekende systemen en systemen met maar één
 bron. Wijzigingen op die pagina blijven buiten je app.

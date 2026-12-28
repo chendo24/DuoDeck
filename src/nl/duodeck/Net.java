@@ -12,7 +12,7 @@ import org.json.*;
 
 final class Net {
     static final String API = "https://api.torbox.app/v1/api/";
-    static final String USER_AGENT = "DuoShop/0.9.1.2 Android personal";
+    static final String USER_AGENT = "DuoShop/0.9.1.3 Android personal";
     static final int MB = 1024 * 1024;
     static final long COOLDOWN_MIN_MS = 15_000L;
     static final long COOLDOWN_DEFAULT_429_MS = 60_000L;
@@ -610,6 +610,16 @@ final class Net {
     final Transport transport;
     /** A user-requested diagnostic must call the actual catalogue, never count a cached page as reachable. */
     final boolean fresh;
+    // Opt in only on the built-in public shelf, never a personal library, indexer or diagnostic.
+    SearchIndex index;
+    boolean localOnly, titlesOnly;
+    Net catalogue(boolean bypass, boolean local) {
+        Net scoped = new Net(transport, bypass);
+        scoped.index = index;
+        scoped.localOnly = local;
+        scoped.titlesOnly = titlesOnly;
+        return scoped;
+    }
     Net(Transport t) {
         this(t, false);
     }

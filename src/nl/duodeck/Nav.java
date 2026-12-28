@@ -81,6 +81,9 @@ final class Nav {
     }
     Page begin(String title, boolean game, String gameKey) {
         serial++;
+        // Toggling a switch recreates the rows. The top of an unscrolled list is
+        // a real position too, otherwise a second tap can hit a different switch.
+        boolean sameList = !game && page != null && page == through && title.equals(m.currentTitle);
         SoloPage activeSolo = SoloPage.get(m.current);
         if (restoring == null && page != null && activeSolo != null && activeSolo.list != null
                 && activeSolo.list.getChildCount() > 0) {
@@ -96,7 +99,7 @@ final class Nav {
                 if (idx >= 0 && idx < activeSolo.list.getChildCount()) {
                     page.scrollPos = page.row;
                     page.scrollTop = Math.max(0, activeSolo.list.getChildAt(idx).getTop() - padTop);
-                    page.hasScroll = fv > 0 || topOffset < -activeSolo.ui.dp(6);
+                    page.hasScroll = sameList || fv > 0 || topOffset < -activeSolo.ui.dp(6);
                 } else {
                     page.hasScroll = false;
                 }
@@ -112,7 +115,7 @@ final class Nav {
                 if (idx >= 0 && idx < rem.choices.getChildCount()) {
                     page.scrollPos = page.row;
                     page.scrollTop = Math.max(0, rem.choices.getChildAt(idx).getTop() - padTop);
-                    page.hasScroll = fv > 0 || topOffset < -rem.dp(6);
+                    page.hasScroll = sameList || fv > 0 || topOffset < -rem.dp(6);
                 } else {
                     page.hasScroll = false;
                 }
@@ -190,6 +193,13 @@ final class Nav {
             return;
         final int index = at;
         m.option = current.row = at;
+        if (!m.dual() && current.hasScroll && current.scrollPos == index
+                && current.scrollTop >= 0 && m.currentGame == null) {
+            // SoloPage.reselect restores the same offset after reparenting.
+            // A second unconditional setSelection would move this row up again.
+            list.setSelectionFromTop(index, current.scrollTop);
+            return;
+        }
         list.setSelection(index);
         // on one screen the list itself brings the row to its place
         if (current.land && !m.dual())

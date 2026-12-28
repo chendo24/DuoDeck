@@ -18,7 +18,7 @@ final class ArchiveFlow implements ArchiveShelf.Progress {
         if (systems.isEmpty())
             return null;
         int count = single ? ArchiveSets.SYSTEMS.get(systems.get(0)).size() : systems.size();
-        return count > 1 ? new ArchiveFlow(m, generation, count, single) : null;
+        return count > 1 || !term.isEmpty() ? new ArchiveFlow(m, generation, count, single) : null;
     }
 
     private ArchiveFlow(Main m, int generation, int systems, boolean single) {
@@ -71,6 +71,15 @@ final class ArchiveFlow implements ArchiveShelf.Progress {
     void request() {
         if (more())
             wanted += ArchiveShelf.PAGE;
+    }
+
+    @Override public void local(List<Game> labels) {
+        m.ui.post(() -> {
+            if (generation == m.generation && Main.live == m && this == m.archiveFlow && !labels.isEmpty()) {
+                m.archiveLabels = labels;
+                m.vulAan();
+            }
+        });
     }
 
     @Override public void publish(int complete, int count, int found, int visible, List<Game> extra) {

@@ -76,3 +76,17 @@ Op beide emulators kwam de teruggelezen base.apk exact overeen met dist/DuoShop.
 Zelfde negen appmachtigingen, uitlijning 16 KiB en oorspronkelijk certificaat gecontroleerd.
 De online updaterproef voor publicatie controleerde de reeds gepubliceerde vorige APK.
 Zie tests/audit-0.9.1.2.txt en TESTS.md voor de afgebakende metingen.
+
+Controle vóór publicatie van 0.9.1.3 op 28 december 2026
+SHA-256 van dist/DuoShop.apk  6f56e5d62a6f90798ede169fb769d2149bfa152fabc9cf87ed747126897b0900
+38.100.627 bytes, pakket nl.duodeck, versiecode 50. De vorige versie 0.9.1.2 had versiecode 49.
+APK Signature Scheme v3 met hetzelfde SHA-256-certificaat als 0.9.1.2.
+a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+Op twee geïsoleerde Android 16-emulators waren de teruggelezen base.apk-bestanden bytegelijk
+aan de geteste APK. Op de tweede emulator is 0.9.1.2 zonder netwerk bijgewerkt met adb install -r.
+Alle 19 migratiecontroles slaagden, onder meer de favoriet, Engels, ZIP uit, tien bronnen en
+de maptoegang tot de hoofdmap met gba en nds. Vijf van acht oude metadatalijsten hoorden
+bij de huidige selectie en konden offline opnieuw worden geïndexeerd.
+De negen machtigingen zijn gelijk gebleven. Uitlijning op 16 KiB en ondertekening zijn gecontroleerd.
+De controle via GitHub voor publicatie betrof de stabiele versie 0.9.1.2.
+Zie tests/audit-0.9.1.3.txt en TESTS.md voor de proeven en beperkingen.

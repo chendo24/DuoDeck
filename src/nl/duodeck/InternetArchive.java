@@ -76,6 +76,7 @@ final class InternetArchive {
                 rowCount -= old.rows.size();
         }
         ArchiveCache.remove(id);
+        SearchIndex.withdraw(id);
     }
 
     static final class IaFile {
@@ -138,16 +139,18 @@ final class InternetArchive {
 
     private static final java.util.regex.Pattern PRIVATE = java.util.regex.Pattern.compile(
             "(?i)://|(?:^|[^a-z])(?:token|bearer|apikey|password|signature)\\s*[:=]|magnet:|"
-            + "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}|(?:gh[pousr]|github_pat)_[a-z0-9_]{16,}|\\S+@\\S+\\.\\S+");
+            + "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}|(?:gh[pousr]|github_pat)_[a-z0-9_]{16,}");
+    private static final java.util.regex.Pattern EMAIL = java.util.regex.Pattern.compile("\\S+@\\S+\\.\\S+");
     private static final Set<String> FORMATS = new HashSet<>(Arrays.asList("zip", "7z", "gb", "gbc", "gba", "sg",
             "dim", "iso", "bin", "a52", "tap", "tzx", "z80", "sna", "chd", "nes", "rom", "3dsx", "vpk",
             "ngp", "ngpc", "pak"));
     static final int LIMIT = 30000;
 
     static IaFile record(String id, String path, long bytes, String md5, String crc, String sha) {
-        if (path.isEmpty() || path.length() > 512 || UNSAFE_ENTRY.matcher(path).find() && !ArchiveSets.issue(id, path)
+        if (path.isEmpty() || path.length() > 512 || UNSAFE_ENTRY.matcher(path).find()
                 || path.startsWith("_") || path.startsWith("/") || path.contains("..")
                 || path.contains("__ia_thumb") || path.startsWith("history/") || PRIVATE.matcher(path).find()
+                || path.indexOf('@') >= 0 && EMAIL.matcher(path).find()
                 || bytes < 0 || bytes > DirectDownloader.MAX_DIRECT_BYTES)
             return null;
         String leaf = leaf(path);
@@ -157,7 +160,6 @@ final class InternetArchive {
         String raw = RomText.unescape(leaf.substring(0, leaf.lastIndexOf('.'))).trim();
         if (raw.isEmpty() || ArchiveSets.supportFile(raw.toLowerCase(Locale.ROOT)))
             return null;
-        raw = ArchiveSets.title(id, raw);
         return new IaFile(id, path, raw, bytes, validHash(md5, 32), validHash(crc, 8), validHash(sha, 40));
     }
 
@@ -392,6 +394,7 @@ final class InternetArchive {
                 "Ongeldige Archive.org-collectie.");
         AtomicBoolean cancel = flag == null ? Net.currentCancel() : flag;
         check(cancel);
+        Net.require(!net.localOnly, "Geen netwerkverbinding. Je kunt je offline lijst gebruiken.");
         Snapshot hit = memory(net, id);
         if (hit != null)
             return hit.rows;
@@ -420,9 +423,12 @@ final class InternetArchive {
                 } finally {
                     slots.release();
                 }
-                if (cacheable)
+                if (cacheable && (net.index == null || net.index.enabled(TYPE)))
                     ArchiveCache.write(id, hit);
             }
+            check(cancel);
+            if (cacheable && net.index != null)
+                net.index.archive.put(id, hit, cancel);
             check(cancel);
             synchronized (CACHE) {
                 Snapshot prior = CACHE.put(id, hit);

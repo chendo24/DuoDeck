@@ -1686,7 +1686,6 @@ Zoek een spel	Etsi peli
 Zoek eerst op titel.	Hae otsikon mukaan ensin.
 Zoek in	Etsi sivuilta
 Zoek in bronnen	Hae lähdekoodista
-Zoek in gekoppelde openbare collecties. De eerste zoekopdracht kan langer duren.	Hae linkitetyistä julkisista kokoelmista. Ensimmäinen haku voi kestää kauemmin.
 Zoek op naam of afkorting, bijv. N64 of PS2.	Etsi nimellä tai lyhenteellä, kuten N64 tai PS2.
 Zoek op naam, afkorting of mapnaam.	Hae nimen, lyhenteen tai kansion nimi.
 Zoek platform	Etsi alusta
@@ -1950,3 +1949,11 @@ zojuist	juuri nyt
 ’. Controleer je opslag.	Tarkista tallennustilasi.
 ⏸ Gepauzeerd	⏸ Keskeytetty
 ★ Aanbevolen	★ Suositeltava ohjelma
+Automatisch verversen	Automaattinen päivitys
+Zoekindex alleen zonder datalimiet	Hakemisto rajattomalla yhteydellä
+Zoekindex handmatig bijwerken	Päivitä hakemisto käsin
+Zoekindex	Hakemisto
+Lokale zoekresultaten	Paikalliset tulokset
+Bijwerken…	Päivitetään…
+Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	Päivittää vain julkiset pelinimet yhteydellä, jossa ei ole datarajaa.
+Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	Vain tunnistetut julkaisut. Demot, muunnelmat ja prototyypit on suodatettu pois.

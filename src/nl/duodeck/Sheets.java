@@ -49,7 +49,7 @@ final class Sheets {
         if (k.equals("broncontrole") || k.equals("geen netwerk") || k.startsWith("bronnen testen") || k.startsWith("testen   ·")
                 || k.endsWith(" bereikbaar") && k.matches("[0-9]+ van [0-9]+ bereikbaar"))
             return "refresh";
-        if (k.startsWith("updates") || k.startsWith("bronnen verversen")) return "refresh";
+        if (k.startsWith("updates") || k.startsWith("bronnen verversen") || k.startsWith("automatisch verversen")) return "refresh";
         if (k.equals("bediening")) return "vraag";
         if (k.startsWith("bronmeldingen") || k.startsWith("melding")) return "info";
         if (k.startsWith("duoshop ")) return "download";
@@ -454,6 +454,9 @@ final class Sheets {
     }
     /** Once the changed rows are laid out this one stands at the height where it stood, and then the rest may move. */
     static void blijf(ListView list, int index, int top, Runnable daarna) {
+        blijf(list, index, () -> top, daarna);
+    }
+    static void blijf(ListView list, int index, java.util.function.IntSupplier target, Runnable daarna) {
         list.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
             int keer;
             public boolean onPreDraw() {
@@ -463,6 +466,7 @@ final class Sheets {
                 if (kijk.isAlive())
                     kijk.removeOnPreDrawListener(this);
                 View rij = list.getChildAt(index - list.getFirstVisiblePosition());
+                int top = target.getAsInt();
                 if (rij != null && rij.getTop() != top)
                     list.scrollListBy(rij.getTop() - top);
                 daarna.run();

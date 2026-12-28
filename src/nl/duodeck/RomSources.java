@@ -175,7 +175,7 @@ final class RomSources {
                     RomsPure::hostFamily,
                     RomsPure::picture),
             new Spec(IA, "Internet Archive", "IA", 11,
-                    "Zoek in gekoppelde openbare collecties. De eerste zoekopdracht kan langer duren.",
+                    "Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.",
                     "Alle doorzoekt de gekoppelde systemen die je hebt ingeschakeld. Kies één console om te bladeren.",
                     "Aanvullend", 70, TIER_ARCHIVE, true, false,
                     () -> ArchiveSets.SYSTEMS.size() + " systemen · " + ArchiveSets.ITEMS.size() + " lijsten",

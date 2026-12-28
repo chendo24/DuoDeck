@@ -1686,7 +1686,6 @@ Zoek een spel	Játék keresése
 Zoek eerst op titel.	Keresés cím szerint először.
 Zoek in	Keresés a következőben
 Zoek in bronnen	Keresési források
-Zoek in gekoppelde openbare collecties. De eerste zoekopdracht kan langer duren.	Keresés a kapcsolt nyilvános gyűjteményekben. Az első keresés tovább tarthat.
 Zoek op naam of afkorting, bijv. N64 of PS2.	Keresés név vagy rövidítés, mint például N64 vagy PS2.
 Zoek op naam, afkorting of mapnaam.	Keresés név, rövidítés vagy mappa neve alapján.
 Zoek platform	Keressen platformot
@@ -1950,3 +1949,11 @@ zojuist	épp most
 ’. Controleer je opslag.	Ellenőrizze a tárhelyet.
 ⏸ Gepauzeerd	⏸ Szüneteltetve
 ★ Aanbevolen	★ Ajánlott alkalmazás
+Automatisch verversen	Automatikus frissítés
+Zoekindex alleen zonder datalimiet	Keresőindex korlátlan hálózaton
+Zoekindex handmatig bijwerken	Keresőindex kézi frissítése
+Zoekindex	Keresőindex
+Lokale zoekresultaten	Helyi találatok
+Bijwerken…	Frissítés…
+Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	Csak a nyilvános címeket frissíti, adatkorlát nélküli hálózaton.
+Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	Csak felismert kiadások. A demók, módosítások és prototípusok rejtve maradnak.

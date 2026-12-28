@@ -1686,7 +1686,6 @@ Zoek een spel	Знайти гру
 Zoek eerst op titel.	Спочатку шукати за назвою.
 Zoek in	Шукати в
 Zoek in bronnen	Пошук джерел
-Zoek in gekoppelde openbare collecties. De eerste zoekopdracht kan langer duren.	Пошук у підключених відкритих колекціях. Перший пошук може тривати довше.
 Zoek op naam of afkorting, bijv. N64 of PS2.	Пошук за назвою або скороченням, наприклад, N64 або PS2.
 Zoek op naam, afkorting of mapnaam.	Пошук за назвою, скороченням або назвою теки.
 Zoek platform	Знайти платформу
@@ -1950,3 +1949,11 @@ zojuist	щойно
 ’. Controleer je opslag.	’. Перевірте пам’ять.
 ⏸ Gepauzeerd	⏸ Призупинено
 ★ Aanbevolen	★ Рекомендовано
+Automatisch verversen	Автооновлення
+Zoekindex alleen zonder datalimiet	Індекс у безлімітних мережах
+Zoekindex handmatig bijwerken	Оновлювати індекс вручну
+Zoekindex	Пошуковий індекс
+Lokale zoekresultaten	Локальні результати
+Bijwerken…	Оновлення…
+Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	Оновлює лише загальнодоступні назви в мережах без обмеження трафіку.
+Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	Лише розпізнані видання. Демоверсії, модифікації й прототипи приховано.

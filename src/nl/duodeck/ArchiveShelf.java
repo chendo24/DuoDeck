@@ -33,6 +33,7 @@ final class ArchiveShelf {
     interface Progress {
         int wanted();
         default void completed(String code, boolean partial) {}
+        default void local(List<Game> labels) {}
         void publish(int complete, int count, int found, int shown, List<Game> preview);
     }
 
@@ -41,6 +42,7 @@ final class ArchiveShelf {
         final IaFile first;
         final int tier;
         List<IaFile> others;
+        long offlineAt;
         Title(String system, String key, IaFile first, int tier) {
             this.key = key;
             this.system = system;
@@ -69,6 +71,16 @@ final class ArchiveShelf {
             others.add(f);
         }
         void append(List<Game> games) {
+            if (offlineAt > 0) {
+                Game info = SearchIndex.card(display(first.title), system, TYPE);
+                info.region = Guide.parseRegion(first.title);
+                info.language = Guide.parseLanguage(first.title);
+                info.version = Guide.parseVersion(first.title);
+                info.indexStamp = offlineAt;
+                info.file = Offline.safe(leaf(first.name), 150);
+                games.add(info);
+                return;
+            }
             games.add(offer(first, system, TYPE).game());
             if (others != null)
                 for (IaFile f : others)
@@ -91,6 +103,22 @@ final class ArchiveShelf {
     /** A mixed item can occur on different worker threads. Keep one result, including a failure,
      * for this scan even if a large title list evicts it from the process cache meanwhile. */
     private static final class Scan {
+        Map<String, ArchiveIndex.Slice> indexed = Collections.emptyMap();
+        boolean offline;
+        void index(Net net, Collection<String> ids, String[] words, boolean local, AtomicBoolean cancel)
+                throws InterruptedIOException {
+            index(net, ids, words, local, cancel, Collections.emptyList(), null);
+        }
+        void index(Net net, Collection<String> ids, String[] words, boolean local, AtomicBoolean cancel,
+                List<String> scope, Progress progress)
+                throws InterruptedIOException {
+            offline = local;
+            if (net.index != null && net.transport == Net.HTTPS && (!net.fresh || local)) {
+                if (local)
+                    net.index.archive.importOffline(ids, cancel);
+                indexed = net.index.archive.read(ids, words, true, cancel, new HashSet<>(scope), progress);
+            }
+        }
         private final ConcurrentMap<String, FutureTask<List<IaFile>>> shared = new ConcurrentHashMap<>();
         List<IaFile> read(Net net, String id, AtomicBoolean cancel) throws Exception {
             if (!ArchiveSets.SHARED.contains(id))
@@ -112,6 +140,7 @@ final class ArchiveShelf {
     }
 
     private static Bucket select(Net net, String code, String needle, AtomicBoolean cancel, Scan scan) throws Exception {
+        scan.index(net, SETS.get(code), needle.isEmpty() ? new String[0] : needle.split(" "), net.localOnly, cancel);
         return select(net, code, needle, cancel, scan, SETS.get(code));
     }
     private static Bucket select(Net net, String code, String needle, AtomicBoolean cancel, Scan scan,
@@ -122,16 +151,29 @@ final class ArchiveShelf {
         Exception first = null;
         for (String id : items) {
             check(cancel);
-            if (!ArchiveSets.relevant(id, words))
-                continue;
             int accepted = 0;
             try {
-                for (IaFile file : scan.read(net, id, cancel)) {
+                ArchiveIndex.Slice slice = scan.indexed.get(id);
+                boolean cached = slice != null && slice.systems.contains(code) && (scan.offline || valid(slice.stamp));
+                if (scan.offline && !cached)
+                    throw new Net.Problem("Geen netwerkverbinding. Je kunt je offline lijst gebruiken.");
+                if (cached)
+                    accepted = 1; // The committed item was valid, even if this query matches zero rows.
+                for (IaFile incoming : cached ? slice.rows : scan.read(net, id, cancel)) {
                     check(cancel);
-                    if (!ArchiveSets.accepts(code, id, file.name))
+                    if (!ArchiveSets.accepts(code, id, incoming.name))
+                        continue;
+                    // Once the collection is known to have a valid game, avoid digesting
+                    // unrelated editions in the streaming fallback. Arcade IDs need expansion.
+                    boolean testTitle = words.length != 0 && !cached && !Retail.usesAlias(code);
+                    boolean relevant = !testTitle || matchesWords(searchText(incoming.title), words);
+                    if (!relevant && accepted > 0)
+                        continue;
+                    IaFile file = cached || net.transport != Net.HTTPS ? incoming : Retail.match(code, incoming);
+                    if (file == null)
                         continue;
                     accepted++;
-                    if (words.length != 0 && !matchesWords(searchText(file.title), words))
+                    if (!relevant || !testTitle && words.length != 0 && !matchesWords(searchText(file.title), words))
                         continue;
                     String title = clean(display(file.title), 100);
                     String key = groupKey(code, title);
@@ -139,7 +181,10 @@ final class ArchiveShelf {
                     if (t == null) {
                         String normalized = words.length == 0 ? "" : searchText(title);
                         int tier = normalized.equals(needle) ? 0 : normalized.startsWith(needle) ? 1 : 2;
-                        groups.put(key, new Title(code, key, file, tier));
+                        Title added = new Title(code, key, file, tier);
+                        if (scan.offline)
+                            added.offlineAt = slice.stamp;
+                        groups.put(key, added);
                     } else
                         t.add(file);
                 }
@@ -159,6 +204,7 @@ final class ArchiveShelf {
     }
 
     static List<RomSources.Offer> offers(Net net, String code, String q, int page) throws Exception {
+        Net.require(!net.localOnly, "Geen netwerkverbinding. Je kunt je offline lijst gebruiken.");
         Bucket b = select(net, code, searchText(q == null ? "" : q), Net.currentCancel(), new Scan());
         if (b.loaded == 0 && b.error != null)
             throw b.error;
@@ -253,7 +299,7 @@ final class ArchiveShelf {
             turn = (turn + 1) % n;
             if (shelves[i] == null) {
                 Bucket b;
-                if (pool != null && SETS.get(scope.get(i)).size() > 1) {
+                if (net.localOnly || net.index != null || pool != null && SETS.get(scope.get(i)).size() > 1) {
                     try {
                         Window w = searchAll(net, Collections.singletonList(scope.get(i)), "", pool, progress);
                         b = new Bucket(w.matches, w.failed, w.loaded, null);
@@ -315,6 +361,17 @@ final class ArchiveShelf {
         Net.CancelScope token = Net.openCancelScope(cancel);
         try {
             p.bucket = select(net, p.code, query, cancel, scan, Collections.singletonList(p.id));
+            ArchiveIndex.Slice last = scan.indexed.get(p.id);
+            if (!scan.offline && p.bucket.failed > 0 && last != null && !valid(last.stamp)
+                    && last.systems.contains(p.code) && net.index.archive.retained(p.id, last.stamp)) {
+                // A failed refresh can still show inert titles. 401/403/404 or a restricted
+                // reply already invalidated the stamp and can never take this route.
+                Scan local = new Scan();
+                local.offline = true;
+                local.indexed = scan.indexed;
+                Bucket old = select(net, p.code, query, cancel, local, Collections.singletonList(p.id));
+                p.bucket = new Bucket(old.titles, p.bucket.failed, 0, p.bucket.error);
+            }
             return p;
         } finally {
             token.close();
@@ -368,8 +425,6 @@ final class ArchiveShelf {
         for (int i = 0; i < n; i++) {
             String code = scope.get(i);
             for (String id : SETS.get(code)) {
-                if (!ArchiveSets.relevant(id, words))
-                    continue;
                 left[i]++;
                 parts.add(new Part(i, code, id, ArchiveOrder.score(id, words)));
             }
@@ -380,21 +435,63 @@ final class ArchiveShelf {
             }
         }
 
+        Scan scan = new Scan();
+        Set<String> ids = new LinkedHashSet<>();
+        for (Part p : parts)
+            ids.add(p.id);
+        scan.index(net, ids, words, net.localOnly, cancel, scope, progress);
+        if (!scan.offline && progress != null && !needle.isEmpty() && net.index != null) {
+            List<Game> labels = new ArrayList<>();
+            Set<String> seen = new HashSet<>();
+            for (Part p : parts) {
+                ArchiveIndex.Slice slice = scan.indexed.get(p.id);
+                if (slice == null || valid(slice.stamp))
+                    continue;
+                for (IaFile f : slice.rows) {
+                    if (!ArchiveSets.accepts(p.code, p.id, f.name))
+                        continue;
+                    Game g = SearchIndex.card(display(f.title), p.code, TYPE);
+                    if (seen.add(g.groep())) {
+                        g.indexStamp = slice.stamp;
+                        labels.add(g);
+                    }
+                    if (labels.size() >= PAGE)
+                        break;
+                }
+                if (labels.size() >= PAGE)
+                    break;
+            }
+            if (labels.size() < PAGE && scan.indexed.size() < ids.size())
+                labels.addAll(net.index.archive.preview(scope, needle, PAGE - labels.size(), cancel));
+            if (!labels.isEmpty())
+                progress.local(labels);
+        }
+
         // Hints only affect scheduling. All eligible items are visited and their replies are
         // merged in registry order, regardless of completion order, connectivity or hint age.
         List<Part> queue = new ArrayList<>(parts);
-        queue.sort(Comparator.comparingInt((Part p) -> p.score).reversed());
-        CompletionService<Part> ready = pool == null || pool.isShutdown() || queue.size() < 2
+        queue.sort(Comparator.comparingInt((Part p) -> {
+            ArchiveIndex.Slice slice = scan.indexed.get(p.id);
+            return slice != null && (scan.offline || valid(slice.stamp)) ? Integer.MAX_VALUE : p.score;
+        }).reversed());
+        // Already-local results must not queue behind unrelated network requests.
+        int local = 0;
+        for (Part p : queue) {
+            ArchiveIndex.Slice slice = scan.indexed.get(p.id);
+            if (!scan.offline && (slice == null || !valid(slice.stamp) || !slice.systems.contains(p.code)))
+                break;
+            local++;
+        }
+        CompletionService<Part> ready = pool == null || pool.isShutdown() || queue.size() - local < 2
                 ? null : new ExecutorCompletionService<>(pool);
         Set<Future<Part>> active = new HashSet<>();
         Preview preview = new Preview(progress);
-        Scan scan = new Scan();
         try {
-            int submitted = 0, prefix = 0;
+            int submitted = local, prefix = 0;
             for (int i = 0; i < queue.size(); i++) {
                 check(cancel);
                 Part p;
-                if (ready == null)
+                if (i < local || ready == null)
                     p = searchPart(queue.get(i), net, needle, cancel, scan);
                 else {
                     while (active.size() < 2 && submitted < queue.size()) {
@@ -451,6 +548,11 @@ final class ArchiveShelf {
             for (Title t : b.titles) {
                 Title old = groups.putIfAbsent(t.key, t);
                 if (old != null) {
+                    if (old.offlineAt > 0 || t.offlineAt > 0) {
+                        if (t.offlineAt < old.offlineAt)
+                            groups.put(t.key, t);
+                        continue;
+                    }
                     old.add(t.first);
                     if (t.others != null)
                         for (IaFile f : t.others)
@@ -458,7 +560,7 @@ final class ArchiveShelf {
                 }
             }
         }
-        if (loaded == 0 && first != null)
+        if (loaded == 0 && groups.isEmpty() && first != null)
             throw first;
         List<Title> found = new ArrayList<>(groups.values());
         if (!needle.isEmpty())

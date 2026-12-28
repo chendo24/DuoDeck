@@ -11,24 +11,51 @@ import static nl.duodeck.InternetArchive.*;
 
 /**
  * Only bounded fields from reviewed, public item records. Never store a user's query, arbitrary
- * identifiers, a URL, response body or credentials here. The offline shelf is still handled by Offline.
+ * identifiers, a URL, response body or credentials here. SQLite is the local search layer.
  */
 final class ArchiveCache {
     private static volatile File root;
     private static final int MAGIC = 0x49410002;
     private static final int MAX_FILE = 8 * Net.MB;
     private static final long MAX_ALL = 40L * Net.MB;
-    static void init(File cacheDir) {
-        root = new File(cacheDir, "archive-catalogue-v1");
+    private static boolean migrated;
+    static synchronized void init(File cacheDir) {
+        File dir = new File(cacheDir, "archive-catalogue-v1");
+        if (!dir.equals(root)) {
+            root = dir;
+            migrated = false;
+        }
+    }
+
+    /** 0.9.1.2 used position numbers. A new registry order must never bind a cached item
+     * to a different source. Read only the old header here, then check the full CRC in read(). */
+    private static void migrate() {
+        if (migrated || root == null)
+            return;
+        migrated = true;
+        File[] old = root.listFiles((d, name) -> name.matches("ia-[0-9]+[.]bin"));
+        if (old == null)
+            return;
+        for (File f : old) {
+            String id = "";
+            try (DataInputStream in = new DataInputStream(new FileInputStream(f))) {
+                if (in.readInt() == MAGIC)
+                    id = in.readUTF();
+            } catch (IOException ignored) {
+                // Incomplete or unrecognised old cache.
+            }
+            if (ArchiveSets.ITEMS.contains(id)) {
+                File target = file(id).getBaseFile();
+                if (!target.exists() && f.renameTo(target))
+                    continue;
+            }
+            new AtomicFile(f).delete();
+        }
     }
     private static AtomicFile file(String id) {
-        // IDs are case sensitive. Use an ordinal name but verify the identifier stored inside too.
-        int n = 0;
-        for (String known : ArchiveSets.ITEMS) {
-            if (known.equals(id))
-                return new AtomicFile(new File(root, "ia-" + n + ".bin"));
-            n++;
-        }
+        migrate();
+        if (ArchiveSets.ITEMS.contains(id))
+            return new AtomicFile(new File(root, "ia-v2-" + Integer.toHexString(id.hashCode()) + ".bin"));
         throw new IllegalArgumentException();
     }
 
@@ -113,7 +140,8 @@ final class ArchiveCache {
     static synchronized void trim(boolean clear) {
         if (root == null)
             return;
-        File[] files = root.listFiles((dir, n) -> n.matches("ia-[0-9]+\\.bin"));
+        migrate();
+        File[] files = root.listFiles((dir, n) -> n.matches("ia-v2-[0-9a-f]+[.]bin"));
         if (files == null)
             return;
         long stored = 0;

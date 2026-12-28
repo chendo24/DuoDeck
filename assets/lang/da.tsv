@@ -1686,7 +1686,6 @@ Zoek een spel	Find spil
 Zoek eerst op titel.	Søg efter titel først.
 Zoek in	Søg i artikler
 Zoek in bronnen	Søg efter kilder
-Zoek in gekoppelde openbare collecties. De eerste zoekopdracht kan langer duren.	Søg i tilknyttede offentlige samlinger. Første søgning kan tage længere tid.
 Zoek op naam of afkorting, bijv. N64 of PS2.	Søg efter navn eller forkortelse, f.eks. N64 eller PS2.
 Zoek op naam, afkorting of mapnaam.	Søg efter navn, forkortelse eller mappenavn.
 Zoek platform	Find platform
@@ -1950,3 +1949,11 @@ zojuist	lige nu
 ’. Controleer je opslag.	’. Kontroller din opbevaring.
 ⏸ Gepauzeerd	⏸ Pauseret
 ★ Aanbevolen	★ Anbefalet af
+Automatisch verversen	Opdater automatisk
+Zoekindex alleen zonder datalimiet	Søgeindeks uden datagrænse
+Zoekindex handmatig bijwerken	Opdater søgeindeks manuelt
+Zoekindex	Søgeindeks
+Lokale zoekresultaten	Lokale resultater
+Bijwerken…	Opdaterer…
+Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	Opdaterer kun offentlige titler på netværk uden datagrænse.
+Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	Kun genkendte udgivelser. Demoer, hacks og prototyper er filtreret fra.

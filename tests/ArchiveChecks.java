@@ -105,12 +105,14 @@ final class ArchiveChecks {
                 if (record(ONE, path, 90, "", "", "") == null)
                     rejected++;
             t.ok(rejected == blockers.size(), "private data, unsafe paths and unsupported Archive attachments excluded");
-            String id = "public-domain-game-boy-color-games";
-            t.ok(ArchiveSets.accepts("GB", id, "Game.gb") && !ArchiveSets.accepts("GB", id, "Game.gbc")
-                    && !ArchiveSets.accepts("GBC", id, "Game.gb") && ArchiveSets.accepts("GBC", id, "Game.gbc"),
+            String id = "ef_snk_neogeo_Pocket_neogeo_pocket_color_no-intro_2024";
+            String mono = "SNK - NeoGeo Pocket (No-Intro 2024-04-18)/Orbit.zip";
+            String color = "SNK - NeoGeo Pocket Color (No-Intro 2024-04-18)/Orbit.zip";
+            t.ok(ArchiveSets.accepts("NGP", id, mono) && !ArchiveSets.accepts("NGP", id, color)
+                    && ArchiveSets.accepts("NGPC", id, color) && !ArchiveSets.accepts("NGPC", id, mono),
                     "mixed monochrome and colour lists respect their own console");
             t.ok(!ArchiveSets.accepts("NES", "NES-Cheman", "cheman-master.zip")
-                    && ArchiveSets.accepts("NES", "NES-Cheman", "mojon-twins--cheman.nes")
+                    && !ArchiveSets.accepts("NES", "NES-Cheman", "mojon-twins--cheman.nes")
                     && !ArchiveSets.accepts("Naomi2", "naomi-2", "naomi2.zip")
                     && !ArchiveSets.accepts("GBA", "retrocollection-1g1r-nintendo-gba-other", "Prototypes/other.gba")
                     && !ArchiveSets.accepts("Naomi", "sega-naomi-naomi2", "Sammy Atomiswave/Other.zip")
@@ -119,16 +121,11 @@ final class ArchiveChecks {
             t.ok(ArchiveSets.validType("NoIntroNintendo", "texts") && !ArchiveSets.validType(ONE, "texts")
                     && ArchiveSets.validType("nointro-snes", "data") && !ArchiveSets.validType(ONE, "data"),
                     "the two known item classification exceptions are local, never global");
-            String magazine = ArchiveSets.SYSTEMS.get("PS1").get(0);
+            String magazine = "official-us-playstation-magazine-ps1-demo-collection";
             String issue = "Official US PlayStation Magazine Demo Disc #01 (SCUS-94189).7z";
-            IaFile disc = record(magazine, issue, 512, "", "", "");
-            t.ok(disc != null && record(ONE, issue, 512, "", "", "") == null
-                    && record(magazine, issue.replace("01", "01#later"), 512, "", "", "") == null
-                    && record(magazine, issue.replace("94189", "94189 - NON PS1 Demo"), 512, "", "", "") == null
-                    && offer(disc, "PS1", TYPE).downloadUrl.contains("%2301")
-                    && DirectDownloader.validateUrl(offer(disc, "PS1", TYPE).downloadUrl, false).getFragment() == null,
-                    "a literal issue number stays escaped, only in the reviewed magazine catalogue");
-
+            t.ok(!ArchiveSets.ITEMS.contains(magazine) && record(magazine, issue, 512, "", "", "") == null
+                    && record(ONE, issue, 512, "", "", "") == null,
+                    "magazine demo discs and literal URL fragments are blocked on every catalogue");
             long now = System.currentTimeMillis();
             t.ok(valid(now) && !valid(now - CACHE_TTL - 1) && !valid(now + 60000) && !valid(-1), "metadata has finite age");
             ArchiveCache.write(ONE, new Snapshot(entries, now, false));
@@ -192,8 +189,8 @@ final class ArchiveChecks {
         t.ok(ArchiveOrder.score("No-Intro_DS_Collection", new String[]{"layton"}) > 0
                 || ArchiveOrder.score("No-Intro_DS_Collection_Part_2", new String[]{"layton"}) > 0,
                 "packaged order hints can promote an early match without containing a title catalogue");
-        t.ok(ArchiveSets.SYSTEMS.size() == 85 && ArchiveSets.ITEMS.size() == 173
-                && ArchiveShelf.systems(Systems.all).size() == 85, "every mapped Archive console has an ES-DE folder");
+        t.ok(ArchiveSets.SYSTEMS.size() == 69 && ArchiveSets.ITEMS.size() == 91
+                && ArchiveShelf.systems(Systems.all).size() == 69, "every mapped Archive console has an ES-DE folder");
         List<String> only = Collections.singletonList("32X");
         Lists lists = new Lists();
         Net net = new Net(lists);
@@ -266,12 +263,14 @@ final class ArchiveChecks {
             t.ok(requests == lists.calls.size(), "cancelled search cannot enqueue extra metadata");
             trimCache();
             Lists colour = new Lists();
-            String shared = "public-domain-game-boy-color-games";
-            colour.documents.put(shared, document(shared, row("Orbit Boy.gb", 40) + "," + row("Orbit Colour.gbc", 80)));
-            SourcePage dual = SourcePage.read(new Net(colour, true), TYPE, "orbit", Arrays.asList("GB", "GBC"),
+            String shared = "ef_snk_neogeo_Pocket_neogeo_pocket_color_no-intro_2024";
+            colour.documents.put(shared, document(shared,
+                    row("SNK - NeoGeo Pocket (No-Intro 2024-04-18)/Orbit Boy.zip", 40) + ","
+                    + row("SNK - NeoGeo Pocket Color (No-Intro 2024-04-18)/Orbit Colour.zip", 80)));
+            SourcePage dual = SourcePage.read(new Net(colour, true), TYPE, "orbit", Arrays.asList("NGP", "NGPC"),
                     SourcePage.FIRST, workers);
-            t.ok(dual.games.size() == 2 && dual.totalTitles == 2 && dual.failedParts == 4 && dual.loadedParts == 2
-                    && Collections.frequency(colour.calls, shared) == 1, "one read for a shared list, valid neighbours survive outages");
+            t.ok(dual.games.size() == 2 && dual.totalTitles == 2 && dual.failedParts == 0 && dual.loadedParts == 2
+                    && Collections.frequency(colour.calls, shared) == 1, "one read for a shared list, both platforms with distinct releases");
             trimCache();
             Lists parts = new Lists();
             List<String> ds = ArchiveSets.SYSTEMS.get("DS");
@@ -290,8 +289,9 @@ final class ArchiveChecks {
                     page(new Net(new Lists(), true), "none", Arrays.asList("DS"), SourcePage.FIRST));
             Lists noHits = new Lists();
             SourcePage unrelated = page(new Net(noHits), "unrelated", Arrays.asList("Supervision"), SourcePage.FIRST);
-            t.ok(unrelated.totalTitles == 0 && noHits.calls.isEmpty(),
-                    "known individual titles can be ruled out locally without any network call");
+            t.ok(unrelated.games.isEmpty() && unrelated.next == null,
+                    "a removed homebrew-only system has no Archive catalogue");
+            t.ok(noHits.calls.isEmpty(), "removed catalogues are not contacted");
         } finally {
             workers.shutdownNow();
             trimCache();

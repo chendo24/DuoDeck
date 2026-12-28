@@ -200,6 +200,7 @@ final class ContextCard extends Delen.Vak {
                             ? "Pauzeert downloads automatisch op mobiel internet en hervat op Wi-Fi."
                     : action.startsWith("Regio-voorkeur")
                             ? "Geeft voorrang aan USA (60Hz NTSC), Europa (PAL) of Japan bij meerdere uitgaven."
+                    : action.startsWith("Automatisch verversen") ? IndexRefresh.HINT
                     : action.startsWith("Bronnen verversen")
                             ? "Vernieuwt alle ingeschakelde ROM-bronnen direct."
                     : !srcHint.isEmpty() ? srcHint

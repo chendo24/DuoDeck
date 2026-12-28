@@ -1686,7 +1686,6 @@ Zoek een spel	Sök spel
 Zoek eerst op titel.	Sök på titel först.
 Zoek in	Sök i arkiv
 Zoek in bronnen	Sök efter källor
-Zoek in gekoppelde openbare collecties. De eerste zoekopdracht kan langer duren.	Sök i länkade offentliga samlingar. Första sökningen kan ta längre tid.
 Zoek op naam of afkorting, bijv. N64 of PS2.	Sök efter namn eller förkortning, till exempel N64 eller PS2.
 Zoek op naam, afkorting of mapnaam.	Sök efter namn, förkortning eller mappnamn.
 Zoek platform	Hitta plattform
@@ -1950,3 +1949,11 @@ zojuist	nyss
 ’. Controleer je opslag.	Kontrollera din lagring.
 ⏸ Gepauzeerd	⏸ Pausad
 ★ Aanbevolen	★ Rekommenderas för
+Automatisch verversen	Automatisk uppdatering
+Zoekindex alleen zonder datalimiet	Sökindex via obegränsat nätverk
+Zoekindex handmatig bijwerken	Uppdatera sökindex manuellt
+Zoekindex	Sökindex
+Lokale zoekresultaten	Lokala resultat
+Bijwerken…	Uppdaterar…
+Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	Uppdaterar bara offentliga titlar på nätverk utan datagräns.
+Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	Endast kända utgåvor. Demoversioner, hack och prototyper filtreras bort.
