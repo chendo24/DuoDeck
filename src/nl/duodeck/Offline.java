@@ -55,6 +55,7 @@ final class Offline {
             x.description = safe(g.description, 300);
             String reg = safe(g.region, 48);
             x.region = reg.isEmpty() ? "—" : reg;
+            x.listedRegions = RegionPref.hints(g);
             String lang = safe(g.language, 48);
             x.language = lang.isEmpty() ? "—" : lang;
             x.genre = safe(Main.genreOf(g), 64);
@@ -196,7 +197,8 @@ final class Offline {
                             .put(g.bytes)
                             .put(g.region)
                             .put(g.language)
-                            .put(g.genre));
+                            .put(g.genre)
+                            .put(g.listedRegions));
         }
         require(a.length() > 0, "Lege catalogus. Vorige versie behouden.");
         byte[] bytes = utf(new JSONObject().put("v", InternetArchive.ID.equals(id) ? 2 : 1).put("time", time).put("games", a).toString());
@@ -248,6 +250,7 @@ final class Offline {
                 String lang = x.optString(10, "");
                 if (!lang.isEmpty())
                     g.language = lang;
+                g.listedRegions = x.optInt(12, 0) & RegionPref.MASK;
                 String gen = x.optString(11, "");
                 if (!gen.isEmpty())
                     g.genre = gen;

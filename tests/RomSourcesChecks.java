@@ -527,7 +527,7 @@ final class RomSourcesChecks {
                 "", "", "").game();
         String rfResolved = RomsFun.resolveDownload(new Net(new Checks.Fake(
                 html("<a href=\"https://romsfun.com/download/test-rar-123/1\">USA</a>"
-                        + "<a href=\"https://romsfun.com/download/test-rar-123/2\">Europe</a>"),
+                        + "<a href=\"https://romsfun.com/download/test-rar-123/2\">Test (USA)</a>"),
                 html("<div data-rf-key=\"k1\" data-countdown=\"0\"></div>"),
                 json("{\"success\":true,\"data\":{\"ticket\":\"t1\",\"wait\":0}}"),
                 json("{\"success\":true,\"data\":{\"download_url\":\"https://sto.romsfast.com/GBA/test.rar\"}}"),
@@ -535,7 +535,7 @@ final class RomSourcesChecks {
                 json("{\"success\":true,\"data\":{\"ticket\":\"t2\",\"wait\":0}}"),
                 json("{\"success\":true,\"data\":{\"download_url\":\"https://sto.romsfast.com/GBA/test.zip\"}}"))),
                 rfRar, RegionPref.USA, null, null);
-        t.ok(rfResolved.endsWith("/test.zip"), "ROMSFUN skips unsupported .rar variant and resolves next supported .zip");
+        t.ok(rfResolved.endsWith("/test.zip"), "ROMSFUN can retry another supported file in the requested region");
 
         // Main.scoreOf / dateOf / ratingOf read LaunchBox metadata stored via Fotos.bewaar for non-BlueRoms games
         Catalog.Game iaGame = new Catalog.Game("Super Metroid", "SNES", RomSources.name(RomSources.IA));
@@ -894,10 +894,11 @@ final class RomSourcesChecks {
                             && RomsPure.REFERER.equals(rpRes.referer) && rpRes.maxStreams == 4
                             && rpResolveFake.forms.get(3).contains("index=2"),
                     "RomsPure parses JSON/browse HTML, filters BIOS/emulators, picks USA variant, and resolves allowlisted CDN");
-            Checks.Fake rpBadHostFake = new Checks.Fake(json(rpNonceJson),
+            Checks.Fake rpBadHostFake = new Checks.Fake(html(rpGamePage), html(rpVarPage), json(rpNonceJson),
                     json("{\"success\":true,\"data\":{\"url\":\"https://evil.example/malware.zip\"}}"));
             t.rejected("RomsPure blocks off-allowlist CDN URL",
                     () -> RomsPure.resolveDownload(new Net(rpBadHostFake), rpParsed.get(0).game(), RegionPref.AUTO, null, null));
+            t.ok(rpBadHostFake.urls.size() == 4, "RomsPure rejects at the actual CDN check after reading the variant list");
             String deepJson = "[".repeat(40) + "1" + "]".repeat(40);
             t.rejected("RomsPure.checkJsonDepth rejects deeply nested JSON before recursive StackOverflowError",
                     () -> RomsPure.checkJsonDepth(deepJson, 16));

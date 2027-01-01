@@ -76,6 +76,13 @@ final class BackgroundRunner {
         }
     }
 
+    /** The old mirror cache is keyed by game only, so it cannot identify a
+     * particular region, disc or release. Consume but discard it in those cases. */
+    static ResolvedDirect mirrorFor(DownloadQueue.Entry entry) {
+        ResolvedDirect cached = takePrefetchedMirror(entry.key);
+        return entry.pinned || entry.regio != RegionPref.AUTO ? null : cached;
+    }
+
     static final class Prefetch {
         final String entryId, key, title, system;
         final AtomicBoolean cancelFlag = new AtomicBoolean(false);
@@ -1028,7 +1035,7 @@ final class BackgroundRunner {
         String savedSource = DirectDownloader.savedSource(partFile);
         boolean upgradeTier2 = shouldUpgradeTier2(target, savedSource);
         // a prefetched mirror is kept per game, not per source: never for a source that was chosen itself
-        ResolvedDirect resolved = (target.pinned || (direct && !upgradeTier2)) ? null : takePrefetchedMirror(target.key);
+        ResolvedDirect resolved = (target.pinned || (direct && !upgradeTier2)) ? null : mirrorFor(target);
         if (resolved != null && upgradeTier2 && isTier2SourceName(resolved.sourceName))
             resolved = null;
         if (!target.pinned && !savedSource.isEmpty() && !(direct && savedSource.equalsIgnoreCase(target.source))
@@ -1124,6 +1131,9 @@ final class BackgroundRunner {
                         }
                     }
                 }
+                @Override public boolean allowsRelease(String filename) {
+                    return acceptsEntryName(target, filename);
+                }
                 @Override public void prepare(Uri tree, String name) {}
                 @Override public void complete() {}
                 @Override public void commit() {}
@@ -1169,6 +1179,8 @@ final class BackgroundRunner {
             };
             if (pf.cancelFlag.get())
                 return;
+            require(pfProg.allowsRelease(pf.fileName), ReleaseFiles.MISMATCH);
+            DirectDownloader.checkRelease(probe.finalUri, pfProg);
             DirectDownloader.noteSource(partFile, pf.sourceUsed);
             DirectDownloader.downloadParallel(probe.finalUri, probe.totalBytes, partFile, streams,
                     pfProg, pf.cancelFlag, true, probe.identity, false, resolved.referer);
@@ -1404,7 +1416,7 @@ final class BackgroundRunner {
             return null;
         int regionPref = e.regio == RegionPref.AUTO ? RegionPref.current(sp) : e.regio;
         Catalog.Game best = Uitgave.beste(hits, Uitgave.naam(e), regionPref);
-        if (best == null)
+        if (best == null || !RegionPref.confirmed(best, regionPref))
             return null;
         if (cancelFlag != null && cancelFlag.get())
             throw new InterruptedIOException();
@@ -1524,7 +1536,7 @@ final class BackgroundRunner {
             boolean tier1Tried = false;
             if (net.transport == Net.HTTPS && shouldUpgradeTier2(e, savedSource)) {
                 tier1Tried = true;
-                ResolvedDirect prefetched = takePrefetchedMirror(e.key);
+                ResolvedDirect prefetched = mirrorFor(e);
                 if (prefetched != null && (prefetched.sourceName.equalsIgnoreCase(brokenSource)
                         || prefetched.sourceName.equalsIgnoreCase(e.source)
                         || isTier2SourceName(prefetched.sourceName)))
@@ -1704,7 +1716,7 @@ final class BackgroundRunner {
         Exception lastDirectErr = null;
         if (DownloadMethod.DIRECT.equals(method) || net.transport == Net.HTTPS) {
             cur.methodBadge = "Direct Turbo";
-            ResolvedDirect prefetched = takePrefetchedMirror(e.key);
+            ResolvedDirect prefetched = mirrorFor(e);
             ResolvedDirect slowFallback = null;
             String skipSource = brokenSource;
             if (prefetched != null && prefetched.sourceName.equalsIgnoreCase(brokenSource))
@@ -2095,6 +2107,10 @@ final class BackgroundRunner {
                 Catalog.Game g = new Catalog.Game(e.title, e.system, RomSources.name(srcType));
                 g.file = e.expectedFile;
                 g.region = e.region;
+                g.gekozen = e.pinned && e.regio == RegionPref.AUTO;
+                g.variant = e.variant;
+                g.edition = e.edition;
+                g.variantFormat = e.variantFormat;
                 g.crc32 = e.crc32;
                 g.md5 = e.md5;
                 g.sha1 = e.expectedSha1;
@@ -2121,6 +2137,8 @@ final class BackgroundRunner {
                 file = Files.safe(cleanTitle + ".zip");
             }
         }
+        if (!e.isAddon() && (e.regio != RegionPref.AUTO || !e.pinned))
+            require(!RegionPref.conflicts(file, regionPref), ReleaseFiles.MISMATCH);
         return new ResolvedDirect(url, file, e.source, null, Long.MAX_VALUE, referer, maxStreams);
     }
 
@@ -2239,7 +2257,9 @@ final class BackgroundRunner {
                     : (g.file.isEmpty() ? RomText.safeFileFromUrl(u) : g.file);
             // some sources only name the file itself once its page has been opened
             String fullName = Uitgave.naam(g) + " " + fn;
-            if (!Uitgave.past(wens, fullName))
+            if (!Uitgave.past(wens, fullName) || RegionPref.conflicts(fn, regionPref)
+                    || regionPref != RegionPref.AUTO && !RegionPref.includes(RegionPref.tagsOf(fn), regionPref)
+                            && !RegionPref.confirmed(g, regionPref))
                 return null;
             return marked(verifyDirectCandidate(app, net, u, fn, srcName, tierCancel, rd.referer, rd.maxStreams),
                     Uitgave.vreemd(fullName, regionPref));
@@ -2434,6 +2454,7 @@ final class BackgroundRunner {
             name = HexRom.safeFileFromUrl(url);
         if (name.isEmpty())
             name = Files.safe(https(url).getPath());
+        require(acceptsEntryName(cur.entry, name), ReleaseFiles.MISMATCH);
         cur.fileName = name;
         String system = cur.entry.system;
         boolean zip = Systems.ext(name).equals("zip");
@@ -2658,26 +2679,68 @@ final class BackgroundRunner {
                 return same.get(0);
             return sameKind.size() == 1 && !conflicts(want, sameKind.get(0).name) ? sameKind.get(0) : null;
         }
-        // Base game selection: filter out Update/DLC files when a base game file exists in the same torrent!
-        List<Box.Item> baseOnly = new ArrayList<>();
+        // A task can contain several regional releases of the same game. Size and
+        // directory order are never evidence of a match.
+        List<String> names = new ArrayList<>();
         for (Box.Item f : fit)
-            if (!Addons.isAddonKind(Addons.classify(e.system, f.name)))
-                baseOnly.add(f);
-        if (!baseOnly.isEmpty())
-            fit = baseOnly;
-        if (fit.size() == 1)
-            return fit.get(0);
-        if (!e.expectedFile.isEmpty()) {
-            for (Box.Item f : fit)
-                if (f.name.equalsIgnoreCase(e.expectedFile))
-                    return f;
+            names.add(f.name);
+        int result = chooseTaskFile(names, e, false);
+        return result < 0 ? null : fit.get(result);
+    }
+
+    /** Apply this both to the server's file list and to the game inside an archive. */
+    static boolean acceptsEntryName(DownloadQueue.Entry e, String name) {
+        if (e.isAddon())
+            return true;
+        if (Addons.isAddonKind(Addons.classify(e.system, name))
+                || RegionPref.conflicts(name, e.regio))
+            return false;
+        if (e.regio == RegionPref.AUTO && e.variant.isEmpty() && !e.pinned)
+            return true;
+        String wanted = e.edition.isEmpty() ? Uitgave.naam(e) : e.edition;
+        return Uitgave.sameRevision(wanted, name)
+                && (Uitgave.disc(name) == 0 ? Uitgave.zelfdeSoort(wanted, name) : Uitgave.past(wanted, name));
+    }
+
+    static int chooseTaskFile(List<String> games, DownloadQueue.Entry e, boolean insideArchive) {
+        if (e.isAddon())
+            return autoPickGame(games, e.title, e.system, true);
+        int exact = -1, best = -1, score = Integer.MAX_VALUE;
+        boolean tied = false;
+        Catalog.Game target = new Catalog.Game(Guide.title(e.title), e.system, "");
+        for (int i = 0; i < games.size(); i++) {
+            String name = games.get(i).split("\n", 2)[0];
+            if (!acceptsEntryName(e, name))
+                continue;
+            if (name.equalsIgnoreCase(e.expectedFile)) {
+                if (exact >= 0)
+                    return -1;
+                exact = i;
+                continue;
+            }
+            if (games.size() == 1 && !insideArchive) {
+                best = i;
+                continue;
+            }
+            if (!Store.sameName(target, new Catalog.Game(name, e.system, "")))
+                continue;
+            if (e.regio != RegionPref.AUTO && !RegionPref.includes(RegionPref.tagsOf(name), e.regio))
+                continue;
+            int rank = RegionPref.rankFileName(name, e.regio);
+            if (rank < score) {
+                best = i;
+                score = rank;
+                tied = false;
+            } else if (rank == score) {
+                tied = true;
+            }
         }
-        Catalog.Game target = new Catalog.Game(e.title, e.system, "");
-        for (Box.Item f : fit)
-            if (Store.sameName(target, new Catalog.Game(f.name, e.system, "")))
-                return f;
-        fit.sort((a, b) -> Long.compare(b.size, a.size));
-        return fit.get(0);
+        if (exact >= 0)
+            return exact;
+        if (!insideArchive && e.pinned && !e.expectedFile.isEmpty()
+                && ("blueroms".equals(e.kind) || "torbox_ref".equals(e.kind)))
+            return -1;
+        return tied ? -1 : best;
     }
 
     private static Archives.Saved saveStreamToSaf(Context app, SharedPreferences sp, Uri tree,
@@ -2866,6 +2929,10 @@ final class BackgroundRunner {
                 }
             }
             @Override
+            public boolean allowsRelease(String filename) {
+                return acceptsEntryName(cur.entry, filename);
+            }
+            @Override
             public int choose(List<String> games) throws Exception {
                 if (games.isEmpty())
                     return -1;
@@ -2941,7 +3008,7 @@ final class BackgroundRunner {
     }
 
     private static int autoPickGame(List<String> games, Active cur) {
-        return autoPickGame(games, cur.entry.title, cur.entry.system, cur.entry.isAddon());
+        return chooseTaskFile(games, cur.entry, true);
     }
 
     /** The file with the right title; for a game never an update or DLC while the archive holds anything else. */

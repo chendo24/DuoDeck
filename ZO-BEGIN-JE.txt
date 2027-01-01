@@ -1,20 +1,30 @@
-DuoShop 0.9.1.3 voor Android en Retroid Pocket Duo
-Stabiele update van 28 december 2026
+DuoShop 0.9.1.4 voor Android en Retroid Pocket Duo
+Update van 1 januari 2027
 
 Installeren
 
-Open in DuoShop Instellingen > Updates > Controleren op updates.
-Voor een nieuwe installatie kun je de APK rechtstreeks downloaden via
-https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.3/DuoShop.apk
-
-Of kopieer dist/DuoShop.apk via USB naar Downloads op je Android-apparaat.
+Gebruik de bijgeleverde APK. Je kunt deze met het Windows-pakket overzetten.
+Kopieer anders dist/DuoShop.apk via USB naar Downloads op je Android-apparaat.
 Open het bestand en kies Bijwerken. Geef zo nodig alleen de gebruikte
 bestandsbeheerder tijdelijk toestemming voor installatie.
 
 Staat er al een versie op je apparaat? Laat die staan. Deze APK gebruikt
-dezelfde ondertekenaar als 0.9.1.2 en heeft versiecode 50. Stop bij een
+dezelfde ondertekenaar als 0.9.1.3 en heeft versiecode 51. Stop bij een
 waarschuwing over de handtekening of een oudere versie. De ingebouwde
 updater vindt pas nieuwe versies nadat ze gepubliceerd zijn.
+
+De juiste regio kiezen
+
+Open Instellingen > Downloads & bronnen > Regio-voorkeur en kies USA.
+Een extra filter is niet nodig. Heb je onder Filters tijdelijk een andere
+regio gekozen? Kies Alle regio's om je vaste voorkeur weer te gebruiken.
+
+Open het spel en kies Andere bestanden. USA × 4 betekent dat er vier
+vermeldingen zijn die USA noemen. Versies met alleen USA staan vooraan.
+Bij USA · ? heeft nog niet elke bron geantwoord. Open de lijst opnieuw.
+Bij USA · niet beschikbaar kies je zelf of je een andere versie wilt.
+Bladeren en Terug veranderen je wachtrij niet. Tik op een bestand of druk
+op A om de download van die versie te starten.
 
 English
 
@@ -22,6 +32,9 @@ Choose Instellingen > Taal > English. To change it later, open Settings >
 Language. Use Settings > Storage & extraction to select the ROMs folder.
 Use Settings > Downloads & sources > Test sources to check your catalogs.
 Open Library > View game in store to see available updates and DLC.
+Set Region preference to USA in Settings > Downloads & sources.
+Open Other files to see the releases. Tap a file or press A to start
+downloading that version. Back leaves the list without downloading.
 
 Taal kiezen
 
@@ -99,6 +112,7 @@ zegt niets over je account of de beschikbaarheid van een specifiek spel.
 
 Het offline bronoverzicht
 
+De brede bronscan is de meting van 28 december 2026 voor 0.9.1.3.
 Open dist/Bronscan-0.9.1.3.html in het uitgepakte Windows-pakket.
 In dist/Internet-Archive-0.9.1.3.csv staan de metingen per systeem.
 De snelknoppen tonen ontbrekende systemen en systemen met maar één

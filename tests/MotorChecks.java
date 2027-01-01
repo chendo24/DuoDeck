@@ -457,10 +457,12 @@ final class MotorChecks {
                     new Net(new Checks.Fake(reply(200, "text/html", hrDlHtml))), sp, hrUnified, new AtomicBoolean(), null);
             Catalog.Game hrRestored = hrUnified.toDisplayGame();
             t.ok("romsource".equals(hrUnified.kind) && RomSources.HEXROM.equals(hrUnified.arg1)
-                            && hrUnified.sameSource(hrLegacy)
+                            && !hrUnified.sameSource(hrLegacy)
+                            && hrUnified.sameSource(DownloadQueue.Entry.fromJson(hrLegacy.toJson()
+                                    .put("regio", RegionPref.EUROPE)))
                             && hrRestored.offer != null && hrRestored.hexrom != null
                             && hrRes.url.contains("(Europe).zip"),
-                    "resolveEntryDirectUrl honors pinned e.regio=EUROPE over global USA pref and unifies romsource queue entries");
+                    "pinned Europe wins over USA, legacy bytes only reused for the same region");
 
             // 8. Mid-transfer expired signed URL (HTTP 403) with saved partial bytes refreshes link ONCE before failing over
             sp.edit().clear().putBoolean("unzip", true).putBoolean("on." + BlueRoms.ID, false).commit();
@@ -689,6 +691,8 @@ final class MotorChecks {
                     "id:42|/roms/nintendo-game-boy-advance/metroid-fusion/", "",
                     6_000_000L, "", "", "USA", "", "", "", "", "").game();
             Checks.Fake rpResolveFake = new Checks.Fake(
+                    reply(200, "text/html", "<a href='/download/metroid-fusion-42'>Files</a>"),
+                    reply(200, "text/html", "<a href='/download/metroid-fusion-42/3'>Metroid Fusion (USA)</a>"),
                     reply(200, "application/json", "{\"success\":true,\"data\":{\"nonce\":\"abc123\"}}"),
                     reply(200, "application/json",
                             "{\"success\":true,\"data\":{\"url\":\"https://statics.romsfun.com/roms/gba/Metroid Fusion (USA).zip\"}}"));
@@ -708,6 +712,7 @@ final class MotorChecks {
                             && rpRd.url.equals("https://statics.romsfun.com/roms/gba/Metroid%20Fusion%20(USA).zip")
                             && RomsPure.REFERER.equals(rpRd.referer) && rpRd.maxStreams == 4
                             && "Metroid Fusion (USA).zip".equals(rpRd.fileName)
+                            && rpResolveFake.forms.get(3).contains("index=3")
                             && mdkRd.url.equals("https://mdk.cab/download/split/mslug.zip")
                             && mdkRd.referer.isEmpty() && mdkRd.maxStreams == 2
                             && "mslug.zip".equals(mdkRd.fileName),

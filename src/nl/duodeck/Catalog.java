@@ -121,6 +121,10 @@ final class Catalog {
         long indexStamp;
         /** Picked by hand from a list of releases: then its region counts for more than the preference. */
         boolean gekozen;
+        // A public title page may list several releases. A variant is a fingerprint of a
+        // single row, never a download URL. The shelf key and favourites stay title-based.
+        String variant = "", variantFormat = "";
+        int listedRegions;
         String edition = "", searchLabel;
         Indexer indexer;
         BlueRoms.Offer blue;
@@ -367,7 +371,8 @@ final class Catalog {
                     continue;
                 if (g.available())
                     row.choices.removeIf(x -> x.offline);
-                String dedupe = g.blue != null ? "blue:" + g.blue.identity
+                String dedupe = !g.variant.isEmpty() ? "row:" + g.variant
+                        : g.blue != null ? "blue:" + g.blue.identity
                         : g.hexrom != null ? "hexrom:" + g.hexrom.identity()
                         : g.consoleroms != null ? "consoleroms:" + g.consoleroms.identity()
                         : g.retrostic != null ? "retrostic:" + g.retrostic.identity()

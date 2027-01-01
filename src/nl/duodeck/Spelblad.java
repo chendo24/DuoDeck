@@ -468,9 +468,11 @@ final class Spelblad {
         }
         /** Draws the page at this moment; every call goes on from the one before. */
         void teken(Canvas c, long ms) {
-            float w = getWidth(), h = getHeight(), px = Papier.px(c), u = h >= Weg.KRAP * px ? px : LoadingOverlay.cel(c, w, h, 62, Weg.KRAP);
+            float w = getWidth(), h = getHeight(), px = Papier.px(c);
+            float u = h >= Weg.KRAP * px && w >= 62 * px ? px : LoadingOverlay.cel(c, w, h, 62, Weg.KRAP);
             int kol = (int) (w / u), rijen = (int) (h / u);
-            if (h < px * 24 || kol < 62 || rijen < 24)
+            // The compact lane has its own pixel scale. Test its room, including the jump.
+            if (kol < 62 || rijen < Weg.KRAP)
                 return;
             long nu = ms / STAP;
             boolean leef = Motion.enabled() && !stil, loopt = s.loopt();
@@ -1208,8 +1210,7 @@ final class Spelblad {
             map = map.substring(map.lastIndexOf('›') + 1).trim();
             int i = 0;
             if (st.alternatives >= 0) {
-                String altTitle = st.offers.size() > 1 ? "Andere bestanden · " + st.offers.size() : "Andere bestanden";
-                tegels[i].tegel("search", altTitle, "Bron, regio of versie", "", aan && vak == i + 1);
+                tegels[i].tegel("search", st.otherHeading(), "Bron, regio of versie", "", aan && vak == i + 1);
                 i++;
             }
             if (st.addonsIndex >= 0) {

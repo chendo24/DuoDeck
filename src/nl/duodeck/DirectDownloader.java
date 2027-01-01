@@ -259,6 +259,17 @@ final class DirectDownloader {
     }
 
     /** Resolves safe redirects (max 4) and probes Content-Length + HTTP 206 Range support. */
+    // A mirror or redirect can disclose a different release from the card. Only
+    // inspect a recognizable file name. Hosts, opaque IDs and query strings are not regions.
+    static void checkRelease(URI u, Files.Progress progress) throws Problem {
+        if (progress == null || u == null || u.getPath() == null)
+            return;
+        String path = u.getPath();
+        String leaf = path.substring(path.lastIndexOf('/') + 1);
+        if (Files.supported(leaf))
+            require(progress.allowsRelease(leaf), ReleaseFiles.MISMATCH);
+    }
+
     static Probe probe(String rawUrl, boolean allowCloudCdn) throws Exception {
         return probe(rawUrl, allowCloudCdn, null, null);
     }
@@ -269,6 +280,11 @@ final class DirectDownloader {
 
     static Probe probe(String rawUrl, boolean allowCloudCdn, AtomicBoolean cancelFlag, String referer)
             throws Exception {
+        return probe(rawUrl, allowCloudCdn, cancelFlag, referer, null);
+    }
+
+    private static Probe probe(String rawUrl, boolean allowCloudCdn, AtomicBoolean cancelFlag, String referer,
+            Files.Progress progress) throws Exception {
         URI initial = validateUrl(rawUrl, allowCloudCdn);
         URI u = initial;
         String curRef = cleanReferer(referer);
@@ -276,6 +292,7 @@ final class DirectDownloader {
         for (int hops = 0; hops <= 4; hops++) {
             if ((effCancel != null && effCancel.get()) || Thread.currentThread().isInterrupted())
                 throw new InterruptedIOException();
+            checkRelease(u, progress);
             HttpsURLConnection c = openConn(u, 0, 0, curRef);
             Net.registerConnection(c, effCancel);
             try {
@@ -381,6 +398,7 @@ final class DirectDownloader {
         if (net != null && net.transport != Net.HTTPS) {
             URI u = initial;
             for (int hops = 0; hops <= 4; hops++) {
+                checkRelease(u, progress);
                 Reply r = net.transport.send(u, null, null, null);
                 if (binary(r)) {
                     try {
@@ -403,7 +421,8 @@ final class DirectDownloader {
 
         String effReferer = cleanReferer(referer);
         int effMaxStreams = clampMaxStreams(maxStreams);
-        Probe p = preProbed != null ? preProbed : probe(rawUrl, allowCloudCdn, cancelFlag, effReferer);
+        Probe p = preProbed != null ? preProbed : probe(rawUrl, allowCloudCdn, cancelFlag, effReferer, progress);
+        checkRelease(p.finalUri, progress);
         validateUrl(p.finalUri.toString(), allowCloudCdn);
         require(hostFamily(initial.getHost()).equals(hostFamily(p.finalUri.getHost()))
                         && p.totalBytes != 0 && p.totalBytes <= MAX_DIRECT_BYTES && !isBlockedContentType(p.contentType),
@@ -905,6 +924,7 @@ final class DirectDownloader {
                                     conn.disconnect();
                                     conn = null;
                                     URI next = resolveRedirect(reqUri, loc, allowCloudCdn);
+                                    checkRelease(next, progress);
                                     curRef = refererAfterRedirect(reqUri, next, curRef);
                                     reqUri = next;
                                     continue;
@@ -1121,6 +1141,7 @@ final class DirectDownloader {
                         String loc = c.getHeaderField("Location");
                         closeConn();
                         URI next = resolveRedirect(reqUri, loc, allowCloudCdn);
+                        checkRelease(next, progress);
                         curRef = refererAfterRedirect(reqUri, next, curRef);
                         reqUri = next;
                         continue;

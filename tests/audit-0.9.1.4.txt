@@ -1,0 +1,135 @@
+DuoShop 0.9.1.4  |  1 januari 2027  |  Android 16  |  nl.duodeck  |  versiecode 51
+SHA-256  ca20a4ddd9646ede3e9f256a74031a838df38476afd7f02a3e418dfd78ed4942
+Twee geïsoleerde Android-emulators. Geen persoonlijk account of fysieke handheld.
+Catalogi en bestandslijsten online. Bestandsverkeer met testantwoorden en synthetische inhoud.
+De upgradeproef startte op de ondertekende 0.9.1.3. De overige proeven gebruikten 0.9.1.4.
+6603 geslaagde controles in 40 proeven. De proeven overlappen en tellen herhalingen mee.
+
+Proef                   Aantal  Instrumentatieargumenten
+update-from                  6  -e variants seed50
+update-to                    6  -e variants upgraded
+variant-unit                94  -e variants unit
+variant-rf                   6  -e variants rf
+variant-rp                   3  -e variants rp
+variant-hx                   3  -e variants hx
+basic                     1221  (geen)
+rs1                        245  -e romsources yes
+phone                       35  -e phone yes
+archUI                      11  -e archive ui
+src1                        23  -e sourceUI isolated
+vui                         15  -e variants ui
+vshop                        6  -e variants shop
+combiPhone                   9  -e variants shop -e combined yes
+flow1                     1577  -e flow yes
+lang1                      300  -e language all
+lijst1                      91  -e lijst yes
+vui-one                     15  -e variants ui
+combined-one                 9  -e variants shop -e combined yes
+scope                       31  -e catalogues full
+indexcap                    15  -e index capacity
+archstress                   2  -e archive stress
+vui-dual                    15  -e variants ui -e dual yes -e capture yes
+vshop-dual                   6  -e variants shop -e dual yes -e capture yes
+mixed                        8  -e variants shop -e multi yes -e dual yes -e capture yes
+combined                     9  -e variants shop -e combined yes -e dual yes -e capture yes
+flow2                     1783  -e flow yes -e dual yes -e saf yes
+lang2                      301  -e language all -e dual yes
+src2                        23  -e sourceUI isolated
+extraUI                      9  -e extraUI yes
+lijst2                     112  -e lijst yes
+index                       96  -e index unit
+blue                        63  -e blueroms yes
+archive                     63  -e archive unit
+search                       5  -e searchperf yes
+map                         59  -e extra yes -e saf yes -e extraCustom yes
+indexstore                   4  -e index store
+langswap                   301  -e language all -e dual yes -e swap yes
+nav                         11  -e variants shop -e combined yes -e dual yes -e capture yes -e nav yes
+wide                        12  -e variants shop -e combined yes -e wide yes -e dual yes -e capture yes
+
+Telefoon 900 × 1600. Liggend 1920 × 1080. Duo 1920 × 1080 en 1280 × 960.
+De eerste detailtijd is gemeten vanaf het openen van de al gevonden titel.
+Een titelkaart kan meer dan één uitgave per bron vertegenwoordigen.
+
+Selectie uit de proefuitvoer zonder adressen, apparaat-ID’s of accounts.
+update-from  PASS 1  write old settings
+update-from  PASS 2  USA, language and favorite
+update-from  PASS 3  source choices and refresh setting
+update-from  PASS 4  expected search index schema
+update-from  PASS 5  offline card retained
+update-from  PASS 6  pause retained
+update-to  PASS 1  USA, language and favorite
+update-to  PASS 2  source choices and refresh setting
+update-to  PASS 3  expected search index schema
+update-to  PASS 4  offline card retained
+update-to  PASS 5  pause retained
+update-to  PASS 6  no synthetic release invented during migration
+variant-rf  PASS 2  live releases romsfun DS curious village total=8 USA=2 EU=1 JP=4
+variant-rf  PASS 5  live releases romsfun PS2 tekken 5 total=10 USA=2 EU=2 JP=2
+variant-rp  PASS 2  live releases romspure PS2 chain of memories total=4 USA=2 EU=0 JP=2
+variant-hx  PASS 2  live releases hexrom 3DS dream drop distance total=6 USA=2 EU=2 JP=2
+vshop  DETAIL timeMs=711
+combiPhone  DETAIL timeMs=1045
+combiPhone  PUBLIC counts={hexrom=1, romsfun=8, romspure=3} missing=0 USA=4 only=2
+combined-one  DETAIL timeMs=914
+combined-one  PUBLIC counts={hexrom=1, romsfun=8, romspure=3} missing=0 USA=4 only=2
+scope  SAMPLE blueroms GBA search rows=14 new=14 covers=14 rejectedCovers=0 offers=14 matches=14 wrong=0 ms=87
+scope  SAMPLE romsfun GBA search rows=25 new=25 covers=25 rejectedCovers=0 offers=25 matches=25 wrong=0 ms=285
+scope  SAMPLE hexrom GBA search rows=1 new=1 covers=1 rejectedCovers=0 offers=1 matches=1 wrong=0 ms=1427
+scope  SAMPLE edgeemu GBA search rows=80 new=32 covers=80 rejectedCovers=0 offers=80 matches=80 wrong=0 ms=91
+scope  SAMPLE consoleroms GBA search rows=4 new=4 covers=4 rejectedCovers=0 offers=4 matches=4 wrong=0 ms=82
+scope  SAMPLE retrostic GBA search rows=1 new=1 covers=1 rejectedCovers=0 offers=1 matches=1 wrong=0 ms=963
+scope  SAMPLE ps2chd PS2 search rows=1 new=1 covers=1 rejectedCovers=0 offers=1 matches=1 wrong=0 ms=69
+scope  SAMPLE mdk MAME search rows=33 new=33 covers=24 rejectedCovers=0 offers=33 matches=33 wrong=0 ms=142
+scope  SAMPLE romspure GBA search rows=1 new=1 covers=1 rejectedCovers=0 offers=1 matches=1 wrong=0 ms=462
+scope  SAMPLE internetarchive NES search rows=7 new=4 covers=7 rejectedCovers=0 offers=7 matches=7 wrong=0 ms=18
+scope  INFO first pages returned=10 issues=0
+vui-dual  PASS 1  catalogue v1 to v2 keeps local results and no guessed new regions
+vui-dual  PASS 2  multi-region hints survive indexing without persisting an actionable file
+vui-dual  PASS 3  one shelf card, all current regions
+vui-dual  PASS 4  fresh listings replace stale region hints
+vui-dual  PASS 5  one server task can list three individual releases, no bonus files, duplicate leaves or sequel
+vui-dual  PASS 6  pin exact task member across queue and retry even within USA
+vui-dual  PASS 7  before explicit choice exact US first
+vui-dual  PASS 8  can override US with Europe
+vui-dual  PASS 9  one tap on Europe queued that file, not the American or fastest one
+vui-dual  PASS 10  one primary tap stores exact USA and no extra entry
+vui-dual  PASS 11  no match, no silent fallback to Europe
+vui-dual  PASS 12  persistent no-match status after the notice disappears
+vui-dual  PASS 13  missing USA release named on game page
+vui-dual  PASS 14  partial source is not proof of missing USA
+vui-dual  PASS 15  on retry a changed release replaces the old row instead of duplicating or retaining it
+vshop-dual  DETAIL timeMs=633
+mixed  DETAIL timeMs=1058
+mixed  PUBLIC counts={hexrom=1, romsfun=8, romspure=3} missing=0 USA=4 only=2
+combined  DETAIL timeMs=948
+combined  PUBLIC counts={hexrom=1, romsfun=8, romspure=3} missing=0 USA=4 only=2
+flow2  PASS 1136  USA ZIP with only European content is refused before SAF write
+flow2  PASS 1137  regional ZIP index and SAF bytes
+nav  PASS 1  multiple sources loaded from the start, saved USA setting only
+nav  DETAIL timeMs=921
+nav  PASS 2  USA file selected and named on detail page
+nav  PASS 3  displayed file count equals 12
+nav  PASS 4  USA first and manual regional alternatives
+nav  PASS 5  all versions selectable without a dummy parent
+nav  PASS 6  preferred count persists in the picker
+nav  PUBLIC counts={hexrom=1, romsfun=8, romspure=3} missing=0 USA=4 only=2
+nav  PASS 7  all pure USA versions first, then compatible mixed editions, count agrees
+nav  PASS 8  multiple active sources grouped without collapsing options
+nav  PASS 9  D-pad reaches the final Japanese release below the screen boundary
+nav  PASS 10  selection focus only, no transfer
+nav  PASS 11  view and back do not enqueue
+wide  PASS 1  multiple sources loaded from the start, saved USA setting only
+wide  PASS 2  all DS sources enabled [blueroms, consoleroms, edgeemu, hexrom, internetarchive, retrostic, romsfun, romspure]
+wide  PASS 3  no preliminary shelf count advertised as final
+wide  DETAIL timeMs=136
+wide  PASS 4  USA file selected and named on detail page
+wide  PASS 5  displayed file count equals 20
+wide  PASS 6  number on detail matches the picker with every source enabled
+wide  PASS 7  USA first and manual regional alternatives
+wide  PASS 8  all versions selectable without a dummy parent
+wide  PASS 9  preferred count persists in the picker
+wide  PUBLIC counts={blueroms=1, consoleroms=2, edgeemu=1, hexrom=1, internetarchive=2, retrostic=2, romsfun=8, romspure=3} missing=0 USA=7 only=3
+wide  PASS 10  all pure USA versions first, then compatible mixed editions, count agrees
+wide  PASS 11  multiple active sources grouped without collapsing options
+wide  PASS 12  view and back do not enqueue

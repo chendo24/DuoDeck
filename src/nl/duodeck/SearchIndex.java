@@ -46,7 +46,7 @@ final class SearchIndex extends SQLiteOpenHelper {
     }
 
     SearchIndex(Context c, String name) {
-        super(c, new File(c.getNoBackupFilesDir(), name).getAbsolutePath(), null, 1);
+        super(c, new File(c.getNoBackupFilesDir(), name).getAbsolutePath(), null, 2);
         prefs = Transfer.prefs(c);
         setWriteAheadLoggingEnabled(true);
     }
@@ -61,7 +61,7 @@ final class SearchIndex extends SQLiteOpenHelper {
                 + " PRIMARY KEY(source,scope))");
         db.execSQL("CREATE TABLE card(source TEXT NOT NULL, system TEXT NOT NULL, ident TEXT NOT NULL,"
                 + " title TEXT NOT NULL, words TEXT NOT NULL, media TEXT, genre TEXT, region TEXT,"
-                + " stamp INTEGER NOT NULL, UNIQUE(source,system,ident))");
+                + " stamp INTEGER NOT NULL, hints INTEGER NOT NULL DEFAULT 0, UNIQUE(source,system,ident))");
         db.execSQL("CREATE INDEX card_scan ON card(system,source,words)");
         db.execSQL("CREATE INDEX card_age ON card(stamp)");
         ArchiveIndex.create(db);
@@ -73,6 +73,11 @@ final class SearchIndex extends SQLiteOpenHelper {
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        if (oldVersion == 1 && newVersion == 2) {
+            // Previous shelves stay searchable offline. Only fresh metadata adds region hints.
+            db.execSQL("ALTER TABLE card ADD COLUMN hints INTEGER NOT NULL DEFAULT 0");
+            return;
+        }
         // Search data is reconstructible. User settings, favourites and receipts live elsewhere.
         for (String table : Arrays.asList("edition", "part", "seed", "card", "visit", "state"))
             db.execSQL("DROP TABLE IF EXISTS " + table);
@@ -157,10 +162,11 @@ final class SearchIndex extends SQLiteOpenHelper {
                 return;
             SQLiteDatabase db = getWritableDatabase();
             db.beginTransactionNonExclusive();
-            try (SQLiteStatement card = db.compileStatement("INSERT INTO card VALUES(?,?,?,?,?,?,?,?,?)"
+            try (SQLiteStatement card = db.compileStatement("INSERT INTO card VALUES(?,?,?,?,?,?,?,?,?,?)"
                     + " ON CONFLICT(source,system,ident) DO UPDATE SET title=excluded.title, words=excluded.words,"
                     + " media=COALESCE(NULLIF(excluded.media,''),card.media),genre=excluded.genre,"
-                    + " region=excluded.region,stamp=excluded.stamp"
+                    + " region=excluded.region,stamp=excluded.stamp,"
+                    + " hints=CASE WHEN excluded.stamp=card.stamp THEN (card.hints | excluded.hints) ELSE excluded.hints END"
                     + " WHERE excluded.stamp>=card.stamp")) {
                 int kept = 0;
                 for (Game g : safe) {
@@ -177,6 +183,7 @@ final class SearchIndex extends SQLiteOpenHelper {
                     card.bindString(7, g.genre);
                     card.bindString(8, g.region);
                     card.bindLong(9, stamp);
+                    card.bindLong(10, g.listedRegions);
                     card.execute();
                     kept++;
                 }
@@ -257,7 +264,7 @@ final class SearchIndex extends SQLiteOpenHelper {
             long now = System.currentTimeMillis();
             args.add(String.valueOf(now - MAX_AGE));
             args.add(String.valueOf(now));
-            String sql = "SELECT source,system,title,media,genre,region,stamp FROM card WHERE system IN ("
+            String sql = "SELECT source,system,title,media,genre,region,stamp,hints FROM card WHERE system IN ("
                     + params(targets.size()) + ") AND source IN (" + params(allow.size()) + ")"
                     + " AND stamp>? AND stamp<=?" + condition(args, words, "words")
                     + " ORDER BY (words=?) DESC,(instr(words,?)=1) DESC, stamp DESC, rowid LIMIT ?";
@@ -276,6 +283,7 @@ final class SearchIndex extends SQLiteOpenHelper {
                     g.genre = c.getString(4);
                     g.region = c.getString(5);
                     g.indexStamp = c.getLong(6);
+                    g.listedRegions = c.getInt(7) & RegionPref.MASK;
                     g.groep();
                     g.searchFields();
                     out.add(g);

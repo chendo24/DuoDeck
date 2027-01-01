@@ -203,11 +203,11 @@ final class Remote extends FrameLayout {
         row.setClipChildren(false);
         row.setClipToPadding(false);
 
+        boolean fileChoices = m != null && ("Andere bestanden".equals(m.currentTitle)
+                || "Kies bestand".equals(m.currentTitle) || "Kies bron".equals(m.currentTitle));
         boolean isStore = !isGameInfo && list != null && list.getCount() > 0 && m != null
                 && m.store != null && m.currentGame != null && m.versions == null
-                && m.store.edition == m.currentGame
-                && !"Andere bestanden".equals(m.currentTitle)
-                && !"Kies bestand".equals(m.currentTitle) && !"Kies bron".equals(m.currentTitle);
+                && m.store.edition == m.currentGame && !fileChoices;
 
         if (isGameInfo) {
             gameInfoDeck = true;
@@ -300,7 +300,7 @@ final class Remote extends FrameLayout {
                 protected void dispatchDraw(Canvas c) {
                     super.dispatchDraw(c);
                     if (getWidth() > 0 && getHeight() > 0)
-                        Schrift.meer(c, getWidth(), getHeight(), canScrollVertically(-1), canScrollVertically(1));
+                        Schrift.meer(c, getWidth(), getHeight(), canScrollVertically(-1), canScrollVertically(1), fileChoices);
                 }
             };
             choices.setFocusable(false);
@@ -468,9 +468,7 @@ final class Remote extends FrameLayout {
                     boolean choice = schakelt(action), on = choice && action.endsWith("Aan"), actief = action.endsWith("·   Actief") || action.endsWith("·  Actief");
                     String headline = choice || actief ? action.substring(0, action.lastIndexOf('·')).trim() : action;
                     String kind = Sheets.symbol(action);
-                    if (Main.live != null && ("Andere bestanden".equals(Main.live.currentTitle)
-                            || "Kies bestand".equals(Main.live.currentTitle) || "Kies bron".equals(Main.live.currentTitle))
-                            && "grid".equals(kind))
+                    if (fileChoices && !kind.startsWith("badge:"))
                         kind = "download";
 
                     h.root.setAlpha(isEnabled(i) ? 1f : .6f);
@@ -1998,6 +1996,8 @@ final class Remote extends FrameLayout {
     String counter(int i, int count) {
         Main m = Main.live;
         String trail = T.ui(m.nav.trail(m.nav.page, true));
+        if ("Andere bestanden".equals(m.currentTitle) && m.store != null && !m.store.fileHint.isEmpty())
+            trail += "     ·     " + m.store.fileHint;
         if (count < 8)
             return trail;
         ListView list = dialog.getListView();

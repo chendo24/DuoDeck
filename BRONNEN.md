@@ -1,4 +1,4 @@
-# Bronnen, metadata en opslag in DuoShop 0.9.1.3
+# Bronnen, metadata en opslag in DuoShop 0.9.1.4
 
 ## Welke bron werkt voor mijn console?
 
@@ -65,6 +65,25 @@ Wanneer de app open is en Android weer een bruikbare internetverbinding meldt, k
 - Voor 85 systemen kan DuoShop op aanvraag een [Libretro-titellijst](https://github.com/libretro/libretro-database) lezen. De controle las 62 No-Intro-lijsten met 78.395 uitgaven en 23 Redump-lijsten met 61.126 uitgaven. Een DAT-vermelding is een naslaggegeven.
 - De aanvullende informatie komt waar beschikbaar van BlueRoms, [LaunchBox Games Database](https://gamesdb.launchbox-app.com/) en [Libretro Thumbnails](https://docs.libretro.com/guides/roms-playlists-thumbnails/). 97 systemen hebben in de app een LaunchBox-platformcode. De werkelijke match is afhankelijk van titel, platform, uitgave en de actuele bron. Bij arcade kan een bijbehorende promotieflyer als beeld dienen als de voorzijde ontbreekt.
 - De app controleert host, pad, beeldtype, bestandsgrootte en afmetingen. Een ongeldige afbeelding, minuscule lichtkrant of tekstpagina wordt overgeslagen. Publieke diensten kunnen limieten of tijdelijke storingen hebben.
+
+## Hoe kies ik een Amerikaanse uitgave?
+
+Kies **Instellingen › Downloads & bronnen › Regio-voorkeur › USA**. Laat de tijdelijke winkelinstelling **Filters › Regio** op **Alle regio's** staan. Met een ander tijdelijk filter gebruik je die regio zolang het filter actief is. Een nieuwe vaste voorkeur wist een eerder ingesteld, afwijkend regiofilter.
+
+Open een spel en kies **Andere bestanden**. Eén tegel kan meerdere uitgaven per bron hebben. De eerste regel toont regio, bron en waar bekend formaat, versie en grootte. Daaronder staat de naam van de vermelding. Controleer die vóór je op de rij tikt. Tikken of bevestigen met A start de download van die versie. De keuze geldt ook bij pauzeren en hervatten. Bladeren en teruggaan veranderen de wachtrij niet.
+
+| Aanduiding | Wat je kunt doen |
+| --- | --- |
+| **USA × 4** | Vier vermeldingen noemen USA. Bij dezelfde speluitgave gaan versies met alleen USA voor op versies met meerdere regio’s. |
+| **USA · ?** | Geen bevestigde USA-uitgave en een bron is onvolledig. Open de lijst opnieuw om de ontbrekende gegevens op te vragen. |
+| **USA · niet beschikbaar** | Geen gecontroleerde vermelding noemt USA. Kies zelf een alternatief of ga terug. |
+| **Regio ?** | De aanbieder geeft geen bruikbaar regiokenmerk. De app rekent het bestand niet mee als Amerikaanse uitgave. |
+
+Het aantal achter **Andere bestanden** verschijnt wanneer de controle klaar is en meer dan één bestandsoptie bekend is. Je kunt de lijst al openen als er nog geen getal staat. Een lange lijst kan ook meerdere aanbieders van dezelfde versie bevatten.
+
+Een taal zoals Engels of Nederlands zegt niets over het land van uitgave. De hoes is gekoppeld aan de titel en kan uit een ander land komen. Lees de regio op de downloadknop en bij de bestandsnaam. Een label **World** kan speelbaar zijn op jouw apparaat, maar bewijst geen aparte Amerikaanse versie. Twee identieke tegeleigenschappen uit verschillende bronnen kunnen hetzelfde spelbestand beschrijven. De teller geeft keuzemogelijkheden aan, geen aantal gegarandeerd werkende servers.
+
+De app vraagt de bestandslijsten van ROMSFUN, RomsPure en HexRom op bij de geselecteerde titel. Bij BlueRoms kunnen meerdere duidelijk herkenbare uitgaven in een reeds bekende bestandslijst ook apart verschijnen. Internet Archive en bronnen met afzonderlijke bestandskaarten leveren hun eigen uitgaven. Bij een handmatige keuze controleert de app de vermelding opnieuw waar de bron dit ondersteunt. Is de bestandskeuze intussen gewijzigd, open het spel dan opnieuw. Alleen een klik op een titel of het bekijken van de lijst start geen overdracht.
 
 ## Wat gebeurt er na Download?
 

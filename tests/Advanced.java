@@ -675,6 +675,29 @@ final class Advanced {
             deleteDocument(cr, uri(s, 0));
         }
         t.rejected("wrong system", () -> save(c, tree, pack, "N64", p, false));
+        Catalog.Game us = new Catalog.Game(id, "GB", "Test");
+        DownloadQueue.Entry wanted = DownloadQueue.Entry.fromGame(us, id, "GB", us.key(), DownloadMethod.AUTO,
+                false, "", RegionPref.USA);
+        Files.Progress regional = new Files.Progress() {
+            public void update(int n) {}
+            public boolean allowsRelease(String filename) {
+                return BackgroundRunner.acceptsEntryName(wanted, filename);
+            }
+            public int choose(List<String> games) {
+                return BackgroundRunner.chooseTaskFile(games, wanted, true);
+            }
+        };
+        String europe = id + " (Europe).gb", america = id + " (USA).gb";
+        t.rejected("USA ZIP with only European content is refused before SAF write",
+                () -> save(c, tree, zip(europe, "EU"), "GB", regional, false));
+        Files.checkDestinationName(cr, tree, europe);
+        s = save(c, tree, zip(europe, "EU", "dir/" + america, "US"), "GB", regional, false);
+        try (InputStream in = cr.openInputStream(uri(s, 0))) {
+            t.ok(s.name.equals(america) && Arrays.equals(read(in, 10), utf("US")), "regional ZIP index and SAF bytes");
+            Files.checkDestinationName(cr, tree, europe);
+        } finally {
+            deleteDocument(cr, uri(s, 0));
+        }
         byte[] multi = zip("one.gb", "FIRST", name, "GAME2");
         t.rejected("multi-game explicit choice required", () -> save(c, tree, multi, "GB", p, false));
         s = save(c, tree, multi, "GB", new Files.Progress() {

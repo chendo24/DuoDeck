@@ -61,6 +61,11 @@ public final class Checks extends Instrumentation {
             }
             Guide.init(c);
             ArchiveOrder.init(c.getAssets());
+            if (opts.containsKey("variants")) {
+                new VariantChecks(this).run(c, opts.getString("variants"));
+                finishPassed();
+                return;
+            }
             if (opts.containsKey("language")) {
                 new LanguageChecks(this).run(c, opts.getString("language"));
                 finishPassed();
@@ -1900,7 +1905,7 @@ public final class Checks extends Instrumentation {
                         blueOnly.issue = "Eerdere fout";
                         blueOnly.gelukt(g1.key());
                         ok(blueOnly.issue.isEmpty(), "Store.gelukt clears previous error banner");
-                        // Probeer opnieuw preserves gekozen pin on retry; fresh Download clears pin
+                        // The same Store retains an explicit user choice across retries and primary presses.
                         Main.Job hold = m.new Job();
                         hold.title = "Hold Pin Check";
                         hold.system = "GB";
@@ -1922,8 +1927,8 @@ public final class Checks extends Instrumentation {
                         pinStore.issue = "";
                         pinStore.primary();
                         List<DownloadQueue.Entry> freshQ = DownloadQueue.all(m);
-                        ok(!pinGame.gekozen && !freshQ.isEmpty() && !freshQ.get(freshQ.size() - 1).pinned,
-                                "Fresh primary Download clears pin for automatic fastest source");
+                        ok(pinGame.gekozen && !freshQ.isEmpty() && freshQ.get(freshQ.size() - 1).pinned,
+                                "Current detail page keeps the explicit file selection");
                         press(m, 97);
                         // Pinned Andere bestanden hotfix regressions: zero mirror hijack, TorBox login gate & retry hygiene
                         String prevAccount;
@@ -2019,7 +2024,7 @@ public final class Checks extends Instrumentation {
                                             && "romsource".equals(rfE.kind) && RomSources.ROMSFUN.equals(rfE.arg1),
                                     "Pinned Tier-2 Direct source clears mirror and queues pinned exact source");
                             DownloadQueue.clear(m);
-                            ok(pinRfStore.downloadSubtitle().startsWith("Direct Turbo · Via ROMSFUN")
+                            ok(pinRfStore.downloadSubtitle().startsWith("USA · Direct Turbo · Via ROMSFUN")
                                             && !pinRfStore.downloadSubtitle().contains("ConsoleROMs"),
                                     "Pinned Tier-2 Direct source subtitle shows chosen source, never prefetched mirror");
                             if (m.current != null && m.current.isShowing())

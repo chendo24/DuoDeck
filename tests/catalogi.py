@@ -18,7 +18,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def request(url, limit):
-    req = urllib.request.Request(url, headers={"User-Agent": "DuoShop/0.9.1.3 catalog validation"})
+    req = urllib.request.Request(url, headers={"User-Agent": "DuoShop/0.9.1.4 catalog validation"})
     with urllib.request.build_opener(NoRedirect).open(req, timeout=20) as resp:
         assert resp.url == url and resp.status == 200
         data = resp.read(limit + 1)

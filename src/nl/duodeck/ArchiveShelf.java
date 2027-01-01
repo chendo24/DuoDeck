@@ -74,6 +74,9 @@ final class ArchiveShelf {
             if (offlineAt > 0) {
                 Game info = SearchIndex.card(display(first.title), system, TYPE);
                 info.region = Guide.parseRegion(first.title);
+                if (others != null)
+                    for (IaFile other : others)
+                        info.listedRegions |= RegionPref.hints(Guide.parseRegion(other.title));
                 info.language = Guide.parseLanguage(first.title);
                 info.version = Guide.parseVersion(first.title);
                 info.indexStamp = offlineAt;

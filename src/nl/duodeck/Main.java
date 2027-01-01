@@ -882,6 +882,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     @Override
     public void onDestroy() {
+        if (store != null)
+            store.stopLookup();
         lookupIO.shutdownNow();
         if (live == this)
             live = null;
@@ -1300,8 +1302,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 check.close();
             if (modeDialog == d)
                 modeDialog = null;
-            if (store != null && store.dialog == d)
+            if (store != null && store.dialog == d) {
                 store.cancelMirrorPrefetch();
+                if (current == d)
+                    store.stopLookup();
+            }
             if (current == d) {
                 current = null;
                 currentGame = null;
@@ -1956,6 +1961,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             opts.add(RegionPref.LABELS[i] + (cur == i ? "   ·   Actief" : ""));
         page("Regio-voorkeur", opts, Collections.emptySet(), i -> {
             RegionPref.set(prefs, i);
+            // A new explicit preference must not be overridden by an old temporary shelf filter.
+            if (regionFilter != RegionPref.AUTO && regionFilter != i) {
+                regionFilter = RegionPref.AUTO;
+                render();
+            }
             playSfx(SoundEngine.SELECT);
             if (browser.here())
                 browser.resortRegions();
@@ -2433,11 +2443,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 usable.add(g);
         if (usable.isEmpty())
             return null;
-        int pref = RegionPref.current(prefs);
-        usable.sort(Store.opUitgave(grp.first().title,
-                Comparator.comparingInt(Store::directSpeedTier)
-                        .thenComparingInt(g -> RegionPref.rank(g, pref))));
-        return usable.get(0);
+        int pref = RegionPref.effective(regionFilter, prefs);
+        usable.sort(Store.offerOrder(grp.first().title, pref));
+        for (Game g : usable)
+            if ((pref == RegionPref.AUTO || RegionPref.confirmed(g, pref) || ReleaseFiles.parent(g))
+                    && Uitgave.past(grp.first().title, Uitgave.naam(g)))
+                return g;
+        return null;
     }
     List<Group> downloadableUnownedFavorites() {
         if (stars.isEmpty() || rows.isEmpty())
@@ -5167,7 +5179,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     int enqueueDownload(Game selected, String title, String system, String key, String method,
             boolean approxSize, String romSha1) {
         DownloadQueue.Entry entry = DownloadQueue.Entry.fromGame(
-                selected, title, system, key, method, approxSize, romSha1);
+                selected, title, system, key, method, approxSize, romSha1, RegionPref.effective(regionFilter, prefs));
         int pos = BackgroundRunner.enqueue(this, entry, net);
         status();
         return pos;

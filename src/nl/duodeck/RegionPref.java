@@ -12,6 +12,7 @@ final class RegionPref {
     static final int USA = 1;
     static final int EUROPE = 2;
     static final int JAPAN = 3;
+    static final int MASK = (1 << USA) | (1 << EUROPE) | (1 << JAPAN);
 
     static final String[] LABELS = {
             "Automatisch",
@@ -56,15 +57,18 @@ final class RegionPref {
     }
 
     private static final java.util.regex.Pattern P_USA_WORD = java.util.regex.Pattern.compile(
-            "(?i)(?:^|[^a-z0-9])(?:usa|us|u\\.s\\.|u\\.s\\.a\\.|ntsc-u|north america|canada)(?:[^a-z0-9]|$)");
+            "(?i)(?:^|[^a-z0-9])(?:usa|us|u\\.s\\.(?:a\\.?)?|ntsc[ -]?u|north america|united states(?: of america)?)(?:[^a-z0-9]|$)");
+    private static final java.util.regex.Pattern CANADA = java.util.regex.Pattern.compile("(?i)\\bcanada\\b");
+    private static final java.util.regex.Pattern OCEANIA = java.util.regex.Pattern.compile("(?i)\\b(?:australia|new zealand)\\b");
+    private static final java.util.regex.Pattern OTHER = java.util.regex.Pattern.compile("(?i)\\b(?:brazil|mexico|russia|india|argentina|israel|turkey)\\b");
     private static final java.util.regex.Pattern P_NL = java.util.regex.Pattern.compile(
             "(?i)(?:^|[^a-z0-9])(?:netherlands|dutch|nl)(?:[^a-z0-9]|$)");
     private static final java.util.regex.Pattern P_EUROPE_WORD = java.util.regex.Pattern.compile(
             "(?i)(?:^|[^a-z0-9])(?:europe|eur|eu|netherlands|dutch|nl|pal|uk|u\\.k\\.|united kingdom"
-                    + "|france|germany|spain|italy|sweden|scandinavia|australia|norway|denmark|finland"
-                    + "|belgium|austria|switzerland|poland|portugal|greece|ireland|new zealand)(?:[^a-z0-9]|$)");
+                    + "|france|germany|spain|italy|sweden|scandinavia|norway|denmark|finland"
+                    + "|belgium|austria|switzerland|poland|portugal|greece|ireland)(?:[^a-z0-9]|$)");
     private static final java.util.regex.Pattern P_JAPAN_WORD = java.util.regex.Pattern.compile(
-            "(?i)(?:^|[^a-z0-9])(?:japan|jpn|jp|ntsc-j)(?:[^a-z0-9]|$)");
+            "(?i)(?:^|[^a-z0-9])(?:japan|jpn|jp|ntsc[ -]?j)(?:[^a-z0-9]|$)");
     private static final java.util.regex.Pattern P_ASIA_WORD = java.util.regex.Pattern.compile(
             "(?i)(?:^|[^a-z0-9])(?:asia|korea|kor|china|chn|taiwan|twn|hong kong)(?:[^a-z0-9]|$)");
     private static final java.util.regex.Pattern P_WORLD_WORD = java.util.regex.Pattern.compile(
@@ -76,22 +80,56 @@ final class RegionPref {
             "\\(([^()]+)\\)");
     /** Matches standalone GoodTools/No-Intro short region tag tokens only (e.g. (U), (E, U), (UE), (JUE)), never (Wii U) or (U.K.). */
     private static final java.util.regex.Pattern P_SHORT_GROUP = java.util.regex.Pattern.compile(
-            "^[uejw](?:\\s*[,/\\s]+\\s*[uejw])*$|^(?:ue|eu|ju|uj|je|ej|jue|uje|eju|uej|jeu|euj)$");
+            "^[uejw](?:\\s*[,/\\s]+\\s*[uejw])*$|^(?:ue|ju|uj|je|ej|jue|uje|eju|uej|jeu|euj)$");
 
-    /** Extracts explicit region field + parenthesized/bracketed release tags only — never guesses from raw untagged titles. */
-    private static String regionHaystack(Catalog.Game g) {
+    /** File metadata wins over a title or a shelf hint. This also keeps stale regions on
+     * an index card from overriding a new file found after a refresh. */
+    static String regionHaystack(Catalog.Game g) {
         if (g == null)
             return "";
-        StringBuilder sb = new StringBuilder();
+        String tags = tagsOf(g.file);
+        if (known(tags))
+            return tags;
+        tags = tagsOf(g.edition);
+        if (known(tags))
+            return tags;
         if (g.region != null && !g.region.equals("—") && !g.region.isEmpty())
-            sb.append('(').append(g.region).append(") ");
-        String combined = (g.file == null ? "" : g.file) + " "
-                + (g.edition == null ? "" : g.edition) + " "
-                + (g.title == null ? "" : g.title);
-        java.util.regex.Matcher tm = P_TAGS.matcher(combined);
-        while (tm.find())
-            sb.append(tm.group()).append(' ');
-        return sb.toString();
+            return "(" + g.region + ")";
+        return g.variant.isEmpty() ? tagsOf(g.title) : "";
+    }
+
+    private static boolean known(String tags) {
+        return !tags.isEmpty() && (isUsa(tags) || isEurope(tags) || isJapan(tags)
+                || isAsia(tags) || isWorld(tags) || OTHER.matcher(tags).find());
+    }
+
+    /** PAL and NTSC family labels are useful to sort other options, but Canada alone
+     * does not say USA and a stand-alone Australian file does not say Europe. */
+    private static boolean matchesUs(String tags) {
+        return tags != null && (P_USA_WORD.matcher(tags).find() || hasShortRegionCode(tags, 'u'));
+    }
+
+    private static boolean matchesEurope(String tags) {
+        return tags != null && (P_EUROPE_WORD.matcher(tags).find() || hasParenSingleCode(tags, "FGSI")
+                || hasShortRegionCode(tags, 'e'));
+    }
+
+    /** Coarse hints are enough for the offline filter. They never enable a download. */
+    static int hints(Catalog.Game g) {
+        return (g.listedRegions & MASK) | hints(g.region);
+    }
+
+    static int hints(String region) {
+        int mask = 0;
+        if (region == null || region.isEmpty() || "—".equals(region))
+            return 0;
+        String tags = "(" + region + ")";
+        if (isWorld(tags))
+            return MASK;
+        for (int i = USA; i <= JAPAN; i++)
+            if (includes(tags, i))
+                mask |= 1 << i;
+        return mask;
     }
 
     private static boolean hasShortRegionCode(String hay, char code) {
@@ -122,14 +160,13 @@ final class RegionPref {
     static boolean isUsa(String hay) {
         if (hay == null || hay.isEmpty())
             return false;
-        return P_USA_WORD.matcher(hay).find() || hasShortRegionCode(hay, 'u');
+        return matchesUs(hay) || CANADA.matcher(hay).find();
     }
 
     static boolean isEurope(String hay) {
         if (hay == null || hay.isEmpty())
             return false;
-        return P_EUROPE_WORD.matcher(hay).find() || hasShortRegionCode(hay, 'e')
-                || hasParenSingleCode(hay, "FGSIA");
+        return matchesEurope(hay) || OCEANIA.matcher(hay).find() || hasParenSingleCode(hay, "A");
     }
 
     static boolean isJapan(String hay) {
@@ -156,6 +193,45 @@ final class RegionPref {
         return rankText(hay, pref);
     }
 
+    static int effective(int filter, SharedPreferences prefs) {
+        return clamp(filter) == AUTO ? current(prefs) : clamp(filter);
+    }
+
+    /** A preference applies to the actual release. World is a separate, manual alternative. */
+    static boolean confirmed(Catalog.Game g, int pref) {
+        return pref == AUTO || g != null && !ReleaseFiles.parent(g) && includes(regionHaystack(g), pref);
+    }
+
+    static boolean includes(String tags, int pref) {
+        return pref == AUTO || (pref == USA ? matchesUs(tags) : pref == EUROPE ? matchesEurope(tags) : isJapan(tags));
+    }
+
+    // Neither a language list (En,Fr,Nl) nor a two-letter language suffix determines the region.
+    static String tagsOf(String file) {
+        if (file == null || file.isEmpty())
+            return "";
+        if (file.indexOf('(') < 0 && file.indexOf('[') < 0 && file.indexOf('-') < 0
+                && file.indexOf('_') < 0 && file.indexOf('.') < 0 && file.indexOf('–') < 0 && file.indexOf('—') < 0)
+            return "";
+        String stem = Store.stem(file).replace("%20", " ");
+        String region = ReleaseFiles.region(stem);
+        StringBuilder tags = new StringBuilder();
+        java.util.regex.Matcher m = P_TAGS.matcher(stem);
+        while (m.find())
+            if (!Guide.languageBlock(m.group(1)))
+                tags.append(m.group()).append(' ');
+        if (!"—".equals(region))
+            tags.append('(').append(region).append(')');
+        return tags.toString();
+    }
+
+    static boolean conflicts(String filename, int pref) {
+        if (pref == AUTO)
+            return false;
+        String tags = tagsOf(filename);
+        return !includes(tags, pref) && known(tags);
+    }
+
     /** Ranks a ROM filename or URL by its parenthesized/bracketed region tags (never false-matching title words like "World"). */
     static int rankFileName(String fileOrUrl, int pref) {
         if (fileOrUrl == null || fileOrUrl.isEmpty())
@@ -164,11 +240,7 @@ final class RegionPref {
         int slash = leaf.lastIndexOf('/');
         if (slash >= 0 && slash + 1 < leaf.length())
             leaf = leaf.substring(slash + 1);
-        StringBuilder tags = new StringBuilder();
-        java.util.regex.Matcher tm = P_TAGS.matcher(leaf);
-        while (tm.find())
-            tags.append(tm.group()).append(' ');
-        return rankText(tags.toString(), pref);
+        return rankText(tagsOf(leaf), pref);
     }
 
     static int rankText(String raw, int pref) {
@@ -181,15 +253,15 @@ final class RegionPref {
         boolean as = isAsia(hay);
         boolean wo = isWorld(hay);
         if (mode == USA) {
-            if (us) return 0;
-            if (wo) return 1;
-            if (eu) return 2;
-            if (jp || as) return 4;
-            return 3;
+            if (matchesUs(hay)) return eu || jp || as || wo || CANADA.matcher(hay).find() ? 1 : 0;
+            if (wo) return 2;
+            if (eu) return 3;
+            if (jp || as) return 5;
+            return 4;
         }
         if (mode == EUROPE) {
             if (nl) return 0;
-            if (eu) return 1;
+            if (matchesEurope(hay)) return us || jp || as || wo ? 2 : 1;
             if (wo) return 2;
             if (us) return 3;
             if (jp || as) return 5;
@@ -216,14 +288,15 @@ final class RegionPref {
         int f = clamp(regionFilter);
         if (f == 0 || g == null)
             return true;
+        if ((g.listedRegions & (1 << f)) != 0)
+            return true;
         String hay = regionHaystack(g);
-        if (f == USA)
-            return isUsa(hay) || isWorld(hay);
-        if (f == EUROPE)
-            return isEurope(hay) || isWorld(hay);
-        if (f == JAPAN)
-            return isJapan(hay) || isWorld(hay);
-        return true;
+        // Some providers only disclose regions on the individual title page.
+        // Keep those titles discoverable. confirmed() still requires a real release.
+        if (g.listedRegions == 0 && !known(hay)
+                && (ReleaseFiles.parent(g) || ReleaseFiles.expandable(g.indexSource)))
+            return true;
+        return includes(hay, f) || isWorld(hay);
     }
 
     /** Checks whether a Catalog.Group matches the active Filter-menu region filter (0 = all). */

@@ -1,10 +1,34 @@
-# DuoShop 0.9.1.3 · bouw en verificatie
+# DuoShop 0.9.1.4 · bouw en verificatie
 
-De geteste APK staat in `dist/DuoShop.apk`. Pakket `nl.duodeck`, naam DuoShop, versiecode 50. Het ondertekeningscertificaat is gelijk aan dat van 0.9.1.2 en de negen manifestmachtigingen zijn ongewijzigd. De installatie is teruggelezen en vergeleken met de ondertekende APK.
+De geteste APK staat in `dist/DuoShop.apk`. Pakket `nl.duodeck`, naam DuoShop, versiecode 51. De APK heeft dezelfde ondertekenaar en negen machtigingen als 0.9.1.3. Beide geïnstalleerde APK’s zijn teruggelezen en byte voor byte vergeleken met het geteste bestand.
 
-[Manifest](tests/manifest.txt) · [Ondertekening](tests/ondertekening.txt) · [Installatievergelijking](tests/update.txt) · [Meetwaarden](tests/audit-0.9.1.3.txt) · [Catalogi](tests/meting-0.9.1.3.txt) · [Internet Archive](tests/archief-0.9.1.3.txt) · [Auditverslag](AUDIT-0.9.1.3.md)
+[Meetwaarden](tests/audit-0.9.1.4.txt) · [Praktijkproef](AUDIT-0.9.1.4.md) · [Manifest](tests/manifest.txt) · [Ondertekening](tests/ondertekening.txt) · [Installatievergelijking](tests/update.txt)
 
-## Resultaten van de laatste APK
+## Regio en bestandskeuze op Android 16
+
+In **40 proeven slaagden 6.603 controles**. Dit aantal telt herhalingen mee. De upgradeproef begint met zes controles op de vorige versie. De meetwaarden geven per proef de exacte argumenten voor `nl.duodeck.tests/nl.duodeck.Checks`. Gebruik voor proefinstellingen, favorieten, de wachtrij en opslag een los emulatorprofiel.
+
+| Proef | Herhalen met | Wat is gecontroleerd |
+| --- | --- | --- |
+| [Versiekeuze](tests/VariantChecks.java) | `-e variants unit` | 94 controles op regio, sortering, meerdere rijen per titel, wachtrij, omleidingen en verdwenen uitgaven |
+| Echte openbare bestandslijsten | `-e variants rf`, `-e variants rp`, `-e variants hx` | 12 controles voor vier titels op drie systemen |
+| Ontbrekende Amerikaanse versie | `-e variants ui`, op de Duo met `-e dual yes` | 15 controles per schermindeling, inclusief handmatig kiezen, opnieuw proberen en teruggaan |
+| Drie bronnen tegelijk | `-e variants shop -e combined yes` | 12 vermeldingen, waarvan vier met USA. Test met vaste voorkeur, zonder tijdelijk filter |
+| Alle acht DS-bronnen | `-e variants shop -e combined yes -e wide yes -e dual yes -e capture yes` | 12 controles, inclusief een gelijk aantal op spelpagina en bestandslijst. Van de 20 opties vermeldden er 7 de regio USA |
+| Controller op het onderste scherm | Voeg `-e dual yes -e capture yes -e nav yes` aan de gecombineerde proef toe | 11 controles. De focus bereikt alle twaalf rijen. Een keuze aanwijzen en teruggaan laat de wachtrij intact |
+| Catalogi | `-e catalogues full` | 31 controles op de tien ingebouwde koppelingen, inclusief gericht zoeken |
+| Opslag en bestandsinhoud | Liggend op 1920 × 1080 met `-e flow yes` en daarnaast op de Duo `-e flow yes -e dual yes -e saf yes` | 1.577 en 1.783 controles. Inclusief weigeren van een Europese inhoud bij USA en teruglezen van de gewenste testinhoud uit het ZIP-archief |
+| Gegevens behouden bij bijwerken | `-e variants seed50` op 0.9.1.3 en `-e variants upgraded` op 0.9.1.4 | 6 + 6 controles. Voor beide stappen gebruik je de nieuwe test-APK met dezelfde ondertekenaar. Begin met een lege emulator in vliegtuigstand, installeer tussendoor de nieuwe app met `adb install -r` en laat de appgegevens staan |
+
+De navigatieproef `-e flow yes` gaat uit van ten minste drie kolommen en twee rijen op een liggend scherm. In een eerdere testronde brak een start in de staande telefoonstand bij die voorwaarde af. Ook vereist deze proef de in het hoofdstuk over testen beschreven Android-mapmachtiging voor `Documents/DuoDeckTest`. De lege emulator voor de upgradeproef heeft die machtiging niet. De afzonderlijke staande telefoonproef is `-e phone yes`. Voor een telefoon gelden ook `-e variants ui` en `-e variants shop -e combined yes`. De bestandskeuze is in alle drie de schermindelingen gecontroleerd.
+
+De online proeven lezen openbare metadata. De aantallen in de lijsten kunnen wijzigen. De bestandsservers, taakafhandeling en foutgevallen zijn gecontroleerd met nagebootste antwoorden en synthetische testbestanden. Het testen van maptoegang, de gebruikersinterface en het teruglezen van de bestanden gebeurde op Android. Er is geen commercieel spel opgehaald en er is geen persoonlijk account, fysieke handheld of fysieke SD-kaart gebruikt.
+
+De pakketcontrole omvatte ook uitlijning op 16 KiB, de Windows-overdracht op de eigen machine, 118 systemen, 85 indexen en 41.139 taalinvoeren in 21 vertalingen naast de Nederlandse brontekst.
+
+## Eerdere metingen van 0.9.1.3
+
+[Meetwaarden 0.9.1.3](tests/audit-0.9.1.3.txt) · [Catalogi](tests/meting-0.9.1.3.txt) · [Internet Archive](tests/archief-0.9.1.3.txt) · [Auditverslag](AUDIT-0.9.1.3.md)
 
 De **7.903 geslaagde controles in 38 proeven** overlappen. Zo bevat de navigatieproef ook de basiscontroles. De twee overdrachtsproeven gebruiken gesimuleerde netwerkantwoorden. De online catalogusproeven lezen publieke metadata. De online updatecontrole controleert het bestaande installatiebestand van GitHub.
 
@@ -107,7 +131,7 @@ Switch,Naomi2,FBNeo,CPS1,CPS2,CPS3,Atomiswave,CPC,X1,NGage,J2ME,Win,Archimedes,W
 
 ### Afbakening en oudere resultaten
 
-De account-, netwerkfout- en speldownloadproeven gebruiken nagebootste antwoorden en synthetische testbestanden. De mapkiezer, opslag, UI en het lezen van de aangemaakte bestanden draaien echt op Android. Er is geen commercieel spel opgehaald, geen persoonlijk account gebruikt en geen fysieke Retroid of SD-kaart getest. Zie [de beperkingen](AUDIT-0.9.1.3.md) voor de resterende risico’s.
+De account-, netwerkfout- en speldownloadproeven gebruiken nagebootste antwoorden en synthetische testbestanden. De mapkiezer, opslag, UI en het lezen van de aangemaakte bestanden draaien echt op Android. Er is geen commercieel spel opgehaald, geen persoonlijk account gebruikt en geen fysieke Retroid of SD-kaart getest. Zie [de beperkingen](AUDIT-0.9.1.4.md) voor de resterende risico’s.
 
 <details>
 <summary>Historische meetreeksen tot en met 0.9.1.0</summary>

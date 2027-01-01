@@ -208,6 +208,24 @@ final class Archives {
             return count;
         }
     }
+    /** Keep indices tied to the archive entries. Even a single file can contradict its wrapper. */
+    static int chooseRelease(List<String> options, Files.Progress p) throws Exception {
+        List<Integer> indices = new ArrayList<>();
+        List<String> permitted = new ArrayList<>();
+        for (int i = 0; i < options.size(); i++) {
+            String option = options.get(i);
+            if (p.allowsRelease(option.split("\n", 2)[0])) {
+                indices.add(i);
+                permitted.add(option);
+            }
+        }
+        require(!indices.isEmpty(), ReleaseFiles.MISMATCH);
+        if (options.size() == 1)
+            return 0;
+        int answer = p.choose(permitted);
+        return answer >= 0 && answer < indices.size() ? indices.get(answer) : -1;
+    }
+
     static String leaf(String raw) throws Exception {
         require(!raw.startsWith("/") && raw.length() <= 300 && !raw.contains("\\") && raw.indexOf('%') < 0,
                 BAD);
@@ -478,6 +496,7 @@ final class Archives {
                 if (cue != null) {
                     require(Systems.fits(system, cue.getName()),
                             "Deze disc past niet bij het gekozen systeem.");
+                    require(p.allowsRelease(leaf(cue.getName())), ReleaseFiles.MISMATCH);
                     return tracks(cr, tree, zip, items, cue, p);
                 }
                 List<String> options = new ArrayList<>();
@@ -561,7 +580,7 @@ final class Archives {
                     multi.name = games.size() + " bestanden (" + leaf(games.get(0).getName()) + ")";
                     return multi;
                 }
-                int choice = games.size() == 1 ? 0 : p.choose(options);
+                int choice = extractAll ? 0 : chooseRelease(options, p);
                 require(choice >= 0 && choice < games.size(), "Geen spel gekozen.");
                 ZipEntry selected = games.get(choice);
                 String name = leaf(selected.getName());
@@ -801,7 +820,7 @@ final class Archives {
             require(!games.isEmpty(), "Geen spel voor " + system + " in deze 7Z.");
             if (extractAll && games.size() > 1)
                 return null; // Delegate multi-file DLC/Update 7Z packs cleanly to sequential single-pass unpack7zJava
-            int choice = games.size() == 1 ? 0 : p.choose(options);
+            int choice = chooseRelease(options, p);
             require(choice >= 0 && choice < games.size(), "Geen spel gekozen.");
             ISimpleInArchiveItem selected = games.get(choice);
             String target = leaf(selected.getPath().replace('\\', '/'));
@@ -1041,6 +1060,7 @@ final class Archives {
                 if (cue != null) {
                     require(Systems.fits(system, cue.getName().replace('\\', '/')),
                             "Deze disc past niet bij het gekozen systeem.");
+                    require(p.allowsRelease(leaf(cue.getName().replace('\\', '/'))), ReleaseFiles.MISMATCH);
                     return tracks7z(cr, tree, tmp, seven, items, cue, p);
                 }
                 List<String> options = new ArrayList<>();
@@ -1149,7 +1169,7 @@ final class Archives {
                     multi.name = games.size() + " bestanden (" + leaf(games.get(0).getName().replace('\\', '/')) + ")";
                     return multi;
                 }
-                int choice = games.size() == 1 ? 0 : p.choose(options);
+                int choice = extractAll ? 0 : chooseRelease(options, p);
                 require(choice >= 0 && choice < games.size(), "Geen spel gekozen.");
                 SevenZArchiveEntry selected = games.get(choice);
                 String name = leaf(selected.getName().replace('\\', '/'));

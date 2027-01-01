@@ -3,14 +3,13 @@ package nl.duodeck;
 import java.io.InterruptedIOException;
 import java.net.URI;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.*;
 import org.json.*;
 
 /**
- * RomsPure (https://romspure.cc/) — open, zero-CAPTCHA retro & modern ROM catalogue
- * (27 consoles) using WordPress AJAX nonce/search and lazy signed CDN resolution.
+ * RomsPure public search and category cards. Account-free browsing does not
+ * need a session or an AJAX nonce. File resolution remains separate.
  */
 final class RomsPure {
     static final String TYPE = "romspure";
@@ -30,16 +29,18 @@ final class RomsPure {
     private static final Set<String> DL_HOSTS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
             "statics.romsfun.com", "sto.romsfast.com", HOST, "www." + HOST)));
 
-    private static final Pattern DATA_CONSOLE = Pattern.compile("data-console=\"(\\d{1,10})\"");
     private static final Pattern CARD_LINK = Pattern.compile(
-            "(?is)<a\\b[^>]*\\bhref\\s*=\\s*\"https://romspure\\.cc(/roms/([a-z0-9-]+)/([a-z0-9-]+)/)\"[^>]*>(.*?)</a>");
+            "(?is)<a\\b[^>]{0,2048}?\\shref\\s*=\\s*[\"'](?:https://(?:www\\.)?romspure\\.cc)?(/roms/([a-z0-9-]+)/([a-z0-9-]+)/)[\"'][^>]{0,2048}>(.{0,16384}?)</a>");
     private static final Pattern IMG_TAG = Pattern.compile("(?is)<img\\b[^>]*>");
     private static final Pattern ATTR_SRC = Pattern.compile("(?is)\\bsrc\\s*=\\s*\"([^\"]+)\"");
     private static final Pattern ATTR_ALT = Pattern.compile("(?is)\\balt\\s*=\\s*\"([^\"]+)\"");
     private static final Pattern DL_PAGE_LINK = Pattern.compile(
-            "(?is)href\\s*=\\s*\"https://romspure\\.cc(/download/[a-z0-9-]+-(\\d{1,10}))/?\"");
+            "(?is)\\shref\\s*=\\s*[\"'](?:https://(?:www\\.)?romspure\\.cc)?(/download/[a-z0-9-]{1,250}-(\\d{1,10}))/?[\"']");
     private static final Pattern VARIANT_LINK = Pattern.compile(
-            "(?is)<a\\b[^>]*\\bhref\\s*=\\s*\"https://romspure\\.cc/download/[a-z0-9-]+-(\\d{1,10})/(\\d{1,4})/?\"[^>]*>(.*?)</a>");
+            "(?is)<a\\b[^>]{0,2048}?\\shref\\s*=\\s*[\"'](?:https://(?:www\\.)?romspure\\.cc)?"
+                    + "(/download/[a-z0-9-]{1,250}-\\d{1,10})/(\\d{1,6})/?[\"'][^>]{0,2048}>(.{0,16384}?)</a\\s*>");
+    private static final Pattern FILE_INFO = Pattern.compile(
+            "(?i)\\s+([0-9]+(?:[.,][0-9]+)?\\s*(?:bytes?|[kmgt](?:i?b)?))(?:\\s*·\\s*(.{0,64}))?$");
 
     static final Map<String, String> SLUG_BY_SYS = new LinkedHashMap<>();
     static final Map<String, String> SYS_BY_SLUG = new LinkedHashMap<>();
@@ -80,7 +81,6 @@ final class RomsPure {
         SYS_BY_SLUG.put(slug, sys);
     }
 
-    private static final ConcurrentHashMap<String, String> CONSOLE_IDS = new ConcurrentHashMap<>();
     private static final Map<String, Long> BROWSE_AT = new HashMap<>();
     private static final Map<String, List<RomSources.Offer>> BROWSE_CACHE =
             new LinkedHashMap<String, List<RomSources.Offer>>(12, 0.75f, true) {
@@ -140,7 +140,6 @@ final class RomsPure {
     }
 
     static void trimCache() {
-        CONSOLE_IDS.clear();
         synchronized (BROWSE_CACHE) {
             BROWSE_CACHE.clear();
             BROWSE_AT.clear();
@@ -299,9 +298,22 @@ final class RomsPure {
     static List<RomSources.Offer> parseBrowseHtml(String html, String sys, String slug) {
         if (html == null || html.isEmpty() || sys == null || !sys.equals(SYS_BY_SLUG.get(slug)))
             return Collections.emptyList();
-        Matcher cm = DATA_CONSOLE.matcher(html);
-        if (cm.find() && slug != null && !slug.isEmpty())
-            CONSOLE_IDS.put(slug, cm.group(1));
+        return cards(html, sys);
+    }
+
+    static String searchPage(Net net, String query, int page, AtomicBoolean cancelFlag) throws Exception {
+        checkCancelled(cancelFlag);
+        Net.require(page >= 1 && page <= 10000, "Ongeldige pagina.");
+        Web web = new Web(net, Net.USER_AGENT, RomsPure::isApiHost, cancelFlag);
+        String url = BASE + (page > 1 ? "/page/" + page : "") + "/?s=" + Net.enc(query) + "&post_type=rom";
+        Web.Response result = web.get(url, REFERER, MAX_HTML_READ);
+        if (result.status == 404 && page > 1)
+            return "";
+        Net.require(result.status == 200, NAME + " niet bereikbaar (HTTP " + result.status + ").");
+        return result.body;
+    }
+
+    static List<RomSources.Offer> cards(String html, String scope) {
         List<RomSources.Offer> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         Matcher m = CARD_LINK.matcher(html);
@@ -309,7 +321,8 @@ final class RomsPure {
             String relPath = m.group(1);
             String cardSlug = m.group(2).toLowerCase(Locale.ROOT);
             String gameSlug = m.group(3).toLowerCase(Locale.ROOT);
-            if (!sys.equals(SYS_BY_SLUG.get(cardSlug)) || "feed".equals(gameSlug) || "page".equals(gameSlug))
+            String sys = SYS_BY_SLUG.get(cardSlug);
+            if (sys == null || scope != null && !scope.equals(sys) || "feed".equals(gameSlug) || "page".equals(gameSlug))
                 continue;
             if (!isSafePath(relPath) || !seen.add(relPath))
                 continue;
@@ -343,27 +356,60 @@ final class RomsPure {
         return out;
     }
 
-    static final class Variant {
-        final String postId, index, label;
-        Variant(String postId, String index, String label) {
-            this.postId = postId;
-            this.index = index;
-            this.label = label;
-        }
+    static List<ReleaseFiles.Row> rows(Net net, Catalog.Game game, AtomicBoolean cancel) throws Exception {
+        return rows(new Web(net, Net.USER_AGENT, RomsPure::isApiHost, cancel), game);
     }
 
-    static List<Variant> parseDownloadVariants(String html) {
-        if (html == null || html.isEmpty())
-            return Collections.emptyList();
-        List<Variant> out = new ArrayList<>();
+    private static List<ReleaseFiles.Row> rows(Web web, Catalog.Game g) throws Exception {
+        RomSources.Offer o = g.offer;
+        Net.require(o != null && TYPE.equals(o.type) && o.key != null, ReleaseFiles.CHANGED);
+        String id = "", path = o.key;
+        if (path.startsWith("id:")) {
+            int split = path.indexOf('|');
+            Net.require(split > 3, ReleaseFiles.CHANGED);
+            id = path.substring(3, split);
+            path = path.substring(split + 1);
+        }
+        Net.require(isSafePath(path) && g.system.equals(mapSystemFromSlugOrLabel(BASE + path, "")),
+                ReleaseFiles.CHANGED);
+        Web.Response game = web.get(BASE + path, REFERER, MAX_HTML_READ);
+        Net.require(game.status == 200, NAME + " niet bereikbaar (HTTP " + game.status + ").");
+        String pathNoSlash = path.replaceFirst("/$", "");
+        String slug = pathNoSlash.substring(pathNoSlash.lastIndexOf('/') + 1);
+        Matcher link = DL_PAGE_LINK.matcher(game.body);
+        while (link.find()) {
+            if (!id.isEmpty() && !id.equals(link.group(2)))
+                continue;
+            String parent = link.group(1);
+            // Public search cards have no post ID. A promoted title can precede
+            // the actual file list on the same origin, so verify its slug instead.
+            if (id.isEmpty() && !parent.equalsIgnoreCase("/download/" + slug + "-" + link.group(2)))
+                continue;
+            Web.Response page = web.get(BASE + parent, BASE + path, MAX_HTML_READ);
+            Net.require(page.status == 200, NAME + " niet bereikbaar (HTTP " + page.status + ").");
+            return parseRows(page.body, parent);
+        }
+        throw new Net.Problem(ReleaseFiles.CHANGED);
+    }
+
+    static List<ReleaseFiles.Row> parseRows(String html, String parent) {
+        List<ReleaseFiles.Row> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         Matcher m = VARIANT_LINK.matcher(html);
-        while (m.find() && out.size() < 40) {
-            String pid = m.group(1);
+        while (m.find() && out.size() < 512) {
             String idx = m.group(2);
-            String label = RomText.stripTags(m.group(3));
-            if (seen.add(pid + "/" + idx))
-                out.add(new Variant(pid, idx, label));
+            if (!parent.equals(m.group(1)) || !seen.add(idx))
+                continue;
+            String name = RomText.stripTags(m.group(3));
+            Matcher info = FILE_INFO.matcher(name);
+            String kind = "";
+            long size = 0;
+            if (info.find()) {
+                size = RomText.parseSize(info.group(1));
+                kind = info.group(2) == null ? "" : info.group(2);
+                name = name.substring(0, info.start()).trim();
+            }
+            out.add(new ReleaseFiles.Row(parent + "/" + idx, name, kind, size, BASE + parent + "/" + idx));
         }
         return out;
     }
@@ -397,37 +443,8 @@ final class RomsPure {
             return Collections.emptyList();
         String q = query == null ? "" : query.trim();
         Web web = new Web(net, Net.USER_AGENT, RomsPure::isApiHost, cancelFlag);
-        if (!q.isEmpty()) {
-            if (page > 1)
-                return Collections.emptyList();
-            String consoleId = "";
-            if (canonScope != null) {
-                String slug = SLUG_BY_SYS.get(canonScope);
-                consoleId = CONSOLE_IDS.getOrDefault(slug, "");
-                if (consoleId.isEmpty() && slug != null) {
-                    try {
-                        Web.Response cr = web.get(BASE + "/roms/" + slug + "/", REFERER, MAX_HTML_READ);
-                        if (cr.status == 200) {
-                            Matcher cm = DATA_CONSOLE.matcher(cr.body);
-                            if (cm.find()) {
-                                consoleId = cm.group(1);
-                                CONSOLE_IDS.put(slug, consoleId);
-                            }
-                        }
-                    } catch (InterruptedIOException ie) {
-                        throw ie;
-                    } catch (Exception ignored) {
-                    }
-                }
-            }
-            String nonce = fetchNonce(web);
-            String form = "action=app_live_search&nonce=" + RomText.form(nonce)
-                    + "&s=" + RomText.form(q)
-                    + "&post_type=rom&console=" + RomText.form(consoleId);
-            Web.Response r = web.post(AJAX_URL, form, REFERER, 256 * 1024);
-            Net.require(r.status == 200, NAME + " niet bereikbaar (HTTP " + r.status + ").");
-            return parseSearchJson(r.body, canonScope);
-        }
+        if (!q.isEmpty())
+            return cards(searchPage(net, q, page, cancelFlag), canonScope);
         String targetSys = canonScope != null ? canonScope : "GBA";
         String slug = SLUG_BY_SYS.get(targetSys);
         if (slug == null)
@@ -457,64 +474,17 @@ final class RomsPure {
         RomSources.Offer o = game == null ? null : game.offer;
         Net.require(o != null && o.key != null && !o.key.isEmpty(), "Geen RomsPure-item gevonden.");
         Web web = new Web(net, Net.USER_AGENT, RomsPure::isApiHost, cancelFlag);
-        String postId = "";
-        String gamePath = "";
-        String dlPath = "";
-        if (o.key.startsWith("id:")) {
-            String rest = o.key.substring(3);
-            int bar = rest.indexOf('|');
-            postId = bar > 0 ? rest.substring(0, bar) : rest;
-            gamePath = bar > 0 ? rest.substring(bar + 1) : "";
-        } else if (o.key.startsWith("/roms/") && isSafePath(o.key)) {
-            gamePath = o.key;
-        }
-        if (postId.isEmpty() || (regionPref != RegionPref.AUTO && !gamePath.isEmpty())) {
-            if (!gamePath.isEmpty() && isSafePath(gamePath)) {
-                try {
-                    Web.Response gp = web.get(BASE + gamePath, REFERER, MAX_HTML_READ);
-                    if (gp.status == 200) {
-                        Matcher dm = DL_PAGE_LINK.matcher(gp.body);
-                        if (dm.find()) {
-                            dlPath = dm.group(1);
-                            if (postId.isEmpty())
-                                postId = dm.group(2);
-                        }
-                    }
-                } catch (InterruptedIOException ie) {
-                    throw ie;
-                } catch (Exception ignored) {
-                }
-            }
-        }
-        Net.require(postId.matches("\\d{1,10}"), "Geen download-ID gevonden op RomsPure.");
-        String bestIdx = "1";
-        if (regionPref != RegionPref.AUTO && !dlPath.isEmpty() && isSafePath(dlPath)) {
-            try {
-                Web.Response vp = web.get(BASE + dlPath, REFERER, MAX_HTML_READ);
-                if (vp.status == 200) {
-                    List<Variant> vars = parseDownloadVariants(vp.body);
-                    int bestRank = Integer.MAX_VALUE;
-                    for (Variant v : vars) {
-                        if (!postId.equals(v.postId))
-                            continue;
-                        int rank = RegionPref.rankFileName(v.label, regionPref);
-                        if (rank < bestRank) {
-                            bestRank = rank;
-                            bestIdx = v.index;
-                        }
-                    }
-                }
-            } catch (InterruptedIOException ie) {
-                throw ie;
-            } catch (Exception ignored) {
-            }
-        }
+        ReleaseFiles.Row selected = ReleaseFiles.ordered(game, rows(web, game), regionPref).get(0);
+        int slash = selected.id.lastIndexOf('/');
+        String dlPath = selected.id.substring(0, slash);
+        String postId = dlPath.substring(dlPath.lastIndexOf('-') + 1);
+        String bestIdx = selected.id.substring(slash + 1);
         checkCancelled(cancelFlag);
         String nonce = fetchNonce(web);
         String form = "action=app_get_download_link&post_id=" + RomText.form(postId)
                 + "&index=" + RomText.form(bestIdx)
                 + "&nonce=" + RomText.form(nonce);
-        String ref = !dlPath.isEmpty() ? (BASE + dlPath + "/" + bestIdx) : REFERER;
+        String ref = selected.url;
         Web.Response ar = web.post(AJAX_URL, form, ref, 64 * 1024);
         Net.require(ar.status == 200, NAME + " niet bereikbaar (HTTP " + ar.status + ").");
         String dlUrl = "";
@@ -533,8 +503,7 @@ final class RomsPure {
                 "Downloadhost niet toegestaan voor RomsPure: " + u.getHost());
         String fn = RomText.safeFileFromUrl(dlUrl);
         Net.require(!fn.isEmpty() && Files.supported(fn), "Niet-ondersteund bestandsformaat.");
-        if (game.file == null || game.file.isEmpty())
-            game.file = fn;
+        ReleaseFiles.verified(game, selected, fn, regionPref);
         return u.toString();
     }
 }

@@ -31,6 +31,13 @@ final class DownloadQueue {
         final long pausedBytes;
         final String addonKind, addonFile, addonLabel;
         final boolean pinned;
+        String variant = "", edition = "", variantFormat = "";
+        private Entry fileChoice(String fingerprint, String label, String format) {
+            variant = fingerprint;
+            edition = label;
+            variantFormat = format;
+            return this;
+        }
         /** The region of a release that was picked by hand, as in RegionPref; AUTO = follow the preference. */
         int regio;
         private Entry regio(int regio) {
@@ -147,7 +154,7 @@ final class DownloadQueue {
                     expectedFile, expectedBytes, approxSize, expectedSha1, romSha1,
                     refWeb, refNews, refId, picture, score, genre, releaseDate, description,
                     addedAt, isPaused, isPaused ? Math.max(0L, savedBytes) : 0L, region, crc32, md5,
-                    addonKind, addonFile, addonLabel, pinned).regio(regio);
+                    addonKind, addonFile, addonLabel, pinned).regio(regio).fileChoice(variant, edition, variantFormat);
         }
 
         /** The same order under another id: it takes over the partial file of an earlier try. */
@@ -156,7 +163,7 @@ final class DownloadQueue {
                     expectedFile, expectedBytes, approxSize, expectedSha1, romSha1,
                     refWeb, refNews, refId, picture, score, genre, releaseDate, description,
                     addedAt, paused, pausedBytes, region, crc32, md5,
-                    addonKind, addonFile, addonLabel, pinned).regio(regio);
+                    addonKind, addonFile, addonLabel, pinned).regio(regio).fileChoice(variant, edition, variantFormat);
         }
 
         private String canonicalSourceKey() {
@@ -179,6 +186,9 @@ final class DownloadQueue {
         boolean sameSource(Entry other) {
             // BlueRoms hands out a fresh download page every time (arg2); its identity (arg1) stays
             return other != null && canonicalSourceKey().equals(other.canonicalSourceKey())
+                    && variant.equals(other.variant)
+                    && regio == other.regio
+                    && (!"blueroms".equals(kind) || expectedFile.equalsIgnoreCase(other.expectedFile))
                     && addonFile.equals(other.addonFile);
         }
 
@@ -189,7 +199,7 @@ final class DownloadQueue {
                     expectedFile, expectedBytes, approxSize, expectedSha1, romSha1,
                     ref.web, ref.usenet, ref.id, picture, score, genre, releaseDate, description,
                     addedAt, paused, pausedBytes, region, crc32, md5,
-                    addonKind, addonFile, addonLabel, pinned).regio(regio);
+                    addonKind, addonFile, addonLabel, pinned).regio(regio).fileChoice(variant, edition, variantFormat);
         }
 
         Entry withAddonFile(String newAddonFile) {
@@ -197,7 +207,7 @@ final class DownloadQueue {
                     expectedFile, expectedBytes, approxSize, expectedSha1, romSha1,
                     refWeb, refNews, refId, picture, score, genre, releaseDate, description,
                     addedAt, paused, pausedBytes, region, crc32, md5,
-                    addonKind, newAddonFile == null ? "" : newAddonFile, addonLabel, pinned).regio(regio);
+                    addonKind, newAddonFile == null ? "" : newAddonFile, addonLabel, pinned).regio(regio).fileChoice(variant, edition, variantFormat);
         }
 
         static Entry forAddon(Catalog.Game base, Addons.Offer addon, String method) {
@@ -233,6 +243,11 @@ final class DownloadQueue {
 
         static Entry fromGame(Catalog.Game g, String title, String system, String key,
                 String method, boolean approxSize, String romSha1) {
+            return fromGame(g, title, system, key, method, approxSize, romSha1, RegionPref.AUTO);
+        }
+
+        static Entry fromGame(Catalog.Game g, String title, String system, String key,
+                String method, boolean approxSize, String romSha1, int preference) {
             String kind = "direct", arg1 = "", arg2 = "", link = g.link == null ? "" : g.link;
             boolean refWeb = false, refNews = false;
             long refId = -1;
@@ -296,7 +311,9 @@ final class DownloadQueue {
                     refWeb, refNews, refId,
                     pic, score, genre, relDate, g.description,
                     System.currentTimeMillis(), false, 0L, g.region, g.crc32, g.md5,
-                    "", "", "", g.gekozen).regio(g.gekozen ? Uitgave.regio(g) : RegionPref.AUTO);
+                    "", "", "", g.gekozen || !g.variant.isEmpty() || preference != RegionPref.AUTO && g.offer != null)
+                    .regio(g.gekozen ? Uitgave.regio(g) : preference)
+                    .fileChoice(g.variant, g.variant.isEmpty() ? "" : g.edition, g.variantFormat);
         }
 
         /** Reconstructs a display Game for Downloads cover art & Store preview using the true source kind. */
@@ -312,6 +329,9 @@ final class DownloadQueue {
             g.md5 = md5;
             g.sha1 = expectedSha1;
             g.gekozen = pinned;
+            g.variant = variant;
+            g.variantFormat = variantFormat;
+            g.edition = edition;
             if ("hexrom".equals(kind) && !arg1.isEmpty()) {
                 g.hexrom = new HexRom.Offer(title, system, arg1, picture, genre);
                 g.offer = new RomSources.Offer(RomSources.HEXROM, title, system, arg1, "", expectedBytes,
@@ -392,6 +412,9 @@ final class DownloadQueue {
                     .put("addonKind", addonKind)
                     .put("addonFile", addonFile)
                     .put("addonLabel", addonLabel)
+                    .put("variant", variant)
+                    .put("variantName", edition)
+                    .put("variantFormat", variantFormat)
                     .put("pinned", pinned)
                     .put("regio", regio);
         }
@@ -430,7 +453,10 @@ final class DownloadQueue {
                     j.optString("addonKind", ""),
                     j.optString("addonFile", ""),
                     j.optString("addonLabel", ""),
-                    j.optBoolean("pinned", false)).regio(RegionPref.clamp(j.optInt("regio", RegionPref.AUTO)));
+                    j.optBoolean("pinned", false) || !j.optString("variant", "").isEmpty())
+                    .regio(RegionPref.clamp(j.optInt("regio", RegionPref.AUTO)))
+                    .fileChoice(j.optString("variant", ""), j.optString("variantName", ""),
+                            j.optString("variantFormat", ""));
         }
     }
 

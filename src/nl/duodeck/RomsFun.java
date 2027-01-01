@@ -385,8 +385,19 @@ final class RomsFun {
             String lang = Guide.parseLanguage(rawTitle);
             String key = slugValue + "-" + id;
             String desc = (genre.isEmpty() ? "" : genre + " · ") + Systems.label(system);
-            out.add(new RomSources.Offer(RomSources.ROMSFUN, rawTitle, system, key, "", 0, "", cover,
-                    region, genre, desc, "", "", "", "", lang, "", publisher));
+            RomSources.Offer offer = new RomSources.Offer(RomSources.ROMSFUN, rawTitle, system, key, "", 0, "", cover,
+                    region, genre, desc, "", "", "", "", lang, "", publisher);
+            JSONArray classes = p.optJSONArray("class_list");
+            for (int j = 0; classes != null && j < classes.length(); j++) {
+                String tag = classes.optString(j, "");
+                if (!tag.startsWith("region-"))
+                    continue;
+                String area = "(" + tag.substring(7).replace('-', ' ') + ")";
+                for (int mode = RegionPref.USA; mode <= RegionPref.JAPAN; mode++)
+                    if (RegionPref.includes(area, mode) || RegionPref.isWorld(area))
+                        offer.listedRegions |= 1 << mode;
+            }
+            out.add(offer);
         }
         return out;
     }
@@ -413,41 +424,45 @@ final class RomsFun {
     }
 
     private static final Pattern VARIANT_HREF = Pattern.compile(
-            "href=\"(?:https://(?:www\\.)?romsfun\\.com)?/download/([^/\"]+)/([0-9]+)\"[^>]*>(.*?)</a>",
-            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
-
-    private static final class Variant {
-        final String url, label;
-        final int score, order;
-
-        Variant(String url, String label, int score, int order) {
-            this.url = url;
-            this.label = label;
-            this.score = score;
-            this.order = order;
-        }
-    }
+            "(?is)<a\\b[^>]{0,2048}?\\shref\\s*=\\s*[\"'](?:https://(?:www\\.)?romsfun\\.com)?/download/"
+                    + "([a-z0-9-]{1,250})/([0-9]{1,12})/?[\"'][^>]{0,2048}>(.{0,16384}?)</a\\s*>");
+    private static final Pattern EXTRA_CELLS = Pattern.compile(
+            "(?is)\\s*</td>\\s*<td\\b[^>]{0,512}>(.{0,1024}?)</td>\\s*<td\\b[^>]{0,512}>(.{0,1024}?)</td>");
 
     private static String attr(String html, String name) {
         Matcher m = Pattern.compile("(?i)\\b" + Pattern.quote(name) + "\\s*=\\s*\"([^\"]*)\"").matcher(html);
         return m.find() ? RomText.unescape(m.group(1)) : "";
     }
 
-    private static List<Variant> variants(String html, String key, String system, int regionPref) {
-        List<Variant> out = new ArrayList<>();
+    /** Read one public list, not the individual session/ticket pages. No crawling of hrefs. */
+    static List<ReleaseFiles.Row> rows(Net net, Catalog.Game game, AtomicBoolean cancel) throws Exception {
+        RomSources.Offer o = game.offer;
+        Net.require(o != null && TYPE.equals(o.type) && o.key != null && KEY_PATTERN.matcher(o.key).matches(),
+                "Ongeldig ROMSFUN-speladres.");
+        Web web = new Web(net, Net.USER_AGENT, RomsFun::isRomsFunHost, cancel);
+        Web.Response page = web.get(BASE + "/download/" + o.key, null, 2 * Net.MB);
+        Net.require(page.status == 200, "ROMSFUN-downloadpagina niet bereikbaar (HTTP " + page.status + ").");
+        return parseRows(page.body, o.key);
+    }
+
+    static List<ReleaseFiles.Row> parseRows(String html, String key) {
+        List<ReleaseFiles.Row> out = new ArrayList<>();
         Matcher m = VARIANT_HREF.matcher(html);
+        Matcher cells = EXTRA_CELLS.matcher(html);
         Set<String> seen = new HashSet<>();
-        while (m.find()) {
+        while (m.find() && out.size() < 512) {
             if (!m.group(1).equals(key) || !seen.add(m.group(2)))
                 continue;
             String label = RomText.stripTags(m.group(3));
-            boolean inferior = INFERIOR.matcher(label).find();
-            boolean isAddon = Addons.isAddonKind(Addons.classify(system, label));
-            int regRank = RegionPref.rankFileName(label, regionPref);
-            int score = (isAddon ? 500 : 0) + (inferior ? 100 : 0) + regRank * 10;
-            out.add(new Variant(BASE + "/download/" + m.group(1) + "/" + m.group(2), label, score, out.size()));
+            String kind = "";
+            long bytes = 0;
+            if (cells.region(m.end(), html.length()).lookingAt()) {
+                kind = RomText.stripTags(cells.group(1));
+                bytes = RomText.parseSize(RomText.stripTags(cells.group(2)));
+            }
+            String id = m.group(2);
+            out.add(new ReleaseFiles.Row(id, label, kind, bytes, BASE + "/download/" + key + "/" + id));
         }
-        out.sort(Comparator.comparingInt((Variant v) -> v.score).thenComparingInt(v -> v.order));
         return out;
     }
 
@@ -464,24 +479,14 @@ final class RomsFun {
         if (key == null || !KEY_PATTERN.matcher(key).matches())
             return Collections.emptyList();
         try {
-            Web web = new Web(net, Net.USER_AGENT, RomsFun::isRomsFunHost, cancelFlag);
-            Web.Response page = web.get(BASE + "/download/" + key);
-            if (page.status != 200)
-                return Collections.emptyList();
             List<Addons.Offer> out = new ArrayList<>();
-            Set<String> seen = new HashSet<>();
-            Matcher m = VARIANT_HREF.matcher(page.body);
-            while (m.find()) {
-                if (!m.group(1).equals(key) || !seen.add(m.group(2)))
-                    continue;
-                String label = RomText.stripTags(m.group(3));
-                String kind = Addons.classify(game.system, label);
+            for (ReleaseFiles.Row row : rows(net, game, cancelFlag)) {
+                String kind = Addons.classify(game.system, row.name);
                 if (!Addons.isAddonKind(kind))
                     continue;
-                String vUrl = BASE + "/download/" + m.group(1) + "/" + m.group(2);
-                String nice = Addons.shortLabel(kind, label, game.title);
-                out.add(new Addons.Offer(kind, nice, label, "ROMSFUN", "romsource",
-                        TYPE, key, vUrl, 0L, true));
+                String nice = Addons.shortLabel(kind, row.name, game.title);
+                out.add(new Addons.Offer(kind, nice, row.name, "ROMSFUN", "romsource",
+                        TYPE, key, row.url, row.bytes, true));
             }
             Addons.sortOffers(out);
             return out;
@@ -664,17 +669,11 @@ final class RomsFun {
 
         Web web = new Web(net, Web.BROWSER_UA, RomsFun::isRomsFunHost, cancelFlag);
         String main = BASE + "/download/" + offer.key;
-        Web.Response page = web.get(main);
+        Web.Response page = web.get(main, null, 2 * Net.MB);
         Net.require(page.status == 200, "ROMSFUN-downloadpagina niet bereikbaar (HTTP " + page.status + ").");
-        List<Variant> variants = variants(page.body, offer.key, game.system, regionPref);
-        if (variants.isEmpty())
-            throw new Net.Problem("Geen downloadvariant gevonden op ROMSFUN.");
-
+        List<ReleaseFiles.Row> variants = ReleaseFiles.ordered(game, parseRows(page.body, offer.key), regionPref);
         int tried = 0, inspected = 0;
-        String title = offer.title + " " + (game.edition == null ? "" : game.edition);
-        for (Variant v : variants) {
-            if (!isBaseVariant(game.system, title, v.label))
-                continue;
+        for (ReleaseFiles.Row v : variants) {
             if (tried >= MAX_VARIANTS_TO_TRY || ++inspected > 12)
                 break;
             if (Thread.currentThread().isInterrupted() || (cancelFlag != null && cancelFlag.get()))
@@ -682,9 +681,11 @@ final class RomsFun {
             if (progress != null)
                 progress.check();
             boolean[] open = {false};
-            String url = resolveSingleVariant(web, v.url, main, game, cancelFlag, progress, open);
-            if (url != null)
+            String url = resolveSingleVariant(web, v.url, main, null, cancelFlag, progress, open);
+            if (url != null) {
+                ReleaseFiles.verified(game, v, RomText.safeFileFromUrl(url), regionPref);
                 return url;
+            }
             // only variants that were really public count towards the limit
             if (open[0])
                 tried++;

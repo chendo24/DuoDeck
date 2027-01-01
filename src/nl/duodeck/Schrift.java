@@ -564,13 +564,19 @@ final class Schrift {
     }
     /** Shows with a paper arrow that the list goes on above or below. */
     static void meer(Canvas c, float w, float h, boolean boven, boolean onder) {
+        meer(c, w, h, boven, onder, false);
+    }
+    static void meer(Canvas c, float w, float h, boolean boven, boolean onder, boolean bestanden) {
         float px = Papier.px(c);
+        // Keep the tab over the chevron lane on dense two-line file rows, clear of the size and name.
+        float cx = bestanden ? Math.max(w / 2, w - px * 8) : w / 2;
+        float half = px * (bestanden ? 6 : 11);
         for (int kant = 0; kant < 2; kant++) {
             if (kant == 0 ? !boven : !onder)
                 continue;
-            float y = kant == 0 ? 0 : h, s = kant == 0 ? 1 : -1, cx = w / 2;
+            float y = kant == 0 ? 0 : h, s = kant == 0 ? 1 : -1;
             c.drawRect(0, Math.min(y, y + s * px), w, Math.max(y, y + s * px), Scene.fill(Papier.rand));
-            RectF r = new RectF(cx - px * 11, kant == 0 ? -px * 4 : h - px * 7, cx + px * 11, kant == 0 ? px * 7 : h + px * 4);
+            RectF r = new RectF(cx - half, kant == 0 ? -px * 4 : h - px * 7, cx + half, kant == 0 ? px * 7 : h + px * 4);
             Papier.vlak(c, r, px * 4, Papier.rand);
             r.inset(px, px);
             Papier.vlak(c, r, px * 3, Papier.kaart);

@@ -410,47 +410,49 @@ final class HexRom {
         return RomSources.browseBuckets(pick, MAX_RESULTS, pool, sys -> fetch(net, "", sys, page));
     }
 
-    /** Resolves one verified direct HTTPS ROM file URL from HexRom on explicit download. */
+    /** Read only the title page. The links themselves stay in memory for this resolution. */
+    static List<ReleaseFiles.Row> rows(Net net, Game g) throws Exception {
+        require(g != null && (g.hexrom != null || g.offer != null && TYPE.equals(g.offer.type)),
+                "Geen geldige HexRom-uitgave.");
+        String slug = g.hexrom != null ? g.hexrom.slug : g.offer.key;
+        require(slug.matches("[a-z0-9-]{2,140}"), "Ongeldig HexRom-speladres.");
+        String html = getHtml(net, BASE + "/" + slug + "/download/");
+        List<ReleaseFiles.Row> rows = new ArrayList<>();
+        Matcher dm = DL_LINK.matcher(html);
+        Set<String> seen = new HashSet<>();
+        while (dm.find() && rows.size() < 512) {
+            String raw = encodePathSpaces(RomText.unescape(dm.group(1)));
+            try {
+                java.net.URI u = https(raw);
+                String path = u.getPath();
+                if (!isDownloadHost(u.getHost()) || u.getRawQuery() != null || u.getRawFragment() != null
+                        || path == null || !path.startsWith("/rom/") || path.contains("..")
+                        || path.contains("\\") || !seen.add(path))
+                    continue;
+                String file = safeFileFromUrl(raw);
+                if (file.isEmpty() || !Systems.fits(g.system, file))
+                    continue;
+                String format = file.toLowerCase(Locale.ROOT).contains("_cia_")
+                        ? "CIA · " + ReleaseFiles.formatOf(file) : ReleaseFiles.formatOf(file);
+                rows.add(new ReleaseFiles.Row(path, file, format, 0, raw));
+            } catch (Net.Problem ignored) {
+                // A malformed row is not a reason to discard the other releases.
+            }
+        }
+        return rows;
+    }
+
     static String resolveDownload(Net net, Game g) throws Exception {
         return resolveDownload(net, g, RegionPref.AUTO);
     }
 
     static String resolveDownload(Net net, Game g, int regionPref) throws Exception {
-        require(g != null && g.hexrom != null, "Geen geldige HexRom-uitgave.");
-        Offer o = g.hexrom;
-        require(o.slug.matches("[a-z0-9-]{2,140}"), "Ongeldig HexRom-speladres.");
-        String html = getHtml(net, BASE + "/" + o.slug + "/download/");
-        Matcher dm = DL_LINK.matcher(html);
-        String best = null;
-        int bestScore = Integer.MIN_VALUE;
-        while (dm.find()) {
-            String raw = encodePathSpaces(dm.group(1));
-            String decoded = android.net.Uri.decode(raw);
-            String lower = decoded.toLowerCase(Locale.ROOT);
-            int regRank = RegionPref.rankFileName(decoded, regionPref);
-            int score = (6 - Math.min(6, regRank)) * 6;
-            if (lower.contains("rev 1") || lower.contains("rev 2"))
-                score += 4;
-            if (lower.contains("(demo)") || lower.contains("(kiosk)") || lower.contains("(beta)")
-                    || lower.contains("(proto)"))
-                score -= 50;
-            if (lower.contains("_cia_"))
-                score -= 12;
-            if (lower.endsWith(".zip") || lower.endsWith(".7z") || lower.endsWith(".chd"))
-                score += 8;
-            if (score > bestScore) {
-                bestScore = score;
-                best = raw;
-            }
-        }
-        require(best != null, "Geen directe downloadlink gevonden bij HexRom.");
-        java.net.URI checked = https(best);
-        String host = checked.getHost() == null ? "" : checked.getHost().toLowerCase(Locale.ROOT);
-        require(host.matches("s[0-9]{1,3}\\.hexrom\\.com"), "Onbekende downloadserver van HexRom.");
-        Box.magnet(best);
-        String fn = safeFileFromUrl(best);
-        if (!fn.isEmpty())
-            g.file = fn;
-        return best;
+        List<ReleaseFiles.Row> files = rows(net, g);
+        require(!files.isEmpty(), "Geen directe downloadlink gevonden bij HexRom.");
+        ReleaseFiles.Row row = ReleaseFiles.ordered(g, files, regionPref).get(0);
+        Box.magnet(row.url);
+        ReleaseFiles.verified(g, row, row.name, regionPref);
+        return row.url;
     }
+
 }

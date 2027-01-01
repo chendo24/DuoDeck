@@ -90,7 +90,7 @@ final class SourcePage {
             return offers(batch.offers, batch.next ? new Cursor(page, position.offset + 1)
                     : page < MdkArcade.sections() ? new Cursor(page + 1, 0) : null);
         }
-        if (!q.isEmpty() && (type.equals(HEXROM) || type.equals(RETROSTIC)))
+        if (!q.isEmpty() && (type.equals(HEXROM) || type.equals(RETROSTIC) || type.equals(ROMSPURE)))
             return search(net, type, q, allow, page);
         List<Game> hits = browseMany(net, type, q, allow, page, pool);
         boolean pageable = !hits.isEmpty() && page < 10000;
@@ -114,7 +114,7 @@ final class SourcePage {
         if (q.isEmpty() || first < 1 || first > 10000)
             return empty();
         boolean hex = HEXROM.equals(type);
-        require(hex || RETROSTIC.equals(type), "Ongeldige zoekbron.");
+        require(hex || RETROSTIC.equals(type) || ROMSPURE.equals(type), "Ongeldige zoekbron.");
         String scope = allow != null && allow.size() == 1 ? allow.iterator().next() : null;
         for (int page = first; page < first + 3 && page <= 10000; page++) {
             List<Game> games = new ArrayList<>();
@@ -125,6 +125,12 @@ final class SourcePage {
                 html = HexRom.getHtml(net, url);
                 more = html.contains("/page/" + (page + 1) + "/?s=");
                 for (HexRom.Offer offer : HexRom.parse(html, scope, false))
+                    if (allow == null || allow.contains(offer.system))
+                        games.add(offer.game());
+            } else if (ROMSPURE.equals(type)) {
+                html = RomsPure.searchPage(net, q, page, Net.currentCancel());
+                more = html.contains("/page/" + (page + 1) + "/?s=");
+                for (Offer offer : RomsPure.cards(html, scope))
                     if (allow == null || allow.contains(offer.system))
                         games.add(offer.game());
             } else {

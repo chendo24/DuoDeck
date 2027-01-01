@@ -410,7 +410,10 @@ final class Zijblad extends View {
             d = m.getResources().getDisplayMetrics().density;
             setFocusable(false);
             setAccessibilityHeading(true);
-            setContentDescription(T.ui(m.currentTitle));
+            setContentDescription(T.ui(m.currentTitle) + (files() ? " " + m.store.fileHint : ""));
+        }
+        private boolean files() {
+            return "Andere bestanden".equals(m.currentTitle) && m.store != null && !m.store.fileHint.isEmpty();
         }
         @Override
         protected void onDraw(Canvas c) {
@@ -419,8 +422,18 @@ final class Zijblad extends View {
             String[] t = titel(m.currentTitle);
             String symbol = prent(t[0]);
             t[0] = T.ui(t[0]);
+            if (files()) {
+                if (m.store.missingRegion)
+                    t[0] = m.store.fileHint;
+                else if (laag)
+                    t[0] += " · " + m.store.fileHint;
+                else
+                    t[1] = m.store.fileHint;
+            }
             float ty = laag ? 7 * d : 32 * d, th = onder - ty, ic = 16 * px * (16 * px < 23 * d ? 1 : .75f);
             float maat = Math.min((laag ? 25 : 29) * d, th * .74f), max = w - kant * 2 - ic - 34 * d;
+            if (files() && !laag && !t[1].isEmpty())
+                max -= Math.min(max * .42f, 35 * d + Spelblad.breed(t[1], 16 * d, bold));
             while (maat > 17 * d && Spelblad.breed(t[0], maat, display) > max)
                 maat -= d;
             float tw = Math.min(max, Spelblad.breed(t[0], maat, display) + 4), r = kant + ic + 32 * d + tw;

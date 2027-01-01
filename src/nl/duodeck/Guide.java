@@ -77,6 +77,12 @@ final class Guide {
     private static final Pattern TAG_BLOCK = Pattern.compile("[(\\[]([^)\\]]+)[)\\]]"),
             DASH_SUFFIX = Pattern.compile("(?i)(?:^|\\s)[-–—]\\s*(" + REG_TOK + "(?:\\s*[,/]\\s*" + REG_TOK + ")*)$");
 
+    private static final Pattern FILE_REGION = Pattern.compile("[_.-](USA|EUR|JPN|US|EU|JP|NTSC-U|NTSC-J|PAL)$");
+
+    static boolean languageBlock(String text) {
+        return LANGUAGE.matcher("(" + text.replace(" ", "").replace('_', ',') + ")").matches();
+    }
+
     static String parseRegion(String raw) {
         if (raw == null || raw.isEmpty())
             return "—";
@@ -88,15 +94,25 @@ final class Guide {
         StringBuilder tagText = new StringBuilder();
         Matcher tm = TAG_BLOCK.matcher(raw);
         while (tm.find())
-            tagText.append('(').append(tm.group(1)).append(") ");
+            if (!languageBlock(tm.group(1)))
+                tagText.append('(').append(tm.group(1)).append(") ");
         Matcher dm = DASH_SUFFIX.matcher(raw);
         if (dm.find())
             tagText.append('(').append(dm.group(1).trim()).append(')');
+        if (tagText.length() == 0) {
+            Matcher suffix = FILE_REGION.matcher(raw);
+            if (suffix.find())
+                tagText.append('(').append(suffix.group(1)).append(')');
+        }
         String tags = tagText.toString();
         if (tags.isEmpty())
             return "—";
-        if (RegionPref.isUsa(tags))
+        if (RegionPref.includes(tags, RegionPref.USA))
             return "USA";
+        if (RegionPref.isUsa(tags))
+            return "Canada";
+        if (RegionPref.isEurope(tags) && !RegionPref.includes(tags, RegionPref.EUROPE))
+            return "Australia";
         if (RegionPref.isEurope(tags))
             return "Europe";
         if (RegionPref.isJapan(tags))

@@ -32,7 +32,8 @@ final class Uitgave {
     static String naam(Catalog.Game g) {
         if (g == null)
             return "";
-        return naam(g.title, g.file + " " + (g.edition == null ? "" : g.edition), g.region);
+        return naam(g.variant.isEmpty() ? g.title : Guide.title(g.title),
+                g.file + " " + (g.edition == null ? "" : g.edition), g.region);
     }
     /** The same for a download that waits in the queue. */
     static String naam(DownloadQueue.Entry e) {
@@ -91,6 +92,14 @@ final class Uitgave {
         Matcher t = REV.matcher(tags(naam));
         return t.find() ? t.group(1).toLowerCase(Locale.ROOT) : "";
     }
+    /** File servers may shorten a label. A reported different revision, version or disc is decisive. */
+    static boolean sameRevision(String wanted, String received) {
+        String a = rev(wanted), b = rev(received);
+        if (!a.isEmpty() && !b.isEmpty() && !a.equals(b))
+            return false;
+        String va = Guide.parseVersion(wanted), vb = Guide.parseVersion(received);
+        return !va.matches("(?i)v[0-9.]+") || !vb.matches("(?i)v[0-9.]+") || va.equalsIgnoreCase(vb);
+    }
     /** How many remarks it has that say it is something special, as in (Shindou Edition) or (LodgeNet). */
     private static int bijzonder(String naam) {
         int n = 0;
@@ -108,6 +117,9 @@ final class Uitgave {
         int d = disc(gevraagd), k = disc(gevonden);
         if (k != d && !(d <= 1 && k <= 1))
             return false;
+        return zelfdeSoort(gevraagd, gevonden);
+    }
+    static boolean zelfdeSoort(String gevraagd, String gevonden) {
         // a word of the title itself, as in ".hack", stands in both
         if (!soort(gevraagd).containsAll(soort(gevonden)))
             return false;
@@ -127,8 +139,8 @@ final class Uitgave {
     }
     /** The region of a release that was picked by hand, as a preference; AUTO when it does not have just one. */
     static int regio(Catalog.Game g) {
-        String k = tags(naam(g));
-        boolean us = RegionPref.isUsa(k), eu = RegionPref.isEurope(k),
+        String k = RegionPref.regionHaystack(g);
+        boolean us = RegionPref.includes(k, RegionPref.USA), eu = RegionPref.includes(k, RegionPref.EUROPE),
                 jp = RegionPref.isJapan(k), as = RegionPref.isAsia(k);
         if (RegionPref.isWorld(k) || as || (us ? 1 : 0) + (eu ? 1 : 0) + (jp ? 1 : 0) != 1)
             return RegionPref.AUTO;

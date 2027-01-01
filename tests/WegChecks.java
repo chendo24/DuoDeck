@@ -101,7 +101,7 @@ final class WegChecks {
         t.ok(vast, "with animations the road moves and he stays in his column");
         boolean[] goed = {true, true, true, true, true, true};
         String[] waar = {""};
-        StringBuilder onvlak = new StringBuilder();
+        StringBuilder onvlak = new StringBuilder(), stilstand = new StringBuilder();
         t.runOnMainSync(() -> {
             float d = c.getResources().getDisplayMetrics().density;
             long ms = 1_000_000_000L;
@@ -163,9 +163,15 @@ final class WegChecks {
                     }
                     if (w < 62 * d || h < 24 * d)
                         continue;
-                    if (rent)
-                        goed[1] &= Spelblad.rent && Spelblad.level.zaad == 77 + maat[0] && Spelblad.plek > begin;
-                    else if (Spelblad.rent || !Spelblad.level.vlak(Spelblad.plek, 0)) {
+                    if (rent) {
+                        boolean actief = Spelblad.rent && Spelblad.level.zaad == 77 + maat[0] && Spelblad.plek > begin;
+                        if (!actief && stilstand.length() == 0)
+                            stilstand.append(" size=").append(w).append("x").append(h).append(" d=").append(d)
+                                    .append(" px=").append(Papier.px(k)).append(" animation=").append(Motion.enabled())
+                                    .append(" run=").append(Spelblad.rent).append(" seed=").append(Spelblad.level.zaad)
+                                    .append(" before=").append(begin).append(" after=").append(Spelblad.plek).append(" state=").append(i);
+                        goed[1] &= actief;
+                    } else if (Spelblad.rent || !Spelblad.level.vlak(Spelblad.plek, 0)) {
                         goed[2] = false;
                         onvlak.append(' ').append(maat[0]).append('x').append(maat[1]).append(" state=").append(soort[i])
                                 .append(" road=").append(Spelblad.plek).append(" running=").append(Spelblad.rent);
@@ -177,7 +183,7 @@ final class WegChecks {
             }
         });
         t.ok(goed[0], "the road stays inside its part of the page " + waar[0]);
-        t.ok(goed[1], "he keeps running as long as the download runs");
+        t.ok(goed[1], "he keeps running as long as the download runs" + stilstand);
         t.ok(goed[2], "waiting, getting ready, paused, done or fallen he is on level road" + onvlak);
         t.ok(goed[3], "a finished download ends at the flag");
         t.ok(goed[4], "he never stands still during a download, however slowly the megabytes come");

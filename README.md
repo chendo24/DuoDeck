@@ -1,14 +1,22 @@
-# DuoShop 0.9.1.3 voor Android en de Retroid Pocket Duo
+# DuoShop 0.9.1.4 voor Android en de Retroid Pocket Duo
 
 DuoShop combineert spelcatalogi, titelinformatie en je eigen ROM-mappen. Op een telefoon blader je met je vinger. In Duo-modus toont het bovenste scherm de geselecteerde game of uitleg en gebruik je het onderste scherm om te kiezen.
 
-[**Download DuoShop.apk**](https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.3/DuoShop.apk) · [Windows-pakket en bronscan](https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.3/DuoShop-Windows.zip) · [SHA-256](https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.3/DuoShop.apk.sha256) · [Uitgave 0.9.1.3](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.1.3)
+**1 januari 2027** · Android 11 of hoger · pakket `nl.duodeck` · versiecode 51. Installeer de ondertekende `dist/DuoShop.apk` over 0.9.1.3. De [pagina met uitgaven](https://github.com/chendo24/DuoDeck/releases) toont de reeds gepubliceerde versies.
 
-**28 december 2026** · Android 11 of hoger · pakket `nl.duodeck` · versiecode 50. Gebruik in de app **Instellingen › Updates › Controleren op updates** om bij te werken.
+[Controle 0.9.1.4](AUDIT-0.9.1.4.md) · [Snel beginnen](ZO-BEGIN-JE.txt) · [Bronnen en opslag](BRONNEN.md) · [Zelf bouwen en testen](TESTS.md)
 
-[Scan en resultaten](AUDIT-0.9.1.3.md) · [Snel beginnen](ZO-BEGIN-JE.txt) · [Bronnen en opslag](BRONNEN.md) · [Zelf bouwen en testen](TESTS.md)
+## Welke uitgave download ik?
 
-## Wat is er veranderd?
+Kies **Instellingen › Downloads & bronnen › Regio-voorkeur › USA**. Je hoeft geen extra filter aan te zetten. Open je spel en kies **Andere bestanden**. Je ziet de regio, bron, uitgavenaam en waar bekend het formaat, de revisie en de grootte. Een bron kan meerdere bestanden voor dezelfde titel tonen. Controleer de vermelding en tik erop of druk op A om die versie te downloaden.
+
+- **USA × 4** betekent dat vier vermeldingen USA noemen. De hoes hoort bij de titel en kan uit een ander land komen. Uitgaven met alleen USA krijgen voorrang op gecombineerde uitgaven van hetzelfde spel.
+- **USA · ?** betekent dat de controle nog onvolledig is. Open de lijst opnieuw om de ontbrekende gegevens op te vragen.
+- **USA · niet beschikbaar** laat je zelf een alternatief kiezen. Teruggaan start geen download.
+
+Wil je tijdelijk een andere regio, kies die in het winkelfilter. Met **Alle regio's** gebruik je weer de vaste voorkeur. Een bewust gekozen bestand behoudt zijn eigen regio in de wachtrij. De app weigert een gewijzigde vermelding of een bestand dat een andere regio meldt. [Meer over de bestandskeuze](BRONNEN.md#hoe-kies-ik-een-amerikaanse-uitgave)
+
+## Zoeken en verversen
 
 - **Lokaal zoeken** laat al bekende titels meteen zien. De winkel vult de lijst aan met actuele resultaten. Bij een lokale vermelding controleert DuoShop de bron, het systeem en de titel voor het een bestand aanbiedt.
 - **Automatisch verversen** staat standaard aan bij **Instellingen › Downloads & bronnen**. Android kiest het moment op een verbinding zonder datalimiet, bij voldoende batterij en opslag. Je ziet wanneer de zoekindex is bijgewerkt. Zet het uit als je zelf wilt verversen.
@@ -30,7 +38,9 @@ DuoShop combineert spelcatalogi, titelinformatie en je eigen ROM-mappen. Op een 
 
 ### English quick start
 
-Install the [signed Android update](https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.3/DuoShop.apk) over the existing app. Open **Instellingen › Taal › English**. To switch again, open **Settings › Language** and choose a language by its native name. Language files are bundled. **Settings › Downloads & sources** lets you toggle automatic search index updates. Only recognized game releases are shown for Internet Archive. Unverified editions may be missing.
+Install the signed `dist/DuoShop.apk` over the existing app. Open **Instellingen › Taal › English**. To switch again, open **Settings › Language** and choose a language by its native name. Language files are bundled. **Settings › Downloads & sources** lets you toggle automatic search index updates. Only recognized game releases are shown for Internet Archive. Unverified editions may be missing.
+
+Set **Settings › Downloads & sources › Region preference** to **USA** and leave the temporary region filter at **All regions**. Choose **Other files** to see separate releases from a single provider. The store prioritizes the selected region and asks you to choose if no confirmed match is available.
 
 Choose your ROMs folder under [**Settings › Storage & extraction**](screenshots/mappen-en-0.9.1.2.png). DuoShop reuses existing system folders and creates missing ones on the first download, such as `nds` for Nintendo DS. Turn on **Visible platforms › Follow root folder** to limit the store to systems already present. Open **Settings › Downloads & sources › Test sources** to check your active catalogs. Search under **All** or select one system. File and folder names stay exactly as stored. Only use games you have permission to download.
 
@@ -44,9 +54,9 @@ Choose your ROMs folder under [**Settings › Storage & extraction**](screenshot
 
 ### Installeren en gebruiken
 
-Open [DuoShop.apk](https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.3/DuoShop.apk) op je Android-apparaat en kies **Bijwerken**. De ondertekenaar is dezelfde als bij 0.9.1.2. Laat de bestaande installatie staan. Stop bij een waarschuwing over de handtekening of een oudere versie.
+Open `DuoShop.apk` op je Android-apparaat en kies **Bijwerken**. De ondertekenaar is dezelfde als bij 0.9.1.3. Laat de bestaande installatie staan. Stop bij een waarschuwing over de handtekening of een oudere versie.
 
-Pak voor overdracht vanaf Windows [DuoShop-Windows.zip](https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.3/DuoShop-Windows.zip) uit en start **Naar-Retroid.cmd** met Python 3. Zet beide apparaten op dezelfde vertrouwde wifi. Alleen de APK is maximaal tien minuten bereikbaar op een willekeurig lokaal HTTP-adres. USB kan ook.
+Pak voor overdracht vanaf Windows `DuoShop-Windows.zip` uit en start **Naar-Retroid.cmd** met Python 3. Zet beide apparaten op dezelfde vertrouwde wifi. Alleen de APK is maximaal tien minuten bereikbaar op een willekeurig lokaal HTTP-adres. USB kan ook.
 
 **Downloadroute in deze projectversie**
 

@@ -462,6 +462,7 @@ final class RomSources {
 
     static final class Offer {
         final String type, title, system, key, downloadUrl, file, cover, region, genre, details;
+        int listedRegions; // Discovery hint only. The actual row must confirm the region.
         final String crc32, md5, sha1;
         final String edition, language, version, publisher;
         final long bytes;
@@ -506,6 +507,7 @@ final class RomSources {
             g.file = file;
             g.bytes = bytes;
             g.region = region;
+            g.listedRegions = listedRegions;
             g.language = language;
             g.version = version;
             g.edition = edition;

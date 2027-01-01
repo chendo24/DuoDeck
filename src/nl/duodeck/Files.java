@@ -50,6 +50,9 @@ final class Files {
         default int choose(List<String> games) throws Exception {
             throw new Problem("Kies één spel.");
         }
+        default boolean allowsRelease(String filename) {
+            return true;
+        }
         default void phase(String label) throws Exception {
         }
         default void prepare(Uri tree, String name) throws Exception {
