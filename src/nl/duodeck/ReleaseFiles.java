@@ -85,7 +85,7 @@ final class ReleaseFiles {
         Game game(Game parent) {
             Game g = parent.offer.game();
             g.hexrom = parent.hexrom;
-            g.picture = parent.picture;
+            g.picture = "";
             g.variant = fingerprint(parent);
             g.listedRegions = 0;
             g.variantFormat = format;
@@ -95,6 +95,7 @@ final class ReleaseFiles {
             g.version = Guide.parseVersion(name);
             g.bytes = bytes;
             g.language = Guide.parseLanguage(name);
+            Media.borrowCover(g, parent);
             Matcher languages = COMPACT_LANG.matcher(name);
             if ("—".equals(g.language) && languages.find())
                 g.language = languages.group(1).replaceAll("(?<=[a-z])(?=[A-Z])", ", ");

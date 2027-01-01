@@ -232,7 +232,7 @@ Bibliotheek	คลังเกม
 Bibliotheek opnieuw scannen	ตรวจสอบไลบรารีใหม่
 Bibliotheek scannen	ตรวจสอบไลบรารี
 Bibliotheek wordt bijgewerkt	กำลังปรับปรุงไลบรารี
-Bij de eerste download maakt DuoShop de systeemmap aan.	DuoShop จะสร้างโฟลเดอร์ของระบบเมื่อดาวน์โหลดครั้งแรก
+Bij een download maakt DuoShop ontbrekende systeemmappen aan.	DuoShop จะสร้างโฟลเดอร์ระบบที่ยังไม่มีเมื่อดาวน์โหลด
 Bij ontbrekende directe bestanden	หากขาดแฟ้มโดยตรง
 Bijbehorend	เกี่ยวข้อง
 Bijvoorbeeld NES of PS2	ยกตัวอย่างเช่น NES หรือ PS2
@@ -1957,3 +1957,40 @@ Lokale zoekresultaten	ผลลัพธ์ในเครื่อง
 Bijwerken…	กำลังรีเฟรช…
 Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	อัปเดตเฉพาะชื่อเกมสาธารณะผ่านเครือข่ายที่ไม่จำกัดข้อมูล
 Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	แสดงเฉพาะรุ่นที่รู้จัก โดยกรองเดโม เกมดัดแปลง และต้นแบบออก
+Algemene spelhoes	ปกเกมทั่วไป
+Alleen de lokale downloadmetingen worden gewist.	ล้างเฉพาะสถิติการดาวน์โหลดในอุปกรณ์นี้
+Alleen via TorBox	ผ่าน TorBox เท่านั้น
+Alleen via TorBox · geen geschikte bron voor dit bestand	ผ่าน TorBox เท่านั้น · ไม่มีแหล่งที่เหมาะกับไฟล์นี้
+Bronfouten	ข้อผิดพลาดจากแหล่งข้อมูล
+Controleer eerst de regio en het bestand per spel	ตรวจสอบภูมิภาคและไฟล์ของแต่ละเกมก่อน
+Downloadkwaliteit	คุณภาพการดาวน์โหลด
+Downloadroute	วิธีดาวน์โหลด
+Favorieten controleren	ตรวจสอบรายการโปรด
+Geen TorBox-optie	ไม่มีตัวเลือก TorBox
+Geen directe downloads, ook niet bij fouten	ไม่ดาวน์โหลดโดยตรงแม้เกิดข้อผิดพลาด
+Geschatte grootte	ขนาดโดยประมาณ
+Metingen wissen	ล้างสถิติ
+Nog geen metingen	ยังไม่มีสถิติ
+Op dit toestel · alleen afgeronde downloads en bronfouten	เฉพาะการดาวน์โหลดที่เสร็จแล้วและข้อผิดพลาดจากแหล่งข้อมูลในอุปกรณ์นี้
+Pauzeer eerst de actieve download.	หยุดการดาวน์โหลดที่กำลังทำงานไว้ชั่วคราวก่อน
+Snelheid komt uit recente overdrachten. Pauzes, annuleringen en opslagfouten tellen niet mee.	ความเร็วคำนวณจากการรับส่งข้อมูลล่าสุด ไม่นับการหยุดชั่วคราว การยกเลิก หรือข้อผิดพลาดในการจัดเก็บ
+Te weinig interne opslagruimte voor het tijdelijke bestand.	พื้นที่ภายในไม่พอสำหรับไฟล์ชั่วคราว
+Te weinig opslagruimte in de gekozen ROM-map.	พื้นที่ในโฟลเดอร์ ROM ที่เลือกไม่เพียงพอ
+Te weinig opslagruimte voor tijdelijk bestand en spel samen.	พื้นที่ไม่พอสำหรับไฟล์ชั่วคราวและเกมพร้อมกัน
+TorBox vereist	ต้องใช้ TorBox
+Wachtrij opslaan mislukt	บันทึกคิวไม่ได้
+ROM-map instellen	ตั้งค่าโฟลเดอร์ ROM
+Nieuwe ROM-map maken	สร้างโฟลเดอร์ ROM ใหม่
+Bestaande ROM-map kiezen	เลือกโฟลเดอร์ ROM ที่มีอยู่
+Mappen koppelen	จับคู่โฟลเดอร์
+Systeem toewijzen	กำหนดระบบ
+Ontbrekende systeemmappen maken	สร้างโฟลเดอร์ระบบที่ยังไม่มี
+Overslaan	ข้าม
+Kies één map voor nieuwe downloads.	เลือกหนึ่งโฟลเดอร์สำหรับการดาวน์โหลดใหม่
+Kies een locatie voor ROMs en alle systeemmappen.	เลือกตำแหน่งที่จะสร้าง ROMs และโฟลเดอร์ของทุกระบบ
+DuoShop herkent de namen en vraagt bij twijfel om hulp.	DuoShop จะจับคู่ชื่อและถามเมื่อไม่แน่ใจ
+De map is gewijzigd. Controleer de indeling opnieuw.	โฟลเดอร์มีการเปลี่ยนแปลง โปรดตรวจสอบโครงสร้างอีกครั้ง
+Mapnaam in gebruik. Controleer de bestanden op deze locatie.	ชื่อโฟลเดอร์นี้ถูกใช้แล้ว โปรดตรวจสอบไฟล์ในตำแหน่งนี้
+Mappen maken	สร้างโฟลเดอร์
+Hoofdmap gebruiken	ใช้เป็นโฟลเดอร์หลัก
+Indeling bekijken	ดูตัวอย่างโครงสร้าง

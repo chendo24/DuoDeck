@@ -9,14 +9,14 @@ import java.util.*;
 
 final class Systems {
     static final String UNKNOWN = "Overig", ROOT = "Hoofdmap";
-    static final String AUTO_FOLDERS = "Bij de eerste download maakt DuoShop de systeemmap aan.";
+    static final String AUTO_FOLDERS = "Bij een download maakt DuoShop ontbrekende systeemmappen aan.";
     // Keep storage I/O off the monitor used by label(), canonical() and the UI.
-    private static final Object DESTINATION_LOCK = new Object();
+    static final Object DESTINATION_LOCK = new Object();
     static final Map<String, Systems> entries = new LinkedHashMap<>();
     static final Map<String, String> aliases = new HashMap<>(), formats = new HashMap<>();
     static volatile List<String> all = Collections.emptyList();
     final String code, label;
-    final List<String> dirs;
+    final List<String> dirs, folderHints;
     final int scraper;
     final Set<String> ext;
     final boolean zipped, custom;
@@ -32,6 +32,7 @@ final class Systems {
         label = f[1];
         scraper = Integer.parseInt(f[2]);
         dirs = f.length < 7 || f[6].isEmpty() ? Collections.emptyList() : Arrays.asList(f[6].split(","));
+        folderHints = Arrays.asList((f[4] + "," + f[5]).split(","));
         for (String folder : dirs)
             if (!folder.matches("[a-z0-9-]+"))
                 throw new IllegalStateException("Ongeldige systeemmap");
@@ -127,7 +128,8 @@ final class Systems {
         String known = prefs.getString("child." + code, null);
         Systems s = entries.get(code);
         if (s != null && known != null
-                && (known.equalsIgnoreCase(folder(code)) || s.dirs.contains(known.toLowerCase(Locale.ROOT))))
+                && (known.equalsIgnoreCase(folder(code)) || s.dirs.contains(known.toLowerCase(Locale.ROOT))
+                    || FolderMatch.authorized(prefs, code, known)))
             return known;
         return folder(code);
     }
@@ -151,7 +153,7 @@ final class Systems {
             return "Nog een map kiezen";
         if (map == null && !hasFolder(code))
             return "Geen bekende systeemmap";
-        String raw = getTreeDocumentId(Uri.parse(map != null ? map : root))
+        String raw = Files.parentId(Uri.parse(map != null ? map : root))
                 + (map == null ? "/" + subfolder(prefs, code) : "");
         return location(raw);
     }
@@ -182,12 +184,35 @@ final class Systems {
     static boolean enabled(SharedPreferences p, String code) {
         return entries.containsKey(code) && !p.getBoolean("hide." + code, false);
     }
+    static Uri grant(Uri tree) {
+        return buildTreeDocumentUri(tree.getAuthority(), getTreeDocumentId(tree));
+    }
+    static boolean hasGrant(ContentResolver cr, Uri tree) {
+        Uri needed = grant(tree);
+        for (UriPermission g : cr.getPersistedUriPermissions())
+            if (g.getUri().equals(needed) && g.isWritePermission() && g.isReadPermission())
+                return true;
+        return false;
+    }
     static void granted(ContentResolver cr, Uri tree) throws Exception {
         Files.directory(tree);
-        for (UriPermission g : cr.getPersistedUriPermissions())
-            if (g.getUri().equals(tree) && g.isWritePermission() && g.isReadPermission())
-                return;
-        throw new Problem("Toegang vervallen. Kies je ROM-map opnieuw.");
+        require(hasGrant(cr, tree), "Toegang vervallen. Kies je ROM-map opnieuw.");
+    }
+
+    /** The persistent permission belongs to the folder selected in Android.
+     * A child ROMs root and per-system / DLC overrides can share it. */
+    static void releaseUnused(Context c, SharedPreferences prefs, String old) {
+        if (old == null || BackgroundRunner.isRunning() || Transfer.current != null) return;
+        try {
+            Uri before = grant(Uri.parse(old));
+            for (Map.Entry<String,?> entry : prefs.getAll().entrySet()) {
+                if (!(entry.getKey().startsWith("map.") || entry.getKey().startsWith("addonMap."))) continue;
+                if (entry.getValue() instanceof String && before.equals(grant(Uri.parse((String) entry.getValue()))))
+                    return;
+            }
+            c.getContentResolver().releasePersistableUriPermission(before,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        } catch (RuntimeException ignored) {}
     }
     static final class RootState {
         final String uri, error;
@@ -224,6 +249,10 @@ final class Systems {
         for (String key : new ArrayList<>(p.getAll().keySet()))
             if (key.startsWith("child.") && !folders.known.containsKey(key.substring(6)))
                 ed.remove(key);
+        ed.putStringSet(FolderMatch.CONFLICTS, new HashSet<>(folders.conflicts));
+        Set<String> undecided = new HashSet<>();
+        for (String code : folders.conflicts) undecided.add(folder(code));
+        ed.putInt(FolderMatch.PENDING, folders.unassigned.size() + undecided.size());
         for (Map.Entry<String, String> entry : folders.known.entrySet())
             ed.putString("child." + entry.getKey(), entry.getValue());
         ed.apply();
@@ -233,6 +262,9 @@ final class Systems {
         final Set<String> conflicts = new HashSet<>();
         final Map<String, String> direct = new HashMap<>();
         final Set<String> ambiguous = new HashSet<>();
+        final Set<String> broken = new LinkedHashSet<>(), manual = new HashSet<>();
+        final Map<String,List<String>> possible = new LinkedHashMap<>();
+        final List<String> unassigned = new ArrayList<>();
         void accept(String id, String path, String name, boolean directory) {
             if (name == null || name.isEmpty() || name.length() > 128)
                 return;
@@ -240,32 +272,23 @@ final class Systems {
             if (!directory || !childId(id, name).equals(path) || direct.putIfAbsent(key, name) != null)
                 ambiguous.add(key);
         }
-        Folders finish() {
-            for (String code : all) {
-                if (!hasFolder(code))
-                    continue;
-                Systems s = entries.get(code);
-                List<String> options = s.dirs.isEmpty() ? Collections.singletonList(code) : s.dirs;
-                for (String candidate : options) {
-                    String key = candidate.toLowerCase(Locale.ROOT);
-                    if (ambiguous.contains(key)) {
-                        conflicts.add(code);
-                        break;
-                    }
-                    String name = direct.get(key);
-                    if (name != null) {
-                        known.put(code, name);
-                        break;
-                    }
-                }
-            }
+        Folders finish() { return finish(new FolderMatch.Choices()); }
+        Folders finish(FolderMatch.Choices choices) {
+            FolderMatch.resolve(this, choices);
             return this;
         }
     }
     /** Only immediate children of the user's SAF tree. No ROM or other directory is opened. */
     static Folders scan(ContentResolver cr, Uri tree) throws Exception {
+        return scan(cr, tree, null);
+    }
+    static Folders scan(ContentResolver cr, Uri tree, SharedPreferences prefs) throws Exception {
         granted(cr, tree);
-        String id = getTreeDocumentId(tree);
+        return readChildren(cr, tree).finish(FolderMatch.read(prefs, tree));
+    }
+    static Folders readChildren(ContentResolver cr, Uri tree) throws Exception {
+        Files.directory(tree);
+        String id = Files.parentId(tree);
         Folders result = new Folders();
         try (Cursor list = cr.query(buildChildDocumentsUriUsingTree(tree, id),
                      new String[] {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
@@ -283,7 +306,7 @@ final class Systems {
                         Document.MIME_TYPE_DIR.equals(list.getString(2)));
             }
         }
-        return result.finish();
+        return result;
     }
     static Uri destination(Context c, SharedPreferences p, String code) throws Exception {
         // Serialize only selection/creation, not the transfers themselves. SAF otherwise
@@ -308,7 +331,7 @@ final class Systems {
         boolean restrict = follows(p);
         String found = null;
         if (restrict || map == null) {
-            Folders folders = scan(cr, Uri.parse(root));
+            Folders folders = scan(cr, Uri.parse(root), p);
             if (folders.conflicts.contains(code)) {
                 p.edit().remove("child." + code).apply();
                 throw new Problem("Er is een mapconflict. Controleer de hoofdmap.");
@@ -328,16 +351,16 @@ final class Systems {
             return tree;
         }
         Uri tree = Uri.parse(root);
-        String id = getTreeDocumentId(tree), preferred = folder(code);
+        String id = Files.parentId(tree), preferred = folder(code);
         if (found == null) {
-            // Browsing, rescans and root selection never pre-create a tree of empty folders.
+            // Without an explicit request to populate the root, create only the needed folder.
             require(!restrict, "Controleer je hoofdmap.");
             Uri child = createDocument(cr, Files.directory(tree), Document.MIME_TYPE_DIR, preferred);
             require(child != null && tree.getAuthority().equals(child.getAuthority())
-                            && id.equals(getTreeDocumentId(child)) && child.equals(Files.directory(child))
+                            && grant(tree).equals(grant(child)) && child.equals(Files.directory(child))
                             && childId(id, preferred).equalsIgnoreCase(getDocumentId(child)),
                     "Submap maken mislukt.");
-            Folders confirmed = scan(cr, tree);
+            Folders confirmed = scan(cr, tree, p);
             found = confirmed.known.get(code);
             require(preferred.equalsIgnoreCase(found) && !confirmed.conflicts.contains(code)
                             && childId(id, found).equals(getDocumentId(child)),

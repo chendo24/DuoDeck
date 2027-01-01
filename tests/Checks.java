@@ -41,6 +41,11 @@ public final class Checks extends Instrumentation {
         try {
             Context c = getTargetContext();
             Systems.init(c);
+            if (opts.containsKey("folderReopen")) {
+                RomFolderChecks.retainedRoot(this, c);
+                finishPassed();
+                return;
+            }
             if ("restore".equals(opts.getString("safFixture"))) {
                 SharedPreferences p = Transfer.prefs(c);
                 if (!Build.MODEL.contains("SDK") || new Vault(c).has(Vault.ACCOUNT)
@@ -1541,10 +1546,10 @@ public final class Checks extends Instrumentation {
                 for (String sr : srcRows)
                     if (sr.contains("Bron toevoegen"))
                         hasAddRow = true;
-                ok("Downloads & bronnen".equals(m.currentTitle) && srcRowCount == 16
+                ok("Downloads & bronnen".equals(m.currentTitle) && srcRowCount == 17 && joinedBuiltIns.contains("Downloadkwaliteit")
                                 && srcRows.get(4).startsWith("Automatisch verversen")
                                 && srcRows.get(3).startsWith("Bronnen testen")
-                                && srcRows.get(0).contains("TorBox als reserve")
+                                && srcRows.get(0).contains("Downloadroute")
                                 && srcRows.get(1).contains("Alleen via Wi-Fi")
                                 && srcRows.get(2).contains("Regio-voorkeur")
                                 && joinedBuiltIns.contains("BlueRoms")
@@ -1670,15 +1675,15 @@ public final class Checks extends Instrumentation {
                 ok("Opslag en uitpakken".equals(m.currentTitle) && !hasBiosOpt && hasBackupOpt,
                         "Opslag en uitpakken exposes Back-up & herstel without BIOS-sectie");
                 press(m, 97);
-                long savedFree = m.freeStorageBytes;
-                m.freeStorageBytes = 100L * 1024L * 1024L;
+                StorageBudget.Snapshot savedFree = m.storage;
+                m.storage = new StorageBudget.Snapshot(new StorageBudget.Volume(100L << 20, true), -1, Collections.emptyMap());
                 Game bigZip = new Game("Big Disc Game", "PS2", "BlueRoms");
                 bigZip.file = "Big.zip";
                 bigZip.bytes = 500L * 1024L * 1024L;
                 ok(!m.storageWarning(bigZip).isEmpty(), "Main.storageWarning warns when free space < download+unpack size");
-                m.freeStorageBytes = 50L * 1024L * 1024L * 1024L;
+                m.storage = new StorageBudget.Snapshot(new StorageBudget.Volume(50L << 30, true), -1, Collections.emptyMap());
                 ok(m.storageWarning(bigZip).isEmpty(), "Main.storageWarning stays silent when plenty of free space exists");
-                m.freeStorageBytes = savedFree;
+                m.storage = savedFree;
                 m.clearRecentSearches();
                 for (String rs : new String[] {"zelda", "mario", "metroid", "kirby", "castlevania", "pokemon", "chrono", "Zelda"})
                     m.recordSearch(rs);

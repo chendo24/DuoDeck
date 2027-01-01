@@ -311,6 +311,7 @@ final class BiebRij extends View {
     }
     /** What A does with the chosen row, at the right-hand end. Returns the room it took. */
     static float knop(Canvas c, String tekst, float rechts, float cy, boolean toets) {
+        tekst = T.ui(tekst);
         float b = breed(tekst, 15, Scene.black), x = rechts - b;
         Scene.text(c, tekst, x, cy, 15, b + 2, Papier.strookTekst, Scene.black, false);
         if (toets)

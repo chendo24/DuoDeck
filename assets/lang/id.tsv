@@ -232,7 +232,7 @@ Bibliotheek	Koleksi
 Bibliotheek opnieuw scannen	Ulangi imbasan pustaka
 Bibliotheek scannen	Periksa pustaka
 Bibliotheek wordt bijgewerkt	Memperbarui pustaka
-Bij de eerste download maakt DuoShop de systeemmap aan.	DuoShop membuat folder sistem saat unduhan pertama.
+Bij een download maakt DuoShop ontbrekende systeemmappen aan.	DuoShop membuat folder sistem yang belum ada saat mengunduh.
 Bij ontbrekende directe bestanden	Jika berkas langsung hilang
 Bijbehorend	Terkait
 Bijvoorbeeld NES of PS2	Contohnya NES atau PS2
@@ -1957,3 +1957,40 @@ Lokale zoekresultaten	Hasil lokal
 Bijwerken…	Memperbarui…
 Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	Hanya memperbarui judul publik di jaringan tanpa batas data.
 Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	Hanya rilis yang dikenali. Demo, modifikasi, dan prototipe disaring.
+Algemene spelhoes	Sampul gim umum
+Alleen de lokale downloadmetingen worden gewist.	Hanya statistik unduhan di perangkat ini yang akan dihapus.
+Alleen via TorBox	Hanya melalui TorBox
+Alleen via TorBox · geen geschikte bron voor dit bestand	Hanya melalui TorBox · tidak ada sumber yang cocok untuk berkas ini
+Bronfouten	Kesalahan sumber
+Controleer eerst de regio en het bestand per spel	Periksa wilayah dan berkas setiap gim terlebih dahulu
+Downloadkwaliteit	Kualitas unduhan
+Downloadroute	Metode unduhan
+Favorieten controleren	Periksa favorit
+Geen TorBox-optie	Tanpa opsi TorBox
+Geen directe downloads, ook niet bij fouten	Tidak ada unduhan langsung, bahkan saat terjadi kesalahan
+Geschatte grootte	Perkiraan ukuran
+Metingen wissen	Hapus statistik
+Nog geen metingen	Belum ada statistik
+Op dit toestel · alleen afgeronde downloads en bronfouten	Di perangkat ini · hanya unduhan selesai dan kesalahan sumber
+Pauzeer eerst de actieve download.	Jeda unduhan aktif terlebih dahulu.
+Snelheid komt uit recente overdrachten. Pauzes, annuleringen en opslagfouten tellen niet mee.	Kecepatan dihitung dari transfer terbaru. Jeda, pembatalan, dan kesalahan penyimpanan diabaikan.
+Te weinig interne opslagruimte voor het tijdelijke bestand.	Ruang penyimpanan internal tidak cukup untuk berkas sementara.
+Te weinig opslagruimte in de gekozen ROM-map.	Ruang tidak cukup di folder ROM yang dipilih.
+Te weinig opslagruimte voor tijdelijk bestand en spel samen.	Ruang tidak cukup untuk berkas sementara dan gim sekaligus.
+TorBox vereist	Memerlukan TorBox
+Wachtrij opslaan mislukt	Gagal menyimpan antrean
+ROM-map instellen	Atur folder ROM
+Nieuwe ROM-map maken	Buat folder ROM baru
+Bestaande ROM-map kiezen	Pilih folder ROM yang ada
+Mappen koppelen	Cocokkan folder
+Systeem toewijzen	Tetapkan sistem
+Ontbrekende systeemmappen maken	Buat folder sistem yang belum ada
+Overslaan	Lewati
+Kies één map voor nieuwe downloads.	Pilih satu folder untuk unduhan baru.
+Kies een locatie voor ROMs en alle systeemmappen.	Pilih lokasi untuk membuat ROMs dan semua folder sistem.
+DuoShop herkent de namen en vraagt bij twijfel om hulp.	DuoShop mencocokkan nama dan akan bertanya jika ragu.
+De map is gewijzigd. Controleer de indeling opnieuw.	Folder berubah. Periksa lagi strukturnya.
+Mapnaam in gebruik. Controleer de bestanden op deze locatie.	Nama folder sudah digunakan. Periksa berkas di lokasi ini.
+Mappen maken	Buat folder
+Hoofdmap gebruiken	Gunakan sebagai folder utama
+Indeling bekijken	Pratinjau struktur

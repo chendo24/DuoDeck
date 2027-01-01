@@ -97,7 +97,8 @@ final class LanguageChecks {
 
     private void englishSettings(Main m) {
         submenu(m, 0, "Downloads & bronnen", "Wi-Fi only", "Region preference", "Test sources", "Internet Archive");
-        submenu(m, 2, "Opslag en uitpakken", "Root folder", "Visible platforms", "System folders", "Backup & restore", "first download");
+        submenu(m, 2, "Opslag en uitpakken", "Root folder", "Visible platforms", "System folders", "Backup & restore",
+                m.prefs.contains(RomRoot.ROOT_KEY) ? "first download" : "Set up ROM folder");
         submenu(m, 3, "Beeld en bediening", "Sound & music", "Button layout", "Theme", "Controls");
         submenu(m, 4, "Updates", "Check for updates", "Update manually", "GitHub");
         // No key, clipboard, browser, connection attempt or automatic confirmation.
@@ -127,6 +128,14 @@ final class LanguageChecks {
         t.ok(tag.equals(m.prefs.getString(T.KEY, "nl")) && tag.equals(T.locale().toLanguageTag())
                 && T.name().equals(T.NAMES[i]), tag + " persisted selection");
         String label = T.ui("Taal");
+        for (String phrase : Arrays.asList("Downloadroute", DownloadMethod.label(DownloadMethod.STRICT),
+                DownloadMethod.BLOCKED, SourceHealth.TITLE, "Favorieten controleren", StorageBudget.SHARED,
+                "Algemene spelhoes", "Wachtrij opslaan mislukt", "ROM-map instellen", "Systeem toewijzen",
+                    "Nieuwe ROM-map maken", "Bestaande ROM-map kiezen", "Ontbrekende systeemmappen maken"))
+            t.ok(!T.ui(phrase).isEmpty() && (i == 0 || !T.ui(phrase).equals(phrase)),
+                    tag + " translated download setting: " + phrase);
+        t.ok(T.ui("Downloadroute   ·   Alleen via TorBox").contains(T.ui("Alleen via TorBox"))
+                && T.ui(DownloadMethod.BLOCKED).contains("TorBox"), tag + " full download-route row");
         t.ok((i == 0) == T.ui(Systems.AUTO_FOLDERS).equals(Systems.AUTO_FOLDERS)
                 && T.ui(Systems.AUTO_FOLDERS).contains("DuoShop"), tag + " automatic system folder help");
         t.ok(!label.isEmpty() && (i == 0 || !label.equals("Taal")) && row(m, 5).contains(label)

@@ -232,7 +232,7 @@ Bibliotheek	Thư viện
 Bibliotheek opnieuw scannen	Sử dụng thư viện
 Bibliotheek scannen	Sử dụng thư viện
 Bibliotheek wordt bijgewerkt	Đang cập nhật thư viện
-Bij de eerste download maakt DuoShop de systeemmap aan.	DuoShop tạo thư mục hệ máy khi tải xuống lần đầu.
+Bij een download maakt DuoShop ontbrekende systeemmappen aan.	DuoShop sẽ tạo các thư mục hệ máy còn thiếu khi tải xuống.
 Bij ontbrekende directe bestanden	Nếu các tập tin trực tiếp thiếu
 Bijbehorend	Liên quan
 Bijvoorbeeld NES of PS2	Ví dụ như NES hay PS2
@@ -1957,3 +1957,40 @@ Lokale zoekresultaten	Kết quả cục bộ
 Bijwerken…	Đang làm mới…
 Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	Chỉ cập nhật tên trò chơi công khai qua mạng không giới hạn dữ liệu.
 Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	Chỉ hiện bản phát hành đã nhận dạng. Ẩn bản thử, bản chỉnh sửa và nguyên mẫu.
+Algemene spelhoes	Ảnh bìa chung
+Alleen de lokale downloadmetingen worden gewist.	Chỉ xóa số liệu tải xuống trên thiết bị này.
+Alleen via TorBox	Chỉ qua TorBox
+Alleen via TorBox · geen geschikte bron voor dit bestand	Chỉ qua TorBox · không có nguồn phù hợp cho tệp này
+Bronfouten	Lỗi nguồn
+Controleer eerst de regio en het bestand per spel	Trước tiên, hãy kiểm tra khu vực và tệp của từng trò chơi
+Downloadkwaliteit	Chất lượng tải xuống
+Downloadroute	Phương thức tải
+Favorieten controleren	Kiểm tra mục yêu thích
+Geen TorBox-optie	Không có tùy chọn TorBox
+Geen directe downloads, ook niet bij fouten	Không tải trực tiếp kể cả khi có lỗi
+Geschatte grootte	Kích thước ước tính
+Metingen wissen	Xóa số liệu
+Nog geen metingen	Chưa có số liệu
+Op dit toestel · alleen afgeronde downloads en bronfouten	Trên thiết bị này · chỉ tính lượt tải hoàn tất và lỗi nguồn
+Pauzeer eerst de actieve download.	Hãy tạm dừng lượt tải đang chạy trước.
+Snelheid komt uit recente overdrachten. Pauzes, annuleringen en opslagfouten tellen niet mee.	Tốc độ dựa trên các lần truyền gần đây. Không tính thời gian tạm dừng, lượt hủy và lỗi lưu trữ.
+Te weinig interne opslagruimte voor het tijdelijke bestand.	Không đủ bộ nhớ trong cho tệp tạm.
+Te weinig opslagruimte in de gekozen ROM-map.	Thư mục ROM đã chọn không đủ chỗ trống.
+Te weinig opslagruimte voor tijdelijk bestand en spel samen.	Không đủ dung lượng để lưu cả tệp tạm và trò chơi.
+TorBox vereist	Cần TorBox
+Wachtrij opslaan mislukt	Không thể lưu hàng đợi
+ROM-map instellen	Thiết lập thư mục ROM
+Nieuwe ROM-map maken	Tạo thư mục ROM mới
+Bestaande ROM-map kiezen	Chọn thư mục ROM hiện có
+Mappen koppelen	Ghép thư mục
+Systeem toewijzen	Gán hệ máy
+Ontbrekende systeemmappen maken	Tạo thư mục cho các hệ máy còn thiếu
+Overslaan	Bỏ qua
+Kies één map voor nieuwe downloads.	Chọn một thư mục cho các lượt tải mới.
+Kies een locatie voor ROMs en alle systeemmappen.	Chọn nơi tạo ROMs và thư mục cho mọi hệ máy.
+DuoShop herkent de namen en vraagt bij twijfel om hulp.	DuoShop ghép theo tên và sẽ hỏi bạn nếu chưa chắc chắn.
+De map is gewijzigd. Controleer de indeling opnieuw.	Thư mục đã thay đổi. Hãy kiểm tra lại cấu trúc.
+Mapnaam in gebruik. Controleer de bestanden op deze locatie.	Tên thư mục đã được dùng. Hãy kiểm tra các tệp ở đây.
+Mappen maken	Tạo thư mục
+Hoofdmap gebruiken	Dùng làm thư mục gốc
+Indeling bekijken	Xem trước cấu trúc

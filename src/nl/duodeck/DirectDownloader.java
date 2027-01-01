@@ -160,6 +160,7 @@ final class DirectDownloader {
 
     interface Preflight {
         void check(long totalBytes) throws Exception;
+        default void staged(long totalBytes, long reused) throws Exception { check(totalBytes); }
     }
 
     static String encodeRedirectLocation(String loc) throws Problem {
@@ -428,14 +429,18 @@ final class DirectDownloader {
                         && p.totalBytes != 0 && p.totalBytes <= MAX_DIRECT_BYTES && !isBlockedContentType(p.contentType),
                 "De eerder gecontroleerde bron is gewijzigd.");
         String finalReferer = refererAfterRedirect(initial, p.finalUri, effReferer);
-        if (preflight != null && p.totalBytes > 0)
-            preflight.check(p.totalBytes);
         long freeCache = app.getCacheDir().getUsableSpace();
         long existingBytes = resumeFile != null ? savedPartialBytes(resumeFile, p.totalBytes, p.identity) : 0L;
         long neededBytes = Math.max(0L, p.totalBytes - existingBytes);
         long minFreeCache = (needsDoubleSpace ? neededBytes + p.totalBytes : neededBytes) + 128L * 1024L * 1024L;
         boolean canStageResumable = p.rangeSupported && p.totalBytes > 0 && freeCache > minFreeCache
                 && (p.totalBytes >= TURBO_MIN_BYTES || resumeFile != null);
+        if (preflight != null && p.totalBytes > 0) {
+            if (canStageResumable)
+                preflight.staged(p.totalBytes, existingBytes);
+            else
+                preflight.check(p.totalBytes);
+        }
         if (canStageResumable) {
             final File dest;
             if (resumeFile != null) {

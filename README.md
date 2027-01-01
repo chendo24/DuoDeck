@@ -1,20 +1,38 @@
-# DuoShop 0.9.1.4 voor Android en de Retroid Pocket Duo
+# DuoShop 0.9.1.5 voor Android en de Retroid Pocket Duo
 
 DuoShop combineert spelcatalogi, titelinformatie en je eigen ROM-mappen. Op een telefoon blader je met je vinger. In Duo-modus toont het bovenste scherm de geselecteerde game of uitleg en gebruik je het onderste scherm om te kiezen.
 
-**1 januari 2027** · Android 11 of hoger · pakket `nl.duodeck` · versiecode 51. Installeer de ondertekende `dist/DuoShop.apk` over 0.9.1.3. De [pagina met uitgaven](https://github.com/chendo24/DuoDeck/releases) toont de reeds gepubliceerde versies.
+**1 januari 2027** · Android 11 of hoger · pakket `nl.duodeck` · versiecode 52. [Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.5/DuoShop.apk) en kies **Bijwerken**. De bestaande installatie en instellingen blijven behouden. De [uitgave op GitHub](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.1.5) bevat ook de controlesom en het Windows-pakket.
 
-[Controle 0.9.1.4](AUDIT-0.9.1.4.md) · [Snel beginnen](ZO-BEGIN-JE.txt) · [Bronnen en opslag](BRONNEN.md) · [Zelf bouwen en testen](TESTS.md)
+[Controle 0.9.1.5](AUDIT-0.9.1.5.md) · [Snel beginnen](ZO-BEGIN-JE.txt) · [Bronnen en opslag](BRONNEN.md) · [Zelf bouwen en testen](TESTS.md)
+
+## Heb je al een ROM-map?
+
+Open **Instellingen › Opslag en uitpakken › Hoofdmap**. Ook als je bij de eerste download een hoofdmap kiest, krijg je deze opties.
+
+- **Bestaande ROM-map kiezen**. Selecteer de map waarin je systemen staan. Namen zoals `Nintendo DS`, `NDS` en `Game Boy Advance` worden herkend. Bij twee DS-mappen kies je welke de nieuwe bestanden krijgt. Bij een onbekende naam kun je een systeem toewijzen of de map overslaan. Je ziet de indeling voordat je die opslaat.
+- **Nieuwe ROM-map maken**. Kies in Android de locatie, bijvoorbeeld `Documents` of een beschrijfbare map op de SD-kaart. Bekijk de indeling en kies **Mappen maken**. Op een nieuw profiel ontstaan `ROMs` en **103 submappen voor 104 systemen**. Neo Geo MVS en AES delen `neogeo`. Kies je de bestaande map `ROMs` zelf, dan komt daar geen tweede `ROMs` in.
+
+Via **Mappen koppelen** kun je later opnieuw kijken, een keuze aanpassen of de ontbrekende mappen aanvullen. De app verplaatst en hernoemt geen bestaande bestanden. Wil je alleen de aanwezige systemen in de winkel zien, zet **Zichtbare platformen › Hoofdmap volgen** aan.
+
+<img src="screenshots/rommap-0.9.1.5.png" width="246" alt="Bestaande ROM-map kiezen of een nieuwe aanmaken"> <img src="screenshots/mapadvies-0.9.1.5.png" width="246" alt="DuoShop vraagt waar Nintendo DS-downloads horen en wat GBA Specials is"> <img src="screenshots/mapnieuw-0.9.1.5.png" width="246" alt="Voorvertoning van de nieuwe mappen in Documents onder ROMs">
 
 ## Welke uitgave download ik?
 
-Kies **Instellingen › Downloads & bronnen › Regio-voorkeur › USA**. Je hoeft geen extra filter aan te zetten. Open je spel en kies **Andere bestanden**. Je ziet de regio, bron, uitgavenaam en waar bekend het formaat, de revisie en de grootte. Een bron kan meerdere bestanden voor dezelfde titel tonen. Controleer de vermelding en tik erop of druk op A om die versie te downloaden.
+Kies **Instellingen › Downloads & bronnen › Regio-voorkeur › USA**. Je hoeft geen extra filter aan te zetten. Open je spel en kies **Andere bestanden**. Je ziet de regio, bron, uitgavenaam en waar bekend het formaat, de revisie en de grootte. Een bron kan meerdere bestanden voor dezelfde titel tonen. Bij overeenkomende versies opent **Kies bron** de afzonderlijke aanbieders. Tik op het gewenste bestand of druk op A om die versie te downloaden.
 
-- **USA × 4** betekent dat vier vermeldingen USA noemen. De hoes hoort bij de titel en kan uit een ander land komen. Uitgaven met alleen USA krijgen voorrang op gecombineerde uitgaven van hetzelfde spel.
+- **USA × 4** betekent dat vier vermeldingen USA noemen. De app zoekt een bijpassende regionale hoes. **Algemene spelhoes** betekent dat de afgebeelde hoes geen bewijs van de gekozen regio is. Uitgaven met alleen USA krijgen voorrang op gecombineerde uitgaven van hetzelfde spel.
 - **USA · ?** betekent dat de controle nog onvolledig is. Open de lijst opnieuw om de ontbrekende gegevens op te vragen.
 - **USA · niet beschikbaar** laat je zelf een alternatief kiezen. Teruggaan start geen download.
 
 Wil je tijdelijk een andere regio, kies die in het winkelfilter. Met **Alle regio's** gebruik je weer de vaste voorkeur. Een bewust gekozen bestand behoudt zijn eigen regio in de wachtrij. De app weigert een gewijzigde vermelding of een bestand dat een andere regio meldt. [Meer over de bestandskeuze](BRONNEN.md#hoe-kies-ik-een-amerikaanse-uitgave)
+
+## Tijdens en na het downloaden
+
+- **Downloads** houdt uitgaven apart. Je kunt verschillende regio’s, revisies of schijven van dezelfde titel in de wachtrij zetten. Pauzeren of opnieuw proberen geldt voor de gekozen opdracht. De bestandsgegevens komen van de downloadopdracht, ook als de hoes elders is gevonden.
+- **Favorieten** controleert ontbrekende spellen eerst op uitgave en regio. Bekijk de voorgestelde bestanden voordat je de reeks bevestigt. Twijfelgevallen worden overgeslagen.
+- **Bibliotheek** geeft rechtstreeks toegang tot **Updates & DLC**. De app onderscheidt bestanden op het toestel van aanbiedingen die een bron nog moet bevestigen.
+- **Instellingen › Downloads & bronnen › Downloadkwaliteit** toont de resultaten van je overdrachten op dit apparaat. Je kunt die statistieken wissen.
 
 ## Zoeken en verversen
 
@@ -29,7 +47,7 @@ Wil je tijdelijk een andere regio, kies die in het winkelfilter. Met **Alle regi
 ### Ook in de winkel
 
 - **Bibliotheek › Spel bekijken in winkel** opent de winkelpagina met beschikbare bestanden, updates en DLC. De app zoekt de bijbehorende uitgaven opnieuw als je lokale bibliotheek alleen het basisspel en de hoes kent. De app meldt het als een bron tijdelijk onbereikbaar is.
-- **Systeemmappen** ontstaan wanneer je voor het eerst een spel voor die console downloadt. DuoShop gebruikt de [standaardnamen van ES-DE](https://github.com/retrogamecorps/ES-DE-Directories/tree/main/ROMs), bijvoorbeeld `ROMs/nds` en `ROMs/psx`. Herkende bestaande mapnamen en je eigen mapkeuzes blijven behouden.
+- **Ontbrekende systeemmappen** worden bij de eerste download aangevuld als **Hoofdmap volgen** uit staat. DuoShop gebruikt de [standaardnamen van ES-DE](https://github.com/retrogamecorps/ES-DE-Directories/tree/main/ROMs), bijvoorbeeld `ROMs/nds` en `ROMs/psx`. Herkende bestaande mapnamen en je eigen mapkeuzes blijven behouden.
 - **Updates en DLC** kunnen automatisch per spel in je ROM-hoofdmap of in een eigen map per systeem. Bij de eerste update of DLC maakt DuoShop in de automatische indeling beide submappen aan. Bestaande bestanden blijven staan. Lees [hoe de mapkeuze werkt](BRONNEN.md#updates-en-dlc).
 - **Downloads** geeft Dop meer ruimte boven de voortgangsbalk, ook bij het rennen en de finish. De korte melding na het opslaan houdt de hoes vrij.
 - **Instellingen › Taal** geeft je 22 talen. Kies bijvoorbeeld **English**. De menu's, dialoogvensters, knopaanwijzingen en downloadmeldingen schakelen om. De voorkeur blijft bewaard op het apparaat.
@@ -42,25 +60,27 @@ Install the signed `dist/DuoShop.apk` over the existing app. Open **Instellingen
 
 Set **Settings › Downloads & sources › Region preference** to **USA** and leave the temporary region filter at **All regions**. Choose **Other files** to see separate releases from a single provider. The store prioritizes the selected region and asks you to choose if no confirmed match is available.
 
-Choose your ROMs folder under [**Settings › Storage & extraction**](screenshots/mappen-en-0.9.1.2.png). DuoShop reuses existing system folders and creates missing ones on the first download, such as `nds` for Nintendo DS. Turn on **Visible platforms › Follow root folder** to limit the store to systems already present. Open **Settings › Downloads & sources › Test sources** to check your active catalogs. Search under **All** or select one system. File and folder names stay exactly as stored. Only use games you have permission to download.
+Go to **Settings › Storage & extraction › Root folder**. Choose **Create new ROM folder** to pick a parent directory and preview the 103 folders. Choose **Choose existing ROM folder** to reuse your collection. Check the matches, assign unknown folders or skip them. You can reopen **Match folders** later. Missing folders such as `nds` for Nintendo DS can also be created on the first download. Turn on **Visible platforms › Follow root folder** to limit the store to systems already present. Open **Settings › Downloads & sources › Test sources** to check your active catalogs. Search under **All** or select one system. File and folder names stay exactly as stored. Only use games you have permission to download.
 
 ### Zo gebruik je de catalogus
 
 1. Open **Instellingen › Downloads & bronnen › Bronnen testen**. De controle gebruikt een zichtbaar systeem. Bij Internet Archive zie je het aantal titels van de gekoppelde lijsten voor dat systeem. Selecteer de rij om opnieuw te controleren.
 2. Bekijk bij **Systemen** hoeveel actieve bronnen de console ondersteunen. Van de 104 systemen met een ES-DE-map hadden er 102 minstens één catalogus. Voor Arduboy en Nintendo 64DD kun je eigen bestanden gebruiken. De app kent ook 14 platformen zonder gekoppelde map. De aantallen bij een bron zeggen niets over de toestemming of beschikbaarheid van een specifiek bestand.
-3. Kies onder **Instellingen › Opslag en uitpakken › Hoofdmap** je map `ROMs`. Een lege map is ook goed. De winkel maakt ontbrekende mappen tijdens het downloaden. Wil je alleen consoles zien die al een eigen submap hebben, zet dan **Zichtbare platformen › Hoofdmap volgen** aan. Een eerder expliciet ingeschakelde keuze blijft aan.
+3. Kies onder **Instellingen › Opslag en uitpakken › Hoofdmap** je bestaande collectie of maak er een nieuwe. Wil je alleen consoles zien die al een eigen submap hebben, zet dan **Zichtbare platformen › Hoofdmap volgen** aan. Een eerder expliciet ingeschakelde keuze blijft aan.
 
 [Broncontrole op de telefoon](screenshots/broncontrole-0.9.1.2.png) · [Dop op het bovenscherm tijdens een testdownload](screenshots/dop-0.9.1.2.png) · [Bovenscherm bij taalkeuze](screenshots/taal-boven-0.9.1.2.png)
 
 ### Installeren en gebruiken
 
-Open `DuoShop.apk` op je Android-apparaat en kies **Bijwerken**. De ondertekenaar is dezelfde als bij 0.9.1.3. Laat de bestaande installatie staan. Stop bij een waarschuwing over de handtekening of een oudere versie.
+Open `DuoShop.apk` op je Android-apparaat en kies **Bijwerken**. De ondertekenaar is dezelfde als bij 0.9.1.3 en 0.9.1.4. Laat de bestaande installatie staan. Stop bij een waarschuwing over de handtekening of een oudere versie.
 
 Pak voor overdracht vanaf Windows `DuoShop-Windows.zip` uit en start **Naar-Retroid.cmd** met Python 3. Zet beide apparaten op dezelfde vertrouwde wifi. Alleen de APK is maximaal tien minuten bereikbaar op een willekeurig lokaal HTTP-adres. USB kan ook.
 
 **Downloadroute in deze projectversie**
 
-De standaardactie kan rechtstreeks via toegestane HTTPS-hosts werken. Een gekoppeld TorBox-account is optioneel als automatische reserve. Kies je zelf BlueRoms bij **Andere bestanden**, dan gebruikt juist die keuze TorBox. Het uitschakelen van de reserve verandert die handmatige keuze niet. Gebruik alleen materiaal dat je mag downloaden. DuoShop bevat geen spelbestanden. Zie [Bronnen](BRONNEN.md) voor de beperkingen.
+Kies onder **Instellingen › Downloads & bronnen › Downloadroute** de optie **Alleen via TorBox** als je rechtstreeks ophalen wilt uitsluiten. Zonder passende koppeling of geschikte aanbieding stopt de download. Dit geldt ook voor hervatten, updates en DLC. De app blijft voor zoekopdrachten en afbeeldingen bij catalogi aankloppen.
+
+De standaardinstelling **Automatisch** kan rechtstreeks via toegestane HTTPS-hosts werken. Een gekoppeld TorBox-account is optioneel als automatische reserve. Kies je zelf BlueRoms bij **Andere bestanden**, dan gebruikt juist die keuze TorBox. Het uitschakelen van de reserve verandert die handmatige keuze niet. Gebruik alleen materiaal dat je mag downloaden. DuoShop bevat geen spelbestanden. Zie [Bronnen](BRONNEN.md) voor de beperkingen.
 
 Open in het uitgepakte Windows-pakket `dist/Bronscan-0.9.1.3.html` om zonder internet de bronkeuze en ontbrekende systemen te bekijken. Met `python tests/bronscan.py` maak je het overzicht en de drie CSV-bestanden opnieuw uit de meetgegevens.
 

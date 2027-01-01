@@ -232,7 +232,7 @@ Bibliotheek	Pelikirjasto
 Bibliotheek opnieuw scannen	Tarkista kirjasto uudelleen
 Bibliotheek scannen	Skannauskirjasto
 Bibliotheek wordt bijgewerkt	Kirjaston päivittäminen
-Bij de eerste download maakt DuoShop de systeemmap aan.	DuoShop luo järjestelmäkansion ensimmäisellä latauskerralla.
+Bij een download maakt DuoShop ontbrekende systeemmappen aan.	DuoShop luo puuttuvat järjestelmäkansiot ladattaessa.
 Bij ontbrekende directe bestanden	Jos suoria tiedostoja puuttuu
 Bijbehorend	Liittyvät
 Bijvoorbeeld NES of PS2	Esimerkiksi NES tai PS2
@@ -1957,3 +1957,40 @@ Lokale zoekresultaten	Paikalliset tulokset
 Bijwerken…	Päivitetään…
 Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	Päivittää vain julkiset pelinimet yhteydellä, jossa ei ole datarajaa.
 Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	Vain tunnistetut julkaisut. Demot, muunnelmat ja prototyypit on suodatettu pois.
+Algemene spelhoes	Pelin yleinen kansikuva
+Alleen de lokale downloadmetingen worden gewist.	Vain tämän laitteen lataustilastot poistetaan.
+Alleen via TorBox	Vain TorBox
+Alleen via TorBox · geen geschikte bron voor dit bestand	Vain TorBox · tiedostolle ei ole sopivaa lähdettä
+Bronfouten	Lähdevirheet
+Controleer eerst de regio en het bestand per spel	Tarkista ensin kunkin pelin alue ja tiedosto
+Downloadkwaliteit	Latausten laatu
+Downloadroute	Lataustapa
+Favorieten controleren	Tarkista suosikit
+Geen TorBox-optie	Ei TorBox-vaihtoehtoa
+Geen directe downloads, ook niet bij fouten	Ei suoria latauksia edes virhetilanteessa
+Geschatte grootte	Arvioitu koko
+Metingen wissen	Tyhjennä tilastot
+Nog geen metingen	Ei vielä mittauksia
+Op dit toestel · alleen afgeronde downloads en bronfouten	Tällä laitteella · vain valmiit lataukset ja lähdevirheet
+Pauzeer eerst de actieve download.	Keskeytä ensin käynnissä oleva lataus.
+Snelheid komt uit recente overdrachten. Pauzes, annuleringen en opslagfouten tellen niet mee.	Nopeus perustuu viimeisimpiin siirtoihin. Taukoja, peruutuksia ja tallennusvirheitä ei lasketa mukaan.
+Te weinig interne opslagruimte voor het tijdelijke bestand.	Väliaikaistiedostolle ei ole tarpeeksi sisäistä tallennustilaa.
+Te weinig opslagruimte in de gekozen ROM-map.	Valitussa ROM-kansiossa ei ole tarpeeksi tilaa.
+Te weinig opslagruimte voor tijdelijk bestand en spel samen.	Väliaikaistiedostolle ja pelille ei ole riittävästi tilaa yhdessä.
+TorBox vereist	TorBox vaaditaan
+Wachtrij opslaan mislukt	Jonon tallennus epäonnistui
+ROM-map instellen	Määritä ROM-kansio
+Nieuwe ROM-map maken	Luo uusi ROM-kansio
+Bestaande ROM-map kiezen	Valitse olemassa oleva ROM-kansio
+Mappen koppelen	Yhdistä kansiot
+Systeem toewijzen	Valitse järjestelmä
+Ontbrekende systeemmappen maken	Luo puuttuvat järjestelmäkansiot
+Overslaan	Ohita
+Kies één map voor nieuwe downloads.	Valitse yksi kansio uusille latauksille.
+Kies een locatie voor ROMs en alle systeemmappen.	Valitse sijainti ROMs-kansiolle ja kaikille järjestelmäkansioille.
+DuoShop herkent de namen en vraagt bij twijfel om hulp.	DuoShop tunnistaa nimet ja kysyy tarvittaessa neuvoa.
+De map is gewijzigd. Controleer de indeling opnieuw.	Kansio muuttui. Tarkista rakenne uudelleen.
+Mapnaam in gebruik. Controleer de bestanden op deze locatie.	Kansion nimi on käytössä. Tarkista sijainnin tiedostot.
+Mappen maken	Luo kansiot
+Hoofdmap gebruiken	Käytä pääkansiona
+Indeling bekijken	Näytä rakenne

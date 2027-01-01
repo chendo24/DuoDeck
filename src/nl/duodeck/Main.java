@@ -8,7 +8,6 @@ import android.content.res.Configuration;
 import android.hardware.display.DisplayManager;
 import android.net.Uri;
 import android.os.*;
-import android.provider.DocumentsContract;
 import android.text.*;
 import android.view.*;
 import android.widget.*;
@@ -156,7 +155,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     volatile Map<String, OwnedRoms.Entry> owned = Collections.emptyMap();
     volatile Addons.ScanResult ownedAddons = Addons.ScanResult.EMPTY;
     final Voorraad voorraad = new Voorraad(this);
-    volatile long freeStorageBytes = -1L;
+    volatile StorageBudget.Snapshot storage = StorageBudget.empty();
     List<Addons.LocalFile> addonsFor(Game g) {
         if (g == null)
             return Collections.emptyList();
@@ -207,73 +206,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         return n;
     }
     String freeSpaceLabel() {
-        long b = freeStorageBytes;
-        if (b <= 0L)
-            return "";
-        return Main.maat(b) + " vrij";
+        return storage.root.label();
     }
-    /** Pre-download space check: warns when free space is below estimated download + extraction headroom. */
     String storageWarning(Game g) {
-        if (g == null || isOwned(g) || freeStorageBytes <= 0L || g.bytes <= 0L)
-            return "";
-        String ext = Systems.ext(g.file);
-        boolean archive = "zip".equals(ext) || "7z".equals(ext);
-        boolean unpack = archive && !Systems.keep(prefs, g.system);
-        long needed = unpack ? (long) (g.bytes * 2.15) : (long) (g.bytes * 1.10);
-        needed = Math.max(needed, g.bytes + 64L * 1024L * 1024L);
-        if (freeStorageBytes >= needed)
-            return "";
-        return "Weinig opslag: ~" + Main.maat(needed)
-                + " nodig · nog " + freeSpaceLabel();
+        return g == null || isOwned(g) ? "" : storage.warning(g);
     }
-    static long queryFreeStorage(Context app, SharedPreferences p) {
-        try {
-            String root = p == null ? null : p.getString("map." + Systems.ROOT, null);
-            if (root != null) {
-                Uri tree = Uri.parse(root);
-                String docId = DocumentsContract.getTreeDocumentId(tree);
-                int colon = docId.indexOf(':');
-                String vol = colon > 0 ? docId.substring(0, colon) : "";
-                if (!vol.isEmpty() && tree.getAuthority() != null) {
-                    String[] cols = {
-                            DocumentsContract.Root.COLUMN_ROOT_ID,
-                            DocumentsContract.Root.COLUMN_AVAILABLE_BYTES};
-                    try (android.database.Cursor cur = app.getContentResolver().query(
-                            DocumentsContract.buildRootsUri(tree.getAuthority()), cols, null, null, null)) {
-                        if (cur != null) {
-                            while (cur.moveToNext()) {
-                                if (vol.equalsIgnoreCase(cur.getString(0)) && !cur.isNull(1)) {
-                                    long avail = cur.getLong(1);
-                                    if (avail > 0L)
-                                        return avail;
-                                }
-                            }
-                        }
-                    } catch (Exception ignored) {
-                    }
-                }
-                if (!vol.isEmpty() && !"primary".equalsIgnoreCase(vol) && vol.matches("[A-Za-z0-9_-]{3,32}")) {
-                    File sd = new File("/storage/" + vol);
-                    if (sd.exists()) {
-                        StatFs st = new StatFs(sd.getPath());
-                        return st.getAvailableBytes();
-                    }
-                }
-            }
-        } catch (Exception ignored) {
-        }
-        try {
-            File ext = Environment.getExternalStorageDirectory();
-            if (ext != null && ext.exists())
-                return new StatFs(ext.getPath()).getAvailableBytes();
-        } catch (Exception ignored) {
-        }
-        try {
-            return new StatFs(app.getFilesDir().getPath()).getAvailableBytes();
-        } catch (Exception ignored) {
-            return -1L;
-        }
-    }
+
     Runnable afterNotifications, authResume;
     DeckView topDeck() {
         return dual() && swapped ? second : primary;
@@ -304,11 +242,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             SharedPreferences sp = Transfer.prefs(app);
             Library.loadMetaCache(app);
             Voorraad.Ronde ronde = voorraad.lees(app, sp);
-            long freeBytes = queryFreeStorage(app, sp);
+            StorageBudget.Snapshot space = StorageBudget.snapshot(app, sp);
             ui.post(() -> {
                 if (live == this) {
                     voorraad.neemRonde(ronde);
-                    freeStorageBytes = freeBytes;
+                    storage = space;
                     bezitVeranderd();
                 }
             });
@@ -736,7 +674,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             Systems.Folders found = null;
             String err = "";
             try {
-                found = Systems.scan(getContentResolver(), Uri.parse(uri));
+                found = Systems.scan(getContentResolver(), Uri.parse(uri), prefs);
             } catch (Exception e) {
                 err = message(e);
             }
@@ -1330,7 +1268,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 return true;
             if (code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BACK
                     || code == KeyEvent.KEYCODE_ESCAPE) {
-                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                // A hardware BACK down can also start the system back callback. Opening
+                // the parent on down let Android deliver the same press to that new page.
+                boolean goBack = code == KeyEvent.KEYCODE_BACK
+                        ? event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()
+                        : event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0;
+                if (goBack && d == current && d.isShowing()) {
                     if (downloadsMgr != null && downloadsMgr.visible() && downloadsMgr.collapseIfExpanded())
                         return true;
                     if (libraryMgr != null && libraryMgr.visible() && libraryMgr.collapseIfExpanded())
@@ -1471,7 +1414,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 return false;
             });
             if (Build.VERSION.SDK_INT >= 33)
-                d.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
+                d.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, () -> {
+                    if (current == d && d.isShowing()) back();
+                });
             sheets.style(d);
             nav.focus(d, screen);
         } catch (WindowManager.BadTokenException ignored) {
@@ -1874,21 +1819,41 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     boolean libraryEnabled() {
         return vault.has(Vault.ACCOUNT) && prefs.getBoolean("library", false);
     }
+    void routeMenu() {
+        String current = DownloadMethod.current(prefs);
+        List<String> options = new ArrayList<>();
+        for (String id : DownloadMethod.ALL)
+            options.add(DownloadMethod.label(id) + (id.equals(current) ? "   ✓" : "") + "\n"
+                    + DownloadMethod.summary(id));
+        nav.beginBij(DownloadMethod.ALL.indexOf(current));
+        page("Downloadroute", options, Collections.emptySet(), n -> {
+            String method = DownloadMethod.ALL.get(n);
+            synchronized (BackgroundRunner.class) {
+                if (!method.equals(current) && DownloadMethod.routeBusy()) {
+                    toast(DownloadMethod.BUSY);
+                    routeMenu();
+                    return;
+                }
+                if (store != null)
+                    store.cancelMirrorPrefetch();
+                DownloadMethod.set(prefs, method);
+            }
+            if (DownloadMethod.strict(prefs) && directOnly) {
+                directOnly = false;
+                render();
+            }
+            playSfx(SoundEngine.SELECT);
+            sourcesSettings();
+        }, this::routeMenu);
+    }
+
     void sourcesSettings() {
         List<String> opts = new ArrayList<>();
         List<Runnable> acts = new ArrayList<>();
-        boolean tbReserve = DownloadMethod.torboxReserve(prefs);
-        opts.add("TorBox als reserve   ·   " + (tbReserve ? "Aan" : "Uit") + "\n"
-                + (tbReserve
-                        ? (vault.has(Vault.ACCOUNT) ? "Bij ontbrekende directe bestanden"
-                                : "Pas na koppeling")
-                        : "Geen automatische reserve"));
-        acts.add(() -> {
-            boolean next = !DownloadMethod.torboxReserve(prefs);
-            DownloadMethod.setTorboxReserve(prefs, next);
-            playSfx(next ? SoundEngine.FAV_ON : SoundEngine.FAV_OFF);
-            sourcesSettings();
-        });
+        String route = DownloadMethod.current(prefs);
+        opts.add("Downloadroute   ·   " + DownloadMethod.label(route) + "\n"
+                + DownloadMethod.summary(route));
+        acts.add(this::routeMenu);
         boolean wifiOnly = prefs.getBoolean("wifiOnly", false);
         opts.add("Alleen via Wi-Fi   ·   " + (wifiOnly ? "Aan" : "Uit") + "\n"
                 + (wifiOnly ? "Pauzeer downloads op mobiel internet"
@@ -1942,6 +1907,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 sourcesSettings();
             });
         }
+        opts.add(SourceHealth.TITLE + "\n" + SourceHealth.EXPLAIN);
+        acts.add(() -> SourceHealth.open(this));
         opts.add("Bronnen verversen\nLijsten nu bijwerken");
         acts.add(() -> {
             if (activeRomSourceCount() == 0) {
@@ -2434,49 +2401,32 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             out.add(e.getKey() + "   ·   " + e.getValue());
         return out;
     }
-    Game bestOfferForBatch(Group grp) {
-        if (grp == null || grp.choices.isEmpty())
-            return null;
-        List<Game> usable = new ArrayList<>();
-        for (Game g : grp.choices)
-            if (g.available() && !g.unsupported())
-                usable.add(g);
-        if (usable.isEmpty())
-            return null;
-        int pref = RegionPref.effective(regionFilter, prefs);
-        usable.sort(Store.offerOrder(grp.first().title, pref));
-        for (Game g : usable)
-            if ((pref == RegionPref.AUTO || RegionPref.confirmed(g, pref) || ReleaseFiles.parent(g))
-                    && Uitgave.past(grp.first().title, Uitgave.naam(g)))
-                return g;
-        return null;
+    boolean canAddFavorite(Game first) {
+        String key = first.key();
+        return !isOwned(first) && platformVisible(first.system) && Systems.hasFolder(first.system)
+                && !BackgroundRunner.isActiveKey(key) && queueIndex(key) < 0
+                && (job == null || !key.equals(job.key));
     }
+
     List<Group> downloadableUnownedFavorites() {
         if (stars.isEmpty() || rows.isEmpty())
             return Collections.emptyList();
         List<Group> out = new ArrayList<>();
-        Set<String> seenKeys = new HashSet<>();
-        for (Group grp : rows) {
-            Game first = grp.first();
-            String k = first.key();
-            if (k.isEmpty() || !seenKeys.add(k) || !stars.contains(k))
-                continue;
-            if (isOwned(first) || !platformVisible(first.system) || !Systems.hasFolder(first.system))
-                continue;
-            if (BackgroundRunner.isActiveKey(k) || queueIndex(k) >= 0 || (job != null && k.equals(job.key)))
-                continue;
-            if (bestOfferForBatch(grp) != null)
-                out.add(grp);
+        Set<String> seen = new HashSet<>();
+        for (Group group : rows) {
+            Game first = group.first();
+            if (stars.contains(first.key()) && seen.add(first.key()) && canAddFavorite(first))
+                out.add(group);
         }
         return out;
     }
+
     void confirmBatchFavorites(List<Group> todo) {
         if (todo == null || todo.isEmpty()) {
             toast("Alle zichtbare favorieten zijn al gedownload of in de wachtrij.");
             return;
         }
-        boolean hasRoot = prefs.contains("map." + Systems.ROOT);
-        if (!hasRoot) {
+        if (!prefs.contains("map." + Systems.ROOT)) {
             for (Group grp : todo) {
                 if (!prefs.contains("map." + grp.first().system)) {
                     folderGuide(() -> confirmBatchFavorites(todo));
@@ -2484,85 +2434,32 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 }
             }
         }
-        String method = DownloadMethod.current(prefs);
-        List<Group> ready = new ArrayList<>();
-        int skippedAuth = 0;
-        long estBytes = 0L;
-        for (Group grp : todo) {
-            Game first = grp.first();
-            String k = first.key();
-            if (isOwned(first) || !platformVisible(first.system) || !Systems.hasFolder(first.system)
-                    || !(prefs.contains("map." + Systems.ROOT) || prefs.contains("map." + first.system))
-                    || BackgroundRunner.isActiveKey(k) || queueIndex(k) >= 0 || (job != null && k.equals(job.key)))
-                continue;
-            Game best = bestOfferForBatch(grp);
-            if (best == null)
-                continue;
-            if (DownloadMethod.needsAccount(method, best, vault)) {
-                skippedAuth++;
-                continue;
+        new FavoriteBatch(this, todo).open();
+    }
+
+    void submitOrders(List<DownloadQueue.Entry> orders, java.util.function.IntConsumer done) {
+        final Context app = getApplicationContext();
+        final int page = nav.serial;
+        async(() -> {
+            int added;
+            try {
+                added = BackgroundRunner.enqueueBatch(app, orders, net);
+            } catch (RuntimeException failure) {
+                added = -1;
             }
-            ready.add(grp);
-            if (best.bytes > 0L)
-                estBytes += best.bytes;
-        }
-        if (ready.isEmpty()) {
-            if (skippedAuth > 0)
-                account(() -> confirmBatchFavorites(todo));
-            else
-                toast("Geen downloadbare favorieten beschikbaar.");
-            return;
-        }
-        StringBuilder body = new StringBuilder();
-        int preview = Math.min(5, ready.size());
-        for (int i = 0; i < preview; i++) {
-            Game g = ready.get(i).first();
-            body.append("• ").append(Scene.displayTitle(g))
-                    .append(" (").append(Scene.shortCode(g.system)).append(")\n");
-        }
-        if (ready.size() > preview)
-            body.append("… en nog ").append(ready.size() - preview).append(" meer\n");
-        if (estBytes > 0L)
-            body.append("\nGeschatte grootte: ~").append(maat(estBytes));
-        if (skippedAuth > 0)
-            body.append("\n").append(skippedAuth).append(" overgeslagen (TorBox vereist)");
-        body.append("\n\nDirect Turbo HTTPS wordt altijd eerst gebruikt. Alles loopt automatisch door op de achtergrond.");
-        String title = ready.size() == 1
-                ? "1 ontbrekende favoriet downloaden?"
-                : ready.size() + " ontbrekende favorieten downloaden?";
-        confirm(title, body.toString().trim(), "Alles in wachtrij", () -> {
-            notificationOption(() -> {
-                if (Main.live != this)
+            int result = added;
+            ui.post(() -> {
+                if (live != this || isDestroyed())
                     return;
-                int added = 0;
-                for (Group grp : ready) {
-                    Game first = grp.first();
-                    String k = first.key();
-                    if (isOwned(first) || !platformVisible(first.system) || !Systems.hasFolder(first.system)
-                            || !(prefs.contains("map." + Systems.ROOT) || prefs.contains("map." + first.system))
-                            || BackgroundRunner.isActiveKey(k) || queueIndex(k) >= 0
-                            || (job != null && k.equals(job.key)))
-                        continue;
-                    Game best = bestOfferForBatch(grp);
-                    if (best == null || DownloadMethod.needsAccount(method, best, vault))
-                        continue;
-                    boolean approx = best.blue != null || best.hexrom != null
-                            || best.consoleroms != null || best.retrostic != null
-                            || best.ps2chd != null || best.offer != null;
-                    enqueueDownload(best, first.title, first.system, first.key(), method, approx, "");
-                    added++;
-                }
-                if (added > 0) {
-                    playSfx(SoundEngine.FAV_ON);
-                    toast(added == 1 ? "1 favoriet in wachtrij gezet ✓"
-                            : added + " favorieten in wachtrij gezet ✓");
-                    downloads();
-                } else {
-                    toast("Geen nieuwe favorieten toegevoegd.");
-                }
+                status();
+                if (result < 0)
+                    toast("Wachtrij opslaan mislukt");
+                else if (page == nav.serial)
+                    done.accept(result);
             });
         });
     }
+
     void sortFilterMenu() {
         List<String> opts = new ArrayList<>();
         List<Runnable> acts = new ArrayList<>();
@@ -2570,8 +2467,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             List<Group> missingFavs = downloadableUnownedFavorites();
             if (!missingFavs.isEmpty()) {
                 opts.add("Ontbrekende favorieten downloaden   ·   " + missingFavs.size()
-                        + "\nZet alle " + missingFavs.size()
-                        + " nog niet gedownloade favorieten direct in de wachtrij");
+                        + "\nControleer eerst de regio en het bestand per spel");
                 acts.add(() -> confirmBatchFavorites(missingFavs));
             }
         }
@@ -2597,15 +2493,17 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         opts.add("Regio   ·   " + RegionPref.FILTER_LABELS[Math.max(0, Math.min(3, regionFilter))]
                 + "\nFilter spellen op USA, Europa of Japan");
         acts.add(this::regionFilterMenu);
-        opts.add("Alleen directe downloads   ·   " + (directOnly ? "Aan" : "Uit")
-                + "\nToon alleen spellen via directe Turbo HTTPS-bronnen");
-        acts.add(() -> {
-            directOnly = !directOnly;
-            playSfx(directOnly ? SoundEngine.FAV_ON : SoundEngine.FAV_OFF);
-            followFirst = true;
-            render();
-            sortFilterMenu();
-        });
+        if (!DownloadMethod.strict(prefs)) {
+            opts.add("Alleen directe downloads   ·   " + (directOnly ? "Aan" : "Uit")
+                    + "\nToon alleen spellen via directe Turbo HTTPS-bronnen");
+            acts.add(() -> {
+                directOnly = !directOnly;
+                playSfx(directOnly ? SoundEngine.FAV_ON : SoundEngine.FAV_OFF);
+                followFirst = true;
+                render();
+                sortFilterMenu();
+            });
+        }
         opts.add("Alleen nog niet in ROM-map   ·   " + (hideOwned ? "Aan" : "Uit")
                 + "\nVerberg spellen die je al op je opslag hebt");
         acts.add(() -> {
@@ -4515,12 +4413,16 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 : activeSources + (activeSources == 1 ? " bron" : " bronnen")
                         + (prefs.getBoolean("wifiOnly", false) ? " · Alleen Wi-Fi"
                                 : " · Regio " + RegionPref.shortLabel(RegionPref.current(prefs)));
-        String tbSub = vault.has(Vault.ACCOUNT) ? links.status() : "Niet gekoppeld · Optioneel";
+        String tbSub = vault.has(Vault.ACCOUNT) ? links.status()
+                : DownloadMethod.strict(prefs) ? DownloadMethod.linkedSummary(this) : "Niet gekoppeld · Optioneel";
+        if (DownloadMethod.strict(prefs))
+            downloadsSub = DownloadMethod.label(DownloadMethod.STRICT) + " · " + downloadsSub;
         String mapSub = prefs.contains("map." + Systems.ROOT)
                 ? visibleActiveSystems().size() + " consoles"
                         // on two screens it already stands at the top right
                         + (dual() || freeSpaceLabel().isEmpty() ? "" : " · " + freeSpaceLabel())
                 : "Kies je ROM-map";
+        if (FolderMatch.pending(prefs) > 0) mapSub = "Controle nodig   ·   " + FolderMatch.pending(prefs);
         page("Instellingen",
                 Arrays.asList("Downloads & bronnen\n" + downloadsSub,
                         "TorBox\n" + tbSub,
@@ -4720,17 +4622,12 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void account() {
         account(null);
     }
-    /** For a button that says it already: straight to the folders of Android. */
+    /** The same two routes from onboarding, library, downloads and settings. */
     void kiesRomMap(Runnable after) {
-        afterFolder = after;
-        folder(Systems.ROOT);
+        RomSetup.start(this, after);
     }
-    /** For someone who asked for something else and first needs a folder. */
     void folderGuide(Runnable after) {
-        confirm("Kies je ROM-map",
-                prefs.getBoolean("followRoot", false) ? "Alleen aanwezige bekende submappen worden aangeboden."
-                        : Systems.AUTO_FOLDERS,
-                "ROM-map kiezen", () -> kiesRomMap(after));
+        kiesRomMap(after);
     }
     void account(Runnable onLinked) {
         if (!vault.has(Vault.ACCOUNT)) {
@@ -4890,7 +4787,16 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                                             + " instellingen.\n\nJe bestaande favorieten worden samengevoegd. "
                                             + "API-sleutels en ROM-mappen blijven ongewijzigd.",
                                     "Terugzetten", () -> {
-                                        int total = Backup.apply(prefs, stars, summary);
+                                        int total;
+                                        synchronized (BackgroundRunner.class) {
+                                            if (Backup.wouldChangeRoute(prefs, summary) && DownloadMethod.routeBusy()) {
+                                                toast(DownloadMethod.BUSY);
+                                                return;
+                                            }
+                                            if (store != null) store.cancelMirrorPrefetch();
+                                            total = Backup.apply(prefs, stars, summary);
+                                            if (DownloadMethod.strict(prefs)) directOnly = false;
+                                        }
                                         String oldLanguage = T.code();
                                         T.init(this, prefs);
                                         if (!oldLanguage.equals(T.code()))
@@ -4945,6 +4851,19 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 }
                 Files.directory(uri);
                 int rw = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+                if (Systems.ROOT.equals(folderSystem) || RomRoot.NEW.equals(folderSystem)) {
+                    boolean make = RomRoot.NEW.equals(folderSystem);
+                    prefs.edit().remove("picker").apply();
+                    folderSystem = null;
+                    Nav.Page previous = nav.through;
+                    nav.through = back;
+                    try {
+                        RomSetup.inspect(this, uri, make, cont);
+                    } finally {
+                        nav.through = previous;
+                    }
+                    return;
+                }
                 if (folderSystem.startsWith("addon:")) {
                     String addonSys = folderSystem.substring(6);
                     String oldUpd = prefs.getString("addonMap." + addonSys + "." + Addons.UPDATE, null);
@@ -4971,25 +4890,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 }
                 getContentResolver().takePersistableUriPermission(uri, rw);
                 String old = prefs.getString("map." + folderSystem, null);
-                boolean isRoot = Systems.ROOT.equals(folderSystem);
-                if (isRoot)
-                    Systems.clearChildren(prefs);
                 prefs.edit().putString("map." + folderSystem, uri.toString()).remove("picker").apply();
-                if (old != null && !prefs.getAll().containsValue(old)
-                        && !BackgroundRunner.isRunning() && Transfer.current == null)
-                    try {
-                        getContentResolver().releasePersistableUriPermission(Uri.parse(old), rw);
-                    } catch (Exception ignored) {
-                    }
-                toast(isRoot ? "Hoofdmap ingesteld" : "Map voor " + folderSystem + " ingesteld");
+                Systems.releaseUnused(this, prefs, old);
+                toast("Map voor " + folderSystem + " ingesteld");
                 refreshLocal();
-                if (isRoot)
-                    scanRoot(true, cont);
-                else {
-                    onPlatformsChanged();
-                    if (cont != null)
-                        cont.run();
-                }
+                onPlatformsChanged();
+                if (cont != null)
+                    cont.run();
                 return;
             }
             Nav.Page prevThrough = nav.through;
@@ -5179,14 +5086,16 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     int enqueueDownload(Game selected, String title, String system, String key, String method,
             boolean approxSize, String romSha1) {
         DownloadQueue.Entry entry = DownloadQueue.Entry.fromGame(
-                selected, title, system, key, method, approxSize, romSha1, RegionPref.effective(regionFilter, prefs));
+                selected, title, system, key, DownloadMethod.forOrder(prefs, method), approxSize, romSha1, RegionPref.effective(regionFilter, prefs));
         int pos = BackgroundRunner.enqueue(this, entry, net);
+        if (pos < 0) toast("Wachtrij opslaan mislukt");
         status();
         return pos;
     }
     int enqueueAddon(Game base, Addons.Offer addon, String method) {
-        DownloadQueue.Entry entry = DownloadQueue.Entry.forAddon(base, addon, method);
+        DownloadQueue.Entry entry = DownloadQueue.Entry.forAddon(base, addon, DownloadMethod.forOrder(prefs, method));
         int pos = BackgroundRunner.enqueue(this, entry, net);
+        if (pos < 0) toast("Wachtrij opslaan mislukt");
         status();
         return pos;
     }
@@ -5237,16 +5146,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     private void releaseAddonFolders(String... oldFolders) {
         if (BackgroundRunner.isRunning() || Transfer.current != null)
             return;
-        for (String old : new HashSet<>(Arrays.asList(oldFolders))) {
-            if (old != null && !old.isEmpty() && !prefs.getAll().containsValue(old))
-                try {
-                    getContentResolver().releasePersistableUriPermission(Uri.parse(old),
-                            Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                } catch (Exception ignored) {
-                }
-        }
+        for (String old : new HashSet<>(Arrays.asList(oldFolders)))
+            Systems.releaseUnused(this, prefs, old);
     }
-
     void removeQueued(String key) {
         if (DownloadQueue.remove(this, key))
             status();
@@ -5591,8 +5493,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             if (job != this)
                 return;
             if (!prefs.contains("map." + system) && !prefs.contains("map." + Systems.ROOT)) {
-                afterFolder = () -> store(file);
-                folder(system);
+                kiesRomMap(() -> store(file));
                 return;
             }
             String fileExt = Systems.ext(file.name);

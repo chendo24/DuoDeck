@@ -1,4 +1,4 @@
-DuoShop 0.9.1.4 voor Android en Retroid Pocket Duo
+DuoShop 0.9.1.5 voor Android en Retroid Pocket Duo
 Update van 1 januari 2027
 
 Installeren
@@ -9,9 +9,29 @@ Open het bestand en kies Bijwerken. Geef zo nodig alleen de gebruikte
 bestandsbeheerder tijdelijk toestemming voor installatie.
 
 Staat er al een versie op je apparaat? Laat die staan. Deze APK gebruikt
-dezelfde ondertekenaar als 0.9.1.3 en heeft versiecode 51. Stop bij een
+dezelfde ondertekenaar als 0.9.1.3 en heeft versiecode 52. Stop bij een
 waarschuwing over de handtekening of een oudere versie. De ingebouwde
 updater vindt pas nieuwe versies nadat ze gepubliceerd zijn.
+
+Je ROM-map instellen
+
+Open Instellingen > Opslag en uitpakken > Hoofdmap.
+
+Heb je al een verzameling? Kies Bestaande ROM-map kiezen en selecteer
+de map met de consoles. Bekijk de gevonden namen. Bij twee DS-mappen kies
+je zelf de bestemming. Bij een onbekende naam kies je Systeem toewijzen
+of Overslaan. Controleer het overzicht en kies Hoofdmap gebruiken.
+
+Nog geen verzameling? Kies Nieuwe ROM-map maken. Selecteer in Android
+waar ROMs mag komen. Kies bijvoorbeeld een eigen map onder Documents of
+op je SD-kaart. Met Indeling bekijken zie je welke mappen er komen.
+Bevestig met Mappen maken. Bij een nieuw profiel gaat het om 103 mappen
+voor 104 systemen. De app hergebruikt een aanwezige ROMs-map.
+
+Onder Mappen koppelen kun je later je keuzes aanpassen. Ontbrekende
+systeemmappen kun je daar allemaal tegelijk laten maken. Je bestanden
+blijven staan. Android kan het gebruik van de hele opslag of de map
+Download weigeren. Kies dan een aparte submap.
 
 De juiste regio kiezen
 
@@ -23,13 +43,18 @@ Open het spel en kies Andere bestanden. USA × 4 betekent dat er vier
 vermeldingen zijn die USA noemen. Versies met alleen USA staan vooraan.
 Bij USA · ? heeft nog niet elke bron geantwoord. Open de lijst opnieuw.
 Bij USA · niet beschikbaar kies je zelf of je een andere versie wilt.
-Bladeren en Terug veranderen je wachtrij niet. Tik op een bestand of druk
-op A om de download van die versie te starten.
+Als dezelfde uitgave bij meerdere aanbieders staat, opent Kies bron de
+lijst met aanbieders. Tik op het bestand bij de gewenste bron of druk op A
+om die versie te downloaden. Je kunt verschillende regio's en revisies
+van dezelfde titel apart in de wachtrij zetten.
 
 English
 
 Choose Instellingen > Taal > English. To change it later, open Settings >
-Language. Use Settings > Storage & extraction to select the ROMs folder.
+Language. Open Settings > Storage & extraction > Root folder and select
+Choose existing ROM folder or Create new ROM folder. Preview your folders
+and assign any unknown names before you save. To block direct downloads,
+choose Settings > Downloads & sources > Download method > TorBox only.
 Use Settings > Downloads & sources > Test sources to check your catalogs.
 Open Library > View game in store to see available updates and DLC.
 Set Region preference to USA in Settings > Downloads & sources.
@@ -56,13 +81,11 @@ Bronnen en mappen
    gekoppelde lijsten voor de gekozen console. Tik om opnieuw te testen.
    Een groen vinkje betekent dat je de lijst kunt lezen. De controle
    haalt geen spelbestand op.
-2. Open Instellingen > Opslag en uitpakken. Kies de ROM-hoofdmap via de
-   Android-mapkiezer. Ook een lege map is goed. Bij de eerste download
-   voor een systeem maakt DuoShop de ES-DE-map aan, bijvoorbeeld nds voor
-   Nintendo DS, n3ds voor 3DS en psx voor PlayStation. Bestaande mappen
-   zoals NDS en zelf gekozen mappen blijven in gebruik. Wil je alleen
-   de bestaande systemen in de winkel zien? Zet bij Zichtbare platformen
-   de optie Hoofdmap volgen aan. Zet die uit om nieuwe mappen te maken.
+2. Gebruik je al een eigen indeling? Voor Nintendo DS wordt bijvoorbeeld
+   nds gebruikt, voor 3DS n3ds en voor PlayStation psx. Bestaande namen
+   zoals NDS blijven behouden. Wil je alleen de aanwezige systemen in de
+   winkel zien? Zet bij Zichtbare platformen de optie Hoofdmap volgen
+   aan. Zet die uit om bij downloaden ontbrekende mappen te laten maken.
 3. Kies bij Systemen een console. Het aantal bronnen geldt voor jouw
    actieve keuze. Een titellijst geeft informatie over uitgaven.
 4. Via de zoekbalk of X zoek je een titel. L1 en R1 wisselen van console,
@@ -90,7 +113,7 @@ vermelding vindt. Andere bronnen hebben hun eigen selectie.
 
 Updates en DLC bij spellen
 
-Open Bibliotheek > Spel bekijken in winkel. Kies Update- & DLC-map bij
+Open in Bibliotheek je spel en kies Updates & DLC. Kies Update- & DLC-map bij
 het spel of het systeem en selecteer Per spel in de hoofdmap of Zelf een
 map kiezen. In de eerste stand ontstaan bij de eerste uitbreiding twee
 mappen naast elkaar, bijvoorbeeld
@@ -104,8 +127,13 @@ de launcher en volg de aanwijzingen van de emulator voor uitbreidingen.
 Belangrijk bij Download
 
 Gebruik uitsluitend spellen die je mag ophalen. DuoShop bevat geen ROM's.
-De huidige standaardroute kan rechtstreeks via HTTPS downloaden. TorBox
-is optioneel als automatische reserve onder Instellingen > TorBox. Kies
+Wil je alle spelbestanden via TorBox? Kies Instellingen > Downloads &
+bronnen > Downloadroute > Alleen via TorBox. Pauzeer eerst een actieve
+overdracht. Zonder geschikte bron en gekoppeld account stopt de download.
+Onder Downloadkwaliteit zie je lokale resultaten per bron.
+
+De standaardroute Automatisch kan rechtstreeks via HTTPS downloaden. TorBox
+is optioneel als automatische reserve. Koppelen kan via Instellingen > TorBox. Kies
 je handmatig BlueRoms bij Andere bestanden, dan is TorBox daarvoor nodig,
 ook als de automatische reserve uit staat. Een test via Bronnen testen
 zegt niets over je account of de beschikbaarheid van een specifiek spel.

@@ -178,7 +178,7 @@ final class ContextCard extends Delen.Vak {
             }
         } else if (title.equals("Instellingen")) {
             hint = action.startsWith("Downloads & bronnen") ? m.activeRomSummary()
-                    : action.startsWith("TorBox") ? DownloadMethod.linkedSummary(m.vault)
+                    : action.startsWith("TorBox") ? DownloadMethod.linkedSummary(m)
                     : action.startsWith("Opslag")
                             ? (m.prefs.contains("map." + Systems.ROOT)
                                     ? m.visibleActiveSystems().size() + " consoles"
@@ -193,8 +193,8 @@ final class ContextCard extends Delen.Vak {
             hint = m.check.hint(n);
         } else if (title.equals("Downloads & bronnen") || title.equals("Bronnen")) {
             String srcHint = RomSources.uiHint(heading);
-            hint = action.startsWith("TorBox als reserve")
-                            ? SourceCheck.RESERVE
+            hint = action.startsWith("Downloadroute")
+                            ? DownloadMethod.summary(DownloadMethod.current(m.prefs))
                     : action.startsWith("Bronnen testen") ? SourceCheck.HINT
                     : action.startsWith("Alleen via Wi-Fi")
                             ? "Pauzeert downloads automatisch op mobiel internet en hervat op Wi-Fi."
@@ -300,7 +300,7 @@ final class ContextCard extends Delen.Vak {
         }
         if (heading.isEmpty())
             heading = Nav.label(title);
-        String uitleg = uitleg(title, heading, parts.length > 1 ? parts[1] : "");
+        String uitleg = uitleg(m, title, heading, parts.length > 1 ? parts[1] : "");
         if (!uitleg.isEmpty()) {
             // what is chosen now stands in the row itself, on the other screen; only a few pages add to that
             if (!title.equals("Opslag en uitpakken") && !(title.equals("Instellingen") && heading.startsWith("Downloads & bronnen")))
@@ -373,8 +373,10 @@ final class ContextCard extends Delen.Vak {
     }
 
     /** What a row is good for, in other words than the row itself already uses. Empty when there is nothing to add. */
-    static String uitleg(String title, String heading, String regel) {
+    static String uitleg(Main m, String title, String heading, String regel) {
         String t = title.split("   ·   ", 2)[0], k = heading;
+        String setup = RomSetup.hint(t, k);
+        if (!setup.isEmpty()) return setup;
         if (Systems.canonical(t) != null)
             return k.startsWith("Bekijk catalogus") ? "Alle spellen van deze console bij elkaar."
                     : k.startsWith("Zichtbare") ? "Daar zet je een console aan of uit. Je spellen en mappen blijven gewoon staan."
@@ -393,8 +395,10 @@ final class ContextCard extends Delen.Vak {
                         : k.startsWith("Hoofdmap kiezen") ? "Daarna laat de winkel precies de consoles zien waar je al een map voor hebt." : "";
             case "Downloads & bronnen":
             case "Bronnen": {
-                if (k.startsWith("TorBox als reserve"))
-                    return SourceCheck.RESERVE;
+                if (k.startsWith("Downloadroute"))
+                    return DownloadMethod.summary(DownloadMethod.current(m.prefs));
+                if (k.startsWith(SourceHealth.TITLE))
+                    return SourceHealth.METHOD;
                 if (k.startsWith("Bronnen testen"))
                     return SourceCheck.HINT;
                 if (k.startsWith("Alleen via Wi-Fi"))
@@ -427,8 +431,11 @@ final class ContextCard extends Delen.Vak {
                 return k.startsWith("ROM-map") ? "Kies een andere map voor deze console, of bepaal wat er met een ZIP gebeurt."
                         : k.startsWith("Versies") ? "Een spel komt vaak in meer landen uit. Kies welke uitgave je wilt." : "";
             case "Instellingen":
-                return k.startsWith("Downloads & bronnen") ? "Direct Turbo, TorBox als reserve, Wi-Fi, regio-voorkeur en alle ROM-bronnen."
-                        : k.startsWith("TorBox") ? "Koppel je eigen TorBox-account. Zonder account kun je gewoon rechtstreeks downloaden."
+                if (k.startsWith("Downloads & bronnen"))
+                    return "Downloadroute · " + DownloadMethod.label(DownloadMethod.current(m.prefs));
+                if (k.startsWith("TorBox") && DownloadMethod.strict(m.prefs))
+                    return DownloadMethod.summary(DownloadMethod.STRICT);
+                return k.startsWith("TorBox") ? "Koppel je eigen TorBox-account. Zonder account kun je gewoon rechtstreeks downloaden."
                         : k.startsWith("Opslag") ? "Kies je ROM-map, welke consoles je ziet en of ZIP-bestanden worden uitgepakt."
                         : k.startsWith("Beeld") ? "Eén scherm of Duo, thema, inktkleur, geluid en je controller."
                         : k.startsWith("Taal") ? "Kies de taal voor beide schermen."

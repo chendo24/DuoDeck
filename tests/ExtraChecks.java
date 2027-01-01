@@ -15,7 +15,7 @@ final class ExtraChecks {
     static final String SYSTEM = "Switch", GAME = "Nova · Arcade", ROOT = "primary:Documents/DuoDeckTest";
     ExtraChecks(Checks checks) { t = checks; }
 
-    private static DownloadQueue.Entry entry(String code, String title, String kind) throws Exception {
+    static DownloadQueue.Entry entry(String code, String title, String kind) throws Exception {
         Catalog.Game game = new Catalog.Game(title, code, "Test");
         String label = UPDATE.equals(kind) ? "Update v2.4" : "DLC · Deel 1";
         String file = (UPDATE.equals(kind) ? "Update v2.4" : "DLC Pack 1") + ("3DS".equals(code) ? ".cia" : ".nsp");

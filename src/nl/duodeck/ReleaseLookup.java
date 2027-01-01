@@ -22,6 +22,7 @@ final class ReleaseLookup {
     }
 
     private final Game base;
+    private final boolean listPages;
     private final String query;
     private final Net net;
     private final ExecutorService subPool;
@@ -34,21 +35,30 @@ final class ReleaseLookup {
     private volatile boolean finished;
 
     ReleaseLookup(Store store, List<Source> sources, ExecutorService pool) {
-        base = store.base;
+        this(store.m, store.base, candidates(store), sources, pool, true);
+    }
+
+    private static Collection<Game> candidates(Store store) {
+        List<Game> all = new ArrayList<>(store.offers);
+        all.addAll(store.expandedPages.values());
+        return all;
+    }
+
+    ReleaseLookup(Main m, Game base, Collection<Game> candidates, List<Source> sources,
+            ExecutorService pool, boolean listPages) {
+        this.base = base;
+        this.listPages = listPages;
         query = Store.searchQuery(base.title);
-        net = store.m.net.catalogue(false, false);
+        net = m.net.catalogue(false, false);
         net.titlesOnly = true;
-        subPool = store.m.subPool;
+        subPool = m.subPool;
         completed = new CountDownLatch(sources.size());
         for (Source source : sources) {
             Result r = new Result(source);
             results.add(r);
             List<Game> known = new ArrayList<>();
-            for (Game g : store.offers)
+            for (Game g : candidates)
                 if (ReleaseFiles.parent(g) && source.type.equals(Store.sourceTypeOf(g)))
-                    known.add(g);
-            for (Game g : store.expandedPages.values())
-                if (source.type.equals(Store.sourceTypeOf(g)))
                     known.add(g);
             tasks.add(pool.submit(() -> read(r, known)));
         }
@@ -77,6 +87,8 @@ final class ReleaseLookup {
             Set<String> checked = new HashSet<>();
             for (Game parent : known)
                 expand(r, parent, checked);
+            if (!listPages)
+                return;
             // The shelf can be just page one, or a single local index hit. Even a source
             // already represented on the shelf may have further releases of this game.
             SourcePage.Cursor cursor = SourcePage.FIRST;

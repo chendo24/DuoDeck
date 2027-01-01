@@ -32,7 +32,11 @@ final class DownloadQueue {
         final String addonKind, addonFile, addonLabel;
         final boolean pinned;
         String variant = "", edition = "", variantFormat = "";
-        private Entry fileChoice(String fingerprint, String label, String format) {
+        String version = "", language = "";
+        private String releaseKey;
+        private Entry fileChoice(String fingerprint, String label, String format, String version, String language) {
+            this.version = version == null ? "" : version;
+            this.language = language == null ? "" : language;
             variant = fingerprint;
             edition = label;
             variantFormat = format;
@@ -154,7 +158,7 @@ final class DownloadQueue {
                     expectedFile, expectedBytes, approxSize, expectedSha1, romSha1,
                     refWeb, refNews, refId, picture, score, genre, releaseDate, description,
                     addedAt, isPaused, isPaused ? Math.max(0L, savedBytes) : 0L, region, crc32, md5,
-                    addonKind, addonFile, addonLabel, pinned).regio(regio).fileChoice(variant, edition, variantFormat);
+                    addonKind, addonFile, addonLabel, pinned).regio(regio).fileChoice(variant, edition, variantFormat, version, language);
         }
 
         /** The same order under another id: it takes over the partial file of an earlier try. */
@@ -163,10 +167,52 @@ final class DownloadQueue {
                     expectedFile, expectedBytes, approxSize, expectedSha1, romSha1,
                     refWeb, refNews, refId, picture, score, genre, releaseDate, description,
                     addedAt, paused, pausedBytes, region, crc32, md5,
-                    addonKind, addonFile, addonLabel, pinned).regio(regio).fileChoice(variant, edition, variantFormat);
+                    addonKind, addonFile, addonLabel, pinned).regio(regio).fileChoice(variant, edition, variantFormat, version, language);
+        }
+
+        String releaseKey() {
+            if (releaseKey == null) {
+                String area = region;
+                // Older pinned tasks stored their only region in "regio".
+                // Only an unnamed entry may fall back to that value.
+                if (expectedFile.isEmpty() && edition.isEmpty() && ("—".equals(area) || area.isEmpty())) {
+                    if (regio == RegionPref.USA) area = "USA";
+                    if (regio == RegionPref.EUROPE) area = "Europe";
+                    if (regio == RegionPref.JAPAN) area = "Japan";
+                }
+                releaseKey = isAddon() ? "" : Editions.key(title, expectedFile, edition, area,
+                        variantFormat, version, language);
+            }
+            return releaseKey;
+        }
+
+        // Old orders without a file remain title-based. Different mirrors of the
+        // same named release do not cost a second download. Resume is stricter.
+        boolean sameRelease(Entry other) {
+            if (other == null)
+                return false;
+            if (id.equals(other.id))
+                return true;
+            return key.equals(other.key) && (isAddon() || releaseKey().isEmpty()
+                    || other.releaseKey().isEmpty() || releaseKey().equals(other.releaseKey())
+                    && !Editions.conflicts(expectedSha1, other.expectedSha1)
+                    && !Editions.conflicts(md5, other.md5) && !Editions.conflicts(crc32, other.crc32));
+        }
+
+        boolean matches(String baseKey, Catalog.Game selected) {
+            if (!key.equals(baseKey))
+                return false;
+            if (selected == null || !selected.gekozen || releaseKey().isEmpty())
+                return true;
+            String selectedKey = Editions.key(selected);
+            return selectedKey.isEmpty() || releaseKey().equals(selectedKey)
+                    && !Editions.conflicts(expectedSha1, selected.sha1)
+                    && !Editions.conflicts(md5, selected.md5) && !Editions.conflicts(crc32, selected.crc32);
         }
 
         private String canonicalSourceKey() {
+            if ("torbox_ref".equals(kind))
+                return "torbox_ref|" + refWeb + "|" + refNews + "|" + refId;
             if ("hexrom".equals(kind))
                 return "romsource|" + RomSources.HEXROM + "|" + arg1 + "|";
             if ("consoleroms".equals(kind))
@@ -186,6 +232,9 @@ final class DownloadQueue {
         boolean sameSource(Entry other) {
             // BlueRoms hands out a fresh download page every time (arg2); its identity (arg1) stays
             return other != null && canonicalSourceKey().equals(other.canonicalSourceKey())
+                    && releaseKey().equals(other.releaseKey())
+                    && !Editions.conflicts(expectedSha1, other.expectedSha1)
+                    && !Editions.conflicts(md5, other.md5) && !Editions.conflicts(crc32, other.crc32)
                     && variant.equals(other.variant)
                     && regio == other.regio
                     && (!"blueroms".equals(kind) || expectedFile.equalsIgnoreCase(other.expectedFile))
@@ -199,7 +248,7 @@ final class DownloadQueue {
                     expectedFile, expectedBytes, approxSize, expectedSha1, romSha1,
                     ref.web, ref.usenet, ref.id, picture, score, genre, releaseDate, description,
                     addedAt, paused, pausedBytes, region, crc32, md5,
-                    addonKind, addonFile, addonLabel, pinned).regio(regio).fileChoice(variant, edition, variantFormat);
+                    addonKind, addonFile, addonLabel, pinned).regio(regio).fileChoice(variant, edition, variantFormat, version, language);
         }
 
         Entry withAddonFile(String newAddonFile) {
@@ -207,7 +256,7 @@ final class DownloadQueue {
                     expectedFile, expectedBytes, approxSize, expectedSha1, romSha1,
                     refWeb, refNews, refId, picture, score, genre, releaseDate, description,
                     addedAt, paused, pausedBytes, region, crc32, md5,
-                    addonKind, newAddonFile == null ? "" : newAddonFile, addonLabel, pinned).regio(regio).fileChoice(variant, edition, variantFormat);
+                    addonKind, newAddonFile == null ? "" : newAddonFile, addonLabel, pinned).regio(regio).fileChoice(variant, edition, variantFormat, version, language);
         }
 
         static Entry forAddon(Catalog.Game base, Addons.Offer addon, String method) {
@@ -248,6 +297,11 @@ final class DownloadQueue {
 
         static Entry fromGame(Catalog.Game g, String title, String system, String key,
                 String method, boolean approxSize, String romSha1, int preference) {
+            return fromGame(g, title, system, key, method, approxSize, romSha1, preference, false);
+        }
+
+        static Entry fromGame(Catalog.Game g, String title, String system, String key,
+                String method, boolean approxSize, String romSha1, int preference, boolean lockRelease) {
             String kind = "direct", arg1 = "", arg2 = "", link = g.link == null ? "" : g.link;
             boolean refWeb = false, refNews = false;
             long refId = -1;
@@ -310,10 +364,11 @@ final class DownloadQueue {
                     g.file, g.bytes, approxSize, g.sha1, romSha1,
                     refWeb, refNews, refId,
                     pic, score, genre, relDate, g.description,
-                    System.currentTimeMillis(), false, 0L, g.region, g.crc32, g.md5,
-                    "", "", "", g.gekozen || !g.variant.isEmpty() || preference != RegionPref.AUTO && g.offer != null)
+                    System.currentTimeMillis(), false, 0L, Editions.area(g), g.crc32, g.md5,
+                    "", "", "", lockRelease || g.gekozen || !g.variant.isEmpty() || preference != RegionPref.AUTO && g.offer != null)
                     .regio(g.gekozen ? Uitgave.regio(g) : preference)
-                    .fileChoice(g.variant, g.variant.isEmpty() ? "" : g.edition, g.variantFormat);
+                    .fileChoice(g.variant, g.edition, g.variantFormat.isEmpty() && g.ps2chd != null ? "CHD" : g.variantFormat,
+                            g.version, g.language);
         }
 
         /** Reconstructs a display Game for Downloads cover art & Store preview using the true source kind. */
@@ -332,6 +387,8 @@ final class DownloadQueue {
             g.variant = variant;
             g.variantFormat = variantFormat;
             g.edition = edition;
+            g.version = version.isEmpty() ? Guide.parseVersion(Editions.label(g)) : version;
+            g.language = language.isEmpty() ? Guide.parseLanguage(Editions.label(g)) : language;
             if ("hexrom".equals(kind) && !arg1.isEmpty()) {
                 g.hexrom = new HexRom.Offer(title, system, arg1, picture, genre);
                 g.offer = new RomSources.Offer(RomSources.HEXROM, title, system, arg1, "", expectedBytes,
@@ -415,6 +472,8 @@ final class DownloadQueue {
                     .put("variant", variant)
                     .put("variantName", edition)
                     .put("variantFormat", variantFormat)
+                    .put("version", version)
+                    .put("language", language)
                     .put("pinned", pinned)
                     .put("regio", regio);
         }
@@ -456,7 +515,7 @@ final class DownloadQueue {
                     j.optBoolean("pinned", false) || !j.optString("variant", "").isEmpty())
                     .regio(RegionPref.clamp(j.optInt("regio", RegionPref.AUTO)))
                     .fileChoice(j.optString("variant", ""), j.optString("variantName", ""),
-                            j.optString("variantFormat", ""));
+                            j.optString("variantFormat", ""), j.optString("version", ""), j.optString("language", ""));
         }
     }
 
@@ -495,15 +554,38 @@ final class DownloadQueue {
         return out;
     }
 
-    private static void saveLocked(Context app, List<Entry> list) {
+    private static boolean saveLocked(Context app, List<Entry> list) {
+        return persistLocked(app, list, true);
+    }
+
+    /** A completed transfer, a user cancellation or a submitted TorBox task
+     * cannot be undone. On disk failure keep the latest in-memory state and
+     * stop the worker. Restoring the old row could immediately repeat it. */
+    private static void saveProgressLocked(Context app, List<Entry> list) {
+        if (!persistLocked(app, list, false))
+            BackgroundRunner.queueWriteFailed();
+    }
+
+    private static boolean persistLocked(Context app, List<Entry> list, boolean rollback) {
         JSONArray arr = new JSONArray();
-        for (Entry e : list) {
-            try {
+        try {
+            for (Entry e : list)
                 arr.put(e.toJson());
-            } catch (Exception ignored) {
-            }
+        } catch (JSONException invalid) {
+            return false;
         }
-        prefs(app).edit().putString(PREF_KEY, arr.toString()).commit();
+        SharedPreferences store = prefs(app);
+        String previous = store.getString(PREF_KEY, "[]");
+        String next = arr.toString();
+        if (next == null || !store.edit().putString(PREF_KEY, next).commit()) {
+            // commit() can update the in-memory map before reporting disk failure.
+            if (rollback)
+                store.edit().putString(PREF_KEY, previous).commit();
+            return false;
+        }
+        gelezen = next;
+        rij = Collections.unmodifiableList(new ArrayList<>(list));
+        return true;
     }
 
     static List<Entry> all(Context app) {
@@ -563,14 +645,14 @@ final class DownloadQueue {
             List<Entry> list = loadLocked(app);
             for (int i = 0; i < list.size(); i++) {
                 Entry cur = list.get(i);
-                if (entry.id.equals(cur.id) || entry.key.equals(cur.key)) {
+                if (entry.id.equals(cur.id) || entry.sameRelease(cur)) {
                     list.set(i, entry);
-                    saveLocked(app, list);
+                    saveProgressLocked(app, list);
                     return;
                 }
             }
             list.add(0, entry);
-            saveLocked(app, list);
+            saveProgressLocked(app, list);
         }
     }
 
@@ -590,7 +672,7 @@ final class DownloadQueue {
                 }
             }
             if (!removedIds.isEmpty())
-                saveLocked(app, list);
+                saveProgressLocked(app, list);
         }
         for (String rid : removedIds)
             BackgroundRunner.cancelPrefetchAndDeletePartial(app, rid);
@@ -603,7 +685,7 @@ final class DownloadQueue {
         synchronized (LOCK) {
             List<Entry> list = loadLocked(app);
             if (list.removeIf(e -> id.equals(e.id)))
-                saveLocked(app, list);
+                saveProgressLocked(app, list);
         }
         if (DirectDownloader.savedPartialBytes(partialFile(app, id)) <= 0L)
             BackgroundRunner.cancelPrefetchAndDeletePartial(app, id);
@@ -673,16 +755,41 @@ final class DownloadQueue {
         }
     }
 
+    static boolean contains(Context app, Entry target) {
+        synchronized (LOCK) {
+            for (Entry e : rijLocked(app))
+                if (e.sameRelease(target))
+                    return true;
+            return false;
+        }
+    }
+
+    /** One transaction on a worker thread. Count only actually inserted releases. */
+    static int addAll(Context app, Collection<Entry> orders) {
+        synchronized (LOCK) {
+            List<Entry> list = loadLocked(app);
+            int before = list.size();
+            outer: for (Entry next : orders) {
+                for (Entry other : list)
+                    if (other.sameRelease(next))
+                        continue outer;
+                list.add(next);
+            }
+            if (list.size() != before && !saveLocked(app, list))
+                return -1;
+            return list.size() - before;
+        }
+    }
+
     /** Adds entry if not already queued (returns 1-based queue position). */
     static int add(Context app, Entry entry) {
         synchronized (LOCK) {
             List<Entry> list = loadLocked(app);
             for (int i = 0; i < list.size(); i++)
-                if (entry.key.equals(list.get(i).key))
+                if (entry.sameRelease(list.get(i)))
                     return i + 1;
             list.add(entry);
-            saveLocked(app, list);
-            return list.size();
+            return saveLocked(app, list) ? list.size() : -1;
         }
     }
 
@@ -693,8 +800,7 @@ final class DownloadQueue {
             for (int i = 0; i < list.size(); i++) {
                 if (!list.get(i).paused) {
                     Entry first = list.remove(i);
-                    saveLocked(app, list);
-                    return first;
+                    return saveLocked(app, list) ? first : null;
                 }
             }
             return null;
@@ -707,9 +813,9 @@ final class DownloadQueue {
             return;
         synchronized (LOCK) {
             List<Entry> list = loadLocked(app);
-            list.removeIf(e -> entry.key.equals(e.key) || entry.id.equals(e.id));
+            list.removeIf(entry::sameRelease);
             list.add(0, entry);
-            saveLocked(app, list);
+            saveProgressLocked(app, list);
         }
     }
 
@@ -733,7 +839,8 @@ final class DownloadQueue {
             if (idx > 0) {
                 Entry picked = list.remove(idx);
                 list.add(0, picked);
-                saveLocked(app, list);
+                if (!saveLocked(app, list))
+                    return false;
                 moved = true;
             }
             BackgroundRunner.Active curAct = BackgroundRunner.active;
@@ -775,7 +882,8 @@ final class DownloadQueue {
             Entry e = list.remove(idx);
             Entry unpaused = e.withPaused(false, 0L);
             list.add(0, unpaused);
-            saveLocked(app, list);
+            if (!saveLocked(app, list))
+                return false;
             resumedKey = unpaused.key;
             BackgroundRunner.Active curAct = BackgroundRunner.active;
             String activeId = curAct != null ? curAct.entry.id : "";
@@ -812,8 +920,8 @@ final class DownloadQueue {
                         it.remove();
                     }
                 }
-                if (!removedIds.isEmpty())
-                    saveLocked(app, list);
+                if (!removedIds.isEmpty() && !saveLocked(app, list))
+                    return false;
                 for (Entry e : list) {
                     if (!e.paused) {
                         newHeadKey = e.key;
@@ -834,7 +942,7 @@ final class DownloadQueue {
         return !removedIds.isEmpty();
     }
 
-    static void clearWaiting(Context app, String keepId) {
+    static boolean clearWaiting(Context app, String keepId) {
         List<Entry> removed = new ArrayList<>();
         boolean nowNoUnpaused;
         synchronized (BackgroundRunner.class) {
@@ -851,10 +959,8 @@ final class DownloadQueue {
                     else
                         removed.add(e);
                 }
-                if (kept.isEmpty())
-                    prefs(app).edit().remove(PREF_KEY).commit();
-                else
-                    saveLocked(app, kept);
+                if (!removed.isEmpty() && !saveLocked(app, kept))
+                    return false;
                 boolean hasUnpaused = false;
                 for (Entry e : kept) {
                     if (!e.paused) {
@@ -869,13 +975,14 @@ final class DownloadQueue {
             BackgroundRunner.cancelPrefetchAndDeletePartial(app, e.id);
         if (!removed.isEmpty() && nowNoUnpaused)
             BackgroundRunner.onQueueEmpty(app);
+        return true;
     }
 
-    static void clear(Context app) {
-        clearExcept(app, null);
+    static boolean clear(Context app) {
+        return clearExcept(app, null);
     }
 
-    static void clearExcept(Context app, String keepId) {
+    static boolean clearExcept(Context app, String keepId) {
         List<Entry> removed = new ArrayList<>();
         boolean nowNoUnpaused;
         synchronized (BackgroundRunner.class) {
@@ -891,10 +998,8 @@ final class DownloadQueue {
                     else
                         removed.add(e);
                 }
-                if (kept.isEmpty())
-                    prefs(app).edit().remove(PREF_KEY).commit();
-                else
-                    saveLocked(app, kept);
+                if (!removed.isEmpty() && !saveLocked(app, kept))
+                    return false;
                 boolean hasUnpaused = false;
                 for (Entry e : kept) {
                     if (!e.paused) {
@@ -909,5 +1014,6 @@ final class DownloadQueue {
             BackgroundRunner.cancelPrefetchAndDeletePartial(app, e.id);
         if (!removed.isEmpty() && nowNoUnpaused)
             BackgroundRunner.onQueueEmpty(app);
+        return true;
     }
 }

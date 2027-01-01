@@ -232,7 +232,7 @@ Bibliotheek	ライブラリ
 Bibliotheek opnieuw scannen	レスキャンライブラリ
 Bibliotheek scannen	スキャンライブラリ
 Bibliotheek wordt bijgewerkt	ライブラリを更新中
-Bij de eerste download maakt DuoShop de systeemmap aan.	初回ダウンロード時に DuoShop が機種別フォルダを作成します。
+Bij een download maakt DuoShop ontbrekende systeemmappen aan.	ダウンロード時にDuoShopが不足している機種のフォルダーを作成します。
 Bij ontbrekende directe bestanden	ダイレクトファイルが欠けている場合
 Bijbehorend	関連
 Bijvoorbeeld NES of PS2	例えばNESやPS2
@@ -1957,3 +1957,40 @@ Lokale zoekresultaten	端末内の検索結果
 Bijwerken…	更新中…
 Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	データ量に制限のない回線で公開タイトルだけを更新します。
 Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	確認できた製品版のみ表示します。体験版、改造版、試作版は除外されます。
+Algemene spelhoes	共通のパッケージ画像
+Alleen de lokale downloadmetingen worden gewist.	この端末のダウンロード統計だけを消去します。
+Alleen via TorBox	TorBox のみ
+Alleen via TorBox · geen geschikte bron voor dit bestand	TorBox のみ · このファイルに対応する配信元がありません
+Bronfouten	配信元のエラー
+Controleer eerst de regio en het bestand per spel	まずゲームごとに地域とファイルを確認してください
+Downloadkwaliteit	ダウンロード品質
+Downloadroute	ダウンロード方法
+Favorieten controleren	お気に入りを確認
+Geen TorBox-optie	TorBox 非対応
+Geen directe downloads, ook niet bij fouten	エラー時も直接ダウンロードしません
+Geschatte grootte	推定サイズ
+Metingen wissen	統計を消去
+Nog geen metingen	測定データなし
+Op dit toestel · alleen afgeronde downloads en bronfouten	この端末で完了したダウンロードと配信元のエラーのみ
+Pauzeer eerst de actieve download.	先に進行中のダウンロードを一時停止してください。
+Snelheid komt uit recente overdrachten. Pauzes, annuleringen en opslagfouten tellen niet mee.	速度は最近の転送から算出します。一時停止、キャンセル、ストレージエラーは除外されます。
+Te weinig interne opslagruimte voor het tijdelijke bestand.	一時ファイル用の内部ストレージの空き容量が不足しています。
+Te weinig opslagruimte in de gekozen ROM-map.	選択した ROM フォルダの空き容量が不足しています。
+Te weinig opslagruimte voor tijdelijk bestand en spel samen.	一時ファイルとゲームを同時に保存する空き容量がありません。
+TorBox vereist	TorBox が必要です
+Wachtrij opslaan mislukt	キューを保存できませんでした
+ROM-map instellen	ROMフォルダーの設定
+Nieuwe ROM-map maken	ROMフォルダーを新規作成
+Bestaande ROM-map kiezen	既存のROMフォルダーを選択
+Mappen koppelen	フォルダーの割り当て
+Systeem toewijzen	機種を割り当てる
+Ontbrekende systeemmappen maken	不足している機種のフォルダーを作成
+Overslaan	スキップ
+Kies één map voor nieuwe downloads.	今後のダウンロード先を一つ選んでください。
+Kies een locatie voor ROMs en alle systeemmappen.	ROMsと各機種のフォルダーを作成する場所を選んでください。
+DuoShop herkent de namen en vraagt bij twijfel om hulp.	DuoShopが名前を照合し、判断できない場合は確認します。
+De map is gewijzigd. Controleer de indeling opnieuw.	フォルダーが変更されました。構成をもう一度確認してください。
+Mapnaam in gebruik. Controleer de bestanden op deze locatie.	フォルダー名が使用中です。この場所のファイルを確認してください。
+Mappen maken	フォルダーを作成
+Hoofdmap gebruiken	ルートフォルダーに設定
+Indeling bekijken	構成をプレビュー

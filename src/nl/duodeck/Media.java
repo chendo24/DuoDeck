@@ -134,15 +134,96 @@ final class Media {
         return state != null && state != Long.MAX_VALUE && state > System.currentTimeMillis();
     }
 
-    private static String bestDetailsCover(Game g) {
-        BlueRoms.Details d = Fotos.van(g);
-        if (d != null && !d.covers.isEmpty()) {
-            for (String c : d.covers)
-                if (Fotos.front(d, c))
-                    return c;
-            // a back or a cartridge never stands in for the front: then the drawn box
+    /** Prefer a verified regional front. Shared game art is only a fallback,
+     * and cannot replace the file selection or its region. */
+    static int artRegion(Game g) {
+        if (g == null)
+            return RegionPref.AUTO;
+        if (g.artRelease != g.edition || g.artRegionText != g.region || g.artFilename != g.file) {
+            g.artRelease = g.edition;
+            g.artRegionText = g.region;
+            g.artFilename = g.file;
+            g.artRegion = Uitgave.regio(g);
+            g.editionCover = null;
         }
-        return "";
+        return g.artRegion;
+    }
+
+    private static String regionTag(Game g, String url, BlueRoms.Details details) {
+        if (details != null && details.coverRegions.containsKey(url))
+            return details.coverRegions.get(url);
+        if (url == null || url.isEmpty())
+            return "";
+        if (!url.equals(g.artUrl)) {
+            String name = android.net.Uri.decode(url.substring(url.lastIndexOf('/') + 1));
+            String area = ReleaseFiles.region(name.replaceFirst("(?i)\\.(?:png|webp|jpe?g)$", ""));
+            g.artRegionTag = "—".equals(area) ? "" : area;
+            g.artUrl = url;
+        }
+        return g.artRegionTag;
+    }
+
+    static String detailsCover(Game g, BlueRoms.Details d) {
+        if (d == null || d.covers.isEmpty())
+            return "";
+        int wanted = artRegion(g);
+        String generic = "";
+        for (String c : d.covers) {
+            if (!Fotos.front(d, c) || failedCover(c))
+                continue;
+            if (wanted == RegionPref.AUTO)
+                return c;
+            String reg = regionTag(g, c, d);
+            if (!reg.isEmpty() && RegionPref.includes("(" + reg + ")", wanted))
+                return c;
+            if (generic.isEmpty() && reg.isEmpty())
+                generic = c;
+        }
+        return generic;
+    }
+
+    static void borrowCover(Game target, Game shelf) {
+        if (target == null || shelf == null || target == shelf || !target.system.equals(shelf.system)
+                || target.picture != null && !target.picture.isEmpty()
+                || shelf.picture == null || shelf.picture.isEmpty())
+            return;
+        int wanted = artRegion(target);
+        if (wanted != RegionPref.AUTO) {
+            if (artRegion(shelf) != RegionPref.AUTO && wanted != artRegion(shelf))
+                return;
+            String area = regionTag(shelf, shelf.picture, Fotos.van(shelf));
+            if (!area.isEmpty() && !RegionPref.includes("(" + area + ")", wanted))
+                return;
+        }
+        target.picture = shelf.picture;
+    }
+
+    /** Only public built-in release labels may generate a thumbnail lookup.
+     * Never send names from a private file, cloud order, indexer or history. */
+    private static String exactPublicCover(Game g) {
+        if (g.variant.isEmpty() || g.offer == null || !ReleaseFiles.expandable(g.offer.type)
+                || g.edition.isEmpty() || artRegion(g) == RegionPref.AUTO)
+            return "";
+        if (g.editionCover == null) {
+            Guide guide = Guide.all.get(g.system);
+            String name = Store.stem(g.edition);
+            g.editionCover = guide != null && name.contains("(") && !name.contains("/")
+                    && !name.contains("\\") && !name.contains("?") && !name.contains("#")
+                    && !name.contains("://") && name.length() <= 200
+                    ? guide.thumbnail(name) : "";
+        }
+        return g.editionCover;
+    }
+
+    private static String bestDetailsCover(Game g) {
+        return detailsCover(g, Fotos.van(g));
+    }
+
+    static boolean generalCover(Game g) {
+        if (artRegion(g) == RegionPref.AUTO)
+            return false;
+        String url = coverUrl(g);
+        return !url.isEmpty() && regionTag(g, url, Fotos.van(g)).isEmpty();
     }
 
     /** A working primary image wins. Don't borrow another system's box, a back cover or a failed URL. */
@@ -160,6 +241,21 @@ final class Media {
     static String coverUrl(Game g) {
         if (g == null)
             return "";
+        int wanted = artRegion(g);
+        if (wanted != RegionPref.AUTO) {
+            BlueRoms.Details info = Fotos.van(g);
+            String regional = detailsCover(g, info);
+            if (!regional.isEmpty() && !regionTag(g, regional, info).isEmpty())
+                return regional;
+            String exact = exactPublicCover(g);
+            if (!exact.isEmpty() && !failedCover(exact))
+                return exact;
+            if (g.picture != null && !g.picture.isEmpty()) {
+                String region = regionTag(g, g.picture, info);
+                if (!region.isEmpty() && !RegionPref.includes("(" + region + ")", wanted))
+                    return regional;
+            }
+        }
         if (g.picture != null && !g.picture.isEmpty()) {
             String alt = bestDetailsCover(g);
             if (preferFront(g.picture, alt))
@@ -278,7 +374,7 @@ final class Media {
                     : g.offer != null ? "offer:" + g.offer.identity()
                     : g.ref == null ? g.link : g.ref.path() + g.ref.id;
             g.mediaId = digest(utf(new JSONArray(Arrays.asList(g.system, g.title, g.source, g.version,
-                    g.file, g.crc32, g.md5, g.sha1, identity)).toString()));
+                    g.file, g.crc32, g.md5, g.sha1, identity + (g.variant.isEmpty() ? "" : "|" + g.variant))).toString()));
         }
         return g.mediaId;
     }
@@ -292,7 +388,7 @@ final class Media {
             return null;
         String url = coverUrl(g);
         Bitmap image = !url.isEmpty() ? images.get(urlKey(url)) : null;
-        return image != null ? image : beeld(key(g));
+        return image != null || !url.isEmpty() && !g.offline && !g.variant.isEmpty() ? image : beeld(key(g));
     }
 
     static Bitmap decode(Reply r) throws Exception {
@@ -690,7 +786,7 @@ final class Media {
                 Main target = Main.live != null ? Main.live : m;
                 try {
                     Bitmap b = lees(m, cacheKey);
-                    if (b == null && !cacheKey.equals(k))
+                    if (b == null && !cacheKey.equals(k) && g.variant.isEmpty())
                         b = lees(m, k);
                     if (b == null && !finalUrl.isEmpty() && !cacheKey.equals(urlKey(finalUrl)))
                         b = lees(m, urlKey(finalUrl));

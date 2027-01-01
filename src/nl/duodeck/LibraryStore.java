@@ -82,6 +82,19 @@ final class LibraryStore {
         page.open();
     }
 
+    /** Same metadata and matching as the full store, straight to this game's extras. */
+    static void extras(Main m, Game game) {
+        Store page = new Store(m, group(m, game));
+        if (m.store != null) {
+            m.store.cancelMirrorPrefetch();
+            m.store.stopLookup();
+        }
+        m.store = page;
+        page.library = new LibraryStore(page);
+        page.library.check();
+        page.openAddons();
+    }
+
     private List<Source> providers() {
         List<Source> list = new ArrayList<>();
         for (Source s : m.sources)

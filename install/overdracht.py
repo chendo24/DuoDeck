@@ -4,6 +4,7 @@ import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import ipaddress
 from pathlib import Path
+import re
 import secrets
 import socket
 import sys
@@ -17,8 +18,14 @@ if hashlib.sha256(QR.read_bytes()).hexdigest() != "28c7d081ed0cf935e0411293a465e
 sys.path.insert(0, str(QR))
 import segno
 
-APK = (HERE.parent / "dist" / "DuoShop.apk").read_bytes()
+RELEASE = HERE.parent / "dist"
+APK = (RELEASE / "DuoShop.apk").read_bytes()
 DIGEST = hashlib.sha256(APK).hexdigest()
+if (RELEASE / "DuoShop.apk.sha256").read_text("utf-8-sig").split() != [DIGEST, "DuoShop.apk"]:
+    raise ValueError("De APK komt niet overeen met de meegeleverde controlesom.")
+guide = (HERE.parent / "ZO-BEGIN-JE.txt").read_text("utf-8-sig")
+version = re.match(r"DuoShop ([0-9]+(?:\.[0-9]+){1,3})\s", guide)
+TITLE = "DuoShop  •  " + (version.group(1) if version else "Android")
 PATH = "/" + secrets.token_urlsafe(12) + "/DuoShop.apk"
 PRIVATE = [ipaddress.ip_network(n) for n in ("192.168.0.0/16", "10.0.0.0/8", "172.16.0.0/12")]
 
@@ -84,7 +91,7 @@ def selftest():
             if status == 200:
                 assert data == (APK if method == "GET" else b"")
             conn.close()
-        print("OK loopback - QR, 404, HEAD, APK SHA256", DIGEST)
+        print("OK", version.group(1) if version else "Android", "- loopback, QR, 404, HEAD, APK SHA256", DIGEST)
     finally:
         srv.shutdown()
         srv.server_close()
@@ -112,7 +119,7 @@ def window():
         w = tk.Label(app, text=value, fg=color, bg="#f2f9fb", font=("Segoe UI", size), pady=4)
         w.pack()
         return w
-    label("DuoShop  •  0.9.1.1", 22, "#00786c").configure(font=("Segoe UI", 22, "bold"))
+    label(TITLE, 22, "#00786c").configure(font=("Segoe UI", 22, "bold"))
     label("Verbind de Retroid met hetzelfde vertrouwde thuisnetwerk.\nAlleen de APK wordt tien minuten gedeeld via lokaal HTTP.")
     chosen = tk.StringVar(value=ips[0])
     if len(ips) > 1:

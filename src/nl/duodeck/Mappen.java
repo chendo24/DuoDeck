@@ -139,13 +139,13 @@ final class Mappen implements AutoCloseable {
         return null;
     }
     /** The console folders in the main folder. */
-    Systems.Folders hoofdmap(Uri tree) throws Exception {
+    Systems.Folders hoofdmap(Uri tree, SharedPreferences prefs) throws Exception {
         Systems.Folders f = hoofdmappen.get(tree);
         if (f == null) {
             try {
-                f = Systems.scan(cr, tree);
+                f = Systems.scan(cr, tree, prefs);
             } catch (Exception e) {
-                gemist(getTreeDocumentId(tree));
+                gemist(Files.parentId(tree));
                 throw e;
             }
             hoofdmappen.put(tree, f);

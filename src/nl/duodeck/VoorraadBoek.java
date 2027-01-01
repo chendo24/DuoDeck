@@ -24,7 +24,7 @@ final class VoorraadBoek {
     static String mappen(SharedPreferences sp) {
         StringBuilder b = new StringBuilder();
         for (Map.Entry<String, ?> e : new TreeMap<>(sp.getAll()).entrySet())
-            if (e.getKey().startsWith("map.") || e.getKey().startsWith("addonMap."))
+            if (e.getKey().startsWith("map.") || e.getKey().startsWith("addonMap.") || e.getKey().equals(FolderMatch.KEY))
                 b.append(e.getKey()).append('=').append(e.getValue()).append('\n');
         return b.toString();
     }

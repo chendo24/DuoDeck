@@ -33,6 +33,11 @@ final class Sheets {
         if (key.startsWith("Formaten · ") || key.startsWith("Test · "))
             return symbol(key.substring(key.indexOf('·') + 1).trim());
         String k = key.toLowerCase(Locale.ROOT);
+        if (k.startsWith("nieuwe rom-map") || k.startsWith("mappen maken")) return "add";
+        if (k.startsWith("mappen koppelen")) return "link";
+        if (k.startsWith("hoofdmap gebruiken")) return "check";
+        if (k.startsWith("indeling bekijken")) return "grid";
+        if (k.startsWith("overslaan")) return "back";
         if (k.equals("taal")) return "language";
         String language = T.languageCode(key.split("   ·   ", 2)[0]);
         if (!language.isEmpty()) return "badge:" + language;

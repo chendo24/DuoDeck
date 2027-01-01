@@ -80,7 +80,7 @@ public final class IndexRefresh extends JobService {
                 return Collections.emptyList();
             Uri tree = Uri.parse(id);
             Systems.granted(c.getContentResolver(), tree);
-            root = new Systems.RootState(id, false, true, "", Systems.scan(c.getContentResolver(), tree));
+            root = new Systems.RootState(id, false, true, "", Systems.scan(c.getContentResolver(), tree, p));
         }
         return Systems.visibleList(p, root);
     }

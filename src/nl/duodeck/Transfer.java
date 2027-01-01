@@ -181,12 +181,8 @@ public final class Transfer extends JobService {
                     if (f.getName().matches("box(?:7z)?-[0-9-]+[.]part"))
                         f.delete();
                 }
-            File[] rootCache = c.getCacheDir().listFiles();
-            if (rootCache != null)
-                for (File f : rootCache) {
-                    if (f.isFile() && f.getName().matches("update-[0-9-]+[.]apk"))
-                        f.delete();
-                }
+            // A library refresh can run between APK verification and Android's
+            // installation prompt. Main removes abandoned OTA files by age.
             SharedPreferences store = prefs(c);
             for (Map.Entry<String, ?> entry : store.getAll().entrySet()) {
                 String k = entry.getKey();
@@ -304,6 +300,7 @@ public final class Transfer extends JobService {
         int progress;
         long lastUpdate, startedAt, speedStartMs, speedStartBytes, lastWifiCheckMs;
         volatile long phaseStartMs, doneBytes, totalBytes, speedBytesPerSec;
+        long networkBytes, networkMillis;
         Transfer service;
         JobParameters params;
         Task(Context app, Net net, Box.Ref ref, Box.Item item, Uri tree, String key, String system) {
@@ -395,14 +392,9 @@ public final class Transfer extends JobService {
                     boolean sevenZ = Systems.ext(file.name).equals("7z");
                     boolean archive = zip || sevenZ;
                     boolean keep = Systems.keep(prefs(app), system);
+                    StorageBudget.before(app, tree, file.name, file.size, 0, false);
                     if (!archive || keep)
-                        Files.checkDestination(app.getContentResolver(), tree, file);
-                    else
-                        Files.checkSpace(app.getContentResolver(), tree, file.size);
-                    if (zip)
-                        require(file.size <= Archives.LIMIT, "ZIP groter dan 4 GiB.");
-                    if (sevenZ)
-                        require(file.size <= Archives.TOTAL, "7Z groter dan 8 GiB.");
+                        Files.checkDestinationName(app.getContentResolver(), tree, file.name);
                     check();
                     String digest = downloadDigest(file.name, expectedSha1, romSha1);
                     Box box = new Box(net, new Vault(app).get(Vault.ACCOUNT));
@@ -430,6 +422,8 @@ public final class Transfer extends JobService {
                             .put("system", system)
                             .put("key", key)
                             .put("file", saved.name)
+                            .put("edition", file.name)
+                            .put("region", ReleaseFiles.region(file.name))
                             .put("size", saved.size)
                             .put("path", Systems.path(sp, system))
                             .put("picture", gamePicture)
@@ -465,10 +459,14 @@ public final class Transfer extends JobService {
                     if (!key.isEmpty())
                         edit.putString("local:" + key, saved.record());
                     edit.commit();
+                    if (net.transport == Net.HTTPS)
+                        SourceHealth.record(sp, "", "TorBox", true, networkBytes, networkMillis);
                     if (tree != null)
                         Playlists.autoCreateIfMultiDisc(app, tree, system, saved.name);
                     main.post(() -> finish(null));
                 } catch (Exception e) {
+                    if (!cancelled && net.transport == Net.HTTPS && SourceHealth.providerFailure(e))
+                        SourceHealth.record(prefs(app), "", "TorBox", false, 0, 0);
                     String why =
                             cancelled ? "Gestopt. Kies opnieuw een bestand om verder te gaan." : message(e);
                     main.post(() -> finish(why));
@@ -524,6 +522,10 @@ public final class Transfer extends JobService {
                 lastWifiCheckMs = now;
                 if (BackgroundRunner.wifiOnlyEnabled(app) && !BackgroundRunner.isWifiOrUnmetered(app))
                     throw new Problem("Wacht op Wi-Fi (Alleen via Wi-Fi staat aan).");
+            }
+            if ("Downloaden".equals(phase) && phaseStartMs > 0) {
+                networkBytes = done;
+                networkMillis = now - phaseStartMs;
             }
             doneBytes = done;
             totalBytes = total;

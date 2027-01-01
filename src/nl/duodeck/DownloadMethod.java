@@ -7,7 +7,7 @@ import java.util.*;
 
 /**
  * Download delivery settings and smart automatic routing.
- * Direct Turbo HTTPS always runs first; TorBox acts as an optional automatic reserve
+ * Default order Direct Turbo then TorBox. "torbox_only" denies all direct ROM traffic
  * (AUTO = reserve on, DIRECT = Direct Turbo only). Legacy "torbox" values migrate to AUTO.
  */
 final class DownloadMethod {
@@ -16,26 +16,56 @@ final class DownloadMethod {
     /** Legacy constant kept for addon/queue entries and migration of old saved prefs. */
     static final String TORBOX = "torbox";
 
-    static final List<String> ALL = Arrays.asList(AUTO, DIRECT);
+    static final String STRICT = "torbox_only";
+    static final String BLOCKED = "Alleen via TorBox · geen geschikte bron voor dit bestand";
+    static final String BUSY = "Pauzeer eerst de actieve download.";
+    static final List<String> ALL = Arrays.asList(AUTO, DIRECT, STRICT);
 
     static String current(SharedPreferences prefs) {
         if (prefs == null)
             return AUTO;
         String v = prefs.getString("downloadMethod", AUTO);
-        return DIRECT.equals(v) ? DIRECT : AUTO;
+        return STRICT.equals(v) ? STRICT : DIRECT.equals(v) ? DIRECT : AUTO;
+    }
+
+    static boolean strict(SharedPreferences prefs) {
+        return STRICT.equals(current(prefs));
+    }
+
+    static boolean strict(SharedPreferences prefs, DownloadQueue.Entry order) {
+        return STRICT.equals(order.method) || strict(prefs);
+    }
+
+    static boolean viaTorBox(Catalog.Game g) {
+        return g != null && (g.ref != null || g.indexer != null || g.blue != null
+                || g.link != null && g.link.startsWith("magnet:"));
+    }
+
+    static boolean viaTorBox(DownloadQueue.Entry e) {
+        return "torbox_ref".equals(e.kind) && e.refId > 0 || "indexer".equals(e.kind)
+                || "blueroms".equals(e.kind) || "magnet".equals(e.kind) && e.link.startsWith("magnet:");
+    }
+
+    static boolean routeBusy() {
+        return BackgroundRunner.active != null || BackgroundRunner.prefetchBusy()
+                || Transfer.current != null;
+    }
+
+    static String forOrder(SharedPreferences prefs, String configured) {
+        return strict(prefs) ? STRICT : configured;
     }
 
     static void set(SharedPreferences prefs, String method) {
         if (prefs == null)
             return;
-        if (DIRECT.equals(method))
-            prefs.edit().putString("downloadMethod", DIRECT).apply();
+        if (DIRECT.equals(method) || STRICT.equals(method))
+            prefs.edit().putString("downloadMethod", method).apply();
         else if (AUTO.equals(method) || TORBOX.equals(method))
             prefs.edit().putString("downloadMethod", AUTO).apply();
     }
 
     static boolean torboxReserve(SharedPreferences prefs) {
-        return !DIRECT.equals(current(prefs));
+        return AUTO.equals(current(prefs));
     }
 
     static void setTorboxReserve(SharedPreferences prefs, boolean on) {
@@ -43,6 +73,7 @@ final class DownloadMethod {
     }
 
     static String label(String method) {
+        if (STRICT.equals(method)) return "Alleen via TorBox";
         if (DIRECT.equals(method)) return "Direct (Turbo HTTPS)";
         if (TORBOX.equals(method)) return "TorBox";
         return "Automatisch";
@@ -50,13 +81,15 @@ final class DownloadMethod {
 
     static String shortBadge(String method) {
         if (DIRECT.equals(method)) return "Direct Turbo";
-        if (TORBOX.equals(method)) return "TorBox";
+        if (TORBOX.equals(method) || STRICT.equals(method)) return "TorBox";
         return "Automatisch";
     }
 
     static String summary(String method) {
+        if (STRICT.equals(method))
+            return "Geen directe downloads, ook niet bij fouten";
         if (DIRECT.equals(method))
-            return "Alleen Direct Turbo HTTPS · 4-stromen + hervatten (geen TorBox)";
+            return "Geen automatische reserve";
         if (TORBOX.equals(method))
             return "Via TorBox cloud-CDN (reserve)";
         return "Direct Turbo HTTPS altijd eerst · TorBox als reserve";
@@ -93,7 +126,7 @@ final class DownloadMethod {
             return false;
         if (DIRECT.equals(method))
             return false;
-        if (TORBOX.equals(method))
+        if (TORBOX.equals(method) || STRICT.equals(method))
             return !vault.has(Vault.ACCOUNT);
         // AUTO mode: direct sources NEVER need an account!
         if (isDirectSource(g))
@@ -105,9 +138,10 @@ final class DownloadMethod {
         return !vault.has(Vault.ACCOUNT);
     }
 
-    static String linkedSummary(Vault vault) {
+    static String linkedSummary(Main m) {
+        Vault vault = m.vault;
         if (vault != null && vault.has(Vault.ACCOUNT))
             return "TorBox gekoppeld";
-        return "Niet gekoppeld · Direct Turbo werkt direct";
+        return strict(m.prefs) ? "Niet gekoppeld · TorBox vereist" : "Niet gekoppeld · Direct Turbo werkt direct";
     }
 }

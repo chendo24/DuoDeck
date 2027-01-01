@@ -37,7 +37,7 @@ final class Uitgave {
     }
     /** The same for a download that waits in the queue. */
     static String naam(DownloadQueue.Entry e) {
-        return e == null ? "" : naam(e.title, e.expectedFile, e.region);
+        return e == null ? "" : naam(e.title, e.expectedFile + " " + e.edition, e.region);
     }
     private static String naam(String titel, String bestand, String regio) {
         return ((titel == null ? "" : titel) + " " + (bestand == null ? "" : bestand)

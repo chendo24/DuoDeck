@@ -232,7 +232,7 @@ Bibliotheek	Játéktár
 Bibliotheek opnieuw scannen	Újraellenőrzési könyvtár
 Bibliotheek scannen	A beolvasási könyvtár
 Bibliotheek wordt bijgewerkt	A könyvtár frissítése
-Bij de eerste download maakt DuoShop de systeemmap aan.	A DuoShop az első letöltéskor létrehozza a rendszer mappáját.
+Bij een download maakt DuoShop ontbrekende systeemmappen aan.	A DuoShop letöltéskor létrehozza a hiányzó rendszermappákat.
 Bij ontbrekende directe bestanden	Ha hiányoznak a közvetlen fájlok
 Bijbehorend	Kapcsolódó
 Bijvoorbeeld NES of PS2	Például NES vagy PS2
@@ -1957,3 +1957,40 @@ Lokale zoekresultaten	Helyi találatok
 Bijwerken…	Frissítés…
 Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	Csak a nyilvános címeket frissíti, adatkorlát nélküli hálózaton.
 Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	Csak felismert kiadások. A demók, módosítások és prototípusok rejtve maradnak.
+Algemene spelhoes	Általános játékborító
+Alleen de lokale downloadmetingen worden gewist.	Csak a helyi letöltési statisztikák törlődnek.
+Alleen via TorBox	Csak TorBox
+Alleen via TorBox · geen geschikte bron voor dit bestand	Csak TorBox · nincs megfelelő forrás a fájlhoz
+Bronfouten	Forráshibák
+Controleer eerst de regio en het bestand per spel	Először ellenőrizd a régiót és a fájlt minden játéknál
+Downloadkwaliteit	Letöltési minőség
+Downloadroute	Letöltési mód
+Favorieten controleren	Kedvencek ellenőrzése
+Geen TorBox-optie	Nincs TorBox-lehetőség
+Geen directe downloads, ook niet bij fouten	Hiba esetén sincs közvetlen letöltés
+Geschatte grootte	Becsült méret
+Metingen wissen	Statisztika törlése
+Nog geen metingen	Még nincs mérés
+Op dit toestel · alleen afgeronde downloads en bronfouten	Ezen az eszközön · csak a befejezett letöltések és a forráshibák
+Pauzeer eerst de actieve download.	Először szüneteltesd az aktív letöltést.
+Snelheid komt uit recente overdrachten. Pauzes, annuleringen en opslagfouten tellen niet mee.	A sebesség a legutóbbi átviteleken alapul. A szünetek, megszakítások és tárhelyhibák nem számítanak bele.
+Te weinig interne opslagruimte voor het tijdelijke bestand.	Nincs elég hely a belső tárhelyen az ideiglenes fájlhoz.
+Te weinig opslagruimte in de gekozen ROM-map.	Nincs elég hely a kiválasztott ROM-mappában.
+Te weinig opslagruimte voor tijdelijk bestand en spel samen.	Nincs elég hely az ideiglenes fájlhoz és a játékhoz együtt.
+TorBox vereist	TorBox szükséges
+Wachtrij opslaan mislukt	A várólista mentése sikertelen
+ROM-map instellen	ROM-mappa beállítása
+Nieuwe ROM-map maken	Új ROM-mappa létrehozása
+Bestaande ROM-map kiezen	Meglévő ROM-mappa kiválasztása
+Mappen koppelen	Mappák társítása
+Systeem toewijzen	Rendszer hozzárendelése
+Ontbrekende systeemmappen maken	Hiányzó rendszermappák létrehozása
+Overslaan	Kihagyás
+Kies één map voor nieuwe downloads.	Válassz egy mappát az új letöltésekhez.
+Kies een locatie voor ROMs en alle systeemmappen.	Válassz helyet a ROMs mappának és az összes rendszermappának.
+DuoShop herkent de namen en vraagt bij twijfel om hulp.	A DuoShop felismeri a neveket, és rákérdez, ha bizonytalan.
+De map is gewijzigd. Controleer de indeling opnieuw.	A mappa megváltozott. Ellenőrizd újra a szerkezetet.
+Mapnaam in gebruik. Controleer de bestanden op deze locatie.	Ez a mappanév már foglalt. Ellenőrizd az itt lévő fájlokat.
+Mappen maken	Mappák létrehozása
+Hoofdmap gebruiken	Használat főmappaként
+Indeling bekijken	Szerkezet megtekintése

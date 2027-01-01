@@ -25,11 +25,10 @@ final class Platforms {
                         : !m.rootState.ready ? "Controle nodig · " + m.rootState.error
                         : "Volgt de mappen in je hoofdmap.")
                 : root == null ? "Je kiest zelf welke platformen in de winkel staan." : AUTO_FOLDERS;
+        int pending = FolderMatch.pending(m.prefs);
         m.page("Opslag en uitpakken",
-                Arrays.asList("Hoofdmap   ·   " + (root == null ? "Kiezen" : "Wijzigen") + "\n"
-                                + (root == null ? (m.prefs.getBoolean("followRoot", false)
-                                        ? "Alleen aanwezige bekende submappen worden aangeboden." : AUTO_FOLDERS)
-                                        : path(m.prefs, ROOT)),
+                Arrays.asList("Hoofdmap   ·   " + (root == null ? "Kiezen" : pending == 0 ? "Wijzigen" : "Controle nodig   ·   " + pending) + "\n"
+                                + (root == null ? RomSetup.MENU : path(m.prefs, ROOT)),
                         "Zichtbare platformen   ·   " + visible + "\n" + visibleLine,
                         "ZIP uitpakken   ·   " + (unzip ? "Aan" : "Uit") + "\n"
                                 + (unzip ? "Alleen de spelbestanden blijven over. Arcade en eigen "
@@ -44,8 +43,7 @@ final class Platforms {
                 Collections.emptySet(), i -> {
                     if (i == 0) {
                         Nav.Page page = m.nav.page;
-                        m.afterFolder = () -> m.nav.restore(page);
-                        m.folder(ROOT);
+                        m.kiesRomMap(() -> m.nav.restore(page));
                     }
                     if (i == 1)
                         visibleMenu("");
@@ -65,8 +63,8 @@ final class Platforms {
                         }));
                     if (i == 6)
                         m.confirm("ROM-mappen",
-                                "Kies je ROM-map\n" + AUTO_FOLDERS
-                                        + "\nBestaande systeemmappen worden opnieuw gebruikt."
+                                "Kies je ROM-map\n" + RomSetup.MATCH + "\n" + RomSetup.CREATE_ALL
+                                        + "\n" + AUTO_FOLDERS + "\nBestaande systeemmappen worden opnieuw gebruikt."
                                         + "\nES-DE   ·   nds, n3ds, gba, psx, switch"
                                         + "\n\nHoofdmap volgen\nAlleen aanwezige bekende submappen worden aangeboden.\n\n"
                                         + "Een eigen map per systeem bepaalt de opslaglocatie, maar maakt een "
@@ -122,8 +120,7 @@ final class Platforms {
                 labels.add("Hoofdmap kiezen\n" + state.error + "\nOf zet hoofdmap volgen uit.");
                 actions.add(() -> {
                     Nav.Page back = m.nav.page;
-                    m.afterFolder = () -> m.nav.restore(back);
-                    m.folder(ROOT);
+                    m.kiesRomMap(() -> m.nav.restore(back));
                 });
             }
         }
@@ -164,10 +161,9 @@ final class Platforms {
                     });
                 }
                 for (String code : conflicts) {
-                    disabled.add(labels.size());
-                    labels.add(label(code) + "   ·   Mapconflict\nControleer " + folder(code)
-                            + " in je hoofdmap (dubbele naam of geen map).");
-                    actions.add(() -> {});
+                    labels.add(label(code) + "   ·   Mapconflict\n" + RomSetup.REVIEW);
+                    actions.add(() -> RomSetup.inspect(m, android.net.Uri.parse(state.uri), false,
+                            () -> visibleMenu(query)));
                 }
             }
         } else {
@@ -403,13 +399,7 @@ final class Platforms {
                         String old = m.prefs.getString("map." + code, null);
                         m.prefs.edit().remove("map." + code).apply();
                         // a running download may still write there; access that stays does no harm
-                        if (old != null && !m.prefs.getAll().containsValue(old)
-                                && !BackgroundRunner.isRunning() && Transfer.current == null)
-                            try {
-                                m.getContentResolver().releasePersistableUriPermission(
-                                        android.net.Uri.parse(old), 3);
-                            } catch (Exception ignored) {
-                            }
+                        Systems.releaseUnused(m, m.prefs, old);
                         m.refreshLocal();
                         details(code);
                     }));

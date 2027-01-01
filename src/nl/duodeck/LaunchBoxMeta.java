@@ -536,6 +536,9 @@ final class LaunchBoxMeta {
                 "", "", "", "", "", 0L,
                 Collections.emptyList(), covers, shots, Collections.emptyList());
         d.soort.putAll(soort);
+        for (String[] art : frontBoxes)
+            if (covers.contains(art[0]) && !art[1].isEmpty())
+                d.coverRegions.put(art[0], art[1]);
         d.overview = overview;
         d.thema = Decor.thema(genre, overview);
         return d;
@@ -773,6 +776,7 @@ final class LaunchBoxMeta {
         for (Map.Entry<String, String> e : d.soort.entrySet())
             soort.put(e.getKey(), e.getValue());
         o.put("soort", soort);
+        o.put("coverRegions", new JSONObject(d.coverRegions));
         return o;
     }
 
@@ -810,6 +814,11 @@ final class LaunchBoxMeta {
         d.overview = o.optString("overview", "");
         d.thema = o.optString("thema", "");
         d.bewaard = true;
+        JSONObject regions = o.optJSONObject("coverRegions");
+        if (regions != null)
+            for (String url : covers)
+                if (regions.has(url))
+                    d.coverRegions.put(url, regions.optString(url, ""));
         JSONObject soort = o.optJSONObject("soort");
         if (soort != null) {
             Iterator<String> it = soort.keys();

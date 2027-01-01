@@ -171,6 +171,14 @@ final class Backup {
         return new Summary(favCount, setCount, root);
     }
 
+    static boolean wouldChangeRoute(SharedPreferences prefs, Summary summary) {
+        JSONObject pref = summary.root.optJSONObject("preferences");
+        if (pref == null || DownloadMethod.strict(prefs)) return false;
+        String next = pref.optString("dlMethod");
+        if (DownloadMethod.TORBOX.equals(next)) next = DownloadMethod.AUTO;
+        return DownloadMethod.ALL.contains(next) && !DownloadMethod.current(prefs).equals(next);
+    }
+
     /** Applies a validated backup safely (merging favorites and restoring non-secret preferences). */
     static int apply(SharedPreferences prefs, Set<String> liveStars, Summary summary) {
         JSONObject root = summary.root;
@@ -269,9 +277,11 @@ final class Backup {
             if (pref.opt("regionPref") instanceof Number)
                 ed.putInt("regionPref", RegionPref.clamp(pref.optInt("regionPref", RegionPref.AUTO)));
             Object dmObj = pref.opt("dlMethod");
-            if (DownloadMethod.DIRECT.equals(dmObj))
+            if (DownloadMethod.STRICT.equals(dmObj))
+                ed.putString("downloadMethod", DownloadMethod.STRICT);
+            else if (DownloadMethod.DIRECT.equals(dmObj) && !DownloadMethod.strict(prefs))
                 ed.putString("downloadMethod", DownloadMethod.DIRECT);
-            else if (DownloadMethod.AUTO.equals(dmObj) || DownloadMethod.TORBOX.equals(dmObj))
+            else if ((DownloadMethod.AUTO.equals(dmObj) || DownloadMethod.TORBOX.equals(dmObj)) && !DownloadMethod.strict(prefs))
                 ed.putString("downloadMethod", DownloadMethod.AUTO);
             if (pref.opt("wifiOnly") instanceof Boolean) ed.putBoolean("wifiOnly", pref.optBoolean("wifiOnly", false));
             if (pref.opt(IndexRefresh.AUTO) instanceof Boolean) ed.putBoolean(IndexRefresh.AUTO, pref.optBoolean(IndexRefresh.AUTO));

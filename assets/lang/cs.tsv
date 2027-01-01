@@ -232,7 +232,7 @@ Bibliotheek	Knihovna
 Bibliotheek opnieuw scannen	Znovu prohledat knihovnu
 Bibliotheek scannen	Knihovna pro skenování
 Bibliotheek wordt bijgewerkt	Aktualizace knihovny
-Bij de eerste download maakt DuoShop de systeemmap aan.	Při prvním stažení vytvoří DuoShop složku systému.
+Bij een download maakt DuoShop ontbrekende systeemmappen aan.	DuoShop při stahování vytvoří chybějící složky systémů.
 Bij ontbrekende directe bestanden	Pokud chybí přímé soubory
 Bijbehorend	Související
 Bijvoorbeeld NES of PS2	Například NES nebo PS2
@@ -1957,3 +1957,40 @@ Lokale zoekresultaten	Místní výsledky
 Bijwerken…	Aktualizace…
 Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	Aktualizuje jen veřejné tituly v síti bez datového limitu.
 Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	Pouze rozpoznaná vydání her. Dema, hacky a prototypy jsou skryté.
+Algemene spelhoes	Obecný obal hry
+Alleen de lokale downloadmetingen worden gewist.	Smažou se jen místní statistiky stahování.
+Alleen via TorBox	Pouze přes TorBox
+Alleen via TorBox · geen geschikte bron voor dit bestand	Pouze přes TorBox · pro tento soubor není vhodný zdroj
+Bronfouten	Chyby zdroje
+Controleer eerst de regio en het bestand per spel	Nejprve u každé hry zkontrolujte region a soubor
+Downloadkwaliteit	Kvalita stahování
+Downloadroute	Způsob stahování
+Favorieten controleren	Zkontrolovat oblíbené
+Geen TorBox-optie	Bez možnosti TorBox
+Geen directe downloads, ook niet bij fouten	Žádné přímé stahování ani při chybě
+Geschatte grootte	Odhadovaná velikost
+Metingen wissen	Vymazat statistiky
+Nog geen metingen	Zatím žádná měření
+Op dit toestel · alleen afgeronde downloads en bronfouten	V tomto zařízení · jen dokončená stahování a chyby zdroje
+Pauzeer eerst de actieve download.	Nejprve pozastavte probíhající stahování.
+Snelheid komt uit recente overdrachten. Pauzes, annuleringen en opslagfouten tellen niet mee.	Rychlost vychází z posledních přenosů. Pozastavení, zrušení a chyby úložiště se nezapočítávají.
+Te weinig interne opslagruimte voor het tijdelijke bestand.	Na dočasný soubor není v interním úložišti dost místa.
+Te weinig opslagruimte in de gekozen ROM-map.	Ve vybrané složce ROM není dost místa.
+Te weinig opslagruimte voor tijdelijk bestand en spel samen.	Na dočasný soubor a hru současně není dost místa.
+TorBox vereist	Je vyžadován TorBox
+Wachtrij opslaan mislukt	Frontu nelze uložit
+ROM-map instellen	Nastavit složku ROM
+Nieuwe ROM-map maken	Vytvořit novou složku ROM
+Bestaande ROM-map kiezen	Vybrat stávající složku ROM
+Mappen koppelen	Přiřadit složky
+Systeem toewijzen	Přiřadit systém
+Ontbrekende systeemmappen maken	Vytvořit chybějící složky systémů
+Overslaan	Přeskočit
+Kies één map voor nieuwe downloads.	Vyberte jednu složku pro nová stahování.
+Kies een locatie voor ROMs en alle systeemmappen.	Vyberte umístění pro ROMs a složky všech systémů.
+DuoShop herkent de namen en vraagt bij twijfel om hulp.	DuoShop rozpozná názvy a v případě pochybností se zeptá.
+De map is gewijzigd. Controleer de indeling opnieuw.	Složka se změnila. Znovu zkontrolujte strukturu.
+Mapnaam in gebruik. Controleer de bestanden op deze locatie.	Název složky se už používá. Zkontrolujte soubory v tomto umístění.
+Mappen maken	Vytvořit složky
+Hoofdmap gebruiken	Použít jako hlavní složku
+Indeling bekijken	Zobrazit strukturu

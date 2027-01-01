@@ -232,7 +232,7 @@ Bibliotheek	Kitaplık
 Bibliotheek opnieuw scannen	Kütüphaneyi tekrar tara
 Bibliotheek scannen	Kütüphaneyi tara
 Bibliotheek wordt bijgewerkt	Kütüphane güncelleniyor
-Bij de eerste download maakt DuoShop de systeemmap aan.	DuoShop ilk indirmede sistem klasörünü oluşturur.
+Bij een download maakt DuoShop ontbrekende systeemmappen aan.	DuoShop indirme sırasında eksik sistem klasörlerini oluşturur.
 Bij ontbrekende directe bestanden	Doğrudan dosyalar eksikse
 Bijbehorend	İlgili
 Bijvoorbeeld NES of PS2	Örneğin NES veya PS2
@@ -1957,3 +1957,40 @@ Lokale zoekresultaten	Yerel sonuçlar
 Bijwerken…	Yenileniyor…
 Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	Yalnızca herkese açık oyun adlarını kotasız ağlarda günceller.
 Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	Yalnızca tanınan sürümler. Demolar, değiştirilmiş oyunlar ve prototipler filtrelenir.
+Algemene spelhoes	Genel oyun kapağı
+Alleen de lokale downloadmetingen worden gewist.	Yalnızca bu cihazdaki indirme istatistikleri silinecek.
+Alleen via TorBox	Yalnızca TorBox
+Alleen via TorBox · geen geschikte bron voor dit bestand	Yalnızca TorBox · bu dosyaya uygun kaynak yok
+Bronfouten	Kaynak hataları
+Controleer eerst de regio en het bestand per spel	Önce her oyunun bölgesini ve dosyasını kontrol edin
+Downloadkwaliteit	İndirme kalitesi
+Downloadroute	İndirme yöntemi
+Favorieten controleren	Favorileri kontrol et
+Geen TorBox-optie	TorBox seçeneği yok
+Geen directe downloads, ook niet bij fouten	Hata olsa bile doğrudan indirme yapılmaz
+Geschatte grootte	Tahmini boyut
+Metingen wissen	İstatistikleri temizle
+Nog geen metingen	Henüz ölçüm yok
+Op dit toestel · alleen afgeronde downloads en bronfouten	Bu cihazda · yalnızca tamamlanan indirmeler ve kaynak hataları
+Pauzeer eerst de actieve download.	Önce etkin indirmeyi duraklatın.
+Snelheid komt uit recente overdrachten. Pauzes, annuleringen en opslagfouten tellen niet mee.	Hız son aktarımlara göre hesaplanır. Duraklatmalar, iptaller ve depolama hataları hesaba katılmaz.
+Te weinig interne opslagruimte voor het tijdelijke bestand.	Geçici dosya için dahili depolamada yeterli alan yok.
+Te weinig opslagruimte in de gekozen ROM-map.	Seçili ROM klasöründe yeterli alan yok.
+Te weinig opslagruimte voor tijdelijk bestand en spel samen.	Geçici dosya ve oyun için aynı anda yeterli alan yok.
+TorBox vereist	TorBox gerekli
+Wachtrij opslaan mislukt	Kuyruk kaydedilemedi
+ROM-map instellen	ROM klasörünü ayarla
+Nieuwe ROM-map maken	Yeni ROM klasörü oluştur
+Bestaande ROM-map kiezen	Mevcut ROM klasörünü seç
+Mappen koppelen	Klasörleri eşleştir
+Systeem toewijzen	Sistem ata
+Ontbrekende systeemmappen maken	Eksik sistem klasörlerini oluştur
+Overslaan	Atla
+Kies één map voor nieuwe downloads.	Yeni indirmeler için bir klasör seçin.
+Kies een locatie voor ROMs en alle systeemmappen.	ROMs ve tüm sistem klasörlerinin oluşturulacağı yeri seçin.
+DuoShop herkent de namen en vraagt bij twijfel om hulp.	DuoShop adları eşleştirir ve emin olamadığında size sorar.
+De map is gewijzigd. Controleer de indeling opnieuw.	Klasör değişti. Düzeni tekrar kontrol edin.
+Mapnaam in gebruik. Controleer de bestanden op deze locatie.	Klasör adı kullanımda. Bu konumdaki dosyaları kontrol edin.
+Mappen maken	Klasörleri oluştur
+Hoofdmap gebruiken	Kök klasör olarak kullan
+Indeling bekijken	Düzeni önizle

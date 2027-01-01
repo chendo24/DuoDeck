@@ -1,4 +1,4 @@
-# Bronnen, metadata en opslag in DuoShop 0.9.1.4
+# Bronnen, metadata en opslag in DuoShop 0.9.1.5
 
 ## Welke bron werkt voor mijn console?
 
@@ -81,21 +81,49 @@ Open een spel en kies **Andere bestanden**. Eén tegel kan meerdere uitgaven per
 
 Het aantal achter **Andere bestanden** verschijnt wanneer de controle klaar is en meer dan één bestandsoptie bekend is. Je kunt de lijst al openen als er nog geen getal staat. Een lange lijst kan ook meerdere aanbieders van dezelfde versie bevatten.
 
-Een taal zoals Engels of Nederlands zegt niets over het land van uitgave. De hoes is gekoppeld aan de titel en kan uit een ander land komen. Lees de regio op de downloadknop en bij de bestandsnaam. Een label **World** kan speelbaar zijn op jouw apparaat, maar bewijst geen aparte Amerikaanse versie. Twee identieke tegeleigenschappen uit verschillende bronnen kunnen hetzelfde spelbestand beschrijven. De teller geeft keuzemogelijkheden aan, geen aantal gegarandeerd werkende servers.
+Een taal zoals Engels of Nederlands zegt niets over het land van uitgave. DuoShop zoekt een hoes bij de gekozen uitgave en bewaart die apart per regio. Bij **Algemene spelhoes** komt de afbeelding van de titel en is de regio van de hoes onbevestigd. Lees de regio op de downloadknop en bij de bestandsnaam. Een label **World** kan speelbaar zijn op jouw apparaat, maar bewijst geen aparte Amerikaanse versie. Twee identieke tegeleigenschappen uit verschillende bronnen kunnen hetzelfde spelbestand beschrijven. De teller geeft keuzemogelijkheden aan, geen aantal gegarandeerd werkende servers.
 
 De app vraagt de bestandslijsten van ROMSFUN, RomsPure en HexRom op bij de geselecteerde titel. Bij BlueRoms kunnen meerdere duidelijk herkenbare uitgaven in een reeds bekende bestandslijst ook apart verschijnen. Internet Archive en bronnen met afzonderlijke bestandskaarten leveren hun eigen uitgaven. Bij een handmatige keuze controleert de app de vermelding opnieuw waar de bron dit ondersteunt. Is de bestandskeuze intussen gewijzigd, open het spel dan opnieuw. Alleen een klik op een titel of het bekijken van de lijst start geen overdracht.
 
+Bij overeenkomstige bestandsnamen met dezelfde regio, taal, revisie en indeling kun je onder **Kies bron** alle aanbieders bekijken. Verschillende bekende controlesommen houden vermeldingen uit elkaar. Een overeenkomst in de metadata garandeert geen identieke inhoud. De wachtrij bewaart een afzonderlijk nummer per opdracht. Bij oude opdrachten zonder bestandsinformatie hanteert de app de ruimere herkenning op titel en systeem.
+
 ## Wat gebeurt er na Download?
 
-**Dit project ondersteunt directe HTTPS-downloads.** De standaardroute kan een passende directe bron gebruiken. PS2 CHD gebruikt CHD, andere bronnen bieden onder meer ZIP en 7Z. Een gekoppeld TorBox-account is optioneel als automatische reserve. Bij **Andere bestanden** kies je expliciet één bron en uitgave. Een handmatig gekozen BlueRoms-bestand loopt via TorBox, ook als je de automatische reserve hebt uitgezet. **Alleen via Wi-Fi** regelt de bestandsoverdracht. Gebruik uitsluitend spellen waarvoor je toestemming hebt.
+Ga naar **Instellingen › Downloads & bronnen › Downloadroute**. Pauzeer een actieve download voordat je de route wijzigt.
+
+| Keuze | Gedrag |
+| --- | --- |
+| Automatisch | De standaardroute probeert eerst de passende rechtstreekse HTTPS-bron. Een gekoppeld TorBox-account kan als reserve dienen. |
+| Direct (Turbo HTTPS) | De automatische reserve staat uit. Expliciete keuzes voor TorBox blijven mogelijk. |
+| Alleen via TorBox | Alleen geschikte aanbiedingen via TorBox kunnen starten. Een oude rechtstreekse opdracht, een tijdelijke overdracht of een DLC mag deze beperking niet omzeilen. Zonder bruikbare route stopt de app. Deze keuze zet eerder toegevoegde taken niet om. |
+
+De keuze gaat over spelbestanden. DuoShop gebruikt de gekozen catalogi nog steeds om namen, versies en afbeeldingen op te vragen. Een willekeurige directe bron kan niet automatisch in een TorBox-opdracht worden omgezet. Een opdracht die onder **Alleen via TorBox** is gemaakt, behoudt die beperking als je de algemene voorkeur later wijzigt.
+
+De standaardroute kan een passende directe bron gebruiken. PS2 CHD gebruikt CHD, andere bronnen bieden onder meer ZIP en 7Z. Een gekoppeld TorBox-account is optioneel als automatische reserve. Bij **Andere bestanden** kies je expliciet één bron en uitgave. Een handmatig gekozen BlueRoms-bestand loopt via TorBox, ook als je de automatische reserve hebt uitgezet. **Alleen via Wi-Fi** regelt de bestandsoverdracht. Gebruik uitsluitend spellen waarvoor je toestemming hebt.
 
 De directe route controleert de HTTPS-bestemmingen, omleidingen en bestandsantwoorden. Bij gesplitste overdrachten controleert de app de begin- en eindposities, totale grootte en lengte van HTTP-deelantwoorden. Een sterke ETag wordt waar mogelijk met `If-Range` meegestuurd. Bij een afwijkend bestand of ongeldige deelrespons stopt de overdracht. Een server zonder versiekenmerk biedt minder zekerheid dan een server met een sterke ETag. Nieuwe hervatgegevens gebruiken een vingerafdruk van de bestandsidentiteit. De app kan ook oude hervatgegevens lezen.
 
 Een tijdelijke fout of serverlimiet kan een wachttijd opleveren. De app probeert een controlepagina of blokkade niet als een lijst of spel te behandelen. Onder **Downloads** kun je de wachtrij volgen, een taak pauzeren of hervatten. Android kan het achtergrondproces beëindigen. De wachtrij, vrije opslagruimte, maptoegang en ondersteuning voor deelantwoorden bepalen of je kunt doorgaan.
 
+**Downloadkwaliteit** bewaart alleen lokale aantallen per ingebouwde bron of de verzamelroute TorBox. Een geslaagde overdracht telt na opslag, een herkenbare bronfout apart. Pauzeren, afbreken en opslagproblemen zijn geen bronfouten. De snelheid is een gewogen schatting op basis van recente geslaagde overdrachten vanaf 256 KiB en 250 ms. Bij het wissen van deze statistiek blijven de bestanden en de wachtrij staan. **Bronnen testen** controleert of catalogi reageren.
+
 ## ROM-mappen en bibliotheek
 
-Kies één keer de map `ROMs` onder **Instellingen › Opslag en uitpakken › Hoofdmap**. Zodra je voor een console een spel downloadt, gebruikt DuoShop de bestaande systeemmap of maakt het de ontbrekende map aan. Bij het kiezen of scannen van een lege hoofdmap ontstaan dus geen lege mappen voor alle andere consoles.
+Open **Instellingen › Opslag en uitpakken › Hoofdmap**. De voorvertoning leest alleen de namen van directe submappen en controleert op naamconflicten. Je kunt teruggaan zonder iets aan te maken.
+
+### Een bestaande verzameling
+
+1. Kies **Bestaande ROM-map kiezen**. Selecteer de map met de systeemmappen. De naam van die hoofdmap mag afwijken van `ROMs`.
+2. Controleer **Gekoppeld**. De app vergelijkt standaardnamen, korte en volledige consolenamen, fabrikanten, hoofdletters en veelgebruikte scheidingstekens. Twee gelijkwaardige mappen zoals `nds` en `Nintendo DS` blijven leesbaar. Selecteer bij **Map kiezen** één bestemming voor volgende downloads.
+3. Bij **Systeem toewijzen** kun je zoeken of **Overslaan** kiezen. De vraag **Game Boy Advance?** bij `GBA Specials` is alleen een suggestie. Een onzekere map wordt pas gebruikt na je keuze. Veelgebruikte hulpmappen zoals BIOS, saves en updates blijven buiten de voorstellen.
+4. Met **Hoofdmap gebruiken** bewaar je je keuzes voor deze locatie. **Ontbrekende systeemmappen maken** staat standaard uit voor een bestaande verzameling. Zet deze optie aan om alles in één keer aan te vullen of laat ontbrekende systemen bij hun eerste download ontstaan.
+5. Met **Mappen koppelen** kun je een keuze opnieuw bekijken, ook voor een afzonderlijke overgeslagen map. Een verdwenen handmatig gekozen map wordt niet ongemerkt vervangen. Controleer de indeling nadat je mappen op een ander apparaat hebt veranderd.
+
+### Een nieuwe verzameling
+
+Kies **Nieuwe ROM-map maken**. Selecteer de locatie waar `ROMs` mag komen. Android vraagt toestemming voor de gekozen map. Kies liefst een eigen map voor de collectie. Android beperkt op recente versies de keuze van onder meer de opslaghoofdmap en `Download`. Kies bijvoorbeeld een aparte map onder `Documents` of een beschrijfbare map op de SD-kaart. Zie [Android over gedeelde mappen](https://developer.android.com/training/data-storage/shared/documents-files).
+
+Bekijk de indeling en kies **Mappen maken**. Bij een nieuw profiel zijn er 103 standaardmappen voor 104 ondersteunde systemen. Neo Geo MVS en AES delen `neogeo`. Voor systemen zonder bekende map wordt geen naam verzonnen. Eigen systemen met een geldige map kunnen het aantal verhogen. Een bestaande `ROMs` wordt hergebruikt. Een bestand met die naam blokkeert aanmaken. Bij onderbreking kunnen al gemaakte lege mappen blijven staan. Kies de locatie opnieuw om de rest aan te vullen. Bestaande bestanden worden niet verplaatst of gewist.
 
 De namen en alternatieven volgen de [ES-DE-mappenlijst](https://github.com/retrogamecorps/ES-DE-Directories/tree/956e8d9eadbf787a16942fcc7edff0c30d075918/ROMs). Er bestaat geen naam die elke emulator of elk archief gebruikt. Dit zijn enkele voorbeelden.
 
@@ -116,7 +144,7 @@ De namen en alternatieven volgen de [ES-DE-mappenlijst](https://github.com/retro
 
 [Opslag op de telefoon](screenshots/opslag-0.9.1.2.png) · [Automatisch aanmaken](screenshots/platformen-0.9.1.2.png) · [Beperken tot bestaande mappen](screenshots/hoofdmap-volgen-0.9.1.2.png)
 
-ZIP en 7Z worden alleen waar ondersteund en volgens je voorkeur uitgepakt. Systemen die het archief nodig hebben, zoals Sega Model 2 en Model 3, houden het archief intact. Beperkte ZIP64-ondersteuning, native 7-Zip-JBinding voor ARM64 en x86-64 en een Java-terugval zijn aanwezig. Beschadigde, risicovolle of te grote archieven kunnen worden geweigerd. Vrije ruimte in de tijdelijke opslag én op het doel blijft nodig.
+ZIP en 7Z worden alleen waar ondersteund en volgens je voorkeur uitgepakt. Systemen die het archief nodig hebben, zoals Sega Model 2 en Model 3, houden het archief intact. Beperkte ZIP64-ondersteuning, native 7-Zip-JBinding voor ARM64 en x86-64 en een Java-terugval zijn aanwezig. Beschadigde, risicovolle of te grote archieven kunnen worden geweigerd. Bij bekende bestandsgrootte controleert DuoShop ruimte voor tijdelijke opslag en het doel. Delen die één volume, dan telt de app beide op en trekt ze al bruikbare tijdelijke bytes af. Bij uitpakken volgt een controle met de werkelijke benodigde ruimte. Android kan de [beschikbare ruimte](https://developer.android.com/reference/android/provider/DocumentsContract.Root#COLUMN_AVAILABLE_BYTES) op een SD-kaart soms niet melden. De schatting is geen reservering. Een volle of weggevallen kaart kan een download alsnog onderbreken.
 
 De bibliotheek leest lokale spellen, bijbehorende schijfdelen en waar passend `.m3u`-speellijsten. Onbereikbare kaarten worden tijdelijk verborgen. Bij een wisseling van kaartstatus bewaart DuoShop de laatst volledige index. Een later aangesloten, lege kaart wordt ook als leeg opgeslagen.
 
@@ -150,6 +178,6 @@ Kies **Instellingen › Taal** of **Settings › Language**. De taalnamen blijve
 
 ## Privacy, back-up en updates
 
-**Instellingen › Opslag en uitpakken › Back-up & herstel** exporteert favorieten en ondersteunde voorkeuren. Sleutels en Android-mapmachtigingen blijven buiten de back-up. TorBox-inloggegevens worden via Android Keystore beschermd en horen bij de officiële API of de geverifieerde WebDAV-koppeling. Een openbare broncontrole gebruikt geen account.
+**Instellingen › Opslag en uitpakken › Back-up & herstel** exporteert favorieten en ondersteunde voorkeuren. Sleutels, Android-mapmachtigingen, lokale toewijzingen en de metingen van Downloadkwaliteit blijven buiten de back-up. Als je Alleen via TorBox hebt gekozen, kan herstellen van een back-up die keuze niet ongemerkt versoepelen. TorBox-inloggegevens worden via Android Keystore beschermd en horen bij de officiële API of de geverifieerde WebDAV-koppeling. Een openbare broncontrole gebruikt geen account.
 
-Via **Instellingen › Updates › Controleren op updates** zoekt DuoShop naar de laatste stabiele release. De updater controleert project en eigenaar, de versietag, het bestand, de SHA-256 en de handtekening van de APK. Handmatig installeren kan via de [GitHub-release](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.1.3). Zie ook [het auditverslag](AUDIT-0.9.1.3.md) en [de tests](TESTS.md).
+Via **Instellingen › Updates › Controleren op updates** zoekt DuoShop naar de laatste stabiele release. De updater controleert project en eigenaar, de versietag, het bestand, de SHA-256 en de handtekening van de APK. Handmatig installeren kan via de [GitHub-release](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.1.5). Zie ook [het auditverslag](AUDIT-0.9.1.5.md) en [de tests](TESTS.md).

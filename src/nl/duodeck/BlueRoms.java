@@ -101,6 +101,7 @@ final class BlueRoms {
         final List<Offer> related;
         /** What the pictures of the package show, by address. */
         final Map<String, String> soort = new HashMap<>();
+        final Map<String, String> coverRegions = new HashMap<>();
         /** The scenery that fits what the source writes about the game; empty when that says too little. */
         String thema = "";
         /** Plain-text game overview from BlueRoms or LaunchBox GamesDB (optional). */

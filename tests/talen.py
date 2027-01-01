@@ -12,10 +12,17 @@ T = (ROOT / "src/nl/duodeck/T.java").read_text(encoding="utf-8")
 CODES = "nl en cs da de es fi fr hu id it pl pt-BR sv tr vi ru uk th ko zh-Hans ja".split()
 DOCK = set("#Home #Systemen #Bibliotheek #Favorieten #Downloads #Instellingen".split())
 EXPECTED = {
+    "ROM-map instellen": "Set up ROM folder",
+    "Nieuwe ROM-map maken": "Create new ROM folder",
+    "Bestaande ROM-map kiezen": "Choose existing ROM folder",
+    "Systeem toewijzen": "Assign system",
+    "Downloadroute": "Download method", "Alleen via TorBox": "TorBox only",
+    "Kies bron": "Choose source", "Favorieten controleren": "Check favorites",
+    "Downloadkwaliteit": "Download quality", "Algemene spelhoes": "General cover art",
     "Automatisch verversen": "Auto-refresh", "Zoekindex": "Search index",
     "Instellingen": "Settings", "Taal": "Language", "Taal van DuoShop": "DuoShop language",
     "Bibliotheek": "Library", "Terug": "Back", "Verwijderen": "Delete",
-    "Bij de eerste download maakt DuoShop de systeemmap aan.": "DuoShop creates the system folder on the first download.",
+    "Bij een download maakt DuoShop ontbrekende systeemmappen aan.": "DuoShop creates missing system folders on the first download.",
     "Bestaande systeemmappen worden opnieuw gebruikt.": "Existing system folders are reused.",
     "Annuleren": "Cancel", "Updates & DLC": "Updates & DLC", "Downloaden": "Downloading",
     "Spel bekijken in winkel": "View game in store", "Spel verwijderen?": "Delete game?",
@@ -37,7 +44,7 @@ BAD = re.compile(r"[\x00-\x1f\x7f\ufeff\ufffd\u200b\u200d\u202a-\u202e\u2066-\u2
                  r"|https?://|www\.|\.(?:com|org)\b|&(?:\w+|#\d+);|%(?:\d+\$)?[sdf]|\{\d+\}|\bPDF\b", re.I)
 NUM = re.compile(r"[0-9]+")
 REPEAT = re.compile(r"(.{4,}?)\1\1|(.{2})\1\1\1\1")
-MIN_KEYS = 1959
+MIN_KEYS = 1996
 
 
 def strings(field):

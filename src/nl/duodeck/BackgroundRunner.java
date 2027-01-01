@@ -80,7 +80,18 @@ final class BackgroundRunner {
      * particular region, disc or release. Consume but discard it in those cases. */
     static ResolvedDirect mirrorFor(DownloadQueue.Entry entry) {
         ResolvedDirect cached = takePrefetchedMirror(entry.key);
-        return entry.pinned || entry.regio != RegionPref.AUTO ? null : cached;
+        if (cached == null || entry.pinned || entry.regio != RegionPref.AUTO || DownloadMethod.STRICT.equals(entry.method))
+            return null;
+        if (!entry.releaseKey().isEmpty()) {
+            String name = cached.fileName;
+            if (name == null || name.isEmpty() || !Uitgave.past(Uitgave.naam(entry), name)
+                    || !Uitgave.sameRevision(Uitgave.naam(entry), name)
+                    || !entry.region.isEmpty() && !"—".equals(entry.region)
+                    && !"—".equals(ReleaseFiles.region(name))
+                    && !entry.region.equalsIgnoreCase(ReleaseFiles.region(name)))
+                return null;
+        }
+        return cached;
     }
 
     static final class Prefetch {
@@ -111,6 +122,11 @@ final class BackgroundRunner {
     static volatile Prefetch activePrefetch;
     private static volatile Prefetch runningPrefetch;
 
+    static boolean prefetchBusy() {
+        // A cancelled prefetch may still be closing its network stream.
+        return activePrefetch != null || runningPrefetch != null;
+    }
+
     private static ExecutorService newMirrorPool(int threads, String name) {
         ThreadPoolExecutor exec = new ThreadPoolExecutor(
                 threads, threads, 30L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), r -> {
@@ -126,6 +142,16 @@ final class BackgroundRunner {
     static volatile String startingKey = "";
     static volatile boolean running;
     static volatile boolean stopLoop;
+
+    // Called with the queue lock held. Do not acquire the runner lock here.
+    static void queueWriteFailed() {
+        stopLoop = true;
+        MAIN.post(() -> {
+            Main m = Main.live;
+            if (m != null)
+                m.toast("Wachtrij opslaan mislukt");
+        });
+    }
     static volatile Transfer activeJobService;
     static volatile JobParameters activeJobParams;
     static final AtomicBoolean workerScheduled = new AtomicBoolean(false);
@@ -161,6 +187,7 @@ final class BackgroundRunner {
         volatile Uri destTree;
         volatile String singleStreamDlUrl = "";
         volatile long singleStreamDlStartMs, singleStreamDlBytes, singleStreamDlElapsedMs;
+        volatile long networkBytes, networkMillis;
         long lastNotifMs, speedStartMs, speedStartBytes, lastWifiCheckMs;
         /** When doneBytes last went up. */
         volatile long lastByteMs;
@@ -181,7 +208,7 @@ final class BackgroundRunner {
         Active(DownloadQueue.Entry e) {
             entry = opdracht = e;
             displayGame = e.toDisplayGame();
-            boolean torboxDirect = "torbox_ref".equals(e.kind) || "indexer".equals(e.kind)
+            boolean torboxDirect = DownloadMethod.STRICT.equals(e.method) || "torbox_ref".equals(e.kind) || "indexer".equals(e.kind)
                     || ("direct".equals(e.kind) && !isDirectKindEntry(e) && e.link.startsWith("https://"))
                     || ((e.pinned || e.isAddon()) && ("blueroms".equals(e.kind) || "magnet".equals(e.kind)));
             methodBadge = torboxDirect ? "TorBox" : DownloadMethod.shortBadge(e.method);
@@ -233,13 +260,25 @@ final class BackgroundRunner {
         return (a != null && key.equals(a.entry.key)) || key.equals(startingKey);
     }
 
+    private static boolean alreadyActive(Context app, DownloadQueue.Entry entry) {
+        Active cur = active;
+        if (cur != null && cur.entry.sameRelease(entry))
+            return true;
+        if (entry.key.isEmpty() || !entry.key.equals(startingKey))
+            return false;
+        // A service may still be starting. Only a *known different* head
+        // permits another order for that same game during this narrow gap.
+        DownloadQueue.Entry head = DownloadQueue.peekNextUnpaused(app);
+        return head == null || !entry.key.equals(head.key) || head.sameRelease(entry);
+    }
+
     /** Atomically deduplicates against active & queued downloads and starts the background engine if idle. */
     static synchronized int enqueue(Context context, DownloadQueue.Entry entry, Net netForTests) {
         Context app = context.getApplicationContext();
         if (netForTests != null && netForTests.transport != Net.HTTPS)
             overrideNet = netForTests;
-        // NEVER enqueue a duplicate of a game that is already actively downloading or starting!
-        if (isActiveKey(entry.key))
+        // The deferred head remains in the queue, where it too is checked by release.
+        if (alreadyActive(app, entry))
             return 0;
         Active curActive = active;
         String activeId = curActive != null ? curActive.entry.id : null;
@@ -249,19 +288,23 @@ final class BackgroundRunner {
                 continue;
             if (!qe.paused)
                 existingRank++;
-            if (entry.key.equals(qe.key))
+            if (entry.sameRelease(qe))
                 return Math.max(1, existingRank);
         }
         // tried again from the page of the game: carry on with what the broken-off try saved
         Downloads.bewaar(app);
-        DownloadQueue.Entry broken = Downloads.misluktVan(entry.key);
+        DownloadQueue.Entry broken = Downloads.failedRelease(entry);
         if (broken != null && broken.sameSource(entry)) {
             String savedSrc = DirectDownloader.savedSource(DownloadQueue.partialFile(app, broken.id));
             if (!entry.pinned || (isDirectKindEntry(entry)
                     && (savedSrc.isEmpty() || savedSrc.equalsIgnoreCase(entry.source))))
                 entry = entry.withId(broken.id);
         }
-        DownloadQueue.add(app, entry);
+        if (DownloadQueue.add(app, entry) < 0)
+            return -1;
+        // Transfer ownership of this retry before it can run and fail again.
+        if (broken != null && broken.id.equals(entry.id))
+            Downloads.vergeet(entry.id);
         boolean busy = (isRunning() && workerScheduled.get()) || curActive != null || Transfer.current != null
                 || (Main.live != null && Main.live.job != null);
         if (!busy) {
@@ -271,6 +314,40 @@ final class BackgroundRunner {
             notifyUi();
         }
         return Math.max(1, DownloadQueue.unpausedSize(app, activeId));
+    }
+
+    /** Submit a confirmed batch as one durable change and wake the worker once. */
+    static synchronized int enqueueBatch(Context context, List<DownloadQueue.Entry> orders, Net netForTests) {
+        Context app = context.getApplicationContext();
+        if (netForTests != null && netForTests.transport != Net.HTTPS)
+            overrideNet = netForTests;
+        List<DownloadQueue.Entry> fresh = new ArrayList<>();
+        Downloads.bewaar(app);
+        Active current = active;
+        for (DownloadQueue.Entry order : orders) {
+            if (alreadyActive(app, order))
+                continue;
+            if (DownloadMethod.strict(Transfer.prefs(app), order) && !DownloadMethod.viaTorBox(order))
+                continue;
+            DownloadQueue.Entry failed = Downloads.failedRelease(order);
+            if (failed != null && failed.sameSource(order)) {
+                String saved = DirectDownloader.savedSource(DownloadQueue.partialFile(app, failed.id));
+                if (!order.pinned || isDirectKindEntry(order) && (saved.isEmpty() || order.source.equalsIgnoreCase(saved)))
+                    order = order.withId(failed.id);
+            }
+            fresh.add(order);
+        }
+        int count = DownloadQueue.addAll(app, fresh);
+        if (count > 0) {
+            if (current == null && !workerScheduled.get() && Transfer.current == null
+                    && (Main.live == null || Main.live.job == null))
+                pump(app);
+            else {
+                refreshNotification(app);
+                notifyUi();
+            }
+        }
+        return count;
     }
 
     static boolean wifiOnlyEnabled(Context app) {
@@ -444,8 +521,12 @@ final class BackgroundRunner {
 
     /** Pauses the currently running download while preserving Direct Turbo partial progress on disk! */
     static boolean pauseActive(Context context) {
+        return pauseActive(context, null);
+    }
+
+    static boolean pauseActive(Context context, String expectedId) {
         Active cur = active;
-        if (cur == null || cur.committing)
+        if (cur == null || cur.committing || expectedId != null && !cur.entry.id.equals(expectedId))
             return false;
         cur.pausedByUser.set(true);
         cur.preservePartial.set(true);
@@ -601,11 +682,15 @@ final class BackgroundRunner {
 
     /** Explicit user stop: cancels ONLY the currently running item (or entire queue if stopAll=true) and clears any pause flags. */
     static void stopActive(Context context, boolean stopAll) {
+        stopActive(context, stopAll, null);
+    }
+
+    static void stopActive(Context context, boolean stopAll, String expectedId) {
         Context app = context.getApplicationContext();
         if (stopAll)
             cancelPrefetchAsync(false);
         Active cur = active;
-        if (cur != null && !cur.committing) {
+        if (cur != null && !cur.committing && (expectedId == null || cur.entry.id.equals(expectedId))) {
             cur.stoppedByUser.set(true);
             cur.pausedByUser.set(false);
             cur.pausedByWifi.set(false);
@@ -623,7 +708,8 @@ final class BackgroundRunner {
             }
         }
         if (stopAll) {
-            DownloadQueue.clear(app);
+            if (!DownloadQueue.clear(app))
+                queueWriteFailed();
             try {
                 JobScheduler js = app.getSystemService(JobScheduler.class);
                 if (js != null)
@@ -775,7 +861,9 @@ final class BackgroundRunner {
                         try { wakeLock.acquire(4L * 60L * 60L * 1000L); } catch (Exception ignored) {}
                     }
                     Downloads.bewaar(app);
-                    Downloads.vergeet(app, cur.entry.key, cur.entry.id);
+                DownloadQueue.Entry failed = Downloads.failedRelease(cur.entry);
+                if (failed != null)
+                    Downloads.vergeet(app, failed.id, cur.entry.id);
                     refreshNotification(app);
                     notifyUi();
                     try {
@@ -791,6 +879,9 @@ final class BackgroundRunner {
                             }
                         }
                         recordSuccess(app, destTree, cur, saved);
+                    if (net.transport == Net.HTTPS)
+                        SourceHealth.record(Transfer.prefs(app), cur.sourceUsed, cur.methodBadge,
+                                true, cur.networkBytes, cur.networkMillis);
                         completedCount++;
                         lastCompletedTitle = cur.entry.title;
                         notifyItemDone(app, cur, saved);
@@ -851,13 +942,15 @@ final class BackgroundRunner {
                         } else if (!cur.cancelFlag.get()) {
                             String why = message(e);
                             // first on the list of broken downloads, then out of the queue: it is always in one of them
-                            Downloads.mislukt(cur.taakOnbruikbaar ? cur.opdracht : cur.entry, why);
+                            if (net.transport == Net.HTTPS && !cur.offline() && SourceHealth.providerFailure(e))
+                                SourceHealth.record(Transfer.prefs(app), cur.sourceUsed, cur.methodBadge, false, 0, 0);
+                        Downloads.mislukt(cur.taakOnbruikbaar ? cur.opdracht : cur.entry, why);
                             DownloadQueue.removeFailed(app, cur.entry.id);
                             notifyItemFailed(app, cur, "Download mislukt", "dop_fout", why);
                             MAIN.post(() -> {
                                 Main m = Main.live;
                                 // the page of this game tells it itself and keeps it, with a button to try again
-                                if (m != null && !(m.store != null && m.store.mislukt(cur.entry.key, why)))
+                                if (m != null && !(m.store != null && m.store.matches(cur.entry) && m.store.mislukt(cur.entry.key, why)))
                                     m.toast(cur.entry.title + ": " + why);
                             });
                         } else {
@@ -981,7 +1074,7 @@ final class BackgroundRunner {
         if (next == null)
             return;
         String method = next.method == null || next.method.isEmpty() ? DownloadMethod.current(sp) : next.method;
-        if (next.isAddon() || (!isDirectKindEntry(next) && (next.pinned || DownloadMethod.TORBOX.equals(method)))
+        if (DownloadMethod.strict(sp, next) || next.isAddon() || (!isDirectKindEntry(next) && (next.pinned || DownloadMethod.TORBOX.equals(method)))
                 || "torbox_ref".equals(next.kind) || "indexer".equals(next.kind))
             return;
         if ("direct".equals(next.kind) && !isDirectKindEntry(next))
@@ -1028,6 +1121,8 @@ final class BackgroundRunner {
 
     static ResolvedDirect resolvePrefetchCandidate(Context app, Net net, SharedPreferences sp,
             DownloadQueue.Entry target, File partFile, AtomicBoolean cancelFlag) throws Exception {
+        if (DownloadMethod.strict(sp, target))
+            return null;
         boolean direct = isDirectKindEntry(target);
         // Explicit "Andere bestanden" pick on a non-direct source (BlueRoms/magnet) must NEVER prefetch direct mirrors!
         if (target.pinned && !direct)
@@ -1098,8 +1193,17 @@ final class BackgroundRunner {
                     putPrefetchedMirror(target.key, resolved);
                 return;
             }
-            if (pf.cancelFlag.get())
+            if (pf.cancelFlag.get() || DownloadMethod.strict(sp, target))
                 return;
+            String folder = sp.getString("map." + target.system, sp.getString("map." + Systems.ROOT, ""));
+            if (folder == null || folder.isEmpty())
+                return;
+            Uri targetTree = Uri.parse(folder);
+            try {
+                StorageBudget.before(app, targetTree, resolved.fileName, probe.totalBytes, existingBefore, true);
+            } catch (Exception tooLittleSpace) {
+                return; // the regular worker checks again after earlier tasks have released their cache
+            }
             File parent = partFile.getParentFile();
             if (parent != null)
                 parent.mkdirs();
@@ -1460,12 +1564,21 @@ final class BackgroundRunner {
         String brokenSource = "", brokenUrl = "";
 
         boolean isDirectKind = isDirectKindEntry(e);
+        // Re-evaluate the *current* policy for old, paused and rescheduled orders.
+        // Never consume direct partials or hand-offs in TorBox-only mode.
+        boolean strict = DownloadMethod.strict(sp, e);
+        if (strict) {
+            require(DownloadMethod.viaTorBox(e) && !isDirectKind, DownloadMethod.BLOCKED);
+            method = DownloadMethod.TORBOX;
+            cur.methodBadge = "TorBox";
+            takePrefetchedMirror(e.key);
+        }
 
         // 0. Instant zero-waste handoff from pipelined background pre-download! (base games only)
         boolean prefetchMatchesPinned = !e.pinned
                 || (isDirectKind && handedOff != null && handedOff.sourceUsed != null
                         && handedOff.sourceUsed.equalsIgnoreCase(e.source));
-        if (!e.isAddon() && handedOff != null && prefetchMatchesPinned
+        if (!strict && !e.isAddon() && handedOff != null && prefetchMatchesPinned
                 && (isDirectKind || !DownloadMethod.TORBOX.equals(method))
                 && !"torbox_ref".equals(e.kind) && !"indexer".equals(e.kind)) {
             try {
@@ -2269,6 +2382,8 @@ final class BackgroundRunner {
     private static List<ResolvedDirect> findDirectMirrors(Context app, Net net, SharedPreferences sp,
             String title, String system, String gevraagd, int regio, AtomicBoolean cancelFlag, String excludeSource,
             String onlySource, int tierMode, ExecutorService mirrorPool) {
+        if (DownloadMethod.strict(sp))
+            return Collections.emptyList();
         String q = Store.searchQuery(title);
         if (q.isEmpty() || system == null || system.isEmpty())
             return Collections.emptyList();
@@ -2425,14 +2540,7 @@ final class BackgroundRunner {
     }
 
     private static boolean isPrimaryVolume(Uri tree) {
-        try {
-            String docId = android.provider.DocumentsContract.getTreeDocumentId(tree);
-            int colon = docId.indexOf(':');
-            String vol = colon > 0 ? docId.substring(0, colon) : "";
-            return "primary".equalsIgnoreCase(vol);
-        } catch (Exception ignored) {
-            return true;
-        }
+        return StorageBudget.shared(tree);
     }
 
     private static Archives.Saved transferDirectUrl(Context app, Net net, SharedPreferences sp, Uri tree,
@@ -2449,6 +2557,7 @@ final class BackgroundRunner {
             String referer, int maxStreams)
             throws Exception {
         checkCancel(cur);
+        require(!DownloadMethod.strict(sp, cur.entry), DownloadMethod.BLOCKED);
         String name = (rawFileName == null || rawFileName.isEmpty()) ? "" : HexRom.sanitizeFileName(rawFileName);
         if (name.isEmpty())
             name = HexRom.safeFileFromUrl(url);
@@ -2477,16 +2586,16 @@ final class BackgroundRunner {
         boolean succeeded = false;
         boolean slowAborted = false;
         boolean unusable = false; // the file itself is wrong, so resuming it would only repeat that
+        final String checkedName = name;
         try (Reply r = DirectDownloader.open(app, net, url, allowCloudCdn, prog, cur.cancelFlag,
-                total -> {
-                    if (total > 0) {
+                new DirectDownloader.Preflight() {
+                    public void check(long total) throws Exception {
                         cur.totalBytes = total;
-                        if (zip)
-                            require(total <= Archives.LIMIT, "ZIP groter dan 8 GiB.");
-                        if (sevenZ)
-                            require(total <= Archives.TOTAL, "7Z groter dan 8 GiB.");
-                        // Preflight destination space for BOTH raw files and archives!
-                        Files.checkSpace(app.getContentResolver(), tree, total);
+                        StorageBudget.before(app, tree, checkedName, total, 0, false);
+                    }
+                    public void staged(long total, long reused) throws Exception {
+                        cur.totalBytes = total;
+                        StorageBudget.before(app, tree, checkedName, total, reused, true);
                     }
                 }, sameVolAsCache, resumeFile, cur.preservePartial, preProbed, allowSlowAbort,
                 referer, maxStreams)) {
@@ -2514,6 +2623,10 @@ final class BackgroundRunner {
                         .put("name", name)
                         .put("size", itemSize));
                 result = saveStreamToSaf(app, sp, tree, cur, item, r, prog);
+            }
+            if (cur.stagedLocally) {
+                cur.networkBytes = stagedDeltaBytes;
+                cur.networkMillis = stagedElapsedMs;
             }
             // Record HostSpeed ONLY after payload/archive validation & SAF save succeed!
             if (net.transport == Net.HTTPS) {
@@ -2623,6 +2736,7 @@ final class BackgroundRunner {
         cur.taakOnbruikbaar = false;
         cur.fileName = item.name;
         cur.totalBytes = item.size;
+        StorageBudget.before(app, tree, item.name, item.size, 0, false);
         prog.phase("Downloaden");
         cur.stagedLocally = false;
         try (Reply r = box.open(ref, item)) {
@@ -2779,7 +2893,7 @@ final class BackgroundRunner {
         String system = cur.entry.system;
         boolean isAddon = cur.entry.isAddon();
         String m3uName = (!isAddon && tree != null) ? Playlists.autoCreateIfMultiDisc(app, tree, system, saved.name) : null;
-        String destPath = isAddon && tree != null
+        String destPath = tree != null
                 ? Systems.location(Files.parentId(tree))
                 : Systems.path(sp, system);
         String historyEntry = "Opgeslagen in " + destPath + "\n"
@@ -2790,6 +2904,13 @@ final class BackgroundRunner {
                     .put("title", cur.entry.title)
                     .put("system", system)
                     .put("key", cur.entry.key)
+                    .put("task", cur.entry.id)
+                    .put("release", cur.entry.releaseKey())
+                    .put("region", cur.entry.region)
+                    .put("edition", cur.entry.edition)
+                    .put("format", cur.entry.variantFormat)
+                    .put("version", cur.entry.version)
+                    .put("language", cur.entry.language)
                     .put("file", saved.name)
                     .put("size", saved.size)
                     .put("path", destPath)
@@ -2820,7 +2941,7 @@ final class BackgroundRunner {
             Main m = Main.live;
             if (m != null) {
                 m.voorraad.erbij(cur.entry.key, system, !isAddon);
-                if (!isAddon && m.store != null)
+                if (!isAddon && m.store != null && m.store.matches(cur.entry))
                     m.store.gelukt(cur.entry.key);
                 m.refreshLocal();
                 m.playSfx(SoundEngine.FAV_ON);
@@ -2867,6 +2988,10 @@ final class BackgroundRunner {
             @Override
             public synchronized void phase(String s) throws Exception {
                 long now = SystemClock.elapsedRealtime();
+                if ("Downloaden".equals(s)) {
+                    cur.networkBytes = 0;
+                    cur.networkMillis = 0;
+                }
                 // Snapshot exact single-stream download throughput BEFORE transitioning into archive verification/extraction!
                 if ("Downloaden".equals(cur.phase) && !"Downloaden".equals(s)
                         && !cur.singleStreamDlUrl.isEmpty() && cur.singleStreamDlStartMs > 0L
@@ -2905,6 +3030,10 @@ final class BackgroundRunner {
                         cur.cancelFlag.set(true);
                         throw new InterruptedIOException("Wi-Fi verbroken");
                     }
+                }
+                if (!cur.stagedLocally && "Downloaden".equals(cur.phase) && cur.phaseStartMs > 0) {
+                    cur.networkBytes = done;
+                    cur.networkMillis = now - cur.phaseStartMs;
                 }
                 if (done > cur.doneBytes) {
                     cur.doneBytes = done;

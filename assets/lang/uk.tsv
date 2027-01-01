@@ -232,7 +232,7 @@ Bibliotheek	Ігротека
 Bibliotheek opnieuw scannen	Бібліотека пересканування
 Bibliotheek scannen	Бібліотека сканування
 Bibliotheek wordt bijgewerkt	Оновлення бібліотеки
-Bij de eerste download maakt DuoShop de systeemmap aan.	DuoShop створить папку системи під час першого завантаження.
+Bij een download maakt DuoShop ontbrekende systeemmappen aan.	Під час завантаження DuoShop створить відсутні папки систем.
 Bij ontbrekende directe bestanden	Якщо відсутні файли безпосередніх зв’язків
 Bijbehorend	Зв’ язане
 Bijvoorbeeld NES of PS2	Наприклад, NES або PS2
@@ -1957,3 +1957,40 @@ Lokale zoekresultaten	Локальні результати
 Bijwerken…	Оновлення…
 Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	Оновлює лише загальнодоступні назви в мережах без обмеження трафіку.
 Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	Лише розпізнані видання. Демоверсії, модифікації й прототипи приховано.
+Algemene spelhoes	Загальна обкладинка гри
+Alleen de lokale downloadmetingen worden gewist.	Буде видалено лише статистику завантажень на цьому пристрої.
+Alleen via TorBox	Лише через TorBox
+Alleen via TorBox · geen geschikte bron voor dit bestand	Лише через TorBox · немає відповідного джерела для файлу
+Bronfouten	Помилки джерела
+Controleer eerst de regio en het bestand per spel	Спочатку перевірте регіон і файл кожної гри
+Downloadkwaliteit	Якість завантажень
+Downloadroute	Спосіб завантаження
+Favorieten controleren	Перевірити вибране
+Geen TorBox-optie	Немає варіанта TorBox
+Geen directe downloads, ook niet bij fouten	Без прямих завантажень навіть у разі помилки
+Geschatte grootte	Орієнтовний розмір
+Metingen wissen	Очистити статистику
+Nog geen metingen	Поки немає даних
+Op dit toestel · alleen afgeronde downloads en bronfouten	На цьому пристрої · лише завершені завантаження й помилки джерела
+Pauzeer eerst de actieve download.	Спочатку призупиніть активне завантаження.
+Snelheid komt uit recente overdrachten. Pauzes, annuleringen en opslagfouten tellen niet mee.	Швидкість визначається за останніми передаваннями. Паузи, скасування й помилки сховища не враховуються.
+Te weinig interne opslagruimte voor het tijdelijke bestand.	У внутрішній пам’яті бракує місця для тимчасового файлу.
+Te weinig opslagruimte in de gekozen ROM-map.	У вибраній папці ROM бракує місця.
+Te weinig opslagruimte voor tijdelijk bestand en spel samen.	Бракує місця для одночасного зберігання тимчасового файлу та гри.
+TorBox vereist	Потрібен TorBox
+Wachtrij opslaan mislukt	Не вдалося зберегти чергу
+ROM-map instellen	Налаштувати папку ROM
+Nieuwe ROM-map maken	Створити папку ROM
+Bestaande ROM-map kiezen	Вибрати наявну папку ROM
+Mappen koppelen	Зіставити папки
+Systeem toewijzen	Призначити систему
+Ontbrekende systeemmappen maken	Створити відсутні папки систем
+Overslaan	Пропустити
+Kies één map voor nieuwe downloads.	Виберіть одну папку для нових завантажень.
+Kies een locatie voor ROMs en alle systeemmappen.	Виберіть, де створити ROMs та папки всіх систем.
+DuoShop herkent de namen en vraagt bij twijfel om hulp.	DuoShop зіставить назви й запитає вас у разі сумнівів.
+De map is gewijzigd. Controleer de indeling opnieuw.	Папка змінилася. Перевірте структуру ще раз.
+Mapnaam in gebruik. Controleer de bestanden op deze locatie.	Назву папки вже зайнято. Перевірте файли в цьому місці.
+Mappen maken	Створити папки
+Hoofdmap gebruiken	Використати як кореневу папку
+Indeling bekijken	Переглянути структуру

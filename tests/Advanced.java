@@ -81,6 +81,13 @@ final class Advanced {
         }
     }
     void run(Context c) throws Exception {
+        File update = File.createTempFile("update-", ".apk", c.getCacheDir());
+        try {
+            Transfer.recover(c);
+            t.ok(update.isFile(), "library recovery leaves a freshly verified OTA file alone");
+        } finally {
+            update.delete();
+        }
         t.ok(Sheets.symbol("Bewaar als favoriet").equals("liked")
                         && Sheets.symbol("Verwijder uit favorieten").equals("liked")
                         && Sheets.symbol("Verder via TorBox").equals("download")
@@ -159,10 +166,10 @@ final class Advanced {
                         && DirectDownloader.parseTotalFromRange("bytes 0-1023/*") == -1L
                         && DirectDownloader.parseTotalFromRange(null) == -1L,
                 "DirectDownloader parses HTTP 206 Content-Range totals accurately");
-        t.ok(DownloadMethod.ALL.size() == 2
+        t.ok(DownloadMethod.ALL.size() == 3 && DownloadMethod.STRICT.equals(DownloadMethod.ALL.get(2))
                         && DownloadMethod.AUTO.equals(DownloadMethod.ALL.get(0))
                         && DownloadMethod.DIRECT.equals(DownloadMethod.ALL.get(1)),
-                "DownloadMethod exposes clean AUTO (Direct + TorBox reserve) and DIRECT-only modes");
+                "DownloadMethod exposes AUTO, DIRECT and strict TorBox-only modes");
         SharedPreferences dmPrefs = c.getSharedPreferences("dm-test-fixture", 0);
         dmPrefs.edit().clear().commit();
         try {
@@ -331,6 +338,17 @@ final class Advanced {
             t.ok(DownloadMethod.AUTO.equals(DownloadMethod.current(bp2))
                             && !bp2.contains("askMethod") && !bp2.contains("askSource"),
                     "Backup.apply migrates legacy dlMethod='torbox' to AUTO and safely ignores legacy userSources/askMethod/askSource");
+            DownloadMethod.set(bp1, DownloadMethod.STRICT);
+            SourceHealth.record(bp1, "ROMSFUN", "Direct", true, 1_000_000L, 400L);
+            String policy = Backup.buildJson(c, bp1, srcStars).toString();
+            Backup.Summary linked = Backup.parse(policy);
+            t.ok(!policy.contains(SourceHealth.PREFIX) && Backup.wouldChangeRoute(bp2, linked),
+                    "only download preference is transferable, never device statistics");
+            Backup.apply(bp2, dstStars, linked);
+            t.ok(DownloadMethod.strict(bp2) && !Backup.wouldChangeRoute(bp2, parsed),
+                    "TorBox-only preference survives backup and restore");
+            Backup.apply(bp2, dstStars, parsed);
+            t.ok(DownloadMethod.strict(bp2), "an earlier backup cannot silently allow direct downloads");
             t.rejected("Backup.parse rejects non-DuoShop JSON", () -> Backup.parse("{\"format\":\"other\",\"version\":1}"));
             t.rejected("Backup.parse rejects future schema version", () -> Backup.parse("{\"format\":\"duoshop-backup\",\"version\":99}"));
             t.rejected("Backup.parse rejects invalid JSON", () -> Backup.parse("{not-json"));
@@ -576,6 +594,9 @@ final class Advanced {
     void githubLive(Context c) throws Exception {
         Net net = new Net(Net.HTTPS);
         Updates.Release rel = Updates.latest(net, null);
+        String expected = t.opts.getString("expectedTag");
+        if (expected != null)
+            t.ok(expected.equals(rel.tag), "LIVE GitHub latest tag matches expected version");
         byte[] apk = Updates.download(net, null, rel);
         File tmp = File.createTempFile("live-gh-", ".apk", c.getCacheDir());
         try {
@@ -601,24 +622,42 @@ final class Advanced {
     }
     void ota(Context c) throws Exception {
         String installed = Updates.version(c);
-        if (!Build.MODEL.contains("SDK") || (!installed.equals("2.5") && !installed.equals("2.6")))
+        if (!Build.MODEL.contains("SDK") || (!installed.equals("2.5") && !installed.equals("2.6")
+                && !installed.equals("0.9.1.3") && !installed.equals("0.9.1.4"))
+                || new Vault(c).has(Vault.ACCOUNT) || c.getSystemService(android.net.ConnectivityManager.class)
+                        .getActiveNetwork() != null)
             throw new AssertionError("emulator fixture only, got " + installed);
         try (InputStream in = t.getContext().getAssets().open("upgrade.apk")) {
             byte[] apk = read(in, Updates.CAP);
             String sum = sum(apk);
-            String tag = t.opts.getString("tag", "v2.6.1");
+            String tag = t.opts.getString("tag", "v0.9.1.5");
             Net net = new Net(new Fake(json(repo),
                     json(release(apk.length, sum.length()).put("tag_name", tag).toString()), json(repo),
                     bytes(sum), redirect(redirectURL), data(apk)));
-            Updates.Release r = Updates.latest(net, FAKE);
-            t.ok(r.newer(installed), "OTA is a newer patch");
-            File file = Updates.stage(c, r.tag, Updates.download(net, FAKE, r));
+            // Use the installed updater, including both app confirmations. Only
+            // the transport to the release API and file server is substituted.
             Main m = (Main) t.startActivitySync(
                     new Intent(c, Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            t.awaitUi(() -> m.active && m.current == null, "OTA foreground");
-            Updates.install(c, file);
-            t.awaitUi(() -> !m.active, "installer displayed");
-            Thread.sleep(80000);
+            t.awaitUi(() -> m.active && m.current == null && m.started, "OTA foreground");
+            t.ok(m.getPackageManager().canRequestPackageInstalls(), "installer allowed on disposable emulator");
+            t.runOnMainSync(() -> {
+                m.net = new Net((u, k, ty, body) -> {
+                    if (!"api.github.com".equals(u.getHost()) && !"release-assets.githubusercontent.com".equals(u.getHost()))
+                        throw new IOException("offline");
+                    return net.transport.send(u, k, ty, body);
+                });
+                Updates.menu(m);
+            });
+            t.tapChoice(m, 0);
+            t.awaitUi(() -> m.current != null && m.current.isShowing()
+                    && ("DuoShop " + tag + " beschikbaar").equals(m.currentTitle), "OTA release details");
+            t.runOnMainSync(() -> m.current.getButton(-1).performClick());
+            t.awaitUi(() -> m.current != null && m.current.isShowing()
+                    && ("DuoShop " + tag).equals(m.currentTitle), "verified APK prompt");
+            // The operator must explicitly proceed in the app and then Android.
+            // Successful installation replaces this instrumentation process.
+            Thread.sleep(120000);
+            throw new AssertionError("installation was not confirmed in time");
         }
     }
     static byte[] zip(String... parts) throws Exception {

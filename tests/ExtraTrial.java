@@ -75,6 +75,8 @@ final class ExtraTrial {
                 "installed item in library");
         t.runOnMainSync(() -> m.libraryMgr.handleClick(row(m.libraryMgr, null)));
         t.awaitUi(() -> row(m.libraryMgr, "open_store") >= 0, "library shop action");
+        t.ok(row(m.libraryMgr, "check_addons") == row(m.libraryMgr, "open_store") + 1,
+                "extras action right below shop, separate from deletion");
         t.runOnMainSync(() -> m.libraryMgr.handleClick(row(m.libraryMgr, "open_store")));
         t.awaitUi(() -> m.store != null && m.store.visible() && m.store.library != null && !m.store.library.busy(),
                 "library reaches full shop");
@@ -85,6 +87,8 @@ final class ExtraTrial {
                 "a cached developer and picture cannot hide the real update/DLC list, calls=" + metadata + ", size=" + store.addons.size());
         t.ok(store.labels.get(store.addonsIndex).contains("1 al in map") && store.alternatives >= 0,
                 "the full store has local status plus alternative files and add-ons");
+        t.ok(store.addonsShortSub().contains("1 Beschikbaar") && !store.addonsShortSub().contains("2 Beschikbaar"),
+                "installed update is excluded from new offer count");
         t.runOnMainSync(() -> store.actions.get(store.addonsIndex).run());
         t.awaitUi(() -> m.current == store.addonsDialog && m.current.getListView().getCount() == 3,
                 "one item saved, one still available, no duplicate update rows");
@@ -111,6 +115,26 @@ final class ExtraTrial {
         t.awaitUi(() -> m.store != store && m.store.visible() && m.store.addonsIndex >= 0, "available on storage");
         t.ok(m.store.addons.isEmpty() && m.store.addonsShortSub().contains("1 al in map")
                 && metadata.get() == 1, "disabled provider stays out, own update remains visible");
+        t.runOnMainSync(() -> {
+            m.prefs.edit().putBoolean("on." + source.id, true).apply();
+            Library.open(m);
+        });
+        t.awaitUi(() -> m.libraryMgr.visible() && row(m.libraryMgr, null) >= 0, "library again");
+        t.runOnMainSync(() -> m.libraryMgr.handleClick(row(m.libraryMgr, null)));
+        t.awaitUi(() -> row(m.libraryMgr, "check_addons") > 0, "direct extras action");
+        new LanguageChecks(t).capture(m, "bibliotheekopties");
+        t.runOnMainSync(() -> m.libraryMgr.handleClick(row(m.libraryMgr, "check_addons")));
+        t.awaitUi(() -> m.store.library != null && !m.store.library.busy()
+                && m.current == m.store.addonsDialog && m.current != null
+                && m.store.addons.size() == 2, "independent library shortcut");
+        ListView direct = m.current.getListView();
+        t.ok(direct.getCount() == 3 && direct.getItemAtPosition(0).toString().contains("Opgeslagen")
+                && direct.getItemAtPosition(1).toString().contains("Beschikbaar")
+                && !m.hasActiveDownload(), "shortcut shows installed versus available without starting anything");
+        new LanguageChecks(t).capture(m, "uitbreidingen");
+        t.runOnMainSync(m::back);
+        t.awaitUi(() -> m.libraryMgr.visible(), "back to library from shortcut");
+        t.ok(!m.hasActiveDownload() && DownloadQueue.size(m) == 0, "visiting extras needs no download");
         dop(m);
     }
 

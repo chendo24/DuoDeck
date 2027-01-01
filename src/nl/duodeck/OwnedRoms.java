@@ -461,7 +461,8 @@ final class OwnedRoms {
             return true;
         String lower = trimmed.toLowerCase(Locale.ROOT);
         String compact = lower.replaceAll("[^a-z0-9]", "");
-        if (compact.isEmpty() || BLOCKED_DIR_EXACT.contains(compact))
+        // A non-Latin collection name can be mapped explicitly; punctuation alone cannot.
+        if (compact.isEmpty() && trimmed.codePoints().noneMatch(Character::isLetter) || BLOCKED_DIR_EXACT.contains(compact))
             return true;
         for (String tok : lower.split("[^a-z0-9]+")) {
             if (!tok.isEmpty() && BLOCKED_DIR_TOKENS.contains(tok))
@@ -638,11 +639,11 @@ final class OwnedRoms {
         if (rootStr != null) {
             try {
                 Uri rootTree = Uri.parse(rootStr);
-                Systems.Folders folders = mappen.hoofdmap(rootTree);
+                Systems.Folders folders = mappen.hoofdmap(rootTree, prefs);
                 // Remember existing aliases/case for previews even with the catalogue filter off.
                 if (!Systems.follows(prefs))
                     Systems.syncChildren(prefs, rootStr, folders);
-                String rootId = getTreeDocumentId(rootTree);
+                String rootId = Files.parentId(rootTree);
                 Set<String> scannedDirs = new HashSet<>();
                 for (String code : Systems.all) {
                     if (Systems.UNKNOWN.equals(code) || alleen != null && !alleen.contains(code))
@@ -652,8 +653,7 @@ final class OwnedRoms {
                         continue;
                     // Scan ALL existing ES-DE alias directories (e.g. megadrive + genesis, snes + sfc, nes + famicom)
                     // and custom user systems (which use their own code as folder name under Hoofdmap).
-                    List<String> aliases = sys.dirs.isEmpty() && sys.custom
-                            ? Collections.singletonList(code) : sys.dirs;
+                    List<String> aliases = folders.possible.getOrDefault(Systems.folder(code), Collections.emptyList());
                     for (String alias : aliases) {
                         String dirName = folders.direct.get(alias.toLowerCase(Locale.ROOT));
                         if (dirName == null || isNonGameDir(dirName))
@@ -678,7 +678,7 @@ final class OwnedRoms {
             try {
                 Uri tree = Uri.parse(mapStr);
                 Systems.granted(mappen.cr, tree);
-                plekken.add(new Plek(tree, getTreeDocumentId(tree), code));
+                plekken.add(new Plek(tree, Files.parentId(tree), code));
             } catch (Exception ignored) {
             }
         }
@@ -772,7 +772,11 @@ final class OwnedRoms {
     static boolean deleteEntry(Context ctx, Entry e) throws Exception {
         require(ctx != null && e != null && e.canDelete(), "Dit spel kan niet veilig worden verwijderd.");
         Files.directory(e.treeUri);
-        String treeRootId = getTreeDocumentId(e.treeUri);
+        String treeRootId = Files.parentId(e.treeUri);
+        require(e.docId.startsWith(Systems.childId(treeRootId, ""))
+                && e.docId.equals(getDocumentId(e.docUri))
+                && e.docUri.equals(buildDocumentUriUsingTree(e.treeUri, e.docId)),
+                "Dit spel kan niet veilig worden verwijderd.");
         require(!e.docId.equals(treeRootId) && !e.docId.equals(e.consoleFolderId),
                 "Systeemmap mag nooit worden verwijderd.");
         ContentResolver cr = ctx.getContentResolver();
@@ -797,7 +801,9 @@ final class OwnedRoms {
                 continue;
             try {
                 String compId = getDocumentId(companion);
-                if (compId != null && !compId.equals(treeRootId) && !compId.equals(e.consoleFolderId))
+                if (compId != null && compId.startsWith(Systems.childId(treeRootId, ""))
+                        && !compId.equals(e.consoleFolderId)
+                        && companion.equals(buildDocumentUriUsingTree(e.treeUri, compId)))
                     deleteDocument(cr, companion);
             } catch (Exception ignored) {
             }

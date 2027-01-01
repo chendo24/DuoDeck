@@ -62,7 +62,7 @@ final class Spelblad {
             s.soort = LOOPT;
             s.deel = -1;
             s.kop = "Bekijk of stop download";
-            if (bg != null && s.spel.equals(bg.entry.key)) {
+            if (bg != null && st.matches(bg.entry)) {
                 s.level = Weg.zaad(bg.entry.id);
                 boolean cijfers = "Downloaden".equals(bg.phase) || "Uitpakken".equals(bg.phase) || "Opslaan".equals(bg.phase);
                 voortgang(s, bg.phase, bg.indeterminate() ? -1 : bg.progress, bg.doneBytes, bg.totalBytes, cijfers ? bg.currentSpeed() : 0);
@@ -85,7 +85,7 @@ final class Spelblad {
         }
         DownloadQueue.Entry qe = null;
         for (DownloadQueue.Entry e : DownloadQueue.all(m))
-            if (s.spel.equals(e.key)) {
+            if (st.matches(e)) {
                 qe = e;
                 break;
             }

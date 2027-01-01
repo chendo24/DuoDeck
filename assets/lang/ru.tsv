@@ -232,7 +232,7 @@ Bibliotheek	Игротека
 Bibliotheek opnieuw scannen	Библиотека Rescan
 Bibliotheek scannen	Библиотека сканирования
 Bibliotheek wordt bijgewerkt	Обновление библиотеки
-Bij de eerste download maakt DuoShop de systeemmap aan.	DuoShop создаст папку системы при первой загрузке.
+Bij een download maakt DuoShop ontbrekende systeemmappen aan.	При загрузке DuoShop создаст недостающие папки систем.
 Bij ontbrekende directe bestanden	Если прямые файлы отсутствуют
 Bijbehorend	Смежные
 Bijvoorbeeld NES of PS2	Например NES или PS2
@@ -1957,3 +1957,40 @@ Lokale zoekresultaten	Локальные результаты
 Bijwerken…	Обновление…
 Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	Обновляет только общедоступные названия через сеть без лимита трафика.
 Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	Только распознанные издания. Демоверсии, модификации и прототипы скрыты.
+Algemene spelhoes	Общая обложка игры
+Alleen de lokale downloadmetingen worden gewist.	Будет удалена только статистика загрузок на этом устройстве.
+Alleen via TorBox	Только через TorBox
+Alleen via TorBox · geen geschikte bron voor dit bestand	Только через TorBox · нет подходящего источника для файла
+Bronfouten	Ошибки источника
+Controleer eerst de regio en het bestand per spel	Сначала проверьте регион и файл каждой игры
+Downloadkwaliteit	Качество загрузок
+Downloadroute	Способ загрузки
+Favorieten controleren	Проверить избранное
+Geen TorBox-optie	Нет варианта TorBox
+Geen directe downloads, ook niet bij fouten	Без прямых загрузок даже при ошибке
+Geschatte grootte	Примерный размер
+Metingen wissen	Очистить статистику
+Nog geen metingen	Пока нет данных
+Op dit toestel · alleen afgeronde downloads en bronfouten	На этом устройстве · только завершённые загрузки и ошибки источника
+Pauzeer eerst de actieve download.	Сначала приостановите текущую загрузку.
+Snelheid komt uit recente overdrachten. Pauzes, annuleringen en opslagfouten tellen niet mee.	Скорость рассчитана по недавним передачам. Паузы, отмены и ошибки хранилища не учитываются.
+Te weinig interne opslagruimte voor het tijdelijke bestand.	Во внутренней памяти мало места для временного файла.
+Te weinig opslagruimte in de gekozen ROM-map.	В выбранной папке ROM недостаточно места.
+Te weinig opslagruimte voor tijdelijk bestand en spel samen.	Недостаточно места для одновременного хранения игры и временного файла.
+TorBox vereist	Требуется TorBox
+Wachtrij opslaan mislukt	Не удалось сохранить очередь
+ROM-map instellen	Настройка папки ROM
+Nieuwe ROM-map maken	Создать папку ROM
+Bestaande ROM-map kiezen	Выбрать существующую папку ROM
+Mappen koppelen	Сопоставить папки
+Systeem toewijzen	Назначить систему
+Ontbrekende systeemmappen maken	Создать недостающие папки систем
+Overslaan	Пропустить
+Kies één map voor nieuwe downloads.	Выберите одну папку для новых загрузок.
+Kies een locatie voor ROMs en alle systeemmappen.	Выберите, где создать ROMs и папки всех систем.
+DuoShop herkent de namen en vraagt bij twijfel om hulp.	DuoShop сопоставит названия и спросит вас в случае сомнений.
+De map is gewijzigd. Controleer de indeling opnieuw.	Папка изменилась. Проверьте структуру ещё раз.
+Mapnaam in gebruik. Controleer de bestanden op deze locatie.	Имя папки уже занято. Проверьте файлы в этом месте.
+Mappen maken	Создать папки
+Hoofdmap gebruiken	Сделать корневой папкой
+Indeling bekijken	Просмотреть структуру

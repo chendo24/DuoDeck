@@ -13,7 +13,7 @@ final class VariantChecks {
     final Checks t;
     VariantChecks(Checks checks) { t = checks; }
 
-    private static Reply html(String s) {
+    static Reply html(String s) {
         return new Reply(200, null, "text/html; charset=utf-8", -1, new ByteArrayInputStream(utf(s)));
     }
     private static String row(int i, String label, String fmt, String size) {
@@ -35,8 +35,8 @@ final class VariantChecks {
             + row(4, US, "No-Intro", "50.86 M")
             + row(41, US, "", "").replace("night-flight-", "other-")
             + row(42, US, "", "").replace("href='/download", "href='https://invalid.example/download");
-    private static final String RP_PAGE = "<a href='https://romspure.cc/download/night-flight-81'>Files</a>";
-    private static final String RP = "<a href='/download/night-flight-81/1'><div>" + EU
+    static final String RP_PAGE = "<a href='https://romspure.cc/download/night-flight-81'>Files</a>";
+    static final String RP = "<a href='/download/night-flight-81/1'><div>" + EU
             + "</div><span>62.63 M</span> · <span>No-Intro</span></a>"
             + "<a href='/download/night-flight-81/4'><div>" + US
             + "</div><span>50.86 M</span> · <span>No-Intro</span></a>"
@@ -329,7 +329,16 @@ final class VariantChecks {
             throw new AssertionError("requires isolated emulator without account or transfer");
         SharedPreferences.Editor start = p.edit(), restore = p.edit();
         Set<String> keys = new HashSet<>(Arrays.asList(IndexRefresh.AUTO, "followRoot", "introDone",
-                "catalogues", "filter", "query", "uiLanguage", "swap", "display", "directOnly", "regionPref", "map.DS"));
+                "catalogues", "filter", "query", "uiLanguage", "swap", "display", "directOnly", "regionPref", "map.DS",
+                "downloadMethod", "asked", "historyList", "misluktList"));
+        if ("folders".equals(t.opts.getString("variants"))) {
+            keys.add(RomRoot.ROOT_KEY);
+            keys.add(FolderMatch.KEY);
+            keys.add(FolderMatch.PENDING);
+            keys.add(FolderMatch.CONFLICTS);
+            for (String code : Systems.all)
+                keys.add("child." + code);
+        }
         for (String code : Systems.all)
             keys.add("hide." + code);
         for (RomSources.Spec spec : RomSources.SPECS)
@@ -340,6 +349,7 @@ final class VariantChecks {
             if (value instanceof Boolean) restore.putBoolean(key, (Boolean) value);
             else if (value instanceof Integer) restore.putInt(key, (Integer) value);
             else if (value instanceof String) restore.putString(key, (String) value);
+            else if (value instanceof Set<?>) restore.putStringSet(key, new HashSet<>(p.getStringSet(key, Collections.emptySet())));
             else restore.remove(key);
         }
         boolean combined = "yes".equals(t.opts.getString("combined"));
@@ -356,7 +366,10 @@ final class VariantChecks {
         Main m = (Main) t.startActivitySync(new Intent(c, Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         try {
             awaitShop(() -> m.started && m.current == null && m.pending == 0 && m.dual() == dual, "opening store");
-            if (live) shop(m); else fixture(m);
+            if (live) shop(m);
+            else if ("folders".equals(t.opts.getString("variants"))) new RomFolderChecks(this).run(m);
+            else if ("delivery".equals(t.opts.getString("variants"))) new DeliveryChecks(this).test(m);
+            else fixture(m);
         } finally {
             t.runOnMainSync(() -> {
                 if (m.store != null) m.store.stopLookup();
@@ -370,7 +383,7 @@ final class VariantChecks {
             restore.commit();
         }
     }
-    private void capture(Main m, String name) throws Exception {
+    void capture(Main m, String name) throws Exception {
         if (m.dual()) new LanguageChecks(t).capture(m, name);
         if (name.equals(t.opts.getString("hold"))) {
             try (FileOutputStream stream = new FileOutputStream(new File(m.getExternalFilesDir(null), "variant-ready"))) {
@@ -439,9 +452,12 @@ final class VariantChecks {
                 "displayed file count equals " + advertised);
         capture(m, "uitgave");
         t.tapChoice(m, 1);
-        awaitShop(() -> m.versions != null && m.versions.size() == store.fileCount(), "open actual picker");
+        awaitShop(() -> m.versions != null && m.versions.size() == store.fileGroups.size(), "open actual picker");
+        List<Game> allFiles = new ArrayList<>();
+        for (List<Game> files : store.fileGroups) allFiles.addAll(files);
+        t.ok(!allFiles.isEmpty() && allFiles.size() == store.fileCount(), "every underlying offer is reachable");
         if (wide())
-            t.ok(advertised == m.versions.size(), "number on detail matches the picker with every source enabled");
+            t.ok(advertised == allFiles.size(), "number on detail matches the picker with every source enabled");
         t.ok(m.versions.get(0).region.equals("USA") && m.versions.stream().anyMatch(g -> g.region.equals("Europe"))
                 && m.versions.stream().anyMatch(g -> g.region.contains("Japan")), "USA first and manual regional alternatives");
         t.ok(m.versions.stream().allMatch(g -> !g.variant.isEmpty() || wide() && g.available() && !ReleaseFiles.parent(g))
@@ -450,31 +466,49 @@ final class VariantChecks {
         t.ok(!store.missingRegion && store.fileHint.startsWith("USA × "), "preferred count persists in the picker");
         if (multi) {
             Map<String, Integer> bySite = new TreeMap<>();
-            for (Game g : m.versions) {
+            for (Game g : allFiles) {
                 String type = Store.sourceTypeOf(g);
                 bySite.put(type, bySite.getOrDefault(type, 0) + 1);
             }
+            if ("yes".equals(t.opts.getString("labels")))
+                for (Game g : allFiles)
+                    t.log.append("\nPUBLIC ").append(g.source).append(" | ").append(Editions.key(g).replace("\n", " | "));
+            t.log.append("\nPUBLIC groups=").append(store.fileGroups.size());
             t.log.append("\nPUBLIC counts=").append(bySite).append(" missing=").append(store.otherFailedCount);
             int us = 0, single = 0;
-            for (Game g : m.versions) {
+            for (Game g : allFiles) {
                 if (RegionPref.confirmed(g, RegionPref.USA)) us++;
                 if (g.region.equals("USA")) single++;
             }
             t.log.append(" USA=").append(us).append(" only=").append(single);
             t.ok(us > 0 && single > 0 && store.fileHint.equals("USA × " + us)
-                            && m.versions.subList(0, single).stream().allMatch(g -> g.region.equals("USA"))
-                            && m.versions.subList(0, us).stream().allMatch(g -> RegionPref.confirmed(g, RegionPref.USA)),
+                            && allFiles.subList(0, single).stream().allMatch(g -> g.region.equals("USA"))
+                            && allFiles.subList(0, us).stream().allMatch(g -> RegionPref.confirmed(g, RegionPref.USA)),
                     "all pure USA versions first, then compatible mixed editions, count agrees");
             t.ok(bySite.size() >= 2 && bySite.getOrDefault(RomSources.ROMSFUN, 0) > 3
-                    && m.versions.stream().map(g -> !g.variant.isEmpty() ? g.variant :
+                    && allFiles.stream().map(g -> !g.variant.isEmpty() ? g.variant :
                             Store.sourceTypeOf(g) + "/" + (g.offer == null ? "" : g.offer.identity()) + "/" + g.file)
-                            .distinct().count() == m.versions.size(),
+                            .distinct().count() == allFiles.size(),
                     "multiple active sources grouped without collapsing options");
         }
         capture(m, "bestanden");
+        if (multi && "yes".equals(t.opts.getString("nav"))) {
+            int groupRow = 0;
+            while (groupRow < store.fileGroups.size() && store.fileGroups.get(groupRow).size() == 1) groupRow++;
+            t.ok(groupRow < store.fileGroups.size(), "a shared edition is selectable");
+            List<Game> expected = store.fileGroups.get(groupRow);
+            t.tapChoice(m, groupRow);
+            t.awaitUi(() -> "Kies bron".equals(m.currentTitle) && m.versions != null, "locations for a real edition");
+            t.ok(m.versions.equals(expected) && m.versions.size() == m.current.getListView().getCount()
+                    && DownloadQueue.size(m) == 0, "source picker keeps each item accessible without enqueue");
+            capture(m, "aanbieders");
+            t.runOnMainSync(m::back);
+            t.awaitUi(() -> "Andere bestanden".equals(m.currentTitle) && m.versions != null, "return to full edition list");
+            t.ok(m.option == groupRow && m.versions.size() == store.fileGroups.size(), "preserve selected release on back");
+        }
         if (m.dual() && "yes".equals(t.opts.getString("nav"))) {
             int last = m.versions.size() - 1;
-            for (int i = 1; i <= last; i++) {
+            for (int i = m.option + 1; i <= last; i++) {
                 int position = i;
                 t.runOnMainSync(() -> t.press(m, android.view.KeyEvent.KEYCODE_DPAD_DOWN));
                 t.awaitUi(() -> m.option == position, "D-pad focus row " + position);
@@ -649,8 +683,9 @@ final class VariantChecks {
     private void updateTrial(Context c, boolean seed) throws Exception {
         SharedPreferences p = Transfer.prefs(c);
         long code = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).getLongVersionCode();
+        boolean prior14 = "yes".equals(t.opts.getString("prior14"));
         if (!Build.MODEL.contains("SDK") || new Vault(c).has(Vault.ACCOUNT) || p.contains("jobId")
-                || code != (seed ? 50 : 51) || c.getSystemService(android.net.ConnectivityManager.class).getActiveNetwork() != null)
+                || code != (seed ? prior14 ? 51 : 50 : 52) || c.getSystemService(android.net.ConnectivityManager.class).getActiveNetwork() != null)
             throw new AssertionError("offline, isolated upgrade emulator required");
         String type = RomSources.ROMSFUN;
         Game card = rf();
@@ -664,20 +699,29 @@ final class VariantChecks {
                     .putBoolean("on." + RomSources.id(type), true)
                     .putBoolean("on." + RomSources.id(RomSources.HEXROM), false).commit(), "write old settings");
             SearchIndex.of(c).recordCards(type, "", 0, Collections.singletonList(card), System.currentTimeMillis());
-            DownloadQueue.add(c, DownloadQueue.Entry.fromGame(card, TITLE, "DS", card.key(),
-                    DownloadMethod.AUTO, true, "").withPaused(true, 0));
+            if (prior14) {
+                Game file = new ReleaseFiles.Row("4", US, "No-Intro", 1234567, "").game(card);
+                file.gekozen = true;
+                DownloadQueue.add(c, DownloadQueue.Entry.fromGame(file, TITLE, "DS", card.key(),
+                        DownloadMethod.AUTO, true, "", RegionPref.USA).withPaused(true, 0));
+            } else
+                DownloadQueue.add(c, DownloadQueue.Entry.fromGame(card, TITLE, "DS", card.key(),
+                        DownloadMethod.AUTO, true, "").withPaused(true, 0));
         }
         t.ok(RegionPref.current(p) == RegionPref.USA && "en".equals(p.getString("uiLanguage", ""))
                         && p.getStringSet("stars", Collections.emptySet()).contains(card.key()), "USA, language and favorite");
         t.ok(p.getBoolean("on." + RomSources.id(type), false) && !p.getBoolean("on." + RomSources.id(RomSources.HEXROM), true)
                         && !p.getBoolean(IndexRefresh.AUTO, true), "source choices and refresh setting");
         SearchIndex db = SearchIndex.of(c);
-        t.ok(db.getReadableDatabase().getVersion() == (seed ? 1 : 2), "expected search index schema");
+        t.ok(db.getReadableDatabase().getVersion() == (seed && !prior14 ? 1 : 2), "expected search index schema");
         List<Game> offline = db.cards(Collections.singletonList("DS"), Collections.singletonList(type), "flight", 5, null);
         t.ok(offline.size() == 1 && offline.get(0).title.equals(TITLE) && !offline.get(0).available(), "offline card retained");
         List<DownloadQueue.Entry> queue = DownloadQueue.all(c);
         t.ok(queue.size() == 1 && queue.get(0).paused && TITLE.equals(queue.get(0).title), "pause retained");
-        if (!seed)
+        if (prior14)
+            t.ok(queue.get(0).pinned && queue.get(0).region.equals("USA") && queue.get(0).edition.equals(US)
+                    && queue.get(0).variant.length() == 64, "existing release selection survives upgrade");
+        else if (!seed)
             t.ok(queue.get(0).variant.isEmpty() && offline.get(0).listedRegions == 0
                     && !RegionPref.confirmed(offline.get(0), RegionPref.USA), "no synthetic release invented during migration");
     }
@@ -687,6 +731,8 @@ final class VariantChecks {
             case "seed50": updateTrial(c, true); break;
             case "upgraded": updateTrial(c, false); break;
             case "unit": unit(c); break;
+            case "folders":
+            case "delivery":
             case "ui": screen(c, false); break;
             case "shop": screen(c, true); break;
             case "rf":

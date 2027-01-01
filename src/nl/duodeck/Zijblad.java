@@ -187,6 +187,8 @@ final class Zijblad extends View {
         String prent = actie.isEmpty() ? prent(kop) : symbool(actie), t = "";
         if ("grid".equals(prent))
             prent = prent(kop);
+        String setup = RomSetup.hint(kop, hoofd);
+        if (!setup.isEmpty()) return new String[]{prent, setup};
         String code = Systems.canonical(kop);
         if (kop.equals("Systemen") || kop.equals("Systeemmappen") || kop.equals("Kies systeem")) {
             String[] stuk = actie.split("   ·   ");
@@ -203,7 +205,7 @@ final class Zijblad extends View {
             t = "De taal geldt voor beide schermen. Speltitels, bestandsnamen en mappen blijven hetzelfde.";
         } else if (kop.equals("Instellingen")) {
             t = actie.startsWith("Downloads & bronnen") ? m.activeRomSummary()
-                    : actie.startsWith("TorBox") ? DownloadMethod.linkedSummary(m.vault)
+                    : actie.startsWith("TorBox") ? DownloadMethod.linkedSummary(m)
                     : actie.startsWith("Opslag")
                             ? (m.prefs.contains("map." + Systems.ROOT)
                                     ? m.visibleActiveSystems().size() + " consoles"
@@ -216,7 +218,7 @@ final class Zijblad extends View {
             t = m.check.hint(n);
         } else if (kop.equals("Downloads & bronnen") || kop.equals("Bronnen")) {
             String srcHint = RomSources.uiHint(hoofd);
-            t = actie.startsWith("TorBox als reserve") ? SourceCheck.RESERVE
+            t = actie.startsWith("Downloadroute") ? DownloadMethod.summary(DownloadMethod.current(m.prefs))
                     : actie.startsWith("Bronnen testen") ? SourceCheck.HINT
                     : actie.startsWith("Alleen via Wi-Fi") ? "Pauzeert downloads op mobiel internet en gaat verder op Wi-Fi."
                     : actie.startsWith("Regio-voorkeur") ? "Welke uitgave voorgaat als er meer zijn: USA, Europa of Japan."
@@ -301,7 +303,7 @@ final class Zijblad extends View {
                     : actie.startsWith("ZIP") ? "Uitpakken laat alleen de spelbestanden over." : "Regel hier de map en de ZIP van dit systeem.";
         }
         // a chosen row gets the words that also stand on the upper screen of a pair, never the row once more
-        String eigen = n < 0 || m.modeDialog != null && m.modeDialog == m.current && n < 1 ? "" : ContextCard.uitleg(titel, hoofd, "");
+        String eigen = n < 0 || m.modeDialog != null && m.modeDialog == m.current && n < 1 ? "" : ContextCard.uitleg(m, titel, hoofd, "");
         if (!eigen.isEmpty())
             t = eigen;
         return new String[] {prent, t};
@@ -354,6 +356,11 @@ final class Zijblad extends View {
             case "Versies":
             case "Eén bestand kiezen":
                 return "download";
+            case RomSetup.MENU:
+            case RomSetup.REVIEW:
+            case RomSetup.ASSIGN:
+            case "Map kiezen":
+            case "Mappen maken":
             case "ROM-map & opties":
             case "Opslag en uitpakken":
             case "ZIP":

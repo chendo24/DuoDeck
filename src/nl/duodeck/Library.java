@@ -1442,23 +1442,27 @@ final class Library {
                 || Addons.supported(it.rom.system));
     }
     private void addItemActions(Item it) {
+        if (inWinkel(it)) {
+            rows.add(new Row(it, true, "open_store", "Spel bekijken in winkel",
+                    Systems.label(it.rom.system) + (Addons.supported(it.rom.system)
+                            ? "  ·  spelinfo, updates en DLC" : "  ·  details en screenshots")));
+            if (Addons.supported(it.rom.system)) {
+                String local = it.addons.isEmpty() ? "Beschikbaarheid controleren"
+                        : it.addons.size() + " al in map" + "  ·  " + T.ui("Beschikbaarheid controleren");
+                rows.add(new Row(it, true, "check_addons", "Updates & DLC", local));
+            }
+        }
+        rows.add(new Row(it, true, "folder_opts", "ROM-map & opties",
+                "Huidige map: " + Systems.path(m.prefs, it.rom.system)));
         if (!it.addons.isEmpty()) {
             String freed = it.addonsBytes > 0L ? Main.maat(it.addonsBytes) + " vrij te maken · " : "";
             rows.add(new Row(it, true, "clean_game_addons",
                     "Updates & DLC verwijderen   ·   " + it.addons.size(),
                     freed + "kies welke updates/DLC weg mogen (basisspel blijft staan)"));
         }
-        if (it.rom.canDelete()) {
+        if (it.rom.canDelete())
             rows.add(new Row(it, true, "delete_rom", "Spel verwijderen uit map",
                     "Verwijdert " + it.rom.name + " definitief (verdwijnt ook uit Cocoon)"));
-        }
-        if (inWinkel(it)) {
-            rows.add(new Row(it, true, "open_store", "Spel bekijken in winkel",
-                    Systems.label(it.rom.system) + (Addons.supported(it.rom.system)
-                            ? "  ·  spelinfo, updates en DLC" : "  ·  details en screenshots")));
-        }
-        rows.add(new Row(it, true, "folder_opts", "ROM-map & opties",
-                "Huidige map: " + Systems.path(m.prefs, it.rom.system)));
     }
 
     private void show() {
@@ -1586,6 +1590,12 @@ final class Library {
             case "delete_rom":
                 if (row.item != null)
                     confirmDelete(row.item);
+                break;
+            case "check_addons":
+                if (row.item != null && row.item.resolved != null) {
+                    m.playSfx(SoundEngine.OPEN);
+                    LibraryStore.extras(m, row.item.resolved);
+                }
                 break;
             case "open_store":
                 if (row.item != null && row.item.resolved != null) {
@@ -1972,6 +1982,7 @@ final class Library {
     private static String bondig(Row r) {
         return "delete_rom".equals(r.actionId) ? "Voorgoed, ook uit Cocoon en andere launchers"
                 : "clean_game_addons".equals(r.actionId) ? "Kies per bestand · basisspel blijft behouden"
+                : "check_addons".equals(r.actionId) ? r.subtitle
                 : "open_store".equals(r.actionId) ? "Details, schermen en andere uitgaven"
                 : "Andere map kiezen, ZIP bewaren of uitpakken";
     }
@@ -1983,6 +1994,7 @@ final class Library {
             case "clean_orphan_addons":
                 return "trash";
             case "open_store": return "tas";
+            case "check_addons": return "download";
             case "rescan": return "refresh";
             case "make_m3u": return "boeken";
             default: return "folder";

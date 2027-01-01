@@ -115,6 +115,9 @@ final class Catalog {
         final String title, system, key;
         /** Under which its pictures are kept; made once, asked for on every frame. */
         String fotoSleutel;
+        // Per release, independent of title-level screenshots and text.
+        String editionCover, artRelease, artRegionText, artFilename, artUrl, artRegionTag;
+        int artRegion;
         String author, description, licence, region, language, art, version, source, link = "", file = "";
         boolean offline, guide;
         String indexSource = "";

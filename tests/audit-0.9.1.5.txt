@@ -1,0 +1,357 @@
+DuoShop 0.9.1.5  |  1 januari 2027  |  Android 16  |  nl.duodeck  |  versiecode 52
+SHA-256  48c043b6750c7b1558746da55cd367b3ef96ba12a7f5378e60277cf3b383002a
+Twee geïsoleerde Android-emulators. Geen persoonlijk spelaccount of fysieke handheld.
+Catalogi en bestandslijsten online. Speloverdrachten met testantwoorden en synthetische inhoud.
+Upgradeproeven starten op de ondertekende 0.9.1.3 en 0.9.1.4. De overige proeven gebruiken 0.9.1.5.
+9886 geslaagde controles in 54 proeven. De proeven overlappen en tellen herhalingen mee.
+De aparte Android-installatie via het updatemenu en de handmatige mapkiezer vallen buiten dit aantal.
+
+Proef                   Aantal  Instrumentatieargumenten
+update-13-from               6  -e variants seed50
+update-13-to                 6  -e variants upgraded
+update-14-from               7  -e variants seed50 -e prior14 yes
+update-14-to                 6  -e variants upgraded -e prior14 yes
+reselection                  5  -e folderReopen direct
+variant-unit                94  -e variants unit
+variant-rf                   6  -e variants rf
+variant-rp                   3  -e variants rp
+variant-hx                   3  -e variants hx
+basic                     1225  (geen)
+rs1                        245  -e romsources yes
+phone                       35  -e phone yes
+archUI                      11  -e archive ui
+src1                        23  -e sourceUI isolated
+vui                         15  -e variants ui
+vshop                        7  -e variants shop
+combiPhone                  10  -e variants shop -e combined yes
+phone-folder               143  -e variants folders -e saf yes
+phone-del                   75  -e variants delivery -e saf yes
+phone-extra                 13  -e extraUI yes
+phone-en                    71  -e variants delivery -e lang en
+flow1                     1581  -e flow yes
+lang1                      622  -e language all
+lijst1                      91  -e lijst yes
+vui-one                     15  -e variants ui
+combined-one                10  -e variants shop -e combined yes
+scope                       31  -e catalogues full
+indexcap                    15  -e index capacity
+archstress                   2  -e archive stress
+solo-folder                279  -e variants folders -e saf yes -e complete yes -e lang en
+solo-del                    75  -e variants delivery -e saf yes
+solo-extra                  13  -e extraUI yes
+vui-dual                    15  -e variants ui -e dual yes -e capture yes
+vshop-dual                   7  -e variants shop -e dual yes -e capture yes
+mixed                        9  -e variants shop -e multi yes -e dual yes -e capture yes
+combined                    10  -e variants shop -e combined yes -e dual yes -e capture yes
+flow2                     1787  -e flow yes -e dual yes -e saf yes
+lang2                      623  -e language all -e dual yes
+src2                        23  -e sourceUI isolated
+extraUI                     17  -e extraUI yes -e dual yes -e capture yes
+lijst2                     112  -e lijst yes
+index                       96  -e index unit
+blue                        63  -e blueroms yes
+archive                     63  -e archive unit
+search                       5  -e searchperf yes
+map                         59  -e extra yes -e saf yes -e extraCustom yes
+indexstore                   4  -e index store
+langswap                   623  -e language all -e dual yes -e swap yes
+nav                         15  -e variants shop -e combined yes -e dual yes -e capture yes -e nav yes
+wide                        13  -e variants shop -e combined yes -e wide yes -e dual yes -e capture yes
+dual-folders               279  -e variants folders -e saf yes -e dual yes -e complete yes -e capture yes
+dual-del                    75  -e variants delivery -e dual yes -e saf yes -e capture yes
+dualfull                    18  -e variants shop -e combined yes -e wide yes -e nav yes -e dual yes -e capture yes
+github                    1227  -e github yes -e expectedTag v0.9.1.3
+
+Telefoon 900 × 1600. Liggend 1920 × 1080. Duo 1920 × 1080 en 1280 × 960.
+De eerste detailtijd is gemeten vanaf het openen van de al gevonden titel.
+Een titelkaart kan meer dan één uitgave per bron vertegenwoordigen.
+Mediaan van 12 meetparen met 50 opdrachten. Los opslaan 185.5 ms, gezamenlijk 5 ms.
+De meting gaat uitsluitend over het vastleggen van de wachtrij op de emulator.
+
+Selectie uit de proefuitvoer zonder adressen, apparaat-ID’s of accounts.
+update-13-from  PASS 1  write old settings
+update-13-from  PASS 2  USA, language and favorite
+update-13-from  PASS 3  source choices and refresh setting
+update-13-from  PASS 4  expected search index schema
+update-13-from  PASS 5  offline card retained
+update-13-from  PASS 6  pause retained
+update-13-to  PASS 1  USA, language and favorite
+update-13-to  PASS 2  source choices and refresh setting
+update-13-to  PASS 3  expected search index schema
+update-13-to  PASS 4  offline card retained
+update-13-to  PASS 5  pause retained
+update-13-to  PASS 6  no synthetic release invented during migration
+update-14-from  PASS 1  write old settings
+update-14-from  PASS 2  USA, language and favorite
+update-14-from  PASS 3  source choices and refresh setting
+update-14-from  PASS 4  expected search index schema
+update-14-from  PASS 5  offline card retained
+update-14-from  PASS 6  pause retained
+update-14-from  PASS 7  existing release selection survives upgrade
+update-14-to  PASS 1  USA, language and favorite
+update-14-to  PASS 2  source choices and refresh setting
+update-14-to  PASS 3  expected search index schema
+update-14-to  PASS 4  offline card retained
+update-14-to  PASS 5  pause retained
+update-14-to  PASS 6  existing release selection survives upgrade
+reselection  PASS 1  directly selected ROMs replaces the parent permission
+reselection  PASS 2  superseded parent permission released
+reselection  PASS 3  two manual destinations and one skipped folder survive process restart
+reselection  PASS 4  explicit answers persisted
+reselection  PASS 5  downloads continue to target the confirmed names
+variant-rf  PASS 2  live releases romsfun DS curious village total=8 USA=2 EU=1 JP=4
+variant-rf  PASS 5  live releases romsfun PS2 tekken 5 total=10 USA=2 EU=2 JP=2
+variant-rp  PASS 2  live releases romspure PS2 chain of memories total=4 USA=2 EU=0 JP=2
+variant-hx  PASS 2  live releases hexrom 3DS dream drop distance total=6 USA=2 EU=2 JP=2
+vshop  DETAIL timeMs=713
+combiPhone  DETAIL timeMs=1136
+combiPhone  PUBLIC groups=9
+combiPhone  PUBLIC counts={hexrom=1, romsfun=8, romspure=3} missing=0 USA=4 only=2
+phone-del  BATCH sequentialMs=177 batchMs=5
+phone-del  BATCH sequentialMs=165 batchMs=4
+phone-del  BATCH sequentialMs=175 batchMs=4
+phone-en  BATCH sequentialMs=191 batchMs=5
+phone-en  BATCH sequentialMs=168 batchMs=4
+phone-en  BATCH sequentialMs=162 batchMs=4
+combined-one  DETAIL timeMs=950
+combined-one  PUBLIC groups=9
+combined-one  PUBLIC counts={hexrom=1, romsfun=8, romspure=3} missing=0 USA=4 only=2
+scope  SAMPLE blueroms GBA search rows=14 new=14 covers=14 rejectedCovers=0 offers=14 matches=14 wrong=0 ms=100
+scope  SAMPLE romsfun GBA search rows=25 new=25 covers=25 rejectedCovers=0 offers=25 matches=25 wrong=0 ms=292
+scope  SAMPLE hexrom GBA search rows=1 new=1 covers=1 rejectedCovers=0 offers=1 matches=1 wrong=0 ms=1574
+scope  SAMPLE edgeemu GBA search rows=80 new=32 covers=80 rejectedCovers=0 offers=80 matches=80 wrong=0 ms=100
+scope  SAMPLE consoleroms GBA search rows=4 new=4 covers=4 rejectedCovers=0 offers=4 matches=4 wrong=0 ms=77
+scope  SAMPLE retrostic GBA search rows=1 new=1 covers=1 rejectedCovers=0 offers=1 matches=1 wrong=0 ms=1239
+scope  SAMPLE ps2chd PS2 search rows=1 new=1 covers=1 rejectedCovers=0 offers=1 matches=1 wrong=0 ms=73
+scope  SAMPLE mdk MAME search rows=33 new=33 covers=24 rejectedCovers=0 offers=33 matches=33 wrong=0 ms=126
+scope  SAMPLE romspure GBA search rows=1 new=1 covers=1 rejectedCovers=0 offers=1 matches=1 wrong=0 ms=494
+scope  SAMPLE internetarchive NES search rows=7 new=4 covers=7 rejectedCovers=0 offers=7 matches=7 wrong=0 ms=17
+scope  INFO first pages returned=10 issues=0
+solo-folder  CREATE timeMs=1041 dirs=103 systems=104
+solo-del  BATCH sequentialMs=200 batchMs=5
+solo-del  BATCH sequentialMs=188 batchMs=5
+solo-del  BATCH sequentialMs=183 batchMs=4
+vui-dual  PASS 1  catalogue v1 to v2 keeps local results and no guessed new regions
+vui-dual  PASS 2  multi-region hints survive indexing without persisting an actionable file
+vui-dual  PASS 3  one shelf card, all current regions
+vui-dual  PASS 4  fresh listings replace stale region hints
+vui-dual  PASS 5  one server task can list three individual releases, no bonus files, duplicate leaves or sequel
+vui-dual  PASS 6  pin exact task member across queue and retry even within USA
+vui-dual  PASS 7  before explicit choice exact US first
+vui-dual  PASS 8  can override US with Europe
+vui-dual  PASS 9  one tap on Europe queued that file, not the American or fastest one
+vui-dual  PASS 10  one primary tap stores exact USA and no extra entry
+vui-dual  PASS 11  no match, no silent fallback to Europe
+vui-dual  PASS 12  persistent no-match status after the notice disappears
+vui-dual  PASS 13  missing USA release named on game page
+vui-dual  PASS 14  partial source is not proof of missing USA
+vui-dual  PASS 15  on retry a changed release replaces the old row instead of duplicating or retaining it
+vshop-dual  DETAIL timeMs=658
+mixed  DETAIL timeMs=991
+mixed  PUBLIC groups=9
+mixed  PUBLIC counts={hexrom=1, romsfun=8, romspure=3} missing=0 USA=4 only=2
+combined  DETAIL timeMs=898
+combined  PUBLIC groups=9
+combined  PUBLIC counts={hexrom=1, romsfun=8, romspure=3} missing=0 USA=4 only=2
+flow2  PASS 1136  USA ZIP with only European content is refused before SAF write
+flow2  PASS 1137  regional ZIP index and SAF bytes
+flow2  PASS 1212  library recovery leaves a freshly verified OTA file alone
+extraUI  PASS 1  extras action right below shop, separate from deletion
+extraUI  PASS 2  restore both releases, never another sequel or system
+extraUI  PASS 3  a cached developer and picture cannot hide the real update/DLC list, calls=1, size=2
+extraUI  PASS 4  the full store has local status plus alternative files and add-ons
+extraUI  PASS 5  installed update is excluded from new offer count
+extraUI  PASS 6  local update and downloadable DLC stay distinct
+extraUI  PASS 7  exactly the grouped and personal folder choices
+extraUI  PASS 8  back retains both offers without repeated lookups or a download
+extraUI  PASS 9  disabled provider stays out, own update remains visible
+extraUI  PASS 10  shortcut shows installed versus available without starting anything
+extraUI  PASS 11  visiting extras needs no download
+extraUI  PASS 12  all 672 small Dop frames and heights leave room over his cap
+extraUI  PASS 13  no archive message for a plain update
+extraUI  PASS 14  rendered Dop on the way at 42%
+extraUI  PASS 15  no archive message for a plain update
+extraUI  PASS 16  rendered Dop waving at the finish
+extraUI  PASS 17  file details stay out of the brief add-on confirmation
+search  SPEED rows=3000 searches=56 p50_us=761 p95_us=1260 hits=[600, 750, 500, 500, 2, 500, 600, 0]
+nav  PASS 1  multiple sources loaded from the start, saved USA setting only
+nav  DETAIL timeMs=1013
+nav  PASS 2  USA file selected and named on detail page
+nav  PASS 3  displayed file count equals 12
+nav  PASS 4  every underlying offer is reachable
+nav  PASS 5  USA first and manual regional alternatives
+nav  PASS 6  all versions selectable without a dummy parent
+nav  PASS 7  preferred count persists in the picker
+nav  PUBLIC groups=9
+nav  PUBLIC counts={hexrom=1, romsfun=8, romspure=3} missing=0 USA=4 only=2
+nav  PASS 8  all pure USA versions first, then compatible mixed editions, count agrees
+nav  PASS 9  multiple active sources grouped without collapsing options
+nav  PASS 10  a shared edition is selectable
+nav  PASS 11  source picker keeps each item accessible without enqueue
+nav  PASS 12  preserve selected release on back
+nav  PASS 13  D-pad reaches the final Japanese release below the screen boundary
+nav  PASS 14  selection focus only, no transfer
+nav  PASS 15  view and back do not enqueue
+wide  DETAIL timeMs=164
+wide  PUBLIC groups=16
+wide  PUBLIC counts={blueroms=1, consoleroms=2, edgeemu=1, hexrom=1, internetarchive=2, retrostic=2, romsfun=8, romspure=3} missing=0 USA=7 only=3
+dual-folders  PASS 1  case, separators and manufacturer labels
+dual-folders  PASS 2  safe aliases never require renaming a collection
+dual-folders  PASS 3  ambiguous and unsupported names cannot silently link
+dual-folders  PASS 4  two compatible folders require an explicit write destination
+dual-folders  PASS 5  Neo Geo AES and MVS have a shared canonical folder
+dual-folders  PASS 6  no hidden paths, system files, saves or add-ons in suggestions
+dual-folders  PASS 7  consistent directory and long system name recognized together
+dual-folders  PASS 8  other alphabets preserved for manual assignment
+dual-folders  PASS 9  whole-word hints need explicit user action and never decide between systems
+dual-folders  PASS 10  manual target and skip take effect in preview
+dual-folders  PASS 11  lost manual folder cannot silently switch destination
+dual-folders  PASS 12  unsafe names excluded
+dual-folders  PASS 128  outside grant
+dual-folders  PASS 129  other provider
+dual-folders  PASS 130  standard SD card ID accepted
+dual-folders  PASS 131  two root setup choices from settings
+dual-folders  PASS 132  existing layout asks about duplicate and unknown, skips support folders
+dual-folders  PASS 133  one row per matching folder with no duplicate back button
+dual-folders  PASS 134  skipped folders can be reviewed one at a time
+dual-folders  PASS 135  user can assign an unrecognized folder to a hidden console
+dual-folders  PASS 136  choosing a folder keeps hidden system preferences
+dual-folders  PASS 137  exact and custom locations retained in the final display and on disk
+dual-folders  PASS 138  choices scoped to this root on reload
+dual-folders  PASS 139  mapping creates no unused ES-DE folders and does not rename user data
+dual-folders  PASS 140  all new folders offered in a single confirmation
+dual-folders  PASS 141  preview lists all real directories
+dual-folders  PASS 142  back did not save or dismiss the confirmation
+dual-folders  PASS 143  back is side-effect free
+dual-folders  PASS 144  preview only, 103 unique names for 104 systems
+dual-folders  CREATE timeMs=1403 dirs=103 systems=104
+dual-folders  PASS 145  ROMs and all names verified by Android SAF
+dual-folders  PASS 146  grant scope and actual ROM root kept separate
+dual-folders  PASS 251  no fabricated folder for metadata-only consoles
+dual-folders  PASS 252  repeat on parent does not duplicate names
+dual-folders  PASS 253  no ROMs inside ROMs
+dual-folders  PASS 254  background search respects the new root
+dual-folders  PASS 255  spelling and target for Nintendo DS
+dual-folders  PASS 256  synthetic DS file read back from generated nds
+dual-folders  PASS 257  library finds the generated child even under a parent permission
+dual-folders  PASS 258  updates are in the chosen root, never the parent
+dual-folders  PASS 259  custom add-on path may not point at ROMs inside a larger grant
+dual-folders  PASS 260  custom add-on path may not point at an ancestor of ROMs
+dual-folders  PASS 261  add-on directory never turns into a playable system
+dual-folders  PASS 262  a plain file named ROMs cannot cause ROMs (1)
+dual-folders  PASS 263  changed storage after review must be checked again
+dual-folders  PASS 264  failed creation preserves the last good selection
+dual-folders  PASS 265  unresolved names are counted on the current root
+dual-folders  PASS 266  explicitly skipped directories stay quiet on rescan
+dual-folders  PASS 267  logical scope holds when reselecting a parent-created root directly
+dual-folders  PASS 268  follow root blocks creating an absent system
+dual-folders  PASS 269  new alias on later scan becomes visible without resetting custom links
+dual-folders  PASS 270  new duplicate on later scan requires a choice
+dual-folders  PASS 271  no write into an unresolved duplicate
+dual-folders  PASS 272  one explicit choice resolves ambiguity
+dual-folders  PASS 273  simulate disappearance of manual folder
+dual-folders  PASS 274  missing custom folder blocks automatic fallback
+dual-folders  PASS 275  no accidental replacement directory
+dual-folders  PASS 276  explicit per-system destination still overrides automatic root layout
+dual-folders  PASS 277  existing roots leave missing folders untouched by default
+dual-folders  PASS 278  fill keeps GBA alias, DS choice and explicit GBC destination
+dual-folders  PASS 279  populate never resolves a lost folder by guessing
+dual-del  PASS 1  primary shared peak, separate SD, resumed and unknown volume budgets
+dual-del  PASS 2  same-volume peak cannot overwrite free space
+dual-del  PASS 3  insufficient cache even with free SD
+dual-del  PASS 4  full SD even with free cache
+dual-del  PASS 5  peak addition cannot overflow
+dual-del  PASS 6  unknown target size does not mask full cache
+dual-del  PASS 7  Android cache and external storage free space obtained without extra permission
+dual-del  PASS 8  preview prefers system override, no double count on SD
+dual-del  PASS 9  internal shortage and zero free bytes distinct from unknown provider
+dual-del  PASS 10  selected Android folder measured on inventory worker
+dual-del  PASS 11  too large ZIP rejected before requesting any transfer
+dual-del  PASS 12  too large 7z rejected before requesting any transfer
+dual-del  PASS 13  no unregistered provider, title, URL or path accepted
+dual-del  PASS 14  real delivery aggregation and rolling speed
+dual-del  PASS 15  only TorBox aggregate for private source
+dual-del  PASS 16  network errors distinct from stops and storage problems
+dual-del  PASS 17  reset affects only measurements
+dual-del  PASS 18  route persists and has a distinct badge
+dual-del  PASS 19  strict prefetch denied romsource
+dual-del  PASS 20  reject direct task before I/O, including DLC
+dual-del  PASS 21  strict prefetch denied romsource
+dual-del  PASS 22  reject direct task before I/O, including DLC
+dual-del  PASS 23  strict prefetch denied romsource
+dual-del  PASS 24  reject direct task before I/O, including DLC
+dual-del  PASS 25  strict preflight made zero external requests
+dual-del  PASS 26  strict route rejects external redirect
+dual-del  PASS 27  TorBox API and CDN only, no credentials at CDN
+dual-del  PASS 28  cloud refusal has no direct fallback
+dual-del  PASS 29  older auto magnet also obeys new TorBox-only setting
+dual-del  PASS 30  synthetic TorBox-only route into Android SAF, ZIP=false
+dual-del  PASS 31  read back saved bytes, ZIP=false
+dual-del  PASS 32  synthetic TorBox-only route into Android SAF, ZIP=true
+dual-del  PASS 33  read back saved bytes, ZIP=true
+dual-del  PASS 34  disk full on enqueue rolls back the complete batch
+dual-del  PASS 35  clear waiting cannot silently discard orders on write failure
+dual-del  PASS 36  disk full after save halts the runner, never repeats completed item in memory
+dual-del  PASS 37  failure receipts cannot spin the worker on a full disk
+dual-del  PASS 38  automatic mirror cannot swap the exact area from a listing
+dual-del  PASS 39  matching automatic mirror still permitted
+dual-del  PASS 40  catalog listing with a region but no filename cannot swallow another region
+dual-del  PASS 41  release and transport identities separate mirrors from regions, discs and revisions
+dual-del  PASS 42  illustration cache independent per release without file extensions
+dual-del  PASS 43  full selected label without a file extension
+dual-del  PASS 44  an unrelated European shelf picture cannot overwrite the selected provider
+dual-del  PASS 45  front selected by actual release region, independent of global preference
+dual-del  PASS 46  same release grouped, other platforms and editions remain distinct
+dual-del  PASS 47  conflicting checksums never grouped
+dual-del  PASS 48  one transaction, only the mirror omitted
+dual-del  PASS 49  resume only the requested edition
+dual-del  PASS 50  pause then prioritize by order ID
+dual-del  PASS 51  ref update cannot replace its sibling
+dual-del  PASS 52  remove only one order by UUID
+dual-del  PASS 53  failure list survives restart for both regions
+dual-del  PASS 54  removing one error keeps a different release
+dual-del  PASS 55  fifty orders in one durable write, idempotent on repeat
+dual-del  BATCH sequentialMs=232 batchMs=8
+dual-del  PASS 56  fifty orders in one durable write, idempotent on repeat
+dual-del  BATCH sequentialMs=247 batchMs=5
+dual-del  PASS 57  fifty orders in one durable write, idempotent on repeat
+dual-del  BATCH sequentialMs=258 batchMs=5
+dual-del  PASS 58  bulk chooses actual USA file on second provider
+dual-del  PASS 59  bulk skips Europe-only results when USA required, no tickets
+dual-del  PASS 60  bulk waits for explicit confirmation
+dual-del  PASS 61  back keeps checked choices and starts nothing
+dual-del  PASS 62  still no task before final tap
+dual-del  PASS 63  selected USA offer persisted without resolution drift
+dual-del  PASS 64  queue provider and region for active and paused sibling
+dual-del  PASS 65  active highlight retains provider plus region
+dual-del  PASS 66  row command cannot remove another regional version
+dual-del  PASS 67  retry one keeps the failed sibling and restores the correct task
+dual-del  PASS 68  US receipt does not erase European error
+dual-del  PASS 69  touch activates TorBox only
+dual-del  PASS 70  download route is reachable from settings
+dual-del  PASS 71  strict store has no direct route
+dual-del  PASS 72  download quality from settings
+dual-del  PASS 73  TorBox only keeps incompatible retries and pauses untouched
+dual-del  PASS 74  TorBox only keeps incompatible retries and pauses untouched
+dual-del  PASS 75  bulk preview and submit only contacted metadata endpoints
+dualfull  PASS 1  multiple sources loaded from the start, saved USA setting only
+dualfull  PASS 2  all DS sources enabled [blueroms, consoleroms, edgeemu, hexrom, internetarchive, retrostic, romsfun, romspure]
+dualfull  PASS 3  no preliminary shelf count advertised as final
+dualfull  DETAIL timeMs=179
+dualfull  PASS 4  USA file selected and named on detail page
+dualfull  PASS 5  displayed file count equals 20
+dualfull  PASS 6  every underlying offer is reachable
+dualfull  PASS 7  number on detail matches the picker with every source enabled
+dualfull  PASS 8  USA first and manual regional alternatives
+dualfull  PASS 9  all versions selectable without a dummy parent
+dualfull  PASS 10  preferred count persists in the picker
+dualfull  PUBLIC groups=16
+dualfull  PUBLIC counts={blueroms=1, consoleroms=2, edgeemu=1, hexrom=1, internetarchive=2, retrostic=2, romsfun=8, romspure=3} missing=0 USA=7 only=3
+dualfull  PASS 11  all pure USA versions first, then compatible mixed editions, count agrees
+dualfull  PASS 12  multiple active sources grouped without collapsing options
+dualfull  PASS 13  a shared edition is selectable
+dualfull  PASS 14  source picker keeps each item accessible without enqueue
+dualfull  PASS 15  preserve selected release on back
+dualfull  PASS 16  D-pad reaches the final Japanese release below the screen boundary
+dualfull  PASS 17  selection focus only, no transfer
+dualfull  PASS 18  view and back do not enqueue

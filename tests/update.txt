@@ -103,3 +103,20 @@ favoriet, bronkeuze, verversinstelling, de offline kaart en de pauze bleven bewa
 De zoekindex ging van schema 1 naar 2 zonder een regiokeuze of bestandskenmerk te verzinnen.
 Negen ongewijzigde appmachtigingen. Uitlijning op 16 KiB en ondertekening zijn gecontroleerd.
 Zie tests/audit-0.9.1.4.txt en TESTS.md voor de meetresultaten.
+
+Controle van 0.9.1.5 op 1 januari 2027
+SHA-256 van dist/DuoShop.apk  48c043b6750c7b1558746da55cd367b3ef96ba12a7f5378e60277cf3b383002a
+38.149.779 bytes, pakket nl.duodeck, versiecode 52, Android 11–16 (minSdk 30, targetSdk 36).
+apksigner bevestigt APK Signature Scheme v3 en één ondertekenaar. SHA-256 van het certificaat
+a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+De ondertekenaar en de negen appmachtigingen zijn dezelfde als in 0.9.1.3. Uitlijning op 16 KiB gecontroleerd.
+Twee geïsoleerde Android 16-emulators. De twee teruggelezen base.apk-bestanden zijn bytegelijk aan de geteste APK.
+Update met adb install -r vanaf 0.9.1.3 (50) en de lokale 0.9.1.4 (51), zonder netwerk.
+De regio, taal, favoriet, bronkeuze, zoekkaart, verversvoorkeur en de gepauzeerde opdracht bleven behouden.
+De index ging van schema 1 naar 2. Bij 0.9.1.4 bleef een specifieke gekozen uitgave ook gepauzeerd bewaard.
+Afzonderlijke proef met echte installatie via het updatemenu van 0.9.1.3 in vliegtuigstand.
+De test-APK gaf gesimuleerde GitHub-antwoorden met de exacte nieuwe APK. De oude app controleerde deze.
+Na bevestiging in de app en daarna in Android meldde PackageManager versie 0.9.1.5 met installer nl.duodeck.
+De installatie beëindigde de instrumentatie in het vervangen proces. De volgende zes controles slaagden.
+Een afzonderlijke updateproef behield de Android-toestemming voor de bestaande ROM-hoofdmap en Hoofdmap volgen.
+Zie tests/audit-0.9.1.5.txt, AUDIT-0.9.1.5.md en TESTS.md.

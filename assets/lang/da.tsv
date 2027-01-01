@@ -232,7 +232,7 @@ Bibliotheek	Bibliotek
 Bibliotheek opnieuw scannen	Genscan bibliotek
 Bibliotheek scannen	Scanningsbibliotek
 Bibliotheek wordt bijgewerkt	Opdatering af bibliotek
-Bij de eerste download maakt DuoShop de systeemmap aan.	DuoShop opretter systemmappen ved første download.
+Bij een download maakt DuoShop ontbrekende systeemmappen aan.	DuoShop opretter manglende systemmapper ved første download.
 Bij ontbrekende directe bestanden	Hvis direkte filer mangler
 Bijbehorend	Relaterede
 Bijvoorbeeld NES of PS2	For eksempel NES eller PS2
@@ -1957,3 +1957,40 @@ Lokale zoekresultaten	Lokale resultater
 Bijwerken…	Opdaterer…
 Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	Opdaterer kun offentlige titler på netværk uden datagrænse.
 Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	Kun genkendte udgivelser. Demoer, hacks og prototyper er filtreret fra.
+Algemene spelhoes	Generelt spilcover
+Alleen de lokale downloadmetingen worden gewist.	Kun de lokale downloadmålinger slettes.
+Alleen via TorBox	Kun via TorBox
+Alleen via TorBox · geen geschikte bron voor dit bestand	Kun via TorBox · ingen egnet kilde til denne fil
+Bronfouten	Kildefejl
+Controleer eerst de regio en het bestand per spel	Tjek først region og fil for hvert spil
+Downloadkwaliteit	Downloadkvalitet
+Downloadroute	Downloadmetode
+Favorieten controleren	Tjek favoritter
+Geen TorBox-optie	Ingen TorBox-mulighed
+Geen directe downloads, ook niet bij fouten	Ingen direkte downloads, heller ikke ved fejl
+Geschatte grootte	Anslået størrelse
+Metingen wissen	Slet målinger
+Nog geen metingen	Ingen målinger endnu
+Op dit toestel · alleen afgeronde downloads en bronfouten	På denne enhed · kun fuldførte downloads og kildefejl
+Pauzeer eerst de actieve download.	Sæt først den aktive download på pause.
+Snelheid komt uit recente overdrachten. Pauzes, annuleringen en opslagfouten tellen niet mee.	Hastigheden er baseret på de seneste overførsler. Pauser, annulleringer og lagerfejl tæller ikke med.
+Te weinig interne opslagruimte voor het tijdelijke bestand.	Der er ikke nok intern plads til den midlertidige fil.
+Te weinig opslagruimte in de gekozen ROM-map.	Der er ikke nok plads i den valgte ROM-mappe.
+Te weinig opslagruimte voor tijdelijk bestand en spel samen.	Der er ikke plads til både den midlertidige fil og spillet.
+TorBox vereist	Kræver TorBox
+Wachtrij opslaan mislukt	Køen kunne ikke gemmes
+ROM-map instellen	Indstil ROM-mappe
+Nieuwe ROM-map maken	Opret ny ROM-mappe
+Bestaande ROM-map kiezen	Vælg eksisterende ROM-mappe
+Mappen koppelen	Tilknyt mapper
+Systeem toewijzen	Tildel system
+Ontbrekende systeemmappen maken	Opret manglende systemmapper
+Overslaan	Spring over
+Kies één map voor nieuwe downloads.	Vælg én mappe til nye downloads.
+Kies een locatie voor ROMs en alle systeemmappen.	Vælg, hvor ROMs og alle systemmapper skal oprettes.
+DuoShop herkent de namen en vraagt bij twijfel om hulp.	DuoShop genkender navnene og spørger dig i tvivlstilfælde.
+De map is gewijzigd. Controleer de indeling opnieuw.	Mappen er ændret. Tjek strukturen igen.
+Mapnaam in gebruik. Controleer de bestanden op deze locatie.	Mappenavnet er i brug. Tjek filerne på denne placering.
+Mappen maken	Opret mapper
+Hoofdmap gebruiken	Brug som hovedmappe
+Indeling bekijken	Vis struktur

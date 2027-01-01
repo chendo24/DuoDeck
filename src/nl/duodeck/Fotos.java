@@ -122,7 +122,7 @@ final class Fotos {
             return FLYER;
         String cover = Media.coverUrl(g);
         if (!cover.isEmpty() && url.equals(cover))
-            return "Spelhoes";
+            return Media.generalCover(g) ? "Algemene spelhoes" : "Spelhoes";
         if (d != null && d.screenshots.contains(url))
             return "Schermafbeelding";
         String s = d == null ? null : d.soort.get(url);
@@ -176,8 +176,8 @@ final class Fotos {
             changed = true;
         }
         if ((g.picture == null || g.picture.isEmpty()) && !d.covers.isEmpty()) {
-            String first = d.covers.get(0);
-            if (front(d, first)) {
+            String first = Media.detailsCover(g, d);
+            if (!first.isEmpty()) {
                 g.picture = first;
                 changed = true;
             }
@@ -240,7 +240,8 @@ final class Fotos {
         BlueRoms.Offer eigen = adres(g).isEmpty() ? null : g.blue;
         Context app = m.getApplicationContext();
         boolean allowBlue = blueEnabled(m);
-        int regionPref = RegionPref.current(m.prefs);
+        int regionPref = Media.artRegion(g) != RegionPref.AUTO ? Media.artRegion(g)
+                : RegionPref.effective(m.regionFilter, m.prefs);
         zetWacht(k, System.currentTimeMillis() + 30 * 60000);
         onderweg.add(k);
         m.async(() -> {
@@ -432,6 +433,8 @@ final class Fotos {
         merged.thema = !blue.thema.isEmpty() ? blue.thema : lb.thema;
         merged.soort.clear();
         merged.soort.putAll(soort);
+        merged.coverRegions.putAll(blue.coverRegions);
+        merged.coverRegions.putAll(lb.coverRegions);
         return merged;
     }
 

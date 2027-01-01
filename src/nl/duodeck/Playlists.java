@@ -386,7 +386,7 @@ final class Playlists {
             String playlistName, Uri existingM3u, List<DiscRef> discs) throws Exception {
         require(isSafePlaylistName(playlistName), "Ongeldige playlistnaam.");
         Files.directory(tree);
-        String rootId = getTreeDocumentId(tree);
+        String rootId = Files.parentId(tree);
         require(folderId != null && !folderId.contains("/../") && !folderId.endsWith("/..")
                 && (folderId.equals(rootId) || folderId.startsWith(rootId + "/")
                         || ((rootId.endsWith(":") || rootId.endsWith("/")) && folderId.startsWith(rootId))),

@@ -1,30 +1,35 @@
-# DuoShop 0.9.1.4 · bouw en verificatie
+# DuoShop 0.9.1.5 · bouw en verificatie
 
-De geteste APK staat in `dist/DuoShop.apk`. Pakket `nl.duodeck`, naam DuoShop, versiecode 51. De APK heeft dezelfde ondertekenaar en negen machtigingen als 0.9.1.3. Beide geïnstalleerde APK’s zijn teruggelezen en byte voor byte vergeleken met het geteste bestand.
+De geteste versie is **0.9.1.5** met versiecode 52 en Android-pakket `nl.duodeck`. [Meetwaarden per proef](tests/audit-0.9.1.5.txt) · [Praktijkproef](AUDIT-0.9.1.5.md) · [Manifest](tests/manifest.txt) · [Ondertekening](tests/ondertekening.txt) · [Installatievergelijking](tests/update.txt)
 
-[Meetwaarden](tests/audit-0.9.1.4.txt) · [Praktijkproef](AUDIT-0.9.1.4.md) · [Manifest](tests/manifest.txt) · [Ondertekening](tests/ondertekening.txt) · [Installatievergelijking](tests/update.txt)
+## Android 16
 
-## Regio en bestandskeuze op Android 16
+In **54 proeven slaagden 9.886 controles**. Dit is een telling inclusief overlappende proeven, herhalingen en controles op de uitgangsversies. In het meetbestand staan de exacte argumenten van elke instrumentatieproef voor `nl.duodeck.tests/nl.duodeck.Checks`. Gebruik een apart emulatorprofiel zonder persoonlijke accounts, met lege testmappen.
 
-In **40 proeven slaagden 6.603 controles**. Dit aantal telt herhalingen mee. De upgradeproef begint met zes controles op de vorige versie. De meetwaarden geven per proef de exacte argumenten voor `nl.duodeck.tests/nl.duodeck.Checks`. Gebruik voor proefinstellingen, favorieten, de wachtrij en opslag een los emulatorprofiel.
-
-| Proef | Herhalen met | Wat is gecontroleerd |
+| Proef | Instrumentatie | Waarop gelet |
 | --- | --- | --- |
-| [Versiekeuze](tests/VariantChecks.java) | `-e variants unit` | 94 controles op regio, sortering, meerdere rijen per titel, wachtrij, omleidingen en verdwenen uitgaven |
-| Echte openbare bestandslijsten | `-e variants rf`, `-e variants rp`, `-e variants hx` | 12 controles voor vier titels op drie systemen |
-| Ontbrekende Amerikaanse versie | `-e variants ui`, op de Duo met `-e dual yes` | 15 controles per schermindeling, inclusief handmatig kiezen, opnieuw proberen en teruggaan |
-| Drie bronnen tegelijk | `-e variants shop -e combined yes` | 12 vermeldingen, waarvan vier met USA. Test met vaste voorkeur, zonder tijdelijk filter |
-| Alle acht DS-bronnen | `-e variants shop -e combined yes -e wide yes -e dual yes -e capture yes` | 12 controles, inclusief een gelijk aantal op spelpagina en bestandslijst. Van de 20 opties vermeldden er 7 de regio USA |
-| Controller op het onderste scherm | Voeg `-e dual yes -e capture yes -e nav yes` aan de gecombineerde proef toe | 11 controles. De focus bereikt alle twaalf rijen. Een keuze aanwijzen en teruggaan laat de wachtrij intact |
-| Catalogi | `-e catalogues full` | 31 controles op de tien ingebouwde koppelingen, inclusief gericht zoeken |
-| Opslag en bestandsinhoud | Liggend op 1920 × 1080 met `-e flow yes` en daarnaast op de Duo `-e flow yes -e dual yes -e saf yes` | 1.577 en 1.783 controles. Inclusief weigeren van een Europese inhoud bij USA en teruglezen van de gewenste testinhoud uit het ZIP-archief |
-| Gegevens behouden bij bijwerken | `-e variants seed50` op 0.9.1.3 en `-e variants upgraded` op 0.9.1.4 | 6 + 6 controles. Voor beide stappen gebruik je de nieuwe test-APK met dezelfde ondertekenaar. Begin met een lege emulator in vliegtuigstand, installeer tussendoor de nieuwe app met `adb install -r` en laat de appgegevens staan |
+| [ROM-mappen](tests/RomFolderChecks.java) | `-e variants folders -e saf yes -e complete yes` | 279 controles per volledige proef. Naamherkenning, onzekere keuzes, overslaan, veranderen van mappen, bestaande locaties, automatische aanleg, behoud van bestanden en veilige afbakening |
+| [Downloads](tests/DeliveryChecks.java) | `-e variants delivery -e saf yes` | 75 controles per volledige proef. Favorieten, opslagruimte, taaknummers, pauzeren, fouten, volle opslag, statistieken, TorBox-beperking, losse bestanden en ZIP via Android |
+| [Bestandsversies](tests/VariantChecks.java) | `-e variants unit` en apart `-e variants rf`, `-e variants rp`, `-e variants hx` | Regio en revisie, links, meerdere uitgaven en openbare metadata voor vier spellen op drie systemen |
+| Telefoon | `-e phone yes`, `-e variants ui`, `-e variants shop -e combined yes` | 900 × 1600, uitgaven kiezen, niet-beschikbare USA, teruggaan zonder te downloaden |
+| Duo en controller | `-e variants shop -e combined yes -e wide yes -e nav yes -e dual yes -e capture yes` | Acht DS-bronnen. Aantallen op spelpagina en lijst, groepen openen en sluiten, focus op de laatste rij en terug zonder taak |
+| Catalogi en index | `-e catalogues full`, `-e index unit`, `-e index capacity`, `-e index store`, `-e searchperf yes` | Bronnen, eerste en tweede pagina, zoekvragen, lokale kaartjes en opnieuw vullen van de index |
+| Volledige navigatie en opslag | `-e flow yes` en `-e flow yes -e dual yes -e saf yes` | 1.581 en 1.787 controles, waaronder regio van uitgepakte testbestanden, herstel, annuleren en omgang met een verse OTA-APK |
+| Talen | `-e language all`, ook met `-e dual yes` en `-e swap yes` | Alle 22 talen in de app, wisselen zonder verlies van map of favoriet, terug naar het juiste menu |
+| Bestaande installatie | `-e variants seed50` op 0.9.1.3, `-e variants upgraded` op 0.9.1.5. Voeg bij beide stappen `-e prior14 yes` toe voor 0.9.1.4 | 6 + 6 en 7 + 6 controles. Lege emulator in vliegtuigstand, vervang alleen de app met `adb install -r` en behoud de gegevens |
 
-De navigatieproef `-e flow yes` gaat uit van ten minste drie kolommen en twee rijen op een liggend scherm. In een eerdere testronde brak een start in de staande telefoonstand bij die voorwaarde af. Ook vereist deze proef de in het hoofdstuk over testen beschreven Android-mapmachtiging voor `Documents/DuoDeckTest`. De lege emulator voor de upgradeproef heeft die machtiging niet. De afzonderlijke staande telefoonproef is `-e phone yes`. Voor een telefoon gelden ook `-e variants ui` en `-e variants shop -e combined yes`. De bestandskeuze is in alle drie de schermindelingen gecontroleerd.
+`flow` veronderstelt een liggend scherm van 1920 × 1080 met minstens drie kolommen en twee rijen. Voor Duo is het onderste scherm 1280 × 960. De andere proeven met `-e saf yes` gebruiken de toegekende lokale testmap `Documents/DuoDeckTest`. De mapproef beperkt bestandsbewerkingen tot een unieke submap. De afzonderlijke proef `-e folderReopen direct` controleert de voorbereide verzameling in `Documents/ROMs` na een koude herstart. Gebruik de [stappen uit het praktijkverslag](AUDIT-0.9.1.5.md) om deze te reproduceren.
 
-De online proeven lezen openbare metadata. De aantallen in de lijsten kunnen wijzigen. De bestandsservers, taakafhandeling en foutgevallen zijn gecontroleerd met nagebootste antwoorden en synthetische testbestanden. Het testen van maptoegang, de gebruikersinterface en het teruglezen van de bestanden gebeurde op Android. Er is geen commercieel spel opgehaald en er is geen persoonlijk account, fysieke handheld of fysieke SD-kaart gebruikt.
+### De echte Android-installatie controleren
 
-De pakketcontrole omvatte ook uitlijning op 16 KiB, de Windows-overdracht op de eigen machine, 118 systemen, 85 indexen en 41.139 taalinvoeren in 21 vertalingen naast de Nederlandse brontekst.
+De normale bouwopdracht staat verderop. Gebruik de officiële oude app en een eigen, gelijk ondertekende opvolger. Voer op een **lege, offline emulator** de voorbereidingsproef `-e variants seed50` uit. Bouw dan alleen de test-APK met `.\build.ps1 -OnlyTests -OtaFixture 'dist/DuoShop.apk'`. Installeer deze test-APK en geef DuoShop alleen op die emulator toestemming om de installer te openen. Start de instrumentatie met `-e ota yes -e tag v0.9.1.5` en bevestig achtereenvolgens in DuoShop en Android. De test vervangt het netwerk met proefantwoorden, inclusief de originele bytes van de opvolger. De app voert de controles uit. De installatie stopt het oude proces, inclusief de instrumentatie. Controleer daarom daarna de geïnstalleerde versie, de bytes van `base.apk` en het resultaat van `-e variants upgraded`. De instrumentatie met ingebedde APK hoort nooit in een uitgave.
+
+De online controle `-e github yes -e expectedTag v0.9.1.3` controleerde vóór publicatie de stabiele versie op GitHub. Kies bij herhalen de werkelijke laatste tag. De spelproeven gebruiken publieke metagegevens en gesimuleerde netwerkinhoud voor bestandsverkeer. Er is geen commercieel spel opgehaald en er is geen persoonlijk spelaccount, fysieke handheld of fysieke SD-kaart gebruikt.
+
+Bij de pakketcontrole zijn ook de uitlijning op 16 KiB, de Windows-overdracht op de eigen machine, 118 systemen, 85 indexen en 41.916 taalinvoeren in 21 vertalingen naast de Nederlandse brontekst gecontroleerd.
+
+[Vorige lokale meting voor 0.9.1.4](tests/audit-0.9.1.4.txt) · [Regio-onderzoek 0.9.1.4](AUDIT-0.9.1.4.md)
+
 
 ## Eerdere metingen van 0.9.1.3
 
@@ -131,7 +136,7 @@ Switch,Naomi2,FBNeo,CPS1,CPS2,CPS3,Atomiswave,CPC,X1,NGage,J2ME,Win,Archimedes,W
 
 ### Afbakening en oudere resultaten
 
-De account-, netwerkfout- en speldownloadproeven gebruiken nagebootste antwoorden en synthetische testbestanden. De mapkiezer, opslag, UI en het lezen van de aangemaakte bestanden draaien echt op Android. Er is geen commercieel spel opgehaald, geen persoonlijk account gebruikt en geen fysieke Retroid of SD-kaart getest. Zie [de beperkingen](AUDIT-0.9.1.4.md) voor de resterende risico’s.
+De account-, netwerkfout- en speldownloadproeven gebruiken nagebootste antwoorden en synthetische testbestanden. De mapkiezer, opslag, UI en het lezen van de aangemaakte bestanden draaien echt op Android. Er is geen commercieel spel opgehaald, geen persoonlijk account gebruikt en geen fysieke Retroid of SD-kaart getest. Zie [de beperkingen](AUDIT-0.9.1.5.md) voor de resterende risico’s.
 
 <details>
 <summary>Historische meetreeksen tot en met 0.9.1.0</summary>

@@ -27,15 +27,30 @@ final class Files {
         return name;
     }
     static Uri directory(Uri tree) throws Exception {
-        require("content".equals(tree.getScheme())
+        require(tree != null && "content".equals(tree.getScheme())
                         && "com.android.externalstorage.documents".equals(tree.getAuthority())
                         && DocumentsContract.isTreeUri(tree),
                 "Kies een lokale map op het toestel of de SD-kaart.");
+        List<String> path = tree.getPathSegments();
+        require((path.size() == 2 || path.size() == 4 && "document".equals(path.get(2)))
+                        && tree.getEncodedQuery() == null && tree.getEncodedFragment() == null,
+                "Onveilige map.");
         String root = DocumentsContract.getTreeDocumentId(tree), id = parentId(tree);
         String prefix = root.endsWith(":") || root.endsWith("/") ? root : root + "/";
-        require((id.equals(root) || id.startsWith(prefix)) && !id.contains("/../") && !id.endsWith("/.."),
+        require((id.equals(root) || id.startsWith(prefix)) && localId(root) && localId(id),
                 "Onveilige map.");
         return DocumentsContract.buildDocumentUriUsingTree(tree, id);
+    }
+    /** Local ExternalStorageProvider IDs consist of a volume and a relative path. */
+    private static boolean localId(String id) {
+        int colon = id.indexOf(':');
+        if (colon <= 0 || colon != id.lastIndexOf(':') || id.contains("\\") || id.indexOf('\0') >= 0
+                || id.substring(0, colon).contains("/")) return false;
+        String suffix = id.substring(colon + 1);
+        if (suffix.isEmpty()) return true;
+        for (String part : suffix.split("/", -1))
+            if (part.isEmpty() || part.equals(".") || part.equals("..")) return false;
+        return true;
     }
     static String parentId(Uri tree) {
         return tree.getPathSegments().size() == 4 ? DocumentsContract.getDocumentId(tree)
@@ -240,40 +255,47 @@ final class Files {
         require(free < 0 || size <= free, "Te weinig vrije opslagruimte. Kies een andere map.");
     }
     static void checkSpace(ContentResolver cr, Uri tree, long size) throws Exception {
-        if (size <= 0)
-            return;
-        String root = DocumentsContract.getTreeDocumentId(tree).split(":")[0];
-        boolean checked = false;
-        String[] cols = {
-                DocumentsContract.Root.COLUMN_ROOT_ID, DocumentsContract.Root.COLUMN_AVAILABLE_BYTES};
-        try (Cursor c = cr.query(
-                     DocumentsContract.buildRootsUri(tree.getAuthority()), cols, null, null, null)) {
-            if (c != null)
-                while (c.moveToNext())
-                    if (root.equalsIgnoreCase(c.getString(0)) && !c.isNull(1)) {
-                        long avail = c.getLong(1);
-                        if (avail >= 0L) {
-                            space(size, avail);
-                            checked = true;
-                        }
-                    }
-        } catch (SecurityException | IllegalArgumentException ignored) {
-        }
-        if (!checked) {
-            try {
-                File vol = "primary".equalsIgnoreCase(root)
-                        ? android.os.Environment.getExternalStorageDirectory()
-                        : new File("/storage/" + root);
-                if (vol != null && vol.exists()) {
-                    android.os.StatFs sf = new android.os.StatFs(vol.getAbsolutePath());
-                    space(size, sf.getAvailableBytes());
-                }
-            } catch (Problem p) {
-                throw p;
-            } catch (Exception ignored) {
-            }
-        }
+        if (size > 0)
+            space(size, available(cr, tree));
     }
+
+    /** COLUMN_AVAILABLE_BYTES is optional, and the roots query may need
+     * privileges which a user-selected tree does not confer. Unknown = -1. */
+    static long available(ContentResolver cr, Uri tree) {
+        if (tree == null || !"com.android.externalstorage.documents".equals(tree.getAuthority()))
+            return -1;
+        String root;
+        try {
+            root = DocumentsContract.getTreeDocumentId(tree).split(":", 2)[0];
+        } catch (RuntimeException badTree) {
+            return -1;
+        }
+        String id = DocumentsContract.Root.COLUMN_ROOT_ID;
+        String free = DocumentsContract.Root.COLUMN_AVAILABLE_BYTES;
+        try (Cursor c = cr.query(DocumentsContract.buildRootsUri(tree.getAuthority()),
+                new String[]{id, free}, null, null, null)) {
+            int volume = c == null ? -1 : c.getColumnIndex(id);
+            int bytes = c == null ? -1 : c.getColumnIndex(free);
+            if (volume >= 0 && bytes >= 0)
+                while (c.moveToNext())
+                    if (root.equalsIgnoreCase(c.getString(volume)) && !c.isNull(bytes)
+                            && c.getLong(bytes) >= 0L)
+                        return c.getLong(bytes);
+        } catch (RuntimeException unavailable) {
+            // Access to a directory does not imply access to the full root.
+        }
+        try {
+            File vol = "primary".equalsIgnoreCase(root)
+                    ? android.os.Environment.getExternalStorageDirectory()
+                    : root.matches("(?i)[a-f0-9-]{4,40}") ? new File("/storage", root) : null;
+            if (vol != null && vol.exists())
+                return new android.os.StatFs(vol.getAbsolutePath()).getAvailableBytes();
+        } catch (RuntimeException unavailable) {
+            // fstatvfs on the actual SAF descriptor remains the final check.
+        }
+        return -1L;
+    }
+
     static void checkDestination(ContentResolver cr, Uri tree, Box.Item item) throws Exception {
         directory(tree);
         try {

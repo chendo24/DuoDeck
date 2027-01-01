@@ -114,7 +114,7 @@ final class Showcase {
                 hits.torbox.set(right - b - 4, 0, right + 3, 46);
             right -= b + 7;
         } else if (hasRoot && !meldt) {
-            String free = m.freeSpaceLabel();
+            String free = m.storage.forGame(werkblad(m) ? m.currentGame : null).label();
             if (!free.isEmpty() && !(werkblad(m) && !m.storageWarning(m.currentGame).isEmpty())) {
                 float b = Papier.etiketBreed(null, free, h);
                 Papier.etiket(c, null, free, right - b, cy, h, Papier.kaart, Papier.inkt2, b);
@@ -532,7 +532,9 @@ final class Showcase {
                 feiten.add(dev);
         }
         if (!g.region.equals("—") && !g.region.isEmpty())
-            feiten.add(g.region);
+            feiten.add(0, g.region);
+        if ((!g.variant.isEmpty() || g.gekozen) && Media.generalCover(g))
+            feiten.add(Math.min(2, feiten.size()), T.ui("Algemene spelhoes"));
         return feiten;
     }
     /** Up to three screenshots as instant photos, taped to the page. */
@@ -584,7 +586,9 @@ final class Showcase {
             tekst = "Alleen info";
             prent = "info";
         } else if (!krap.isEmpty()) {
-            tekst = "Weinig ruimte · " + m.freeSpaceLabel();
+            String free = StorageBudget.CACHE.equals(krap) ? new StorageBudget.Volume(m.storage.cache, true).label()
+                    : m.storage.forGame(g).label();
+            tekst = "Weinig ruimte · " + free;
             prent = "info";
             vul = Papier.GOUD;
             kleur = 0xff10142a;
@@ -728,7 +732,7 @@ final class Showcase {
         }
         if (g != null && !hits.cover.isEmpty() && hits.cover.contains(ax, ay)) {
             // first what was tapped: the source may start with the back or the disc
-            if (MediaLightbox.openForGame(m, g, g.picture != null && !g.picture.isEmpty() ? g.picture : hits.coverUrl))
+            if (MediaLightbox.openForGame(m, g, Media.coverUrl(g).isEmpty() ? hits.coverUrl : Media.coverUrl(g)))
                 return true;
         }
         return false;

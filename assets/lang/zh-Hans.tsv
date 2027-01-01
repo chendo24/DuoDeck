@@ -232,7 +232,7 @@ Bibliotheek	游戏库
 Bibliotheek opnieuw scannen	重新扫描库
 Bibliotheek scannen	扫描库
 Bibliotheek wordt bijgewerkt	更新库
-Bij de eerste download maakt DuoShop de systeemmap aan.	首次下载时，DuoShop 会创建对应的系统文件夹。
+Bij een download maakt DuoShop ontbrekende systeemmappen aan.	下载时，DuoShop 会创建缺少的平台文件夹。
 Bij ontbrekende directe bestanden	如果缺少直接文件
 Bijbehorend	相关
 Bijvoorbeeld NES of PS2	例如NES或PS2
@@ -1957,3 +1957,40 @@ Lokale zoekresultaten	本地结果
 Bijwerken…	正在刷新…
 Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	仅在不限流量的网络上更新公开的游戏名称。
 Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	仅显示已识别的发行版。已过滤演示版、修改版和原型版。
+Algemene spelhoes	通用游戏封面
+Alleen de lokale downloadmetingen worden gewist.	仅清除此设备上的下载统计数据。
+Alleen via TorBox	仅通过 TorBox
+Alleen via TorBox · geen geschikte bron voor dit bestand	仅通过 TorBox · 此文件没有合适的来源
+Bronfouten	来源错误
+Controleer eerst de regio en het bestand per spel	请先核对每款游戏的地区和文件
+Downloadkwaliteit	下载质量
+Downloadroute	下载方式
+Favorieten controleren	检查收藏
+Geen TorBox-optie	无 TorBox 选项
+Geen directe downloads, ook niet bij fouten	即使出错也不直接下载
+Geschatte grootte	预计大小
+Metingen wissen	清除统计
+Nog geen metingen	暂无统计数据
+Op dit toestel · alleen afgeronde downloads en bronfouten	仅统计本设备上已完成的下载和来源错误
+Pauzeer eerst de actieve download.	请先暂停正在进行的下载。
+Snelheid komt uit recente overdrachten. Pauzes, annuleringen en opslagfouten tellen niet mee.	速度根据最近的传输计算，不计入暂停、取消和存储错误。
+Te weinig interne opslagruimte voor het tijdelijke bestand.	内部存储空间不足，无法保存临时文件。
+Te weinig opslagruimte in de gekozen ROM-map.	所选 ROM 文件夹空间不足。
+Te weinig opslagruimte voor tijdelijk bestand en spel samen.	空间不足，无法同时存放临时文件和游戏。
+TorBox vereist	需要 TorBox
+Wachtrij opslaan mislukt	无法保存队列
+ROM-map instellen	设置 ROM 文件夹
+Nieuwe ROM-map maken	新建 ROM 文件夹
+Bestaande ROM-map kiezen	选择已有的 ROM 文件夹
+Mappen koppelen	匹配文件夹
+Systeem toewijzen	指定平台
+Ontbrekende systeemmappen maken	创建缺少的平台文件夹
+Overslaan	跳过
+Kies één map voor nieuwe downloads.	为后续下载选择一个文件夹。
+Kies een locatie voor ROMs en alle systeemmappen.	选择 ROMs 和所有平台文件夹的创建位置。
+DuoShop herkent de namen en vraagt bij twijfel om hulp.	DuoShop 会按名称匹配，不确定时会询问你。
+De map is gewijzigd. Controleer de indeling opnieuw.	文件夹已更改，请重新检查目录结构。
+Mapnaam in gebruik. Controleer de bestanden op deze locatie.	文件夹名称已被占用，请检查此位置的文件。
+Mappen maken	创建文件夹
+Hoofdmap gebruiken	用作根文件夹
+Indeling bekijken	预览目录结构

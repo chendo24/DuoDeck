@@ -990,7 +990,7 @@ final class Addons {
             String uri = p.getString(prefMapKey(system, DLC.equals(kind) ? DLC : UPDATE), null);
             if (uri != null)
                 try {
-                    return "Eigen map · " + Systems.location(getTreeDocumentId(Uri.parse(uri)));
+                    return "Eigen map · " + Systems.location(Files.parentId(Uri.parse(uri)));
                 } catch (Exception ignored) {
                 }
             return "Kies je eigen map opnieuw";
@@ -1006,7 +1006,7 @@ final class Addons {
         if (parentId == null || tree == null || !supported(system))
             return "";
         try {
-            String prefix = Systems.childId(getTreeDocumentId(tree), ROOT_ADDONS_DIR) + "/" + Systems.folder(system) + "/";
+            String prefix = Systems.childId(Files.parentId(tree), ROOT_ADDONS_DIR) + "/" + Systems.folder(system) + "/";
             if (parentId.regionMatches(true, 0, prefix, 0, prefix.length())) {
                 String[] parts = parentId.substring(prefix.length()).split("/", -1);
                 if (parts.length == 2 && !parts[0].startsWith(".")
@@ -1111,7 +1111,7 @@ final class Addons {
         String game = gameFolder(gameTitle(entry));
         require(!game.isEmpty(), "Spelnaam ontbreekt. Kies het spel opnieuw.");
         Uri root = checkedFolder(cr, sp.getString("map." + Systems.ROOT, null));
-        String extras = child(cr, root, getTreeDocumentId(root), ROOT_ADDONS_DIR);
+        String extras = child(cr, root, Files.parentId(root), ROOT_ADDONS_DIR);
         String console = child(cr, root, extras, Systems.folder(system));
         String title = child(cr, root, console, game);
         String updates = child(cr, root, title, DIR_UPDATES);
@@ -1131,7 +1131,7 @@ final class Addons {
                 Uri u = Uri.parse(cUpd);
                 Systems.granted(cr, u);
                 updUri = u;
-                updPath = Systems.location(getTreeDocumentId(u));
+                updPath = Systems.location(Files.parentId(u));
                 layout = LAYOUT_CUSTOM;
             } catch (Exception ignored) {
             }
@@ -1142,7 +1142,7 @@ final class Addons {
                 Uri u = Uri.parse(cDlc);
                 Systems.granted(cr, u);
                 dlcUri = u;
-                dlcPath = Systems.location(getTreeDocumentId(u));
+                dlcPath = Systems.location(Files.parentId(u));
                 if (layout.isEmpty())
                     layout = LAYOUT_CUSTOM;
             } catch (Exception ignored) {
@@ -1163,7 +1163,7 @@ final class Addons {
                 try {
                     Uri rootTree = Uri.parse(rootStr);
                     Systems.granted(cr, rootTree);
-                    String rootId = getTreeDocumentId(rootTree);
+                    String rootId = Files.parentId(rootTree);
                     String sysDir = Systems.subfolder(sp, system);
                     Set<String> sysNames = new HashSet<>();
                     sysNames.add(sysDir.toLowerCase(Locale.ROOT));
@@ -1294,11 +1294,11 @@ final class Addons {
             return null;
         try {
             Uri rootTree = Uri.parse(rootStr);
-            Systems.Folders folders = mappen.hoofdmap(rootTree);
+            Systems.Folders folders = mappen.hoofdmap(rootTree, sp);
             String found = folders.known.get(system);
             if (found == null)
                 return null;
-            String rootId = getTreeDocumentId(rootTree);
+            String rootId = Files.parentId(rootTree);
             return buildDocumentUriUsingTree(rootTree, Systems.childId(rootId, found));
         } catch (Exception ignored) {
             return null;
@@ -1308,13 +1308,13 @@ final class Addons {
     /** Validates a custom addon folder before granting SAF permissions: refuses volume root, ROM root, ancestors, or any console ROM folder. */
     static void validateCustomFolder(SharedPreferences sp, String system, Uri treeUri) throws Exception {
         require(sp != null && system != null && treeUri != null, "Ongeldige mapkeuze.");
-        String chosenId = getTreeDocumentId(treeUri);
+        String chosenId = Files.parentId(treeUri);
         require(chosenId != null && !chosenId.isEmpty() && !chosenId.endsWith(":"),
                 "Kies een aparte submap voor Updates & DLC, niet de hoofdmap van je opslag.");
         String chosenLow = chosenId.toLowerCase(Locale.ROOT);
         String rootStr = sp.getString("map." + Systems.ROOT, null);
         if (rootStr != null) {
-            String rootId = getTreeDocumentId(Uri.parse(rootStr));
+            String rootId = Files.parentId(Uri.parse(rootStr));
             if (rootId != null && !rootId.isEmpty()) {
                 String rootLow = rootId.toLowerCase(Locale.ROOT);
                 require(!chosenLow.equals(rootLow),
@@ -1337,7 +1337,7 @@ final class Addons {
         for (String code : Systems.all) {
             String sm = sp.getString("map." + code, null);
             if (sm != null) {
-                String smId = getTreeDocumentId(Uri.parse(sm));
+                String smId = Files.parentId(Uri.parse(sm));
                 if (smId != null && chosenLow.equals(smId.toLowerCase(Locale.ROOT)))
                     throw new Problem("Kies een aparte map voor Updates & DLC, niet een spelmap.");
                 require(smId == null || !smId.toLowerCase(Locale.ROOT).startsWith(chosenLow + "/"),
@@ -1449,7 +1449,7 @@ final class Addons {
             try {
                 Uri rootTree = Uri.parse(rootStr);
                 Systems.granted(mappen.cr, rootTree);
-                String rootId = getTreeDocumentId(rootTree);
+                String rootId = Files.parentId(rootTree);
                 scanByGame(mappen, rootTree, rootId, system, scannedDirIds, out);
                 String addonsId = findChildDirExact(mappen, rootTree, rootId, LEGACY_ROOT);
                 if (addonsId != null) {
@@ -1553,8 +1553,10 @@ final class Addons {
         require(ctx != null && file != null && file.canDelete(),
                 "Dit update- of DLC-bestand kan niet veilig worden verwijderd.");
         Files.directory(file.treeUri);
-        String treeRootId = getTreeDocumentId(file.treeUri);
-        require(!file.docId.equals(treeRootId) && !file.docId.equals(file.parentFolderId),
+        String treeRootId = Files.parentId(file.treeUri);
+        require(file.docId.startsWith(Systems.childId(treeRootId, ""))
+                        && !file.docId.equals(file.parentFolderId)
+                        && file.docUri.equals(buildDocumentUriUsingTree(file.treeUri, file.docId)),
                 "Een map mag niet als update-bestand worden verwijderd.");
         String expectedPrefix = file.parentFolderId.endsWith(":") || file.parentFolderId.endsWith("/")
                 ? file.parentFolderId : file.parentFolderId + "/";

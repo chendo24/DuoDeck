@@ -232,7 +232,7 @@ Bibliotheek	라이브러리
 Bibliotheek opnieuw scannen	라이브러리 재검색
 Bibliotheek scannen	스캔 라이브러리
 Bibliotheek wordt bijgewerkt	라이브러리 업데이트 중
-Bij de eerste download maakt DuoShop de systeemmap aan.	DuoShop은 처음 다운로드할 때 시스템 폴더를 만듭니다.
+Bij een download maakt DuoShop ontbrekende systeemmappen aan.	다운로드할 때 DuoShop이 누락된 시스템 폴더를 만듭니다.
 Bij ontbrekende directe bestanden	직접 파일이 없는 경우
 Bijbehorend	관련된
 Bijvoorbeeld NES of PS2	예를 들어 NES 또는 PS2
@@ -1957,3 +1957,40 @@ Lokale zoekresultaten	기기 검색 결과
 Bijwerken…	새로고침 중…
 Werkt alleen openbare titels bij op een verbinding zonder datalimiet.	데이터 제한이 없는 네트워크에서 공개 게임 이름만 업데이트합니다.
 Alleen herkenbare speluitgaven. Demo’s, hacks en prototypes zijn uitgefilterd.	확인된 발매판만 표시합니다. 데모, 개조판 및 시험판은 제외됩니다.
+Algemene spelhoes	공통 게임 표지
+Alleen de lokale downloadmetingen worden gewist.	이 기기의 다운로드 통계만 삭제합니다.
+Alleen via TorBox	TorBox 전용
+Alleen via TorBox · geen geschikte bron voor dit bestand	TorBox 전용 · 이 파일에 적합한 출처가 없습니다
+Bronfouten	출처 오류
+Controleer eerst de regio en het bestand per spel	먼저 각 게임의 지역과 파일을 확인하세요
+Downloadkwaliteit	다운로드 품질
+Downloadroute	다운로드 방식
+Favorieten controleren	즐겨찾기 확인
+Geen TorBox-optie	TorBox 옵션 없음
+Geen directe downloads, ook niet bij fouten	오류가 발생해도 직접 다운로드하지 않음
+Geschatte grootte	예상 크기
+Metingen wissen	통계 지우기
+Nog geen metingen	측정값 없음
+Op dit toestel · alleen afgeronde downloads en bronfouten	이 기기에서 완료된 다운로드와 출처 오류만 집계
+Pauzeer eerst de actieve download.	먼저 진행 중인 다운로드를 일시 중지하세요.
+Snelheid komt uit recente overdrachten. Pauzes, annuleringen en opslagfouten tellen niet mee.	최근 전송 기록을 바탕으로 속도를 계산합니다. 일시 중지, 취소 및 저장 공간 오류는 제외합니다.
+Te weinig interne opslagruimte voor het tijdelijke bestand.	임시 파일을 위한 내부 저장 공간이 부족합니다.
+Te weinig opslagruimte in de gekozen ROM-map.	선택한 ROM 폴더의 공간이 부족합니다.
+Te weinig opslagruimte voor tijdelijk bestand en spel samen.	임시 파일과 게임을 함께 저장할 공간이 부족합니다.
+TorBox vereist	TorBox 필요
+Wachtrij opslaan mislukt	대기열을 저장할 수 없습니다
+ROM-map instellen	ROM 폴더 설정
+Nieuwe ROM-map maken	새 ROM 폴더 만들기
+Bestaande ROM-map kiezen	기존 ROM 폴더 선택
+Mappen koppelen	폴더 연결
+Systeem toewijzen	시스템 지정
+Ontbrekende systeemmappen maken	누락된 시스템 폴더 만들기
+Overslaan	건너뛰기
+Kies één map voor nieuwe downloads.	새 다운로드를 저장할 폴더를 하나 선택하세요.
+Kies een locatie voor ROMs en alle systeemmappen.	ROMs 및 모든 시스템 폴더를 만들 위치를 선택하세요.
+DuoShop herkent de namen en vraagt bij twijfel om hulp.	DuoShop이 이름을 비교하고 확실하지 않으면 물어봅니다.
+De map is gewijzigd. Controleer de indeling opnieuw.	폴더가 변경되었습니다. 폴더 구성을 다시 확인하세요.
+Mapnaam in gebruik. Controleer de bestanden op deze locatie.	이미 사용 중인 폴더 이름입니다. 이 위치의 파일을 확인하세요.
+Mappen maken	폴더 만들기
+Hoofdmap gebruiken	루트 폴더로 사용
+Indeling bekijken	폴더 구성 미리 보기
