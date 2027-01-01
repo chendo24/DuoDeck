@@ -703,6 +703,7 @@ final class GameInfo {
 
     /** One photo in the strip. */
     final class Polaroid extends View {
+        private final RectF tekenvak = new RectF();
         final Photo p;
         final int nr;
         boolean active, hot;
@@ -729,7 +730,8 @@ final class GameInfo {
             float d = getResources().getDisplayMetrics().density, w = getWidth() / d, h = getHeight() / d;
             c.scale(d, d);
             float in = active || hot ? 5 : 8, px = Papier.px(c);
-            RectF r = new RectF(in, in + 2, w - in, h - in);
+            RectF r = tekenvak;
+            r.set(in, in + 2, w - in, h - in);
             if (kopie == null) {
                 kopie = MediaLightbox.verklein(beeld(p.url), getWidth(), getHeight());
                 if (kopie == null)
@@ -743,12 +745,13 @@ final class GameInfo {
                     !p.cover ? "#" + (nr + 1) : p.caption.equals(Fotos.ACHTER) ? "Achter" : p.caption.equals(Fotos.SPEL) ? "Spel"
                             : p.caption.equals(Fotos.FLYER) ? "Flyer" : "Hoes", 18, hot, p.cover, alpha, laadt);
             if (hot) {
-                Papier.kniplijn(c, new RectF(r.left - px, r.top - px, r.right + px, r.bottom + px), Papier.accent,
+                r.inset(-px, -px);
+                Papier.kniplijn(c, r, Papier.accent,
                         Motion.enabled() ? SystemClock.uptimeMillis() / 110 % 6 / 6f : 0);
                 if (Motion.enabled())
                     Motion.sier(this, 110);
             } else if (active)
-                Papier.rand(c, new RectF(r.left - px / 2, r.top - px / 2, r.right + px / 2, r.bottom + px / 2), 0, px, Papier.accent);
+                Papier.rand(c, r.left - px / 2, r.top - px / 2, r.right + px / 2, r.bottom + px / 2, 0, px, fill(Papier.accent));
             if (laadt && Motion.enabled())
                 Motion.straks(this, 130);
             else if (alpha < 1 && Motion.enabled())
@@ -761,6 +764,7 @@ final class GameInfo {
      * the large photo; with two screens the way to the full screen is written there too.
      */
     final class FotoKop extends View {
+        private final TextPaint liniaal = new TextPaint(1);
         FotoKop(Context ctx) {
             super(ctx);
         }
@@ -770,7 +774,7 @@ final class GameInfo {
             c.scale(d, d);
             if (m.controls.pad && !photos.isEmpty()) {
                 if (!m.dual()) {
-                    TextPaint t = new TextPaint(1);
+                    TextPaint t = liniaal;
                     t.setTypeface(bold);
                     t.setTextSize(14);
                     float b = t.measureText(T.ui(VOL));
@@ -792,6 +796,9 @@ final class GameInfo {
 
     /** A related game with its box. */
     final class Tegel extends View {
+        private final RectF tekenvak = new RectF();
+        private final TextPaint label = new TextPaint(LETTER);
+        private StaticLayout titelBlok;
         final QuickCard q;
         final Game spel;
         boolean hot;
@@ -816,18 +823,22 @@ final class GameInfo {
         protected void onDraw(Canvas c) {
             float d = getResources().getDisplayMetrics().density, w = getWidth() / d, h = getHeight() / d, px = Papier.korrel / d, x = 52;
             c.scale(d, d);
-            RectF r = new RectF(0, 0, w - px, h - px);
+            RectF r = tekenvak;
+            r.set(0, 0, w - px, h - px);
             Papier.kaart(c, r, 7, hot ? Papier.strook : Papier.kaart, hot ? Papier.accent : Papier.rand, hot ? 0 : 1);
             Bitmap b = Media.getUrl(q.related.cover);
             if (b == null)
                 weer.vraag(m, this, q.related.cover);
             Doos.teken(c, spel, b, 27, h - 9, 38, h - 16, Doos.DRAAI, Doos.KANTEL, 1, true);
-            TextPaint t = new TextPaint(LETTER);
+            TextPaint t = label;
             t.setTypeface(bold);
             t.setTextSize(15);
             t.setColor(hot ? Papier.strookTekst : Papier.inkt);
-            StaticLayout s = StaticLayout.Builder.obtain(q.title, 0, q.title.length(), t, Math.max(1, (int) (w - x - 7))).setIncludePad(false)
-                                     .setMaxLines(2).setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(0, .95f).build();
+            int breedte = Math.max(1, (int) (w - x - 7));
+            if (titelBlok == null || titelBlok.getWidth() != breedte)
+                titelBlok = StaticLayout.Builder.obtain(q.title, 0, q.title.length(), t, breedte).setIncludePad(false)
+                                         .setMaxLines(2).setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(0, .95f).build();
+                                     StaticLayout s = titelBlok;
             float hoog = s.getHeight() + (q.subtitle.isEmpty() ? 0 : 17), y = (h - px - hoog) / 2;
             c.save();
             c.translate(x, y);
@@ -840,6 +851,7 @@ final class GameInfo {
 
     /** Dop in the place of the photos: running while they are on their way, else beside an empty frame. */
     final class GeenFotos extends View {
+        private final RectF tekenvak = new RectF();
         GeenFotos(Context ctx) {
             super(ctx);
         }
@@ -848,13 +860,15 @@ final class GameInfo {
             float d = getResources().getDisplayMetrics().density, w = getWidth() / d, h = getHeight() / d;
             c.scale(d, d);
             if (isMetadataLoading()) {
-                LoadingOverlay.drawLoop(c, new RectF(0, 0, w, h), LoadingOverlay.klok());
+                tekenvak.set(0, 0, w, h);
+                LoadingOverlay.drawLoop(c, tekenvak, LoadingOverlay.klok());
                 if (Motion.enabled())
                     Motion.straks(this, Dop.straks(LoadingOverlay.STAP));
                 return;
             }
             float px = Papier.px(c), maat = Math.max(1, Math.round(h * .62f / (16 * px))) * 16 * px, voet = h - 8;
-            polaroid(c, null, new RectF(w / 2 - 74, 6, w / 2 + 32, h - 12), -2.5f, Papier.accent, null, 16, false, false, 1, false);
+            tekenvak.set(w / 2 - 74, 6, w / 2 + 32, h - 12);
+            polaroid(c, null, tekenvak, -2.5f, Papier.accent, null, 16, false, false, 1, false);
             c.drawRect(w / 2 + 62 - maat * .3f, voet - px, w / 2 + 62 + maat * .4f, voet + px, fill(0x40101533));
             Dop.teken(c, Dop.RUST, 0, w / 2 + 62, voet, maat, true);
         }
@@ -862,6 +876,7 @@ final class GameInfo {
 
     /** A sheet stuck to the page with a strip of tape. */
     static final class Kaartje extends FrameLayout {
+        private final RectF tekenvak = new RectF();
         Kaartje(Context ctx) {
             super(ctx);
             setWillNotDraw(false);
@@ -869,7 +884,8 @@ final class GameInfo {
         @Override
         protected void onDraw(Canvas c) {
             float px = Papier.korrel, w = getWidth(), h = getHeight();
-            Papier.kaart(c, new RectF(0, px * 2, w - px * 2, h - px), px * 2, Papier.kaart, Papier.rand, 1);
+            tekenvak.set(0, px * 2, w - px * 2, h - px);
+            Papier.kaart(c, tekenvak, px * 2, Papier.kaart, Papier.rand, 1);
         }
         @Override
         protected void dispatchDraw(Canvas c) {
@@ -914,7 +930,7 @@ final class GameInfo {
                 final int pos = i;
                 Polaroid cel = new Polaroid(ctx, i, photos.get(i));
                 cel.setOnClickListener(v -> {
-                    if (MediaLightbox.active != null)
+                    if (m.lightbox != null)
                         return;
                     verlaatVoet();
                     focusZone = 0;
@@ -966,7 +982,7 @@ final class GameInfo {
                 final QuickCard qc = quickCards.get(i);
                 Tegel tegel = new Tegel(ctx, qc);
                 tegel.setOnClickListener(v -> {
-                    if (MediaLightbox.active != null)
+                    if (m.lightbox != null)
                         return;
                     verlaatVoet();
                     focusZone = 1;
@@ -1353,6 +1369,7 @@ final class GameInfo {
     /** The box on its scenery; a drag turns it, a tap opens the photos. */
     private final class Podium extends Delen.Vak {
         private final Showcase.HitMap raak = new Showcase.HitMap();
+        private final RectF ruimte = new RectF();
         private float downX, downY, lastX;
         private boolean sleept;
 
@@ -1369,7 +1386,8 @@ final class GameInfo {
         void beeld(Canvas c) {
             float d = getResources().getDisplayMetrics().density;
             c.scale(d, d);
-            Showcase.podium(c, m, game(), new RectF(0, 0, getWidth() / d, getHeight() / d), this, false, raak);
+            ruimte.set(0, 0, getWidth() / d, getHeight() / d);
+            Showcase.podium(c, m, game(), ruimte, this, false, raak);
         }
         @Override
         public boolean onTouchEvent(MotionEvent e) {
@@ -1396,22 +1414,27 @@ final class GameInfo {
                     if (sleept) {
                         m.toneel.los();
                         invalidate();
-                    } else if (e.getActionMasked() == MotionEvent.ACTION_UP && Math.hypot(x - downX, y - downY) < 14)
-                        raakt(x, y);
+                    } else if (e.getActionMasked() == MotionEvent.ACTION_UP && Math.hypot(x - downX, y - downY) < 14
+                            && raak.cover.contains(x, y))
+                        performClick();
                     sleept = false;
                     return true;
                 default:
                     return true;
             }
         }
-        private void raakt(float x, float y) {
-            if (raak.cover.contains(x, y))
-                openLightbox(hoesIndex());
+        @Override
+        public boolean performClick() {
+            if (!isShown() || !isEnabled() || !visible() || m.lightbox != null) return false;
+            super.performClick();
+            openLightbox(hoesIndex());
+            return true;
         }
     }
 
     /** Heart in the corner of the page, with its key in front when there is a controller. */
     final class Hart extends View {
+        private final RectF tekenvak = new RectF();
         Hart() {
             super(m);
             setSoundEffectsEnabled(false);
@@ -1430,7 +1453,8 @@ final class GameInfo {
             c.scale(d, d);
             boolean aan = m.stars.contains(store.base.key());
             float r = w - Papier.px(c) * 3;
-            RectF hoek = new RectF(r - 28, 7, r, 33);
+            RectF hoek = tekenvak;
+            hoek.set(r - 28, 7, r, 33);
             Papier.kaart(c, hoek, 7, aan ? Papier.accent : Papier.kaart, Papier.rand, 1);
             icon(c, aan ? "liked" : "heart", hoek.centerX(), hoek.centerY(), 16, aan ? Papier.opAccent : Papier.inkt);
             if (m.controls.pad)

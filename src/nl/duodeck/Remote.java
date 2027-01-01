@@ -102,6 +102,7 @@ final class Remote extends FrameLayout {
         boolean hide = upper && (d.getListView() != null || richDuo);
         WindowManager.LayoutParams p = w.getAttributes();
         w.getDecorView().setAlpha(hide ? 0 : 1);
+        w.getDecorView().setImportantForAccessibility(hide ? IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS : IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         p.dimAmount = upper || SoloPage.get(d) != null || m.sheets.pagina(d) ? 0 : .43f;
         if (hide)
             p.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
@@ -130,6 +131,7 @@ final class Remote extends FrameLayout {
                 Button b = d.getButton(i);
                 if (b != null && b.getVisibility() == VISIBLE) {
                     b.setAlpha(upper ? 0 : 1);
+                    b.setImportantForAccessibility(upper ? IMPORTANT_FOR_ACCESSIBILITY_NO : IMPORTANT_FOR_ACCESSIBILITY_AUTO);
                     b.setOnTouchListener(upper ? (v, e) -> true : null);
                 }
             }
@@ -211,7 +213,7 @@ final class Remote extends FrameLayout {
 
         if (isGameInfo) {
             gameInfoDeck = true;
-            header.setText(T.ui("Winkel") + "   ›   " + Systems.label(m.gameInfoMgr.store.base.system) + "   ›   " + T.ui(GameInfo.TITLE));
+            header.setText(android.text.TextUtils.join("   ›   ", new String[]{T.ui("Winkel"), Systems.label(m.gameInfoMgr.store.base.system), T.ui(GameInfo.TITLE)}));
             box.addView(m.gameInfoMgr.buildDuoPanel(context), new LinearLayout.LayoutParams(-1, 0, 1));
         } else if (isStore) {
             storeDeck = true;
@@ -477,8 +479,14 @@ final class Remote extends FrameLayout {
                     h.root.setPadding(dp(12), vPad, dp(10), vPad);
                     h.root.setBackground(Papier.rij(hot));
 
+                    boolean quick = FolderArt.setup(action);
+                    if (quick && RomSetup.MENU.equals(Main.live.currentTitle)) {
+                        cell = Math.max(cell, Math.min(dp(154), rawCell));
+                        h.root.setMinimumHeight(cell);
+                    }
                     boolean ruim = cell >= dp(72), rustig = cell >= dp(58);
-                    int iconSz = dp(compactRow ? 32 : ruim ? 52 : rustig ? 42 : 38);
+                    int iconSz = quick ? Math.max(dp(32), Math.min(dp(92), cell - dp(14)))
+                            : dp(compactRow ? 32 : ruim ? 52 : rustig ? 42 : 38);
                     ViewGroup.LayoutParams glp = h.glyph.getLayoutParams();
                     if (glp.width != iconSz) {
                         glp.width = iconSz;
@@ -489,10 +497,10 @@ final class Remote extends FrameLayout {
 
                     boolean showSub = parts.length > 1 && cell >= dp(41);
                     h.title.setText(T.title(Main.live.currentTitle, headline));
-                    h.title.setTextSize(compactRow ? 15.5f : ruim ? 21f : rustig ? 18.5f : 17f);
-                    h.title.setMaxLines(showSub ? 1 : 2);
+                    h.title.setTextSize(compactRow ? 15.5f : quick && cell >= dp(110) ? 24f : ruim ? 21f : rustig ? 18.5f : 17f);
+                    h.title.setMaxLines(showSub && !quick ? 1 : 2);
                     if (showSub) {
-                        h.sub.setText(T.ui(parts[1].replace("\n", "  ·  ")));
+                        h.sub.setText(T.folderDetail(Main.live.currentTitle, action, parts[1].replace("\n", "  ·  ")));
                         h.sub.setTextSize(compactRow ? 13f : ruim ? 17f : rustig ? 15.5f : 14f);
                         h.sub.setVisibility(VISIBLE);
                         LinearLayout.LayoutParams slp = (LinearLayout.LayoutParams) h.sub.getLayoutParams();
@@ -746,10 +754,9 @@ final class Remote extends FrameLayout {
             } else {
                 // Confirm / info dialogs on Duo own deterministic button focus (never leak to Presentation!).
                 int def = actionOrder.size() - 1;
-                String lastTxt = T.action(actionOrder.get(def));
-                if (actionOrder.size() > 1 && ("Verwijderen".equals(lastTxt)
-                        || "Loskoppelen".equals(lastTxt) || "Wissen".equals(lastTxt)))
-                    def = 0;
+                int safe = actionOrder.indexOf(Sheets.safeButton(d));
+                if (safe >= 0)
+                    def = safe;
                 buttonFocus = def;
             }
         }
@@ -1867,7 +1874,8 @@ final class Remote extends FrameLayout {
         boolean pad = m != null && m.controls.pad;
         String tekst = T.action(b);
         boolean terug = b == dialog.getButton(-2) && ("Terug".equals(tekst) || "Annuleren".equals(tekst));
-        v.setText((terug ? pad ? "B   " : "‹   " : "") + T.ui(tekst));
+        v.setText(android.text.TextUtils.concat(terug ? pad ? "B   " : "‹   " : "", T.ui(tekst)));
+        v.setContentDescription(T.ui(tekst));
         if (v instanceof Schrift.Knop) {
             Schrift.Knop k = (Schrift.Knop) v;
             k.metA = pad;
@@ -1922,10 +1930,10 @@ final class Remote extends FrameLayout {
 
     /** Closes the photos that stand open above; false when there are none. */
     private static boolean sluitFotos() {
-        if (MediaLightbox.active == null)
-            return false;
-        Main.live.playSfx(SoundEngine.BACK);
-        MediaLightbox.active.dismiss();
+        MediaLightbox box = MediaLightbox.current();
+        if (box == null) return false;
+        box.m.playSfx(SoundEngine.BACK);
+        box.dismiss();
         return true;
     }
 
@@ -1961,7 +1969,7 @@ final class Remote extends FrameLayout {
     }
     /** And it may be used: not while a photo lies over the other screen. */
     boolean valid() {
-        return leeft() && MediaLightbox.active == null;
+        return leeft() && MediaLightbox.current() == null;
     }
 
     void activate() {

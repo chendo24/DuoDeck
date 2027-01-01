@@ -7,6 +7,7 @@ import android.view.*;
 final class Podium extends Delen.Vak {
     final Main m;
     final Showcase.HitMap raak = new Showcase.HitMap();
+    private final RectF ruimte = new RectF();
     private float x0, y0, xl;
     private boolean sleept;
 
@@ -14,6 +15,8 @@ final class Podium extends Delen.Vak {
         super(m);
         this.m = m;
         setFocusable(false);
+        setClickable(true);
+        setSoundEffectsEnabled(false);
         setDefaultFocusHighlightEnabled(false);
         setContentDescription(T.ui("Uitgelicht spel"));
     }
@@ -42,7 +45,8 @@ final class Podium extends Delen.Vak {
         c.scale(s, s);
         // an open page plays on the same stage; the shelf under it must not change the game there
         Catalog.Game g = m.bedekt() || m.current != null && m.current.isShowing() ? m.toneel.spel() : m.game();
-        Showcase.podium(c, m, g, new RectF(0, 0, w, h), this, false, raak);
+        ruimte.set(0, 0, w, h);
+        Showcase.podium(c, m, g, ruimte, this, false, raak);
         // the fold between the two pages
         float px = Papier.px(c);
         if (h > w)
@@ -80,8 +84,9 @@ final class Podium extends Delen.Vak {
             case MotionEvent.ACTION_UP:
                 if (sleept)
                     m.toneel.los();
-                else if (Math.hypot(e.getX() - x0, e.getY() - y0) < slop * 1.6f)
-                    performTap(e.getX() / schaal(), e.getY() / schaal());
+                else if (Math.hypot(e.getX() - x0, e.getY() - y0) < slop * 1.6f
+                        && !tapAction(e.getX() / schaal(), e.getY() / schaal()))
+                    performClick();
                 invalidate();
                 return true;
             case MotionEvent.ACTION_CANCEL:
@@ -92,23 +97,33 @@ final class Podium extends Delen.Vak {
                 return true;
         }
     }
-    private void performTap(float x, float y) {
-        if (m.game() == null) {
-            m.emptyAction();
-            return;
-        }
+    private boolean tapAction(float x, float y) {
+        if (m.game() == null) return false;
         if (raak.fav.contains(x, y)) {
             m.favorite();
-            return;
+            return true;
         }
         if (raak.map.contains(x, y)) {
             m.playSfx(SoundEngine.OPEN);
             m.kiesRomMap(null);
-            return;
+            return true;
+        }
+        return false;
+    }
+    @Override
+    public boolean performClick() {
+        if (!isShown() || !isEnabled() || m.lightbox != null
+                || m.busyDialog != null && m.busyDialog.isShowing()
+                || m.current != null && m.current.isShowing()) return false;
+        super.performClick();
+        if (m.game() == null) {
+            m.emptyAction();
+            return true;
         }
         m.focus = -1;
         m.topFocus = -1;
         m.playSfx(SoundEngine.SELECT);
         m.open();
+        return true;
     }
 }

@@ -18,7 +18,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.*;
 
 public final class Main extends Activity implements DisplayManager.DisplayListener {
-    static Main live;
+    static volatile Main live;
+    volatile MediaLightbox lightbox;
     final Handler ui = new Handler(Looper.getMainLooper());
     final ExecutorService pool = Executors.newFixedThreadPool(8);
     final ExecutorService subPool = Executors.newFixedThreadPool(8);
@@ -131,7 +132,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     /** The choice stays on the first game, the best one, until he moves himself. */
     boolean followFirst = true;
     String restore = "";
-    String folderSystem;
+    String folderSystem, systemForRoot;
     Runnable afterFolder;
     Systems.RootState rootState;
     int rootScanGen;
@@ -232,6 +233,13 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 top.getChildAt(0).invalidate();
         }
     }
+    // The setup strip owns a view hit area. Refresh layout as soon as the
+    // grant is committed, before the background library refresh finishes.
+    void foldersChanged() {
+        if (primary != null) primary.refresh();
+        if (dual() && second != null) second.refresh();
+        refreshLocal();
+    }
     void refreshLocal() {
         Context app = getApplicationContext();
         // a running transfer keeps its own thread busy until it ends; there is nothing to recover then either
@@ -270,7 +278,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     void notificationOption(Runnable begin) {
         if (Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("asked", false)
-                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != 0) {
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             // the page that asked is gone when the answer comes; what follows keeps the same way back
             Nav.Page back = nav.parent();
             afterNotifications = () -> {
@@ -376,7 +384,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         setContentView(primary);
         fullscreen(getWindow());
         if (Build.VERSION.SDK_INT >= 33)
-            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
         if (prefs.contains("jobId") && vault.has(Vault.ACCOUNT))
             job = new Job();
         if (Systems.follows(prefs)) {
@@ -831,8 +839,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         Net.cancelActive(shelfCancel);
         authGeneration++;
         authResume = null;
-        if (MediaLightbox.active != null && MediaLightbox.active.m == this)
-            MediaLightbox.active.dismiss();
+        if (lightbox != null)
+            lightbox.dismiss();
         AlertDialog oldCur = current;
         current = null;
         modeDialog = null;
@@ -986,6 +994,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                         return true;
                     return super.dispatchKeyEvent(e);
                 }
+                // Android 11–12 fallback. New devices use the Presentation's dispatcher below.
+                @android.annotation.SuppressLint("GestureBackNavigation")
                 @Override
                 public void onBackPressed() {
                     back();
@@ -1005,10 +1015,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             presentation = p;
             fullscreen(p.getWindow());
             second = other;
-            demp(MediaLightbox.active != null);
+            demp(lightbox != null);
             refreshModeMenu();
             if (Build.VERSION.SDK_INT >= 33)
-                p.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
+                p.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
             primary.rebuild();
             other.rebuild();
             if (busyHandle != null)
@@ -1209,21 +1219,20 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         return melding.hangt() ? "" : notice;
     }
     AlertDialog show(AlertDialog.Builder b, boolean secure) {
-        if (MediaLightbox.active != null && MediaLightbox.active.m == this)
-            MediaLightbox.active.dismiss();
+        if (lightbox != null)
+            lightbox.dismiss();
         String pageKey = sheets.game != null ? (store != null ? store.base.key() : sheets.game.key())
                 : (store != null && (GameInfo.TITLE.equals(sheets.title) || "ROM-map & opties".equals(sheets.title)
                         || "Andere bestanden".equals(sheets.title) || "Updates & DLC".equals(sheets.title))
                         ? store.base.key() : "");
         // photos that still stand open would hide another page and keep its keys
-        if (MediaLightbox.active != null && !Objects.equals(sheets.title, currentTitle))
-            MediaLightbox.active.dismiss();
+        if (lightbox != null && !Objects.equals(sheets.title, currentTitle))
+            lightbox.dismiss();
         Nav.Page screen = nav.begin(sheets.title, sheets.game != null, pageKey);
         AlertDialog oud = current, d = b.create();
-        int sheetAnim = getResources().getIdentifier("DeckSheetAnim", "style", getPackageName());
         // only the first page comes up from the shelf; after that one page takes the place of the other
         boolean eerste = oud == null || !oud.isShowing();
-        d.getWindow().setWindowAnimations(sheetAnim != 0 && eerste && !dual() && Motion.enabled() ? sheetAnim : 0);
+        d.getWindow().setWindowAnimations(eerste && !dual() && Motion.enabled() ? R.style.DeckSheetAnim : 0);
         current = d;
         currentTitle = sheets.title;
         currentGame = sheets.game;
@@ -1264,13 +1273,14 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             SoloPage activePage = SoloPage.get(d);
             if (activePage != null && event.getAction() == KeyEvent.ACTION_DOWN)
                 activePage.listGlide.cancel();
-            if (MediaLightbox.active != null && MediaLightbox.active.handleKey(event))
+            if (lightbox != null && lightbox.handleKey(event))
                 return true;
-            if (code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BACK
+            boolean legacyBack = Build.VERSION.SDK_INT < 33 && code == KeyEvent.KEYCODE_BACK;
+            if (code == KeyEvent.KEYCODE_BUTTON_B || legacyBack
                     || code == KeyEvent.KEYCODE_ESCAPE) {
                 // A hardware BACK down can also start the system back callback. Opening
                 // the parent on down let Android deliver the same press to that new page.
-                boolean goBack = code == KeyEvent.KEYCODE_BACK
+                boolean goBack = legacyBack
                         ? event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()
                         : event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0;
                 if (goBack && d == current && d.isShowing()) {
@@ -1414,10 +1424,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 return false;
             });
             if (Build.VERSION.SDK_INT >= 33)
-                d.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, () -> {
+                d.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> {
                     if (current == d && d.isShowing()) back();
                 });
             sheets.style(d);
+            Sheets.initialFocus(d);
             nav.focus(d, screen);
         } catch (WindowManager.BadTokenException ignored) {
             ruimOp(oud, null);
@@ -1450,7 +1461,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     /** The page with the box that stands in sight now, or null while there is no box to turn. */
     Toneel toneelNu() {
-        if (MediaLightbox.active != null || busyDialog != null && busyDialog.isShowing())
+        if (lightbox != null || busyDialog != null && busyDialog.isShowing())
             return null;
         if (current == null || !current.isShowing())
             return game() == null ? null : toneel;
@@ -1464,7 +1475,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     /** What the right stick turns now: the enlarged box, or the one on the page. */
     Stick.Draait draaitNu() {
-        MediaLightbox groot = MediaLightbox.active;
+        MediaLightbox groot = lightbox;
         if (groot != null && (busyDialog == null || !busyDialog.isShowing()))
             return groot.tafel.doosje ? groot.tafel : null;
         return toneelNu();
@@ -1875,6 +1886,28 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         opts.add("Bronnen testen\n" + (!summary.isEmpty() ? summary : count == 0 ? "Zet eerst een bron aan" : count == 1
                 ? "Test één systeem" : count + " actieve bronnen controleren"));
         acts.add(() -> SourceCheck.open(this));
+        int total = 0;
+        for (Source src : sources) if (RomSources.isBuiltin(src.type)) total++;
+        opts.add(QuickFolders.SOURCES + "   ·   " + count + " / " + total
+                + "\n" + (count == 0 ? "Zet eerst een bron aan" : "Actieve bronnen"));
+        acts.add(this::manageSources);
+        opts.add(SourceHealth.TITLE + "\n" + SourceHealth.EXPLAIN);
+        acts.add(() -> SourceHealth.open(this));
+        opts.add("Bronnen verversen\nLijsten nu bijwerken");
+        acts.add(() -> {
+            if (activeRomSourceCount() == 0) {
+                toast("Zet eerst minstens één ROM-bron aan.");
+                return;
+            }
+            playSfx(SoundEngine.SELECT);
+            refreshCatalogues();
+            toast("Bronnen worden ververst…");
+        });
+        page("Downloads & bronnen", opts, Collections.emptySet(), i -> acts.get(i).run(), this::sourcesSettings);
+    }
+    void manageSources() {
+        List<String> opts = new ArrayList<>();
+        List<Runnable> acts = new ArrayList<>();
         boolean automatic = prefs.getBoolean(IndexRefresh.AUTO, true);
         long stamp = prefs.getLong(IndexRefresh.LAST, 0);
         String subtitle = automatic ? "Zoekindex alleen zonder datalimiet" : "Zoekindex handmatig bijwerken";
@@ -1887,7 +1920,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             prefs.edit().putBoolean(IndexRefresh.AUTO, !automatic).apply();
             IndexRefresh.schedule(this);
             playSfx(!automatic ? SoundEngine.FAV_ON : SoundEngine.FAV_OFF);
-            sourcesSettings();
+            manageSources();
         });
         for (Source s : sources) {
             if (!RomSources.isBuiltin(s.type))
@@ -1904,22 +1937,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 else if (InternetArchive.ID.equals(s.id) && net.index != null)
                     catalogIO.execute(net.index::warm);
                 reload(true);
-                sourcesSettings();
+                manageSources();
             });
         }
-        opts.add(SourceHealth.TITLE + "\n" + SourceHealth.EXPLAIN);
-        acts.add(() -> SourceHealth.open(this));
-        opts.add("Bronnen verversen\nLijsten nu bijwerken");
-        acts.add(() -> {
-            if (activeRomSourceCount() == 0) {
-                toast("Zet eerst minstens één ROM-bron aan.");
-                return;
-            }
-            playSfx(SoundEngine.SELECT);
-            refreshCatalogues();
-            toast("Bronnen worden ververst…");
-        });
-        page("Downloads & bronnen", opts, Collections.emptySet(), i -> acts.get(i).run(), this::sourcesSettings);
+        page(QuickFolders.SOURCES, opts, Collections.emptySet(), n -> acts.get(n).run(), this::manageSources);
     }
     void regionPrefMenu() {
         int cur = RegionPref.current(prefs);
@@ -3134,8 +3155,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         if (!errors.isEmpty() && allFeedsOffline())
             return "Offline lijst · ververs je bronnen";
         if (!errors.isEmpty())
-            return errors.size() == 1 ? "1 bron offline   ·   Details"
-                                      : "Bronmeldingen (" + errors.size() + ")   ·   Details";
+            return rows.isEmpty() ? "Bronmeldingen (" + errors.size() + ")"
+                    : ArchiveFlow.count(this) + "   ·   Bronnen";
         return "";
     }
     private boolean allFeedsOffline() {
@@ -3429,7 +3450,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     }
     void emptyAction() {
         if (activeRomSourceCount() == 0 && !libraryEnabled() && !browser.here()) {
-            sourcesSettings();
+            manageSources();
             return;
         }
         if (Systems.follows(prefs) && (!followsReady() || visiblePlatforms().isEmpty())) {
@@ -3503,6 +3524,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 settings();
         }
     }
+    // Android 11–12 fallback. Android 13+ uses the dispatcher registered in onCreate.
+    @android.annotation.SuppressLint("GestureBackNavigation")
     @Override
     public void onBackPressed() {
         back();
@@ -3510,9 +3533,9 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void back() {
         if (busyDialog != null && busyDialog.isShowing())
             return;
-        if (MediaLightbox.active != null) {
+        if (lightbox != null) {
             playSfx(SoundEngine.BACK);
-            MediaLightbox.active.dismiss();
+            lightbox.dismiss();
             return;
         }
         if (current != null && current.isShowing()) {
@@ -3682,7 +3705,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     boolean bedekt() {
         if (dual())
             return false;
-        if (MediaLightbox.active != null && MediaLightbox.active.m == this)
+        if (lightbox != null)
             return true;
         AlertDialog d = current;
         return d != null && d.isShowing() && (SoloPage.get(d) != null || sheets.pagina(d)
@@ -3723,10 +3746,16 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             return d.dispatchKeyEvent(new KeyEvent(e.getDownTime(), e.getEventTime(), e.getAction(),
                     KeyEvent.KEYCODE_DPAD_CENTER, e.getRepeatCount(), e.getMetaState(), e.getDeviceId(), e.getScanCode(),
                     e.getFlags() | KeyEvent.FLAG_FALLBACK, e.getSource()));
-        int kant = k == KeyEvent.KEYCODE_DPAD_UP ? View.FOCUS_UP : k == KeyEvent.KEYCODE_DPAD_DOWN ? View.FOCUS_DOWN
-                : k == KeyEvent.KEYCODE_DPAD_LEFT ? View.FOCUS_LEFT : k == KeyEvent.KEYCODE_DPAD_RIGHT ? View.FOCUS_RIGHT : 0;
+        final int kant;
+        switch (k) {
+            case KeyEvent.KEYCODE_DPAD_UP: kant = View.FOCUS_UP; break;
+            case KeyEvent.KEYCODE_DPAD_DOWN: kant = View.FOCUS_DOWN; break;
+            case KeyEvent.KEYCODE_DPAD_LEFT: kant = View.FOCUS_LEFT; break;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: kant = View.FOCUS_RIGHT; break;
+            default: return false;
+        }
         View nu = d.getCurrentFocus();
-        if (kant == 0 || nu == null || e.getAction() != KeyEvent.ACTION_DOWN)
+        if (nu == null || e.getAction() != KeyEvent.ACTION_DOWN)
             return false;
         View naar = nu.focusSearch(kant);
         return naar != null && naar != nu && naar.requestFocus(kant);
@@ -3737,7 +3766,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         houd.volg(e);
         if (busyDialog != null && busyDialog.isShowing())
             return true;
-        if (MediaLightbox.active != null && MediaLightbox.active.handleKey(e))
+        if (lightbox != null && lightbox.handleKey(e))
             return true;
         if (current != null && current.isShowing()) {
             return current.dispatchKeyEvent(e) || doorgeven(e);
@@ -4391,8 +4420,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
         }
         if (melding != null)
             melding.bij();
-        if (MediaLightbox.active != null)
-            MediaLightbox.active.refreshTheme();
+        if (lightbox != null)
+            lightbox.refreshTheme();
         if (busyHandle != null)
             busyHandle.resize();
         invalidateTop(false);
@@ -4417,16 +4446,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                 : DownloadMethod.strict(prefs) ? DownloadMethod.linkedSummary(this) : "Niet gekoppeld · Optioneel";
         if (DownloadMethod.strict(prefs))
             downloadsSub = DownloadMethod.label(DownloadMethod.STRICT) + " · " + downloadsSub;
-        String mapSub = prefs.contains("map." + Systems.ROOT)
-                ? visibleActiveSystems().size() + " consoles"
-                        // on two screens it already stands at the top right
-                        + (dual() || freeSpaceLabel().isEmpty() ? "" : " · " + freeSpaceLabel())
-                : "Kies je ROM-map";
-        if (FolderMatch.pending(prefs) > 0) mapSub = "Controle nodig   ·   " + FolderMatch.pending(prefs);
+        String mapSub = RomSetup.summary(this);
         page("Instellingen",
                 Arrays.asList("Downloads & bronnen\n" + downloadsSub,
                         "TorBox\n" + tbSub,
-                        "Opslag en uitpakken\n" + mapSub,
+                        Platforms.STORAGE + "\n" + mapSub,
                         "Beeld en bediening\n" + (dual() ? "Duo" : "Eén scherm")
                                 + " · " + THEMES[themeIndex()],
                         "Updates   ·   " + Updates.version(this)
@@ -4697,7 +4721,10 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void systems(Receive<String> action) {
         platforms.list("", action);
     }
-    void folder(String system) {
+    void folder(String system) { folder(system, null); }
+    private Uri nextFolderLocation;
+    void folder(String system, Uri initial) {
+        nextFolderLocation = initial;
         folderSystem = system;
         prefs.edit().putString("picker", system).apply();
         picker(13);
@@ -4706,6 +4733,26 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     void picker(int request) {
         pickerBack = nav.parent();
         Intent i = new Intent(request == 13 ? Intent.ACTION_OPEN_DOCUMENT_TREE : Intent.ACTION_OPEN_DOCUMENT);
+        if (request == 13) {
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+            // Start the creation flow in a selectable location on a clean
+            // Android 11+ device. The user can freely switch to the SD card.
+            Uri initial = nextFolderLocation;
+            nextFolderLocation = null;
+            if (initial != null)
+                i.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI, initial);
+            else if (RomRoot.NEW.equals(folderSystem))
+                i.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
+                        android.provider.DocumentsContract.buildDocumentUri(
+                                "com.android.externalstorage.documents", "primary:Documents"));
+            else if (Systems.ROOT.equals(folderSystem) && prefs.contains(RomRoot.ROOT_KEY)) {
+                try {
+                    i.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
+                            Files.directory(Uri.parse(prefs.getString(RomRoot.ROOT_KEY, ""))));
+                } catch (Exception unavailable) { /* let the system choose */ }
+            }
+        }
         if (request == 15) {
             i.setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE);
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
@@ -4728,6 +4775,8 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
     public void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         Runnable cont = afterFolder;
+        String requestedSystem = systemForRoot;
+        systemForRoot = null;
         afterFolder = null;
         Nav.Page back = pickerBack;
         pickerBack = null;
@@ -4858,7 +4907,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                     Nav.Page previous = nav.through;
                     nav.through = back;
                     try {
-                        RomSetup.inspect(this, uri, make, cont);
+                        QuickFolders.selected(this, uri, make, requestedSystem, cont);
                     } finally {
                         nav.through = previous;
                     }
@@ -5493,7 +5542,11 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
             if (job != this)
                 return;
             if (!prefs.contains("map." + system) && !prefs.contains("map." + Systems.ROOT)) {
-                kiesRomMap(() -> store(file));
+                QuickFolders.start(Main.this, system, () -> store(file));
+                return;
+            }
+            if (FolderMatch.needsChoice(prefs, system)) {
+                QuickFolders.fix(Main.this, system, () -> store(file));
                 return;
             }
             String fileExt = Systems.ext(file.name);
@@ -5509,7 +5562,7 @@ public final class Main extends Activity implements DisplayManager.DisplayListen
                             + (Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("asked", false)
                                                     && checkSelfPermission(
                                                                android.Manifest.permission.POST_NOTIFICATIONS)
-                                                            != 0
+                                                            != android.content.pm.PackageManager.PERMISSION_GRANTED
                                             ? "\n\nMeldingen zijn optioneel. Hiermee kun je voortgang zien "
                                                     + "en stoppen buiten de app."
                                             : ""),

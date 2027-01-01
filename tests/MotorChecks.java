@@ -292,13 +292,14 @@ final class MotorChecks {
                             && !BackgroundRunner.shouldUpgradeTier2(hexEntry, ""),
                     "unpinned base Tier-2 entries upgrade to Tier-0/1 unless pinned, addon, or already resuming");
 
-            // 2. ROMSFUN failure with TorBox linked (AUTO + legacy TORBOX): NEVER sends CDN URL to TorBox webdl; preserves real error
+            // 2. AUTO/DIRECT preserve the HTTP error. A legacy TorBox order cannot
+            // use a direct-only listing, even if the global setting is now AUTO.
             sp.edit().clear().putBoolean("unzip", true).putBoolean("on." + BlueRoms.ID, false).commit();
             String rfPage = "<a href=\"https://romsfun.com/download/gta-sa-1/2\">GTA SA (USA)</a>";
             String rfVar = "<div data-rf-key=\"k1\" data-countdown=\"0\"></div>";
             String rfTkt = "{\"success\":true,\"data\":{\"ticket\":\"t1\",\"wait\":0}}";
             String rfUrl = "{\"success\":true,\"data\":{\"download_url\":\"https://sto.romsfast.com/PS2/gta-sa.zip\"}}";
-            for (String mth : new String[] {DownloadMethod.AUTO, DownloadMethod.TORBOX}) {
+            for (String mth : new String[] {DownloadMethod.AUTO, DownloadMethod.DIRECT, DownloadMethod.TORBOX, DownloadMethod.STRICT}) {
                 DownloadQueue.Entry rfOrder = DownloadQueue.Entry.fromGame(rfGame, rfGame.title, rfGame.system,
                         rfGame.key(), mth, true, "");
                 Checks.Fake api = new Checks.Fake(
@@ -317,7 +318,12 @@ final class MotorChecks {
                     DownloadQueue.deletePartialFile(c, rfOrder.id);
                 }
                 String msg = caught == null ? "" : Net.message(caught);
-                t.ok(caught instanceof Net.Problem && msg.contains("503") && !msg.contains("TorBox")
+                if (DownloadMethod.TORBOX.equals(mth) || DownloadMethod.STRICT.equals(mth)) {
+                    t.ok(caught instanceof Net.Problem && DownloadMethod.BLOCKED.equals(msg) && api.urls.isEmpty(),
+                            "explicit " + mth + " refuses direct-only task before any request");
+                    continue;
+                }
+                t.ok(caught instanceof Net.Problem && api.urls.size() == 5 && msg.contains("503") && !msg.contains("TorBox")
                                 && api.urls.stream().noneMatch(u -> u.contains("torbox.app") || u.contains("webdl")),
                         "ROMSFUN failure (" + mth + ") preserves direct HTTP 503 error and never calls TorBox webdl (got=" + msg + ")");
             }

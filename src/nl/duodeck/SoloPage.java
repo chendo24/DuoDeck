@@ -250,7 +250,7 @@ final class SoloPage extends ViewGroup {
         Button neg = dialog.getButton(-2);
         CharSequence naam = neg == null ? null : neg.getText();
         String action = naam == null || naam.length() == 0 ? T.ui("Terug") : T.ui(T.action(neg));
-        back.setText((m.controls.pad ? "B   " : "‹   ") + action);
+        back.setText(TextUtils.concat(m.controls.pad ? "B   " : "‹   ", action));
         back.setContentDescription(action);
         back.zet(m.controls.pad ? "" : "back", m.controls.pad ? "B" : "", action);
     }
@@ -341,7 +341,17 @@ final class SoloPage extends ViewGroup {
             if (m.current != dialog || !dialog.isShowing())
                 return;
             if (restoreGameScroll && savedPos < list.getCount()) {
-                if (m.controls.pad && !list.hasFocus())
+                if (!m.controls.pad) {
+                    // ListView may pin the selected row to the top when the window regains focus
+                    // (Android 11). Align the actual row in the measured list before it is drawn.
+                    // A non-selectable footer first needs an enabled neighbour as an anchor.
+                    int anchor = savedPos;
+                    while (anchor > 0 && !list.getAdapter().isEnabled(anchor)) anchor--;
+                    list.setSelectionFromTop(anchor, anchor == savedPos ? savedOffset : 0);
+                    Sheets.blijf(list, savedPos, () -> savedOffset + list.getPaddingTop(), () -> {});
+                    return;
+                }
+                if (!list.hasFocus())
                     list.requestFocusFromTouch();
                 list.setSelectionFromTop(savedPos, savedOffset);
                 // Re-apply once after StoreDetail footer finishes measuring if returning to a scrolled game page
@@ -422,6 +432,10 @@ final class SoloPage extends ViewGroup {
     }
     private final java.util.Map<View, int[]> plek = new java.util.IdentityHashMap<>();
     /** Puts every part in its place. All numbers are inside the safe edges of the window. */
+    private boolean settingsPage() {
+        return !game && (Platforms.STORAGE.equals(m.currentTitle)
+                || "Instellingen".equals(m.currentTitle) || "Downloads & bronnen".equals(m.currentTitle));
+    }
     private void deel(int w, int h) {
         plek.clear();
         int ox = getPaddingLeft(), oy = getPaddingTop();
@@ -527,13 +541,14 @@ final class SoloPage extends ViewGroup {
                 || h > w * 1.04f && h > ui.dp(510) || !game && w < ui.dp(460));
         BaseAdapter base = unwrap(list);
         int number = Math.max(1, base == null ? list.getCount() : base.getCount());
-        int space = ui.dp(small ? 6 : 8), cell;
+        boolean fitMenu = handheld && settingsPage() && number >= 5 && number <= 7;
+        int space = ui.dp(small ? 6 : fitMenu ? 5 : 8), cell;
         if (game)
             cell = ui.dp(small ? 48 : 54);
         else {
             // a short list may grow into the room there is, a long one keeps a calm size
             int voet = ui.dp(small ? 58 : 72), kopH = ui.dp(handheld ? small ? 50 : 84 : summary != null || alleen ? small ? 50 : 88 : 10);
-            int vrij = h - voet - kopH - ui.dp(22), min = ui.dp(small ? 47 : compact ? 60 : 56);
+            int vrij = h - voet - kopH - ui.dp(fitMenu ? 28 : 22), min = ui.dp(fitMenu ? 52 : small ? 47 : compact ? 60 : 56);
             int zicht = Math.max(1, Math.min(number, (vrij + space) / (min + space)));
             cell = Math.max(min, Math.min(ui.dp(small ? 58 : 74), (vrij + space) / zicht - space));
         }
@@ -701,6 +716,7 @@ final class SoloPage extends ViewGroup {
             copy.setPadding(ui.dp(compact ? 11 : 14), 0, ui.dp(8), 0);
             TextView name = ui.label("", black, 18, ink);
             name.setEllipsize(TextUtils.TruncateAt.END);
+            name.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_BALANCED);
             copy.addView(name, -1, -2);
             TextView detail = ui.label("", bold, 14, soft);
             detail.setEllipsize(TextUtils.TruncateAt.END);
@@ -737,8 +753,20 @@ final class SoloPage extends ViewGroup {
             h.detail.setTextColor(inkt(true));
         }
 
-        h.root.setMinimumHeight(rowHeight);
-        int px = ui.dp(compact || small ? 12 : 15), py = ui.dp(small ? 5 : 7);
+        boolean quick = !game && FolderArt.setup(action);
+        boolean dashboard = !game && "Instellingen".equals(m.currentTitle);
+        boolean pair = quick && RomSetup.MENU.equals(m.currentTitle);
+        boolean shortScreen = small || high < ui.dp(500);
+        boolean fitMenu = phone && settingsPage();
+        int target = fitMenu ? rowHeight : pair && !shortScreen ? ui.dp(phone ? 136 : 112) : quick && !shortScreen
+                ? ui.dp(88) : rowHeight;
+        h.root.setMinimumHeight(Math.max(rowHeight, target));
+        // Give enlarged type the space of the decoration first. On narrow
+        // phones a full-size icon can otherwise leave one letter on a line.
+        int available = desk - vouw - marge * 2;
+        boolean largeType = available < ui.dp(386)
+                && getResources().getConfiguration().fontScale > 1.28f;
+        int px = ui.dp(largeType ? 9 : compact || small ? 12 : 15), py = ui.dp(fitMenu ? 4 : small ? 5 : 7);
         h.root.setPadding(px, py, px, py);
         h.root.setAlpha(enabled ? 1f : .52f);
 
@@ -759,24 +787,30 @@ final class SoloPage extends ViewGroup {
         String headline = choice ? action.split("   ·   ", 2)[0] : action.replace("   ·   ", " · ");
         // ".torrent" may start a new line; without this sign Android breaks it before its last letter
         h.name.setText(T.title(m.currentTitle, headline).replace(" .", " \u200b."));
-        h.name.setTextSize(game || small ? 17 : 19);
+        h.name.setTextSize(game || small ? 17 : pair ? 21 : 19);
         h.name.setContentDescription(choice ? T.ui(action) : null);
         // in a narrow window a row of the game takes a second line, rather than losing its last words
         boolean krap = game && desk - vouw - marge * 2 < ui.dp(300);
-        int regels = !game ? 4 : krap || !T.dutch() ? 2 : 1, prent = ui.dp(krap ? 24 : 34);
+        int regels = !game ? 4 : largeType ? 3 : krap || !T.dutch() ? 2 : 1;
+        boolean narrow = available < ui.dp(346);
+        int prent = ui.dp(krap ? 24 : quick ? shortScreen || narrow ? 46 : pair ? 76 : 62
+                : dashboard && !small ? 42 : 34);
+        if (fitMenu) prent = Math.min(prent, Math.max(ui.dp(32), rowHeight - ui.dp(18)));
+        if (largeType) prent = Math.min(prent, ui.dp(quick ? 36 : 28));
+        if (largeType || quick && narrow) h.name.setTextSize(17);
         h.name.setMaxLines(regels);
         if (krap)
             h.name.setTextSize(16);
-        ((View) h.name.getParent()).setPadding(ui.dp(krap ? 8 : compact ? 11 : 14), 0, ui.dp(krap ? 3 : 8), 0);
+        ((View) h.name.getParent()).setPadding(ui.dp(krap || largeType ? 8 : compact ? 11 : 14), 0, ui.dp(krap || largeType ? 3 : 8), 0);
         if (h.glyph.getLayoutParams().width != prent)
             h.glyph.setLayoutParams(new LinearLayout.LayoutParams(prent, prent));
 
         if (parts.length > 1) {
-            String uitleg = T.ui(parts[1].replace("   ·   ", " · ")).replace(" .", " \u200b.");
+            String uitleg = T.folderDetail(m.currentTitle, action, parts[1].replace("   ·   ", " · ")).replace(" .", " \u200b.");
             h.detail.setText(uitleg);
-            h.detail.setTextSize(krap ? 13 : small ? 14 : 15);
+            h.detail.setTextSize(krap ? 13 : small || largeType ? 14 : pair && !narrow ? 16 : 15);
             h.detail.setPadding(0, ui.dp(2), 0, 0);
-            h.detail.setMaxLines(regels);
+            h.detail.setMaxLines(!game && uitleg.contains(" › ") ? 8 : largeType ? game ? 4 : 6 : regels);
             h.detail.setVisibility(VISIBLE);
             if (game && regels == 1) {
                 // a folder keeps its end: the first parts of the path give way

@@ -33,6 +33,13 @@ final class Sheets {
         if (key.startsWith("Formaten · ") || key.startsWith("Test · "))
             return symbol(key.substring(key.indexOf('·') + 1).trim());
         String k = key.toLowerCase(Locale.ROOT);
+        if (key.startsWith(QuickFolders.FIND)) return "folder-find";
+        if (key.startsWith(QuickFolders.MAKE)) return "folder-new";
+        if (key.startsWith(QuickFolders.SOURCES)) return "boeken";
+        if (key.startsWith(QuickFolders.ADVANCED)) return "gear";
+        if (key.startsWith(QuickFolders.IN_FOLDER)) return "pad";
+        if (key.startsWith(QuickFolders.MATCH) || key.startsWith(QuickFolders.MODIFY)
+                || key.startsWith(Platforms.STORAGE) || key.startsWith(QuickFolders.AGAIN)) return "folder";
         if (k.startsWith("nieuwe rom-map") || k.startsWith("mappen maken")) return "add";
         if (k.startsWith("mappen koppelen")) return "link";
         if (k.startsWith("hoofdmap gebruiken")) return "check";
@@ -264,10 +271,11 @@ final class Sheets {
     LinearLayout line(boolean vertical) {
         LinearLayout l = new LinearLayout(m);
         l.setGravity(Gravity.CENTER_VERTICAL);
-        l.setOrientation(vertical ? 1 : 0);
+        l.setOrientation(vertical ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         return l;
     }
     class Glyph extends View {
+        private final RectF tekenvak = new RectF();
         final String iconName;
         final Game g;
         Glyph(String name, Game game) {
@@ -278,9 +286,10 @@ final class Sheets {
         @Override
         public void onDraw(Canvas c) {
             float s = getWidth();
-            if (g != null)
-                cover(c, g, new RectF(0, 0, s, s), 0);
-            else
+            if (g != null) {
+                tekenvak.set(0, 0, s, s);
+                cover(c, g, tekenvak, 0);
+            } else
                 Schrift.vakje(c, iconName, s);
         }
     }
@@ -480,6 +489,39 @@ final class Sheets {
         });
         list.invalidate();
     }
+    // Never let platform button order, a translated caption or a screen switch
+    // arm an irreversible action. Keep input fields and ordinary dialogs alone.
+    static Button safeButton(AlertDialog dialog) {
+        Button action = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        Button back = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+        if (action == null || back == null || !back.isEnabled()
+                || action.getVisibility() != View.VISIBLE || back.getVisibility() != View.VISIBLE
+                || dialog.getListView() != null || dialog.getCurrentFocus() instanceof EditText)
+            return null;
+        switch (T.action(action)) {
+            case "Verwijderen":
+            case "Loskoppelen":
+            case "Wissen":
+            case "Stoppen":
+            case "Wachtrij legen":
+            case "Lijst wissen":
+            case "Terugzetten":
+                return back;
+            default:
+                return null;
+        }
+    }
+
+    static void initialFocus(AlertDialog dialog) {
+        Button back = safeButton(dialog);
+        if (back == null)
+            return;
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setFocusedByDefault(false);
+        back.setFocusedByDefault(true);
+        back.setFocusableInTouchMode(true);
+        back.requestFocus();
+    }
+
     void style(AlertDialog d) {
         Window w = d.getWindow();
         Motion.noFocusHighlight(w.getDecorView());
@@ -607,7 +649,9 @@ final class Sheets {
                     selectRow(list, Math.max(0, list.getSelectedItemPosition()));
             });
         }
-        // Build a guaranteed non-clipping, full-width / balanced-split footer bar inside AlertDialog's buttonPanel!
+        // Keep the real AlertDialog buttons and listeners, but control how their
+        // width is shared. The platform may stack a ButtonBarLayout vertically at
+        // large font sizes. Width=0 + weight would then leave all actions invisible.
         ViewGroup buttonGroup = null;
         ViewGroup buttonPanel = null;
         List<Button> shownButtons = new ArrayList<>(3);
@@ -624,7 +668,23 @@ final class Sheets {
             }
         }
         if (buttonGroup != null) {
-            // Hide Android's internal <Space android:layout_weight="1"> that shoves single buttons into the right corner!
+            if (buttonPanel instanceof ScrollView && buttonGroup instanceof LinearLayout
+                    && buttonGroup.getClass() != LinearLayout.class
+                    && buttonPanel.getChildCount() == 1 && buttonPanel.getChildAt(0) == buttonGroup) {
+                LinearLayout bar = new LinearLayout(m);
+                bar.setId(buttonGroup.getId());
+                bar.setOrientation(LinearLayout.HORIZONTAL);
+                ViewGroup.LayoutParams params = buttonGroup.getLayoutParams();
+                buttonPanel.removeView(buttonGroup);
+                for (Button button : shownButtons) {
+                    if (button.getParent() instanceof ViewGroup)
+                        ((ViewGroup) button.getParent()).removeView(button);
+                    bar.addView(button);
+                }
+                buttonPanel.addView(bar, params);
+                buttonGroup = bar;
+            }
+            // Remove the spacer used by Android to align a single button at the end.
             for (int ci = 0; ci < buttonGroup.getChildCount(); ci++) {
                 View ch = buttonGroup.getChildAt(ci);
                 if (!(ch instanceof Button))
@@ -670,10 +730,15 @@ final class Sheets {
                 boolean terug = btn == d.getButton(-2) && ("Terug".equals(T.action(btn)) || "Annuleren".equals(T.action(btn)));
                 btn.setBackground(new KnopVlak(btn, isPrimary, terug ? "B" : ""));
                 btn.setGravity(Gravity.CENTER);
-                btn.setSingleLine(T.dutch() && shownButtons.size() < 3);
-                btn.setMaxLines(T.dutch() && shownButtons.size() < 3 ? 1 : 2);
-                if (!T.dutch())
-                    btn.setAutoSizeTextTypeUniformWithConfiguration(11, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+                btn.setSingleLine(false);
+                btn.setHorizontallyScrolling(false);
+                btn.setMaxLines(2);
+                // Leave room for two lines and scale down long labels only when
+                // necessary, even for the built-in Dutch copy at 200% text size.
+                int targetSize = Math.round(android.util.TypedValue.applyDimension(
+                        android.util.TypedValue.COMPLEX_UNIT_SP, 16, btn.getResources().getDisplayMetrics()));
+                btn.setAutoSizeTextTypeUniformWithConfiguration(dp(11), Math.max(dp(11) + 1, targetSize), 1,
+                        android.util.TypedValue.COMPLEX_UNIT_PX);
                 btn.setEllipsize(TextUtils.TruncateAt.END);
                 btn.setIncludeFontPadding(false);
                 btn.setPadding(dp(6), 0, dp(6), Math.round(Papier.korrel * 3));
@@ -801,7 +866,7 @@ final class Sheets {
                 int links = boven ? Math.round(Showcase.KANT * frame.width() / 960f)
                         : Math.max(Math.round(Papier.korrel * 8) + dp(16), veilig.left + dp(6));
                 fp.width = Math.max(Math.round(frame.width() * .56f) - links, boven ? 0 : Math.min(dp(290), frame.width() - links - dp(16)));
-                fp.gravity = (boven ? Gravity.TOP : Gravity.CENTER_VERTICAL) | Gravity.LEFT;
+                fp.gravity = (boven ? Gravity.TOP : Gravity.CENTER_VERTICAL) | Gravity.START;
                 fp.setMargins(links, dp(boven ? 34 : 8), 0, dp(boven ? 26 : 8));
                 fp.height = doos && !boven ? Math.min(frame.height() - dp(12), dp(520)) : -2;
             }

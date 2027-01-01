@@ -324,7 +324,7 @@ final class VariantChecks {
     private void screen(Context c, boolean live) throws Exception {
         SharedPreferences p = Transfer.prefs(c);
         boolean dual = "yes".equals(t.opts.getString("dual"));
-        if (!Build.MODEL.contains("SDK") || new Vault(c).has(Vault.ACCOUNT) || p.contains("jobId")
+        if (!Checks.emulator() || new Vault(c).has(Vault.ACCOUNT) || p.contains("jobId")
                 || DownloadQueue.size(c) != 0)
             throw new AssertionError("requires isolated emulator without account or transfer");
         SharedPreferences.Editor start = p.edit(), restore = p.edit();
@@ -683,9 +683,10 @@ final class VariantChecks {
     private void updateTrial(Context c, boolean seed) throws Exception {
         SharedPreferences p = Transfer.prefs(c);
         long code = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).getLongVersionCode();
-        boolean prior14 = "yes".equals(t.opts.getString("prior14"));
-        if (!Build.MODEL.contains("SDK") || new Vault(c).has(Vault.ACCOUNT) || p.contains("jobId")
-                || code != (seed ? prior14 ? 51 : 50 : 52) || c.getSystemService(android.net.ConnectivityManager.class).getActiveNetwork() != null)
+        boolean prior15 = "yes".equals(t.opts.getString("prior15"));
+        boolean prior14 = prior15 || "yes".equals(t.opts.getString("prior14"));
+        if (!Checks.emulator() || new Vault(c).has(Vault.ACCOUNT) || p.contains("jobId")
+                || code != (seed ? prior15 ? 52 : prior14 ? 51 : 50 : 53) || c.getSystemService(android.net.ConnectivityManager.class).getActiveNetwork() != null)
             throw new AssertionError("offline, isolated upgrade emulator required");
         String type = RomSources.ROMSFUN;
         Game card = rf();

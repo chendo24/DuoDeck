@@ -152,7 +152,7 @@ final class ListShelf extends ListView {
     boolean valid(int pos) {
         return getParent() == host && pos >= 0 && pos < data.size()
                 && (m.current == null || !m.current.isShowing())
-                && MediaLightbox.active == null;
+                && MediaLightbox.current() == null;
     }
 
     void snapshot() {
@@ -369,6 +369,7 @@ final class ListShelf extends ListView {
     /** The strip under the last game: whether more is on its way, and otherwise that this was all of it. */
     boolean voet;
     final class Voet extends View {
+        private final RectF tekenvak = new RectF();
         Voet() {
             super(host.getContext());
         }
@@ -390,7 +391,8 @@ final class ListShelf extends ListView {
                 return;
             }
             // the place of the next game, still empty: Dop runs where its cover comes
-            RectF vak = new RectF(6, 3, w - 6, h - 3);
+            RectF vak = tekenvak;
+            vak.set(6, 3, w - 6, h - 3);
             Papier.kniplijn(c, vak, haalt ? Papier.accent : Papier.zacht, 0);
             float maat = 16 * px * Math.max(1, Math.round((h - 12) / (16 * px))), x = vak.left + 28;
             Dop.klein(c, haalt ? Dop.REN : Dop.RUST, loopt ? Dop.tik(Dop.STAP) : 0, x, vak.bottom - px * 2, maat, false);
@@ -412,6 +414,7 @@ final class ListShelf extends ListView {
     }
 
     final class RowView extends View {
+        private final RectF tekenvak = new RectF();
         int position;
         RowView() {
             super(host.getContext());
@@ -426,7 +429,8 @@ final class ListShelf extends ListView {
             c.scale(host.scale, host.scale);
             float lw = getWidth() / host.scale;
             float lh = getHeight() / host.scale;
-            RectF card = new RectF(6f, 4.5f, lw - 6f, lh - 4.5f);
+            RectF card = tekenvak;
+            card.set(6f, 4.5f, lw - 6f, lh - 4.5f);
             boolean hot = m.focus < 0 && m.topFocus < 0 && m.index == position
                     && (m.dual() || m.controls.pad || m.controls.keys);
             listCard(c, m, g, card, hot, group.available());

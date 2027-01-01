@@ -247,6 +247,7 @@ final class LoadingOverlay {
         // without animations: Dop at the foot of the stairs, a tree behind him
         return Motion.enabled() ? SystemClock.uptimeMillis() : 900 * STAP;
     }
+    private static final String[] CONSOLES = {"GBA", "PS2", "N64", "PSP", "SNES", "DS", "PS1", "GB", "DC", "NES"};
     /** The run along the road he makes himself. Fills vak from the foot upwards and never draws outside it. */
     static void drawLoop(Canvas c, RectF vak, long nu) {
         Weg.teken(c, vak, nu / STAP);
@@ -263,14 +264,13 @@ final class LoadingOverlay {
         long tik = nu / STAP;
         int deel = Motion.enabled() ? (int) (tik % beurt) : 12;
         float voet = Papier.stipY(vak.bottom - 3 * u), l = Papier.stipX(vak.centerX()) - (half + 6) * u;
-        String[] rij = {"GBA", "PS2", "N64", "PSP", "SNES", "DS", "PS1", "GB", "DC", "NES"};
         // seven pictures to draw the line, four to wipe it, and the console in between
         int lang = deel < 7 ? (deel + 1) * 6 : deel < 23 ? half * 2 : (beurt - 1 - deel) * half * 2 / 4;
         float op = deel < 7 ? 0 : deel < 11 ? Weg.klap((deel - 6) / 4f) : deel < 20 ? 1 : Weg.klap((23 - deel) / 4f);
         c.drawRect(l, voet, l + lang * u, voet + 2 * u, fill(Papier.inkt));
         Paint licht = fill(Papier.zacht);
         for (int x = 3; x < lang; x += 6) c.drawRect(l + x * u, voet + 3 * u, l + (x + 1) * u, voet + 5 * u, licht);
-        Bitmap b = knipsel(rij[(int) Math.floorMod(tik / beurt, (long) rij.length)], 32);
+        Bitmap b = knipsel(CONSOLES[(int) Math.floorMod(tik / beurt, (long) CONSOLES.length)], 32);
         int bw = b.getWidth(), hoog = Math.round(b.getHeight() * op);
         if (hoog > 0) {
             float x = l + (half - bw / 2) * u;
@@ -328,6 +328,7 @@ final class LoadingOverlay {
         final String title, subtitle;
         /** The words and the binding: written down once, above the run. */
         private final Vast vast = new Vast("wachtboven");
+        private final RectF vak = new RectF();
         DuoTopLoaderView(Context ctx, String t, String s) {
             super(ctx);
             title = t == null ? "Even laden…" : t;
@@ -344,7 +345,8 @@ final class LoadingOverlay {
             c.save();
             c.scale(s, s);
             Papier.vel(c, 0, 0, w, h);
-            drawLoop(c, new RectF(Papier.px(c) * 9, h * .34f, w + 2, h * .93f), klok());
+            vak.set(Papier.px(c) * 9, h * .34f, w + 2, h * .93f);
+            drawLoop(c, vak, klok());
             c.restore();
             vast.teken(c, this, r -> {
                 r.save();
@@ -369,6 +371,7 @@ final class LoadingOverlay {
         final String title, subtitle;
         /** The line under the drawing: written down once. */
         private final Vast vast = new Vast("wachtonder");
+        private final RectF vak = new RectF();
         DuoBottomLoaderView(Context ctx, String t, String s) {
             super(ctx);
             title = t == null ? "Even laden…" : t;
@@ -385,7 +388,8 @@ final class LoadingOverlay {
             c.save();
             c.scale(s, s);
             Papier.vel(c, 0, 0, w, h);
-            drawPopup(c, new RectF(w * .12f, h * .06f, w * .88f, h * .68f), klok());
+            vak.set(w * .12f, h * .06f, w * .88f, h * .68f);
+            drawPopup(c, vak, klok());
             c.restore();
             vast.teken(c, this, r -> {
                 r.save();
@@ -393,8 +397,11 @@ final class LoadingOverlay {
                 regel(r, "DuoShop maakt alles klaar…", w / 2, h * .775f, 26, 15, w * .86f, Papier.inkt, display);
                 r.restore();
             });
+            c.save();
             c.scale(s, s);
-            Papier.balk(c, new RectF(w / 2 - 150, h * .85f, w / 2 + 150, h * .85f + 14), Motion.enabled() ? -1 : .35f, Papier.accent);
+            vak.set(w / 2 - 150, h * .85f, w / 2 + 150, h * .85f + 14);
+            Papier.balk(c, vak, Motion.enabled() ? -1 : .35f, Papier.accent);
+            c.restore();
             if (Motion.enabled())
                 Motion.straks(this, Dop.straks(STAP));
         }
@@ -407,6 +414,7 @@ final class LoadingOverlay {
         final String title, subtitle;
         /** The words and the binding: written down once, above the run. */
         private final Vast vast = new Vast("wachtkaart");
+        private final RectF blad = new RectF(), vak = new RectF();
         SoloLoaderView(Context ctx, String t, String s) {
             super(ctx);
             title = t == null ? "Even laden…" : t;
@@ -423,7 +431,7 @@ final class LoadingOverlay {
             c.save();
             c.scale(s, s);
             float px = Papier.px(c), rug = px * 7;
-            RectF blad = new RectF(0, 0, w - px * 3, h - px * 3);
+            blad.set(0, 0, w - px * 3, h - px * 3);
             c.drawRect(px * 3, px * 3, w, h, fill(Papier.schaduw));
             c.drawRect(blad, fill(Papier.rand));
             c.save();
@@ -433,7 +441,8 @@ final class LoadingOverlay {
                   breed = blad.right - px * 5 - links;
             // plain paper under the ruler, so the words read easily
             c.drawRect(px + rug, h - onder - px * 2, blad.right, blad.bottom, fill(Papier.kaart));
-            drawLoop(c, new RectF(px + rug, px * 4, blad.right - px, h - onder), klok());
+            vak.set(px + rug, px * 4, blad.right - px, h - onder);
+            drawLoop(c, vak, klok());
             c.restore();
             c.restore();
             vast.teken(c, this, r -> {
@@ -450,7 +459,8 @@ final class LoadingOverlay {
             c.save();
             c.scale(s, s);
             c.clipRect(px, px, blad.right - px, blad.bottom - px);
-            Papier.balk(c, new RectF(links, blad.bottom - px * 4 - 10, blad.right - px * 5, blad.bottom - px * 4),
+            vak.set(links, blad.bottom - px * 4 - 10, blad.right - px * 5, blad.bottom - px * 4);
+            Papier.balk(c, vak,
                     Motion.enabled() ? -1 : .35f, Papier.accent);
             c.restore();
             if (Motion.enabled())

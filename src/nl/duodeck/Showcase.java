@@ -630,7 +630,7 @@ final class Showcase {
                             : favs ? "Je favorieten" : bestand ? "Spellen met bestand"
                             : m.pending > 0 ? "Nog " + m.pending + (m.pending == 1 ? " bron" : " bronnen") : m.activeRomSummary(), ""};
         if (geenBron)
-            return new String[] {"Je winkel begint hier", "Zet minstens één bron aan", "Downloads & bronnen"};
+            return new String[] {"Je winkel begint hier", "Zet minstens één bron aan", QuickFolders.SOURCES};
         if (fout)
             return new String[] {"Geen systemen te zien", m.platformEmptyReason(), "Zichtbare platformen"};
         if (m.verbergt())
@@ -643,9 +643,7 @@ final class Showcase {
             return new String[] {"Nog geen treffers", "Een deel van het archief ontbreekt", "Opnieuw proberen"};
         if (!m.errors.isEmpty() && !favs && !hier)
             return new String[] {"Bronnen niet bereikbaar",
-                    m.errors.size() == 1 ? "Eén bron gaf geen antwoord · probeer opnieuw"
-                            : m.errors.size() + " bronnen gaven geen antwoord · probeer opnieuw",
-                    "Opnieuw proberen"};
+                    "Controleer je verbinding of je bronnen.", "Opnieuw proberen"};
         if (systeem && m.query.isEmpty())
             return new String[] {"Geen spellen", "Kies een ander systeem of kijk de map na", "ROM-map & opties"};
         if (favs && m.query.isEmpty())
@@ -688,7 +686,7 @@ final class Showcase {
     }
 
     static boolean handleTap(Main m, HitMap hits, Game g, float ax, float ay) {
-        if (m == null || hits == null || MediaLightbox.active != null)
+        if (m == null || hits == null || m.lightbox != null)
             return false;
         if (!hits.download.isEmpty() && hits.download.contains(ax, ay)) {
             m.playSfx(SoundEngine.OPEN);

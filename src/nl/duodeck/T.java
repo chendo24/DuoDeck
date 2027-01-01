@@ -146,7 +146,19 @@ final class T {
         String shortForm = t.labels.get("#" + s);
         return shortForm == null ? ui(s) : shortForm;
     }
+    static String folderDetail(String page, String action, String details) {
+        if (page != null && page.startsWith(QuickFolders.WHAT + "   ·")
+                && !action.equals(RomSetup.SKIP) && !action.equals(QuickFolders.LATER)) return details;
+        if (page != null && page.startsWith(QuickFolders.WHICH + "   ·")
+                && action.equals("Eigen map loskoppelen")) return details;
+        return ui(details);
+    }
     static String title(String page, String text) {
+        // A real directory named, for example, "Taal" must not change its
+        // spelling just because the store is currently displayed in English.
+        if (page != null && (page.equals(QuickFolders.WHICH) || page.startsWith(QuickFolders.WHICH + "   ·"))
+                && !text.equals(QuickFolders.LATER) && !text.equals(QuickFolders.AGAIN)
+                && !text.equals("Eigen map loskoppelen")) return text;
         if (!"Taal".equals(page))
             return ui(text);
         int i = text.indexOf('·');

@@ -36,11 +36,13 @@ final class Vault {
             } catch (Exception ignored) {
             }
         }
+        if (!recreateOnFailure)
+            throw new Problem("Beveiligde opslagsleutel ontbreekt. Koppel opnieuw.");
         KeyGenerator g = KeyGenerator.getInstance("AES", "AndroidKeyStore");
         g.init(new KeyGenParameterSpec
                         .Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
-                        .setBlockModes("GCM")
-                        .setEncryptionPaddings("NoPadding")
+                        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                         .build());
         return g.generateKey();
     }
@@ -48,11 +50,7 @@ final class Vault {
         synchronized (LOCK) {
             require(data.matches("[!-~]{1,512}"), "Ongeldige sleutel.");
             if (!id.equals(ACCOUNT)) {
-                String existingAcc = null;
-                try {
-                    existingAcc = get(ACCOUNT);
-                } catch (Exception ignored) {
-                }
+                String existingAcc = get(ACCOUNT);
                 require(!data.equals(existingAcc), "Gebruik een aparte bronsleutel.");
             }
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
@@ -67,7 +65,13 @@ final class Vault {
             c.updateAAD(utf(id));
             String raw =
                     Base64.encodeToString(c.getIV(), 2) + "." + Base64.encodeToString(c.doFinal(utf(data)), 2);
-            require(prefs.edit().putString(id, raw).commit(), "Bewaren van sleutel mislukt.");
+            String previous = prefs.getString(id, null);
+            if (!prefs.edit().putString(id, raw).commit()) {
+                // A failed commit may already have changed the in-memory map.
+                // Never activate credentials that the user was told did not save.
+                prefs.edit().putString(id, previous).commit();
+                throw new Problem("Bewaren van sleutel mislukt.");
+            }
         }
     }
     String get(String id) throws Exception {

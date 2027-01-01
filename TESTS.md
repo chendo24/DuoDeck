@@ -1,35 +1,29 @@
-# DuoShop 0.9.1.5 · bouw en verificatie
+# DuoShop 0.9.1.6 · bouw en verificatie
 
-De geteste versie is **0.9.1.5** met versiecode 52 en Android-pakket `nl.duodeck`. [Meetwaarden per proef](tests/audit-0.9.1.5.txt) · [Praktijkproef](AUDIT-0.9.1.5.md) · [Manifest](tests/manifest.txt) · [Ondertekening](tests/ondertekening.txt) · [Installatievergelijking](tests/update.txt)
+De geteste versie is **0.9.1.6** met versiecode 53 en Android-pakket `nl.duodeck`. [Metingen en exacte argumenten](tests/audit-0.9.1.6.txt) · [Praktijkproef](AUDIT-0.9.1.6.md) · [Manifest](tests/manifest.txt) · [Ondertekening](tests/ondertekening.txt) · [Installatievergelijking](tests/update.txt)
 
-## Android 16
+## Huidige controle
 
-In **54 proeven slaagden 9.886 controles**. Dit is een telling inclusief overlappende proeven, herhalingen en controles op de uitgangsversies. In het meetbestand staan de exacte argumenten van elke instrumentatieproef voor `nl.duodeck.tests/nl.duodeck.Checks`. Gebruik een apart emulatorprofiel zonder persoonlijke accounts, met lege testmappen.
+**16.431 geslaagde controles in 77 proeven** op vier geïsoleerde Android-emulators. De aantallen bevatten overlap, herhalingen en proefstappen op de uitgangsversies. Losse handmatige proeven, de installatie via de eigen updater en de nacontrole van de publicatie zijn niet meegeteld. De proefgegevens zijn synthetisch. Catalogusproeven gebruiken publieke metadata. Ze leveren geen bewijs voor een echte speloverdracht, een account of de beschikbaarheid van elke uitgave.
 
-| Proef | Instrumentatie | Waarop gelet |
+| Android | Schermen | Resultaat |
 | --- | --- | --- |
-| [ROM-mappen](tests/RomFolderChecks.java) | `-e variants folders -e saf yes -e complete yes` | 279 controles per volledige proef. Naamherkenning, onzekere keuzes, overslaan, veranderen van mappen, bestaande locaties, automatische aanleg, behoud van bestanden en veilige afbakening |
-| [Downloads](tests/DeliveryChecks.java) | `-e variants delivery -e saf yes` | 75 controles per volledige proef. Favorieten, opslagruimte, taaknummers, pauzeren, fouten, volle opslag, statistieken, TorBox-beperking, losse bestanden en ZIP via Android |
-| [Bestandsversies](tests/VariantChecks.java) | `-e variants unit` en apart `-e variants rf`, `-e variants rp`, `-e variants hx` | Regio en revisie, links, meerdere uitgaven en openbare metadata voor vier spellen op drie systemen |
-| Telefoon | `-e phone yes`, `-e variants ui`, `-e variants shop -e combined yes` | 900 × 1600, uitgaven kiezen, niet-beschikbare USA, teruggaan zonder te downloaden |
-| Duo en controller | `-e variants shop -e combined yes -e wide yes -e nav yes -e dual yes -e capture yes` | Acht DS-bronnen. Aantallen op spelpagina en lijst, groepen openen en sluiten, focus op de laatste rij en terug zonder taak |
-| Catalogi en index | `-e catalogues full`, `-e index unit`, `-e index capacity`, `-e index store`, `-e searchperf yes` | Bronnen, eerste en tweede pagina, zoekvragen, lokale kaartjes en opnieuw vullen van de index |
-| Volledige navigatie en opslag | `-e flow yes` en `-e flow yes -e dual yes -e saf yes` | 1.581 en 1.787 controles, waaronder regio van uitgepakte testbestanden, herstel, annuleren en omgang met een verse OTA-APK |
-| Talen | `-e language all`, ook met `-e dual yes` en `-e swap yes` | Alle 22 talen in de app, wisselen zonder verlies van map of favoriet, terug naar het juiste menu |
-| Bestaande installatie | `-e variants seed50` op 0.9.1.3, `-e variants upgraded` op 0.9.1.5. Voeg bij beide stappen `-e prior14 yes` toe voor 0.9.1.4 | 6 + 6 en 7 + 6 controles. Lege emulator in vliegtuigstand, vervang alleen de app met `adb install -r` en behoud de gegevens |
+| 16 | 900 × 1600, 1920 × 1080 en een tweede display van 1280 × 960 | 11.205 controles in 60 proeven |
+| 11 | 720 × 1280 | 2.617 controles in 9 proeven |
+| 15 | 720 × 1480, breedte 320 dp, tekstgrootte 200% | 2.609 controles in 8 proeven |
 
-`flow` veronderstelt een liggend scherm van 1920 × 1080 met minstens drie kolommen en twee rijen. Voor Duo is het onderste scherm 1280 × 960. De andere proeven met `-e saf yes` gebruiken de toegekende lokale testmap `Documents/DuoDeckTest`. De mapproef beperkt bestandsbewerkingen tot een unieke submap. De afzonderlijke proef `-e folderReopen direct` controleert de voorbereide verzameling in `Documents/ROMs` na een koude herstart. Gebruik de [stappen uit het praktijkverslag](AUDIT-0.9.1.5.md) om deze te reproduceren.
+### Reproduceren
 
-### De echte Android-installatie controleren
+Gebruik alleen een geïsoleerd emulatorprofiel zonder persoonlijke accounts. De algemene bouwopdrachten staan [verderop](#zelf-bouwen-en-controleren-op-windows). De twee APK’s moeten dezelfde ondertekenaar hebben. Installeer `dist/DuoShop.apk` en `dist/Tests.apk` en start de instrumentatie met de argumenten in [het meetbestand](tests/audit-0.9.1.6.txt). Controleer de laatste regel `OK … tests` en bekijk ook de foutuitvoer. Alleen de procescode van adb controleren is onvoldoende.
 
-De normale bouwopdracht staat verderop. Gebruik de officiële oude app en een eigen, gelijk ondertekende opvolger. Voer op een **lege, offline emulator** de voorbereidingsproef `-e variants seed50` uit. Bouw dan alleen de test-APK met `.\build.ps1 -OnlyTests -OtaFixture 'dist/DuoShop.apk'`. Installeer deze test-APK en geef DuoShop alleen op die emulator toestemming om de installer te openen. Start de instrumentatie met `-e ota yes -e tag v0.9.1.5` en bevestig achtereenvolgens in DuoShop en Android. De test vervangt het netwerk met proefantwoorden, inclusief de originele bytes van de opvolger. De app voert de controles uit. De installatie stopt het oude proces, inclusief de instrumentatie. Controleer daarom daarna de geïnstalleerde versie, de bytes van `base.apk` en het resultaat van `-e variants upgraded`. De instrumentatie met ingebedde APK hoort nooit in een uitgave.
+- **Mappen en opslag** — Kies eerst met de Android-mapkiezer `Documents/DuoDeckTest` als Game Boy-map. Gebruik voor de proef met een afzonderlijke uitbreidingsmap `Documents/ExtraMapDuoShop` voor Nintendo 3DS. De proeven met `-e saf yes` controleren dat ze in de testlocatie werken. Zie [QuickFolderChecks](tests/QuickFolderChecks.java), [RomFolderChecks](tests/RomFolderChecks.java), [StreamChecks](tests/StreamChecks.java) en [Advanced](tests/Advanced.java). Voor `-e folderReopen created` en `-e folderReopen direct` heb je de [specifieke testindelingen](AUDIT-0.9.1.6.md#android-mapkiezer) nodig.
+- **Bediening** — `-e phone yes` vraagt een staand scherm. `-e flow yes` veronderstelt een liggend scherm van 1920 × 1080 met minstens drie kolommen en twee rijen. Bij `-e dual yes` zijn er twee Android-displays. Het onderste is 1280 × 960. De proef met `-e first yes` stuurt de al verleende testmap via de activiteitmonitor terug als resultaat van de kiezer. De machtiging, het wegschrijven en teruglezen zijn echt. Het bestelverzoek en de ZIP-inhoud zijn nagebootst.
+- **Wisselen tijdens bevestigen** — Start in Duo-modus met de gesimuleerde tweede weergave. Bij `-e language switch -e dual yes` schrijft de instrumentatie `screen-change` onder de externe appmap van de emulator. Verwijder bij waarde 0 het extra scherm en herstel het bij waarde 1, telkens binnen 18 seconden. De proef gebruikt uitsluitend testacties. Andere navigatieproeven doorlopen het menu met Terug, B en de richtingstoetsen.
+- **Upgrades** — Installeer een oorspronkelijke versie op een leeg, offline testprofiel met dezelfde ondertekening. Draai `-e variants seed50` met de actuele test-APK. Vervang alleen de app met `adb install -r dist/DuoShop.apk`. Draai `-e variants upgraded`. Voeg aan beide proeven `-e prior14 yes` toe voor een start op 0.9.1.4 of `-e prior15 yes` voor 0.9.1.5. Zonder die vlag start de proef op 0.9.1.3.
+- **Installer** — Bouw voor een aparte proef de test-APK met `.\build.ps1 -OnlyTests -OtaFixture 'dist/DuoShop.apk'`. Installeer deze op het offline testprofiel met de oude app en geef alleen daar DuoShop toestemming om de installer te openen. Start `-e ota yes -e tag v0.9.1.6`. De GitHub-antwoorden zijn nagebootst met de echte ondertekende APK. Bevestig in DuoShop en Android. De installatie stopt de oude instrumentatie. Controleer het installatiepakket, de versie, de bytes van `base.apk` en het resultaat van de upgradeproef. Bouw daarna de normale test-APK opnieuw. Een test-APK hoort nooit bij een release.
+- **GitHub** — Vóór publicatie was de verwachte stabiele tag `v0.9.1.5`. Kies bij herhalen met `-e github yes -e expectedTag` de actuele tag. Deze proef vraagt de APK en SHA-256 op bij GitHub en controleert ze.
 
-De online controle `-e github yes -e expectedTag v0.9.1.3` controleerde vóór publicatie de stabiele versie op GitHub. Kies bij herhalen de werkelijke laatste tag. De spelproeven gebruiken publieke metagegevens en gesimuleerde netwerkinhoud voor bestandsverkeer. Er is geen commercieel spel opgehaald en er is geen persoonlijk spelaccount, fysieke handheld of fysieke SD-kaart gebruikt.
-
-Bij de pakketcontrole zijn ook de uitlijning op 16 KiB, de Windows-overdracht op de eigen machine, 118 systemen, 85 indexen en 41.916 taalinvoeren in 21 vertalingen naast de Nederlandse brontekst gecontroleerd.
-
-[Vorige lokale meting voor 0.9.1.4](tests/audit-0.9.1.4.txt) · [Regio-onderzoek 0.9.1.4](AUDIT-0.9.1.4.md)
-
+[Metingen van 0.9.1.5](tests/audit-0.9.1.5.txt) · [Audit van 0.9.1.5](AUDIT-0.9.1.5.md) · [Onderzoek naar regio's in 0.9.1.4](AUDIT-0.9.1.4.md)
 
 ## Eerdere metingen van 0.9.1.3
 
@@ -109,7 +103,7 @@ apksigner verify --verbose --print-certs dist\DuoShop.apk
 zipalign -c -P 16 4 dist\DuoShop.apk
 ```
 
-App en instrumentatie zijn ook rechtstreeks gecompileerd met `javac --release 11 -Xlint:all,-serial,-deprecation,-options -Werror`. Alle 124 appbestanden en 29 testbestanden slaagden zonder waarschuwingen. Met `python -I -B tests\catalogi.py --online` zijn de mapnamen vergeleken met de vastgelegde ES-DE-bron en vijf openbare DAT-bestanden nagekeken. De verpakkingscontrole verifieert onder meer de native bibliotheken, de SHA-256 en de afwezigheid van spelbestanden. De overdrachtshulp is getest op de lokale loopbackinterface.
+App en instrumentatie zijn ook rechtstreeks gecompileerd met `javac --release 11 -Xlint:all,-serial,-deprecation,-options -Werror`. De strenge compilatie slaagde voor 136 appbestanden, de gegenereerde resourceklasse en 34 testbestanden. Android Lint rapporteerde 0 fouten en 55 waarschuwingen, uitgesplitst in [de audit](AUDIT-0.9.1.6.md#bouw-en-beperkingen). De bouw controleert de vier JAR-bestanden, twee native bibliotheken en het installatiehulpmiddel aan de hand van `dependencies.sha256`. Een gewijzigde of onverwachte binaire afhankelijkheid blokkeert de bouw. Met `python -I -B tests\catalogi.py --online` zijn de mapnamen vergeleken met de vastgelegde ES-DE-bron en vijf openbare DAT-bestanden nagekeken. De verpakkingscontrole verifieert onder meer de native bibliotheken, de SHA-256 en de afwezigheid van spelbestanden. De overdrachtshulp is getest op de lokale loopbackinterface.
 
 ### Instrumentatie alleen op een eigen testemulator
 
@@ -126,7 +120,7 @@ adb -s $test shell am instrument -w -e sourceUI isolated nl.duodeck.tests/nl.duo
 adb -s $test shell am instrument -w -e searchperf yes nl.duodeck.tests/nl.duodeck.Checks
 ```
 
-Controleer altijd de laatste uitvoerregel `OK … tests`. Een geslaagd adb-proces kan alsnog een fout uit de instrumentatie melden. Gebruik voor de overige proeven de argumenten in de tabel. De online proeven vragen openbare lijsten of beelden op. De controles voor het doorbladeren gebruiken geen bestandsresolvers. De normale updatercontrole vraagt wél een publieke APK op en controleert die. De meetreeks hierboven is vóór publicatie uitgevoerd.
+Controleer altijd de laatste uitvoerregel `OK … tests`. Een geslaagd adb-proces kan alsnog een fout uit de instrumentatie melden. Gebruik voor de overige proeven de argumenten in de tabel. De online proeven vragen openbare lijsten of beelden op. De controles voor het doorbladeren gebruiken geen bestandsresolvers. De normale updatercontrole vraagt wél een publieke APK op en controleert die. De meetreeks hierboven is vóór publicatie uitgevoerd. De onderstaande hercontrole per aanbieder hoort bij de historische metingen.
 
 Bij de hercontrole met één aanbieder was de waarde van `-e systems` als volgt.
 

@@ -146,7 +146,7 @@ final class BiebRij extends View {
     }
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        if (MediaLightbox.active != null)
+        if (MediaLightbox.current() != null)
             return true;
         if (tik == null)
             return super.onTouchEvent(e);
@@ -173,20 +173,25 @@ final class BiebRij extends View {
                 return true;
             case MotionEvent.ACTION_UP:
                 if (!sleept && Math.hypot(x - downX, y - downY) < 14 && !tik.tik(x, y))
-                    rij();
+                    performClick();
                 return true;
             default:
                 return true;
         }
     }
     /** The tap was not meant for a tab: let the list handle it as usual. */
-    private void rij() {
+    @Override
+    public boolean performClick() {
+        if (!isShown() || !isEnabled() || MediaLightbox.current() != null) return false;
         if (getParent() instanceof ListView) {
             ListView lijst = (ListView) getParent();
             int i = lijst.getPositionForView(this);
-            if (i >= 0)
-                lijst.performItemClick(this, i, lijst.getItemIdAtPosition(i));
+            if (!lijst.isEnabled() || i < 0 || i >= lijst.getCount() || lijst.getAdapter() == null
+                    || !lijst.getAdapter().isEnabled(i)) return false;
+            if (super.performClick()) return true;
+            return lijst.performItemClick(this, i, lijst.getItemIdAtPosition(i));
         }
+        return super.performClick();
     }
 
     /** Glides until an opened row and the buttons under it are all in sight; a long group starts at the top. */

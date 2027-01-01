@@ -16,7 +16,11 @@ import java.util.*;
  * A enlarge it. The cover can also stand up as a box that turns by hand. B closes.
  */
 final class MediaLightbox {
-    static volatile MediaLightbox active;
+    /** The dialog is owned by one activity and released in Main.onDestroy. */
+    static MediaLightbox current() {
+        Main owner = Main.live;
+        return owner == null ? null : owner.lightbox;
+    }
 
     /** Milliseconds a photo needs to leave the pile. */
     private static final int WEG = 260;
@@ -49,8 +53,8 @@ final class MediaLightbox {
     static void open(Main m, List<String> rawUrls, int startIdx, String title, Bitmap fallback) {
         if (m == null || m.isFinishing() || m.isDestroyed())
             return;
-        if (active != null)
-            active.dismiss();
+        if (m.lightbox != null)
+            m.lightbox.dismiss();
         List<String> list = rawUrls == null ? Collections.emptyList() : new ArrayList<>(rawUrls);
         if (list.isEmpty() && fallback == null)
             return;
@@ -193,9 +197,9 @@ final class MediaLightbox {
             return false;
         });
         dialog.setOnDismissListener(d -> {
-            if (active == this)
-                active = null;
-            if (active == null)
+            if (m.lightbox == this)
+                m.lightbox = null;
+            if (m.lightbox == null)
                 m.demp(false);
             tafel.wis();
             // whoever still holds on to this window does not hold on to its pictures
@@ -217,12 +221,12 @@ final class MediaLightbox {
                     });
         }
 
-        active = this;
+        m.lightbox = this;
         try {
             dialog.show();
         } catch (WindowManager.BadTokenException ignored) {
-            if (active == this)
-                active = null;
+            if (m.lightbox == this)
+                m.lightbox = null;
             return;
         }
         m.demp(m.dual());
@@ -287,12 +291,12 @@ final class MediaLightbox {
     }
     /** Not there yet can also mean: a full queue, or pushed out of the cache by its neighbours. Then once more. */
     private void gehaald(int i, int keer) {
-        if (active != this)
+        if (m.lightbox != this)
             return;
         if (beeld(i) == null && mini[i] == null) {
             if (keer < 2)
                 m.ui.postDelayed(() -> {
-                    if (active == this)
+                    if (m.lightbox == this)
                         haal(i, keer + 1);
                 }, 1100);
             else
@@ -307,7 +311,7 @@ final class MediaLightbox {
     }
 
     void refreshTheme() {
-        if (active != this || dialog == null || !dialog.isShowing())
+        if (m.lightbox != this || dialog == null || !dialog.isShowing())
             return;
         Window w = dialog.getWindow();
         if (w != null)
@@ -359,7 +363,7 @@ final class MediaLightbox {
             final View target = thumbs.get(index);
             final int nu = index;
             filmScroll.post(() -> {
-                if (active != this || target.getParent() != film)
+                if (m.lightbox != this || target.getParent() != film)
                     return;
                 int x = nu == 0 ? 0 : Math.max(0, film.getLeft() + target.getLeft() - (filmScroll.getWidth() - target.getWidth()) / 2);
                 if (Motion.enabled())
@@ -397,7 +401,7 @@ final class MediaLightbox {
     }
 
     boolean handleKey(KeyEvent e) {
-        if (active != this || !dialog.isShowing())
+        if (m.lightbox != this || !dialog.isShowing())
             return false;
         m.invoer();
         m.controls.key(e);
@@ -436,8 +440,8 @@ final class MediaLightbox {
     }
 
     void dismiss() {
-        if (active == this)
-            active = null;
+        if (m.lightbox == this)
+            m.lightbox = null;
         m.demp(false);
         try {
             if (dialog.isShowing())
@@ -522,6 +526,8 @@ final class MediaLightbox {
         private float vanX, dragX, downX, downY, lastX, lastY;
         private boolean dragging, geknepen, neer, stick;
         private long tik;
+        private float tapX, tapY;
+        private boolean zoomAtTap;
         private VelocityTracker velocity;
         private final ScaleGestureDetector knijp;
         float zoom = 1, zoomDoel = 1, panX, panY;
@@ -946,13 +952,29 @@ final class MediaLightbox {
                 long nu = SystemClock.uptimeMillis();
                 if (!doosje && nu - tik < 320) {
                     tik = 0;
-                    vergroot(zoomDoel > 1.01f ? 1 : GROOT, e.getX(), e.getY(), true);
+                    tapX = e.getX();
+                    tapY = e.getY();
+                    zoomAtTap = true;
+                    try {
+                        performClick();
+                    } finally {
+                        zoomAtTap = false;
+                    }
                 } else
                     tik = nu;
             }
             dragging = false;
             neer = false;
             invalidate();
+            return true;
+        }
+
+        @Override
+        public boolean performClick() {
+            if (doosje || !isShown() || !isEnabled() || m.lightbox != MediaLightbox.this) return false;
+            super.performClick();
+            vergroot(zoomDoel > 1.01f ? 1 : GROOT, zoomAtTap ? tapX : getWidth() * .5f,
+                    zoomAtTap ? tapY : getHeight() * .5f, true);
             return true;
         }
     }
@@ -986,12 +1008,14 @@ final class MediaLightbox {
         for (int i = 0; i < urls.size(); i++) {
             final int pos = i;
             View cel = new View(m) {
+                private final RectF tekenvak = new RectF();
                 @Override
                 protected void onDraw(Canvas c) {
                     float w = getWidth(), h = getHeight(), px = Papier.korrel;
                     boolean hot = pos == index;
                     float in = hot ? px * 1.5f : px * 2;
-                    RectF r = new RectF(in, in, w - in, h - in);
+                    RectF r = tekenvak;
+                    r.set(in, in, w - in, h - in);
                     Bitmap b = klein(pos, w, h);
                     c.drawRect(r, fill(FOTO_LEEG));
                     if (b != null) {
@@ -1004,7 +1028,8 @@ final class MediaLightbox {
                     } else
                         Papier.prent(c, "photo", w / 2, h / 2, Math.min(w, h) * .55f, FOTO_LIJN, Papier.accent, FOTO_GRIJS);
                     if (hot) {
-                        RectF k = new RectF(0, 0, w, h);
+                        RectF k = tekenvak;
+                        k.set(0, 0, w, h);
                         c.drawRect(0, 0, w, px, fill(Papier.opAccent));
                         c.drawRect(0, h - px, w, h, fill(Papier.opAccent));
                         c.drawRect(0, 0, px, h, fill(Papier.opAccent));
@@ -1050,6 +1075,8 @@ final class MediaLightbox {
 
     /** A thick paper button that shows its key when there is a controller. */
     static final class Knop extends View {
+        private final RectF tekenvak = new RectF(), kader = new RectF();
+        private final android.text.TextPaint liniaal = new android.text.TextPaint(1);
         private String tekst, prent, toets;
         final boolean hoofd;
 
@@ -1083,7 +1110,7 @@ final class MediaLightbox {
             invalidate();
         }
         private float breed() {
-            android.text.TextPaint t = new android.text.TextPaint(1);
+            android.text.TextPaint t = liniaal;
             t.setTypeface(bold);
             t.setTextSize(17);
             return t.measureText(tekst) + 14 + 24 + 12;
@@ -1109,12 +1136,16 @@ final class MediaLightbox {
             c.scale(d, d);
             boolean hot = isFocused();
             int vul = hoofd ? Papier.accent : hot ? Papier.strook : Papier.kaart, kleur = hoofd ? Papier.opAccent : hot ? Papier.strookTekst : Papier.inkt;
-            RectF in = Papier.knop(c, new RectF(0, 0, w, h), 10, vul, 2, isPressed() ? 1 : 0);
-            if (hoofd && hot)
-                Papier.kniplijn(c, new RectF(in.left + 3, in.top + 3, in.right - 3, in.bottom - 3), Papier.opAccent, 0);
+            RectF in = tekenvak;
+            in.set(0, 0, w, h);
+            Papier.drukknop(c, in, 10, vul, 2, isPressed() ? 1 : 0);
+            if (hoofd && hot) {
+                kader.set(in.left + 3, in.top + 3, in.right - 3, in.bottom - 3);
+                Papier.kniplijn(c, kader, Papier.opAccent, 0);
+            }
             float inhoud = Math.min(w - 8, breed() - 14), x = (w - inhoud) / 2, cy = in.centerY();
             // a narrow button writes a little smaller before it leaves letters out
-            android.text.TextPaint t = new android.text.TextPaint(1);
+            android.text.TextPaint t = liniaal;
             t.setTypeface(bold);
             float maat = 17;
             t.setTextSize(maat);

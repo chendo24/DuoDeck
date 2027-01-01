@@ -80,7 +80,7 @@ final class BackgroundRunner {
      * particular region, disc or release. Consume but discard it in those cases. */
     static ResolvedDirect mirrorFor(DownloadQueue.Entry entry) {
         ResolvedDirect cached = takePrefetchedMirror(entry.key);
-        if (cached == null || entry.pinned || entry.regio != RegionPref.AUTO || DownloadMethod.STRICT.equals(entry.method))
+        if (cached == null || entry.pinned || entry.regio != RegionPref.AUTO || DownloadMethod.cloudOnly(entry))
             return null;
         if (!entry.releaseKey().isEmpty()) {
             String name = cached.fileName;
@@ -208,7 +208,7 @@ final class BackgroundRunner {
         Active(DownloadQueue.Entry e) {
             entry = opdracht = e;
             displayGame = e.toDisplayGame();
-            boolean torboxDirect = DownloadMethod.STRICT.equals(e.method) || "torbox_ref".equals(e.kind) || "indexer".equals(e.kind)
+            boolean torboxDirect = DownloadMethod.cloudOnly(e) || "torbox_ref".equals(e.kind) || "indexer".equals(e.kind)
                     || ("direct".equals(e.kind) && !isDirectKindEntry(e) && e.link.startsWith("https://"))
                     || ((e.pinned || e.isAddon()) && ("blueroms".equals(e.kind) || "magnet".equals(e.kind)));
             methodBadge = torboxDirect ? "TorBox" : DownloadMethod.shortBadge(e.method);
@@ -277,6 +277,8 @@ final class BackgroundRunner {
         Context app = context.getApplicationContext();
         if (netForTests != null && netForTests.transport != Net.HTTPS)
             overrideNet = netForTests;
+        if (!DownloadMethod.permitted(Transfer.prefs(app), entry))
+            return -1;
         // The deferred head remains in the queue, where it too is checked by release.
         if (alreadyActive(app, entry))
             return 0;
@@ -327,7 +329,7 @@ final class BackgroundRunner {
         for (DownloadQueue.Entry order : orders) {
             if (alreadyActive(app, order))
                 continue;
-            if (DownloadMethod.strict(Transfer.prefs(app), order) && !DownloadMethod.viaTorBox(order))
+            if (!DownloadMethod.permitted(Transfer.prefs(app), order))
                 continue;
             DownloadQueue.Entry failed = Downloads.failedRelease(order);
             if (failed != null && failed.sameSource(order)) {
@@ -812,8 +814,7 @@ final class BackgroundRunner {
                 try {
                     WifiManager wm = app.getSystemService(WifiManager.class);
                     if (wm != null) {
-                        int mode = Build.VERSION.SDK_INT >= 29
-                                ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
+                        int mode = WifiManager.WIFI_MODE_FULL_LOW_LATENCY;
                         wifiLock = wm.createWifiLock(mode, "DuoShop:DownloadWifi");
                         wifiLock.setReferenceCounted(false);
                         wifiLock.acquire();
@@ -861,9 +862,10 @@ final class BackgroundRunner {
                         try { wakeLock.acquire(4L * 60L * 60L * 1000L); } catch (Exception ignored) {}
                     }
                     Downloads.bewaar(app);
-                DownloadQueue.Entry failed = Downloads.failedRelease(cur.entry);
-                if (failed != null)
-                    Downloads.vergeet(app, failed.id, cur.entry.id);
+                    DownloadQueue.Entry failed = Downloads.failedRelease(cur.entry);
+                    if (failed != null) {
+                        Downloads.vergeet(app, failed.id, cur.entry.id);
+                    }
                     refreshNotification(app);
                     notifyUi();
                     try {
@@ -879,9 +881,10 @@ final class BackgroundRunner {
                             }
                         }
                         recordSuccess(app, destTree, cur, saved);
-                    if (net.transport == Net.HTTPS)
-                        SourceHealth.record(Transfer.prefs(app), cur.sourceUsed, cur.methodBadge,
-                                true, cur.networkBytes, cur.networkMillis);
+                        if (net.transport == Net.HTTPS) {
+                            SourceHealth.record(Transfer.prefs(app), cur.sourceUsed, cur.methodBadge,
+                                    true, cur.networkBytes, cur.networkMillis);
+                        }
                         completedCount++;
                         lastCompletedTitle = cur.entry.title;
                         notifyItemDone(app, cur, saved);
@@ -1532,6 +1535,7 @@ final class BackgroundRunner {
         SharedPreferences sp = Transfer.prefs(app);
         Vault vault = new Vault(app);
         checkCancel(cur);
+        require(DownloadMethod.permitted(sp, e), DownloadMethod.BLOCKED);
         require(Systems.hasFolder(e.system), "Geen bekende systeemmap voor dit platform.");
         require(Systems.enabled(sp, e.system), "Dit platform staat uit. Kijk bij Zichtbare platformen.");
         Uri tree = e.isAddon()
@@ -1568,7 +1572,7 @@ final class BackgroundRunner {
         // Never consume direct partials or hand-offs in TorBox-only mode.
         boolean strict = DownloadMethod.strict(sp, e);
         if (strict) {
-            require(DownloadMethod.viaTorBox(e) && !isDirectKind, DownloadMethod.BLOCKED);
+            require(DownloadMethod.permitted(sp, e) && !isDirectKind, DownloadMethod.BLOCKED);
             method = DownloadMethod.TORBOX;
             cur.methodBadge = "TorBox";
             takePrefetchedMirror(e.key);

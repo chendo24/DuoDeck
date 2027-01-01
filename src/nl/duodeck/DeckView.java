@@ -372,7 +372,7 @@ final class DeckView extends FrameLayout implements Delen.Gast {
         v.setOnClickListener(t -> {
             if ((m.current == null || !m.current.isShowing())
                     && (m.busyDialog == null || !m.busyDialog.isShowing())
-                    && MediaLightbox.active == null)
+                    && m.lightbox == null)
                 action.run();
         });
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.round(w), Math.round(h));
@@ -534,7 +534,7 @@ final class DeckView extends FrameLayout implements Delen.Gast {
     @Override
     public boolean onInterceptTouchEvent(MotionEvent e) {
         if (!grid() || mobile() || listScroll() || m.current != null
-                || MediaLightbox.active != null
+                || m.lightbox != null
                 || (m.busyDialog != null && m.busyDialog.isShowing()))
             return false;
         int a = e.getActionMasked();

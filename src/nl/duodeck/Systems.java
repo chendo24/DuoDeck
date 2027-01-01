@@ -194,9 +194,22 @@ final class Systems {
                 return true;
         return false;
     }
+    // Android can keep a persisted tree grant after a directory was moved.
+    // A provider returning zero children for a missing volume is not proof
+    // of an empty, writable root. Check the directory document itself.
+    static void verifyDirectory(ContentResolver cr, Uri tree) throws Exception {
+        try (android.database.Cursor row = cr.query(Files.directory(tree),
+                new String[]{Document.COLUMN_DOCUMENT_ID, Document.COLUMN_MIME_TYPE}, null, null, null)) {
+            require(row != null && row.moveToFirst() && Files.parentId(tree).equals(row.getString(0))
+                    && Document.MIME_TYPE_DIR.equals(row.getString(1)) && !row.moveToNext(),
+                    "Toegang vervallen. Kies je ROM-map opnieuw.");
+        }
+    }
+
     static void granted(ContentResolver cr, Uri tree) throws Exception {
         Files.directory(tree);
         require(hasGrant(cr, tree), "Toegang vervallen. Kies je ROM-map opnieuw.");
+        verifyDirectory(cr, tree);
     }
 
     /** The persistent permission belongs to the folder selected in Android.
@@ -333,10 +346,26 @@ final class Systems {
         if (restrict || map == null) {
             Folders folders = scan(cr, Uri.parse(root), p);
             if (folders.conflicts.contains(code)) {
-                p.edit().remove("child." + code).apply();
+                syncChildren(p, root, folders);
                 throw new Problem("Er is een mapconflict. Controleer de hoofdmap.");
             }
             found = folders.known.get(code);
+            if (found != null && map == null && !folders.manual.contains(folder(code))
+                    && FolderMatch.recognized(found).isEmpty()) {
+                // Only inferred destinations need this bounded, on-demand check.
+                // A re-used SD-card folder must not silently receive a wrong ROM.
+                Uri base = Uri.parse(root);
+                Uri target = buildDocumentUriUsingTree(base, childId(Files.parentId(base), found));
+                FolderMatch.Choices choice = FolderMatch.read(p, base);
+                require(folder(code).equals(choice.detected.get(found)), RomRoot.CHANGED);
+                if (RomDiscovery.evidence(cr, target).disagrees(folder(code))) {
+                    sameChoice(p, code, root, map, restrict);
+                    choice.review.add(found);
+                    p.edit().putString(FolderMatch.KEY, choice.encode(base)).apply();
+                    syncChildren(p, root, folders.finish(choice));
+                    throw new Problem(RomRoot.CHANGED);
+                }
+            }
             if (restrict && found == null) {
                 p.edit().remove("child." + code).apply();
                 throw new Problem("De map " + folder(code)

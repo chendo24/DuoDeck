@@ -96,14 +96,32 @@ final class Files {
         require(zip == zipContainer && seven == suffix.endsWith(".7z"),
                 "Onverwacht archief of beschadigd bestand.");
     }
+    // At most six slabs per active stream, including the ones being read and
+    // written. The producer never touches a slab before the writer returns it.
+    private static final class Slab {
+        final byte[] bytes;
+        int length;
+        Slab(int cap) { bytes = new byte[cap]; }
+    }
+    private static void checkWriter(java.util.concurrent.atomic.AtomicReference<Throwable> error)
+            throws Exception {
+        Throwable failure = error.get();
+        if (failure instanceof Exception) throw (Exception) failure;
+        if (failure != null) throw new IOException(failure);
+    }
     static void copy(Reply reply, long expected, OutputStream out, Progress progress, String name)
             throws Exception {
         copy(reply, expected, MAX, out, progress, name);
     }
     static void copy(Reply reply, long expected, long maxUnknown, OutputStream out, Progress progress, String name)
             throws Exception {
+        long cap = Math.min(MAX, maxUnknown > 0 ? maxUnknown : DirectDownloader.MAX_DIRECT_BYTES);
+        if (expected < 0 && reply.size >= 0) {
+            require(reply.size <= cap, "Bestand groter dan gemeld.");
+            expected = reply.size;
+        }
         boolean unknownLen = expected < 0;
-        long limit = unknownLen ? Math.min(MAX, maxUnknown > 0 ? maxUnknown : DirectDownloader.MAX_DIRECT_BYTES) : expected;
+        long limit = unknownLen ? cap : expected;
         require((unknownLen || (expected > 0 && expected <= MAX))
                         && (reply.size < 0 || unknownLen || reply.size == expected),
                 "Bestandsgrootte wijkt af. Opslag gestopt.");
@@ -116,6 +134,7 @@ final class Files {
         int got = 0;
         int headTarget = (int) Math.min(256, limit);
         while (got < headTarget) {
+            progress.check();
             int r = stream.read(head, got, headTarget - got);
             if (r < 0)
                 break;
@@ -127,9 +146,12 @@ final class Files {
         // For files >= 2 MiB (or unknown chunked length): 2-thread producer-consumer 512 KiB ring + 1 MiB BufferedOutputStream
         // overlaps CPU decompression (LZMA2/Deflate) with SAF/SD-card flash I/O and cuts syscalls 16x!
         if (unknownLen || expected >= 2L * 1024L * 1024L) {
-            final byte[] EOF = new byte[0];
-            final java.util.concurrent.ArrayBlockingQueue<byte[]> queue =
-                    new java.util.concurrent.ArrayBlockingQueue<>(6);
+            final Slab end = new Slab(0);
+            final int maxSlabs = 6;
+            final java.util.concurrent.ArrayBlockingQueue<Slab> queue =
+                    new java.util.concurrent.ArrayBlockingQueue<>(maxSlabs);
+            final java.util.concurrent.ArrayBlockingQueue<Slab> free =
+                    new java.util.concurrent.ArrayBlockingQueue<>(maxSlabs);
             final java.util.concurrent.atomic.AtomicReference<Throwable> writeErr =
                     new java.util.concurrent.atomic.AtomicReference<>();
             final java.util.concurrent.atomic.AtomicBoolean abort =
@@ -138,12 +160,13 @@ final class Files {
                 try {
                     BufferedOutputStream bos = new BufferedOutputStream(out, 1024 * 1024);
                     while (true) {
-                        byte[] chunk = queue.take();
-                        if (chunk == EOF)
+                        Slab chunk = queue.take();
+                        if (chunk == end)
                             break;
                         if (abort.get())
                             break;
-                        bos.write(chunk);
+                        bos.write(chunk.bytes, 0, chunk.length);
+                        free.add(chunk);
                     }
                     if (!abort.get())
                         bos.flush();
@@ -151,36 +174,33 @@ final class Files {
                     writeErr.compareAndSet(null, t);
                 }
             }, "SafPipedWriter");
+            writer.setDaemon(true);
             writer.start();
             long total = 0;
             int last = -1;
             try {
-                byte[] buf = new byte[chunkCap];
-                int n;
-                while ((n = stream.read(buf)) != -1) {
+                int allocated = 0;
+                for (;;) {
                     progress.check();
-                    Throwable we = writeErr.get();
-                    if (we != null) {
-                        if (we instanceof Exception) throw (Exception) we;
-                        throw new IOException(we);
+                    checkWriter(writeErr);
+                    Slab next = free.poll();
+                    if (next == null && allocated < maxSlabs) {
+                        next = new Slab(chunkCap);
+                        allocated++;
                     }
+                    while (next == null) {
+                        progress.check();
+                        checkWriter(writeErr);
+                        next = free.poll(150, java.util.concurrent.TimeUnit.MILLISECONDS);
+                    }
+                    int n = stream.read(next.bytes);
+                    if (n < 0) break;
                     total += n;
                     require(total <= limit, "Bestand groter dan gemeld.");
                     if (digest != null)
-                        digest.update(buf, 0, n);
-                    byte[] copyChunk = (n == buf.length) ? buf : Arrays.copyOf(buf, n);
-                    if (n == buf.length)
-                        buf = new byte[chunkCap];
-                    while (!queue.offer(copyChunk, 200, java.util.concurrent.TimeUnit.MILLISECONDS)) {
-                        progress.check();
-                        Throwable we2 = writeErr.get();
-                        if (we2 != null) {
-                            if (we2 instanceof Exception) throw (Exception) we2;
-                            throw new IOException(we2);
-                        }
-                        if (!writer.isAlive())
-                            throw new IOException("Schrijftaak onverwacht gestopt.");
-                    }
+                        digest.update(next.bytes, 0, n);
+                    next.length = n;
+                    queue.add(next); // At least this slab was outside the queue.
                     progress.transferred(total, unknownLen ? -1L : expected);
                     if (!unknownLen) {
                         int pct = (int) (total * 100 / expected);
@@ -191,15 +211,17 @@ final class Files {
                     }
                 }
                 while (writeErr.get() == null && writer.isAlive()
-                        && !queue.offer(EOF, 200, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                        && !queue.offer(end, 150, java.util.concurrent.TimeUnit.MILLISECONDS))
                     progress.check();
+                while (writer.isAlive()) {
+                    progress.check();
+                    writer.join(150);
                 }
-                writer.join();
             } catch (Throwable t) {
                 abort.set(true);
                 writer.interrupt();
                 queue.clear();
-                queue.offer(EOF);
+                queue.offer(end);
                 try {
                     out.close();
                 } catch (Exception ignored) {
@@ -212,11 +234,7 @@ final class Files {
                 if (t instanceof Exception) throw (Exception) t;
                 throw new IOException(t);
             }
-            Throwable we = writeErr.get();
-            if (we != null) {
-                if (we instanceof Exception) throw (Exception) we;
-                throw new IOException(we);
-            }
+            checkWriter(writeErr);
             require(unknownLen ? total > 0 : total == expected, "Onvolledig bestand. Probeer opnieuw.");
             if (digest != null)
                 require(reply.expectedSha1.equalsIgnoreCase(String.format(
@@ -324,7 +342,11 @@ final class Files {
     static Uri saveAs(ContentResolver cr, Uri tree, String target, long expected, Reply reply,
             Progress progress) throws Exception {
         Uri parent = directory(tree);
-        checkSpace(cr, tree, expected);
+        require(target != null && !target.isEmpty() && target.equals(target.trim()) && !target.startsWith(".")
+                && !target.endsWith(".") && !target.contains("/") && !UNSAFE_FILE.matcher(target).find()
+                && target.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= 255 && supported(target),
+                "Onveilig of niet ondersteund bestandsformaat.");
+        checkSpace(cr, tree, expected < 0 ? reply.size : expected);
         checkDestinationName(cr, tree, target);
         progress.check();
         String name = "DuoShop-" + UUID.randomUUID() + ".part";

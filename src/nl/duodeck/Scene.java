@@ -394,8 +394,17 @@ final class Scene {
     // A real release can end in “DS” or “3DS”. Only hide obvious file-style suffixes.
     private static final java.util.regex.Pattern STAART_3DS = java.util.regex.Pattern.compile("(?i)[_-]+3ds$"),
                                                  STAART_DS = java.util.regex.Pattern.compile("(?i)[_-]+(?:n?ds)$");
+    private static final java.util.regex.Pattern DOWNLOAD_LABEL = java.util.regex.Pattern.compile(
+            "(?i)\\s+(?:roms?|iso)\\s+(.{1,60}?)\\s+download\\s*$");
     static String displayTitle(Game g) {
         String title = g.title;
+        // Only a provider's presentation suffix with the exact same platform.
+        // Leave titles, files, release matching and saved favourites unchanged.
+        if (title.length() > 14 && title.regionMatches(true, title.length() - 8, "download", 0, 8)) {
+            java.util.regex.Matcher m = DOWNLOAD_LABEL.matcher(title);
+            if (m.find() && m.start() > 0 && g.system.equals(Systems.canonical(m.group(1))))
+                title = title.substring(0, m.start());
+        }
         java.util.regex.Pattern suffix = g.system.equals("3DS") ? STAART_3DS : g.system.equals("DS") ? STAART_DS : null;
         if (suffix != null) {
             String shortened = suffix.matcher(title).replaceFirst("");
@@ -422,6 +431,10 @@ final class Scene {
      * ink, on a coloured button it stays light.
      */
     static void icon(Canvas c, String key, float x, float y, float width, int color) {
+        if (FolderArt.icon(key)) {
+            FolderArt.draw(c, key, x, y, width);
+            return;
+        }
         if (key.equals("heart")) {
             // only an outline, whatever lies under it: an empty heart must never look filled
             Papier.prent(c, key, x, y, width, color, 0, 0);

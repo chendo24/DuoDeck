@@ -22,7 +22,7 @@ public final class Panel extends Activity {
         setContentView(deck);
         Main.fullscreen(getWindow());
         if (Build.VERSION.SDK_INT >= 33)
-            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, () -> {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> {
                 if (valid())
                     owner.back();
             });
@@ -47,6 +47,8 @@ public final class Panel extends Activity {
         if (hasFocus)
             Main.fullscreen(getWindow());
     }
+    // Android 11–12 fallback only. See registration in onCreate for Android 13+.
+    @android.annotation.SuppressLint("GestureBackNavigation")
     @Override
     public void onBackPressed() {
         if (valid())

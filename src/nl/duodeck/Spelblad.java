@@ -789,6 +789,7 @@ final class Spelblad {
     }
 
     static class Knop extends View {
+        private final RectF tekenvak = new RectF(), kader = new RectF();
         final float d;
         final int vak;
         String titel = "", regel = "", prent = "download", toets = "", maat = "";
@@ -852,11 +853,15 @@ final class Spelblad {
             boolean om = kies && vul == Papier.kaart;
             int bodem = om ? Papier.strook : vul, inkt = om ? Papier.strookTekst : kleur;
             int inkt2 = om ? mix(Papier.strookTekst, Papier.strook, .22f) : vul == Papier.kaart ? Papier.inkt2 : kleur;
-            RectF in = Papier.knop(c, new RectF(0, 0, w, h), 7 * d, bodem, dik, druk);
+            RectF in = tekenvak;
+            in.set(0, 0, w, h);
+            Papier.drukknop(c, in, 7 * d, bodem, dik, druk);
             if (kies) {
-                RectF q = new RectF(in);
+                RectF q = kader;
+                q.set(in);
                 if (om) {
-                    Papier.rand(c, new RectF(in.left + px / 2, in.top + px / 2, in.right - px / 2, in.bottom - px / 2), 6 * d, px, Papier.accent);
+                    q.inset(px / 2, px / 2);
+                    Papier.rand(c, q, 6 * d, px, Papier.accent);
                 } else {
                     q.inset(px * 1.5f, px * 1.5f);
                     Papier.kniplijn(c, q, inkt, leef ? nu / 110 % 6 / 6f : 0);
@@ -947,6 +952,7 @@ final class Spelblad {
 
     // ---- Yellow notes ----
     static final class Briefje extends View {
+        private final TextPaint label = new TextPaint(1);
         final float d;
         final String prent, tekst;
         /** The words on more than one line; null when one line will do. */
@@ -976,7 +982,7 @@ final class Spelblad {
             while (maat > 14 * d && breed(tekst, maat, bold) > max) maat -= d / 2;
             if (max > 60 * d && breed(tekst, maat, bold) > max) {
                 maat = 15.5f * d;
-                TextPaint t = new TextPaint(1);
+                TextPaint t = label;
                 t.setTypeface(bold);
                 t.setTextSize(maat);
                 t.setColor(DONKER);
@@ -1240,6 +1246,7 @@ final class Spelblad {
     // ---- Small parts ----
     /** A paper button with a picture or a controller key. The text of the TextView stays readable for others. */
     static class Toetsknop extends TextView {
+        private final RectF tekenvak = new RectF();
         final float d;
         String prent = "", toets = "", opschrift = "";
         boolean actief;
@@ -1294,7 +1301,9 @@ final class Spelblad {
             float doel = isPressed() ? 1 : 0, stap = Math.min(40, nu - frame) / 60f;
             druk = !Motion.enabled() ? doel : druk < doel ? Math.min(doel, druk + stap) : Math.max(doel, druk - stap);
             frame = nu;
-            RectF in = Papier.knop(c, new RectF(0, 0, getWidth(), getHeight()), 6 * d, actief ? Papier.strook : Papier.kaart, 2, druk);
+            RectF in = tekenvak;
+            in.set(0, 0, getWidth(), getHeight());
+            Papier.drukknop(c, in, 6 * d, actief ? Papier.strook : Papier.kaart, 2, druk);
             int inkt = actief ? Papier.strookTekst : Papier.inkt;
             float th = toetsHoog(), x = in.centerX() - (wens() - 20 * d) / 2, cy = in.centerY();
             x = Math.max(in.left + 8 * d, x);
@@ -1339,6 +1348,10 @@ final class Spelblad {
             if (toets) {
                 if (isSelected())
                     Papier.toets(c, "A", w / 2, h / 2, s * .92f, !om);
+                return;
+            }
+            if (FolderArt.icon(naam)) {
+                FolderArt.draw(c, naam, w / 2, h / 2, s);
                 return;
             }
             if (naam.startsWith("badge:")) {

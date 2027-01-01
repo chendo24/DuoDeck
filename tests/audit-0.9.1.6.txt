@@ -1,0 +1,176 @@
+DuoShop 0.9.1.6  |  1 januari 2027  |  nl.duodeck  |  versiecode 53
+SHA-256  418117f33a0bddc518dddc51e0ebb1f1bc4fd1bc2e1c0f474942a8722e8f7d58
+Vier geïsoleerde Android-emulators. Geen persoonlijk spelaccount of fysieke handheld.
+Openbare catalogi en bestandslijsten online. Testantwoorden en synthetische spelbestanden voor overdracht.
+De proeven update-xx-from starten op versie 0.9.1.x. Alle andere proeven gebruiken 0.9.1.6.
+16431 geslaagde controles in 77 proeven, inclusief overlap, herhalingen en controles op de uitgangsversies.
+Alleen de definitieve geslaagde reeks telt mee. Losse praktijktests en controles na uitgave tellen niet mee.
+Instrumentatie met nl.duodeck.tests/nl.duodeck.Checks op de passende geïsoleerde testprofielen.
+
+Android 16 · 60 proeven · 11205 controles
+Proef                     Aantal   Instrumentatieargumenten
+update-13-from               6   -e variants seed50
+update-13-to                 6   -e variants upgraded
+update-14-from               7   -e variants seed50 -e prior14 yes
+update-14-to                 6   -e variants upgraded -e prior14 yes
+update-15-from               7   -e variants seed50 -e prior15 yes
+update-15-to                 6   -e variants upgraded -e prior15 yes
+reselection                  5   -e folderReopen direct
+variant-unit                94   -e variants unit
+variant-rf                   6   -e variants rf
+variant-rp                   3   -e variants rp
+variant-hx                   3   -e variants hx
+basic                     1243   (geen extra argumenten)
+rs1                        245   -e romsources yes
+phone                       50   -e phone yes
+archUI                      11   -e archive ui
+src1                        23   -e sourceUI isolated
+vui                         15   -e variants ui
+vshop                        7   -e variants shop
+combiPhone                  10   -e variants shop -e combined yes
+phone-folder               271   -e variants folders -e saf yes
+phone-del                   87   -e variants delivery -e saf yes
+phone-extra                 13   -e extraUI yes
+phone-en                    83   -e variants delivery -e lang en
+flow1                     1603   -e flow yes
+lang1                      851   -e language all
+lijst1                      91   -e lijst yes
+vui-one                     15   -e variants ui
+combined-one                10   -e variants shop -e combined yes
+scope                       31   -e catalogues full
+indexcap                    15   -e index capacity
+archstress                   2   -e archive stress
+solo-folder                405   -e variants folders -e saf yes -e complete yes -e lang en
+solo-del                    87   -e variants delivery -e saf yes
+solo-extra                  13   -e extraUI yes
+vui-dual                    15   -e variants ui -e dual yes -e capture yes
+vshop-dual                   7   -e variants shop -e dual yes -e capture yes
+mixed                        9   -e variants shop -e multi yes -e dual yes -e capture yes
+combined                    10   -e variants shop -e combined yes -e dual yes -e capture yes
+flow2                     1828   -e flow yes -e dual yes -e saf yes -e first yes
+lang2                      852   -e language all -e dual yes
+src2                        23   -e sourceUI isolated
+extraUI                     17   -e extraUI yes -e dual yes -e capture yes
+lijst2                     112   -e lijst yes
+index                       96   -e index unit
+blue                        63   -e blueroms yes
+archive                     63   -e archive unit
+search                       5   -e searchperf yes
+map                         59   -e extra yes -e saf yes -e extraCustom yes
+indexstore                   4   -e index store
+langswap                   852   -e language all -e dual yes -e swap yes
+nav                         15   -e variants shop -e combined yes -e dual yes -e capture yes -e nav yes
+wide                        13   -e variants shop -e combined yes -e wide yes -e dual yes -e capture yes
+dual-folders               405   -e variants folders -e saf yes -e dual yes -e complete yes -e capture yes
+dual-del                    87   -e variants delivery -e dual yes -e saf yes -e capture yes
+dualfull                    18   -e variants shop -e combined yes -e wide yes -e nav yes -e dual yes -e capture yes
+github                    1245   -e github yes -e expectedTag v0.9.1.5
+navigation                  18   -e language navigation
+darknav                     19   -e language navigation -e dual yes
+navswap                     19   -e language navigation -e dual yes -e swap yes
+switch                      21   -e language switch -e dual yes
+
+Android 11 · 9 proeven · 2617 controles
+Proef                     Aantal   Instrumentatieargumenten
+cold                         9   -e folderReopen created
+basic                     1243   (geen extra argumenten)
+unit                       205   -e variants folders
+delivery                    83   -e variants delivery
+phone                       49   -e phone yes
+lang                       851   -e language all
+nav                         18   -e language navigation
+archive                     63   -e archive unit
+index                       96   -e index unit
+
+Android 15 · 8 proeven · 2609 controles
+Proef                     Aantal   Instrumentatieargumenten
+basic                     1243   (geen extra argumenten)
+unit                       205   -e variants folders
+delivery                    83   -e variants delivery
+phone                       50   -e phone yes -e capturePhone yes
+lang                       851   -e language all
+nav                         18   -e language navigation -e capturePhone yes
+archive                     63   -e archive unit
+index                       96   -e index unit
+
+Geselecteerde metingen uit deze proeven
+De tijden zijn een momentopname op een emulator. Geen belofte voor een fysieke SD-kaart of netwerk.
+Android 16  variant-rf        PASS 2  live releases romsfun DS curious village total=8 USA=2 EU=1 JP=4
+Android 16  variant-rf        PASS 5  live releases romsfun PS2 tekken 5 total=10 USA=2 EU=2 JP=2
+Android 16  variant-rp        PASS 2  live releases romspure PS2 chain of memories total=4 USA=2 EU=0 JP=2
+Android 16  variant-hx        PASS 2  live releases hexrom 3DS dream drop distance total=6 USA=2 EU=2 JP=2
+Android 16  basic             PASS 1125  bounded read buffers 4 for 12583009 bytes
+Android 16  basic             PASS 1127  bounded read buffers 7 for 12583009 bytes
+Android 16  basic             PASS 1129  bounded read buffers 7 for 12583009 bytes
+Android 16  phone             SCROLL before size=900x763 position=1/5 offset=-7 end=4/-27 details=276 more=false selected=0 touch=false pad=false stored=1/-7/true
+Android 16  phone             SCROLL back size=900x763 position=1/5 offset=-7 end=4/100 details=403 more=true selected=1 touch=false pad=false stored=1/-7/true
+Android 16  combiPhone        PUBLIC groups=9
+Android 16  combiPhone        PUBLIC counts={hexrom=1, romsfun=8, romspure=3} missing=0 USA=4 only=2
+Android 16  flow1             PASS 1125  bounded read buffers 4 for 12583009 bytes
+Android 16  flow1             PASS 1127  bounded read buffers 7 for 12583009 bytes
+Android 16  flow1             PASS 1129  bounded read buffers 7 for 12583009 bytes
+Android 16  combined-one      PUBLIC groups=9
+Android 16  combined-one      PUBLIC counts={hexrom=1, romsfun=8, romspure=3} missing=0 USA=4 only=2
+Android 16  scope             SAMPLE blueroms GBA page1 rows=60 new=60 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0 ms=869
+Android 16  scope             SAMPLE blueroms GBA page2 rows=60 new=60 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0 ms=198
+Android 16  scope             SAMPLE blueroms GBA search rows=14 new=14 covers=14 rejectedCovers=0 offers=14 matches=14 wrong=0 ms=126
+Android 16  scope             SAMPLE romsfun GBA page1 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0 ms=1377
+Android 16  scope             SAMPLE romsfun GBA page2 rows=40 new=40 covers=40 rejectedCovers=0 offers=40 matches=40 wrong=0 ms=339
+Android 16  scope             SAMPLE romsfun GBA search rows=25 new=25 covers=25 rejectedCovers=0 offers=25 matches=25 wrong=0 ms=286
+Android 16  scope             SAMPLE hexrom GBA page1 rows=12 new=12 covers=12 rejectedCovers=0 offers=12 matches=12 wrong=0 ms=1350
+Android 16  scope             SAMPLE hexrom GBA page2 rows=12 new=12 covers=10 rejectedCovers=0 offers=12 matches=12 wrong=0 ms=331
+Android 16  scope             SAMPLE hexrom GBA search rows=1 new=1 covers=1 rejectedCovers=0 offers=1 matches=1 wrong=0 ms=1566
+Android 16  scope             SAMPLE edgeemu GBA page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0 ms=1597
+Android 16  scope             SAMPLE edgeemu GBA page2 rows=60 new=49 covers=60 rejectedCovers=0 offers=60 matches=60 wrong=0 ms=109
+Android 16  scope             SAMPLE edgeemu GBA search rows=80 new=32 covers=80 rejectedCovers=0 offers=80 matches=80 wrong=0 ms=114
+Android 16  scope             SAMPLE consoleroms GBA page1 rows=16 new=16 covers=14 rejectedCovers=0 offers=16 matches=16 wrong=0 ms=1082
+Android 16  scope             SAMPLE consoleroms GBA page2 rows=16 new=16 covers=16 rejectedCovers=0 offers=16 matches=16 wrong=0 ms=94
+Android 16  scope             SAMPLE consoleroms GBA search rows=4 new=4 covers=4 rejectedCovers=0 offers=4 matches=4 wrong=0 ms=103
+Android 16  scope             SAMPLE retrostic GBA page1 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0 ms=1433
+Android 16  scope             SAMPLE retrostic GBA page2 rows=30 new=30 covers=30 rejectedCovers=0 offers=30 matches=30 wrong=0 ms=446
+Android 16  scope             SAMPLE retrostic GBA search rows=1 new=1 covers=1 rejectedCovers=0 offers=1 matches=1 wrong=0 ms=1193
+Android 16  scope             SAMPLE ps2chd PS2 page1 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0 ms=1177
+Android 16  scope             SAMPLE ps2chd PS2 page2 rows=10 new=10 covers=10 rejectedCovers=0 offers=10 matches=10 wrong=0 ms=99
+Android 16  scope             SAMPLE ps2chd PS2 search rows=1 new=1 covers=1 rejectedCovers=0 offers=1 matches=1 wrong=0 ms=85
+Android 16  scope             SAMPLE mdk MAME page1 rows=100 new=100 covers=84 rejectedCovers=0 offers=100 matches=100 wrong=0 ms=1194
+Android 16  scope             SAMPLE mdk MAME page2 rows=99 new=99 covers=93 rejectedCovers=0 offers=99 matches=99 wrong=0 ms=206
+Android 16  scope             SAMPLE mdk MAME search rows=33 new=33 covers=24 rejectedCovers=0 offers=33 matches=33 wrong=0 ms=148
+Android 16  scope             SAMPLE romspure GBA page1 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0 ms=1110
+Android 16  scope             SAMPLE romspure GBA page2 rows=18 new=18 covers=18 rejectedCovers=0 offers=18 matches=18 wrong=0 ms=60
+Android 16  scope             SAMPLE romspure GBA search rows=1 new=1 covers=1 rejectedCovers=0 offers=1 matches=1 wrong=0 ms=1523
+Android 16  scope             SAMPLE internetarchive NES page1 rows=87 new=60 covers=87 rejectedCovers=0 offers=87 matches=87 wrong=0 ms=3856
+Android 16  scope             SAMPLE internetarchive NES page2 rows=79 new=60 covers=79 rejectedCovers=0 offers=79 matches=79 wrong=0 ms=41
+Android 16  scope             SAMPLE internetarchive NES search rows=7 new=4 covers=7 rejectedCovers=0 offers=7 matches=7 wrong=0 ms=31
+Android 16  scope             INFO first pages returned=10 issues=0
+Android 16  indexcap          CAPACITY rows=30000 fillMs=4507 commonMs=19 singleMs=4
+Android 16  archstress        STRESS titles=6001 requests=1 pages=101 elapsedMs=10088 maxWaitMs=134
+Android 16  solo-folder       CREATE timeMs=1144 dirs=103 systems=104
+Android 16  mixed             PUBLIC groups=9
+Android 16  mixed             PUBLIC counts={hexrom=1, romsfun=8, romspure=3} missing=0 USA=4 only=2
+Android 16  combined          PUBLIC groups=9
+Android 16  combined          PUBLIC counts={hexrom=1, romsfun=8, romspure=3} missing=0 USA=4 only=2
+Android 16  flow2             PASS 1125  bounded read buffers 5 for 12583009 bytes
+Android 16  flow2             PASS 1127  bounded read buffers 7 for 12583009 bytes
+Android 16  flow2             PASS 1129  bounded read buffers 7 for 12583009 bytes
+Android 16  search            SPEED rows=3000 searches=56 p50_us=789 p95_us=1233 hits=[600, 750, 500, 500, 2, 500, 600, 0]
+Android 16  indexstore        SHOP live=13 restored=13 infixPollMs=105
+Android 16  nav               PUBLIC groups=9
+Android 16  nav               PUBLIC counts={hexrom=1, romsfun=8, romspure=3} missing=0 USA=4 only=2
+Android 16  wide              PUBLIC groups=16
+Android 16  wide              PUBLIC counts={blueroms=1, consoleroms=2, edgeemu=1, hexrom=1, internetarchive=2, retrostic=2, romsfun=8, romspure=3} missing=0 USA=7 only=3
+Android 16  dual-folders      CREATE timeMs=1241 dirs=103 systems=104
+Android 16  dualfull          PUBLIC groups=16
+Android 16  dualfull          PUBLIC counts={blueroms=1, consoleroms=2, edgeemu=1, hexrom=1, internetarchive=2, retrostic=2, romsfun=8, romspure=3} missing=0 USA=7 only=3
+Android 16  github            PASS 1125  bounded read buffers 5 for 12583009 bytes
+Android 16  github            PASS 1127  bounded read buffers 7 for 12583009 bytes
+Android 16  github            PASS 1129  bounded read buffers 7 for 12583009 bytes
+Android 11  basic             PASS 1125  bounded read buffers 4 for 12583009 bytes
+Android 11  basic             PASS 1127  bounded read buffers 7 for 12583009 bytes
+Android 11  basic             PASS 1129  bounded read buffers 7 for 12583009 bytes
+Android 11  phone             SCROLL before size=720x573 position=1/5 offset=-108 end=4/-24 details=244 more=false selected=-1 touch=true pad=false stored=1/-108/true
+Android 11  phone             SCROLL back size=720x573 position=1/5 offset=-108 end=4/-24 details=244 more=false selected=1 touch=false pad=false stored=1/-108/true
+Android 15  basic             PASS 1125  bounded read buffers 5 for 12583009 bytes
+Android 15  basic             PASS 1127  bounded read buffers 7 for 12583009 bytes
+Android 15  basic             PASS 1129  bounded read buffers 7 for 12583009 bytes
+Android 15  phone             SCROLL before size=720x725 position=3/5 offset=-189 end=4/-27 details=428 more=false selected=0 touch=false pad=false stored=3/-189/true
+Android 15  phone             SCROLL back size=720x725 position=3/5 offset=-189 end=4/-27 details=428 more=false selected=3 touch=false pad=false stored=3/-189/true

@@ -12,6 +12,10 @@ T = (ROOT / "src/nl/duodeck/T.java").read_text(encoding="utf-8")
 CODES = "nl en cs da de es fi fr hu id it pl pt-BR sv tr vi ru uk th ko zh-Hans ja".split()
 DOCK = set("#Home #Systemen #Bibliotheek #Favorieten #Downloads #Instellingen".split())
 EXPECTED = {
+    "Mijn mappen herkennen": "Find my folders",
+    "Laat DuoShop mappen maken": "Let DuoShop create folders",
+    "Kies alleen een plek voor ROMs.": "Just choose a location for ROMs.",
+    "ROM-map wijzigen": "Change ROM folder", "Bronnen beheren": "Manage sources",
     "ROM-map instellen": "Set up ROM folder",
     "Nieuwe ROM-map maken": "Create new ROM folder",
     "Bestaande ROM-map kiezen": "Choose existing ROM folder",
@@ -44,7 +48,7 @@ BAD = re.compile(r"[\x00-\x1f\x7f\ufeff\ufffd\u200b\u200d\u202a-\u202e\u2066-\u2
                  r"|https?://|www\.|\.(?:com|org)\b|&(?:\w+|#\d+);|%(?:\d+\$)?[sdf]|\{\d+\}|\bPDF\b", re.I)
 NUM = re.compile(r"[0-9]+")
 REPEAT = re.compile(r"(.{4,}?)\1\1|(.{2})\1\1\1\1")
-MIN_KEYS = 1996
+MIN_KEYS = 2025
 
 
 def strings(field):

@@ -516,6 +516,7 @@ final class Schrift {
     }
     /** A note in the middle of the page; Dop stands on it while you make up your mind. */
     static final class Notitie extends android.widget.FrameLayout {
+        private final RectF tekenvak = new RectF();
         private final boolean metDop;
         private final long begin = SystemClock.uptimeMillis();
         Notitie(Context c, boolean metDop) {
@@ -531,7 +532,8 @@ final class Schrift {
                 return;
             View v = getChildAt(0);
             float px = Papier.px(c), d = getResources().getDisplayMetrics().density;
-            RectF r = new RectF(v.getLeft(), v.getTop(), v.getRight(), v.getBottom());
+            RectF r = tekenvak;
+            r.set(v.getLeft(), v.getTop(), v.getRight(), v.getBottom());
             Papier.kaart(c, r, px * 4, Papier.kaart, Papier.rand, 2);
             Papier.tape(c, r.left + Math.min(r.width() * .22f, 90 * d), r.top, 74 * d, 17 * d, -3, Papier.accent);
             float maat = 16 * Math.max(2, (int) Math.floor(82 * d / (16 * px))) * px;
@@ -541,6 +543,7 @@ final class Schrift {
     }
     /** Divider folder: the breadcrumb is written on a tab that is as wide as the text. */
     static final class Tab extends TextView {
+        private final RectF tekenvak = new RectF();
         Tab(Context c) {
             super(c);
         }
@@ -550,7 +553,8 @@ final class Schrift {
             float px = Papier.px(c), w = getWidth(), h = getHeight();
             float tekst = l == null || l.getLineCount() == 0 ? w : l.getLineWidth(0);
             float r = Math.min(w, tekst + getPaddingLeft() + getPaddingRight());
-            RectF q = new RectF(0, 0, r, h + px * 4);
+            RectF q = tekenvak;
+            q.set(0, 0, r, h + px * 4);
             c.save();
             c.clipRect(0, 0, w, h);
             Papier.vlak(c, q, px * 4, Papier.rand);
@@ -594,6 +598,7 @@ final class Schrift {
      * ("B   Terug") shows that key as a cap in front of the word.
      */
     static class Knop extends TextView {
+        private final RectF tekenvak = new RectF(), kader = new RectF();
         boolean hoofd, gekozen, uit, flits;
         String toets = "";
         /** Shows the A key while this button has the cursor. */
@@ -684,16 +689,19 @@ final class Schrift {
                     : vul != 0 ? vul : Papier.kaart;
             int tekst = uit ? Papier.inkt2 : grond == Papier.accent ? Papier.opAccent : grond == Papier.strook ? Papier.strookTekst
                     : grond == Papier.kaart || grond == Papier.map ? Papier.inkt : Papier.op(grond);
-            RectF vlak;
+            RectF vlak = tekenvak;
             if (uit) {
-                vlak = new RectF(0, px * dikte, w, h);
+                vlak.set(0, px * dikte, w, h);
                 Papier.vlak(c, vlak, px * 4, Papier.zacht);
                 vlak.inset(px, px);
                 Papier.vlak(c, vlak, px * 3, grond);
-            } else
-                vlak = Papier.knop(c, new RectF(0, 0, w, h), px * 4, grond, dikte, druk());
+            } else {
+                vlak.set(0, 0, w, h);
+                Papier.drukknop(c, vlak, px * 4, grond, dikte, druk());
+            }
             if (gekozen && !flits) {
-                RectF q = new RectF(vlak);
+                RectF q = kader;
+                q.set(vlak);
                 q.inset(px, px);
                 float fase = Motion.enabled() ? SystemClock.uptimeMillis() % 1200 / 1200f : 0;
                 if (hoofd) {
@@ -773,6 +781,7 @@ final class Schrift {
 
     /** Paper slide switch with its state written on it. */
     static final class Schakel extends TextView {
+        private final RectF tekenvak = new RectF();
         private static String laatste = "";
         private static boolean was;
         private static long toen;
@@ -802,7 +811,8 @@ final class Schrift {
             float q = sinds == 0 ? 1 : Math.min(1, (SystemClock.uptimeMillis() - sinds) / 170f), px = Papier.px(c);
             if (q < 1)
                 postInvalidateOnAnimation();
-            schakel(c, new RectF(0, 0, getWidth(), getHeight() - px), aan ? q : 1 - q, getTextSize());
+            tekenvak.set(0, 0, getWidth(), getHeight() - px);
+            schakel(c, tekenvak, aan ? q : 1 - q, getTextSize());
         }
     }
     /** stand 0 = off, 1 = on. */
@@ -834,6 +844,10 @@ final class Schrift {
 
     /** The picture of a row on its own little square of paper. */
     static void vakje(Canvas c, String kind, float maat) {
+        if (FolderArt.icon(kind)) {
+            FolderArt.draw(c, kind, maat/2, maat/2, maat);
+            return;
+        }
         float px = Papier.px(c);
         RectF r = new RectF(0, 0, maat, maat);
         boolean stempel = kind.startsWith("badge:");

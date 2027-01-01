@@ -89,10 +89,7 @@ public final class DownloadService extends Service {
     }
 
     private void promote(Notification n) {
-        if (Build.VERSION.SDK_INT >= 29)
-            startForeground(FG_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
-        else
-            startForeground(FG_ID, n);
+        startForeground(FG_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
         foregrounded = true;
     }
 

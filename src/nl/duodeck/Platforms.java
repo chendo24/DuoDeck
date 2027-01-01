@@ -16,91 +16,108 @@ final class Platforms {
                 n++;
         return n;
     }
+    static final String STORAGE = "ROM-mappen";
     void home() {
-        String root = m.prefs.getString("map." + ROOT, null);
+        String root = m.prefs.getString(RomRoot.ROOT_KEY, null);
         boolean unzip = m.prefs.getBoolean("unzip", true);
-        int visible = m.visiblePlatforms().size();
-        String visibleLine = follows(m.prefs)
-                ? (m.rootState == null || m.rootState.loading ? "Hoofdmap wordt gescand…"
-                        : !m.rootState.ready ? "Controle nodig · " + m.rootState.error
-                        : "Volgt de mappen in je hoofdmap.")
-                : root == null ? "Je kiest zelf welke platformen in de winkel staan." : AUTO_FOLDERS;
-        int pending = FolderMatch.pending(m.prefs);
-        m.page("Opslag en uitpakken",
-                Arrays.asList("Hoofdmap   ·   " + (root == null ? "Kiezen" : pending == 0 ? "Wijzigen" : "Controle nodig   ·   " + pending) + "\n"
-                                + (root == null ? RomSetup.MENU : path(m.prefs, ROOT)),
-                        "Zichtbare platformen   ·   " + visible + "\n" + visibleLine,
-                        "ZIP uitpakken   ·   " + (unzip ? "Aan" : "Uit") + "\n"
-                                + (unzip ? "Alleen de spelbestanden blijven over. Arcade en eigen "
-                                                        + "uitzonderingen blijven gelden."
-                                         : "Je bewaart de ZIP. Eigen instellingen per systeem blijven "
-                                                        + "gelden."),
-                        "Systeemmappen   ·   " + folderSystemCount()
-                                + "\nKies een andere ROM-map of stel een uitzondering voor ZIP in.",
-                        "Back-up & herstel\nFavorieten en instellingen veilig exporteren of terugzetten.",
-                        "Eigen systeem toevoegen\nGebruik de formaten van een bestaand systeem.",
-                        "Hoe werken de mappen?\nBekijk uitleg over ES-DE-mappen en zichtbare platformen."),
-                Collections.emptySet(), i -> {
-                    if (i == 0) {
-                        Nav.Page page = m.nav.page;
-                        m.kiesRomMap(() -> m.nav.restore(page));
-                    }
-                    if (i == 1)
-                        visibleMenu("");
-                    if (i == 2) {
-                        m.prefs.edit().putBoolean("unzip", !unzip).apply();
-                        home();
-                    }
-                    if (i == 3)
-                        list("", null);
-                    if (i == 4)
-                        Backup.menu(m);
-                    if (i == 5)
-                        m.input("Eigen systeem", "", "Naam van je systeem", false, v -> listTemplates("", s -> {
-                            create(m.prefs, v, s);
-                            m.onPlatformsChanged();
-                            details(v);
-                        }));
-                    if (i == 6)
-                        m.confirm("ROM-mappen",
-                                "Kies je ROM-map\n" + RomSetup.MATCH + "\n" + RomSetup.CREATE_ALL
-                                        + "\n" + AUTO_FOLDERS + "\nBestaande systeemmappen worden opnieuw gebruikt."
-                                        + "\nES-DE   ·   nds, n3ds, gba, psx, switch"
-                                        + "\n\nHoofdmap volgen\nAlleen aanwezige bekende submappen worden aangeboden.\n\n"
-                                        + "Een eigen map per systeem bepaalt de opslaglocatie, maar maakt een "
-                                        + "verborgen of ontbrekend platform niet vanzelf zichtbaar. Een ZIP of 7Z "
-                                        + "wordt tijdelijk verwerkt en na uitpakken opgeruimd; arcade blijft "
-                                        + "standaard intact.",
-                                "Sluiten", () -> {});
-                }, this::home);
+        boolean follow = follows(m.prefs);
+        List<String> rows = new ArrayList<>();
+        List<Runnable> acts = new ArrayList<>();
+        if (root == null) {
+            for (boolean create : new boolean[]{false, true}) {
+                rows.add(QuickFolders.row(create));
+                acts.add(() -> {
+                    Nav.Page back = m.nav.page;
+                    QuickFolders.pick(m, create, null, () -> m.nav.restore(back));
+                });
+            }
+        } else {
+            String attention = "";
+            for (String code : all) if (FolderMatch.needsChoice(m.prefs, code)) {
+                attention = QuickFolders.CONTROL + " · " + label(code);
+                break;
+            }
+            String verified = m.bericht().startsWith(QuickFolders.READY + " ✓")
+                    ? "✓ " + m.bericht().substring(m.bericht().lastIndexOf('·') + 1).trim() + "   ·   " : "";
+            rows.add(QuickFolders.FIND + "\n" + (attention.isEmpty() ? verified + path(m.prefs, ROOT) : attention));
+            acts.add(() -> {
+                Nav.Page back = m.nav.page;
+                QuickFolders.fix(m, null, () -> m.nav.restore(back));
+            });
+            rows.add(QuickFolders.MODIFY + "\nHerkennen of maken");
+            acts.add(() -> {
+                Nav.Page back = m.nav.page;
+                m.kiesRomMap(() -> m.nav.restore(back));
+            });
+        }
+        rows.add("ZIP uitpakken   ·   " + (unzip ? "Aan" : "Uit") + "\n"
+                + (unzip ? "Na het uitpakken ruimt DuoShop de tijdelijke ZIP op." : "De ZIP blijft intact voor je emulator."));
+        acts.add(() -> {
+            m.prefs.edit().putBoolean("unzip", !unzip).apply();
+            m.playSfx(unzip ? SoundEngine.FAV_OFF : SoundEngine.FAV_ON);
+            home();
+        });
+        if (root != null) {
+            rows.add(QuickFolders.IN_FOLDER + "   ·   " + (follow ? "Aan" : "Uit")
+                    + "\n" + (follow ? "Alleen aanwezige bekende submappen worden aangeboden."
+                    : "Bij een download maakt DuoShop ontbrekende systeemmappen aan."));
+            acts.add(() -> {
+                m.prefs.edit().putBoolean("followRoot", !follow).apply();
+                m.playSfx(follow ? SoundEngine.FAV_OFF : SoundEngine.FAV_ON);
+                if (follow) m.onPlatformsChanged();
+                else m.scanRoot(false, () -> {
+                    if (m.current != null && STORAGE.equals(m.currentTitle)) home();
+                });
+                home();
+            });
+        }
+        String visibleLine = follow && (m.rootState == null || m.rootState.loading) ? "Hoofdmap wordt gescand…"
+                : follow && !m.rootState.ready ? "Toegang vervallen. Kies je ROM-map opnieuw."
+                : "Kies welke consoles je in de winkel ziet.";
+        rows.add("Zichtbare platformen\n" + visibleLine);
+        acts.add(() -> visibleMenu(""));
+        rows.add(QuickFolders.ADVANCED + "\n" + QuickFolders.MATCH + " · Systeemmappen · Back-up & herstel");
+        acts.add(this::advanced);
+        m.page(STORAGE, rows, Collections.emptySet(), n -> acts.get(n).run(), this::home);
+    }
+
+    void advanced() {
+        String root = m.prefs.getString(RomRoot.ROOT_KEY, null);
+        List<String> rows = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        if (root != null) {
+            rows.add(QuickFolders.MATCH + "\n" + path(m.prefs, ROOT));
+            actions.add(() -> {
+                Nav.Page back = m.nav.page;
+                RomSetup.inspect(m, android.net.Uri.parse(root), false, () -> m.nav.restore(back));
+            });
+        }
+        rows.add("Systeemmappen   ·   " + folderSystemCount()
+                + "\nKies een andere ROM-map of stel een uitzondering voor ZIP in.");
+        actions.add(() -> list("", null));
+        rows.add("Back-up & herstel\nFavorieten en instellingen veilig exporteren of terugzetten.");
+        actions.add(() -> Backup.menu(m));
+        rows.add("Eigen systeem toevoegen\nGebruik de formaten van een bestaand systeem.");
+        actions.add(() -> m.input("Eigen systeem", "", "Naam van je systeem", false, v -> listTemplates("", s -> {
+            create(m.prefs, v, s);
+            m.onPlatformsChanged();
+            details(v);
+        })));
+        rows.add("Hoe werken de mappen?\nBekijk uitleg over ES-DE-mappen en zichtbare platformen.");
+        actions.add(() -> m.confirm(STORAGE,
+                QuickFolders.FIND + "\n" + RomSetup.MATCH + "\n\n" + QuickFolders.MAKE + "\n" + RomSetup.CREATE_ALL
+                + "\nES-DE   ·   nds, n3ds, gba, psx, switch"
+                + "\n\n" + QuickFolders.IN_FOLDER + "\nAlleen aanwezige bekende submappen worden aangeboden.\n\n"
+                + "Een eigen systeemmap heeft altijd voorrang.", "Sluiten", () -> {}));
+        m.page(QuickFolders.ADVANCED, rows, Collections.emptySet(), n -> actions.get(n).run(), this::advanced);
     }
     void visibleMenu(String query) {
         SourceCoverage coverage = m.coverage();
-        boolean hasRoot = m.prefs.contains("map." + ROOT);
         boolean follow = follows(m.prefs);
         RootState state = m.rootState;
         List<String> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
         Set<Integer> disabled = new HashSet<>();
-        if (hasRoot) {
-            labels.add("Hoofdmap volgen   ·   " + (follow ? "Aan" : "Uit") + "\n"
-                    + (follow ? "Alleen aanwezige bekende submappen worden aangeboden."
-                              : AUTO_FOLDERS));
-            actions.add(() -> {
-                m.prefs.edit().putBoolean("followRoot", !follow).apply();
-                if (!follow) {
-                    m.scanRoot(true, () -> {
-                        if (m.current != null && m.current.isShowing()
-                                && "Zichtbare platformen".equals(m.currentTitle))
-                            visibleMenu(query);
-                    });
-                    visibleMenu(query);
-                } else {
-                    m.onPlatformsChanged();
-                    visibleMenu(query);
-                }
-            });
-        }
         if (follow) {
             String status = state == null || state.loading ? "Scannen…"
                     : !state.ready ? "Fout · Tik om opnieuw te proberen"
@@ -109,15 +126,11 @@ final class Platforms {
                                     : " · " + state.folders.conflicts.size() + " conflict");
             labels.add("Hoofdmap opnieuw scannen   ·   " + status + "\n" + path(m.prefs, ROOT));
             actions.add(() -> {
-                m.scanRoot(true, () -> {
-                    if (m.current != null && m.current.isShowing()
-                            && "Zichtbare platformen".equals(m.currentTitle))
-                        visibleMenu(query);
-                });
-                visibleMenu(query);
+                Nav.Page back = m.nav.page;
+                QuickFolders.fix(m, null, () -> m.nav.restore(back));
             });
             if (state != null && !state.loading && !state.ready) {
-                labels.add("Hoofdmap kiezen\n" + state.error + "\nOf zet hoofdmap volgen uit.");
+                labels.add("Hoofdmap kiezen\n" + state.error + "\nOf zet ‘Alleen mijn systemen’ uit.");
                 actions.add(() -> {
                     Nav.Page back = m.nav.page;
                     m.kiesRomMap(() -> m.nav.restore(back));
@@ -145,7 +158,7 @@ final class Platforms {
                     disabled.add(labels.size());
                     labels.add((query.isEmpty() ? "Geen bekende systeemmappen gevonden"
                                     : "Geen platform gevonden")
-                            + "\nGebruik ES-DE-mappen zoals nds, gba of psx, of zet hoofdmap volgen uit.");
+                            + "\n" + (query.isEmpty() ? "Of zet ‘Alleen mijn systemen’ uit." : "Alle platformen tonen"));
                     actions.add(() -> {});
                 }
                 for (String code : found) {
@@ -161,9 +174,8 @@ final class Platforms {
                     });
                 }
                 for (String code : conflicts) {
-                    labels.add(label(code) + "   ·   Mapconflict\n" + RomSetup.REVIEW);
-                    actions.add(() -> RomSetup.inspect(m, android.net.Uri.parse(state.uri), false,
-                            () -> visibleMenu(query)));
+                    labels.add(label(code) + "   ·   " + QuickFolders.WHICH + "\n" + RomSetup.CHOOSE);
+                    actions.add(() -> QuickFolders.fix(m, code, () -> visibleMenu(query)));
                 }
             }
         } else {
@@ -352,6 +364,15 @@ final class Platforms {
                 acts.add(() -> visibleMenu(s.label));
             }
             boolean los = !m.prefs.contains("map." + code) && !m.prefs.contains("map." + ROOT);
+            if (los || FolderMatch.needsChoice(m.prefs, code)) {
+                opts.add(los ? RomSetup.MENU + "\nHerkennen of maken"
+                        : QuickFolders.WHICH + "\n" + RomSetup.CHOOSE);
+                acts.add(() -> {
+                    Nav.Page back = m.nav.page;
+                    if (los) QuickFolders.start(m, null, () -> m.nav.restore(back));
+                    else QuickFolders.fix(m, code, () -> m.nav.restore(back));
+                });
+            }
             opts.add("Eigen ROM-map kiezen\n" + target(m.prefs, code) + (los ? "" : "\n" + path(m.prefs, code)));
             acts.add(() -> {
                 Nav.Page back = m.nav.page;

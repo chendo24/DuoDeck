@@ -43,6 +43,7 @@ final class RomRoot {
         Files.directory(picked);
         String id = Files.parentId(picked);
         String last = id.substring(Math.max(id.lastIndexOf(':'), id.lastIndexOf('/')) + 1);
+        verifyDirectory(cr, picked);
         Folders now = readChildren(cr, picked);
         if (!populate || "ROMs".equalsIgnoreCase(last))
             return new RomRoot(prefs, picked, picked, false, now, populate);
@@ -79,27 +80,6 @@ final class RomRoot {
         synchronized (Systems.DESTINATION_LOCK) {
             ContentResolver cr = context.getContentResolver();
             sameRoot(prefs);
-            List<String> create = populate ? missing() : Collections.emptyList();
-            if (newChild) {
-                Folders parent = readChildren(cr, picked);
-                require(!parent.ambiguous.contains("roms") && !parent.direct.containsKey("roms"), CHANGED);
-                require(tree.equals(createChild(cr, picked, "ROMs")), CHANGED);
-            }
-            Folders before = readChildren(cr, tree);
-            require(before.direct.equals(folders.direct) && before.ambiguous.equals(folders.ambiguous), CHANGED);
-            for (String name : create) {
-                require(!Thread.currentThread().isInterrupted(), "Bewerking mislukt.");
-                require(!before.direct.containsKey(name.toLowerCase(Locale.ROOT))
-                        && !before.ambiguous.contains(name.toLowerCase(Locale.ROOT)), COLLISION);
-                createChild(cr, tree, name);
-            }
-            Folders verified = readChildren(cr, tree).finish(choices);
-            for (Map.Entry<String,String> link : folders.known.entrySet())
-                require(link.getValue().equals(verified.known.get(link.getKey())), CHANGED);
-            for (String dir : create)
-                require(dir.equals(verified.known.get(FolderMatch.code(dir))), CHANGED);
-            sameRoot(prefs);
-
             Uri permission = grant(tree);
             boolean retained = hasGrant(cr, tree);
             boolean success = false;
@@ -107,7 +87,10 @@ final class RomRoot {
                 if (!retained)
                     cr.takePersistableUriPermission(permission,
                             Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                granted(cr, tree);
+                // Establish the grant before creating even the first empty folder.
+                // Some providers offer transient access only.
+                granted(cr, picked);
+                Folders verified = prepare(cr, prefs);
                 String encoded = choices.encode(tree);
                 SharedPreferences.Editor edit = prefs.edit().putString(ROOT_KEY, tree.toString())
                         .putString(FolderMatch.KEY, encoded);
@@ -124,6 +107,31 @@ final class RomRoot {
                 if (!retained && !success) releaseUnused(context, prefs, permission.toString());
             }
         }
+    }
+
+    private Folders prepare(ContentResolver cr, SharedPreferences prefs) throws Exception {
+        List<String> create = populate ? missing() : Collections.emptyList();
+        if (newChild) {
+            Folders parent = readChildren(cr, picked);
+            require(!parent.ambiguous.contains("roms") && !parent.direct.containsKey("roms"), CHANGED);
+            require(tree.equals(createChild(cr, picked, "ROMs")), CHANGED);
+        }
+        if (newChild) verifyDirectory(cr, tree);
+        Folders before = readChildren(cr, tree);
+        require(before.direct.equals(folders.direct) && before.ambiguous.equals(folders.ambiguous), CHANGED);
+        for (String name : create) {
+            require(!Thread.currentThread().isInterrupted(), "Bewerking mislukt.");
+            require(!before.direct.containsKey(name.toLowerCase(Locale.ROOT))
+                    && !before.ambiguous.contains(name.toLowerCase(Locale.ROOT)), COLLISION);
+            createChild(cr, tree, name);
+        }
+        Folders verified = readChildren(cr, tree).finish(choices);
+        for (Map.Entry<String,String> link : folders.known.entrySet())
+            require(link.getValue().equals(verified.known.get(link.getKey())), CHANGED);
+        for (String dir : create)
+            require(dir.equals(verified.known.get(FolderMatch.code(dir))), CHANGED);
+        sameRoot(prefs);
+        return verified;
     }
 
     private void sameRoot(SharedPreferences prefs) throws Exception {

@@ -181,12 +181,15 @@ final class Advanced {
                             && !DownloadMethod.torboxReserve(dmPrefs),
                     "DownloadMethod.setTorboxReserve(false) persists DIRECT-only mode");
             dmPrefs.edit().putString("downloadMethod", DownloadMethod.TORBOX).commit();
-            t.ok(DownloadMethod.AUTO.equals(DownloadMethod.current(dmPrefs))
-                            && DownloadMethod.torboxReserve(dmPrefs),
-                    "Legacy 'torbox' downloadMethod preference migrates cleanly to AUTO");
+            t.ok(DownloadMethod.strict(dmPrefs) && !DownloadMethod.torboxReserve(dmPrefs),
+                    "legacy TorBox preference never grants direct downloads");
             DownloadMethod.set(dmPrefs, DownloadMethod.TORBOX);
-            t.ok(DownloadMethod.AUTO.equals(dmPrefs.getString("downloadMethod", "")),
-                    "DownloadMethod.set normalizes legacy TORBOX to AUTO");
+            t.ok(DownloadMethod.STRICT.equals(dmPrefs.getString("downloadMethod", "")),
+                    "DownloadMethod.set normalizes legacy TORBOX to STRICT");
+            dmPrefs.edit().putString("downloadMethod", "unknown").commit();
+            t.ok(DownloadMethod.strict(dmPrefs), "unknown delivery preference fails closed");
+            dmPrefs.edit().putInt("downloadMethod", 123).commit();
+            t.ok(DownloadMethod.strict(dmPrefs), "malformed delivery preference fails closed");
             Vault cleanVault = new Vault(c);
             Game directGame = new Game("Mario", "N64", "ConsoleROMs");
             directGame.link = "https://downloads.consoleroms.com/roms/Mario.zip";
@@ -335,9 +338,10 @@ final class Advanced {
             legacyJson.getJSONObject("preferences")
                     .put("dlMethod", "torbox").put("askMethod", true).put("askSource", true);
             Backup.apply(bp2, dstStars, Backup.parse(legacyJson.toString()));
-            t.ok(DownloadMethod.AUTO.equals(DownloadMethod.current(bp2))
+            t.ok(DownloadMethod.strict(bp2)
                             && !bp2.contains("askMethod") && !bp2.contains("askSource"),
-                    "Backup.apply migrates legacy dlMethod='torbox' to AUTO and safely ignores legacy userSources/askMethod/askSource");
+                    "legacy backup protects TorBox-only preference and ignores retired options");
+            DownloadMethod.set(bp2, DownloadMethod.AUTO);
             DownloadMethod.set(bp1, DownloadMethod.STRICT);
             SourceHealth.record(bp1, "ROMSFUN", "Direct", true, 1_000_000L, 400L);
             String policy = Backup.buildJson(c, bp1, srcStars).toString();
@@ -622,15 +626,15 @@ final class Advanced {
     }
     void ota(Context c) throws Exception {
         String installed = Updates.version(c);
-        if (!Build.MODEL.contains("SDK") || (!installed.equals("2.5") && !installed.equals("2.6")
-                && !installed.equals("0.9.1.3") && !installed.equals("0.9.1.4"))
+        if (!Checks.emulator() || (!installed.equals("2.5") && !installed.equals("2.6")
+                && !installed.equals("0.9.1.3") && !installed.equals("0.9.1.4") && !installed.equals("0.9.1.5"))
                 || new Vault(c).has(Vault.ACCOUNT) || c.getSystemService(android.net.ConnectivityManager.class)
                         .getActiveNetwork() != null)
             throw new AssertionError("emulator fixture only, got " + installed);
         try (InputStream in = t.getContext().getAssets().open("upgrade.apk")) {
             byte[] apk = read(in, Updates.CAP);
             String sum = sum(apk);
-            String tag = t.opts.getString("tag", "v0.9.1.5");
+            String tag = t.opts.getString("tag", "v0.9.1.6");
             Net net = new Net(new Fake(json(repo),
                     json(release(apk.length, sum.length()).put("tag_name", tag).toString()), json(repo),
                     bytes(sum), redirect(redirectURL), data(apk)));
@@ -714,6 +718,29 @@ final class Advanced {
             deleteDocument(cr, uri(s, 0));
         }
         t.rejected("wrong system", () -> save(c, tree, pack, "N64", p, false));
+        // A Mega Drive payload and the package's documentation both use .md.
+        String cartridge = "\0".repeat(256) + "SEGA MEGA DRIVE " + "M".repeat(1024);
+        String manual = "# README\n" + "Usage notes. ".repeat(120);
+        s = save(c, tree, zip("README.md", manual, id + ".md", cartridge), "MD", p, false);
+        try (InputStream in = cr.openInputStream(uri(s, 0))) {
+            t.ok(s.name.equals(id + ".md") && Arrays.equals(read(in, 2048), utf(cartridge)),
+                    "Mega Drive .md round trip excludes Markdown documentation");
+        } finally {
+            deleteDocument(cr, uri(s, 0));
+        }
+        t.rejected("documentation is not a Mega Drive game", () -> save(c, tree, zip("README.md", manual), "MD", p, true));
+        Reply keptWrong = data(pack);
+        keptWrong.romSha1 = modified.romSha1;
+        Box.Item keptZip = new Box.Item(new JSONObject().put("name", id + ".zip").put("id", 1).put("size", pack.length));
+        t.rejected("wrong inner game digest in kept ZIP", () -> Archives.unpack(c, tree, keptZip, keptWrong, p, "GB", true));
+        Reply keptGood = data(pack);
+        keptGood.romSha1 = verified.romSha1;
+        s = Archives.unpack(c, tree, keptZip, keptGood, p, "GB", true);
+        try (InputStream in = cr.openInputStream(uri(s, 0))) {
+            t.ok(Arrays.equals(read(in, 1024 * 1024), pack), "matching inner game digest keeps the ZIP intact");
+        } finally {
+            deleteDocument(cr, uri(s, 0));
+        }
         Catalog.Game us = new Catalog.Game(id, "GB", "Test");
         DownloadQueue.Entry wanted = DownloadQueue.Entry.fromGame(us, id, "GB", us.key(), DownloadMethod.AUTO,
                 false, "", RegionPref.USA);
@@ -730,6 +757,20 @@ final class Advanced {
         t.rejected("USA ZIP with only European content is refused before SAF write",
                 () -> save(c, tree, zip(europe, "EU"), "GB", regional, false));
         Files.checkDestinationName(cr, tree, europe);
+        // Keep mode must enforce the same platform and version checks as extraction.
+        // Delete a mistakenly accepted synthetic archive even if this regression fails.
+        t.rejected("kept ZIP with Europe only must not fulfill a USA order", () -> {
+            Archives.Saved unexpected = save(c, tree, zip(europe, "EU"), "GB", regional, true);
+            deleteDocument(cr, uri(unexpected, 0));
+        });
+        t.rejected("kept GBA ZIP cannot be written as a DS game",
+                () -> save(c, tree, zip(id + ".gba", "TEST"), "DS", p, true));
+        s = save(c, tree, zip("s/" + america, "US", "notes.txt", "test"), "GB", regional, true);
+        try (InputStream in = cr.openInputStream(uri(s, 0))) {
+            t.ok(in.read() == 'P' && in.read() == 'K', "requested USA archive kept unchanged");
+        } finally {
+            deleteDocument(cr, uri(s, 0));
+        }
         s = save(c, tree, zip(europe, "EU", "dir/" + america, "US"), "GB", regional, false);
         try (InputStream in = cr.openInputStream(uri(s, 0))) {
             t.ok(s.name.equals(america) && Arrays.equals(read(in, 10), utf("US")), "regional ZIP index and SAF bytes");
@@ -784,6 +825,24 @@ final class Advanced {
             Box.Item item7 = new Box.Item(
                     new JSONObject().put("name", "sample.7z").put("id", 10).put("size", pack7.length));
             t.ok(Archives.native7zReady(), "Native C++ 7-Zip ready before SAF .7z extraction");
+            Box.Item kept7 = new Box.Item(new JSONObject().put("name", id + ".7z")
+                    .put("id", 1).put("size", pack7.length));
+            t.rejected("kept GB 7Z cannot be written as a DS game",
+                    () -> Archives.unpack7z(c, tree, kept7, data(pack7), p, "DS", true));
+            t.rejected("kept 7Z requires an allowed game release",
+                    () -> Archives.unpack7z(c, tree, kept7, data(pack7), new Files.Progress() {
+                        public void update(int n) {}
+                        public boolean allowsRelease(String filename) { return false; }
+                    }, "GB", true));
+            Reply wrong7 = data(pack7);
+            wrong7.romSha1 = keptWrong.romSha1;
+            t.rejected("wrong inner game digest in kept 7Z", () -> Archives.unpack7z(c, tree, kept7, wrong7, p, "GB", true));
+            Archives.Saved kept = Archives.unpack7z(c, tree, kept7, data(pack7), p, "GB", true);
+            try (InputStream in = cr.openInputStream(uri(kept, 0))) {
+                t.ok(Arrays.equals(read(in, 1024 * 1024), pack7), "kept 7Z round trip");
+            } finally {
+                deleteDocument(cr, uri(kept, 0));
+            }
             Archives.Saved s7 = Archives.unpack7z(c, tree, item7, data(pack7), p, "GB", false);
             try (InputStream in = cr.openInputStream(uri(s7, 0))) {
                 t.ok(s7.name.equals(id + "-seven.gb") && Arrays.equals(read(in, 20), utf("SEVENZ-ROM")),
@@ -791,6 +850,14 @@ final class Advanced {
             } finally {
                 deleteDocument(cr, uri(s7, 0));
             }
+            t.rejected("last-chunk native 7Z cancellation does not publish", () -> Archives.unpack7z(
+                    c, tree, item7, data(pack7), new Files.Progress() {
+                        boolean extracting, cancel;
+                        public void phase(String label) { extracting = label.equals("Uitpakken"); }
+                        public void update(int pct) { if (extracting && pct == 100) cancel = true; }
+                        public void check() throws Exception { if (cancel) throw new InterruptedIOException(); }
+                    }, "GB", false));
+            Files.checkDestinationName(cr, tree, id + "-seven.gb");
             // Also verify zero-copy Reply.localFile reuse (Turbo Direct -> Native C++ 7-Zip!)
             Reply localReply = new Reply(200, null, "application/x-7z-compressed", tmp7.length(),
                     new ByteArrayInputStream(new byte[0]));

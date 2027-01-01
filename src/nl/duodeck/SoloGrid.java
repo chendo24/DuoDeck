@@ -22,7 +22,12 @@ final class SoloGrid {
     final RectF podiumVak = new RectF();
     boolean narrow, scroll, gamepad, spacious, setupVisible, list;
     float target, chipArrow;
-    private float toggleHalf() { return Math.min(56, Math.max(48, target - 3)); }
+    private float minimumTap;
+    private float toggleHalf() { return Math.max(minimumTap, Math.min(56, Math.max(48, target - 3))); }
+    private float tabsHeight() { return Math.max(54, minimumTap); }
+    private float setupTop() { return target + tabsHeight() + 4; }
+    private float setupHeight() { return Math.max(56, minimumTap); }
+    private float metaHeight() { return Math.max(50, minimumTap); }
     TouchShelf phone;
     final TextPaint systemText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     ChipBar chipBar;
@@ -34,7 +39,7 @@ final class SoloGrid {
         return height > width * 1.44f && !v.m.rows.isEmpty() && v.m.rows.size() <= 6;
     }
     boolean showSetupBar() {
-        return scroll && setupChipKind() != 0;
+        return scroll && !v.m.prefs.contains(RomRoot.ROOT_KEY) && !Systems.entries.containsKey(v.m.filter);
     }
     boolean wantSpacious(int width, int height) {
         return scroll && !list && narrow && !showSetupBar() && shortShelf(width, height);
@@ -52,7 +57,8 @@ final class SoloGrid {
         list = v.m.listView();
         narrow = w < 506;
         scroll = !gamepad && height > width * 1.04f;
-        target = Math.max(scroll ? 54 : 44, 48 * density / v.scale);
+        minimumTap = 48 * density / v.scale;
+        target = Math.max(scroll ? 54 : 44, minimumTap);
         setupVisible = showSetupBar();
         spacious = wantSpacious(width, height);
         podiumVak.setEmpty();
@@ -73,7 +79,7 @@ final class SoloGrid {
             navStep = v.blad.dockStap;
             return;
         }
-        top = setupVisible ? Math.max(226, target + 172) : Math.max(162, target + 108);
+        top = meta() + metaHeight();
         bottom = h - DOCK;
         edge = Math.min(w * .032f, 14);
         if (list) {
@@ -120,7 +126,7 @@ final class SoloGrid {
         return w - edge * 2 - 84 - 8 - toggleHalf() * 2 - 8;
     }
     private float meta() {
-        return setupVisible ? target + 122 : target + 58;
+        return setupTop() + (setupVisible ? setupHeight() + 8 : 0);
     }
     private void telefoon() {
         Main m = v.m;
@@ -129,8 +135,9 @@ final class SoloGrid {
         v.hasBanner = false;
         float sx = eind + 4, sw = w - edge - sx;
         if (!m.query.isEmpty()) {
-            v.gridHit(sx, 0, Math.max(36, sw - 38), target, "Zoeken · " + m.query, m::search);
-            v.gridHit(sx + sw - 38, 0, 38 + edge, target, "Zoekopdracht wissen", () -> {
+            float erase = Math.max(38 + edge, minimumTap);
+            v.gridHit(sx, 0, sw + edge - erase, target, "Zoeken · " + m.query, m::search);
+            v.gridHit(w - erase, 0, erase, target, "Zoekopdracht wissen", () -> {
                 m.focus = -1;
                 m.topFocus = -1;
                 m.query = "";
@@ -141,7 +148,7 @@ final class SoloGrid {
             v.gridHit(sx, 0, sw + edge, target, "Zoeken", m::search);
         if (chipBar == null)
             chipBar = new ChipBar(v.getContext(), m);
-        int chipTop = Math.round((target + 2) * v.scale), chipH = Math.round(54 * v.scale);
+        int chipTop = Math.round((target + 2) * v.scale), chipH = Math.round(tabsHeight() * v.scale);
         chipArrow = m.visibleActiveSystems().size() + 1 > Math.max(2, (v.oldW - Math.round(2 * edge * v.scale))
                 / chipBar.dp(71)) ? Math.max(54, target) : 0;
         int stripWidth = v.oldW - Math.round(chipArrow * v.scale);
@@ -161,18 +168,13 @@ final class SoloGrid {
         chipBar.sizeFor(Math.round(edge * v.scale), stripWidth, chipArrow > 0);
         chipBar.sync();
         if (chipArrow > 0)
-            v.gridHit(w - chipArrow, target + 2, chipArrow, 54, "Meer systemen", chipBar::next);
+            v.gridHit(w - chipArrow, target + 2, chipArrow, tabsHeight(), "Meer systemen", chipBar::next);
         setupVisible = showSetupBar();
         if (setupVisible)
-            v.gridHit(edge, target + 58, w - edge * 2, 56, setupChipKind() == 1 ? "TorBox inloggen" : "ROM-map kiezen", () -> {
-                if (setupChipKind() == 1)
-                    m.account();
-                else
-                    m.kiesRomMap(null);
-            });
-        float y = meta(), hoog = 44, half = toggleHalf(), fl = w - edge - 84, tl = fl - 8 - half * 2;
+            v.gridHit(edge, setupTop(), w - edge * 2, setupHeight(), "ROM-map kiezen", () -> m.kiesRomMap(null));
+        float y = meta(), hoog = metaHeight(), half = toggleHalf(), fl = w - edge - 84, tl = fl - 8 - half * 2;
         if (tl - edge >= 92)
-            v.gridHit(edge, y - 2, tl - edge - 6, hoog + 6,
+            v.gridHit(edge, y, tl - edge - 6, hoog,
                     m.banner().isEmpty() && m.canLoadMoreBlue() ? "Meer spellen laden" : "Status", () -> {
                 if (!m.banner().isEmpty())
                     m.statusMenu();
@@ -180,19 +182,19 @@ final class SoloGrid {
                     m.loadMoreBlue();
             });
         // two halves side by side: each selects its own view mode explicitly
-        v.gridHit(tl, y - 4, half, hoog + 8, "Weergave: Raster", () -> {
+        v.gridHit(tl, y, half, hoog, "Weergave: Raster", () -> {
             if (m.listView()) {
                 m.playSfx(SoundEngine.TAB);
                 m.setListView(false);
             }
         });
-        v.gridHit(tl + half, y - 4, half, hoog + 8, "Weergave: Rij", () -> {
+        v.gridHit(tl + half, y, half, hoog, "Weergave: Rij", () -> {
             if (!m.listView()) {
                 m.playSfx(SoundEngine.TAB);
                 m.setListView(true);
             }
         });
-        v.gridHit(fl, y - 4, 84 + edge, hoog + 8, "Sorteren & filteren", m::sortFilterMenu);
+        v.gridHit(fl, y, 84 + edge, hoog, "Sorteren & filteren", m::sortFilterMenu);
         if (m.rows.isEmpty())
             v.gridHit(0, top, w, bottom - top, Showcase.leeg(m)[2], m::emptyAction);
         else {
@@ -207,12 +209,6 @@ final class SoloGrid {
             int action = i;
             v.gridHit(i * navStep, h - DOCK, navStep, DOCK, v.names[i], () -> m.tool(action));
         }
-    }
-    int setupChipKind() {
-        Main m = v.m;
-        if (!m.prefs.contains("map." + Systems.ROOT) && !Systems.entries.containsKey(m.filter))
-            return 2;
-        return 0;
     }
     void draw(Canvas c) {
         Main m = v.m;
@@ -235,13 +231,14 @@ final class SoloGrid {
             c.restore();
         }
         if (chipArrow > 0) {
-            RectF more = Papier.knop(c, new RectF(w - chipArrow + 4, target + 11, w - edge, target + 47),
+            float mid = target + 2 + tabsHeight() / 2;
+            RectF more = Papier.knop(c, new RectF(w - chipArrow + 4, mid - 18, w - edge, mid + 18),
                     7, Papier.kaart, 1, "Meer systemen".equals(v.druk) ? 1 : 0);
             icon(c, "next", more.centerX(), more.centerY(), 15, Papier.inkt);
         }
         if (setupVisible)
-            begin(c, setupChipKind() == 1);
-        float my = meta() + 21, fl = w - edge - 84, tl = fl - 8 - toggleHalf() * 2;
+            begin(c);
+        float my = meta() + metaHeight() / 2 - 2, fl = w - edge - 84, tl = fl - 8 - toggleHalf() * 2;
         String nieuws = m.hasActiveDownload() && m.bericht().isEmpty() ? "↓ " + Showcase.haalt(m) : m.banner();
         if (!nieuws.isEmpty() && tl - edge >= 92) {
             boolean laadt = m.pending > 0 || m.blueLoadingMore || m.browser.here() && m.browser.loading;
@@ -297,19 +294,19 @@ final class SoloGrid {
         Plank.dock(c, v, 2, h - DOCK + 4, (w - 4) / v.tools.length, DOCK - 8, 0);
     }
     /** First steps: link the account or choose the folder. */
-    private void begin(Canvas c, boolean account) {
+    private void begin(Canvas c) {
         float px = Papier.px(c);
-        RectF r = new RectF(edge, target + 58, w - edge, target + 112);
+        RectF r = new RectF(edge, setupTop(), w - edge, setupTop() + setupHeight() - 2);
         Papier.kaart(c, r, 9, Papier.kaart, Papier.rand, 1);
         RectF vak = new RectF(r.left + px, r.top + px, r.left + 46, r.bottom - px);
         c.drawRect(vak, fill(Papier.accent));
-        icon(c, account ? "box" : "folder", vak.centerX(), vak.centerY(), 28, Papier.opAccent);
+        icon(c, "folder", vak.centerX(), vak.centerY(), 28, Papier.opAccent);
         RectF k = Papier.knop(c, new RectF(r.right - 90, r.centerY() - 18, r.right - 9, r.centerY() + 18), 7, Papier.accent, 2,
-                (account ? "TorBox inloggen" : "ROM-map kiezen").equals(v.druk) ? 1 : 0);
-        text(c, T.ui(account ? "Inloggen" : "Kiezen"), k.centerX(), k.centerY(), 15, k.width() - 8, Papier.opAccent, black, true);
+                "ROM-map kiezen".equals(v.druk) ? 1 : 0);
+        text(c, T.ui("Instellen"), k.centerX(), k.centerY(), 15, k.width() - 8, Papier.opAccent, black, true);
         float x = vak.right + 10, breed = r.right - 98 - x;
-        text(c, T.ui(account ? "Koppel je TorBox" : "Kies je ROM-map"), x, r.centerY() - 9, 16, breed, Papier.inkt, black, false);
-        text(c, T.ui(account ? "Eén keer koppelen" : "Mappen per console gaan vanzelf"), x, r.centerY() + 10, 12.5f, breed, Papier.inkt2, bold, false);
+        text(c, T.ui("ROM-mappen"), x, r.centerY() - 9, 16, breed, Papier.inkt, black, false);
+        text(c, T.ui("Herkennen of maken"), x, r.centerY() + 10, 12.5f, breed, Papier.inkt2, bold, false);
     }
     String systemLabel(Game g, boolean available, float sub, float space) {
         String system = !available && g.guide && v.m.browser.here()
@@ -347,7 +344,7 @@ final class SoloGrid {
             layout = StaticLayout.Builder.obtain(name, 0, name.length(), t, Math.max(1, (int) available))
                              .setIncludePad(false)
                              .setMaxLines(2)
-                             .setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED)
+                             .setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_BALANCED)
                              .setAlignment(Layout.Alignment.ALIGN_NORMAL)
                              .setEllipsize(TextUtils.TruncateAt.END)
                              .build();

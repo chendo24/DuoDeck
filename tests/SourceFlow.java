@@ -31,7 +31,7 @@ final class SourceFlow {
     }
 
     void run(Context c, boolean live) throws Exception {
-        if (!Build.MODEL.contains("SDK") || new Vault(c).has(Vault.ACCOUNT))
+        if (!Checks.emulator() || new Vault(c).has(Vault.ACCOUNT))
             throw new AssertionError("isolated emulator without linked accounts required");
         SharedPreferences sp = Transfer.prefs(c);
         SharedPreferences.Editor start = sp.edit(), restore = sp.edit();

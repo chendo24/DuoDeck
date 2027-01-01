@@ -9,6 +9,23 @@ function Invoke-BuildStep($exe) {
     & $exe @args
     if ($LASTEXITCODE -ne 0) {throw "$exe gaf foutcode $LASTEXITCODE"}
 }
+# Refuse changed or additional executable dependencies before compiling or signing.
+$locked = @{}
+foreach ($line in Get-Content -LiteralPath 'dependencies.sha256') {
+    if ($line -cnotmatch '^([0-9a-f]{64})  ((libs|jniLibs|install)/[0-9A-Za-z._/-]+)$' -or $locked.ContainsKey($Matches[2])) {
+        throw 'Ongeldige lijst met afhankelijkheden'
+    }
+    $locked[$Matches[2]] = $Matches[1]
+}
+foreach ($file in Get-ChildItem -LiteralPath libs,jniLibs,install -Recurse -File) {
+    if ($file.Extension -notin '.jar','.so','.whl') { continue }
+    $relative = $file.FullName.Substring($PSScriptRoot.Length + 1).Replace('\','/')
+    if (!$locked.ContainsKey($relative) -or $locked[$relative] -ne (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash) {
+        throw "Onbekende of gewijzigde afhankelijkheid: $relative"
+    }
+    $locked.Remove($relative)
+}
+if ($locked.Count) { throw 'Ontbrekende afhankelijkheid' }
 $keys="$env:LOCALAPPDATA/DuoDeckSigning"
 New-Item -ItemType Directory -Force $keys,build,dist | Out-Null
 if (!(Test-Path "$keys/release.jks")) {
@@ -23,7 +40,6 @@ if (!(Test-Path "$keys/release.jks")) {
     } finally { Remove-Item Env:DECK_PASS -ErrorAction SilentlyContinue }
 }
 $secret=Get-Content "$keys/local.dpapi" | ConvertTo-SecureString
-$env:DECK_PASS=[Net.NetworkCredential]::new('', $secret).Password
 try {
     foreach ($id in $(if ($OnlyTests) {'Tests'} elseif ($Tests) {'DuoShop','Tests'} else {'DuoShop'})) {
         $b="build/$id"
@@ -41,8 +57,9 @@ try {
         }
         if($id -eq 'DuoShop'){
             Invoke-BuildStep aapt2 compile --dir res -o "$b/res.zip"
-            Invoke-BuildStep aapt2 link -I $android --manifest AndroidManifest.xml -A assets -0 .ogg -0 .wav -o "$b/base.apk" "$b/res.zip"
-            $java=Get-ChildItem src -Recurse -Filter *.java
+            New-Item -ItemType Directory -Force "$b/generated" | Out-Null
+            Invoke-BuildStep aapt2 link -I $android --manifest AndroidManifest.xml --java "$b/generated" -A assets -0 .ogg -0 .wav -o "$b/base.apk" "$b/res.zip"
+            $java=Get-ChildItem -LiteralPath src,"$b/generated" -Recurse -Filter *.java
         }else{
             if($OtaFixture){
                 New-Item -ItemType Directory "$b/fixtures" -Force|Out-Null
@@ -62,12 +79,16 @@ try {
         Invoke-BuildStep jar uf "$b/base.apk" -C "$b/dex" .
         # Normalize Windows aapt2 subdirectory backslashes AND bundle 16 KiB-aligned native .so libraries (ZIP_STORED)
         if ($id -eq 'DuoShop' -and (Test-Path "jniLibs")) {
-            Invoke-BuildStep python -c "import os, pathlib, zipfile; src=r'$b/base.apk'; tmp=src+'.norm'; zout=zipfile.ZipFile(tmp,'w'); zin=zipfile.ZipFile(src,'r'); [zout.writestr(zipfile.ZipInfo(i.filename.replace(chr(92),'/'), i.date_time), zin.read(i.filename), compress_type=i.compress_type) for i in zin.infolist()]; zin.close(); [zout.writestr(zipfile.ZipInfo('lib/' + p.relative_to('jniLibs').as_posix()), p.read_bytes(), compress_type=zipfile.ZIP_STORED) for p in sorted(pathlib.Path('jniLibs').rglob('*.so'))]; zout.close(); os.replace(tmp, src)"
+            Invoke-BuildStep python -I -B -c "import os, pathlib, zipfile; src=r'$b/base.apk'; tmp=src+'.norm'; zout=zipfile.ZipFile(tmp,'w'); zin=zipfile.ZipFile(src,'r'); [zout.writestr(zipfile.ZipInfo(i.filename.replace(chr(92),'/'), i.date_time), zin.read(i.filename), compress_type=i.compress_type) for i in zin.infolist()]; zin.close(); [zout.writestr(zipfile.ZipInfo('lib/' + p.relative_to('jniLibs').as_posix()), p.read_bytes(), compress_type=zipfile.ZIP_STORED) for p in sorted(pathlib.Path('jniLibs').rglob('*.so'))]; zout.close(); os.replace(tmp, src)"
         } else {
-            Invoke-BuildStep python -c "import os, zipfile; src=r'$b/base.apk'; tmp=src+'.norm'; zout=zipfile.ZipFile(tmp,'w'); zin=zipfile.ZipFile(src,'r'); [zout.writestr(zipfile.ZipInfo(i.filename.replace(chr(92),'/'), i.date_time), zin.read(i.filename), compress_type=i.compress_type) for i in zin.infolist()]; zin.close(); zout.close(); os.replace(tmp, src)"
+            Invoke-BuildStep python -I -B -c "import os, zipfile; src=r'$b/base.apk'; tmp=src+'.norm'; zout=zipfile.ZipFile(tmp,'w'); zin=zipfile.ZipFile(src,'r'); [zout.writestr(zipfile.ZipInfo(i.filename.replace(chr(92),'/'), i.date_time), zin.read(i.filename), compress_type=i.compress_type) for i in zin.infolist()]; zin.close(); zout.close(); os.replace(tmp, src)"
         }
         Invoke-BuildStep zipalign -f -P 16 4 "$b/base.apk" "$b/unsigned.apk"
-        Invoke-BuildStep apksigner sign --ks "$keys/release.jks" --ks-pass env:DECK_PASS --v4-signing-enabled false --out "dist/$id.apk" "$b/unsigned.apk"
+        # Only the signing child process should inherit the short-lived secret.
+        try {
+            $env:DECK_PASS=[Net.NetworkCredential]::new('', $secret).Password
+            Invoke-BuildStep apksigner sign --ks "$keys/release.jks" --ks-pass env:DECK_PASS --v4-signing-enabled false --out "dist/$id.apk" "$b/unsigned.apk"
+        } finally { Remove-Item Env:DECK_PASS -ErrorAction SilentlyContinue }
         Invoke-BuildStep apksigner verify --verbose --print-certs "dist/$id.apk"
         $digest = Get-FileHash -Algorithm SHA256 "dist/$id.apk"
         if ($id -eq 'DuoShop') {
@@ -76,5 +97,5 @@ try {
         }
         $digest
     }
-} finally { Remove-Item Env:DECK_PASS -ErrorAction SilentlyContinue }
+} finally { $secret.Dispose() }
 

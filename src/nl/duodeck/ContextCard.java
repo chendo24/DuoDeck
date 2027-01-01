@@ -179,7 +179,7 @@ final class ContextCard extends Delen.Vak {
         } else if (title.equals("Instellingen")) {
             hint = action.startsWith("Downloads & bronnen") ? m.activeRomSummary()
                     : action.startsWith("TorBox") ? DownloadMethod.linkedSummary(m)
-                    : action.startsWith("Opslag")
+                    : action.startsWith(Platforms.STORAGE)
                             ? (m.prefs.contains("map." + Systems.ROOT)
                                     ? m.visibleActiveSystems().size() + " consoles"
                                     : "Kies eerst je ROM-map")
@@ -191,7 +191,7 @@ final class ContextCard extends Delen.Vak {
             if (n <= 0)
                 heading = m.check.heading();
             hint = m.check.hint(n);
-        } else if (title.equals("Downloads & bronnen") || title.equals("Bronnen")) {
+        } else if (title.equals("Downloads & bronnen") || title.equals("Bronnen") || title.equals(QuickFolders.SOURCES)) {
             String srcHint = RomSources.uiHint(heading);
             hint = action.startsWith("Downloadroute")
                             ? DownloadMethod.summary(DownloadMethod.current(m.prefs))
@@ -277,18 +277,12 @@ final class ContextCard extends Delen.Vak {
             if (sysCode != null)
                 glyph = "sys:" + sysCode;
             hint = Systems.follows(m.prefs) ? "Volgt je ES-DE-hoofdmap" : "Handmatige selectie";
-            if (action.startsWith("Hoofdmap volgen"))
-                detail = Systems.follows(m.prefs)
-                        ? "Alleen bekende submappen in de hoofdmap zijn zichtbaar."
-                        : Systems.AUTO_FOLDERS;
-            else if (action.startsWith("Hoofdmap opnieuw"))
-                detail = "Controleert alleen de directe submappen van je gekozen boom.";
+            if (action.startsWith("Hoofdmap opnieuw"))
+                detail = RomSetup.MATCH;
             else if (action.contains("Mapconflict"))
-                hint = "Pas de mapnaam in je hoofdmap aan";
-        } else if (title.equals("Opslag en uitpakken")) {
-            hint = n == 0    ? "Een eigen systeemmap heeft altijd voorrang."
-                    : n == 2 ? "Na uitpakken ruimt DuoShop de tijdelijke ZIP op."
-                    : n == 4 ? "Sleutels en wachtwoorden gaan nooit mee." : "";
+                hint = RomSetup.CHOOSE;
+        } else if (title.equals(Platforms.STORAGE)) {
+            hint = action.startsWith("Zichtbare") ? m.visiblePlatforms().size() + " consoles" : "";
         } else if (title.startsWith("TorBox   ·")) {
             hint = action.startsWith("Account controleren")
                     ? "Controleer direct je verbinding, abonnement en geldigheid."
@@ -303,7 +297,7 @@ final class ContextCard extends Delen.Vak {
         String uitleg = uitleg(m, title, heading, parts.length > 1 ? parts[1] : "");
         if (!uitleg.isEmpty()) {
             // what is chosen now stands in the row itself, on the other screen; only a few pages add to that
-            if (!title.equals("Opslag en uitpakken") && !(title.equals("Instellingen") && heading.startsWith("Downloads & bronnen")))
+            if (!title.equals(Platforms.STORAGE) && !(title.equals("Instellingen") && heading.startsWith("Downloads & bronnen")))
                 hint = "";
             detail = uitleg;
         } else if (!hint.isEmpty() && (detail.isEmpty() || parts.length > 1 && detail.equals(parts[1]) && !systems && code == null)) {
@@ -393,6 +387,7 @@ final class ContextCard extends Delen.Vak {
             case "Zichtbare platformen":
                 return k.startsWith("Zoek ") ? "Typ een paar letters en je ziet alleen de consoles die passen."
                         : k.startsWith("Hoofdmap kiezen") ? "Daarna laat de winkel precies de consoles zien waar je al een map voor hebt." : "";
+            case QuickFolders.SOURCES:
             case "Downloads & bronnen":
             case "Bronnen": {
                 if (k.startsWith("Downloadroute"))
@@ -436,7 +431,7 @@ final class ContextCard extends Delen.Vak {
                 if (k.startsWith("TorBox") && DownloadMethod.strict(m.prefs))
                     return DownloadMethod.summary(DownloadMethod.STRICT);
                 return k.startsWith("TorBox") ? "Koppel je eigen TorBox-account. Zonder account kun je gewoon rechtstreeks downloaden."
-                        : k.startsWith("Opslag") ? "Kies je ROM-map, welke consoles je ziet en of ZIP-bestanden worden uitgepakt."
+                        : k.startsWith(Platforms.STORAGE) ? "Kies je ROM-map, welke consoles je ziet en of ZIP-bestanden worden uitgepakt."
                         : k.startsWith("Beeld") ? "Eén scherm of Duo, thema, inktkleur, geluid en je controller."
                         : k.startsWith("Taal") ? "Kies de taal voor beide schermen."
                         : "Kijkt of er een nieuwere DuoShop is en zet hem voor je klaar.";
@@ -456,7 +451,8 @@ final class ContextCard extends Delen.Vak {
                         : k.startsWith("Muziekvolume") ? "Elke druk zet de muziek een stapje harder. Na het hardste begint het weer zacht."
                         : k.startsWith("Eigen") ? "Laat DuoShop je eigen nummer spelen, zolang het bestand op dit toestel staat."
                         : k.startsWith("Standaard") ? "Zet je eigen nummer opzij en speelt weer de winkelmuziek." : "";
-            case "Opslag en uitpakken":
+            case QuickFolders.ADVANCED:
+            case Platforms.STORAGE:
                 return k.startsWith("Hoofdmap") ? "De map waarin al je spellen terechtkomen, per console een eigen submap."
                         : k.startsWith("Zichtbare") ? "Welke consoles je in de winkel ziet."
                         : k.startsWith("ZIP") ? "Pakt een download meteen uit, zodat je emulator hem kan openen."
@@ -488,6 +484,10 @@ final class ContextCard extends Delen.Vak {
             Papier.accent = oud;
         } else if (SourceCheck.TITLE.equals(title) && m.check != null && m.check.size() > 0)
             delen.deel(c, k -> board(k, m.check, activeRow(), cx, voet, w * .368f, Math.min(205, h * .58f), 1.24f));
+        else if (FolderArt.icon(glyph)) {
+            float side = Math.min(w * .345f, h * .58f);
+            FolderArt.draw(c, glyph, cx, voet - side * .47f, side);
+        }
         else if (glyph.equals("dop"))
             Schrift.dop(c, this, begin, true, cx, voet, stip);
         else

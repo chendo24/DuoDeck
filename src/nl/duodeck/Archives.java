@@ -246,6 +246,63 @@ final class Archives {
         if (!games.stream().allMatch(base))
             games.removeIf(base);
     }
+    /** The outer name cannot identify the contents. A kept archive is immutable,
+     * so validate all labelled games and verify a known ROM digest while reading
+     * the CRC streams. Arcade sets can have opaque chip names such as rom.12. */
+    private static final class KeptArchive {
+        final String system, sha1;
+        final boolean opaque;
+        final Files.Progress progress;
+        boolean playable, verified;
+        java.security.MessageDigest digest;
+        KeptArchive(String system, Files.Progress progress, String expected) {
+            this.system = system;
+            this.progress = progress;
+            this.sha1 = expected;
+            synchronized (Systems.class) {
+                Systems s = Systems.entries.get(system);
+                opaque = s != null && (s.zipped || s.ext.isEmpty() || Systems.UNKNOWN.equals(system));
+            }
+        }
+        void begin(String name, long size) throws Exception {
+            digest = null;
+            if (size <= 0 || !Systems.fits(system, name)) return;
+            require(progress.allowsRelease(name), ReleaseFiles.MISMATCH);
+            playable = true;
+            if (!verified && !sha1.isEmpty())
+                digest = java.security.MessageDigest.getInstance("SHA-1");
+        }
+        void bytes(byte[] buf, int n) {
+            if (digest != null) digest.update(buf, 0, n);
+        }
+        void finishMember() {
+            if (digest != null) {
+                String actual = String.format(Locale.ROOT, "%040x", new java.math.BigInteger(1, digest.digest()));
+                verified = sha1.equalsIgnoreCase(actual);
+                digest = null;
+            }
+        }
+        void check(String format) throws Exception {
+            require(opaque || playable, "Geen spel voor " + system + " in deze " + format + ".");
+            require(sha1.isEmpty() || verified,
+                    "Bestand komt niet overeen met de gecontroleerde uitgave. Niets opgeslagen.");
+        }
+    }
+
+    /** .md also means a Mega Drive cartridge. Leave Markdown sidecars out. */
+    private static boolean sidecar(String name, String ext, long size, String system) {
+        if (ext.equals("md"))
+            return size < 512 || !Systems.fits(system, name)
+                    || name.matches("(?i)(read[ _-]?me|license|changelog|credits|contributing|authors|copying|notes)([ ._-].*)?\\.md");
+        return ext.matches("txt|nfo|pdf|png|jpe?g") || name.equalsIgnoreCase("LICENSE");
+    }
+
+    private static SevenZFile openSeven(File archive) throws IOException {
+        // Commons Compress can enforce the allocation limit for supported codecs.
+        int limitKiB = (int) Math.max(8192L, Math.min(131072L, Runtime.getRuntime().maxMemory() / 2048));
+        return SevenZFile.builder().setMaxMemoryLimitKb(limitKiB).setFile(archive).get();
+    }
+
     static List<ZipEntry> inspect(ZipFile zip, int count, boolean keep) throws Exception {
         return inspect(zip, count, TOTAL, keep, false);
     }
@@ -253,6 +310,10 @@ final class Archives {
         return inspect(zip, count, archiveBytes, keep, false);
     }
     static List<ZipEntry> inspect(ZipFile zip, int count, long archiveBytes, boolean keep, boolean extractAll) throws Exception {
+        return inspect(zip, count, archiveBytes, keep, extractAll, null);
+    }
+    private static List<ZipEntry> inspect(ZipFile zip, int count, long archiveBytes, boolean keep,
+            boolean extractAll, String system) throws Exception {
         require(zip.size() == count, BAD);
         List<ZipEntry> items = new ArrayList<>();
         Set<String> names = new HashSet<>();
@@ -280,7 +341,7 @@ final class Archives {
             require(!ext.matches("zip|7z|rar|tar|gz|apk|jar|exe|dll|so|msi|lnk|sh|ps1|bat|cmd|js|html?|vbs|"
                             + "scr|com|m3u8?|gdi|ccd|mds|chm|dex|xml"),
                     BAD);
-            if (ext.matches("txt|nfo|md|pdf|png|jpe?g") || name.equalsIgnoreCase("LICENSE"))
+            if (sidecar(name, ext, n, system))
                 continue;
             require(n > 0 && (keep || Files.supported(name) || ext.equals("cue")), BAD);
             items.add(e);
@@ -462,7 +523,7 @@ final class Archives {
             p.phase("ZIP controleren");
             int count = directory(tmp);
             try (ZipFile zip = new ZipFile(tmp)) {
-                List<ZipEntry> items = inspect(zip, count, tmp.length(), keep, extractAll);
+                List<ZipEntry> items = inspect(zip, count, tmp.length(), keep, extractAll, system);
                 ZipEntry cue = null;
                 for (ZipEntry e : items)
                     if (Systems.ext(e.getName()).equals("cue")) {
@@ -472,19 +533,24 @@ final class Archives {
                 if (keep) {
                     if (cue != null)
                         cue(zip, cue, items);
+                    KeptArchive check = new KeptArchive(system, p, r.romSha1);
                     byte[] buf = new byte[65536];
                     for (ZipEntry e : items)
                         try (CheckedInputStream in =
                                         new CheckedInputStream(zip.getInputStream(e), new CRC32())) {
+                            check.begin(leaf(e.getName()), e.getSize());
                             int n;
                             long bytes = 0;
                             while ((n = in.read(buf)) >= 0) {
                                 p.check();
                                 require((bytes += n) <= e.getSize(), BAD);
+                                check.bytes(buf, n);
                             }
                             crc(e, in);
                             require(bytes == e.getSize(), BAD);
+                            check.finishMember();
                         }
+                    check.check("ZIP");
                     p.phase("ZIP bewaren");
                     long sz = tmp.length();
                     try (InputStream in = new FileInputStream(tmp)) {
@@ -702,9 +768,10 @@ final class Archives {
             if (keep) {
                 p.phase("7Z controleren");
                 long ratioCap = Math.min(TOTAL, Math.max(8L * MB, tmp.length() * 250L));
-                try (SevenZFile check7z = SevenZFile.builder().setFile(tmp).get()) {
+                try (SevenZFile check7z = openSeven(tmp)) {
                     long totalUnpacked = 0;
                     int entryCount = 0;
+                    KeptArchive check = new KeptArchive(system, p, r.romSha1);
                     boolean hasPlayable = false;
                     Set<String> seenNames = new HashSet<>();
                     byte[] vbuf = new byte[65536];
@@ -727,18 +794,23 @@ final class Archives {
                         String ext = Systems.ext(lf);
                         require(!ext.matches("zip|7z|rar|tar|gz|apk|jar|exe|dll|so|msi|lnk|sh|ps1|bat|cmd|js|"
                                 + "html?|vbs|scr|com|m3u8?|gdi|ccd|mds|chm|dex|xml"), BAD7Z);
-                        if (szEntry > 0 && Files.supported(lf))
-                            hasPlayable = true;
+                        if (!sidecar(lf, ext, szEntry, system)) {
+                            if (szEntry > 0 && Files.supported(lf)) hasPlayable = true;
+                            check.begin(lf, szEntry);
+                        }
                         // Stream-verify actual payload readability & CRC (rejects encrypted or corrupt data streams!)
                         long gotBytes = 0;
                         int nr;
                         while ((nr = check7z.read(vbuf)) >= 0) {
                             p.check();
                             require((gotBytes += nr) <= szEntry, BAD7Z);
+                            check.bytes(vbuf, nr);
                         }
                         require(gotBytes == szEntry, BAD7Z);
+                        check.finishMember();
                     }
                     require(entryCount > 0 && hasPlayable, BAD7Z);
+                    check.check("7Z");
                 }
                 p.phase("7Z bewaren");
                 long sz = tmp.length();
@@ -752,7 +824,7 @@ final class Archives {
                 if (fast != null)
                     return fast;
             }
-            return unpack7zJava(app, cr, tree, tmp, f, r, p, system, false, extractAll);
+            return unpack7zJava(app, cr, tree, tmp, r, p, system, extractAll);
         } catch (EOFException e) {
             throw new Problem(BAD7Z);
         } finally {
@@ -761,15 +833,17 @@ final class Archives {
         }
     }
 
-    /** Native C++ 7-Zip extraction with 2-thread 1 MiB pipelined SAF writer. Returns null to delegate CUE/BIN. */
+    @SuppressWarnings("try") // Cancellation must close the SAF stream before joining the blocked writer.
     private static Saved unpack7zNative(Context app, ContentResolver cr, Uri tree, File tmp,
             Reply r, Files.Progress p, String system, boolean extractAll) throws Exception {
         p.phase("7Z controleren");
         try (RandomAccessFile raf = new RandomAccessFile(tmp, "r");
              IInArchive archive = SevenZip.openInArchive(ArchiveFormat.SEVEN_ZIP, new RandomAccessFileInStream(raf))) {
+            int itemCount = archive.getNumberOfItems();
+            require(itemCount > 0 && itemCount <= 256, "Te veel bestanden of ongeldig 7Z-archief.");
             ISimpleInArchive simple = archive.getSimpleInterface();
             ISimpleInArchiveItem[] rawItems = simple.getArchiveItems();
-            require(rawItems != null && rawItems.length > 0 && rawItems.length <= 256,
+            require(rawItems != null && rawItems.length == itemCount,
                     "Te veel bestanden of ongeldig 7Z-archief.");
             List<ISimpleInArchiveItem> items = new ArrayList<>();
             Set<String> names = new HashSet<>();
@@ -795,7 +869,7 @@ final class Archives {
                         "7Z te groot of verdachte compressie.");
                 require(!ext.matches("zip|7z|rar|tar|gz|apk|jar|exe|dll|so|msi|lnk|sh|ps1|bat|cmd|js|html?|vbs|"
                         + "scr|com|m3u8?|gdi|ccd|mds|chm|dex|xml"), BAD7Z);
-                if (ext.matches("txt|nfo|md|pdf|png|jpe?g") || name.equalsIgnoreCase("LICENSE"))
+                if (sidecar(name, ext, n, system))
                     continue;
                 require(n > 0 && (Files.supported(name) || ext.equals("cue")), BAD7Z);
                 if (ext.equals("cue"))
@@ -853,9 +927,8 @@ final class Archives {
                 final int[] headLen = {0};
                 final boolean[] validated = {false};
 
-                final OutputStream rawOut = cr.openOutputStream(part, "w");
-                require(rawOut != null, "Geen schrijftoegang.");
-                try {
+                try (OutputStream rawOut = cr.openOutputStream(part, "w")) {
+                    require(rawOut != null, "Geen schrijftoegang.");
                     if (rawOut instanceof FileOutputStream) {
                         android.system.StructStatVfs stat =
                                 android.system.Os.fstatvfs(((FileOutputStream) rawOut).getFD());
@@ -931,7 +1004,10 @@ final class Archives {
                                 && !ring.offer(EOF, 200, java.util.concurrent.TimeUnit.MILLISECONDS)) {
                             p.check();
                         }
-                        writer.join();
+                        while (writer.isAlive()) {
+                            writer.join(200);
+                            p.check();
+                        }
                         Throwable we = writeErr.get();
                         if (we != null) {
                             if (we instanceof Exception) throw (Exception) we;
@@ -950,7 +1026,7 @@ final class Archives {
                         ring.clear();
                         ring.offer(EOF);
                         try {
-                            rawOut.close();
+                            rawOut.close(); // Unblock a pending provider write before waiting for the worker.
                         } catch (Exception ignored) {
                         }
                         try {
@@ -964,12 +1040,10 @@ final class Archives {
                         if (cause instanceof Exception) throw (Exception) cause;
                         throw new IOException(cause);
                     }
-                } finally {
-                    try {
-                        rawOut.close();
-                    } catch (Exception ignored) {
-                    }
                 }
+                // A failed close can be the first indication of an unplugged
+                // device or a full volume. Never publish before it succeeds.
+                p.check();
                 Files.checkDestinationName(cr, tree, target);
                 p.commit();
                 Uri saved = renameDocument(cr, part, target);
@@ -1009,9 +1083,9 @@ final class Archives {
 
     /** Pure-Java fallback 7-Zip extractor (used on 32-bit devices or CUE/BIN sets). */
     private static Saved unpack7zJava(Context app, ContentResolver cr, Uri tree, File tmp,
-            Box.Item f, Reply r, Files.Progress p, String system, boolean keep, boolean extractAll) throws Exception {
+            Reply r, Files.Progress p, String system, boolean extractAll) throws Exception {
         p.phase("7Z controleren");
-        try (SevenZFile seven = SevenZFile.builder().setFile(tmp).get()) {
+        try (SevenZFile seven = openSeven(tmp)) {
                 List<SevenZArchiveEntry> items = new ArrayList<>();
                 Set<String> names = new HashSet<>();
                 long total = 0;
@@ -1035,12 +1109,12 @@ final class Archives {
                             "7Z te groot of verdachte compressie.");
                     require(!ext.matches("zip|7z|rar|tar|gz|apk|jar|exe|dll|so|msi|lnk|sh|ps1|bat|cmd|js|html?|vbs|"
                             + "scr|com|m3u8?|gdi|ccd|mds|chm|dex|xml"), BAD7Z);
-                    if (ext.matches("txt|nfo|md|pdf|png|jpe?g") || name.equalsIgnoreCase("LICENSE"))
+                    if (sidecar(name, ext, n, system))
                         continue;
-                    require(n > 0 && (keep || Files.supported(name) || ext.equals("cue")), BAD7Z);
+                    require(n > 0 && (Files.supported(name) || ext.equals("cue")), BAD7Z);
                     items.add(e);
                 }
-                require(!items.isEmpty() && (keep || items.size() <= (extractAll ? 256 : 64)),
+                require(!items.isEmpty() && items.size() <= (extractAll ? 256 : 64),
                         "Geen losse spellen of te veel bestanden in 7Z.");
                 SevenZArchiveEntry cue = null;
                 for (SevenZArchiveEntry e : items)
@@ -1048,14 +1122,6 @@ final class Archives {
                         require(cue == null, "Meer dan één disc. Kies een losse disc.");
                         cue = e;
                     }
-                if (keep) {
-                    p.phase("7Z bewaren");
-                    long sz = tmp.length();
-                    try (InputStream in = new FileInputStream(tmp)) {
-                        return new Saved(Files.saveAs(cr, tree, f.name, sz, new Reply(200, null, null, sz, in), p),
-                                f.name, sz);
-                    }
-                }
                 p.phase("Uitpakken");
                 if (cue != null) {
                     require(Systems.fits(system, cue.getName().replace('\\', '/')),
@@ -1111,7 +1177,7 @@ final class Archives {
                                     multi.add(already.uri, gName, ge.getSize());
                             }
                         } else {
-                            try (SevenZFile seq = SevenZFile.builder().setFile(tmp).get()) {
+                            try (SevenZFile seq = openSeven(tmp)) {
                                 SevenZArchiveEntry cur;
                                 while ((cur = seq.getNextEntry()) != null) {
                                     if (cur.isDirectory())
@@ -1235,7 +1301,7 @@ final class Archives {
         try {
             // Single forward sequential pass over the solid 7Z stream — O(N) instead of O(N^2) random re-decompression!
             int extractedCount = 0;
-            try (SevenZFile seq = SevenZFile.builder().setFile(sevenFile).get()) {
+            try (SevenZFile seq = openSeven(sevenFile)) {
                 SevenZArchiveEntry cur;
                 while ((cur = seq.getNextEntry()) != null) {
                     if (cur.isDirectory())

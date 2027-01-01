@@ -1,21 +1,29 @@
-# DuoShop 0.9.1.5 voor Android en de Retroid Pocket Duo
+# DuoShop 0.9.1.6 voor Android en de Retroid Pocket Duo
 
 DuoShop combineert spelcatalogi, titelinformatie en je eigen ROM-mappen. Op een telefoon blader je met je vinger. In Duo-modus toont het bovenste scherm de geselecteerde game of uitleg en gebruik je het onderste scherm om te kiezen.
 
-**1 januari 2027** · Android 11 of hoger · pakket `nl.duodeck` · versiecode 52. [Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.5/DuoShop.apk) en kies **Bijwerken**. De bestaande installatie en instellingen blijven behouden. De [uitgave op GitHub](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.1.5) bevat ook de controlesom en het Windows-pakket.
+**1 januari 2027** · Android 11 of hoger · pakket `nl.duodeck` · versiecode 53. [Download de ondertekende APK](https://github.com/chendo24/DuoDeck/releases/download/v0.9.1.6/DuoShop.apk) en kies **Bijwerken**. De bestaande installatie en instellingen blijven behouden. De [uitgave op GitHub](https://github.com/chendo24/DuoDeck/releases/tag/v0.9.1.6) bevat ook de controlesom en het Windows-pakket.
 
-[Controle 0.9.1.5](AUDIT-0.9.1.5.md) · [Snel beginnen](ZO-BEGIN-JE.txt) · [Bronnen en opslag](BRONNEN.md) · [Zelf bouwen en testen](TESTS.md)
+[Controle 0.9.1.6](AUDIT-0.9.1.6.md) · [Snel beginnen](ZO-BEGIN-JE.txt) · [Bronnen en opslag](BRONNEN.md) · [Zelf bouwen en testen](TESTS.md)
 
-## Heb je al een ROM-map?
+## Je ROM-map instellen
 
-Open **Instellingen › Opslag en uitpakken › Hoofdmap**. Ook als je bij de eerste download een hoofdmap kiest, krijg je deze opties.
+Tik in de winkel op **Instellen** of open **Instellingen › ROM-mappen**. Je krijgt dezelfde twee knoppen als je voor het eerst iets downloadt zonder ingestelde map.
 
-- **Bestaande ROM-map kiezen**. Selecteer de map waarin je systemen staan. Namen zoals `Nintendo DS`, `NDS` en `Game Boy Advance` worden herkend. Bij twee DS-mappen kies je welke de nieuwe bestanden krijgt. Bij een onbekende naam kun je een systeem toewijzen of de map overslaan. Je ziet de indeling voordat je die opslaat.
-- **Nieuwe ROM-map maken**. Kies in Android de locatie, bijvoorbeeld `Documents` of een beschrijfbare map op de SD-kaart. Bekijk de indeling en kies **Mappen maken**. Op een nieuw profiel ontstaan `ROMs` en **103 submappen voor 104 systemen**. Neo Geo MVS en AES delen `neogeo`. Kies je de bestaande map `ROMs` zelf, dan komt daar geen tweede `ROMs` in.
+- **Mijn mappen herkennen** → kies je verzameling in Android. DuoShop herkent ook namen als `03 - Nintendo DS [NDS]`, `Nintendo DS` en `NDS`. De app bewaart duidelijke koppelingen direct. Zijn er twee DS-mappen? Tik op de juiste. Je kunt twijfelgevallen ook later instellen.
+- **Laat DuoShop mappen maken** → kies waar `ROMs` mag staan en geef Android toestemming. DuoShop maakt op een nieuw profiel **103 mappen voor 104 systemen**. Neo Geo MVS en AES delen `neogeo`. Een bestaande map `ROMs` wordt hergebruikt.
 
-Via **Mappen koppelen** kun je later opnieuw kijken, een keuze aanpassen of de ontbrekende mappen aanvullen. De app verplaatst en hernoemt geen bestaande bestanden. Wil je alleen de aanwezige systemen in de winkel zien, zet **Zichtbare platformen › Hoofdmap volgen** aan.
+De groene melding **ROM-map klaar** bevestigt je keuze. Je bestanden blijven waar ze staan. Je kunt opnieuw scannen met **Mijn mappen herkennen**, een andere locatie kiezen via **ROM-map wijzigen** en een losse koppeling aanpassen via **Meer opties › Mappen aanpassen**.
 
-<img src="screenshots/rommap-0.9.1.5.png" width="246" alt="Bestaande ROM-map kiezen of een nieuwe aanmaken"> <img src="screenshots/mapadvies-0.9.1.5.png" width="246" alt="DuoShop vraagt waar Nintendo DS-downloads horen en wat GBA Specials is"> <img src="screenshots/mapnieuw-0.9.1.5.png" width="246" alt="Voorvertoning van de nieuwe mappen in Documents onder ROMs">
+<img src="screenshots/rommap-0.9.1.6.png" width="246" alt="De twee opties in de winkel"> <img src="screenshots/rommap-klaar-0.9.1.6.png" width="246" alt="ROM-mappen met de gekozen locatie en de optie Alleen mijn systemen">
+
+[Bij twee DS-mappen op de Duo zie je boven de uitleg](screenshots/mapkeuze-boven-0.9.1.6.png) en [onder de keuzes](screenshots/mapkeuze-onder-0.9.1.6.png).
+
+## Wat is er verder veranderd?
+
+- **Instellingen › Downloads & bronnen** heeft nu zeven keuzes. In **Bronnen beheren** vind je de tien bronknoppen en automatisch verversen.
+- Op een kleine telefoon zijn de knoppen beter te raken. Bij risicovolle bevestigingen begint de controller op **Terug**. De spelpagina onthoudt waar je las.
+- Bij volle opslag, een verdwenen map of een afgebroken overdracht krijg je een fout. Een taak met **Alleen via TorBox** houdt die beperking ook bij hervatten.
 
 ## Welke uitgave download ik?
 
@@ -37,7 +45,7 @@ Wil je tijdelijk een andere regio, kies die in het winkelfilter. Met **Alle regi
 ## Zoeken en verversen
 
 - **Lokaal zoeken** laat al bekende titels meteen zien. De winkel vult de lijst aan met actuele resultaten. Bij een lokale vermelding controleert DuoShop de bron, het systeem en de titel voor het een bestand aanbiedt.
-- **Automatisch verversen** staat standaard aan bij **Instellingen › Downloads & bronnen**. Android kiest het moment op een verbinding zonder datalimiet, bij voldoende batterij en opslag. Je ziet wanneer de zoekindex is bijgewerkt. Zet het uit als je zelf wilt verversen.
+- **Automatisch verversen** staat standaard aan bij **Instellingen › Downloads & bronnen › Bronnen beheren**. Android kiest het moment op een verbinding zonder datalimiet, bij voldoende batterij en opslag. Je ziet wanneer de zoekindex is bijgewerkt. Zet het uit als je zelf wilt verversen.
 - **Internet Archive** toont alleen herkende speluitgaven. Kioskversies, demo’s, prototypes, bekende hacks, onofficiële uitgaven en hulpprogramma’s worden uitgefilterd. Bij twijfel kan ook een echte titel ontbreken. De [controle van alle pagina’s](tests/archief-0.9.1.3.txt) leverde **27.765 titels op 69 systemen** op. De koppeling is gebaseerd op metadata. DuoShop kan de herkomst van de inhoud van een archiefbestand hiermee niet garanderen.
 
 <img src="screenshots/zoekindex-boven-0.9.1.3.png" width="510" alt="Op het bovenscherm staat uitleg over automatisch verversen."> <img src="screenshots/zoekindex-onder-0.9.1.3.png" width="382" alt="Het onderste scherm met de schakelaar Automatisch verversen.">
@@ -47,7 +55,7 @@ Wil je tijdelijk een andere regio, kies die in het winkelfilter. Met **Alle regi
 ### Ook in de winkel
 
 - **Bibliotheek › Spel bekijken in winkel** opent de winkelpagina met beschikbare bestanden, updates en DLC. De app zoekt de bijbehorende uitgaven opnieuw als je lokale bibliotheek alleen het basisspel en de hoes kent. De app meldt het als een bron tijdelijk onbereikbaar is.
-- **Ontbrekende systeemmappen** worden bij de eerste download aangevuld als **Hoofdmap volgen** uit staat. DuoShop gebruikt de [standaardnamen van ES-DE](https://github.com/retrogamecorps/ES-DE-Directories/tree/main/ROMs), bijvoorbeeld `ROMs/nds` en `ROMs/psx`. Herkende bestaande mapnamen en je eigen mapkeuzes blijven behouden.
+- **Ontbrekende systeemmappen** worden bij de eerste download aangevuld als **Alleen mijn systemen** uit staat. DuoShop gebruikt de [standaardnamen van ES-DE](https://github.com/retrogamecorps/ES-DE-Directories/tree/main/ROMs), bijvoorbeeld `ROMs/nds` en `ROMs/psx`. Herkende bestaande mapnamen en je eigen mapkeuzes blijven behouden.
 - **Updates en DLC** kunnen automatisch per spel in je ROM-hoofdmap of in een eigen map per systeem. Bij de eerste update of DLC maakt DuoShop in de automatische indeling beide submappen aan. Bestaande bestanden blijven staan. Lees [hoe de mapkeuze werkt](BRONNEN.md#updates-en-dlc).
 - **Downloads** geeft Dop meer ruimte boven de voortgangsbalk, ook bij het rennen en de finish. De korte melding na het opslaan houdt de hoes vrij.
 - **Instellingen › Taal** geeft je 22 talen. Kies bijvoorbeeld **English**. De menu's, dialoogvensters, knopaanwijzingen en downloadmeldingen schakelen om. De voorkeur blijft bewaard op het apparaat.
@@ -66,7 +74,7 @@ Go to **Settings › Storage & extraction › Root folder**. Choose **Create new
 
 1. Open **Instellingen › Downloads & bronnen › Bronnen testen**. De controle gebruikt een zichtbaar systeem. Bij Internet Archive zie je het aantal titels van de gekoppelde lijsten voor dat systeem. Selecteer de rij om opnieuw te controleren.
 2. Bekijk bij **Systemen** hoeveel actieve bronnen de console ondersteunen. Van de 104 systemen met een ES-DE-map hadden er 102 minstens één catalogus. Voor Arduboy en Nintendo 64DD kun je eigen bestanden gebruiken. De app kent ook 14 platformen zonder gekoppelde map. De aantallen bij een bron zeggen niets over de toestemming of beschikbaarheid van een specifiek bestand.
-3. Kies onder **Instellingen › Opslag en uitpakken › Hoofdmap** je bestaande collectie of maak er een nieuwe. Wil je alleen consoles zien die al een eigen submap hebben, zet dan **Zichtbare platformen › Hoofdmap volgen** aan. Een eerder expliciet ingeschakelde keuze blijft aan.
+3. Open **Instellingen › ROM-mappen**. Zet na het kiezen van een map **Alleen mijn systemen** aan als je alleen consoles met bekende systeemmappen wilt zien. Een eerder expliciet ingeschakelde keuze blijft aan.
 
 [Broncontrole op de telefoon](screenshots/broncontrole-0.9.1.2.png) · [Dop op het bovenscherm tijdens een testdownload](screenshots/dop-0.9.1.2.png) · [Bovenscherm bij taalkeuze](screenshots/taal-boven-0.9.1.2.png)
 
@@ -92,7 +100,7 @@ Open in het uitgepakte Windows-pakket `dist/Bronscan-0.9.1.3.html` om zonder int
 | Een lokaal spel met zijn uitbreidingen bekijken | **Bibliotheek › Spel bekijken in winkel** |
 | Opslag voor updates en DLC kiezen | **Update- & DLC-map** bij het systeem of bij het spel |
 | Geïnstalleerde spellen bekijken, sorteren (`L3`), multi-disc `.m3u` maken of verwijderen | **Bibliotheek** op de onderste balk, of tik bij een spel op **Staat in Bibliotheek** (`L1`/`R1` per console, `L3` sorteert op console/grootte/A–Z/nieuwste) |
-| Favorieten & instellingen lokaal back-uppen of herstellen (zonder geheimen) | **Instellingen › Opslag en uitpakken › Back-up & herstel** |
+| Favorieten & instellingen lokaal back-uppen of herstellen (zonder geheimen) | **Instellingen › ROM-mappen › Meer opties › Back-up & herstel** |
 | Vanuit een lange spellenlijst direct naar de onderste balk springen | Druk op **`R3`** (`[R3] Menu` / `[R3] Lijst`) |
 | Snel zoeken met de controller (incl. recente zoekchips) | Druk op **`X`** (Retro) / **`Y`** (Xbox) op Home of tik op **`[X] 🔍`** |
 | Sorteren, op regio of directe downloads filteren of een willekeurig spel kiezen | **Filter** rechtsboven (of druk op **`L3`**, inclusief **Verras me!**) |
@@ -110,7 +118,7 @@ Open in het uitgepakte Windows-pakket `dist/Bronscan-0.9.1.3.html` om zonder int
 | Wisselen tussen Raster en oneindige Rij | De schakelaar **`[▦ \| ☰]`** boven de plank. Op brede schermen kom je er ook met D-pad omhoog |
 | Het doosje draaien, ook bij vergrote foto's | Duw de rechterstick (`R3`) opzij, of veeg erover |
 | Geluid, crossfade-muziek of eigen muziek instellen | **Instellingen › Beeld en bediening › Geluid en muziek** |
-| Zichtbare consoles of ROM-hoofdmap beheren | **Instellingen › Opslag en uitpakken** |
+| Zichtbare consoles of ROM-hoofdmap beheren | **Instellingen › ROM-mappen** |
 | Gepubliceerde updates zoeken | **Instellingen › Updates › Controleren op updates** |
 
 ## Verwijzingen

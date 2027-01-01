@@ -120,3 +120,17 @@ Na bevestiging in de app en daarna in Android meldde PackageManager versie 0.9.1
 De installatie beëindigde de instrumentatie in het vervangen proces. De volgende zes controles slaagden.
 Een afzonderlijke updateproef behield de Android-toestemming voor de bestaande ROM-hoofdmap en Hoofdmap volgen.
 Zie tests/audit-0.9.1.5.txt, AUDIT-0.9.1.5.md en TESTS.md.
+
+Controle van 0.9.1.6 op 1 januari 2027
+SHA-256 van dist/DuoShop.apk  418117f33a0bddc518dddc51e0ebb1f1bc4fd1bc2e1c0f474942a8722e8f7d58
+38.182.626 bytes, pakket nl.duodeck, versiecode 53, minSdk 30, targetSdk 36.
+Eén ondertekenaar met APK Signature Scheme v3. SHA-256 van het certificaat
+a68ae2e5a30738bb2da38c8e6e097ee824cbe8d5197832150557cfaf63c3612d
+De ondertekenaar en de negen appmachtigingen zijn dezelfde als in 0.9.1.5. Uitlijning op 16 KiB gecontroleerd.
+De geïnstalleerde base.apk was op beide Android 16-profielen, Android 11 en Android 15 bytegelijk aan de APK.
+Offline upgrade met adb install -r vanaf 0.9.1.3 (50), 0.9.1.4 (51) en 0.9.1.5 (52).
+De regio, de taal, de favoriet, bronkeuzes, een zoekresultaat, de verversvoorkeur en de gepauzeerde opdracht bleven behouden.
+Ook het updatemenu van 0.9.1.5 is in vliegtuigstand getest met de echte ondertekende APK en gesimuleerde GitHub-antwoorden.
+Na beide bevestigingen gaf Android versie 0.9.1.6 en installatiepakket nl.duodeck. De 6 verificaties na de installatie slaagden.
+De oude instrumentatie eindigt bij de vervanging van het proces. Bytes, installer en de nieuwe tests zijn afzonderlijk nagegaan.
+Zie tests/audit-0.9.1.6.txt, AUDIT-0.9.1.6.md en TESTS.md.

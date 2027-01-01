@@ -248,16 +248,24 @@ final class Plank {
     static void nieuws(Canvas c, DeckView v, String ruw, RectF vak, boolean laadt) {
         Main m = v.m;
         boolean haalt = ruw.startsWith("↓"), fout = !haalt && !laadt && !m.errors.isEmpty() && m.bericht().isEmpty();
+        boolean klaar = ruw.startsWith(QuickFolders.READY + " ✓");
+        boolean deels = fout && !m.rows.isEmpty();
+        if (klaar) {
+            ruw = ruw.replace(" ✓", "");
+            laadt = false;
+        }
         String s = T.ui((haalt ? ruw.substring(1).trim() : ruw).replace("   ·   ", " · ").replace("   ", " "));
         float px = Papier.px(c), maat = Math.min(15, vak.height() * .68f), kop = vak.height() * (ruw.isEmpty() ? 1.12f : 1.14f);
         // a little smaller rather than cut off, when that is enough
         while (maat > 13 && breed(s, 13) + kop + 10 <= vak.width() && breed(s, maat) + kop + 10 > vak.width()) maat -= .5f;
         float w = ruw.isEmpty() ? kop : Math.min(vak.width(), kop + breed(s, maat) + 10);
         RectF r = new RectF(vak.left, vak.top, vak.left + w, vak.bottom);
-        Papier.kaart(c, r, vak.height() * .25f, fout ? Papier.GOUD : Papier.kaart, Papier.rand, 0);
-        int kleur = fout ? 0xff10142a : Papier.inkt;
+        Papier.kaart(c, r, vak.height() * .25f, klaar ? Papier.GOED : fout && !deels ? Papier.GOUD : Papier.kaart, Papier.rand, 0);
+        int kleur = klaar || fout && !deels ? 0xff10142a : Papier.inkt;
         float x = r.left + (ruw.isEmpty() ? kop * .5f : vak.height() * .56f), cy = r.centerY();
-        if (haalt)
+        if (klaar)
+            icon(c, "check", x, cy, vak.height() * .64f, kleur);
+        else if (haalt)
             icon(c, "download", x, cy, vak.height() * .72f, kleur);
         else if (laadt) {
             // three dots that take turns

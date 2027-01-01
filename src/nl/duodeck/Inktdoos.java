@@ -13,6 +13,7 @@ import android.widget.*;
  * once; tapping it or pressing A makes it the ink of the whole shop.
  */
 final class Inktdoos extends View {
+    private final RectF tekenvak = new RectF(), plank = new RectF();
     static final String TITEL = "Inktkleur";
     static final int KOLOMMEN = 8;
     /** The pencil under the cursor, shared by the box and the example on the other screen. */
@@ -260,7 +261,8 @@ final class Inktdoos extends View {
                 float cx = kolom * (k + .5f);
                 boolean hier = i == wijzer && actief;
                 if (hier) {
-                    RectF plaat = new RectF(cx - kolom / 2f + px / 2, top, cx + kolom / 2f - px / 2, vloer + px * 2);
+                    RectF plaat = tekenvak;
+                    plaat.set(cx - kolom / 2f + px / 2, top, cx + kolom / 2f - px / 2, vloer + px * 2);
                     Papier.vlak(c, plaat, px * 4, Papier.strook);
                     plaat.inset(px * 1.5f, px * 1.5f);
                     Papier.rand(c, plaat, px * 2, px, Papier.INKTEN[i]);
@@ -268,12 +270,14 @@ final class Inktdoos extends View {
                 float uit = i == gekozen ? 0 : hier ? rijH * .10f : rijH * .20f;
                 potlood(c, cx, top + rijH * .07f + uit, vloer, Math.round(kolom * .54f / px) * px, Papier.INKTEN[i], px);
             }
-            RectF front = new RectF(0, vloer, w - px * 2, vloer + voor);
+            RectF front = plank;
+            front.set(0, vloer, w - px * 2, vloer + voor);
             Papier.kaart(c, front, px * 2, Papier.map, Papier.rand, 2);
             if (gekozen / KOLOMMEN == r) {
                 // the check is stuck on the pencil itself, so it stays with it when the cursor moves on
                 float cx = kolom * (gekozen % KOLOMMEN + .5f), maat = Math.round(kolom * .42f / px) * px, cy = vloer - maat * .75f;
-                RectF v = new RectF(cx - maat / 2, cy - maat / 2, cx + maat / 2, cy + maat / 2);
+                RectF v = tekenvak;
+                v.set(cx - maat / 2, cy - maat / 2, cx + maat / 2, cy + maat / 2);
                 Papier.vlak(c, v, px * 3, Papier.rand);
                 v.inset(px, px);
                 Papier.vlak(c, v, px * 2, 0xffffffff);
@@ -307,6 +311,7 @@ final class Inktdoos extends View {
 
     /** A few pieces of the shop in the colour of the pencil under the cursor. */
     static final class Voorbeeld extends View {
+        private final RectF tekenvak = new RectF();
         Voorbeeld(Context c) {
             super(c);
             setTag("inktvoorbeeld");
@@ -322,7 +327,9 @@ final class Inktdoos extends View {
             if (proef != null)
                 Papier.accent = proef;
             float hoog = Math.min(h - px * 2, 48 * d), cy = h / 2, x = 0, knop = Math.min(w * (w < 300 * d ? .5f : .36f), 150 * d);
-            RectF v = Papier.knop(c, new RectF(0, cy - hoog / 2, knop, cy + hoog / 2), px * 4, Papier.accent, 3, 0);
+            RectF v = tekenvak;
+            v.set(0, cy - hoog / 2, knop, cy + hoog / 2);
+            Papier.drukknop(c, v, px * 4, Papier.accent, 3, 0);
             float maat = Math.min(17 * d, hoog * .4f);
             Scene.icon(c, "download", v.left + v.width() * .17f, v.centerY(), maat * 1.2f, Papier.opAccent);
             Scene.text(c, T.ui("Download"), v.left + v.width() * .31f, v.centerY(), maat, v.width() * .66f, Papier.opAccent, Scene.black, false);
@@ -331,7 +338,8 @@ final class Inktdoos extends View {
             Papier.ster(c, x + straal, cy, straal, "9.4");
             x += straal * 2 + 14 * d;
             if (w - x > 60 * d) {
-                Papier.balk(c, new RectF(x, cy - 7 * d, w - px * 2, cy + 7 * d), .62f, Papier.accent);
+                tekenvak.set(x, cy - 7 * d, w - px * 2, cy + 7 * d);
+                Papier.balk(c, tekenvak, .62f, Papier.accent);
                 Dop.klein(c, Dop.REN, Dop.tik(120), x + (w - px * 2 - x) * .62f, cy - 7 * d + px,
                         Math.min(cy - 5 * d, 16 * px), false);
                 if (Motion.enabled())

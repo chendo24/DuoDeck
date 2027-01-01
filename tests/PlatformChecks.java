@@ -392,8 +392,8 @@ final class PlatformChecks {
             });
             t.awaitUi(() -> "Zichtbare platformen".equals(m.currentTitle) && m.current.getListView().getCount() >= 4,
                     "visible platforms menu");
-            t.ok("Alles".equals(m.filter) && m.current.getListView().getItemAtPosition(0).toString().contains("Hoofdmap volgen"),
-                    "hidden system cannot be selected as active filter and visible platforms toggle is present");
+            t.ok("Alles".equals(m.filter) && m.current.getListView().getItemAtPosition(0).toString().startsWith(m.prefs.getBoolean("followRoot", false) ? "Hoofdmap opnieuw scannen" : "Zoek platform"),
+                    "hidden system cannot be selected as active filter and visible platforms starts at the filter or root scan");
             t.runOnMainSync(() -> {
                 m.current.dismiss();
                 m.platforms.details("GBA");

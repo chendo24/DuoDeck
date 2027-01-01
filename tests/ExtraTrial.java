@@ -217,7 +217,7 @@ final class ExtraTrial {
 
     void test(Context c) throws Exception {
         SharedPreferences p = Transfer.prefs(c);
-        if (!Build.MODEL.contains("SDK") || new Vault(c).has(Vault.ACCOUNT) || p.contains("jobId"))
+        if (!Checks.emulator() || new Vault(c).has(Vault.ACCOUNT) || p.contains("jobId"))
             throw new AssertionError("isolated emulator only");
         SharedPreferences.Editor start = p.edit(), restore = p.edit();
         for (String key : Arrays.asList("introDone", "followRoot", "catalogues", "hide.Switch")) {
@@ -233,7 +233,7 @@ final class ExtraTrial {
         }
         String oldRoot = p.getString("map." + Systems.ROOT, null);
         Uri tree = Uri.parse(p.getString("map.GB", ""));
-        if (!"primary:Documents/DuoDeckTest".equals(getTreeDocumentId(tree)))
+        if (!isTreeUri(tree) || !"primary:Documents/DuoDeckTest".equals(getTreeDocumentId(tree)))
             throw new AssertionError("isolated emulator SAF directory required");
         restore.putString("map." + Systems.ROOT, oldRoot);
         ContentResolver cr = c.getContentResolver();

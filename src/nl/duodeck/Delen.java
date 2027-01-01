@@ -20,7 +20,7 @@ final class Delen {
     static final long KEUR = 2000;
     private static final Delen LOS = new Delen(null);
     private static Delen nu;
-    private final View host;
+    private final java.lang.ref.WeakReference<View> host;
     private final List<Laag> lagen = new ArrayList<>();
     private Canvas doek;
     private boolean vuil = true, klok;
@@ -34,7 +34,7 @@ final class Delen {
     float feit;
 
     Delen(View host) {
-        this.host = host;
+        this.host = new java.lang.ref.WeakReference<>(host);
     }
     /** The parts of the view that is drawing on this canvas now; for any other canvas everything is simply drawn. */
     static Delen van(Canvas c) {
@@ -65,13 +65,14 @@ final class Delen {
     }
     /** The next part, always in the same order. */
     void deel(Canvas c, Laag.Tekenaar t) {
-        if (host == null) {
+        View view = host.get();
+        if (view == null) {
             t.teken(c);
             return;
         }
         if (nr == lagen.size())
             lagen.add(new Laag("deel " + nr, false));
-        lagen.get(nr++).hier(c, host.getWidth(), host.getHeight(), t);
+        lagen.get(nr++).hier(c, view.getWidth(), view.getHeight(), t);
     }
 
     /** A view with a pop-up page on it. */

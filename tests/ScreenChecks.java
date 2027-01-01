@@ -316,8 +316,9 @@ final class ScreenChecks {
         if (!m.dual())
             return;
         final int regioRow = 2;
-        final int lastSrc = 3 + RomSources.SPECS.size() - 1;
-        final int verversRow = lastSrc + 1;
+        final int manageRow = 4;
+        final int bottomRow = RomSources.SPECS.size(); // row 0 is automatic refresh
+        final int beforeLast = bottomRow - 1;
         boolean wasPad = m.controls.pad;
         t.runOnMainSync(() -> {
             m.controls.pad = true;
@@ -332,9 +333,19 @@ final class ScreenChecks {
                             && ((Remote) m.second.getChildAt(0)).choices.getChildCount() > 0,
                     "Downloads & bronnen opened on Duo for controller scroll check");
             t.waitForIdleSync();
+            for (int step = 0; step < manageRow; step++)
+                t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
+            t.awaitUi(() -> ((Remote) m.second.getChildAt(0)).position == manageRow, "reach source manager");
+            t.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_A);
+            t.awaitUi(() -> QuickFolders.SOURCES.equals(m.currentTitle)
+                    && m.second.getChildAt(0) instanceof Remote
+                    && ((Remote) m.second.getChildAt(0)).choices != null
+                    && ((Remote) m.second.getChildAt(0)).choices.getCount() == bottomRow + 1,
+                    "controller opens automatic refresh and all source switches");
+            t.waitForIdleSync();
             Remote rem = (Remote) m.second.getChildAt(0);
-            // Step down via real InputDispatcher (switches Window to real !isInTouchMode() controller mode) to Bronnen verversen
-            for (int step = 0; step < verversRow; step++)
+            // Step down via real InputDispatcher (switches Window to real !isInTouchMode() controller mode) to the final source switch
+            for (int step = 0; step < bottomRow; step++)
                 t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
             int[] stateBot = new int[5];
             t.awaitUi(() -> {
@@ -344,10 +355,10 @@ final class ScreenChecks {
                 View c = rem.choices.getChildAt(rem.position - stateBot[1]);
                 stateBot[3] = c != null ? c.getTop() : -999;
                 stateBot[4] = c != null && c.getBottom() <= rem.choices.getHeight() + 2 ? 1 : 0;
-                return stateBot[0] == verversRow && stateBot[3] >= 0 && stateBot[4] == 1 && !rem.choicesGlide.running;
-            }, "Downloads & bronnen smoothly reaches row " + verversRow + " (Bronnen verversen) fully in view");
+                return stateBot[0] == bottomRow && stateBot[3] >= 0 && stateBot[4] == 1 && !rem.choicesGlide.running;
+            }, "Downloads & bronnen smoothly reaches row " + bottomRow + " (last source) fully in view");
 
-            // Press UP once from Bronnen verversen to last source toggle (Internet Archive)
+            // Press UP once from the bottom source to the previous switch
             t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);
             android.os.SystemClock.sleep(380);
             int[] stateUp = new int[6];
@@ -358,19 +369,19 @@ final class ScreenChecks {
                 View c = rem.choices.getChildAt(rem.position - stateUp[1]);
                 stateUp[3] = c != null ? c.getTop() : -999;
                 stateUp[4] = c != null && c.getBottom() <= rem.choices.getHeight() + 2 ? 1 : 0;
-                View prevSw = rem.choices.getChildAt((lastSrc - 1) - stateUp[1]);
+                View prevSw = rem.choices.getChildAt((beforeLast - 1) - stateUp[1]);
                 stateUp[5] = prevSw != null && prevSw.getTag() instanceof Remote.ChoiceHolder
                         && ((Remote.ChoiceHolder) prevSw.getTag()).chev.getVisibility() == View.INVISIBLE ? 1 : 0;
             });
-            t.ok(stateUp[0] == lastSrc && stateUp[3] >= 0 && stateUp[4] == 1
+            t.ok(stateUp[0] == beforeLast && stateUp[3] >= 0 && stateUp[4] == 1
                             && stateUp[1] >= Math.max(0, stateBot[1] - 3) && stateUp[5] == 1,
-                    "Downloads & bronnen UP from bottom stays smoothly on row " + lastSrc + " with zero jump-up or GONE relayout"
+                    "Downloads & bronnen UP from bottom stays smoothly on row " + beforeLast + " with zero jump-up or GONE relayout"
                             + " (pos=" + stateUp[0] + ", fvBot=" + stateBot[1] + ", fvUp=" + stateUp[1]
                             + ", lvUp=" + stateUp[2] + ", top=" + stateUp[3] + ", inView=" + stateUp[4]
                             + ", chevInvis=" + stateUp[5] + ")");
 
-            // Walk all the way UP from lastSrc - 1 -> 0 and assert EVERY row stays smoothly visible with zero teleport
-            for (int expect = lastSrc - 1; expect >= 0; expect--) {
+            // Walk all the way UP from beforeLast - 1 -> 0 and assert EVERY row stays smoothly visible with zero teleport
+            for (int expect = beforeLast - 1; expect >= 0; expect--) {
                 t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);
                 final int exp = expect;
                 int[] st = new int[4];
@@ -386,10 +397,15 @@ final class ScreenChecks {
             }
 
             // Step down to Regio-voorkeur, open it, then press B and verify exact scroll/row restore
-            for (int step = 0; step < regioRow; step++)
-                t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
-            t.awaitUi(() -> rem.position == regioRow && !rem.choicesGlide.running,
-                    "rapid DPAD_DOWN reaches row " + regioRow + " cleanly");
+            t.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_B);
+            t.awaitUi(() -> "Downloads & bronnen".equals(m.currentTitle)
+                    && m.second.getChildAt(0) instanceof Remote
+                    && ((Remote) m.second.getChildAt(0)).position == manageRow, "restore source manager row");
+            Remote settings = (Remote) m.second.getChildAt(0);
+            for (int step = manageRow; step > regioRow; step--)
+                t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);
+            t.awaitUi(() -> settings.position == regioRow && !settings.choicesGlide.running,
+                    "rapid DPAD_UP reaches row " + regioRow + " cleanly");
             t.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_A);
             t.awaitUi(() -> "Regio-voorkeur".equals(m.currentTitle), "A opens Regio-voorkeur from row " + regioRow);
             t.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_B);

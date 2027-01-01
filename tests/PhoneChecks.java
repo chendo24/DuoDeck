@@ -26,6 +26,39 @@ final class PhoneChecks {
     SoloPage page() {
         return SoloPage.get(m.current);
     }
+    // The metadata loading indicator can disappear while a child sheet is open.
+    // Accept a displaced anchor only if that exact anchor is now beyond the scroll limit.
+    private boolean restored(int[] before) {
+        SoloPage sp = page();
+        if (sp == null || sp.list == null || sp.detail == null || sp.list.isLayoutRequested()) return false;
+        ListView list = sp.list;
+        int idx = before[0] - list.getFirstVisiblePosition();
+        if (idx < 0 || idx >= list.getChildCount()) return false;
+        int delta = list.getChildAt(idx).getTop() - before[1];
+        if (Math.abs(delta) <= 2) return true;
+        int shrink = before[2] - sp.detail.getHeight();
+        return shrink > 0 && delta > 0 && delta <= shrink + 2 && !list.canScrollVertically(1)
+                && list.getLastVisiblePosition() == list.getCount() - 1
+                && Math.abs(sp.detail.getBottom() + list.getPaddingBottom() - list.getHeight()) <= 2;
+    }
+    private void scrollState(String when) {
+        ui(() -> {
+            SoloPage sp = page();
+            Nav.Page saved = m.nav.page;
+            if (sp == null || sp.list == null || sp.list.getChildCount() == 0) return;
+            ListView list = sp.list;
+            t.log.append("\nSCROLL ").append(when).append(" size=").append(list.getWidth()).append("x").append(list.getHeight())
+                    .append(" position=").append(list.getFirstVisiblePosition()).append("/").append(list.getCount())
+                    .append(" offset=").append(list.getChildAt(0).getTop() - list.getPaddingTop())
+                    .append(" end=").append(list.getLastVisiblePosition()).append("/")
+                    .append(list.getChildAt(list.getChildCount() - 1).getBottom() - list.getHeight())
+                    .append(" details=").append(sp.detail == null ? 0 : sp.detail.getHeight())
+                    .append(" more=").append(list.canScrollVertically(1))
+                    .append(" selected=").append(list.getSelectedItemPosition())
+                    .append(" touch=").append(list.isInTouchMode()).append(" pad=").append(m.controls.pad)
+                    .append(" stored=").append(saved == null ? "-" : saved.scrollPos + "/" + saved.scrollTop + "/" + saved.hasScroll);
+        });
+    }
     static List<Game> sampleGames(int count, String system) {
         List<Game> list = new ArrayList<>();
         for (int i = 1; i <= count; i++) {
@@ -38,7 +71,7 @@ final class PhoneChecks {
     }
     void run(Context c) throws Exception {
         SharedPreferences p = Transfer.prefs(c);
-        if (!Build.MODEL.contains("SDK") || new Vault(c).has(Vault.ACCOUNT) || p.contains("jobId")
+        if (!Checks.emulator() || new Vault(c).has(Vault.ACCOUNT) || p.contains("jobId")
                 || c.getResources().getConfiguration().orientation
                         != android.content.res.Configuration.ORIENTATION_PORTRAIT)
             throw new AssertionError("isolated portrait emulator required");
@@ -105,6 +138,18 @@ final class PhoneChecks {
                             && chips.strip.getChildAt(chips.pageSize - 1).getRight() <= chips.getWidth()
                             && chips.strip.getChildAt(0).getWidth() >= chips.dp(48),
                     "portrait console tabs fit a whole page with touch-friendly targets");
+            ui(() -> {
+                int count = 0;
+                for (int i = 0; i < m.primary.getChildCount(); i++) {
+                    View hit = m.primary.getChildAt(i);
+                    if (hit.getClass().getSuperclass() != View.class || !hit.isClickable()
+                            || hit.getContentDescription() == null) continue;
+                    count++;
+                    t.ok(hit.getWidth() >= chips.dp(48) && hit.getHeight() >= chips.dp(48),
+                            "phone action target at least 48 dp " + i + " " + hit.getWidth() + "x" + hit.getHeight());
+                }
+                t.ok(count >= 10, "measured actual phone control targets");
+            });
             int tabCount = chips.strip.getChildCount();
             ui(chips::next);
             t.awaitUi(() -> chips.getScrollX() > chips.stride * 2, "next set of phone tabs");
@@ -114,6 +159,11 @@ final class PhoneChecks {
             int first = grid.columns * 4, at = first + grid.columns + 1;
             // a controller came by: from here on Android keeps a chosen place of its own
             t.setInTouchMode(false);
+            // API 30 may not propagate setInTouchMode to the view root until a key arrives.
+            if (grid.isInTouchMode()) {
+                t.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_RIGHT);
+                t.waitForIdleSync();
+            }
             t.awaitUi(() -> !grid.isInTouchMode(), "a controller is in use");
             ui(() -> grid.setSelection(first + 12));
             t.awaitUi(() -> grid.getFirstVisiblePosition() == first + 12 && !grid.isLayoutRequested(), "grid further down");
@@ -142,34 +192,45 @@ final class PhoneChecks {
             t.ok(m.currentGame.key().equals(key) && m.job == null,
                     "tap opens the selected game, without starting a download");
             t.ok(page().phone, "portrait store uses the single-column phone layout");
-            // Details are a ListView footer. A shorter 16:9 panel may still be showing the actions
-            // when the page first opens. A tall portrait panel must already expose the footer.
+            new LanguageChecks(t).phoneCapture(m, "spelpagina");
+            // Details follow action rows in the scrollable list. At a large font the rows must
+            // expand. The primary action and Back must always fit without scrolling.
+            ui(() -> {
+                SoloPage sp = page();
+                int min = Math.round(48 * m.getResources().getDisplayMetrics().density);
+                android.graphics.Rect a = new android.graphics.Rect(), b = new android.graphics.Rect();
+                t.ok(sp.vast.getGlobalVisibleRect(a) && sp.back.getGlobalVisibleRect(b)
+                        && Math.min(a.width(), b.width()) >= min && Math.min(a.height(), b.height()) >= min
+                        && !android.graphics.Rect.intersects(a, b)
+                        && sp.list.getBottom() <= Math.min(sp.back.getTop(), sp.vast.getTop()),
+                        "game action and back are fully visible, independent touch targets");
+            });
             boolean tall = page().getHeight() >= page().getWidth() * 2;
-            t.ok(page().detail != null && (!tall || page().detail.isShown()),
-                    "the detail footer is present and immediately visible in tall portrait");
+            boolean large = m.getResources().getConfiguration().fontScale > 1.28f;
+            t.ok(page().detail != null && (!tall || large || page().detail.isShown()),
+                    "the list footer exists and fits on tall phones at ordinary text sizes");
             t.ok(!page().back.getText().toString().startsWith("B "), "touch back uses no controller prompt");
             // Verify scrolling down on game page -> opening Spelgegevens -> Back preserves scroll position (never shoots back to top!)
             t.waitForIdleSync();
             t.awaitUi(() -> page() != null && page().list.getHeight() > 0 && !page().list.isLayoutRequested(),
                     "phone actions measured");
-            ui(() -> {
-                SoloPage sp = page();
-                // A ListView footer is not selectable. Exercise real touch scrolling rather than
-                // asking Android to select the disabled footer in controller mode.
-                sp.list.scrollListBy(sp.list.getHeight());
-            });
-            t.waitForIdleSync();
+            // Scroll with touch steps. The ListView footer itself is not a selectable item.
+            ui(() -> page().list.scrollListBy(page().list.getHeight()));
+            for (int step = 1; large && step < 4 && !page().detail.isShown(); step++)
+                ui(() -> page().list.scrollListBy(page().list.getHeight()));
             t.awaitUi(() -> page() != null && page().detail != null && page().detail.isShown()
                             && page().detail.getHeight() > 0 && page().detail.getTop() < page().list.getHeight()
                             && page().detail.getBottom() > 0, "details are reachable on short as well as tall phones");
-            int[] beforeScroll = new int[2];
+            int[] beforeScroll = new int[3];
             ui(() -> {
                 SoloPage sp = page();
                 if (sp != null && sp.list != null && sp.list.getChildCount() > 0) {
                     beforeScroll[0] = sp.list.getFirstVisiblePosition();
                     beforeScroll[1] = sp.list.getChildAt(0).getTop();
+                    beforeScroll[2] = sp.detail.getHeight();
                 }
             });
+            scrollState("before");
             ui(() -> m.store.infoDetails());
             t.awaitUi(() -> m.current != null && GameInfo.TITLE.equals(m.currentTitle),
                     "game page Spelgegevens button opens game details sheet");
@@ -182,10 +243,16 @@ final class PhoneChecks {
             ui(() -> m.current.cancel());
             t.awaitUi(() -> m.store != null && m.store.visible() && page() != null && page().detail != null,
                     "back from Spelgegevens returns cleanly to game page");
+            t.waitForIdleSync();
+            scrollState("back");
             if (beforeScroll[0] > 0 || beforeScroll[1] < 0) {
-                t.awaitUi(() -> page() != null && page().list != null && page().list.getChildCount() > 0
-                                && (page().list.getFirstVisiblePosition() > 0 || page().list.getChildAt(0).getTop() < 0),
-                        "back from child sheet preserves scrolled reading position on game page");
+                try {
+                    t.awaitUi(() -> restored(beforeScroll),
+                            "back from child sheet preserves scrolled reading position on game page");
+                } catch (AssertionError mismatch) {
+                    scrollState("late");
+                    throw mismatch;
+                }
             }
             // Regression 0.7.0.2: Long-body modal AlertDialog (e.g. Geen nieuwere versie) NEVER clips Sluiten off bottom!
             ui(() -> {

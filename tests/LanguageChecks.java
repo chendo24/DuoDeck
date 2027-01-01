@@ -54,31 +54,43 @@ final class LanguageChecks {
         t.waitForIdleSync();
         SystemClock.sleep(650);
         for (String part : new String[]{"boven", "onder"}) {
-            CountDownLatch ready = new CountDownLatch(1);
-            AtomicInteger result = new AtomicInteger(-1);
-            AtomicReference<Bitmap> pixels = new AtomicReference<>();
-            t.runOnMainSync(() -> {
-                Window window = "boven".equals(part) ? m.getWindow() : m.presentation.getWindow();
-                View view = window.getDecorView();
-                Bitmap b = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
-                pixels.set(b);
-                PixelCopy.request(window, b, status -> {
-                    result.set(status);
-                    ready.countDown();
-                }, new Handler(Looper.getMainLooper()));
-            });
-            if (!ready.await(5, TimeUnit.SECONDS) || result.get() != PixelCopy.SUCCESS)
-                throw new AssertionError("PixelCopy " + label + " " + part + " " + result.get());
-            File file = new File(m.getExternalFilesDir(null), label + "-" + part + ".png");
-            Bitmap b = pixels.get();
-            try (OutputStream out = new FileOutputStream(file)) {
-                if (!b.compress(Bitmap.CompressFormat.PNG, 100, out))
-                    throw new AssertionError("Window recording failed");
-                t.log.append("\nWINDOW ").append(label).append(" ").append(part).append(" ")
-                        .append(b.getWidth()).append("x").append(b.getHeight());
-            } finally {
-                b.recycle();
-            }
+            captureWindow(m, label, part);
+        }
+    }
+
+    void phoneCapture(Main m, String label) throws Exception {
+        if (m.dual() || !"yes".equals(t.opts.getString("capturePhone"))) return;
+        t.waitForIdleSync();
+        SystemClock.sleep(650);
+        captureWindow(m, label, "telefoon");
+    }
+
+    private void captureWindow(Main m, String label, String part) throws Exception {
+        CountDownLatch ready = new CountDownLatch(1);
+        AtomicInteger result = new AtomicInteger(-1);
+        AtomicReference<Bitmap> pixels = new AtomicReference<>();
+        t.runOnMainSync(() -> {
+            Window window = "boven".equals(part) ? m.getWindow()
+                    : "onder".equals(part) ? m.presentation.getWindow() : m.current.getWindow();
+            View view = window.getDecorView();
+            Bitmap b = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+            pixels.set(b);
+            PixelCopy.request(window, b, status -> {
+                result.set(status);
+                ready.countDown();
+            }, new Handler(Looper.getMainLooper()));
+        });
+        if (!ready.await(5, TimeUnit.SECONDS) || result.get() != PixelCopy.SUCCESS)
+            throw new AssertionError("PixelCopy " + label + " " + part + " " + result.get());
+        File file = new File(m.getExternalFilesDir(null), label + "-" + part + ".png");
+        Bitmap b = pixels.get();
+        try (OutputStream out = new FileOutputStream(file)) {
+            if (!b.compress(Bitmap.CompressFormat.PNG, 100, out))
+                throw new AssertionError("Window recording failed");
+            t.log.append("\nWINDOW ").append(label).append(" ").append(part).append(" ")
+                    .append(b.getWidth()).append("x").append(b.getHeight());
+        } finally {
+            b.recycle();
         }
     }
     private void submenu(Main m, int index, String title, String... words) {
@@ -96,9 +108,14 @@ final class LanguageChecks {
     }
 
     private void englishSettings(Main m) {
-        submenu(m, 0, "Downloads & bronnen", "Wi-Fi only", "Region preference", "Test sources", "Internet Archive");
-        submenu(m, 2, "Opslag en uitpakken", "Root folder", "Visible platforms", "System folders", "Backup & restore",
-                m.prefs.contains(RomRoot.ROOT_KEY) ? "first download" : "Set up ROM folder");
+        t.ok("Taal".equals(T.title(QuickFolders.WHICH + "   ·   Nintendo DS", "Taal"))
+                && "Mijn mappen herkennen".equals(T.folderDetail(QuickFolders.WHAT + "   ·   Test",
+                        QuickFolders.MANUAL, "Mijn mappen herkennen"))
+                && "ROM folder ready · 103 folders".equals(T.ui("ROM-map klaar · 103 mappen")),
+                "literal user folder names, translated success count");
+        submenu(m, 0, "Downloads & bronnen", "Wi-Fi only", "Region preference", "Test sources", "Manage sources");
+        submenu(m, 2, Platforms.STORAGE, "Visible platforms", "Backup & restore",
+                m.prefs.contains(RomRoot.ROOT_KEY) ? "Change ROM folder" : "Find my folders");
         submenu(m, 3, "Beeld en bediening", "Sound & music", "Button layout", "Theme", "Controls");
         submenu(m, 4, "Updates", "Check for updates", "Update manually", "GitHub");
         // No key, clipboard, browser, connection attempt or automatic confirmation.
@@ -131,7 +148,9 @@ final class LanguageChecks {
         for (String phrase : Arrays.asList("Downloadroute", DownloadMethod.label(DownloadMethod.STRICT),
                 DownloadMethod.BLOCKED, SourceHealth.TITLE, "Favorieten controleren", StorageBudget.SHARED,
                 "Algemene spelhoes", "Wachtrij opslaan mislukt", "ROM-map instellen", "Systeem toewijzen",
-                    "Nieuwe ROM-map maken", "Bestaande ROM-map kiezen", "Ontbrekende systeemmappen maken"))
+                    "Nieuwe ROM-map maken", "Bestaande ROM-map kiezen", "Ontbrekende systeemmappen maken",
+                    QuickFolders.FIND, QuickFolders.MAKE, QuickFolders.PICK, QuickFolders.PLACE, QuickFolders.IN_FOLDER,
+                    QuickFolders.SOURCES, QuickFolders.WHICH, QuickFolders.WHAT, QuickFolders.MODIFY, QuickFolders.LATER))
             t.ok(!T.ui(phrase).isEmpty() && (i == 0 || !T.ui(phrase).equals(phrase)),
                     tag + " translated download setting: " + phrase);
         t.ok(T.ui("Downloadroute   ·   Alleen via TorBox").contains(T.ui("Alleen via TorBox"))
@@ -139,7 +158,7 @@ final class LanguageChecks {
         t.ok((i == 0) == T.ui(Systems.AUTO_FOLDERS).equals(Systems.AUTO_FOLDERS)
                 && T.ui(Systems.AUTO_FOLDERS).contains("DuoShop"), tag + " automatic system folder help");
         t.ok(!label.isEmpty() && (i == 0 || !label.equals("Taal")) && row(m, 5).contains(label)
-                && row(m, 5).contains(T.name()) && row(m, 2).contains(T.ui("Opslag en uitpakken")),
+                && row(m, 5).contains(T.name()) && row(m, 2).contains(T.ui(Platforms.STORAGE)),
                 tag + " translated settings, storage and active language");
         t.ok(T.ui("60 van 2402").equals("60 " + T.ui("van") + " 2402")
                 && T.ui("60 titels · 4 lijsten").equals("60 " + T.ui("titels") + " · 4 " + T.ui("lijsten")),
@@ -232,19 +251,139 @@ final class LanguageChecks {
                 Remote r = (Remote) m.second.getChildAt(0);
                 safe.set(r.buttonFocus >= 0 && r.buttonFocus < r.actionOrder.size() && r.actionOrder.get(r.buttonFocus) != del);
             } else {
-                safe.set(dialog.getButton(-2) != null && !del.hasFocus());
+                safe.set(dialog.getButton(-2) != null && dialog.getButton(-2).hasFocus());
             }
         });
         t.ok(translated.get(), tag + " translated delete label keeps action identity");
         t.ok(safe.get(), tag + " destructive action is not the default");
-        t.runOnMainSync(m::back);
+        if (i == 0) {
+            t.awaitUi(() -> m.current.getWindow().getDecorView().hasWindowFocus(), "confirmation input");
+            t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+        } else
+            t.runOnMainSync(m::back);
         t.awaitUi(() -> here(m, "Instellingen"), "back from confirmation " + tag);
         t.ok(!clicked.get(), tag + " back never confirms a deletion");
     }
 
+    private void waitForDisplay(Main m, boolean duo) throws Exception {
+        File signal = new File(m.getExternalFilesDir(null), "screen-change");
+        try (FileOutputStream stream = new FileOutputStream(signal)) { stream.write(duo ? 49 : 48); }
+        long deadline = SystemClock.uptimeMillis() + 18000;
+        while (duo != m.dual() && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(80);
+        t.awaitUi(() -> m.dual() == duo && (!duo || m.second.getChildAt(0) instanceof Remote),
+                "display changed " + duo);
+        t.waitForIdleSync();
+        t.ok(signal.delete() && m.dual() == duo, "physical display state simulated " + duo);
+    }
+
+    private static String geometry(View v) {
+        android.graphics.Rect b = new android.graphics.Rect();
+        StringBuilder text = new StringBuilder();
+        while (v != null) {
+            text.append(" ").append(v.getClass().getSimpleName()).append(" ")
+                    .append(v.getWidth()).append("x").append(v.getHeight()).append(" @")
+                    .append(v.getLeft()).append(",").append(v.getTop());
+            if (!v.getGlobalVisibleRect(b)) text.append(" invisible");
+            if (v instanceof LinearLayout) text.append(" ori=").append(((LinearLayout)v).getOrientation());
+            v = v.getParent() instanceof View ? (View) v.getParent() : null;
+        }
+        return text.toString();
+    }
+
+    private void buttonFocus(Main m, String action, boolean back) {
+        final String[] state = { "not attached" };
+        try {
+            t.awaitUi(() -> {
+                AlertDialog d = m.current;
+                if (d == null || !d.isShowing() || d.getButton(-1) == null
+                        || !action.equals(T.action(d.getButton(-1)))) {
+                    state[0] = "not on confirmation";
+                    return false;
+                }
+                Button expected = d.getButton(back ? -2 : -1);
+                if (m.dual() && !m.swapped) {
+                    if (!(m.second.getChildAt(0) instanceof Remote)) return false;
+                    Remote r = (Remote) m.second.getChildAt(0);
+                    return r.buttonFocus >= 0 && r.buttonFocus < r.actionOrder.size()
+                            && expected == r.actionOrder.get(r.buttonFocus);
+                }
+                state[0] = "shown=" + expected.isShown() + " focused=" + expected.hasFocus()
+                        + " alpha=" + expected.getAlpha() + " touch=" + expected.isInTouchMode()
+                        + " window=" + expected.hasWindowFocus() + " negative=" + d.getButton(-2).hasFocus()
+                        + " positive=" + d.getButton(-1).hasFocus();
+                android.graphics.Rect bounds = new android.graphics.Rect();
+                for (Button button : new Button[]{d.getButton(-2), d.getButton(-1)}) {
+                    int target = Math.round(48 * button.getResources().getDisplayMetrics().density);
+                    if (!button.getGlobalVisibleRect(bounds) || bounds.width() < target
+                            || bounds.height() < target - 1 || button.getAlpha() != 1) return false;
+                }
+                return expected.isShown() && expected.hasFocus();
+            }, "visible action " + action + " back=" + back);
+        } catch (AssertionError failed) {
+            t.runOnMainSync(() -> {
+                if (m.current != null) {
+                    t.log.append("\nBACK ").append(geometry(m.current.getButton(-2)));
+                    t.log.append("\nACTION ").append(geometry(m.current.getButton(-1)));
+                    t.log.append("\nFOCUS ").append(geometry(m.current.getCurrentFocus()));
+                }
+            });
+            throw new AssertionError(failed.getMessage() + " " + state[0]);
+        }
+    }
+
+    private void navigation(Main m, boolean disconnect) throws Exception {
+        // Only inert confirmation callbacks. No source, download, account or file mutation.
+        for (int i = 0; i < 4; i++) {
+            choose(m, 0);
+            t.awaitUi(() -> here(m, "Downloads & bronnen"), "open downloads");
+            choose(m, 4);
+            t.awaitUi(() -> here(m, QuickFolders.SOURCES), "open sources");
+            t.waitForIdleSync();
+            t.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+            t.awaitUi(() -> here(m, "Downloads & bronnen"), "one back press returns once");
+            t.waitForIdleSync();
+            t.ok("Downloads & bronnen".equals(m.currentTitle), "system back does not skip downloads " + i);
+            t.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_B);
+            t.awaitUi(() -> here(m, "Instellingen"), "B returns to settings");
+            choose(m, 2);
+            t.awaitUi(() -> here(m, Platforms.STORAGE), "open storage");
+            t.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+            t.awaitUi(() -> here(m, "Instellingen"), "system back returns to settings");
+            t.waitForIdleSync();
+            t.ok("Instellingen".equals(m.currentTitle), "repeat navigation preserves stack " + i);
+        }
+        AtomicInteger clicks = new AtomicInteger();
+        for (String action : Arrays.asList("Verwijderen", "Wissen", "Loskoppelen", "Lijst wissen",
+                "Wachtrij legen", "Stoppen", "Terugzetten")) {
+            t.runOnMainSync(() -> m.confirm("Controle", "Test", action, clicks::incrementAndGet));
+            buttonFocus(m, action, true);
+            if (action.equals("Verwijderen")) phoneCapture(m, "knoppen");
+            if (disconnect && action.equals("Verwijderen")) {
+                waitForDisplay(m, false);
+                buttonFocus(m, action, true);
+            }
+            if (disconnect && action.equals("Loskoppelen")) {
+                waitForDisplay(m, true);
+                buttonFocus(m, action, true);
+            }
+            t.waitForIdleSync();
+            t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+            t.awaitUi(() -> here(m, "Instellingen"), "cancel " + action);
+            t.ok(clicks.get() == 0, "safe first activation " + action);
+        }
+        t.runOnMainSync(() -> m.confirm("Controle", "Test", "Verwijderen", clicks::incrementAndGet));
+        buttonFocus(m, "Verwijderen", true);
+        t.waitForIdleSync();
+        t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);
+        buttonFocus(m, "Verwijderen", false);
+        t.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+        t.waitForIdleSync();
+        t.ok(clicks.get() == 1 && !m.hasActiveDownload(), "explicit right and centre invokes a single callback");
+    }
+
     void run(Context c, String mode) throws Exception {
         SharedPreferences p = Transfer.prefs(c);
-        if (!Build.MODEL.contains("SDK") || new Vault(c).has(Vault.ACCOUNT) || p.contains("jobId"))
+        if (!Checks.emulator() || new Vault(c).has(Vault.ACCOUNT) || p.contains("jobId"))
             throw new AssertionError("isolated emulator only");
         t.ok(new HashSet<>(Arrays.asList(T.CODES)).size() == 22 && T.CODES.length == T.NAMES.length
                 && T.index(null) == -1 && T.index("../../en") == -1 && !T.load(c, -1) && !T.load(c, T.CODES.length),
@@ -277,6 +416,12 @@ final class LanguageChecks {
             t.awaitUi(() -> here(m, "Instellingen"), "settings");
             if ("yes".equals(t.opts.getString("dual")))
                 t.ok(m.dual() && m.swapped == "yes".equals(t.opts.getString("swap")), "two displays with requested roles");
+            if ("navigation".equals(mode) || "switch".equals(mode)) {
+                navigation(m, "switch".equals(mode));
+                t.ok(oldMap.equals(p.getString("map.GB", "")) && stars.equals(p.getStringSet("stars", Collections.emptySet())),
+                        "navigation leaves mappings and favorites intact");
+                return;
+            }
             for (int i = 0; i < ("all".equals(mode) ? T.CODES.length : 2); i++)
                 check(c, m, i);
             check(c, m, 0);

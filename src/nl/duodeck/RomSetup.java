@@ -4,11 +4,11 @@ import android.net.Uri;
 import java.util.*;
 import static nl.duodeck.Systems.*;
 
-/** All map edits are a preview until the user accepts the visible path. */
+/** Detailed mapping tools, available separately from the two quick actions. */
 final class RomSetup {
     static final String MENU = "ROM-map instellen";
-    static final String CREATE = "Nieuwe ROM-map maken";
-    static final String EXISTING = "Bestaande ROM-map kiezen";
+    static final String CREATE = QuickFolders.MAKE;
+    static final String EXISTING = QuickFolders.FIND;
     static final String REVIEW = "Mappen koppelen";
     static final String ASSIGN = "Systeem toewijzen";
     static final String FILL = "Ontbrekende systeemmappen maken";
@@ -22,7 +22,7 @@ final class RomSetup {
     private final RomRoot plan;
     private final Folders folders;
 
-    private RomSetup(Main m, RomRoot plan, Runnable after) {
+    RomSetup(Main m, RomRoot plan, Runnable after) {
         this.m = m;
         this.plan = plan;
         this.after = after;
@@ -31,7 +31,30 @@ final class RomSetup {
 
     /** Complement the lower screen with consequences, instead of repeating
      * the same instruction and path on both displays. */
+    static String summary(Main m) {
+        if (!m.prefs.contains(RomRoot.ROOT_KEY)) return MENU;
+        Set<String> names = new HashSet<>();
+        for (String code : all) {
+            if (FolderMatch.needsChoice(m.prefs, code)) return QuickFolders.CONTROL + " · " + label(code);
+            String name = m.prefs.getString("child." + code, null);
+            if (name != null) names.add(name);
+        }
+        String count = names.isEmpty() ? "Huidige map"
+                : names.size() == 1 ? "1 map" : names.size() + " " + QuickFolders.STATUS;
+        return count + (m.dual() || m.freeSpaceLabel().isEmpty() ? "" : " · " + m.freeSpaceLabel());
+    }
+
     static String hint(String screen, String action) {
+        if (EXISTING.equals(action)) return "Bestanden blijven staan" + "\n" + T.ui("Bijvoorbeeld") + "   ·   NDS, Nintendo DS, PlayStation 2";
+        if (CREATE.equals(action)) return "ROMs   ›   nds, n3ds, gba, psx, switch…\n" + T.ui("Bestaande systeemmappen worden opnieuw gebruikt.");
+        if (QuickFolders.WHICH.equals(screen)) return CHOOSE;
+        if (QuickFolders.WHAT.equals(screen)) return "Bestanden blijven staan";
+        if (QuickFolders.IN_FOLDER.equals(action)) return "Alleen systemen met een eigen submap in de hoofdmap zijn zichtbaar.";
+        if (QuickFolders.MODIFY.equals(action)) return "Een eigen systeemmap heeft altijd voorrang.";
+        if (QuickFolders.MATCH.equals(action)) return MATCH;
+        if (QuickFolders.ADVANCED.equals(action)) return "Een eigen systeemmap heeft altijd voorrang.";
+        if (QuickFolders.SOURCES.equals(action)) return "Kies je bronnen en stel downloads in.";
+        if (QuickFolders.AGAIN.equals(action)) return RomDiscovery.SELECT_AGAIN;
         if (MENU.equals(screen))
             return CREATE.equals(action) ? "ROMs   ›   nds, n3ds, gba, psx, switch…\n" + T.ui("Bestaande systeemmappen worden opnieuw gebruikt.")
                     : EXISTING.equals(action) ? "Bestanden blijven staan" : "Een eigen systeemmap heeft altijd voorrang.";
@@ -48,19 +71,7 @@ final class RomSetup {
     }
 
     static void start(Main m, Runnable after) {
-        String root = m.prefs.getString(RomRoot.ROOT_KEY, null);
-        List<String> rows = new ArrayList<>();
-        if (root != null) rows.add(REVIEW + "\n" + path(m.prefs, ROOT));
-        rows.add(EXISTING + "\n" + MATCH);
-        rows.add(CREATE + "\n" + CREATE_ALL);
-        m.page(MENU, rows, Collections.emptySet(), n -> {
-            if (n == 0 && root != null) {
-                inspect(m, Uri.parse(root), false, after);
-            } else {
-                m.afterFolder = after;
-                m.folder(n == rows.size() - 1 ? RomRoot.NEW : ROOT);
-            }
-        }, () -> start(m, after));
+        QuickFolders.start(m, null, after);
     }
 
     static void inspect(Main m, Uri picked, boolean create, Runnable after) {
@@ -109,7 +120,7 @@ final class RomSetup {
                 actions.add(() -> {});
             } else {
                 rows.add("Map kiezen   ·   " + label(code) + "\n"
-                        + (options.isEmpty() ? plan.choices.picked.get(dir) : sample(options)));
+                        + (options.isEmpty() ? plan.choices.remembered(dir) : sample(options)));
                 actions.add(() -> chooseFolder(dir));
             }
         }
@@ -178,14 +189,35 @@ final class RomSetup {
         List<String> rows = new ArrayList<>();
         for (String name : options)
             rows.add(name + (name.equals(folders.known.get(code)) ? "   ✓" : ""));
-        if (plan.choices.picked.containsKey(dir))
+        if (plan.choices.remembered(dir) != null)
             rows.add("Eigen map loskoppelen\nBestanden blijven staan");
         if (rows.isEmpty()) { review(); return; }
         m.page("Map kiezen   ·   " + label(code), rows, Collections.emptySet(), n -> {
             if (n < options.size()) plan.choices.assign(code, options.get(n));
-            else plan.choices.picked.remove(dir);
+            else plan.choices.forget(dir);
             review();
         }, () -> chooseFolder(dir));
+    }
+
+    private Runnable assigned;
+
+    void chooseUnmatched(Runnable done) {
+        Set<String> names = new LinkedHashSet<>(folders.unassigned);
+        names.addAll(plan.choices.skip);
+        List<String> keys = new ArrayList<>(names);
+        if (keys.size() == 1) { pickSystem(keys.get(0), done); return; }
+        m.page("Map kiezen", keys, Collections.emptySet(),
+                n -> pickSystem(keys.get(n), done), () -> chooseUnmatched(done));
+    }
+
+    void pickSystem(String name, Runnable done) {
+        assigned = done;
+        assign(name, "");
+    }
+
+    private void assigned() {
+        if (assigned == null) review();
+        else assigned.run();
     }
 
     private void assign(String name, String query) {
@@ -212,12 +244,12 @@ final class RomSetup {
                 m.input("Zoek systeem", query, "Bijvoorbeeld PS2 of GameCube", false, value -> assign(name, value));
             } else if (n == 1) {
                 plan.choices.ignore(name);
-                review();
+                assigned();
             } else if (n < start) {
                 assign(name, "");
             } else {
                 String code = codes.get(n - start);
-                Runnable apply = () -> { plan.choices.assign(code, name); review(); };
+                Runnable apply = () -> { plan.choices.assign(code, name); assigned(); };
                 String old = folders.known.get(code);
                 if (old == null) apply.run();
                 else m.confirm(label(code), old + "   →   " + name + "\n\n" + T.ui("Bestanden blijven staan"),
@@ -234,7 +266,7 @@ final class RomSetup {
         }
         m.doWork(plan.populate ? "Mappen maken…" : "Hoofdmap controleren", plan.path,
                 () -> plan.apply(m.getApplicationContext(), m.prefs), result -> {
-                    m.refreshLocal();
+                    m.foldersChanged();
                     m.toast("Hoofdmap ingesteld");
                     m.scanRoot(false, after);
                 });

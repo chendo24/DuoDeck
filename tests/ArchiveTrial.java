@@ -19,7 +19,7 @@ final class ArchiveTrial {
     }
     void run(Context c, String mode) throws Exception {
         SharedPreferences p = Transfer.prefs(c);
-        if (!Build.MODEL.contains("SDK") || new Vault(c).has(Vault.ACCOUNT) || p.contains("jobId"))
+        if (!Checks.emulator() || new Vault(c).has(Vault.ACCOUNT) || p.contains("jobId"))
             throw new AssertionError("isolated emulator without linked accounts required");
         if ("live".equals(mode) || "cold".equals(mode)) {
             live(c, "cold".equals(mode));

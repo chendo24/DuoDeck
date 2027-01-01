@@ -7,8 +7,8 @@ import java.util.regex.Pattern;
 import org.json.*;
 import static nl.duodeck.Systems.*;
 
-/** Only names of direct system directories. Never examine files or guess a
- * platform from a partial title (DS, 3DS and 3DO are different systems). */
+/** Only exact names and confirmed, root-scoped choices participate in writes.
+ * Setup can also persist a unique result from the local extension check. */
 final class FolderMatch {
     static final String KEY = "romFolderChoices", PENDING = "romFolderReview", CONFLICTS = "romFolderConflicts";
 
@@ -26,7 +26,10 @@ final class FolderMatch {
     private static final Set<String> AUX = new HashSet<>(Arrays.asList("roms", "games", "android", "lostdir",
             "updatesendlcs", "updatesdlcs", "update", "updates", "addons", "dlc", "dlcs", "savestates",
             "bios", "boot", "media", "emulators", "screenshots", "downloadedmedia", "thumbnails",
-            "download", "downloads", "documents", "dcim", "music", "movies", "pictures", "systemvolumeinformation"));
+            "download", "downloads", "documents", "dcim", "music", "movies", "pictures", "systemvolumeinformation",
+            "config", "configs", "configuration", "settings", "logs", "cache", "temp", "thumbs", "wallpapers",
+            "videos", "textures", "shaders", "playlists", "cheats", "backup", "backups", "firmware",
+            "gamelists", "scraper", "downloadedimages", "bezels", "themes", "customsystems", "states", "manuals"));
 
     static boolean safeName(String name) {
         return name != null && !name.isEmpty() && name.length() <= 128 && name.equals(name.trim())
@@ -40,20 +43,47 @@ final class FolderMatch {
     static final class Choices {
         final Map<String,String> picked = new LinkedHashMap<>();
         final Set<String> skip = new LinkedHashSet<>();
+        // Independent of explicit choices. An inferred destination never wins
+        // over another matching folder or over a later manual assignment.
+        final Map<String,String> detected = new LinkedHashMap<>();
+        // A re-used directory may have the same provider ID but contain
+        // different games. Keep it blocked until the player confirms it.
+        final Set<String> review = new LinkedHashSet<>();
+        void detect(String code, String name) {
+            if (hasFolder(code) && assignable(name) && recognized(name).isEmpty()
+                    && !skip.contains(name) && !picked.containsValue(name) && !picked.containsKey(folder(code)))
+                detected.put(name, folder(code));
+        }
 
         void assign(String code, String name) {
             if (!hasFolder(code) || !assignable(name)) throw new IllegalArgumentException();
             String system = folder(code);
             skip.remove(name);
+            detected.remove(name);
+            review.remove(name);
             picked.values().removeIf(name::equals);
             picked.put(system, name);
         }
+        String remembered(String dir) {
+            if (picked.containsKey(dir)) return picked.get(dir);
+            for (Map.Entry<String,String> entry : detected.entrySet())
+                if (dir.equals(entry.getValue())) return entry.getKey();
+            return null;
+        }
+        void forget(String dir) {
+            picked.remove(dir);
+            for (String name : new ArrayList<>(detected.keySet()))
+                if (dir.equals(detected.get(name))) ignore(name);
+        }
         void ignore(String name) {
+            detected.remove(name);
+            review.remove(name);
             picked.values().removeIf(name::equals);
             if (skip.size() < 512) skip.add(name);
         }
         String encode(Uri tree) throws JSONException {
             return new JSONObject().put("tree", tree.toString()).put("chosen", new JSONObject(picked))
+                    .put("detected", new JSONObject(detected)).put("review", new JSONArray(review))
                     .put("skip", new JSONArray(skip)).toString();
         }
     }
@@ -79,12 +109,30 @@ final class FolderMatch {
                 String name = chosen.optString(folder(code));
                 if (hasFolder(code) && assignable(name)) c.assign(code, name);
             }
+            JSONObject auto = src.optJSONObject("detected");
+            if (auto != null && auto.length() <= 128) {
+                for (Iterator<String> it = auto.keys(); it.hasNext();) {
+                    String name = it.next(), dir = auto.optString(name);
+                    if (names().codes.containsKey(dir) && assignable(name) && recognized(name).isEmpty()
+                            && !c.skip.contains(name) && !c.picked.containsValue(name))
+                        c.detected.put(name, dir);
+                }
+            }
+            JSONArray pending = src.optJSONArray("review");
+            if (pending != null) {
+                for (int i = 0; i < Math.min(pending.length(), 128); i++)
+                    if (c.detected.containsKey(pending.optString(i)))
+                        c.review.add(pending.optString(i));
+            }
             return c;
         } catch (Exception bad) {
             return new Choices();
         }
     }
 
+    private static final Pattern NUMBER = Pattern.compile("^(?:\\[\\d{1,3}\\]|\\d{1,3}[.)_ -])\\s*[-_. ]*");
+    private static final Pattern BRACKETS = Pattern.compile("^(.{1,80}?)\\s*[\\[(]([^()\\[\\]]{1,48})[\\])]$");
+    private static final Pattern PAIR = Pattern.compile("^(.{1,80}?)\\s+[-–—]\\s+(.{1,80})$");
     private static final Pattern LETTERS = Pattern.compile("[^\\p{L}\\p{Nd}]");
     private static String key(String name) {
         // Preserve other alphabets. "DS 日本" is a user folder and needs a
@@ -112,10 +160,24 @@ final class FolderMatch {
                 add(other, code + " " + p.label, dir);
                 add(other, p.label + " " + code, dir);
                 for (String alias : p.dirs) {
+                    add(other, alias + " " + code, dir);
+                    add(other, code + " " + alias, dir);
                     add(other, p.label + " " + alias, dir);
                     add(other, alias + " " + p.label, dir);
                 }
             }
+            alias("nds", "Nintendo DS Lite", "Nintendo DSi", "Nintendo NDS", "NDSi");
+            alias("n3ds", "New Nintendo 3DS", "Nintendo 2DS", "New Nintendo 2DS", "2DS", "N2DS", "3DS XL");
+            alias("snes", "Super Nintendo Entertainment System", "Super Famicom", "Super NES");
+            alias("gc", "NGC", "Nintendo GCN");
+            alias("psx", "PlayStation One", "PSone", "Sony PS One");
+            alias("megadrive", "Sega Genesis Mega Drive", "Sega Mega Drive Genesis");
+            alias("psvita", "PlayStation Vita", "PS Vita");
+            alias("switch", "NSW", "Nintendo NX");
+        }
+        void alias(String dir, String... names) {
+            if (codes.containsKey(dir))
+                for (String s : names) add(other, s, dir);
         }
         void add(Map<String,Set<String>> map, String s, String dir) {
             if (s.startsWith("!") || key(s).isEmpty()) return;
@@ -128,6 +190,25 @@ final class FolderMatch {
             return Collections.emptySet();
         }
         String identify(String name) {
+            if (!safeName(name)) return "";
+            String found = simple(name);
+            if (!found.isEmpty()) return found;
+            String base = DECORATION.matcher(NUMBER.matcher(name).replaceFirst("")).replaceAll("");
+            if (!base.equals(name)) {
+                found = simple(base);
+                if (!found.isEmpty()) return found;
+            }
+            // Only drop a parenthetical part if both halves independently
+            // identify the same platform. "(Europe)" is a separate collection.
+            java.util.regex.Matcher m = BRACKETS.matcher(base);
+            if (!m.matches()) m = PAIR.matcher(base);
+            if (m.matches()) {
+                String first = simple(m.group(1).trim());
+                if (first.equals(simple(m.group(2).trim()))) return first;
+            }
+            return "";
+        }
+        String simple(String name) {
             String s = DECORATION.matcher(name).replaceAll("");
             Set<String> options = names(name);
             if (options.isEmpty()) options = names(s);
@@ -169,7 +250,12 @@ final class FolderMatch {
         f.unassigned.clear();
         f.manual.clear();
         f.broken.clear();
-        Set<String> invalid = new HashSet<>();
+        Set<String> invalid = new HashSet<>(), missing = new HashSet<>();
+        for (Map.Entry<String,String> e : choice.detected.entrySet()) {
+            String name = e.getKey(), k = name.toLowerCase(Locale.ROOT);
+            if (choice.review.contains(name) || !name.equals(f.direct.get(k)) || f.ambiguous.contains(k))
+                missing.add(e.getValue());
+        }
         for (String bad : f.ambiguous) {
             String dir = n.identify(bad);
             if (!dir.isEmpty() && n.exact.containsKey(key(bad))) invalid.add(dir);
@@ -186,6 +272,8 @@ final class FolderMatch {
                         break;
                     }
             }
+            if (dir.isEmpty() && !choice.skip.contains(name))
+                dir = choice.detected.getOrDefault(name, "");
             if (dir.isEmpty()) {
                 if (!choice.skip.contains(name)) f.unassigned.add(name);
                 continue;
@@ -204,7 +292,7 @@ final class FolderMatch {
             }
             if (found != null && options.contains(found)) {
                 f.manual.add(dir);
-            } else if (options.size() > 1 || selected != null) {
+            } else if (options.size() > 1 || selected != null || missing.contains(dir)) {
                 f.conflicts.addAll(group.getValue());
                 continue;
             } else if (options.size() == 1) {
@@ -248,6 +336,8 @@ final class FolderMatch {
         String dir = recognized(name);
         if (!dir.isEmpty()) return dir.equals(folder(code));
         String root = prefs.getString("map." + ROOT, null);
-        return root != null && name.equalsIgnoreCase(read(prefs, Uri.parse(root)).picked.get(folder(code)));
+        if (root == null) return false;
+        Choices c = read(prefs, Uri.parse(root));
+        return name.equalsIgnoreCase(c.picked.get(folder(code))) || !c.review.contains(name) && folder(code).equals(c.detected.get(name));
     }
 }

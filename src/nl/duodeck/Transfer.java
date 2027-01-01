@@ -45,7 +45,7 @@ public final class Transfer extends JobService {
     }
     static boolean canNotify(Context app) {
         return Build.VERSION.SDK_INT < 33
-                || app.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == 0;
+                || app.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED;
     }
 
     static SharedPreferences prefs(Context app) {
@@ -57,7 +57,7 @@ public final class Transfer extends JobService {
         boolean wifiOnly;
         synchronized (BackgroundRunner.class) {
             require(current == null && !BackgroundRunner.isRunning(), "Er loopt al een download.");
-            t = new Task(m.getApplicationContext(), m.net, ref, item, tree, key, system);
+            t = new Task(m.getApplication(), m.net, ref, item, tree, key, system);
             if (m.job != null && m.job.key.equals(key)) {
                 t.expectedSha1 = m.job.expectedSha1;
                 t.romSha1 = m.job.romSha1;
@@ -143,7 +143,7 @@ public final class Transfer extends JobService {
         if (t == null || !t.run.equals(p.getExtras().getString("run")) || t.started || t.cancelled)
             return false;
         t.params = p;
-        t.service = this;
+        t.service = new java.lang.ref.WeakReference<>(this);
         ensureChannels(app);
         t.notification();
         t.launch();
@@ -157,6 +157,7 @@ public final class Transfer extends JobService {
         Task t = current;
         if (t != null && t.run.equals(p.getExtras().getString("run"))) {
             t.service = null;
+            t.params = null;
             if (!DownloadService.isForeground())
                 t.cancel();
         }
@@ -283,7 +284,7 @@ public final class Transfer extends JobService {
         return expected.isEmpty() ? rom : expected;
     }
     static final class Task implements Files.Progress {
-        final Context app;
+        final android.app.Application app;
         final Net net;
         final Box.Ref ref;
         final Box.Item file;
@@ -301,9 +302,15 @@ public final class Transfer extends JobService {
         long lastUpdate, startedAt, speedStartMs, speedStartBytes, lastWifiCheckMs;
         volatile long phaseStartMs, doneBytes, totalBytes, speedBytesPerSec;
         long networkBytes, networkMillis;
-        Transfer service;
-        JobParameters params;
-        Task(Context app, Net net, Box.Ref ref, Box.Item item, Uri tree, String key, String system) {
+        // Android holds a job while running. The work queue must not retain
+        // a stopped service when it continues under foreground ownership.
+        volatile java.lang.ref.WeakReference<Transfer> service;
+        volatile JobParameters params;
+        Transfer attachedService() {
+            java.lang.ref.WeakReference<Transfer> ref = service;
+            return ref == null ? null : ref.get();
+        }
+        Task(android.app.Application app, Net net, Box.Ref ref, Box.Item item, Uri tree, String key, String system) {
             this.app = app;
             this.net = net;
             this.ref = ref;
@@ -373,9 +380,7 @@ public final class Transfer extends JobService {
                     try {
                         android.net.wifi.WifiManager wm = app.getSystemService(android.net.wifi.WifiManager.class);
                         if (wm != null) {
-                            int mode = Build.VERSION.SDK_INT >= 29
-                                    ? android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY
-                                    : android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF;
+                            int mode = android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY;
                             wifiLock = wm.createWifiLock(mode, "DuoShop:TransferWifi");
                             wifiLock.setReferenceCounted(false);
                             wifiLock.acquire();
@@ -505,7 +510,7 @@ public final class Transfer extends JobService {
         }
         public void phase(String s) throws Exception {
             phase = s;
-            if ("Uitpakken".equals(s) && (Build.VERSION.SDK_INT < 34 || service == null))
+            if ("Uitpakken".equals(s) && (Build.VERSION.SDK_INT < 34 || attachedService() == null))
                 DownloadService.start(app);
             lastUpdate = 0;
             doneBytes = 0;
@@ -638,10 +643,11 @@ public final class Transfer extends JobService {
             if (current != this)
                 return;
             current = null;
-            if (service != null) {
-                service.jobFinished(params, false);
-                service = null;
-            }
+            Transfer attached = attachedService();
+            JobParameters end = params;
+            service = null;
+            params = null;
+            if (attached != null && end != null) attached.jobFinished(end, false);
             cancelProgressNotification();
             if (failure == null)
                 notifyCompleted();
@@ -774,8 +780,10 @@ public final class Transfer extends JobService {
                                                 .Builder((android.graphics.drawable.Icon) null, T.ui("Stoppen"), cancel)
                                                 .build())
                                 .build();
-                if (Build.VERSION.SDK_INT >= 34 && service != null) {
-                    service.setNotification(params, ID, n, JOB_END_NOTIFICATION_POLICY_REMOVE);
+                Transfer attached = attachedService();
+                JobParameters active = params;
+                if (Build.VERSION.SDK_INT >= 34 && attached != null && active != null) {
+                    attached.setNotification(active, ID, n, JOB_END_NOTIFICATION_POLICY_REMOVE);
                 } else if (DownloadService.isForeground()) {
                     DownloadService.updateNotification(app, n);
                 } else if (Build.VERSION.SDK_INT < 34 && canNotify(app)) {

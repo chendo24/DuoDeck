@@ -138,7 +138,7 @@ final class TouchShelf extends GridView {
     boolean valid(int i) {
         return getParent() == host && host.mobile() && i >= 0 && i < data.size()
                 && (m.current == null || !m.current.isShowing())
-                && MediaLightbox.active == null;
+                && m.lightbox == null;
     }
     void snapshot() {
         if (getChildCount() == 0 || !bound || hasPending)

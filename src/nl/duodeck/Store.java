@@ -132,7 +132,7 @@ final class Store {
         preResolvedAtMs = 0L;
         mirrorChecked = false;
         refresh();
-        return selected != null && MediaLightbox.active == null;
+        return selected != null && m.lightbox == null;
     }
     /** True from the moment a download came in while this page stood open, until he leaves the page. */
     boolean gelukt;
@@ -988,8 +988,14 @@ final class Store {
             });
             return;
         }
+        if (includeBase && FolderMatch.needsChoice(m.prefs, system)) {
+            QuickFolders.fix(m, system, () -> {
+                if (m.store == this) downloadAddons(list, true);
+            });
+            return;
+        }
         if (includeBase && !m.prefs.contains("map." + system) && !m.prefs.contains("map." + Systems.ROOT)) {
-            m.folderGuide(() -> {
+            QuickFolders.start(m, system, () -> {
                 if (m.store == this)
                     downloadAddons(list, includeBase);
             });
@@ -1564,7 +1570,7 @@ final class Store {
         boolean addAddons = addonsIndex == -1 && wantAddons;
         if (addAlt || addAddons) {
             // a new page would close the photos; MediaLightbox calls again when they are shut
-            if (MediaLightbox.active != null && MediaLightbox.active.m == m)
+            if (m.lightbox != null)
                 return;
             show();
             return;
@@ -2297,13 +2303,16 @@ final class Store {
             return;
         }
         if (FolderMatch.needsChoice(m.prefs, system)) {
-            RomSetup.inspect(m, android.net.Uri.parse(m.prefs.getString(RomRoot.ROOT_KEY, "")), false, () -> {
-                if (m.store == this) show();
+            QuickFolders.fix(m, system, () -> {
+                if (m.store == this) {
+                    if (FolderMatch.needsChoice(m.prefs, system)) show();
+                    else begin(system);
+                }
             });
             return;
         }
         if (!m.prefs.contains("map." + system) && !m.prefs.contains("map." + Systems.ROOT)) {
-            m.folderGuide(() -> {
+            QuickFolders.start(m, system, () -> {
                 if (m.store == this) {
                     if (m.platformVisible(system))
                         begin(system);

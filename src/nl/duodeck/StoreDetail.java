@@ -15,6 +15,7 @@ import java.util.*;
  * pop-up page already and are not repeated here.
  */
 final class StoreDetail extends LinearLayout {
+    private static final float[] HOEK = {-1.6f, 1.2f, -.7f, 1.8f};
     private static final int[] TAPE = {0, Papier.GOUD, 0xff7fc8ff, Papier.GOED};
     final Main m;
     final Sheets ui;
@@ -253,6 +254,7 @@ final class StoreDetail extends LinearLayout {
 
     /** Runs across a strip of squared paper until the details have arrived. */
     private final class Laadstrook extends View {
+        private final RectF tekenvak = new RectF();
         Laadstrook() {
             super(m);
             setContentDescription(T.ui("Spelgegevens en schermafbeeldingen laden"));
@@ -262,7 +264,8 @@ final class StoreDetail extends LinearLayout {
             float px = Papier.px(c), w = getWidth(), h = getHeight(), maat = 16 * px, lat = h - px * 7;
             long nu = SystemClock.uptimeMillis();
             boolean loop = Motion.enabled();
-            Papier.balk(c, new RectF(0, lat, w, lat + px * 5), -1, Papier.accent);
+            tekenvak.set(0, lat, w, lat + px * 5);
+            Papier.balk(c, tekenvak, -1, Papier.accent);
             String t = "Foto's en gegevens komen eraan…";
             // he runs in the room after the words
             float van = Math.min(w * .8f, Spelblad.breed(t, dp(16), bold) + maat * .8f);
@@ -276,6 +279,7 @@ final class StoreDetail extends LinearLayout {
 
     /** One instant photo, slightly crooked. */
     private final class Polaroid extends View {
+        private final RectF tekenvak = new RectF();
         final String url;
         final int nr;
         private final Media.Weer weer = new Media.Weer();
@@ -300,11 +304,13 @@ final class StoreDetail extends LinearLayout {
             if (b == null)
                 weer.vraag(m, this, url);
             float in = b == null ? 1 : Media.alphaUrl(url) / 255f, groei = isPressed() ? .96f : 1;
-            RectF r = new RectF(dp(6), dp(11), getWidth() - dp(9), getHeight() - dp(9));
+            RectF r = tekenvak;
+            r.set(dp(6), dp(11), getWidth() - dp(9), getHeight() - dp(9));
             c.scale(groei, groei, r.centerX(), r.centerY());
-            Papier.foto(c, b, r, new float[] {-1.6f, 1.2f, -.7f, 1.8f}[nr % 4], nr % 4 == 0 ? Papier.accent : TAPE[nr % 4], in);
+            Papier.foto(c, b, r, HOEK[nr % HOEK.length], nr % 4 == 0 ? Papier.accent : TAPE[nr % 4], in);
             if (b == null && Media.loadingUrl(url)) {
-                Papier.balk(c, new RectF(r.left + dp(14), r.bottom - px * 5, r.right - dp(14), r.bottom - px * 2), -1, Papier.accent);
+                tekenvak.set(r.left + dp(14), r.bottom - px * 5, r.right - dp(14), r.bottom - px * 2);
+                Papier.balk(c, tekenvak, -1, Papier.accent);
                 if (Motion.enabled())
                     Motion.straks(this, 90);
             }
@@ -315,6 +321,8 @@ final class StoreDetail extends LinearLayout {
 
     /** A cover on its piece of the ruler, with its name below. */
     private final class Plankspel extends View {
+        private final RectF tekenvak = new RectF();
+        private final Paint hoes = new Paint(Paint.FILTER_BITMAP_FLAG);
         final BlueRoms.Offer rel;
         final String titel;
         final boolean eerste, laatste;
@@ -345,7 +353,8 @@ final class StoreDetail extends LinearLayout {
             int a = b == null ? 255 : Media.alphaUrl(rel.cover);
             float v = b == null ? .74f : Math.max(.5f, Math.min(1.5f, b.getWidth() / (float) b.getHeight()));
             float ho = Math.min(dp(112), dp(104) / v), br = ho * v, l = Math.round((w - br) / 2 / px) * px;
-            RectF r = new RectF(l, lat - ho, l + br, lat);
+            RectF r = tekenvak;
+            r.set(l, lat - ho, l + br, lat);
             // the ruler runs on through all the games
             c.save();
             c.clipRect(0, 0, w, getHeight());
@@ -358,7 +367,7 @@ final class StoreDetail extends LinearLayout {
             c.drawRect(r.left - px, r.top - px, r.right + px, r.bottom, fill(Papier.rand));
             if (b != null) {
                 c.drawRect(r, fill(Papier.kaart));
-                Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
+                Paint p = hoes;
                 p.setAlpha(a);
                 c.drawBitmap(b, null, r, p);
             } else {

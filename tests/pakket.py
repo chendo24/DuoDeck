@@ -1,10 +1,11 @@
-"""Verify DuoShop 0.9.1.5 assets, native 7-Zip libs, console icons, audio pack, ES-DE mappings, APK checksum and removal of retired bundles."""
+"""Verify DuoShop 0.9.1.6 assets, native 7-Zip libs, console icons, audio pack, ES-DE mappings, APK checksum and removal of retired bundles."""
 import gzip
 import hashlib
 import re
 import struct
 from pathlib import Path
 import zipfile
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "dist"
@@ -53,6 +54,40 @@ REQUIRED_ASSETS = (
     "assets/audio/fav_off.wav",
 )
 
+def check_deps():
+    locks = {}
+    for line in (ROOT / "dependencies.sha256").read_text("ascii").splitlines():
+        digest, name = line.split("  ")
+        assert name not in locks and re.fullmatch(r"[a-f0-9]{64}", digest)
+        locks[name] = digest
+    current = {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+               for folder in ("libs", "jniLibs", "install")
+               for p in (ROOT / folder).rglob("*") if p.suffix.lower() in {".jar", ".so", ".whl"}}
+    assert current == locks and len(current) == 7, "unexpected, missing or changed binary dependency"
+
+
+def check_elf(z, so, apk_bytes):
+    # STORED alone does not guarantee a 16 KiB page can be mmap'ed on Android.
+    info = z.getinfo(so)
+    header = info.header_offset
+    n, extra = struct.unpack_from("<HH", apk_bytes, header + 26)
+    assert (header + 30 + n + extra) % 16384 == 0, f"{so} ZIP alignment"
+    data = z.read(so)
+    assert data == (ROOT / "jniLibs" / so[4:]).read_bytes(), "altered native library"
+    assert data[:6] == b"\x7fELF\x02\x01" and struct.unpack_from("<H", data, 18)[0] == (
+        183 if "arm64" in so else 62), f"{so} ABI"
+    offset, = struct.unpack_from("<Q", data, 32)
+    size, count = struct.unpack_from("<HH", data, 54)
+    loads = 0
+    for i in range(count):
+        kind, _, file_pos, addr, _, _, _, align = struct.unpack_from("<IIQQQQQQ", data, offset + i*size)
+        if kind == 1:  # PT_LOAD
+            assert align >= 16384 and (file_pos - addr) % 16384 == 0, f"{so} PT_LOAD alignment"
+            loads += 1
+    assert loads, f"{so} missing PT_LOAD"
+
+
+check_deps()
 platforms = (ASSETS / "platforms.txt").read_text(encoding="utf-8").splitlines()
 codes = {}
 for line in platforms:
@@ -107,6 +142,11 @@ if apk.exists():
     assert checksum == hashlib.sha256(apk_bytes).hexdigest() + "  DuoShop.apk"
     with zipfile.ZipFile(apk) as z:
         names = set(z.namelist())
+        assert len(names) == len(z.infolist()) and z.testzip() is None, "duplicate or corrupt ZIP member"
+        assert not any(n.startswith("/") or ".." in n.split("/") for n in names)
+        assert not any(n.lower().endswith((".jks", ".pem", ".key", ".p12", ".dpapi", ".apk", ".keystore", ".env")) for n in names)
+        assert {n for n in names if n.endswith(".so")} == {"lib/" + abi + "/lib7-Zip-JBinding.so"
+                                                           for abi in ("arm64-v8a", "x86_64")}
         assert not any("\\" in n for n in names), (
             "Windows backslash found in APK ZIP directory — Android AssetManager requires forward slashes"
         )
@@ -125,6 +165,7 @@ if apk.exists():
             assert z.getinfo(so).compress_type == zipfile.ZIP_STORED, (
                 f"native library must be stored uncompressed for 16 KiB extractNativeLibs=false: {so}"
             )
+            check_elf(z, so, apk_bytes)
         sys_icons = [n for n in names if n.startswith("assets/systems/") and n.endswith(".png")]
         assert len(sys_icons) >= 114, f"expected >= 114 console icons in APK, got {len(sys_icons)}"
         assert z.read("assets/platforms.txt") == (ASSETS / "platforms.txt").read_bytes()
@@ -134,8 +175,19 @@ if apk.exists():
         print(f"OK APK clean | 2 native 7z .so (STORED) | {len(sys_icons)} console icons | 8 audio assets (STORED) | sha256", checksum.split()[0])
 
 manifest = (ROOT / "AndroidManifest.xml").read_text(encoding="utf-8")
+ns = "{http://schemas.android.com/apk/res/android}"
+application = ET.fromstring(manifest).find("application")
+for attr in ["allowBackup", "fullBackupContent", "usesCleartextTraffic", "extractNativeLibs"]:
+    assert application.get(ns + attr) == "false", attr
+assert application.get(ns + "debuggable", "false") == "false"
+assert application.get(ns + "dataExtractionRules") == "@xml/data_extraction_rules"
+backup = ET.parse(ROOT / "res" / "xml" / "data_extraction_rules.xml")
+for rule in ["cloud-backup", "device-transfer"]:
+    assert {item.get("domain") for item in backup.findall(rule + "/exclude") if item.get("path") == "."} >= {
+        "root", "file", "database", "sharedpref", "external", "device_root", "device_file",
+        "device_database", "device_sharedpref"}
 assert "duodeck://packs" not in manifest, "retired deep link still in AndroidManifest.xml"
-assert 'versionName="0.9.1.5"' in manifest and 'versionCode="52"' in manifest
+assert 'versionName="0.9.1.6"' in manifest and 'versionCode="53"' in manifest
 guide_title = (ROOT / "ZO-BEGIN-JE.txt").read_text(encoding="utf-8-sig").splitlines()[0]
-assert guide_title.startswith("DuoShop 0.9.1.5 "), "Wrong version in Windows transfer and user guide"
-print("OK DuoShop 0.9.1.5 | native C++ 7z | 118 platforms | 104 ES-DE | 85 DAT indexes | 114 console icons | 10 ROM sources | LaunchBox+Libretro metadata")
+assert guide_title.startswith("DuoShop 0.9.1.6 "), "Wrong version in Windows transfer and user guide"
+print("OK DuoShop 0.9.1.6 | native C++ 7z | 118 platforms | 104 ES-DE | 85 DAT indexes | 114 console icons | 10 ROM sources | LaunchBox+Libretro metadata")

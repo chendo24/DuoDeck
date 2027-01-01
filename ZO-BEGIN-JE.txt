@@ -1,4 +1,4 @@
-DuoShop 0.9.1.5 voor Android en Retroid Pocket Duo
+DuoShop 0.9.1.6 voor Android en Retroid Pocket Duo
 Update van 1 januari 2027
 
 Installeren
@@ -9,29 +9,29 @@ Open het bestand en kies Bijwerken. Geef zo nodig alleen de gebruikte
 bestandsbeheerder tijdelijk toestemming voor installatie.
 
 Staat er al een versie op je apparaat? Laat die staan. Deze APK gebruikt
-dezelfde ondertekenaar als 0.9.1.3 en heeft versiecode 52. Stop bij een
+dezelfde ondertekenaar als 0.9.1.5 en heeft versiecode 53. Stop bij een
 waarschuwing over de handtekening of een oudere versie. De ingebouwde
 updater vindt pas nieuwe versies nadat ze gepubliceerd zijn.
 
 Je ROM-map instellen
 
-Open Instellingen > Opslag en uitpakken > Hoofdmap.
+Tik op Instellen in de winkel. Of open Instellingen > ROM-mappen.
 
-Heb je al een verzameling? Kies Bestaande ROM-map kiezen en selecteer
-de map met de consoles. Bekijk de gevonden namen. Bij twee DS-mappen kies
-je zelf de bestemming. Bij een onbekende naam kies je Systeem toewijzen
-of Overslaan. Controleer het overzicht en kies Hoofdmap gebruiken.
+Heb je al spellen? Tik op Mijn mappen herkennen. Kies in Android de
+map met je systeemmappen. Geef toestemming. Duidelijke keuzes zijn
+meteen klaar. Zie je twee DS-mappen? Tik op de juiste, of kies Later
+instellen. Bij een onbekende naam kun je zelf een systeem aanwijzen.
 
-Nog geen verzameling? Kies Nieuwe ROM-map maken. Selecteer in Android
-waar ROMs mag komen. Kies bijvoorbeeld een eigen map onder Documents of
-op je SD-kaart. Met Indeling bekijken zie je welke mappen er komen.
-Bevestig met Mappen maken. Bij een nieuw profiel gaat het om 103 mappen
-voor 104 systemen. De app hergebruikt een aanwezige ROMs-map.
+Begin je met een lege map? Tik op Laat DuoShop mappen maken. Kies alleen
+de plek waar ROMs mag staan en geef toestemming. DuoShop maakt ROMs
+met de 103 standaardmappen. Een bestaande ROMs-map wordt hergebruikt.
+Je bestaande bestanden blijven op hun plek. Kies bij voorkeur een eigen
+map onder Documents of op de SD-kaart. Android kan toegang tot de hele
+opslag en de map Download weigeren.
 
-Onder Mappen koppelen kun je later je keuzes aanpassen. Ontbrekende
-systeemmappen kun je daar allemaal tegelijk laten maken. Je bestanden
-blijven staan. Android kan het gebruik van de hele opslag of de map
-Download weigeren. Kies dan een aparte submap.
+Je ziet ROM-map klaar. Via Instellingen > ROM-mappen kun je later
+opnieuw scannen of de ROM-map wijzigen. Wil je één koppeling veranderen?
+Kies dan Meer opties > Mappen aanpassen.
 
 De juiste regio kiezen
 
@@ -51,9 +51,10 @@ van dezelfde titel apart in de wachtrij zetten.
 English
 
 Choose Instellingen > Taal > English. To change it later, open Settings >
-Language. Open Settings > Storage & extraction > Root folder and select
-Choose existing ROM folder or Create new ROM folder. Preview your folders
-and assign any unknown names before you save. To block direct downloads,
+Language. Go to Settings > ROM folders. Tap Find my folders and select
+your collection. If two folders match the same system, select the one
+you want. Or tap Let DuoShop create folders and choose a location for ROMs.
+Grant access in Android. To block direct downloads,
 choose Settings > Downloads & sources > Download method > TorBox only.
 Use Settings > Downloads & sources > Test sources to check your catalogs.
 Open Library > View game in store to see available updates and DLC.
@@ -84,8 +85,8 @@ Bronnen en mappen
 2. Gebruik je al een eigen indeling? Voor Nintendo DS wordt bijvoorbeeld
    nds gebruikt, voor 3DS n3ds en voor PlayStation psx. Bestaande namen
    zoals NDS blijven behouden. Wil je alleen de aanwezige systemen in de
-   winkel zien? Zet bij Zichtbare platformen de optie Hoofdmap volgen
-   aan. Zet die uit om bij downloaden ontbrekende mappen te laten maken.
+   winkel zien? Zet onder ROM-mappen de optie Alleen mijn systemen aan.
+   Zet die uit om bij downloaden ontbrekende mappen te laten maken.
 3. Kies bij Systemen een console. Het aantal bronnen geldt voor jouw
    actieve keuze. Een titellijst geeft informatie over uitgaven.
 4. Via de zoekbalk of X zoek je een titel. L1 en R1 wisselen van console,
@@ -105,7 +106,8 @@ De lijst laadt steeds meer titels wanneer je op de telefoon verder scrolt.
 Bekende titels verschijnen uit de lokale zoekindex. Een vermelding met
 alleen informatie wordt eerst bij de bron gecontroleerd. De winkel werkt
 de index automatisch bij op een verbinding zonder datalimiet. Je kunt dit
-wijzigen via Instellingen > Downloads & bronnen > Automatisch verversen.
+wijzigen via Instellingen > Downloads & bronnen > Bronnen beheren.
+Je kunt daar ook elke bron aan- of uitzetten.
 
 Bij Internet Archive vallen onder meer demo’s, hacks, prototypes en
 hulpprogramma’s weg. Een spel kan ontbreken als DuoShop geen betrouwbare

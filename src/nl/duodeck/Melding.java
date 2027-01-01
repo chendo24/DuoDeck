@@ -30,12 +30,14 @@ final class Melding {
     /** Called when the message, or the window on top, is another one. */
     void bij() {
         // photos lie over everything, also over the page that would tell it otherwise
-        MediaLightbox foto = MediaLightbox.active != null && MediaLightbox.active.m == m ? MediaLightbox.active : null;
+        MediaLightbox foto = m.lightbox;
         boolean blad = foto != null || m.current != null && m.current.isShowing();
         // two screens: the pop-up page tells it, unless a window without a list lies over it
         boolean duo = m.dual(), bedekt = foto != null || duo && blad && !m.swapped && m.current.getListView() == null
                 && !(m.gameInfoMgr != null && m.gameInfoMgr.visible());
-        if (m.notice.isEmpty() || duo && !bedekt || m.primary == null || m.primary.getWidth() == 0 || m.isFinishing()
+        boolean inline = blad && foto == null && Platforms.STORAGE.equals(m.currentTitle)
+                && m.notice.startsWith(QuickFolders.READY + " ✓");
+        if (inline || m.notice.isEmpty() || duo && !bedekt || m.primary == null || m.primary.getWidth() == 0 || m.isFinishing()
                 || !blad && m.primary.meldingPast(m.notice)) {
             weg();
             return;
@@ -89,7 +91,7 @@ final class Melding {
         // as wide as that page: a short message never covers half a title
         t.setMinWidth(ruim);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, onder ? Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
-                : staand ? Gravity.TOP | Gravity.CENTER_HORIZONTAL : Gravity.TOP | (duo && foto == null ? Gravity.RIGHT : Gravity.LEFT));
+                : staand ? Gravity.TOP | Gravity.CENTER_HORIZONTAL : Gravity.TOP | (duo && foto == null ? Gravity.END : Gravity.START));
         lp.leftMargin = staand ? rand : p.getPaddingLeft() + rand * 2;
         lp.rightMargin = rand;
         // standing up the button that closes the photos stays free

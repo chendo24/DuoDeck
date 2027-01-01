@@ -101,7 +101,7 @@ final class ExtraChecks {
 
     void saf(Context c, Uri tree) throws Exception {
         if (!ROOT.equals(getTreeDocumentId(tree)) || !android.os.Build.FINGERPRINT.contains("generic")
-                && !android.os.Build.MODEL.contains("SDK"))
+                && !Checks.emulator())
             throw new AssertionError("isolated SDK emulator tree only");
         ContentResolver cr = c.getContentResolver();
         SharedPreferences sp = c.getSharedPreferences("extra-test", 0);

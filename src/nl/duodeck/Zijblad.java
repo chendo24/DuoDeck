@@ -13,6 +13,7 @@ import android.widget.*;
  * Dop on his ruler with the picture of that row. Never shows anything the list already says.
  */
 final class Zijblad extends View {
+    private final RectF tekenvak = new RectF(), notitievak = new RectF();
     final Main m;
     final SoloPage blad;
     private final float d;
@@ -84,7 +85,8 @@ final class Zijblad extends View {
         String prent = uitleg[0];
         float groot = Math.round(Math.min(b * .48f, (laag ? 64 : 150) * d) / vak * 2) / 2f * vak;
         float px0 = r - groot / 2 - 8 * d;
-        RectF kaart = new RectF(px0 - groot * .62f, ly - groot * 1.16f, px0 + groot * .62f, ly);
+        RectF kaart = tekenvak;
+        kaart.set(px0 - groot * .62f, ly - groot * 1.16f, px0 + groot * .62f, ly);
         if (kaart.right > r)
             kaart.offset(r - kaart.right, 0);
         if (SourceCheck.TITLE.equals(kop) && m.check != null && m.check.size() > 0) {
@@ -123,7 +125,8 @@ final class Zijblad extends View {
         StaticLayout blok = uitleg[1].isEmpty() || tot - y <= 44 * d ? null : notitie(uitleg[1], b - 26 * d, tot - y - 37 * d, (laag || smal ? 15 : 17) * d);
         if (blok != null) {
             y += 9 * d;
-            RectF note = new RectF(l, y, r - px * 2, Math.min(tot, y + blok.getHeight() + 28 * d));
+            RectF note = notitievak;
+            note.set(l, y, r - px * 2, Math.min(tot, y + blok.getHeight() + 28 * d));
             Papier.kaart(c, note, 4 * d, Papier.kaart, Papier.rand, 2);
             Papier.tape(c, note.centerX(), note.top, Math.min(76 * d, b * .4f), 14 * d, -2, Papier.accent);
             c.save();
@@ -206,7 +209,7 @@ final class Zijblad extends View {
         } else if (kop.equals("Instellingen")) {
             t = actie.startsWith("Downloads & bronnen") ? m.activeRomSummary()
                     : actie.startsWith("TorBox") ? DownloadMethod.linkedSummary(m)
-                    : actie.startsWith("Opslag")
+                    : actie.startsWith(Platforms.STORAGE)
                             ? (m.prefs.contains("map." + Systems.ROOT)
                                     ? m.visibleActiveSystems().size() + " consoles"
                                     : "Kies eerst je ROM-map")
@@ -216,7 +219,7 @@ final class Zijblad extends View {
                     : "Downloaden, bronnen, je ROM-map en hoe alles eruitziet.";
         } else if (kop.equals(SourceCheck.TITLE) && m.check != null) {
             t = m.check.hint(n);
-        } else if (kop.equals("Downloads & bronnen") || kop.equals("Bronnen")) {
+        } else if (kop.equals("Downloads & bronnen") || kop.equals("Bronnen") || kop.equals(QuickFolders.SOURCES)) {
             String srcHint = RomSources.uiHint(hoofd);
             t = actie.startsWith("Downloadroute") ? DownloadMethod.summary(DownloadMethod.current(m.prefs))
                     : actie.startsWith("Bronnen testen") ? SourceCheck.HINT
@@ -258,19 +261,17 @@ final class Zijblad extends View {
         else if (kop.equals("Zichtbare platformen")) {
             if (prent.startsWith("sys:"))
                 t = Systems.follows(m.prefs) ? "Volgt je ES-DE-hoofdmap." : "Jij kiest wat er in de winkel staat.";
-            else if (actie.startsWith("Hoofdmap volgen"))
-                t = Systems.follows(m.prefs) ? "Alleen systemen met een eigen submap in de hoofdmap zijn zichtbaar." : Systems.AUTO_FOLDERS;
             else if (actie.startsWith("Hoofdmap opnieuw"))
                 t = "Bekijkt opnieuw welke submappen er in je hoofdmap staan.";
             else if (actie.contains("Mapconflict"))
-                t = "Pas de mapnaam in je hoofdmap aan.";
+                t = RomSetup.CHOOSE;
             else
                 t = "Kies welke consoles je in de winkel ziet.";
-        } else if (kop.equals("Opslag en uitpakken"))
-            t = n == 0 ? "Een eigen systeemmap gaat altijd voor."
-                    : n == 1 ? "Bepaal welke consoles zichtbaar zijn."
-                    : n == 2 ? "Na het uitpakken ruimt DuoShop de tijdelijke ZIP op."
-                    : n == 4 ? "Bewaar of herstel je favorieten en instellingen." : "Waar je spellen terechtkomen, op het toestel of een SD-kaart.";
+        } else if (kop.equals(Platforms.STORAGE) || kop.equals(QuickFolders.ADVANCED))
+            t = actie.startsWith("ZIP") ? "Na het uitpakken ruimt DuoShop de tijdelijke ZIP op."
+                    : actie.startsWith("Zichtbare") ? "Bepaal welke consoles zichtbaar zijn."
+                    : actie.startsWith("Back-up") ? "Bewaar of herstel je favorieten en instellingen."
+                    : "Waar je spellen terechtkomen, op het toestel of een SD-kaart.";
         else if (kop.equals("TorBox")) {
             t = actie.isEmpty() ? "Je gekoppelde account."
                     : actie.startsWith("Account controleren") ? "Controleert je verbinding, abonnement en geldigheid."
@@ -362,12 +363,16 @@ final class Zijblad extends View {
             case "Map kiezen":
             case "Mappen maken":
             case "ROM-map & opties":
-            case "Opslag en uitpakken":
+            case Platforms.STORAGE:
+            case QuickFolders.ADVANCED:
+            case QuickFolders.WHICH:
+            case QuickFolders.WHAT:
             case "ZIP":
             case "Back-up & herstel":
                 return "folder";
             case SourceCheck.TITLE:
                 return "refresh";
+            case QuickFolders.SOURCES:
             case "Downloads & bronnen":
             case "Bronnen":
                 return "boeken";
@@ -406,6 +411,7 @@ final class Zijblad extends View {
     }
     /** The heading above a list: a folder tab with a picture, and the path you came along. */
     static final class Kop extends View {
+        private final RectF tekenvak = new RectF();
         final Main m;
         final SoloPage blad;
         private final float d;
@@ -452,7 +458,8 @@ final class Zijblad extends View {
             // the tab stands on the ink line
             c.save();
             c.clipRect(0, 0, w, onder);
-            RectF tab = new RectF(kant, ty, r, onder + 12 * d);
+            RectF tab = tekenvak;
+            tab.set(kant, ty, r, onder + 12 * d);
             Papier.vlak(c, tab, 9 * d, Papier.strook);
             c.drawRect(kant, ty + px * 4, kant + px * 2, onder, fill(Papier.accent));
             c.restore();

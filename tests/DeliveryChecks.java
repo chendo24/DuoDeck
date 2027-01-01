@@ -109,7 +109,9 @@ final class DeliveryChecks {
             t.ok(DownloadMethod.strict(sp) && !DownloadMethod.torboxReserve(sp)
                     && "TorBox".equals(Downloads.entryBadge(fixed)), "route persists and has a distinct badge");
             Fake none = new Fake();
-            for (Entry e : Arrays.asList(existing, extra, fixed)) {
+            Entry legacy = Entry.fromJson(existing.toJson().put("method", DownloadMethod.TORBOX)).withPaused(true, 12).withPaused(false, 0);
+            Entry unknown = Entry.fromJson(extra.toJson().put("method", "new-or-damaged"));
+            for (Entry e : Arrays.asList(existing, extra, fixed, legacy, unknown)) {
                 if (e == fixed)
                     DownloadMethod.set(sp, DownloadMethod.AUTO);
                 t.ok(BackgroundRunner.resolvePrefetchCandidate(m, new Net(none), sp, e,
@@ -123,6 +125,22 @@ final class DeliveryChecks {
             }
             t.ok(none.urls.isEmpty(), "strict preflight made zero external requests");
             DownloadMethod.set(sp, DownloadMethod.STRICT);
+            Game web = new Game(TITLE, "GB", "Example");
+            web.link = "https://example.org/demo.gb";
+            Entry webTask = Entry.fromGame(web, TITLE, "GB", web.key(), DownloadMethod.TORBOX, false, "");
+            t.ok(DownloadMethod.viaTorBox(web) && DownloadMethod.permitted(sp, webTask),
+                    "user file link stays eligible through the TorBox web endpoint");
+            Fake unavailable = new Fake(new Net.Reply(503, null, "application/json", 0, new ByteArrayInputStream(new byte[0])));
+            t.rejected("failed cloud web job has no direct fallback", () -> BackgroundRunner.executeEntryWith(m,
+                    new Net(unavailable), sp, null, linked, tree, new BackgroundRunner.Active(webTask)));
+            t.ok(unavailable.urls.size() == 1
+                    && unavailable.urls.get(0).equals("https://api.torbox.app/v1/api/webdl/createwebdownload"),
+                    "only TorBox received the file link");
+            for (String invalid : Arrays.asList("https://example.org/demo.exe", "https://example.org/demo",
+                    "https://example.org/demo.torrent", "https://a.tb-cdn.io/demo.gb", "http://example.org/demo.gb")) {
+                web.link = invalid;
+                t.ok(!DownloadMethod.viaTorBox(web), "unsupported WebDL input is never offered by the strict route");
+            }
             Game g = new Game(TITLE, "GB", "Personal");
             g.ref = new Box.Ref(false, false, 3);
             g.file = "test.gb";

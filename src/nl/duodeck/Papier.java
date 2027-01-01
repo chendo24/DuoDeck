@@ -187,6 +187,11 @@ final class Papier {
         }
         p.close();
     }
+    // Each canvas consumes this path synchronously. Don't allocate native paths
+    // and stroke paints for every pixel-art border in every animation frame.
+    private static final ThreadLocal<Path> papierPad = ThreadLocal.withInitial(Path::new);
+    private static final ThreadLocal<Paint> randVerf = ThreadLocal.withInitial(Paint::new);
+
     /** Drop-in for drawRoundRect: the same rectangle, cut out of paper. */
     static void vlak(Canvas c, float l, float t, float r, float b, float straal, Paint verf) {
         float px = px(c);
@@ -203,7 +208,9 @@ final class Papier {
             c.drawRect(l, t, r, b, verf);
             return;
         }
-        Path p = new Path();
+        Path p = papierPad.get();
+        p.rewind();
+        p.setFillType(Path.FillType.WINDING);
         vorm(p, l, t, r, b, n, px);
         c.drawPath(p, verf);
     }
@@ -213,9 +220,14 @@ final class Papier {
     /** Outline of whole or half paper pixels, centred on the edge like a normal stroke. */
     static void rand(Canvas c, float l, float t, float r, float b, float straal, float dik, Paint verf) {
         float px = px(c), d = dik < px * .62f ? px * .5f : Math.max(1, Math.round(dik / px)) * px, h = d / 2;
-        Paint q = new Paint(verf);
-        q.setStyle(Paint.Style.FILL);
-        Path p = new Path();
+        Paint q = verf;
+        if (verf.getStyle() != Paint.Style.FILL) {
+            q = randVerf.get();
+            q.set(verf);
+            q.setStyle(Paint.Style.FILL);
+        }
+        Path p = papierPad.get();
+        p.rewind();
         p.setFillType(Path.FillType.EVEN_ODD);
         int n = stappen(straal, px, r - l, b - t);
         float bl = stipX(l - h), bt = stipY(t - h), br = stipX(r + h), bb = stipY(b + h);
@@ -223,6 +235,7 @@ final class Papier {
         if (r - l > d && b - t > d)
             vorm(p, bl + d, bt + d, br - d, bb - d, n, px);
         c.drawPath(p, q);
+        if (q != verf) q.reset();
     }
     static void rand(Canvas c, RectF r, float straal, float dik, int kleur) {
         rand(c, r.left, r.top, r.right, r.bottom, straal, dik, Scene.fill(kleur));
@@ -236,37 +249,40 @@ final class Papier {
                     straal, Scene.fill(schaduw));
         vlak(c, r, straal, vul);
         if (lijnkleur != 0) {
-            RectF q = new RectF(r);
-            q.inset(px / 2, px / 2);
-            rand(c, q, straal, px, lijnkleur);
+            float d = px / 2;
+            rand(c, r.left + d, r.top + d, r.right - d, r.bottom - d, straal, px, Scene.fill(lijnkleur));
         }
     }
     /** A thick push button. druk 0 = up, 1 = pushed into the page. */
     static RectF knop(Canvas c, RectF r, float straal, int vul, float dikte, float druk) {
+        RectF in = new RectF(r);
+        drukknop(c, in, straal, vul, dikte, druk);
+        return in;
+    }
+
+    /** Draw a button using the caller's own rectangle. Replace it with the inner bounds. */
+    static void drukknop(Canvas c, RectF in, float straal, int vul, float dikte, float druk) {
         float px = px(c), d = dikte * px, y = d * Math.max(0, Math.min(1, druk));
-        RectF boven = new RectF(r.left, r.top + y, r.right, r.bottom - d + y);
-        vlak(c, r.left, r.top + d, r.right, r.bottom, straal, Scene.fill(rand));
-        RectF zij = new RectF(r.left + px, r.top + d, r.right - px, r.bottom - px);
-        vlak(c, zij, Math.max(0, straal - px), Scene.mix(vul, 0xff10142a, Scene.night ? .45f : .28f));
-        vlak(c, boven, straal, rand);
-        RectF in = new RectF(boven);
+        vlak(c, in.left, in.top + d, in.right, in.bottom, straal, Scene.fill(rand));
+        vlak(c, in.left + px, in.top + d, in.right - px, in.bottom - px, Math.max(0, straal - px),
+                Scene.fill(Scene.mix(vul, 0xff10142a, Scene.night ? .45f : .28f)));
+        in.top += y;
+        in.bottom = in.bottom - d + y;
+        vlak(c, in, straal, rand);
         in.inset(px, px);
         vlak(c, in, Math.max(0, straal - px), vul);
         // light from the top left
         c.drawRect(in.left + straal * .5f + px, in.top, in.right - straal * .5f - px, in.top + px,
                 Scene.fill(Scene.mix(vul, 0xffffffff, Scene.night || licht(vul) < .1 ? .18f : .5f)));
-        return in;
     }
     /** Controller key: L1, R2, A, X. Returns its width. */
     static float toets(Canvas c, String naam, float cx, float cy, float h, boolean donker) {
         float px = px(c), w = toetsBreed(naam, h);
-        RectF r = new RectF(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2);
+        float l = cx - w / 2, t = cy - h / 2, r = cx + w / 2, b = cy + h / 2, d = px / 2;
         int vul = donker ? strook : kaart, tekst = donker ? strookTekst : inkt;
-        vlak(c, r.left, r.top + px, r.right, r.bottom + px, h * .3f, Scene.fill(donker ? schaduw : rand));
-        vlak(c, r, h * .3f, vul);
-        RectF q = new RectF(r);
-        q.inset(px / 2, px / 2);
-        rand(c, q, h * .3f, px, donker ? strook : rand);
+        vlak(c, l, t + px, r, b + px, h * .3f, Scene.fill(donker ? schaduw : rand));
+        vlak(c, l, t, r, b, h * .3f, Scene.fill(vul));
+        rand(c, l + d, t + d, r - d, b - d, h * .3f, px, Scene.fill(donker ? strook : rand));
         Scene.text(c, naam, cx, cy, h * .72f, w, tekst, Scene.bold, true);
         return w;
     }
@@ -666,7 +682,7 @@ final class Papier {
             t.setTextSize(maat);
             int w = Math.max(1, (int) Math.ceil(Math.min(breed - rand * 2, t.measureText(tekst) + 1)));
             blok = android.text.StaticLayout.Builder.obtain(tekst, 0, tekst.length(), t, w).setIncludePad(false)
-                           .setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED).setMaxLines(regels)
+                           .setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_BALANCED).setMaxLines(regels)
                            .setEllipsize(android.text.TextUtils.TruncateAt.END).build();
             briefjes.put(id, blok);
         }

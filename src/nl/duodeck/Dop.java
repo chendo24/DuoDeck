@@ -75,8 +75,10 @@ final class Dop {
     }
     /** His small white icon in the status bar: dop_haalt, dop_klaar or dop_fout. */
     static int icoon(Context c, String naam) {
-        int id = c.getResources().getIdentifier(naam, "drawable", c.getPackageName());
-        return id == 0 ? android.R.drawable.stat_sys_download : id;
+        if ("dop_haalt".equals(naam)) return R.drawable.dop_haalt;
+        if ("dop_klaar".equals(naam)) return R.drawable.dop_klaar;
+        if ("dop_fout".equals(naam)) return R.drawable.dop_fout;
+        return android.R.drawable.stat_sys_download;
     }
     private static int twee(byte[] b, int p) {
         return (b[p] & 255) << 8 | b[p + 1] & 255;

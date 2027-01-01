@@ -12,6 +12,11 @@ import java.util.*;
 import org.json.*;
 
 public final class Checks extends Instrumentation {
+    static boolean emulator() {
+        return ("ranchu".equals(Build.HARDWARE) || "goldfish".equals(Build.HARDWARE))
+                && Build.MODEL.toUpperCase(java.util.Locale.ROOT).contains("SDK");
+    }
+
     int count = 0;
     Bundle opts;
     StringBuilder log = new StringBuilder();
@@ -48,7 +53,7 @@ public final class Checks extends Instrumentation {
             }
             if ("restore".equals(opts.getString("safFixture"))) {
                 SharedPreferences p = Transfer.prefs(c);
-                if (!Build.MODEL.contains("SDK") || new Vault(c).has(Vault.ACCOUNT)
+                if (!Checks.emulator() || new Vault(c).has(Vault.ACCOUNT)
                         || p.contains("jobId") || p.contains("map.GB"))
                     throw new AssertionError("isolated empty test mapping required");
                 // A failed instrumentation process can die before the fixture's finally block.
@@ -160,7 +165,7 @@ public final class Checks extends Instrumentation {
                 finishPassed();
                 return;
             }
-            if (Build.MODEL.contains("SDK")) {
+            if (Checks.emulator()) {
                 SharedPreferences sp = Transfer.prefs(c);
                 SharedPreferences.Editor ed = sp.edit()
                         .putBoolean("on." + BlueRoms.ID, true)
@@ -408,6 +413,26 @@ public final class Checks extends Instrumentation {
                             && !c.getSharedPreferences("private", 0).getString(id, "").contains("test-value"),
                     "Android Keystore encrypted round trip");
             ok(v.get("catalog:https://tests.invalid/other.json") == null, "origin and path isolation");
+            // Model a failed preference write which already changed the in-memory map.
+            java.util.concurrent.atomic.AtomicInteger writes = new java.util.concurrent.atomic.AtomicInteger();
+            Vault full = new Vault(new ContextWrapper(c) {
+                @Override public SharedPreferences getSharedPreferences(String name, int mode) {
+                    SharedPreferences real = super.getSharedPreferences(name, mode);
+                    return (SharedPreferences) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                            new Class<?>[]{SharedPreferences.class}, (proxy, method, parameters) -> {
+                                Object result = method.invoke(real, parameters);
+                                if (!"edit".equals(method.getName())) return result;
+                                return java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                                        new Class<?>[]{SharedPreferences.Editor.class}, (editor, op, args) -> {
+                                            Object answer = op.invoke(result, args);
+                                            if ("commit".equals(op.getName()) && writes.incrementAndGet() == 1) return false;
+                                            return answer == result ? editor : answer;
+                                        });
+                            });
+                }
+            });
+            rejected("failed secure storage write reports the error", () -> full.put(id, "changed-value"));
+            ok(writes.get() == 2 && "test-value".equals(v.get(id)), "failed credential change retains previous value");
         } finally {
             v.remove(id);
         }
@@ -561,6 +586,7 @@ public final class Checks extends Instrumentation {
                 "transfer speed formats cleanly in kB/s and MB/s");
     }
     void checkStorage(Context c) throws Exception {
+        new StreamChecks(this).run();
         ByteArrayOutputStream o = new ByteArrayOutputStream();
         Files.copy(bytes("TEST"), 4, o, p -> {}, "sample.gb");
         ok(o.size() == 4, "exact length");
@@ -585,6 +611,7 @@ public final class Checks extends Instrumentation {
             Box.Item item = new Box.Item(new JSONObject().put("name", name).put("size", 4).put("id", 0));
             ContentResolver cr = c.getContentResolver();
             checkRecovery(c, tree);
+            new StreamChecks(this).storage(cr, tree);
             new Advanced(this).storage(c, tree);
             new PlatformChecks(this).saf(c, tree);
             new ExtraChecks(this).saf(c, tree);
@@ -816,7 +843,7 @@ public final class Checks extends Instrumentation {
             ok(Math.abs(ver[0] - vooraf) < .5f, waar + ": a stroke down leaves the box alone");
             streek(m, t, .7f, 0, true, ver);
             ok(ver[0] - vooraf > 30, waar + ": the box follows a finger to the right");
-            ok(m.current == open && MediaLightbox.active == null, waar + ": turning the box opens nothing");
+            ok(m.current == open && MediaLightbox.current() == null, waar + ": turning the box opens nothing");
         });
         awaitUi(() -> Math.abs(toneel.get().extra) < .5f || Math.abs(Math.abs(toneel.get().extra) - 180) < .5f,
                 waar + ": the box comes to rest on its front or its back");
@@ -1006,39 +1033,39 @@ public final class Checks extends Instrumentation {
             ok(m.draaitNu() == null, "a flat photo is not turned by the right stick");
             if (m.dual())
                 ok(m.second.getForeground() != null && m.second.getAlpha() == 1, "the lower screen goes dark under the photos, not white");
-            MediaLightbox.active.dismiss();
+            MediaLightbox.current().dismiss();
         });
-        awaitUi(() -> MediaLightbox.active == null && (m.second == null || m.second.getForeground() == null), "after the photos the lower screen is light again");
+        awaitUi(() -> MediaLightbox.current() == null && (m.second == null || m.second.getForeground() == null), "after the photos the lower screen is light again");
         runOnMainSync(() -> m.stick.zet(0, 0));
         awaitUi(rust, "box at rest again");
         // the enlarged cover, stood up as a box, turns with the same stick
         String[] twee = {"https://www.blueroms.ws/static/game/1/imgs/covers/cover1.png", "https://www.blueroms.ws/static/game/1/imgs/screenshots/s1.png"};
         runOnMainSync(() -> {
             MediaLightbox.open(m, Arrays.asList(twee), 0, "Stick", null);
-            MediaLightbox.active.tafel.zetDoos(true);
+            MediaLightbox.current().tafel.zetDoos(true);
         });
-        awaitUi(() -> m.draaitNu() == MediaLightbox.active.tafel && MediaLightbox.active.tafel.rust(), "the enlarged box stands");
+        awaitUi(() -> m.draaitNu() == MediaLightbox.current().tafel && MediaLightbox.current().tafel.rust(), "the enlarged box stands");
         runOnMainSync(() -> {
-            was[0] = MediaLightbox.active.tafel.hoek();
+            was[0] = MediaLightbox.current().tafel.hoek();
             verst[0] = m.toneel.extra;
             m.stick.zet(1, 0);
         });
-        awaitUi(() -> MediaLightbox.active.tafel.hoek() - was[0] > 200, "the right stick turns the enlarged box");
+        awaitUi(() -> MediaLightbox.current().tafel.hoek() - was[0] > 200, "the right stick turns the enlarged box");
         runOnMainSync(() -> m.stick.zet(-1, 0));
-        awaitUi(() -> MediaLightbox.active.tafel.hoek() < was[0], "and back again the other way");
+        awaitUi(() -> MediaLightbox.current().tafel.hoek() < was[0], "and back again the other way");
         runOnMainSync(() -> m.stick.zet(0, 0));
         SystemClock.sleep(60);
-        runOnMainSync(() -> was[0] = MediaLightbox.active.tafel.hoek());
+        runOnMainSync(() -> was[0] = MediaLightbox.current().tafel.hoek());
         SystemClock.sleep(200);
         runOnMainSync(() -> {
-            MediaLightbox groot = MediaLightbox.active;
+            MediaLightbox groot = MediaLightbox.current();
             ok(Math.abs(groot.tafel.hoek() - was[0]) < .5f, "the enlarged box stays the way the stick left it");
             ok(Math.abs(m.toneel.extra - verst[0]) < .5f, "the box on the page behind it does not turn along");
             groot.handleKey(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DPAD_RIGHT));
             ok(groot.index == 1 && !groot.tafel.doosje && m.draaitNu() == null, "the arrows turn over to the next photo, as everywhere");
             groot.dismiss();
         });
-        awaitUi(() -> MediaLightbox.active == null, "photos closed again");
+        awaitUi(() -> MediaLightbox.current() == null, "photos closed again");
     }
     private void teken(DeckView v) {
         android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(v.getWidth(), v.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
@@ -1298,6 +1325,8 @@ public final class Checks extends Instrumentation {
         runOnMainSync(() -> ok(m.current == null, "Starten via second screen dismisses welcome"));
     }
     void checkNavigation(Main m) {
+        final boolean soundEffects = m.prefs.getBoolean("sfx", true);
+        final boolean music = m.prefs.getBoolean("bgm", true);
         runOnMainSync(() -> {
             List<Group> old = m.rows;
             int index = m.index, oldPending = m.pending;
@@ -1433,8 +1462,8 @@ public final class Checks extends Instrumentation {
                                 && ConsoleIcons.get("Switch") != null && ConsoleIcons.get("GBA") != null
                                 && ConsoleIcons.get("3DS") != null,
                         "retro console hardware icons loaded from assets/systems (" + iconState + ")");
-                ok(m.sound != null && m.sound.sfxEnabled() && m.sound.bgmEnabled(),
-                        "SoundEngine initialized with UI SFX and seamless BGM");
+                ok(m.sound != null && m.sound.sfxEnabled() == soundEffects && m.sound.bgmEnabled() == music,
+                        "SoundEngine honours the original effects and music preferences");
                 for (int i = 0; i < 9; i++) press(m, 105);
                 ok(m.index == 9 * count && grid.first == 9 * count, "page ten reached using R2");
                 m.pick(9 * count + grid.cols - 1, false);
@@ -1531,7 +1560,7 @@ public final class Checks extends Instrumentation {
                                 && "Instellingen".equals(m.currentTitle)
                                 && m.current.getListView().getItemAtPosition(0).toString().startsWith("Downloads & bronnen")
                                 && m.current.getListView().getItemAtPosition(1).toString().startsWith("TorBox")
-                                && m.current.getListView().getItemAtPosition(2).toString().startsWith("Opslag en uitpakken")
+                                && m.current.getListView().getItemAtPosition(2).toString().startsWith(Platforms.STORAGE)
                                 && m.current.getListView().getItemAtPosition(5).toString().startsWith("Taal"),
                         "Start opens six settings rows with Downloads & bronnen and Taal");
                 press(m, 97);
@@ -1541,13 +1570,20 @@ public final class Checks extends Instrumentation {
                 List<String> srcRows = new ArrayList<>();
                 for (int si = 0; si < srcRowCount; si++)
                     srcRows.add(m.current.getListView().getItemAtPosition(si).toString());
-                String joinedBuiltIns = String.join("\n", srcRows);
+                ok("Downloads & bronnen".equals(m.currentTitle) && srcRowCount == 7
+                                && srcRows.get(4).startsWith(QuickFolders.SOURCES) && srcRows.get(5).contains("Downloadkwaliteit")
+                                && srcRows.get(6).contains("Bronnen verversen"), "Short downloads settings and source manager");
+                m.manageSources();
+                List<String> providers = new ArrayList<>();
+                for (int i = 0; i < m.current.getListView().getCount(); i++)
+                    providers.add(m.current.getListView().getItemAtPosition(i).toString());
+                String joinedBuiltIns = String.join("\n", providers);
                 boolean hasAddRow = false;
-                for (String sr : srcRows)
+                for (String sr : providers)
                     if (sr.contains("Bron toevoegen"))
                         hasAddRow = true;
-                ok("Downloads & bronnen".equals(m.currentTitle) && srcRowCount == 17 && joinedBuiltIns.contains("Downloadkwaliteit")
-                                && srcRows.get(4).startsWith("Automatisch verversen")
+                ok(QuickFolders.SOURCES.equals(m.currentTitle) && providers.size() == 11
+                                && providers.get(0).startsWith("Automatisch verversen")
                                 && srcRows.get(3).startsWith("Bronnen testen")
                                 && srcRows.get(0).contains("Downloadroute")
                                 && srcRows.get(1).contains("Alleen via Wi-Fi")
@@ -1606,6 +1642,10 @@ public final class Checks extends Instrumentation {
                 }
                 if (m.current != null && m.current.isShowing())
                     press(m, 97);
+                if (m.current != null && m.current.isShowing()) {
+                    ok("Downloads & bronnen".equals(m.currentTitle), "Back from sources restores downloads");
+                    press(m, 97);
+                }
                 // Generic non-BlueRoms shelf pagination + Showcase.leeg single-console error retry checks
                 {
                     boolean prevDirect = m.directOnly, prevBlueMore = m.blueHasMore,
@@ -1666,15 +1706,22 @@ public final class Checks extends Instrumentation {
                     }
                 }
                 m.platforms.home();
+                ok(Platforms.STORAGE.equals(m.currentTitle) && m.current.getListView().getItemAtPosition(2)
+                                .toString().startsWith("ZIP uitpakken"), "storage setup precedes extraction options");
+                m.platforms.advanced();
                 boolean hasBiosOpt = false, hasBackupOpt = false;
                 for (int pi = 0; pi < m.current.getListView().getCount(); pi++) {
                     String s = m.current.getListView().getItemAtPosition(pi).toString();
                     if (s.contains("BIOS-sectie")) hasBiosOpt = true;
                     if (s.contains("Back-up & herstel")) hasBackupOpt = true;
                 }
-                ok("Opslag en uitpakken".equals(m.currentTitle) && !hasBiosOpt && hasBackupOpt,
-                        "Opslag en uitpakken exposes Back-up & herstel without BIOS-sectie");
+                ok(QuickFolders.ADVANCED.equals(m.currentTitle) && !hasBiosOpt && hasBackupOpt,
+                        "Advanced storage exposes Back-up & herstel without BIOS-sectie");
                 press(m, 97);
+                if (m.current != null && m.current.isShowing()) {
+                    ok(Platforms.STORAGE.equals(m.currentTitle), "Back from advanced restores storage");
+                    press(m, 97);
+                }
                 StorageBudget.Snapshot savedFree = m.storage;
                 m.storage = new StorageBudget.Snapshot(new StorageBudget.Volume(100L << 20, true), -1, Collections.emptyMap());
                 Game bigZip = new Game("Big Disc Game", "PS2", "BlueRoms");
@@ -1738,6 +1785,7 @@ public final class Checks extends Instrumentation {
                     boolean hasSearchHit = false, hasRasterHit = false, hasListHit = false, hasFilterHit = false;
                     for (int ci = 0; ci < grid.getChildCount(); ci++) {
                         CharSequence cd = grid.getChildAt(ci).getContentDescription();
+                    if (cd == null) continue;
                         if ("Zoeken".contentEquals(cd)) hasSearchHit = true;
                         else if ("Weergave: Raster".contentEquals(cd)) hasRasterHit = true;
                         else if ("Weergave: Rij".contentEquals(cd)) hasListHit = true;
@@ -2160,16 +2208,16 @@ public final class Checks extends Instrumentation {
                         "https://www.blueroms.ws/static/game/1/imgs/screenshots/screenshot2.png",
                         "https://www.blueroms.ws/static/game/1/imgs/screenshots/screenshot3.png"),
                         0, "Lightbox Check", null);
-                ok(MediaLightbox.active != null && MediaLightbox.active.index == 0,
+                ok(MediaLightbox.current() != null && MediaLightbox.current().index == 0,
                         "MediaLightbox opens edge-to-edge on index 0");
                 press(m, 103);
-                ok(MediaLightbox.active != null && MediaLightbox.active.index == 1,
+                ok(MediaLightbox.current() != null && MediaLightbox.current().index == 1,
                         "R1 steps forward in MediaLightbox");
                 press(m, 102);
-                ok(MediaLightbox.active != null && MediaLightbox.active.index == 0,
+                ok(MediaLightbox.current() != null && MediaLightbox.current().index == 0,
                         "L1 steps backward in MediaLightbox");
                 press(m, 97);
-                ok(MediaLightbox.active == null, "B dismisses MediaLightbox cleanly");
+                ok(MediaLightbox.current() == null, "B dismisses MediaLightbox cleanly");
                 if (m.dual()) {
                     // Duo Regression #1: Systemen list scrolls past 12+ rows via DPAD_DOWN
                     m.platforms.browse("");
@@ -2772,13 +2820,13 @@ public final class Checks extends Instrumentation {
                 ok(m.gameInfoMgr.quickCards.isEmpty(),
                         "Spelgegevens without related games adds zero duplicate Volledig scherm / Favoriet / Map quick cards");
                 press(m, 96); // A on photo filmstrip
-                ok(MediaLightbox.active == null,
+                ok(MediaLightbox.current() == null,
                         "A on Spelgegevens photo filmstrip does NOT duplicate [X] Volledig scherm");
                 press(m, m.controls.mediaKeyCode()); // X -> opens fullscreen lightbox cleanly!
-                ok(MediaLightbox.active != null,
+                ok(MediaLightbox.current() != null,
                         "X (mediaKey) is the single controller shortcut that opens MediaLightbox from Spelgegevens");
                 press(m, 97); // B -> closes lightbox
-                ok(MediaLightbox.active == null && m.gameInfoMgr.visible(),
+                ok(MediaLightbox.current() == null && m.gameInfoMgr.visible(),
                         "B closes MediaLightbox cleanly back to Spelgegevens");
                 press(m, 97); // B -> async restore Store!
             });
@@ -3189,7 +3237,7 @@ public final class Checks extends Instrumentation {
         runOnMainSync(() -> m.job.clear());
     }
     void checkFlow(Context c) throws Exception {
-        if (!android.os.Build.MODEL.contains("SDK"))
+        if (!Checks.emulator())
             throw new AssertionError("emulator only");
         SharedPreferences pref = c.getSharedPreferences("deck", 0);
         Uri tree = Uri.parse(pref.getString("map.GB", ""));

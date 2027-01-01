@@ -245,7 +245,7 @@ final class Downloads {
     static String entryBadge(DownloadQueue.Entry e) {
         if (e == null)
             return "";
-        if ((e.pinned && ("blueroms".equals(e.kind) || "magnet".equals(e.kind)))
+        if (DownloadMethod.cloudOnly(e) || (e.pinned && ("blueroms".equals(e.kind) || "magnet".equals(e.kind)))
                 || "torbox_ref".equals(e.kind) || "indexer".equals(e.kind))
             return "TorBox";
         return DownloadMethod.shortBadge(e.method);

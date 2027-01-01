@@ -10,6 +10,7 @@ import android.widget.*;
  * down, above the list when it stands. The list page keeps its own view and only makes room.
  */
 final class BiebPodium extends View {
+    private final RectF tekenvak = new RectF();
     interface Maker {
         /** Draws the chosen thing in v (dp). Returns the milliseconds until the next frame, or 0. */
         long teken(Canvas c, RectF v, View host, Showcase.HitMap hits);
@@ -163,7 +164,8 @@ final class BiebPodium extends View {
         c.scale(s, s);
         Papier.vel(c, 0, 0, w, h);
         // the edge shared with the list needs no room, the others stay clear of the camera and the gesture bar
-        RectF v = new RectF(rand.left / s, rand.top / s, liggend ? w : w - rand.right / s, liggend ? h - rand.bottom / s : h);
+        RectF v = tekenvak;
+        v.set(rand.left / s, rand.top / s, liggend ? w : w - rand.right / s, liggend ? h - rand.bottom / s : h);
         onderrand = h - v.bottom;
         long straks = maker.teken(c, v, this, hits);
         if (onderrand > 0) {

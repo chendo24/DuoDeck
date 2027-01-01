@@ -8,7 +8,7 @@ import java.util.*;
 /**
  * Download delivery settings and smart automatic routing.
  * Default order Direct Turbo then TorBox. "torbox_only" denies all direct ROM traffic
- * (AUTO = reserve on, DIRECT = Direct Turbo only). Legacy "torbox" values migrate to AUTO.
+ * (AUTO = reserve on, DIRECT = Direct Turbo only). An explicit legacy TorBox preference remains TorBox only.
  */
 final class DownloadMethod {
     static final String AUTO = "auto";
@@ -24,26 +24,55 @@ final class DownloadMethod {
     static String current(SharedPreferences prefs) {
         if (prefs == null)
             return AUTO;
-        String v = prefs.getString("downloadMethod", AUTO);
-        return STRICT.equals(v) ? STRICT : DIRECT.equals(v) ? DIRECT : AUTO;
+        // The default applies only to a missing preference. A legacy TorBox
+        // selection or a corrupt saved value must never enable direct transfers.
+        try {
+            String v = prefs.getString("downloadMethod", AUTO);
+            return AUTO.equals(v) || DIRECT.equals(v) ? v : STRICT;
+        } catch (ClassCastException invalidPreference) {
+            return STRICT;
+        }
     }
 
     static boolean strict(SharedPreferences prefs) {
         return STRICT.equals(current(prefs));
     }
 
+    // A resumed order keeps its own restriction even after the global preference
+    // changes. In particular older queues persisted the literal "torbox".
+    static boolean cloudOnly(DownloadQueue.Entry order) {
+        return !AUTO.equals(order.method) && !DIRECT.equals(order.method);
+    }
+
     static boolean strict(SharedPreferences prefs, DownloadQueue.Entry order) {
-        return STRICT.equals(order.method) || strict(prefs);
+        return cloudOnly(order) || strict(prefs);
+    }
+
+    static boolean permitted(SharedPreferences prefs, DownloadQueue.Entry order) {
+        if (!ALL.contains(order.method) && !TORBOX.equals(order.method)) return false;
+        return !strict(prefs, order) || viaTorBox(order);
+    }
+
+    private static boolean cloudWeb(String link) {
+        if (link == null || !link.startsWith("https://")) return false;
+        try {
+            // Same local validation as Box.submit. No probes or bytes from the origin.
+            return !DirectDownloader.isAllowedDirectHost(https(link).getHost()) && !Box.magnet(link);
+        } catch (Exception invalid) {
+            return false;
+        }
     }
 
     static boolean viaTorBox(Catalog.Game g) {
         return g != null && (g.ref != null || g.indexer != null || g.blue != null
-                || g.link != null && g.link.startsWith("magnet:"));
+                || g.link != null && g.link.startsWith("magnet:")
+                || !isDirectSource(g) && cloudWeb(g.link));
     }
 
     static boolean viaTorBox(DownloadQueue.Entry e) {
         return "torbox_ref".equals(e.kind) && e.refId > 0 || "indexer".equals(e.kind)
-                || "blueroms".equals(e.kind) || "magnet".equals(e.kind) && e.link.startsWith("magnet:");
+                || "blueroms".equals(e.kind) || "magnet".equals(e.kind) && e.link.startsWith("magnet:")
+                || "direct".equals(e.kind) && cloudWeb(e.link);
     }
 
     static boolean routeBusy() {
@@ -58,10 +87,9 @@ final class DownloadMethod {
     static void set(SharedPreferences prefs, String method) {
         if (prefs == null)
             return;
-        if (DIRECT.equals(method) || STRICT.equals(method))
+        if (TORBOX.equals(method)) method = STRICT;
+        if (ALL.contains(method))
             prefs.edit().putString("downloadMethod", method).apply();
-        else if (AUTO.equals(method) || TORBOX.equals(method))
-            prefs.edit().putString("downloadMethod", AUTO).apply();
     }
 
     static boolean torboxReserve(SharedPreferences prefs) {

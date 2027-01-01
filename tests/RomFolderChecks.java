@@ -21,7 +21,7 @@ final class RomFolderChecks {
     /** Separate process after a real DocumentsUI selection and a force-stop. */
     static void retainedRoot(Checks t, Context c) throws Exception {
         SharedPreferences p = Transfer.prefs(c);
-        if (!android.os.Build.MODEL.contains("SDK") || new Vault(c).has(Vault.ACCOUNT) || p.contains("jobId"))
+        if (!Checks.emulator() || new Vault(c).has(Vault.ACCOUNT) || p.contains("jobId"))
             throw new AssertionError("isolated emulator only");
         Uri root = Uri.parse(p.getString(RomRoot.ROOT_KEY, ""));
         String id = "primary:Documents/ROMs";
@@ -262,7 +262,10 @@ final class RomFolderChecks {
         m.prefs.edit().remove(RomRoot.ROOT_KEY).remove(FolderMatch.KEY).commit();
         t.runOnMainSync(m::settings);
         t.tapChoice(m, 2);
-        t.tapChoice(m, 0);
+        t.ok(Platforms.STORAGE.equals(m.currentTitle) && row(m, QuickFolders.FIND) == 0
+                && row(m, QuickFolders.MAKE) == 1, "two actions directly on storage settings");
+        v.capture(m, "mapinstellen");
+        t.runOnMainSync(() -> m.kiesRomMap(null));
         t.ok(RomSetup.MENU.equals(m.currentTitle) && m.current.getListView().getCount() == 2, "two root setup choices from settings");
         v.capture(m, "mapkeuze");
         t.runOnMainSync(() -> RomSetup.inspect(m, shelf, false, null));
@@ -313,6 +316,8 @@ final class RomFolderChecks {
     void run(Main m) throws Exception {
         names();
         unsafe();
+        QuickFolderChecks quick = new QuickFolderChecks(v, m);
+        quick.unit();
         if (!"yes".equals(t.opts.getString("saf"))) return;
         ContentResolver cr = m.getContentResolver();
         granted(cr, base);
@@ -321,6 +326,7 @@ final class RomFolderChecks {
         try {
             Uri test = RomRoot.createChild(cr, parent, "Handheld");
             screen(m, parent, cr);
+            quick.saf(parent);
             if ("yes".equals(t.opts.getString("complete"))) {
                 storage(m, test, cr);
                 changed(m, test, cr);

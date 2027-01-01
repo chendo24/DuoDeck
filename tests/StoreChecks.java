@@ -340,8 +340,8 @@ final class StoreChecks {
         t.runOnMainSync(m::settings);
         t.awaitUi(() -> t.visibleRow(m, 0), "settings focused");
         t.tapChoice(m, 2);
-        t.awaitUi(() -> m.currentTitle.startsWith("Opslag"), "storage preferences");
-        t.ok(m.nav.trail(m.nav.page, true).equals("Winkel   ›   Instellingen   ›   Opslag en uitpakken"),
+        t.awaitUi(() -> Platforms.STORAGE.equals(m.currentTitle), "storage preferences");
+        t.ok(m.nav.trail(m.nav.page, true).equals("Winkel   ›   Instellingen   ›   ROM-mappen"),
                 "stable three-level breadcrumbs");
         boolean old = m.prefs.getBoolean("unzip", true), had = m.prefs.contains("unzip");
         try {
@@ -349,7 +349,7 @@ final class StoreChecks {
             t.awaitUi(()
                               -> m.prefs.getBoolean("unzip", true) != old && t.visibleRow(m, 2),
                     "toggle extraction");
-            t.ok(m.currentTitle.startsWith("Opslag"), "global ZIP switch keeps row and location");
+            t.ok(Platforms.STORAGE.equals(m.currentTitle), "global ZIP switch keeps row and location");
         } finally {
             if (had)
                 m.prefs.edit().putBoolean("unzip", old).commit();
@@ -514,6 +514,8 @@ final class StoreChecks {
     void auto(Context c, Main m, Uri tree) throws Exception {
         SharedPreferences prefs = Transfer.prefs(c);
         String root = prefs.getString("map.Hoofdmap", null);
+        boolean first = "yes".equals(t.opts.getString("first"));
+        Map<String, ?> before = prefs.getAll();
         boolean hadFollow = prefs.contains("followRoot"), oldFollow = prefs.getBoolean("followRoot", true);
         List<Source> oldSources = new ArrayList<>(m.sources);
         String name = "Proefspel-" + UUID.randomUUID().toString().substring(0, 6);
@@ -567,7 +569,33 @@ final class StoreChecks {
                             && m.store.button().equals("Download") && news.urls.size() == 1
                             && news.urls.get(0).startsWith(NEWS + "?t=search"),
                     "open title performs only a scoped index lookup");
+            if (first) {
+                if (!Checks.emulator()
+                        || !Files.parentId(tree).equals("primary:Documents/DuoDeckTest"))
+                    throw new AssertionError("only the disposable emulator tree");
+                if (delete) RomRoot.createChild(c.getContentResolver(), tree, "nds");
+                prefs.edit().remove(RomRoot.ROOT_KEY).remove(FolderMatch.KEY).commit();
+            }
             t.tapChoice(m, 0);
+            if (first) {
+                t.awaitUi(() -> RomSetup.MENU.equals(m.currentTitle)
+                        && m.current != null && m.current.getListView().getCount() == 2, "first download asks for setup once");
+                t.ok(news.urls.size() == 1 && m.job == null, "no download request before folder selection");
+                // Deliver a previously granted emulator tree through the Android framework.
+                // The system picker UI itself is tested separately by real taps.
+                android.app.Instrumentation.ActivityMonitor picker = t.addMonitor(
+                        new IntentFilter(Intent.ACTION_OPEN_DOCUMENT_TREE),
+                        new android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_OK,
+                                new Intent().setData(tree)), true);
+                try {
+                    t.tapChoice(m, 0);
+                    t.awaitUi(() -> picker.getHits() == 1 && prefs.contains(RomRoot.ROOT_KEY),
+                            "Android picker delivered one grant and the app resumed the pending choice");
+                    t.ok(news.urls.size() >= 1 && picker.getHits() == 1, "no repeated setup on the same download");
+                } finally {
+                    t.removeMonitor(picker);
+                }
+            }
             t.awaitUi(()
                               -> m.job == null && prefs.contains("local:" + g.key()),
                     "one tap NZB to extracted SAF");
@@ -695,6 +723,20 @@ final class StoreChecks {
                     .putString("map.Hoofdmap", root)
                     .remove("local:" + g.key())
                     .remove("child.DS");
+            if (first) {
+                Set<String> keys = new HashSet<>(Arrays.asList(FolderMatch.KEY, FolderMatch.PENDING, FolderMatch.CONFLICTS));
+                for (String code : Systems.all) keys.add("child." + code);
+                for (String key : keys) {
+                    Object value = before.get(key);
+                    if (value instanceof Integer) ed.putInt(key, (Integer) value);
+                    else if (value instanceof String) ed.putString(key, (String) value);
+                    else if (value instanceof Set<?>) {
+                        Set<String> values = new HashSet<>();
+                        for (Object item : (Set<?>) value) values.add((String) item);
+                        ed.putStringSet(key, values);
+                    } else ed.remove(key);
+                }
+            }
             if (hadFollow)
                 ed.putBoolean("followRoot", oldFollow);
             else

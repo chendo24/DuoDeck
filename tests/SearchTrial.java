@@ -27,7 +27,7 @@ final class SearchTrial {
 
     void run(Context c, String mode) throws Exception {
         SharedPreferences p = Transfer.prefs(c);
-        if (!Build.MODEL.contains("SDK") || new Vault(c).has(Vault.ACCOUNT) || p.contains("jobId"))
+        if (!Checks.emulator() || new Vault(c).has(Vault.ACCOUNT) || p.contains("jobId"))
             throw new AssertionError("requires isolated emulator without account or transfer");
         ArchiveCache.init(c.getCacheDir());
         if (mode.equals("migrated")) {

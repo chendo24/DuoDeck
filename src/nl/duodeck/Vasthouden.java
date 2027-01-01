@@ -72,7 +72,7 @@ final class Vasthouden implements Runnable {
             m.lijstStraks();
     }
     private int hier(boolean trigger) {
-        if (Main.live != m || m.busyDialog != null && m.busyDialog.isShowing() || MediaLightbox.active != null)
+        if (Main.live != m || m.busyDialog != null && m.busyDialog.isShowing() || m.lightbox != null)
             return NERGENS;
         if (m.current == null || !m.current.isShowing()) {
             if (trigger)
